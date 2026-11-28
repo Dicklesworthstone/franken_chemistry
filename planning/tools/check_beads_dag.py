@@ -11,6 +11,11 @@ Checks:
              closure and compared with the closure the text lists
   M2-in-M1   every live §56.5 bead except the by-design four descends from BD-143 in each projection
   controls   negative controls that must fail
+  R4         the scoped D-003 manifest (D3s; seeds, released edges and closure parsed from §56.5, closure recomputed)
+             alone and with each worker branch; each ADR-063 module shelving of §56.7 item 5 alone, with each worker
+             branch, both D-003 manifests and their worker compositions, and all shelvings together; R4 negative
+             controls (a scoped manifest missing a released edge, a science dependent without its shelved-input form,
+             a record edge read as a science edge, which blocks BD-180)
 """
 import re, sys
 from collections import defaultdict, deque, Counter
@@ -309,10 +314,18 @@ if PATCH or 'BD-500' in {d for (_, d) in d3_add}:
     ok, info = check(br, quiet=True)
     print('  D3 without BD-180 -> BD-500 added ->', info['orph'], '->', 'refused' if not ok else 'NOT REFUSED')
     controls.append(not ok)
+# BD-400's routes to the exit on a worker branch (BD-169 gated). C-GRAPH's control cut BD-180 -> BD-400, then the
+# only route. R4-agy_1-05 added BD-303 -> BD-400 (the exposure consumer), a second route, so cutting one edge no
+# longer orphans BD-400. The control now cuts every edge into BD-400 from a bead live on the branch; on the pre-R4
+# graph that is exactly BD-180 -> BD-400, the original control (R4 review, I-DEL).
 for name, base in (('WK0', WK0), ('WK1', WK1)):
-    d2 = {k: set(v) for k, v in deps.items()}; d2['BD-180'] -= {'BD-400'}
+    d2 = {k: set(v) for k, v in deps.items()}
+    cut = sorted(k for k in ids if 'BD-400' in deps[k] and k not in base['gated'])
+    for k in cut:
+        d2[k] -= {'BD-400'}
     ok, info = check(base, dep=d2, quiet=True)
-    print(f'  {name} without BD-180 -> BD-400 -> orphans {info["orph"]} ->', 'refused' if not ok else 'NOT REFUSED')
+    print(f'  {name} without {", ".join(c + " -> BD-400" for c in cut)} -> orphans {info["orph"]} ->',
+          'refused' if not ok else 'NOT REFUSED')
     controls.append(not ok)
 for x in ('BD-558', 'BD-562'):
     d2 = {k: set(v) for k, v in deps.items()}; d2[x] -= {'BD-143'}
@@ -322,6 +335,134 @@ for x in ('BD-558', 'BD-562'):
     controls.append(not ok)
 if not all(controls):
     fail('a negative control was not refused')
+
+# ---------------------------------------------------------------- R4 review: scoped D-003 default; ADR-063 shelving
+# Added by the R4 fix pass (I-DEL). New projection cases and their negative controls; every check above is unchanged
+# except the worker-branch BD-400 control, generalized as its comment says. Shelving model (§56.7 item 5): an ADR-063
+# module bead on an exit path closes on its §54.9 record and is its own recorder. An edge into it from an exit record
+# (BD-016, BD-075, BD-142, BD-143, BD-180) is a record edge, satisfied by that record, and that record's Done when
+# must accept the shelving record. Any other edge into it is a science edge, satisfied only when the dependent's Done
+# when declares a shelved-input form naming the module; otherwise the dependent is gated with the module.
+print('\nR4 projections (scoped D-003 default; ADR-063 shelving):')
+
+
+def parse_edges(spec):
+    out = set()
+    for part in spec.split(';'):
+        mm = re.match(r'\s*(BD-\d+) → (.*)', part)
+        if mm:
+            out |= {(mm.group(1), d) for d in expand(mm.group(2))}
+    return out
+
+
+m = re.search(r'the scoped manifest seeds (.*?) \(ADR-016\.3[^)]*\), gates its downstream closure \((.*?)\), '
+              r'releases each edge from a live bead into it \((.*?)\) and adds (.*?) projected edges?\b', txt)
+if m:
+    d3s_seeds, d3s_listed, d3s_rel = expand(m.group(1)), expand(m.group(2)), parse_edges(m.group(3))
+    d3s_add = set() if m.group(4).strip() == 'no' else parse_edges(m.group(4))
+else:
+    d3s_seeds, d3s_listed, d3s_rel, d3s_add = set(), set(), set(), set()
+    fail('could not parse the scoped D-003 manifest from §56.5')
+D3S = dict(name='D3s', rec={'BD-143'}, seeds=d3s_seeds, released=d3s_rel, added=d3s_add, forms=B(176, 177, 178, 180))
+D3S['parts'] = [D3S]
+D3S['gated'] = closure(D3S['seeds'], D3S['released'])
+print('D3s seeds (text)', sorted(d3s_seeds), '| released', len(d3s_rel), sorted(d3s_rel), '| added', sorted(d3s_add))
+d3s_closure = D3S['gated'] - D3S['seeds']
+print('D3s computed downstream closure', sorted(d3s_closure), '| listed', sorted(d3s_listed))
+if not d3s_seeds or d3s_closure != d3s_listed:
+    fail('scoped D-003 closure listed in §56.5 differs from the computed closure')
+if not D3S['seeds'] <= d3_seeds:
+    fail('a scoped D-003 seed is outside the widest manifest (the widest must stay an upper bound)')
+SYNTH = B(148, 169, 400, 190, 353)  # G-VV-101: PCM crystallization and coating transport (R3X review, AR19)
+print('   PCM crystallization or coating transport gated by the scoped default:', sorted(SYNTH & D3S['gated']))
+if SYNTH & D3S['gated']:
+    fail('the scoped D-003 default gates PCM crystallization or coating transport (G-VV-101)')
+
+
+def comb_flat(*brs):
+    out = {k: set().union(*(b[k] for b in brs)) for k in ('rec', 'seeds', 'released', 'added', 'forms')}
+    out['name'] = '+'.join(b['name'] for b in brs)
+    out['parts'] = [p for b in brs for p in b['parts']]
+    out['gated'] = closure(out['seeds'], out['released'])
+    return out
+
+
+m = re.search(r'whose bead lies on an exit path \(today (.*?)\)', txt)
+SHELVABLE = sorted(expand(m.group(1))) if m else []
+print('ADR-063 module beads on an exit path (§56.7 item 5):', SHELVABLE)
+if not SHELVABLE:
+    fail('could not parse the ADR-063 module beads from §56.7 item 5')
+done = {r['id']: r['done'] for r in rows}
+
+
+def shelving(mod, drop=None, records_as_science=False):
+    """Single-shelving manifest for module bead mod; drop = a science dependent whose shelved-input form is removed;
+    records_as_science = read every record edge as a science edge (a negative control)."""
+    recs = set() if records_as_science else set(RECORDS)
+    rec_edges = sorted(k for k in succ[mod] if k in recs)
+    sci = sorted(k for k in succ[mod] if k not in recs)
+    with_form = {k for k in sci if k != drop and 'shelved-input form' in done[k] and mod in done[k]}
+    br = dict(name='S' + mod[3:], rec={mod}, seeds=set(sci) - with_form, released=set(), added=set(),
+              forms={mod} | with_form)
+    br['parts'] = [br]
+    br['gated'] = closure(br['seeds'], br['released'])
+    return br, rec_edges, sci
+
+
+SH = {}
+for mod in SHELVABLE:
+    if '**Shelved form**' not in done.get(mod, ''):
+        fail(f'{mod} has no shelved form in its Done when')
+    br, rec_edges, sci = shelving(mod)
+    SH[mod] = br
+    print(f'  {mod}: record edges from {rec_edges}; science edges from {sci}; '
+          f'without a shelved-input form: {sorted(br["seeds"])}')
+    if br['seeds']:
+        fail(f'{mod}: a science dependent has no shelved-input form, so a shelving would gate it')
+    unrec = [r for r in rec_edges if 'shelving record' not in done[r] or mod not in done[r]]
+    if unrec:
+        fail(f'{mod}: record edge from {unrec} whose Done when does not accept the shelving record')
+r4_cases = [D3S, comb_flat(D3S, WK0), comb_flat(D3S, WK1)]
+for mod in SHELVABLE:
+    s = SH[mod]
+    r4_cases += [s, comb_flat(s, WK0), comb_flat(s, WK1), comb_flat(s, D3), comb_flat(s, D3, WK0),
+                 comb_flat(s, D3, WK1), comb_flat(s, D3S), comb_flat(s, D3S, WK0), comb_flat(s, D3S, WK1)]
+if SH:
+    allsh = comb_flat(*SH.values())
+    allsh['name'] = 'Sall'
+    r4_cases += [allsh, comb_flat(allsh, WK0), comb_flat(allsh, WK1), comb_flat(allsh, D3S),
+                 comb_flat(allsh, D3S, WK0), comb_flat(allsh, D3S, WK1), comb_flat(allsh, D3, WK0)]
+n_ok = 0
+for br in r4_cases:
+    ok, info = check(br)
+    n_ok += ok
+    if not ok:
+        fail('branch ' + br['name'])
+print(f'R4 projections: {n_ok} of {len(r4_cases)} OK')
+print('negative controls, R4 (each must FAIL):')
+r4_controls = []
+br = dict(D3S)
+br['released'] = D3S['released'] - {('BD-180', 'BD-155')}
+br['parts'] = [br]
+br['gated'] = closure(br['seeds'], br['released'])
+ok, info = check(br, quiet=True)
+print('  D3s without BD-180 -> BD-155 released ->', 'refused' if not ok else 'NOT REFUSED')
+r4_controls.append(not ok)
+for mod in SHELVABLE:
+    for dep_ in sorted(k for k in succ[mod] if k not in RECORDS):
+        br, _, _ = shelving(mod, drop=dep_)
+        ok, info = check(br, quiet=True)
+        print(f'  {mod} shelved with {dep_} lacking its shelved-input form ->', 'refused' if not ok else 'NOT REFUSED')
+        r4_controls.append(not ok)
+    if any(k in RECORDS for k in succ[mod]):  # a shelved module that blocks its exit record must be refused
+        sh = shelving(mod, records_as_science=True)[0]
+        for br in (sh, comb_flat(sh, WK0), comb_flat(sh, WK1)):
+            ok, info = check(br, quiet=True)
+            print(f'  {br["name"]} with its record edges read as science edges (the shelving blocks',
+                  f'{sorted(k for k in succ[mod] if k in RECORDS)}) ->', 'refused' if not ok else 'NOT REFUSED')
+            r4_controls.append(not ok)
+if not all(r4_controls):
+    fail('an R4 negative control was not refused')
 
 # ---------------------------------------------------------------- §55.1 Draws on
 PHASE_CTRL = set(RECORDS)
