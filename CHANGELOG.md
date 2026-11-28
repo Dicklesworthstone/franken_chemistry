@@ -2,8 +2,8 @@
 
 This is a synthesized, agent-facing changelog for the full history of `franken_chemistry`.
 
-Scope window: project inception on 2026-11-27 through plan revision R3 (plan version 0.4) on 2026-11-28, plus the
-work in progress on 2026-11-28.
+Scope window: project inception on 2026-11-27 through plan revision R4 (plan version 0.5) on 2026-11-28, plus the
+work in progress (review round R5) on 2026-11-28.
 
 ## Scope and method
 
@@ -18,9 +18,9 @@ work in progress on 2026-11-28.
 - **No tags and no releases.** No git tag and no GitHub Release exists. The revisions R0–R3 below are frozen plan
   snapshots tied to review rounds, not tags. Do not look for `v*` tags.
 - **Commit links begin with the initial commit** to
-  [`Dicklesworthstone/franken_chemistry`](https://github.com/Dicklesworthstone/franken_chemistry), branch `main`,
-  which contains every file this changelog cites. Until later commits exist, each section's evidence is a
-  repo-relative link to a file in that commit.
+  [`Dicklesworthstone/franken_chemistry`](https://github.com/Dicklesworthstone/franken_chemistry), branch `main`.
+  [`c36ad2f`](https://github.com/Dicklesworthstone/franken_chemistry/commit/c36ad2f) holds the R3 plan and the whole planning record up to that point. Revisions R0–R3 predate
+  git, so their evidence is repo-relative links to the frozen snapshots and logs. R4 and later have commit links.
 - **Dates and churn.** Dates are local file dates (UTC−5) and the plan's in-document dates. In-document times in
   the Brenner and MOR records are UTC. Churn is counted with `diff` between consecutive snapshots ("added or
   changed" lines are `>` lines, "removed" are `<` lines).
@@ -31,41 +31,17 @@ The document is organized by landed capability, with the version timeline for ch
 
 ## Unreleased / in progress
 
-State on 2026-11-28 at about 14:06 local. The live plan was byte-identical to
-[`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) until 14:06, when the R4 fix integration began editing it
-(14,481 lines at that time). No PLAN_R4 snapshot exists yet.
+State on 2026-11-28, evening. The live plan equals
+[`PLAN_R4.md`](planning/reviews/snapshots/PLAN_R4.md) (15,054 lines, plan version 0.5).
 
-- **Review round R4 (convergence confirmation), open.** Orders:
-  [`MO-07-plan-review-R4.md`](planning/brenner/intake/MO-07-plan-review-R4.md) (12:34). Two reviews are in:
-  - [`R4_agy_1.md`](planning/reviews/R4_agy_1.md) (12:55): **NOT STEADY**, 7 High and 1 Medium. Week-1 beads with no
-    buildable workspace host, `check-stack-lock` invoked in BD-017 before BD-020 creates it, `fchem-process` failing
-    `check-stack-lock` on its first commit, `xtask depgraph-receipt` invocation errors, missing R3X bead edges, and
-    a `CONTRACT.md` heading collision between §44.5 and §45.5.
-  - [`R4_cc_4.md`](planning/reviews/R4_cc_4.md) (13:00): **NOT STEADY**, 2 High, 4 Medium and 4 Low. "Weakest input
-    wins on every axis" still governs permissions in several places (R4-cc_4-01), and ADR-063 modules on the M2 exit
-    path have no shelved form (R4-cc_4-02).
-  - Both reviewers say no redesign is needed. cod_1 was optional and has not written. §0.6.1 lists R4 as
-    "Pending".
-- **R3X second-pass audit, written 13:46–13:58.** [`R3X_AUDIT_BRIEF.md`](planning/reviews/R3X_AUDIT_BRIEF.md)
-  (13:24) asked seven read-only auditors to prove, entry by entry, that each of the 99 R3X entries is normatively
-  implemented, has an executable acceptance test, leaves no residue of the rule it replaced, and was corrected
-  correctly where an integrator corrected it. Proposed fixes use ID blocks 120–189 for a later integrator to mint.
-  The audit files are [`V1`](planning/reviews/R3X_AUDIT_V1.md) (central contract, EP-01–04, EP-11–14, EP-24–27,
-  S22), [`V2`](planning/reviews/R3X_AUDIT_V2.md) (EP-05–10, EP-15–23), [`V3`](planning/reviews/R3X_AUDIT_V3.md)
-  (S01–S12, Part VIII), [`V4`](planning/reviews/R3X_AUDIT_V4.md) (S13–S21, S23, minor scientific defects),
-  [`V5`](planning/reviews/R3X_AUDIT_V5.md) (D01–D14, Part VII), [`V6`](planning/reviews/R3X_AUDIT_V6.md)
-  (AR01–AR25) and [`V7`](planning/reviews/R3X_AUDIT_V7.md) (A01–A10, Part VI). Together they hold 138 findings
-  (`R3XA-Vn-NN`).
-- **R4 fix integration, started 14:01.** [`R4_FIX_INTEGRATION_BRIEF.md`](planning/reviews/R4_FIX_INTEGRATION_BRIEF.md)
-  dispatches ten integrators (I-EV, I-TST, I-SCI1, I-SCI2, I-PROC, I-DATA, I-RT, I-SUB, I-DEL, I-AMB) over 156
-  findings: the 138 audit findings plus R4's 18, of which 21 are High, 77 Medium and 58 Low. Each integrator writes
-  `planning/reviews/R4_FIX_<integrator>_LOG.md` (none existed at 14:06), and a consolidation pass then recounts the
-  registers and fixes the §0.6.1 bookkeeping (R4-cc_4-10). The stated goal is that the next round, R5, finds no
-  Critical or High defect.
-- **Repository bootstrap for the initial commit.** [`.gitignore`](.gitignore) (keeps the plan's out-of-git stores
-  `evidence/`, `quarantine/`, `cache/`, `.deps/` and sealed bodies out of the repository), [`LICENSE`](LICENSE),
-  [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md), the plan checkers in
-  [`planning/tools/`](planning/tools/), this changelog and its research memo.
+- **Review round R5 (convergence confirmation), open.** Orders:
+  [`MO-07-plan-review-R5.md`](planning/brenner/intake/MO-07-plan-review-R5.md). One reviewer per model family:
+  - agy_1 (Gemini) checks build, wiring and confinement against the pinned code, and audits the bead checker itself;
+  - cc_5 (Claude) reads the plan as its first implementer would, checks epistemic and delivery coherence, and
+    traces a seeded random sample of 15 R3X entries end to end;
+  - cod_1 (Codex) recomputes every number and statistical design changed in R4.
+
+  A round with no Critical or High findings ends the review. Reviews land as `planning/reviews/R5_*.md`.
 - **Not started.** No code. The §56 bead table has not been converted to `br` issues; AGENTS.md defers that until
   the review rounds reach steady state. No tag or release.
 
@@ -80,7 +56,8 @@ State on 2026-11-28 at about 14:06 local. The live plan was byte-identical to
 | [`R0`](planning/reviews/snapshots/PLAN_R0.md) | Snapshot | 2026-11-27 | 0.1 draft | 8,799 | — (first assembly) | Parallel part drafts written against [`PLAN_SPINE.md`](planning/PLAN_SPINE.md) from the Brenner session, the MOR run and the idea wizard. Part IX is a placeholder. This is the text R1 reviewed. |
 | [`R1`](planning/reviews/snapshots/PLAN_R1.md) | Snapshot | 2026-11-27 | 0.1 draft (row not updated) | 10,083 | +1,791 / −507 (394 hunks) | Round R1: 4 reviews, 69 findings, 4 integrators. Part IX (milestones, work packages, 180 beads) inserted during the round. |
 | [`R2`](planning/reviews/snapshots/PLAN_R2.md) | Snapshot | 2026-11-27 | 0.3 (R1 and R2 integrated) | 10,456 | +772 / −399 (219 hunks) | Round R2: 3 reviews, 30 findings, 2 integrators, and the lead's fail-closed ruling on the unadmitted worker. |
-| [`R3`](planning/reviews/snapshots/PLAN_R3.md) | Snapshot | 2026-11-28 | 0.4 (R1, R2, R3, R3X, consolidation) | 14,476 | +4,928 / −908 (818 hunks) | Round R3 (1 review, 7 findings, NOT STEADY), then the R3X external deep review (99 entries, 7 integrators), then a two-consolidator pass. |
+| [`R3`](planning/reviews/snapshots/PLAN_R3.md) | Snapshot | 2026-11-28 | 0.4 (R1, R2, R3, R3X, consolidation) | 14,476 | +4,928 / −908 (818 hunks) | Round R3 (1 review, 7 findings, NOT STEADY), then the R3X external deep review (99 entries, 7 integrators), then a two-consolidator pass. In git as [`c36ad2f`](https://github.com/Dicklesworthstone/franken_chemistry/commit/c36ad2f). |
+| [`R4`](planning/reviews/snapshots/PLAN_R4.md) | Snapshot | 2026-11-28 | 0.5 (adds R4 and the R3X second-pass audit) | 15,054 | +1,503 / −925 (631 hunks) | Round R4: 2 reviews (18 findings, both NOT STEADY) plus a 7-auditor second-pass audit of R3X (138 findings); 156 findings, 21 High, integrated by 10 integrators and consolidated by 2 ([`3f060fa`](https://github.com/Dicklesworthstone/franken_chemistry/commit/3f060fa), then the consolidation commit). |
 
 R3 is a composite: R3's own integration took the plan from 10,456 to 10,511 lines, the seven R3X integrations to
 14,392, and consolidation to 14,476. From R0 to R3 the plan gained 6,934 lines and lost 1,257. No snapshot carries
@@ -89,20 +66,20 @@ version 0.2.
 Register growth, from the Appendix K group headers of each snapshot, plus the §56 bead graph as measured by
 [`planning/tools/check_beads_dag.py`](planning/tools/check_beads_dag.py):
 
-| Register | R0 | R1 | R2 | R3 |
-|---|---|---|---|---|
-| Gates (G) | 164 | 162 + 2 aliases | 162 + 2 aliases | 251 + 2 aliases |
-| Decision records (ADR) | 29 | 30 | 32 | 85 |
-| Open items (OPEN) | 109 | 110 | 110 | 132 |
-| Invariants (INV) | 120 | 120 | 120 | 160 |
-| Kill criteria (KILL) | 56 | 56 | 56 | 67 |
-| No-laundering rules (NL) | 11 | 11 | 11 | 13 |
-| Planted defects (PD) | 63 | 66 | 66 | 108 |
-| Known-answer fixtures (GF) | 11 | 12 | 12 | 28 |
-| Refusal codes (FCHEM-*) | 33 | 43 | 188 | 255 |
-| Scale rungs (SR) | 9 | 9 | 9 | 10 |
-| Crates (§44.2 rows) | 27 | 27 | 27 | 28 |
-| Beads / edges (§56) | placeholder | 191 / 435 | 193 / 453 | 257 / 657 |
+| Register | R0 | R1 | R2 | R3 | R4 |
+|---|---|---|---|---|---|
+| Gates (G) | 164 | 162 + 2 aliases | 162 + 2 aliases | 251 + 2 aliases | 252 + 2 aliases |
+| Decision records (ADR) | 29 | 30 | 32 | 85 | 85 |
+| Open items (OPEN) | 109 | 110 | 110 | 132 | 133 |
+| Invariants (INV) | 120 | 120 | 120 | 160 | 162 |
+| Kill criteria (KILL) | 56 | 56 | 56 | 67 | 72 |
+| No-laundering rules (NL) | 11 | 11 | 11 | 13 | 13 |
+| Planted defects (PD) | 63 | 66 | 66 | 108 | 133 |
+| Known-answer fixtures (GF) | 11 | 12 | 12 | 28 | 28 |
+| Refusal codes (FCHEM-*) | 33 | 43 | 188 | 255 | 256 |
+| Scale rungs (SR) | 9 | 9 | 9 | 10 | 10 |
+| Crates (§44.2 rows) | 27 | 27 | 27 | 28 | 28 |
+| Beads / edges (§56) | placeholder | 191 / 435 | 193 / 453 | 257 / 657 | 257 / 667 |
 
 The R0 → R1 gate change is a recount, not a removal: the 164 had counted the two aliases (R1-cc_1-23). The R2 jump in
 refusal codes is R2-cc_2-03: §29.6 became the complete catalogue and Appendix K's FCHEM group became an index
@@ -723,26 +700,114 @@ progress be measured on the right axis, and that became three independent scorec
 
 ---
 
+## 14) R4: second-pass audit, convergence fixes and consolidation
+
+After the R3X integration, the owner asked for a pass to make sure every deep-review entry was fixed and reflected
+optimally. Coverage scripts had only proved that each entry left some trace in the plan. Seven read-only auditors
+therefore traced each of the 99 entries:
+- its normative rule;
+- its executable acceptance test;
+- a whole-plan grep for residue of the rule it replaced;
+- recomputation of any integrator correction;
+- whether the reflection was optimal.
+
+They found 138 defects, mostly residue: the old rule survived in summaries, tables, beads and appendices after its
+normative section had changed. The two fresh-eyes R4 reviews added 18 more, among them seven build and wiring breaks
+that an agent following §56 in order would hit. All 156 findings were extracted mechanically, and each of the 511
+old-text blocks was located exactly once in the plan, so that overlapping findings went to one integrator. Ten
+partitioned, Edit-only integrators then verified each finding before applying it. None was rejected, and 81 were
+applied with an evidence-backed correction or extension.
+
+### Delivered capability
+
+- **Evidence contract**:
+  - "Weakest input wins" now has a per-axis meaning.
+  - Prediction quality is separated from incremental utility, so no utility kill (KILL-RUNG-01, -03) gates a grant.
+  - Refusals name the measurement or experiment set that would decide the question, or return an
+    irreducible-ambiguity result.
+  - Selection-policy coverage reaches the ER-V design and VOI, with a winner's-curse honest arm (PD-121).
+- **Data identity**:
+  - Three provenance root kinds (lab, reported event, evaluated reference) make literature data admissible.
+  - A sealed `data/inferred/` partition holds latent-state inferences (INV-DATA-160/161).
+  - The M0 lint no longer rejects DSC latent heats or fitted cards.
+- **Delivery semantics**:
+  - ADR-063 shelving never blocks the M2 exit, and an early shelving records `UNMEASURED-KILLED`.
+  - The scoped D-003 freeze is the default, so PCM crystallization and coating transport stay live.
+  - Under the defaults no host runs the worker, so those gates are `Unavailable`, never a miss (OPEN-SUB-170).
+- **Build wiring**:
+  - Worker attestation hashes the full resolved closure.
+  - `depgraph-receipt` is invoked correctly, and `check-stack-lock` is ordered correctly.
+  - Week-1 beads have a host workspace.
+  - `fchem-process` gets its stack-lock row and FD-19 dev-only confinement.
+  - The contract heading is unified, and BD-021 gains the `DEBT-nnn` escape hatch.
+- **Runtime**:
+  - Replay never compares execution cost, and determinism is reported per property.
+  - Planted over-cap tests run as scaled fixtures on hosts without a hard cap (PD-250).
+- **Science and statistics**, each recomputed:
+  - the GF-41 heated-mould bound (peak 323.826 K);
+  - the GF-54 rear-plane ledger (19.109 %);
+  - the restart-spending figures;
+  - the S21 sampling budget.
+
+  KILL-WEDGE-05 now exempts only a qualified prognosis.
+- **Ambition**:
+  - BET-180 makes the integration-novelty claim falsifiable, with a fixed-selection-policy ablation.
+  - The franken_manim route is corrected to JSON/SVG views.
+- **Tooling**: [`check_beads_dag.py`](planning/tools/check_beads_dag.py) gains 37 shelving and freeze projection
+  cases and 8 negative controls, and [`fix_manifest.py`](planning/tools/fix_manifest.py) detects overlapping
+  findings.
+
+### Closed workstreams
+
+- R3X second-pass audit V1–V7 (`R3XA-Vn-NN`, 138 findings).
+- R4 reviews `R4-agy_1-01…08` and `R4-cc_4-01…10`.
+- Ten integration logs (`R4_FIX_I-*_LOG.md`).
+- Consolidation by C-REG (registers, counts, residue; Claude) and C-GRAPH (milestones and bead graph; Codex).
+
+### Representative evidence
+
+- Audit brief and results: [`R3X_AUDIT_BRIEF.md`](planning/reviews/R3X_AUDIT_BRIEF.md),
+  [`R3X_AUDIT_V1.md`](planning/reviews/R3X_AUDIT_V1.md) … [`R3X_AUDIT_V7.md`](planning/reviews/R3X_AUDIT_V7.md).
+- Reviews: [`R4_agy_1.md`](planning/reviews/R4_agy_1.md), [`R4_cc_4.md`](planning/reviews/R4_cc_4.md).
+- Integration: [`R4_FIX_INTEGRATION_BRIEF.md`](planning/reviews/R4_FIX_INTEGRATION_BRIEF.md),
+  [`R4_FIX_I-EV_LOG.md`](planning/reviews/R4_FIX_I-EV_LOG.md) (and the nine sibling logs),
+  [`R4_CONSOLIDATION_NOTES.md`](planning/reviews/R4_CONSOLIDATION_NOTES.md).
+- Consolidation: [`R4_CONSOLIDATION_C-REG_LOG.md`](planning/reviews/R4_CONSOLIDATION_C-REG_LOG.md),
+  [`R4_CONSOLIDATION_C-GRAPH_LOG.md`](planning/reviews/R4_CONSOLIDATION_C-GRAPH_LOG.md).
+- Result: [`PLAN_R4.md`](planning/reviews/snapshots/PLAN_R4.md).
+
+### Representative commits
+
+- [`c36ad2f`](https://github.com/Dicklesworthstone/franken_chemistry/commit/c36ad2f) Initial commit: the R3 plan and
+  its planning record.
+- [`3f060fa`](https://github.com/Dicklesworthstone/franken_chemistry/commit/3f060fa) Plan R4: integrate 156 review
+  and audit findings.
+
+---
+
 ## Notes for Agents
 
 - **Chronology:** read the version timeline. **Substance:** diff the snapshots, for example
   `diff -u planning/reviews/snapshots/PLAN_R2.md planning/reviews/snapshots/PLAN_R3.md`. Read a round's integration
   log before its diff; each log lists the changed sections and IDs, the corrections and the rejected parts.
-- **Live plan versus snapshots.** The live plan equalled PLAN_R3 until 2026-11-28 14:06, when the R4 fix
-  integration began editing it. Cite snapshot line numbers, or run `cmp` against a snapshot before citing live ones.
-- **IDs.** IDs are never renumbered. R3X minted in blocks 40–119, with beads BD-300…BD-610; a gap is unassigned,
-  not a deletion (§0.3).
+- **Live plan versus snapshots.** The live plan equalled PLAN_R3 until 2026-11-28 14:06 and equals PLAN_R4 from
+  that round's close. Cite snapshot line numbers, or run `cmp` against a snapshot before citing live ones.
+- **IDs.** IDs are never renumbered. R3X minted in blocks 40–119, with beads BD-300…BD-610; the R3X audit used
+  blocks 120–189 and R4's integrators 190–309 (PD-270–329). A gap is unassigned, not a deletion (§0.3).
 - **Beads.** `BD-###` are rows of the plan's §56 tables, not `br` issues. The only checked-in tracker is
   [`planning/brenner/.beads/issues.jsonl`](planning/brenner/.beads/issues.jsonl), the 32 Brenner hypotheses; read
   each record's `state:` line, because every tracker `status` is `open`.
-- **Known stale text.** §0.6.1 lists snapshots PLAN_R0–R2 only and gives "about 14,480" lines for R3X; the file has
-  14,476 (R4-cc_4-10). The R4 orders cite `CONSOLIDATION_LOG.md`, which does not exist; the consolidation logs are
-  `CONSOLIDATION_C-GRAPH_LOG.md` and `CONSOLIDATION_C-REG_LOG.md`. The version row skipped 0.2.
+- **Known stale text.** The R4 orders cite `CONSOLIDATION_LOG.md`, which does not exist; the R3 consolidation logs
+  are `CONSOLIDATION_C-GRAPH_LOG.md` and `CONSOLIDATION_C-REG_LOG.md`. The version row skipped 0.2. (The §0.6.1
+  snapshot list and R3X line figure were corrected in R4, closing R4-cc_4-10.)
 - **Reviews assigned but not written.** The R1 orders assigned a cc_2 pane, the R3 orders cc_4 and cod_1, and the
-  R4 orders cod_1. No such review files exist, and §0.6.1 counts only the reviews that were written.
+  R4 orders cod_1. No such review files exist for those rounds, and §0.6.1 counts only the reviews that were
+  written. R4's cc_4 review was written in R4.
 - **Times.** File dates are local (UTC−5). Brenner bead timestamps and MOR dispatch times are UTC.
 - **Large files.** The plan and its snapshots are 0.9–1.9 MB. GitHub may decline to render them in the browser; use
   "Raw" or a local clone.
 - **The PDF** is a render of an earlier revision and is excluded by `.gitignore`; do not cite it.
-- **When history exists.** Add commit links to each section's evidence list, starting with the initial commit. When
-  the first tag or GitHub Release exists, add it to the version timeline with the correct `Kind`.
+- **Commits.** From R4 on, each round's section lists representative commits. When the first tag or GitHub Release
+  exists, add it to the version timeline with the correct `Kind`.
+- **Capacity note (2026-11-28).** This session's own subagents hit a weekly usage limit during R4 consolidation; the
+  consolidation and R5 ran in NTM panes (Claude on another account, Codex, Gemini) instead.

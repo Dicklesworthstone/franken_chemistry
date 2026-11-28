@@ -102,7 +102,7 @@ intermediate points: 459 after R3_agy_1 (I7), 630 after the R3X integrations, 65
 | R2 | 30: cod_1 8, agy_1 9, cc_2 13 | 27 wholehearted, 3 adapted; two proposal parts rejected | 8+7+12 = 27; 0+2+1 = 3 |
 | R3 | 7 (5 High, 2 Medium), verdict NOT STEADY | 6 wholehearted, 1 adapted; two parts rejected | R3_agy_1_INTEGRATION.md |
 | R3X | 99 entries: S 23, EP 27, D 14, AR 25, A 10 | 49 applied, 10 applied with correction, 40 adopted | per log, below |
-| R4 | agy_1 8 (7 High, 1 Medium); cc_4 10 (2 High, 4 Medium, 4 Low); both NOT STEADY | none yet (no integration log) | in progress |
+| R4 | 156: agy_1 8 (7 High, 1 Medium); cc_4 10 (2 High, 4 Medium, 4 Low); audit V1–V7 138; 21 High, 77 Medium, 58 Low; both reviews NOT STEADY | 155 by ten integrators: 72 applied, 81 applied with correction or extension, 2 merged, 0 rejected; R4-cc_4-10 at consolidation | §0.6.1 R4 row; `R4_FIX_I-*_LOG.md` |
 
 R3X per integrator (applied / with correction / adopted): I-A 0/1/11 (12 entries); I-S1 6/1/1 (8); I-S2 7/1/4 (12);
 I-EP1 10/1/2 (13); I-EP2 9/2/4 (15); I-D 1/1/12 (14); I-AR 16/3/6 (25). Totals 49/10/40 = 99. I-AR's own "Counts"
@@ -127,7 +127,7 @@ Bead `created_at` values in `planning/brenner/.beads/issues.jsonl` are UTC. The 
 | 02 | 17:24 – 22:23: R0 assembly, review round R1, Part IX insertion | validated | v0.1 draft; claim-bound admission; physical-chemistry corrections; buildability; Part IX (180 beads) | version line not bumped at R1; no `R1_cc_2.md` though the R1 orders assign a cc_2 pane |
 | 03 | 21:36 – 23:56: review round R2 | validated | executable fallback branches; fail-closed unadmitted worker; complete refusal catalogue | none |
 | 04 | 2026-11-27 23:07 – 2026-11-28 12:35: R3, R3X, consolidation | validated | §6.0 contract; grants; EndpointValidation; SRP; data identity and roles; OS execution boundary; ten lanes, three scorecards; bead graph 257/657 | R3 orders assign cc_4 and cod_1, but only `R3_agy_1.md` exists |
-| 05 | 2026-11-28 12:34 – ongoing: R4, the R3X second-pass audit, the R4 fix integration | researched (moving target, last checked 14:06) | R4 NOT STEADY from both reviewers; audit V1–V7 complete with 138 findings; ten fix integrators dispatched over 156 findings | R4 cod_1 absent; no `R4_FIX_*_LOG.md` yet; no PLAN_R4 snapshot |
+| 05 | 2026-11-28 12:34 – evening: R4, the R3X second-pass audit, the R4 fix integration, consolidation, PLAN_R4 | distilled (CHANGELOG §14) | R4 NOT STEADY from both reviewers; audit V1–V7 complete with 138 findings; ten fix integrators dispatched over 156 findings | R4 cod_1 absent; no `R4_FIX_*_LOG.md` yet; no PLAN_R4 snapshot |
 | 06 | 2026-11-28 13:50 – 14:06: repository bootstrap by another agent | observed | root `.git`, `.gitignore`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `planning/tools/` | see "Open questions" |
 
 ## Notes
@@ -244,6 +244,17 @@ Bead `created_at` values in `planning/brenner/.beads/issues.jsonl` are UTC. The 
   row still read 0.4.
 - Also new at 14:06: a root `README.md` (status badge "plan only"), from the repository bootstrap.
 
+- **Closed (evening update).** All ten `R4_FIX_I-*_LOG.md` written. They were committed as `3f060fa` (pushed).
+  Consolidation followed: C-REG (Claude, cc_1 pane) and C-GRAPH (Codex, cod_1 pane). It ran in NTM panes because the
+  lead session's subagents hit a weekly usage limit. Logs: `R4_CONSOLIDATION_C-REG_LOG.md` and
+  `R4_CONSOLIDATION_C-GRAPH_LOG.md`.
+  - The lead fixed two leftover §56 items: BD-134's utility-kill wording and a BD-026 typo.
+  - §0.6.1 R4 row: the auditor and integrator model family was corrected to Claude.
+  - `PLAN_R4.md` was frozen at 15,054 lines (sha256 prefix 147cb27f8dfdc77c). Churn from R3: +1,503 / −925, 631 hunks.
+  - Version row 0.5.
+  - Registers: G 252 + 2, KILL 72, OPEN 133, INV 162, PD 133, FCHEM 256, BET 35; beads 257 / edges 667.
+- **Chunk 07 (open): R5.** `MO-07-plan-review-R5.md`, with one reviewer per family: agy_1, cc_5 and cod_1.
+
 ### Chunk 06 — repository bootstrap (2026-11-28, 13:50–13:52)
 
 - Observed, not authored here: root `.git` (no commits), `.gitignore`, `LICENSE`, `README.md` (14:06), project
@@ -256,8 +267,8 @@ Bead `created_at` values in `planning/brenner/.beads/issues.jsonl` are UTC. The 
 ## Open questions and conflicts
 
 1. No snapshot carries plan version 0.2; R1's row still read 0.1 until R2 fixed it.
-2. §0.6.1's snapshot list names PLAN_R0–R2 only and gives "about 14,480" lines for R3X; the file is 14,476
-   (R4-cc_4-10 reports both).
+2. Resolved in R4: §0.6.1's snapshot list named PLAN_R0–R2 only and gave "about 14,480" lines for R3X; the file is
+   14,476 (R4-cc_4-10, closed at consolidation).
 3. `MO-07-plan-review-R4.md` cites `CONSOLIDATION_LOG.md`; the real files are `CONSOLIDATION_C-GRAPH_LOG.md` and
    `CONSOLIDATION_C-REG_LOG.md`.
 4. The R1 orders assign a cc_2 pane and the R3 orders assign cc_4 and cod_1; no `R1_cc_2.md`, `R3_cc_4.md` or
