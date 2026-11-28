@@ -1,46 +1,16 @@
-"""Bead-graph check over §56 of the plan (from the R3 consolidation pass). Read-only: never writes to the plan.
+"""Read-only §56 graph, phase-exit and branch-projection checks with in-memory negative controls.
 
-usage: python3 -I check.py PLAN [--patch]
-  --patch  apply the proposed C-GRAPH edges in memory (simulation before editing)
-
-Checks:
-  structure  duplicate ids, unknown or not-earlier deps, Kahn (cycles), sources, sinks
-  phase      every bead reaches its own phase exit (week-1 asks/data clock BD-011..015 reach BD-075 by design)
-  branches   the five fallback projections of §56.7 item 5 (WK0, WK1, D3, D3+WK0, D3+WK1) plus normal,
-             with manifests parsed from the §56.5 text; the D-003 gated set is recomputed as the downstream
-             closure and compared with the closure the text lists
-  M2-in-M1   every live §56.5 bead except the by-design four descends from BD-143 in each projection
-  controls   negative controls that must fail
-  R4         the scoped D-003 manifest (D3s; seeds, released edges and closure parsed from §56.5, closure recomputed)
-             alone and with each worker branch; each ADR-063 module shelving of §56.7 item 5 alone, with each worker
-             branch, both D-003 manifests and their worker compositions, and all shelvings together; R4 negative
-             controls (a scoped manifest missing a released edge, a science dependent without its shelved-input form,
-             a record edge read as a science edge, which blocks BD-180)
+Usage: python3 -I check_beads_dag.py PLAN
 """
 import re, sys
 from collections import defaultdict, deque, Counter
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
 from plan_beads_parse import load, ancestors
 
-PATH = sys.argv[1]
-PATCH = '--patch' in sys.argv
-lines, rows, badcols, s56, e56 = load(PATH)
-
-# ---- proposed C-GRAPH edges: dependent -> new dependencies
-PROPOSED = {
-    'BD-075': ['BD-450', 'BD-551', 'BD-552', 'BD-553', 'BD-561'],
-    'BD-142': ['BD-300', 'BD-451', 'BD-453', 'BD-454', 'BD-554', 'BD-556'],
-    'BD-558': ['BD-143'],
-    'BD-562': ['BD-143'],
-    'BD-172': ['BD-403', 'BD-404'],
-    'BD-180': ['BD-301', 'BD-307', 'BD-308', 'BD-309', 'BD-310', 'BD-311', 'BD-400', 'BD-457', 'BD-458',
-               'BD-459', 'BD-460', 'BD-562'],
-}
-if PATCH:
-    for r in rows:
-        for d in PROPOSED.get(r['id'], []):
-            if d not in r['deps']:
-                r['deps'].append(d)
+if len(sys.argv) != 2:
+    sys.exit('usage: python3 -I check_beads_dag.py PLAN')
+lines, rows, badcols, s56, e56 = load(sys.argv[1])
 
 ids = [r['id'] for r in rows]
 pos = {b: k for k, b in enumerate(ids)}
@@ -64,8 +34,9 @@ dupdep = [r['id'] for r in rows if len(r['deps']) != len(set(r['deps']))]
 bad = [(r['id'], d, 'missing' if d not in pos else 'not-earlier') for r in rows for d in r['deps']
        if d not in pos or pos[d] >= pos[r['id']]]
 print('duplicate ids', dup, '| duplicate deps in a row', dupdep, '| unknown or not-earlier deps', bad)
-if dup or dupdep or bad or badcols:
+if not rows or dup or dupdep or bad or badcols:
     fail('structure')
+    sys.exit(1)
 succ = defaultdict(set)
 for k, v in deps.items():
     for d in v:
@@ -92,6 +63,7 @@ seen = kahn(deps, set(ids))
 print(f'kahn visited {seen} of {len(ids)}', '(cycle-free)' if seen == len(ids) else '(CYCLE)')
 if seen != len(ids):
     fail('cycle')
+    sys.exit(1)
 sources = [k for k in ids if not deps[k]]
 sinks = [k for k in ids if not succ[k]]
 print('sources', sources, '| sinks', sinks)
@@ -155,24 +127,27 @@ def expand(spec):
     return out
 
 
+def parse_edges(spec):
+    edges = set()
+    for part in spec.split(';'):
+        match = re.fullmatch(r'\s*(BD-\d+) → (.*)', part)
+        if match:
+            targets = expand(match[2])
+            if targets:
+                edges.update((match[1], target) for target in targets)
+                continue
+        fail(f'could not parse manifest edges: {part!r}')
+    return edges
+
+
 m = re.search(r'Under the D-003 freeze branch,\s+(.*?) \(ADR-016\.3: kinetic MC waits for D-003\) and their downstream '
               r'closure \((.*?); computed by the §56\.1 graph check\)', txt)
 d3_seeds = expand(m.group(1)) if m else set()
 d3_listed = expand(m.group(2)) if m else set()
 m = re.search(r'each edge from a live bead\s+into it released \((.*?)\); and the projected edges (.*?) added', txt)
 rel_txt, add_txt = (m.group(1), m.group(2)) if m else ('', '')
-d3_rel = set()
-for part in rel_txt.split(';'):
-    mm = re.match(r'\s*(BD-\d+) → (.*)', part)
-    if mm:
-        d3_rel |= {(mm.group(1), d) for d in expand(mm.group(2))}
-mm = re.match(r'\s*(BD-\d+) → (.*)', add_txt)
-d3_add = {(mm.group(1), d) for d in expand(mm.group(2))} if mm else set()
-if PATCH:  # the manifest text C-GRAPH will write
-    d3_rel |= {('BD-180', 'BD-307'), ('BD-180', 'BD-400')}
-    d3_add |= {('BD-180', 'BD-500')}
-    d3_listed |= {'BD-302', 'BD-303', 'BD-304', 'BD-305', 'BD-307', 'BD-400', 'BD-403', 'BD-404', 'BD-504',
-                  'BD-506'}
+d3_rel = parse_edges(rel_txt)
+d3_add = parse_edges(add_txt)
 print('\nD3 seeds (text)', sorted(d3_seeds))
 print('D3 released (text)', len(d3_rel), sorted(d3_rel))
 print('D3 added (text)', sorted(d3_add))
@@ -200,7 +175,7 @@ if d3_listed != d3_closure:
 
 # worker branches (§56.5 KILL-WK-03 paragraph)
 wk_txt_ok = ('BD-016 keeps BD-078 and BD-079 open as gated and releases BD-081\'s edge to BD-079' in txt and
-             'On either worker branch BD-148, BD-161 and\nBD-169 are gated'.replace('\n', ' ') in txt and
+             'On either worker projection BD-148, BD-161 and BD-169 are gated' in txt and
              'the released edges BD-177 → BD-169 and BD-178 → BD-148, BD-161' in txt)
 print('worker manifest sentences found in §56.5:', wk_txt_ok)
 if not wk_txt_ok:
@@ -209,12 +184,44 @@ B = lambda *xs: {f'BD-{x:03d}' for x in xs}
 E = lambda a, *bs: {(f'BD-{a:03d}', f'BD-{b:03d}') for b in bs}
 WK_COMMON_GATED = B(148, 161, 169)
 WK_COMMON_REL = E(177, 169) | E(178, 148, 161)
+done = {r['id']: r['done'] for r in rows}
+
+
+def fallback_producers(label):
+    match = re.search(rf'{label} D-003 producers: ([^.]+)\.', txt)
+    if not match:
+        fail(f'{label}: missing D-003 producer list')
+        return {}
+    producers = defaultdict(set)
+    for form, producer in parse_edges(match[1]):
+        producers[form].add(producer)
+    if set(producers) != B(176, 177, 180):
+        fail(f'{label}: incomplete D-003 producer list')
+    return dict(producers)
+
+
 WK0 = dict(name='WK0', rec={'BD-016'}, seeds=B(78, 79) | WK_COMMON_GATED, released=E(81, 79) | WK_COMMON_REL,
-           added=set(), forms=B(81, 82, 88, 97, 110, 130, 135, 136, 173, 177, 178, 186))
+           added=set(), forms=B(81, 82, 88, 97, 110, 130, 135, 136, 173, 177, 178, 186, 607))
 WK1 = dict(name='WK1', rec={'BD-082'}, seeds=set(WK_COMMON_GATED), released=set(WK_COMMON_REL), added=set(),
            forms=B(130, 135, 136, 173, 177, 178, 186))
-D3 = dict(name='D3', rec={'BD-143'}, seeds=d3_seeds, released=d3_rel, added=d3_add, forms=B(176, 177, 178, 180))
-for br in (WK0, WK1, D3):
+D3 = dict(name='D3', rec={'BD-143'}, seeds=d3_seeds, released=d3_rel, added=d3_add,
+          forms=B(176, 177, 178, 180, 187), producers=fallback_producers('Widest'))
+if '**widest D-003 freeze form**' not in done.get('BD-187', ''):
+    fail('BD-187 lacks its widest D-003 freeze form')
+nr_match = re.search(r'(BD-\d+) records host availability\. The host-availability record changes the forms of (.*?)\.', txt)
+nr_forms = expand(nr_match[2]) if nr_match else set()
+declared_nr = {bead for bead, cell in done.items() if '**No-runner form**' in cell}
+nr_rec = {nr_match[1]} if nr_match else set()
+declared_nr_rec = {bead for bead in declared_nr
+                   if f'{bead} writes the no-runner host-availability record' in done[bead]}
+if not nr_forms or nr_forms != declared_nr:
+    fail(f'no-runner manifest/form mismatch: listed-only={sorted(nr_forms - declared_nr)}, '
+         f'bead-only={sorted(declared_nr - nr_forms)}')
+if not nr_rec or nr_rec != declared_nr_rec:
+    fail(f'no-runner recorder mismatch: manifest={sorted(nr_rec)}, declared={sorted(declared_nr_rec)}')
+NR_HOST = dict(name='NRh', rec=nr_rec, seeds=set(), released=set(),
+               added=set(), forms=nr_forms)
+for br in (WK0, WK1, D3, NR_HOST):
     br['parts'] = [br]
     br['gated'] = closure(br['seeds'], br['released'])
 for br in (WK0, WK1):
@@ -224,16 +231,21 @@ for br in (WK0, WK1):
         fail(f"{br['name']} closure has beads the text does not list")
 
 
-def comb(a, b):
-    out = {k: a[k] | b[k] for k in ('rec', 'seeds', 'released', 'added', 'forms')}
-    out['name'] = a['name'] + '+' + b['name']
-    out['parts'] = [a, b]
+def combine(*branches):
+    out = {key: set().union(*(branch[key] for branch in branches))
+           for key in ('rec', 'seeds', 'released', 'added', 'forms')}
+    out['name'] = '+'.join(branch['name'] for branch in branches)
+    out['parts'] = [part for branch in branches for part in branch['parts']]
     out['gated'] = closure(out['seeds'], out['released'])
     return out
 
 
 NORMAL = dict(name='normal', rec=set(), seeds=set(), released=set(), added=set(), forms=set(), parts=[], gated=set())
-BRANCHES = [NORMAL, WK0, WK1, D3, comb(D3, WK0), comb(D3, WK1)]
+NR = combine(NR_HOST, WK1)
+NR['name'] = 'NR'
+NR_WK0 = combine(NR_HOST, WK0)
+WORKER_BRANCHES = [WK0, WK1, NR, NR_WK0]
+BRANCHES = [NORMAL, *WORKER_BRANCHES, D3, *(combine(D3, worker) for worker in WORKER_BRANCHES)]
 BY_DESIGN_NOT_UNDER_143 = B(173, 174, 188, 189)  # §56.1 R3 FACT
 M2 = [b for b in ids if sec[b] == '56.5' and b != 'BD-143']
 
@@ -248,113 +260,96 @@ def check(br, dep=None, quiet=False):
     dep = dep or deps
     g = project(br, dep)
     live = set(ids) - br['gated']
-    bad_rel = sorted((a, d) for (a, d) in br['released'] if d not in dep.get(a, set()))
-    viol = sorted((k, d) for k in live for d in g[k] if d in br['gated'])
-    added_bad = sorted((a, d) for (a, d) in br['added'] if a in br['gated'] or d in br['gated'])
-    to180 = ancestors(g, 'BD-180') | {'BD-180'}
-    orph = sorted(live - to180)
-    own = {x: ancestors(g, x) | {x} for x in EXIT.values()}
-    own_miss = sorted(b for b in live if b not in RECORDS and b not in own[own_exit(b)])
+    edge_ids = {bead for edge in br['released'] | br['added'] for bead in edge}
+    unknown = (edge_ids | br['seeds'] | br['gated'] | br['rec'] | br['forms']) - set(ids)
+    ordinary_anc = {b: ancestors(dep, b) for b in live}
+    projected_anc = {b: ancestors(g, b) for b in live}
     seen = kahn(g, live)
-    late_ord, late_proj = [], []
+    late_ord, late_proj, bad_producers, missing_recorder = [], [], [], []
     for part in br['parts']:
         changed = {a for (a, d) in part['released'] | part['added']} | part['forms']
-        for cb in sorted(changed):
-            if cb not in live:
-                continue
+        for cb in sorted(changed & live):
+            if not part['rec']:
+                missing_recorder.append(cb)
             for r in part['rec']:
-                if r != cb and r not in ancestors(dep, cb):
+                if r != cb and r not in ordinary_anc[cb]:
                     late_ord.append((cb, r))
-                if r != cb and r not in ancestors(g, cb):
+                if r not in live or (r != cb and r not in projected_anc[cb]):
                     late_proj.append((cb, r))
-    lost = sorted((b, x) for b in live for x in RECORDS[:4]
-                  if x in live and x in ancestors(dep, b) and x not in ancestors(g, b))
-    gated_exits = [x for x in RECORDS if x in br['gated']]
-    m2_early = sorted(b for b in M2 if b in live and b not in BY_DESIGN_NOT_UNDER_143
-                      and 'BD-143' not in ancestors(g, b))
-    ok = not (bad_rel or viol or added_bad or orph or own_miss or late_ord or late_proj or lost or gated_exits
-              or m2_early) and seen == len(live)
+        for form in sorted(part['forms'] & live):
+            producers = part.get('producers', {}).get(form, {form})
+            available = (projected_anc[form] | {form}) & live
+            if not producers or producers - available:
+                bad_producers.append((form, sorted(producers - available)))
+    to180 = projected_anc.get('BD-180', set()) | {'BD-180'}
+    own = {x: projected_anc.get(x, set()) | {x} for x in EXIT.values()}
+    issues = {
+        'unknown-bead': sorted(unknown),
+        'released-not-edge': sorted((a, d) for a, d in br['released'] if d not in dep.get(a, ())),
+        'released-not-live-to-gated': sorted((a, d) for a, d in br['released']
+                                             if a not in live or d not in br['gated']),
+        'live->gated': sorted((b, d) for b in live for d in g[b] & br['gated']),
+        'added-touching-gated': sorted((a, d) for a, d in br['added'] if {a, d} & br['gated']),
+        'not-reaching-BD-180': sorted(live - to180),
+        'not-reaching-own-exit': sorted(b for b in live if b not in own[own_exit(b)]),
+        'missing-recorder': missing_recorder,
+        'recorder-not-ancestor-ordinary': late_ord,
+        'recorder-not-ancestor-projected': late_proj,
+        'fallback-no-live-producer': bad_producers,
+        'phase-record-lost': sorted((b, x) for b in live for x in RECORDS[:4]
+                                    if x in live and x in ordinary_anc[b] - projected_anc[b]),
+        'exits-gated': sorted(set(RECORDS) & br['gated']),
+        'M2-ready-in-M1': sorted(b for b in M2 if b in live and b not in BY_DESIGN_NOT_UNDER_143
+                                 and 'BD-143' not in projected_anc[b]),
+        'cycle': len(live) - seen,
+    }
+    ok = not any(issues.values())
     if not quiet:
         print(f"{br['name']:8s} live={len(live)} gated={len(br['gated'])} released={len(br['released'])} "
               f"added={len(br['added'])} forms={len(br['forms'])} kahn={seen}/{len(live)} -> {'OK' if ok else 'FAIL'}")
-        if not ok:
-            print(f'   released-not-edge={bad_rel} live->gated={viol} added-touching-gated={added_bad}\n'
-                  f'   not-reaching-BD-180={orph} not-reaching-own-exit={own_miss}\n'
-                  f'   recorder-not-ancestor ordinary={late_ord} projected={late_proj}\n'
-                  f'   phase-record-lost={lost} exits-gated={gated_exits} M2-ready-in-M1={m2_early}')
-    return ok, dict(orph=orph, own_miss=own_miss, m2_early=m2_early, g=g, live=live)
+        for predicate, detail in issues.items():
+            if detail:
+                print(f'   {predicate}={detail}')
+    return ok, issues
 
 
-print('\nbranch projections:')
-res = {}
-for br in BRANCHES:
-    ok, info = check(br)
-    res[br['name']] = info
-    if not ok:
-        fail('branch ' + br['name'])
-for br in BRANCHES:
-    g = res[br['name']]['g']
-    print(f"   BD-178 projected deps under {br['name']}: {sorted(g['BD-178'])}")
+def mutate(branch, **changes):
+    mutated = dict(branch, **changes)
+    mutated['parts'] = [mutated]
+    return mutated
 
 # ---------------------------------------------------------------- negative controls (each must fail)
-print('\nnegative controls (each must FAIL):')
 controls = []
-br = dict(D3); br['added'] = set(); br['parts'] = [br]
-ok, info = check(br, quiet=True)
-print('  D3 without its added edges -> orphans', info['orph'], '->', 'refused' if not ok else 'NOT REFUSED')
-controls.append(not ok)
-for name, base in (('D3+WK0', comb(D3, WK0)), ('D3+WK1', comb(D3, WK1))):
-    d2 = {k: set(v) for k, v in deps.items()}; d2['BD-178'] -= {'BD-143'}
-    ok, info = check(base, dep=d2, quiet=True)
-    print(f'  {name} with BD-178 -> BD-143 removed -> M2-ready-in-M1', info['m2_early'], '->',
-          'refused' if not ok else 'NOT REFUSED')
-    controls.append(not ok)
-if PATCH or 'BD-500' in {d for (_, d) in d3_add}:
-    br = dict(D3); br['added'] = D3['added'] - {('BD-180', 'BD-500')}; br['parts'] = [br]
-    ok, info = check(br, quiet=True)
-    print('  D3 without BD-180 -> BD-500 added ->', info['orph'], '->', 'refused' if not ok else 'NOT REFUSED')
-    controls.append(not ok)
+
+
+def control(label, br, *predicates, dep=None):
+    ok, issues = check(br, dep=dep, quiet=True)
+    result = not ok and all(issues[predicate] for predicate in predicates)
+    controls.append(result)
+    observed = {predicate: issues[predicate] for predicate in predicates}
+    print(f'  {label}: {observed} -> {"refused" if result else "CONTROL FAILED"}')
+
+
+print('\nR2 and R3 negative controls:')
+control('D3 without its added edges', mutate(D3, added=set()), 'not-reaching-BD-180')
+for worker in (WK0, WK1):
+    cut = dict(deps, **{'BD-178': deps['BD-178'] - B(143)})
+    control(f'D3+{worker["name"]} without BD-178 → BD-143', combine(D3, worker),
+            'M2-ready-in-M1', 'recorder-not-ancestor-projected', 'phase-record-lost', dep=cut)
+control('D3 without BD-180 → BD-500', mutate(D3, added=D3['added'] - E(180, 500)), 'not-reaching-BD-180')
 # BD-400's routes to the exit on a worker branch (BD-169 gated). C-GRAPH's control cut BD-180 -> BD-400, then the
 # only route. R4-agy_1-05 added BD-303 -> BD-400 (the exposure consumer), a second route, so cutting one edge no
 # longer orphans BD-400. The control now cuts every edge into BD-400 from a bead live on the branch; on the pre-R4
 # graph that is exactly BD-180 -> BD-400, the original control (R4 review, I-DEL).
-for name, base in (('WK0', WK0), ('WK1', WK1)):
-    d2 = {k: set(v) for k, v in deps.items()}
-    cut = sorted(k for k in ids if 'BD-400' in deps[k] and k not in base['gated'])
-    for k in cut:
-        d2[k] -= {'BD-400'}
-    ok, info = check(base, dep=d2, quiet=True)
-    print(f'  {name} without {", ".join(c + " -> BD-400" for c in cut)} -> orphans {info["orph"]} ->',
-          'refused' if not ok else 'NOT REFUSED')
-    controls.append(not ok)
+for worker in (WK0, WK1):
+    cut = {b: deps[b] - B(400) for b in succ['BD-400'] if b not in worker['gated']}
+    control(f'{worker["name"]} without the live routes to BD-400', worker, 'not-reaching-BD-180',
+            dep=dict(deps, **cut))
 for x in ('BD-558', 'BD-562'):
-    d2 = {k: set(v) for k, v in deps.items()}; d2[x] -= {'BD-143'}
-    ok, info = check(NORMAL, dep=d2, quiet=True)
-    print(f'  normal with {x} -> BD-143 removed -> M2-ready-in-M1 {info["m2_early"]} ->',
-          'refused' if not ok else 'NOT REFUSED')
-    controls.append(not ok)
-if not all(controls):
-    fail('a negative control was not refused')
+    control(f'normal without {x} → BD-143', NORMAL, 'M2-ready-in-M1',
+            dep=dict(deps, **{x: deps[x] - B(143)}))
 
-# ---------------------------------------------------------------- R4 review: scoped D-003 default; ADR-063 shelving
-# Added by the R4 fix pass (I-DEL). New projection cases and their negative controls; every check above is unchanged
-# except the worker-branch BD-400 control, generalized as its comment says. Shelving model (§56.7 item 5): an ADR-063
-# module bead on an exit path closes on its §54.9 record and is its own recorder. An edge into it from an exit record
-# (BD-016, BD-075, BD-142, BD-143, BD-180) is a record edge, satisfied by that record, and that record's Done when
-# must accept the shelving record. Any other edge into it is a science edge, satisfied only when the dependent's Done
-# when declares a shelved-input form naming the module; otherwise the dependent is gated with the module.
-print('\nR4 projections (scoped D-003 default; ADR-063 shelving):')
-
-
-def parse_edges(spec):
-    out = set()
-    for part in spec.split(';'):
-        mm = re.match(r'\s*(BD-\d+) → (.*)', part)
-        if mm:
-            out |= {(mm.group(1), d) for d in expand(mm.group(2))}
-    return out
-
-
+# ---------------------------------------------------------------- scoped D-003 and ADR-063 shelving
 m = re.search(r'the scoped manifest seeds (.*?) \(ADR-016\.3[^)]*\), gates its downstream closure \((.*?)\), '
               r'releases each edge from a live bead into it \((.*?)\) and adds (.*?) projected edges?\b', txt)
 if m:
@@ -363,28 +358,28 @@ if m:
 else:
     d3s_seeds, d3s_listed, d3s_rel, d3s_add = set(), set(), set(), set()
     fail('could not parse the scoped D-003 manifest from §56.5')
-D3S = dict(name='D3s', rec={'BD-143'}, seeds=d3s_seeds, released=d3s_rel, added=d3s_add, forms=B(176, 177, 178, 180))
+D3S = dict(name='D3s', rec={'BD-143'}, seeds=d3s_seeds, released=d3s_rel, added=d3s_add,
+           forms=B(176, 177, 178, 180), producers=fallback_producers('Scoped'))
 D3S['parts'] = [D3S]
 D3S['gated'] = closure(D3S['seeds'], D3S['released'])
 print('D3s seeds (text)', sorted(d3s_seeds), '| released', len(d3s_rel), sorted(d3s_rel), '| added', sorted(d3s_add))
 d3s_closure = D3S['gated'] - D3S['seeds']
 print('D3s computed downstream closure', sorted(d3s_closure), '| listed', sorted(d3s_listed))
-if not d3s_seeds or d3s_closure != d3s_listed:
-    fail('scoped D-003 closure listed in §56.5 differs from the computed closure')
-if not D3S['seeds'] <= d3_seeds:
-    fail('a scoped D-003 seed is outside the widest manifest (the widest must stay an upper bound)')
 SYNTH = B(148, 169, 400, 190, 353)  # G-VV-101: PCM crystallization and coating transport (R3X review, AR19)
-print('   PCM crystallization or coating transport gated by the scoped default:', sorted(SYNTH & D3S['gated']))
-if SYNTH & D3S['gated']:
-    fail('the scoped D-003 default gates PCM crystallization or coating transport (G-VV-101)')
 
 
-def comb_flat(*brs):
-    out = {k: set().union(*(b[k] for b in brs)) for k in ('rec', 'seeds', 'released', 'added', 'forms')}
-    out['name'] = '+'.join(b['name'] for b in brs)
-    out['parts'] = [p for b in brs for p in b['parts']]
-    out['gated'] = closure(out['seeds'], out['released'])
-    return out
+def scoped_issues(branch, listed):
+    return {
+        'missing-seed': not branch['seeds'],
+        'closure-drift': sorted((branch['gated'] - branch['seeds']) ^ listed),
+        'seed-outside-widest': sorted(branch['seeds'] - D3['seeds']),
+        'G-VV-101': sorted(SYNTH & branch['gated']),
+    }
+
+
+for name, detail in scoped_issues(D3S, d3s_listed).items():
+    if detail:
+        fail(f'scoped D-003 {name}: {detail}')
 
 
 m = re.search(r'whose bead lies on an exit path \(today (.*?)\)', txt)
@@ -392,77 +387,106 @@ SHELVABLE = sorted(expand(m.group(1))) if m else []
 print('ADR-063 module beads on an exit path (§56.7 item 5):', SHELVABLE)
 if not SHELVABLE:
     fail('could not parse the ADR-063 module beads from §56.7 item 5')
-done = {r['id']: r['done'] for r in rows}
+SHELVED_INPUT = re.compile(r'\*\*shelved-input form\*\*\s*\(([^;)]+)')
+SHELVING_RECORD = re.compile(r"\b(BD-\d+)'s §54\.9 shelving record\b")
 
 
-def shelving(mod, drop=None, records_as_science=False):
-    """Single-shelving manifest for module bead mod; drop = a science dependent whose shelved-input form is removed;
-    records_as_science = read every record edge as a science edge (a negative control)."""
-    recs = set() if records_as_science else set(RECORDS)
-    rec_edges = sorted(k for k in succ[mod] if k in recs)
-    sci = sorted(k for k in succ[mod] if k not in recs)
-    with_form = {k for k in sci if k != drop and 'shelved-input form' in done[k] and mod in done[k]}
+def shelving(mod, cells, records=RECORDS):
+    """Resolve the input-form header and the distinct acceptance clause of each record edge."""
+    rec_edges = succ[mod] & set(records)
+    sci = succ[mod] - rec_edges
+    with_form = {b for b in sci if any(mod in expand(clause) for clause in SHELVED_INPUT.findall(cells[b]))}
+    missing_records = sorted(b for b in rec_edges if mod not in SHELVING_RECORD.findall(cells[b]))
     br = dict(name='S' + mod[3:], rec={mod}, seeds=set(sci) - with_form, released=set(), added=set(),
               forms={mod} | with_form)
     br['parts'] = [br]
     br['gated'] = closure(br['seeds'], br['released'])
-    return br, rec_edges, sci
+    return br, sorted(rec_edges), sorted(sci), missing_records
 
 
 SH = {}
 for mod in SHELVABLE:
     if '**Shelved form**' not in done.get(mod, ''):
         fail(f'{mod} has no shelved form in its Done when')
-    br, rec_edges, sci = shelving(mod)
+    br, rec_edges, sci, missing_records = shelving(mod, done)
     SH[mod] = br
     print(f'  {mod}: record edges from {rec_edges}; science edges from {sci}; '
           f'without a shelved-input form: {sorted(br["seeds"])}')
     if br['seeds']:
         fail(f'{mod}: a science dependent has no shelved-input form, so a shelving would gate it')
-    unrec = [r for r in rec_edges if 'shelving record' not in done[r] or mod not in done[r]]
-    if unrec:
-        fail(f'{mod}: record edge from {unrec} whose Done when does not accept the shelving record')
-r4_cases = [D3S, comb_flat(D3S, WK0), comb_flat(D3S, WK1)]
-for mod in SHELVABLE:
-    s = SH[mod]
-    r4_cases += [s, comb_flat(s, WK0), comb_flat(s, WK1), comb_flat(s, D3), comb_flat(s, D3, WK0),
-                 comb_flat(s, D3, WK1), comb_flat(s, D3S), comb_flat(s, D3S, WK0), comb_flat(s, D3S, WK1)]
+    if missing_records:
+        fail(f'{mod}: record edge from {missing_records} whose Done when does not accept its shelving record')
+
+cases = [*BRANCHES, D3S, *(combine(D3S, worker) for worker in WORKER_BRANCHES)]
 if SH:
-    allsh = comb_flat(*SH.values())
-    allsh['name'] = 'Sall'
-    r4_cases += [allsh, comb_flat(allsh, WK0), comb_flat(allsh, WK1), comb_flat(allsh, D3S),
-                 comb_flat(allsh, D3S, WK0), comb_flat(allsh, D3S, WK1), comb_flat(allsh, D3, WK0)]
-n_ok = 0
-for br in r4_cases:
-    ok, info = check(br)
-    n_ok += ok
+    all_shelved = combine(*SH.values())
+    all_shelved['name'] = 'Sall'
+    unshelved = [br for br in cases if br is not NORMAL]
+    for shelf in [*SH.values(), all_shelved]:
+        cases += [shelf, *(combine(shelf, br) for br in unshelved)]
+
+print('\nBranch projections:')
+passing = 0
+for br in cases:
+    ok, _ = check(br)
+    passing += ok
     if not ok:
         fail('branch ' + br['name'])
-print(f'R4 projections: {n_ok} of {len(r4_cases)} OK')
-print('negative controls, R4 (each must FAIL):')
-r4_controls = []
-br = dict(D3S)
-br['released'] = D3S['released'] - {('BD-180', 'BD-155')}
-br['parts'] = [br]
-br['gated'] = closure(br['seeds'], br['released'])
-ok, info = check(br, quiet=True)
-print('  D3s without BD-180 -> BD-155 released ->', 'refused' if not ok else 'NOT REFUSED')
-r4_controls.append(not ok)
+print(f'Projections: {passing} of {len(cases)} OK')
+
+print('\nR4 negative controls:')
+wrong_list = scoped_issues(D3S, d3s_listed - B(155))
+result = wrong_list['closure-drift'] == ['BD-155']
+print(f'  D3s without BD-155 in its listed closure: {wrong_list["closure-drift"]} -> '
+      f'{"refused" if result else "CONTROL FAILED"}')
+controls.append(result)
+short_release = D3S['released'] - E(180, 155)
+control('D3s without releasing BD-180 → BD-155',
+        mutate(D3S, released=short_release, gated=closure(D3S['seeds'], short_release)), 'exits-gated')
 for mod in SHELVABLE:
-    for dep_ in sorted(k for k in succ[mod] if k not in RECORDS):
-        br, _, _ = shelving(mod, drop=dep_)
-        ok, info = check(br, quiet=True)
-        print(f'  {mod} shelved with {dep_} lacking its shelved-input form ->', 'refused' if not ok else 'NOT REFUSED')
-        r4_controls.append(not ok)
-    if any(k in RECORDS for k in succ[mod]):  # a shelved module that blocks its exit record must be refused
-        sh = shelving(mod, records_as_science=True)[0]
-        for br in (sh, comb_flat(sh, WK0), comb_flat(sh, WK1)):
-            ok, info = check(br, quiet=True)
-            print(f'  {br["name"]} with its record edges read as science edges (the shelving blocks',
-                  f'{sorted(k for k in succ[mod] if k in RECORDS)}) ->', 'refused' if not ok else 'NOT REFUSED')
-            r4_controls.append(not ok)
-if not all(r4_controls):
-    fail('an R4 negative control was not refused')
+    _, record_edges, science_edges, _ = shelving(mod, done)
+    for consumer in science_edges:
+        # Remove the module only from the form header, leaving all ordinary text in place.
+        pattern = rf'(\*\*shelved-input form\*\*\s*\([^;)]*?)\b{mod}\b'
+        cell, count = re.subn(pattern, r'\1', done[consumer])
+        br, _, _, _ = shelving(mod, dict(done, **{consumer: cell}))
+        controls.append(count > 0 and consumer in br['seeds'])
+        control(f'{mod} shelved with its ID removed from {consumer}\'s input form', br, 'exits-gated')
+    if record_edges:
+        as_science, _, _, _ = shelving(mod, done, records=())
+        for br in [as_science, *(combine(as_science, worker) for worker in (WK0, WK1))]:
+            control(f'{br["name"]} with record edges read as science edges', br, 'exits-gated')
+
+print('\nR5 negative controls:')
+control('WK1 releases a non-edge', mutate(WK1, released=WK1['released'] | E(162, 161)), 'released-not-edge')
+control('WK1 releases a live-to-live edge', mutate(WK1, released=WK1['released'] | E(162, 143)),
+        'released-not-live-to-gated')
+control('WK1 leaves BD-177 dependent on gated BD-169',
+        mutate(WK1, released=WK1['released'] - E(177, 169)), 'live->gated')
+control('D3 adds an edge to gated BD-155', mutate(D3, added=D3['added'] | E(180, 155)), 'added-touching-gated')
+control('D3 adds an edge to an unknown bead', mutate(D3, added=D3['added'] | {('BD-180', 'BD-99999')}),
+        'unknown-bead')
+control('D3 adds a cyclic edge', mutate(D3, added=D3['added'] | E(75, 142)), 'cycle')
+control('D3 names gated BD-169 as a fallback producer',
+        mutate(D3, producers=dict(D3['producers'], **{'BD-177': B(169)})), 'fallback-no-live-producer')
+control('D3 omits every producer for a fallback',
+        mutate(D3, producers=dict(D3['producers'], **{'BD-177': set()})), 'fallback-no-live-producer')
+control('no-runner host forms use the later BD-082 recorder', combine(mutate(NR_HOST, rec=B(82)), WK1),
+        'recorder-not-ancestor-ordinary', 'recorder-not-ancestor-projected')
+control('no-runner host forms omit their recorder', combine(mutate(NR_HOST, rec=set()), WK1), 'missing-recorder')
+control('BD-110 reaches BD-180 but cannot reach its own exit', NORMAL, 'not-reaching-own-exit',
+        dep=dict(deps, **{'BD-142': deps['BD-142'] - B(110), 'BD-180': deps['BD-180'] | B(110)}))
+for mod in SHELVABLE:
+    _, record_edges, _, _ = shelving(mod, done)
+    for record in record_edges:
+        cell = done[record].replace(f"{mod}'s §54.9 shelving record", 'the §54.9 shelving record')
+        _, _, _, missing = shelving(mod, dict(done, **{record: cell}))
+        result = missing == [record]
+        print(f'  {mod} removed from {record}\'s shelving-record clause -> '
+              f'{"refused" if result else "CONTROL FAILED"}')
+        controls.append(result)
+if not all(controls):
+    fail('a negative control did not exercise its required predicate')
 
 # ---------------------------------------------------------------- §55.1 Draws on
 PHASE_CTRL = set(RECORDS)
@@ -487,11 +511,15 @@ for x in mism:
     print('  ', x, '-> derived:', ', '.join(sorted(derived.get(x[0], set()))) or '—')
 if mism:
     fail('draws-on drift')
-print('WPs without beads', sorted(set(listed) - set(wp.values())), '| bead WPs unknown',
-      sorted(set(wp.values()) - set(listed)))
+unknown_wp = sorted(set(wp.values()) - set(listed))
+print('WPs without beads', sorted(set(listed) - set(wp.values())), '| bead WPs unknown', unknown_wp)
+if unknown_wp:
+    fail('unknown work package')
 p9 = next(i for i, l in enumerate(lines) if l.startswith('# PART IX'))
 cited = set(re.findall(r'BD-\d+', '\n'.join(lines[p9:e56])))
 print('BD ids cited in Part IX but missing', sorted(cited - set(ids)))
+if cited - set(ids):
+    fail('unknown bead cited in Part IX')
 # WP SCC
 gw = {w: derived.get(w, set()) & set(listed) for w in listed}
 idx, low, onst, stk, comps, c = {}, {}, set(), [], [], [0]
@@ -520,3 +548,4 @@ for v in gw:
 big = max(comps, key=len)
 print('largest WP SCC', len(big), 'outside', sorted(set(gw) - set(big)))
 print('\nALL OK' if ok_all else '\nFAILURES')
+sys.exit(0 if ok_all else 1)

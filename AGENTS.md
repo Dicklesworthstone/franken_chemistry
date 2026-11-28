@@ -83,7 +83,7 @@ The epistemic core is non-negotiable. Read §6.0 before writing anything that em
 | Path | What it is |
 |---|---|
 | `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` | The specification. Parts 0–IX plus Appendices A–K (K is the ID index, A the glossary). |
-| `planning/reviews/` | Review rounds R1–R4, the R3X external deep review and its integration and audit logs, frozen snapshots `snapshots/PLAN_R0..R3.md`. |
+| `planning/reviews/` | Review rounds R1–R5 with their fix briefs and integration and consolidation logs (`R<n>_*.md`), the R3X external deep review and its second-pass audit (`R3X_AUDIT_V1..V7.md`), frozen snapshots `snapshots/PLAN_R<n>.md` (the plan after round n; the highest n is the latest). |
 | `planning/brenner/` | The Brenner-method research session: intake, marching orders, distillations, phase log. |
 | `planning/idea_wizard/`, `planning/research/`, `planning/PLAN_SPINE.md` | Idea generation and the drafting spine. |
 | `MOR_CASE.md`, `MOR_CLAIMS.jsonl`, `MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`, `.mor/` | The modes-of-reasoning analysis: case file, 152 audited claims, report, and run record. |
@@ -98,7 +98,7 @@ this. Never commit restricted or quarantined bytes, even temporarily.
 
 ## Editing the Plan
 
-The plan is ~14,500 lines and is edited by many agents. Follow these rules.
+The plan is ~15,000 lines and is edited by many agents. Follow these rules.
 
 - **Targeted edits only.** Use exact-string replacements. Never rewrite the whole file with a script, `sed -i`, or
   a redirect. Several agents may edit at once: re-read the region and retry when an edit misses.
