@@ -253,7 +253,18 @@ Bead `created_at` values in `planning/brenner/.beads/issues.jsonl` are UTC. The 
   - `PLAN_R4.md` was frozen at 15,054 lines (sha256 prefix 147cb27f8dfdc77c). Churn from R3: +1,503 / −925, 631 hunks.
   - Version row 0.5.
   - Registers: G 252 + 2, KILL 72, OPEN 133, INV 162, PD 133, FCHEM 256, BET 35; beads 257 / edges 667.
-- **Chunk 07 (open): R5.** `MO-07-plan-review-R5.md`, with one reviewer per family: agy_1, cc_5 and cod_1.
+- **Chunk 07 (distilled, CHANGELOG §15): R5.** `MO-07-plan-review-R5.md`, with one reviewer per family:
+  - agy_1: NOT STEADY, 2 High, 4 Medium, 1 Low;
+  - cod_1: NOT STEADY, 4 High, 6 Medium;
+  - cc_5: STEADY, 2 Medium, 13 Low; its R3X sample was 10 REFLECTED, 5 PARTIAL, 0 MISSING.
+
+  The reviews and brief were committed as `11e549e`. Four integrators followed (J-DEL Codex, J-STAT1 and J-STAT2
+  Claude, J-EPI Gemini): 8 applied, 23 with correction, 1 merged, 0 rejected, committed as `7524191`. That commit's
+  message says 22; the logs say 23. One concurrent-write loss was found and reapplied; re-verification covered 234
+  sites with none missing. C-R5 (Claude) consolidated, and the lead fixed one term it introduced ("Rank-capped" →
+  "Rank-only"). `PLAN_R5.md` is 15,206 lines (sha256 prefix e77a9130a7443aee); churn from R4 is +487 / −335 (194
+  hunks); version 0.6.
+- **Chunk 08 (open): R6.** `MO-07-plan-review-R6.md`, with agy_1, cod_1 and cc_6.
 
 ### Chunk 06 — repository bootstrap (2026-11-28, 13:50–13:52)
 

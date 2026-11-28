@@ -16,7 +16,9 @@ You are the consolidator **C-R5** for round R5 of the FrankenChemistry plan. Wor
 - J-STAT1 and J-STAT2 (Claude): statistics and science;
 - J-EPI (Gemini): epistemic residue.
 
-The plan before their work is `planning/reviews/snapshots/PLAN_R4.md` (commit `11e549e`). `git diff 11e549e --
+The plan before their work is `planning/reviews/snapshots/PLAN_R4.md` (commit `11e549e`); their re-verified work
+is commit `7524191`. Dispositions: 8 applied, 23 applied with correction, 1 merged, 0 rejected (the `7524191`
+message says 22; 23 is right). `git diff 11e549e --
 COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md planning/tools/` shows everything they changed. You are the only
 consolidator, and the whole plan is your region.
 

@@ -16,18 +16,21 @@
 
 > **Status (2026-11-28): plan only. No code exists.**
 > This repository holds the comprehensive plan,
-> [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.5; 15,054
-> lines at the R4 snapshot), and the artifacts that produced it.
+> [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.6; 15,206
+> lines at the R5 snapshot), and the artifacts that produced it.
 >
-> Planning has completed four review rounds (§0.6.1):
+> Planning has completed five review rounds (§0.6.1):
 >
 > - R1–R3;
 > - R3X, an owner-commissioned external deep review of 99 entries that seven integrators applied;
 > - R4. Its two fresh-eyes reviews called the plan NOT STEADY, and a seven-auditor second-pass audit
 >   (`planning/reviews/R3X_AUDIT_*.md`) checked, entry by entry, that the R3X review was fully reflected. Ten
 >   integrators applied all 156 findings (21 High), and two consolidators followed.
+> - R5, with one fresh reviewer per model family. Claude called the plan STEADY, while Gemini and Codex found 6 High
+>   defects, mostly in R4's own additions. Four integrators applied all 32 findings, none taking its own family's
+>   findings, and a consolidator followed.
 >
-> The R5 confirmation round is in progress (`planning/brenner/intake/MO-07-plan-review-R5.md`), so counts and IDs
+> The R6 confirmation round is in progress (`planning/brenner/intake/MO-07-plan-review-R6.md`), so counts and IDs
 > quoted below can still change.
 >
 > Implementation has not started: no crate, workspace, binary, test or data pack exists, and nothing is implemented
@@ -39,7 +42,7 @@
 > on describes the **target state** in the plan, except "How the plan was produced" and the current tree under
 > "Repository layout", which describe what exists. Present tense ("`fchem-admit` holds the only verifier") describes
 > the design, not running code. Every command is a target-state command quoted from the plan, and section numbers (§)
-> point into it. Counts are as of the R4 plan, frozen as `planning/reviews/snapshots/PLAN_R4.md`; a later review round
+> point into it. Counts are as of the R5 plan, frozen as `planning/reviews/snapshots/PLAN_R5.md`; a later review round
 > may amend them in detail. The plan's labels carry over:
 > **FACT** (verified in a cited file, command or audited claim), **DESIGN** (decided), **HYPOTHESIS** (names the test
 > that would confirm or kill it), **TARGET** (a measurable goal, not yet a measurement), **OPEN** (unresolved, with a
@@ -49,7 +52,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| The plan, version 0.5, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
+| The plan, version 0.6, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
 | Review prompts, reviews, integration logs and frozen plan snapshots | A sealed `data/chemdb`, flagships as data under `data/journeys/`, a receipt ledger (§44.1) |
@@ -296,7 +299,7 @@ Where no verifiable model exists (tack beyond a screen, chemical compression set
 typed refusal that names the deciding measurement or experiment set, or an irreducible-ambiguity result (§0.4 item 4). Examples: `FCHEM-DUR-SERVICE-LIFE` for any "lasts N
 years" request; `FCHEM-PROT-TTS-INVALID` for time-temperature superposition on thermorheologically complex data;
 `FCHEM-RUNG-OUT-OF-DOMAIN` for a candidate with groups absent from the calibration set; `FCHEM-GYM-ACHIEVED-STATE-EDIT`
-for an agent that tries to set crosslink density or conversion directly. As of the R4 plan the catalogue holds 218
+for an agent that tries to set crosslink density or conversion directly. As of the R5 plan the catalogue holds 218
 canonical codes with 6 named and 32 numeric aliases, and `robot-docs` is generated from it (§29.6).
 
 ### Nulls and foils keep the gym honest (§25.5, §28)
@@ -368,7 +371,7 @@ No rung emits a service life (NONGOAL-01), and nothing is extrapolated below the
 ## The bets
 
 Every bet is a HYPOTHESIS with a falsifier and a date. An unmeasured kill criterion counts as killed (E036). As of the
-R4 plan there are 35 bets (BET-01–23, BET-40–49, and BET-180/181, which make the integration-novelty claim and the
+R5 plan there are 35 bets (BET-01–23, BET-40–49, and BET-180/181, which make the integration-novelty claim and the
 visual workbench's no-minting promise falsifiable) and 72 kill criteria (§2; §51). These carry the thesis:
 
 | Bet | Statement | Falsifier | Tested | If it fails |
@@ -666,7 +669,8 @@ cc is Claude, cod is Codex, agy is Gemini.
 | R3 | agy_1, convergence check; verdict NOT STEADY | 7 | 6 adopted, 1 adapted | 10,456 → 10,511 |
 | R3X | one external deep review commissioned by the owner, against PLAN_R2; seven integrators, then consolidation | 99 (23 scientific, 27 statistical, 14 data, 25 architecture, 10 product) | 49 applied, 10 applied with correction, 40 adopted as planned capabilities or lanes | 10,511 → 14,392 after integration; "about 14,480" after consolidation (`PLAN_R3.md` has 14,476) |
 | R4 | agy_1, cc_4, convergence check; verdict NOT STEADY; plus the seven-auditor second-pass audit of R3X (`R3X_AUDIT_V1…V7.md`) | 18 + 138 (21 High in all) | 72 applied, 81 applied with correction or extension, 2 merged, 0 rejected; then two consolidators | 14,476 → 15,054 |
-| R5 | agy_1, cc_5, cod_1 (one per model family), convergence confirmation | in progress | — | — |
+| R5 | agy_1, cod_1, cc_5 (one per model family), convergence confirmation; verdicts NOT STEADY, NOT STEADY, STEADY | 32 (6 High) | 8 applied, 23 applied with correction or extension, 1 merged, 0 rejected; then one consolidator | 15,054 → 15,206 |
+| R6 | agy_1, cod_1, cc_6 (one per model family, each reviewing another family's integration) | in progress | — | — |
 
 The plan records its degraded steps plainly (§0.6): Agent Mail timed out, so coordination ran over ntm-inbox and bead
 assignees; phases ran on hand-written marching orders, so no pipeline run id exists; every MOR pass and auditor was one
@@ -695,7 +699,7 @@ index and Appendix A the glossary.
 | The gauntlet, claims registry, gates, kills, risks and OPEN items | Part VIII (§48–§53) |
 | Milestones, work packages and the first beads | Part IX (§54–§56) |
 
-**Counts as of the R4 plan** (Appendix K; §44; §55; §56): 1,412 IDs in the index, among them 27 goals, 9 non-goals,
+**Counts as of the R5 plan** (Appendix K; §44; §55; §56): 1,412 IDs in the index, among them 27 goals, 9 non-goals,
 35 bets, 162 invariants, 13 no-laundering rules, 252 gates plus 2 aliases, 72 kill criteria, 85 decision records,
 133 OPEN items, 36 upstream asks, 26 risks, 37 protocol cards, 133 planted defects and 218 canonical refusal codes.
 Delivery holds 41 work packages and 257 beads with 667 dependency edges; the crate map holds 28 main-workspace crates.
@@ -751,7 +755,7 @@ planning/
 ├── idea_wizard/IDEA_WIZARD_30_5_15.md          30 ideas → best 5 → next 10
 ├── reviews/                                    R1–R3 reviews and integration logs, R4 reviews; the R3X review,
 │   │                                           its integration, consolidation and second-pass audit logs
-│   └── snapshots/PLAN_R0.md … PLAN_R4.md       the first draft (R0) and the plan frozen after R1–R4
+│   └── snapshots/PLAN_R0.md … PLAN_R5.md       the first draft (R0) and the plan frozen after R1–R5
 ├── tools/                                      Python checkers for plan IDs, the bead graph and R3X coverage
 └── changelog/                                  research notes behind CHANGELOG.md
 ```
