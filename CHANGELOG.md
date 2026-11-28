@@ -1,0 +1,748 @@
+# Changelog
+
+This is a synthesized, agent-facing changelog for the full history of `franken_chemistry`.
+
+Scope window: project inception on 2026-11-27 through plan revision R3 (plan version 0.4) on 2026-11-28, plus the
+work in progress on 2026-11-28.
+
+## Scope and method
+
+- **Plan-only project.** No crate, workspace or code exists. The specification is
+  [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md), and its history is
+  the history of the plan.
+- **No git history before the initial commit.** This changelog was reconstructed from the planning record: the four
+  frozen plan snapshots in [`planning/reviews/snapshots/`](planning/reviews/snapshots/), the review files and
+  integration logs in [`planning/reviews/`](planning/reviews/), the plan's version line and §0.6.1 "Review rounds",
+  the Brenner session record in [`planning/brenner/`](planning/brenner/), and the modes-of-reasoning run in
+  [`.mor/`](.mor/).
+- **No tags and no releases.** No git tag and no GitHub Release exists. The revisions R0–R3 below are frozen plan
+  snapshots tied to review rounds, not tags. Do not look for `v*` tags.
+- **Commit links begin with the initial commit** to
+  [`Dicklesworthstone/franken_chemistry`](https://github.com/Dicklesworthstone/franken_chemistry), branch `main`,
+  which contains every file this changelog cites. Until later commits exist, each section's evidence is a
+  repo-relative link to a file in that commit.
+- **Dates and churn.** Dates are local file dates (UTC−5) and the plan's in-document dates. In-document times in
+  the Brenner and MOR records are UTC. Churn is counted with `diff` between consecutive snapshots ("added or
+  changed" lines are `>` lines, "removed" are `<` lines).
+- **Research memo.** Commands, hashes, reconciliations and open questions are in
+  [`planning/changelog/CHANGELOG_RESEARCH.md`](planning/changelog/CHANGELOG_RESEARCH.md).
+
+The document is organized by landed capability, with the version timeline for chronology.
+
+## Unreleased / in progress
+
+State on 2026-11-28 at about 14:06 local. The live plan was byte-identical to
+[`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) until 14:06, when the R4 fix integration began editing it
+(14,481 lines at that time). No PLAN_R4 snapshot exists yet.
+
+- **Review round R4 (convergence confirmation), open.** Orders:
+  [`MO-07-plan-review-R4.md`](planning/brenner/intake/MO-07-plan-review-R4.md) (12:34). Two reviews are in:
+  - [`R4_agy_1.md`](planning/reviews/R4_agy_1.md) (12:55): **NOT STEADY**, 7 High and 1 Medium. Week-1 beads with no
+    buildable workspace host, `check-stack-lock` invoked in BD-017 before BD-020 creates it, `fchem-process` failing
+    `check-stack-lock` on its first commit, `xtask depgraph-receipt` invocation errors, missing R3X bead edges, and
+    a `CONTRACT.md` heading collision between §44.5 and §45.5.
+  - [`R4_cc_4.md`](planning/reviews/R4_cc_4.md) (13:00): **NOT STEADY**, 2 High, 4 Medium and 4 Low. "Weakest input
+    wins on every axis" still governs permissions in several places (R4-cc_4-01), and ADR-063 modules on the M2 exit
+    path have no shelved form (R4-cc_4-02).
+  - Both reviewers say no redesign is needed. cod_1 was optional and has not written. §0.6.1 lists R4 as
+    "Pending".
+- **R3X second-pass audit, written 13:46–13:58.** [`R3X_AUDIT_BRIEF.md`](planning/reviews/R3X_AUDIT_BRIEF.md)
+  (13:24) asked seven read-only auditors to prove, entry by entry, that each of the 99 R3X entries is normatively
+  implemented, has an executable acceptance test, leaves no residue of the rule it replaced, and was corrected
+  correctly where an integrator corrected it. Proposed fixes use ID blocks 120–189 for a later integrator to mint.
+  The audit files are [`V1`](planning/reviews/R3X_AUDIT_V1.md) (central contract, EP-01–04, EP-11–14, EP-24–27,
+  S22), [`V2`](planning/reviews/R3X_AUDIT_V2.md) (EP-05–10, EP-15–23), [`V3`](planning/reviews/R3X_AUDIT_V3.md)
+  (S01–S12, Part VIII), [`V4`](planning/reviews/R3X_AUDIT_V4.md) (S13–S21, S23, minor scientific defects),
+  [`V5`](planning/reviews/R3X_AUDIT_V5.md) (D01–D14, Part VII), [`V6`](planning/reviews/R3X_AUDIT_V6.md)
+  (AR01–AR25) and [`V7`](planning/reviews/R3X_AUDIT_V7.md) (A01–A10, Part VI). Together they hold 138 findings
+  (`R3XA-Vn-NN`).
+- **R4 fix integration, started 14:01.** [`R4_FIX_INTEGRATION_BRIEF.md`](planning/reviews/R4_FIX_INTEGRATION_BRIEF.md)
+  dispatches ten integrators (I-EV, I-TST, I-SCI1, I-SCI2, I-PROC, I-DATA, I-RT, I-SUB, I-DEL, I-AMB) over 156
+  findings: the 138 audit findings plus R4's 18, of which 21 are High, 77 Medium and 58 Low. Each integrator writes
+  `planning/reviews/R4_FIX_<integrator>_LOG.md` (none existed at 14:06), and a consolidation pass then recounts the
+  registers and fixes the §0.6.1 bookkeeping (R4-cc_4-10). The stated goal is that the next round, R5, finds no
+  Critical or High defect.
+- **Repository bootstrap for the initial commit.** [`.gitignore`](.gitignore) (keeps the plan's out-of-git stores
+  `evidence/`, `quarantine/`, `cache/`, `.deps/` and sealed bodies out of the repository), [`LICENSE`](LICENSE),
+  [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md), the plan checkers in
+  [`planning/tools/`](planning/tools/), this changelog and its research memo.
+- **Not started.** No code. The §56 bead table has not been converted to `br` issues; AGENTS.md defers that until
+  the review rounds reach steady state. No tag or release.
+
+---
+
+## Version Timeline
+
+`Kind`: every row is a frozen plan snapshot. None is a git tag or a GitHub Release.
+
+| Revision | Kind | Date | Plan version | Lines | Churn vs previous | Driven by |
+|---|---|---|---|---|---|---|
+| [`R0`](planning/reviews/snapshots/PLAN_R0.md) | Snapshot | 2026-11-27 | 0.1 draft | 8,799 | — (first assembly) | Parallel part drafts written against [`PLAN_SPINE.md`](planning/PLAN_SPINE.md) from the Brenner session, the MOR run and the idea wizard. Part IX is a placeholder. This is the text R1 reviewed. |
+| [`R1`](planning/reviews/snapshots/PLAN_R1.md) | Snapshot | 2026-11-27 | 0.1 draft (row not updated) | 10,083 | +1,791 / −507 (394 hunks) | Round R1: 4 reviews, 69 findings, 4 integrators. Part IX (milestones, work packages, 180 beads) inserted during the round. |
+| [`R2`](planning/reviews/snapshots/PLAN_R2.md) | Snapshot | 2026-11-27 | 0.3 (R1 and R2 integrated) | 10,456 | +772 / −399 (219 hunks) | Round R2: 3 reviews, 30 findings, 2 integrators, and the lead's fail-closed ruling on the unadmitted worker. |
+| [`R3`](planning/reviews/snapshots/PLAN_R3.md) | Snapshot | 2026-11-28 | 0.4 (R1, R2, R3, R3X, consolidation) | 14,476 | +4,928 / −908 (818 hunks) | Round R3 (1 review, 7 findings, NOT STEADY), then the R3X external deep review (99 entries, 7 integrators), then a two-consolidator pass. |
+
+R3 is a composite: R3's own integration took the plan from 10,456 to 10,511 lines, the seven R3X integrations to
+14,392, and consolidation to 14,476. From R0 to R3 the plan gained 6,934 lines and lost 1,257. No snapshot carries
+version 0.2.
+
+Register growth, from the Appendix K group headers of each snapshot, plus the §56 bead graph as measured by
+[`planning/tools/check_beads_dag.py`](planning/tools/check_beads_dag.py):
+
+| Register | R0 | R1 | R2 | R3 |
+|---|---|---|---|---|
+| Gates (G) | 164 | 162 + 2 aliases | 162 + 2 aliases | 251 + 2 aliases |
+| Decision records (ADR) | 29 | 30 | 32 | 85 |
+| Open items (OPEN) | 109 | 110 | 110 | 132 |
+| Invariants (INV) | 120 | 120 | 120 | 160 |
+| Kill criteria (KILL) | 56 | 56 | 56 | 67 |
+| No-laundering rules (NL) | 11 | 11 | 11 | 13 |
+| Planted defects (PD) | 63 | 66 | 66 | 108 |
+| Known-answer fixtures (GF) | 11 | 12 | 12 | 28 |
+| Refusal codes (FCHEM-*) | 33 | 43 | 188 | 255 |
+| Scale rungs (SR) | 9 | 9 | 9 | 10 |
+| Crates (§44.2 rows) | 27 | 27 | 27 | 28 |
+| Beads / edges (§56) | placeholder | 191 / 435 | 193 / 453 | 257 / 657 |
+
+The R0 → R1 gate change is a recount, not a removal: the 164 had counted the two aliases (R1-cc_1-23). The R2 jump in
+refusal codes is R2-cc_2-03: §29.6 became the complete catalogue and Appendix K's FCHEM group became an index
+generated from it.
+
+---
+
+## 1) Research record that produced R0
+
+Two independent analyses ran on 2026-11-27 before any plan text existed, both against one question of record: what
+architecture, scale ladder, gym, representation, consumption posture toward FrankenSim and build order would let a
+bottom-up system design a cooling viscoelastic foam and a soft-touch coating that does not turn sticky, while every
+claim stays inside FrankenSim's evidence discipline. The question carried its paradox from the start: the owner asked
+for a complete bottom-up system, and FrankenSim forbids calling anything computed "validated". The lead then
+condensed both analyses into a binding spine, and parallel drafters wrote the plan's parts against it. Coordination
+ran in a degraded mode: Agent Mail timed out, so phases were dispatched by hand-written marching orders over
+ntm-inbox, and no pipeline run id exists.
+
+### Delivered capability
+
+- A neutral case file, [`MOR_CASE.md`](MOR_CASE.md), with a decision contract and an evidence index E001–E147,
+  built before any design argument.
+- A modes-of-reasoning run with five isolated operator passes (baseline, systems and dependency with executions,
+  failure modes, Fermi budgets against RULE 1.1, statistics and calibration). Its 152 claims were audited by
+  auditors who wrote none of them: VERIFIED 91, PARTIALLY_SUPPORTED 50, HYPOTHESIS 9, REJECTED 1, DUPLICATE 1
+  (recounted from [`MOR_CLAIMS.jsonl`](MOR_CLAIMS.jsonl)).
+- A Brenner squad session (three Claude panes, one Codex, one Gemini): passes B1–B5, gap passes B6 and B7,
+  cross-examinations X1–X5, three adjudications by panes that wrote neither the pass nor the attack, per-family
+  distillations, a disagreement register (D-001–D-015), a meta-synthesis, and a reconciled crate map, ID scheme and
+  key schema that became ADR-001–014.
+- 32 tracked hypotheses with recorded outcomes: 9 survived, 10 killed, 12 downgraded. The survivors include the
+  process airlock (H-B1-E), the middle-out parameter-slot ladder (H-B2-E), the protocol run as the unit of work
+  (H-B3-C), specimen histories with evidence-qualified mechanism comparisons (H-B4-D), the coupon-first split-horizon
+  wedge (H-B5-E) and claim-row obligations with gate liveness (H-B6-E).
+- An idea-wizard pass, 30 → 5 → 15, whose best five became plan pillars: journey-first spine (IW-01), authority by
+  admission only (IW-02), formulator-native design space (IW-05), lab round-trip kit (IW-09) and foil audit (IW-04).
+- The drafting spine: a fixed Part 0–IX structure, nine subsystem codenames, and ADR-015–019 (the full ladder as
+  gated campaign lanes; a dependency-closed crate schedule; milestones M0–M6 in "month n" over 36 months;
+  owner-question defaults; "consume, never fork").
+
+### Closed workstreams
+
+- Brenner phases 0–6, each closed with "Decision: advance":
+  [`PHASE_LOG.md`](planning/brenner/.brenner_workspace/PHASE_LOG.md).
+- Hypothesis records Q-001, H-000 and H-B1-A … H-B6-E, with verdicts in each record's `state:` line (tracker status
+  is still `open` for all 32): [`issues.jsonl`](planning/brenner/.beads/issues.jsonl).
+- MOR run closed with 0 errors and 2 warnings from its validator:
+  [`STATE.md`](.mor/run-20261127T185330Z/STATE.md).
+- Disagreement register lint clean at 15 entries:
+  [`disagreement_register.md`](planning/brenner/distillations/disagreement_register.md).
+
+### Representative evidence
+
+- [`question_of_record.md`](planning/brenner/intake/question_of_record.md): the question, the paradox and the
+  falsifier.
+- [`MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`](MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md):
+  the MOR report, folded into the plan as Appendix H.
+- [`meta_synthesis.md`](planning/brenner/distillations/meta_synthesis.md): verdicts, bets, build order and the
+  owner packet the spine treats as canonical.
+- [`R1_unified_crate_map_and_schema.md`](planning/brenner/analyses/R1_unified_crate_map_and_schema.md): the crate
+  map and ADR-001–014.
+- [`IDEA_WIZARD_30_5_15.md`](planning/idea_wizard/IDEA_WIZARD_30_5_15.md).
+- [`PLAN_SPINE.md`](planning/PLAN_SPINE.md): the binding drafting brief.
+- [`DRAFTER_NOTES.md`](planning/reviews/DRAFTER_NOTES.md): each part drafter's contradictions and departures,
+  stripped from the plan at integration.
+
+---
+
+## 2) Architecture and the scale ladder
+
+R0 fixed an architecture that no later round replaced: nine bounded contexts (Alembic identity, Assayer claim
+authority, Stockroom data, Ladder rungs, Patina durability, Bench gym, Airlock runtime and worker, Titration
+verification, Hood agent surface) over 27 crates, and a scale ladder from SR0 identity through SR1a group
+contribution and QSPR, SR1b network statistics, SR2 mesoscale and SR3 classical MD, with SRM-QM, -CG, -MLIP and -PF
+lanes. Rungs connect through typed parameter slots W1–W7 and handoff contracts. The plan's summary sentence is
+"Bottom-up is the architecture; middle-out is the build order; evidence decides authority": molecular rungs are gated
+campaign lanes that earn authority per slot against a cheaper null, never dropped (ADR-015). R1 corrected the
+chemistry the rungs compute. R3X corrected what crosses the rung boundaries and added a tenth rung, SRP (section 10).
+
+### Delivered capability
+
+- R0: the codename-to-crate map (§0.5, §44.2), the ladder and its per-slot admission gate G-RUNG-06 (§12), and
+  "consume, never fork": FrankenSim and its siblings are read-only, and fs-material and fs-couple are never edited
+  (ADR-019, ADR-011).
+- R1 polymer and materials corrections (R1-cc_3): gel point and Macosko–Miller averages weighted by group fractions,
+  not mass fractions (-01); ν_e used consistently as a strand density (-02); PCM melt-front flux replacing a capacity
+  quotient (-03); flexible-PU-foam compression-set keys (ISO 1856, ASTM D3574) instead of rubber keys (-04); a
+  light-exposure card and an `Irradiance` segment (-05); surface state in `CoatingState` (-06); a TTS vertical shift
+  b_T and a first-order-transition refusal (-08).
+- R1 (R1-cc_1-01): SR3 had been dropped by mechanics, because no bead built the all-atom timing case. `fchem-rung-md`
+  was re-keyed to BET-09 (G-RUNG-07) at united-atom scope, all-atom scope stays gated by G-RUNG-15, and BD-188 adds
+  the all-atom extension of the probe engine.
+- R2 (R2-cod_1-03): the K1 plateau test needs at least 5 independent untied units; eight specimens give at most
+  four disjoint pairs.
+- R3X handoff corrections (I-S1, I-S2): coupled elastic-swelling free energy for crosslinked uptake, §16.7 (S02); MD
+  self-diffusion is not wired into a Fick coefficient, and the thermodynamic factor is explicit (S03); a
+  species-resolved `MobileSpeciesInventory` (S04); the one-phase Stefan oracle scoped to its scenario (S06); shear
+  plateau versus equilibrium modulus at the slot boundary (S08); linear Prony recovery barred as a product model at
+  25–90% foam strain (S09, applied with correction).
+- R3X new modelling lanes: physical aging as structural state, §9.3.1 (S10); a multiphase viscoelastic provider,
+  §20.4 (S11); PCM recharge as a capsule population, §16.8 (S12, applied with correction); normal adhesion and
+  debonding, §16.9 (S14); force-field identity, ensemble verification and an unbiased network builder (S17–S19);
+  environmental barrier slots and mechanism-conditioned rare-event modules, §18.5 (S20, S23).
+- R3: 10 rungs (SRP added) and 28 crates (`fchem-process` added).
+
+### Closed workstreams
+
+- R1 physical-chemistry review: [`R1_cc_3.md`](planning/reviews/R1_cc_3.md) →
+  [`R1_cc_3_INTEGRATION.md`](planning/reviews/R1_cc_3_INTEGRATION.md) (17 findings; 14 wholehearted, 3 adapted).
+- R1 executability review of the SR3 lane: [`R1_cc_1.md`](planning/reviews/R1_cc_1.md) →
+  [`R1_cc_1_INTEGRATION.md`](planning/reviews/R1_cc_1_INTEGRATION.md).
+- R3X science entries S02–S09: [`R3X_I-S1_INTEGRATION.md`](planning/reviews/R3X_I-S1_INTEGRATION.md) (6 applied,
+  1 with correction, 1 adopted).
+- R3X science entries S10–S12, S14–S21, S23:
+  [`R3X_I-S2_INTEGRATION.md`](planning/reviews/R3X_I-S2_INTEGRATION.md) (7 applied, 1 with correction, 4 adopted).
+
+### Representative evidence
+
+- [`B2_scale_ladder.md`](planning/brenner/analyses/B2_scale_ladder.md) and its cross-examination
+  [`X3_cc3_on_B2.md`](planning/brenner/analyses/X3_cc3_on_B2.md): where middle-out won over atoms-first.
+- [`PLAN_R0.md`](planning/reviews/snapshots/PLAN_R0.md) Part III against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) Part III (§12–§21, new §16.7–§16.9, §18.5, §20.4, §20A).
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) Part I (S01–S23).
+
+---
+
+## 3) Evidence contract: claims, admission and statistics
+
+The epistemic core was in R0 and every round kept it: a claim model of origin × form × permission with evidence rungs
+and colours; `Verified` only for model-free enclosures; every model output `Estimated`; `Validated(regime)` minted
+only by the `AdmissionVerifier` in `fchem-admit`, deny-all until a receipt store and an independent acquisition
+commitment exist (ADR-004 as amended); no-laundering rules NL-01–NL-11; typed refusals that name the deciding
+measurement; every claim beside its nulls (R∅, NULL-0/1/2/R); and durability expressed as forecasts and comparisons
+on a DUR0–DUR4 ladder, never service life. The R1 statistics reviewer judged that positive authority and statistical
+qualification were underspecified for implementation, and R1 and R2 made each gate's numbers computable. R3X then
+changed what a permission is (sections 8 and 9).
+
+### Delivered capability
+
+- R1 (R1-cod_1): admission bound to the claim it admits (-01); an acquisition witness on the positive arm (-02);
+  the ER-V threshold derived from the actual design by an exact binomial test (p₀ = 0.8; n = 30 needs 28 successes,
+  power 0.812 at p₁ = 0.95) (-03); the DUR4 bound computed on the enrolled cohort (-04); the NULL-R comparison with a
+  magnitude arm (-05); conditional validity of virtual confirmation (-07); parity paths and measured ingest (-08).
+- R1 (R1-cc_3-09): "≥ 59 units" holds only with zero failures; one, two or three failures need 93, 124 or 153 units.
+- R2 (R2-cod_1): ER-V cannot run on MVC-2's 6–10 coupons, since no critical count exists at α = 0.05 for n ≤ 10
+  (-02); DUR4 counts ascertained units, so an early failure cannot drop out of the denominator (-05); receipts that
+  survive publication (-07); a fresh protected holdout per repair attempt (-08).
+- R2 (R2-cc_2-03): §29.6 became the complete refusal catalogue (43 → 188 codes in Appendix K).
+- R3X statistical corrections (I-EP2): typed error-control targets, so FWER and FDR are not interchangeable
+  admission policies (EP-05); confidence-sequence thresholds and monitor-reset semantics (EP-06, with correction);
+  second-law checks separated from equilibrium convergence (EP-08); a causality negative control that is actually
+  noncausal (EP-09, with correction); DUR4 sample size and horizon as parameters, not one worked example (EP-19);
+  stochastic correctness tests separated from deterministic fixture liveness (EP-20).
+- R3X (I-EP1): scoped reference uncertainty (EP-11); proper scores for the representation actually emitted (EP-12);
+  population calibration that complete-case Brier scores cannot fake (EP-13); an explicit inference hierarchy in
+  place of transitive clustering (EP-14); contamination of public data and model training as a separate blind-eval
+  threat (EP-24).
+
+### Closed workstreams
+
+- [`R1_cod_1.md`](planning/reviews/R1_cod_1.md) →
+  [`R1_cod_1_INTEGRATION.md`](planning/reviews/R1_cod_1_INTEGRATION.md) (13 findings, 6 critical; 9 wholehearted,
+  4 adapted).
+- [`R2_cod_1.md`](planning/reviews/R2_cod_1.md) →
+  [`R2_cod_1_INTEGRATION.md`](planning/reviews/R2_cod_1_INTEGRATION.md) (8 findings, all adopted).
+- [`R2_cc_2.md`](planning/reviews/R2_cc_2.md) → [`R2_agy_1_cc_2_INTEGRATION.md`](planning/reviews/R2_agy_1_cc_2_INTEGRATION.md)
+  (13 cross-part coherence findings).
+- [`R3X_I-EP2_INTEGRATION.md`](planning/reviews/R3X_I-EP2_INTEGRATION.md) (15 entries; 9 applied, 2 with correction,
+  4 adopted).
+
+### Representative evidence
+
+- [`B4_representation_and_durability.md`](planning/brenner/analyses/B4_representation_and_durability.md) and
+  [`B6_verification_gauntlet.md`](planning/brenner/analyses/B6_verification_gauntlet.md): the representation and
+  verification passes behind Part II and Part VIII.
+- Plan Part II (§6–§11) in [`PLAN_R0.md`](planning/reviews/snapshots/PLAN_R0.md),
+  [`PLAN_R1.md`](planning/reviews/snapshots/PLAN_R1.md) and [`PLAN_R2.md`](planning/reviews/snapshots/PLAN_R2.md).
+- The recomputations recorded in the integration logs: exact binomial tails, sign-test floors and DUR4 bounds,
+  reproduced again by I-EP1 under the review's "independently checked mathematics that should remain".
+
+---
+
+## 4) The gym (Bench)
+
+R0's gym takes the protocol run as its atom: a run on a virtual specimen produces a record with the shape of a lab
+record, and studies, tasks and campaigns are built from runs. Lanes are separated, predictions are sealed before
+their measurements, and every claim is scored beside null comparators. A foil audit and anti-exploitation detectors
+guard against rewards paid for simulator artefacts. The agent surface (`fchem` robot CLI, `fchemd`, an MCP adapter)
+returns typed refusals with next actions. This traces to the Brenner verdicts: the protocol run (H-B3-C) and the
+typed study IR (H-B3-D) survived, and the RL environment step (H-B3-B) was killed. R3X turned the gym from a scorer
+into an experiment-design system.
+
+### Delivered capability
+
+- R0: protocol cards, kernels and virtual instruments (§23); specimens and exposure histories (§24); tasks, verdicts
+  and nulls (§25); the Study IR and design campaigns (§26); discovery and confirmation lanes with prediction seals
+  (§27); integrity, foil audit and detectors (§28); the agent surface and Five Explicits (§29).
+- R1: KILL-GYM-01 given a date and a ladder (R1-cod_1-11); CGX-05 (a BO optimum in a surrogate hole), live at M1
+  before any surrogate exists, now runs on a `SurrogateView` fixture (BD-105) and reruns on the real fs-bo surrogate
+  (BD-161) (R1-cc_1-13).
+- R2: fs-voi consumed in `fchem-gym`, not the worker (R2-agy_1-06).
+- R3X (I-EP2): an allocation plan, blocking and an experimental-unit hierarchy, with pseudoreplication refused,
+  §25.7 (EP-07); a `CampaignState` for sequential experiment design, §26.5 (EP-16); VOI gates that measure decision
+  value (EP-17); an `EvidenceActionPlan` and an irreducible-ambiguity result, §7.6 (EP-21); observability through
+  forward measurement operators, §27.4 (EP-22); foils as assignment roles rather than permanent exclusions (EP-23).
+- R3X (I-AR, I-S2): replay capsules with incremental requalification, §29.7 (AR24, ADR-119); failure envelopes,
+  robust Pareto maps and identifiability design, §26.6 (S23).
+
+### Closed workstreams
+
+- Brenner gym pass and cross-exam: [`B3_gym.md`](planning/brenner/analyses/B3_gym.md),
+  [`X4_cod1_on_B3.md`](planning/brenner/analyses/X4_cod1_on_B3.md).
+- [`R1_cod_1_INTEGRATION.md`](planning/reviews/R1_cod_1_INTEGRATION.md),
+  [`R2_agy_1_cc_2_INTEGRATION.md`](planning/reviews/R2_agy_1_cc_2_INTEGRATION.md).
+- [`R3X_I-EP2_INTEGRATION.md`](planning/reviews/R3X_I-EP2_INTEGRATION.md) (EP-07, EP-16, EP-17, EP-21–EP-23).
+
+### Representative evidence
+
+- Plan Part IV (§22–§29) in [`PLAN_R0.md`](planning/reviews/snapshots/PLAN_R0.md) against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md), where §26.6 and §29.7 are new.
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) Part II (EP-07, EP-16–EP-23).
+
+---
+
+## 5) Materials data (Stockroom)
+
+R0's data layer keys every property by method and state (§8), represents designs as formulator-native recipes
+(§31), extends FrankenSim's matdb through pack families and a destination-agnostic emitter whose output can be
+offered upstream as pack PRs (§32), sorts sources into four licence tiers behind a clean-room firewall (§33), sizes
+a minimum validation corpus (§34), and returns measurements through a lab round-trip kit (§35). The plan states that
+its binding constraint is data and owner rulings, not code. R1 and R2 checked this layer against FrankenSim's real
+corpus. R3X separated recipe, measurement event, rights and derivation role (section 11 covers identity and roles).
+
+### Delivered capability
+
+- R0: method-keyed property identity (`Tg_DSC_mid` is not a DMA Tg), state-qualified subjects, licence tiers
+  T-OPEN, T-SHAREALIKE, T-FACTS and T-QUARANTINE, quarantine and corpus sealing, and `data/chemdb` restricted to
+  measured or reference data.
+- R1: 42 `seed-v1` packs across 18 unlisted licence strings would silently quarantine (R1-agy_1-11); FrankenSim's
+  `xtask` fails workspace resolution inside `.deps/frankensim` (R1-agy_1-02); method keys for compression set,
+  probe tack and DMA carry temperature, RH, probe geometry, film thickness and substrate (R1-cc_3-04, -10);
+  formulator constants aligned with PU-CONV-1 (R1-cc_3-16).
+- R2: `.deps/` sibling revisions for FrankenSim's `xtask`, and an OPEN-DATA-10 fallback for G-ID-02
+  (R2-agy_1-01).
+- R3X (I-D): a portable evidence bundle under `planning/evidence-bundle/v1/`, accepted by rerunning one derivation,
+  one closure probe, one statistic and one census from a clean clone (D05, ADR-098, G-DATA-94); an analytical-record
+  interop contract for real instrument data, §35.5 (D09); isotope-conditional molar mass (D12); uncertainty
+  components and a measurement-model audit, §34.7 (D13, D14); dated acquisition leads that count toward no gate,
+  §34.8 (Part VII); a feature matrix against workflow prior art such as AiiDA and OpenFF Evaluator (D06).
+
+### Closed workstreams
+
+- Brenner data pass and cross-exam: [`B5_wedge_data_premortem.md`](planning/brenner/analyses/B5_wedge_data_premortem.md),
+  [`X2_cc2_on_B5.md`](planning/brenner/analyses/X2_cc2_on_B5.md).
+- [`R1_agy_1.md`](planning/reviews/R1_agy_1.md) → [`R1_agy_1_INTEGRATION.md`](planning/reviews/R1_agy_1_INTEGRATION.md)
+  (11 findings; 5 wholehearted, 6 adapted).
+- [`R2_agy_1.md`](planning/reviews/R2_agy_1.md) →
+  [`R2_agy_1_cc_2_INTEGRATION.md`](planning/reviews/R2_agy_1_cc_2_INTEGRATION.md) (9 findings; 7 wholehearted,
+  2 adapted).
+- [`R3X_I-D_INTEGRATION.md`](planning/reviews/R3X_I-D_INTEGRATION.md) (14 entries plus Part VII; 12 adopted,
+  1 applied, 1 with correction).
+
+### Representative evidence
+
+- [`B7_prior_art_adopt_adapt_reject.md`](planning/brenner/analyses/B7_prior_art_adopt_adapt_reject.md): licence
+  postures and prior art behind §33 and Appendix I.
+- Plan Part V (§30–§36) in [`PLAN_R0.md`](planning/reviews/snapshots/PLAN_R0.md) against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md), where §30.8, §30.9, §31.8, §32.11, §33.7, §34.7, §34.8,
+  §35.5 and §36.8 are new.
+
+---
+
+## 6) Airlock and runtime
+
+R0 kept FrankenSim's continuum laws out of the main dependency graph. They run in a separate worker workspace behind
+the `FCHEMWK` wire until the G-WK-02 reconvergence gate passes. The main graph consumes only FrankenSim's
+asupersync-free leaf crates, by exact git revision (Tier A), and `fchem-runtime` is the only constructor of
+`asupersync::Cx`, with one asupersync package id per workspace. This traces to the surviving Brenner hypotheses for a
+process airlock (H-B1-E) and a closure split (H-B1-D); upstream-first chemistry crates inside FrankenSim (H-B1-C) were
+killed. Rounds R1–R3 were mostly about whether this builds on the real code at the pinned revisions, and R2 settled
+what happens when the worker never qualifies.
+
+### Delivered capability
+
+- R1 (R1-agy_1): the worker workspace linked git and path copies of the same `fs-*` crates, producing duplicate
+  package ids (-01, critical); missing `fs-system` and `fs-conduction` closures (-04); a finite-rate supercooling
+  PCM law placed on the stateless `ThermalLaw` trait (-05); thin M0 slices (ADR-016.13).
+- R2, the lead's fail-closed ruling: while the worker is unadmitted, every continuum-backed claim or verdict refuses
+  `FCHEM-WK-NOT-ADMITTED`; offline batch runs are labelled diagnostics that mint no claim and feed no gate;
+  `FCHEM-WK-UNAVAILABLE` became an alias, so one state has one code. Also the worker's asupersync path-versus-git
+  split (R2-agy_1-05; its exact-URL `[patch]` claim was rejected because Cargo canonicalises the key) and the
+  `RAYON_NUM_THREADS` re-exec (R2-agy_1-08).
+- R3 (R3-agy_1): `confined_to` checked against direct, not transitive, dependents (-01); the week-1 BD-003/005/006
+  bootstrap on an empty workspace (-02); BD-079's `fs-material` API calls rewritten against the real code (-03, with
+  the reviewer's API facts corrected); KILL-WK-03 wired into every composed branch (-04); `license-file` and
+  `LicenseRef-*` handling in the licence check (-06).
+- R3X (I-AR), besides the execution boundary in section 12: DSR as the direct CI path with compare-and-swap
+  integration, §47.6 (AR04, ADR-103); crash-durable receipt commit, run intents and terminal states, §42.8 (AR06,
+  AR07; ADR-104, ADR-105); deterministic payloads separated from execution receipts and a complete FCHEMWK v1
+  session protocol, §43.6 (AR08, AR09; ADR-106); numerical semantics and replay scope as independent properties,
+  §45.5 (AR10, AR25; ADR-107); a common-random-number coupling namespace, §45.6 (AR11, ADR-108); build qualification
+  attestation, §41.7 (AR12, AR13; ADR-109); one runtime identity per workspace, which resolves the MCP adapter's
+  asupersync `=0.6.2` pin (AR14, ADR-110); principals, custody and the authority boundary, §47.7 (AR15, ADR-111).
+
+### Closed workstreams
+
+- Brenner substrate pass and cross-exam: [`B1_substrate_and_consumption.md`](planning/brenner/analyses/B1_substrate_and_consumption.md),
+  [`X5_agy1_on_B1.md`](planning/brenner/analyses/X5_agy1_on_B1.md).
+- [`R1_agy_1_INTEGRATION.md`](planning/reviews/R1_agy_1_INTEGRATION.md),
+  [`R2_agy_1_cc_2_INTEGRATION.md`](planning/reviews/R2_agy_1_cc_2_INTEGRATION.md) (§2 records every site of the
+  worker ruling).
+- [`R3_agy_1.md`](planning/reviews/R3_agy_1.md) → [`R3_agy_1_INTEGRATION.md`](planning/reviews/R3_agy_1_INTEGRATION.md)
+  (7 findings; 6 wholehearted, 1 adapted).
+- [`R3X_I-AR_INTEGRATION.md`](planning/reviews/R3X_I-AR_INTEGRATION.md) (25 entries; 16 applied, 3 with correction,
+  6 adopted).
+
+### Representative evidence
+
+- Plan Part VII (§41–§47) in [`PLAN_R2.md`](planning/reviews/snapshots/PLAN_R2.md) against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md), where §41.7, §42.8, §43.6, §45.5, §45.6, §46.6–§46.8,
+  §47.6 and §47.7 are new.
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) Part IV (AR01–AR25).
+
+---
+
+## 7) Delivery plan: milestones and the bead DAG
+
+R0 had only a placeholder for Part IX. The drafted Part IX entered the plan during round R1, while three integrators
+were editing Parts II–VIII: milestones M0–M6 over 36 months with G-WEDGE-00…06 exits, 39 work packages, and 180 beads
+(BD-001…BD-180, 401 edges, single sink BD-180). Only one R1 reviewer read it. R2 and R3 found the design stable and
+the delivery wiring wrong: fallback branches that could not execute, beads with no legal workspace host, missing
+edges. After R3X added 64 beads, a consolidation pass made the graph whole again. Each snapshot's graph is acyclic,
+with BD-001 and BD-013 as sources and BD-180 as the only sink.
+
+### Delivered capability
+
+- R1: §54 milestones with exit gates, conditional paths and a calendar of dated checks; §55 work packages; §56 beads
+  with dependencies and "Done when" criteria. R1-cc_1 re-keyed the MD rung, added BD-188 for the all-atom probe
+  engine and fixed the campaign-lane cap (-01, -02), made the D-003 freeze and KILL-WK-03 paths exit (-03, -04), defined CI and version
+  control for a project root with no `.git` (-07), and set the rule that new beads take BD-181 onward, never
+  decimals. Graph: 191 beads, 435 edges.
+- R2: executable fallback branches for "worker never built", "worker built but not admitted", the D-003 freeze and
+  their combinations (R2-cod_1-01); row-bead and journey-bead edges (R2-agy_1-02). Graph: 193 beads, 453 edges.
+- R3: 12 of the 25 M0 row beads had no path to the LOC-budget bead BD-021; two edges (BD-028 and BD-031 → BD-021)
+  fixed all 12, and BD-129 now depends on BD-100 (R3-agy_1-05). Edges 459.
+- R3X: 64 beads in per-integrator blocks BD-300…BD-610; scientific milestones, revision stages and the three
+  scorecards, §54.15; a capacity-aware schedule, §54.16 (AR21, ADR-116); repeated registers to be generated from one
+  typed specification once BD-600 lands (AR22, ADR-117); size treated as a diagnostic that never blocks a
+  correctness fix (AR23, ADR-118).
+- Consolidation (C-GRAPH): 33 beads reached no phase exit, not the 6 the brief expected; 27 edges were added and
+  none removed (630 → 657); sinks went from 22 to 1; longest chains are 7, 27, 41 and 50 beads to BD-016, BD-075,
+  BD-142 and BD-180; §55.1 "Draws on" was regenerated. Graph: 257 beads, 657 edges.
+
+### Closed workstreams
+
+- [`R1_cc_1.md`](planning/reviews/R1_cc_1.md) → [`R1_cc_1_INTEGRATION.md`](planning/reviews/R1_cc_1_INTEGRATION.md)
+  (28 findings; 24 wholehearted, 4 adapted).
+- [`R2_cod_1_INTEGRATION.md`](planning/reviews/R2_cod_1_INTEGRATION.md),
+  [`R2_agy_1_cc_2_INTEGRATION.md`](planning/reviews/R2_agy_1_cc_2_INTEGRATION.md).
+- [`R3_agy_1_INTEGRATION.md`](planning/reviews/R3_agy_1_INTEGRATION.md).
+- [`CONSOLIDATION_BRIEF.md`](planning/reviews/CONSOLIDATION_BRIEF.md) →
+  [`CONSOLIDATION_C-GRAPH_LOG.md`](planning/reviews/CONSOLIDATION_C-GRAPH_LOG.md).
+
+### Representative evidence
+
+- [`PLAN_R0.md`](planning/reviews/snapshots/PLAN_R0.md) Part IX (the placeholder) against
+  [`PLAN_R1.md`](planning/reviews/snapshots/PLAN_R1.md) Part IX.
+- [`DRAFTER_NOTES.md`](planning/reviews/DRAFTER_NOTES.md), the D9a block: the original graph check.
+- [`MO-07-plan-review-R2.md`](planning/brenner/intake/MO-07-plan-review-R2.md): "Part IX … is new since R1. It was
+  reviewed only once, by one reviewer."
+- [`check_beads_dag.py`](planning/tools/check_beads_dag.py), run on each snapshot, reproduces the bead and edge
+  counts above.
+
+---
+
+## 8) R3X: operation-specific grants and selection scope
+
+Through R2, permissions formed an ordered ladder (`SeedPrior` below `Rank`, and so on), and "weakest input wins"
+composed them. The owner-commissioned external review, written against PLAN_R2, argued that an ordering, a contrast
+and a threshold decision are different guarantees, and that an average predictive guarantee does not authorize a
+point an optimizer selected (EP-01, EP-02). The owner's instruction was binding: reflect every entry, with no
+"rejected and dropped" disposition. I-EP1 replaced the ladder with operation-scoped grants, each tied to the
+selection policies it covers, and wrote the new rules into a normative §6.0.
+
+### Delivered capability
+
+- §6.0 "The evidence contract (normative)": an eight-question table and six rules covering compositional use
+  (NL-07), endpoint use (NL-70), selection scope (NL-71), future methods (INV-CLM-71), measurement origin and campaign
+  stopping.
+- `OperationGrant` variants `PriorUse`, `RankGrant`, `ContrastGrant` and `ThresholdGrant`; a private `GrantSet`
+  replacing `GrantedPermission`; `UsePermission` kept only as an unordered label with no `Ord`; registry
+  `permission_ceiling` replaced by `permitted_uses`. New IDs: INV-CLM-70, G-CLM-70, PD-171, ADR-070,
+  `FCHEM-CLM-NO-IMPLICATION`, BD-450.
+- `PredictiveGuarantee` and `SelectionPolicy` (EP-01), NL-71 and OPEN-CLM-70. The check behind it: with a 1% region
+  of +100 overprediction, a random holdout of 37 passes with probability 0.9995, while the optimizer's top 37 all
+  fall in that region and none succeeds.
+- "Rank-capped" renamed "Rank-only" throughout (12 uses in R2, 1 in R3, the glossary entry that records the rename).
+  §0.4 sentence 3 now states that grants are operation-scoped, not ranks on a ladder.
+
+### Closed workstreams
+
+- [`R3X_I-EP1_INTEGRATION.md`](planning/reviews/R3X_I-EP1_INTEGRATION.md): the central contract change, EP-01 and
+  EP-02 applied.
+- [`CONSOLIDATION_C-REG_LOG.md`](planning/reviews/CONSOLIDATION_C-REG_LOG.md) §6: seven uses of the permission
+  ladder as an order rewritten in the terminology sweep.
+- Still open: R4-cc_4-01 found "weakest input wins on every axis" surviving for permissions, and R4-cc_4-07 found
+  a residual ladder in GR-3 (see Unreleased).
+
+### Representative evidence
+
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md): "The central contract change" and
+  EP-01, EP-02.
+- [`PLAN_R2.md`](planning/reviews/snapshots/PLAN_R2.md) §6.3–§6.4 against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) §6.0, §6.3–§6.4.
+
+---
+
+## 9) R3X: EndpointValidation and shared uncertainty
+
+R0's composition rule (NL-07, "weakest input wins") meant a multi-rung chain could never be stronger than its weakest
+component. EP-03, merged with S22, showed that a frozen whole pipeline can be valid at its endpoint while no component
+is: with a common bias of SD 10 and a measurement SD of 0.5, each component's error has SD 10.01 while the difference
+has SD 0.71. I-EP1 kept the compositional rule as the default and added endpoint validation as a separate route,
+which never propagates authority back to components or to mechanism truth. EP-04 made the shared errors explicit, so
+they are counted once.
+
+### Delivered capability
+
+- NL-70 and the split between `ComposedEvidence` and `EndpointValidation` in §6.7, retitled "Composition (NL-07),
+  endpoint validation (NL-70) and shared uncertainty". New IDs: G-CLM-72, PD-172, ADR-071,
+  `FCHEM-CLM-ENDPOINT-SCOPE`, BD-459.
+- INV-CLM-71, permission policy v1: method ceilings (GC/QSPR, MD, MLIP, surrogates, X-Est) restated as policy rows
+  that a validated upgrade may amend, instead of permanent bans. W4–W6 stay physically refused, and the raw
+  `tg_md_descriptor` never carries an absolute threshold.
+- A joint uncertainty graph (EP-04): `SourceContribution` and named `sources` on each claim; INV-CLM-73, G-CLM-73,
+  PD-173, PD-174, ADR-073, `FCHEM-CLM-SOURCE-DOUBLE-COUNT`.
+- A robust representation of unknown model discrepancy (EP-25) and frozen semantic estimands (EP-26), both adopted
+  as designed capabilities; evidence quality kept distinct from authenticity and predictive independence (EP-27,
+  applied with correction).
+
+### Closed workstreams
+
+- [`R3X_I-EP1_INTEGRATION.md`](planning/reviews/R3X_I-EP1_INTEGRATION.md) (13 entries; 10 applied, 1 with
+  correction, 2 adopted).
+- Still open: R4-cc_4-01 lists residue at INV-CLM-04, G-CLM-03, WP-05, BD-047 and ADR-071; audit V1 covers the same
+  entries.
+
+### Representative evidence
+
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) EP-03, EP-04 and S22.
+- [`PLAN_R2.md`](planning/reviews/snapshots/PLAN_R2.md) §6.7 ("Weakest-input-wins through multi-rung chains")
+  against [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) §6.7.
+
+---
+
+## 10) R3X: ProcessModel and the SRP rung
+
+The review's first scientific entry, S01, found the plan stronger at saying what may be claimed than at predicting
+the material that a recipe and a process produce. Through R2 the plan said achieved state is "predicted, never set",
+but no rung predicted it. I-A added SRP, the tenth rung: the `ProcessModel` family in a new crate, `fchem-process`
+(crate 28 in §44.2), covering the chain recipe + route → achieved state → measured behaviour → decision. Process
+actions are the decision variables, and achieved state is predicted, measured, or labelled hypothetical.
+
+### Delivered capability
+
+- §20A contract. The first implementation is 0-D at M2: cure extents; energy, including latent sinks; CO₂ dissolved,
+  in bubbles and escaped; Castro–Macosko rheology; vitrification; bubble moments; open-cell closure as a SeedPrior;
+  film solvent loss; capsule integrity; residuals. A 1-D path follows at M3 (OPEN-RUNG-40), and geometry and flow
+  enter only through a FrankenSim owner (UA-41).
+- Separate `HypotheticalState` and `ProcessPrediction` types, refused if confused
+  (`FCHEM-GYM-HYPOTHETICAL-AS-ROUTE`). SRP runs inside `specimen.bind`, so opcodes, kernels and worker kinds are
+  unchanged, and each of its nine emitted slots has a consumer.
+- Acceptance: G-RUNG-40, a held-out route-and-formulation test on at least 5 route clusters against a
+  formulation-only baseline, R∅ and NULL-0, scored by CRPS; G-RUNG-41, a conservation ledger across CO₂ loss,
+  solvent removal and shrinkage. KILL-RUNG-40 applies per observable. ADR-040; OPEN-OWN-40.
+- The correction: fs-thermochem kinetics binds to a gas-phase NASA-9 bank and cannot detect a mislabelled condensed
+  species, so authoring condensed pseudo-species as gas would launder. The kinetics path is staged, and the default
+  is measured `CureTrajectory` cards evaluated inside their measured box.
+- Known answers and planted defects: GF-42 (CO₂-only reference density, 62–76 kg/m³), GF-43 (PCM exotherm sink,
+  8.3–9.4 K), PD-140…PD-145.
+- Manufacturing geometry and loading as co-design variables (S13, adopted); process-to-microstructure transfer as
+  research lane A03 (section 13).
+
+### Closed workstreams
+
+- [`R3X_I-A_INTEGRATION.md`](planning/reviews/R3X_I-A_INTEGRATION.md): S01 applied with correction, S13 adopted.
+- Still open: R4-agy_1-04 reports that `fchem-process` fails `check-stack-lock` on its first commit (FD-02 omits it)
+  and that the `fsci-integrate` dev oracle (FD-19) has no dev-only confinement.
+
+### Representative evidence
+
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) S01 and S13.
+- [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) §20A (new) and §44.2 row 28.
+
+---
+
+## 11) R3X: data identity and transformation roles
+
+Through R2 the corpus rule was NL-05 (computed values never enter the measured corpus), and the §36 workflow table
+labelled a Prony fit "Measured-derived". D11 separated physical provenance from the transformation that derived a
+result: each derived artifact carries a role, a root and rights, and its allowed destination follows from them.
+D01, D02 and D07 applied the same separation to identity: what was commanded versus what was realized, a stored
+record versus a physical measurement event.
+
+### Delivered capability
+
+- Transformation roles and destinations, §36.8; §32.7 item 4 rewritten as role-, root- and rights-based
+  eligibility; a `data/chemdb/models/` home for calibrated models. New IDs: INV-DATA-94, G-DATA-97, ADR-094,
+  `FCHEM-DATA-ROLE-DESTINATION`, BD-557 (a dependency of BD-128). §6.0 rule 5 (measurement origin) is the normative
+  statement; I-D supplied the types and pack rules.
+- The correction: the Prony fit is now a "Calibrated model", and the GAB/FH and WLF cards are each split into a
+  calibrated model and the measured-derived observables behind it.
+- Commanded `ExactRecipe` versus uncertain `RealizedComposition` from weighed masses, §31.8 (D01, ADR-090).
+- De-duplication on `PhysicalMeasurementEventId` rather than record identity, §30.9 (D02): FrankenSim's
+  `ObservationDataset::content_hash` frames specimen, method, artifact, caveats, provenance and licence, so it
+  identifies the record, not the physical event.
+- Record, equivalence, specimen and interpretation identity, §30.8 (D07); a composite scientific object with
+  downgraded views for legacy packs, §32.11 (D03); purpose-specific rights records separating admissibility, access
+  and redistribution, §33.7 (D04).
+
+### Closed workstreams
+
+- [`R3X_I-D_INTEGRATION.md`](planning/reviews/R3X_I-D_INTEGRATION.md) (D01–D14, Part VII).
+- [`R3X_I-EP1_INTEGRATION.md`](planning/reviews/R3X_I-EP1_INTEGRATION.md) (§6.0 rule 5 and the §7.4 NL-05 row).
+- Still open: NL-05 is stated in both §7.4 and §32.8, and R4-cc_4-05 finds §32.8 drops §7.4's retention clause;
+  audit V5 extends that check to every place that defines what `data/chemdb` may hold.
+
+### Representative evidence
+
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) Part III (D01–D14).
+- [`PLAN_R2.md`](planning/reviews/snapshots/PLAN_R2.md) §36 against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) §36 and §36.8.
+
+---
+
+## 12) R3X: the OS execution boundary and resource contracts
+
+From the spine onward, RULE 1.1 (≤ 16 GiB, ≤ 8 cores, ≤ 3600 s per run, builds and tests included) was "enforced as a
+hard cap", with a sampled RSS watchdog. AR01 argued that a sampled watchdog cannot guarantee a hard limit. I-AR
+checked the platforms and restated the guarantee per host class: hard only where the operating system enforces it,
+and recorded in each run's receipt.
+
+### Delivered capability
+
+- The execution boundary by host class, §46.6 (ADR-100). On `linux-cgroup2` the limit is a hard cgroup v2 boundary
+  on a delegated subtree. On `macos-dev` there is no per-job hard memory cap: containment is cooperative, the
+  watchdog only detects, and hard-bounded heavy kernels refuse or route to a qualified runner. New IDs: G-SUB-100,
+  OPEN-SUB-100, `FCHEM-SUB-HOST-UNQUALIFIED`, BD-606. Whether the rch workers qualify is marked unverified.
+- §0.4 sentence 9 now reads: "It is enforced by cooperative and sampled caps everywhere, and as a hard limit only by
+  the OS execution boundary of a qualified host class, whose receipt states which limit was enforced."
+- A `ResourceContract` with one definition of each currency, distinguishing cores, threads and logical partitions,
+  §46.7 (AR02, ADR-101).
+- Attempts, resumable studies and budgeted campaigns, §46.8 (AR03, ADR-102). The per-run envelope stays binding;
+  campaigns refuse (`FCHEM-SUB-CAMPAIGN-UNAPPROVED`, `-CAMPAIGN-BUDGET`) and only a dry-run feasibility report runs
+  until OPEN-OWN-02 is ruled.
+- Worker scientific admission separated from performance targets (AR16, ADR-112), and an explicit single-ISA phase
+  branch in place of an impossible cross-ISA acceptance conjunction (AR17, ADR-113).
+- "hard cap" now appears 3 times in the plan (11 in R2), each qualified per host class.
+
+### Closed workstreams
+
+- [`R3X_I-AR_INTEGRATION.md`](planning/reviews/R3X_I-AR_INTEGRATION.md): AR01 applied with correction, AR02
+  applied, AR03 adopted.
+- [`CONSOLIDATION_C-REG_LOG.md`](planning/reviews/CONSOLIDATION_C-REG_LOG.md) §6: the "hard cap" sweep.
+- Follow-up recorded by I-AR: M1 may exit with KILL-SUB-03 recorded for `macos-dev`, and the G-WEDGE-01 record
+  should list that disposition.
+
+### Representative evidence
+
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) AR01–AR03.
+- [`PLAN_R2.md`](planning/reviews/snapshots/PLAN_R2.md) §0.4 item 9 and §46 against
+  [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) §0.4 item 9 and §46.6–§46.8.
+- [`AGENTS.md`](AGENTS.md) "RULE 1.1", which carries the host-class wording.
+
+---
+
+## 13) R3X: ten research lanes and three scorecards
+
+Part V of the review (A01–A10) proposed ambitious extensions, and Part VI a revision program. Under the owner's
+instruction none could be dropped, and the integration brief ruled that a vague mention does not count. I-A gave
+each extension a designed lane in §28A; the R4 orders call them the ten ambition programs. Part VI.4 asked that
+progress be measured on the right axis, and that became three independent scorecards.
+
+### Delivered capability
+
+- The §28A lane register: A01 coupled inference and decision graph; A02 certified feasibility and impossibility;
+  A03 process-to-microstructure and manufacturing transfer (through SRP); A04 synthesis-aware creation; A05
+  discovery through model disagreement and partial identification; A06 qualified human perception; A07 a visual
+  workbench (an offline franken_manim CLI by default, because a main-workspace edge would break the one-asupersync
+  rule; ADR-042, OPEN-SUB-40); A08 decision economics and yield; A09 transferable learning; A10 a discovery
+  benchmark.
+- Each lane has owner crates, a phase (M3–M6), an entry gate, an acceptance gate and a kill, plus GOAL-40…49 and
+  BET-40…49. At most three lanes are active, none before G-WEDGE-02, and shelving goes through KILL-PORT-40
+  (ADR-041).
+- An earned extension path, §28A.3: a new law, operator, instrument, surrogate, synthesis route or architecture
+  enters with a versioned contract and a qualification package, and reuse counts in valid new decisions and
+  information gained, never in shared crate calls (with AR20, ADR-115).
+- Three scorecards, §1.7 and §54.15: engineering integrity, scientific capability, and research and product value.
+  Passing engineering gates is never cited as evidence of materials discovery, and an incomplete second or third
+  scorecard is reported as incomplete. BD-311 generates them, with a planted mislabel.
+- A worked trace `trace-0` at M1 (BD-300, Part VI.1) and a coupled decision kept separate from wedge exits
+  (G-GYM-40, KILL-GYM-40; Part VI.2).
+
+### Closed workstreams
+
+- [`R3X_I-A_INTEGRATION.md`](planning/reviews/R3X_I-A_INTEGRATION.md): A01–A10 adopted, Part VI items 1–5 applied.
+- [`CONSOLIDATION_C-REG_LOG.md`](planning/reviews/CONSOLIDATION_C-REG_LOG.md) §8: the missing plan citations for
+  A04, A05, A09 and A10 added, after which every R3X entry has both a disposition and a citation.
+- [`CONSOLIDATION_C-GRAPH_LOG.md`](planning/reviews/CONSOLIDATION_C-GRAPH_LOG.md): BD-301…BD-311 wired to the M2 exit
+  record BD-180 as records, not as G-WEDGE-02 rows.
+
+### Representative evidence
+
+- [`R3X_deep_review_external.md`](planning/reviews/R3X_deep_review_external.md) Parts V and VI.
+- [`PLAN_R3.md`](planning/reviews/snapshots/PLAN_R3.md) §1.7, §28A and §54.15 (all new).
+- [`r3x_coverage.py`](planning/tools/r3x_coverage.py): reports 99 entries, none without a disposition or a plan
+  citation.
+
+---
+
+## Notes for Agents
+
+- **Chronology:** read the version timeline. **Substance:** diff the snapshots, for example
+  `diff -u planning/reviews/snapshots/PLAN_R2.md planning/reviews/snapshots/PLAN_R3.md`. Read a round's integration
+  log before its diff; each log lists the changed sections and IDs, the corrections and the rejected parts.
+- **Live plan versus snapshots.** The live plan equalled PLAN_R3 until 2026-11-28 14:06, when the R4 fix
+  integration began editing it. Cite snapshot line numbers, or run `cmp` against a snapshot before citing live ones.
+- **IDs.** IDs are never renumbered. R3X minted in blocks 40–119, with beads BD-300…BD-610; a gap is unassigned,
+  not a deletion (§0.3).
+- **Beads.** `BD-###` are rows of the plan's §56 tables, not `br` issues. The only checked-in tracker is
+  [`planning/brenner/.beads/issues.jsonl`](planning/brenner/.beads/issues.jsonl), the 32 Brenner hypotheses; read
+  each record's `state:` line, because every tracker `status` is `open`.
+- **Known stale text.** §0.6.1 lists snapshots PLAN_R0–R2 only and gives "about 14,480" lines for R3X; the file has
+  14,476 (R4-cc_4-10). The R4 orders cite `CONSOLIDATION_LOG.md`, which does not exist; the consolidation logs are
+  `CONSOLIDATION_C-GRAPH_LOG.md` and `CONSOLIDATION_C-REG_LOG.md`. The version row skipped 0.2.
+- **Reviews assigned but not written.** The R1 orders assigned a cc_2 pane, the R3 orders cc_4 and cod_1, and the
+  R4 orders cod_1. No such review files exist, and §0.6.1 counts only the reviews that were written.
+- **Times.** File dates are local (UTC−5). Brenner bead timestamps and MOR dispatch times are UTC.
+- **Large files.** The plan and its snapshots are 0.9–1.9 MB. GitHub may decline to render them in the browser; use
+  "Raw" or a local clone.
+- **The PDF** is a render of an earlier revision and is excluded by `.gitignore`; do not cite it.
+- **When history exists.** Add commit links to each section's evidence list, starting with the initial commit. When
+  the first tag or GitHub Release exists, add it to the version timeline with the correct `Kind`.

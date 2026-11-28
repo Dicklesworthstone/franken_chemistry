@@ -1,0 +1,194 @@
+# AGENTS.md — franken_chemistry
+
+> Guidelines for AI coding agents working in this repository. The project is **plan-only** today: the
+> specification is `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`, and no `fchem` crate exists yet. Bead BD-003
+> (repository skeleton, plan §56) owns the final form of this file; refine it there, never weaken it.
+
+---
+
+## RULE 0 — THE FUNDAMENTAL OVERRIDE PREROGATIVE
+
+If I tell you to do something, even if it goes against what follows below, YOU MUST LISTEN TO ME. I AM IN CHARGE, NOT YOU.
+
+---
+
+## RULE 0.5 — SUITE-WIDE RULES LIVE IN /Users/jemanuel/projects/AGENTS.md
+
+The suite-wide rules in **`/Users/jemanuel/projects/AGENTS.md`** bind you here too. Read it. They are not duplicated
+below, so they cannot drift. The load-bearing ones:
+
+- no file deletion without the owner's exact command in the current session (RULE 1, restated below);
+- no destructive git or filesystem commands;
+- signal only processes you started, by recorded PID; never `pkill`, `killall`, or pgrep-fed kills;
+- never restart, stop or kill `am` (Agent Mail);
+- coding-agent-search (cass) data and `/private/tmp/claude-501/` session scratch are sacred;
+- big build output and scratch go on `$BUILD_SSD`, never `/tmp`;
+- every `cargo` command goes through the rch shim as plain `cargo`, never by absolute path.
+
+---
+
+## RULE NUMBER 1: NO FILE DELETION
+
+**YOU ARE NEVER ALLOWED TO DELETE A FILE WITHOUT EXPRESS PERMISSION.** Even a new file that you yourself created,
+such as a test file or a scratch script. If you think something should be removed, stop and ask, and receive clear
+written approval before any deletion command is even proposed.
+
+---
+
+## RULE 1.1 — THE PER-RUN RESOURCE ENVELOPE IS MACHINE LAW
+
+Every run, builds and tests included, stays within **≤ 16 GiB, ≤ 8 cores and ≤ 3600 s**, with retries charged
+cumulatively (plan Part 0, rule 9; §46). It is enforced by cooperative and sampled caps everywhere, and as a hard
+limit only by the OS execution boundary of a qualified host class, whose receipt states which limit was enforced
+(§46.6). Larger runs, and the budgeted campaigns designed in §46.8, need the owner's written approval (OPEN-OWN-02).
+Default: binding, no chains.
+
+---
+
+## Irreversible Git & Filesystem Actions — DO NOT EVER BREAK GLASS
+
+1. **Forbidden:** `git reset --hard`, `git clean -fd`, `rm -rf`, force pushes, or any command that can delete or
+   overwrite code or data, unless the owner gives the exact command and states, in the same message, that they want
+   the irreversible consequences.
+2. **No guessing.** If you are unsure what a command deletes or overwrites, stop and ask.
+3. **Safer alternatives first:** `git status`, `git diff`, copies to a backup location.
+4. **Record it.** When an approved destructive command runs, record the authorizing text, the exact command and the
+   time in the session notes. Without that record, the operation did not happen.
+5. **Commit only when asked.** End commit messages with the attribution line the harness supplies.
+
+---
+
+## Project Mission
+
+FrankenChemistry is a bottom-up virtual chemistry and materials-design system, and a gym for virtual experiments,
+in pure memory-safe Rust on asupersync, the franken suite and FrankenSim. It extends FrankenSim's materials database
+with measured, licence-clean cards and never forks it. Flagships: **J-A**, a cooling viscoelastic PCM-loaded foam
+(§38), and **J-B**, a soft-touch electronics coating that must not turn sticky (§39).
+
+The epistemic core is non-negotiable. Read §6.0 before writing anything that emits a number:
+
+- `Verified` only for model-free enclosures; every model output is `Estimated`.
+- `Validated(regime)` only through the deny-all admission verifier with independent anchored measurements, and only
+  for the operation, population and selection policy the evidence covers (operation-specific grants; no permission
+  ladder).
+- Endpoint validation never propagates authority back to components or to mechanism truth.
+- Every refusal is typed (`FCHEM-<AREA>-<CODE>`, catalogue §29.6) and names the measurement or experiment set that
+  would decide the question, or returns an irreducible-ambiguity result.
+- Computed values never enter the measured corpus (NL-01, NL-05).
+
+---
+
+## Where Things Are
+
+| Path | What it is |
+|---|---|
+| `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` | The specification. Parts 0–IX plus Appendices A–K (K is the ID index, A the glossary). |
+| `planning/reviews/` | Review rounds R1–R4, the R3X external deep review and its integration and audit logs, frozen snapshots `snapshots/PLAN_R0..R3.md`. |
+| `planning/brenner/` | The Brenner-method research session: intake, marching orders, distillations, phase log. |
+| `planning/idea_wizard/`, `planning/research/`, `planning/PLAN_SPINE.md` | Idea generation and the drafting spine. |
+| `MOR_CASE.md`, `MOR_CLAIMS.jsonl`, `MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`, `.mor/` | The modes-of-reasoning analysis: case file, 152 audited claims, report, and run record. |
+| `planning/tools/` | Plan checkers (below). |
+| `CHANGELOG.md` | The plan's revision history. |
+
+The plan declares several stores **out of git** (§32.4, §33): `evidence/` (rights-restricted payloads),
+`quarantine/` (NIST SRD, NC/ND and unknown-licence material), `cache/upstream/` and `.deps/`. `.gitignore` enforces
+this. Never commit restricted or quarantined bytes, even temporarily.
+
+---
+
+## Editing the Plan
+
+The plan is ~14,500 lines and is edited by many agents. Follow these rules.
+
+- **Targeted edits only.** Use exact-string replacements. Never rewrite the whole file with a script, `sed -i`, or
+  a redirect. Several agents may edit at once: re-read the region and retry when an edit misses.
+- **Never renumber existing IDs.** New IDs take the next free number in their family, after a grep confirms it is
+  unused.
+- **Keep the registers in step.** A new ID gets its owning register row: §50 gates, §51 kills, §53 OPEN, the §53.2
+  owner packet for owner rulings, §29.6 for refusal codes, Appendix J for ADRs, and Appendix K always. Recount any
+  summary count you change.
+- **Beads (§56).** Table order is topological. A new bead sits above its first dependent, and every dependency
+  exists. Every code bead's "Done when" names its tests and gates.
+- **Style.** FACT / DESIGN / TARGET / OPEN / HYPOTHESIS labels. Prose wrapped at about 118 characters. No
+  review-process chatter in the plan text.
+- **Do not loosen epistemics to make something pass.** Correct a wrong rule; never weaken a right one.
+
+Run the checkers after any substantive plan edit:
+
+```bash
+python3 -I planning/tools/check_plan_ids.py COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md   # IDs, K duplicates, DAG basics
+python3 -I planning/tools/check_beads_dag.py COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md  # bead graph, phase exits,
+                                                                                         # five fallback branches
+python3 -I planning/tools/r3x_coverage.py planning/reviews/R3X_deep_review_external.md \
+  COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md planning/reviews                           # R3X entry traceability
+```
+
+Expected: no duplicate Appendix K rows; `cycles=0`; `topo_order_violations=0`; `ALL OK` from the bead check; zero
+missing entries from the coverage check. `check_plan_ids.py` reports a small set of known provenance false positives
+(e.g. `UA-1`…`UA-9`, `BET-1`, `NL-1`, `OPEN-OWN-LAB`) that refer to source documents, not plan IDs.
+
+---
+
+## Toolchain (Once Code Exists)
+
+- Rust nightly pinned to `nightly-2026-08-31` (ADR-013, G-WEDGE-00). The plan does not yet pin the crate edition;
+  it already applies edition-2024 rules where they matter (for example, `std::env::set_var` is `unsafe` and barred by
+  INV-SUB-08).
+- `asupersync` is the only async runtime, and `fchem-runtime` is the only constructor of `asupersync::Cx`. The MCP
+  adapter `fchem-mcp` lives in its own workspace, `adapters/mcp/`, because fastmcp_rust pins asupersync `=0.6.2`
+  (ADR-008). Each workspace has exactly one approved runtime identity (R3X review, AR14).
+- FrankenSim Tier A crates are consumed by pinned git rev. Tier B runs out of process in `workers/fsim-worker/`.
+- Plain `cargo`, which goes through rch. `CARGO_TARGET_DIR` goes on `$BUILD_SSD`.
+- CI is one command run through DSR directly, never GitHub Actions (BD-003, BD-603).
+
+---
+
+## Memory: ee (Eidetic Engine CLI)
+
+This repository is initialized for `ee` (store in `.ee/`, gitignored). Use it on every non-trivial session. Always
+pass the **absolute** workspace path.
+
+```bash
+W=/Users/jemanuel/projects/franken_chemistry
+ee resume --workspace "$W" --json                         # cold session: "where was I?" (read-only)
+ee pack "<task description>" --workspace "$W" --max-tokens 4000 --format markdown
+ee remember "<one-sentence rule>" --workspace "$W" --level procedural --kind rule --tags fchem,<area> --json
+ee outcome <memory-id> --workspace "$W" --signal helpful|harmful --reason "<one sentence>"
+ee decide record "<topic>" --chosen <x> --alternative <y> --rationale "<why>" --workspace "$W" --json
+```
+
+- Treat procedural rules and known failures in a pack as constraints. Run `ee why <id>` before overriding one.
+- Levels: `working` for task scratch, `episodic` for events and decisions, `semantic` for project facts,
+  `procedural` for rules and anti-patterns.
+- Record the outcome in the same tick you use a memory.
+- Exit 8 means run `ee migrate run --workspace "$W"`. Exit 10 means a wrong path: never `ee init` reflexively.
+- `ee preflight check` is advisory only; never wire it into a blocking hook.
+
+---
+
+## Beads (br) — Converting the Plan
+
+The plan becomes `br` beads only after its review rounds reach steady state (§0.6.1). The plan's own bead table
+(§56, `BD-NNN`, with dependencies, work packages and "Done when") is the conversion source. It must survive intact:
+beads without dependency edges are a conversion bug.
+
+```bash
+br ready --json          # unblocked work
+br show <id>             # detail and dependencies
+br dep add <issue> <depends-on>
+bv --robot-insights      # graph diagnostics (never bare `bv`, it opens a TUI)
+```
+
+- JSONL under `.beads/` is tracked truth; the SQLite DB is disposable and gitignored.
+- `br` never runs git.
+- Close a bead only on cited evidence that its "Done when" tests passed.
+
+---
+
+## Session Completion ("Landing the Plane")
+
+1. File beads for remaining work, once beads exist. Until then, add OPEN items to the plan (§53) with a fail-closed
+   default and a deadline.
+2. Run the plan checkers if the plan changed, and the quality gates if code changed.
+3. `ee remember` the durable lessons, and `ee outcome` the memories you used.
+4. Hand off: what changed, the checks run and their results, the remaining risks, and the next concrete steps.
