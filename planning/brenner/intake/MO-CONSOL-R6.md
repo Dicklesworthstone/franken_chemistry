@@ -22,7 +22,9 @@ You are the consolidator **C-R6** for round R6 of the FrankenChemistry plan. Wor
 | J-EPI | Gemini | residue and labels |
 
 Before their work the plan was `planning/reviews/snapshots/PLAN_R5.md` (commit `8b8321b`). Their re-verified work
-is the integration commit the lead names when dispatching you. `git diff 8b8321b -- COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
+is commit `e397f7e`. Dispositions: 8 applied, 16 applied with correction, 0 merged, 0 rejected; one ID minted
+(PD-395); edges 667 → 671. Re-verification covered 140 plan regions plus 18 tool edits. The `e397f7e` message says
+"158 plan regions", but 158 is the total including the tool edits. `git diff 8b8321b -- COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
 planning/tools/` shows everything they changed. You are the only consolidator, and the whole plan is your region.
 
 ## Tasks
