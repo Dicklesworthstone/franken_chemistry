@@ -264,7 +264,22 @@ Bead `created_at` values in `planning/brenner/.beads/issues.jsonl` are UTC. The 
   sites with none missing. C-R5 (Claude) consolidated, and the lead fixed one term it introduced ("Rank-capped" →
   "Rank-only"). `PLAN_R5.md` is 15,206 lines (sha256 prefix e77a9130a7443aee); churn from R4 is +487 / −335 (194
   hunks); version 0.6.
-- **Chunk 08 (open): R6.** `MO-07-plan-review-R6.md`, with agy_1, cod_1 and cc_6.
+- **Chunk 08 (distilled, CHANGELOG §16): R6.** `MO-07-plan-review-R6.md`, with one reviewer per family:
+  - agy_1: NOT STEADY, 3 High, 3 Medium, 1 Low;
+  - cod_1: NOT STEADY, 3 High, 6 Medium;
+  - cc_6: STEADY, 3 Medium, 5 Low; R5's five PARTIAL R3X entries all REFLECTED; fresh seed-6 sample 10 / 5 / 0.
+
+  The reviews were committed as `24d0ea2` (its message says 25 findings; there are 24) and the brief as `8b8321b`.
+  The brief added the smallest-sufficient-fix rule and a decidability statement per test. Four integrators followed
+  (J-DEL Codex, J-STAT1 and J-STAT2 Claude, J-EPI Gemini): 8 applied, 16 with correction, 0 merged, 0 rejected; one
+  ID minted (PD-395); committed as `e397f7e`. Its "158 plan regions" counts 140 plan regions plus 18 tool edits.
+  C-R6 (Claude) recomputed all 24 decidability statements (all hold), reran the 18 mutated-plan controls (all bite)
+  and made six corrections; `758b9b1`. `PLAN_R6.md` is 15,288 lines (sha256 prefix 044d25920a07628e); churn from R5
+  is +259 / −177 (114 hunks); version 0.7.
+  - Registers: G 252 + 2, KILL 72, OPEN 133, INV 162, PD 134, FCHEM 256, BET 35; App. K 1,413; beads 257 / edges 671.
+- **Chunk 09 (open): R6X.** The owner's second external deep review (`R6X_deep_review_external.md`, against PLAN_R5;
+  71 items and 8 extensions) and its summary, committed with the brief as `6b65c21`. Six integrators run in two
+  waves (K-ENG Codex; K-GOV, K-SCI1 and K-SCI2 Claude; K-STAT Gemini; K-DATA either).
 
 ### Chunk 06 — repository bootstrap (2026-11-28, 13:50–13:52)
 

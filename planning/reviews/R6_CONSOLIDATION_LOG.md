@@ -206,7 +206,7 @@ PLAN_R5.
 | Rule R6 replaced | Search | Hits | Disposition |
 |---|---|---|---|
 | M2–M3 beads that need the worker on no-runner with no no-runner form | `bead_sweep.py` over §56.5 rows naming the worker, `visco`, `fchem-laws` or `FCHEM-WK-NOT-ADMITTED`, plus direct dependencies on BD-079/081/148/161/169; §56.6 rows | 10 M2 rows; 5 M3 rows | Every M2 row is accounted for: forms on BD-173, BD-177, BD-178, BD-187 and BD-189; BD-148/161/169 gated; BD-143/162/180 do not run it. The M3 rows name an admitted worker on a BD-606-qualified host, under the §56.6 DESIGN paragraph. No residue |
-| BD-183 running a qualified-host arm | "qualified runner", "20 GiB allocator", "full-size", "e2e", "J0-touch" in BD-183 | 0, 0, 1, 1, 0 | Both hits are now deferrals to BD-606 (C1). No residue |
+| BD-183 running a qualified-host arm | "qualified runner", "20 GiB allocator", "full-size", "e2e", "J0-touch" in BD-183's row (final text) | 0, 0, 1, 2, 1 | Every hit is a deferral to BD-606: the R3X review's "BD-606 owns the deferred full-size arms and live child e2e" and C1's e2e sentence. No residue |
 | A qualified-host bead without its qualifying ancestor | §56 rows naming a qualified host or runner, a timed run or `linux-cgroup2` | 11 rows | Every runner consumer has BD-606 upstream. BD-026 and BD-183 only mention BD-606. No residue |
 | DSR qualification without `.deps/` or the dirty refusal | `dsr-qualify`, `dsr quality`, "clean candidate" | §47.6, G-SUB-103, OPEN-SUB-103, BD-603, ADR-103, OPEN-SUB-12 | The four operative sites carry both; ADR-103 and OPEN-SUB-12 are general. No residue |
 | "Slot admissions (G-RUNG-06, -40)" | literal | 0 | — |
@@ -232,14 +232,35 @@ topo_order_violations=0 []
 exit=0
 
 $ python3 -I planning/tools/check_beads_dag.py COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md; echo exit=$?
+(verbatim lines; chain paths cut at the colon, "…" marks omitted lines)
 beads 257 edges 671 badcols []
+duplicate ids [] | duplicate deps in a row [] | unknown or not-earlier deps []
 kahn visited 257 of 257 (cycle-free)
-chains: BD-016 7, BD-075 27, BD-142 41, BD-180 51
-WK0 live=252 gated=5 released=4 forms=15 | WK1 live=254 gated=3 released=3 forms=9 | NR forms=19
+sources ['BD-001', 'BD-013'] | sinks ['BD-180']
+per section {'56.2': 17, '56.3': 72, '56.4': 94, '56.5': 74}
+…
+chain BD-016 7:
+chain BD-075 27:
+chain BD-142 41:
+chain BD-180 51:
+…
+WK0 closure beyond the listed gated set: []
+WK1 closure beyond the listed gated set: []
+…
+normal   live=257 gated=0 released=0 added=0 forms=0 kahn=257/257 -> OK
+WK0      live=252 gated=5 released=4 added=0 forms=15 kahn=252/252 -> OK
+WK1      live=254 gated=3 released=3 added=0 forms=9 kahn=254/254 -> OK
+NR       live=254 gated=3 released=3 added=0 forms=19 kahn=254/254 -> OK
+NRh+WK0  live=252 gated=5 released=4 added=0 forms=19 kahn=252/252 -> OK
+D3       live=228 gated=29 released=17 added=5 forms=5 kahn=228/228 -> OK
+…  (69 further projection rows, each "-> OK")
 Projections: 75 of 75 OK
-(R2/R3, R4 and R5 negative controls: every one refused)
-§55.1 WPs 41 | draws-on mismatches: none | WPs without beads [] | bead WPs unknown []
+…  (R2 and R3, R4 and R5 negative controls: every line ends "-> refused")
+§55.1 WPs 41 | draws-on mismatches (wp, listed-only, derived-only):
+WPs without beads [] | bead WPs unknown []
+BD ids cited in Part IX but missing []
 largest WP SCC 35 outside ['WP-04', 'WP-15', 'WP-16', 'WP-21', 'WP-39', 'WP-41']
+
 ALL OK
 exit=0
 

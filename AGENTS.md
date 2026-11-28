@@ -83,7 +83,7 @@ The epistemic core is non-negotiable. Read §6.0 before writing anything that em
 | Path | What it is |
 |---|---|
 | `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` | The specification. Parts 0–IX plus Appendices A–K (K is the ID index, A the glossary). |
-| `planning/reviews/` | Review rounds R1–R5 with their fix briefs and integration and consolidation logs (`R<n>_*.md`), the R3X external deep review and its second-pass audit (`R3X_AUDIT_V1..V7.md`), frozen snapshots `snapshots/PLAN_R<n>.md` (the plan after round n; the highest n is the latest). |
+| `planning/reviews/` | Review rounds R1–R6 with their fix briefs and integration and consolidation logs (`R<n>_*.md`), the R3X external deep review and its second-pass audit (`R3X_AUDIT_V1..V7.md`), frozen snapshots `snapshots/PLAN_R<n>.md` (the plan after round n; the highest n is the latest). |
 | `planning/brenner/` | The Brenner-method research session: intake, marching orders, distillations, phase log. |
 | `planning/idea_wizard/`, `planning/research/`, `planning/PLAN_SPINE.md` | Idea generation and the drafting spine. |
 | `MOR_CASE.md`, `MOR_CLAIMS.jsonl`, `MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`, `.mor/` | The modes-of-reasoning analysis: case file, 152 audited claims, report, and run record. |
