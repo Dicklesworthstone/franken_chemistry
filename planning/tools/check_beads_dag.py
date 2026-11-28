@@ -6,7 +6,7 @@ import re, sys
 from collections import defaultdict, deque, Counter
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
-from plan_beads_parse import load, ancestors
+from plan_beads_parse import load, ancestors, table_cells
 
 if len(sys.argv) != 2:
     sys.exit('usage: python3 -I check_beads_dag.py PLAN')
@@ -117,13 +117,21 @@ txt = ' '.join(lines[s56:e56])
 
 
 def expand(spec):
-    """'BD-169…BD-172' and 'BD-144, BD-145' -> set of ids."""
+    """Read a comma/conjunction-separated list of IDs and ascending ranges."""
     out = set()
-    for a, b in re.findall(r'BD-(\d+)(?:…BD-(\d+))?', spec):
-        if b:
-            out |= {f'BD-{i:03d}' for i in range(int(a), int(b) + 1)}
+    for part in re.split(r',\s*(?:and\s+)?|\s+and\s+', spec.strip()):
+        if re.fullmatch(r'BD-\d+', part):
+            out.add(part)
+            continue
+        match = re.fullmatch(r'BD-(\d{3})…BD-(\d{3})', part)
+        if not match:
+            fail(f'unparsed bead token in manifest: {part!r}')
+            continue
+        lo, hi = map(int, match.groups())
+        if lo > hi:
+            fail(f'reversed bead range in manifest: {part!r}')
         else:
-            out.add(f'BD-{int(a):03d}')
+            out.update(f'BD-{i:03d}' for i in range(lo, hi + 1))
     return out
 
 
@@ -140,7 +148,8 @@ def parse_edges(spec):
     return edges
 
 
-m = re.search(r'Under the D-003 freeze branch,\s+(.*?) \(ADR-016\.3: kinetic MC waits for D-003\) and their downstream '
+m = re.search(r'Under the D-003 freeze branch, at its widest,\s+(.*?) '
+              r'\(ADR-016\.3: kinetic MC waits for D-003\) and their downstream '
               r'closure \((.*?); computed by the §56\.1 graph check\)', txt)
 d3_seeds = expand(m.group(1)) if m else set()
 d3_listed = expand(m.group(2)) if m else set()
@@ -200,10 +209,23 @@ def fallback_producers(label):
     return dict(producers)
 
 
-WK0 = dict(name='WK0', rec={'BD-016'}, seeds=B(78, 79) | WK_COMMON_GATED, released=E(81, 79) | WK_COMMON_REL,
-           added=set(), forms=B(81, 82, 88, 97, 110, 130, 135, 136, 173, 177, 178, 186, 607))
-WK1 = dict(name='WK1', rec={'BD-082'}, seeds=set(WK_COMMON_GATED), released=set(WK_COMMON_REL), added=set(),
-           forms=B(130, 135, 136, 173, 177, 178, 186))
+declared_wk = {bead for bead, cell in done.items() if re.search(r'\*\*KILL-WK-03 form:?\*\*', cell)}
+
+
+def worker_forms(recorder, ending, expected):
+    match = re.search(r'; ([^;]+?) ' + ending, done[recorder])
+    forms = expand(match[1]) if match else set()
+    if not forms or forms != expected:
+        fail(f'{recorder} worker manifest/form mismatch: listed-only={sorted(forms - expected)}, '
+             f'bead-only={sorted(expected - forms)}')
+    return forms
+
+
+WK0 = dict(name='WK0', rec=B(16), seeds=B(78, 79) | WK_COMMON_GATED, released=E(81, 79) | WK_COMMON_REL,
+           added=set(), forms=worker_forms('BD-016', r'run their KILL-WK-03 forms;', declared_wk))
+WK1 = dict(name='WK1', rec=B(82), seeds=set(WK_COMMON_GATED), released=set(WK_COMMON_REL), added=set(),
+           forms=worker_forms('BD-082', r'run their KILL-WK-03 or miss forms\)',
+                              {bead for bead in declared_wk if 'BD-082' in ancestors(deps, bead)}))
 D3 = dict(name='D3', rec={'BD-143'}, seeds=d3_seeds, released=d3_rel, added=d3_add,
           forms=B(176, 177, 178, 180, 187), producers=fallback_producers('Widest'))
 if '**widest D-003 freeze form**' not in done.get('BD-187', ''):
@@ -248,6 +270,9 @@ WORKER_BRANCHES = [WK0, WK1, NR, NR_WK0]
 BRANCHES = [NORMAL, *WORKER_BRANCHES, D3, *(combine(D3, worker) for worker in WORKER_BRANCHES)]
 BY_DESIGN_NOT_UNDER_143 = B(173, 174, 188, 189)  # §56.1 R3 FACT
 M2 = [b for b in ids if sec[b] == '56.5' and b != 'BD-143']
+QUALIFICATION_PREDECESSORS = {
+    'BD-081': 'BD-606', 'BD-120': 'BD-606', 'BD-189': 'BD-606', 'BD-451': 'BD-505',
+}
 
 
 def project(br, dep=None):
@@ -296,6 +321,9 @@ def check(br, dep=None, quiet=False):
         'recorder-not-ancestor-ordinary': late_ord,
         'recorder-not-ancestor-projected': late_proj,
         'fallback-no-live-producer': bad_producers,
+        'qualification-predecessor-not-ancestor': sorted(
+            (bead, owner) for bead, owner in QUALIFICATION_PREDECESSORS.items()
+            if bead in live and (owner not in live or owner not in projected_anc[bead])),
         'phase-record-lost': sorted((b, x) for b in live for x in RECORDS[:4]
                                     if x in live and x in ordinary_anc[b] - projected_anc[b]),
         'exits-gated': sorted(set(RECORDS) & br['gated']),
@@ -387,7 +415,7 @@ SHELVABLE = sorted(expand(m.group(1))) if m else []
 print('ADR-063 module beads on an exit path (§56.7 item 5):', SHELVABLE)
 if not SHELVABLE:
     fail('could not parse the ADR-063 module beads from §56.7 item 5')
-SHELVED_INPUT = re.compile(r'\*\*shelved-input form\*\*\s*\(([^;)]+)')
+SHELVED_INPUT = re.compile(r'\*\*shelved-input form\*\*\s*\((BD-\d+(?: or BD-\d+)*) shelved[;)]')
 SHELVING_RECORD = re.compile(r"\b(BD-\d+)'s §54\.9 shelving record\b")
 
 
@@ -395,7 +423,7 @@ def shelving(mod, cells, records=RECORDS):
     """Resolve the input-form header and the distinct acceptance clause of each record edge."""
     rec_edges = succ[mod] & set(records)
     sci = succ[mod] - rec_edges
-    with_form = {b for b in sci if any(mod in expand(clause) for clause in SHELVED_INPUT.findall(cells[b]))}
+    with_form = {b for b in sci if any(mod in clause.split(' or ') for clause in SHELVED_INPUT.findall(cells[b]))}
     missing_records = sorted(b for b in rec_edges if mod not in SHELVING_RECORD.findall(cells[b]))
     br = dict(name='S' + mod[3:], rec={mod}, seeds=set(sci) - with_form, released=set(), added=set(),
               forms={mod} | with_form)
@@ -500,10 +528,24 @@ for b in ids:
 s = next(i for i, l in enumerate(lines) if l.startswith('### 55.1 Register'))
 e = next(i for i, l in enumerate(lines) if l.startswith('### 55.2'))
 listed = {}
+wp_header = ['WP', 'Group', 'Package and scope', 'Owner crate(s) or artefacts', 'Phases', 'Entry', 'Exit gates',
+             'Draws on (from §56 edges; not an order)']
 for i in range(s, e):
-    if re.match(r'^\| (WP-\d+) \|', lines[i]):
-        cells = [c.strip() for c in lines[i].strip().strip('|').split('|')]
-        listed[cells[0]] = set(re.findall(r'WP-\d+', cells[-1]))
+    line = lines[i]
+    if not (line.lstrip().startswith('|') or re.match(r'^\s*WP-\S+\s*\|', line)):
+        continue
+    cells = table_cells(line, 8)
+    if cells == wp_header or (cells and all(re.fullmatch(r':?-{3,}:?', cell) for cell in cells)):
+        continue
+    if not cells or not re.fullmatch(r'WP-\d+', cells[0]):
+        fail(f'malformed work-package row at line {i + 1}')
+        continue
+    package, draws_on = cells[0], cells[-1]
+    if package in listed:
+        fail(f'duplicate work-package row: {package}')
+    if not re.fullmatch(r'—|WP-\d+(?:,\s*WP-\d+)*', draws_on):
+        fail(f'malformed Draws on cell for {package}: {draws_on!r}')
+    listed[package] = set(re.findall(r'WP-\d+', draws_on))
 mism = [(w, sorted(listed[w] - derived.get(w, set())), sorted(derived.get(w, set()) - listed[w]))
         for w in sorted(listed) if listed[w] != derived.get(w, set())]
 print('\n§55.1 WPs', len(listed), '| draws-on mismatches (wp, listed-only, derived-only):')
@@ -512,7 +554,10 @@ for x in mism:
 if mism:
     fail('draws-on drift')
 unknown_wp = sorted(set(wp.values()) - set(listed))
-print('WPs without beads', sorted(set(listed) - set(wp.values())), '| bead WPs unknown', unknown_wp)
+empty_wp = sorted(set(listed) - set(wp.values()))
+print('WPs without beads', empty_wp, '| bead WPs unknown', unknown_wp)
+if empty_wp:
+    fail('empty work package')
 if unknown_wp:
     fail('unknown work package')
 p9 = next(i for i, l in enumerate(lines) if l.startswith('# PART IX'))
@@ -545,7 +590,7 @@ def sc(v):
 for v in gw:
     if v not in idx:
         sc(v)
-big = max(comps, key=len)
+big = max(comps, key=len, default=[])
 print('largest WP SCC', len(big), 'outside', sorted(set(gw) - set(big)))
 print('\nALL OK' if ok_all else '\nFAILURES')
 sys.exit(0 if ok_all else 1)
