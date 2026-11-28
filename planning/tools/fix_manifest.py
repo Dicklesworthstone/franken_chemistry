@@ -3,7 +3,7 @@
 
 usage: python3 -I fix_manifest.py PLAN OUT_JSON REVIEW.md [REVIEW.md ...]
 
-For each finding (a '### <ID>' heading, ID = R3XA-Vn-NN or R4-<who>-NN), collect fenced blocks.
+For each finding (a '### <ID>' heading, ID = R3XA-Vn-NN or R<n>-<who>-NN, n >= 4), collect fenced blocks.
  - audit style: a block is OLD if its fence info is 'old' or the nearest preceding non-empty line
    mentions Old/Exact old/Current/Replace; NEW likewise for New/Exact new/With/Insert.
  - diff style (fence info 'diff'): '-' lines are old text, '+' lines new; context lines are both.
@@ -13,7 +13,7 @@ Overlap = two findings whose OLD spans share a plan line.
 import json, re, sys
 from collections import defaultdict
 
-ID = re.compile(r'^#{3,4}\s+`?((?:R3XA-V\d-\d{2})|(?:R4-[a-z]+_\d-\d{2}))`?')
+ID = re.compile(r'^#{3,4}\s+`?((?:R3XA-V\d-\d{2})|(?:R[4-9]-[a-z]+_\d-\d{2}))`?')
 SEV = re.compile(r'\b(Critical|High|Medium|Low)\b', re.I)
 
 
