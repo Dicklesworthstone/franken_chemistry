@@ -6,7 +6,7 @@ parts (a)–(d).
 **What I reviewed.**
 - `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`: 15,206 lines (`wc -l`), byte-identical to
   `planning/reviews/snapshots/PLAN_R5.md` (`cmp` prints nothing).
-- The R4→R5 diff (`diff -u snapshots/PLAN_R4.md snapshots/PLAN_R5.md`: 1,961 lines, 136 hunks).
+- The R4→R5 diff (`diff -u snapshots/PLAN_R4.md snapshots/PLAN_R5.md`: 1,961 lines, 138 hunks).
 - `R5_CONSOLIDATION_LOG.md` as it stands on disk: its corrections C1–C6, items X1–X9, the §7 residue sweep and the
   §8 checker outputs.
 - `R5_FIX_J-STAT1_LOG.md`, `R5_FIX_INTEGRATION_BRIEF.md` and `R5_cc_5.md`, where a finding touched them.
@@ -15,8 +15,8 @@ parts (a)–(d).
 **Method.**
 - **Reading order.** I read the plan as its first implementer would:
   - Part 0 (25–358) and Part I (361–933);
-  - §6.4–§6.9 (1106–1281) and §9.7–§9.8 (1836–1905);
-  - Part IX: §54.0–§54.4 (11143–11290), §54.15–§54.16 (11523–11660), §56.0–§56.7 (11780–12470);
+  - §6.4–§6.9 (1106–1287) and §9.7–§9.8 (1836–1905);
+  - Part IX: §54.0–§54.4 (11143–11290), §54.15–§54.16 (11523–11660), §56.0–§56.7 (11757–12497);
   - then the sections the early beads and the R5 changes cite: §12.5, §20.3–§20.4, §20A.6–§20A.7, §21.4, §29.6,
     §37.5–§37.6, §38.5, §38.7, §39.3, §39.10, §43.4, §45.1, §45.5–§45.6, §46.1, §48.2, §50, §51.0–§51.1 and
     Appendix K.
@@ -34,8 +34,8 @@ parts (a)–(d).
   - each `-` line is an exact, contiguous substring of the cited line, and the `+` line replaces exactly that
     substring;
   - a multi-line `-` block is a run of whole lines.
-- Before finishing this file, I checked every `-` text against the plan with a read-only script. Each occurs exactly
-  once, at the line cited.
+- Before finishing this file, I checked every `-` text against the plan with a read-only script
+  (`verify_diffs.py`). Each of the 20 occurs exactly once, at the line cited.
 - **Severity** follows the order's definitions:
   - **High:** an implementer who follows the plan builds the wrong thing, meets a contradiction the text cannot
     resolve, or produces a claim the epistemic contract forbids.

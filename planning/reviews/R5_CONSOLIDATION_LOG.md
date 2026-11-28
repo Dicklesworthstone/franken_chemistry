@@ -7,7 +7,8 @@ Inputs:
 - `R5_FIX_INTEGRATION_BRIEF.md`;
 - the four fix logs: `R5_FIX_J-DEL_LOG.md`, `R5_FIX_J-STAT1_LOG.md`, `R5_FIX_J-STAT2_LOG.md` and `R5_FIX_J-EPI_LOG.md`.
 
-Output: the plan at 15,206 lines (SHA-256 `eae82e6ffc298ddc…`) and this log.
+Output: the plan at 15,206 lines (SHA-256 `e77a9130a7443aee…`, which includes one concurrent edit by another writer,
+§9 item 5) and this log.
 
 **Method:**
 - Every plan change was an exact-string Edit: 37 hunks against `7524191`, with 57 lines added and 54 removed.
@@ -100,7 +101,7 @@ Line numbers are those of the final plan.
 
 | # | Site(s) | Before → after | Evidence |
 |---|---|---|---|
-| C1 | §40.3 month-6 row (KILL-RUNG-01), line 8040 | "Network rungs stay Prior/Rank tooling; …" → "No further rung investment for the PU network observables (the tested scope; §54.0 rule 7); a utility kill, so each output keeps only the grants its own records support (network outputs are Rank-capped by INV-RUNG-11; a Rank earned under GR-2 stands; §51.0; R3X review, EP-15)" | Rule 1 and the rewritten §51.1 KILL-RUNG-01. "Stay … tooling" read as a loss of authority. |
+| C1 | §40.3 month-6 row (KILL-RUNG-01), line 8040 | "Network rungs stay Prior/Rank tooling; …" → "No further rung investment for the PU network observables (the tested scope; §54.0 rule 7); a utility kill, so each output keeps only the grants its own records support (network outputs are Rank-capped by INV-RUNG-11; a Rank earned under GR-2 stands; §51.0; R3X review, EP-15)". Another writer later changed the parenthesis to "network outputs are Rank-only under INV-RUNG-11; a `RankGrant` earned under GR-2 stands" (§9 item 5). | Rule 1 and the rewritten §51.1 KILL-RUNG-01. "Stay … tooling" read as a loss of authority. |
 | C2 | RISK-08, line 10867 | "rungs stay tooling; no further value spend …" → "no further value spend for that family and observable; a utility kill, so grants earned under their own records stand (§51.0)" | Rule 1 |
 | C3 | "SeedPrior until G-RUNG-40", at 10 sites (lines 551, 573, 770, 2280, 3796, 3945, 7422, 7423, 7785, 11285):<br>- the Part I achieved-state row and the claims-by-horizon paragraph;<br>- NS-40;<br>- the Part III map row 20A;<br>- the §20A.4 `open_cell_fraction` law row and the §21 compute-budget row;<br>- the §38.2 SRP and foam-morphology rows;<br>- the §39.4 row 1b;<br>- the §54.4 Process row. | → "SeedPrior until the (or its, or each) slot's own §12.5 admission (G-RUNG-06; R5 review)". The foam-morphology row adds "`Indeterminate` where KILL-RUNG-40 fired and no admission stands". The §54.4 row adds "G-RUNG-40 is its `UtilityComparison`". The Part I paragraph says "G-RUNG-40 scores their utility" and was re-wrapped, which added one line. | §20A.6 as J-STAT1 left it: G-RUNG-40's comparison "decides SRP's value and further investment … never a grant. An SRP slot earns a grant beyond `PriorUse` only through per-slot admission under its use's risk contract on the same sealed held-out clusters (§12.5; G-RUNG-06)". 10 hits → 0. |
 | C4 | "sealed" or "conditioned" `ConditionalPrognosis`, 9 phrases on 8 lines:<br>- Part 0 rule 10, line 187 (also "(§9;" → "(§9.7;");<br>- lines 802, 1649 (§9 summary table), 2188 (§10 table) and 7919;<br>- OPEN-OWN-12 (both cells, line 11063);<br>- BD-172 (line 12324, "conditioned" → "conforming … (§9.7)");<br>- line 13440. | → "conforming" | §9.7 now defines a conforming prognosis: its model set resolves from a sealed bank in the registry. A prognosis can be sealed while its model set is not resolved that way, so "sealed" was the weaker R4 test, and leaving it would loosen rule 3. On whitespace-normalised text, `(sealed\|conditioned),? (unqualified )?ConditionalPrognosis` goes 9 → 0 and the "conforming" form 10 → 20 (C4 plus X1). |
@@ -337,8 +338,9 @@ Other checks:
 
 ## 9. For the lead
 
-1. **Snapshot.** `planning/reviews/snapshots/PLAN_R5.md` was not created; the MO leaves the freeze to the lead.
-   §0.6.1 records PLAN_R5 at 15,206 lines. If the plan changes before the freeze, correct the R5 churn cell.
+1. **Snapshot.** This pass did not create `planning/reviews/snapshots/PLAN_R5.md`; the MO leaves the freeze to the
+   lead. The lead has since frozen it: the snapshot's hash `e77a9130a7443aee…` equals the plan's, and §0.6.1's
+   15,206-line churn cell is correct.
 2. **Commit message.** The `7524191` message says "22 with a correction"; the logs and §0.6.1 say 23.
 3. **Working tree.** I did not touch `planning/brenner/intake/MO-CONSOL-R5.md` (modified before this pass) or the
    untracked `planning/brenner/intake/MO-07-plan-review-R6.md`. Nothing is committed.
@@ -346,5 +348,17 @@ Other checks:
    (§20A.6, §9.7, §48.3) stood unchanged at summary sites in other parts. Those sites were Part I, the Part III map,
    NS rows, §38–§40, §54 and App. K. An R6 reviewer should find no "SeedPrior until G-RUNG-40", "sealed
    `ConditionalPrognosis`", "measured transition cards" or "PD-130 … passes -80" anywhere.
+5. **A concurrent edit, by the lead.** At 16:47:39, after my last plan edit, the plan changed while this pass was
+   writing its log. Commit `6c0e883` records it as the lead's: "The lead replaced 'Rank-capped', which the
+   consolidator had introduced in section 40.3, with the canonical 'Rank-only'". The session transcript shows that at 16:30 I wrote, in the §40.3 month-6 cell (C1),
+   "network outputs are Rank-capped by INV-RUNG-11; a Rank earned under GR-2 stands". The plan now reads "network
+   outputs are Rank-only under INV-RUNG-11; a `RankGrant` earned under GR-2 stands".
+   - A full word-level diff against `7524191` shows no other change: the other 120 changed spans are all this
+     pass's edits.
+   - The file was then stable for over 45 seconds, and no process held it open.
+   - I kept the new wording rather than overwrite another writer. It uses the glossary's "Rank-only" term and the
+     typed `RankGrant` (R5-cc_5-12's wording), and loosens nothing.
+   - All three checkers, `count.py` (no `BAD`) and `presence.py` (32 of 32) were re-run on this exact text
+     (`e77a9130a7443aee…`) with the results in §5, §4 and §8.
 
 PASS C-R5 DONE planning/reviews/R5_CONSOLIDATION_LOG.md
