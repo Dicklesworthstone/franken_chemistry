@@ -2,8 +2,8 @@
 
 This is a synthesized, agent-facing changelog for the full history of `franken_chemistry`.
 
-Scope window: project inception on 2026-11-27 through the R6X integration (plan version 0.8) on 2026-11-28, plus
-the work in progress (review round R7 with the R6X audit, then the `br` bead conversion) on 2026-11-28.
+Scope window: project inception on 2026-11-27 through review round R7 and the final plan freeze (plan version 0.9)
+on 2026-11-28, plus the work in progress: the `br` bead conversion.
 
 ## Scope and method
 
@@ -31,22 +31,22 @@ The document is organized by landed capability, with the version timeline for ch
 
 ## Unreleased / in progress
 
-State on 2026-11-28, night. The last frozen snapshot is
-[`PLAN_R6X.md`](planning/reviews/snapshots/PLAN_R6X.md) (16,904 lines, plan version 0.8).
+State on 2026-11-28, late evening. The last frozen snapshot is
+[`PLAN_R7.md`](planning/reviews/snapshots/PLAN_R7.md) (17,114 lines, plan version 0.9). R7 was the last plan round.
+From here on a plan defect reaches the plan only as a bead-polishing proposal, applied to the plan and to `br`
+together (§56.7).
 
-- **R7: the last plan round before the beads.**
-  [`MO-07-plan-review-R7.md`](planning/brenner/intake/MO-07-plan-review-R7.md) combines a fresh review with the
-  entry-by-entry audit of the R6X integration. No partition is audited by its integrator's model family.
-  - Codex is at its usage limit until 2026-12-05, so the reviewers are three Claude panes (cc_7, cc_8, cc_9) and two
-    Gemini runs (agy_1, then agy_2).
-  - One fix pass and a final freeze follow.
-- **Then the `br` conversion, at the owner's request.**
+- **The `br` conversion, at the owner's request.**
   [`import_beads.py`](docs/delivery/import_beads.py) creates one issue per §56 row, with the same edges, and refuses
   to run if the §56.1 graph check fails.
   - Its `verify` mode checks the issue graph against the plan, and its `lint` mode checks each body against
     [`BEADS_BRIEF.md`](planning/beads/BEADS_BRIEF.md).
-  - A dry run into a scratch workspace created all 258 issues and 673 edges and verified them.
-  - Elaboration and several polishing rounds follow (§56.7 rule 2).
+  - A dry run of the plan after the R7 fix pass, into a scratch workspace, created all 258 issues and 674 edges and
+    verified them.
+  - Round 1 turns every skeleton into a full body, following two reference bodies
+    ([`EXAMPLE_BODIES.md`](planning/beads/EXAMPLE_BODIES.md)) that pass the lint.
+  - Polishing rounds follow on rotated partitions ([`make_partitions.py`](planning/beads/make_partitions.py)), so no
+    agent polishes what it wrote. They stop after two consecutive rounds that change wording only.
 - **Not started.** No code. No tag or release.
 
 ---
@@ -65,6 +65,7 @@ State on 2026-11-28, night. The last frozen snapshot is
 | [`R5`](planning/reviews/snapshots/PLAN_R5.md) | Snapshot | 2026-11-28 | 0.6 (adds R5) | 15,206 | +487 / −335 (194 hunks) | Round R5: 3 reviews, one per model family (NOT STEADY, NOT STEADY, STEADY); 32 findings, 6 High, integrated by 4 integrators and 1 consolidator ([`11e549e`](https://github.com/Dicklesworthstone/franken_chemistry/commit/11e549e), [`7524191`](https://github.com/Dicklesworthstone/franken_chemistry/commit/7524191), then the consolidation commit). |
 | [`R6`](planning/reviews/snapshots/PLAN_R6.md) | Snapshot | 2026-11-28 | 0.7 (adds R6) | 15,288 | +259 / −177 (114 hunks) | Round R6: 3 reviews, one per model family (NOT STEADY, NOT STEADY, STEADY); 24 findings, 6 High, integrated by 4 integrators under two new rules (smallest sufficient fix; a decidability statement per test), then 1 consolidator. |
 | [`R6X`](planning/reviews/snapshots/PLAN_R6X.md) | Snapshot | 2026-11-28 | 0.8 (adds R6X) | 16,904 | +2,594 / −978 (536 hunks) | R6X: a second external deep review (a GPT-family model) of PLAN_R5, with 71 items, 8 extensions and an integration order. 6 integrators (Codex on the engineering items only) applied all 80 entries (74 as proposed, 6 with a correction); every partition was re-verified by content; then 1 consolidator. |
+| [`R7`](planning/reviews/snapshots/PLAN_R7.md) | Snapshot | 2026-11-28 | 0.9 (adds R7) | 17,114 | +480 / −270 (199 hunks) | Round R7, the last plan round: a fresh review plus the entry-by-entry audit of the R6X integration, by 3 Claude and 2 Gemini reviewers (4 NOT STEADY, 1 STEADY); 55 findings, 12 High. 5 integrators (4 Claude, 1 Gemini) applied all 55, each re-verified by content; then a Gemini consolidator and a two-part Claude cross-check of every Gemini-written hunk (no High). |
 
 R3 is a composite: R3's own integration took the plan from 10,456 to 10,511 lines, the seven R3X integrations to
 14,392, and consolidation to 14,476. From R0 to R3 the plan gained 6,934 lines and lost 1,257. No snapshot carries
@@ -73,20 +74,20 @@ version 0.2.
 Register growth, from the Appendix K group headers of each snapshot, plus the §56 bead graph as measured by
 [`planning/tools/check_beads_dag.py`](planning/tools/check_beads_dag.py):
 
-| Register | R0 | R1 | R2 | R3 | R4 | R5 | R6 | R6X |
-|---|---|---|---|---|---|---|---|---|
-| Gates (G) | 164 | 162 + 2 aliases | 162 + 2 aliases | 251 + 2 aliases | 252 + 2 aliases | 252 + 2 aliases | 252 + 2 aliases | 264 + 2 aliases |
-| Decision records (ADR) | 29 | 30 | 32 | 85 | 85 | 85 | 85 | 85 |
-| Open items (OPEN) | 109 | 110 | 110 | 132 | 133 | 133 | 133 | 133 |
-| Invariants (INV) | 120 | 120 | 120 | 160 | 162 | 162 | 162 | 166 |
-| Kill criteria (KILL) | 56 | 56 | 56 | 67 | 72 | 72 | 72 | 82 |
-| No-laundering rules (NL) | 11 | 11 | 11 | 13 | 13 | 13 | 13 | 13 |
-| Planted defects (PD) | 63 | 66 | 66 | 108 | 133 | 133 | 134 | 184 |
-| Known-answer fixtures (GF) | 11 | 12 | 12 | 28 | 28 | 28 | 28 | 36 |
-| Refusal codes (FCHEM-*) | 33 | 43 | 188 | 255 | 256 | 256 | 256 | 267 |
-| Scale rungs (SR) | 9 | 9 | 9 | 10 | 10 | 10 | 10 | 10 |
-| Crates (§44.2 rows) | 27 | 27 | 27 | 28 | 28 | 28 | 28 | 28 |
-| Beads / edges (§56) | placeholder | 191 / 435 | 193 / 453 | 257 / 657 | 257 / 667 | 257 / 667 | 257 / 671 | 258 / 673 |
+| Register | R0 | R1 | R2 | R3 | R4 | R5 | R6 | R6X | R7 |
+|---|---|---|---|---|---|---|---|---|---|
+| Gates (G) | 164 | 162 + 2 aliases | 162 + 2 aliases | 251 + 2 aliases | 252 + 2 aliases | 252 + 2 aliases | 252 + 2 aliases | 264 + 2 aliases | 264 + 2 aliases |
+| Decision records (ADR) | 29 | 30 | 32 | 85 | 85 | 85 | 85 | 85 | 85 |
+| Open items (OPEN) | 109 | 110 | 110 | 132 | 133 | 133 | 133 | 133 | 133 |
+| Invariants (INV) | 120 | 120 | 120 | 160 | 162 | 162 | 162 | 166 | 166 |
+| Kill criteria (KILL) | 56 | 56 | 56 | 67 | 72 | 72 | 72 | 82 | 82 |
+| No-laundering rules (NL) | 11 | 11 | 11 | 13 | 13 | 13 | 13 | 13 | 13 |
+| Planted defects (PD) | 63 | 66 | 66 | 108 | 133 | 133 | 134 | 184 | 194 |
+| Known-answer fixtures (GF) | 11 | 12 | 12 | 28 | 28 | 28 | 28 | 36 | 36 |
+| Refusal codes (FCHEM-*) | 33 | 43 | 188 | 255 | 256 | 256 | 256 | 267 | 267 |
+| Scale rungs (SR) | 9 | 9 | 9 | 10 | 10 | 10 | 10 | 10 | 10 |
+| Crates (§44.2 rows) | 27 | 27 | 27 | 28 | 28 | 28 | 28 | 28 | 28 |
+| Beads / edges (§56) | placeholder | 191 / 435 | 193 / 453 | 257 / 657 | 257 / 667 | 257 / 667 | 257 / 671 | 258 / 673 | 258 / 674 |
 
 The R0 → R1 gate change is a recount, not a removal: the 164 had counted the two aliases (R1-cc_1-23). The R2 jump in
 refusal codes is R2-cc_2-03: §29.6 became the complete catalogue and Appendix K's FCHEM group became an index
@@ -1125,21 +1126,131 @@ minted 106 Appendix K IDs (BET 11, INV 4, G 12, KILL 10, GF 8, PD 50, FCHEM 11) 
 
 ---
 
+## 18) R7: the last plan round, a fresh review plus the audit of R6X
+
+R7 ([`MO-07-plan-review-R7.md`](planning/brenner/intake/MO-07-plan-review-R7.md)) was the last plan round before the
+`br` conversion. It combined a fresh review with an entry-by-entry audit of the R6X integration. No partition was
+audited by its integrator's model family. Codex was at its usage limit until 2026-12-05, so the five reviewers were
+three Claude panes and two Gemini runs:
+- agy_1 (Gemini; science lens; audited K-SCI1 and K-SCI2): NOT STEADY, 14 findings (5 High);
+- agy_2 (Gemini; governance lens; audited K-GOV): NOT STEADY, 10 (3 High);
+- cc_7 (Claude; coherence lens; audited K-STAT and K-DATA): NOT STEADY narrowly, 12 (1 High);
+- cc_8 (Claude; delivery lens; audited K-ENG): NOT STEADY, 8 (3 High);
+- cc_9 (Claude; numbers lens): STEADY, 11 (no High).
+
+In all there were 55 findings: 12 High, 28 Medium, 15 Low. As in R5 and R6, most High findings sat in text the previous
+pass had added: R6X's new fixtures, bounds, beads and governance rows.
+
+Five integrators applied all 55 under [`R7_FIX_INTEGRATION_BRIEF.md`](planning/reviews/R7_FIX_INTEGRATION_BRIEF.md):
+- **F-SCI-A** (Claude; agy_1's equations, constants and fixtures). R is now N_A·k_B = 8.31446261815324 in App. E,
+  and every R-dependent fixture was recomputed. The general pressure term is α_T·T·V·dp/dt, with a GF-77 arm. GF-70
+  is defined by its shear protocol, and CG0-05 gains PD-505.
+- **F-SCI-B** (Claude; agy_1's residue, GF-73 and the milestone rows). BD-304 uses S11's admission rule and S09's
+  kinematic form. GF-73 has one recomputed parameterization, and the new M5 kills are on the milestone rows.
+- **F-STAT** (Claude; Claude-found statistics and data findings, under a capacity exception). `IdentifiedResult` is
+  defined once, in `fchem-claim`. G-CLM-07 (c) has one honest positive control, alpha is spent across maturity
+  cohorts, and 12 §50 phase cells are corrected.
+- **F-GEM** (Gemini; every Claude-found High).
+  - Builds on a default host have a branch bound to OPEN-OWN-01 and RULE 1.1, rather than reading `Unavailable`.
+  - BD-675 now follows the run intents it restores (edge BD-607 → BD-675; 673 → 674 edges), and BD-606's production
+    arms split onto beads that have the ledger and intent paths.
+  - ED-12's marginal-only crossing bound is restricted to the combinations it covers, and the graph checker gains new
+    assertions with negative controls.
+- **F-GOV** (Claude; agy_2's governance findings).
+  - §48.12 owns the seed-row gate batteries and the proposition-kind map.
+  - A refusal maps to the refused proposition's claim class.
+  - BD-600, BD-610 and the wedge rows share one status vocabulary (§54.0 rule 7).
+
+Dispositions (the consolidator's recount):
+- 17 applied, 31 applied with a correction and 5 merged;
+- 2 applied in part, with the rest rejected on evidence (R7-agy_2-06 (a)(ii) and R7-agy_2-10);
+- none rejected outright.
+
+R7 minted 10 planted defects (PD-480…486, -495, -497, -505), added 20 glossary terms and one edge, and added no bead.
+Every integrator re-verified its edits by content with a script, now kept in
+[`planning/reviews/r7_verify/`](planning/reviews/r7_verify/).
+
+The consolidator, C-R7, ran on Gemini, because the Claude account had reached its weekly limit mid-pass. It:
+- reviewed all 1,892 diff lines hunk by hunk;
+- audited F-STAT's 16 Claude-on-Claude dispositions independently, concurring with all of them after recomputing the
+  numbers;
+- recomputed every decidability statement;
+- closed the M4 kill-list residue (KILL-GYM-510, -511 and -530…-533 on the §54.0, §54.6 and §54.12 Month-24 lists);
+- recounted every register and summary;
+- filled the §0.6.1 R7 row and set version 0.9.
+
+A Claude verifier, V-R7, then checked every Gemini-written hunk:
+- **Part 1** (F-GEM's hunks) found no High, and 3 Medium and 5 Low findings. C-R7 applied them, including two in-memory
+  negative controls in `check_beads_dag.py` (an emptied Depends-on cell and a dropped edge).
+- **Part 2** (C-R7's hunks) found no High and no Medium, and 6 Low findings. A Gemini integrator, F-P2, applied them
+  as proposed.
+
+`PLAN_R7.md` is 17,114 lines, version 0.9, +480 / −270 against PLAN_R6X.
+
+### Delivered capability
+
+- One exact gas constant of record, with every R-dependent fixture recomputed against it.
+- A complete first-law pressure term, α_T·T·V·dp/dt, with its own known-answer arm.
+- Fully specified GF-70 and GF-73 fixtures.
+- Builds on a default host that can succeed under RULE 1.1, rather than being deferred by construction.
+- A bead order in which BD-675 and BD-606's production arms follow the records they exercise.
+- One owner for each shared rule:
+  - `IdentifiedResult`, defined once in `fchem-claim`;
+  - the proposition-kind map (§48.12);
+  - the status vocabulary (§54.0 rule 7).
+- A crossing bound stated only for the cases it covers, with explicit event semantics for `DiscreteInspectionOnly`
+  and `ContinuousTimeBridge`.
+- Graph-checker assertions whose negative controls bite.
+
+### Closed workstreams
+
+- R7 reviews: agy_1, agy_2, cc_7, cc_8, cc_9; 55 findings, all disposed of.
+- Five fix logs (`R7_FIX_F-*_LOG.md`), each with decidability statements and a final re-verification.
+- The consolidation log, the two-part cross-check and the F-P2 log.
+
+### Representative evidence
+
+- Orders: [`MO-07-plan-review-R7.md`](planning/brenner/intake/MO-07-plan-review-R7.md),
+  [`R7_FIX_INTEGRATION_BRIEF.md`](planning/reviews/R7_FIX_INTEGRATION_BRIEF.md),
+  [`MO-CONSOL-R7.md`](planning/brenner/intake/MO-CONSOL-R7.md).
+- Reviews: [`R7_agy_1.md`](planning/reviews/R7_agy_1.md), [`R7_agy_2.md`](planning/reviews/R7_agy_2.md),
+  [`R7_cc_7.md`](planning/reviews/R7_cc_7.md), [`R7_cc_8.md`](planning/reviews/R7_cc_8.md),
+  [`R7_cc_9.md`](planning/reviews/R7_cc_9.md).
+- Fix pass: [`R7_FIX_F-SCI-A_LOG.md`](planning/reviews/R7_FIX_F-SCI-A_LOG.md),
+  [`R7_FIX_F-SCI-B_LOG.md`](planning/reviews/R7_FIX_F-SCI-B_LOG.md),
+  [`R7_FIX_F-STAT_LOG.md`](planning/reviews/R7_FIX_F-STAT_LOG.md),
+  [`R7_FIX_F-GEM_LOG.md`](planning/reviews/R7_FIX_F-GEM_LOG.md),
+  [`R7_FIX_F-GOV_LOG.md`](planning/reviews/R7_FIX_F-GOV_LOG.md).
+- Consolidation and cross-check: [`R7_CONSOLIDATION_LOG.md`](planning/reviews/R7_CONSOLIDATION_LOG.md),
+  [`R7_VERIFY_cc.md`](planning/reviews/R7_VERIFY_cc.md), [`R7_FIX_P2_LOG.md`](planning/reviews/R7_FIX_P2_LOG.md).
+- Result: [`PLAN_R7.md`](planning/reviews/snapshots/PLAN_R7.md).
+
+### Representative commits
+
+- [`6a799f1`](https://github.com/Dicklesworthstone/franken_chemistry/commit/6a799f1) Four R7 reviews and the fix brief.
+- [`c9f1e32`](https://github.com/Dicklesworthstone/franken_chemistry/commit/c9f1e32) The fifth review (agy_2), brief rules 16–18 and the beads brief.
+- [`9f6da02`](https://github.com/Dicklesworthstone/franken_chemistry/commit/9f6da02) Plan R7 fix pass: 55 findings integrated by five integrators, re-verified.
+- [`83fcbcc`](https://github.com/Dicklesworthstone/franken_chemistry/commit/83fcbcc) Plan R7 consolidated (C-R7, Gemini) and cross-checked (V-R7, Claude): v0.9.
+
+---
+
 ## Notes for Agents
 
 - **Chronology:** read the version timeline. **Substance:** diff the snapshots, for example
   `diff -u planning/reviews/snapshots/PLAN_R2.md planning/reviews/snapshots/PLAN_R3.md`. Read a round's integration
   log before its diff; each log lists the changed sections and IDs, the corrections and the rejected parts.
 - **Live plan versus snapshots.** The live plan equalled PLAN_R3 until 2026-11-28 14:06, then PLAN_R4 from that
-  round's close, PLAN_R5 from R5's close, PLAN_R6 from R6's close until the R6X integration began, and PLAN_R6X from R6X's
-  close. Cite snapshot line numbers, or run `cmp` against a snapshot before citing live ones.
+  round's close, PLAN_R5 from R5's close, PLAN_R6 from R6's close until the R6X integration began, PLAN_R6X from R6X's close until
+  the R7 fix pass began, and PLAN_R7 from R7's close. Cite snapshot line numbers, or run `cmp` against a snapshot before citing live ones.
 - **IDs.** IDs are never renumbered. R3X minted in blocks 40–119, with beads BD-300…BD-610; the R3X audit used
   blocks 120–189 and R4's integrators 190–309 (PD-270–329). R5 reserved blocks 310–389 (PD-330–369, BD-620–639,
   ADR-120–128) and minted none. R6 reserved 390–469 and minted only PD-395. R6X used blocks 470–599 (PD-410–469,
   BD-650–689, ADR-140–162; consolidation 600–609). It minted 106 Appendix K IDs (BET 11, INV 4, G 12, KILL 10, GF 8,
-  PD 50, FCHEM 11) and one bead, BD-675. R7 reserves 610–659 (PD-480–504). A gap is unassigned, not a deletion (§0.3).
-- **Beads.** `BD-###` are rows of the plan's §56 tables. They are not yet `br` issues: after R7,
-  [`import_beads.py`](docs/delivery/import_beads.py) imports them. Each issue's title starts with its BD id, and
+  PD 50, FCHEM 11) and one bead, BD-675. R7 reserved 610–659 (PD-480–504) for its findings and 660–744 (PD-505–534) for the fix pass and consolidation.
+  It minted 10 planted defects (PD-480…486, -495, -497, -505) and no bead. A gap is unassigned, not a deletion
+  (§0.3).
+- **Beads.** `BD-###` are rows of the plan's §56 tables. They become `br` issues when
+  [`import_beads.py`](docs/delivery/import_beads.py) imports them after the R7 freeze. Each issue's title starts with its BD id, and
   its `external_ref` is the BD id. The only checked-in tracker is
   [`planning/brenner/.beads/issues.jsonl`](planning/brenner/.beads/issues.jsonl), the 32 Brenner hypotheses; read
   each record's `state:` line, because every tracker `status` is `open`.
@@ -1158,6 +1269,8 @@ minted 106 Appendix K IDs (BET 11, INV 4, G 12, KILL 10, GF 8, PD 50, FCHEM 11) 
 - **Capacity note (2026-11-28).** This session's own subagents hit a weekly usage limit during R4 consolidation; the
   consolidation, R5 and its fix pass ran in NTM panes (Claude on another account, Codex, Gemini) instead. During
   R6X the Claude panes moved across three accounts (`ntm respawn` relaunches a pane on the current login), and
-  Codex reached its usage limit (it resets 2026-12-05).
+  Codex reached its usage limit (it resets 2026-12-05). In R7 the Claude account reached its weekly limit mid fix
+  pass. The owner switched accounts, the panes were respawned, and the consolidation ran on Gemini with a Claude
+  cross-check.
 - **Concurrent edits.** Several integrators edit the plan at once. In R5 one applied edit was silently overwritten
   by another pane's write, so every fix pass now ends with each integrator re-verifying its own edits by content.
