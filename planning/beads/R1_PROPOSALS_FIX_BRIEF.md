@@ -4,9 +4,10 @@ Phase C checked Phase B's integration (`e995d35`) of the round-1 proposals. Thre
 `planning/beads/R1_PROPOSALS_VERIFY_cc_v1.md`, `…_cc_v2.md` and `…_cc_v3.md`, each with a verdict and every finding's
 exact current text and replacement, for the plan and for `br`.
 
-Every High so far follows one pattern: a Done-when rewrite dropped a test, an output or a guard that the Done-when
-carried before. Under `BEADS_BRIEF.md` that is never allowed ("Drop nothing"). This pass restores them and applies
-the Mediums and Lows.
+There are six Highs: cc_v1 H1–H3, cc_v2 H1 and cc_v3 H1–H2. Five follow one pattern: a Done-when rewrite dropped a
+test, an output or a guard that the Done-when carried before. Under `BEADS_BRIEF.md` that is never allowed ("Drop
+nothing"). The sixth, cc_v1 H3 (R1P-023), is a change of meaning: the text must defer to the existing OPEN-OWN-100,
+and BD-552 gets back its two guards. This pass restores them all and applies the Mediums and Lows.
 
 Read `AGENTS.md`, then this brief, then the three verify files, then `planning/beads/R1_PROPOSALS_BRIEF.md`. Its
 Phase B rules and its rules for every phase bind you.

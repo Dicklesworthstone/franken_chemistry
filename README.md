@@ -48,9 +48,12 @@
 > proposals, applied to the plan and to `br` together.
 >
 > Implementation has not started: no crate, workspace, binary, test or data pack exists, and nothing is implemented
-> in the plan's own §0.2 sense. The plan's 258 beads (§56) become `br` issues after the R7 freeze, at the owner's
-> request. The import (`docs/delivery/import_beads.py`) runs once, before BD-001 is worked (§56.7), and polishing
-> rounds then expand each bead from its cited sections.
+> in the plan's own §0.2 sense. The plan's 258 beads (§56) are now `br` issues (`.beads/issues.jsonl`), imported
+> once by `docs/delivery/import_beads.py` (§56.7):
+>   - Round 1 gave every bead a full body.
+>   - Its 154 plan-defect proposals have been applied to the plan and to `br` (`planning/beads/R1_PROPOSALS.md`).
+>     The graph now has 684 edges, and a cross-family check of that integration is being worked off.
+>   - Polishing rounds on rotated partitions follow.
 
 > **A note on tense.** Nothing here runs yet, so this README has no "try it today" section. Everything from `## TL;DR`
 > on describes the **target state** in the plan, except "How the plan was produced" and the current tree under

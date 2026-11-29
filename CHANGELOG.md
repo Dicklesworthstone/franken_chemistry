@@ -31,22 +31,50 @@ The document is organized by landed capability, with the version timeline for ch
 
 ## Unreleased / in progress
 
-State on 2026-11-28, late evening. The last frozen snapshot is
+State on 2026-11-29, midday. The last frozen snapshot is
 [`PLAN_R7.md`](planning/reviews/snapshots/PLAN_R7.md) (17,114 lines, plan version 0.9). R7 was the last plan round.
 From here on a plan defect reaches the plan only as a bead-polishing proposal, applied to the plan and to `br`
-together (§56.7).
+together (§56.7). The live plan is now 17,175 lines (+308 / −247 against PLAN_R7), all of it marked "(beads R1)".
 
 - **The `br` conversion, at the owner's request.**
   [`import_beads.py`](docs/delivery/import_beads.py) creates one issue per §56 row, with the same edges, and refuses
   to run if the §56.1 graph check fails.
   - Its `verify` mode checks the issue graph against the plan, and its `lint` mode checks each body against
     [`BEADS_BRIEF.md`](planning/beads/BEADS_BRIEF.md).
-  - A dry run of the plan after the R7 fix pass, into a scratch workspace, created all 258 issues and 674 edges and
-    verified them.
-  - Round 1 turns every skeleton into a full body, following two reference bodies
-    ([`EXAMPLE_BODIES.md`](planning/beads/EXAMPLE_BODIES.md)) that pass the lint.
-  - Polishing rounds follow on rotated partitions ([`make_partitions.py`](planning/beads/make_partitions.py)), so no
-    agent polishes what it wrote. They stop after two consecutive rounds that change wording only.
+  - **Import** ([`398636f`](https://github.com/Dicklesworthstone/franken_chemistry/commit/398636f)): 258 issues
+    and 674 edges, verified. The SQLite database is ignored; [`.beads/issues.jsonl`](.beads/issues.jsonl) and
+    [`bead_map.tsv`](docs/delivery/bead_map.tsv) are tracked.
+- **Round 1, elaboration**
+  ([`3ab7bca`](https://github.com/Dicklesworthstone/franken_chemistry/commit/3ab7bca)). Every skeleton became a full
+  body, following two reference bodies ([`EXAMPLE_BODIES.md`](planning/beads/EXAMPLE_BODIES.md)). All 258 pass the
+  lint.
+  - Claude wrote phases P1–P3 and part of the P4 tail; Gemini wrote the first 52 P4 rows and the last 15 skeletons
+    after the Claude panes hit their weekly limit.
+  - The logs are `planning/beads/ROUND_1_<agent>.md`.
+- **Round-1 proposals, applied to the plan and to `br` together.** Round-1 agents wrote the plan defects they found
+  as proposals; [`R1_PROPOSALS_BRIEF.md`](planning/beads/R1_PROPOSALS_BRIEF.md) sets three phases.
+  - **Phase A, register** (Gemini;
+    [`0c76fa8`](https://github.com/Dicklesworthstone/franken_chemistry/commit/0c76fa8)).
+    [`R1_PROPOSALS.md`](planning/beads/R1_PROPOSALS.md) has 154 entries: 133 Accept, 18 Accept with correction,
+    3 Reject, 0 OPEN.
+  - **Lead notes.** The lead's check ([`R1_PROPOSALS_LEADNOTES.md`](planning/beads/R1_PROPOSALS_LEADNOTES.md))
+    found 7 quoted `br` ids that do not exist, so beads resolve only through `bead_map.tsv`. It also tested the ten
+    proposed edges on a scratch plan.
+  - **Phase B, integration** (Gemini;
+    [`e995d35`](https://github.com/Dicklesworthstone/franken_chemistry/commit/e995d35)).
+    - 151 entries applied and 26 IDs minted.
+    - Ten new edges take the graph from 674 to 684. WP-40 now draws on WP-05 and WP-08, and the longest chain is 42.
+  - **Phase C, cross-family check** (Claude;
+    [`185547a`](https://github.com/Dicklesworthstone/franken_chemistry/commit/185547a)).
+    - Three verifiers found 6 High, 23 Medium and 38 Low; the commit message's "5 High" undercounts by one.
+    - Five Highs share one pattern: a Done-when rewrite dropped a test, an output or a guard. The sixth (R1P-023) is
+      a change of meaning that must defer to OPEN-OWN-100.
+    - The mechanical checks held throughout: verbatim Done-when sections, acceptance item 1, verify, lint, no cycles.
+  - **In progress:** a Gemini fix pass per [`R1_PROPOSALS_FIX_BRIEF.md`](planning/beads/R1_PROPOSALS_FIX_BRIEF.md),
+    then a Claude re-check.
+- **Polishing rounds** follow on rotated partitions ([`make_partitions.py`](planning/beads/make_partitions.py)), so
+  no agent polishes what it wrote. The round-2 partitions are cut. Polishing stops after two consecutive rounds that
+  change wording only.
 - **Not started.** No code. No tag or release.
 
 ---
