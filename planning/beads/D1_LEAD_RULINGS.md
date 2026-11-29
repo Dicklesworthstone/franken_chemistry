@@ -71,3 +71,16 @@ covers these gaps found outside the 251:
 - §17's `tg_md_descriptor` slot.
 
 §33.1 L7486's citation of RISK-17, where the content is RISK-12's, goes to the proposals cycle.
+
+## Lanes and forward agents (batched)
+
+To save tokens, the lead does not rule on these agents' questions one by one. Each fail-closed default stands in the
+beads. The D1 proposals cycle reviews every question together with the proposals, and anything it overturns is
+fixed then:
+- cc_e3, lane 3: 61 beads, all now containers;
+- cc_f1: FW-01 to FW-23;
+- cc_f2's subagents: FW-24, and FW-26 to FW-32 and FW-35, with their notes copied into its log.
+
+The forward importer skipped three §56.6 rows whose phase is a condition rather than a milestone ("At SRM-QM
+entry", "After OPEN-OWN-02 admits campaigns", "Every phase"). They are now FW-47 to FW-49. The existing FW ids were
+not renumbered, so FW-37 onward sit one row below their table position.

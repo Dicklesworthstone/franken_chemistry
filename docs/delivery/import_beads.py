@@ -675,7 +675,11 @@ def do_epics(plan):
 def do_forward(plan):
     """One forward epic per §56.6 row (M3 and later), blocked by the M2 exit and the beads its Opens-on names."""
     lines, rows, _, _, _ = load(plan)
-    fw = [r for r in section_rows(lines, '### 56.6', '### 56.7') if re.match(r'M\d', r[0])]
+    allrows = [r for r in section_rows(lines, '### 56.6', '### 56.7') if r[0] not in ('Phase', '---')]
+    mrows = [r for r in allrows if re.match(r'M\d', r[0])]
+    # FW-01.. follow the milestone rows in table order; rows whose phase is a condition ("At SRM-QM entry", "Every
+    # phase") come after them, so the existing ids never change.
+    fw = mrows + [r for r in allrows if not re.match(r'M\d', r[0])]
     have = {i.get('external_ref'): i for i in jsonl_issues()}
     plan_ids = {r['id'] for r in rows}
     line_of = {}
@@ -699,10 +703,12 @@ def do_forward(plan):
                 f"## Opens on\n{opens}\n\n## Closes on\n{closes}\n\n"
                 f"## Plan references\n§56.6; §54.5–§54.9 for the phase's exit rows; the IDs named above.\n")
         pri = 3 if phase.startswith('M3') else 4
+        m = re.match(r'M\d(?:[–-]M?\d)?\+?', phase)
+        plabel = (m.group(0).replace('–', '-').replace('+', 'plus') if m
+                  else re.sub(r'[^a-z0-9]+', '-', phase.lower()).strip('-')[:40])
         out = br('create', f'{ref} {phase}: {short}', '--slug', ref.lower(), '-t', 'epic', '-p', str(pri),
                  '--external-ref', ref, '--description-file', '-', '-l',
-                 'phase:' + re.match(r'M\d(?:[–-]M?\d)?\+?', phase).group(0).replace('–', '-').replace('+', 'plus')
-                 + ',kind:forward', '--deps',
+                 'phase:' + plabel + ',kind:forward', '--deps',
                  ','.join(f"blocks:{have[d]['id']}" for d in deps), '--silent', stdin=text)
         print(f'created {ref} -> {out.splitlines()[-1].strip()} (blocked by {", ".join(deps)})', flush=True)
     return do_verify(plan)
