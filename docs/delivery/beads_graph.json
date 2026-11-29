@@ -1,7 +1,7 @@
 {
  "plan_beads": 258,
  "plan_edges": 685,
- "br_issues": 258,
+ "br_issues": 345,
  "br_blocks_edges": 685,
  "beads": [
   {
@@ -2752,5 +2752,573 @@
    ]
   }
  ],
- "other_issues": []
+ "other_issues": [
+  {
+   "ref": "FW-01",
+   "br": "fc-fw-01-3lx7",
+   "depends_on": [
+    "BD-120",
+    "BD-174",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-02",
+   "br": "fc-fw-02-qhte",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-03",
+   "br": "fc-fw-03-gicj",
+   "depends_on": [
+    "BD-152",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-04",
+   "br": "fc-fw-04-w1gp",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-05",
+   "br": "fc-fw-05-9ok1",
+   "depends_on": [
+    "BD-147",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-06",
+   "br": "fc-fw-06-qi2r",
+   "depends_on": [
+    "BD-157",
+    "BD-177",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-07",
+   "br": "fc-fw-07-qc1z",
+   "depends_on": [
+    "BD-175",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-08",
+   "br": "fc-fw-08-av2u",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-09",
+   "br": "fc-fw-09-fyfc",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-10",
+   "br": "fc-fw-10-2oy7",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-11",
+   "br": "fc-fw-11-cekn",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-12",
+   "br": "fc-fw-12-aloe",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-13",
+   "br": "fc-fw-13-07ym",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-14",
+   "br": "fc-fw-14-lbz3",
+   "depends_on": [
+    "BD-180",
+    "BD-504"
+   ]
+  },
+  {
+   "ref": "FW-15",
+   "br": "fc-fw-15-h3kz",
+   "depends_on": [
+    "BD-162",
+    "BD-180",
+    "BD-503"
+   ]
+  },
+  {
+   "ref": "FW-16",
+   "br": "fc-fw-16-tetl",
+   "depends_on": [
+    "BD-180",
+    "BD-352"
+   ]
+  },
+  {
+   "ref": "FW-17",
+   "br": "fc-fw-17-goj2",
+   "depends_on": [
+    "BD-180",
+    "BD-351",
+    "BD-606"
+   ]
+  },
+  {
+   "ref": "FW-18",
+   "br": "fc-fw-18-8qe5",
+   "depends_on": [
+    "BD-180",
+    "BD-354"
+   ]
+  },
+  {
+   "ref": "FW-19",
+   "br": "fc-fw-19-c89x",
+   "depends_on": [
+    "BD-180",
+    "BD-606"
+   ]
+  },
+  {
+   "ref": "FW-20",
+   "br": "fc-fw-20-d3hr",
+   "depends_on": [
+    "BD-180",
+    "BD-308"
+   ]
+  },
+  {
+   "ref": "FW-21",
+   "br": "fc-fw-21-i07k",
+   "depends_on": [
+    "BD-180",
+    "BD-310"
+   ]
+  },
+  {
+   "ref": "FW-22",
+   "br": "fc-fw-22-8vyl",
+   "depends_on": [
+    "BD-180",
+    "BD-305",
+    "BD-307"
+   ]
+  },
+  {
+   "ref": "FW-23",
+   "br": "fc-fw-23-z766",
+   "depends_on": [
+    "BD-180",
+    "BD-307",
+    "BD-309"
+   ]
+  },
+  {
+   "ref": "FW-24",
+   "br": "fc-fw-24-xpuv",
+   "depends_on": [
+    "BD-180",
+    "BD-309"
+   ]
+  },
+  {
+   "ref": "FW-25",
+   "br": "fc-fw-25-f4w9",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-26",
+   "br": "fc-fw-26-la9o",
+   "depends_on": [
+    "BD-120",
+    "BD-180",
+    "BD-553"
+   ]
+  },
+  {
+   "ref": "FW-27",
+   "br": "fc-fw-27-wx2y",
+   "depends_on": [
+    "BD-180",
+    "BD-404",
+    "BD-606"
+   ]
+  },
+  {
+   "ref": "FW-28",
+   "br": "fc-fw-28-t0pc",
+   "depends_on": [
+    "BD-165",
+    "BD-180",
+    "BD-606"
+   ]
+  },
+  {
+   "ref": "FW-29",
+   "br": "fc-fw-29-02be",
+   "depends_on": [
+    "BD-180",
+    "BD-400"
+   ]
+  },
+  {
+   "ref": "FW-30",
+   "br": "fc-fw-30-gswg",
+   "depends_on": [
+    "BD-180",
+    "BD-403"
+   ]
+  },
+  {
+   "ref": "FW-31",
+   "br": "fc-fw-31-5f9l",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-32",
+   "br": "fc-fw-32-8th8",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-33",
+   "br": "fc-fw-33-0vkd",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-34",
+   "br": "fc-fw-34-fgik",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-35",
+   "br": "fc-fw-35-30ib",
+   "depends_on": [
+    "BD-180",
+    "BD-403"
+   ]
+  },
+  {
+   "ref": "FW-36",
+   "br": "fc-fw-36-h434",
+   "depends_on": [
+    "BD-120",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-37",
+   "br": "fc-fw-37-rwtk",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-38",
+   "br": "fc-fw-38-qjgm",
+   "depends_on": [
+    "BD-152",
+    "BD-175",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-39",
+   "br": "fc-fw-39-r8jk",
+   "depends_on": [
+    "BD-180",
+    "BD-451"
+   ]
+  },
+  {
+   "ref": "FW-40",
+   "br": "fc-fw-40-9sch",
+   "depends_on": [
+    "BD-180",
+    "BD-460"
+   ]
+  },
+  {
+   "ref": "FW-41",
+   "br": "fc-fw-41-c92q",
+   "depends_on": [
+    "BD-180",
+    "BD-459"
+   ]
+  },
+  {
+   "ref": "FW-42",
+   "br": "fc-fw-42-z5sx",
+   "depends_on": [
+    "BD-180",
+    "BD-184"
+   ]
+  },
+  {
+   "ref": "FW-43",
+   "br": "fc-fw-43-5jqh",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-44",
+   "br": "fc-fw-44-5xyf",
+   "depends_on": [
+    "BD-180",
+    "BD-610"
+   ]
+  },
+  {
+   "ref": "FW-45",
+   "br": "fc-fw-45-goc5",
+   "depends_on": [
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "FW-46",
+   "br": "fc-fw-46-jcvo",
+   "depends_on": [
+    "BD-068",
+    "BD-180"
+   ]
+  },
+  {
+   "ref": "WP-01",
+   "br": "fc-wp-01-vk5e",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-02",
+   "br": "fc-wp-02-zn2z",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-03",
+   "br": "fc-wp-03-tsrh",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-04",
+   "br": "fc-wp-04-7xog",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-05",
+   "br": "fc-wp-05-44k2",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-06",
+   "br": "fc-wp-06-n964",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-07",
+   "br": "fc-wp-07-3md8",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-08",
+   "br": "fc-wp-08-d7s2",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-09",
+   "br": "fc-wp-09-538r",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-10",
+   "br": "fc-wp-10-7oiz",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-11",
+   "br": "fc-wp-11-b5jd",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-12",
+   "br": "fc-wp-12-yeu9",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-13",
+   "br": "fc-wp-13-5e8c",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-14",
+   "br": "fc-wp-14-c9mj",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-15",
+   "br": "fc-wp-15-rofa",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-16",
+   "br": "fc-wp-16-y5i4",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-17",
+   "br": "fc-wp-17-paug",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-18",
+   "br": "fc-wp-18-15mm",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-19",
+   "br": "fc-wp-19-h0a4",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-20",
+   "br": "fc-wp-20-dtnb",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-21",
+   "br": "fc-wp-21-ypnz",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-22",
+   "br": "fc-wp-22-bnm4",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-23",
+   "br": "fc-wp-23-awcv",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-24",
+   "br": "fc-wp-24-24fj",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-25",
+   "br": "fc-wp-25-7m9v",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-26",
+   "br": "fc-wp-26-z5x6",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-27",
+   "br": "fc-wp-27-p29v",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-28",
+   "br": "fc-wp-28-0cqq",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-29",
+   "br": "fc-wp-29-26f1",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-30",
+   "br": "fc-wp-30-s48g",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-31",
+   "br": "fc-wp-31-s85r",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-32",
+   "br": "fc-wp-32-jacv",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-33",
+   "br": "fc-wp-33-bx9r",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-34",
+   "br": "fc-wp-34-xu4v",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-35",
+   "br": "fc-wp-35-yxjz",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-36",
+   "br": "fc-wp-36-fnmo",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-37",
+   "br": "fc-wp-37-dshd",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-38",
+   "br": "fc-wp-38-5qys",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-39",
+   "br": "fc-wp-39-mybk",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-40",
+   "br": "fc-wp-40-7phc",
+   "depends_on": []
+  },
+  {
+   "ref": "WP-41",
+   "br": "fc-wp-41-dhu8",
+   "depends_on": []
+  }
+ ]
 }
