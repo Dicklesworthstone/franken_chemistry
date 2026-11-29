@@ -48,3 +48,26 @@ BD-039.06). A polishing round relabels them.
 
 Proposals P-1 to P-6 go to the D1 proposals cycle. P-1 and P-2 are errors in sections the container loses: the
 children already carry the corrected text, and the archive keeps the old.
+
+## Coverage closure (`COVERAGE_CLOSURE.md`)
+
+Of the 251 items no bead named, 240 have an owner and 11 are exempt. The lead checked the 11 exemptions: 10 are
+summary subsections that name where each of their items is owned, and NONGOAL-03 has no enforcing check in the plan.
+All are accepted.
+
+The 19 items needing the lead keep their fail-closed owners, as the table gives them. Several are plan defects and
+go to the D1 proposals cycle:
+- "atlas freeze" is undefined (OPEN-ID-06, OPEN-VV-01);
+- PROT-DSC-03 is missing from BD-088's plan row (§23.3 dates it M1);
+- three refusal codes are catalogued but never raised (FCHEM-ID-JOINT-SUPPORT, FCHEM-ID-SOURCE-AMBIGUOUS,
+  FCHEM-ID-UNKNOWN-COMPOSITION);
+- §36.5 sorption fitting has no owner bead;
+- FW-12's items (KILL-DUR-02, J-A-05, TASK-J-A-05-01) have no forward owner if OPEN-OWN-08 keeps a 24-month horizon.
+
+The closure round writes each OWN row into its owner, in the child that delivers it, or as a new child. It also
+covers these gaps found outside the 251:
+- the ADR-001 to ADR-014 records;
+- §11.3's AN-### anomaly records and its refusal-rate monitor (BD-159);
+- §17's `tg_md_descriptor` slot.
+
+§33.1 L7486's citation of RISK-17, where the content is RISK-12's, goes to the proposals cycle.
