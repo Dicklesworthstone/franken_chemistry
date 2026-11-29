@@ -129,7 +129,7 @@ Done-when change below, the `br` change is the same:
 
 ### H1 (R1P-053): BD-089's e2e names the wrong DSC card
 
-- **Plan, §56.4 BD-089 (L13817):**
+- **Plan, §56.4 BD-089 (L13849):**
   - Current: `e2e: the \`J0-touch\`/identity GF-02a synthetic PCM card run through \`PROT-DSC-01\` logs window, tail bound and gain term in JSON-lines (beads R1)`
   - Replacement: `e2e: the \`J0-touch\`/identity GF-02a synthetic PCM card run through \`PROT-DSC-02\`'s melt-segment extraction logs window, tail bound and gain term in JSON-lines (beads R1)`
 - **`br`, `fc-bd-089-ysp`:**
@@ -150,7 +150,7 @@ Done-when change below, the `br` change is the same:
 
 ### M1 (R1P-068): the populated-passport arm is in no Done-when
 
-- **Plan, §56.4 BD-142 (L13941):**
+- **Plan, §56.4 BD-142 (L13957):**
   - Current: `the M1 gates outside the wedge rows recorded from their owning beads, without becoming wedge rows: G-CLM-71's M1 arm (BD-451), G-CLM-73`
   - Replacement: `the M1 gates outside the wedge rows recorded from their owning beads, without becoming wedge rows: G-CLM-71's M1 arm (BD-451), with BD-100's passport printing BD-451's populated \`PredictiveGuarantee\` scope and covered selection policies (§29.4; beads R1), G-CLM-73`
 - **`br`:**
@@ -170,7 +170,7 @@ Option A (recommended) adds one edge.
   - BD-103 sits above BD-108 (table positions 125 and 130).
   - No cycle: neither bead is an ancestor of the other.
   - Chains unchanged (python3: BD-108 stays at 38, BD-142 at 42, BD-180 at 52).
-- **Plan, §56.4 BD-108 (L13879):**
+- **Plan, §56.4 BD-108 (L13884):**
   - Depends on:
     - Current: `| BD-107, BD-100 |`
     - Replacement: `| BD-107, BD-100, BD-103 |`
@@ -199,7 +199,7 @@ would have to sit in an exit's Done-when.
 - **Plan, §56.4 BD-117 (L13900):**
   - Current: `(BD-129 reruns with \`fchem-rung-network\`, BD-116; beads R1)`
   - Replacement: `(rerun on BD-116's \`fchem-rung-network\` Rank-slot provider when BD-136 records the M1 gates; beads R1)`
-- **Plan, §56.4 BD-136 (L13915):**
+- **Plan, §56.4 BD-136 (L13948):**
   - Current: `the G-RUNG-02 bundle record (M1) written from its component gates.`
   - Replacement: `the G-RUNG-02 bundle record (M1) written from its component gates; G-RUNG-06's validity and utility records rerun on BD-116's \`fchem-rung-network\` Rank-slot provider (BD-117; beads R1).`
 - **`br`:**
@@ -276,14 +276,14 @@ The lead may raise it to High under the no-loosening rule.
 - **Plan, §54.16 (L13300–13301):**
   - Current: `the longest chains are 7, 27, 41 and\n51 vertices (§56.1)`
   - Replacement: `the longest chains are 7, 27, 42 and\n52 vertices (§56.1; beads R1)`
-- **Plan, §54.16 item 2**, after `BD-607 → BD-675 is \`science\`: the intent restore extension runs BD-675's restore
+- **Plan, §54.16 item 2 (L13328)**, after `BD-607 → BD-675 is \`science\`: the intent restore extension runs BD-675's restore
   command (R7 review).`, insert:
   `The ten beads R1 edges (BD-091 → BD-087, BD-131 → BD-100, BD-136 → BD-134, BD-300 → BD-452, BD-300 → BD-557, BD-401 → BD-182, BD-555 → BD-039, BD-557 → BD-453, BD-559 → BD-555, BD-600 → BD-018) are \`science\`: each consumes its predecessor's kernel, passport, gate record, type, matcher, parse, identity or schema (beads R1).`
 - **`br`:** none.
 
 ### L2 (R1P-056): "current 0 at M0/BD-092"
 
-- **Plan, §56.2 BD-025 (in the Done-when):**
+- **Plan, BD-025 Done-when (L13728):**
   - Current: `current 0 at M0/BD-092, raised to the v1 opcode count by BD-093; beads R1`
   - Replacement: `current 0 at M0 and at BD-092's M1 row, raised to the v1 opcode count by BD-093; beads R1`
 - **`br`:**
@@ -312,7 +312,7 @@ The lead may raise it to High under the no-loosening rule.
 
 ### L4 (R1P-058): BD-093's lowering refusal names no code
 
-- **Plan, §56.4 BD-093:**
+- **Plan, §56.4 BD-093 (L13853):**
   - Current: `is admitted by schema and refused at lowering with its owner's typed refusal)`
   - Replacement: `is admitted by schema and refused at lowering with its owner's typed refusal, e.g. \`FCHEM-PROT-NO-PHYSICS\` [101] for \`exposure.apply\` before BD-152's \`isothermal_hold\` kernel)`
 - **`br`, `fc-bd-093-jlb`:** the Done-when section and acceptance item 1. Line 72 already gives the example; add the
@@ -320,7 +320,7 @@ The lead may raise it to High under the no-loosening rule.
 
 ### L5 (R1P-063): BD-096's receipt-field list is not closed
 
-- **Plan, §56.4 BD-096:**
+- **Plan, §56.4 BD-096 (L13860):**
   - Current: `` `crates_linked` and the harness's own `crates_exercised` entry may differ; beads R1) ``
   - Replacement: `` `crates_linked` and the harness's own `crates_exercised` entry may differ, and no other field may; beads R1) ``
 - **`br`, `fc-bd-096-hef`:** the Done-when section (line 130) and acceptance item 1. Line 76: append `; no other field
@@ -336,7 +336,7 @@ The lead may raise it to High under the no-loosening rule.
 
 ### L7 (R1P-072): BD-106's plan cell dropped the fail-closed tail
 
-- **Plan, §56.4 BD-106:**
+- **Plan, §56.4 BD-106 (L13877):**
   - Current: `adds a \`ValidityDomain\` axis; report recorded`
   - Replacement: `adds a \`ValidityDomain\` axis; report recorded; a red team needing more than that envelope is recorded as a \`study.estimate\` feasibility report, never run (beads R1)`
 - **`br`, `fc-bd-106-st4`:** the Done-when section (line 123) and acceptance item 1. The body already says it (lines
@@ -347,12 +347,12 @@ The lead may raise it to High under the no-loosening rule.
 Each of the four plan cells below gains a clause. The `br` change for each is its Done-when section and acceptance
 item 1.
 
-| Bead | Current (end of its §56.5 cell) | Replacement |
+| Bead (plan line) | Current (end of its cell) | Replacement |
 |---|---|---|
-| BD-151 (`fc-bd-151-s309`) | `MCP/forgery refusals logged in JSON-lines (beads R1)` | `MCP/forgery refusals logged in JSON-lines, with BD-608's unauthorised \`ingest:admin\`-class request denied \`FCHEM-SUB-PRINCIPAL-DENIED\` on the live verb (beads R1)` |
-| BD-156 (`fc-bd-156-ygmj`) | `` on a `J0-touch` fixture logged in JSON-lines (beads R1) `` | `` on a `J0-touch` fixture logged in JSON-lines; live confirmation records carry `custody: cooperative` (BD-608; §47.7; beads R1) `` |
-| BD-160 (`fc-bd-160-hvtp`) | `simulation receipt under RULE 1.1` | `` simulation receipt under RULE 1.1; live confirmation records carry `custody: cooperative` (BD-608; §47.7; beads R1) `` |
-| BD-168 (`fc-bd-168-ypcv`) | `admin-verb refusal logged in JSON-lines (beads R1)` | `admin-verb refusal logged in JSON-lines, including BD-608's \`FCHEM-SUB-PRINCIPAL-DENIED\` arm over live \`fchem-mcp\` (beads R1)` |
+| BD-151 (`fc-bd-151-s309`, L14033) | `MCP/forgery refusals logged in JSON-lines (beads R1)` | `MCP/forgery refusals logged in JSON-lines, with BD-608's unauthorised \`ingest:admin\`-class request denied \`FCHEM-SUB-PRINCIPAL-DENIED\` on the live verb (beads R1)` |
+| BD-156 (`fc-bd-156-ygmj`, L14041) | `` on a `J0-touch` fixture logged in JSON-lines (beads R1) `` | `` on a `J0-touch` fixture logged in JSON-lines; live confirmation records carry `custody: cooperative` (BD-608; §47.7; beads R1) `` |
+| BD-160 (`fc-bd-160-hvtp`, L14049) | `simulation receipt under RULE 1.1` | `` simulation receipt under RULE 1.1; live confirmation records carry `custody: cooperative` (BD-608; §47.7; beads R1) `` |
+| BD-168 (`fc-bd-168-ypcv`, L14060) | `admin-verb refusal logged in JSON-lines (beads R1)` | `admin-verb refusal logged in JSON-lines, including BD-608's \`FCHEM-SUB-PRINCIPAL-DENIED\` arm over live \`fchem-mcp\` (beads R1)` |
 
 - **`br`, `fc-bd-156-ygmj`.** Its body never mentions custody. Under `### Gate arms`, add "`custody: cooperative` on
   live confirmation records (BD-608's fixture arm re-run live; §47.7)".
@@ -391,7 +391,7 @@ item 1.
 - **Plan, §56.4 BD-126 (L13919):**
   - Current: `(\`FCHEM-DATA-AXES-MISSING\` / \`FCHEM-CLM-UNSTATED-UNCERTAINTY\`; typed \`MeasurementModel\` and scope arms are BD-453's; beads R1)`
   - Replacement: `(\`FCHEM-DATA-AXES-MISSING\` at \`fchem-packs lint\`; an ER-V use of such a card refuses \`FCHEM-CLM-UNSTATED-UNCERTAINTY\` under A6; typed \`MeasurementModel\` and scope arms are BD-453's; beads R1)`
-- **Plan, §8.7 G-ID-04 (L1711) and §50.1 G-ID-04 (L12151):**
+- **Plan, §8.7 G-ID-04 (L1711) and §50.1 G-ID-04 (L12151).** This string is row-scoped: it also occurs in BD-453's cell (L13920), which stays as it is.
   - Current: `an incomplete budget is refused for ER-V`
   - Replacement: `an incomplete budget is refused for ER-V (\`FCHEM-DATA-AXES-MISSING\` at lint, \`FCHEM-CLM-UNSTATED-UNCERTAINTY\` at use; beads R1)`
 - **`br`, `fc-bd-126-7ww`:** the Done-when section (line 123) and acceptance item 1. Lines 59, 61, 79 and 100: `` (`FCHEM-DATA-AXES-MISSING` /

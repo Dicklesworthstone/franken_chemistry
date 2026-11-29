@@ -7,7 +7,15 @@ exact current text and replacement, for the plan and for `br`.
 There are six Highs: cc_v1 H1–H3, cc_v2 H1 and cc_v3 H1–H2. Five follow one pattern: a Done-when rewrite dropped a
 test, an output or a guard that the Done-when carried before. Under `BEADS_BRIEF.md` that is never allowed ("Drop
 nothing"). The sixth, cc_v1 H3 (R1P-023), is a change of meaning: the text must defer to the existing OPEN-OWN-100,
-and BD-552 gets back its two guards. This pass restores them all and applies the Mediums and Lows.
+and BD-552 gets back its two guards.
+
+The lead raises one Medium to High, as its author allowed: cc_v2 M4 (R1P-085). Phase B narrowed §17.1's
+ensemble-admissibility rule to production `fchem-rung-md`, and AGENTS.md forbids loosening an epistemic rule. Apply
+cc_v2's replacement, which makes the rule universal again, with the Highs. This pass restores them all and applies
+the remaining Mediums and the Lows.
+
+cc_v2 corrected 15 plan line numbers in its file after `185547a`; use the working-tree copy. Line numbers are hints
+only, and the exact current text decides.
 
 Read `AGENTS.md`, then this brief, then the three verify files, then `planning/beads/R1_PROPOSALS_BRIEF.md`. Its
 Phase B rules and its rules for every phase bind you.
