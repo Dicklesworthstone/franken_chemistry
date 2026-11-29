@@ -56,7 +56,9 @@ closest to your bead's kind before you start.
 
 Rules for every decomposition:
 - **The last child is the close-out:** `BD-NNN.NN Close-out: run the Done-when and assemble the evidence`.
-  - It depends on every other child.
+  - It depends on every other child, directly or through siblings. `lint` checks this, and that a decomposed bead
+    has exactly one child titled `Close-out`. A child added later (in polishing) keeps the next number and gets an
+    edge from the close-out.
   - It runs the parent's verbatim Done-when end to end, and gathers the evidence that the parent's "Evidence required
     to close" names.
   - The parent closes on that evidence.

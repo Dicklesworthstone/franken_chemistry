@@ -363,6 +363,9 @@ def lint_hierarchy(rows, issues, decomposed):
         if kind_of(ref) in ('child', 'fwchild'):
             kids.setdefault(ref.split('.')[0], []).append(ref)
     parents = [r['id'] for r in rows] + sorted(r for r in issues if kind_of(r) == 'fw')
+    id2ref = {v['id']: k for k, v in issues.items()}
+    deps_of = {k: {id2ref.get(d.get('depends_on_id')) for d in v.get('dependencies') or [] if d.get('type') == 'blocks'}
+               for k, v in issues.items()}
     for p in parents:
         i = issues.get(p)
         if i is None:
@@ -380,6 +383,22 @@ def lint_hierarchy(rows, issues, decomposed):
             probs += [f'Decomposition names {c}, which does not exist' for c in sorted(named - set(mine))]
             if not mine and not re.search(r'\bAtomic:', sec):
                 probs.append('Decomposition lists no children and gives no "Atomic:" reason')
+            if mine:
+                # Exactly one close-out child, and it depends (directly or through siblings) on every other child.
+                cos = [c for c in mine if re.search(r'\bClose-out\b', issues[c].get('title') or '')]
+                if len(cos) != 1:
+                    probs.append(f'{len(cos)} close-out children (need exactly one, titled "{p}.NN Close-out: ...")')
+                else:
+                    seen, stack = set(), [cos[0]]
+                    while stack:
+                        for d in deps_of.get(stack.pop(), ()):
+                            if d in mine and d not in seen:
+                                seen.add(d)
+                                stack.append(d)
+                    miss = [c for c in mine if c != cos[0] and c not in seen]
+                    if miss:
+                        probs.append(f'close-out {cos[0]} does not depend, directly or through siblings, on '
+                                     f'{len(miss)} children: {miss[:8]}')
         if probs:
             report.append((p, probs))
     for p, mine in sorted(kids.items()):
