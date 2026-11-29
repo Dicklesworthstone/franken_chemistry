@@ -87,7 +87,24 @@ Every child appears in the table, and every clause appears in the coverage list.
 ways.
 
 Never change the parent's Done-when section, acceptance item 1, edges, id or title. Keep every other byte of the
-body: write the whole body to a file and run `br update --description-file`. Never pass `--force`; if `br` calls the
+body: write the whole body to a file and run `br update --description-file`.
+
+If a section the parent will lose holds an error (a wrong cite, or a stale acceptance item), do not edit it. Add a
+short **Corrections** paragraph at the end of `## Decomposition` that names the error and the corrected text, carry
+the corrected text in the child, and list it under Proposals in your log when it is a plan defect. `contain`
+archives the old section anyway.
+
+**Evidence owned outside the ancestry.** Sometimes the parent's "Evidence required to close" (or a Done-when
+clause) names an artifact or check that a bead outside the parent's ancestry produces, for example another crate's
+bench. Never drop the item. First find how BD-XXX relates to the parent in the plan graph, then:
+- **BD-XXX depends on the parent, directly or transitively (a descendant).** Never wait for it: that deadlocks.
+  - Use the recorded equivalent the parent's evidence allows, and record the hand-off in the close-out (BD-XXX's
+    own arms re-verify it later).
+  - Write a proposal that moves the item to BD-XXX, the §56.7 rule 3 pattern. BD-004.05 and BD-004.08 are the
+    example.
+- **BD-XXX is unrelated (neither ancestor nor descendant).** Mark the item "cited when BD-XXX closes" in the
+  close-out, so the parent cannot close until it is. Write a proposal for the missing plan edge. The proposals cycle
+  turns each such wait into a real edge, and the §56.1 check rejects any that would make a cycle. Never pass `--force`; if `br` calls the
 update much shorter, something was lost. Append a notes line: `decomposed (round D1): N children`.
 
 ## The parent becomes a container
@@ -136,7 +153,13 @@ pass `--force`.
   `crate:` labels for the crates the child edits. The close-out child is `kind:receipt`.
 - **Log fields:** where §56.0's JSON-lines fields include `bead`, a child's value is its own ref (`BD-036.07`).
 - **Priority:** the parent's.
-- **Wrapping:** reflow paragraphs with code spans protected (never break inside backticks).
+- **Wrapping:** lines at most 118 characters (the plan's width). Reflow whole paragraphs with code spans protected
+  (never break inside backticks), and check that the word sequence is unchanged.
+- **Benchmarks** are `kind:test`; a probe the plan names as a probe is `kind:probe`.
+- **Quote rules verbatim.** Budget lines, LOC rules, hard limits, thresholds and refusal conditions go into the
+  owning child as the parent's exact text, never a paraphrase.
+- **Child acceptance lists.** The agent that creates a child may rewrite its acceptance list during its own round.
+  Later rounds append a superseding item that names the stale one, as for plan beads.
 
 ## Edges
 

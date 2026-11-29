@@ -26,3 +26,25 @@ check). Each proposal's default stands in the beads until then.
 | Q-12 NULL-2 (BD-130) | Default accepted: out of scope for BD-130; BD-154 joins it at M2. |
 
 Proposals D2P-01 to D2P-07 go to the D1 proposals cycle.
+
+## cc_d1 (pilot: BD-035, BD-036, BD-039)
+
+| Question | Ruling |
+|---|---|
+| Q-1 `check-substrate` (BD-019) for BD-035 | Default accepted. BD-019 is unrelated to BD-035 in the plan graph (neither ancestor nor descendant, checked), so waiting cannot deadlock. BD-035.03 requires its green log and BD-035 stays open while BD-019 is. P-6 asks the proposals cycle for the edge or the removal. |
+| Q-2 evidence infrastructure outside the ancestry (BD-059, `xtask bench`) | Default accepted: gate records in the BD-063/BD-075 form under `docs/delivery/`, a gate cited only once its record exists; `xtask bench` if present at the closing revision, otherwise a std-only bench writing the same fields, with the harness recorded. |
+| Q-3 checks owned by non-ancestors (BD-020, BD-026) | Default accepted: run where present at the closing revision, never wait for them; BD-036.03 confirms the FD-20 pin itself with `cargo metadata --locked`. |
+| Q-4 malformed API input | Default accepted: a crate-local Rust error; refusal codes come only from §29.6. |
+| Q-5 the aromaticity model | Default accepted: one declared model with a stable id and version hashed into every `MoleculeId`, documented in `CONTRACT.md`; the implementer reports the choice. |
+| Q-6 activation of shared M0 gates | Default accepted, per D-013. |
+| Q-7 the BD-039 run comparison | Default accepted: also exclude the measured `budget.wall_s` and `budget.rss_mib`, keep `budget.cores`. |
+| Q-8 the PubChem subset | Default accepted: CID and computed SMILES only, about 20 compounds, operator-retrieved, tier in a committed sidecar. |
+| Q-9 the md5 pin check | Default accepted: a std-only md5 checked against RFC 1321's vectors; a mismatch stops the run as `Refused`. |
+| Q-10 checkouts without the pinned file | Default accepted: logged `Refused` and never evidence; only an `Evaluated` pin line closes BD-039.05 and BD-039.06. |
+| Q-11 smaller defaults | All accepted except one. The `bead` log field holds the child's own ref (cc_d2 Q-03; `DECOMPOSE_BRIEF.md`), not the plan bead's. A polishing round fixes BD-035's, BD-036's and BD-039's children. |
+
+Close-out children are `kind:receipt` (`DECOMPOSE_BRIEF.md`). cc_d1 used `kind:record` (BD-035.03, BD-036.17,
+BD-039.06). A polishing round relabels them.
+
+Proposals P-1 to P-6 go to the D1 proposals cycle. P-1 and P-2 are errors in sections the container loses: the
+children already carry the corrected text, and the archive keeps the old.
