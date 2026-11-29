@@ -142,6 +142,16 @@ Write `planning/reviews/R7_VERIFY_cc.md` with:
 
 Do not edit the plan. End the file with the line `PASS V-R7 DONE planning/reviews/R7_VERIFY_cc.md`.
 
+## Addendum (sent to C-R7 during its run)
+
+V-R7 part 1 (Claude) checked F-GEM's hunks at `9f6da02` and found no High; it found 3 Medium and 5 Low
+(`planning/reviews/R7_VERIFY_cc.md`, Part 1).
+- C-R7 verifies and applies V-R7-01 … V-R7-07 (plan edits), recording each in its log.
+- For V-R7-08 (a tool gap), C-R7 either adds the missing in-memory negative controls to
+  `planning/tools/check_beads_dag.py`, recording the mutated-plan and real-plan runs, or rewords §56.1 and BD-003 so
+  that they claim only what the checker does.
+- V-R7 part 2 then checks C-R7's hunks, including these.
+
 ## Checkers
 
 - `python3 -I planning/tools/check_plan_ids.py COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`

@@ -72,10 +72,21 @@ print('sources', sources, '| sinks', sinks)
 facts = ' '.join(lines[s56:e56])
 m_src = re.search(r'There are (\w+) sources, (BD-\d+) \([^)]*\) and (BD-\d+) \([^)]*\), and one sink, (BD-\d+)', facts)
 m_tot = re.search(r'finds (\d+) beads \(week 1: (\d+); M0: (\d+); M1: (\d+); M2 outline: (\d+)\) and (\d+) dependency edges', facts)
-if not m_src or sorted(sources) != sorted([m_src[2], m_src[3]]) or sinks != [m_src[4]]:
-    fail(f'sources/sinks differ from §56.1: computed {sources} / {sinks}')
+def fact_issues(srcs, snks, per, n_edges):
+    out = []
+    if not m_src or sorted(srcs) != sorted([m_src[2], m_src[3]]) or snks != [m_src[4]]:
+        out.append('sources/sinks')
+    if not m_tot or [int(x) for x in m_tot.groups()] != [len(ids), per['56.2'], per['56.3'], per['56.4'],
+                                                          per['56.5'], n_edges]:
+        out.append('totals')
+    return out
+
+
 per = Counter(sec[b] for b in ids)
-if not m_tot or [int(x) for x in m_tot.groups()] != [len(ids), per['56.2'], per['56.3'], per['56.4'], per['56.5'], nedges]:
+fi = fact_issues(sources, sinks, per, nedges)
+if 'sources/sinks' in fi:
+    fail(f'sources/sinks differ from §56.1: computed {sources} / {sinks}')
+if 'totals' in fi:
     fail(f'bead/edge totals differ from §56.1: computed {len(ids)} {dict(per)} {nedges}')
 print('per section', dict(per))
 mono = [b for b in ids if int(b[3:]) > 180]
@@ -543,6 +554,15 @@ for bead, phrase in (('BD-003', 'record the build-path disposition'), ('BD-016',
     result = bead in mut_missing
     print(f'  {bead} build-path disposition clause removed: {mut_missing} -> '
           f'{"refused" if result else "CONTROL FAILED"}')
+    controls.append(result)
+for label, args, expected in (
+    ('a Depends-on cell emptied (a new source, one edge fewer)',
+     (sources + ['BD-675'], sinks, per, nedges - 1), {'sources/sinks', 'totals'}),
+    ('a dropped edge', (sources, sinks, per, nedges - 1), {'totals'}),
+):
+    got = fact_issues(*args)
+    result = expected <= set(got)
+    print(f'  {label}: {got} -> {"refused" if result else "CONTROL FAILED"}')
     controls.append(result)
 if not all(controls):
     fail('a negative control did not exercise its required predicate')
