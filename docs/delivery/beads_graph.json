@@ -1,8 +1,8 @@
 {
  "plan_beads": 258,
- "plan_edges": 684,
+ "plan_edges": 685,
  "br_issues": 258,
- "br_blocks_edges": 684,
+ "br_blocks_edges": 685,
  "beads": [
   {
    "bd": "BD-001",
@@ -1320,7 +1320,8 @@
    "wp": "WP-29",
    "depends_on": [
     "BD-107",
-    "BD-100"
+    "BD-100",
+    "BD-103"
    ]
   },
   {
