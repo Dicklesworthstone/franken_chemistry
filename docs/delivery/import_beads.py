@@ -9,6 +9,8 @@ Usage:
   python3 -I docs/delivery/import_beads.py epics PLAN [--workspace DIR]    # §55.1 work-package epics; plan beads
                                                                          # become features under them
   python3 -I docs/delivery/import_beads.py forward PLAN [--workspace DIR]  # §56.6 forward epics (M3 and later)
+  python3 -I docs/delivery/import_beads.py contain PLAN [BD-NNN ...] [--workspace DIR]
+                                         # decomposed plan beads become thin containers (old body archived)
 
 DIR defaults to the repository root. It is the directory whose `.beads/` holds the issues and whose
 `docs/delivery/` receives `bead_map.tsv` and `beads_graph.json`.
@@ -420,15 +422,21 @@ def do_lint(plan, decomposed=False):
             skeletons += 1
             report.append((r['id'], ['skeleton body']))
             continue
-        probs += [f'heading missing: {h}' for h in REQUIRED if h not in desc]
+        container = CONTAINER in desc
+        probs += [f'heading missing: {h}' for h in (KEEP if container else REQUIRED) if h not in desc]
         if norm(done[r['id']]) not in norm(desc):
             probs.append('Done-when text not present verbatim')
         items = re.findall(r'^\s*- \[[ x]\] ', i.get('acceptance_criteria') or '', re.M)
         if len(items) < 2:
             probs.append(f'acceptance checklist has {len(items)} item(s)')
         kinds = [l.split(':', 1)[1] for l in i.get('labels') or [] if l.startswith('kind:')]
+        kid_text = '\n'.join(v.get('description') or '' for k, v in issues.items()
+                             if kind_of(k) == 'child' and k.startswith(r['id'] + '.')) if container else ''
         if len(kinds) != 1 or kinds[0] not in KINDS:
             probs.append(f'kind label {kinds} (need exactly one of {sorted(KINDS)})')
+        elif container:
+            if kinds[0] == 'gate' and not (re.search(r'planted', kid_text, re.I) and re.search(r'honest', kid_text, re.I)):
+                probs.append('gate container whose children carry no planted defect and honest control')
         elif kinds[0] == 'code' and '### End-to-end journey check' not in desc:
             probs.append('code bead without an end-to-end journey check')
         elif kinds[0] == 'gate' and not (re.search(r'planted', desc, re.I) and re.search(r'honest', desc, re.I)):
@@ -444,6 +452,82 @@ def do_lint(plan, decomposed=False):
         if probs != ['skeleton body']:
             print(f' - {bid}: ' + '; '.join(probs))
     return 0 if not (report or hreport) else 1
+
+
+KEEP = ['## Purpose and background', '## Decomposition', '## Evidence required to close',
+        '## Done when (plan text, verbatim)', '## Plan references']
+CONTAINER = '**Container.**'
+TOKEN = re.compile(r'\b(?:FCHEM|G|PD|OPEN|KILL|INV|GF|PROT|ADR|BET|UA|FD|NS|RISK|GOAL|CGR|CGX|CG\d|BD|WP|FW|NL|J)'
+                   r'-[A-Za-z0-9-]*\d[A-Za-z0-9]*\b|`([^`\n]{3,80})`')
+
+
+def split_sections(desc):
+    """(head, [(heading, text)]) for the `## ` sections of a body; `###` subsections stay inside their section."""
+    parts = re.split(r'^(## .+)$', desc, flags=re.M)
+    return parts[0], [(parts[k].strip(), parts[k] + parts[k + 1]) for k in range(1, len(parts), 2)]
+
+
+def tokens(text):
+    return {m.group(1).strip() if m.group(1) else m.group(0) for m in TOKEN.finditer(text)}
+
+
+def do_contain(plan, only=()):
+    """Turn each decomposed plan bead into a thin container (DECOMPOSE_BRIEF.md, "The parent becomes a container").
+
+    Its children carry the work. The full old body and acceptance list are archived first, under
+    planning/beads/archive/, and the bead is converted only when every ID and code name in the sections it loses
+    appears in a child (the drop-nothing check). It keeps its purpose, Decomposition, evidence, verbatim Done-when and
+    plan references. Its acceptance list keeps item 1 (the Done-when) and gains the child-closure items.
+    """
+    _, rows, _, _, _ = load(plan)
+    issues = {i.get('external_ref'): i for i in jsonl_issues() if i.get('external_ref')}
+    arch = WS / 'planning' / 'beads' / 'archive'
+    arch.mkdir(parents=True, exist_ok=True)
+    done_n, skipped = 0, []
+    for r in rows:
+        p = r['id']
+        if only and p not in only:
+            continue
+        i = issues[p]
+        desc = i.get('description') or ''
+        kids = sorted(k for k in issues if kind_of(k) == 'child' and k.startswith(p + '.'))
+        if CONTAINER in desc or not kids or decomposition_section(desc) is None:
+            continue
+        head, secs = split_sections(desc)
+        kept = [t for h, t in secs if h in KEEP]
+        lost = [t for h, t in secs if h not in KEEP]
+        acc = i.get('acceptance_criteria') or ''
+        covered = tokens('\n'.join(kept))
+        for k in kids:
+            covered |= tokens('\n'.join(str(issues[k].get(f) or '') for f in ('description', 'acceptance_criteria')))
+        missing = sorted(tokens('\n'.join(lost)) - covered)
+        if missing:
+            skipped.append((p, missing))
+            continue
+        items = re.findall(r'^\s*- \[[ x]\] .*$', acc, re.M)
+        first = items[0] if items else f"- [ ] {r['done']}"
+        rng = f'{kids[0]}–{kids[-1]}'
+        new_acc = '\n'.join([first, f'- [ ] Every child ({rng}) is closed with its cited evidence.',
+                             f'- [ ] The close-out child {kids[-1]}\'s evidence bundle is cited in this bead\'s close '
+                             'reason.'])
+        (arch / f'{p}.md').write_text(f'# Archived body of {p}, before it became a container\n\n'
+                                      f'br id `{i["id"]}`. Every item below is carried by a child listed in the '
+                                      f'Decomposition section; `import_beads.py contain` checked that every ID and '
+                                      f'code name of the removed sections appears in a child.\n\n'
+                                      f'## Acceptance criteria (as archived)\n\n{acc}\n\n## Body (as archived)\n\n{desc}')
+        note = (f'{CONTAINER} This plan bead is delivered by its {len(kids)} children ({rng}), listed in the '
+                f'Decomposition section. It is never worked directly: it depends on every child and closes on the '
+                f'close-out child\'s evidence. Its earlier full body is archived at `planning/beads/archive/{p}.md`, '
+                f'and every item of it is carried by a child.\n\n')
+        body = head.rstrip('\n') + '\n\n' + note + ''.join(t.rstrip('\n') + '\n\n' for t in kept)
+        br('update', i['id'], '--description-file', '-', '--acceptance-criteria', new_acc, '--force', stdin=body)
+        br('update', i['id'], '--append-notes', f'container: earlier body archived at planning/beads/archive/{p}.md')
+        done_n += 1
+        print(f'{p}: container ({len(kids)} children); {len(desc)} -> {len(body)} chars', flush=True)
+    print(f'contain: {done_n} converted; {len(skipped)} refused by the drop-nothing check')
+    for p, miss in skipped:
+        print(f' - {p}: {len(miss)} items of the old body appear in no child: {miss[:15]}')
+    return 1 if skipped else 0
 
 
 def section_rows(lines, start, stop):
@@ -535,6 +619,8 @@ if __name__ == '__main__':
         del argv[k:k + 2]
     dec = '--decomposed' in argv
     argv = [a for a in argv if a != '--decomposed']
+    if argv and argv[0] == 'contain' and len(argv) >= 2:
+        sys.exit(do_contain(argv[1], set(argv[2:])))
     if len(argv) != 2 or argv[0] not in ('import', 'verify', 'lint', 'epics', 'forward'):
         sys.exit(__doc__)
     if argv[0] == 'lint':

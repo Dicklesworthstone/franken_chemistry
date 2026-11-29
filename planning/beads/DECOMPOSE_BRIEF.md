@@ -81,6 +81,26 @@ Never change the parent's Done-when section, acceptance item 1, edges, id or tit
 body: write the whole body to a file and run `br update --description-file`. Never pass `--force`; if `br` calls the
 update much shorter, something was lost. Append a notes line: `decomposed (round D1): N children`.
 
+## The parent becomes a container
+
+The owner's direction is that the granular beads replace the old coarse ones. Once a bead's decomposition is
+reviewed, the lead runs `python3 -I docs/delivery/import_beads.py contain COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
+BD-NNN`. The mode:
+1. **Archives** the parent's full body and acceptance list at `planning/beads/archive/BD-NNN.md`, a tracked file.
+2. **Refuses** unless every ID and every backticked name in the sections the parent loses appears in a child. This
+   is the drop-nothing check, so put every item of the parent's body into a child.
+3. **Rewrites the parent as a thin container.** The body keeps its title, a `**Container.**` note, `## Purpose and
+   background`, `## Decomposition`, `## Evidence required to close`, the verbatim `## Done when (plan text,
+   verbatim)` and `## Plan references`. The acceptance list keeps item 1, the Done-when, and adds "every child closed
+   with its evidence" and "the close-out child's evidence cited".
+
+The plan bead keeps its id, title, edges and Done-when, because the plan's graph check (§56.1) and its closing rule
+depend on them. It is never worked directly: it depends on every child, so `br ready` and `bv --robot-next` never
+offer it while a child is open. The child tasks are the work.
+
+Only the lead runs `contain`, and it is the only step that passes `--force` to `br`, after archiving. Agents never
+pass `--force`.
+
 ## Child body template
 
 `lint` checks the starred headings:
@@ -149,8 +169,9 @@ python3 -I docs/delivery/import_beads.py lint COMPREHENSIVE_PLAN_FOR_FRANKEN_CHE
    item is covered.
 3. **Create the children** in build order, with their edges and the parent-to-child edges.
 4. **Update the parent:** add `## Decomposition` to its body.
-5. **Check and log.** Run `verify` and `lint`, and fix what they report. Then append
-   `BD-NNN: N children (BD-NNN.01–.NN); coverage complete` to your log.
+5. **Check and log.** Run `verify` and `lint`, and fix what they report. Make sure every ID, test name, refusal
+   code, path and log field of the parent's body appears in some child, or the lead's `contain` check sends the bead
+   back. Then append `BD-NNN: N children (BD-NNN.01–.NN); coverage complete` to your log.
 
 ## Your round log
 
