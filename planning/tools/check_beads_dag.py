@@ -67,7 +67,17 @@ if seen != len(ids):
 sources = [k for k in ids if not deps[k]]
 sinks = [k for k in ids if not succ[k]]
 print('sources', sources, '| sinks', sinks)
-print('per section', dict(Counter(sec[b] for b in ids)))
+# §56.1 states the graph's sources, sink and totals as FACT; a bead that loses its Depends-on cell or an edge that
+# silently disappears must fail here, not import as a new source (AGENTS.md: beads without edges are a conversion bug).
+facts = ' '.join(lines[s56:e56])
+m_src = re.search(r'There are (\w+) sources, (BD-\d+) \([^)]*\) and (BD-\d+) \([^)]*\), and one sink, (BD-\d+)', facts)
+m_tot = re.search(r'finds (\d+) beads \(week 1: (\d+); M0: (\d+); M1: (\d+); M2 outline: (\d+)\) and (\d+) dependency edges', facts)
+if not m_src or sorted(sources) != sorted([m_src[2], m_src[3]]) or sinks != [m_src[4]]:
+    fail(f'sources/sinks differ from §56.1: computed {sources} / {sinks}')
+per = Counter(sec[b] for b in ids)
+if not m_tot or [int(x) for x in m_tot.groups()] != [len(ids), per['56.2'], per['56.3'], per['56.4'], per['56.5'], nedges]:
+    fail(f'bead/edge totals differ from §56.1: computed {len(ids)} {dict(per)} {nedges}')
+print('per section', dict(per))
 mono = [b for b in ids if int(b[3:]) > 180]
 print('ids > BD-180:', len(mono))
 
@@ -241,6 +251,20 @@ if not nr_forms or nr_forms != declared_nr:
          f'bead-only={sorted(declared_nr - nr_forms)}')
 if not nr_rec or nr_rec != declared_nr_rec:
     fail(f'no-runner recorder mismatch: manifest={sorted(nr_rec)}, declared={sorted(declared_nr_rec)}')
+
+
+def build_path_issues(cells):
+    missing = []
+    if 'record the build-path disposition' not in cells.get('BD-003', ''):
+        missing.append('BD-003')
+    if "BD-003's build-path disposition" not in cells.get('BD-016', ''):
+        missing.append('BD-016')
+    return missing
+
+
+bp_missing = build_path_issues(done)
+if bp_missing:
+    fail(f'build-path disposition clause missing in: {bp_missing}')
 NR_HOST = dict(name='NRh', rec=nr_rec, seeds=set(), released=set(),
                added=set(), forms=nr_forms)
 for br in (WK0, WK1, D3, NR_HOST):
@@ -513,6 +537,13 @@ for mod in SHELVABLE:
         print(f'  {mod} removed from {record}\'s shelving-record clause -> '
               f'{"refused" if result else "CONTROL FAILED"}')
         controls.append(result)
+print('\nR7 negative controls:')
+for bead, phrase in (('BD-003', 'record the build-path disposition'), ('BD-016', "BD-003's build-path disposition")):
+    mut_missing = build_path_issues(dict(done, **{bead: done[bead].replace(phrase, '')}))
+    result = bead in mut_missing
+    print(f'  {bead} build-path disposition clause removed: {mut_missing} -> '
+          f'{"refused" if result else "CONTROL FAILED"}')
+    controls.append(result)
 if not all(controls):
     fail('a negative control did not exercise its required predicate')
 

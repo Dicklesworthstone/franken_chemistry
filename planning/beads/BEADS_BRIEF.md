@@ -145,7 +145,10 @@ The rules of §56.0 for that kind go into the bead's tests and evidence sections
 
 ## Rounds
 
-- **Round 1, elaboration.** Every skeleton in your partition becomes a full body. Work in table order and append
+- **Round 1, elaboration.** Every skeleton in your partition becomes a full body. `planning/beads/EXAMPLE_BODIES.md`
+  holds two reference bodies, BD-036 (code) and BD-117 (gate); copy their format, sourcing and test specificity.
+  Depth scales with the bead: those two are among the richer M0 and M1 beads, and an owner-ruling, ask or exit bead
+  can be much shorter. Short is never a reason to drop a clause, a test or a refusal. Work in table order and append
   each bead's line to your round log as soon as its `br update` succeeds. A usage limit can stop you mid-partition,
   and a successor resumes from your log and from `lint`, which lists the beads that are still skeletons.
 - **Rounds 2 onward, polishing.** Apply the beads-workflow polish prompt to a partition you did not write:
