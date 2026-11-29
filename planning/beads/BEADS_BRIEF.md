@@ -40,8 +40,11 @@ contradicts or extends it.
 ## What you may change, and only with `br`
 
 Allowed (use only these commands to modify beads):
-- `br update <id> --description-file <file>`: the body, in the template below.
-- `br update <id> --acceptance-criteria <text>`: the granular checklist.
+- `br update <id> --description-file <file>`: the body, in the template below. If `br` refuses a body as much
+  shorter than the current one, you have probably dropped content: restore it. Never pass `--force`.
+- `br update <id> --add-acceptance <text>`: one more checklist item per call. The import's first item is the
+  Done-when text verbatim; it stays first and unchanged. Do not replace the whole list with `--acceptance-criteria`:
+  `br` refuses a much shorter replacement without `--force`, and `--force` is not allowed.
 - `br update <id> --add-label <label>`: `kind:<…>` (below) and `crate:<name>` where the bead owns or changes a crate.
 - `br update <id> --priority <0-4>`: only with a reason in the notes.
 - `br update <id> --append-notes <text>`: one line per round, `R<n> <agent>: <what changed>`.
@@ -120,8 +123,9 @@ Gate records, test names, receipt hashes (§56.0 rule 1; CGR-08).
 ## Plan references
 ```
 
-**Acceptance criteria.** A checklist (`- [ ] …`), one verifiable item per line. Together the items must cover every
-clause of the Done-when text and every test and gate the body names.
+**Acceptance criteria.** A checklist (`- [ ] …`), one verifiable item per line. The first item is the imported
+Done-when text; append the others with `--add-acceptance`. Together the items must cover every clause of the Done-when
+text and every test and gate the body names.
 
 **Kind label.** Exactly one of:
 - `kind:row` (a crate row with `CONTRACT.md`, §56.0 rule 2);
@@ -141,7 +145,9 @@ The rules of §56.0 for that kind go into the bead's tests and evidence sections
 
 ## Rounds
 
-- **Round 1, elaboration.** Every skeleton in your partition becomes a full body.
+- **Round 1, elaboration.** Every skeleton in your partition becomes a full body. Work in table order and append
+  each bead's line to your round log as soon as its `br update` succeeds. A usage limit can stop you mid-partition,
+  and a successor resumes from your log and from `lint`, which lists the beads that are still skeletons.
 - **Rounds 2 onward, polishing.** Apply the beads-workflow polish prompt to a partition you did not write:
 
   > Reread AGENTS dot md so it's still fresh in your mind. Check over each bead super carefully-- are you sure it

@@ -16,9 +16,10 @@ a fresh review with the entry-by-entry audit of the R6X integration:
 | `R7_cc_7.md` (Claude) | coherence for the first implementer; audits K-STAT and K-DATA; R3X re-trace | NOT STEADY (narrowly) | 12: 1 High, 7 Medium, 4 Low |
 | `R7_cc_8.md` (Claude) | the §56 walk under the default hosts; audits K-ENG | NOT STEADY | 8: 3 High, 3 Medium, 2 Low |
 | `R7_cc_9.md` (Claude) | every number R6X added; §54/§56 gate-phase consistency | STEADY | 11: 6 Medium, 5 Low |
-| `R7_agy_2.md` (Gemini) | governance coherence; audits K-GOV | pending at dispatch | goes to F-GOV (below) |
+| `R7_agy_2.md` (Gemini) | governance coherence; audits K-GOV | NOT STEADY | 10: 3 High, 6 Medium, 1 Low |
 
-In total, before agy_2, there are **45 findings: 9 High, 22 Medium, 14 Low**. `planning/tools/fix_manifest.py`
+In total there are **55 findings: 12 High, 28 Medium, 15 Low**. agy_2 landed after wave 1 was dispatched, so its
+findings and their rules are listed at the end. `planning/tools/fix_manifest.py`
 located every quoted old-text block exactly once, except cc_8's, which quotes its text inline: locate those by
 content. Findings that share plan lines or a concept go to one integrator (the reconciliation rules below).
 
@@ -191,5 +192,29 @@ Files beyond the plan and your log: F-GEM may edit `planning/tools/check_beads_d
 
 ## agy_2's findings (F-GOV)
 
-The lead appends agy_2's verdict, its findings and any further reconciliation rules here when that review lands, and
-dispatches F-GOV then.
+agy_2 audited K-GOV (R01–R06, ED-21, X07, ORDER) and walked the R6X status vocabulary through three gates. Its call
+is **NOT STEADY**, for three High findings in R6X-added governance text:
+- **R7-agy_2-01:** §49.1's `provider_scope: null` rule and stale `X-Exact` wording in §48.12 put inapplicable gates
+  into M0 seed rows' `gate_battery` (BD-059).
+- **R7-agy_2-02:** §48.12 maps `proposition_kind: refusal` only to the chaotic-trajectory claim class, breaking
+  J-B-02 and every non-chaotic refusal row (BD-059, BD-066).
+- **R7-agy_2-03:** BD-600 keeps a flat six-variant outcome enum that contradicts §54.0 rule 7 and BD-610's
+  three-field status record.
+
+F-GOV owns R7-agy_2-01 … -10 and R7-cc_9-08. Its further rules:
+
+16. **Seed rows and proposition kinds** (F-GOV: R7-agy_2-01, -02, -06, -10). §48.12 is the one owner of the
+    proposition-kind → claim-class map, and §49.1–§49.4 cite it. Every M0 seed row and J0 example in §49.2 must get
+    an applicable `gate_battery`; check each with the rule as you rewrite it. A refusal row maps to the claim class
+    of the proposition refused, not to one upstream class.
+17. **One status vocabulary** (F-GOV: R7-agy_2-03, -04). §54.0 rule 7 owns the outcome and status record. BD-600's
+    outcome type, BD-610 and the §50.4 wedge rows cite it, and G-VV-102's single-definition rule then holds for
+    G-WEDGE-00 … -02 and §37.5.
+18. **Shared rows.**
+    - §54.12's Month-30 calendar row is shared. F-SCI-B adds the four R6X kills and gates (R7-agy_1-08); F-GOV adds
+      X07's (R7-agy_2-07, R7-cc_9-08). Each edits only its own IDs in the row, re-reading the row first.
+    - For R7-agy_2-08, F-GOV fixes the wording: BD-675 in the §56.0 id list and §54.16 item 3, and a next-id rule
+      in §56.6 that cannot collide.
+    - It does not change the bead counts in §56.0 or §56.7 item 1. This pass may mint beads, so C-R7 recounts and
+      writes them; list them under "counts affected".
+    - F-GEM owns the rest of §54.16.
