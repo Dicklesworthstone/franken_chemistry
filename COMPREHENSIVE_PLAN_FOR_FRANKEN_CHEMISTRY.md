@@ -1946,7 +1946,7 @@ pub struct ConditionalPrognosis {                // fchem-durability (M2); Estim
     pub extrapolation: ExtrapolationDistance,    // ΔT below the lowest tested T, horizon beyond the observed one
     pub identifiability: Identifiability,        // Identified | Nonidentifiable{equivalent_alternatives}
     pub validation: PrognosisValidation,         // Unvalidated | ProspectivelyScored{forecast_ids}
-    pub seal: ForecastRegistrationRef,           // sealed before any data that could score it (§10.1; L1 ref; beads R1, Phase C)
+    pub seal: ForecastRegistrationRef,           // sealed before any scoring data (§10.1; L1 ref; beads R1, Phase C)
 }                                                // no DUR rung, no grant other than PriorUse
 // Note (beads R1): ForecastRegistrationRef, MechanismBankRef and the seal-verification trait reside in L1
 // (fchem-claim / fchem-registry) so L3 fchem-durability depends only downward (§44.2); live hash-chain seal binding

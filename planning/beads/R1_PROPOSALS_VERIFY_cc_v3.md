@@ -406,3 +406,99 @@ pin which journey each serves.
   `git status` is clean. No file was edited apart from this log.
 
 PASS R1P VERIFY cc_v3 DONE
+
+## Re-check after the fix pass
+
+- **Scope:** my 18 findings (H1–H2, M1–M7, L1–L9) against agy_f1's fix pass, commit 3edf48a (log
+  `planning/beads/R1_PROPOSALS_FIX_agy_f1.md`). Plan diff: `git diff 0a13bad 3edf48a`. The live plan equals 3edf48a.
+- **Also checked:** every other fix-pass hunk that lands in a section or bead of my range (R1P-105…154).
+- **Method:** `br show --json` for all 65 beads whose JSONL changed between 0a13bad and 3edf48a, resolved through
+  `docs/delivery/bead_map.tsv`. Old and new §56 cells were parsed with `plan_beads_parse.py` and word-diffed. Each of
+  my replacement strings was searched in the plan and in `br`, both exactly and with the `, Phase C` provenance tag
+  removed. Nothing in the plan or `br` was edited.
+
+### Verdict
+
+**No High.** All 18 findings are applied, in the plan and in `br`. Each carries my replacement text or the same text
+plus the `beads R1, Phase C` provenance tag.
+
+The fix-pass hunks in my range add no defect. One nit (N1) is a 129-character code-comment line that my own L3
+replacement produced once the tag was added.
+
+My M4 replacement for the BD-168 cell began with a stray backtick (``` ` `nightly…``). The fixer applied the intended
+text, `` `nightly-2026-08-31` per ADR-013, any other toolchain only by an ADR-013 amendment, ``.
+
+### Mechanical checks (all pass)
+
+**Strict bead audit (python3)** over the 65 changed beads:
+
+- `br show` equals the 3edf48a JSONL.
+- The `## Done when (plan text, verbatim)` section equals the new plan cell, and acceptance item 1 equals it.
+- Items 2 onward match 0a13bad's, with no item lost or reordered.
+- Every plan Done-when the fix pass changed reached its bead; there are no plan-only changes.
+- Each of my 16 beads carries a `Phase C cc_v3` notes line (BD-142 and BD-168 in combined lines).
+
+**Graph and lint:**
+
+- `import_beads.py verify`: `VERIFY OK`, 258 beads and 685 edges. `lint`: 258 pass, 0 problems.
+- `br dep cycles --json`: count 0.
+- `check_plan_ids.py`: edges 685, cycles 0, topo violations 0. The 21 undefined ids are the known provenance false
+  positives.
+- `check_beads_dag.py`: ALL OK.
+  - Chains: BD-016 = 7, BD-075 = 27, BD-142 = 42 (BD-141 and BD-300 tied at depth 41) and BD-180 = 52, matching §56.1
+    and §54.16.
+  - Forms: WK0 17, WK1 10, NR 21, as §56.1 and §56.7 state. M6's wording did not add a KILL-WK-03 form token.
+  - No draws-on mismatches.
+
+**Recounts:** Appendix K has 1,556 rows, the printed total. FCHEM has 281 rows under its "(281)" header, and the prose
+now reads "(243,". No ID was minted in the fix pass.
+
+### Findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| H1 (R1P-124, BD-504) | Fixed | Plan L14068: "The §9.7 type in `fchem-durability`, sealed through the §10.1 registration before any scoring data and carrying L1 `ForecastRegistrationRef` …", my text plus the Phase C tag. `fc-bd-504-9l7w`: Done-when section and acceptance item 1 verbatim; item 2 ("sealed before scoring data") kept. |
+| H2 (R1P-132, BD-189) | Fixed | Plan L14116 restores "One capped RULE 1.1 run … gives production ns per run with scope and resource receipts; the same case at … (C2) and … (C1) gives BET-18's throughput ratio, each timed configuration its own capped RULE 1.1 run with its own receipts (the production run serves as C2's only when …)". PD-550's clause, the no-runner form and BD-174's `UNMEASURED-KILLED` are unchanged. `fc-bd-189-ryba`: Done-when and acceptance item 1 verbatim; the Design line now reads "each timed configuration (C2 and C1) is its own capped RULE 1.1 run …, and the production run serves as C2's only when it ran at the fixed worker partition …". |
+| M1 (R1P-105, BD-142) | Fixed | Plan L13998: "G-ID-70 (BD-454, with every M1 `ProtocolCard` carrying its key's canonical estimand digest from BD-454's export; beads R1, Phase C)". BD-454 and BD-086 are both ancestors of BD-142. `fc-bd-142-vjyv`: Done-when and acceptance item 1 verbatim. The lead's alternative (BD-152, with an OPEN item) was not needed. |
+| M2 (R1P-124, BD-172) | Fixed | Plan L14113 ends "… never a bare time (R3X review, EP-18), its L1 `ForecastRegistrationRef` verified against BD-156's live §10.1 hash-chained seal (beads R1, Phase C)". BD-156 and BD-504 are ancestors. `fc-bd-172-ecl2`: Done-when and acceptance item 1 verbatim. |
+| M3 (R1P-112, §36.4, BD-351) | Fixed | Plan L8069–L8070: "`DeformationMode` (§12.2's `MechanicalMeasure.mode`: shear, tension, compression, torsion or flexure; …", matching §12.2 L2594. `fc-bd-351-g315`: the Declaration bullet carries the same list, and no "closed enum" remains. |
+| M4 (R1P-130, §42.7, BD-168) | Fixed | §42.7 L9951–L9953: ADR-013's `nightly-2026-08-31`; any other toolchain needs an ADR-013 amendment like the worker's X-R1-4; until then a failed build leaves BD-168 open as blocked. BD-168's cell (L14101): "… any other toolchain only by an ADR-013 amendment, §42.7 …". `fc-bd-168-ypcv`: Done-when and acceptance item 1 verbatim; the Design bullet is "**Toolchain (§42.7, beads R1, Phase C):** …". The only `nightly-2026-08-25` left is the FACT that fastmcp pins it. No permission remains, so no OPEN item is needed. |
+| M5 (R1P-139, BD-184) | Fixed | Plan L14121: "zero lines of Rust outside `data/` in the J-C addition (NS-09; INV-WEDGE-01), the generic, flagship-blind 6-part `FCHEM-GYM-EXTENSION-GAP` emitter (§29.6: `fchem-vv` with `fchem-gym`) landing in its own change before the sketch is added". `fc-bd-184-4zq5`: Done-when and acceptance item 1 verbatim; the Scope, Design and Failure-modes lines carry my text. `fchem-cli` no longer appears as an owner. |
+| M6 (R1P-140, BD-303) | Fixed | Plan L14128: "(consumers `fchem-laws::fchem-cellular-<model>::*`, BD-148; while BD-148 is gated, …, G-RUNG-09 records each link as deferred to that gated consumer and the values stay labelled priors that no admitted law consumes, never a resolved consumer; …)". `fc-bd-303-akup`: Done-when and acceptance item 1 verbatim; the Design "Consumer links" bullet cites §12.4 and INV-RUNG-01. No `fchem-claim` registration remains. |
+| M7 (R1P-151, BD-307) | Fixed | Plan L14131: "checked against the earliest recorded access in each cluster's `ClusterAccessLog` in `fchem-ledger` (missing history counts as opened/ineligible, fail-closed; …)". `fc-bd-307-kj58`: Done-when and acceptance item 1 verbatim. |
+| L1 (R1P-123, §37.5 row 7) | Fixed | L8401: "(**TARGETs**; as correctness gates with fallback `none`, a miss blocks G-WEDGE-01; beads R1, Phase C)". BD-133 still says "(TARGETs)". |
+| L2 (R1P-120, §51.1, §34.3) | Fixed | KILL-GYM-04 (L12426): "… and no rate refusal has fired on real traffic by the date". MVC-0 (L7702): "… `UNMEASURED-KILLED` unless its rate-refusal arm has passed". `fc-bd-185-kj94` Design: "… and no rate refusal has fired on real traffic". |
+| L3 (R1P-124, §9.7) | Fixed (nit N1) | L1933 and L1949 are now `ForecastRegistrationRef`. `fc-bd-504-9l7w`: the Scope list (`seal: ForecastRegistrationRef`) and the Design struct were synced. The remaining `ForecastRegistration` mentions cite §10.1's L5 type correctly. L1949 is 129 characters (N1). |
+| L4 (R1P-126, §44.2, BD-149) | Fixed | §44.2 row 4 (L10462): "stay defined in their parser crates (§29.6's IO owners) and are re-exported by `fchem-io`". BD-149 (L14070): "… constants stay in molgraph and polymer unchanged and are re-exported by `fchem-io` (acyclic, §44.2 …)". `fc-bd-149-jn56`: Done-when and acceptance item 1 verbatim; the Design bullet no longer names `fchem-elements`. |
+| L5 (R1P-127, -144, -147, App. K) | Fixed | L17212 `-AMBIGUITY-UNDECLARED` and L17213 `-PANEL-INCOMPLETE` now read "§29.6 (also §11.3 …)" and "§29.6 (also §54.15 …)". L16928 reads "(243,". |
+| L6 (R1P-150, BD-310) | Fixed | Plan L14134: "plus, for a capped lane, a free capped slot in §28A's order (A01 and A03 sit outside the cap)", consistent with §28A L6179. `fc-bd-310-v5sh`: Done-when, acceptance item 1 and both body lines. |
+| L7 (R1P-154, BD-141) | Fixed | Plan L13994: "the journey READMEs (from each `journey.toml`) and the refusal catalogue (from the §29.6 tables: both registers and the alias table)". `fc-bd-141-r7lw`: Done-when and acceptance item 1 verbatim. |
+| L8 (R1P-122, BD-300) | Fixed | Plan L13997: "a committed `seed-v1` measured DMA or DSC trace card". `fc-bd-300-1dys`: Done-when, acceptance item 1 and the Design line. "measured/reference" appears nowhere. |
+| L9 (R1P-125, BD-147, BD-152) | Fixed | BD-147 (L14067) e2e: "a bead-owned fixture in J-B-05's schema (rerun inside J-B-05 by BD-172, §56.0 rule 3)". BD-152 (L14076): "bead-owned fixtures in the J-A-02 (PROT-DSC-02) and J-B-05 (PROT-AGE-01…07) journey schemas". Both beads verbatim, with matching Stage lines. The untagged BD-151, BD-161, BD-167 and BD-168 cases stay open for round 2, as the original finding said. |
+
+### Fix-pass hunks touching my range: no new defect
+
+| Hunk | Check |
+|---|---|
+| §20A.6 L4393–L4396 (R1P-147), §27.3 L5815–L5817 (R1P-129), §54.15 L13276–L13277 (R1P-144) | Whitespace-only rewraps; the text is identical after normalisation. |
+| §56.0 rule 3 L13556–L13557 (R1P-125) | "so the crate appears …" became "and the crate must appear in `crates_exercised` within 14 days of crate creation". This restores the obligation the pre-R1 text had, so it tightens the rule. The e2e-log DESIGN line is a whitespace-only rewrap. |
+| §56.1 L13581–L13588 and L13655–L13660 (R1P-122) | Edge count 684 → 685, with "Phase C added BD-108 → BD-103". The FACT block is otherwise a rewrap. The checker confirms 685 edges and unchanged chains and forms. |
+| §54.16 L13334–L13337 and L13362–L13366 (R1P-108, -115, -122) | The chain lengths are corrected to 7, 27, 42 and 52, which the checker confirms. The ten beads-R1 edges and BD-108 → BD-103 are classified `science`. That fits §54.16's definition ("the dependent needs the predecessor's result") for my range's BD-131 → BD-100 (passport), BD-136 → BD-134 (G-RUNG-14 result), BD-300 → BD-452 (uncertainty source graph) and BD-300 → BD-557 (transformation roles). This fixes the residue left after Phase B, when the ten edges had no class. |
+| §56.7 items 1 and 5 L14209–L14226 (R1P-122) | Whitespace-only rewraps. |
+| BD-151, BD-156 and BD-160 cells (R1P-125's beads; additions from cc_v1/cc_v2) | BD-151 adds BD-608's `FCHEM-SUB-PRINCIPAL-DENIED` arm. BD-156 and BD-160 add `custody: cooperative` on live confirmation records. BD-608 is an ancestor of all three (checked). The label matches §47.7 L11345/L11354 and OPEN-OWN-100's default (L13224). The R1P-125 `e2e:` tags are kept. |
+| BD-168 cell (cc_v2 L8) | Adds BD-608's `FCHEM-SUB-PRINCIPAL-DENIED` arm over live `fchem-mcp`. BD-608 is an ancestor of BD-168, and the code exists (§47.7 L11334). |
+| BD-142 cell (cc_v1/cc_v2 additions beside M1) | The G-CLM-71 passport and `J0-network` rerun, and the G-ID-90 (b) `PhysicalMeasurementEventId` arm. BD-100, BD-129, BD-451, BD-552 and BD-555 are all ancestors of BD-142 (checked). |
+
+### N1 (nit) — R1P-124: §9.7 struct comment exceeds the block's width
+
+L1949 is 129 characters; the next widest lines in the code block (L1923–L1965) are 121. Shortening the comment keeps its meaning,
+matches BD-504's "before any scoring data" and fits in 117 characters.
+
+**Plan, L1949:**
+
+- Current: ``    pub seal: ForecastRegistrationRef,           // sealed before any data that could score it (§10.1; L1 ref; beads R1, Phase C)``
+- Replacement: ``    pub seal: ForecastRegistrationRef,           // sealed before any scoring data (§10.1; L1 ref; beads R1, Phase C)``
+
+**br:** none. BD-504's body quotes the field without the comment.
+
+PASS R1P RECHECK cc_v3 DONE

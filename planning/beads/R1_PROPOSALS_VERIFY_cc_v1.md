@@ -533,3 +533,105 @@ L11051 (009), L13518 (022/042) and L14168 (001). Rewrap them with no word change
 | R1P-025, 044, 046, 048 | arms or homes moved between beads; no rule changed | No |
 
 PASS R1P VERIFY cc_v1 DONE
+
+## Re-check after the fix pass
+
+- **Re-checker:** cc_v1 (Claude). **Fix pass:** agy_f1 (Gemini), commit `3edf48a`, log `R1_PROPOSALS_FIX_agy_f1.md`.
+- **Diff checked:** plan `0a13bad` → `3edf48a`, and `.beads/issues.jsonl` at the same two commits. At `0a13bad` the plan
+  and `br` equal `e995d35`, and the working tree equals `3edf48a`.
+- **Read-only.** Nothing in the plan or `br` was edited, and no file was deleted. Only this section was appended.
+
+### Verdict
+
+**No High.** All 23 cc_v1 findings (H1–H3, M1–M8, L1–L12) are fixed in the plan and in `br`. Each is either my
+replacement verbatim or a fix with equal effect; the usual difference is that the `(beads R1, Phase C)` tag sits
+inside the parenthesis. The out-of-range BD-117 note is resolved by cc_v2 M3.
+
+The fix-pass hunks that touch my range add no defect. None loosens a rule or drops a test, and every new pointer
+names a bead with the right ancestors.
+
+One new Low, **R1**, is Phase B residue in BD-551 that my Phase C check missed. The fix pass did not introduce it.
+
+### Checks run (all read-only, python3)
+
+| Check | Result |
+|---|---|
+| Strict 258-bead check at `3edf48a` | 41 Done-when cells changed. Body `## Done when (plan text, verbatim)` equals the plan cell: 258/258. Acceptance item 1 equals the cell: 258/258. Items 2…n identical to `0a13bad`: 258/258 |
+| Bodies and notes | 65 descriptions changed, each with a notes line. All 28 beads my findings name carry `beads R1 Phase C (cc_v1): <finding>` |
+| Edges | plan 685 = `br` 685, sets equal, every title starts with its BD id. The only change is BD-108 → BD-103 (cc_v2 M2). BD-103 (WP-22) sits above BD-108 (WP-29), topological violations 0, and §55.1's WP-29 row now draws on WP-22 |
+| BD-108 (R1P-045, L12) | has BD-101, BD-103 and BD-183 as ancestors, so `task.audit`, `eval.detect` and the child-exec bullet all reach their inputs |
+| Chains recomputed | longest chain to BD-075 27, to BD-142 42, to BD-180 52 (the maximum). These match §56.1 ("7, 27, 42 and 52") and §54.16 ("42 and 52"); §56.1's 685 edges match |
+| `check_plan_ids.py` | `defined=1853 referenced=1789 undefined=21 dup_in_K=0`, `beads=258 edges=685`, `cycles=0`, `topo_order_violations=0` |
+| `check_beads_dag.py`; `br dep cycles --json`; `br sync --status` | `ALL OK`, largest WP SCC 35; `count 0`; `In sync` |
+| App. K | unchanged: FCHEM 281, PD 205, OPEN 134, 1,536 ID rows, no duplicates, Total 1,556. No ID was minted |
+| Plan hunks | 90 hunks: 19 are pure rewraps with an identical word sequence; 71 change content. No prose line over 122 characters outside code blocks and tables differs from `0c76fa8` |
+
+### Finding table
+
+| Finding | Status | Evidence |
+|---|---|---|
+| H1 (R1P-040) | Fixed, verbatim | §56.3 BD-075 cell (L13861) is my replacement. BD-075 has BD-030, BD-050, BD-065, BD-450, BD-601 and BD-602 as ancestors. `br`: Done-when and acceptance item 1 equal the cell, and the Gate-arms bullet, failure row and Evidence line were added |
+| H2 (R1P-033) | Fixed | BD-450 cell (L13837) verbatim. The BD-136 cell (L13989) carries my clause, with cc_v2 M3's G-RUNG-06 rerun after it; BD-136 has BD-116, BD-117 and BD-450 as ancestors. BD-450's e2e bullet is verbatim (`journey` = null, the fixture guard restored), and the stale "BD-116 and BD-117 rerun" bullet is gone. BD-116 verbatim. BD-117's body has the same effect ("the live `fchem-rung-network` (BD-116) rerun is recorded by BD-136, alongside BD-450's `GrantSet` check"). BD-136's Gate arms, Inputs and Evidence were updated |
+| H3 (R1P-023) | Fixed, verbatim | §30.8 (L6794–6798) is rewrapped with the same words as my replacement. BD-552's Design and OPEN bullets are verbatim, and both guards are back |
+| M1 (R1P-024) | Fixed, verbatim | G-ID-90 (L6759). The BD-142 cell carries the `PhysicalMeasurementEventId` arm, merged coherently with cc_v2 M1/M5 and cc_v3 M1; BD-142 has BD-552 and BD-555 as ancestors. The BD-142 gate row was added. BD-552's four edits are done: no "re-checked" clause, no P31-15 or P31-11 |
+| M2 (R1P-034) | Fixed | closed by H1's BD-075 clause |
+| M3 (R1P-008) | Fixed, verbatim | BD-602 and BD-030 cells (L13782–13783), and both e2e `Stage` lines |
+| M4 (R1P-042) | Fixed, verbatim | §44.2 (L10450–10453) and BD-107's "All journeys" bullet |
+| M5 (R1P-012) | Fixed | BD-034's `Unknown element symbol` row (tag form) |
+| M6 (R1P-038) | Fixed, verbatim | BD-066's `Fix resolvable` row, which matches the cell's "the fix is resolvable" |
+| M7 (R1P-027) | Fixed, verbatim | BD-551's `No batch value` honest control |
+| M8 (R1P-013, 015, 018, 021) | Fixed, verbatim | BD-063's CG0-01, CG0-03, CG3-01 and CG3-11 rows; BD-040's CG3-01 row |
+| L1 (R1P-002) | Fixed | App. F UA-26 "Needed" is M0 |
+| L2 (R1P-002) | Fixed | the App. F promotion line is gone (no "promoted from provisional prose" remains), and §54.1 row 9 and BD-012 no longer say "provisional" |
+| L3 (R1P-048) | Fixed | §29.7 (L6507–6510): the tag follows "writer" |
+| L4 (R1P-022/042) | Fixed, verbatim | §56.0 rule 3 (L13556–13557) and BD-076 both say "must appear" |
+| L5 (R1P-026) | Fixed | §50.2 G-CLM-04 (L12217) verbatim; BD-050's L7 split restored (tag form) |
+| L6 (R1P-021) | Fixed | §48.3 CG0-03 (L11510), BD-040 and BD-041 all read "non-negative exact rational simplex (a declared zero fraction passes, CG3-07; beads R1, Phase C)" |
+| L7 (R1P-028) | Fixed, verbatim | §34.5 (L7729–7731) and BD-052 name `ChainRoot` and `PhysicalMeasurementEventId` |
+| L8 (R1P-051/052) | Fixed, verbatim | BD-086 and BD-087 cells (L13887–13888) and their e2e `Stage` lines say "initial touch" |
+| L9 (R1P-011/027) | Fixed | §29.6 ID row (L6413) and App. K (L17204) verbatim. BD-551's Design `[U]` is replaced (tag form); remaining residue is R1 below |
+| L10 (R1P-046) | Fixed, verbatim | BD-081 cell (L13876) and its CG4-03 honest control |
+| L11 (wrapping) | Fixed | 19 pure-rewrap hunks; no prose line over 122 characters remains from Phase B or C |
+| L12 (body residue) | Fixed, verbatim | BD-026; BD-036 (both); BD-032; BD-055; BD-087's failure row; BD-108's child-exec Design bullet; BD-450's GR-4 clause |
+| Out-of-range note (BD-117 → BD-129) | Resolved by cc_v2 M3 | BD-117 cell (L13941) now reads "rerun on BD-116's `fchem-rung-network` Rank-slot provider when BD-136 records the M1 gates", and BD-136 carries that rerun |
+
+Fix-pass hunks checked in my range for new defects: §29.6 ID row, §29.7, §30.7 G-ID-90, §30.8, §34.5, §44.2, §48.3,
+§50.2, §54.1, §56.0 rule 3, App. F, App. K, and the cells of BD-030, BD-075, BD-081, BD-086, BD-087, BD-108, BD-117,
+BD-136, BD-142, BD-450 and BD-602.
+- Every word removed is one of my Current texts, or a change by another verifier merged into a shared cell. For
+  example, BD-108's "wired when BD-103 closes" became "over BD-103's hostile set" once BD-103 became an ancestor.
+- Apart from the BD-551 Design `[U]` that my L9 resolved, no `[U]`, fallback or refusal was dropped.
+- Every rerun pointer names a bead that has both sides as ancestors.
+
+### R1. BD-551 still marks the isotope refusal code and source as unknown (Low)
+
+§13.1 reads "any unlisted isotope refuses `FCHEM-ID-UNKNOWN-ELEMENT`". The §29.6 ID row and App. K now cover "an
+isotope absent from the pinned nuclide-mass table", and BD-551's Design (L9) names that table. Two BD-551 lines still
+say the code and the source are unknown. They were already present at `0a13bad`, so this is Phase B residue that my
+Phase C check missed.
+
+There is no plan change, and BD-551's Done-when is unchanged, so its acceptance items stay as they are.
+
+**`br`, BD-551 (`fc-bd-551-h69`), `## Failure modes and refusals`.**
+- Current:
+  ```text
+  | Isotope without a provenance row | Typed refusal (OPEN-DATA-13 default; code [U], P31-6) |
+  ```
+- Replacement:
+  ```text
+  | Isotope without a provenance row | `FCHEM-ID-UNKNOWN-ELEMENT` (§13.1; §29.6 ID row; OPEN-DATA-13 default; beads R1, Phase C) |
+  ```
+
+**`br`, BD-551, `## OPEN items and defaults in force`.**
+- Current:
+  ```text
+  - **[U]** isotope-mass source: default above.
+  ```
+- Replacement:
+  ```text
+  - **Isotope-mass source (resolved, §13.1; beads R1, Phase C):** the pinned sourced nuclide-mass table named in Design; its tier stays under OPEN-DATA-13.
+  ```
+
+Append `beads R1 Phase C re-check (cc_v1): R1` to BD-551's notes.
+
+PASS R1P RECHECK cc_v1 DONE
