@@ -445,6 +445,9 @@ def do_lint(plan, decomposed=False):
         items = re.findall(r'^\s*- \[[ x]\] ', i.get('acceptance_criteria') or '', re.M)
         if len(items) < 2:
             probs.append(f'acceptance checklist has {len(items)} item(s)')
+        first = re.split(r'\n\s*- \[[ x]\] ', '\n' + (i.get('acceptance_criteria') or '').lstrip())
+        if len(first) > 1 and norm(done[r['id']]) not in norm(first[1]):
+            probs.append('acceptance item 1 is not the Done-when verbatim')
         kinds = [l.split(':', 1)[1] for l in i.get('labels') or [] if l.startswith('kind:')]
         kid_text = '\n'.join(v.get('description') or '' for k, v in issues.items()
                              if kind_of(k) == 'child' and k.startswith(r['id'] + '.')) if container else ''
