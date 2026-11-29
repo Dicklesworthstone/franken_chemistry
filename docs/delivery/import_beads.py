@@ -12,6 +12,8 @@ Usage:
   python3 -I docs/delivery/import_beads.py contain PLAN [BD-NNN ...] [--check] [--workspace DIR]
                                          # decomposed plan beads become thin containers (old body archived);
                                          # --check only reports the drop-nothing check, and writes nothing
+  python3 -I docs/delivery/import_beads.py nest PLAN [--workspace DIR]
+                                         # decomposed beads become epics; parent -> own-child edges removed
 
 DIR defaults to the repository root. It is the directory whose `.beads/` holds the issues and whose
 `docs/delivery/` receives `bead_map.tsv` and `beads_graph.json`.
@@ -212,8 +214,10 @@ def hierarchy_checks(rows, issues, problems):
             want = by_ref.get(owner[iid])
             if par != {want}:
                 problems.append(f'{ref}: parent-child must point to exactly {owner[iid]} ({want}), has {sorted(par)}')
-            if want and iid not in blocks.get(want, set()):
-                problems.append(f'{ref}: its parent {owner[iid]} must depend on it (blocks edge parent -> child)')
+            if want and iid in blocks.get(want, set()):
+                problems.append(f'{ref}: its parent {owner[iid]} must not depend on its own child (br blocks a child '
+                                f'whose parent is blocked, so the subtree would never be ready): br dep remove '
+                                f'{want} {iid}')
         elif k == 'plan' and have_wp:
             want = by_ref.get(wp_of.get(ref, ''))
             if par != {want}:
@@ -230,8 +234,8 @@ def hierarchy_checks(rows, issues, problems):
             if 'wp' in (ks, kd):
                 problems.append(f'blocks edge touching an epic: {ref_of.get(src)} -> {ref_of.get(dst)}')
             elif ks in ('fw', 'fwchild'):
-                if kd in ('fw', 'fwchild') and pd == ps and ks == 'fw' and kd == 'fwchild':
-                    continue
+                if ks == 'fw' and kd == 'fwchild' and pd == ps:
+                    continue  # reported above: a parent must not depend on its own child
                 if kd is None:
                     problems.append(f'{ref_of[src]} depends on an unknown issue {dst}')
             elif kd in ('fw', 'fwchild'):
@@ -239,35 +243,22 @@ def hierarchy_checks(rows, issues, problems):
             elif ks == 'child' and kd == 'plan' and pd == ps:
                 problems.append(f'{ref_of[src]} depends on its own parent (a cycle with parent -> child)')
             elif ks == 'plan' and kd == 'child' and pd == ps:
-                continue  # parent -> own child
+                continue  # reported above: a parent must not depend on its own child
             elif pd == ps or pd in anc.get(ps, set()):
                 continue  # sibling, or a bead (or its child) in the owner's plan ancestry
             else:
                 problems.append(f'{ref_of[src]} -> {ref_of.get(dst, dst)}: {pd} is not in the plan ancestry of {ps}')
-    # A child may not become ready before its parent's dependencies close, unless it says why it is independent.
-    closure = {}
-
-    def reach(x):
-        if x not in closure:
-            closure[x] = set()
-            for d in blocks.get(x, ()):
-                if kind.get(d) == 'child' and owner.get(d) == owner.get(x) and kind.get(x) == 'plan':
-                    continue
-                closure[x] |= {d} | reach(d)
-        return closure[x]
-    desc = {i['id']: i.get('description') or '' for i in issues}
-    # A forward epic's own dependencies: BD-180 and the beads its Opens-on cell names (not its children).
-    fw_deps = {ref_of[x]: [ref_of[d] for d in blocks.get(x, ()) if owner.get(d) != ref_of[x]]
-               for x, k in kind.items() if k == 'fw'}
+    # A child never becomes ready before its parent's dependencies close: br blocks a child whose parent is blocked
+    # (containment), so no edge is needed for that. A container must be an epic, because br ready never offers an epic
+    # while a child is open, while it does offer a feature or task that has open children.
+    type_of = {i['id']: i.get('issue_type') for i in issues}
+    has_kids = {by_ref.get(owner[x]) for x, k in kind.items() if k in ('child', 'fwchild')}
     for iid, k in kind.items():
-        if k not in ('child', 'fwchild'):
-            continue
-        need = plan_deps.get(owner[iid], []) if k == 'child' else fw_deps.get(owner[iid], [])
-        have = {ref_of.get(x) for x in reach(iid)}
-        for d in need:
-            if d not in have and not re.search(r'Independent of:[^\n]*\b' + re.escape(d) + r'\b', desc[iid]):
-                problems.append(f'{ref_of[iid]}: can become ready before its parent\'s dependency {d} closes '
-                                f'(add the edge, or an "Independent of: {d} (reason)" line)')
+        if k in ('plan', 'fw') and iid in has_kids and type_of.get(iid) != 'epic':
+            problems.append(f'{ref_of[iid]} has children, so it must be an epic, is {type_of.get(iid)} '
+                            f'(import_beads.py nest)')
+        elif k == 'plan' and iid not in has_kids and type_of.get(iid) == 'epic':
+            problems.append(f'{ref_of[iid]} is an epic with no children; an undecomposed or Atomic bead is a feature')
     return {k: v for k, v in ref_of.items() if kind[k] not in ('plan', None)}, blocks
 
 
@@ -551,8 +542,9 @@ def do_contain(plan, only=(), check=False):
                                       f'code name of the removed sections appears in a child.\n\n'
                                       f'## Acceptance criteria (as archived)\n\n{acc}\n\n## Body (as archived)\n\n{desc}')
         note = (f'{CONTAINER} This plan bead is delivered by its {len(kids)} children ({rng}), listed in the '
-                f'Decomposition section. It is never worked directly: it depends on every child and closes on the '
-                f'close-out child\'s evidence. Its earlier full body is archived at `planning/beads/archive/{p}.md`, '
+                f'Decomposition section. It is never worked directly: it is an epic, so `br ready` never offers it while a '
+                f'child is open, and its children inherit its dependencies. It closes on the close-out child\'s '
+                f'evidence. Its earlier full body is archived at `planning/beads/archive/{p}.md`, '
                 f'and every item of it is carried by a child.\n\n')
         body = head.rstrip('\n') + '\n\n' + note + ''.join(t.rstrip('\n') + '\n\n' for t in kept)
         br('update', i['id'], '--description-file', '-', '--acceptance-criteria', new_acc, '--force', stdin=body)
@@ -564,6 +556,54 @@ def do_contain(plan, only=(), check=False):
     for p, miss in skipped:
         print(f' - {p}: {len(miss)} items of the old body appear in no child: {miss[:15]}')
     return 1 if skipped else 0
+
+
+OLD_NOTE = 'It is never worked directly: it depends on every child and closes on the close-out child\'s evidence.'
+NEW_NOTE = ('It is never worked directly: it is an epic, so `br ready` never offers it while a child is open, and its '
+            'children inherit its dependencies. It closes on the close-out child\'s evidence.')
+
+
+def do_nest(plan):
+    """Make every decomposed bead a proper container (DECOMPOSE_BRIEF.md, "Edges").
+
+    For each plan bead or forward epic with children: remove its blocks edges to its own children (br blocks a child
+    whose parent is blocked, so they would make the subtree unready forever), set its type to epic (br ready never
+    offers an epic while a child is open), and reword an older container note. Idempotent.
+    """
+    _, rows, _, _, _ = load(plan)
+    issues = jsonl_issues()
+    ref_of = {i['id']: i.get('external_ref') or '' for i in issues}
+    by_ref = {v: k for k, v in ref_of.items()}
+    kids = {}
+    for iid, ref in ref_of.items():
+        if kind_of(ref) in ('child', 'fwchild'):
+            kids.setdefault(by_ref.get(ref.split('.')[0]), set()).add(iid)
+    removed = retyped = renoted = 0
+    for i in issues:
+        pid = i['id']
+        if pid not in kids:
+            continue
+        for dep in i.get('dependencies') or []:
+            if dep.get('type') == 'blocks' and dep.get('depends_on_id') in kids[pid]:
+                br('dep', 'remove', pid, dep['depends_on_id'])
+                removed += 1
+        if i.get('issue_type') != 'epic':
+            br('update', pid, '--type', 'epic')
+            retyped += 1
+        desc = i.get('description') or ''
+        if OLD_NOTE in norm_space(desc) and CONTAINER in desc:
+            body = re.sub(r'It is never worked directly: it depends on every child and closes on the\s+close-out '
+                          r"child's evidence\.", NEW_NOTE, desc)
+            if body != desc:
+                br('update', pid, '--description-file', '-', stdin=body)
+                renoted += 1
+    print(f'nest: {len(kids)} parents with children; {removed} parent -> child edges removed; {retyped} set to epic; '
+          f'{renoted} container notes reworded')
+    return 0
+
+
+def norm_space(text):
+    return re.sub(r'\s+', ' ', text)
 
 
 def section_rows(lines, start, stop):
@@ -658,6 +698,8 @@ if __name__ == '__main__':
     if argv and argv[0] == 'contain' and len(argv) >= 2:
         chk = '--check' in argv
         sys.exit(do_contain(argv[1], {a for a in argv[2:] if a != '--check'}, chk))
+    if len(argv) == 2 and argv[0] == 'nest':
+        sys.exit(do_nest(argv[1]))
     if len(argv) != 2 or argv[0] not in ('import', 'verify', 'lint', 'epics', 'forward'):
         sys.exit(__doc__)
     if argv[0] == 'lint':

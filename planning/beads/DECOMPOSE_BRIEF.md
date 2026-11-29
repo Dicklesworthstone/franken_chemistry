@@ -13,7 +13,7 @@ you may change still bind you.
 | Level | Ref | `br` type | Parent | Made by |
 |---|---|---|---|---|
 | Work-package epic | `WP-NN` (§55.1) | epic | none | `import_beads.py epics` |
-| Plan bead | `BD-NNN` (§56) | feature | its WP epic | the import; id, title, edges and Done-when never change |
+| Plan bead | `BD-NNN` (§56) | feature; epic once decomposed | its WP epic | the import; id, title, edges and Done-when never change |
 | Child task | `BD-NNN.NN`, from `.01`, in build order | task | its plan bead | the decomposition rounds |
 | Forward epic | `FW-NN` (one per §56.6 row, M3 and later) | epic | none | `import_beads.py forward` |
 | Forward child | `FW-NN.NN` | task | its FW epic | the decomposition rounds |
@@ -104,8 +104,8 @@ BD-NNN`. The mode:
    with its evidence" and "the close-out child's evidence cited".
 
 The plan bead keeps its id, title, edges and Done-when, because the plan's graph check (§56.1) and its closing rule
-depend on them. It is never worked directly: it depends on every child, so `br ready` and `bv --robot-next` never
-offer it while a child is open. The child tasks are the work.
+depend on them. It is never worked directly. `import_beads.py nest` makes every decomposed bead an epic, and `br
+ready` never offers an epic while a child is open. The child tasks are the work.
 
 Only the lead runs `contain`, and it is the only step that passes `--force` to `br`, after archiving. Agents never
 pass `--force`.
@@ -136,21 +136,26 @@ pass `--force`.
   `crate:` labels for the crates the child edits. The close-out child is `kind:receipt`.
 - **Log fields:** where §56.0's JSON-lines fields include `bead`, a child's value is its own ref (`BD-036.07`).
 - **Priority:** the parent's.
-- **Wrapping:** reflow paragraphs with code spans protected (never break inside backticks), and write each
-  `Independent of: BD-XXX (reason)` on its own line, because `verify` matches that line by line.
+- **Wrapping:** reflow paragraphs with code spans protected (never break inside backticks).
 
 ## Edges
 
 `verify` enforces these rules:
-- **Creating a child.** Create it with `--parent <plan bead br id>`, then run `br dep add <parent> <child>`, so the
-  parent depends on every child.
+- **Creating a child.** Create it with `--parent <plan bead br id>`. Never add a `blocks` edge from a parent to its
+  own child.
+  - `br` blocks a child whose parent is blocked, so a parent that depends on its children makes its whole subtree
+    unready forever. Tested on 2026-11-29: `br ready` offered nothing under such a parent.
+  - Instead, the lead's `import_beads.py nest` makes every decomposed bead an epic. `br ready` never offers an epic
+    while a child is open, and it does offer a feature or task with open children, which is why the type matters.
+- **The parent's dependencies bind every child automatically.** A child never becomes ready before its parent's
+  dependencies close, because it inherits them through containment. No edge is needed for that, and no child can be
+  independent of them: an `Independent of:` line has no effect, and a child that truly needs no such dependency is a
+  proposal to change the plan graph.
 - **What a child may depend on:**
   - its siblings, in build order;
   - plan beads in its parent's ancestry, including the parent's direct dependencies;
-  - children of those beads. Prefer the child that produces your input, because finer edges allow more parallel work.
-- **No child may become ready before its parent's dependencies close.** Each of the parent's direct dependencies
-  must be reachable from every child (through a sibling is fine). The exception is a child whose body says
-  `Independent of: BD-XXX (reason)`.
+  - children of those beads. Naming the child that produces your input documents the input exactly. It cannot make
+    the work start sooner than the plan graph allows.
 - **What a child may never depend on:**
   - its own parent;
   - a bead outside the parent's ancestry: that is a missing plan edge, so write it as a proposal;
@@ -158,9 +163,12 @@ pass `--force`.
 
   Never add or remove an edge between two plan beads.
 - `br` treats parent-child as containment, so depending on a plan bead means depending on its whole subtree.
-- **Forward children** (`FW-NN.NN`) are feature-sized tasks drawn from §56.6 and §54.5–§54.9. Their FW epic depends on
-  them, and they may depend on any plan bead, child or earlier forward work. Plan BD ids for that work are still
-  minted at the exit record that opens it.
+- **Forward children** (`FW-NN.NN`) are feature-sized tasks drawn from §56.6 and §54.5–§54.9.
+  - They are linked to their FW epic by `--parent` only.
+  - They inherit its dependencies (BD-180 and the Opens-on beads).
+  - They may depend on any plan bead, child or earlier forward work.
+
+  Plan BD ids for that work are still minted at the exit record that opens it.
 
 ## Commands
 
@@ -169,7 +177,6 @@ export RUST_LOG=error
 br create "BD-036.01 <title>" -t task --parent <parent-br-id> --external-ref BD-036.01 -p <priority> \
   -l kind:code,phase:M0,wp:WP-NN,group:<group> --description-file <body.md> \
   --acceptance-criteria "$(cat <acceptance.md>)" --deps blocks:<br-id>,blocks:<br-id> --silent --lock-timeout 60000
-br dep add <parent-br-id> <child-br-id> --lock-timeout 60000
 python3 -I docs/delivery/import_beads.py verify COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
 python3 -I docs/delivery/import_beads.py lint COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
 ```
@@ -180,7 +187,7 @@ python3 -I docs/delivery/import_beads.py lint COMPREHENSIVE_PLAN_FOR_FRANKEN_CHE
    your Inputs.
 2. **Plan the children.** Draft the child list and the coverage map. Check that every Done-when clause and every body
    item is covered.
-3. **Create the children** in build order, with their edges and the parent-to-child edges.
+3. **Create the children** in build order, with their sibling and input edges (never a parent-to-child edge).
 4. **Update the parent:** add `## Decomposition` to its body.
 5. **Check and log.** Run `verify` and `lint`, and fix what they report. Then run the read-only drop-nothing check,
    `python3 -I docs/delivery/import_beads.py contain COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md BD-NNN --check`,
