@@ -16,10 +16,10 @@
 
 > **Status (2026-11-28): plan only. No code exists.**
 > This repository holds the comprehensive plan,
-> [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.7; 15,288
-> lines at the R6 snapshot), and the artifacts that produced it.
+> [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.8; 16,904
+> lines at the R6X snapshot), and the artifacts that produced it.
 >
-> Planning has completed six review rounds (§0.6.1):
+> Planning has completed six review rounds and two external deep reviews (§0.6.1):
 >
 > - R1–R3;
 > - R3X, an owner-commissioned external deep review of 99 entries that seven integrators applied;
@@ -33,19 +33,27 @@
 >   R5's additions. Four integrators applied all 24 findings, each with the smallest sufficient fix and a computed
 >   decidability statement for every test it touched, and a consolidator followed.
 >
-> A second owner-supplied external deep review (R6X: 71 revision items and 8 extensions, against PLAN_R5) is being
-> integrated in full (`planning/reviews/R6X_INTEGRATION_BRIEF.md`), so counts and IDs quoted below can still change.
+> - R6X, a second owner-commissioned external deep review: 71 revision items, 8 extensions and an integration
+>   order, written against PLAN_R5.
+>   - Six integrators applied all 80 entries, 74 as proposed and 6 with a correction.
+>   - Every partition was re-verified by content, and a consolidator followed.
+>
+> Round R7 is in progress (`planning/brenner/intake/MO-07-plan-review-R7.md`), so counts and IDs quoted below can
+> still change. It combines a fresh review with an entry-by-entry audit of the R6X integration.
+>
+> After R7's fix pass the plan is imported into `br`, because the owner asked for the conversion
+> (`planning/beads/BEADS_BRIEF.md`).
 >
 > Implementation has not started: no crate, workspace, binary, test or data pack exists, and nothing is implemented
-> in the plan's own §0.2 sense. The plan's 257 beads (§56) become `br` issues only after the review rounds
-> reach steady state (`AGENTS.md`); R3 and R4 both returned NOT STEADY, and the import runs once,
-> before BD-001 is worked (§56.7).
+> in the plan's own §0.2 sense. The plan's 258 beads (§56) become `br` issues after R7, at the owner's
+> request. The import (`docs/delivery/import_beads.py`) runs once, before BD-001 is worked (§56.7), and polishing
+> rounds then expand each bead from its cited sections.
 
 > **A note on tense.** Nothing here runs yet, so this README has no "try it today" section. Everything from `## TL;DR`
 > on describes the **target state** in the plan, except "How the plan was produced" and the current tree under
 > "Repository layout", which describe what exists. Present tense ("`fchem-admit` holds the only verifier") describes
 > the design, not running code. Every command is a target-state command quoted from the plan, and section numbers (§)
-> point into it. Counts are as of the R6 plan, frozen as `planning/reviews/snapshots/PLAN_R6.md`; a later review round
+> point into it. Counts are as of the R6X plan, frozen as `planning/reviews/snapshots/PLAN_R6X.md`; a later review round
 > may amend them in detail. The plan's labels carry over:
 > **FACT** (verified in a cited file, command or audited claim), **DESIGN** (decided), **HYPOTHESIS** (names the test
 > that would confirm or kill it), **TARGET** (a measurable goal, not yet a measurement), **OPEN** (unresolved, with a
@@ -55,7 +63,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| The plan, version 0.7, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
+| The plan, version 0.8, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
 | Review prompts, reviews, integration logs and frozen plan snapshots | A sealed `data/chemdb`, flagships as data under `data/journeys/`, a receipt ledger (§44.1) |
@@ -674,7 +682,8 @@ cc is Claude, cod is Codex, agy is Gemini.
 | R4 | agy_1, cc_4, convergence check; verdict NOT STEADY; plus the seven-auditor second-pass audit of R3X (`R3X_AUDIT_V1…V7.md`) | 18 + 138 (21 High in all) | 72 applied, 81 applied with correction or extension, 2 merged, 0 rejected; then two consolidators | 14,476 → 15,054 |
 | R5 | agy_1, cod_1, cc_5 (one per model family), convergence confirmation; verdicts NOT STEADY, NOT STEADY, STEADY | 32 (6 High) | 8 applied, 23 applied with correction or extension, 1 merged, 0 rejected; then one consolidator | 15,054 → 15,206 |
 | R6 | agy_1, cod_1, cc_6 (one per model family, each reviewing another family's integration); verdicts NOT STEADY, NOT STEADY, STEADY | 24 (6 High) | 8 applied, 16 applied with correction, 0 merged, 0 rejected; then one consolidator | 15,206 → 15,288 |
-| R6X | one external deep review supplied by the owner, against PLAN_R5; six integrators in two waves | 71 items + 8 extensions | in progress | — |
+| R6X | one external deep review supplied by the owner (a GPT-family model), against PLAN_R5; six integrators (Codex on the engineering items only), each partition re-verified by content | 71 items + 8 extensions + the integration order | 74 applied, 6 applied with correction, 0 merged, 0 rejected; then one consolidator | 15,288 → 16,904 |
+| R7 | cc_7, cc_8, cc_9 (Claude) and agy_1, agy_2 (Gemini): a fresh review plus the R6X entry-by-entry audit, no partition audited by its integrator's family | in progress | — | — |
 
 The plan records its degraded steps plainly (§0.6): Agent Mail timed out, so coordination ran over ntm-inbox and bead
 assignees; phases ran on hand-written marching orders, so no pipeline run id exists; every MOR pass and auditor was one
@@ -703,10 +712,10 @@ index and Appendix A the glossary.
 | The gauntlet, claims registry, gates, kills, risks and OPEN items | Part VIII (§48–§53) |
 | Milestones, work packages and the first beads | Part IX (§54–§56) |
 
-**Counts as of the R6 plan** (Appendix K; §44; §55; §56): 1,413 IDs in the index, among them 27 goals, 9 non-goals,
-35 bets, 162 invariants, 13 no-laundering rules, 252 gates plus 2 aliases, 72 kill criteria, 85 decision records,
-133 OPEN items, 36 upstream asks, 26 risks, 37 protocol cards, 134 planted defects and 218 canonical refusal codes.
-Delivery holds 41 work packages and 257 beads with 671 dependency edges; the crate map holds 28 main-workspace crates.
+**Counts as of the R6X plan** (Appendix K; §44; §55; §56): 1,519 IDs in the index, among them 27 goals, 9 non-goals,
+46 bets, 166 invariants, 13 no-laundering rules, 264 gates plus 2 aliases, 82 kill criteria, 85 decision records,
+133 OPEN items, 36 upstream asks, 26 risks, 37 protocol cards, 184 planted defects and 229 canonical refusal codes.
+Delivery holds 41 work packages and 258 beads with 673 dependency edges; the crate map holds 28 main-workspace crates.
 
 Agents editing the plan follow `AGENTS.md`: targeted edits only, never renumber an ID, and keep the registers in step.
 
@@ -739,7 +748,7 @@ M2) (§44.2).
 ### Current tree (plan only)
 
 ```
-COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md     the plan: Parts 0–IX and Appendices A–K (v0.4, under revision)
+COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md     the plan: Parts 0–IX and Appendices A–K (v0.8)
 AGENTS.md                                       operating rules for agents; CLAUDE.md points to it
 CHANGELOG.md                                    agent-facing history of the plan, reconstructed from the planning record
 LICENSE                                         MIT with the OpenAI/Anthropic rider
@@ -759,9 +768,11 @@ planning/
 ├── idea_wizard/IDEA_WIZARD_30_5_15.md          30 ideas → best 5 → next 10
 ├── reviews/                                    R1–R3 reviews and integration logs, R4 reviews; the R3X review,
 │   │                                           its integration, consolidation and second-pass audit logs
-│   └── snapshots/PLAN_R0.md … PLAN_R6.md       the first draft (R0) and the plan frozen after R1–R6
-├── tools/                                      Python checkers for plan IDs, the bead graph and R3X coverage
+│   └── snapshots/PLAN_R0.md … PLAN_R6X.md      the first draft (R0) and the plan frozen after R1–R6 and R6X
+├── beads/BEADS_BRIEF.md                        rules for the bead elaboration and polishing rounds
+├── tools/                                      Python checkers for plan IDs, the bead graph and R3X/R6X coverage
 └── changelog/                                  research notes behind CHANGELOG.md
+docs/delivery/import_beads.py                   imports the §56 tables into br; verify and lint modes (§56.7)
 ```
 
 ### Target layout (§44)

@@ -6,7 +6,7 @@ them under `$TMPDIR/<your-id>/`). Write only your own output file. Usage limits 
 at most two subagents at once.
 
 **Plan under review:** `/Users/jemanuel/projects/franken_chemistry/COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. It is
-byte-identical to `planning/reviews/snapshots/PLAN_R6X.md` (<lines> lines), so cite line numbers from either. Read it
+byte-identical to `planning/reviews/snapshots/PLAN_R6X.md` (16,904 lines, v0.8, commit `daa9f03`), so cite line numbers from either. Read it
 in parts; `grep -n '^#'` gives the structure. The ID index is Appendix K and the glossary is Appendix A.
 
 **What changed since R6.** Everything is in `planning/reviews/`:

@@ -83,7 +83,9 @@ The epistemic core is non-negotiable. Read §6.0 before writing anything that em
 | Path | What it is |
 |---|---|
 | `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` | The specification. Parts 0–IX plus Appendices A–K (K is the ID index, A the glossary). |
-| `planning/reviews/` | Review rounds R1–R6 with their fix briefs and integration and consolidation logs (`R<n>_*.md`), the R3X external deep review and its second-pass audit (`R3X_AUDIT_V1..V7.md`), frozen snapshots `snapshots/PLAN_R<n>.md` (the plan after round n; the highest n is the latest). |
+| `planning/reviews/` | Review rounds R1–R7 and the R3X and R6X external deep reviews, with their fix briefs and integration and consolidation logs (`R<n>_*.md`), the R3X external deep review and its second-pass audit (`R3X_AUDIT_V1..V7.md`), frozen snapshots `snapshots/PLAN_R<n>.md` (the plan after round n; PLAN_R6X, after the R6X integration, follows PLAN_R6). |
+| `planning/beads/` | `BEADS_BRIEF.md`, the rules for the bead elaboration and polishing rounds, and the round logs. |
+| `docs/delivery/` | `import_beads.py` (import, `verify`, `lint`), `bead_map.tsv` and `beads_graph.json` (§56.7). |
 | `planning/brenner/` | The Brenner-method research session: intake, marching orders, distillations, phase log. |
 | `planning/idea_wizard/`, `planning/research/`, `planning/PLAN_SPINE.md` | Idea generation and the drafting spine. |
 | `MOR_CASE.md`, `MOR_CLAIMS.jsonl`, `MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md`, `.mor/` | The modes-of-reasoning analysis: case file, 152 audited claims, report, and run record. |
@@ -168,7 +170,8 @@ ee decide record "<topic>" --chosen <x> --alternative <y> --rationale "<why>" --
 
 ## Beads (br) — Converting the Plan
 
-The plan becomes `br` beads only after its review rounds reach steady state (§0.6.1). The plan's own bead table
+The owner asked (2026-11-28) for the plan to become `br` beads after round R7. `docs/delivery/import_beads.py` imports it, and
+`planning/beads/BEADS_BRIEF.md` governs the polishing rounds. The plan's own bead table
 (§56, `BD-NNN`, with dependencies, work packages and "Done when") is the conversion source. It must survive intact:
 beads without dependency edges are a conversion bug.
 

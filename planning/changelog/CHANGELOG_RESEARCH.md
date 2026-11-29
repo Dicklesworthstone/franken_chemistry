@@ -277,9 +277,26 @@ Bead `created_at` values in `planning/brenner/.beads/issues.jsonl` are UTC. The 
   and made six corrections; `758b9b1`. `PLAN_R6.md` is 15,288 lines (sha256 prefix 044d25920a07628e); churn from R5
   is +259 / −177 (114 hunks); version 0.7.
   - Registers: G 252 + 2, KILL 72, OPEN 133, INV 162, PD 134, FCHEM 256, BET 35; App. K 1,413; beads 257 / edges 671.
-- **Chunk 09 (open): R6X.** The owner's second external deep review (`R6X_deep_review_external.md`, against PLAN_R5;
-  71 items and 8 extensions) and its summary, committed with the brief as `6b65c21`. Six integrators run in two
-  waves (K-ENG Codex; K-GOV, K-SCI1 and K-SCI2 Claude; K-STAT Gemini; K-DATA either).
+- **Chunk 09 (distilled, CHANGELOG §17): R6X.** The owner's second external deep review
+  (`R6X_deep_review_external.md`, against PLAN_R5; 71 items, 8 extensions and an integration order) and its summary
+  were committed with the brief as `6b65c21`.
+  - Six integrators, in two waves: K-ENG (Codex), K-GOV, K-SCI1 and K-SCI2 (Claude), K-STAT and K-DATA (Gemini).
+  - K-SCI2's first agent hit a usage limit before writing a log; a second reconstructed its 22 edits from the
+    transcript and finished the partition.
+  - Dispositions: 74 applied, 6 with a correction (R07, S02, S03, S14, S18, ED-04).
+  - Re-verification: K-SCI2 by its own agent (120 edits); the other five by proxy agents from their logs (67 regions,
+    116, 113, 142 + 76 and 56 checks). None was reapplied.
+  - Integration commit `d81362f`.
+  - C-R6X (Claude; it too took over from an agent stopped by a usage limit) reviewed 512 hunks, recomputed every
+    decidability statement and applied 29 verified reviewer corrections plus two residue fixes; it minted no ID.
+    Commit `daa9f03`.
+  - `PLAN_R6X.md` is 16,904 lines (sha256 prefix 4ad4f9f26c0df6ab); churn from R6 is +2,594 / −978 (536 hunks); the
+    version is 0.8.
+  - Registers: G 264 + 2, KILL 82, OPEN 133, INV 166, PD 184, GF 36, FCHEM 267, BET 46; App. K 1,519; beads 258 /
+    edges 673.
+- **Chunk 10 (open): R7 and the `br` conversion.** `MO-07-plan-review-R7.md` combines a fresh review with the R6X
+  entry-by-entry audit (cc_7, cc_8, cc_9, agy_1, agy_2; no Codex until 2026-12-05). Then the owner-requested import
+  (`docs/delivery/import_beads.py`, `planning/beads/BEADS_BRIEF.md`) and the polishing rounds.
 
 ### Chunk 06 — repository bootstrap (2026-11-28, 13:50–13:52)
 
