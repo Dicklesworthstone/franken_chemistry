@@ -23,13 +23,23 @@ plan. Work in the repo `/Users/jemanuel/projects/franken_chemistry`. The plan is
 | K-SCI1 | Claude | S01, S02, S06, S07, S08, S09, S13, S15, S16, X01 |
 | K-SCI2 | Claude | S03, S04, S05, S10, S11, S12, S14, S17, S18, S19, S20, X03, X04 |
 | K-STAT | Gemini | ED-02–06, ED-10–12, ED-17–20, ED-22, X02, X05 |
-| K-DATA | (see its log) | ED-01, ED-07–09, ED-13–16, ED-23, ED-24, X06, X08 |
+| K-DATA | Gemini | ED-01, ED-07–09, ED-13–16, ED-23, ED-24, X06, X08 |
 | K-GOV | Claude | R01–R06, ED-21, X07, ORDER |
 | K-ENG | Codex | R07, E01–E20 |
 
-Before their work the plan was `planning/reviews/snapshots/PLAN_R6.md` (commit `<R6 freeze commit>`). Their
-re-verified work is commit `<R6X integration commit>`. `git diff <R6 freeze commit> -- COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md
-planning/tools/` shows everything they changed. You are the only consolidator, and the whole plan is your region.
+Two irregularities need extra care:
+- **K-SCI2 had two agents.** The first edited the plan, then hit a usage limit without writing a log. The second
+  reconstructed those edits from the diff, checked each one against its item, and finished the partition. Edits with
+  no log entry behind them are most likely in §16.8, §16.9, §20A, §39.2–§39.3 and G-RUNG-60/61/62.
+- **Five re-verifications were by proxy.** Only K-SCI2's own agent re-verified its edits. The other five ("Final
+  re-verification (by proxy)") were done by a fresh agent from the log alone. Such an agent can miss an edit that
+  its log does not describe.
+
+Before their work the plan was `planning/reviews/snapshots/PLAN_R6.md` (commit `758b9b1`). Their re-verified work
+is commit `<R6X integration commit>`. To see everything they changed, run
+`git diff 758b9b1 <R6X integration commit> -- COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md planning/tools/`.
+- The lead's `planning/tools/r6x_coverage.py` (commit `6b65c21`) is in that diff; it is not integrator work.
+- You are the only consolidator, and the whole plan is your region.
 
 ## Tasks
 

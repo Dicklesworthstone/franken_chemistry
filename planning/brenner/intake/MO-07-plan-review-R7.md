@@ -1,90 +1,106 @@
-# Marching order: Phase 7 fresh-eyes plan review, round R7 (convergence confirmation)
+# Marching order: round R7, a fresh-eyes review combined with the R6X entry-by-entry audit
 
 Session `RS-20261127-how-should-frankenchemistry-be`. Coordination: ntm-inbox. Every repository is read-only to you,
-including FrankenSim and the sibling franken_* projects. Never delete any file, including temp files you create.
-Write only your own output file.
+including FrankenSim and the sibling franken_* projects. Never delete any file, including temp files you create (put
+them under `$TMPDIR/<your-id>/`). Write only your own output file.
 
-**Plan under review:** `/Users/jemanuel/projects/franken_chemistry/COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. Read it
-in parts. The ID index is Appendix K and the glossary is Appendix A.
+**Plan under review:** `/Users/jemanuel/projects/franken_chemistry/COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. It is
+byte-identical to `planning/reviews/snapshots/PLAN_R6X.md` (<lines> lines), so cite line numbers from either. Read it
+in parts; `grep -n '^#'` gives the structure. The ID index is Appendix K and the glossary is Appendix A.
 
-**What changed since R5.** Frozen snapshots and logs are in `/Users/jemanuel/projects/franken_chemistry/planning/reviews/`:
+**What changed since R6.** Everything is in `planning/reviews/`:
 
-- `snapshots/PLAN_R5.md` is the input to round R6. `snapshots/PLAN_R6.md` is the plan after R6, byte-identical to
-  the plan under review.
-- R6 had three fresh reviews, one per model family, 24 findings in all (6 High):
-  - `R6_agy_1.md` (Gemini; §56 under the default hosts, DSR, the bead checker): NOT STEADY;
-  - `R6_cod_1.md` (Codex; every number and statistical design changed in R5): NOT STEADY;
-  - `R6_cc_6.md` (Claude; coherence, plus R3X re-traces and a fresh sample): STEADY.
-- Four integrators applied the findings (`R6_FIX_INTEGRATION_BRIEF.md`, logs `R6_FIX_J-*_LOG.md`), none taking its
-  own model family's findings. The brief required the smallest sufficient fix and a decidability statement for every
-  added or changed test. A consolidator followed (`R6_CONSOLIDATION_LOG.md`).
-- `diff -u snapshots/PLAN_R5.md snapshots/PLAN_R6.md` shows every changed line. The tool changes are
-  `git diff 8b8321b -- planning/tools/`.
+- `snapshots/PLAN_R6.md` (15,288 lines, v0.7) is the input. The owner then supplied a second external deep review,
+  `R6X_deep_review_external.md`, with its summary `R6X_summary_external.md`. It was written against PLAN_R5, so its
+  line numbers refer to `snapshots/PLAN_R5.md`. It has 71 revision items (R01–R07, S01–S20, ED-01–ED-24, E01–E20),
+  8 extensions (X01–X08) and an integration order (ORDER).
+- The owner's instruction was to reflect **all** of it, in place. Six integrators did so under
+  `R6X_INTEGRATION_BRIEF.md`; their logs are `R6X_K-*_LOG.md`. A consolidator followed
+  (`R6X_CONSOLIDATION_LOG.md`).
+- `diff -u snapshots/PLAN_R6.md snapshots/PLAN_R6X.md` shows every changed line. The plan cites each item as
+  `(R6X review, <ID>)`. `planning/tools/r6x_coverage.py` proves only that every item left some trace.
 
-**Main R6 changes:**
+**This round has three jobs:**
 
-- Delivery and hosts:
-  - BD-187 has a no-runner form, and BD-177/178 carry the worker-free M2 battery.
-  - The BD-183 ↔ BD-606 cycle is gone. BD-606 owns host qualification, full-size arms and child e2e, and BD-081,
-    BD-120 and BD-189 depend on it.
-  - BD-451 depends on BD-505's OC driver.
-- DSR qualification: a locked `xtask` alias (BD-017); candidate-pinned checkouts with `.deps/` materialized and a
-  dirty-checkout refusal (BD-603).
-- Build wiring: the trusted boundary adds `br`, shimmed `cargo`, the BD-181 binary and `frankenlab`, and the probes
-  have standalone workspaces with intentional lock generation.
-- The bead checker rejects orphan WPs, malformed rows and tokens and descending ranges, and parses full worker-form
-  lists.
-- §54.0 rule 2: §50 holds each milestone's gate inventory, and the acceptance lists name the exit-critical gates.
-- Selection and seals:
-  - PD-120's control has a fixed panel with computed gaps under both objectives.
-  - The shared-cluster family is chosen at month 9 and adopted by digest.
-  - The endpoint swap reverses the registered statistic, with receipt controls on BD-459's test-only grant path.
-  - BD-306 uses the allocated α.
-- Fixtures:
-  - GF-41 integrates a pointwise bound and adds a capacity-and-work known answer.
-  - GF-55's assay basis is sealed.
-  - The tack sign test uses a sealed modulus-only bound.
-  - PD-180 has a sealed negative-loss frequency.
-- §9.7 is the one conforming-prognosis definition, and the M5 rows carry its exemption.
-- G-GYM-44's false-transfer rate is defined, with a new planted defect, PD-395.
-- Label and residue fixes (CG0-10/CG0-80, S11, AR10).
+1. **Audit your R6X partition item by item** (below). Was each item fully and optimally reflected?
+2. **Review the plan fresh** through your lens (below). Do this especially where R6X added mechanisms: in R5 and R6,
+   most High findings sat in text the previous fix pass had added.
+3. **Make the steady-state call.** A round with no Critical or High findings, in either job, ends the review.
 
-**Purpose of this round.** R2–R6 each found high-severity defects. In R5 and R6 most sat in mechanisms the previous fix pass had
-added. The R6 pass therefore made smallest-sufficient fixes and required a decidability statement for each test.
+Report honestly in either direction. A clean result is as useful as a defect, and a checked "fully reflected" is a
+valid audit verdict. Do not manufacture findings.
 
-This round has three jobs:
+## Job 1: the item-by-item audit
 
-1. **Check the R6 integration.** Are the fixes correct, coherent with each other and with the rest of the plan? Did
-   any of them introduce a new contradiction, break wiring, or loosen an epistemic rule?
-2. **Confirm that the external deep review is reflected.** Re-trace R6's five PARTIAL entries, then a fresh random
-   sample (below).
-3. **Make the steady-state call.** A round with no Critical or High findings ends the review.
+No auditor checks a partition integrated by its own model family. For every item you own, determine:
 
-Report honestly in either direction; a clean result is as useful as a defect. Severity has a fixed meaning:
-- **High:** an implementer following the plan would build the wrong thing, hit a contradiction it cannot resolve
-  from the text, or produce a claim the epistemic contract forbids.
-- **Medium:** a real defect with a local fix that the plan's own rules already determine.
-- **Low:** wording, residue, or an index row.
+1. **Normative implementation.** The proposed revision, or the integrator's documented correction of it, is stated
+   as a binding rule, type, gate or design in the right section. A mention, a cross-reference or a bare citation
+   does not count.
+2. **Acceptance test.** The item's decisive test exists as an executable gate arm, planted defect (PD), honest
+   control, golden fixture (GF) or bead "Done when", with the right phase. Name the ID.
+   - Recompute the integrator's decidability statement: (i) the defect's failing outcome; (ii) the honest arm's
+     passing outcome; (iii) the decision rule as the plan states it.
+   - A test that cannot fail its defect is High.
+3. **No residue.** Grep the whole plan for the old concept, wording, number, inequality, type or rule the item
+   replaces. Include:
+   - the Part 0 and Part I summaries, especially §0.4;
+   - the §50–§54 tables;
+   - the §56 "Done when" texts;
+   - App. E, the glossary and App. K descriptions.
 
-Do not inflate a severity to be useful, or deflate one to converge.
+   Every surviving contradiction is a finding. Past rounds most often failed here.
+4. **Correction check.** If the log says `Applied with correction`, re-verify the correction independently: python3
+   for numbers, and read-only code at the pinned revision for code claims. Did the correction lose part of the
+   review's intent?
+5. **Optimality and ambition.** Common shortfalls:
+   - an extension reduced to a vague roadmap row;
+   - a type-level protection written only as prose;
+   - a weaker version than the review proposed, with no stated reason;
+   - an over-broad version that loosens epistemics;
+   - a rule placed where implementers would not find it.
 
-You are a fresh reviewer. Do not defer to the plan, the reviewers, the integrators or the consolidator. Do not
-re-raise a point an integration log rejected unless you have new evidence against the rejection.
+   Also check that the architecture the review asks to preserve ("Important architecture to preserve", items 1–10)
+   is intact.
+6. **One owner per concept.** The brief's reconciliation rules 1–17 give each shared concept one owning definition.
+   Two definitions of one concept is a finding. So is a citation that points at nothing.
 
-## The review prompt (planning-workflow, verbatim)
+## Job 2: the fresh review (the planning-workflow prompt, verbatim)
 
 > Carefully review this entire plan for me and come up with your best revisions in terms of better architecture,
 > new features, changed features, etc. to make it better, more robust/reliable, more performant, more
 > compelling/useful, etc. For each proposed change, give me your detailed analysis and rationale/justification for
 > why it would make the project better along with the git-diff style change versus the original plan.
 
-## Your focus
+You are a fresh reviewer. Do not defer to the plan, the reviewers, the integrators or the consolidator. Do not
+re-raise a point a log rejected unless you have new evidence against the rejection.
 
-| Reviewer | Focus |
-|---|---|
-| agy_1 | The R5→R6 diff in Parts VI and IX, §41–§47 and §54, and `planning/tools/` (`check_beads_dag.py`, `plan_beads_parse.py`), against the real FrankenSim, asupersync, frankenscipy and DSR code at the pinned revisions. Walk §56 in order from commit 1 under the default hosts (no qualified runner; OPEN-SUB-100, OPEN-SUB-170). Would an agent hit a build, wiring or confinement failure, or a "Done when" it cannot satisfy without the worker or a qualified host? Check: the BD-183 / BD-606 split and every qualified-host edge; the no-runner forms in M1–M3 (BD-187, BD-177, BD-178 and any other bead that needs the worker); BD-603's candidate-pinned checkout, `.deps/` materialization and dirty-checkout refusal; BD-017's `xtask` alias; BD-026's trusted boundary; and the probe workspaces and locks (BD-008, BD-009). Then audit the checker and parser. Do they test exactly what §56.1, §56.7 and BD-003 claim, no more and no less? Write your own mutations of the plan and confirm that each predicate's negative control bites. |
-| cod_1 | Every number and statistical design that changed in R6. Recompute each with your own code. The logs `R6_FIX_J-STAT1_LOG.md`, `R6_FIX_J-STAT2_LOG.md` and `R6_FIX_J-EPI_LOG.md` list them, each with its decidability statement. They include: PD-120's fixed panel and its computed gaps; the month-9 family choice and adoption by digest; the statistic-reversing endpoint swap and BD-459's receipt arms; BD-306's allocated-α cutoff and its fixed α-wiring vector; GF-41's pointwise derivative bound and its capacity-and-work known answer; GF-55's sealed assay basis and Card A's verdicts; G-RUNG-62's absolute-difference test and its modulus-only bound; PD-180's sealed negative-loss frequency (13 rad/s, G″ ≈ −0.1067461); and G-GYM-44's false-transfer rate with PD-395. For every test added or changed in R6, verify its decidability statement independently: is it decidable as specified, and would it fail the defect it plants? Then check that every §54 row and every §56 "Done when" changed in R6 cites gates that exist in §50, with the same phase. |
-| cc_7 | The whole plan read as its first implementer would read it: Part 0 and Part I, then Part IX, then the parts each early bead cites. **(a)** Is the R6 epistemic change coherent end to end? Check the conforming `ConditionalPrognosis` (§9.7 as the one definition, and every refusal-code site), utility kills versus grants, GR-8, the shared-cluster seal, and G-GYM-44's false-transfer rate. **(b)** Do the delivery semantics read consistently across M1–M3? Check the no-runner forms, the host-qualification edges, §54.0 rule 2's milestone lists and the M0–M6 exits, in §37.5, §43, §46, §50, §51, §54 and the beads. **(c)** Residue spot-check: grep the plan for every rule R6 replaced (listed in `R6_CONSOLIDATION_LOG.md`'s residue sweep and in the main changes above), and report any surviving contradiction. **(d)** The R3X sample, in two parts. First, re-trace R6's five PARTIAL entries (S01, S11, EP-18, AR10, A09) and give each a new verdict. Then draw a fresh sample of 15 entries at random (`python3 -c "import random; random.seed(7); print(sorted(random.sample(range(99),15)))"` gives positions in the entry order of `R3X_deep_review_external.md`). Trace each one to its normative rule, its executable acceptance test (gate, PD, GF or bead "Done when") and the absence of residue, and report each as REFLECTED, PARTIAL or MISSING. Run your own DAG and ID checks with the tools in `planning/tools/`, and confirm that `check_beads_dag.py` exits non-zero on a planted failure. |
+## Assignments
+
+| Reviewer | Audit partition (integrator's family) | Fresh-review lens |
+|---|---|---|
+| cc_7 | K-STAT (Gemini): ED-02–ED-06, ED-10–ED-12, ED-17–ED-20, ED-22, X02, X05. K-DATA (`R6X_K-DATA_LOG.md` names its family): ED-01, ED-07–ED-09, ED-13–ED-16, ED-23, ED-24, X06, X08 | The whole plan as its first implementer would read it: Part 0 and Part I, then Part IX, then the parts each early bead cites. Is R6X's new vocabulary coherent end to end? It includes the proposition-typed evidence (§48.12), integrity versus coverage, the feasibility states, `CriterionNotMet`, the experiment action set, `IdentifiedResult`, `ScoringTarget` and the calibration assessment. Also re-trace R6's five PARTIAL R3X entries (S01, S11, EP-18, AR10, A09) and give each a new verdict |
+| cc_8 | K-ENG (Codex): R07, E01–E20 | Parts VI and IX, §41–§47, §54 and `planning/tools/`, against the real FrankenSim, asupersync, frankenscipy and DSR code at the pinned revisions. Walk §56 in order from commit 1 under the default hosts (no qualified runner; OPEN-SUB-100, OPEN-SUB-170). Would an agent hit a build, wiring or confinement failure, or a "Done when" it cannot satisfy? Write your own mutations of the plan and confirm that `check_beads_dag.py` bites on each predicate |
+| agy_1 | K-SCI1 (Claude): S01, S02, S06–S09, S13, S15, S16, X01. K-SCI2 (Claude): S03–S05, S10–S12, S14, S17–S20, X03, X04 | The science. Check every equation, conversion, conservation law, ensemble, rate convention and constitutive gate that R6X added or changed (Parts II–IV, §48, App. E). Is each one correct? Can each test fail a wrong implementation and pass a right one? Use your own code |
+| cc_9 | None | Every number and statistical design R6X added. Recompute each with your own code, from the six logs' decidability statements: binomial operating characteristics, IPCW targets, filtration monitors, VOI examples, scoring rules, split-plot strata and power claims, crossing laws, identified sets. Then check that every §54 row and §56 "Done when" changed in R6X cites gates that exist in §50, with the same phase. For numbers in Claude-integrated partitions (K-SCI1, K-SCI2, K-GOV), the independent check is agy_1's and agy_2's audit; yours is a second check |
+| agy_2 | K-GOV (Claude): R01–R06, ED-21, X07, ORDER | Governance coherence. Do the R6X status vocabulary (§54.0 rule 7), the proposition-typed evidence (§48.12), the feasibility states (§38.5), threshold requalification (CGR-05) and the safeguard-scope rule (§0.7) compose without contradiction? Apply each to three gates of your choice, from different parts of the plan |
+
+agy_2 runs on the Gemini pane after agy_1 finishes, in a fresh context. Codex is at its usage limit until 2026-12-05,
+so no Codex reviewer runs in R7. Gemini is therefore the only family that can audit the Claude-integrated partitions.
+
+## Severity
+
+- **High:** an implementer following the plan would build the wrong thing, hit a contradiction it cannot resolve
+  from the text, or produce a claim the epistemic contract forbids. In the audit, High also covers:
+  - an item not normatively implemented;
+  - a surviving contradiction an implementer would follow;
+  - a wrong correction;
+  - a definite error with no test that can fail it.
+- **Medium:** a real defect with a local fix that the plan's own rules already determine; a partial or suboptimal
+  reflection; residue in summaries.
+- **Low:** wording, residue in an index row, a citation.
+
+Do not inflate a severity to be useful, or deflate one to converge.
 
 ## Output
 
@@ -92,9 +108,15 @@ Write `/Users/jemanuel/projects/franken_chemistry/planning/reviews/R7_<reviewer>
 
 1. A verdict that includes a steady-state call: STEADY (marginal changes only) or NOT STEADY (with the structural
    reason).
-2. A findings table: id `R7-<reviewer>-NN` | severity | section | problem | fix.
-3. Each revision, with rationale and a git-diff-style change against the exact current text.
-4. A "Checked and sound" section. cc_7 also writes the R3X sample tables here.
+2. **The audit verdict table**, one row per item you own: item | verdict (FULLY REFLECTED / GAP / RESIDUE / WRONG /
+   SUBOPTIMAL) | where it landed (§ and IDs) | acceptance test ID(s) | finding ids.
+3. **A findings table:** id `R7-<reviewer>-NN` | severity | job (audit or review) | item or section | problem | fix.
+4. Each finding with its rationale, and the exact current text (verbatim, long enough to be unique) with its exact
+   replacement in the plan's style. Where a new ID is needed, use your block: cc_7 → 610–619 (PD-480–484), cc_8 →
+   620–629 (PD-485–489), agy_1 → 630–639 (PD-490–494), cc_9 → 640–649 (PD-495–499), agy_2 → 650–659
+   (PD-500–504). Grep first.
+5. A residue-sweep appendix: each grep, its hit count, and its disposition.
+6. A "Checked and sound" section. cc_7 also writes the R3X re-trace table here.
 
 Do not edit the plan. Cite file:line or a command for factual claims. Mark anything unverifiable **[U]**. End the
 file with a final line of the form `PASS R7 DONE planning/reviews/R7_<reviewer>.md`.
