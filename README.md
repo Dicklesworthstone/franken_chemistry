@@ -50,10 +50,17 @@
 > Implementation has not started: no crate, workspace, binary, test or data pack exists, and nothing is implemented
 > in the plan's own §0.2 sense. The plan's 258 beads (§56) are now `br` issues (`.beads/issues.jsonl`), imported
 > once by `docs/delivery/import_beads.py` (§56.7):
->   - Round 1 gave every bead a full body.
->   - Its 154 plan-defect proposals have been applied to the plan and to `br` (`planning/beads/R1_PROPOSALS.md`).
->     The graph now has 684 edges, and a cross-family check of that integration is being worked off.
->   - Polishing rounds on rotated partitions follow.
+>   - Round 1 gave every bead a full body. Its 154 plan-defect proposals were applied to the plan and to `br`, then
+>     checked by a second model family (`planning/beads/R1_PROPOSALS.md`).
+>   - Round 2 polished the bodies, and its 21 accepted proposals are applied too. The graph has 689 edges.
+>   - The beads are now being decomposed into a granular hierarchy (`planning/beads/DECOMPOSE_BRIEF.md`):
+>     - work-package epics;
+>     - the 258 plan beads as features;
+>     - child tasks under each plan bead, each self-contained with its own tests and logging;
+>     - forward epics for M3 and later.
+>
+>     Each decomposed plan bead becomes a thin container whose children are the work.
+>   - Polishing rounds on the granular set follow.
 
 > **A note on tense.** Nothing here runs yet, so this README has no "try it today" section. Everything from `## TL;DR`
 > on describes the **target state** in the plan, except "How the plan was produced" and the current tree under

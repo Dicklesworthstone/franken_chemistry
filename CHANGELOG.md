@@ -31,10 +31,11 @@ The document is organized by landed capability, with the version timeline for ch
 
 ## Unreleased / in progress
 
-State on 2026-11-29, midday. The last frozen snapshot is
+State on 2026-11-29, evening. The last frozen snapshot is
 [`PLAN_R7.md`](planning/reviews/snapshots/PLAN_R7.md) (17,114 lines, plan version 0.9). R7 was the last plan round.
 From here on a plan defect reaches the plan only as a bead-polishing proposal, applied to the plan and to `br`
-together (§56.7). The live plan is now 17,175 lines (+308 / −247 against PLAN_R7), all of it marked "(beads R1)".
+together (§56.7). The live plan is now 17,221 lines (+436 / −329 against PLAN_R7). Every change is marked "(beads
+R1)", "(beads R1, Phase C)" or "(beads R2)".
 
 - **The `br` conversion, at the owner's request.**
   [`import_beads.py`](docs/delivery/import_beads.py) creates one issue per §56 row, with the same edges, and refuses
@@ -70,11 +71,57 @@ together (§56.7). The live plan is now 17,175 lines (+308 / −247 against PLAN
     - Five Highs share one pattern: a Done-when rewrite dropped a test, an output or a guard. The sixth (R1P-023) is
       a change of meaning that must defer to OPEN-OWN-100.
     - The mechanical checks held throughout: verbatim Done-when sections, acceptance item 1, verify, lint, no cycles.
-  - **In progress:** a Gemini fix pass per [`R1_PROPOSALS_FIX_BRIEF.md`](planning/beads/R1_PROPOSALS_FIX_BRIEF.md),
-    then a Claude re-check.
-- **Polishing rounds** follow on rotated partitions ([`make_partitions.py`](planning/beads/make_partitions.py)), so
-  no agent polishes what it wrote. The round-2 partitions are cut. Polishing stops after two consecutive rounds that
-  change wording only.
+  - **Fix pass** (Gemini;
+    [`3edf48a`](https://github.com/Dicklesworthstone/franken_chemistry/commit/3edf48a)). It applied all 67 Phase C
+    findings per [`R1_PROPOSALS_FIX_BRIEF.md`](planning/beads/R1_PROPOSALS_FIX_BRIEF.md). R1P-085 had been raised to
+    High ([`0a13bad`](https://github.com/Dicklesworthstone/franken_chemistry/commit/0a13bad)).
+  - **Re-check** (Claude;
+    [`e46bff4`](https://github.com/Dicklesworthstone/franken_chemistry/commit/e46bff4)). The three verifiers found no
+    High left, which closed the round-1 proposal cycle.
+- **Round 2, polishing** on rotated partitions ([`make_partitions.py`](planning/beads/make_partitions.py)), so no
+  agent polishes what it wrote ([`9bfa136`](https://github.com/Dicklesworthstone/franken_chemistry/commit/9bfa136)).
+  - It changed 229 of 258 beads, so the set is not at steady state.
+  - [`R2_PROPOSALS.md`](planning/beads/R2_PROPOSALS.md) registers 22 plan-defect proposals (Claude, with family
+    marking, because Gemini's quota ran out): 21 accepted, 1 rejected.
+- **Round-2 proposals, Phase B** (Claude;
+  [`7e951cd`](https://github.com/Dicklesworthstone/franken_chemistry/commit/7e951cd)).
+  - All 21 accepted entries applied to the plan and to `br`, with the clause-by-clause check that
+    [`R2_PROPOSALS_BRIEF.md`](planning/beads/R2_PROPOSALS_BRIEF.md) requires for every changed Done-when.
+  - Four new edges (685 to 689): BD-132 → BD-128, BD-172 → BD-506, BD-185 → BD-089 and BD-553 → BD-018.
+  - **Phase C**, a cross-family check of the claude-only entries and of every hunk, waits for Gemini or Codex quota.
+- **The 258 beads were too coarse, so they are being decomposed.**
+  - The owner asked how a 17k-line plan became "just 258 beads". The answer:
+    - the import was 1:1 with the plan's §56 table, and the briefs forbade creating issues;
+    - the median body was about 12,800 characters, often a whole crate or a whole gate;
+    - M3 and later had no issues at all.
+  - [`DECOMPOSE_BRIEF.md`](planning/beads/DECOMPOSE_BRIEF.md) sets a hierarchy:
+    - 41 WP-NN epics, each holding its BD-NNN plan beads (now features, with ids, titles, edges and Done-whens
+      unchanged);
+    - BD-NNN.NN child tasks under each plan bead, each self-contained with its own tests, e2e logging and edges, the
+      last one a close-out;
+    - 46 FW-NN forward epics, one per §56.6 row.
+  - Tooling ([`4805f0c`](https://github.com/Dicklesworthstone/franken_chemistry/commit/4805f0c),
+    [`ac59eab`](https://github.com/Dicklesworthstone/franken_chemistry/commit/ac59eab)):
+    - [`import_beads.py`](docs/delivery/import_beads.py) gains `epics` and `forward` modes;
+    - `verify` checks the hierarchy rules (child edges stay inside the parent's ancestry, every child reaches its
+      parent's dependencies, no plan work depends on forward work);
+    - `lint --decomposed` requires every plan bead to be decomposed or marked `Atomic`.
+  - **The granular beads replace the coarse ones**
+    ([`b481655`](https://github.com/Dicklesworthstone/franken_chemistry/commit/b481655),
+    [`948901e`](https://github.com/Dicklesworthstone/franken_chemistry/commit/948901e)).
+    - `contain` archives each reviewed parent's full body under `planning/beads/archive/`, and rewrites the parent as
+      a thin container that `br ready` never offers while a child is open.
+    - It refuses while any ID, backticked name or threshold of the old body appears in no child.
+  - [`bead_coverage.py`](planning/tools/bead_coverage.py)
+    ([`476241e`](https://github.com/Dicklesworthstone/franken_chemistry/commit/476241e)) checks that every plan
+    subsection and every Appendix K ID is named by some issue, or exempted with a reason. The baseline was 32 of 359
+    subsections and 223 of 1,554 IDs uncovered.
+  - **Pilots:** seven beads on two Claude panes, becoming the reference examples. BD-036 has 17 children, BD-020 18
+    (one per gate arm), BD-004 8, BD-035 3, and BD-002 is Atomic.
+  - **Wave D1b**, in progress
+    ([`6a2917d`](https://github.com/Dicklesworthstone/franken_chemistry/commit/6a2917d)): the other 251 plan beads,
+    in three size-balanced lanes. The forward epics and a coverage-closure round follow, then polishing on the
+    granular set until two consecutive rounds change wording only.
 - **Not started.** No code. No tag or release.
 
 ---
