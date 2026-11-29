@@ -458,7 +458,9 @@ KEEP = ['## Purpose and background', '## Decomposition', '## Evidence required t
         '## Done when (plan text, verbatim)', '## Plan references']
 CONTAINER = '**Container.**'
 TOKEN = re.compile(r'\b(?:FCHEM|G|PD|OPEN|KILL|INV|GF|PROT|ADR|BET|UA|FD|NS|RISK|GOAL|CGR|CGX|CG\d|BD|WP|FW|NL|J)'
-                   r'-[A-Za-z0-9-]*\d[A-Za-z0-9]*\b|`([^`\n]{3,80})`')
+                   r'-[A-Za-z0-9-]*\d[A-Za-z0-9]*\b|`([^`\n]{3,80})`'
+                   r'|[≤≥<>]\s?\d[\d,.]*(?:\s?[%a-zA-Zµ°]+)?'
+                   r'|\b\d[\d,.]*\s?(?:%|ms|µs|ns|min|GiB|MiB|KiB|cores?|bytes?|-byte|days?|weeks?|months?|°C)(?!\w)')
 
 
 def split_sections(desc):
