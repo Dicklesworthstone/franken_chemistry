@@ -193,6 +193,30 @@ pass `--force`.
 
   Plan BD ids for that work are still minted at the exit record that opens it.
 
+## Forward epics (FW-NN)
+
+Each FW epic is one §56.6 row: M3-and-later work that the plan names but does not yet split into beads. Its body
+has the row's Work, Work packages, Opens on and Closes on cells. Decompose it the same way, with these differences:
+- **Sources.** Take the children from the row's Work cell. Expand each named item (a crate, a gate battery, a gate,
+  a journey, a data pack, a record) from the sections that define it: §54.5–§54.9 for the phase, the §-sections and
+  App. K rows of every ID the cell names, and the §55.1 rows of its work packages. Typically 3–12 children.
+- **Resolution.** The plan specifies this work less finely than M0–M2. Carry everything it does say: IDs, gates,
+  planted defects, thresholds, refusal codes, owners, opening and closing conditions. Mark what it leaves open as
+  `[U]` with the fail-closed default. Never invent a design to fill a child.
+- **Close-out.** The last child is `FW-NN.NN Close-out: run the Closes-on gates and assemble the exit evidence`. It
+  runs the Closes-on cell's gates and records the exit row they feed.
+- **Opening condition.** Every child inherits the epic's dependencies (BD-180 and the Opens-on beads) through
+  containment, so none starts before the row opens. If the Opens-on cell names a condition with no bead (a gate
+  passing, a kill not firing), state it in each child's Inputs as a precondition the implementer checks first.
+- **Edges.** Children may depend on any plan bead, any child, and earlier forward work, plus siblings in build order.
+  Name only dependencies the plan states or the inputs require.
+- **Labels.** `kind:` as for plan children, the epic's `phase:` label, and one `wp:` label per work package in its
+  Work packages cell.
+- **The epic's Decomposition section.** It has the same table, plus **Clause coverage** over the Work cell's items
+  and the Closes-on cell's gates.
+- **BD ids.** Forward children never take a BD id. The exit record that opens the row mints plan BD ids (§56.0,
+  §56.6), and that minting maps each FW child to its new bead.
+
 ## Commands
 
 ```bash
