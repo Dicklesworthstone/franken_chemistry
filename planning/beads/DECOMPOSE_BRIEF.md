@@ -264,3 +264,30 @@ End it with `PASS BEADS D<n> <your-id> DONE` and write nothing after that line.
    bead, or exempted with a reason.
 2. **Polishing.** Polishing rounds run on the granular set, on rotated partitions, with the standard polish prompt.
    They stop after two consecutive rounds that change wording only.
+
+## Polishing the granular set (round 3 onward)
+
+Polishing follows `BEADS_BRIEF.md` "Rounds 2 onward" (the polish prompt, plan fidelity first). On the granular set:
+- **Unit of work.** One family: a container and all its children. Polish only families another agent wrote.
+- **Check each family against its archive.** Compare the children with `planning/beads/archive/BD-NNN.md` (the old
+  full body), and with the plan sections it cites. Confirm that every clause, test, arm, threshold and log field is
+  carried by a child, self-contained, with unit, property and e2e tests and the detailed logging they need.
+- **Check edges.** Sibling order must match build order. A child should depend on the child that produces its
+  input, and the close-out must reach every sibling (`lint` checks this).
+- **Coverage.** `python3 -I planning/tools/bead_coverage.py COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md --list`
+  lists the plan items no issue names yet. Where `COVERAGE_CLOSURE.md` makes one of your families its owner, carry
+  the item.
+- **What you may change.**
+  - A child's body and labels.
+  - A child's acceptance list: append a superseding item; never rewrite one you did not create.
+  - New edges among siblings, or to inputs in the ancestry.
+  - New children: the next number, plus an edge from the close-out.
+- **What you may never change.** A container's Done-when, acceptance item 1, id, title or plan edges. Never close or
+  delete an issue, so a merge or a removal is a proposal.
+- **Fixes the rulings left to polishing** (`D1_LEAD_RULINGS.md`):
+  - the `bead` log field must be the child's own ref (BD-035's, BD-036's and BD-039's children);
+  - close-outs are `kind:receipt` (BD-035.03, BD-036.17, BD-039.06);
+  - FW-32.01's edge to the FW-05 epic should point at the FW-05 child carrying G-DUR-02 arm (b);
+  - FW-14.01's edge should point at FW-12.08.
+- **Log.** `planning/beads/ROUND_3_<id>.md`, laid out as in `BEADS_BRIEF.md`, with one line per family. End it with
+  `PASS BEADS R3 <id> DONE`.
