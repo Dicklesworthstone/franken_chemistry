@@ -36,8 +36,8 @@ Two irregularities need extra care:
   its log does not describe.
 
 Before their work the plan was `planning/reviews/snapshots/PLAN_R6.md` (commit `758b9b1`). Their re-verified work
-is commit `<R6X integration commit>`. To see everything they changed, run
-`git diff 758b9b1 <R6X integration commit> -- COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md planning/tools/`.
+is commit `d81362f`. To see everything they changed, run
+`git diff 758b9b1 d81362f -- COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md planning/tools/`.
 - The lead's `planning/tools/r6x_coverage.py` (commit `6b65c21`) is in that diff; it is not integrator work.
 - You are the only consolidator, and the whole plan is your region.
 

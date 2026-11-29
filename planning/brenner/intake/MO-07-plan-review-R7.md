@@ -2,7 +2,8 @@
 
 Session `RS-20261127-how-should-frankenchemistry-be`. Coordination: ntm-inbox. Every repository is read-only to you,
 including FrankenSim and the sibling franken_* projects. Never delete any file, including temp files you create (put
-them under `$TMPDIR/<your-id>/`). Write only your own output file.
+them under `$TMPDIR/<your-id>/`). Write only your own output file. Usage limits are tight: work directly and run
+at most two subagents at once.
 
 **Plan under review:** `/Users/jemanuel/projects/franken_chemistry/COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. It is
 byte-identical to `planning/reviews/snapshots/PLAN_R6X.md` (<lines> lines), so cite line numbers from either. Read it
@@ -29,6 +30,11 @@ in parts; `grep -n '^#'` gives the structure. The ID index is Appendix K and the
 
 Report honestly in either direction. A clean result is as useful as a defect, and a checked "fully reflected" is a
 valid audit verdict. Do not manufacture findings.
+
+**R7 is the last plan round before the beads.** The owner has asked for the final plan to become `br` beads, polished
+over several rounds. After R7's fix pass and a final freeze, `docs/delivery/import_beads.py` imports the §56 tables
+(`planning/beads/BEADS_BRIEF.md`), so give the most weight to whatever would make a bead wrong or unimplementable.
+Later defects reach the plan through the bead-polishing proposals.
 
 ## Job 1: the item-by-item audit
 

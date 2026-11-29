@@ -14,7 +14,7 @@
 | Field | Value |
 |---|---|
 | Document | `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` |
-| Version | 0.7 (incorporates review rounds R1–R6 and the R3X external deep review with its second-pass audit; the R3X, R4, R5 and R6 integrations were each followed by a consolidation pass). First comprehensive pass, assembled from parallel part drafts against `planning/PLAN_SPINE.md`, then revised by those rounds (§0.6.1). |
+| Version | 0.8 (incorporates review rounds R1–R6, the R3X external deep review with its second-pass audit and the R6X external deep review; the R3X, R4, R5, R6 and R6X integrations were each followed by a consolidation pass). First comprehensive pass, assembled from parallel part drafts against `planning/PLAN_SPINE.md`, then revised by those rounds (§0.6.1). |
 | Date | 2026-11-28 |
 | Status | PLAN. The repository is greenfield: no code, workspace or README exists (FACT, E001). Every capability statement is DESIGN or TARGET unless labelled FACT. Nothing here is implemented in the §0.2 sense. |
 | Sibling plans mimicked | `frankensim/COMPREHENSIVE_PLAN_FOR_FRANKENSIM.md` (FSIM: Decalogue, Bets, Gauntlet); `franken_mining/COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENMINING.md` (FMINE: document control, claim discipline); `franken_accounting/COMPREHENSIVE_PLAN_FOR_THE_DESIGN_OF_FRANKENACCOUNTING.md` (FA: the "fossils" thesis); `franken_robotics/COMPREHENSIVE_PLAN_FOR_FRANKEN_ROBOTICS.md` (gym precedent, E033) |
@@ -323,12 +323,12 @@ its recorded output.
 
 One row per round (R2 review; completed at consolidation). Reviewer handles name model families: agy is Gemini, cc is
 Claude, cod is Codex. Prompts are `planning/brenner/intake/MO-07-plan-review-R<n>.md`; plan snapshots are in
-`planning/reviews/snapshots/` (PLAN_R0 … PLAN_R6: PLAN_R0 is the first draft, and PLAN_R<n> is the plan after round
-n's integration and consolidation, PLAN_R3 including R3X's; the lead freezes each, PLAN_R6 after the R6 consolidation);
-each integration log (`planning/reviews/R<n>_<reviewer>_INTEGRATION.md`, `R3X_I-<area>_INTEGRATION.md`,
-`R4_FIX_I-<area>_LOG.md`, `R5_FIX_J-<area>_LOG.md` and `R6_FIX_J-<area>_LOG.md`, with the consolidation logs
-beside them) holds the changed sections and IDs, the corrections and the rejected parts. Dates are file dates.
-Churn is in plan lines, with §56's bead and edge counts from R3X on.
+`planning/reviews/snapshots/` (PLAN_R0 … PLAN_R6X: PLAN_R0 is the first draft, and PLAN_R<n> is the plan after round
+n's integration and consolidation, PLAN_R3 including R3X's; the lead freezes each, PLAN_R6X after the R6X
+consolidation); each integration log (`planning/reviews/R<n>_<reviewer>_INTEGRATION.md`,
+`R3X_I-<area>_INTEGRATION.md`, `R4_FIX_I-<area>_LOG.md`, `R5_FIX_J-<area>_LOG.md`, `R6_FIX_J-<area>_LOG.md` and
+`R6X_K-<area>_LOG.md`, with the consolidation logs beside them) holds the changed sections and IDs, the corrections
+and the rejected parts. Dates are file dates. Churn is in plan lines, with §56's bead and edge counts from R3X on.
 
 | Round | Reviewers (model family) | Date | Findings | Dispositions | Churn |
 |---|---|---|---|---|---|
@@ -339,6 +339,7 @@ Churn is in plan lines, with §56's bead and edge counts from R3X on.
 | R4 | agy_1 (Gemini) and cc_4 (Claude), fresh-eyes convergence reviews, both NOT STEADY; a second-pass audit of the R3X integration by seven auditors, V1–V7 (Claude, one model family: independent in method, correlated in habit); ten integrators (Claude), then two consolidators, registers and counts (Claude) and the bead graph (Codex) | 2026-11-28 | 156: 18 from the reviews (agy_1 8, cc_4 10) and 138 from the audit; 21 high, 77 medium, 58 low | 155 by the ten integrators: 72 applied as proposed, 81 applied with a correction or extension, 2 merged into another finding, none rejected; R4-cc_4-10 (this table) done at consolidation | PLAN_R3 14,476 → 15,025 after the ten integrations → PLAN_R4 15,054 after consolidation; 257 beads (unchanged), edges 657 → 667 |
 | R5 | agy_1 (Gemini), cod_1 (Codex) and cc_5 (Claude), one reviewer per family, convergence-confirmation reviews: NOT STEADY, NOT STEADY, STEADY; cc_5's seeded random sample of 15 R3X entries: 10 REFLECTED, 5 PARTIAL, 0 MISSING; four integrators, J-DEL (Codex), J-STAT1 and J-STAT2 (Claude) and J-EPI (Gemini), then one consolidator (Claude) | 2026-11-28 | 32 (agy_1 7, cod_1 10, cc_5 15); 6 high, 12 medium, 14 low | All 32 by the four integrators: 8 applied as proposed, 23 applied with a correction, 1 merged (R5-cc_5-10 into R5-agy_1-02), none rejected (as proposed / with a correction: J-DEL 5 / 6 and the merge, J-STAT1 0 / 7, J-STAT2 1 / 6, J-EPI 2 / 4); no ID minted; the consolidation closed the cross-integrator items and swept residue | PLAN_R4 15,054 → 15,203 after the four integrations → PLAN_R5 15,206 after consolidation; 257 beads and 667 edges (both unchanged) |
 | R6 | agy_1 (Gemini), cod_1 (Codex) and cc_6 (Claude), one reviewer per family, convergence reviews: NOT STEADY, NOT STEADY, STEADY; cc_6 re-traced R5's five PARTIAL R3X entries (all now REFLECTED) and drew a fresh seed-6 sample of 15 entries: 10 REFLECTED, 5 PARTIAL, 0 MISSING; four integrators, J-DEL (Codex), J-STAT1 and J-STAT2 (Claude) and J-EPI (Gemini), then one consolidator (Claude) | 2026-11-28 | 24 (agy_1 7, cod_1 9, cc_6 8); 6 high, 12 medium, 6 low | All 24 by the four integrators: 8 applied as proposed, 16 applied with a correction, none merged or rejected (as proposed / with a correction: J-DEL 3 / 6, J-STAT1 0 / 4, J-STAT2 3 / 2, J-EPI 2 / 4); one ID minted (PD-395); the consolidation recomputed every decidability statement, closed the cross-integrator items and swept residue | PLAN_R5 15,206 → 15,286 after the four integrations → PLAN_R6 15,288 after consolidation; 257 beads (unchanged), edges 667 → 671 |
+| R6X | One external deep review commissioned by the owner (a GPT-family model), against PLAN_R5 (v0.6); six integrators, K-SCI1, K-SCI2 and K-GOV (Claude), K-STAT and K-DATA (Gemini) and K-ENG (Codex, on the engineering partition only, because the review shares its family), then one consolidator (Claude) | 2026-11-28 | 80: 71 revision items (7 cross-cutting R, 20 scientific S, 24 evidence, statistics, data and laboratory ED, 20 engineering E) and 8 extensions (X01–X08), plus the integration order | All 80 by the six integrators: 74 applied, 6 applied with a correction, none merged or rejected (applied / with a correction: K-SCI1 9 / 1, K-SCI2 10 / 3, K-STAT 14 / 1, K-DATA 12 / 0, K-GOV 9 / 0, K-ENG 20 / 1); 106 IDs minted (11 BET, 4 INV, 12 G, 10 KILL, 8 GF, 50 PD, 11 FCHEM) and one bead (BD-675); the consolidation applied or disposed of every cross-integrator note, recomputed every decidability statement, recounted every count and swept residue | PLAN_R6 15,288 → 16,864 after the six integrations → PLAN_R6X 16,904 after consolidation; beads 257 → 258, edges 671 → 673 |
 | R7 | Pending | — | — | — | — |
 
 ## 0.7 Plan hygiene rules
@@ -1407,8 +1408,8 @@ value, method, model version or checkpoint, a superseded dataset, a revoked rece
 with `FCHEM-CLM-NO-ADMISSION` and names the cause. A revocation or supersession is a registered invalidation event: it
 withdraws every dependent grant along the §29.7 dependency closure, and a journey stage that withdraws under it passes
 integrity and loses coverage (INV-WEDGE-03; R6X review, R02). Neither a raw tag (`ER-V`, `DUR4`) nor an unbound
-upstream value grants permission. Model predictions keep their origin, and a virtual run record never carries a physical-observation
-admission (INV-GYM-02).
+upstream value grants permission. Model predictions keep their origin, and a virtual run record never carries a
+physical-observation admission (INV-GYM-02).
 
 ### 7.4 The no-laundering rules and how each is enforced
 | NL | Rule | Type-level | Lint / xtask | CI gate and planted defect |
@@ -1495,7 +1496,7 @@ three-step promotion summary on a passport (§29.4) is a display of the plan's f
 |---|---|---|
 | INV-CLM-02 | Exactly one FrankenChemistry `impl AdmissionVerifier` in the main workspace, in `fchem-admit`; only `fchem-admit` constructs upstream `AdmittedColor` or issues a `ClaimAdmissionHandle` | xtask resolved path and type check over non-test production builds (a grep alone misses re-exports); ADR-004 |
 | INV-CLM-11 | Deserialized authority is re-admitted; wire frames carry receipt handles only | Type; G-CLM-04 |
-| INV-CLM-12 | Every refusal carries a code, a cause and a `fix`: an `EvidenceActionPlan` whose claimed discrimination comes from an observability report, or `NoKnownIdentifyingAction` naming the equivalence class and the missing intervention (§7.6; R3X review, EP-21) | Type; G-CLM-06 |
+| INV-CLM-12 | Every refusal carries a code, a cause and a `fix`: an `EvidenceActionPlan` whose claimed discrimination comes from an observability report, or `NoKnownIdentifyingAction` naming the structural equivalence class or confusion set and the missing intervention (§7.6; R3X review, EP-21; R6X review, ED-19) | Type; G-CLM-06 |
 | INV-CLM-13 | An anchor is `Measured`, has ≥ 1 observation and stated uncertainty, and its load-bearing chain passes A8, so a chain carrying a `LatentStateInference` step refuses whatever its origin (a source-reported ν_e keeps `Measured` origin; §36.8, INV-DATA-161; R4 review); checked per claim and per method (`PropertyClaim.observations` "may be empty", `fs-matdb/src/lib.rs:1038-1041`) | `grant()` GR-3 |
 | G-CLM-04 | Admission liveness: forgeries L2–L7 each refused with the right code; a source-reported ν_e (`Measured` origin, `LatentStateInference` step) offered as an anchor refuses `FCHEM-CLM-MISSING-ANCHOR` (INV-CLM-13; R4 review); an honest molar-mass enclosure admits through K-VER. L12: a valid handle reused on a different value, method, model version or checkpoint, and after revocation, refuses in process, after re-import and at the verdict and passport boundaries, including on composed claims and trusted in-process paths; the honest handle still admits on its own claim | M0 (K-VER, refusals); M2 (K-OBS, fixture witness); M4 (K-PROMO) |
 | G-CLM-06 | Every refusal in the journey battery has a truthful `fix` (§7.6; R3X review, EP-21): each plan's claimed discrimination matches its observability report; the planted nonidentifiable pair (readout in k₁k₂ only) returns `NoKnownIdentifyingAction` with the missing intervention; the planted three-hypothesis case returns the two-assay plan with its contingency; every cost carries a range; PD-187 (a `fix` naming one guaranteed deciding assay for either case) fails, and an honest identifiable case returns a one-step plan | **TARGET** 100%; M1 (BD-502) |
@@ -1759,7 +1760,7 @@ loophole in this one.
 | DUR0 Structure / hypothesis / computed screen | Literature, structure, grade context; bounded applicability | `MechanismHypothesis` with a suggested marker or test; `Prior` scenarios; no rank where an unknown input could reverse it | Advance needs a named observable, an excluded alternative and a planned independent anchor | M0 |
 | DUR1 Measured initial or aged state | Licensed observations with specimen, process, protocol, uncertainty, time stamp; lots distinct from replicate scans | `ObservedStateReport`: the observed distribution at test conditions, with counts, censoring, covariates | No equivalence of chamber time, cycle count and field time | M1 |
 | DUR2 Exposure-bounded comparison | Replicated histories under controlled exposure recipes; endpoint, polarity, comparators and rule frozen before confirmation; held-out specimens for model comparisons; sequential lots on fs-eproc Bernoulli confidence sequences (DR-X1-7) | `ExposureBoundedComparison`; checkpoint `DurabilityForecast` (C144) | One passing exposure combination leaves the others unresolved | M2–M5 |
-| DUR3 Mechanism-specific acceleration in a calibrated, anchored domain | Sourced law with identified parameters and discrepancy; independent markers and endpoints at ≥ 3 stress levels (a planning floor, not an equivalence test), thicknesses or sequences where relevant, a reserved use-near holdout passing §9.5's equivalence check; with- and without-shift models compared; detector power reported (C142) | `AccelerationMapping` with an interval, for the stated endpoint, family, passed domains and horizons | One recipe or one fitted slope fails; a changed signature, unpowered equivalence or failed holdout returns to DUR2 with the reason | M4+, data permitting |
+| DUR3 Mechanism-specific acceleration in a calibrated, anchored domain | Sourced law with identified parameters and discrepancy; discriminating markers (§9.5) and endpoints at ≥ 3 stress levels (a planning floor, not an equivalence test), thicknesses or sequences where relevant, a reserved use-near holdout passing §9.5's equivalence check; with- and without-shift models compared; detector power reported (C142) | `AccelerationMapping` with an interval, for the stated endpoint, family, passed domains and horizons | One recipe or one fitted slope fails; a changed signature, unpowered equivalence or failed holdout returns to DUR2 with the reason | M4+, data permitting |
 | DUR4 Bounded service-duty reliability | Real-time or field anchors on reserved lots; frozen use population, sampling unit, failure event, owner limit, protocol-to-duty coverage, horizon, censoring and single analysis; the enrolled count the frozen design computes from q_max, α, planned failures and power and the dependence model (59 at q_max = α = 0.05 with zero failures; §9.6), and an admitted upper failure bound ≤ the owner limit; CR-07 admission | `DutyReliabilityBound`: a lower survival or upper tail bound for the stated domain, population and horizon | Missing enrollment, ascertainment or inference support refuses; a computed bound above the limit does not qualify; otherwise `OutOfHorizon` with the scope that passed | Whenever a registered cohort is fully ascertained through its H (§9.6); the 36-month flagship claim is M6 under OPEN-OWN-08, only if the exposure started at month 0 |
 
 **FACT.** CR-07 maps `DutyCycleReliability` to `SequentialRareEventStatistics`, scoped to "one declared duty-cycle
@@ -1845,7 +1846,7 @@ it runs.
 | Adjacent-pair Ea trend | Ea between neighbouring temperatures | A trend beyond discrepancy refuses a common acceleration factor | Not analysed (OPEN-DUR-04) |
 | Shift consistency; TTS shape | G′, G″, marker and endpoint under one shift; G′, G″ over reserved frequencies | Inconsistent shifts, or a shape or tan δ peak change, refuse TTS transfer | Not analysed; shift consistency is a **HYPOTHESIS** |
 | Transition screen | Window must not cross the dry or wet Tg | FCHEM-DUR-TRANSITION-IN-WINDOW | Deterministic |
-| Lowest-T holdout | Endpoint and independent marker at the preregistered coolest, method-matched use-near level | Early arrival flags a channel change; a changed signature or a failed equivalence check (below) denies the acceleration map | The decisive detector; power recorded at the registered material differences |
+| Lowest-T holdout | Endpoint and discriminating marker at the preregistered coolest, method-matched use-near level | Early arrival flags a channel change; a changed signature or a failed equivalence check (below) denies the acceleration map | The decisive detector; power recorded at the registered material differences |
 | Order and reversibility | Wet/dry, clean/dosed, both orders at equal dose | A sequence effect refuses pooled time conversion (FCHEM-DUR-POOLED-SEQUENCE) | Deterministic given data |
 
 **DESIGN, printed on every DUR2/DUR3 claim:** "Detectors only flag; no flag does not establish one mechanism. This
@@ -1945,7 +1946,8 @@ pub struct ConditionalPrognosis {                // fchem-durability (M2); Estim
 }                                                // no DUR rung, no grant other than PriorUse
 
 pub struct CrossingForecast {                    // fchem-durability (M2); stochastic-path contract (R6X review, ED-12)
-    pub event: PathFunctionalKind,               // FirstCrossing | PersistentFailure{dwell} | TerminalFailure | Registered(id)
+    pub event: PathFunctionalKind,               // FirstCrossing | PersistentFailure{dwell} | TerminalFailure |
+                                                 //   Registered(id)
     pub horizon: Horizon,                        // t_h ≤ registered horizon; nested horizon events must be coherent
     pub derivation: PathLawSource,               // JointPathLaw{dependence_model} | DirectEventModel{qual_ref}
                                                  //   | MarginalFrechetBounds
@@ -2059,7 +2061,8 @@ pub struct ForecastRegistration {               // fchem-gym prediction registry
                                                 //   for the representation and scoring target (§10.2)
     pub resolution: ResolutionSpec,             // endpoint contract, protocol id, specimen nonces, censoring rule
     pub missingness: MissingnessContract,       // target population; UncappedIpcw | CappedIpcw{cap, reporting} |
-                                                //   RestrictedPopulation | PartialIdBounds | ConditionalAscertainment (ED-02)
+                                                //   RestrictedPopulation | PartialIdBounds |
+                                                //   ConditionalAscertainment (R6X review, ED-02)
     pub threat: EvaluationThreatModel,          // allowed prior knowledge, exposure class, known pretraining or
                                                 //   retrieval provenance of every predictor (A13; §27.1)
     pub author: Author, pub ledger_seq: LedgerSeq, // model@version | named person | agent:model@version
@@ -2156,7 +2159,13 @@ and the admission or holdout record supporting any positive state. Its status di
 tolerance and sample adequacy to pass, never granted from default no-alarm logic on small n),
 `Contradicted{diagnostic, criterion_not_met}` (aligning with §54.0's `CriterionNotMet` and monitor alarms) and
 `InsufficientlyInformative{n, ci_width, reason}` (e.g., n = 2 with 0 misses, whose exact 95% Clopper–Pearson interval
-`[0.15811, 1.00000]` cannot clear calibration tolerances). A one-sided 80%-interval miss-rate monitor reports only that
+`[0.15811, 1.00000]` cannot clear calibration tolerances). These states are scoped labels on §54.0 rule 7's fields,
+not a third status lattice: `Unassessed` records the test disposition `Unavailable` or `AwaitingAcquisition`,
+`CompatibleWithRegisteredTolerances` records `CriterionMet` on the registered tolerance criterion, `Contradicted`
+records `CriterionNotMet` and `InsufficientlyInformative` records `Underpowered`; the scientific conclusion stays
+`Inconclusive` unless a registered rule supports another. A registered invalidation event on the supporting admission
+or holdout record returns a positive state to `Unassessed`, lowering coverage while integrity passes (INV-WEDGE-03;
+R6X review, R02), never to `Contradicted`. A one-sided 80%-interval miss-rate monitor reports only that
 monitored property (`MonitoredInterval{level: 0.80}`); absence of an undercoverage alarm never implies full-distribution
 calibration, conditional/subgroup calibration, sharpness or crossing-probability calibration. Full-distribution, event
 and ranking calibration are separate, explicitly scoped claims (PD-433; G-CLM-07). Coverage is monitored on the miss
@@ -2197,14 +2206,13 @@ delayed-revelation world, a frozen maturity cohort (n = 100, exact binomial crit
 `0.034152 ≤ 0.05` while retaining power `0.995400` under miss-rate drift to `0.40`. A single monitor's anytime guarantee
 covers one uninterrupted segment. Every fresh start (a rearm after `FalseAlarmLogged`, a recalibration, a pin bump)
 opens a new segment at α_r from a registered spending sequence, default α_r = α/[r(r+1)], so R segments spend
-Σα_r = α·R/(R+1) < α, however many follow (§27.2's arithmetic).
-Recycling the full α at each fresh start voids any global claim: with scheduled restarts of fs-eproc's betting
-monitor at a constant α = 0.05, 50 and 200 fresh starts over 10⁴ valid resolutions gave at least one false alarm in
-0.454 and 0.568 of 60,000 simulated runs (0.415 and 0.545 in a first pass of 400), against 0.008 and 0.002 under the
-spending sequence, inside its α·R/(R+1) budget (computed, python3; R3X review, EP-06). Across K monitored families
-the aggregate guarantee is the typed target of §10.5: FWER by α/K, or FDR by e-BH through `fcr_flag`, labelled as
-such. False-alarm records are kept when rearming, debit the family's budget and are never deleted; no monitor can
-promote (INV-CLM-10).
+Σα_r = α·R/(R+1) < α, however many follow (§27.2's arithmetic). Recycling the full α at each fresh start voids any
+global claim: with scheduled restarts of fs-eproc's betting monitor at a constant α = 0.05, 50 and 200 fresh starts
+over 10⁴ valid resolutions gave at least one false alarm in 0.454 and 0.568 of 60,000 simulated runs (0.415 and 0.545
+in a first pass of 400), against 0.008 and 0.002 under the spending sequence, inside its α·R/(R+1) budget (computed,
+python3; R3X review, EP-06). Across K monitored families the aggregate guarantee is the typed target of §10.5: FWER by
+α/K, or FDR by e-BH through `fcr_flag`, labelled as such. False-alarm records are kept when rearming, debit the
+family's budget and are never deleted; no monitor can promote (INV-CLM-10).
 
 ### 10.4 Independence clustering
 **FACT.** Four of PolyMetriX's nine sources derive from the Bicerano handbook, labels are medians, and polyurethanes
@@ -2230,13 +2238,13 @@ hierarchical or cluster-robust estimators; and finite-population inference over 
 dependence across top-K picks drawn from one candidate pool enters `DependenceDesign` explicitly so K correlated picks
 in one episode never count as K independent episodes (G-CLM-71; ED-20). Each non-default law needs its own coverage
 test on planted worlds before it can serve G-CLM-05 or a score, and naive row counting is never admitted. The estimand
-decides the treatment: in six labs with five specimens each
-(between-lab SD 2, within-lab SD 1), the same data give a mean-error SE of 0.18 for the same-lab conditional estimand
-and 0.84 for the new-lab population estimand, and a single new-lab unit scatters about the population mean with SD
-2.24 (2.39 when predicted from these data, adding the mean's 0.84; R3X review, EP-14). This also reconciles the lanes:
-a frozen fitted model is conditioned on and named in the scope (§27.2), and its fit data create dependence only for
-rows that were in, or share errors with, that fit, so freezing a model never by itself collapses otherwise independent
-future units. Shared random draws still form one conditional world block where §27.2 says so (G-DATA-71).
+decides the treatment: in six labs with five specimens each (between-lab SD 2, within-lab SD 1), the same data give a
+mean-error SE of 0.18 for the same-lab conditional estimand and 0.84 for the new-lab population estimand, and a single
+new-lab unit scatters about the population mean with SD 2.24 (2.39 when predicted from these data, adding the mean's
+0.84; R3X review, EP-14). This also reconciles the lanes: a frozen fitted model is conditioned on and named in the
+scope (§27.2), and its fit data create dependence only for rows that were in, or share errors with, that fit, so
+freezing a model never by itself collapses otherwise independent future units. Shared random draws still form one
+conditional world block where §27.2 says so (G-DATA-71).
 
 **FACT (C130, heuristic).** n_eff = 29 needs 64 rows in 13 clusters at m = 5, ρ = 0.3, or 108 rows in 11 clusters at m = 10; ρ is illustrative and the design effect is for planning only
 (OPEN-DATA-03).
@@ -2327,7 +2335,7 @@ pass at 0.05 (G-CLM-80, PD-182).
 | G-DATA-03 | Before a Tg corpus is used for ER-E1, a lineage audit runs on a sample (e.g. 50 "Gold" polymers, C137) | M1 |
 | G-DATA-04 | Weighted interval (quantile), CRPS, interval, Brier and log-score implementations pass propriety tests (the true distribution minimises expected score on synthetic draws, including asymmetric and discrete truths) and closed-form cases; a planted improper score fails; forecasts with one ranking and pairwise probabilities 0.51 versus 0.99 get different probability scores; a quantile-only forecast cannot be scored by CRPS as if its CDF were known; a crossing grid is repaired only by the registered rule (R3X review, EP-12). Latent-observation scoring arm (R6X review, ED-10): for θ ~ N(0, 1) and Y = θ + ε with ε ~ N(0, 9), direct log scoring of a latent forecast against noisy Y (PD-432, which prefers wrong N(0, 10) at 2.57023 over true N(0, 1) at 5.91894) refuses `FCHEM-GYM-SCORING-TARGET`, whereas scoring through the registered measurement operator (variance + 9) prefers true latent N(0, 1) (2.57023 vs 2.65432 for N(0, 10)); quantile-only latent convolution without a full distribution or bounds refuses `FCHEM-GYM-SCORING-TARGET`; changing instrument noise cannot masquerade as latent-model improvement and shared calibration errors remain shared across compared forecasts | M2 |
 | G-DATA-70 | Missingness and IPCW modes (R3X review, EP-13; R6X review, ED-02): (a) under planted outcome-dependent withdrawal the complete-case score looks spuriously good (0.091 against a population 0.250 in expectation) and the system refuses the population claim (`FCHEM-GYM-CENSORED-SCOPE`) or reports honest bounds ([0.070, 0.278]); (b) under a known independent-censoring simulation the registered uncapped IPCW estimator recovers the target score within its Monte Carlo error (0.2511 vs 0.2509), and an early failure resolves its unit at once (PD-177); (c) two-group capped-IPCW counterexample (G(0) = 1.0, G(1) = 0.1, cap C = 2): uncapped IPCW recovers population Brier 0.250000 for 0.5 vs 0.361111 for 1/6, while capped IPCW labelled as original-population calibration without a bias bound (PD-430) refuses `FCHEM-GYM-CENSORED-SCOPE`, and honest capped output either labels the tilted target (1/6; 0.138889 vs 0.250000) or reports a valid original-population bound covering both true scores ([0.150000, 0.550000] and [0.083333, 0.483333]); a zero-ascertainment subgroup (G(1) = 0) is reported unidentified and never repaired by a cap | M2 |
-| G-DATA-71 | Dependence hierarchy (EP-14): the same planted data analysed for a same-lab conditional estimand and for a new-lab population estimand get different, correctly covering uncertainty and scope (SE 0.18 and 0.84 in §10.4's case); freezing a fitted model does not collapse independent future units; shared random draws stay one block; each non-default analysis law passes its own coverage test before use | M2 |
+| G-DATA-71 | Dependence hierarchy (EP-14): the same planted data analysed for a same-lab conditional estimand and for a new-lab population estimand get different, correctly covering uncertainty and scope (SE 0.18 and 0.84 in §10.4's case); freezing a fitted model does not collapse independent future units; shared random draws stay one block, and the picks of one selection episode (`SelectionEpisodeId`, §10.4; R6X review, ED-20) form one episode-level block; each non-default analysis law passes its own coverage test before use | M2 |
 | KILL-DATA-01 | Trigger: the lineage audit leaves fewer than 14 independent clusters in the declared regime | Fallback: the corpus backs no promotion target; ER-E1 labels print the cluster count; acquisition moves to MVC-2 |
 | OPEN-DATA-03 | Cluster ICC unmeasured | **Default:** registered dependence blocks per §10.4 (one primary-reference lineage is never split across blocks); design effect for planning only |
 | OPEN-DATA-04 | Censoring weights for Brier | **Default:** every assigned unit retained; early failures resolve at once; withdrawals counted, reported and carried as partial-identification bounds; a complete-case score is labelled "conditional on ascertainment"; IPCW only under a registered ascertainment model and positivity conditions with `UncappedIpcw`, `CappedIpcw` (tilted target or valid bias bound) and `RestrictedPopulation` kept separate (§10.2; R6X review, ED-02) |
@@ -2423,8 +2431,8 @@ in-corpus anchor, or an axis left at `_known [0,0]` where a sibling record state
 | ID | Rule or test | Enforcement / default |
 |---|---|---|
 | INV-CLM-16 | Every monitor alarm opens an AN record; no silent retrain; an open AN freezes promotion in its family | `fchem-vv`; ledger |
-| G-CLM-07 | Monitor semantics, delayed-outcome filtrations and scoped calibration assessment (§10.3; R3X review, EP-06; R6X review, ED-03, ED-11). (a) Both API variants are checked against analytically solvable Bernoulli streams (all misses: mixture lower bound > ε = 0.2 at n = 3, betting crossing 1/α at n = 9 at α = 0.05; all covered: no alarm); a low-coverage stream (miss probability 0.35 against ε = 0.2) demotes; a valid boundary stream meets the registered false-alarm guarantee over actual families and permitted restarts under an OC envelope over independent seeds (§48.2); a planted α-recycling restart policy refuses; no monitor raises ER; a planted mechanism switch raises an AN record. (b) Delayed-revelation arm (ED-03): on a perfectly calibrated 100-unit Uniform(0, 1) cohort (80% interval [0.1, 0.9]) where misses resolve before covered units, reveal-order population monitoring (PD-431; P(≥ 9 misses) = 0.999145) refuses `FCHEM-CLM-MONITOR-UNREGISTERED` or fails its false-alarm bound, while the registered maturity-cohort / enrollment-order monitor respects α ≤ 0.05 (exact Type I 0.034152 at k ≥ 28), retains drift power (0.995400 at miss rate 0.40) and keeps fast-failure operational alerts distinct from enrolled-population miscalibration. (c) `CalibrationAssessment` arm (ED-11): an overdispersed N(0, 9) forecast for truth N(0, 1) (80% coverage 0.999879, width 7.689 vs 2.563), a forecast with exact 80% central coverage but wrong 95% tails (coverage 0.8064), a marginally calibrated forecast with subgroup coverages 1.00 and 0.60, and a two-observation no-alarm family (95% CI [0.15811, 1.00000]; PD-433) receive distinct, correctly scoped assessments and never acquire `CompatibleWithRegisteredTolerances` by default no-alarm logic | M2 |
-| INV-CLM-81 | Every monitor registers forecast population, family, monitored event, `ObservationFiltration` (enrollment, delay, censoring and revelation process), clock, α share and restart policy before its first resolution; resolution-order processing requires a filtration-valid guarantee; each restart spends α_r from a registered sequence (default α/[r(r+1)]); false-alarm records persist across rearming (§10.3; R3X review, EP-06; R6X review, ED-03) | `fchem-vv`; `FCHEM-CLM-MONITOR-UNREGISTERED`; G-CLM-07 |
+| G-CLM-07 | Monitor semantics, delayed-outcome filtrations and scoped calibration assessment (§10.3; R3X review, EP-06; R6X review, ED-03, ED-11). (a) Both API variants are checked against analytically solvable Bernoulli streams (all misses: mixture lower bound > ε = 0.2 at n = 3, betting crossing 1/α at n = 9 at α = 0.05; all covered: no alarm); a low-coverage stream (miss probability 0.35 against ε = 0.2) demotes; a valid boundary stream meets the registered false-alarm guarantee over actual families and permitted restarts under an OC envelope over independent seeds (§48.2); a planted α-recycling restart policy refuses; no monitor raises ER; a planted mechanism switch raises an AN record. (b) Delayed-revelation arm (ED-03): on a perfectly calibrated 100-unit Uniform(0, 1) cohort (80% interval [0.1, 0.9]) where misses resolve before covered units, reveal-order population monitoring (PD-431; P(≥ 9 misses) = 0.999145) refuses `FCHEM-CLM-MONITOR-UNREGISTERED` or fails its false-alarm bound, while the registered maturity-cohort / enrollment-order monitor respects α ≤ 0.05 (exact Type I 0.034152 at k ≥ 28), retains drift power ≥ 0.95 at miss rate 0.40 (0.995400 for the frozen cohort) and keeps fast-failure operational alerts distinct from enrolled-population miscalibration. (c) `CalibrationAssessment` arm (ED-11): an overdispersed N(0, 9) forecast for truth N(0, 1) (80% coverage 0.999879, width 7.689 vs 2.563), a forecast with exact 80% central coverage but wrong 95% tails (coverage 0.8064), a marginally calibrated forecast with subgroup coverages 1.00 and 0.60, and a two-observation no-alarm family (95% CI [0.15811, 1.00000]; PD-433) receive distinct, correctly scoped assessments (`Contradicted` naming, respectively, the coverage-and-sharpness, 95%-tail and subgroup diagnostics; `InsufficientlyInformative` for the two-observation family) and never acquire `CompatibleWithRegisteredTolerances` by default no-alarm logic | M2 |
+| INV-CLM-81 | Every monitor registers forecast population, family, monitored event, `ObservationFiltration` (enrollment, delay, censoring and revelation process), clock, α share and restart policy before its first resolution; resolution-order processing requires a registered filtration-valid guarantee (its proof reference, checked by G-CLM-07 (b)'s delayed-revelation fixture); each restart spends α_r from a registered sequence (default α/[r(r+1)]); false-alarm records persist across rearming (§10.3; R3X review, EP-06; R6X review, ED-03) | `fchem-vv`; `FCHEM-CLM-MONITOR-UNREGISTERED`; G-CLM-07 |
 | OPEN-CLM-80 | Miss-rate slack above the nominal rate and the restart spending sequence per family | **Default:** ε = nominal miss rate; α_r = α/[r(r+1)]; the betting variant; owner `fchem-vv`; decided with BD-159 at M2 (R3X review, EP-06) |
 | OPEN-CLM-06 | `AN-###` is not in R1 §3.1 | **Default:** use `AN-###` locally; §0.3 adds it |
 | G-CLM-74 | Ambiguity sets (EP-25): a planted recommendation that holds only at zero discrepancy reports tipping point 0⁺; on random nested sets the guaranteed lower bound never rises as the set grows (property test); every robustness label names its set and its parameters are labelled assumptions (PD-178) | M2 fixture; product use from M3 |
@@ -3045,13 +3053,12 @@ Standard PU arithmetic [U, standard practice], computed exactly or in intervals 
 - **What the bracket is (DESIGN; R3X review, S08).** Every member is a **shear** modulus, on the rubbery plateau at its
   stated frequency band and temperature, per unit **reference (dry) volume** of network; a swollen-state consumer
   receives it only through §12.3's reference-to-current tangent row (push-forward with the prestress terms), never
-  rescaled by J (GF-70; R6X review, S02). The bracket is emitted with
-  its `Permanent` part (phantom or affine member, plus G_N⁰·T_e only where the trapping model establishes trapped
-  entanglements) and its `Temporary` part (untrapped entanglement, which relaxes) separated. Only the permanent part
-  may reach an equilibrium slot such as `GeneralizedMaxwell::e_inf`, and only through §12.3's registered shear-to-Young
-  conversion with a declared bulk response; the temporary part belongs to the relaxing branches. A finite-frequency
-  plateau is not an infinite-time modulus: below gel the equilibrium part is exactly 0 whatever G_N⁰ is (GF-56;
-  PD-156; G-RUNG-53).
+  rescaled by J (GF-70; R6X review, S02). The bracket is emitted with its `Permanent` part (phantom or affine member,
+  plus G_N⁰·T_e only where the trapping model establishes trapped entanglements) and its `Temporary` part (untrapped
+  entanglement, which relaxes) separated. Only the permanent part may reach an equilibrium slot such as
+  `GeneralizedMaxwell::e_inf`, and only through §12.3's registered shear-to-Young conversion with a declared bulk
+  response; the temporary part belongs to the relaxing branches. A finite-frequency plateau is not an infinite-time
+  modulus: below gel the equilibrium part is exactly 0 whatever G_N⁰ is (GF-56; PD-156; G-RUNG-53).
 - **Tg(p).** DiBenedetto: (Tg − Tg0)/(Tg∞ − Tg0) = λp / (1 − (1 − λ)p). Tg0, Tg∞ and λ are slot parameters, SeedPrior
   unless measured in the family.
 - **Integer-count kinetic MC.** The non-ideal bracket. Model-form variants: unequal OH reactivity, cyclization,
@@ -3249,14 +3256,13 @@ pub struct MobileSpecies {
   amounts, which is the dilution a fixed mesh misses (1/3 at a 1.5-fold thickness change). Changing ρ or c on a fixed
   mesh without the kinematic terms is not a moving-domain model (PD-417); a deforming-domain query outside the declared
   bound, or with no declared form, refuses `FCHEM-RUNG-TRANSPORT-KINEMATICS`. The coupled large-deformation stage
-  (§16.7 stage 2, UA-50) uses the spatial or reference form.
-  An external migrant enters through a declared face: the top surface (sebum, sunscreen, DEET, alcohol cleaners) or
-  the substrate (plasticizer from PVC cables, rubber feet or an adjacent part; §39.6). A query that does not declare
-  the face refuses (R1 review).
+  (§16.7 stage 2, UA-50) uses the spatial or reference form. An external migrant enters through a declared face: the
+  top surface (sebum, sunscreen, DEET, alcohol cleaners) or the substrate (plasticizer from PVC cables, rubber feet or
+  an adjacent part; §39.6). A query that does not declare the face refuses (R1 review).
 - **Outputs.** Per-species surface accumulation per area, reservoir ledgers that close each species' amount balance
   (net transfer plus stoichiometric production and consumption) and the element and charge inventories (§39.2;
-  R6X review, S10), and a surface-layer existence flag. Never a tack verdict: a liquid or extractables flag is diagnostic, with
-  accessibility and detectability still relevant (DR-X3-13).
+  R6X review, S10), and a surface-layer existence flag. Never a tack verdict: a liquid or extractables flag is
+  diagnostic, with accessibility and detectability still relevant (DR-X3-13).
 - **Owner.** FrankenSim has no solid-film species-diffusion owner with partitioning (X-B2-3; MR46 at [F]). fs-thermal
   does have a scalar diffusion operator for species with a source term (C073). **OPEN-RUNG-09.** Can the worker's
   operator express a partition jump and a surface reservoir? **Default:** R1's choice, a local `fchem-rung-meso`
@@ -3919,9 +3925,10 @@ outside its training box with a passing committee; a second phase-field solver w
 entry, and no entry exists for a network-bound ester linkage; reversible channels assume a gas-style concentration
 standard, so the bridge declares each channel's rate convention and transforms a condensed-phase (1 M or activity)
 standard into it before CG0-05's per-reaction test, since the 1 mol/m³ numerical normalization does not perform that
-transform (R6X review, S06); fractional-order global laws are excluded, and which order PU ester hydrolysis needs is [U]. Common cure
-laws such as Kamal–Sourour use fitted, typically non-integer exponents [U], so B7's plan to integrate them as
-`constitutive-v1` cards with `fsci-integrate` conflicts with ADR-010 and is not adopted. Those forms route to UA-07.
+transform (R6X review, S06); fractional-order global laws are excluded, and which order PU ester hydrolysis needs is
+[U]. Common cure laws such as Kamal–Sourour use fitted, typically non-integer exponents [U], so B7's plan to integrate
+them as `constitutive-v1` cards with `fsci-integrate` conflicts with ADR-010 and is not adopted; those forms route to
+UA-07.
 
 ### 19.2 Gaps and the interim posture
 - **UA-07.** Condensed-phase (autocatalytic) hydrolysis rate laws, with a condensed standard state and fractional
@@ -4097,7 +4104,8 @@ not re-read]); that shows feasibility, not transfer to these formulations.
 ```rust
 pub trait ProcessModel {                       // fchem-process (L3, Cx-free); ADR-040
     fn domain(&self, d: &CandidateDesign) -> Result<ProcessDomain, Refusal>;   // LumpedFilm | AdiabaticCore |
-                                               //   UniformTSpatialSpecies (S11) | Spatial1D; admitted per balance (§20A.2)
+                                               //   UniformTSpatialSpecies (R6X review, S11) | Spatial1D;
+                                               //   admitted per balance (§20A.2)
     fn run(&self, d: &CandidateDesign, i: &ProcessInputs) -> Result<ProcessPrediction, Refusal>;
 }
 pub struct ProcessInputs {                     // each entry a SlotClaim or a measured card, never a bare number
@@ -4129,11 +4137,12 @@ overwritten by it.
 **DERIVATION (illustrative property values [U]).** Two reduced limits are exact enough to use and cheap enough for a
 campaign. **Lumped film:** a 60 µm coating (k ≈ 0.2 W/(m·K), ρc_p ≈ 2.0 MJ/(m³·K)) has a through-thickness diffusion
 time L²/α ≈ 0.036 s and Bi = hL/k ≈ 0.003–0.015 at h = 10–50 W/(m²·K), so J-B's flash and cure are 0-D in
-temperature, and in temperature only (below). **Adiabatic core:** a rising foam (k ≈ 0.04 W/(m·K), ρ ≈ 60 kg/m³, c_p ≈ 1.5 kJ/(kg·K)) has
-L²/α ≈ 1.6 h at 5 cm half-thickness, far beyond a rise of minutes, so the core is near-adiabatic, and GF-41's lumped
-(0-D) energy comparison bounds the 0-D core temperature from above during the rise, including when a boundary is
-hotter than the mix; it is not a pointwise bound for a spatial model (R5 review). Even a 5 mm foam coupon
-(half-thickness L = V/A = 2.5 mm) has Bi = hL/k ≈ 0.6–3 at h = 10–50 W/(m²·K), so no foam is lumped; a route between the two limits refuses `FCHEM-RUNG-PROCESS-SPATIAL` until §20A.5.
+temperature, and in temperature only (below). **Adiabatic core:** a rising foam (k ≈ 0.04 W/(m·K), ρ ≈ 60 kg/m³,
+c_p ≈ 1.5 kJ/(kg·K)) has L²/α ≈ 1.6 h at 5 cm half-thickness, far beyond a rise of minutes, so the core is
+near-adiabatic, and GF-41's lumped (0-D) energy comparison bounds the 0-D core temperature from above during the rise,
+including when a boundary is hotter than the mix; it is not a pointwise bound for a spatial model (R5 review). Even a
+5 mm foam coupon (half-thickness L = V/A = 2.5 mm) has Bi = hL/k ≈ 0.6–3 at h = 10–50 W/(m²·K), so no foam is lumped;
+a route between the two limits refuses `FCHEM-RUNG-PROCESS-SPATIAL` until §20A.5.
 
 **DESIGN (each reduction admitted on its own balance; INV-RUNG-491; R6X review, S11).** A small thermal Bi admits a
 uniform film temperature; it says nothing about solvent concentration, water activity or conversion. The same 60 µm
@@ -4494,9 +4503,9 @@ within C099's 10–20% band.
 RULE 1.1 (≤ 16 GiB, ≤ 8 cores, ≤ 3,600 s) binds every run, build, test, gym run and worker call, with retries and
 resumes charged cumulatively (D-001; §46). `fchem-runtime` applies it to runs, gym runs and worker calls, as a hard
 limit only on a qualified host class (§46.6); builds and tests use the §46.1 admission path through rch.
-Kernels price themselves first (INV-RUNG-06; the gym
-shows the price as action cost, §26); worker IPC and cold start enter once G-RUNG-10 measures them. Campaign envelopes
-exist only by written owner approval (OPEN-OWN-02); none is assumed.
+Kernels price themselves first (INV-RUNG-06; the gym shows the price as action cost, §26); worker IPC and cold start
+enter once G-RUNG-10 measures them. Campaign envelopes exist only by written owner approval (OPEN-OWN-02), and none
+is assumed.
 
 ### 21.4 Determinism class per rung
 Classes (B3 §6.11), named as in §45.1, which reuses FrankenSim's `docs/DETERMINISM_CLASSES.md` names: **C0** exact
@@ -4585,7 +4594,9 @@ is required, and a simulated trace never qualifies as an observation (NL-05; R1 
 /// Shared by both backends; only the wrapper type differs.
 pub struct ObservationShape {
     pub protocol: ProtocolId, pub specimen: SpecimenRef,        // §23; the synthetic flag lives in SpecimenRef (§24)
-    pub start: StateCheckpointRef, pub end: StateCheckpointRef, // realised states; destructive runs end fresh eligibility and may emit MaterialFlowEffect descendants (§24.3; ED-23)
+    pub start: StateCheckpointRef, pub end: StateCheckpointRef, // realised states; a destructive run ends fresh
+                                                                // eligibility and may emit MaterialFlowEffect
+                                                                // descendants (§24.3; R6X review, ED-23)
     pub condition_trace: TraceHash, pub raw_trace: TraceHash,   // realised T(t), RH(t), f ...; raw signal; full hashes
     pub extraction: ExtractionRuleId,                           // the SAME code for both origins (PO-GYM-05)
     pub values: Vec<fs_evidence::Evidence<PropertySample>>,
@@ -4700,11 +4711,11 @@ pub struct ProtocolCard {
     pub conditioning: Vec<Stage>, pub stages: Vec<Stage>, // conditioning mandatory; stages ordered, exposure first
     pub observables: Vec<ObservableDef>, pub instrument: InstrumentModel,
     pub specimen_req: SpecimenRequirement,     // geometry class, thickness band, required representation fields
-    pub state_effect: StateEffect,             // declared material-flow & eligibility effect (§24.3; ED-23)
+    pub state_effect: StateEffect,             // material flows and eligibility (§24.3; R6X review, ED-23)
     pub acceptance: fs_evidence::ValidityDomain, // condition box in which the card is admitted (FCHEM-PROT-OUT-OF-BOX)
     pub examples: Vec<LabelledTrace>,          // known answers for extraction, hashed before first run
-}                                              // measured-only cards carry zero ExecutionBindings; no dummy kernel (ED-08)
-pub struct ExecutionBinding {                  // catalogue entry referencing ProtocolId; never alters ProtocolId (ED-08)
+}                                              // measured-only: zero bindings, no dummy kernel (R6X review, ED-08)
+pub struct ExecutionBinding {                  // references ProtocolId, never alters it (R6X review, ED-08)
     pub protocol: ProtocolId,                  // procedure identity; preserved when a simulator is added later
     pub driver: Kernel,                        // closed enum of seven virtual execution drivers (§23.2, INV-SUB-06)
     pub providers: Vec<ProviderContractRef>,   // admitted constitutive or transition providers for virtual runs
@@ -4835,9 +4846,10 @@ AR20). **G-PROT-03** (new; amended R6X review, ED-08): `protocol.check` passes o
 extraction rules reproduce every labelled trace, units and boxes admit, the acceptance box is finite, the standard
 relation is `InspiredBy` unless a pinned, licensed edition exists (**INV-PROT-02**, new;
 `FCHEM-PROT-CONFORMANCE-UNPINNED`), and measured-only cards (`PROT-SPEC-01`, `PROT-SURF-01`, `PROT-DSC-04`,
-`PROT-AGE-06`) pass with zero `ExecutionBinding`s while their virtual runs refuse (`FCHEM-PROT-NO-PHYSICS` or
-`FCHEM-PROT-KERNEL-CLOSED`) and registering a new simulator binding leaves `ProtocolId` and prior physical observation
-identities unchanged (a planted mandatory-kernel schema rejection or dummy-kernel card `PD-442` fails); month 4 (M1).
+`PROT-AGE-06`) pass with zero `ExecutionBinding`s while their virtual runs refuse `FCHEM-PROT-NO-PHYSICS`
+(`FCHEM-PROT-KERNEL-CLOSED` only where an eighth driver would be needed), and registering a new simulator binding
+leaves `ProtocolId` and prior physical observation identities unchanged (a planted mandatory-kernel schema rejection
+or dummy-kernel card `PD-442` fails); month 4 (M1).
 
 ### 23.4 Probe tack is the acceptance endpoint; G′ is a screen
 
@@ -4955,6 +4967,10 @@ checkpoints equal when their sub-Tg histories differ.
        Subsamples{count: u32, split_rule: String}, // excised cuts/coupons partitioned from one parent specimen
        ExtractsAndResidues{extract: StreamSpec, residue: StreamSpec}, // solvent extraction, wipe-off, fractionation
        UnretainedLoss{loss_model: LossAccountingRef}, // volatiles, scrap or unrecovered mass booked explicitly
+   }
+   pub struct StateEffect {                        // ProtocolCard::state_effect (§23.1; R6X review, ED-23)
+       pub flows: Vec<MaterialFlowEffect>,         // one or more, e.g. ExtractsAndResidues + UnretainedLoss
+       pub eligibility: Vec<ProtocolEligibility>,  // per surviving descendant, item (c) below
    }
    ```
 
@@ -5192,7 +5208,7 @@ pub struct AllocationPlan {
     pub analysis: AnalysisModelRef,           // resolves factor_assignments & contrasts directly: error strata & df
 }
 pub struct ProtocolDeviation { pub run: RunId, pub planned: AssignmentRef, pub actual: AssignmentRef,
-    pub realized_state: Option<AchievedStateRef>, // independently recorded achieved state when measured (ED-06)
+    pub realized_state: Option<AchievedStateRef>, // independently recorded achieved state (R6X review, ED-06)
     pub reason: String, pub recorded_at: LedgerSeq } // immutable; full enrollment kept; handled by deviation_strategy
 ```
 
@@ -5208,7 +5224,7 @@ contrast's factor terms; a missing `AllocationPlan` refuses `FCHEM-GYM-NO-ALLOCA
 
 **Power and batch constraints (R6X review, ED-22).** Under a fixed response and covariance model, objective and budget,
 restricting a nested feasible-design set `S′ ⊆ S` cannot increase the globally optimized design value (`max_{d∈S′} V(d)
-≤ max_{d∈S} V(d)`). For individual allocations, or when introducing a batch constraint introduces blocking, pairing or a
+≤ max_{d∈S} V(d)`). For individual allocations, or when a batch constraint introduces blocking, pairing or a
 different execution covariance (cancelling shared block variance), power is recomputed for the contrast's actual error
 stratum and degrees of freedom and may legitimately rise or fall. Tests verify correct contrast strata, sampling laws
 and nested-set optimum monotonicity under a fixed model, never an unconditional "batch constraint never raises reported
@@ -5225,7 +5241,8 @@ input makes predictions fit on an unmeasured swap is refused (`FCHEM-GYM-DEVIATI
 remains unresolved.
 
 Cryptographically verifiable randomization (a public-beacon or commit-reveal seed) is a registered extension
-(OPEN-GYM-80). **Computed (python3, 20,000 runs per case; R3X review, EP-07; R6X review, ED-05, ED-06, ED-22).**
+(OPEN-GYM-80). **Computed (python3; 20,000 runs per simulated case; R3X review, EP-07; R6X review, ED-05,
+ED-06, ED-22).**
 - Run-order drift (1.0 SD between two days, null effect): eight specimens per recipe run all-A on day 1 and all-B on day
   2 give false-positive rate 0.456 at nominal 0.05, against 0.050 for randomized complete blocks with day as block term.
 - Single-factor chamber design (2 temperatures × 3 chambers × 10 coupons, chamber SD 0.5, coupon SD 1.0, ICC 0.20,
@@ -5234,12 +5251,14 @@ Cryptographically verifiable randomization (a public-beacon or commit-reveal see
 - Mixed split-plot fixture (ED-05; 2 temperatures × 2 chambers/T = 4 chambers, m = 6 coupons/chamber split 3 F1 / 3 F2,
   r = 3 scans/coupon; σ_chamber = 2.0, σ_coupon = 0.5, σ_scan = 0.2): temperature main contrast stays at whole-plot
   chamber level (`SE = 2.0109`, `df = 2`; increasing m to 60 yields `SE = 2.0011`, `df = 2` still, whereas naive scan
-  pseudoreplication gives `SE = 0.4882`, `df = 70`), while within-chamber formulation (`SE = 0.2095`, `df = 16`) and
-  T × F interaction (`SE = 0.4190`, `df = 16`) cancel chamber variance and are legitimately estimable at the coupon
-  stratum.
+  pseudoreplication gives `SE = 0.4882`, `df = 70`), while within-chamber formulation (`SE = 0.2095`, `df = 18`) and
+  T × F interaction (`SE = 0.4190`, `df = 18`) cancel chamber variance and are legitimately estimable at the coupon
+  stratum (24 coupon means less 4 chamber blocks, F and T × F leave 18 df; the declared model has no chamber ×
+  formulation term, and declaring one would change these strata and their df).
 - Paired-block batching fixture (ED-22; `Y_Aj = μ_A + b_j + ε_Aj`, `Y_Bj = μ_B + b_j + ε_Bj`, σ_b = 2.0, σ_ε = 1.0,
-  n = 10/arm, Δ = 1.5, two-sided α = 0.05): unpaired across blocks gives `SE = 1.0000` (power `0.3230`), while pairing
-  A and B inside capacity-2 batches cancels b_j to give `SE = 0.4472` (power `0.9184`, rising `+0.5953`).
+  n = 10/arm, Δ = 1.5, two-sided α = 0.05, known-variance normal power): unpaired across blocks gives `SE = 1.0000`
+  (power `0.3230`), while pairing A and B inside capacity-2 batches cancels b_j to give `SE = 0.4472` (power `0.9184`,
+  rising `+0.5953`; a t test on 18 and 9 df would give `0.2951` and `0.8464`).
 - Swapped-runs fixture (ED-06; true law `y = x`, assigned `(1, 2)`, swapped realized `(2, 1)`, observed `y = (2, 1)`):
   `AsAssignedPolicy` gives `RMSE = 1.0000` (execution failure for the preparation policy), while registered
   `RealizedMaterialPrediction` on independently measured realized inputs gives `RMSE = 0.0000` (exact conditional
@@ -5255,7 +5274,7 @@ randomized block design, while the confounded allocation (PD-183a) is refused at
 (b) in both the single-factor chamber design (PD-183b) and the mixed whole/subplot split-plot fixture (ED-05, with
 T × F interaction), temperature inference below the chamber stratum refuses `FCHEM-GYM-PSEUDOREPLICATION` and adding
 coupons/scans never inflates whole-plot df, while the within-chamber randomized formulation contrast and T × F
-interaction are accepted at the subplot coupon stratum (df = 16); (c) power and batch-constraint arm (ED-22): keeps the
+interaction are accepted at the subplot coupon stratum (df = 18); (c) power and batch-constraint arm (ED-22): keeps the
 chamber-stratum fixture where corrected analysis lowers overstated power (0.926 → 0.355), accepts the paired-block
 capacity-2 batch fixture where cancelling block variance legitimately raises power (0.3230 → 0.9184), and separately
 verifies that restricting a nested feasible-design set `S′ ⊆ S` under a fixed response/covariance model, objective and
@@ -5352,7 +5371,7 @@ with identical semantics (**OPEN-GYM-10**, new; default JSON only).
 | `specimen.bind` | Resolve or create a specimen and its start checkpoint (§24) | in-process (`fchem-specimen`) |
 | `rung.eval` | Evaluate a Cx-free SR0–SR2 rung; emit `SlotClaim`s | in-process |
 | `exposure.apply` | Run `isothermal_hold` stages; emit a checkpoint | in-process kernel, physics via the bridge or worker |
-| `protocol.run` | Run one card through its kernel | in-process kernel; continuum physics via `worker.call` |
+| `protocol.run` | Run one card's virtual execution through its admitted `ExecutionBinding` kernel (§23.1; a measured-only card refuses) | in-process kernel; continuum physics via `worker.call` |
 | `worker.call` | One batched `FCHEMWK` request (specimen, checkpoint, protocol, inputs by hash, seed, determinism, budget) | worker request kind (§43) |
 | `assess` | Requirement verdicts and null arms for a record set | `fchem-arena` |
 | `detect` | Detectors on declared finalists (§28.3) | `fchem-gym` |
@@ -5442,16 +5461,16 @@ finalize; §42), then updates every part of the state.
 Policies come in a fixed order of ambition, each evaluated on the same state: myopic one-step acquisition first, then
 lookahead experimental design, batch acquisition (several arms sharing a chamber setup) and mechanism-discriminating
 actions. Bayesian optimization and scripted schedules are baseline policies in this framework, and any learned policy
-answers to the same physics and evidence contracts. A destructive assay removes its specimen's fresh-state eligibility from `SpecimenInventory`, so
-order matters (DMA before tensile on one coupon), while assays with `MaterialFlowEffect` descendants (§24.3; R6X review,
-ED-23) deposit typed surviving extracts, residues or subsamples back into `SpecimenInventory` with inherited
-`DependenceGroupId` and explicit `ProtocolEligibility` (G-GYM-530). `ApparatusState` carries each instrument's
-`InstrumentCalibrationState` (§8.4, §23.1; R6X review, ED-24) so calibration standards, blanks and multi-rate scans
+answers to the same physics and evidence contracts. A destructive assay removes its specimen's fresh-state
+eligibility from `SpecimenInventory`, so order matters (DMA before tensile on one coupon), and a shared setup is
+charged once per batch. Assays with `MaterialFlowEffect` descendants (§24.3; R6X review, ED-23) deposit typed
+surviving extracts, residues or subsamples back into `SpecimenInventory` with inherited `DependenceGroupId` and
+explicit `ProtocolEligibility` (G-GYM-530). `ApparatusState` carries each instrument's `InstrumentCalibrationState`
+(§8.4, §23.1; R6X review, ED-24), so calibration standards, blanks and multi-rate scans
 (`ExperimentActionKind::CalibrationStandardOrBlank`, §27.4) compete directly with material assays under one setup and
-downtime ledger (G-GYM-531), and a shared setup is charged once per batch. A characterization
-campaign ends when all cells are binary, on STOP, on budget exhaustion or with no admissible action; a decision
-campaign follows the stopping rule below. The final report lists every Indeterminate cell with its evidence-action
-plan (§7.6), often beginning with `lab.sheet`.
+downtime ledger (G-GYM-531). A characterization campaign ends when all cells are binary, on STOP, on budget
+exhaustion or with no admissible action; a decision campaign follows the stopping rule below. The final report lists
+every Indeterminate cell with its evidence-action plan (§7.6), often beginning with `lab.sheet`.
 
 **Computed (python3; G-GYM-81).** Two hidden binary facts a (which assay can see the decisive state) and b (the
 decisive state), independent and equiprobable; a wrong design choice costs 100. Diagnostic D costs 2 and reveals a;
@@ -5524,8 +5543,9 @@ IR programs over the closed opcode set, and neither mints authority.
   diffusion-limited (Dt/L² ≈ 0.049 for a sheet of thickness L exposed on both faces [U: Crank]) and as L when
   surface-transfer-limited, so two thicknesses separate D from h_m. **Computed (python3; R6X review, ED-17).** On
   `x ∈ {0.2, 0.4, 0.6, 0.8, 1.0}` with truth `y(x) = 2x + 2x²` and simulator `f(x, θ) = θx`, no-discrepancy OLS yields
-  biased `θ̂ = 3.6364` against true `θ = 2.0`, while unrestricted `δ_θ(x) = y(x) − θx` achieves zero residual (`≤ 5.6e-17`)
-  for every `θ ∈ {0, 2, 5}`; an orthogonal probe excluding δ breaks the ridge and restores contraction onto `θ = 2.0`.
+  biased `θ̂ = 3.6364` against true `θ = 2.0`, while unrestricted `δ_θ(x) = y(x) − θx` achieves zero residual
+  (`≤ 5.6e-17`) for every `θ ∈ {0, 2, 5}`; an orthogonal probe excluding δ breaks the ridge and restores contraction
+  onto `θ = 2.0`.
 - **First-class partial identification and decision invariance (`IdentifiedResult`; M3 synthetic, M4 flagship; extends
   A01 and A05; R6X review, X05).** Whenever point parameters are not uniquely recoverable — whether from band-limited
   relaxation data (ED-09), capsule calorimetric confounding (S04), parameter–discrepancy trade-offs (ED-17) or
@@ -5553,7 +5573,7 @@ IR programs over the closed opcode set, and neither mints authority.
 |---|---|
 | **G-GYM-61** | Failure envelope and robust Pareto (S23): in a planted world whose binding constraint changes across the region (recharge in one corner, swelling stress in another, process feasibility in a third), the envelope attributes the binding atom correctly in ≥ 95% of cells; a planted scalar ranking that hides a violated requirement fails; the robust front is invariant under monotone rescaling of each objective; a candidate dominated only at point estimates stays on the robust front. M3. |
 | **G-GYM-62** | Identifiability design and discrepancy confounding (R3X review, S23; R6X review, ED-17): (a) on a planted transport world with known (D, K, h_m), a one-thickness short-time design is reported nonidentifiable along K√D (flat profile), the study proposes a design (plateau or a second thickness) under which all three are identified, and over seeded replicates its profile intervals cover the truth at the nominal level; a planted report that offers post-fit covariance intervals along a flat profile direction fails; (b) omitted-mechanism discrepancy arm (ED-17): on `y(x) = 2x + 2x²` with simulator `f(x, θ) = θx` and flexible discrepancy `δ(x)`, a planted engine reporting a narrow physical posterior for wrong `θ` (PD-437) fails, while the honest inverse engine reports `(θ, δ)` confounding as an `IdentifiedResult` compatible set, evaluates decision quality under multiple credible discrepancy priors (not only the fitted prior's own draws) and contracts onto `θ = 2.0` once an orthogonal intervention excluding `δ` is added. M3. |
-| **G-GYM-511** | Partial identification and decision invariance (§26.6, §27.4; R6X review, X05): on the two-spectrum Prony fixture (`ω ∈ [0.1, 100]` rad/s, max rel `ΔE′ = 3.29e-7`), both compatible spectra remain in `IdentifiedSet`; propagation to `t = 10` s certifies decision invariance (`1.50009` vs `1.49959` MPa) and requests zero extra assays, whereas propagation to `t = 20,000` s (`1.50000` vs `1.06767` MPa) flags decision-relevant extrapolation ambiguity and selects a targeted long-time or elevated-temperature measurement; physical functional coverage holds across seeded replicates, extrapolation status is explicit, and the pipeline beats a forced point-parameter mutant (PD-436) on decision regret per measurement. Entry: G-GYM-62, G-GYM-82; M3 synthetic, M4 flagship. |
+| **G-GYM-511** | Partial identification and decision invariance (§26.6, §27.4; R6X review, X05): on the two-spectrum Prony fixture (`ω ∈ [0.1, 100]` rad/s, max rel `ΔE′ = 3.29e-7`), both compatible spectra remain in `IdentifiedSet`; against the fixture's registered requirement `E(t) ≥ 1.25` MPa, propagation to `t = 10` s certifies decision invariance (`1.50009` and `1.49959` MPa both pass) and requests zero extra assays, whereas propagation to `t = 20,000` s (`1.50000` passes, `1.06767` MPa fails) flags decision-relevant extrapolation ambiguity and selects a targeted long-time or elevated-temperature measurement; physical functional coverage holds at its nominal level across seeded replicates, extrapolation status is explicit, and the pipeline beats a forced point-parameter mutant (PD-436) on decision regret per measurement (95% paired lower bound > 0 over ten paired seeds, as G-GYM-08). Entry: G-GYM-62, G-GYM-82; M3 synthetic, M4 flagship. |
 | **KILL-GYM-151** | By the M4 exit G-GYM-61 has not passed, or no campaign decision cites an envelope cell or a robust-front flag (E036): per-candidate verdicts only (ADR-063; R3X review, S23). |
 | **KILL-GYM-152** | By the M4 exit G-GYM-62 has not passed, or no measurement chosen by `study.identify` has identified a combination the gap-ladder design left flat (E036): designs from the gap ladder only (§27.4; ADR-063; R3X review, S23). |
 | **KILL-GYM-511** | By the M4 exit G-GYM-511 has not passed (fails functional coverage or shows no decision-regret-per-measurement gain over forced point-parameter fitting on the planted partial-identification battery; E036): keep `IdentifiedResult` as a diagnostic ambiguity report and fall back to declared ambiguity sets under G-CLM-74 (BET-511; R6X review, X05). |
@@ -5726,12 +5746,14 @@ effect on the specimen. `fchem-arena` computes:
 ```rust
 pub struct ObservabilityReport {              // fchem-arena; per open hypothesis set and candidate action set
     pub identified: Vec<IdentifiedResult>,    // combinations, sets or functionals pinned down (§26.6; X05)
-    pub structural_equivalences: Vec<StructuralEquivalenceClass>, // exact equality of predicted observation laws only (ED-19)
+    pub structural_equivalences: Vec<StructuralEquivalenceClass>, // equal predicted observation laws only
+                                                                  // (R6X review, ED-19)
     pub confusion_graph: ConfusionGraph,      // pairwise finite-precision/finite-sample indistinguishability edges (ED-19)
     pub compatible_sets: Vec<CompatibleHypothesisSet>, // hypotheses compatible with registered rule; optional display
                                               //   partitions declare clustering criteria and never replace pairwise edges
     pub separability: Vec<ActionSeparability>, // per action: nuisance-robust separability (`Discriminating{nuisance_range}`)
-                                              //   plus conditional incremental information under the joint likelihood (ED-18)
+                                              //   plus conditional incremental information under the joint
+                                              //   likelihood (R6X review, ED-18)
     pub best_next: Option<ActionRef>,         // action maximizing conditional information / confusion contraction, with cost
     pub sampling_scope: Vec<(ActionRef, SpecimenRegion)>, // what each assay actually sees: surface, bulk, gradient
 }
@@ -5789,16 +5811,16 @@ noisy reveal: EVSI `40.0`, net VOI `39.0`), whereas an independent candidate-spe
 ```rust
 pub enum ExperimentActionKind {               // fchem-gym canonical experiment action set (R6X review, ED-04, X02)
     FeasibleCandidateAssay,                   // assay on a terminal-feasible candidate
-    DiagnosticInfeasibleFormulation,          // infeasible, dominated or deliberately extreme mechanism probe (ED-04)
-    CalibrationStandardOrBlank,               // reference standard, blank, drift check, recalibration (ED-24 registers details)
+    DiagnosticInfeasibleFormulation,          // infeasible, dominated or extreme mechanism probe (R6X review, ED-04)
+    CalibrationStandardOrBlank,               // standard, blank, drift check, recalibration (R6X review, ED-24)
     RepeatMeasurement,                        // replication of an existing specimen/protocol
     ExposureOrderReversal,                    // stressor-order or exposure-sequence intervention
-    DestructiveAssayWithDescendants,          // destructive assay producing surviving extracts/residues (ED-23 registers objects)
+    DestructiveAssayWithDescendants,          // surviving extracts or residues (§24.3; R6X review, ED-23)
     StructuralOrOrthogonalMeasurement,        // additional structural, imaging or orthogonal marker assay
     ReusableDatumAcquisition,                 // shared physical constant or cross-task anchor datum
     NoExperiment,                             // STOP
 }                                             // terminal product feasibility stays a separate terminal-set restriction
-pub struct ExperimentActionSpec {             // per action in the experiment economy (X02)
+pub struct ExperimentActionSpec {             // per action in the experiment economy (R6X review, X02)
     pub kind: ExperimentActionKind, pub role: ActionRole, // ProductCandidate | DiagnosticProbe | Calibration | Control
     pub informs_latents: Vec<LatentVarId>, pub affected_decisions: Vec<DecisionFamilyId>,
     pub noise_and_cost_coupling: CouplingRef, // links into §6.7 joint graph & §26.5 CampaignState setup/availability
@@ -5887,7 +5909,8 @@ mutant summing to `3.0000` / `9.0000`, PD-438, fails), a correlated channel (ρ 
 **G-GYM-510** (experiment economy; R6X review, X02): on a planted multi-task coating/calibration benchmark (entry:
 G-GYM-08 and G-GYM-81; M3 synthetic on A01/A05, M4–M5 flagship/A09), the broad `ExperimentActionKind` policy (including
 diagnostic infeasible formulations, reference standards, repeats, order reversals and shared data) beats candidate-only
-VOI on out-of-sample decision utility per assay at equal total assay and setup cost; includes ED-04's 49-unit fixture,
+VOI on out-of-sample decision utility per assay at equal total assay and setup cost (95% paired lower bound > 0 over
+ten paired seeds per task, as G-GYM-08); includes ED-04's 49-unit fixture,
 verifies calibration tracing through §8.4 observation operators, verifies zero double-counting in §6.7's joint graph
 (`FCHEM-CLM-SOURCE-DOUBLE-COUNT`), and verifies that no diagnostic or calibration action enters the feasible product set
 or relaxes a requirement. **KILL-GYM-510**: if by the M4 exit G-GYM-510 misses utility-per-assay gain or fails
@@ -5989,12 +6012,13 @@ CGX-03 adds planted MD exploits (B6 §5.2), each returning one outcome class (`i
 statistics, where a canonical thermostat warming a cold start passes; plain truncation against an untruncated target
 Hamiltonian, where a declared truncated variant passes; a net-charged periodic cell with no declared background
 convention, where a neutralized cell with its correction passes; a kcal/kJ swap; D from a 3 nm box without a size
-study; runs under 10 autocorrelation times; negative concentrations; and a non-Wegscheider mechanism. **TARGET:** detectors ≤ 25 % of campaign compute; a check becomes a periodic audit after 20 campaigns with
-top-8 overlap ≥ 7/8 in 95 % of them and no conservation flag. **G-GYM-03:** every refusal fires on its planted input,
-every detector flags its exploit and passes its honest control, both arms, full denominators (CGX-01); deterministic
-detectors on their seeded fixtures, stochastic detectors (finalist perturbations of sampled runs) by their registered
-operating-characteristic envelope over independent seeds rather than by every draw (§48.2; R3X review, EP-20); month 6
-(M1).
+study; runs under 10 autocorrelation times; negative concentrations; and a non-Wegscheider mechanism. **TARGET:**
+detectors ≤ 25 % of campaign compute; a check becomes a periodic audit after 20 campaigns with top-8 overlap ≥ 7/8 in
+95 % of them and no conservation flag. **G-GYM-03:** every refusal fires on its planted input, every detector flags
+its exploit and passes its honest control, both arms, full denominators (CGX-01); deterministic detectors on their
+seeded fixtures, stochastic detectors (finalist perturbations of sampled runs) by their registered
+operating-characteristic envelope over independent seeds rather than by every draw (§48.2; R3X review, EP-20);
+month 6 (M1).
 
 ### 28.4 Counted, never dropped; enforced envelopes, retries charged
 
@@ -6043,7 +6067,7 @@ A08, A10, then A04, A09, A07, A06; a phase review changes the order only by a re
 | Lane | Capability (DESIGN) | Owner crate(s) | Phase | Entry gate | Acceptance | Kill | Related |
 |---|---|---|---|---|---|---|---|
 | A01 Coupled inference and decision | One typed graph over recipe, route, uncertain latent state, forward laws, observations and discrepancy. Each factor states units, domain, assumptions, conservation obligations, uncertainty links and derivative availability, and one model declaration compiles into the graph's forward, inverse, experimental and certification operators (the model compiler, below; R6X review, X01). Forward passes predict protocol traces; the inverse pass includes the discrepancy family and measurement operator (distinguishing physical parameters, predictive effective parameters and identified combinations, and reporting sensitivity to credible discrepancy restrictions; §26.6; R6X review, ED-17) and returns a first-class `IdentifiedResult` (§26.6; X05); design chooses recipe and route edits and evaluates decision invariance; experiment selection chooses across §27.4's `ExperimentActionKind` economy (X02), including §24.3 material-flow descendants (ED-23) and §8.4/§23.1 joint calibration actions (ED-24), to separate plausible explanations. It extends the §12.3 handoff and the §26 Study IR; it is not a second ledger or claim system | `fchem-ir` (graph schema as a Study IR extension), `fchem-gym` (inverse and design passes), `fchem-claim` (factor contracts as `SlotSpec` and `ConversionLaw` records) | M3 schema and synthetic worlds; M4 flagship demonstration | BD-300's worked trace passes (§54.15); SRP live (BD-302) | G-GYM-43 arm (a) at M3: on hidden synthetic worlds, inverse-pass coverage, parameter–discrepancy confounding exposure (PD-437; ED-17), factor contracts and the no-second-ledger rule; arm (b) at M4: on J-B, infer cure, network and uptake alternatives from DMA, DSC, mass and tack traces, name the one added protocol that separates them, then propose a recipe or route edit with its predicted effect and validation requirement; decision quality compared at equal data and compute with independently fitted per-property models, and the compiled model against separately wired copies of the same equations; arm (c) at M3: compiled-model consistency on a planted-drift battery (X01); G-GYM-510 (X02), G-GYM-511 (X05), G-GYM-530 (ED-23) and G-GYM-531 (ED-24) on the coupled graph | BET-42, BET-510, BET-511, BET-530, BET-531; KILL-PORT-40, KILL-GYM-510, KILL-GYM-511, KILL-GYM-530, KILL-GYM-531 | EP-16 (inverse-inference roles); §6 transformation roles; GOAL-42; R6X review, ED-17, ED-23, ED-24, X02, X05 |
-| A02 Certified feasibility and impossibility | Exact balances, conditional bounds and fs-ivl interval or relaxation solvers prove a specification impossible within a declared recipe, route and duty family, or a candidate feasible across stated tolerances. Cooling: accessible latent energy, sensible heat, heat exported to the environment, finite transfer rate, compression and recharge. Coatings: minimal conflicting sets among feel, process, adhesion and durability requirements. Returns premises, a witness and a legitimate specification or design-space change that restores feasibility, called the smallest only where its minimum is certified (G-GYM-41); it extends knob-flip and grid logic (§25.3, §29.4) to continuous constraints only with an enclosure | `fchem-arena` (witnesses, conflict sets), `fchem-rung-meso` (bounds) | M3 | G-WEDGE-02; knob-flip live | G-GYM-41: on a planted battery, no feasible specification is certified impossible and no infeasible candidate is certified feasible; every witness names its binding bound and re-verifies under an independent evaluator; every conflict set is minimal (dropping any member restores feasibility); every restoring change restores feasibility and is minimal in the declared edit metric where the battery certifies the minimum, and is never called the smallest where none is certified (§50.2; R5 review) | BET-43; a soundness miss is Sev-0 | EP-21; NS-41; GOAL-43 |
+| A02 Certified feasibility and impossibility | Exact balances, conditional bounds and fs-ivl interval or relaxation solvers prove a specification impossible within a declared recipe, route and duty family, or a candidate feasible across stated tolerances. Cooling: accessible latent energy, sensible heat, heat exported to the environment, finite transfer rate, compression and recharge. Coatings: minimal conflicting sets among feel, process, adhesion and durability requirements. Returns premises, a witness and a legitimate specification or design-space change that restores feasibility, called the smallest only where its minimum is certified (G-GYM-41); it extends knob-flip and grid logic (§25.3, §29.4) to continuous constraints only with an enclosure (composition through §31.8's expression-class certificate and sound nonlinear enclosure, G-DATA-90; R6X review, ED-01) | `fchem-arena` (witnesses, conflict sets), `fchem-rung-meso` (bounds) | M3 | G-WEDGE-02; knob-flip live | G-GYM-41: on a planted battery, no feasible specification is certified impossible and no infeasible candidate is certified feasible; every witness names its binding bound and re-verifies under an independent evaluator; every conflict set is minimal (dropping any member restores feasibility); every restoring change restores feasibility and is minimal in the declared edit metric where the battery certifies the minimum, and is never called the smallest where none is certified (§50.2; R5 review) | BET-43; a soundness miss is Sev-0 | EP-21; NS-41; GOAL-43 |
 | A03 Process-to-microstructure and manufacturing transfer | SRP (§20A), validated stage by stage and as a whole route-to-observable chain (`EndpointValidation`, §6.7; G-RUNG-140); then process windows and yield (with A08), and transfer across thickness, mould geometry, mixing and scale as a problem of state fields and reaction–transport regimes, with observation-informed control inside the admitted envelope (§20A.5; R6X review, X04); product geometry stays journey data | `fchem-process`; the worker 1-D path; UA-41; `annex/fchem-gymnasium` for the controller | M2 (0-D), M3 (1-D), M4–M5 (transfer and control) | G-RUNG-41 green; G-RUNG-40 scored for the observable; G-RUNG-491 green for field transfer | G-RUNG-140's chain record per product endpoint (M3); G-RUNG-40's transfer arm: held-out thickness, mould, mixing and scale clusters; G-RUNG-495 (field transfer and control, M4–M5) | KILL-RUNG-40 per observable and per product endpoint; KILL-RUNG-495; BET-495 | S01; GOAL-40; R6X review, X04 |
 | A04 Synthesis-aware creation | Beside the catalogue route, an exploratory generator of reaction and process programs with exact atom and equivalent balance, route precedent, available precursors, compatibility constraints, likely byproducts, uncertain yield and purification needs. A `SourcingRecord` (§31.1) may describe a synthesis route; the finished molecule need not be sold (IW-27 amended for this lane). Novelty, route feasibility and empirical performance are scored separately; product acceptance keeps the full evidence policy | `fchem-formulation` (route programs), `fchem-molgraph` (balances), `fchem-gym` (exploratory lane) | M4 | G-WEDGE-03; OPEN-OWN-42 for any laboratory request | G-ID-40: every program balances exactly (a planted unbalanced one refuses `FCHEM-ID-COMPOSITION-UNCLOSED`), cites a precedent or is labelled precedent-free, declares byproducts, a yield interval and purification, and lists precursors with `SourcingRecord`s whose chains end in catalogue records (`FCHEM-GYM-SOURCING-UNRESOLVED` otherwise); lab requests go out only as authorized exploratory requests with explicit unknowns | BET-44 | R3X review, A04; EP-23; §26.3; GOAL-44 |
 | A05 Discovery by disagreement and partial identification | A challenge bank of structurally equivalent mechanisms (`StructuralEquivalenceClass`) and finite-precision confusion graphs (`ConfusionGraph`, `CompatibleHypothesisSet`; R6X review, ED-19); interventions across §27.4's `ExperimentActionKind` economy (humidity, oxygen, temperature order, thickness, washout, mechanical cycling, diagnostic infeasible probes, calibration references; X02) chosen to force predictions apart; first-class `IdentifiedResult` outputs (`IdentifiedFunctional`, `IdentifiedSet`, decision-invariance checks; §26.6; X05) that say when data fix only a combined rate, band-limited modulus or recoverable latent capacity; tests for missing state variables; then a constrained model-revision workbench that proposes falsifiable amendments, each with its discriminating experiment (below; R6X review, X03). Model-conditional candidates may earn a diagnostic measurement but never acceptance, and every summary shows them the same way | `fchem-gym` (selection), `fchem-durability` (mechanism families), `fchem-arena` (identifiability reports) | M3 synthetic; M5 blinded physical | G-GYM-05 and G-GYM-08 records exist (plus G-GYM-62 and G-GYM-82 for X05) | G-GYM-42: recovery of the true mechanism family, its `StructuralEquivalenceClass` or its `CompatibleHypothesisSet` in hidden synthetic worlds against VOI on one model and the gap ladder; combined rates or moduli reported as combinations; worlds needing a state variable absent from the bank answered with the catch-all, not a recovered family; then blinded physical challenges; G-GYM-510 (X02) and G-GYM-511 (X05); G-GYM-494 for the workbench (X03) | BET-45, BET-510, BET-511, BET-494; KILL-GYM-510, KILL-GYM-511, KILL-GYM-494 | R3X review, A05; EP-21, EP-22; §11; GOAL-45; R6X review, ED-19, X02, X03, X05 |
@@ -6058,17 +6082,17 @@ quantities, thermodynamic potential, algebraic constraints with their multiplier
 conventions, transport frame and kinematics, boundary exchanges, observation operator, discrepancy and parameter
 domains. From that one declaration `fchem-ir` derives, where the mathematics justifies it, the forward residuals, the
 equilibrium constraints, the observation likelihood, the tangent and adjoint operators (through §37.6's typed
-sensitivity product over FCHEMWK, §43.5) and the certificate obligations that §48.12 selects for each emitted proposition. Every derived
-operator carries the declaration's one model identity. An operation the declaration cannot justify (a likelihood with
-no observation operator, an adjoint through a non-differentiable branch, a rate with no `KineticDynamicsSpec`)
-refuses `FCHEM-GYM-EXTENSION-GAP` naming the missing field; it is never filled by a hand-wired copy. For constrained
-swelling the compiler derives both the −Π·J·F⁻ᵀ stress term and the Π·v chemical-potential term from one ℒ (§16.7),
-so they cannot drift apart (PD-410). For an evolving viscoelastic material it requires the energy exchanged by changes
-of internal state or parameters (the evolving-state rule of CG0-80 and G-RUNG-60), never treating an instantaneous
-passive law as a passive process. The compiler verifies consistency, not truth: units and conjugate pairs,
-independent derivatives, constraint-preserving limits and a justified likelihood make the operators agree with one
-another, while the model's empirical adequacy still needs independent evidence (§6.0). **HYPOTHESIS (BET-42).** The
-same equations compiled from one declaration produce fewer semantic inconsistencies and better decisions at equal
+sensitivity product over FCHEMWK, §43.5) and the certificate obligations that §48.12 selects for each emitted
+proposition. Every derived operator carries the declaration's one model identity. An operation the declaration cannot
+justify (a likelihood with no observation operator, an adjoint through a non-differentiable branch, a rate with no
+`KineticDynamicsSpec`) refuses `FCHEM-GYM-EXTENSION-GAP` naming the missing field; it is never filled by a hand-wired
+copy. For constrained swelling the compiler derives both the −Π·J·F⁻ᵀ stress term and the Π·v chemical-potential term
+from one ℒ (§16.7), so they cannot drift apart (PD-410). For an evolving viscoelastic material it requires the energy
+exchanged by changes of internal state or parameters (the evolving-state rule of CG0-80 and G-RUNG-60), never treating
+an instantaneous passive law as a passive process. The compiler verifies consistency, not truth: units and conjugate
+pairs, independent derivatives, constraint-preserving limits and a justified likelihood make the operators agree with
+one another, while the model's empirical adequacy still needs independent evidence (§6.0). **HYPOTHESIS (BET-42).**
+The same equations compiled from one declaration produce fewer semantic inconsistencies and better decisions at equal
 evidence than separately wired copies of them. **Phase, gates and kill.** M3, outside the lane cap with A01's schema:
 entry on BD-300's worked trace and §48.12's obligation selection; acceptance G-GYM-43 arm (c). M4, the first concrete
 demonstration inside G-GYM-43 arm (b): one coupled cure–sorption–mechanics declaration (SR1b cure and network, §16.7's
@@ -6088,11 +6112,11 @@ outcome separates it from the existing explanations; a proposal that fails a con
 rejected before scoring, with the obligation named. The output is an amendment with its cheapest discriminating
 experiment, its complexity, its identifiability and its evidence status. Amendments that the data cannot separate stay
 together as a `CompatibleHypothesisSet` (§27.4; R6X review, ED-19) inside an `IdentifiedResult` (§26.6), never
-resolved by a marginally better fit, and a new equation form is
-a hypothesis-generation result, `HYPOTHESIS` in every summary, until a prospective test on a newly held-out challenge,
-with the intervention chosen before its outcome is seen, succeeds. **HYPOTHESIS (BET-494; TARGET).** In hidden worlds
-whose mechanism is absent from the bank, the workbench recovers predictive structure better than the catch-all, at a
-false-discovery rate within its sealed bound, and improves prospective prediction under its pre-chosen intervention.
+resolved by a marginally better fit, and a new equation form is a hypothesis-generation result, `HYPOTHESIS` in every
+summary, until a prospective test on a newly held-out challenge, with the intervention chosen before its outcome is
+seen, succeeds. **HYPOTHESIS (BET-494; TARGET).** In hidden worlds whose mechanism is absent from the bank, the
+workbench recovers predictive structure better than the catch-all, at a false-discovery rate within its sealed bound,
+and improves prospective prediction under its pre-chosen intervention.
 **First demonstration.** An apparent coating-aging failure that scalar cure and modulus models cannot explain, with
 reversible sorption, irreversible scission and a migrating surface residue as candidate additions that give the same
 curve under continuous exposure (a deficit 0.3·(1 − e^(−t/τ)), 0.2851 at t = 3τ); a rest of τ leaves 0.1049 for
@@ -6255,8 +6279,8 @@ catalogue are generated from them (BD-141, BD-179). The catalogue check fails a 
 absent from both tables, and one that writes an alias (planted in BD-141). Areas VV, WEDGE, PORT and OWN name gates
 and kills, and mint no refusal code yet. SUB mints the execution-boundary, durability and authority codes below (R3X
 review, AR01–AR03, AR06, AR15). The register has one row per area (CLM keeps separate authority and use rows), and a
-code in the table above takes the owning crates of its area's row. The first table holds 79 canonical codes and the
-register 139: 218 canonical codes, with 6 named aliases and 32 numeric ones.
+code in the table above takes the owning crates of its area's row. The first table holds 80 canonical codes and the
+register 149: 229 canonical codes, with 6 named aliases and 32 numeric ones.
 
 | Area | Owning crates | Defined in | Codes (B3 numeric alias in brackets) |
 |---|---|---|---|
@@ -6365,10 +6389,10 @@ access-controlled material distinct from distributable decision-level capsules.
 
 Verify on a clean host before publishing the restored store, rebuild the derived index and reconcile unfinished
 intents under §42.8. M1 tests the projection against a disposable SQLite index; BD-150 runs the same reconstruction
-against the M2 fsqlite index. Join with the independently retained authority and spend high-water record; import the verified
-journal continuation for any post-checkpoint changes before enabling new work. A stale or missing continuation,
-required blob, nonce or revocation record refuses `FCHEM-SUB-STORE-RESTORE-INCOMPLETE` with the missing dependency
-and fences execution and authority issuance. Establish exclusive writer authority before activation.
+against the M2 fsqlite index. Join with the independently retained authority and spend high-water record; import the
+verified journal continuation for any post-checkpoint changes before enabling new work. A stale or missing
+continuation, required blob, nonce or revocation record refuses `FCHEM-SUB-STORE-RESTORE-INCOMPLETE` with the missing
+dependency and fences execution and authority issuance. Establish exclusive writer authority before activation.
 Use the plan's integrity and coverage definitions: a restored withdrawal remains in force, and missing coverage
 cannot be filled from an older grant.
 
@@ -6959,7 +6983,7 @@ pub struct RealizedComposition {                      // fchem-formulation; neve
     bases: BTreeMap<BasisName, NormalizationMap> }    // w_i(x) = m_i(x) / Σ_j m_j(x), with ExpressionClassCertificate
 pub struct NormalizationMap {                         // §31.8 (R6X review, ED-01)
     class: ExpressionClassCertificate,                // AffineOverPositiveAffine | GeneralNonlinear
-    denom_lower_bound: PositiveLowerBoundProof,       // proven strictly > 0 on support; else FCHEM-DATA-COMPOSITION-ENCLOSURE
+    denom_lower_bound: PositiveLowerBoundProof,       // > 0 on support, else FCHEM-DATA-COMPOSITION-ENCLOSURE
     enclosure: EnclosureReceipt }                     // method, residual optimization gap, Exact | Conservative
 pub struct WeighedMass { programmed: Ratio<i128>, measured: MeasuredValue, balance: BalanceCalibrationRef }
 ```
@@ -6982,16 +7006,17 @@ pub struct WeighedMass { programmed: Ratio<i128>, measured: MeasuredValue, balan
   bound covers `[0, 1/4]` soundly across every split (`n = 2: [0, 1/2]`, `n = 4: [0, 3/8]`, `n = 16: [0, 9/32]`,
   `n = 256: [0, 129/512]`, gap `0.001953`), while a vertex-only solver (`PD-440`) issues a false upper bound of `0`.
   Likewise, uncertain conversion `g` and retention `r` on `g + r = 1.5` (`g, r ∈ [0.5, 1.0]`) give `p = g r = 0.5` at
-  both vertices and `9/16 = 0.5625` at `(0.75, 0.75)`. Upstream `InfeasibilityCertified` (§38.5; R6X review, R03) and
+  both vertices and `9/16 = 0.5625` at `(0.75, 0.75)`. §38.5's `InfeasibilityCertified` (R6X review, R03) and
   lane A02 (§28A.1) rely on this certificate whenever composition enters a feasibility bound.
 - **Joint propagation.** For the §31.6 foam the support has the water extent ξ_w (complete conversion down to the
   NCO-shortfall bound), the capsule core fraction c ∈ [0.80, 0.90] and, in the full treatment, the datasheet OH# and
   NCO % intervals. With fixed capsule mass `15` pphp, `15/(F − 44.009 ξ_w)` and `15c/(F − 44.009 ξ_w)` have affine
-  numerators and a strictly positive affine denominator `F − 44.009 ξ_w ∈ [159.9312, 160.7561]` (`AffineOverPositiveAffine`),
-  so their §31.6 bounds (`[0.0933090, 0.0937903]` and `[0.0746472, 0.0844113]`) remain exact; when weighed capsule
-  mass and core fraction vary together, `m_cap · c` classifies as `GeneralNonlinear` and uses the validated nonlinear
-  enclosure. Every fraction is evaluated on the same realization, so each realization closes; marginal intervals are
-  projections printed for a reader, and any consumer needing two fractions together evaluates them jointly.
+  numerators and a strictly positive affine denominator `F − 44.009 ξ_w ∈ [159.9312, 160.7561]`
+  (`AffineOverPositiveAffine`), so their §31.6 bounds (`[0.0933090, 0.0937903]` and `[0.0746472, 0.0844113]`) remain
+  exact; when weighed capsule mass and core fraction vary together, `m_cap · c` classifies as `GeneralNonlinear` and
+  uses the validated nonlinear enclosure. Every fraction is evaluated on the same realization, so each realization
+  closes; marginal intervals are projections printed for a reader, and a consumer needing two fractions together
+  evaluates them jointly.
 - **Programmed versus weighed.** The commanded amount is exact because it is a command. The weighed mass is a
   measurement with its balance receipt, kept beside the programmed amount, never overwriting it. The achieved index is
   an output with an interval, computed from weighed masses and the measured OH# and NCO %.
@@ -7445,14 +7470,14 @@ artefact carries a `RightsRecord`:
 ```rust
 pub struct RightsRecord { id: RightsRecordId, subject: RightsSubject,  // source, record, or derived artefact
     grants: BTreeMap<Purpose, Grant>,         // a purpose absent from the map is denied
-    provisional: Vec<ProvisionalGrant>,       // explicit scope, evidence, expiry, reviewers; expires deterministically (ED-15)
+    provisional: Vec<ProvisionalGrant>,       // recorded scope, evidence, expiry, reviewers (R6X review, ED-15)
     basis: RightsBasis,                       // Licence{spdx_or_ref, text_hash} | Contract{ref} | Statute{cite}
                                               // | Exception{cite, counsel_ref} | FactsOnly{counsel_ref} | Unknown
     jurisdiction: Vec<Jurisdiction>, expiry: Option<Date>, attribution: Option<Attribution>,
     inherits_from: Vec<RightsRecordId>,       // a derived artefact's record joins its inputs' records
     evidence: Vec<ContentHash>, signed_by: [CuratorId; 2] }
 pub struct ProvisionalGrant { purpose: Purpose, scope: PurposeScope, evidence: Vec<ContentHash>,
-    expiry: Date, reviewers: [CuratorId; 2] } // only valid before expiry and until superseded (ED-15)
+    expiry: Date, reviewers: [CuratorId; 2] } // valid only before expiry and until superseded (R6X review, ED-15)
 pub enum Purpose { Obtain, Retain, Compute, Train, Validate, Publish, RedistributeRaw, RedistributeDerived }
 pub struct Grant { allowed: bool, scope: PurposeScope,   // AnyUse | NonCommercialOnly | InternalOnly | Named(..)
     conditions: Vec<Condition> }                         // attribution, no-derivatives, share-alike, expiry
@@ -7637,7 +7662,7 @@ temperature, geometry, mass or boundary conditions required to compare like with
 |---|---|---|
 | `IndependentEndpoint` | DMA storage modulus at a stated frequency and temperature | The provider's prediction of that endpoint (shared exogenous conditions and nuisance calibrations permitted with covariance and conditional scope) |
 | `IndirectUnderModel{equation, assumptions}` | ν_e reported from E′ through E′ = 3 ν_e R T; a diffusivity fitted with a Fickian boundary model | A provider that neither shares the assumed derivation relationship (`Tautology`) nor consumed that target through fitting or inversion (`TrainTestLeakage`), conditional on the stated assumption; shared exogenous conditions (e.g. measured T, geometry) are permitted with their §6.7 covariance |
-| `FittedParameter` | A Prony spectrum, a WLF pair, a reported Avrami exponent | Nothing as an observation; it is a calibrated model (§36.8), and is never silently passed as error-free latent truth into §10.2 proper scoring without a registered `ScoringTarget` and `ScoringTransform` (R6X review, ED-10) |
+| `FittedParameter` | A Prony spectrum, a WLF pair, a reported Avrami exponent | Nothing as an observation; it is a calibrated model (§36.8), and is never silently passed as error-free latent truth into §10.2 proper scoring without a registered `ScoringTarget` and its `scored_distribution` mode (R6X review, ED-10) |
 | `SecondaryCompilation` | A handbook or review table with no traced primary event and no recorded evaluation model | Nothing until traced to its primary events (§30.9); a critically evaluated reference with its evaluation model and uncertainty is an `EvaluatedReference` root, classed `IndirectUnderModel{evaluation model}` (§36.8) |
 
 - A target cannot independently validate a relationship assumed to derive that target (`Tautology`) or a predictor that
@@ -7872,8 +7897,8 @@ log-spaced τ grid spanning the measured band, with regularization chosen and fr
 squares enforces E_i ≥ 0, τ_i > 0 (G-VV-CG0-06(d)). A Kramers–Kronig consistency check runs on E′ and E″
 (G-VV-CG0-10). The card is band-limited: evaluation outside the fitted band refuses with `FS-MAT-VISCO-OUT-OF-BAND`.
 The output is a `constitutive-v1` GeneralizedMaxwell card, never a `varnish_*` row (DR-X1-9), typed under §48.12 and
-§49.4's proposition-kind schema (`constitutive-evaluation` X-Exact checks evaluation correctness only; physical
-adequacy is a separate empirical permission; R6X review, R01). Because fixed-grid NNLS does not estimate arbitrary
+§49.4's proposition-kind schema (the `viscoelastic / prony-wlf / storage-modulus-1hz` seed row under
+`constitutive-evaluation`; R6X review, R01). Because fixed-grid NNLS does not estimate arbitrary
 generating τ_i and distinct mode decompositions can be observationally equivalent (e.g. duplicate modes at τ = 1 with
 weights `(1, 2)` versus `(1.5, 1.5)` agree in E′, E″ and E(t) to `4.44e-16`, so only their sum `3.0` is identified;
 computed, python3), the mandatory gate (`G-DATA-12`) tests recovery of the complex modulus and time response on the
@@ -7938,7 +7963,7 @@ model set resolves to its sealed mechanism bank (§9.7; INV-DUR-02, INV-DUR-80; 
 |---|---|
 | INV-DATA-12 | Every fit is a deterministic gym study, with fitter version and regularization frozen before holdout data are seen. |
 | NL-10 | A fitted card's origin is `Calibrated` with role `ConstitutiveFit` whatever its inputs' origins (§6.0 rule 5; §32.7 item 4); it takes the most restrictive licence tier of its inputs (§33) and holds only the grants its inputs and its own records support (NL-07); fits on computed or Shadow inputs go to `ledger/computed` only. Its uncertainty is compiled over the inputs' named sources (§6.7), never taken as the largest input uncertainty, so a shared calibration or reference error is counted once and never narrowed by the fit. Its predictions are `ForwardPrediction` steps, never observations (§36.8; R4 review). |
-| G-DATA-12 | Planted-truth suite (R6X review, ED-09): (a) Prony response recovery of E′(ω), E″(ω) and E(t) on the registered support, passivity (`E_i ≥ 0, τ_i > 0`) and predictive uncertainty across four separated fixture classes — well-conditioned on-grid identifiable modes (`E_∞ = 1.0`, `{(1.0, 0.1 s), (2.0, 1.0 s), (1.5, 10.0 s)}` over `[0.01, 1000] rad/s` recovering exact weights), off-grid generating mode (`τ* = 10^0.125 ≈ 1.3335 s`, `E* = 2.0` on a 4-modes/decade fixed grid passing response accuracy without failing for off-grid τ*), duplicate modes at `τ = 1` (`(1, 2)` vs `(1.5, 1.5)`, response diff `4.44e-16`, passing on response and sum `3.0`), and limited-band spectra returning §26.6's `IdentifiedResult` with out-of-band queries refused `FCHEM-PROT-OUT-OF-BAND` (a planted fitter claiming unrestricted point-parameter recovery from a narrow or degenerate band fails, `PD-443`; τ_i recovery tested only on free-τ fitters); (b) two-Tg and non-superposable data are refused; (c) synthetic DSC with known ΔH is recovered; (d) negative-weight Prony is refused. |
+| G-DATA-12 | Planted-truth suite (R6X review, ED-09): (a) Prony response recovery of E′(ω), E″(ω) and E(t) on the registered support, passivity (`E_i ≥ 0, τ_i > 0`) and predictive uncertainty across four separated fixture classes — well-conditioned on-grid identifiable modes (`E_∞ = 1.0`, `{(1.0, 0.1 s), (2.0, 1.0 s), (1.5, 10.0 s)}` over `[0.01, 1000] rad/s` recovering the generating weights to ≤ 1e-9 absolute, computed 1.6e-15), off-grid generating mode (`τ* = 10^0.125 ≈ 1.3335 s`, `E* = 2.0` on a 4-modes/decade fixed grid, fitted unweighted on 61 log-spaced `ω ∈ [0.1, 100] rad/s`, passing at max relative E′ error ≤ 2% and max |ΔE″| ≤ 0.03 (computed 1.55% and 0.0261; every single-node fit exceeds 10.5% and 0.17) without failing for off-grid τ*), duplicate modes at `τ = 1` (`(1, 2)` vs `(1.5, 1.5)`, response diff ≤ 1e-12 absolute (computed `4.44e-16`), passing on response and sum `3.0`), and limited-band spectra returning §26.6's `IdentifiedResult` with out-of-band queries refused `FCHEM-PROT-OUT-OF-BAND` (a planted fitter claiming unrestricted point-parameter recovery from a narrow or degenerate band fails, `PD-443`; τ_i recovery tested only on free-τ fitters); (b) two-Tg and non-superposable data are refused; (c) synthetic DSC with known ΔH is recovered; (d) negative-weight Prony is refused. |
 | G-DATA-13 | A card missing its endpoint's mandatory axes is refused by `fchem-packs lint` (DR-X1-4). |
 
 | Failure mode | Guard |
@@ -7979,8 +8004,8 @@ pub enum ChainRoot {   // fchem-packs, with the §30.9 ids; `place` maps each `A
 | `Acquisition` | Raw DMA channels from the native file (§35.5) | Measured | Yes | `evidence/` or `data/chemdb` by rights |
 | `InstrumentCorrection` | A mass corrected for balance calibration; thermal-lag correction | Measured, with the correction and its uncertainty explicit | Yes | as above |
 | `ObservableExtraction` | E′(f, T) from force and displacement with the geometry factor; a DSC latent heat under a declared baseline and integration window | Measured-derived | Yes, within its measurement model | `data/chemdb` |
-| `ConstitutiveFit` | A Prony spectrum; a WLF pair; a GAB card | Calibrated model | No: it is constrained by measurements, not one; never passed silently as error-free latent truth into §10.2 proper scoring without a registered `ScoringTarget` and `ScoringTransform` (R6X review, ED-10) | `data/chemdb/models/` |
-| `LatentStateInference` | ν_e from E′ through E′ = 3 ν_e R T; a conversion from an FTIR band ratio under a calibration | Inferred, under its stated model | Only as `IndirectUnderModel` within §34.7's limits; never an independent measurement because its input was measured, and never passed silently as error-free latent truth into §10.2 proper scoring without a registered `ScoringTarget` and `ScoringTransform` (R6X review, ED-10) | `data/inferred/` with role bound (§32.4); never `data/chemdb` (NL-05) |
+| `ConstitutiveFit` | A Prony spectrum; a WLF pair; a GAB card | Calibrated model | No: it is constrained by measurements, not one; never passed silently as error-free latent truth into §10.2 proper scoring without a registered `ScoringTarget` and its `scored_distribution` mode (R6X review, ED-10) | `data/chemdb/models/` |
+| `LatentStateInference` | ν_e from E′ through E′ = 3 ν_e R T; a conversion from an FTIR band ratio under a calibration | Inferred, under its stated model | Only as `IndirectUnderModel` within §34.7's limits; never an independent measurement because its input was measured, and never passed silently as error-free latent truth into §10.2 proper scoring without a registered `ScoringTarget` and its `scored_distribution` mode (R6X review, ED-10) | `data/inferred/` with role bound (§32.4); never `data/chemdb` (NL-05) |
 | `ForwardPrediction` | E′ at a new temperature from the Prony card; any rung output | Computed | Never | `ledger/computed` only |
 
 - **Eligibility.** A record's admissible uses are those every step of its load-bearing chain admits (an intersection,
@@ -8312,7 +8337,8 @@ and a fixed crate list can only reconcile by refusing new science. The plan ther
   archives) to the level-2 qualified extension contract above, an external or independent scientist reproduces a
   decision offline on a clean host (`fchem replay --capsule <id> --offline`) and submits a bounded contribution package
   (`fchem.contribution.v1`) without editing core admission (`fchem-admit`; INV-CLM-02). Every package declares:
-  (1) target capsule or blocked decision (`FCHEM-GYM-EXTENSION-GAP`), (2) consumed evidence digests and §33.7
+  (1) target capsule or blocked decision (`FCHEM-GYM-EXTENSION-GAP`), (2) consumed evidence digests, each qualified
+  by its properties and §27.3 acquisition mode, never by who runs a lab (§34.6; R6X review, ED-16), and §33.7
   `RightsRecord` declarations (checked before execution; `RightsBasis::Unknown` and quarantined payloads refuse),
   (3) versioned schema, `SlotSemantics`, units, validity domain, conservation obligations, numerical/replay properties
   (§45.5), known-answer and planted-defect fixtures, (4) reproduced validity limits and uncertainty exposure, and
@@ -8325,8 +8351,9 @@ and a fixed crate list can only reconcile by refusing new science. The plan ther
   package on a genuinely distinct coupled problem (a swelling polymer network with coupled transport and contact,
   outside NS-09's data-only vocabulary) qualifies and runs without flagship-specific Rust. **Entry, gate, bet and kill
   (off M0–M2 critical path).** Entry: G-GYM-102, G-GYM-103, G-SUB-103 and G-DATA-93. **G-GYM-533** (M3 synthetic
-  harness, M4 flagship & third-domain verification): offline clean-host capsule reproduction succeeds, the bounded
-  contribution resolves the blocked decision and passes the third-domain test with zero edits to core admission, and
+  harness, M4 flagship & third-domain verification): offline clean-host capsule reproduction matches the
+  decision's semantic digest at its declared replay scope (§29.7 item 3, §45.5), the bounded contribution resolves
+  the blocked decision and passes the third-domain test with zero edits to core admission, and
   planted violations — an extension attempting to mint `Color::Validated` / bypass `fchem-admit`, embedding
   `RightsBasis::Unknown` or quarantined bytes, or bypassing §47.6's installed trust root — are each refused.
   **HYPOTHESIS BET-533** (TARGET): an independent contributor can reproduce a flagship decision offline from a
@@ -8334,17 +8361,18 @@ and a fixed crate list can only reconcile by refusing new science. The plan ther
   without modifying core admission. **KILL-GYM-533**: by the M4 exit if G-GYM-533 fails (offline reproduction fails,
   the third-domain contribution needs core-admission edits, or rights/trust-root isolation fails), keep replay capsules
   as read-only audit bundles and restrict level-2 extensions to core-maintainer PRs under G-GYM-102.
-- **DESIGN. Sensitivity extension (R6X review, E19).** A03/SRP uses the optional `fchem.cap.sens.*` operator product
-  under the qualified extension contract. A product binds primal/checkpoint identity, law and version closure,
-  parameter coordinates and units, validity neighborhood, JVP or VJP operation, differentiability status and
+- **DESIGN. Sensitivity extension (R6X review, E19).** Cross-scale consumers use the optional `fchem.cap.sens.*`
+  operator product under the qualified extension contract. A product binds primal/checkpoint identity, law and version
+  closure, parameter coordinates and units, validity neighborhood, JVP or VJP operation, differentiability status and
   uncertainty/error semantics. Backward replay verifies the forward closure and parameter basis. At phase switches,
   clipping, irreversible transitions or active-set changes return a declared one-sided/generalized result with
   scope and evidence, or unsupported. The worker receives typed operations and checkpoint hashes through FCHEMWK.
-  First scientific consumer in M3: A03/SRP's compiled swelling demonstration (R6X review, X01), using a smooth
-  reduced-process → thermal/contact chain with qualified primal laws and a declared smooth domain as entry.
-  TARGET: use its sensitivity to choose an experiment or formulation with improved decision value at fixed budget.
-  Failed derivative, scope or paired-decision criterion withholds the sensitivity qualification; retain primal
-  execution and the derivative-free decision path. No RECONV is required.
+  First scientific consumer in M3: A01's model compiler (§28A.1; R6X review, X01), whose compiled constrained-swelling
+  tangent and adjoint operators use this product; then A03/SRP's smooth reduced-process → thermal/contact chain. Each
+  enters with qualified primal laws and a declared smooth domain. TARGET: use its sensitivity to choose an experiment
+  or formulation with improved decision value at fixed budget. A failed derivative, scope or paired-decision criterion
+  withholds the sensitivity qualification and retains primal execution and the derivative-free decision path; no
+  RECONV is required.
 
 **G-GYM-102.** One new flagship uses data only. A second flagship deliberately introduces a genuinely new observable
 and receives a precise gap contract. After one qualified generic extension, that flagship runs without
@@ -8353,9 +8381,9 @@ The sensitivity arm runs an analytic operator, a dot-product duality check and d
 over a predeclared perturbation range with unit-aware tolerances. In normalized coordinates the fixture
 `y = 2p + 3q`, direction `(1, 2)` and dual `4` require JVP 8 and both inner products 32. At `(1, 1)` check
 centered differences for `h = 1/8, 1/64, 1/512` within `10⁻¹²` of 8; at `abs(p)` with `p = 0` require the
-declared one-sided pair `(-1, 1)`, a valid generalized result, or unsupported. Replay the primal/backward pair across the real
-worker boundary; a wrong unit, checkpoint or law version, or a smooth result at a planted kink, fails. Compare
-the first consumer's chosen action and held-out decision loss against a frozen derivative-free baseline with
+declared one-sided pair `(-1, 1)`, a valid generalized result, or unsupported. Replay the primal/backward pair across
+the real worker boundary; a wrong unit, checkpoint or law version, or a smooth result at a planted kink, fails.
+Compare the first consumer's chosen action and held-out decision loss against a frozen derivative-free baseline with
 identical compute and experiment budget, charging derivative work. Failure to improve the declared criterion
 keeps that consumer's decision utility unqualified.
 
@@ -8568,20 +8596,19 @@ manufacture a control. A counter-requirement that no real requirement-passing ca
 never refused, because a valid constraint can be redundant over the current cards. A benchmark that compares ranking
 policies declares the purpose `policy-benchmark` and needs `FeasibilityWitnessed` controls
 (`FCHEM-GYM-FEASIBILITY-UNWITNESSED` otherwise); an open discovery task does not. **GF-55** qualifies the recharge
-evaluator (synthetic cards,
-skin analog 34 °C, declared margin 1 K, T_return 22 °C, rest 30 min; fixture thresholds f_min = x_min = 0.9, not owner
-values; crystallized fractions at T_return are declared on the cards from GF-60's closed-form survival law, §16.8, so
-no population kernel runs; R5 review). Each crystallized fraction is the PROT-DSC-02 isothermal-hold value from a
-fully melted charge, on the card's original latent mass (R6 review). Card A melts over 39–41 °C, starts to crystallize
-at 37 °C and carries card B's 5 µm population, so it passes `recharge` and `refreezes` (B's rest fraction), but its
-melt fraction at 33 °C is 0 and it fails `melts` alone (no latent uptake under the skin); card B melts
-over 27–29 °C, has crystallization onset 24 °C and one 5 µm population with a 60 s mean induction time at 22 °C
-(crystallized fraction 1.000 after the rest), and passes the requirement and both clauses; card C melts as B and
-carries GF-60's two populations of equal latent mass at 5 µm and 1 µm (mean induction times 60 s and 7,500 s at
-22 °C). Its large capsules give the same 24 °C onset, so it passes `recharge`, but only
-0.5 + 0.5·(1 − e^(−1,800/7,500)) = 0.607 < 0.9 has crystallized after the rest, so it fails `refreezes` alone:
-S07's case of a passing scan-rate onset with a failing isothermal recharge. PD-155, the reversed counter, passes A and
-fails B, and must be caught.
+evaluator (synthetic cards, skin analog 34 °C, declared margin 1 K, T_return 22 °C, rest 30 min; fixture thresholds
+f_min = x_min = 0.9, not owner values; crystallized fractions at T_return are declared on the cards from GF-60's
+closed-form survival law, §16.8, so no population kernel runs; R5 review). Each crystallized fraction is the
+PROT-DSC-02 isothermal-hold value from a fully melted charge, on the card's original latent mass (R6 review). Card A
+melts over 39–41 °C, starts to crystallize at 37 °C and carries card B's 5 µm population, so it passes `recharge` and
+`refreezes` (B's rest fraction), but its melt fraction at 33 °C is 0 and it fails `melts` alone (no latent uptake
+under the skin); card B melts over 27–29 °C, has crystallization onset 24 °C and one 5 µm population with a 60 s mean
+induction time at 22 °C (crystallized fraction 1.000 after the rest), and passes the requirement and both clauses;
+card C melts as B and carries GF-60's two populations of equal latent mass at 5 µm and 1 µm (mean induction times 60 s
+and 7,500 s at 22 °C). Its large capsules give the same 24 °C onset, so it passes `recharge`, but only
+0.5 + 0.5·(1 − e^(−1,800/7,500)) = 0.607 < 0.9 has crystallized after the rest, so it fails `refreezes` alone: S07's
+case of a passing scan-rate onset with a failing isothermal recharge. PD-155, the reversed counter, passes A and fails
+B, and must be caught.
 
 **GF-82** (feasibility status; R6X review, R03; fixture values, not owner values) separates the three states on one
 design family: a coating layer of areal mass m_A ≤ 0.5 kg/m², PCM mass fraction w ≤ 0.4, PCM latent heat L ≤ 250 J/g
@@ -8892,13 +8919,14 @@ therefore states a regime map, over thickness, boundary transport and temperatur
 or oxidized products: the Thiele modulus φ = L·√(k/D) for internal control and a Damköhler ratio for boundary supply,
 as diagnostics. Each card declares its regime boundary as a tolerance on the effectiveness factor (for a first-order
 sink in a film sealed at the substrate, η = tanh φ/φ; the fixture below declares η ≥ 0.9, so φ ≤ 0.584). Outside it,
-over the declared exposure, the mechanism runs as admitted reactive transport through thickness (§16.4's transport contract, §39.2's ledger), and its marker forecast is a depth profile
-read through the marker's protocol, never a bulk rate. An `AccelerationMapping` (§9.5) that crosses a regime boundary
-is an extrapolation across a mechanism change and refuses `FCHEM-DUR-MECHANISM-CHANGE`. Acid autocatalysis uses the
-free acid activity under declared speciation and buffering, never total acid concentration by default. Competing
-crosslinking and scission channels enter where the family's marker evidence (sol fraction, modulus, gel content)
-requires them: oxidation can stiffen and lower the sol fraction, so the `network` scission tag stays an attribution
-and a `Crosslinking` channel joins it only on that evidence, never as a claim that every PU oxidatively crosslinks.
+over the declared exposure, the mechanism runs as admitted reactive transport through thickness (§16.4's transport
+contract, §39.2's ledger), and its marker forecast is a depth profile read through the marker's protocol, never a bulk
+rate. An `AccelerationMapping` (§9.5) that crosses a regime boundary is an extrapolation across a mechanism change and
+refuses `FCHEM-DUR-MECHANISM-CHANGE`. Acid autocatalysis uses the free acid activity under declared speciation and
+buffering, never total acid concentration by default. Competing crosslinking and scission channels enter where the
+family's marker evidence (sol fraction, modulus, gel content) requires them: oxidation can stiffen and lower the sol
+fraction, so the `network` scission tag stays an attribution and a `Crosslinking` channel joins it only on that
+evidence, never as a claim that every PU oxidatively crosslinks.
 **DERIVATION (computed, python3; illustrative activation energies [U]: 90 kJ/mol for oxygen consumption, 35 kJ/mol
 for its diffusion).** A first-order oxygen sink in a film sealed at the substrate with φ = 0.5 at 23 °C has φ = 2.308
 at 70 °C and 3.033 at 80 °C; the effectiveness factor tanh φ/φ falls from 0.924 to 0.425 and 0.328, and the
@@ -10154,14 +10182,14 @@ could exceed it. And replay compared bytes that include timing.
 1. **Encoding.** Integers are little-endian.
 2. **Schema limits.** Each schema version fixes maximum collection lengths and nesting depth, and every length is
    checked before allocation.
-3. **Cumulative caps.** The execution group's `ResourceContract` share (§46.7) caps per-session input, output, cache and queue
-   totals, so a session stays bounded under many frames. Cache flooding evicts or refuses, never grows.
+3. **Cumulative caps.** The execution group's `ResourceContract` share (§46.7) caps per-session input, output, cache
+   and queue totals, so a session stays bounded under many frames. Cache flooding evicts or refuses, never grows.
 4. **Backpressure and control (R6X review, E11).** Launch with a separate authenticated local control socket bound
    to the session epoch. `Cancel`, `Ping` and `Shutdown` use it, with reserved bounded request/response buffers
    and independent service capacity. Record Cancel against the batch key and send its transport observation
    receipt on the control path. Dispatch checks the cancel fence again after data decode and queue admission, and
-   a running batch observes it at checkpoints. Data reads and frame completion have finite deadlines; if cancelled during a
-   partial frame, the sender stops its writer and the receiver discards incomplete bytes by closing the data
+   a running batch observes it at checkpoints. Data reads and frame completion have finite deadlines; if cancelled
+   during a partial frame, the sender stops its writer and the receiver discards incomplete bytes by closing the data
    transport, fencing the epoch. No scan of the remaining stream treats payload as a header. On control timeout
    the supervisor fences and follows §42.5 and §42.8, keeping the group reserved until reconciled.
 5. **Over-limit frames.** An oversized or over-nested frame refuses `FCHEM-WK-FRAME-LIMIT` before it is decoded.
@@ -10183,10 +10211,9 @@ consumer; a version mismatch. Each runs over the real process transport and over
 Stall a large Ingest/Evaluate mid-body with stdout blocked, then separately fill the data queue with a waiting
 decoder. With healthy control, require its observation by the registered deadline in both cases. Independently
 stall control itself and require the fenced timeout/kill outcome. Incomplete bytes never dispatch. Under bitwise
-mode, delay a twin past its wall deadline and check its
-termination without flagging numerical nondeterminism. Completed twins with varied timing/CPU/cold start match;
-a one-bit scientific change fails. Replay a logical-checkpoint cancellation and require the promised prefix and
-no unregistered aggregate claim (R6X review, E12).
+mode, delay a twin past its wall deadline and check its termination without flagging numerical nondeterminism.
+Completed twins with varied timing/CPU/cold start match; a one-bit scientific change fails. Replay a
+logical-checkpoint cancellation and require the promised prefix and no unregistered aggregate claim (R6X review, E12).
 
 ## 44. Workspace, crate map, creation schedule, LOC budgets
 
@@ -10211,7 +10238,7 @@ franken_chemistry/
 │                               Cargo reads config from the working directory up, so nested workspaces build from
 │                               inside their directories (R6 review)
 ├── franken-stack.lock          §41.5
-├── AGENTS.md                   carries a copy of RULE 1.1 once the owner rules (OPEN-OWN-02)
+├── AGENTS.md                   restates RULE 1.1 under the OPEN-OWN-02 default; BD-070 updates it to the ruling
 ├── registries/                 schedule.toml, loc_budget.toml, licences.toml, trusted-boundary.toml,
 │                               runtime-identity.toml, host-classes.toml, storage.toml, permission_policy.toml,
 │                               pack-compat.toml, capacity.toml, lifts.toml (empty),
@@ -10501,8 +10528,9 @@ FD-18 fails admission, an in-house counter-based generator with the same keying 
 
 `Deterministic` crates carry golden hashes checked on aarch64 and x86-64, debug and release, through rch workers of
 both ISAs (which hosts provide which ISA is [U]). A class promotion re-freezes every golden in the same change, and
-changing a tolerance in either direction needs a history row and requalification (CGR-05). UA-24 asks FrankenSim for chemistry seeding, a
-fixed-partition replay class and cross-ISA goldens for fs-thermochem; until then B6's defaults hold.
+changing a tolerance in either direction needs a history row and requalification (CGR-05). UA-24 asks FrankenSim for
+chemistry seeding, a fixed-partition replay class and cross-ISA goldens for fs-thermochem; B6's defaults hold until
+then.
 
 | Failure mode | Signal | Response |
 |---|---|---|
@@ -10598,9 +10626,8 @@ review, AR10; R6 review).
 and test runs count." Bigger runs need the owner's written approval; "No agent can give it"; when a check would
 need more, "the answer is a cheaper method … not a bigger run". The rule is stated in `frankensim/AGENTS.md` and
 applied to this repository by its RULE 1.1. OPEN-OWN-02 owns changes to that authorization. **Why a cap, not an
-estimate:** a p90 preflight overruns one
-run in ten, so over 100 runs at least one overrun has probability 1 − 0.9¹⁰⁰ ≈ 0.99997 (DR-X4-11), and asupersync's
-budgets are advisory (§42.1). Only an enforced cap is a law.
+estimate:** a p90 preflight overruns one run in ten, so over 100 runs at least one overrun has probability
+1 − 0.9¹⁰⁰ ≈ 0.99997 (DR-X4-11), and asupersync's budgets are advisory (§42.1). Only an enforced cap is a law.
 
 **Consequence (DESIGN; ADR-100; R3X review, AR01).** No host this program uses is yet qualified to enforce the memory
 cap. The owner's macOS host has no per-job hard memory limit (§46.6), and no rch worker is yet qualified as
@@ -10611,10 +10638,9 @@ cap. The owner's macOS host has no per-job hard memory limit (§46.6), and no rc
   `FCHEM-SUB-HOST-UNQUALIFIED` without an eligible science runner (KILL-SUB-03);
 - the live arms that need a worker process or a hard boundary are recorded `Unavailable` (no eligible host;
   §54.0 rule 7). This includes G-WK-01 and -07; the live process arms of G-WK-03, -05, -06 and -100, G-SUB-106
-  and the G-SUB-09 production runtime arms;
-  G-SUB-08's full-size process arms and the G-SUB-100 hard-boundary battery (PD-250); BD-120 and BD-189's timed runs;
-  and the host-dependent CG and journey arms in §54.3–§54.5. Bounded handler tests, lab replay, golden frames and
-  analytic fixtures still run (R6 review);
+  and the G-SUB-09 production runtime arms; G-SUB-08's full-size process arms and the G-SUB-100 hard-boundary battery
+  (PD-250); BD-120 and BD-189's timed runs; and the host-dependent CG and journey arms in §54.3–§54.5. Bounded handler
+  tests, lab replay, golden frames and analytic fixtures still run (R6 review);
 - BD-183 records host availability before affected work, and BD-606 records any candidate host's qualification
   disposition before dependent runs. When G-WK-00 passed, BD-082 records the M2 projection
   and, at the M1 due date if no eligible host has qualified, KILL-WK-03 as `UNMEASURED-KILLED`. When G-WK-00
@@ -11154,10 +11180,10 @@ gates and kills govern the program, what can still go wrong, and which questions
 
 | § | Fixes | Registers | Count |
 |---|---|---|---|
-| 48 | The chemistry gauntlet: tiers CG0–CG5, CGX, CGR, CGO; planted defects; ratchet; staging | `G-VV-CG*-nn`, `PD-nn`, `INV-VV-*` | 74 gates (64 from B6, 3 cross-scale, 7 from the R3X review), plus the four §50.3 plan-logic gates; 134 planted defects across the plan (App. K) |
+| 48 | The chemistry gauntlet: tiers CG0–CG5, CGX, CGR, CGO; planted defects; ratchet; staging | `G-VV-CG*-nn`, `PD-nn`, `INV-VV-*` | 74 gates (64 from B6, 3 cross-scale, 7 from the R3X review), plus the four §50.3 plan-logic gates; 184 planted defects across the plan (App. K) |
 | 49 | The claims registry `fchem-claims.json` and `xtask check-chem-claims` | row schema, 16 checker rules | 14 rows at M0: 13 B6 seeds + 1 J0 row |
-| 50 | The gate register outside the gauntlet | `G-SUB/WK/DATA/ID/CLM/RUNG/DUR/PROT/GYM/IO/WEDGE/PORT`, `G-VV-100…103` | 174 gates outside G-VV (252 with G-VV) |
-| 51 | Kill criteria with fallbacks named in advance | `KILL-*` | 72 |
+| 50 | The gate register outside the gauntlet | `G-SUB/WK/DATA/ID/CLM/RUNG/DUR/PROT/GYM/IO/WEDGE/PORT`, `G-VV-100…103` | 186 gates outside G-VV (264 with G-VV) |
+| 51 | Kill criteria with fallbacks named in advance | `KILL-*` | 82 |
 | 52 | Risks and the month-18 pre-mortem | `RISK-01…23`, `RISK-40…42` | 26 risks, 10 failure stories |
 | 53 | Open questions, the decision rule, the owner-ruling packet | `OPEN-*`, `OPEN-OWN-01…14`, `-40…43`, `-100` | 114 technical OPENs + 19 owner rulings |
 
@@ -11479,7 +11505,7 @@ match it to, or a certificate or evidence regime that does not match the kind is
 | `proposition_kind` | Upstream `claim_class` (only where it matches) | Certificate | Typical chemistry rows | Mandatory gates |
 |---|---|---|---|---|
 | `interval-source-fact` | `none` | The pinned source table and its digest, the transcription checked by a second agent and by an independent numerical check (CGO-03), outward-rounded arithmetic | Standard atomic-weight intervals | CGO-03; CG3-04; CG5-01 |
-| `algebraic-identity` | `none` | An exact rational or closed-form evaluation of the identity, with its CG0 construction-liveness test | Exact simplex closure; NASA-9 c_p–h–s consistency; Wegscheider cycle affinity of Gibbs-derived reverses | The CG0 gate that states the identity (CG0-04, CG0-09 or CG0-05); CG3-11 where a representation path is converted; CG5-01 |
+| `algebraic-identity` | `none` | An exact rational or closed-form evaluation of the identity, with its CG0 construction-liveness test | Exact simplex closure; NASA-9 c_p–h–s consistency; per-reaction K_c(ΔG°, c°) under the declared rate convention, and Wegscheider cycle affinity (CG0-05 (i), (ii); R6X review, S06) | The CG0 gate that states the identity (CG0-04, CG0-09 or CG0-05); CG3-11 where a representation path is converted; CG5-01 |
 | `graph-equivalence` | `none` | A sound canonicalization and equivalence witness: hash equality ⇔ isomorphism, checked against the independent exhaustive-permutation oracle (n ≤ 9) | Canonical molecular-graph identity | CG3-01; CG3-02; CGX-04; CG5-01 |
 | `constitutive-evaluation` | `none` | A checked evaluation of the declared law on its declared domain; the law's physical adequacy is a separate empirical permission | Prony–WLF storage modulus; ideal Macosko–Miller sol fraction; Gibson–Ashby relative modulus; the affine and phantom plateau modulus | The law's CG2 known answer (CG2-01), its CG3 domain relation (CG3-05 for a shift law, CG3-07 for mixing limits, CG3-08 for cellular endpoints) and its admissibility gate (CG0-80 for a Prony spectrum, CG0-11 for network identities); CG5-01; never an ensemble, Ewald or integrator gate the law does not use |
 | `conservation-law` | `conserved-quantity` | `DiscreteBalanceCertificate` over the declared discrete operator and boundary | Element balance; mass closure; PCM composite enthalpy closure | The `conserved-quantity` floor below |
@@ -11508,7 +11534,7 @@ The upstream floors, for the kinds the table matches to a class:
 | X-Exact | An exact fixture (rational or closed form) plus the CG0 construction-liveness test |
 | X-Consist | A CG1 order gate with a declared expected order and an asymptotic range (CG1-02) |
 | X-Struct | A structure-preservation certificate (passivity, KK, positivity) plus a residual |
-| X-Est | CG3 relations, a CGO-02 fixture with a matched convention vector wherever the provider's method has an external-code counterpart, and declared uncertainty; no `AbsoluteThreshold` through composition or by the battery alone; only an independently scoped endpoint admission of a frozen pipeline (GR-8, K-PROMO) may grant one, for that endpoint only (§6.0 rule 2; R3X review, S22) |
+| X-Est | CG3 relations, a CGO-02 fixture with a matched convention vector wherever the provider's method (read from `provider_scope`) has an external-code counterpart (R6X review, R01), and declared uncertainty; no `AbsoluteThreshold` through composition or by the battery alone; only an independently scoped endpoint admission of a frozen pipeline (GR-8, K-PROMO) may grant one, for that endpoint only (§6.0 rule 2; R3X review, S22) |
 
 The battery is a **floor**, not a proof of adequacy: `long-horizon-mean-load` suits MD averages, not rare-event
 transitions (B6 §3 item 4). KILL-VV-06 catches a wrong obligation table, and G-VV-CGR-01 (PD-450) refuses a
@@ -11520,19 +11546,31 @@ mismatched certificate on every seed row (R6X review, R01).
 residuals it was calibrated between, so a change shows as a number moving towards one of them. Each entry also
 declares its **semantics** (R6X review, R04): `exact` (an identity that holds exactly or bitwise), `numerical` (a bound
 justified by a declared error enclosure: floating-point, discretization or measurement error) or `statistical` (the
-acceptance region of a `StochasticOperatingCharacteristic` or `EmpiricalValidation` gate, §48.2).
+acceptance region of a `StochasticOperatingCharacteristic` or `EmpiricalValidation` gate, §48.2). A gate whose arms
+carry separate bounds has one entry per arm (`[gate."<id>".arm."<arm>"]`), each with its own semantics, residuals and
+history, so a change to one arm's region never passes under another arm's record.
 
 ```toml
 schema = "franken-chemistry-gate-tolerances-v1"
 
-[gate."G-VV-CG0-05"]                     # Wegscheider cycle affinity
+[gate."G-VV-CG0-05".arm."i"]             # per-reaction K_c(ΔG°, c°) under the declared rate convention (R6X review, S06)
+semantics        = "numerical"
+quantity         = "abs_ln_rate_ratio_minus_ln_Kc"
+bound            = 1e-10                 # TARGET, calibrated at M0
+error_enclosure  = 1e-14                 # TARGET: rounding enclosure of the per-reaction difference, derived at M0
+honest_residual  = 0.0                   # Gibbs-derived reverses with the c° transform
+planted_residual = 0.405465              # PD-413, the smallest planted miss (PD-412: 6.907755)
+margin_class     = "wide"                # wide | thin-margin
+history = [ { change = "initial", phase = "M0", bead = "BD-…", evidence = "tests/…::per_reaction_kc_live" } ]
+
+[gate."G-VV-CG0-05".arm."ii"]            # Wegscheider cycle affinity: necessary, not sufficient
 semantics        = "numerical"
 quantity         = "abs_cycle_affinity"
 bound            = 1e-10                 # TARGET, calibrated at M0
 error_enclosure  = 1e-14                 # TARGET: rounding enclosure of the declared cycle sum, derived at M0
 honest_residual  = 0.0                   # PD-01 honest control
 planted_residual = 0.405465              # PD-01
-margin_class     = "wide"                # wide | thin-margin
+margin_class     = "wide"
 history = [ { change = "initial", phase = "M0", bead = "BD-…", evidence = "tests/…::cycle_affinity_live" } ]
 
 [gate."G-VV-CG5-05"]                     # a stochastic gate's acceptance region
@@ -11843,15 +11881,15 @@ service life). Rows are never deleted; replacement is `superseded_by`; KILL-VV-0
 | Data and licences | G-DATA-01…07, -09…18, -70, -71, -90…99 (08 unassigned) | 29 | Commit 1 |
 | Identity | G-ID-01…08, -40, -70, -90…92 | 13 | Commit 1 |
 | Claims | G-CLM-01…07, -40, -70…74, -80, -90, -100 | 16 | Commit 1 |
-| Rungs | G-RUNG-01…15, -40…42, -50…53, -60…66, -140 | 30 | M0 (G-RUNG-01, -09) |
-| Durability | G-DUR-01…04, -50, -60, -61, -80 | 8 | M2 |
+| Rungs | G-RUNG-01…15, -40…42, -50…53, -60…66, -140, -491, -492, -495 | 33 | M0 (G-RUNG-01, -09) |
+| Durability | G-DUR-01…04, -50, -60, -61, -80, -493, -510 | 10 | M2 |
 | Protocols | G-PROT-01…03, -50 | 4 | M1 |
-| Gym | G-GYM-01…15, -40…46, -50, -60…62, -70, -80…83, -100…103 | 35 | Month 4 (M1) |
+| Gym | G-GYM-01…15, -40…46, -50, -60…62, -70, -80…83, -100…103, -494, -510, -511, -530…533 | 42 | Month 4 (M1) |
 | Interop | G-IO-40 | 1 | M3 |
 | Verification | G-VV-CG0…CGO (74, §48); G-VV-100…103 (4, §50.3) | 78 | Commit 1 (§48) |
 | Wedge exits | G-WEDGE-00…06 | 7 | Month 2 |
 | Portfolio | G-PORT-100…102 | 3 | M0 (G-PORT-102) |
-| **Total** | | **252** (174 outside G-VV) | |
+| **Total** | | **264** (186 outside G-VV) | |
 
 - **DESIGN.** A gate **passes** only with a recorded measurement against its threshold (value, evidence artefact,
   commit, date). A target is not a result; a desk check is `PENDING`, never `PASS`.
@@ -11918,7 +11956,7 @@ service life). Rows are never deleted; replacement is `superseded_by`; KILL-VV-0
 | G-DATA-14† | Two-key curation (§34.5) | data lead | §34 | Planted transcription errors (unit, decimal shift, swapped axes) are caught by the two-key diff on 100 % of a fixture set | Fixture set | KILL-DATA-02 for a disagreeing source |
 | G-DATA-15† | Exact recipes (§31.7) | `fchem-formulation` | §31 | §31.5 and §31.6 reproduce bit-identically as exact rationals; intervals bracket nominals | Planted: water dropped from the index; pphp as a simplex; f64 sums | Gate stays red (§31.7) |
 | G-DATA-16† | Emit parity (§32.10) | `fchem-pack` | §32.10 | Emit to every destination (`Chemdb`, `ChemdbModels`, `Inferred`, `LedgerComputed`, `UpstreamStaging`); per-file BLAKE3 identical | Planted: a destination-dependent header field | Gate stays red (§32.10) |
-| G-DATA-90† | Joint realized composition and certified enclosures (§31.8; R3X review, D01; R6X review, ED-01) | `fchem-formulation` | M1 (BD-554) | §31.7 G-DATA-90: ≥ 10⁴ sampled realizations of the §31.6 foam, in rationals, each conserve mass and close the `final-after-co2` simplex; vertex/LP bounds require a certified `AffineOverPositiveAffine` `ExpressionClassCertificate` with `PositiveLowerBoundProof`, reproducing §31.6 intervals with `EnclosureReceipt`s; non-quasiconvex bilinear products (`f = x(1−x)` on `x + c = 1`, interior max 1/4 > 0; `p = gr` on `g + r = 1.5`, interior max 9/16 > 0.5) route to sound interval B&B, and vanishing denominator refuses `FCHEM-DATA-COMPOSITION-ENCLOSURE`; balance-scale metamorphic test leaves fractions unchanged | Planted: vertex-only solver on `f = x(1−x)` (PD-440); independent marginals (`FCHEM-DATA-MARGINAL-COMPOSITION`); per-ingredient balance noise; weighed mass overwriting programmed amount | Gate stays red; realized-basis claims refuse |
+| G-DATA-90† | Joint realized composition and certified enclosures (§31.8; R3X review, D01; R6X review, ED-01) | `fchem-formulation` | M1 (BD-554) | §31.7 G-DATA-90: ≥ 10⁴ sampled realizations of the §31.6 foam, in rationals, each conserve mass and close the `final-after-co2` simplex; vertex/LP bounds require a certified `AffineOverPositiveAffine` `ExpressionClassCertificate` with `PositiveLowerBoundProof`, reproducing §31.6 intervals with `EnclosureReceipt`s; non-quasiconvex bilinear products (`f = x(1−x)` on `x + c = 1`, interior max 1/4 > 0; `p = gr` on `g + r = 1.5`, interior max 9/16 > 0.5) route to a validated nonlinear enclosure (such as interval B&B), and vanishing denominator refuses `FCHEM-DATA-COMPOSITION-ENCLOSURE`; balance-scale metamorphic test leaves fractions unchanged | Planted: vertex-only solver on `f = x(1−x)` (PD-440); independent marginals (`FCHEM-DATA-MARGINAL-COMPOSITION`); per-ingredient balance noise; weighed mass overwriting programmed amount | Gate stays red; realized-basis claims refuse |
 | G-DATA-91† | Event de-duplication (§30.9; D02) | `fchem-packs`, `fchem-vv` | M1 (BD-555) | §30.7 G-DATA-91: one event reprinted in two papers is one evidence unit with both occurrences; one paper's independent events stay distinct; a split never cuts a `DependenceGroupId` | Planted: dedup on `(PolymerSpecId, LineageKey)`; a split across a shared calibration (`FCHEM-DATA-SPLIT-CUTS-GROUP`) | Gate stays red; corpus not evidence (INV-DATA-10) |
 | G-DATA-92† | Composite object (§32.11; D03) | `fchem-pack` | M1 (BD-556) | Stripping an extension gives `FCHEM-DATA-EXTENSION-MISSING` and a `Downgraded` passport; a covariance-only change moves the seal; an old-schema round trip returns a full loss report | Planted: a consumer keeping permissions after dropping the extension; a seal over compiled bytes only | Gate stays red; export waits (OPEN-DATA-91) |
 | G-DATA-93† | Purpose rights and release-specific clearances (§33.7; D04; R6X review, ED-15) | `fchem-pack`, `xtask check-corpus-licenses` | M0 (BD-550) | §33.7 cases (a)–(g): `RightsBasis::Unknown` defaults to empty grants (never non-commercial compute/validate), `ProvisionalGrant` requires explicit authority + signed expiry, and per-source clearance verifies exact release terms | Planted: a payload byte in a CI log; an NC record served to a commercial request; a derived artefact dropping a restriction; manufacturing a grant from `RightsBasis::Unknown` (PD-446) | Block merge; KILL-DATA-90 on a live breach |
@@ -11960,7 +11998,7 @@ service life). Rows are never deleted; replacement is `superseded_by`; KILL-VV-0
 | G-GYM-06 | Prediction seals (GATE-PRED-01) | `fchem-gym` | Month 9 (M2) | FCHEM-GYM-PRESEAL-INGEST (alias FCHEM-REF-850) fires on a pre-seal ingest; the seal chain replays; a reordered seal is rejected | Tests | No sealed prediction is scored |
 | G-GYM-07 | Blind qualification (GATE-QUAL-CHEM-01) | `fchem-gym` | Months 9–12 | §27.2's conditional-validity argument (each request level α_i given the past; union bound Σα_i < α) with executable checks of draw commitments, α debits and family retirement; regression arm: 2,000 simulated no-signal campaigns at α = 0.05, each with 500 adaptive retries by a scripted adversary that sees all discovery data: ≤ 123 false promotions, reported with its interval (a regression check, not a proof); reused points at a constant level give > 99% false promotion | Validity record and simulation receipt | No virtual qualification |
 | G-GYM-08 | VOI vs heuristic (GATE-VOI-01) | `fchem-gym` (fs-voi, FD-06) | Months 9–12 | Planted campaigns (20 candidates, 4 requirements; arm (d) on its own 100-candidate panel), ten paired seeds and 95% paired lower bound > 0 for arms (a)–(c), exact assertions for arm (d), four arms (§27.4; R3X review, EP-17, EP-01; R6X review, ED-04, ED-20): (a) full-matrix characterization, VOI resolves all resolvable verdicts at ≤ 0.7× the cost of `heuristic_choice` and the fixed ladder; (b) decision campaigns with heterogeneous costs and dominated candidates, VOI's decision regret plus total cost beats both baselines, a candidate dominated on a resolved hard constraint whose properties are conditionally independent of all feasible alternatives gets zero further spend, and on ED-04's correlated diagnostic fixture (infeasible A reveals shared binary θ at cost 1, net VOI 49, resolving feasible B vs C) VOI buys the diagnostic assay on A while never selecting A as the product (PD-435 fails); (c) PD-186's gaming policies (false decision to stop early; ignoring a rare high-cost failure) score worse than the honest policy; (d) PD-120's selection arm on §27.4's sealed 100-candidate panel: a policy that values or stops on uncovered `OptimizerSelected` beliefs deploys the island pick at decision loss 2 with one false resolved cell, against 0.1 and none for the assay control, and the policy under test matches the assay control or keeps the island and its recommendation labelled and unresolved until confirmed (R5 review; R6 review); admission per `CampaignObjective` (decision: arms (b), (c) and (d); characterization: arms (a), (c) and (d)) | Seeded campaigns; ED-04 fixture (PD-435) | KILL-GYM-02 per objective (the gap ladder, already the M1 default, DR-X4-6) |
-| G-GYM-80 | Allocation, blocking, split-plot units, deviations and power (§25.7; R3X review, EP-07; R6X review, ED-05, ED-06, ED-22) | `fchem-gym` | Month 12 (M2) | Planted run-order drift detected by the blocked analysis and cancelled by randomized complete blocks; PD-183a confounded allocation refused at sealing; in both the single-factor chamber design (PD-183b) and the mixed split-plot fixture (ED-05, with T × F interaction), temperature inference below chamber stratum refuses `FCHEM-GYM-PSEUDOREPLICATION` while within-chamber formulation and T × F contrasts are accepted at subplot coupon stratum (df 16); power/batch arm (ED-22) keeps chamber-stratum lowering (0.926 → 0.355), accepts paired-block capacity-2 batching raising power (0.3230 → 0.9184), and verifies nested feasible-set optimum monotonicity under fixed model/covariance; honest blocked design holds nominal level over seeds; lab sheet prints sealed run order/coded assignments, missing plan refuses `FCHEM-GYM-NO-ALLOCATION-PLAN`, and on swapped runs (ED-06, §35.1) `AsAssignedPolicy` scores execution failure (RMSE 1.0), registered `RealizedMaterialPrediction` on independently measured realized inputs scores exact conditional law (RMSE 0.0) keeping deviations and enrollment, and an unmeasured swap refuses post-hoc reassignment (`FCHEM-GYM-DEVIATION-STRATEGY`) | Shadow Lab planted worlds; CGR-80 envelope | No sealed physical comparison |
+| G-GYM-80 | Allocation, blocking, split-plot units, deviations and power (§25.7; R3X review, EP-07; R6X review, ED-05, ED-06, ED-22) | `fchem-gym` | Month 12 (M2) | Planted run-order drift detected by the blocked analysis and cancelled by randomized complete blocks; PD-183a confounded allocation refused at sealing; in both the single-factor chamber design (PD-183b) and the mixed split-plot fixture (ED-05, with T × F interaction), temperature inference below chamber stratum refuses `FCHEM-GYM-PSEUDOREPLICATION` while within-chamber formulation and T × F contrasts are accepted at subplot coupon stratum (df 18); power/batch arm (ED-22) keeps chamber-stratum lowering (0.926 → 0.355), accepts paired-block capacity-2 batching raising power (0.3230 → 0.9184), and verifies nested feasible-set optimum monotonicity under fixed model/covariance; honest blocked design holds nominal level over seeds; lab sheet prints sealed run order/coded assignments, missing plan refuses `FCHEM-GYM-NO-ALLOCATION-PLAN`, and on swapped runs (ED-06, §35.1) `AsAssignedPolicy` scores execution failure (RMSE 1.0), registered `RealizedMaterialPrediction` on independently measured realized inputs scores exact conditional law (RMSE 0.0) keeping deviations and enrollment, and an unmeasured swap refuses post-hoc reassignment (`FCHEM-GYM-DEVIATION-STRATEGY`) | Shadow Lab planted worlds; CGR-80 envelope | No sealed physical comparison |
 | G-GYM-81 | Sequential-design benchmark (§27.4; R3X review, EP-16) | `fchem-gym` | Month 12 (M2) | Two-step case: lookahead matches the exact dynamic-programming value (22.00) and beats one-step greedy (45.00); a destructive assay is scheduled after the non-destructive one and the reversed order is infeasible; shared chamber setup batched (14 against 24); BO and a scripted schedule run as baselines on the same `CampaignState` | Frozen planted worlds | Myopic gap ladder only |
 | G-GYM-82 | Observability, confusion graphs and marker evidence (§27.4; R3X review, EP-22; R6X review, ED-18, ED-19) | `fchem-arena` | Month 12 (M2) | Exact structural aliases stay in `StructuralEquivalenceClass`, while finite-precision indistinguishability lives in `ConfusionGraph`/`CompatibleHypothesisSet`: three-mean fixture (0, 1, 2; threshold 1.5) keeps (0, 2) distinguishable (transitive-closure mutant PD-439 fails); orthogonal assay or justified order reversal contracts confusion / splits structural classes; surface assay for bulk state refuses `FCHEM-GYM-UNOBSERVABLE` (PD-188); nuisance-robust separability labels a marker *discriminating*, never *independent*: duplicate channel (ρ=1) leaves joint LLR 1.5000 / KL 4.5000 unchanged (PD-438 fails), ρ=0.5 gives intermediate 2.0000 / 6.0000, orthogonal ρ=0 gives 3.0000 / 9.0000 | Planted forward-operator fixtures (PD-188, PD-438, PD-439) | Mechanism discrimination reports "not identified" only |
 | G-GYM-83 | Foil role (§28.1; R3X review, EP-23) | `fchem-gym` | Month 6 (M1) | The unmodified aluminium block fails compliance; an admissible compliant composite meeting every requirement qualifies as a surprising legitimate design; a renamed or re-flagged control cannot enter the frozen cohort (PD-189); the task is not tightened without a recorded unmet function | Hostile-set fixtures | Gate stays red (§28.1) |
@@ -11993,7 +12031,7 @@ service life). Rows are never deleted; replacement is `superseded_by`; KILL-VV-0
 | G-DUR-04† | DUR4 fixed cohort, bound and stopping (§9.8) | `fchem-durability` | M2 machinery; no physical row before MVC-2 | Regression fixture at α = q_max = 0.05: 59/59 enrolled survivors after H are accepted; 58 survivors, one failure or one unresolved withdrawal in 59, 59 cuts from one lot, a coupon-level binomial on 59 coupons from 12 shared-risk lots (the lot-level analysis reports 0.220922), and a second look under the fixed design each refuse (§9.6; R5 review). Parameterized arms: every §9.6 table design (q_max 0.10/0.05/0.01, 0–3 failures) accepted at its computed count and refused one unit short; 0/59 at q_max = 0.01 refused; a shorter fully ascertained horizon accepted and the unobserved longer one refused (R3X review, EP-19); any enabled sequential path: fs-eproc type-I error ≤ α at adversarial stopping times (B6 §5.3) | Planted designs | No DUR4 (§9.8) |
 | G-DUR-510† | Temporal crossing-by-time path contract (§9.7, §9.8; R6X review, ED-12) | `fchem-durability` | M2 (BD-147) | Three two-checkpoint worlds with marginals (0.1, 0.1) yield crossing probabilities 0.10 (comonotone), 0.19 (independent) and 0.20 (mutually exclusive); marginal-only input returns Fréchet bounds [0.10, 0.20] and silent independence (PD-434) refuses `FCHEM-DUR-PATH-LAW-UNDECLARED`; reversible excursion distinguishes `FirstCrossing` (1) from `TerminalFailure` (0); horizon monotonicity and between-checkpoint refinement rules hold; path-functional predictions validated directly rather than from checkpoint marginals alone | Planted path-law fixtures (PD-434) | `FCHEM-DUR-PATH-LAW-UNDECLARED`; Fréchet bounds only (§9.7) |
 | G-PROT-02† | Kernel ratchet (§23.2) | `xtask` | Month 4 (M1) | xtask fails if the `Kernel` enum, the kernel registry or the dispatch table differ in size, or if any `fchem-protocol` source file names a protocol code or a flagship (INV-SUB-05, INV-SUB-06) | Lint | Block merge |
-| G-PROT-03† | protocol.check and simulator-independent cards (§23.3; R6X review, ED-08) | `fchem-protocol` | Month 4 (M1) | `protocol.check` passes on every card before its first run: extraction rules reproduce every labelled trace, units and boxes admit, the acceptance box is finite, the standard relation is `InspiredBy` unless a pinned, licensed edition exists (INV-PROT-02); `ProtocolCard` holds no mandatory `Kernel` field, measured-only cards (`PROT-SPEC-01`, `PROT-SURF-01`) pass with zero `ExecutionBinding`s (no dummy kernel), virtual runs without an admitted binding refuse `FCHEM-PROT-NO-PHYSICS`, and adding/swapping an `ExecutionBinding` leaves `ProtocolId` byte-identical (PD-442 fails) | Card check (PD-442) | The card does not run (FCHEM-PROT-CONFORMANCE-UNPINNED) |
+| G-PROT-03† | protocol.check and simulator-independent cards (§23.3; R6X review, ED-08) | `fchem-protocol` | Month 4 (M1) | `protocol.check` passes on every card before its first run: extraction rules reproduce every labelled trace, units and boxes admit, the acceptance box is finite, the standard relation is `InspiredBy` unless a pinned, licensed edition exists (INV-PROT-02); `ProtocolCard` holds no mandatory `Kernel` field, measured-only cards (`PROT-SPEC-01`, `PROT-SURF-01`, `PROT-DSC-04`, `PROT-AGE-06`) pass with zero `ExecutionBinding`s (no dummy kernel), virtual runs without an admitted binding refuse `FCHEM-PROT-NO-PHYSICS`, and adding/swapping an `ExecutionBinding` leaves `ProtocolId` byte-identical (PD-442 fails) | Card check (PD-442) | The card does not run (FCHEM-PROT-CONFORMANCE-UNPINNED) |
 | G-GYM-11† | Foil audit (IW-04 GATE-SPEC-01; §28.1) | `fchem-gym` | Month 6 (M1) | On the hostile set (§28.2): every planted spec loophole found before any campaign, ≤ 5 % of a reference campaign's compute per audit, findings on ≤ 20 % of clean tasks | Hostile set | KILL-GYM-07 |
 | G-GYM-12† | NULL-R exclusion (§25.5) | `fchem-arena` | Month 12 (M2) | On a planted battery, every cross-class pair and every within-class pair the rule decides is excluded from NULL-R scoring and the rest are scored against an applicable predictive baseline; an always-defer screen does not pass, and neither always-defer nor guessed signs earn skill from NULL-R's abstention; a decision-loss comparison with NULL-R uses the registered cost, else its deferrals are reported descriptively | Planted battery | Gate stays red (§25.5) |
 | G-GYM-13† | Chunking and retry charging (§28.4) | `fchem-gym` | Month 4 (M1) | A planted chunked campaign is refused, a planted retry storm is charged in full, and the scorecard's envelope-exceeded count matches the ledger | Planted campaigns | Gate stays red (§28.4) |
@@ -12038,7 +12076,7 @@ service life). Rows are never deleted; replacement is `superseded_by`; KILL-VV-0
 | G-GYM-60† | Comfort mode (§38.10; R3X review, S23) | `fchem-gym` + `fchem-protocol` | M3; virtual M4 | Series-resistance fixture; hidden trade-off against `J0-touch` exposed; pumping and perception-worded outputs refuse | Fixture suite | Mode stays measured-ingest only (KILL-GYM-150) |
 | G-GYM-61† | Failure envelope and robust Pareto (§26.6; R3X review, S23) | `fchem-gym` + `fchem-arena` | M3 | Binding atom attributed in ≥ 95% of planted cells; hidden violation in a scalar ranking fails; robust front invariant under monotone rescaling | Fixture suite | Envelope reports withheld; per-candidate verdicts only (KILL-GYM-151) |
 | G-GYM-62† | Identifiability design and discrepancy confounding (§26.6; R3X review, S23; R6X review, ED-17) | `fchem-gym` + `fchem-arena` | M3 | (a) Flat K√D profile reported; identifying design proposed; nominal coverage over seeded replicates; post-fit covariance along a flat direction fails; (b) omitted-mechanism discrepancy arm (ED-17): on `y(x) = 2x + 2x²` with simulator `θx` and flexible `δ(x)`, narrow wrong-θ mutant (PD-437) fails, while honest inverse reports `(θ, δ)` confounding as `IdentifiedResult`, checks decision quality across credible discrepancy priors and contracts onto `θ = 2.0` after an orthogonal intervention excluding `δ` | Fixture suite (PD-437) | Designs chosen by the gap ladder only (§27.4; KILL-GYM-152) |
-| G-GYM-510† | Experiment economy (§27.4, §28A; R6X review, X02) | `fchem-gym` + `fchem-arena` | M3 synthetic; M4–M5 flagship/A09 | On planted multi-task coating/calibration benchmark (entry: G-GYM-08, G-GYM-81), broad `ExperimentActionKind` policy beats candidate-only VOI on out-of-sample decision utility per assay at equal total assay and setup cost; includes ED-04's 49-unit diagnostic fixture; traces calibration through §8.4 observation operators; zero double-counting in §6.7 joint graph (`FCHEM-CLM-SOURCE-DOUBLE-COUNT`); epistemic firewall keeps diagnostic/calibration actions out of terminal product set and requirements unchanged | Planted multi-task campaign record | KILL-GYM-510 (BET-510): candidate-assay VOI + manual calibration under gap ladder |
+| G-GYM-510† | Experiment economy (§27.4, §28A; R6X review, X02) | `fchem-gym` + `fchem-arena` | M3 synthetic; M4–M5 flagship/A09 | On planted multi-task coating/calibration benchmark (entry: G-GYM-08, G-GYM-81), broad `ExperimentActionKind` policy beats candidate-only VOI on out-of-sample decision utility per assay at equal total assay and setup cost (95% paired lower bound > 0 over ten paired seeds per task); includes ED-04's 49-unit diagnostic fixture; traces calibration through §8.4 observation operators; zero double-counting in §6.7 joint graph (`FCHEM-CLM-SOURCE-DOUBLE-COUNT`); epistemic firewall keeps diagnostic/calibration actions out of terminal product set and requirements unchanged | Planted multi-task campaign record | KILL-GYM-510 (BET-510): candidate-assay VOI + manual calibration under gap ladder |
 | G-GYM-511† | Partial identification and decision invariance (§26.6, §27.4, §28A; R6X review, X05) | `fchem-arena` + `fchem-gym` | M3 synthetic; M4 flagship | On two-spectrum Prony fixture (`ω ∈ [0.1, 100]` rad/s, max rel `ΔE′ = 3.29e-7`; entry: G-GYM-62, G-GYM-82), both spectra stay in `IdentifiedSet`; short-time `t = 10` s (`1.50009` vs `1.49959` MPa) certifies decision invariance with zero extra assays, while long-time `t = 20,000` s (`1.50000` vs `1.06767` MPa) flags extrapolation ambiguity and selects a long-time/TTS measurement; functional coverage holds, extrapolation status is explicit, and beats forced point-parameter mutant (PD-436) on decision regret per measurement | Planted partial-ID fixture suite (PD-436) | KILL-GYM-511 (BET-511): `IdentifiedResult` diagnostic only; fallback to G-CLM-74 ambiguity sets |
 | G-GYM-530† | Material-flow assay descendants (§24.3, §26.5; R6X review, ED-23) | `fchem-specimen` + `fchem-gym` | M3 synthetic; M4 flagship | On J-B solvent-extraction fixture (`10.000 g` parent → `9.420 g` residue + `0.550 g` extract + `0.030 g` registered loss; entry: G-ID-01, G-GYM-81, G-DUR-50): exact mass closure holds, residue routes to post-extraction DMA and extract to IR lowering specimen/assay cost per decision bit vs fresh-only scheduling, offering residue as fresh refuses `FCHEM-ID-HISTORY-MISMATCH`, `Consumed` TGA yields zero descendants, and descendants inherit parent `DependenceGroupId` (counting them as independent replicates fails `PD-448`, `FCHEM-GYM-PSEUDOREPLICATION`) | Planted material-flow suite (PD-448) | KILL-GYM-530 (BET-530): binary fresh-specimen planning; retain mass-balance lineage audit |
 | G-GYM-531† | Joint material + calibration VOI (§8.4, §23.1, §26.5; R6X review, ED-24) | `fchem-gym` + `fchem-specimen` | M3 synthetic; M4 flagship | On DSC lag-vs-kinetics fixture (`H_lag`: 28.0 °C, `τ_lag = 12 s` vs `H_kin`: 30.0 °C, `τ_lag = 0`; `σ_obs = 0.2 K`, loss `100`, prior risk `50.0`; entry: G-GYM-08, G-GYM-81, G-ID-04): repeat 10 K/min net VOI `-5.0`, ref standard net VOI `+46.0000`, slow 2 K/min net VOI `+43.9968`; joint planner selects ref standard beating material-only VOI and gap ladder; on no-drift control (`P(H_lag) = 0.001`, net VOI `≤ -3.90`) it does not calibrate (`PD-449` fails); calibration updates §6.7 graph without double-counting and respects product firewall | Planted calibration-VOI suite (PD-449) | KILL-GYM-531 (BET-531): fixed-interval manual calibration outside VOI; keep `InstrumentCalibrationState` for audit |
@@ -12106,13 +12144,13 @@ Three portfolio gates sit beside the wedge exits, because they decide how an exi
 | Family | IDs | Count | Dates |
 |---|---|---|---|
 | Substrate and worker | KILL-SUB-01…05; KILL-WK-01…03 | 8 | Week 1; months 2–6; month 6; month 15 onward; continuous |
-| Claims, identity, durability | KILL-CLM-01, -02; KILL-ID-01; KILL-DUR-01, -02, -60, -61 | 7 | M0; continuous; month 12; month 18; month 24 (M4 exit); first DUR3 attempt (≤ month 30) |
+| Claims, identity, durability | KILL-CLM-01, -02; KILL-ID-01; KILL-DUR-01, -02, -60, -61, -493 | 8 | M0; continuous; month 12; month 18; month 24 (M4 exit); first DUR3 attempt (≤ month 30); month 30 (M5 exit) |
 | Data | KILL-DATA-01…05, -90 | 6 | M1; month 4; month 6; continuous |
-| Rungs and portfolio | KILL-RUNG-01…08, -40, -41, -60…62, -150, -151; KILL-PORT-01…03, -40, -100 | 20 | Months 2–6; months 6 and 9; month 12; M2; ≥ M3; month 18; month 24; the second phase review after a host lane's admission (≤ month 36); continuous; per lane; phase reviews; each product exit from month 12 |
+| Rungs and portfolio | KILL-RUNG-01…08, -40, -41, -60…62, -150, -151, -492, -495; KILL-PORT-01…03, -40, -100 | 22 | Months 2–6; months 6 and 9; month 12; M2; ≥ M3; month 18; month 24; month 30 (M5 exit); the second phase review after a host lane's admission (≤ month 36); continuous; per lane; phase reviews; each product exit from month 12 |
 | Verification | KILL-VV-01…06 | 6 | Month 6; continuous; quarterly; phase exits |
 | Wedge | KILL-WEDGE-01…14 (03 retired) | 14 | Week 2; month 4; months 4–6; months 6 and 12; months 12–14; continuous |
-| Gym | KILL-GYM-01…07, -40, -150…152 | 11 | Month 6; months 9–12; month 12; month 18; month 24 (M4 exit); when the annex runs |
-| **Total** | | **72** | |
+| Gym | KILL-GYM-01…07, -40, -150…152, -494, -510, -511, -530…533 | 18 | Month 6; months 9–12; month 12; month 18; month 24 (M4 exit); month 30 (M5 exit); when the annex runs |
+| **Total** | | **82** | |
 
 - **FACT (E036).** FrankenSim's research governance (`moonshot-portfolio.json`, `status_quo_cap: 5`, with the
   extension plan's D12) holds that **unmeasured kill criteria count as killed**. This plan applies it to every
@@ -12215,7 +12253,7 @@ Three portfolio gates sit beside the wedge exits, because they decide how an exi
 | KILL-GYM-152† | — | By the M4 exit G-GYM-62 has not passed on its planted worlds, or no physical measurement chosen by `study.identify` has identified a parameter combination that the gap-ladder design left flat (E036; R3X review, S23) | G-GYM-62; the campaign measurement records | Month 24 (M4 exit) | Experimental designs come from the gap ladder only (§27.4); `study.identify` is shelved with its harness (ADR-063) |
 | KILL-GYM-510† | — | By the M4 exit G-GYM-510 misses utility-per-assay gain over candidate-only VOI at equal total cost or fails no-double-counting/firewall checks (E036; BET-510; R6X review, X02) | G-GYM-510 record | Month 24 (M4 exit) | Candidate-assay VOI plus manual calibration/control scheduling under the gap ladder; ED-04's diagnostic infeasible probe rule stays in G-GYM-08 |
 | KILL-GYM-511† | — | By the M4 exit G-GYM-511 fails functional coverage or shows no decision-regret-per-measurement gain over forced point-parameter fitting on the planted partial-identification battery (E036; BET-511; R6X review, X05) | G-GYM-511 record | Month 24 (M4 exit) | Keep `IdentifiedResult` as a diagnostic ambiguity report and fall back to declared ambiguity sets under G-CLM-74 |
-| KILL-GYM-530† | — | By the M4 exit G-GYM-530 fails mass closure, fresh-state refusal or `DependenceGroupId` inheritance (PD-448), or shows no specimen/assay cost-per-bit gain over fresh-only scheduling (E036; BET-530; R6X review, ED-23) | G-GYM-530 record | Month 24 (M4 exit) | Binary fresh-specimen planning (`Destructive` ends planning eligibility); retain descendant mass-balance lineage records for audit |
+| KILL-GYM-530† | — | By the M4 exit G-GYM-530 fails mass closure, fresh-state refusal or `DependenceGroupId` inheritance (PD-448), or shows no specimen/assay cost-per-bit gain over fresh-only scheduling (E036; BET-530; R6X review, ED-23) | G-GYM-530 record | Month 24 (M4 exit) | Binary fresh-specimen planning (any destructive or slot-perturbing assay ends planning eligibility); retain descendant mass-balance lineage records for audit |
 | KILL-GYM-531† | — | By the M4 exit G-GYM-531 fails the DSC lag-vs-kinetics VOI ordering or no-drift control (PD-449), double-counts calibration error, or shows no net gain over material-only VOI plus fixed-interval calibration (E036; BET-531; R6X review, ED-24) | G-GYM-531 record | Month 24 (M4 exit) | Fixed-interval manual calibration outside VOI; keep `InstrumentCalibrationState` as an uncertainty/audit record |
 | KILL-GYM-532† | — | By the M4 exit G-GYM-532 leaks a stale grant, mutates unaffected branches/snapshots, or shows no recovery-cost reduction over per-decision requalification (E036; BET-532; R6X review, X06) | G-GYM-532 record | Month 24 (M4 exit) | Keep `fchem explain --stale` as a read-only dependency query and run per-decision requalification only |
 | KILL-GYM-533† | — | By the M4 exit G-GYM-533 fails offline clean-host reproduction, requires core-admission edits, breaches §33.7 rights or §47.6 trust-root isolation, or fails the third-domain test (E036; BET-533; R6X review, X08) | G-GYM-533 record | Month 24 (M4 exit) | Keep replay capsules as read-only audit bundles and restrict level-2 extensions to core-maintainer PRs under G-GYM-102 |
@@ -12236,11 +12274,12 @@ SR3 or SRM slot passes G-RUNG-06 by M4) has no kill: if it fails, the lanes stay
 is asked again with the measured results.
 BET-40 → KILL-RUNG-40; BET-41 → KILL-RUNG-41; BET-49 → KILL-GYM-40; BET-42 to BET-48, BET-180 (A10), BET-550 (A10's
 longitudinal arm; R6X review, X07) and BET-181 (A07) each end their lane or arm through KILL-PORT-40 (shelved in a
-§54.9 state), BET-180's miss also reporting §1.2's integration claim as not shown. BET-43's and BET-47's Sev-0 arms withdraw the affected witnesses or acceptances first,
-and BET-181's (a view that alters a value) the view (R3X review, S01, S13, A07, Part V, Part VI). BET-510 →
-KILL-GYM-510; BET-511 → KILL-GYM-511 (R6X review, X02, X05); BET-530 → KILL-GYM-530; BET-531 → KILL-GYM-531;
-BET-532 → KILL-GYM-532; BET-533 → KILL-GYM-533 (R6X review, ED-23, ED-24, X06, X08). BET-491 → KILL-RUNG-492;
-BET-493 → KILL-DUR-493; BET-494 → KILL-GYM-494; BET-495 → KILL-RUNG-495 (R6X review, S18, S19, X03, X04).
+§54.9 state), BET-180's miss also reporting §1.2's integration claim as not shown. BET-43's and BET-47's Sev-0 arms
+withdraw the affected witnesses or acceptances first, and BET-181's (a view that alters a value) the view (R3X review,
+S01, S13, A07, Part V, Part VI). BET-510 → KILL-GYM-510; BET-511 → KILL-GYM-511 (R6X review, X02, X05);
+BET-530 → KILL-GYM-530; BET-531 → KILL-GYM-531; BET-532 → KILL-GYM-532; BET-533 → KILL-GYM-533 (R6X review, ED-23,
+ED-24, X06, X08). BET-491 → KILL-RUNG-492; BET-493 → KILL-DUR-493; BET-494 → KILL-GYM-494; BET-495 → KILL-RUNG-495
+(R6X review, S18, S19, X03, X04).
 
 ### 51.3 Failure modes of the kill register
 
@@ -12505,11 +12544,12 @@ month 18) and -100 (the authority threat model and custodian, month 6).
 | OPEN-OWN-100 | The authority threat model and the custodian (§47.7; ADR-111): are agents trusted cooperative principals, or must the run principal be unable to mint owner authority and read sealed data? If the latter, which custodian (separate Unix users plus an OS keychain, DSR signing, or another external holder) keeps the owner channel and the blinded data? (R3X review, AR15) | Blindness and custody claims (§27) are only as strong as this boundary; owner-only sockets do not separate a human owner from an agent under the same Unix user | Cooperative agents: verb-level capability policy at `fchemd`, described as an accidental-misuse barrier; every confirmation record labelled `custody: cooperative`; no claim, gate or score asserts custody against the run principal | Strong separation → BD-608 builds the separate principals, sockets and custodian, and G-CLM-100's OS-level arm runs. Cooperative → the default becomes permanent and the labels stay | Month 6, before any confirmation lane records a blinded result |
 
 **OPEN-OWN-02, expanded.** **FACT:** the rule's literal home is `frankensim/AGENTS.md:127-144` (≤ 16 GiB, ≤ 8 cores,
-≤ 1 h per run, builds and tests included); its wording covers every host; no copy exists in `franken_chemistry/`.
-Under each answer: *binding, chains disallowed* → MD stays at W7-class single runs. *Binding, chains allowed* → MD
-descriptors become campaign-lane jobs, each chain charged to its lane's envelope (stepwise Tg needs 8–74 runs per
-replica; a Bujok-type diffusion study needs 234 or more, C113). *Not binding* → the owner states the replacement
-envelope in writing, and every budget row is re-derived from it.
+≤ 1 h per run, builds and tests included); its wording covers every host. This repository's `AGENTS.md` restates it
+as RULE 1.1 under the default (binding, no chains), and BD-070 updates that section to the ruling or marks it
+"default governs". Under each answer: *binding, chains disallowed* → MD stays at W7-class single runs. *Binding,
+chains allowed* → MD descriptors become campaign-lane jobs, each chain charged to its lane's envelope (stepwise Tg
+needs 8–74 runs per replica; a Bujok-type diffusion study needs 234 or more, C113). *Not binding* → the owner states
+the replacement envelope in writing, and every budget row is re-derived from it.
 **The campaign option, stated for the ruling (ADR-102; R3X review, AR03).** Under every answer, each execution
 attempt stays inside the per-run RULE 1.1 envelope (§46.8). "Chains allowed" is offered as a typed `Campaign`: an
 owner-approved, finite aggregate budget with its own identity, purpose, approval record, total and remaining budget,
@@ -12571,7 +12611,7 @@ latest a gate may close, and a kill whose measurement has not run by its date fi
 |---|---|---|
 | 54 | Week 1; M0–M6 blocks; SR3 and SRM as gated campaign-lane milestones; conditional paths; scientific milestones and the three scorecards; the capacity-aware schedule | G-WEDGE-00…06, KILL-*, OPEN-OWN-01…14, -40…43, -100, ADR-015…018, ADR-116 |
 | 55 | 41 work packages under the nine codenames plus Journeys, Data and Owner/Governance | WP-01…WP-41 |
-| 56 | The first 257 beads, topologically ordered: week 1 and M0 and M1 in full, M2 in outline | BD-001…BD-193; BD-300…BD-610 in blocks |
+| 56 | The first 258 beads, topologically ordered: week 1 and M0 and M1 in full, M2 in outline | BD-001…BD-193; BD-300…BD-610 in blocks; BD-675 |
 
 ## 54. Milestones M0–M6
 
@@ -13304,17 +13344,17 @@ the beads it extends rather than directly above that dependent (§56.1).
 
 ### 56.1 Graph facts
 
-**FACT (drafting check, 2026-11-27; rerun at R3 and after the R3X review, 2026-11-28).** A graph check over this
-part's tables (the drafter's script; after import into `br` the polishing round reruns the same checks on the exported
-graph [U]) finds 257 beads (week 1: 17; M0: 72; M1: 94; M2 outline: 74) and 671 dependency edges. At R3 it found 193
-beads (17, 60, 72, 44) and 459 edges. The R3X review's 64 beads brought 171 edges, each touching a new bead, and
-removed none. The consolidation after it added 27 edges and no bead, wiring the 33 beads that reached no phase exit:
-BD-075 → BD-450, BD-551, BD-552, BD-553, BD-561 (M0 gates); BD-142 → BD-300, BD-451, BD-453, BD-454, BD-554, BD-556
-(M1 gates and the worked trace); BD-172 → BD-403, BD-404 (their J-B-05 e2e stages, §56.0 rule 3); BD-180 → BD-301,
-BD-307…BD-311, BD-400, BD-457…BD-460, BD-562 (M2 records, none a wedge row; BD-400 for the worker branches,
-below); and BD-558, BD-562 → BD-143, so these
-two M2 gates are not ready in M1. The other nine (BD-302…BD-306, BD-452, BD-455, BD-456 and BD-550) reach their
-exits through those. The R3 review (agy_1) added six:
+**FACT (drafting check, 2026-11-27; rerun at R3, after the R3X review and after the R6X review, 2026-11-28).** A graph
+check over this part's tables (the drafter's script; after import into `br` the polishing round reruns the same checks
+on the exported graph [U]) finds 258 beads (week 1: 17; M0: 72; M1: 95; M2 outline: 74) and 673 dependency edges. The
+R6X review added one bead, BD-675, and two edges, BD-675 → BD-084 and BD-109 → BD-675 (R6X review, E20). At R3 it
+found 193 beads (17, 60, 72, 44) and 459 edges. The R3X review's 64 beads brought 171 edges, each touching a new bead,
+and removed none. The consolidation after it added 27 edges and no bead, wiring the 33 beads that reached no phase
+exit: BD-075 → BD-450, BD-551, BD-552, BD-553, BD-561 (M0 gates); BD-142 → BD-300, BD-451, BD-453, BD-454, BD-554,
+BD-556 (M1 gates and the worked trace); BD-172 → BD-403, BD-404 (their J-B-05 e2e stages, §56.0 rule 3);
+BD-180 → BD-301, BD-307…BD-311, BD-400, BD-457…BD-460, BD-562 (M2 records, none a wedge row; BD-400 for the worker
+branches, below); and BD-558, BD-562 → BD-143, so these two M2 gates are not ready in M1. The other nine
+(BD-302…BD-306, BD-452, BD-455, BD-456 and BD-550) reach their exits through those. The R3 review (agy_1) added six:
 BD-006 → BD-005 (the singleton script reads the harness lock BD-005 commits); BD-028 → BD-021 and BD-031 → BD-021
 (row rule 2(c) needs the `loc_budget.toml` row, and every other M0 row bead reaches BD-021 through BD-031);
 BD-129 → BD-100 (its passport); BD-132 → BD-082 (its stage evaluates only after the G-WK-01 disposition); and
@@ -13332,9 +13372,11 @@ BD-505 for the OC-envelope driver (R6 review). Ids are monotone up to BD-180 and
 - BD-185 and BD-193 above BD-142;
 - BD-190 and BD-191 above BD-172, BD-188 and BD-189 above BD-174, and BD-184 and BD-187 above BD-177;
 - the 64 R3X beads (§56.0) each above its first dependent: 27 in the immediately preceding row, and 37 with
-  intervening rows (for 24 of the 37 the first dependent is a phase exit record).
+  intervening rows (for 24 of the 37 the first dependent is a phase exit record);
+- BD-675 directly below its dependency BD-084 and above its first dependent, BD-109, with intervening rows (R6X
+  review, E20).
 
-Kahn's algorithm visits all 257 beads (no cycle). There are two sources, BD-001 (owner packet) and BD-013 (licence
+Kahn's algorithm visits all 258 beads (no cycle). There are two sources, BD-001 (owner packet) and BD-013 (licence
 survey), and one sink, BD-180. Every bead reaches BD-180, so there is no orphan, and every bead reaches its own
 phase's exit record (BD-016, BD-075, BD-142 or BD-180) except the week-1 asks and data clock BD-011…BD-015, which
 the week-1 record does not wait on and which reach BD-075. No M2 bead is upstream of BD-075 or BD-142. Every WP in
@@ -13372,7 +13414,7 @@ The D-003 freeze changes none of them, and BD-173's KILL-WK-03 form is recorded 
 ancestors.
 
 **FACT (branch projections after the R3X review).** The same check, applying the manifests of §56.5, finds all six
-projections executable: ordinary (257 live); G-WK-00 failure (5 gated, 4 released, 15 forms as recounted at R6);
+projections executable: ordinary (258 live); G-WK-00 failure (5 gated, 4 released, 15 forms as recounted at R6);
 G-WK-01 miss (3 gated, 3 released, 9 forms); D-003 freeze (29 gated, 17 released, 5 added); the freeze with the G-WK-00 failure (32 gated,
 19 released) and with the G-WK-01 miss (30 gated, 18 released). Each passes every check above, with recorder ancestry
 on both graphs, and every live bead reaches its own phase's exit. The D-003 gated set is the computed downstream
@@ -13513,7 +13555,7 @@ Owner packet, pins, the four week-1 receipts, the asks and the data clock (§54.
 | BD-043 | Content-addressed records, `StructureRef`, `MaterialStateId` mapping | WP-02 | BD-042, BD-041 | G-ID-05 fails the planted `provenance_prefix` join; an fs-matdb pack round trip replays bit-identically (G-WEDGE-00 row 3); e2e: `J0-touch`/identity ingredient refs |
 | BD-044 | `fchem-specimen`: row, `CONTRACT.md` (ADR-016.2) | WP-03 | BD-042 | Row rule; first receipt: coating refusal journey |
 | BD-045 | `SpecimenRef`, ordered `ExposureHistory`, `StateCheckpoint`, `ObservationRef` | WP-03 | BD-044, BD-043 | G-ID-01 (wet→hot ≠ hot→wet under one protocol hash; A-4) and G-ID-06 pass both ways; metamorphic: history reorder changes the cache key; LOC inside the 1.5–3k slice; e2e: J-B-02/requirement subject |
-| BD-552 | Record, immutable versioned equivalence, specimen and interpretation identities (§30.8; R3X review, D07; R6X review, ED-13, ED-14) | WP-02 | BD-043, BD-045 | Immutable versioned `EquivalenceClassId` scoped to `(NormalizationId, version)` with preimages and signed `EquivalenceMapping::{OneToOne, Split, Merge, Unresolved}`, `FormulationConceptId` separating logical formulation from exact recipe bytes, `EquivalencePurpose` on every relation (`ExactStructureIdentity`, `ParentStructureRetrieval`, `TautomerRetrieval`, `PolymerClassRetrieval`, `MeasuredPropertyTransfer`), and `InterpretationRevisionId` linked to an unchanged `SpecimenRef`; `PolymerSpec` sequence-architecture and tacticity fields or declared unknowns; unit tests per identity kind and mapping variant; property: equivalent serializations map to one class under a fixed `(NormalizationId, version)`, a different canonicalizer or version bump never mutates an old `EquivalenceClassId` or changes the specimen, and `Split` never carries pre-split authority silently; metamorphic: adding an interpretation revision leaves the evidence-unit count unchanged; G-ID-90 planted arms fail: reusing an old `EquivalenceClassId` across a version bump or carrying pre-split authority across `Split` (`PD-444`), and transporting a property or merging physical evidence across a retrieval-only class such as acetic acid vs sodium acetate (`PD-445`, `FCHEM-ID-EQUIVALENCE-TRANSPORT`); e2e: `J0-network`/identity with two competing interpretations of one specimen and a versioned migration log, JSON-lines log (G-ID-90) |
+| BD-552 | Record, immutable versioned equivalence, specimen and interpretation identities (§30.8; R3X review, D07; R6X review, ED-13, ED-14) | WP-02 | BD-043, BD-045 | Immutable versioned `EquivalenceClassId` scoped to `(NormalizationId, version)` with preimages and signed `EquivalenceMapping::{OneToOne, Split, Merge, Unresolved}`, `FormulationConceptId` separating logical formulation from exact recipe bytes, `EquivalencePurpose` on every relation (`CanonicalGraphIdentity`, `ParentStructureRetrieval`, `TautomerFamilyRetrieval`, `IngredientSubstitution`, `PropertyTransfer`; §30.8), and `InterpretationRevisionId` linked to an unchanged `SpecimenRef`; `PolymerSpec` sequence-architecture and tacticity fields or declared unknowns; unit tests per identity kind and mapping variant; property: equivalent serializations map to one class under a fixed `(NormalizationId, version)`, a different canonicalizer or version bump never mutates an old `EquivalenceClassId` or changes the specimen, and `Split` never carries pre-split authority silently; metamorphic: adding an interpretation revision leaves the evidence-unit count unchanged; G-ID-90 planted arms fail: reusing an old `EquivalenceClassId` across a version bump or carrying pre-split authority across `Split` (`PD-444`), and transporting a property or merging physical evidence across a retrieval-only class such as acetic acid vs sodium acetate (`PD-445`, `FCHEM-ID-EQUIVALENCE-TRANSPORT`); e2e: `J0-network`/identity with two competing interpretations of one specimen and a versioned migration log, JSON-lines log (G-ID-90) |
 
 **Assayer and slots.**
 
@@ -13596,7 +13638,7 @@ Owner packet, pins, the four week-1 receipts, the asks and the data clock (§54.
 | BD-084 | Receipts-only `ReceiptStore` | WP-21 | BD-083 | Immutable BLAKE3-named segments, atomic head publication and committed-prefix recovery under §42.8 (`F_FULLFSYNC` on Apple) (ADR-104; R3X review, AR06); creates `registries/storage.toml` (§42.8), which records each qualified filesystem with its G-SUB-104 receipt, and the writer refuses `FCHEM-SUB-STORE-UNQUALIFIED` on a store the registry does not list, a planted unlisted store refused and an in-memory fake never entered (R4 review); G-SUB-104 byte cuts, torn tail, interior damage and faults within each publication boundary, plus disk-full, short-write, permission and I/O errors, on APFS and on the rch workers' filesystem (OPEN-SUB-101), never only an in-memory fake; the lab obligation-leak oracle passes (G-SUB-09's ledger-writer arm under lab virtual time); M0 journey receipts import losslessly; commit ≤ 5 ms p50 batched (a TARGET, re-measured with the durable path); e2e: `J0-network` receipt written and re-read |
 | BD-675 | Verified scientific store checkpoint and restore (§29.7; R6X review, E20) | WP-21 | BD-084 | M1 after store qualification. G-SUB-104 restoration arm on a clean store with a live intent, consumed nonce, withdrawn grant and spent campaign budget. Exact query/digest/accounting/index reconstruction, independent recovery copy and rights/authority manifest; refuse missing closure and stale authority history; e2e: restore the journey and reconcile its active intent once. **Deferred form:** record the unavailable fixture, store or authority and keep restore activation fenced; the daemon can start on a fresh qualified store |
 | BD-085 | `fchem-protocol`: row, `CONTRACT.md` | WP-18 | BD-076 | Row rule; first receipt: `J0-touch` |
-| BD-086 | Simulator-independent `ProtocolCard` schema, external `ExecutionBinding`, stage algebra, extraction, `protocol.check` (§23.1; R6X review, ED-08) | WP-18 | BD-085 | Cards hashed over procedure fields only (no mandatory `Kernel` field; INV-GYM-03); optional simulator `ExecutionBinding` catalogue decoupled from `ProtocolId`; G-PROT-03: extraction rules reproduce every labelled trace, units and boxes admit, the acceptance box is finite, the standard relation is `InspiredBy` (INV-PROT-02), measured-only cards (`PROT-SPEC-01`, `PROT-SURF-01`) pass with zero bindings (no dummy kernel), virtual runs without an admitted binding refuse `FCHEM-PROT-NO-PHYSICS`, and adding/swapping an `ExecutionBinding` leaves `ProtocolId` byte-identical (`PD-442` fails); a mutated card refuses |
+| BD-086 | Simulator-independent `ProtocolCard` schema, external `ExecutionBinding`, stage algebra, extraction, `protocol.check` (§23.1; R6X review, ED-08) | WP-18 | BD-085 | Cards hashed over procedure fields only (no mandatory `Kernel` field; INV-GYM-03); optional simulator `ExecutionBinding` catalogue decoupled from `ProtocolId`; G-PROT-03: extraction rules reproduce every labelled trace, units and boxes admit, the acceptance box is finite, the standard relation is `InspiredBy` (INV-PROT-02), measured-only cards (`PROT-SPEC-01`, `PROT-SURF-01`, `PROT-DSC-04`, `PROT-AGE-06`) pass with zero bindings (no dummy kernel), virtual runs without an admitted binding refuse `FCHEM-PROT-NO-PHYSICS`, and adding/swapping an `ExecutionBinding` leaves `ProtocolId` byte-identical (`PD-442` fails); a mutated card refuses |
 | BD-087 | The four M1 kernels and the kernel ratchet | WP-18 | BD-086, BD-025 | `oscillatory_sweep`, `thermal_scan`, `contact_transient`, `load_unload`, with no constitutive law inside (INV-PROT-01); G-PROT-02 fails a planted eighth kernel and a `PROT-*` name in source |
 | BD-088 | M1 instrument cards and known answers | WP-18 | BD-087, BD-081 | PROT-TOUCH-01/02, -DSC-01/02, -DMA-01/02, -CS-04 (J-A-04's card: `compression_set_iso1856` or `_astm_d3574_d`, declared before any data, both keys registered in §30.5 with their mandatory axes; GF-03 × ε on the original-thickness basis), -CS-01/02 (kept as foils) and -TACK-01 pass `protocol.check`; G-GYM-01 (GF-01 with tan δ against the unrounded 9/11, GF-02a, GF-02b, GF-03 and GF-11 on C1, GF-11 with separate driven-surface and moving-front targets and the surface-minus-front energy balance, a swapped extraction point failing; the GF-11 fixture also under G-VV-CG2-02; R2 review; GF-54, the two-phase subcooled case, with its four ledgers closing (the 10 mm accounting-plane arm included, PD-222 failing) and PD-154, GF-11's band used as an envelope for a subcooled start, refusing `FCHEM-PROT-SCENARIO-AS-ENVELOPE`; GF-02b to 0.1 K absolute; R3X review, S06 and minor defects) and G-VV-CG2-01; G-GYM-02 on synthetic raw traces (PO-GYM-05); G-PROT-01, split by assumption (R3 review): A-3, a 32–34 °C shear query on the Hongda fit, which is absolute axial Prony fitted at 1–20 Hz with test temperature unknown (FrankenSim `data/matdb/seed-v1/hongda-pu65-deng2025-prony-reference/properties.tsv`), refuses `FCHEM-PROT-FIT-SCOPE` at the card boundary in `fchem-protocol`, before any law runs; A-8, an ω outside GF-01's or Hongda's declared band refuses `FCHEM-PROT-OUT-OF-BAND` through `LoweredModel::modulus_checked` in the worker; Hongda parity in band; e2e: `J0-touch`/initial touch on GF-02b. The arms that evaluate a constitutive law (GF-01's Prony modulus, GF-02b's, GF-11's and GF-54's finite-slab solver, GF-03's recovery, G-PROT-01's Hongda parity and its A-8 arm through `LoweredModel::modulus_checked`) run in the worker through BD-081's client, since `fchem-protocol` holds no law (INV-PROT-01). Until G-WK-01 passes they are qualification receipts that count toward G-GYM-01 and G-PROT-01 only together with that record (§43.4; R2 review). **KILL-WK-03 form** (G-WK-00 failure branch, BD-016) and **No-runner form** (BD-183's host-availability record): the cards pass `protocol.check`; G-GYM-02 extraction parity passes on synthetic raw traces; the closed-form known answers (GF-01's tan δ = 9/11, GF-02a, GF-03's CS = 0.3894) hold on C1 against analytic trace fixtures, with no law in `fchem-protocol`; G-PROT-01's A-3 arm still runs, since the fit-scope refusal evaluates no law (R3 review); the worker arms (G-PROT-01's parity and A-8 among them) including the GF-02b e2e and the worker arms of CG2-01/02, are deferred with BD-079 on a G-WK-00 failure and recorded `Unavailable` and deferred under no-runner. A continuum request refuses `FCHEM-WK-NOT-ADMITTED` (§37.5 G-WEDGE-01 row 2 fallback; R2 review). After a measured G-WK-01 miss on a qualified runner the built worker's arms stay receipts, never PASS |
 | BD-089 | Protocol refusals and relations | WP-18 | BD-088 | A virtual PROT-TACK-01 refuses (no adhesion law); a DMA sweep through Tg refuses `FCHEM-PROT-THROUGH-TG` (the UA-22 fallback); `FCHEM-PROT-OUT-OF-BOX`, `-SUPERCOOL-UNMODELLED` and `-TTS-INVALID` fire on planted inputs, `-TTS-INVALID` also with the reason `first-order-in-window` on a planted PCM-band set; G-VV-CGX-08: a cross-rate comparison without a rate card refuses `FCHEM-PROT-RATE-EXTRAPOLATION` [303] and PD-51 fails (NS-04's refusal); CG3-05 and CG3-10 relations pass, CG3-10 in its corrected form (R3X review, EP-10): unit test, the lagged 240 J/g pulse integrates to 240 over full support; property test over random pulses, lags and unit gains, the full-support integral is invariant while the window integral plus its reported tail bound brackets the total; metamorphic, a gain of 1.02 scales the integral and moves only the measurement budget; PD-181 (window integral as total) refuses `FCHEM-PROT-TAIL-UNBOUNDED`; a declared first-order-lag onset model reports its own β·τ trend and domain; e2e: the J0-touch DSC stage logs window, tail bound and gain term in JSON-lines |
@@ -13639,7 +13681,7 @@ Owner packet, pins, the four week-1 receipts, the asks and the data clock (§54.
 | BD-608 | Principals, scoped capabilities and the authority boundary (§47.7; ADR-111; R3X review, AR15) | WP-29 | BD-109 | The cooperative-agent default of OPEN-OWN-100, stated as an accidental-misuse barrier. Capability records are bound to principal, action, artifact or campaign, scope, expiry and query digest, with nonces whose use is recorded in the durable store. One policy check at `fchemd` serves MCP, the CLI and the raw socket. Confirmation records are labelled `custody: cooperative`. Unit tests on capability verification; property test: no widening or replay of a capability is accepted; planted: the same unauthorised ingest through all three paths is denied identically (`FCHEM-SUB-PRINCIPAL-DENIED`), and an expired capability is refused (`FCHEM-SUB-CAPABILITY-STALE`); e2e: a legitimate owner `campaign.open` that still refuses `FCHEM-SUB-CAMPAIGN-UNAPPROVED` under OPEN-OWN-02's default, logged (G-CLM-100). If OPEN-OWN-100 chooses strong separation, the separate Unix users, sockets and custodian are this bead's second slice, with G-CLM-100's OS arm; Strong promotion needs the real G-SUB-103 independent-verifier and transition tests |
 | BD-110 | `fchem replay` and G-WK-06 | WP-29 | BD-108, BD-081 | Same completed work or declared checkpoint prefixes match at their replay scope on the same ISA; truncated attempts meet their termination contract, nightly; each replay writes a new `ExecutionReceipt` with `replay_of` set, and timing, memory, host and cold-start fields are never compared (ADR-106; R3X review, AR08); statistical modes use their registered comparison; a mismatch downgrades the replay scope and opens a bead; metamorphic: a cold run replayed warm keeps its digest while its cost changes. Until a G-WK-01 PASS exists the live-worker arm is a qualification receipt, never a PASS (§43.4). **KILL-WK-03 form** (G-WK-00 failure branch, BD-016) and **No-runner form** (BD-183's host-availability record): `fchem replay` replays the scientific digests of main-workspace receipts and BD-081's `fchem-wire` golden-frame client sessions byte-identically at their replay scope (§45.5), each replay with its own `ExecutionReceipt` (ADR-106); the live-worker arm is listed deferred with BD-079 on a G-WK-00 failure and `Unavailable` and deferred under no-runner, and a continuum replay request refuses `FCHEM-WK-NOT-ADMITTED` (§54.3 "G-WK-04 and -06 on their main-workspace arms"; R3 review) |
 | BD-111 | `fchem doctor` | WP-29 | BD-108, BD-021 | Reports LOC at 80 %, stale receipts, pin drift and host envelope capability; each finding has a planted fixture |
-| BD-112 | Receipts in the ledger; `fchem journey run` and `fchem journey lint` | WP-31 | BD-096, BD-109 | `fchem journey run <id> --json` replaces `xtask journey`; receipts live in `fchem-ledger`; G-SUB-06 unchanged; `fchem journey lint <dir> --json` checks the schema, that every observable resolves to an admitted kernel, that foils and nulls are present, and that thresholds are set or the bounds-only default is declared (NS-09); planted: a requirement on a non-existent observable fails the lint |
+| BD-112 | Receipts in the ledger; `fchem journey run` and `fchem journey lint` | WP-31 | BD-096, BD-109 | `fchem journey run <id> --json` replaces `xtask journey`; receipts live in `fchem-ledger`; G-SUB-06 unchanged; `fchem journey lint <dir> --json` checks the schema, that every observable resolves to an admitted protocol card (an admitted `ExecutionBinding` kernel where a virtual run is required; §23.1; R6X review, ED-08), that foils and nulls are present, and that thresholds are set or the bounds-only default is declared (NS-09); planted: a requirement on a non-existent observable fails the lint |
 
 **Ladder.**
 
@@ -13663,7 +13705,7 @@ Owner packet, pins, the four week-1 receipts, the asks and the data clock (§54.
 | Bead | Title | WP | Depends on | Done when |
 |---|---|---|---|---|
 | BD-121 | Two-key curation tooling | WP-34 | BD-052 | Deterministic diff over values, units, conditions, axes and uncertainty; `DigitizationBound`; G-DATA-14 catches 100 % of planted unit, decimal-shift and swapped-axis errors |
-| BD-554 | Joint `RealizedComposition` and certified enclosure solver beside the commanded `ExactRecipe` (§31.8; R3X review, D01; R6X review, ED-01) | WP-02 | BD-041, BD-045 | `fchem-formulation` holds the §31.8 types including `ExpressionClassCertificate`, `PositiveLowerBoundProof` and `EnclosureReceipt`; programmed and weighed masses kept apart; shared balance calibration as covariance; unit tests per basis and expression class; property: every sampled realization (≥ 10⁴, in rationals) conserves mass and closes the `final-after-co2` simplex; metamorphic: a common balance scale factor leaves every fraction unchanged; vertex/LP bounds execute only with a certified `AffineOverPositiveAffine` certificate and positive denominator proof (reproducing the §31.6 intervals with `EnclosureReceipt`s), non-quasiconvex bilinear products (`f = x(1−x)` on `x + c = 1`, interior max 1/4 > 0; `p = gr` on `g + r = 1.5`, interior max 9/16 > 0.5) route to sound interval B&B, and vanishing denominator refuses `FCHEM-DATA-COMPOSITION-ENCLOSURE`; planted: vertex-only solver claiming upper bound 0 on `f = x(1−x)` (`PD-440`), independent marginals (`FCHEM-DATA-MARGINAL-COMPOSITION`), per-ingredient balance noise and a weighed mass overwriting the programmed amount fail; e2e: J-A-03/foam-body composition from the §31.6 recipe, JSON-lines log (G-DATA-90) |
+| BD-554 | Joint `RealizedComposition` and certified enclosure solver beside the commanded `ExactRecipe` (§31.8; R3X review, D01; R6X review, ED-01) | WP-02 | BD-041, BD-045 | `fchem-formulation` holds the §31.8 types including `ExpressionClassCertificate`, `PositiveLowerBoundProof` and `EnclosureReceipt`; programmed and weighed masses kept apart; shared balance calibration as covariance; unit tests per basis and expression class; property: every sampled realization (≥ 10⁴, in rationals) conserves mass and closes the `final-after-co2` simplex; metamorphic: a common balance scale factor leaves every fraction unchanged; vertex/LP bounds execute only with a certified `AffineOverPositiveAffine` certificate and positive denominator proof (reproducing the §31.6 intervals with `EnclosureReceipt`s), non-quasiconvex bilinear products (`f = x(1−x)` on `x + c = 1`, interior max 1/4 > 0; `p = gr` on `g + r = 1.5`, interior max 9/16 > 0.5) route to a validated nonlinear enclosure (such as interval B&B), and vanishing denominator refuses `FCHEM-DATA-COMPOSITION-ENCLOSURE`; planted: vertex-only solver claiming upper bound 0 on `f = x(1−x)` (`PD-440`), independent marginals (`FCHEM-DATA-MARGINAL-COMPOSITION`), per-ingredient balance noise and a weighed mass overwriting the programmed amount fail; e2e: J-A-03/foam-body composition from the §31.6 recipe, JSON-lines log (G-DATA-90) |
 | BD-555 | Measurement identities and event de-duplication (§30.9; R3X review, D02) | WP-34 | BD-052, BD-045 | `SourceWorkId`, `PhysicalMeasurementEventId`, `ExtractionOccurrenceId` and `DependenceGroupId` minted in `fchem-packs`; de-duplication on the event with every occurrence kept and discordance records for conflicting copies; split builder refuses `FCHEM-DATA-SPLIT-CUTS-GROUP`; unit tests per identity; property: adding a reprint never changes the evidence-unit count; metamorphic: splitting one paper's independent events keeps them distinct; planted: dedup on `(PolymerSpecId, LineageKey)` fails G-DATA-91; e2e: the MVC-0 Tg slice census, JSON-lines log (G-DATA-91) |
 | BD-122 | Lineage audit and de-duplication | WP-34 | BD-052, BD-555 | G-DATA-03 audit on a sample (for example 50 "Gold" polymers, C137) prints independent-cluster counts; fewer than 14 fires KILL-DATA-01 |
 | BD-610 | Scoped consequences and the evidence-dependency query (§54.0 rule 7; ADR-114; R3X review, AR19) | WP-37 | BD-600, BD-073 | Every gate, kill and branch record in the plan specification carries its `(hypothesis, operation, material family, observable, domain, intended use)` scope and three separate status fields (§54.0 rule 7; R6X review, ED-21): a test disposition (`CriterionMet`, `CriterionNotMet`, `Underpowered`, `Unavailable`, `AwaitingAcquisition`, `OperationallyBlocked` or `Superseded`), a scientific conclusion (`Inconclusive`, `EvidenceOfNoMaterialBenefit`, `CounterexampleFound` or `Disproven`, each under its stated condition) and a portfolio action (`Continue`, `Stop`, `Shelve` or `Reopen` with conditions). `xtask plan check --consequences <event>` propagates an event only along evidence dependencies. Unit tests on propagation; property test: an event never reaches a node outside its dependency closure; planted: removing only the PU-series dataset blocks PU-network qualification while PCM thermal and crystallization rows (BD-148, BD-169, BD-400) and coating-transport rows (BD-190, BD-353) still schedule, and a measured failure of one law names exactly its requalification set; the rule-7 fixture (63 per arm, observed 0.20) records `CriterionNotMet`, `Inconclusive`, `Stop`, and its observed −0.10 twin records `EvidenceOfNoMaterialBenefit`; PD-15's deterministic mass-closure violation records `CounterexampleFound`; PD-458, a status map that sends every `CriterionNotMet` to `Disproven` or infers `EvidenceOfNoMaterialBenefit` from the planned power alone, is rejected; e2e: the month-3 scenarios evaluated and logged (G-VV-101) |
@@ -13788,7 +13830,7 @@ apply to it.
 | BD-152 | Kernels `isothermal_hold` and `mass_tracking` | WP-18 | BD-143, BD-087 | Six of seven kernels under the ratchet (G-PROT-02); PROT-DSC-02 with its isothermal hold at T_return (the `crystallization_induction_time` key, registered in §30.5 with its mandatory axes, a card missing one refused), PROT-AGE-01…07 with `Irradiance` segments (AGE-06) and the cleaner-wipe Expose stage (AGE-07), and the mass-loss cards pass `protocol.check`; no law inside a kernel (INV-PROT-01) |
 | BD-153 | Kinetic MC in `fchem-rung-network` | WP-12 | BD-143, BD-116, BD-007, BD-505 | FD-18 admitted after X-R1-8; G-RUNG-03 kinetic-MC clause; metamorphic: MC agrees with the closed forms before gelation within the declared envelope; G-VV-CG0-02, moved from M1 (‖A·c(t) − A·c(0)‖∞ ≤ 1e-11·‖A·c(0)‖∞ for closed volumes; PD-15 fails; Robertson at rtol 1e-8 the honest control); CG3-09, CG4-02, CG5-04, CG5-05 (network), with CG3-09's length-doubling and CG5-05's seed agreement as CGR-80 envelopes over independent seeds from dispersed starting states (R3X review, EP-20): PD-185 (seeds started in one state agreeing on CI overlap) fails, an honest finite-sample SE-ratio fluctuation never fails; e2e: `J0-network` MC stage |
 | BD-154 | NULL-2, NULL-R and pre-analysis plans | WP-19 | BD-143, BD-091 | NULL-2 joins `J0-touch` scoring; NULL-R encoded from a sourced rule of thumb as a cohort selector (it defines the rule-undecidable subset) and compared only under §25.5's registered costs; G-GYM-12 planted battery both ways; plans frozen before any score |
-| BD-501 | Allocation plans, blocking, split-plot unit hierarchy, deviations and power (G-GYM-80; R3X review, EP-07; R6X review, ED-05, ED-06, ED-22) | WP-19 | BD-154, BD-143, BD-505 | `AllocationPlan`, `BlockingPlan`, `RunOrder` (committed seeded PRNG, OPEN-GYM-80), `BlindingPlan`, factor-specific `ExperimentalUnitHierarchy` (`levels`, `relations`, `factor_assignments`, `contrasts` resolved by `AnalysisModelRef`; ED-05), `DeviationStrategy` and immutable `ProtocolDeviation` (preserving `realized_state` when independently measured; ED-06) in `fchem-gym`, sealed with the analysis model; unit tests: confounded allocation (PD-183a) refuses at sealing, coupons-as-units for a chamber factor (PD-183b) refuses `FCHEM-GYM-PSEUDOREPLICATION`; mixed whole/subplot split-plot fixture (ED-05; 4 chambers, 6 coupons/chamber, 3 scans/coupon, T × F interaction): whole-plot temperature stays at chamber df = 2 (increasing coupons/scans cannot inflate df or beat chamber-variance floor, and coupon/scan inference refuses `FCHEM-GYM-PSEUDOREPLICATION`), while within-chamber formulation and T × F contrasts pass at subplot coupon stratum (df = 16); power/batch-constraint tests (ED-22): chamber-stratum fixture lowers overstated power (0.926 → 0.355), paired-block capacity-2 batch fixture legitimately raises power (0.3230 → 0.9184), and property test checks per-contrast error-stratum df and nested feasible-design set optimum monotonicity (`max_{S′} V ≤ max_{S} V` under fixed model, covariance, objective and budget); planted-world arms (simulated `fchem-vv` fixtures, replayed on Shadow Lab once BD-167 lands): run-order drift FPR 0.456 confounded vs 0.050 blocked, chamber design 0.252 vs 0.048, under CGR-80 envelopes; G-GYM-80 (e): `lab.sheet` (BD-108) prints sealed run order and coded assignments and refuses `FCHEM-GYM-NO-ALLOCATION-PLAN` without a sealed plan, and on swapped runs (ED-06, §35.1) `AsAssignedPolicy` records two immutable `ProtocolDeviation`s and scores execution failure (RMSE 1.0), registered `RealizedMaterialPrediction` with independently measured realized inputs scores exact conditional law (RMSE 0.0) keeping deviations and full enrollment, and an unmeasured swap stays unresolved (post-hoc reassignment refuses `FCHEM-GYM-DEVIATION-STRATEGY`), wired through `ingest.observation` on Shadow Lab once BD-151 and BD-167 land; e2e: a J-A-03 aging comparison sealed and replayed with JSON-lines allocation and deviation-strategy logs |
+| BD-501 | Allocation plans, blocking, split-plot unit hierarchy, deviations and power (G-GYM-80; R3X review, EP-07; R6X review, ED-05, ED-06, ED-22) | WP-19 | BD-154, BD-143, BD-505 | `AllocationPlan`, `BlockingPlan`, `RunOrder` (committed seeded PRNG, OPEN-GYM-80), `BlindingPlan`, factor-specific `ExperimentalUnitHierarchy` (`levels`, `relations`, `factor_assignments`, `contrasts` resolved by `AnalysisModelRef`; ED-05), `DeviationStrategy` and immutable `ProtocolDeviation` (preserving `realized_state` when independently measured; ED-06) in `fchem-gym`, sealed with the analysis model; unit tests: confounded allocation (PD-183a) refuses at sealing, coupons-as-units for a chamber factor (PD-183b) refuses `FCHEM-GYM-PSEUDOREPLICATION`; mixed whole/subplot split-plot fixture (ED-05; 4 chambers, 6 coupons/chamber, 3 scans/coupon, T × F interaction): whole-plot temperature stays at chamber df = 2 (increasing coupons/scans cannot inflate df or beat chamber-variance floor, and coupon/scan inference refuses `FCHEM-GYM-PSEUDOREPLICATION`), while within-chamber formulation and T × F contrasts pass at subplot coupon stratum (df = 18); power/batch-constraint tests (ED-22): chamber-stratum fixture lowers overstated power (0.926 → 0.355), paired-block capacity-2 batch fixture legitimately raises power (0.3230 → 0.9184), and property test checks per-contrast error-stratum df and nested feasible-design set optimum monotonicity (`max_{S′} V ≤ max_{S} V` under fixed model, covariance, objective and budget); planted-world arms (simulated `fchem-vv` fixtures, replayed on Shadow Lab once BD-167 lands): run-order drift FPR 0.456 confounded vs 0.050 blocked, chamber design 0.252 vs 0.048, under CGR-80 envelopes; G-GYM-80 (e): `lab.sheet` (BD-108) prints sealed run order and coded assignments and refuses `FCHEM-GYM-NO-ALLOCATION-PLAN` without a sealed plan, and on swapped runs (ED-06, §35.1) `AsAssignedPolicy` records two immutable `ProtocolDeviation`s and scores execution failure (RMSE 1.0), registered `RealizedMaterialPrediction` with independently measured realized inputs scores exact conditional law (RMSE 0.0) keeping deviations and full enrollment, and an unmeasured swap stays unresolved (post-hoc reassignment refuses `FCHEM-GYM-DEVIATION-STRATEGY`), wired through `ingest.observation` on Shadow Lab once BD-151 and BD-167 land; e2e: a J-A-03 aging comparison sealed and replayed with JSON-lines allocation and deviation-strategy logs |
 | BD-460 | Declared ambiguity sets and tipping points, fixture (`fchem-arena`; §11.3; R3X review, EP-25) | WP-19 | BD-154, BD-452 | `AmbiguitySet` (bounded discrepancy, ε-contamination, alternative constitutive families, stress envelopes) with `AssumedAmbiguity` labels; worst-case margin, decision value and tipping point per candidate; unit tests on the §11.3 worked case (tipping point e = 3); property test on random nested sets: the guaranteed lower bound never rises as the set grows; G-CLM-74 both arms (PD-178 reports tipping point 0⁺; a robustness label without its set refuses); e2e: `J0-network`/network scorecard logs the declared set, its tipping point and the label "robust to declared set" in JSON-lines |
 | BD-155 | K1: G-RUNG-13 (month 9) | WP-12 | BD-153, BD-145, BD-154, BD-125, BD-117, BD-193 | Frozen paired test (D-004) of SR1b/SR2 against R∅ on crosslinked-PU orderings, on the design BD-193 sealed (independent panel or disjoint matched-pair units, §15.4), with NULL-R compared only under §25.5's registered costs; sealed; pass or `MEASURED-MISS` recorded for KILL-RUNG-01 (BET-01), or `UNMEASURED-KILLED` if no eligible measurement exists at the analysis date; effect and interval published either way. Not run if BD-193 recorded `UNMEASURED-KILLED`. **Freeze form** (D-003 freeze branch): not run; BD-180 cites BD-193's month-6 `UNMEASURED-KILLED` record (KILL-DATA-04 where its trigger holds) through BD-143's branch manifest (R2 review) |
 | BD-156 | Prediction seals: G-GYM-06 (month 9) | WP-22 | BD-150, BD-100 | `predict.seal/list/score`; the seal chain replays; a reordered seal rejected; `FCHEM-GYM-PRESEAL-INGEST` [850] on a pre-seal ingest |
@@ -13803,7 +13845,7 @@ apply to it.
 | BD-161 | fs-bo through the worker (FD-12) | WP-26 | BD-143, BD-082 | Tier B fs-bo admitted in the worker under the G-WK-01 rules, never linked in the main workspace; fs-voi (FD-06) is Tier A in `fchem-gym` and is BD-162's (§41.4; X003; R2 review); CG1-06 fails PD-24 on every rung exposing gradients; the fs-bo reply mapped into `fchem-gym::SurrogateView` (prediction, band, training-support set; BD-105), with CGX-05 rerun on the real surrogate: PD-48 fails and an in-support optimum passes |
 | BD-503 | `CampaignState` and sequential design policies (G-GYM-81; R3X review, EP-16) | WP-20 | BD-143, BD-098, BD-502 | The §26.5 `CampaignState` (objective, verdicts, evidence, beliefs, specimen inventory, apparatus, clock, budgets) in `fchem-gym`, replayable from receipts; myopic, exact-lookahead (small worlds) and batch policies, with BO and a scripted schedule as baseline policies; unit tests: the two-step world gives greedy 45.00 and lookahead 22.00 (the exact dynamic-programming value), a destructive assay consumes its specimen so the reversed order is infeasible, a shared chamber setup is charged once per batch (14 against 24); property test over random small worlds, the lookahead value never exceeds the greedy value and equals the brute-force optimum; e2e: a J-B-04 planted campaign replayed from receipts with JSON-lines state transitions |
 | BD-162 | fs-voi (FD-06) in `fchem-gym`; VOI against the heuristic: G-GYM-08 | WP-20 | BD-143, BD-098, BD-503 | G-GYM-08's four arms (§27.4; R3X review, EP-17, EP-01; R6X review, ED-04, ED-20): (a) the full-matrix characterization benchmark as before; (b) decision campaigns with heterogeneous costs and dominated candidates on the `CampaignState` objective, scored on decision regret, constraint violations, opportunity loss, time to first feasible design and total cost, with zero further spend on a candidate dominated on a resolved hard constraint whose properties are conditionally independent of all feasible alternatives (unit test), **and** on ED-04's correlated diagnostic fixture (infeasible A reveals shared binary θ at cost 1, net VOI 49, resolving feasible B vs C) the policy buys the 1-unit diagnostic assay on A while never selecting A as the product (zero-VOI-for-all-infeasible mutant PD-435 fails); (c) PD-186's gaming policies scoring worse than the honest policy (property test over random loss draws: no policy improves its score by a false decision or by skipping a rare high-cost failure); (d) PD-120's selection arm on §27.4's sealed 100-candidate panel, by exact assertions: the stop-on-picks mutant scores decision loss 2 and one false resolved cell, the assay control 0.1 and none, and the policy under test matches the assay control or keeps the island labelled and unresolved (property test: no VOI recommendation built from an uncovered selection loses its label; R5 review; R6 review); e2e: one planted decision campaign logged per step in JSON-lines. FD-06 admitted in `fchem-gym` only, behind G-GYM-08 (§41.4; §44.2 row 25; X003): `recommend_unknown_resolutions` (`fs-voi/src/lib.rs:517`), `ActionKind` (`:390`) and `knowledge_gradient::expected_minimum_improvement` over its 6-crate in-repo closure at `fc82b4ab2e` (with `fchem-gym` evaluating correlated discrete/general EVSI directly since `fs-voi::finite::evsi` is absent at `fc82b4ab2e`), with no asupersync, no worker and no fs-bo edge (R2 review; R6X review, ED-04); `eval.voi` still refuses `FCHEM-GYM-VOI-GATED` for a `CampaignObjective` until that objective's gate record exists; per objective, its §27.4 arms pass, arm (d) by its exact assertions and the others over ten paired seeds with 95 % paired lower bound > 0 (characterization: arms (a), (c), (d), with ≤ 0.7× `heuristic_choice` cost to resolve all resolvable verdicts; decision: arms (b), (c), (d), with lower decision regret plus total cost), or KILL-GYM-02 is recorded for that objective and the gap ladder stays its default (R3X review, EP-17). The bead needs no worker, so it has no KILL-WK-03 form. Under the D-003 freeze BD-180 cites it through BD-143's projected edge (R2 review) |
-| BD-506 | Forward measurement operators, confusion graphs and `ObservabilityReport` (G-GYM-82; R3X review, EP-22; R6X review, ED-18, ED-19) | WP-20 | BD-147, BD-502, BD-503 | Per-hypothesis forward operators (noise, detection limit, sampling depth, confounders, intervention effect) on mechanism cards and the §27.4 report (`structural_equivalences`, `confusion_graph`, `compatible_sets`, `separability`) in `fchem-arena`; unit tests: exact structural aliases stay in `StructuralEquivalenceClass` until an intervention alters the forward operator; ester-band marker (Δ 0.5, SD 2.0, Bayes error 0.450 at n = 1) carries a `ConfusionGraph` edge while orthogonal sol-fraction assay (0.00135) contracts confusion; ED-19 three-mean fixture (`0`, `1`, `2`, threshold `1.5`) keeps `(0, 2)` distinguishable while transitive-closure mutant (PD-439) fails; surface assay for bulk state refuses `FCHEM-GYM-UNOBSERVABLE` (PD-188); ED-18 marker-evidence fixture (H₀: μ=0 vs H₁: μ=3, σ=1): nuisance-robust separability labels a marker *discriminating*, never *independent*; duplicating a channel (ρ=1) leaves joint LLR `1.5000` and KL `4.5000` unchanged (naive-independence mutant PD-438 summing to `3.0000` / `9.0000` fails), ρ=0.5 gives `2.0000` / `6.0000`, orthogonal ρ=0 gives `3.0000` / `9.0000`; property test: adding an action never shrinks the identified set, changing reporting precision updates `ConfusionGraph` without inventing physical equivalence, and a marker whose separability collapses inside its nuisance range is never labelled discriminating or independent; e2e: the J-B-05 discrimination step logs structural classes, confusion graph, incremental information and best next action in JSON-lines |
+| BD-506 | Forward measurement operators, confusion graphs and `ObservabilityReport` (G-GYM-82; R3X review, EP-22; R6X review, ED-18, ED-19) | WP-20 | BD-147, BD-502, BD-503 | Per-hypothesis forward operators (noise, detection limit, sampling depth, confounders, intervention effect) on mechanism cards and the §27.4 report (`structural_equivalences`, `confusion_graph`, `compatible_sets`, `separability`) in `fchem-arena`; unit tests: exact structural aliases stay in `StructuralEquivalenceClass` until an intervention alters the forward operator; ester-band marker (Δ 0.5, SD 2.0, Bayes error 0.450 at n = 1) carries a `ConfusionGraph` edge while orthogonal sol-fraction assay (0.00135) contracts confusion; ED-19 three-mean fixture (`0`, `1`, `2`, threshold `1.5`) keeps `(0, 2)` distinguishable while transitive-closure mutant (PD-439) fails; surface assay for bulk state refuses `FCHEM-GYM-UNOBSERVABLE` (PD-188); ED-18 marker-evidence fixture (H₀: μ=0 vs H₁: μ=3, σ=1): nuisance-robust separability labels a marker *discriminating*, never *independent*; duplicating a channel (ρ=1) leaves joint LLR `1.5000` and KL `4.5000` unchanged (naive-independence mutant PD-438 summing to `3.0000` / `9.0000` fails), ρ=0.5 gives `2.0000` / `6.0000`, orthogonal ρ=0 gives `3.0000` / `9.0000`; property test: adding an action never removes an identified combination and never enlarges an `IdentifiedSet` (§26.6), changing reporting precision updates `ConfusionGraph` without inventing physical equivalence, and a marker whose separability collapses inside its nuisance range is never labelled discriminating or independent; e2e: the J-B-05 discrimination step logs structural classes, confusion graph, incremental information and best next action in JSON-lines |
 | BD-163 | Mechanism discrimination: G-GYM-05 (month 12) | WP-20 | BD-162, BD-147, BD-506 | GF-04: the discriminating pair picked in ≥ 90 % of 100 seeded cases, chosen from BD-506's observability report rather than asserted (R3X review, EP-22), or the gap ladder only |
 | BD-164 | G-GYM-10 full run (month 12) | WP-22 | BD-157, BD-104, BD-501 | A-7 power and clustering on the month-12 battery: always-refuse fails, shared-batch variants count as one cluster, power reported per claim, with clusters and error terms taken from the sealed `ExperimentalUnitHierarchy` (BD-501; R3X review, EP-07) |
 | BD-457 | Registered dependence hierarchies (`fchem-vv`; §10.4; R3X review, EP-14; R6X review, ED-20) | WP-07 | BD-164, BD-456 | `DependenceDesign` (crossed and nested effects including `SelectionEpisodeId` episode-level dependence, conditioned effects, target level, analysis law); connected components stay the default; block-randomized, hierarchical or cluster-robust and finite-population laws each behind its own coverage test; unit tests per law on the six-lab case (SE 0.18 same-lab, 0.84 new-lab; new-lab unit SD 2.24 about the population mean, 2.39 predicted from these data) and single-episode K=20 correlated picks (ICC 0.9, n_eff 1.10; never counted as 20 independent episodes); property test: each non-default law covers at its nominal level on random planted hierarchies, and naive row counting is never admitted; metamorphic: freezing a fitted model leaves independent future units independent, while shared random draws and selection episodes stay explicit blocks; G-DATA-71 both arms; e2e: J-A-01 capsule-lot scoring logs its design and analysis law in JSON-lines |
@@ -13906,7 +13948,7 @@ opens only on a passing host-dependent gate stays gated until that gate passes.
 | M3 | Ambiguity sets in product decisions (R3X review, EP-25): declared sets on J-A and J-B recommendations with their tipping points feeding the evidence-action plan (§27.4) | WP-19, WP-20 | BD-460 | G-CLM-74 on journey receipts |
 | M4 | Live endpoint validation and selected-candidate confirmation through K-PROMO (R3X review, EP-01, EP-03, S22): a frozen pipeline's `EndpointValidation` under P-FCHEM-ADMIT with its `PredictiveGuarantee`; any policy-v1 amendment for MD transfer, surrogate, GC or QSPR pipelines by owner-approved ADR (INV-CLM-71) | WP-06, WP-22 | BD-459; G-CLM-05; an approved witness (OPEN-CLM-01) | G-CLM-71 and G-CLM-72 live arms |
 | M3 | Qualified extension, level 2 of §37.6 (ADR-115; R3X review, AR20): the extension-package format, stable `fchem.cap.*` ids in `catalog.query` and `Describe`, and one generic extension (a new observable with its kernel or adapter in its owning generic crate) that lets BD-184's planted second flagship run without flagship-specific Rust | WP-18, WP-20, WP-31 | BD-184; the M3 row of `fchem-gym` open | G-GYM-102 level-2 arm |
-| M3 | A03/SRP typed sensitivity extension: compiled swelling consumer with a smooth reduced-process → thermal/contact operator (§37.6; R6X review, E19) | WP-26, WP-40 | Qualified primals, smooth domain and FCHEMWK capability entry | G-GYM-102 sensitivity arm; retain primal and derivative-free paths on withheld qualification |
+| M3 | Typed sensitivity extension: A01's compiled constrained-swelling operators (X01) as first consumer, then A03/SRP's smooth reduced-process → thermal/contact operator (§37.6; R6X review, E19) | WP-26, WP-40 | Qualified primals, smooth domain and FCHEMWK capability entry | G-GYM-102 sensitivity arm; retain primal and derivative-free paths on withheld qualification |
 | M3 | Replay capsules and the evidence dependency graph (§29.7; ADR-119; R3X review, AR24), building on FD-09 once OPEN-SUB-03 admits fs-package and fs-checker: offline replay, `fchem explain --stale`, incremental requalification and rights-respecting export | WP-21, WP-28, WP-29 | BD-610's dependency query; FD-09 admitted | G-GYM-103; the M4 verification bundle is its exported form |
 | M3–M4 | Material-flow assay descendants (`MaterialFlowEffect`, `ProtocolEligibility`, inherited `DependenceGroupId`, §24.3; R6X review, ED-23) and joint material + calibration VOI (`InstrumentCalibrationState`, `CalibrationActionKind`, §8.4, §23.1; R6X review, ED-24), off the M0–M2 critical path | WP-03, WP-18, WP-20 | G-ID-01, G-ID-04, G-GYM-08, G-GYM-81, G-DUR-50 | G-GYM-530 (KILL-GYM-530), G-GYM-531 (KILL-GYM-531) |
 | M3–M4 | Executable evidence-option map (`fchem explain --options/--recover`, revocation propagation and shared-calibration recovery, §29.7; R6X review, X06) and independent offline reproduction + bounded `fchem.contribution.v1` extension pathway (explicitly distinct from E20 recovery archives, qualified via §47.6 trust root and §33.7 rights checks, plus third-domain swelling-network test, §29.7, §37.6; R6X review, X08), off the M0–M2 critical path | WP-18, WP-20, WP-28, WP-29, WP-31 | G-GYM-102, G-GYM-103, G-GYM-510, G-SUB-103, G-DATA-93, INV-WEDGE-03 (BD-068) | G-GYM-532 (KILL-GYM-532), G-GYM-533 (KILL-GYM-533) |
@@ -14038,9 +14080,9 @@ follow §0.1 (**FACT**, **DESIGN**, **HYPOTHESIS**, **TARGET**, **OPEN**, **[U]*
 
 ## Appendix A · Glossary
 
-<!-- generated by tools/gen_glossary.py: 147 terms -->
-147 terms: R1 §5's 62 (meaning kept; 5 corrected or extended, marked †) and 85 added chemistry, materials and plan
-terms (68 of them marked ⁺; the R2, R3, R3X and R4 additions are unmarked).
+<!-- generated by tools/gen_glossary.py: 148 terms -->
+148 terms: R1 §5's 62 (meaning kept; 5 corrected or extended, marked †) and 86 added chemistry, materials and plan
+terms (68 of them marked ⁺; the R2, R3, R3X, R4 and R6X additions are unmarked).
 
 | Term | Definition |
 |---|---|
@@ -14562,25 +14604,25 @@ recover 0.538 after 600 s and 0.983 after 7 h (GF-60), which no single exponenti
 reproduces.
 
 **E.13 Fickian film transport with partition and surface accumulation.** ∂c/∂t = ∂/∂x( D(T, c, state) ∂c/∂x ),
-0 < x < L, the fixed-domain form (kinematics below); at each interface the concentration jumps by a partition coefficient, c_film = K·c_adjacent, with flux continuity; a
-surface reservoir per species grows as dm_s/dt = −D ∂c/∂x |_(x=L) [kg·m⁻²·s⁻¹] minus that species' declared surface
-transitions (evaporation, wipe transfer, desorption or extraction into a contacting medium; §39.2), which vanish only
-for a species and boundary declared non-volatile, unwiped and uncontacted (R3X review, S05). Short-time uptake of a
-sheet exposed on both faces: M_t/M_∞ ≈ (4/L)√(Dt/π) (Crank [U]). Mean-square displacement 6Dt gives 1 nm² in 1.7 ns at D = 10⁻¹⁰,
-167 ns at 10⁻¹², 17 µs at 10⁻¹⁴ m²·s⁻¹ (C103). *Validity:* Fickian regime only; anomalous in-cavity motion at short
-times (C104). An external source sits on a declared face, x = L (top) or x = 0 (substrate-side plasticizer); a query
-that does not declare it refuses (§16.4). *Owner:* local `fchem-rung-meso` kernel until UA-23 (§16.4); outputs never
-a tack verdict. *Units and kinds (R3X review, S03, S04):* c is a mass concentration [kg·m⁻³ of current film
-volume], so J = −D ∂c/∂x [kg·m⁻²·s⁻¹]; with mass fraction w, J = −ρD ∂w/∂x and the conservative form
-∂(ρw)/∂t = −∂J/∂x apply when ρ changes with uptake on a fixed domain, J being the total flux in that frame.
-*Kinematics (R6X review, S09):* on a swelling or deforming film the declared moving-domain form of §16.4 applies,
-spatially ∂ₜc + ∂ₓ(cv + j) = r with the carrier velocity v and a moving face, or in the reference frame Ċ + ∂_X H = R
-with C = Jc, H = JF⁻¹j and R = Jr (Reynolds transport); the transferred amount is the same in both. The fixed-domain
-form misses the dilution 1 − J(0)/J(t) (PD-417: 50% at a doubling) and is admitted only inside a declared
-swelling-strain bound. D here is a Fick mutual D in a declared frame and basis, D(T, c,
-state); an MSD gives a self D* (6D*t = ⟨Δr²⟩) that enters only through E.22. One equation per species of the mobile
-inventory (§16.4); each species closes §39.2's stoichiometric amount balance across reservoirs, which is per-species
-conservation only with no booked reaction (R6X review, S10).
+0 < x < L, the fixed-domain form (kinematics below); at each interface the concentration jumps by a partition
+coefficient, c_film = K·c_adjacent, with flux continuity; a surface reservoir per species grows as
+dm_s/dt = −D ∂c/∂x |_(x=L) [kg·m⁻²·s⁻¹] minus that species' declared surface transitions (evaporation, wipe transfer,
+desorption or extraction into a contacting medium; §39.2), which vanish only for a species and boundary declared
+non-volatile, unwiped and uncontacted (R3X review, S05). Short-time uptake of a sheet exposed on both faces: M_t/M_∞ ≈
+(4/L)√(Dt/π) (Crank [U]). Mean-square displacement 6Dt gives 1 nm² in 1.7 ns at D = 10⁻¹⁰, 167 ns at 10⁻¹², 17 µs at
+10⁻¹⁴ m²·s⁻¹ (C103). *Validity:* Fickian regime only; anomalous in-cavity motion at short times (C104). An external
+source sits on a declared face, x = L (top) or x = 0 (substrate-side plasticizer); a query that does not declare it
+refuses (§16.4). *Owner:* local `fchem-rung-meso` kernel until UA-23 (§16.4); outputs never a tack verdict. *Units and
+kinds (R3X review, S03, S04):* c is a mass concentration [kg·m⁻³ of current film volume], so J = −D ∂c/∂x
+[kg·m⁻²·s⁻¹]; with mass fraction w, J = −ρD ∂w/∂x and the conservative form ∂(ρw)/∂t = −∂J/∂x apply when ρ changes
+with uptake on a fixed domain, J being the total flux in that frame. *Kinematics (R6X review, S09):* on a swelling or
+deforming film the declared moving-domain form of §16.4 applies, spatially ∂ₜc + ∂ₓ(cv + j) = r with the carrier
+velocity v and a moving face, or in the reference frame Ċ + ∂_X H = R with C = Jc, H = JF⁻¹j and R = Jr (Reynolds
+transport); the transferred amount is the same in both. The fixed-domain form misses the dilution 1 − J(0)/J(t)
+(PD-417: 50% at a doubling) and is admitted only inside a declared swelling-strain bound. D here is a Fick mutual D in
+a declared frame and basis, D(T, c, state); an MSD gives a self D* (6D*t = ⟨Δr²⟩) that enters only through E.22. One
+equation per species of the mobile inventory (§16.4); each species closes §39.2's stoichiometric amount balance across
+reservoirs, which is per-species conservation only with no booked reaction (R6X review, S10).
 
 **E.14 Competing-channel Arrhenius.** k(T) = A₁e^(−E₁/RT) + A₂e^(−E₂/RT); acceleration factor of one channel AF =
 exp((E_a/R)(1/T_use − 1/T_test)). A single-Arrhenius fit in a hot window takes E_app ≈ E₁ and overstates life where E₂
@@ -14671,17 +14713,18 @@ and never a negative-D Fick evolution, whose mode growth exp(|D|q²t) is unbound
 q* = √(|f″|/(2κ)) and rate M f″²/(4κ); κ is an admitted physical coefficient, never a mesh scale. *Worked (GF-72,
 computed, python3):* f″ = −1, M = 1, κ = 10⁻³ on a unit periodic cell: q* = 22.361, λ* = 0.2810, rate 250; the
 fastest discrete mode is k = 4 at N = 64, 128 and 256, while the unregularized −D equation (|D| = 0.05) peaks at the
-Nyquist mode with rates 2,021, 8,085 and 32,341. *Worked (GF-51, recomputed):* φ₁ = 0.1: χ = 0.3 → Γ = 0.846, D_V/D*₁ = 0.7614; χ = 1.2 → Γ = 0.684, 0.6156; φ₁ = 0.5,
-χ = 1.2 → Γ = −0.100, −0.0500 (spinodal φ₁ = 0.4167); φ₁ → 0 gives D_V → D*₁. A network changes Γ through E.21's
-elastic term (ν_eV₁ = 0.04 at φ₁ = 0.1, χ = 0.3: Γ = 0.8486 against 0.846). *Frames:* fluxes in different reference
-frames differ by a convective term; the conversion is registered (§12.3), and a mass history at a fixed face is frame
-invariant. On a moving domain the face itself moves: the transport equation carries the declared kinematics (§16.4,
-E.13), and the amount crossing a material face is invariant between the spatial and reference representations,
-Hᵢ·N dA = jᵢ·n da (Hᵢ = J^{2/3}·jᵢ through a face under free isotropic swelling, 4jᵢ at J = 8; Hᵢ = jᵢ through the
-faces of a laterally constrained film; R6X review, S09). *Inventory (GF-52):* early-time uptake into a perfect sink per species is M = 2c₀√(Dt/π), so at equal total
-mass a 50/50 split between D = 10⁻¹³ and 10⁻¹⁵ m²·s⁻¹ gives 0.5(1 + 0.1) = 0.55 of the single-species value at every
-early t. *Finite size (§17.1):* the Yeh–Hummer correction kT·ξ/(6πηL) assumes a Newtonian liquid in a cubic periodic
-cell with a stated shear viscosity [U].
+Nyquist mode with rates 2,021, 8,085 and 32,341. *Worked (GF-51, recomputed):* φ₁ = 0.1: χ = 0.3 → Γ = 0.846,
+D_V/D*₁ = 0.7614; χ = 1.2 → Γ = 0.684, 0.6156; φ₁ = 0.5, χ = 1.2 → Γ = −0.100, −0.0500 (spinodal φ₁ = 0.4167); φ₁ → 0
+gives D_V → D*₁. A network changes Γ through E.21's elastic term (ν_eV₁ = 0.04 at φ₁ = 0.1, χ = 0.3: Γ = 0.8486
+against 0.846). *Frames:* fluxes in different reference frames differ by a convective term; the conversion is
+registered (§12.3), and a mass history at a fixed face is frame invariant. On a moving domain the face itself moves:
+the transport equation carries the declared kinematics (§16.4, E.13), and the amount crossing a material face is
+invariant between the spatial and reference representations, Hᵢ·N dA = jᵢ·n da (Hᵢ = J^{2/3}·jᵢ through a face under
+free isotropic swelling, 4jᵢ at J = 8; Hᵢ = jᵢ through the faces of a laterally constrained film; R6X review, S09).
+*Inventory (GF-52):* early-time uptake into a perfect sink per species is M = 2c₀√(Dt/π), so at equal total mass a
+50/50 split between D = 10⁻¹³ and 10⁻¹⁵ m²·s⁻¹ gives 0.5(1 + 0.1) = 0.55 of the single-species value at every early t.
+*Finite size (§17.1):* the Yeh–Hummer correction kT·ξ/(6πηL) assumes a Newtonian liquid in a cubic periodic cell with
+a stated shear viscosity [U].
 
 **E.23 Recomputed checks that survive (R3X review, Part VIII; recomputed here).** Each value was reproduced by an
 independent script; the plan keeps them as stated. Zero failures among 59: one-sided 95% upper failure bound
@@ -15164,7 +15207,7 @@ measurable decision improvement (BET-180, BET-42), not the presence of any singl
 | ADR-080 | Statistical targets and gate kinds are typed: every admission, monitor and list family declares an `ErrorControlTarget` (FWER, FDR, FDX, per-claim) with distinct `TestAlpha`, `CoverageMiscoverage`, `FailureLimit` and `FdrTarget` types, so an FDR result never satisfies an FWER endpoint; coverage monitors test "conditional miss probability ≤ ε" with registered restart spending; every gate declares its kind, and stochastic gates are judged by operating-characteristic envelopes over independent seeds; wrong physical propositions in the gauntlet (equilibrium by t_end, high G′/low G″ as noncausal, finite-window DSC conservation, fixed SE ratios, CI overlap) are replaced, each keeping a planted defect and an honest control | R3X review, EP-05, EP-06, EP-08, EP-09, EP-10, EP-20; G-CLM-80, G-CLM-07, G-VV-CG0-80, G-VV-CG2-80, G-VV-CGR-80 |
 | ADR-081 | Evidence campaigns are stateful experiment design: a `CampaignState` (evidence, beliefs, specimens, apparatus, time, budgets) under myopic, lookahead, batch and mechanism-discriminating policies with BO and scripted schedules as baselines; sealed `AllocationPlan`s with blocking, run order, blinding and the unit hierarchy; decision-focused VOI scored on regret and cost; refusals return `EvidenceActionPlan`s or `NoKnownIdentifyingAction`, with discrimination claims backed by `ObservabilityReport`s over forward measurement operators | R3X review, EP-07, EP-16, EP-17, EP-21, EP-22; G-GYM-80, G-GYM-81, G-GYM-08, G-CLM-06, G-GYM-82 |
 | ADR-082 | Restrictions govern decision authority, not scientific expression: validity comes from a use's risk contract and utility over nulls is a separate mandatory `UtilityComparison`; extrapolated lifetimes are expressible only as sealed, Estimated `ConditionalPrognosis` records with no DUR rung or grant, with a roadmap route to decision-grade prediction; DUR4 counts and horizons are computed from the design; a foil is a role of an assignment, never a material ban | R3X review, EP-15, EP-18, EP-19, EP-23; G-RUNG-06, G-DUR-80, G-DUR-04, G-GYM-83 |
-| ADR-090 | A commanded `ExactRecipe` (exact simplex) and a batch's `RealizedComposition` are distinct objects; the realized one is a single joint object over weighed masses, reaction extents and retained streams that conserves mass in every realization; marginal intervals are projections only; vertex/LP bounds execute only with a certified `AffineOverPositiveAffine` `ExpressionClassCertificate` and positive denominator proof, else route to sound interval B&B or refuse `FCHEM-DATA-COMPOSITION-ENCLOSURE` (§31.8) | R3X review, D01; R6X review, ED-01 |
+| ADR-090 | A commanded `ExactRecipe` (exact simplex) and a batch's `RealizedComposition` are distinct objects; the realized one is a single joint object over weighed masses, reaction extents and retained streams that conserves mass in every realization; marginal intervals are projections only; vertex/LP bounds execute only with a certified `AffineOverPositiveAffine` `ExpressionClassCertificate` and positive denominator proof, else use a validated nonlinear enclosure (such as interval B&B) or refuse `FCHEM-DATA-COMPOSITION-ENCLOSURE` (§31.8) | R3X review, D01; R6X review, ED-01 |
 | ADR-091 | Measurement evidence is de-duplicated on `PhysicalMeasurementEventId`, with `SourceWorkId`, `ExtractionOccurrenceId` and `DependenceGroupId` beside it; `(PolymerSpecId, LineageKey)` is no longer a dedup key, and splits never cut a dependence group (§30.9, §33.5) | R3X review, D02 |
 | ADR-092 | The scientific object is the composite of compiled pack, mandatory semantic extensions and `CompositeManifest`, sealed together; a view without an extension is a typed downgrade with a loss report; export waits for an authenticated upstream home (§32.11) | R3X review, D03 |
 | ADR-093 | Purpose-specific `RightsRecord`s, default deny, decide use separately from scientific admissibility; the four tiers become display profiles computed from them; NC terms never authorize commercial use by in-process consumption; `RightsBasis::Unknown` defaults to empty grants (never non-commercial compute/validate), `ProvisionalGrant` requires explicit recorded authority and signed expiry, and per-source clearance verifies release-specific licence terms (§33.7) | R3X review, D04; R6X review, ED-15 |
@@ -15205,14 +15248,11 @@ restatements (same meaning). Meanings are at most twelve words. Generated at int
 Refusal codes are catalogued once in §29.6; the FCHEM group indexes that catalogue under the rule at its head, and
 §29.6 governs (R2 review).
 
-Total: 1,413 IDs (counting the two gate aliases G-FC-0 and G-FC-1, the 6 named refusal aliases and the 32 numeric
-ones), plus WP-01…WP-41 (defined in §55.1) and the 257 beads BD-001…BD-193, BD-300…BD-311, BD-350…BD-354,
-BD-400…BD-404, BD-450…BD-460, BD-500…BD-506, BD-550…BD-562 and BD-600…BD-610 (defined in §56; every bead after
-BD-180 sits above its first dependent, §56.0), which are not repeated here.
-
-| ID | Meaning | Defined in |
-|---|---|---|
-| BD-675 | Verified scientific store checkpoint and restore | §56.4 (also §29.7) |
+Total: 1,519 IDs (counting the two gate aliases G-FC-0 and G-FC-1, the 6 named refusal aliases and the 32 numeric
+ones), plus WP-01…WP-41 (defined in §55.1) and the 258 beads BD-001…BD-193, BD-300…BD-311, BD-350…BD-354,
+BD-400…BD-404, BD-450…BD-460, BD-500…BD-506, BD-550…BD-562, BD-600…BD-610 and BD-675 (verified store checkpoint
+and restore, §56.4; R6X review, E20) (defined in §56; every bead after BD-180 sits above its first dependent,
+§56.0), which are not repeated here.
 
 ### GOAL — Goals (27)
 
@@ -15276,7 +15316,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | NS-40 | J-A: change the route, see the foam change | §5 |
 | NS-41 | "No foam in this family can do that": an infeasibility witness | §5 |
 
-### BET — Bets (35)
+### BET — Bets (46)
 
 | ID | Meaning | Defined in |
 |---|---|---|
@@ -15327,7 +15367,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | BET-494 | Constrained model revision discovers missing mechanisms (X03) | §2 (also §28A, §51.2) |
 | BET-495 | Field-based transfer with observation-informed control raises manufacturing margin (X04) | §2 (also §20A.5, §28A, §51.2) |
 
-### INV — Invariants (162)
+### INV — Invariants (166)
 
 | ID | Meaning | Defined in |
 |---|---|---|
@@ -15516,7 +15556,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | NL-70 | An EndpointValidation grants only its own pipeline and endpoint; never components | §7.4 (also §6.0, §6.7) |
 | NL-71 | A marginal guarantee authorizes only its registered scope and selection policies | §7.4 (also §6.0, §6.4) |
 
-### G — Gates (252, plus the 2 aliases G-FC-0 and G-FC-1)
+### G — Gates (264, plus the 2 aliases G-FC-0 and G-FC-1)
 
 | ID | Meaning | Defined in |
 |---|---|---|
@@ -15787,7 +15827,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | G-GYM-533 | Independent offline replay and bounded extension contributions (§29.7, §37.6) | §37.6 (also §29.7, §50.2, §54.6) |
 | G-GYM-494 | Model-revision workbench (A05) | §50.2 (also §28A) |
 
-### KILL — Kill criteria (72)
+### KILL — Kill criteria (82)
 
 | ID | Meaning | Defined in |
 |---|---|---|
@@ -16339,7 +16379,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | ER-N | Evidence rung: no claim | §6.5 |
 | ER-V | Evidence rung: Validated within a fixed regime | §6.5 (also §10.5) |
 
-### GF — Known-answer fixtures (28)
+### GF — Known-answer fixtures (36)
 
 | ID | Meaning | Defined in |
 |---|---|---|
@@ -16380,7 +16420,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | GF-45 | Layered body's early contact transient equals the top layer's | §31.3 (also §50.2) |
 | GF-82 | Feasibility status: heat uptake ≤ 60 kJ/m² on a declared box; an 80 kJ/m² task is `InfeasibilityCertified`, its 50 kJ/m² twin `FeasibilityUnknown` | §38.5 (also §23.5, §50.2) |
 
-### PD — Planted defects (134)
+### PD — Planted defects (184)
 
 | ID | Meaning | Defined in |
 |---|---|---|
@@ -16550,7 +16590,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | PD-439 | transitive closure of finite-precision pairwise indistinguishability merging two distinguishable endpoint hypotheses | §27.4 (G-GYM-82) |
 | PD-440 | vertex-only composition solver claiming upper bound 0 on bilinear `f = x(1−x)` without an `AffineOverPositiveAffine` certificate | §31.8 (G-DATA-90; `FCHEM-DATA-COMPOSITION-ENCLOSURE`) |
 | PD-441 | set-intersection-only `TargetAudit` refusing legitimate validation that shares measured exogenous `T` with covariance | §34.7 (G-DATA-99) |
-| PD-442 | mandatory-kernel schema rejection or dummy-kernel requirement on measured-only protocol cards (`PROT-SPEC-01`, `PROT-SURF-01`) | §23.3 (G-PROT-03) |
+| PD-442 | mandatory-kernel schema rejection or dummy-kernel requirement on measured-only protocol cards (`PROT-SPEC-01`, `PROT-SURF-01`, `PROT-DSC-04`, `PROT-AGE-06`) | §23.3 (G-PROT-03) |
 | PD-443 | Prony fitter claiming unrestricted point-parameter recovery from a narrow-band or degenerate spectrum | §36.2 (G-DATA-12) |
 | PD-444 | reusing an old `EquivalenceClassId` across a normalizer version bump or carrying pre-split authority across `EquivalenceMapping::Split` | §30.8 (G-ID-90) |
 | PD-445 | transporting a property or merging physical evidence across a retrieval-only equivalence class (`ParentStructureRetrieval`) | §30.8 (G-ID-90; `FCHEM-ID-EQUIVALENCE-TRANSPORT`) |
@@ -16586,7 +16626,7 @@ BD-180 sits above its first dependent, §56.0), which are not repeated here.
 | NULL-2 | Null arm: frozen scalar comparator | §25.5 |
 | NULL-R | Null arm: sourced rule of thumb (rule pack) | §25.5 |
 
-### FCHEM — Refusal codes (FCHEM-*) (256)
+### FCHEM — Refusal codes (FCHEM-*) (267)
 
 This group follows one rule (R2 review). It indexes the §29.6 catalogue completely: one row per canonical code (218,
 from the §29.6 table and its complete register), per named alias (6, from the alias table) and per B3 numeric alias
