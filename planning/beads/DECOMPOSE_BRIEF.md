@@ -233,7 +233,9 @@ python3 -I docs/delivery/import_beads.py lint COMPREHENSIVE_PLAN_FOR_FRANKEN_CHE
 ## Process, per bead, in table order
 
 1. **Read.** Read the bead (`br show <id> --json`), its cited plan sections, and the bodies of its dependencies, for
-   your Inputs.
+   your Inputs. Also read the rows of `planning/beads/COVERAGE_CLOSURE.md` whose owner is this bead. Each names a
+   plan item no bead carried yet, and what the owner must carry. Put each one into the child that delivers it, or
+   into a new child, and cite the row's plan evidence.
 2. **Plan the children.** Draft the child list and the coverage map. Check that every Done-when clause and every body
    item is covered.
 3. **Create the children** in build order, with their sibling and input edges (never a parent-to-child edge).
