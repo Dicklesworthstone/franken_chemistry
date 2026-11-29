@@ -252,9 +252,11 @@ def hierarchy_checks(rows, issues, problems):
     # (containment), so no edge is needed for that. A container must be an epic, because br ready never offers an epic
     # while a child is open, while it does offer a feature or task that has open children.
     type_of = {i['id']: i.get('issue_type') for i in issues}
+    desc_of = {i['id']: i.get('description') or '' for i in issues}  # finished decompositions only
     has_kids = {by_ref.get(owner[x]) for x, k in kind.items() if k in ('child', 'fwchild')}
     for iid, k in kind.items():
-        if k in ('plan', 'fw') and iid in has_kids and type_of.get(iid) != 'epic':
+        if (k in ('plan', 'fw') and iid in has_kids and type_of.get(iid) != 'epic'
+                and decomposition_section(desc_of.get(iid, '')) is not None):
             problems.append(f'{ref_of[iid]} has children, so it must be an epic, is {type_of.get(iid)} '
                             f'(import_beads.py nest)')
         elif k == 'plan' and iid not in has_kids and type_of.get(iid) == 'epic':
