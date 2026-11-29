@@ -41,10 +41,18 @@ Typical counts:
 | Bead kind | Children |
 |---|---|
 | Code | 5–15 |
-| Gate | one per arm, plus the harness and the record |
-| Journey | one per stage, plus the receipt |
+| Gate | one per arm, plus the harness; the gate record may be the close-out (BD-020.18 is both) |
+| Journey | one per stage, plus one record per gate row or kill status the journey reports, plus the receipt |
 | Data | 3–8 |
 | Owner-ruling, ask, receipt or exit | 1–4, or `Atomic` |
+
+A journey cites the crate-level gate arms it relies on (their planted defects run in the crate's bead), and does
+not duplicate them as its own arms. The form logic of a journey with forms (admitted, pre-gate, kill branch,
+no-runner) goes in its first stage child.
+
+The pilots are the reference examples: BD-036 (code, 17 children), BD-020 (gate, 18), BD-130 (journey, 14), BD-004
+(8), BD-039 (6), BD-035 (3) and BD-002 (Atomic). Read the Decomposition section and two children of the one
+closest to your bead's kind before you start.
 
 Rules for every decomposition:
 - **The last child is the close-out:** `BD-NNN.NN Close-out: run the Done-when and assemble the evidence`.
@@ -65,7 +73,8 @@ Rules for every decomposition:
   When a section cannot apply, write "none, because …" under its heading. A record child, for example, has no unit
   test.
 - **Atomic beads.** A bead that is already one unit (most owner rulings and asks, single records) stays atomic. Its
-  `## Decomposition` section says `Atomic: <reason>`, and the bead itself is the task.
+  `## Decomposition` section says `Atomic: <reason>`, and the bead itself is the task. It still carries the
+  **Clause coverage** list, with every clause mapped to the bead itself.
 
 ## The parent's `## Decomposition` section
 
@@ -120,11 +129,15 @@ pass `--force`.
 ## Evidence required to close *
 ## Plan references *
 ```
-- **Acceptance criteria:** a checklist whose item 1 is the child's Done-when, then one item per test or evidence
-  item, with at least two items.
+- **Acceptance criteria:** a checklist whose item 1 states every condition of the child's Done-when (shorter wording
+  is fine, a dropped condition is not), then one item per test or evidence item, with at least two items.
 - **Labels:** exactly one `kind:` (code, test, schema, cli, data, gate, journey, doc, record, research, infra, probe,
-  receipt, row, owner-ruling, ask, exit), plus the parent's `phase:`, `wp:` and `group:` labels.
+  receipt, row, owner-ruling, ask, exit), plus the parent's `phase:`, `wp:` and `group:` labels, plus the parent's
+  `crate:` labels for the crates the child edits. The close-out child is `kind:receipt`.
+- **Log fields:** where §56.0's JSON-lines fields include `bead`, a child's value is its own ref (`BD-036.07`).
 - **Priority:** the parent's.
+- **Wrapping:** reflow paragraphs with code spans protected (never break inside backticks), and write each
+  `Independent of: BD-XXX (reason)` on its own line, because `verify` matches that line by line.
 
 ## Edges
 
@@ -169,9 +182,12 @@ python3 -I docs/delivery/import_beads.py lint COMPREHENSIVE_PLAN_FOR_FRANKEN_CHE
    item is covered.
 3. **Create the children** in build order, with their edges and the parent-to-child edges.
 4. **Update the parent:** add `## Decomposition` to its body.
-5. **Check and log.** Run `verify` and `lint`, and fix what they report. Make sure every ID, test name, refusal
-   code, path and log field of the parent's body appears in some child, or the lead's `contain` check sends the bead
-   back. Then append `BD-NNN: N children (BD-NNN.01–.NN); coverage complete` to your log.
+5. **Check and log.** Run `verify` and `lint`, and fix what they report. Then run the read-only drop-nothing check,
+   `python3 -I docs/delivery/import_beads.py contain COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md BD-NNN --check`,
+   and fix the children until it passes. It lists every ID, backticked name, and number with a unit or comparator in
+   the parent's lost sections, and in its acceptance items after item 1, that appears in no child. Quoting an item in
+   the Decomposition table does not count, because that does not deliver it. Then append
+   `BD-NNN: N children (BD-NNN.01–.NN); coverage complete; contain --check passes` to your log.
 
 ## Your round log
 

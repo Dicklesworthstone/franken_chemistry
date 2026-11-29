@@ -1,4 +1,7 @@
 # WP/FW epic or child ref -> br id, written by import_beads.py verify
+BD-001.01	fc-bd-001-t7y.1
+BD-001.02	fc-bd-001-t7y.2
+BD-001.03	fc-bd-001-t7y.3
 BD-004.01	fc-bd-004-vhh.1
 BD-004.02	fc-bd-004-vhh.2
 BD-004.03	fc-bd-004-vhh.3
@@ -45,6 +48,26 @@ BD-036.14	fc-bd-036-om8.14
 BD-036.15	fc-bd-036-om8.15
 BD-036.16	fc-bd-036-om8.16
 BD-036.17	fc-bd-036-om8.17
+BD-039.01	fc-bd-039-mxu.1
+BD-039.02	fc-bd-039-mxu.2
+BD-039.03	fc-bd-039-mxu.3
+BD-039.04	fc-bd-039-mxu.4
+BD-039.05	fc-bd-039-mxu.5
+BD-039.06	fc-bd-039-mxu.6
+BD-130.01	fc-bd-130-zkt7.1
+BD-130.02	fc-bd-130-zkt7.2
+BD-130.03	fc-bd-130-zkt7.3
+BD-130.04	fc-bd-130-zkt7.4
+BD-130.05	fc-bd-130-zkt7.5
+BD-130.06	fc-bd-130-zkt7.6
+BD-130.07	fc-bd-130-zkt7.7
+BD-130.08	fc-bd-130-zkt7.8
+BD-130.09	fc-bd-130-zkt7.9
+BD-130.10	fc-bd-130-zkt7.10
+BD-130.11	fc-bd-130-zkt7.11
+BD-130.12	fc-bd-130-zkt7.12
+BD-130.13	fc-bd-130-zkt7.13
+BD-130.14	fc-bd-130-zkt7.14
 FW-01	fc-fw-01-3lx7
 FW-02	fc-fw-02-qhte
 FW-03	fc-fw-03-gicj

@@ -9,8 +9,9 @@ Usage:
   python3 -I docs/delivery/import_beads.py epics PLAN [--workspace DIR]    # §55.1 work-package epics; plan beads
                                                                          # become features under them
   python3 -I docs/delivery/import_beads.py forward PLAN [--workspace DIR]  # §56.6 forward epics (M3 and later)
-  python3 -I docs/delivery/import_beads.py contain PLAN [BD-NNN ...] [--workspace DIR]
-                                         # decomposed plan beads become thin containers (old body archived)
+  python3 -I docs/delivery/import_beads.py contain PLAN [BD-NNN ...] [--check] [--workspace DIR]
+                                         # decomposed plan beads become thin containers (old body archived);
+                                         # --check only reports the drop-nothing check, and writes nothing
 
 DIR defaults to the repository root. It is the directory whose `.beads/` holds the issues and whose
 `docs/delivery/` receives `bead_map.tsv` and `beads_graph.json`.
@@ -255,10 +256,13 @@ def hierarchy_checks(rows, issues, problems):
                 closure[x] |= {d} | reach(d)
         return closure[x]
     desc = {i['id']: i.get('description') or '' for i in issues}
+    # A forward epic's own dependencies: BD-180 and the beads its Opens-on cell names (not its children).
+    fw_deps = {ref_of[x]: [ref_of[d] for d in blocks.get(x, ()) if owner.get(d) != ref_of[x]]
+               for x, k in kind.items() if k == 'fw'}
     for iid, k in kind.items():
-        if k != 'child':
+        if k not in ('child', 'fwchild'):
             continue
-        need = plan_deps.get(owner[iid], [])
+        need = plan_deps.get(owner[iid], []) if k == 'child' else fw_deps.get(owner[iid], [])
         have = {ref_of.get(x) for x in reach(iid)}
         for d in need:
             if d not in have and not re.search(r'Independent of:[^\n]*\b' + re.escape(d) + r'\b', desc[iid]):
@@ -458,7 +462,7 @@ KEEP = ['## Purpose and background', '## Decomposition', '## Evidence required t
         '## Done when (plan text, verbatim)', '## Plan references']
 CONTAINER = '**Container.**'
 TOKEN = re.compile(r'\b(?:FCHEM|G|PD|OPEN|KILL|INV|GF|PROT|ADR|BET|UA|FD|NS|RISK|GOAL|CGR|CGX|CG\d|BD|WP|FW|NL|J)'
-                   r'-[A-Za-z0-9-]*\d[A-Za-z0-9]*\b|`([^`\n]{3,80})`'
+                   r'-[A-Za-z0-9-]*\d[A-Za-z0-9]*\b'
                    r'|[≤≥<>]\s?\d[\d,.]*(?:\s?[%a-zA-Zµ°]+)?'
                    r'|\b\d[\d,.]*\s?(?:%|ms|µs|ns|min|GiB|MiB|KiB|cores?|bytes?|-byte|days?|weeks?|months?|°C)(?!\w)')
 
@@ -470,10 +474,38 @@ def split_sections(desc):
 
 
 def tokens(text):
-    return {m.group(1).strip() if m.group(1) else m.group(0) for m in TOKEN.finditer(text)}
+    """The drop-nothing items of a text: IDs, numbers with a unit or comparator, and backticked code names.
+
+    Each token is keyed with its whitespace removed, so a name or threshold wrapped across lines, or written
+    `≤1 ms` in one place and `≤ 1 ms` in another, still matches. Code spans are read by splitting on backticks, so
+    a span may wrap; spans over 160 characters (fenced blocks) are skipped.
+    """
+    out = {re.sub(r'\s+', '', m.group(0)) for m in TOKEN.finditer(text)}
+    for span in re.split('`', text)[1::2]:
+        span = re.sub(r'\s+', ' ', span).strip()
+        if 3 <= len(span) <= 160:
+            out.add(span.replace(' ', ''))
+    return out
 
 
-def do_contain(plan, only=()):
+def contain_missing(i, kids, issues):
+    """Items of a parent's lost sections, and of its acceptance items after item 1, that appear in no child.
+
+    The kept sections other than the Decomposition count as coverage, since the container keeps them. The
+    Decomposition table does not: quoting a name there does not deliver it.
+    """
+    desc = i.get('description') or ''
+    _, secs = split_sections(desc)
+    kept = [t for h, t in secs if h in KEEP and h != '## Decomposition']
+    lost = [t for h, t in secs if h not in KEEP]
+    items = re.findall(r'^\s*- \[[ x]\] .*$', i.get('acceptance_criteria') or '', re.M)
+    covered = tokens('\n'.join(kept))
+    for k in kids:
+        covered |= tokens('\n'.join(str(issues[k].get(f) or '') for f in ('description', 'acceptance_criteria')))
+    return sorted(tokens('\n'.join(lost + items[1:])) - covered)
+
+
+def do_contain(plan, only=(), check=False):
     """Turn each decomposed plan bead into a thin container (DECOMPOSE_BRIEF.md, "The parent becomes a container").
 
     Its children carry the work. The full old body and acceptance list are archived first, under
@@ -484,7 +516,8 @@ def do_contain(plan, only=()):
     _, rows, _, _, _ = load(plan)
     issues = {i.get('external_ref'): i for i in jsonl_issues() if i.get('external_ref')}
     arch = WS / 'planning' / 'beads' / 'archive'
-    arch.mkdir(parents=True, exist_ok=True)
+    if not check:
+        arch.mkdir(parents=True, exist_ok=True)
     done_n, skipped = 0, []
     for r in rows:
         p = r['id']
@@ -497,14 +530,14 @@ def do_contain(plan, only=()):
             continue
         head, secs = split_sections(desc)
         kept = [t for h, t in secs if h in KEEP]
-        lost = [t for h, t in secs if h not in KEEP]
         acc = i.get('acceptance_criteria') or ''
-        covered = tokens('\n'.join(kept))
-        for k in kids:
-            covered |= tokens('\n'.join(str(issues[k].get(f) or '') for f in ('description', 'acceptance_criteria')))
-        missing = sorted(tokens('\n'.join(lost)) - covered)
+        missing = contain_missing(i, kids, issues)
         if missing:
             skipped.append((p, missing))
+            continue
+        if check:
+            done_n += 1
+            print(f'{p}: passes the drop-nothing check ({len(kids)} children)', flush=True)
             continue
         items = re.findall(r'^\s*- \[[ x]\] .*$', acc, re.M)
         first = items[0] if items else f"- [ ] {r['done']}"
@@ -526,7 +559,8 @@ def do_contain(plan, only=()):
         br('update', i['id'], '--append-notes', f'container: earlier body archived at planning/beads/archive/{p}.md')
         done_n += 1
         print(f'{p}: container ({len(kids)} children); {len(desc)} -> {len(body)} chars', flush=True)
-    print(f'contain: {done_n} converted; {len(skipped)} refused by the drop-nothing check')
+    print(f'contain{" --check" if check else ""}: {done_n} {"pass" if check else "converted"}; '
+          f'{len(skipped)} refused by the drop-nothing check')
     for p, miss in skipped:
         print(f' - {p}: {len(miss)} items of the old body appear in no child: {miss[:15]}')
     return 1 if skipped else 0
@@ -622,7 +656,8 @@ if __name__ == '__main__':
     dec = '--decomposed' in argv
     argv = [a for a in argv if a != '--decomposed']
     if argv and argv[0] == 'contain' and len(argv) >= 2:
-        sys.exit(do_contain(argv[1], set(argv[2:])))
+        chk = '--check' in argv
+        sys.exit(do_contain(argv[1], {a for a in argv[2:] if a != '--check'}, chk))
     if len(argv) != 2 or argv[0] not in ('import', 'verify', 'lint', 'epics', 'forward'):
         sys.exit(__doc__)
     if argv[0] == 'lint':

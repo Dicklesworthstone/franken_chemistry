@@ -1,7 +1,7 @@
 {
  "plan_beads": 258,
  "plan_edges": 689,
- "br_issues": 391,
+ "br_issues": 414,
  "br_blocks_edges": 689,
  "beads": [
   {
@@ -2758,6 +2758,26 @@
  ],
  "other_issues": [
   {
+   "ref": "BD-001.01",
+   "br": "fc-bd-001-t7y.1",
+   "depends_on": []
+  },
+  {
+   "ref": "BD-001.02",
+   "br": "fc-bd-001-t7y.2",
+   "depends_on": [
+    "BD-001.01"
+   ]
+  },
+  {
+   "ref": "BD-001.03",
+   "br": "fc-bd-001-t7y.3",
+   "depends_on": [
+    "BD-001.01",
+    "BD-001.02"
+   ]
+  },
+  {
    "ref": "BD-004.01",
    "br": "fc-bd-004-vhh.1",
    "depends_on": [
@@ -3136,6 +3156,171 @@
     "BD-036.14",
     "BD-036.15",
     "BD-036.16"
+   ]
+  },
+  {
+   "ref": "BD-039.01",
+   "br": "fc-bd-039-mxu.1",
+   "depends_on": [
+    "BD-037"
+   ]
+  },
+  {
+   "ref": "BD-039.02",
+   "br": "fc-bd-039-mxu.2",
+   "depends_on": [
+    "BD-038",
+    "BD-039.01"
+   ]
+  },
+  {
+   "ref": "BD-039.03",
+   "br": "fc-bd-039-mxu.3",
+   "depends_on": [
+    "BD-039.02"
+   ]
+  },
+  {
+   "ref": "BD-039.04",
+   "br": "fc-bd-039-mxu.4",
+   "depends_on": [
+    "BD-036.08"
+   ]
+  },
+  {
+   "ref": "BD-039.05",
+   "br": "fc-bd-039-mxu.5",
+   "depends_on": [
+    "BD-039.02",
+    "BD-039.03"
+   ]
+  },
+  {
+   "ref": "BD-039.06",
+   "br": "fc-bd-039-mxu.6",
+   "depends_on": [
+    "BD-039.01",
+    "BD-039.02",
+    "BD-039.03",
+    "BD-039.04",
+    "BD-039.05"
+   ]
+  },
+  {
+   "ref": "BD-130.01",
+   "br": "fc-bd-130-zkt7.1",
+   "depends_on": [
+    "BD-067",
+    "BD-088"
+   ]
+  },
+  {
+   "ref": "BD-130.02",
+   "br": "fc-bd-130-zkt7.2",
+   "depends_on": [
+    "BD-082",
+    "BD-096",
+    "BD-100",
+    "BD-130.01"
+   ]
+  },
+  {
+   "ref": "BD-130.03",
+   "br": "fc-bd-130-zkt7.3",
+   "depends_on": [
+    "BD-130.02"
+   ]
+  },
+  {
+   "ref": "BD-130.04",
+   "br": "fc-bd-130-zkt7.4",
+   "depends_on": [
+    "BD-130.03"
+   ]
+  },
+  {
+   "ref": "BD-130.05",
+   "br": "fc-bd-130-zkt7.5",
+   "depends_on": [
+    "BD-130.03"
+   ]
+  },
+  {
+   "ref": "BD-130.06",
+   "br": "fc-bd-130-zkt7.6",
+   "depends_on": [
+    "BD-130.03"
+   ]
+  },
+  {
+   "ref": "BD-130.07",
+   "br": "fc-bd-130-zkt7.7",
+   "depends_on": [
+    "BD-130.02"
+   ]
+  },
+  {
+   "ref": "BD-130.08",
+   "br": "fc-bd-130-zkt7.8",
+   "depends_on": [
+    "BD-130.04",
+    "BD-130.05"
+   ]
+  },
+  {
+   "ref": "BD-130.09",
+   "br": "fc-bd-130-zkt7.9",
+   "depends_on": [
+    "BD-130.07",
+    "BD-130.08"
+   ]
+  },
+  {
+   "ref": "BD-130.10",
+   "br": "fc-bd-130-zkt7.10",
+   "depends_on": [
+    "BD-130.06",
+    "BD-130.09"
+   ]
+  },
+  {
+   "ref": "BD-130.11",
+   "br": "fc-bd-130-zkt7.11",
+   "depends_on": [
+    "BD-130.10"
+   ]
+  },
+  {
+   "ref": "BD-130.12",
+   "br": "fc-bd-130-zkt7.12",
+   "depends_on": [
+    "BD-130.11"
+   ]
+  },
+  {
+   "ref": "BD-130.13",
+   "br": "fc-bd-130-zkt7.13",
+   "depends_on": [
+    "BD-130.10"
+   ]
+  },
+  {
+   "ref": "BD-130.14",
+   "br": "fc-bd-130-zkt7.14",
+   "depends_on": [
+    "BD-130.01",
+    "BD-130.02",
+    "BD-130.03",
+    "BD-130.04",
+    "BD-130.05",
+    "BD-130.06",
+    "BD-130.07",
+    "BD-130.08",
+    "BD-130.09",
+    "BD-130.10",
+    "BD-130.11",
+    "BD-130.12",
+    "BD-130.13"
    ]
   },
   {
