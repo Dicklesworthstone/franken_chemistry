@@ -4,7 +4,11 @@
 Usage:
   python3 -I docs/delivery/import_beads.py import PLAN [--workspace DIR]   # create issues in table order, then verify
   python3 -I docs/delivery/import_beads.py verify PLAN [--workspace DIR]   # compare the br graph with the plan
-  python3 -I docs/delivery/import_beads.py lint PLAN [--workspace DIR]     # check bodies against the beads brief
+  python3 -I docs/delivery/import_beads.py lint PLAN [--decomposed] [--workspace DIR]
+                                         # check bodies against the beads brief and DECOMPOSE_BRIEF.md
+  python3 -I docs/delivery/import_beads.py epics PLAN [--workspace DIR]    # §55.1 work-package epics; plan beads
+                                                                         # become features under them
+  python3 -I docs/delivery/import_beads.py forward PLAN [--workspace DIR]  # §56.6 forward epics (M3 and later)
 
 DIR defaults to the repository root. It is the directory whose `.beads/` holds the issues and whose
 `docs/delivery/` receives `bead_map.tsv` and `beads_graph.json`.
@@ -149,6 +153,118 @@ def do_import(plan):
     return do_verify(plan)
 
 
+def kind_of(ref):
+    """Issue kinds (planning/beads/DECOMPOSE_BRIEF.md): plan bead, its child task, work-package epic, forward epic."""
+    for kind, pat in (('plan', r'BD-\d{3}'), ('child', r'BD-\d{3}\.\d{2}'), ('wp', r'WP-\d{2}'),
+                      ('fw', r'FW-\d{2}'), ('fwchild', r'FW-\d{2}\.\d{2}')):
+        if re.fullmatch(pat, ref):
+            return kind
+    return None
+
+
+def plan_ancestors(rows):
+    deps = {r['id']: set(r['deps']) for r in rows}
+    anc = {}
+
+    def walk(b):
+        if b not in anc:
+            anc[b] = set()
+            for d in deps.get(b, ()):
+                anc[b] |= {d} | walk(d)
+        return anc[b]
+    for b in deps:
+        walk(b)
+    return anc
+
+
+def hierarchy_checks(rows, issues, problems):
+    """Rules for the issues beyond the plan beads (DECOMPOSE_BRIEF.md). The plan-bead graph is checked separately."""
+    ref_of = {i['id']: i.get('external_ref') or '' for i in issues}
+    by_ref = {v: k for k, v in ref_of.items()}
+    kind = {k: kind_of(v) for k, v in ref_of.items()}
+    wp_of = {r['id']: r['wp'] for r in rows}
+    plan_deps = {r['id']: r['deps'] for r in rows}
+    anc = plan_ancestors(rows)
+    owner = {}  # issue -> the plan bead (or forward epic) it belongs to
+
+    for iid, ref in ref_of.items():
+        owner[iid] = ref.split('.')[0] if kind[iid] in ('plan', 'child', 'fw', 'fwchild') else None
+    blocks, parents = {}, {}
+    for i in issues:
+        for dep in i.get('dependencies') or []:
+            src, dst, t = dep.get('issue_id', i['id']), dep.get('depends_on_id'), dep.get('type')
+            if t == 'blocks':
+                blocks.setdefault(src, set()).add(dst)
+            elif t == 'parent-child':
+                parents.setdefault(src, set()).add(dst)
+    counts = {}
+    for iid, k in kind.items():
+        counts[k] = counts.get(k, 0) + 1
+    print('issues by kind: ' + ', '.join(f'{k} {n}' for k, n in sorted(counts.items(), key=str)))
+    have_wp = counts.get('wp', 0) > 0
+    for iid, k in kind.items():
+        ref = ref_of[iid]
+        par = parents.get(iid, set())
+        if k in ('child', 'fwchild'):
+            want = by_ref.get(owner[iid])
+            if par != {want}:
+                problems.append(f'{ref}: parent-child must point to exactly {owner[iid]} ({want}), has {sorted(par)}')
+            if want and iid not in blocks.get(want, set()):
+                problems.append(f'{ref}: its parent {owner[iid]} must depend on it (blocks edge parent -> child)')
+        elif k == 'plan' and have_wp:
+            want = by_ref.get(wp_of.get(ref, ''))
+            if par != {want}:
+                problems.append(f'{ref}: parent-child must point to its work-package epic {wp_of.get(ref)}, '
+                                f'has {sorted(par)}')
+        elif par:
+            problems.append(f'{ref}: a {k} issue has no parent, has {sorted(par)}')
+    for src, dsts in blocks.items():
+        ks, ps = kind.get(src), owner.get(src)
+        for dst in dsts:
+            kd, pd = kind.get(dst), owner.get(dst)
+            if ks == 'plan' and kd == 'plan':
+                continue  # compared with the plan's edges exactly
+            if 'wp' in (ks, kd):
+                problems.append(f'blocks edge touching an epic: {ref_of.get(src)} -> {ref_of.get(dst)}')
+            elif ks in ('fw', 'fwchild'):
+                if kd in ('fw', 'fwchild') and pd == ps and ks == 'fw' and kd == 'fwchild':
+                    continue
+                if kd is None:
+                    problems.append(f'{ref_of[src]} depends on an unknown issue {dst}')
+            elif kd in ('fw', 'fwchild'):
+                problems.append(f'plan work depends on forward work: {ref_of[src]} -> {ref_of[dst]}')
+            elif ks == 'child' and kd == 'plan' and pd == ps:
+                problems.append(f'{ref_of[src]} depends on its own parent (a cycle with parent -> child)')
+            elif ks == 'plan' and kd == 'child' and pd == ps:
+                continue  # parent -> own child
+            elif pd == ps or pd in anc.get(ps, set()):
+                continue  # sibling, or a bead (or its child) in the owner's plan ancestry
+            else:
+                problems.append(f'{ref_of[src]} -> {ref_of.get(dst, dst)}: {pd} is not in the plan ancestry of {ps}')
+    # A child may not become ready before its parent's dependencies close, unless it says why it is independent.
+    closure = {}
+
+    def reach(x):
+        if x not in closure:
+            closure[x] = set()
+            for d in blocks.get(x, ()):
+                if kind.get(d) == 'child' and owner.get(d) == owner.get(x) and kind.get(x) == 'plan':
+                    continue
+                closure[x] |= {d} | reach(d)
+        return closure[x]
+    desc = {i['id']: i.get('description') or '' for i in issues}
+    for iid, k in kind.items():
+        if k != 'child':
+            continue
+        need = plan_deps.get(owner[iid], [])
+        have = {ref_of.get(x) for x in reach(iid)}
+        for d in need:
+            if d not in have and not re.search(r'Independent of:[^\n]*\b' + re.escape(d) + r'\b', desc[iid]):
+                problems.append(f'{ref_of[iid]}: can become ready before its parent\'s dependency {d} closes '
+                                f'(add the edge, or an "Independent of: {d} (reason)" line)')
+    return {k: v for k, v in ref_of.items() if kind[k] not in ('plan', None)}, blocks
+
+
 def do_verify(plan):
     _, rows, _, _, _ = load(plan)
     _, graph = paths()
@@ -158,12 +274,14 @@ def do_verify(plan):
     problems, bd_of = [], {}
     for i in issues:
         ref = i.get('external_ref') or ''
-        if not re.fullmatch(r'BD-\d+', ref):
-            problems.append(f"issue {i['id']} has no BD id (title {i.get('title', '')[:60]!r})")
+        k = kind_of(ref)
+        if k is None:
+            problems.append(f"issue {i['id']} has no BD, WP or FW id (title {i.get('title', '')[:60]!r})")
             continue
         if not i.get('title', '').startswith(ref + ' '):
             problems.append(f"{i['id']}: title does not start with {ref}")
-        bd_of[i['id']] = ref
+        if k == 'plan':
+            bd_of[i['id']] = ref
     br_ids = sorted(bd_of.values())
     missing = sorted(set(plan_ids) - set(br_ids))
     extra = sorted(set(br_ids) - set(plan_ids))
@@ -176,8 +294,7 @@ def do_verify(plan):
             src, dst = dep.get('issue_id', i['id']), dep.get('depends_on_id')
             if src in bd_of and dst in bd_of:
                 br_edges.add((bd_of[src], bd_of[dst]))
-            else:
-                problems.append(f'blocks edge with an endpoint outside the BD set: {src} -> {dst}')
+    extra_issues, blocks = hierarchy_checks(rows, issues, problems)
     if missing:
         problems.append(f'plan beads missing from br ({len(missing)}): {missing[:12]}')
     if extra:
@@ -197,12 +314,18 @@ def do_verify(plan):
     if cycles:
         problems.append(f'br dep cycles reports: {str(cycles)[:300]}')
     rev = {v: k for k, v in bd_of.items()}
+    ref_of = {i['id']: i.get('external_ref') for i in issues}
     graph.write_text(json.dumps({
         'plan_beads': len(plan_ids), 'plan_edges': len(plan_edges),
         'br_issues': len(issues), 'br_blocks_edges': len(br_edges),
         'beads': [{'bd': r['id'], 'br': rev.get(r['id']), 'phase': PHASE[r['sec']], 'wp': r['wp'],
                    'depends_on': r['deps']} for r in rows],
+        'other_issues': [{'ref': ref, 'br': iid, 'depends_on': sorted(ref_of.get(d) or d for d in blocks.get(iid, ()))}
+                         for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])],
     }, indent=1, ensure_ascii=False) + '\n')
+    hm = WS / 'docs' / 'delivery' / 'hierarchy_map.tsv'
+    hm.write_text('# WP/FW epic or child ref -> br id, written by import_beads.py verify\n' +
+                  ''.join(f'{ref}\t{iid}\n' for iid, ref in sorted(extra_issues.items(), key=lambda kv: kv[1])))
     print(f'plan: {len(plan_ids)} beads, {len(plan_edges)} edges; br: {len(issues)} issues, '
           f'{len(br_edges)} blocks edges between BD issues')
     if problems:
@@ -210,7 +333,8 @@ def do_verify(plan):
         for p in problems:
             print(' -', p)
         return 1
-    print('VERIFY OK: br equals the plan (ids, titles, blocks edges); no cycles; every issue has a BD id')
+    print('VERIFY OK: br equals the plan (ids, titles, blocks edges); no cycles; every issue has a BD, WP or FW id; '
+          'epics, children and their edges follow DECOMPOSE_BRIEF.md')
     return 0
 
 
@@ -224,11 +348,66 @@ def norm(text):
     return re.sub(r'\s+', ' ', text).strip()
 
 
-def do_lint(plan):
+CHILD_REQUIRED = ['## Parent and clause delivered', '## Inputs', '## Design and steps', '## Tests',
+                  '### End-to-end and logging', '## Done when', '## Evidence required to close', '## Plan references']
+CHILD_KINDS = KINDS | {'test', 'schema', 'cli', 'doc', 'record'}
+
+
+def decomposition_section(desc):
+    m = re.search(r'^## Decomposition\b(.*?)(?=^## |\Z)', desc, re.M | re.S)
+    return m.group(1) if m else None
+
+
+def lint_hierarchy(rows, issues, decomposed):
+    """Children, the parent's Decomposition table, and epics (planning/beads/DECOMPOSE_BRIEF.md)."""
+    report, nchild, ndec = [], 0, 0
+    kids = {}
+    for ref in issues:
+        if kind_of(ref) in ('child', 'fwchild'):
+            kids.setdefault(ref.split('.')[0], []).append(ref)
+    parents = [r['id'] for r in rows] + sorted(r for r in issues if kind_of(r) == 'fw')
+    for p in parents:
+        i = issues.get(p)
+        if i is None:
+            continue
+        sec = decomposition_section(i.get('description') or '')
+        mine = sorted(kids.get(p, []))
+        probs = []
+        if sec is None:
+            if mine or decomposed:
+                probs.append('no "## Decomposition" section' + (f' for its {len(mine)} children' if mine else ''))
+        else:
+            ndec += 1
+            named = set(re.findall(r'\b' + re.escape(p) + r'\.\d{2}\b', sec))
+            probs += [f'child {c} missing from the Decomposition table' for c in mine if c not in named]
+            probs += [f'Decomposition names {c}, which does not exist' for c in sorted(named - set(mine))]
+            if not mine and not re.search(r'\bAtomic:', sec):
+                probs.append('Decomposition lists no children and gives no "Atomic:" reason')
+        if probs:
+            report.append((p, probs))
+    for p, mine in sorted(kids.items()):
+        for c in mine:
+            nchild += 1
+            i = issues[c]
+            desc = i.get('description') or ''
+            probs = [f'heading missing: {h}' for h in CHILD_REQUIRED if h not in desc]
+            items = re.findall(r'^\s*- \[[ x]\] ', i.get('acceptance_criteria') or '', re.M)
+            if len(items) < 2:
+                probs.append(f'acceptance checklist has {len(items)} item(s)')
+            kinds = [l.split(':', 1)[1] for l in i.get('labels') or [] if l.startswith('kind:')]
+            if len(kinds) != 1 or kinds[0] not in CHILD_KINDS:
+                probs.append(f'kind label {kinds} (need exactly one of {sorted(CHILD_KINDS)})')
+            if probs:
+                report.append((c, probs))
+    return report, nchild, ndec
+
+
+def do_lint(plan, decomposed=False):
     """Check each BD issue's body against planning/beads/BEADS_BRIEF.md's template."""
     _, rows, _, _, _ = load(plan)
     done = {r['id']: r['done'] for r in rows}
     issues = {i.get('external_ref'): i for i in jsonl_issues() if i.get('external_ref')}
+    hreport, nchild, ndec = lint_hierarchy(rows, issues, decomposed)
     report, skeletons = [], 0
     for r in rows:
         i = issues.get(r['id'])
@@ -259,10 +438,93 @@ def do_lint(plan):
     full = len(rows) - len(report)
     print(f'lint: {len(rows)} beads; {full} pass; {skeletons} still skeletons; '
           f'{len(report) - skeletons} with problems')
-    for bid, probs in report:
+    print(f'lint (hierarchy): {ndec} of {len(rows)} plan beads decomposed; {nchild} children; '
+          f'{len(hreport)} with problems' + (' (--decomposed: every plan bead must be decomposed)' if decomposed else ''))
+    for bid, probs in report + hreport:
         if probs != ['skeleton body']:
             print(f' - {bid}: ' + '; '.join(probs))
-    return 0 if not report else 1
+    return 0 if not (report or hreport) else 1
+
+
+def section_rows(lines, start, stop):
+    """Table rows between two headings, as lists of stripped cells."""
+    a = next(k for k, l in enumerate(lines) if l.startswith(start))
+    b = next(k for k, l in enumerate(lines) if l.startswith(stop))
+    return [[c.strip() for c in l.strip().strip('|').split('|')] for l in lines[a:b] if l.startswith('| ')]
+
+
+def do_epics(plan):
+    """One epic per §55.1 work package; each plan bead becomes a feature under its epic (DECOMPOSE_BRIEF.md)."""
+    lines, rows, _, _, _ = load(plan)
+    reg = [r for r in section_rows(lines, '### 55.1', '### 55.2') if re.fullmatch(r'WP-\d{2}', r[0])]
+    have = {i.get('external_ref'): i for i in jsonl_issues()}
+    beads_of = {}
+    for r in rows:
+        beads_of.setdefault(r['wp'], []).append(r)
+    for wp, group, scope, owners, phases, entry, exits, draws in (r[:8] for r in reg):
+        if wp in have:
+            continue
+        mine = beads_of.get(wp, [])
+        pri = min((PRIORITY[r['sec']] for r in mine), default=2)
+        short = re.sub(r'\s*\([^)]*\)', '', scope).split(':')[0].split(';')[0][:90].rstrip(' ,')
+        text = (f"# {wp} {group}: {short}\n\n"
+                f"Work-package epic, from §55.1 of `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. Its plan beads are "
+                f"its children; each plan bead's own children are the granular tasks.\n\n"
+                f"## Scope (plan text)\n{scope}\n\n## Owner crates or artefacts\n{owners}\n\n"
+                f"## Phases\n{phases}\n\n## Entry\n{entry}\n\n## Exit gates\n{exits}\n\n"
+                f"## Draws on (from §56 edges; not an order)\n{draws}\n\n"
+                f"## Plan beads\n" + ''.join(f"- {r['id']} {r['title']} ({PHASE[r['sec']]})\n" for r in mine))
+        gl = re.sub(r'[^a-z0-9_-]+', '-', group.lower()).strip('-')
+        out = br('create', f'{wp} {group}: {short}', '--slug', wp.lower(), '-t', 'epic', '-p', str(pri),
+                 '--external-ref', wp, '--description-file', '-', '-l', f'wp:{wp},group:{gl},kind:epic',
+                 '--silent', stdin=text)
+        print(f'created {wp} -> {out.splitlines()[-1].strip()}', flush=True)
+    have = {i.get('external_ref'): i for i in jsonl_issues()}
+    for r in rows:
+        i, e = have[r['id']], have.get(r['wp'])
+        if e is None:
+            sys.exit(f"{r['id']}: no epic for {r['wp']}")
+        if not any(d.get('type') == 'parent-child' for d in i.get('dependencies') or []):
+            br('dep', 'add', i['id'], e['id'], '-t', 'parent-child')
+        if i.get('issue_type') != 'feature':
+            br('update', i['id'], '--type', 'feature')
+    return do_verify(plan)
+
+
+def do_forward(plan):
+    """One forward epic per §56.6 row (M3 and later), blocked by the M2 exit and the beads its Opens-on names."""
+    lines, rows, _, _, _ = load(plan)
+    fw = [r for r in section_rows(lines, '### 56.6', '### 56.7') if re.match(r'M\d', r[0])]
+    have = {i.get('external_ref'): i for i in jsonl_issues()}
+    plan_ids = {r['id'] for r in rows}
+    line_of = {}
+    a = next(k for k, l in enumerate(lines) if l.startswith('### 56.6'))
+    for n, (phase, work, wps, opens, closes) in enumerate((r[:5] for r in fw), 1):
+        ref = f'FW-{n:02d}'
+        if ref in have:
+            continue
+        ln = next(k + 1 for k in range(a, len(lines)) if lines[k].startswith(f'| {phase} | {work[:40]}'))
+        line_of[ref] = ln
+        short = re.sub(r'\s*\([^)]*\)', '', work).split(';')[0].split(':')[0][:90].rstrip(' ,.')
+        deps = ['BD-180'] + [b for b in dict.fromkeys(re.findall(r'\bBD-\d{3}\b', opens)) if b in plan_ids
+                             and b != 'BD-180']
+        text = (f"# {ref} {phase}: {short}\n\n"
+                f"Forward epic: §56.6 of `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`, row at line {ln} (\"Beyond M2: "
+                f"the work the next bead rounds mint\"). It exists now at the owner's request, so the bead set covers "
+                f"the whole plan. It is blocked by the M2 exit (BD-180) and by the beads its opening condition names, "
+                f"and nothing in it may start before that condition holds (§56.6). Plan BD ids for this work are still "
+                f"minted at the exit record that opens it (§56.0, §56.6).\n\n"
+                f"## Phase\n{phase}\n\n## Work (plan text)\n{work}\n\n## Work packages\n{wps}\n\n"
+                f"## Opens on\n{opens}\n\n## Closes on\n{closes}\n\n"
+                f"## Plan references\n§56.6; §54.5–§54.9 for the phase's exit rows; the IDs named above.\n")
+        pri = 3 if phase.startswith('M3') else 4
+        out = br('create', f'{ref} {phase}: {short}', '--slug', ref.lower(), '-t', 'epic', '-p', str(pri),
+                 '--external-ref', ref, '--description-file', '-', '-l',
+                 'phase:' + re.match(r'M\d(?:[–-]M?\d)?\+?', phase).group(0).replace('–', '-').replace('+', 'plus')
+                 + ',kind:forward', '--deps',
+                 ','.join(f"blocks:{have[d]['id']}" for d in deps), '--silent', stdin=text)
+        print(f'created {ref} -> {out.splitlines()[-1].strip()} (blocked by {", ".join(deps)})', flush=True)
+    return do_verify(plan)
 
 
 if __name__ == '__main__':
@@ -271,6 +533,10 @@ if __name__ == '__main__':
         k = argv.index('--workspace')
         WS = Path(argv[k + 1]).resolve()
         del argv[k:k + 2]
-    if len(argv) != 2 or argv[0] not in ('import', 'verify', 'lint'):
+    dec = '--decomposed' in argv
+    argv = [a for a in argv if a != '--decomposed']
+    if len(argv) != 2 or argv[0] not in ('import', 'verify', 'lint', 'epics', 'forward'):
         sys.exit(__doc__)
-    sys.exit({'import': do_import, 'verify': do_verify, 'lint': do_lint}[argv[0]](argv[1]))
+    if argv[0] == 'lint':
+        sys.exit(do_lint(argv[1], dec))
+    sys.exit({'import': do_import, 'verify': do_verify, 'epics': do_epics, 'forward': do_forward}[argv[0]](argv[1]))
