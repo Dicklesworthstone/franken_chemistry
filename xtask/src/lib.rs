@@ -1,51 +1,53 @@
 #![forbid(unsafe_code)]
-//! Std-only workspace CI checks invoked via `cargo xtask` (BD-017; plan §44.1, §47.5).
-//!
-//! Currently implements the subcommand dispatcher (BD-017.01), the minimal std-only TOML/JSON
-//! readers (BD-017.04), the typed `registries/schedule.toml` schema (BD-017.03, BD-017.04), and
-//! `xtask check-schedule` enforcing G-SUB-05, INV-SUB-15, KILL-PORT-01, KILL-PORT-02, ADR-016,
-//! and ADR-118 (BD-017.05, BD-017.06).
+//! Std-only workspace CI checks invoked via `cargo xtask` (BD-017, BD-021, BD-022; plan §44.1, §47.5).
 
+pub mod check_contracts;
+pub mod check_layers;
 pub mod check_schedule;
+pub mod check_scope;
 pub mod json;
+pub mod loc;
 pub mod registry_toml;
 pub mod schedule;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::check_contracts::{evaluate_contracts, load_workspace_contracts};
+use crate::check_layers::{evaluate_layers, scan_workspace_journey_refs};
 use crate::check_schedule::{WorkspaceMetadata, discover_probes_on_disk, evaluate_schedule};
+use crate::check_scope::{evaluate_scope, load_workspace_scope_inputs};
+use crate::json::{JsonValue, parse_json};
+use crate::loc::records::UtcDate;
+use crate::loc::{
+    CrateObservedMetrics, DEFAULT_CHURN_WINDOW_DAYS, LocBudget, current_git_rev,
+    evaluate_loc_budget, measure_fixture_bytes, measure_workspace_crates, opt_json_u64,
+    parse_merge_deltas_json, parse_timings_json,
+};
 use crate::schedule::Schedule;
 
-const USAGE_TEXT: &str = "\
+const USAGE: &str = "\
 Usage: cargo xtask <SUBCOMMAND> [OPTIONS]
 
 Subcommands:
   check-schedule   Verify workspace crates, edges, probes and harness against registries/schedule.toml (G-SUB-05)
+  loc              Measure non-test Rust LOC, costs, thresholds, debts and amendments against registries/loc_budget.toml (G-SUB-07)
+  check-scope      Verify each crate's top-level module families stay inside its declared charter (G-SUB-07, KILL-SUB-04)
+  check-contracts  Verify CONTRACT.md verbatim headings, INV-SUB-13 dependency targets and CGR-07 non-shrink
+  check-layers     Verify §44.2 layer direction (L0-L6, UTIL, CI) and INV-WEDGE-01 core isolation
   help             Show this subcommand list and exit 0
-
-Run `cargo xtask <SUBCOMMAND> --help` for subcommand options.
 ";
 
-const CHECK_SCHEDULE_USAGE: &str = "\
-Usage: cargo xtask check-schedule [OPTIONS]
+const SCHED_USE: &str = "Usage: cargo xtask check-schedule [--schedule PATH] [--metadata PATH] [--probes-dir PATH] [--no-disk-probes] [--json] [-h|--help]\n";
+const LOC_USE: &str = "Usage: cargo xtask loc [--budget PATH] [--schedule PATH] [--workspace-root PATH] [--metrics PATH] [--timings PATH] [--merge-deltas PATH] [--eval-date YYYY-MM-DD] [--git-rev REV] [--churn-days N] [--no-git-churn] [--receipt PATH] [--json] [-h|--help]\n";
+const SCOPE_USE: &str =
+    "Usage: cargo xtask check-scope [--budget PATH] [--metadata PATH] [--json] [-h|--help]\n";
+const CONTRACTS_USE: &str = "Usage: cargo xtask check-contracts [--metadata PATH] [--workspace-root PATH] [--contract-base REV] [--json] [-h|--help]\n";
+const LAYERS_USE: &str = "Usage: cargo xtask check-layers [--schedule PATH] [--metadata PATH] [--no-source-scan] [--json] [-h|--help]\n";
 
-Options:
-  --schedule <PATH>      Path to schedule.toml (default: <workspace_root>/registries/schedule.toml)
-  --metadata <PATH>      Path to pre-captured `cargo metadata --format-version 1` JSON
-  --probes-dir <PATH>    Directory to scan for live probes (default: <workspace_root>/<probes_root>)
-  --no-disk-probes       Skip scanning the filesystem for probe workspaces
-  --json                 Emit a single compact JSON verdict line on stdout
-  -h, --help             Print this help text and exit 0
-";
-
-/// Execute the `xtask` CLI dispatcher over `args` (excluding argv[0]), writing to `stdout`/`stderr`.
-///
-/// Exit codes:
-/// - `0`: no subcommand (prints usage), `--help`, or check passed.
-/// - `1`: gate check failed (G-SUB-05 / KILL-PORT-02 finding).
-/// - `2`: unknown subcommand, invalid arguments, malformed schedule, or unreadable metadata.
+/// Execute the `xtask` CLI dispatcher over `args` (excluding argv[0]).
+/// Exit codes: `0` pass/help, `1` gate finding, `2` usage/parse/I/O error.
 pub fn run_cli<I, S>(args: I, stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32
 where
     I: IntoIterator<Item = S>,
@@ -53,187 +55,429 @@ where
 {
     let items: Vec<String> = args.into_iter().map(|s| s.as_ref().to_string()).collect();
     let Some(subcmd) = items.first().map(String::as_str) else {
-        let _ = write!(stdout, "{USAGE_TEXT}");
+        let _ = write!(stdout, "{USAGE}");
         return 0;
     };
-
-    match subcmd {
+    let res = match subcmd {
         "help" | "-h" | "--help" => {
-            let _ = write!(stdout, "{USAGE_TEXT}");
-            0
+            let _ = write!(stdout, "{USAGE}");
+            return 0;
         }
         "check-schedule" => run_check_schedule(&items[1..], stdout, stderr),
-        other => {
-            let _ = writeln!(stderr, "error: unknown xtask subcommand `{other}`\n");
-            let _ = write!(stderr, "{USAGE_TEXT}");
+        "loc" => run_loc(&items[1..], stdout, stderr),
+        "check-scope" => run_check_scope(&items[1..], stdout, stderr),
+        "check-contracts" => run_check_contracts(&items[1..], stdout, stderr),
+        "check-layers" => run_check_layers(&items[1..], stdout, stderr),
+        other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
+    };
+    match res {
+        Ok(code) => code,
+        Err(msg) => {
+            let _ = writeln!(stderr, "error: {msg}");
             2
         }
     }
 }
 
-fn run_check_schedule(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
-    let mut schedule_path: Option<PathBuf> = None;
-    let mut metadata_path: Option<PathBuf> = None;
-    let mut probes_dir: Option<PathBuf> = None;
-    let mut no_disk_probes = false;
-    let mut json_mode = false;
+fn next_arg<'a>(args: &'a [String], i: &mut usize, flag: &str) -> Result<&'a str, String> {
+    let val = args
+        .get(*i + 1)
+        .ok_or_else(|| format!("`{flag}` requires an argument"))?;
+    *i += 2;
+    Ok(val.as_str())
+}
 
-    let mut i = 0;
+fn next_path(args: &[String], i: &mut usize, flag: &str) -> Result<Option<PathBuf>, String> {
+    Ok(Some(PathBuf::from(next_arg(args, i, flag)?)))
+}
+
+fn emit(
+    ok: bool,
+    text: &str,
+    json: &str,
+    jm: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
+    if jm {
+        let _ = writeln!(out, "{json}");
+    } else if ok {
+        let _ = write!(out, "{text}");
+    } else {
+        let _ = write!(err, "{text}");
+    }
+    i32::from(!ok)
+}
+
+fn load_with_meta<T>(
+    reg_p: Option<&Path>,
+    meta_p: Option<&Path>,
+    rel: &str,
+    loader: fn(&Path) -> Result<T, String>,
+) -> Result<(WorkspaceMetadata, T), String> {
+    let pre = reg_p.map(loader).transpose()?;
+    let meta = load_metadata(meta_p)?;
+    let reg = match pre {
+        Some(r) => r,
+        None => loader(&ws_file(&meta.workspace_root, rel))?,
+    };
+    Ok((meta, reg))
+}
+
+fn run_check_schedule(
+    args: &[String],
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<i32, String> {
+    let (mut sp, mut mp, mut pp) = (None, None, None);
+    let (mut no_probes, mut jm, mut i) = (false, false, 0);
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
-                let _ = write!(stdout, "{CHECK_SCHEDULE_USAGE}");
-                return 0;
+                let _ = write!(out, "{SCHED_USE}");
+                return Ok(0);
             }
             "--json" => {
-                json_mode = true;
+                jm = true;
                 i += 1;
             }
             "--no-disk-probes" => {
-                no_disk_probes = true;
+                no_probes = true;
                 i += 1;
             }
-            "--schedule" => {
-                let Some(val) = args.get(i + 1) else {
-                    let _ = writeln!(stderr, "error: `--schedule` requires a path argument");
-                    return 2;
-                };
-                schedule_path = Some(PathBuf::from(val));
-                i += 2;
-            }
-            "--metadata" => {
-                let Some(val) = args.get(i + 1) else {
-                    let _ = writeln!(stderr, "error: `--metadata` requires a path argument");
-                    return 2;
-                };
-                metadata_path = Some(PathBuf::from(val));
-                i += 2;
-            }
-            "--probes-dir" => {
-                let Some(val) = args.get(i + 1) else {
-                    let _ = writeln!(stderr, "error: `--probes-dir` requires a path argument");
-                    return 2;
-                };
-                probes_dir = Some(PathBuf::from(val));
-                i += 2;
-            }
-            flag => {
-                let _ = writeln!(
-                    stderr,
-                    "error: unknown option `{flag}` for `check-schedule`\n\n{CHECK_SCHEDULE_USAGE}"
-                );
-                return 2;
+            "--schedule" => sp = next_path(args, &mut i, "--schedule")?,
+            "--metadata" => mp = next_path(args, &mut i, "--metadata")?,
+            "--probes-dir" => pp = next_path(args, &mut i, "--probes-dir")?,
+            f => {
+                return Err(format!(
+                    "unknown option `{f}` for `check-schedule`\n\n{SCHED_USE}"
+                ));
             }
         }
     }
-
-    // If `--schedule` was explicitly supplied, validate it immediately before invoking cargo so a
-    // malformed schedule always refuses cleanly without running metadata or emitting a verdict.
-    let preloaded_schedule = if let Some(ref sp) = schedule_path {
-        match load_schedule(sp) {
-            Ok(s) => Some(s),
-            Err(msg) => {
-                let _ = writeln!(stderr, "error: {msg}");
-                return 2;
-            }
-        }
-    } else {
-        None
-    };
-
-    let metadata = match &metadata_path {
-        Some(mp) => match std::fs::read_to_string(mp) {
-            Ok(raw) => match WorkspaceMetadata::parse_json(&raw) {
-                Ok(m) => m,
-                Err(err) => {
-                    let _ = writeln!(stderr, "error: {err}");
-                    return 2;
-                }
-            },
-            Err(err) => {
-                let _ = writeln!(
-                    stderr,
-                    "error: failed to read metadata file `{}`: {err}",
-                    mp.display()
-                );
-                return 2;
-            }
-        },
-        None => match WorkspaceMetadata::load_live(None) {
-            Ok(m) => m,
-            Err(err) => {
-                let _ = writeln!(stderr, "error: {err}");
-                return 2;
-            }
-        },
-    };
-
-    let schedule = match preloaded_schedule {
-        Some(s) => s,
-        None => {
-            let default_path = if metadata.workspace_root.is_empty() {
-                PathBuf::from("registries/schedule.toml")
-            } else {
-                Path::new(&metadata.workspace_root).join("registries/schedule.toml")
-            };
-            match load_schedule(&default_path) {
-                Ok(s) => s,
-                Err(msg) => {
-                    let _ = writeln!(stderr, "error: {msg}");
-                    return 2;
-                }
-            }
-        }
-    };
-
-    let observed_probes = if no_disk_probes {
+    let (meta, sched) = load_with_meta(
+        sp.as_deref(),
+        mp.as_deref(),
+        "registries/schedule.toml",
+        load_schedule,
+    )?;
+    let probes = if no_probes {
         BTreeSet::new()
-    } else if let Some(ref pdir) = probes_dir {
-        if !pdir.exists() {
-            let _ = writeln!(
-                stderr,
-                "error: `--probes-dir` path `{}` does not exist",
-                pdir.display()
-            );
-            return 2;
+    } else if let Some(ref pd) = pp {
+        if !pd.exists() {
+            return Err(format!("`--probes-dir` `{}` does not exist", pd.display()));
         }
-        match discover_probes_on_disk(pdir, &schedule.probes.probes_root) {
-            Ok(found) => found,
-            Err(msg) => {
-                let _ = writeln!(stderr, "error: {msg}");
-                return 2;
-            }
-        }
-    } else if metadata.workspace_root.is_empty() {
+        discover_probes_on_disk(pd, &sched.probes.probes_root)?
+    } else if meta.workspace_root.is_empty() {
         BTreeSet::new()
     } else {
-        let default_probes_dir =
-            Path::new(&metadata.workspace_root).join(&schedule.probes.probes_root);
-        match discover_probes_on_disk(&default_probes_dir, &schedule.probes.probes_root) {
-            Ok(found) => found,
-            Err(msg) => {
-                let _ = writeln!(stderr, "error: {msg}");
-                return 2;
-            }
-        }
+        let p = Path::new(&meta.workspace_root).join(&sched.probes.probes_root);
+        discover_probes_on_disk(&p, &sched.probes.probes_root)?
     };
-
-    let verdict = evaluate_schedule(&schedule, &metadata, &observed_probes);
-    if json_mode {
-        let _ = writeln!(stdout, "{}", verdict.to_json_line());
-    } else if verdict.is_ok() {
-        let _ = write!(stdout, "{verdict}");
-    } else {
-        let _ = write!(stderr, "{verdict}");
-    }
-
-    if verdict.is_ok() { 0 } else { 1 }
+    let v = evaluate_schedule(&sched, &meta, &probes);
+    Ok(emit(
+        v.is_ok(),
+        &v.to_string(),
+        &v.to_json_line(),
+        jm,
+        out,
+        err,
+    ))
 }
 
-fn load_schedule(path: &Path) -> Result<Schedule, String> {
-    let raw = std::fs::read_to_string(path)
-        .map_err(|e| format!("failed to read schedule `{}`: {e}", path.display()))?;
-    Schedule::parse(&raw).map_err(|e| format!("{}: {e}", path.display()))
+fn run_loc(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
+    let (mut bp, mut sp, mut ws, mut mp) = (None, None, None, None);
+    let (mut tp, mut dp, mut rp) = (None, None, None);
+    let (mut date_arg, mut rev_arg) = (None, None);
+    let (mut churn_days, mut no_churn, mut jm, mut i) =
+        (DEFAULT_CHURN_WINDOW_DAYS, false, false, 0);
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                let _ = write!(out, "{LOC_USE}");
+                return Ok(0);
+            }
+            "--json" => {
+                jm = true;
+                i += 1;
+            }
+            "--no-git-churn" => {
+                no_churn = true;
+                i += 1;
+            }
+            "--budget" => bp = next_path(args, &mut i, "--budget")?,
+            "--schedule" => sp = next_path(args, &mut i, "--schedule")?,
+            "--workspace-root" => ws = next_path(args, &mut i, "--workspace-root")?,
+            "--metrics" => mp = next_path(args, &mut i, "--metrics")?,
+            "--timings" => tp = next_path(args, &mut i, "--timings")?,
+            "--merge-deltas" => dp = next_path(args, &mut i, "--merge-deltas")?,
+            "--receipt" => rp = next_path(args, &mut i, "--receipt")?,
+            "--eval-date" => date_arg = Some(next_arg(args, &mut i, "--eval-date")?.to_string()),
+            "--git-rev" => rev_arg = Some(next_arg(args, &mut i, "--git-rev")?.to_string()),
+            "--churn-days" => {
+                let raw = next_arg(args, &mut i, "--churn-days")?;
+                churn_days = raw
+                    .parse()
+                    .map_err(|_| format!("invalid `--churn-days` `{raw}`"))?;
+            }
+            f => return Err(format!("unknown option `{f}` for `loc`\n\n{LOC_USE}")),
+        }
+    }
+    let eval_date = match date_arg.or_else(|| std::env::var("FCHEM_EVAL_DATE").ok()) {
+        Some(raw) => UtcDate::parse(&raw).map_err(|e| format!("invalid evaluation date: {e}"))?,
+        None => UtcDate::today_utc(),
+    };
+    let root = ws.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let budget = load_budget(&bp.unwrap_or_else(|| root.join("registries/loc_budget.toml")))?;
+    let spath = sp.or_else(|| {
+        let p = root.join("registries/schedule.toml");
+        p.is_file().then_some(p)
+    });
+    if let Some(ref p) = spath {
+        let sched = load_schedule(p)?;
+        budget
+            .validate_against_schedule(&sched)
+            .map_err(|es| es.join("\nerror: "))?;
+    }
+    let deltas = match dp {
+        Some(ref p) => parse_merge_deltas_json(&read_text(p)?)?,
+        None => BTreeMap::new(),
+    };
+    let (metrics, fix_b) = match mp {
+        Some(ref p) => load_metrics_override(p)?,
+        None => {
+            let timings = match tp {
+                Some(ref p) => parse_timings_json(&read_text(p)?)?,
+                None => BTreeMap::new(),
+            };
+            let m = measure_workspace_crates(
+                &root, &budget, &timings, eval_date, churn_days, !no_churn,
+            )?;
+            (m, measure_fixture_bytes(&root, &budget.fixtures.paths)?)
+        }
+    };
+    let rev = rev_arg.unwrap_or_else(|| current_git_rev(&root));
+    let r = evaluate_loc_budget(
+        &budget, &metrics, &deltas, fix_b, eval_date, rev, churn_days,
+    );
+    let jl = r.to_json_line();
+    if let Some(ref p) = rp {
+        if let Some(par) = p.parent()
+            && !par.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(par).map_err(|e| format!("mkdir `{}`: {e}", par.display()))?;
+        }
+        std::fs::write(p, format!("{jl}\n"))
+            .map_err(|e| format!("write `{}`: {e}", p.display()))?;
+    }
+    Ok(emit(r.is_ok(), &r.to_string(), &jl, jm, out, err))
+}
+
+fn run_check_scope(
+    args: &[String],
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<i32, String> {
+    let (mut bp, mut mp, mut jm, mut i) = (None, None, false, 0);
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                let _ = write!(out, "{SCOPE_USE}");
+                return Ok(0);
+            }
+            "--json" => {
+                jm = true;
+                i += 1;
+            }
+            "--budget" => bp = next_path(args, &mut i, "--budget")?,
+            "--metadata" => mp = next_path(args, &mut i, "--metadata")?,
+            f => {
+                return Err(format!(
+                    "unknown option `{f}` for `check-scope`\n\n{SCOPE_USE}"
+                ));
+            }
+        }
+    }
+    let (meta, budget) = load_with_meta(
+        bp.as_deref(),
+        mp.as_deref(),
+        "registries/loc_budget.toml",
+        load_budget,
+    )?;
+    let v = evaluate_scope(&budget, &load_workspace_scope_inputs(&meta)?);
+    Ok(emit(
+        v.is_ok(),
+        &v.to_string(),
+        &v.to_json_line(),
+        jm,
+        out,
+        err,
+    ))
+}
+
+fn run_check_contracts(
+    args: &[String],
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<i32, String> {
+    let (mut mp, mut ws, mut base, mut jm, mut i) = (None, None, "HEAD".to_string(), false, 0);
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                let _ = write!(out, "{CONTRACTS_USE}");
+                return Ok(0);
+            }
+            "--json" => {
+                jm = true;
+                i += 1;
+            }
+            "--metadata" => mp = next_path(args, &mut i, "--metadata")?,
+            "--workspace-root" => ws = next_path(args, &mut i, "--workspace-root")?,
+            "--contract-base" => base = next_arg(args, &mut i, "--contract-base")?.to_string(),
+            f => {
+                return Err(format!(
+                    "unknown option `{f}` for `check-contracts`\n\n{CONTRACTS_USE}"
+                ));
+            }
+        }
+    }
+    let meta = load_metadata(mp.as_deref())?;
+    let root = ws.unwrap_or_else(|| {
+        if meta.workspace_root.is_empty() {
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        } else {
+            PathBuf::from(&meta.workspace_root)
+        }
+    });
+    let ld = load_workspace_contracts(&root, &meta, &base)?;
+    let v = evaluate_contracts(&ld.snapshots, ld.base_label.as_deref(), ld.notes);
+    Ok(emit(
+        v.is_ok(),
+        &v.to_string(),
+        &v.to_json_line(),
+        jm,
+        out,
+        err,
+    ))
+}
+
+fn run_check_layers(
+    args: &[String],
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<i32, String> {
+    let (mut sp, mut mp, mut no_scan, mut jm, mut i) = (None, None, false, false, 0);
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                let _ = write!(out, "{LAYERS_USE}");
+                return Ok(0);
+            }
+            "--json" => {
+                jm = true;
+                i += 1;
+            }
+            "--no-source-scan" => {
+                no_scan = true;
+                i += 1;
+            }
+            "--schedule" => sp = next_path(args, &mut i, "--schedule")?,
+            "--metadata" => mp = next_path(args, &mut i, "--metadata")?,
+            f => {
+                return Err(format!(
+                    "unknown option `{f}` for `check-layers`\n\n{LAYERS_USE}"
+                ));
+            }
+        }
+    }
+    let (meta, sched) = load_with_meta(
+        sp.as_deref(),
+        mp.as_deref(),
+        "registries/schedule.toml",
+        load_schedule,
+    )?;
+    let hits = if no_scan {
+        Vec::new()
+    } else {
+        scan_workspace_journey_refs(&meta)?
+    };
+    let v = evaluate_layers(&sched, &meta, &hits);
+    Ok(emit(
+        v.is_ok(),
+        &v.to_string(),
+        &v.to_json_line(),
+        jm,
+        out,
+        err,
+    ))
+}
+
+pub(crate) fn read_text(p: &Path) -> Result<String, String> {
+    std::fs::read_to_string(p).map_err(|e| format!("failed to read `{}`: {e}", p.display()))
+}
+
+pub(crate) fn opt_jstr(v: Option<&str>) -> String {
+    v.map_or_else(|| "null".to_string(), crate::json::format_json_string)
+}
+
+fn load_metadata(p: Option<&Path>) -> Result<WorkspaceMetadata, String> {
+    match p {
+        Some(mp) => WorkspaceMetadata::parse_json(&read_text(mp)?).map_err(|e| e.to_string()),
+        None => WorkspaceMetadata::load_live(None).map_err(|e| e.to_string()),
+    }
+}
+
+fn ws_file(root: &str, rel: &str) -> PathBuf {
+    if root.is_empty() {
+        PathBuf::from(rel)
+    } else {
+        Path::new(root).join(rel)
+    }
+}
+
+fn load_schedule(p: &Path) -> Result<Schedule, String> {
+    Schedule::parse(&read_text(p)?).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn load_budget(p: &Path) -> Result<LocBudget, String> {
+    LocBudget::parse(&read_text(p)?).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn load_metrics_override(
+    p: &Path,
+) -> Result<(BTreeMap<String, CrateObservedMetrics>, u64), String> {
+    let val = parse_json(&read_text(p)?).map_err(|e| format!("{}: {e}", p.display()))?;
+    let root = val
+        .as_object()
+        .ok_or_else(|| format!("{}: root must be object", p.display()))?;
+    let fix_b = root
+        .get("fixture_bytes")
+        .and_then(JsonValue::as_u64)
+        .unwrap_or(0);
+    let crates = root
+        .get("crates")
+        .and_then(JsonValue::as_object)
+        .ok_or_else(|| format!("{}: missing `crates`", p.display()))?;
+    let mut metrics = BTreeMap::new();
+    for (name, cv) in crates {
+        let o = cv
+            .as_object()
+            .ok_or_else(|| format!("{}: crates.{name} not object", p.display()))?;
+        let loc = o
+            .get("loc")
+            .and_then(JsonValue::as_u64)
+            .ok_or_else(|| format!("crates.{name} missing `loc`"))?;
+        metrics.insert(
+            name.clone(),
+            CrateObservedMetrics {
+                non_test_loc: loc,
+                build_time_ms: opt_json_u64(o, "build_time_ms", name)?,
+                test_time_ms: opt_json_u64(o, "test_time_ms", name)?,
+                churn_lines: opt_json_u64(o, "churn_lines", name)?,
+            },
+        );
+    }
+    Ok((metrics, fix_b))
 }
 
 #[cfg(test)]
@@ -242,22 +486,26 @@ mod tests {
 
     #[test]
     fn dispatcher_no_subcommand_prints_usage_and_exits_zero() {
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run_cli(std::iter::empty::<&str>(), &mut out, &mut err);
-        assert_eq!(code, 0);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(run_cli(std::iter::empty::<&str>(), &mut out, &mut err), 0);
         let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Usage: cargo xtask"));
-        assert!(stdout.contains("check-schedule"));
+        for s in [
+            "Usage: cargo xtask",
+            "check-schedule",
+            "loc",
+            "check-scope",
+            "check-contracts",
+            "check-layers",
+        ] {
+            assert!(stdout.contains(s));
+        }
         assert!(err.is_empty());
     }
 
     #[test]
     fn dispatcher_unknown_subcommand_prints_usage_and_exits_nonzero() {
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run_cli(["no-such-command"], &mut out, &mut err);
-        assert_ne!(code, 0);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_ne!(run_cli(["no-such-command"], &mut out, &mut err), 0);
         let stderr = String::from_utf8(err).unwrap();
         assert!(stderr.contains("unknown xtask subcommand `no-such-command`"));
         assert!(stderr.contains("Usage: cargo xtask"));
@@ -266,53 +514,41 @@ mod tests {
 
     #[test]
     fn static_manifest_forbid_unsafe_and_alias_checks() {
-        // BD-017.01 static checks: empty [dependencies], #![forbid(unsafe_code)], and exact alias.
-        let xtask_toml = include_str!("../Cargo.toml");
         let parsed_manifest =
-            crate::registry_toml::parse_toml(xtask_toml).expect("xtask/Cargo.toml parses");
+            crate::registry_toml::parse_toml(include_str!("../Cargo.toml")).unwrap();
         let deps = parsed_manifest
             .get("dependencies")
             .and_then(crate::registry_toml::TomlValue::as_table)
-            .expect("xtask/Cargo.toml has [dependencies]");
-        assert!(
-            deps.is_empty(),
-            "xtask must be std-only with empty [dependencies], found: {deps:?}"
-        );
-
-        let lib_rs = include_str!("lib.rs");
-        let main_rs = include_str!("main.rs");
-        assert!(lib_rs.starts_with("#![forbid(unsafe_code)]"));
-        assert!(main_rs.starts_with("#![forbid(unsafe_code)]"));
-
-        let cargo_config = include_str!("../../.cargo/config.toml");
+            .unwrap();
+        assert!(deps.is_empty());
+        assert!(include_str!("lib.rs").starts_with("#![forbid(unsafe_code)]"));
+        assert!(include_str!("main.rs").starts_with("#![forbid(unsafe_code)]"));
         let parsed_cfg =
-            crate::registry_toml::parse_toml(cargo_config).expect(".cargo/config.toml parses");
-        let alias = parsed_cfg
-            .get("alias")
-            .and_then(crate::registry_toml::TomlValue::as_table)
-            .expect(".cargo/config.toml has [alias]");
+            crate::registry_toml::parse_toml(include_str!("../../.cargo/config.toml")).unwrap();
         assert_eq!(
-            alias
+            parsed_cfg
+                .get("alias")
+                .and_then(crate::registry_toml::TomlValue::as_table)
+                .unwrap()
                 .get("xtask")
                 .and_then(crate::registry_toml::TomlValue::as_str),
             Some("run --package xtask --locked --")
         );
-        let build = parsed_cfg
-            .get("build")
-            .and_then(crate::registry_toml::TomlValue::as_table)
-            .expect(".cargo/config.toml has [build]");
         assert_eq!(
-            build
+            parsed_cfg
+                .get("build")
+                .and_then(crate::registry_toml::TomlValue::as_table)
+                .unwrap()
                 .get("jobs")
                 .and_then(crate::registry_toml::TomlValue::as_i64),
             Some(8)
         );
-        let env = parsed_cfg
-            .get("env")
-            .and_then(crate::registry_toml::TomlValue::as_table)
-            .expect(".cargo/config.toml has [env]");
         assert_eq!(
-            env.get("RAYON_NUM_THREADS")
+            parsed_cfg
+                .get("env")
+                .and_then(crate::registry_toml::TomlValue::as_table)
+                .unwrap()
+                .get("RAYON_NUM_THREADS")
                 .and_then(crate::registry_toml::TomlValue::as_str),
             Some("8")
         );

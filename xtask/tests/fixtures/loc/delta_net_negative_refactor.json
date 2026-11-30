@@ -1,0 +1,12 @@
+{
+  "deltas": [
+    {
+      "crate": "fchem-elements",
+      "non_test_loc_delta": -15,
+      "touched_paths": ["crates/fchem-elements/src/table.rs"],
+      "declared_kind": "net-negative-refactor",
+      "debt_id": null,
+      "amendment_id": null
+    }
+  ]
+}

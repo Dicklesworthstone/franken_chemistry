@@ -1,0 +1,75 @@
+{
+  "workspace_root": "/fixture/ws",
+  "workspace_members": [
+    "fchem-elements 0.1.0 (path+file:///fixture/ws/crates/fchem-elements)",
+    "fchem-formula 0.1.0 (path+file:///fixture/ws/crates/fchem-formula)",
+    "fchem-molgraph 0.1.0 (path+file:///fixture/ws/crates/fchem-molgraph)",
+    "fchem-runtime 0.1.0 (path+file:///fixture/ws/crates/fchem-runtime)",
+    "fchem-vv 0.1.0 (path+file:///fixture/ws/crates/fchem-vv)",
+    "fchem-gym 0.1.0 (path+file:///fixture/ws/crates/fchem-gym)",
+    "fchem-cli 0.1.0 (path+file:///fixture/ws/crates/fchem-cli)",
+    "xtask 0.1.0 (path+file:///fixture/ws/xtask)"
+  ],
+  "packages": [
+    {
+      "id": "fchem-elements 0.1.0 (path+file:///fixture/ws/crates/fchem-elements)",
+      "name": "fchem-elements",
+      "manifest_path": "/fixture/ws/crates/fchem-elements/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "fchem-formula 0.1.0 (path+file:///fixture/ws/crates/fchem-formula)",
+      "name": "fchem-formula",
+      "manifest_path": "/fixture/ws/crates/fchem-formula/Cargo.toml",
+      "dependencies": [
+        { "name": "fchem-elements", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-elements" }
+      ]
+    },
+    {
+      "id": "fchem-molgraph 0.1.0 (path+file:///fixture/ws/crates/fchem-molgraph)",
+      "name": "fchem-molgraph",
+      "manifest_path": "/fixture/ws/crates/fchem-molgraph/Cargo.toml",
+      "dependencies": [
+        { "name": "fchem-formula", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-formula" }
+      ]
+    },
+    {
+      "id": "fchem-runtime 0.1.0 (path+file:///fixture/ws/crates/fchem-runtime)",
+      "name": "fchem-runtime",
+      "manifest_path": "/fixture/ws/crates/fchem-runtime/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "fchem-vv 0.1.0 (path+file:///fixture/ws/crates/fchem-vv)",
+      "name": "fchem-vv",
+      "manifest_path": "/fixture/ws/crates/fchem-vv/Cargo.toml",
+      "dependencies": [
+        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" }
+      ]
+    },
+    {
+      "id": "fchem-gym 0.1.0 (path+file:///fixture/ws/crates/fchem-gym)",
+      "name": "fchem-gym",
+      "manifest_path": "/fixture/ws/crates/fchem-gym/Cargo.toml",
+      "dependencies": [
+        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" }
+      ]
+    },
+    {
+      "id": "fchem-cli 0.1.0 (path+file:///fixture/ws/crates/fchem-cli)",
+      "name": "fchem-cli",
+      "manifest_path": "/fixture/ws/crates/fchem-cli/Cargo.toml",
+      "dependencies": [
+        { "name": "fchem-gym", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-gym" },
+        { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" }
+      ]
+    },
+    {
+      "id": "xtask 0.1.0 (path+file:///fixture/ws/xtask)",
+      "name": "xtask",
+      "manifest_path": "/fixture/ws/xtask/Cargo.toml",
+      "dependencies": []
+    }
+  ],
+  "resolve": null
+}

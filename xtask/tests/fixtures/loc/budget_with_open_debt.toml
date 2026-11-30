@@ -1,0 +1,55 @@
+[meta]
+schema_version = "fchem.loc_budget.v1"
+source_section = "§44.2, §44.4"
+warn_percent = 80
+amend_percent = 100
+ceiling_factor_num = 115
+ceiling_factor_den = 100
+open_sub_40_admitted = false
+open_own_09_policy = "separate_crates_default"
+open_own_09_authority = "ADR-016"
+calibration_status = "TARGET"
+
+[fixtures]
+status = "TARGET"
+measured_m0_bytes = 1000
+target_high_bytes = 50000
+ceiling_bytes = 57500
+paths = []
+
+[[crate]]
+name = "fchem-elements"
+row = "M0"
+workspace = "main"
+target_low = 1000
+target_high = 3000
+ceiling = 3450
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 1000, high = 3000 } }
+charter = "Periodic table, atomic-weight intervals, exact arithmetic and canonical codec"
+families = ["codec", "exact", "molar_mass", "refusal", "table"]
+
+[[crate]]
+name = "fchem-formula"
+row = "M0"
+workspace = "main"
+target_low = 2000
+target_high = 4000
+ceiling = 4600
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 2000, high = 4000 } }
+charter = "Formula grammar to ElementalMatrix; charge; hydrates; exact conservation"
+families = ["conservation", "formula", "parser", "refusal"]
+
+[[debt]]
+id = "DEBT-001"
+crate = "fchem-elements"
+category = "correctness"
+delta = 25
+rationale = "Checked rational overflow fix for BD-021.06 PD-252 fixture"
+opened_date = "2026-12-01"
+repayment = "Consolidate lookup tables by 2026-12-15"
+due_date = "2026-12-15"
+status = "open"

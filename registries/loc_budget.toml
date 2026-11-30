@@ -1,0 +1,551 @@
+# FrankenChemistry per-crate non-test Rust LOC budgets, row slices, charters and fixture bytes
+# (plan §44.2, §44.3, §44.4; BD-021; G-SUB-07; KILL-SUB-04; ADR-016; ADR-040; ADR-042; ADR-118).
+#
+# Targets are R1/§44.2 TARGET ranges of non-test Rust LOC (calibrated at M1, §44.4).
+# Ceiling = 1.15 * target_high (exact integer ratio 115 / 100).
+# Reserved [M] moonshot lanes stay at 0 until gated (KILL-PORT-01).
+# Reserved [V] fchem-viz receives NO row until OPEN-SUB-40 admits option (b) (ADR-042).
+# Rows follow ADR-016's 28 separate crates by default (OPEN-OWN-09).
+
+[meta]
+schema_version = "fchem.loc_budget.v1"
+source_section = "§44.2, §44.4"
+warn_percent = 80
+amend_percent = 100
+ceiling_factor_num = 115
+ceiling_factor_den = 100
+open_sub_40_admitted = false
+open_own_09_policy = "separate_crates_default"
+open_own_09_authority = "ADR-016"
+calibration_status = "TARGET (calibrated at M1, §44.4)"
+
+# Separate bytes budget for generated/checked-in fixtures (§44.4; BD-021.01 [U] default:
+# M0 measured fixture bytes with 1.15x ceiling, recorded as a TARGET).
+[fixtures]
+status = "TARGET"
+measured_m0_bytes = 89222
+target_high_bytes = 500000
+ceiling_bytes = 575000
+paths = ["data", "xtask/tests/fixtures", "crates/fchem-elements/data"]
+note = "Measured M0 baseline across data/ (17,958 B), xtask/tests/fixtures/ (55,446 B across schedule/loc/contracts arms), and crates/fchem-elements/data/ (15,818 B), with M0 TARGET headroom and 1.15x ceiling"
+
+# =============================================================================
+# M0 (12 main crates + xtask)
+# =============================================================================
+
+[[crate]]
+name = "fchem-elements"
+row = "M0"
+workspace = "main"
+target_low = 1000
+target_high = 3000
+ceiling = 3450
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 1000, high = 3000 } }
+charter = "Periodic table, atomic-weight intervals, isotopes; canonical-encoding module (OPEN-SUB-07) with Id<K>, wire-carried identity kinds and §45.5 property types (§43.1; BD-604)"
+families = ["codec", "exact", "molar_mass", "refusal", "table", "isotope", "nuclide", "determinism", "property"]
+
+[[crate]]
+name = "fchem-formula"
+row = "M0"
+workspace = "main"
+target_low = 2000
+target_high = 4000
+ceiling = 4600
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 2000, high = 4000 } }
+charter = "Formula grammar to ElementalMatrix; charge; hydrates; SpeciesId; exact stoichiometry conservation"
+families = ["conservation", "formula", "parser", "species", "stoichiometry", "matrix", "refusal"]
+
+[[crate]]
+name = "fchem-molgraph"
+row = "M0"
+workspace = "main"
+target_low = 8000
+target_high = 15000
+ceiling = 17250
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 3000, high = 6000 }, M1 = { low = 8000, high = 15000 } }
+charter = "Molecular graph, canonical BLAKE3 identity, valence, rings, explicit stereo/tautomer indeterminacy, OpenSMILES/PSMILES and SMARTS subset"
+families = ["aromaticity", "canon", "encoding", "graph", "id", "matching", "perceive", "refusal", "rings", "smiles", "smarts", "stereo", "tautomer", "valence"]
+
+[[crate]]
+name = "fchem-polymer"
+row = "M0"
+workspace = "main"
+target_low = 5000
+target_high = 10000
+ceiling = 11500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 2000, high = 4000 }, M1 = { low = 5000, high = 10000 } }
+charter = "PolymerSpec, MWD with basis, polymer architecture, network records and BigSMILES subset (D-009)"
+families = ["architecture", "bigsmiles", "mwd", "network", "polymer", "record", "refusal", "spec"]
+
+[[crate]]
+name = "fchem-formulation"
+row = "M0"
+workspace = "main"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 4000, high = 8000 } }
+charter = "Exact simplex FormulationSpec, ProcessRoute, CandidateDesign, formulator-native kinds and water-aware equivalent compilation"
+families = ["basis", "design", "equivalents", "formulation", "pu", "recipe", "refusal", "route", "simplex", "units"]
+
+[[crate]]
+name = "fchem-registry"
+row = "M0"
+workspace = "main"
+target_low = 2000
+target_high = 4000
+ceiling = 4600
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 2000, high = 4000 } }
+charter = "Content-addressed records, StructureRef and MaterialStateId mapping (separate from specimen and durability per ADR-006)"
+families = ["material", "record", "refusal", "registry", "state", "structure"]
+
+[[crate]]
+name = "fchem-specimen"
+row = "M0"
+workspace = "main"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 1500, high = 3000 }, M1 = { low = 4000, high = 8000 } }
+charter = "SpecimenRef, ordered ExposureHistory hashing, StateCheckpoint and ObservationRef (A-4 order-reversal identity)"
+families = ["checkpoint", "exposure", "history", "observation", "refusal", "specimen"]
+
+[[crate]]
+name = "fchem-claim"
+row = "M0"
+workspace = "main"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 4000, high = 8000 } }
+charter = "Origin x form x permission claim algebra, SlotClaim, EstimatedDeclaration and IdentifiedResult"
+families = ["claim", "codec", "evidence_bridge", "form", "identified", "origin", "passport", "permission", "refs", "refusal", "slot"]
+
+[[crate]]
+name = "fchem-admit"
+row = "M0"
+workspace = "main"
+target_low = 1000
+target_high = 2500
+ceiling = 2875
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 1000, high = 2500 } }
+charter = "Sole AdmissionVerifier (ADR-004): Verified for model-free enclosures and deny-all for Validated until independent evidence and receipts qualify"
+families = ["admit", "enclosure", "grant", "policy", "refusal", "verifier"]
+
+[[crate]]
+name = "fchem-packs"
+row = "M0"
+workspace = "main"
+target_low = 5000
+target_high = 10000
+ceiling = 11500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 2000, high = 4000 }, M1 = { low = 5000, high = 10000 } }
+charter = "Licence tiers, quarantine firewall, NL lints, CorpusSeal, MVC manifests and matdb-compatible emitters"
+families = ["emit", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "seal"]
+
+[[crate]]
+name = "fchem-runtime"
+row = "M0"
+workspace = "main"
+target_low = 2000
+target_high = 5000
+ceiling = 5750
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M0 = { low = 1500, high = 3000 }, M1 = { low = 2000, high = 5000 } }
+charter = "Sole asupersync Cx constructor, RULE 1.1 envelopes, budgets, region tree, lineage charging, replay and lab entry"
+families = ["budget", "campaign", "checkpoint", "currency", "enter", "envelope", "error", "host", "lab", "lineage", "profile", "region", "watchdog"]
+
+[[crate]]
+name = "fchem-vv"
+row = "M0"
+workspace = "main"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = true
+reserved = false
+slice_by_row = { M0 = { low = 4000, high = 8000 } }
+charter = "Gauntlet drivers, planted fixtures, fchem-claims.json, fs-vvreg wrapper and M0 journey harness (exempt from 14-day freeze, CGR-06)"
+families = ["claims", "fixtures", "gauntlet", "harness", "journey", "planted", "refusal", "vvreg"]
+
+[[crate]]
+name = "xtask"
+row = "M0"
+workspace = "ci"
+target_low = 3000
+target_high = 6000
+ceiling = 6900
+exempt_14d_freeze = true
+reserved = false
+slice_by_row = { M0 = { low = 3000, high = 6000 } }
+charter = "Std-only §47.5 CI workspace checks invoked via cargo xtask (exempt from 14-day freeze)"
+families = ["check_chem_claims", "check_color", "check_contracts", "check_corpus_licenses", "check_journey_coverage", "check_layers", "check_licenses", "check_maturity", "check_runtime_identity", "check_schedule", "check_scope", "check_stack_lock", "check_substrate", "ci", "dsr", "journey", "json", "loc", "plan", "ratchet", "registry_toml", "schedule", "scorecards", "upstream_audit"]
+
+# =============================================================================
+# M1 (10 main crates + Worker-1)
+# =============================================================================
+
+[[crate]]
+name = "fchem-rung-gc"
+row = "M1"
+workspace = "main"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 4000, high = 8000 } }
+charter = "Group contribution and QSPR property screens"
+families = ["descriptors", "gc", "groups", "qspr", "refusal", "screen"]
+
+[[crate]]
+name = "fchem-rung-network"
+row = "M1"
+workspace = "main"
+target_low = 6000
+target_high = 12000
+ceiling = 13800
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 3000, high = 5000 }, M2 = { low = 6000, high = 12000 } }
+charter = "Flory-Stockmayer, Macosko-Miller gelation, nu_e, M_c, w_sol, G = nu*R*T, and later Tg(p) and kinetic MC"
+families = ["flory_stockmayer", "gel", "kmc", "macosko_miller", "modulus", "network", "refusal", "tg"]
+
+[[crate]]
+name = "fchem-protocol"
+row = "M1"
+workspace = "main"
+target_low = 8000
+target_high = 15000
+ceiling = 17250
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 8000, high = 15000 } }
+charter = "ProtocolCard, stage algebra, observables, extraction, instruments and the 7 bounded protocol kernels"
+families = ["card", "extract", "instrument", "kernel", "observable", "protocol", "refusal", "stage"]
+
+[[crate]]
+name = "fchem-arena"
+row = "M1"
+workspace = "main"
+target_low = 5000
+target_high = 10000
+ceiling = 11500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 2000, high = 4000 }, M2 = { low = 5000, high = 10000 } }
+charter = "Tasks, requirements, tri-state verdicts, scorecards, NULL-0/1/2/R comparators and pre-analysis plans"
+families = ["arena", "nulls", "plan", "refusal", "requirement", "scorecard", "task", "verdict"]
+
+[[crate]]
+name = "fchem-ir"
+row = "M1"
+workspace = "main"
+target_low = 6000
+target_high = 12000
+ceiling = 13800
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 2000, high = 4000 }, M2 = { low = 6000, high = 12000 } }
+charter = "Canonical JSON Study IR AST and schema (StudyId), coupling contracts, and lowering to bounded worker opcodes"
+families = ["ast", "coupling", "ir", "lower", "opcode", "refusal", "schema", "study"]
+
+[[crate]]
+name = "fchem-wire"
+row = "M1"
+workspace = "main"
+target_low = 1500
+target_high = 3000
+ceiling = 3450
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 1500, high = 3000 } }
+charter = "FCHEMWK v1 frames, codecs and RunOutcome over fchem-elements Id<K> newtypes (§43.1)"
+families = ["codec", "frame", "outcome", "protocol", "refusal", "wire"]
+
+[[crate]]
+name = "fchem-fsim-client"
+row = "M1"
+workspace = "main"
+target_low = 2000
+target_high = 4000
+ceiling = 4600
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 2000, high = 4000 } }
+charter = "Main-workspace client side of the worker protocol with cancel -> drain -> finalize lifecycle"
+families = ["cancel", "client", "lifecycle", "refusal", "session", "transport"]
+
+[[crate]]
+name = "fchem-ledger"
+row = "M1"
+workspace = "main"
+target_low = 5000
+target_high = 10000
+ceiling = 11500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 1500, high = 3000 }, M2 = { low = 5000, high = 10000 } }
+charter = "ReceiptStore append-only BLAKE3 log, fsqlite study ledger index and computed namespace with sidecars"
+families = ["computed", "index", "ledger", "log", "receipt", "refusal", "store"]
+
+[[crate]]
+name = "fchem-gym"
+row = "M1"
+workspace = "main"
+target_low = 10000
+target_high = 20000
+ceiling = 23000
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 10000, high = 20000 } }
+charter = "Study admission and execution, prediction registry, gap ladder to gated VOI, detectors, journey harness and composition root"
+families = ["admit", "detectors", "execute", "gap", "gym", "journey", "predictions", "refusal", "study", "voi"]
+
+[[crate]]
+name = "fchem-cli"
+row = "M1"
+workspace = "main"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 4000, high = 8000 } }
+charter = "fchem JSON-lines robot CLI and fchemd single-ledger-writer daemon"
+families = ["cli", "commands", "daemon", "doctor", "output", "refusal", "rpc"]
+
+[[crate]]
+name = "fchem-fsim-worker"
+row = "M1"
+workspace = "fsim-worker"
+target_low = 4000
+target_high = 8000
+ceiling = 9200
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M1 = { low = 4000, high = 8000 } }
+charter = "Out-of-process Tier B FrankenSim worker binary performing batched evaluation over the §43.1 law set"
+families = ["batch", "dispatch", "eval", "handler", "refusal", "worker"]
+
+# =============================================================================
+# M2 (5 main crates + Worker-2 + A1)
+# =============================================================================
+
+[[crate]]
+name = "fchem-io"
+row = "M2"
+workspace = "main"
+target_low = 6000
+target_high = 12000
+ceiling = 13800
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 6000, high = 12000 } }
+charter = "mol/SDF, CIF, XYZ/extXYZ and OPTIMADE importers/exporters and re-exported FCHEM-IO-* refusals"
+families = ["cif", "extxyz", "io", "mol", "optimade", "refusal", "sdf", "xyz"]
+
+[[crate]]
+name = "fchem-thermo-bridge"
+row = "M2"
+workspace = "main"
+target_low = 2000
+target_high = 5000
+ceiling = 5750
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 2000, high = 5000 } }
+charter = "Sole importer of fs-thermochem bridging FrankenChemistry species and cards to thermochemistry"
+families = ["bridge", "cards", "kinetics", "refusal", "species", "thermo"]
+
+[[crate]]
+name = "fchem-rung-meso"
+row = "M2"
+workspace = "main"
+target_low = 6000
+target_high = 12000
+ceiling = 13800
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 6000, high = 12000 } }
+charter = "Cellular scaling, composite bounds, film-migration fallback and tack screen"
+families = ["cellular", "composite", "meso", "migration", "refusal", "scaling", "tack"]
+
+[[crate]]
+name = "fchem-durability"
+row = "M2"
+workspace = "main"
+target_low = 5000
+target_high = 10000
+ceiling = 11500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 5000, high = 10000 } }
+charter = "Endpoint durability contracts, DUR adapters and ConditionalPrognosis / DurabilityForecast objects"
+families = ["adapters", "dur", "endpoint", "forecast", "prognosis", "refusal"]
+
+[[crate]]
+name = "fchem-process"
+row = "M2"
+workspace = "main"
+target_low = 6000
+target_high = 12000
+ceiling = 13800
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 6000, high = 12000 } }
+charter = "SRP ProcessModel family (§20A; ADR-040): 0-D cure, energy, gas, rheology, vitrification, cell-moment, solvent and capsule balances; Cx-free stiff integrator"
+families = ["balances", "capsule", "cell_moment", "cure", "integrator", "ledger", "process", "refusal", "rheology", "vitrification"]
+
+[[crate]]
+name = "fchem-laws"
+row = "M2"
+workspace = "fsim-worker"
+target_low = 4000
+target_high = 10000
+ceiling = 11500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 4000, high = 10000 } }
+charter = "Worker-side adapters implementing FrankenSim owners' traits for missing cellular and chemistry constitutive laws"
+families = ["adapters", "cellular", "constitutive", "laws", "refusal"]
+
+[[crate]]
+name = "fchem-mcp"
+row = "M2"
+workspace = "mcp"
+target_low = 1500
+target_high = 3000
+ceiling = 3450
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M2 = { low = 1500, high = 3000 } }
+charter = "Separate-workspace MCP tool adapter over fchemd local socket (ADR-008); no Cx-naming fchem-* dependency"
+families = ["catalog", "mcp", "refusal", "socket", "tools"]
+
+# =============================================================================
+# M3 (1 main crate, gated on BET-09)
+# =============================================================================
+
+[[crate]]
+name = "fchem-rung-md"
+row = "M3"
+workspace = "main"
+target_low = 15000
+target_high = 30000
+ceiling = 34500
+exempt_14d_freeze = false
+reserved = false
+slice_by_row = { M3 = { low = 15000, high = 30000 } }
+charter = "Classical MD, force-field typing and network builder; Cx-free (united-atom scope if BET-09 passed)"
+families = ["builder", "ff", "integrator", "md", "nonbonded", "refusal", "trajectory", "typing"]
+
+# =============================================================================
+# M3-M6 Reserved [M] moonshot lanes (= 0 until gated; KILL-PORT-01)
+# =============================================================================
+
+[[crate]]
+name = "fchem-rung-cg"
+row = "M3-M6"
+workspace = "main"
+target_low = 0
+target_high = 0
+ceiling = 0
+exempt_14d_freeze = false
+reserved = true
+slice_by_row = { "M3-M6" = { low = 0, high = 0 } }
+charter = "Reserved [M] coarse-grained lane (0 LOC until lane entry gate, KILL-PORT-01)"
+families = []
+
+[[crate]]
+name = "fchem-rung-qm"
+row = "M3-M6"
+workspace = "main"
+target_low = 0
+target_high = 0
+ceiling = 0
+exempt_14d_freeze = false
+reserved = true
+slice_by_row = { "M3-M6" = { low = 0, high = 0 } }
+charter = "Reserved [M] quantum-mechanics lane (0 LOC until G-RUNG-11; no QM crate before month 12, D-014)"
+families = []
+
+[[crate]]
+name = "fchem-rung-mlip"
+row = "M3-M6"
+workspace = "main"
+target_low = 0
+target_high = 0
+ceiling = 0
+exempt_14d_freeze = false
+reserved = true
+slice_by_row = { "M3-M6" = { low = 0, high = 0 } }
+charter = "Reserved [M] machine-learned interatomic potential lane (0 LOC until lane entry gate, OPEN-RUNG-16)"
+families = []
+
+[[crate]]
+name = "fchem-rung-phasefield"
+row = "M3-M6"
+workspace = "main"
+target_low = 0
+target_high = 0
+ceiling = 0
+exempt_14d_freeze = false
+reserved = true
+slice_by_row = { "M3-M6" = { low = 0, high = 0 } }
+charter = "Reserved [M] phase-field lane (0 LOC until lane entry gate, KILL-PORT-01)"
+families = []
+
+# =============================================================================
+# Debt, Amendment, and Owner-Ruling Registers (§44.4 DESIGN, R5 review; PD-252)
+# Currently empty at M0 bootstrap; validated by `cargo xtask loc` when populated.
+# =============================================================================
+# [[owner_ruling]]
+# id = "OWNER-RULING-001"
+# approved_by = "jemanuel"
+# approved_date = "2026-12-01"
+# summary = "..."
+#
+# [[debt]]
+# id = "DEBT-001"
+# crate = "fchem-elements"
+# category = "correctness"        # "correctness" | "security" | "data-integrity"
+# delta = 42
+# rationale = "..."
+# opened_date = "2026-12-01"
+# repayment = "Refactor X or seek BUDGET-AMEND-001"
+# due_date = "2026-12-31"         # opened_date ..= opened_date + 30 days
+# status = "open"                 # "open" | "repaid" | "amended"
+# # repayment_commit = "abc1234"  # required when status = "repaid"
+# # amendment_id = "BUDGET-AMEND-001" # required when status = "amended"
+#
+# [[amendment]]
+# id = "BUDGET-AMEND-001"
+# crate = "fchem-elements"
+# category = "budget-amendment"
+# delta = 500
+# rationale = "..."
+# opened_date = "2026-12-01"
+# owner_approval = "OWNER-RULING-001"
+# changed_fields = ["target_high", "ceiling"]

@@ -1,0 +1,12 @@
+{
+  "deltas": [
+    {
+      "crate": "fchem-elements",
+      "non_test_loc_delta": 20,
+      "touched_paths": ["crates/fchem-elements/src/table.rs"],
+      "declared_kind": "feature-growth",
+      "debt_id": null,
+      "amendment_id": null
+    }
+  ]
+}

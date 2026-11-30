@@ -1,0 +1,24 @@
+{
+  "workspace_root": "/fixture/ws",
+  "workspace_members": [
+    "fchem-formula 0.1.0 (path+file:///fixture/ws/crates/fchem-formula)",
+    "fchem-gym 0.1.0 (path+file:///fixture/ws/crates/fchem-gym)"
+  ],
+  "packages": [
+    {
+      "id": "fchem-formula 0.1.0 (path+file:///fixture/ws/crates/fchem-formula)",
+      "name": "fchem-formula",
+      "manifest_path": "/fixture/ws/crates/fchem-formula/Cargo.toml",
+      "dependencies": [
+        { "name": "fchem-gym", "rename": null, "kind": "dev", "path": "/fixture/ws/crates/fchem-gym" }
+      ]
+    },
+    {
+      "id": "fchem-gym 0.1.0 (path+file:///fixture/ws/crates/fchem-gym)",
+      "name": "fchem-gym",
+      "manifest_path": "/fixture/ws/crates/fchem-gym/Cargo.toml",
+      "dependencies": []
+    }
+  ],
+  "resolve": null
+}
