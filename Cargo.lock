@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "fchem-elements"
 version = "0.1.0"
+dependencies = [
+ "fs-blake3",
+]
 
 [[package]]
 name = "fchem-formula"

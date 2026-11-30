@@ -8,6 +8,8 @@
 mod exact;
 mod refusal;
 
+pub mod codec;
+
 pub use exact::{Rational, RationalInterval};
 pub use refusal::{Refusal, RefusalCode, Result};
 use std::fmt;

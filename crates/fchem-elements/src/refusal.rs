@@ -9,6 +9,7 @@ pub type Result<T> = std::result::Result<T, Refusal>;
 pub enum RefusalCode {
     FormulaSyntax,
     UnknownElement,
+    UnknownComposition,
     CompositionUnclosed,
     Overflow,
     NonFinite,
@@ -22,6 +23,7 @@ impl RefusalCode {
         match self {
             Self::FormulaSyntax => "FCHEM-ID-FORMULA-SYNTAX",
             Self::UnknownElement => "FCHEM-ID-UNKNOWN-ELEMENT",
+            Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
             Self::CompositionUnclosed => "FCHEM-ID-COMPOSITION-UNCLOSED",
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",

@@ -6,5 +6,8 @@ license-file.workspace = true
 repository.workspace = true
 description = "Element symbol identities for exact FrankenChemistry formulas"
 
+[dependencies]
+fs-blake3.workspace = true
+
 [lints]
 workspace = true
