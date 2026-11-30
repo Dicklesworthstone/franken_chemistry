@@ -1,0 +1,99 @@
+# Upstream asks to FrankenSim (BD-011.01 UA-07; BD-012.01 UA-01, -05, -06, -09, -10, -11). Plan Appendix F, §19.2.
+# Until BD-600, the plan's Appendix F is the register (§56.7 rule 6); these records add filing dates and the
+# current-code check. Rules written into every record (BD-012.01 step 5): FrankenSim and its siblings are read-only
+# from here; asks go through the owner (ADR-019, OPEN-OWN-14), never as a direct upstream issue; no fork of fs-matdb
+# under any outcome (KILL-SUB-05 fallback; NL-03: nothing under frankensim/data/matdb/). Each fallback governs from
+# filing until its ask lands.
+schema = "fchem.upstream-ask.v0"  # [U] the plan fixes the fields, not a file schema
+filed = "2026-11-30"
+routing = "through the owner (ADR-019); forwarding date to be recorded when the owner forwards"
+forwarded = ""  # empty until the owner forwards: each ask stays filed-not-routed
+
+# The lead checked every ask against FrankenSim at this revision; each record's `still_open_because` cites what it
+# found.
+verified_against = { repo = "frankensim", rev = "a96763701a", date = "2026-11-30" }
+
+[[ask]]
+ua = "UA-01"
+bead = "BD-012.01"
+owner_repo = "fs-matdb"
+ask = "Observation method class {Measured, Computed, Derived, LiteratureCompiled}; only Measured Validated-eligible (free-`String` `method`, `lib.rs:785`)"
+source = "B1 UA-1"
+priority = "P0"
+needed_by = "M0"
+fallback = "NL-01/05/08"
+fallback_text = "Computed values never enter the measured corpus; NL-01, NL-05 and NL-08 bind from M0 whether or not UA-01 lands. P0 because it closes a laundering hole."
+still_open_because = "crates/fs-matdb/src/lib.rs:785 is still `pub method: String`"
+
+[[ask]]
+ua = "UA-05"
+bead = "BD-012.01"
+owner_repo = "xtask, fs-matdb"
+ask = "`species-v2` (condensed phases, opaque structure ref)"
+source = "B1 UA-2"
+priority = "P2"
+needed_by = "M2"
+fallback = "material-tsv-v1"
+fallback_text = "Species stay in the material-tsv-v1 form until species-v2 lands."
+still_open_because = "no `species-v2` pack kind in the FrankenSim source"
+
+[[ask]]
+ua = "UA-06"
+bead = "BD-012.01"
+owner_repo = "xtask, fs-matdb, fs-thermochem"
+ask = "`kinetics-v2` (modified Arrhenius, orders, multi-reaction, uncertainty)"
+source = "B1 UA-3"
+priority = "P1"
+needed_by = "M2"
+fallback = "constitutive-v1"
+fallback_text = "Kinetic cards are carried as constitutive-v1 until kinetics-v2 lands."
+still_open_because = "no `kinetics-v2` pack kind in the FrankenSim source"
+
+[[ask]]
+ua = "UA-07"
+bead = "BD-011.01"
+owner_repo = "fs-thermochem"
+ask = "Condensed-phase (autocatalytic) hydrolysis rate laws, with a condensed standard state and fractional orders (§19.2; Appendix F: \"Condensed-phase (autocatalytic) hydrolysis rate laws; filed week 1\")"
+source = "C076, R009"
+priority = "P1"  # a phase exit leans on it
+needed_by = "M2"  # the earliest phase at which the local fallback starts to bind
+fallback = "X-R1-1"
+fallback_text = "No local rate-law algebra. Cards go through the bridge where fs-thermochem can express them; otherwise only Ordinal or MechanismDiscrimination claims from measured rates; time integration stays at L3 in the worker. Amended for process balances (ADR-040): lumped cure, gas and energy balances integrate locally in fchem-process on measured cure trajectories by default."
+open_items = ["OPEN-OWN-14 (filed week 1; answer by month 6): default X-R1-1 plus fchem-laws adapters and local re-keyable method keys (§53.2)", "OPEN-DUR-02 (interim owner of condensed-phase kinetics; D-007): default no local rate-law algebra (ADR-010)"]
+still_open_because = "fs-thermochem has no condensed-phase hydrolysis rate law; its lib.rs:783 warns callers against labelling condensed-phase use"
+
+[[ask]]
+ua = "UA-09"
+bead = "BD-012.01"
+owner_repo = "xtask, fs-matdb, store"
+ask = "`formulation-v1` pack family"
+source = "B1 UA-4"
+priority = "P2"
+needed_by = "M2"
+fallback = "constitutive-v1 + sidecar"
+fallback_text = "Formulations travel as constitutive-v1 with a local sidecar until formulation-v1 lands."
+still_open_because = "no `formulation-v1` pack kind in the FrankenSim source"
+
+[[ask]]
+ua = "UA-10"
+bead = "BD-012.01"
+owner_repo = "xtask, fs-matdb, store"
+ask = "`polymer-v1` pack family (shares its Appendix F row with UA-09)"
+source = "B1 UA-5"
+priority = "P2"
+needed_by = "M2"
+fallback = "constitutive-v1 + sidecar"
+fallback_text = "Polymers travel as constitutive-v1 with a local sidecar until polymer-v1 lands."
+still_open_because = "no `polymer-v1` pack kind in the FrankenSim source"
+
+[[ask]]
+ua = "UA-11"
+bead = "BD-012.01"
+owner_repo = "fs-matdb"
+ask = "Per-parameter uncertainty/covariance on `ConstitutiveModelCard`"
+source = "B1 UA-6"
+priority = "P2"
+needed_by = "M1"
+fallback = "Sidecar"
+fallback_text = "Uncertainty lives in a local sidecar. A semantic extension under OPEN-DATA-91: export of each affected pack waits, local use is unaffected."
+still_open_because = "crates/fs-matdb/src/cards.rs LawParameter is { value: f64, dims }, with no uncertainty or covariance"
