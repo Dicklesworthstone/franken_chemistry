@@ -1,0 +1,34 @@
+# Month-3 branch input (BD-073.05; plan §34.2 D-003, §34.4, §34.6), packaged for BD-123, whose ADR makes the choice
+# with OPEN-OWN-06. This record states search outcomes and their licences only. It is not admitted data, names no
+# branch, and admits nothing into data/chemdb (two-key curation, §34.4). Checked by planning/tools/check_branch_input.py.
+schema = "fchem.branch-input.v0"  # [U] the plan fixes the content, not a file schema
+bead = "BD-073.05"
+for_bead = "BD-123"
+date = "2026-11-30"
+scope = "search outcomes from two reports, not admitted data; no hit enters data/chemdb through this record"
+# The bead's first commit (the first filing of the reports). The data/chemdb tree must be the same there and at the
+# last commit.
+admission_baseline_commit = "6f6a4c8dbce124bbd7fe59897b2e5f0c5d288536"
+
+[gate_record]  # G-DATA-17 gate_evidence (BD-073.03), the source of the counts below
+path = "docs/delivery/G-DATA-17.toml"
+commit = "e0dfba7fe4aa7db004ca5c51c95598ba440ca715"
+blake3 = "175e031517282783b9b56e37ad829ad33a3ce621ac71b477be1a1d98faa070c1"
+
+[pu_series]  # OPEN-DATA-11: crosslinked-PU series, the one search §34.2 keys on
+series_meeting_target = 0
+target = "at least 8 members, each with DSC Tg and a DMA rubbery plateau"
+candidates = 7
+best_candidate = { doi = "10.3390/polym11050825", members = 5, licence = "CC-BY-4.0", tier = "T-OPEN" }
+licences = { "CC-BY-4.0" = 6, "none" = 1 }  # of the 7 candidates, as the report's hit table gives them
+search_effort = "about 22 minutes of a two-engineer-day budget; the report calls the negative weak"
+report = { path = "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md", blake3 = "a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0" }
+
+[pcm_composites]  # OPEN-DATA-12: PCM-composite DOIs
+cc_by_meeting_all = 1
+target = 6
+candidates = 10
+borderline_not_counted = 2
+licences = { "CC-BY-4.0" = 9, "CC-BY-NC-ND-4.0" = 1 }  # of the 10 candidates
+search_effort = "about 20 minutes of a 1-2-day budget; the report calls the count a floor"
+report = { path = "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md", blake3 = "2ee05fe8f6a5ddcb00363fefb74dd28f889013e7dcdc9e6a12786ca0a39e2e7e" }
