@@ -1,0 +1,15 @@
+[package]
+name = "fchem-formula"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Bounded exact chemical formula parsing and stoichiometry"
+
+[dependencies]
+fchem-elements.workspace = true
+fs-qty.workspace = true
+fs-blake3.workspace = true
+
+[lints]
+workspace = true

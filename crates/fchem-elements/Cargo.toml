@@ -1,0 +1,10 @@
+[package]
+name = "fchem-elements"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Element symbol identities for exact FrankenChemistry formulas"
+
+[lints]
+workspace = true

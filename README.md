@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![status: plan only](https://img.shields.io/badge/status-plan_only-lightgrey.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
+[![status: partial SR0 kernels](https://img.shields.io/badge/status-partial_SR0_kernels-blue.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 [![License: MIT + Rider](https://img.shields.io/badge/License-MIT_+_OpenAI/Anthropic_Rider-blue.svg)](./LICENSE)
 [![toolchain: nightly-2026-08-31](https://img.shields.io/badge/toolchain-nightly--2026--08--31-purple.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 [![unsafe: forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/)
@@ -14,7 +14,9 @@
 
 </div>
 
-> **Status (2026-11-28): plan only. No code exists.**
+> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing and reaction-conservation kernels now exist.
+> See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
+> The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
 > [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.9; 17,114
 > lines at the R7 snapshot), and the artifacts that produced it.
@@ -47,8 +49,8 @@
 > into `br` beads (`planning/beads/BEADS_BRIEF.md`). Plan defects found from here on reach the plan as bead-polishing
 > proposals, applied to the plan and to `br` together.
 >
-> Implementation has not started: no crate, workspace, binary, test or data pack exists, and nothing is implemented
-> in the plan's own §0.2 sense. The plan's 258 beads (§56) are now `br` issues (`.beads/issues.jsonl`), imported
+> The original planning baseline had no implementation. The current kernels are partial under the plan's §0.2
+> definition; they do not close a milestone or admit a physical claim. The plan's 258 beads (§56) are now `br` issues (`.beads/issues.jsonl`), imported
 > once by `docs/delivery/import_beads.py` (§56.7):
 >   - Round 1 gave every bead a full body. Its 154 plan-defect proposals were applied to the plan and to `br`, then
 >     checked by a second model family (`planning/beads/R1_PROPOSALS.md`).
@@ -62,7 +64,7 @@
 >     Each decomposed plan bead becomes a thin container whose children are the work.
 >   - Polishing rounds on the granular set follow.
 
-> **A note on tense.** Nothing here runs yet, so this README has no "try it today" section. Everything from `## TL;DR`
+> **A note on tense.** The linked SR0 implementation status describes working code. Everything from `## TL;DR`
 > on describes the **target state** in the plan, except "How the plan was produced" and the current tree under
 > "Repository layout", which describe what exists. Present tense ("`fchem-admit` holds the only verifier") describes
 > the design, not running code. Every command is a target-state command quoted from the plan, and section numbers (§)
@@ -76,6 +78,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
+| A Rust workspace with exact element/formula kernels and their regression tests | Remaining M0 foundations and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |

@@ -1,8 +1,9 @@
 # AGENTS.md — franken_chemistry
 
-> Guidelines for AI coding agents working in this repository. The project is **plan-only** today: the
-> specification is `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`, and no `fchem` crate exists yet. Bead BD-003
-> (repository skeleton, plan §56) owns the final form of this file; refine it there, never weaken it.
+> Guidelines for AI coding agents working in this repository. Initial **partial SR0 kernels** now exist in
+> `crates/`; `docs/implementation/SR0.md` records their scope and verification. The specification remains
+> `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. Bead BD-003 (repository skeleton, plan §56) owns the final form
+> of this file; refine it there, never weaken it. The full substrate and scientific admission gates remain open.
 
 ---
 
