@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/fchem-elements", "crates/fchem-formula"]
+members = ["crates/fchem-elements", "crates/fchem-formula", "crates/fchem-formulation"]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]
 
 [workspace.package]

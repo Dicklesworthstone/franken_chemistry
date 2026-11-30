@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing and reaction-conservation kernels now exist.
+> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing, reaction conservation and water-aware formulation kernels now exist.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,7 +78,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with exact element/formula kernels and their regression tests | Remaining M0 foundations and scientific admission |
+| A Rust workspace with exact element/formula/formulation kernels, JSON examples and regression tests | Remaining M0 foundations and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
@@ -86,6 +86,28 @@
 | `AGENTS.md`, `CHANGELOG.md`, `LICENSE`, `.gitignore` | A 36-month delivery in seven phases, M0–M6 (§54) |
 
 ---
+
+## Use the current SR0 slice
+
+The first executable slice covers exact compositions and conditional PU stoichiometry. It does not yet provide
+the full simulation, claim-admission, runtime or journey system described below.
+
+```bash
+cargo test --locked --workspace --all-targets
+cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
+cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+cargo run --locked -p fchem-formulation --example pu -- \
+  --polyol diol 70 108 116 --polyol triol 10 320 340 \
+  --water 0.06 --nco 21.5 22.1 --index 105
+```
+
+The formula example emits canonical composition or an exact element/charge conservation certificate for supplied
+reaction coefficients. The PU example emits exact dose bounds, units, input provenance and conversion receipts.
+Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
+typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. Both examples
+provide `--help` as JSON and label successful arithmetic as unadmitted.
+See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
+source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
 ## TL;DR
 
