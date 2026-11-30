@@ -24,6 +24,25 @@ The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343
 
 Verification ran 66 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Six real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, missing-water refusal, hydrate parsing, balanced reaction and unbalanced-reaction refusal. Both refusal processes exited 2. The nominal doses matched independent `fractions.Fraction` calculations exactly; the formula checks independently asserted atom counts, charge and full certificate encoding. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
 
+## Workspace checks (`cargo xtask`)
+
+`xtask` is std-only and runs locally (`cargo xtask <check>`; alias in `.cargo/config.toml`). Each check has planted
+negatives and honest controls in `xtask/tests/`.
+
+- `check-schedule` (G-SUB-05) checks `registries/schedule.toml` against the §44.2–§44.3 crate map.
+- `loc` (G-SUB-07) reports non-test LOC per crate against `registries/loc_budget.toml`.
+- `check-scope` (G-SUB-07) requires each crate's module families to lie inside its charter.
+- `check-contracts` (INV-SUB-13, CGR-07) requires every `CONTRACT.md` to carry the ten headings of
+  `docs/templates/CONTRACT.md`, and no section to shrink below 80 % unless its lines survive elsewhere.
+- `check-layers` (INV-WEDGE-01) requires that no core crate depends on `data/journeys/` or a gym crate.
+
+At 4353a30 all five passed on the working tree's 7 crates, and `cargo test -p xtask` passed 70 tests through rch.
+Known overrun: `xtask` is 7287 non-test LOC against its 6900 ceiling, and `loc` still exits 0 on it.
+
+Builds and tests run under ADR-120's cooperative exception, not a qualified boundary
+(`docs/delivery/BUILD_PATH.md`). Its limits are cooperative: 8 jobs, 8 Rayon threads, 8 test threads and a
+3600 s wall limit.
+
 ## Parse formulas and check reactions
 
 The formula example exposes the parser and the upstream conservation adapter directly:
