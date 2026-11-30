@@ -11158,7 +11158,9 @@ in-house and std-only, as fs-qty's `json.rs` is ("serde is not on that list"); O
 The system holds no long-lived secrets: no credentials, signing keys or passwords. Under OPEN-OWN-100's cooperative
 default, when FrankenChemistry produces a signed record, the attestation is an immutable content-addressed record
 carrying author, reviewer and rationale, refused without them (§30.8). A content address gives integrity without
-authenticating an identity (§47.7 rule 4). Each record type retains its specified signer and reviewer requirements.
+authenticating an identity (§47.7 rule 4), so such a record is a recorded attribution, never an authenticated
+signature, until OPEN-OWN-100's ruling names an external custodian. Each record type retains its specified signer and
+reviewer requirements.
 Independently authenticated external evidence and archive provenance follow §7.2 A3 and §27.3. Owner-channel
 signatures follow the qualified strong-separation path in §47.7 (beads R2, Phase C). Session capabilities (§29.3) are
 scoped, expiring authority records, not secrets, and receipts never carry them. Receipts record an allow-list of
