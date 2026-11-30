@@ -6,6 +6,7 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 - `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
+- `fchem-formulation`: exact commanded simplexes, explicit mass/pphp basis derivation, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
 Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
@@ -21,7 +22,53 @@ cargo fmt --all -- --check
 
 The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16`. Only `fs-qty` and its `fs-blake3` dependency are in the current normal dependency closure. There is no async runtime or crates.io dependency in this slice. The upstream checkout is read-only; no conservation or hashing implementation is copied into this repository.
 
-Initial verification ran 25 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+Verification ran 55 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Three real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, and missing-water refusal with exit 2. The nominal doses matched independent `fractions.Fraction` calculations exactly. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+
+## Run a formulation calculation
+
+The example is a usable command-line entry point over the public library API. It is not the planned `fchem` daemon/CLI.
+All values below are the plan's illustrative inputs, not a production formulation.
+
+```bash
+cargo run --locked -p fchem-formulation --example pu -- \
+  --polyol diol 70 108 116 \
+  --polyol triol 10 320 340 \
+  --water 0.06 --nco 21.5 22.1 --index 105
+```
+
+Each polyol takes `NAME MASS_G OH_LOW OH_HIGH`. Other active-hydrogen sites use
+`--equivalent NAME MASS_G EW_LOW EW_HIGH`, with equivalent weight in g/eq. Exact rational strings such as
+`5257/150` are accepted. The foam example on a 100 g polyol reference basis is:
+
+```bash
+cargo run --locked -p fchem-formulation --example pu -- \
+  --polyol polyol_a 70 56 56 --polyol polyol_b 30 170 170 \
+  --equivalent deoa 0.5 5257/150 5257/150 \
+  --water 1.8 --nco 31 31 --index 90
+```
+
+Output is one JSON line with schema `fchem.pu.balance.v1`, exact rational endpoints, units, the full PU-CONV-1
+convention digest and all conversion inputs/receipts. Every result says `authority: unadmitted` and
+`scope: conditional arithmetic`. The interface requires explicit water, NCO content and target index;
+`--water 0` is a declared dry assumption, never evidence of dryness. Missing inputs, invalid bounds, duplicate
+contribution labels, non-closure and overflow return a typed refusal with repair actions and exit 2. Success/help
+exits 0; `--help` returns its argument schema as JSON.
+
+The library additionally accepts sourced moisture intervals, an explicit acid-counting convention and exact
+simplex derivations. OH, additional-H and acid contribution labels must be unique across channels. Different labels
+cannot prove that two inputs describe disjoint physical functional sites; that declaration remains the caller's
+responsibility. The command example excludes acids explicitly and labels its supplied property ranges as
+user-declared specifications, not verified datasheets.
+
+| Illustrative case | Exact nominal required isocyanate mass | Approximate value |
+|---|---|---|
+| §31.5 coating, counting 0.06 g water | `87151535349/2098471270` g | 41.530964 g |
+| §31.6 foam, counting 1.8 parts water and DEOA | `1434706003860957/31374455730100` g on the 100 g polyol basis | 45.728475 pphp |
+
+The coating's full declared OH/NCO ranges produce a required-dose interval of about [39.615110, 43.500284] g;
+the foam ranges produce about [44.061152, 47.450463] pphp. These are enclosures of conditional arithmetic over the
+supplied input ranges, not batch-performance bounds or a guaranteed single production dose. The §31.6 explicitly
+dry comparison gives about 21.351821 pphp, demonstrating why water accounting is mandatory.
 
 ## Boundaries
 
@@ -29,4 +76,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: BD-032's element identities and numeric foundation, BD-034's parser and conservation adapter. Atomic-weight source admission, molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: BD-032's element identities and numeric foundation, BD-034's parser and conservation adapter, and BD-041's commanded-composition and equivalent-conversion kernel. Ingredient/route identities and jointly realized post-reaction composition remain unimplemented. Atomic-weight source admission, molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.

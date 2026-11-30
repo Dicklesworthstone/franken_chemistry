@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing and reaction-conservation kernels now exist.
+> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing, reaction conservation and water-aware formulation kernels now exist.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -86,6 +86,23 @@
 | `AGENTS.md`, `CHANGELOG.md`, `LICENSE`, `.gitignore` | A 36-month delivery in seven phases, M0–M6 (§54) |
 
 ---
+
+## Use the current SR0 slice
+
+The first executable slice covers exact compositions and conditional PU stoichiometry. It does not yet provide
+the full simulation, claim-admission, runtime or journey system described below.
+
+```bash
+cargo test --locked --workspace --all-targets
+cargo run --locked -p fchem-formulation --example pu -- \
+  --polyol diol 70 108 116 --polyol triol 10 320 340 \
+  --water 0.06 --nco 21.5 22.1 --index 105
+```
+
+The example emits one JSON line with exact dose bounds, units, input provenance and conversion receipts. Missing
+water accounting refuses; explicit zero is a declared dry assumption. Use `--help` for the bounded input schema.
+See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
+source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
 ## TL;DR
 
