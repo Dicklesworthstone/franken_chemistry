@@ -1,0 +1,264 @@
+# Upstream licence string → tier map (plan §33.2, §33.3; BD-013.01).
+# Keys are the verbatim `license` lines of FrankenSim data/matdb/seed-v1 at 93cb0d8678.
+# A row's tier is its proposed_tier only when two distinct curators have attributed it with a rationale
+# (§47.3, §47.7 rule 4: an attribution is recorded, never an authenticated signature, until OPEN-OWN-100 names a
+# custodian). Any other row, and any string absent from this map, resolves to T-QUARANTINE (INV-DATA-09).
+# Tiers are provisional placement profiles until BD-550's RightsRecords exist (§33.2 DESIGN).
+schema = "fchem.licence-map.v1"
+upstream = "frankensim data/matdb/seed-v1"
+upstream_rev = "93cb0d8678"
+manifests = 873
+distinct_strings = 28
+default_tier = "T-QUARANTINE"
+
+[[row]]
+licence = "Attributed-Numerical-Facts-Only-No-Source-Document-License"
+packs = 461
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 4" },
+]
+
+[[row]]
+licence = "Work-of-the-US-Government-Public-Use-Permitted"
+packs = 110
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 2" },
+]
+
+[[row]]
+licence = "Published-Scientific-Facts-Attribution-Retained"
+packs = 103
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 4" },
+]
+
+[[row]]
+licence = "NIST-Public-Information-Attribution-Requested"
+packs = 55
+proposed_tier = "T-OPEN"
+conditions = "SRD or SRM-term packs resolve to T-FACTS; attribution to NIST retained"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 3" },
+]
+
+[[row]]
+licence = "CC-BY-4.0"
+packs = 46
+proposed_tier = "T-OPEN"
+conditions = ""
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 1; SPDX allow-list §33.2" },
+]
+
+[[row]]
+licence = "NASA-NTRS-GOV_PUBLIC_USE_PERMITTED"
+packs = 27
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 2" },
+]
+
+[[row]]
+licence = "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+packs = 13
+proposed_tier = "T-OPEN"
+conditions = ""
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 1 (CC BY 4.0 with url)" },
+]
+
+[[row]]
+licence = "NIST-developed software is provided by NIST as a public service. You may use, copy and distribute copies of the software in any medium, provided that you keep intact this entire notice. You may improve, modify and create derivative works of the software or any portion of the software, and you may copy and distribute such modifications or works. Modified works should carry a notice stating that you changed the software and should note the date and nature of any such change. Please explicitly acknowledge the National Institute of Standards and Technology as the source of the software. NIST-developed software is expressly provided “AS IS.” NIST MAKES NO WARRANTY OF ANY KIND, EXPRESS, IMPLIED, IN FACT OR ARISING BY OPERATION OF LAW, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT AND DATA ACCURACY. NIST NEITHER REPRESENTS NOR WARRANTS THAT THE OPERATION OF THE SOFTWARE WILL BE UNINTERRUPTED OR ERROR-FREE, OR THAT ANY DEFECTS WILL BE CORRECTED. NIST DOES NOT WARRANT OR MAKE ANY REPRESENTATIONS REGARDING THE USE OF THE SOFTWARE OR THE RESULTS THEREOF, INCLUDING BUT NOT LIMITED TO THE CORRECTNESS, ACCURACY, RELIABILITY, OR USEFULNESS OF THE SOFTWARE. You are solely responsible for determining the appropriateness of using and distributing the software and you assume all risks associated with its use, including but not limited to the risks and costs of program errors, compliance with applicable laws, damage to or loss of data, programs or equipment, and the unavailability or interruption of operation. This software is not intended to be used in any situation where a failure could cause risk of injury or damage to property. The software developed by NIST employees is not subject to copyright protection within the United States."
+packs = 11
+proposed_tier = "T-OPEN"
+conditions = "NIST-developed software notice: copy and redistribution permitted with the notice intact; jurisdiction US recorded; else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NIST public-service notice (not SRD), 17 U.S.C. §105" },
+]
+
+[[row]]
+licence = "Attributed-Numerical-Facts-Only-No-Article-Redistribution"
+packs = 7
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 4" },
+]
+
+[[row]]
+licence = "FrankenSim-Original-Work"
+packs = 7
+proposed_tier = "T-OPEN"
+conditions = "under FrankenSim's licence, with the rider recorded [U]"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 6" },
+]
+
+[[row]]
+licence = "NTRS 19660028516 copyright determination GOV_PUBLIC_USE_PERMITTED; containsThirdPartyMaterial false"
+packs = 6
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NTRS copyright determination: government work, no third-party material" },
+]
+
+[[row]]
+licence = "Public-Use-Permitted"
+packs = 6
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "public use permitted, origin not stated: facts only" },
+]
+
+[[row]]
+licence = "NTRS 20260008001 copyright determination PUBLIC_USE_PERMITTED; containsThirdPartyMaterial false"
+packs = 4
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "public use permitted but not stated to be a government work: facts only" },
+]
+
+[[row]]
+licence = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+packs = 2
+proposed_tier = "T-OPEN"
+conditions = ""
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "spelled-out CC BY 4.0, same licence as §33.3 row 1" },
+]
+
+[[row]]
+licence = "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)"
+packs = 2
+proposed_tier = "T-QUARANTINE"
+conditions = "consumed in process by UpstreamPackRef; no derived pack is ever emitted; its RightsRecord grants compute and validate for non-commercial purposes only"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 5" },
+]
+
+[[row]]
+licence = "German-UrhG-Section-5-2-Published-Patent-Document-No-Copyright-Protection"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "non-US jurisdiction (UrhG §5(2)): facts only" },
+]
+
+[[row]]
+licence = "IAPWS-SR6-08-2011-Attribution-Permitted"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "attribution permitted, redistribution of the release text not stated: facts only" },
+]
+
+[[row]]
+licence = "NASA-Contractor-Report-Public-Use-Permitted"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "contractor report: not necessarily a US Government work, so facts only" },
+]
+
+[[row]]
+licence = "NASA-NTRS-GOV-PUBLIC-USE-PERMITTED"
+packs = 1
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "spelling variant of §33.3 row 2's NTRS string" },
+]
+
+[[row]]
+licence = "NASA-NTRS-Public-Use-Permitted"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "public use permitted without a government-work determination: facts only" },
+]
+
+[[row]]
+licence = "NIST-Unmarked-Public-Information-With-Attribution"
+packs = 1
+proposed_tier = "T-OPEN"
+conditions = "NIST public information outside the SRD Act; attribution retained; else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "same basis as §33.3 row 3" },
+]
+
+[[row]]
+licence = "NTRS metadata: Work of the US Government; Public Use Permitted; PDF preprint citation-reproduction warning retained as a rights caveat"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "government work but with a reproduction caveat on the preprint: facts only" },
+]
+
+[[row]]
+licence = "Public-Use-Permitted-and-US-Patent-Publication"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "patent publication: facts only, no drawings or text reproduced" },
+]
+
+[[row]]
+licence = "US-Government-NBS-Publication"
+packs = 1
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NBS (now NIST) publication, US work" },
+]
+
+[[row]]
+licence = "US-Government-NBS-Publication-Attribution-Retained"
+packs = 1
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NBS (now NIST) publication, US work" },
+]
+
+[[row]]
+licence = "USPTO-Patent-Text-Typically-No-Copyright-Restrictions"
+packs = 1
+proposed_tier = "T-FACTS"
+conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "'typically' is not a determination: facts only" },
+]
+
+[[row]]
+licence = "Work of the US Government; Public Use Permitted per NTRS 19650001032; attribution retained"
+packs = 1
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "US Government work per its NTRS record" },
+]
+
+[[row]]
+licence = "Work of the US Government; Public Use Permitted per NTRS 20150020881; attribution retained"
+packs = 1
+proposed_tier = "T-OPEN"
+conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
+attributions = [
+  { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "US Government work per its NTRS record" },
+]
