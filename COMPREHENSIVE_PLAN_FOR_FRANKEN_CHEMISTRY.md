@@ -9373,7 +9373,7 @@ manufacture a pass.
 | Month 4 | **KILL-WEDGE-09:** fewer than 5 PCM-composite benchmarks | F-E2 unscored; J-A thermal half synthetic-only |
 | Month 4 | RISK-06: zero formulation-level measured pairs | Proxy-transfer warning on every J-A and J-B passport |
 | Month 6 | **KILL-RUNG-01 `UNMEASURED-KILLED`** if no eligible powered design can deliver outcomes by month 9 (no PU series and no lab, too few independent units, or outcomes due later; BD-193; R2 review) | No further rung investment for the PU network observables (the tested scope; §54.0 rule 7); a utility kill, so each output keeps only the grants its own records support (network outputs are Rank-only under INV-RUNG-11; a `RankGrant` earned under GR-2 stands; §51.0; R3X review, EP-15) |
-| Month 6 | KILL-WEDGE-06 (< 3 protocols green) and KILL-VV-01 (< half the wedge rows green) | Freeze new crates, new rows and all [F]/[M] lanes; work only wedge rows until the ratio holds (per §54.10; beads D1) |
+| Month 6 | KILL-WEDGE-06 (< 3 protocols green) or KILL-VV-01 (< half the wedge rows green) | Freeze new crates, new rows and all [F]/[M] lanes; work only wedge rows until the ratio holds (per §54.10; beads D1) |
 | Month 9 | **KILL-RUNG-01 measured** as a frozen paired test on the design sealed at month 6 | Pass: rung investment continues on the measured edge. Fail (`MEASURED-MISS`, the disposition `CriterionNotMet` with the action `Stop`; the edge is not thereby disproven, §54.0 rule 7; R6X review, ED-21): no further rung investment, and each output keeps only the grants its own records support (a Rank earned under GR-2 stands; §51.0; R3X review, EP-15). No eligible measurement at the analysis date: `UNMEASURED-KILLED`. |
 | Month 12 | KILL-RUNG-02: MD lane decision per 8-core run; KILL-WEDGE-12 (BET-08) | MD lane open or frozen; coating screen investment kept or stopped (a utility kill, §51.0) |
 | Every merge | KILL-WEDGE-05 (MR47 / laundering), KILL-WEDGE-10 (14-day freeze), KILL-WEDGE-14 (proxy citation), KILL-PORT-02 | Block, freeze or withdraw, per row |
@@ -9623,11 +9623,39 @@ to the clone or crate root, `/`-separated) followed by a bytes record (tag `0x02
 byte-wise ascending on the UTF-8 encoding. `deps_clone_blake3` holds one file pair per `git ls-files` path in that
 order. `normal_build_inputs_blake3` holds, per crate in package-name order, a crate record (tag `0x10`, the package
 name), the file pairs of its `src/**` and `build.rs` paths in path order, then one TOML record (tag `0x11`) holding the
-canonical TOML of its `[dependencies]` and `[features]`: inline, dotted and standard tables normalized to one standard
-table form, keys sorted byte-wise at every level, arrays in their written order, strings as TOML basic strings, no
-comments, and one fixed separator layout. The producer (BD-004) and every recomputing check (BD-020, BD-605) use this
-one encoding; a test asserts the `a`/`bc` and `ab`/`c` inputs give different digests, and that both paths compute one
-digest identically.
+canonical TOML of its `[dependencies]` and `[features]`. The producer (BD-004) and every recomputing check (BD-020,
+BD-605) use this encoding. Both paths compute one fixture digest identically, and the `a`/`bc` and `ab`/`c` inputs
+produce different digests.
+
+**Canonical TOML payload.** Parse first and retain all keys in the two selected tables. Inline, dotted and standard
+table syntax all use the same decoded table. Write UTF-8 without a BOM or comments. Visit `dependencies` then
+`features`; an absent root contributes no bytes, a present empty table contributes its header and LF. For each
+table, write a header of basic-string-quoted decoded path components joined by `.` with no spaces and enclosed
+in `[` and `]`. Then write its non-table assignments sorted by decoded key's UTF-8 bytes, followed recursively
+by its child tables sorted the same way. Use `key = value` with exactly one space on each side of `=`.
+Terminate every header and assignment with LF (including the final line), with no blank lines. If both roots
+are absent the payload is empty.
+
+Keys and strings use double quotes; escape quote as `\"` and backslash as `\\`, encode U+0000–U+001F and U+007F
+as `\u` plus four uppercase hex digits, and emit all other Unicode scalars directly in UTF-8. Booleans are
+`true` or `false`. Arrays keep their parsed order, use `[` and `]` with comma-space between values and no trailing
+comma or other spaces. A table inside an array is inline, with `{` and `}` around UTF-8-key-sorted assignments
+separated by comma-space, with the same recursive value rules and no spaces at the braces. These rules cover
+Cargo dependency and feature values. A failed parse or unsupported value fails the integrity check, rather
+than dropping a key or assigning it different bytes in the two paths.
+
+Golden fixture: `[dependencies]` with `serde = { version = "1", default-features = false }` and `[features]`
+with `default = ["z", "a"]` has exactly the bytes below, including the final LF. Reordered keys, equivalent dotted,
+inline and standard tables and equivalent string escapes give the same bytes; reversing the array changes them.
+
+```toml
+["dependencies"]
+["dependencies"."serde"]
+"default-features" = false
+"version" = "1"
+["features"]
+"default" = ["z", "a"]
+```
 
 `fs-exec@main` bars fs-exec from the main graph only. `xtask check-stack-lock` checks every active workspace's
 committed `Cargo.lock`, including `tests/admission-smoke/a-star-check/Cargo.lock` (R5 review) and each active
@@ -12909,6 +12937,11 @@ latest a gate may close, and a kill whose measurement has not run by its date fi
 5. Each exit has a phase review that lists: gates green, red and pending; kills fired and their fallbacks; OPEN items
    past deadline; crates on and off journey receipts (G-SUB-06); LOC against budget (G-SUB-07); and the root causes
    that KILL-VV-06 counts. The review is a gate record, not a status essay (§0.7).
+   While the no-data branch under F3 or RISK-07 (§52.1–§52.2) governs an output, its producer binds the applicable
+   branch record and states the Estimated ceiling. Each affected phase exit inventories its own candidate's outputs
+   in that branch, including journey receipts, passports, CLI and API artefacts, alerts, gate records and logs.
+   Omission of the ceiling on an affected output fails that exit. Independently authorised model-free statements,
+   such as Verified exact arithmetic, stay under their own rules (beads D1).
 6. **The three scorecards gate product exits (ADR-114; R3X review, AR18).** The scorecards themselves are those of
    §54.15 (engineering integrity, scientific capability, research and product value, generated by BD-311). This rule
    adds what each reports per target user task and what a product exit needs.
@@ -13053,7 +13086,7 @@ before G-WEDGE-00, so M0 work does not wait a week for it (R2 review).
 | **Data and dates** | MVC-2 (months 12–24) if OPEN-OWN-06 funds it: 6–10 physical coupons, 2–3 chemistries per flagship, raw instrument files, calibration certificates, all 15 `CorpusDataset` fields, ≥ 25 % untouched by calibration. MVC-2 is a lab round-trip pilot: any ER-V cohort is qualified separately from blinded metadata before its acquisition or archive access (§56.6; R2 review). Dry and humid aging data for J-A-04; exposure markers for J-B-05 |
 | **Owner rulings due** | OPEN-OWN-02 and -04 as ruled, or their defaults (G-WEDGE-03 row 1 records which governs). OPEN-OWN-13 (a) before the W7 parameters leave dev-only fixtures. OPEN-PORT-01 and OPEN-RUNG-13 (default: ≤ 2 active SRM lanes before month 24) |
 | **May claim at exit** | MechanismDiscrimination from measured exposure markers; J-A-04's physical compression set at 25–90 % only inside an admitted provider's `admitted_max_strain` (a finite-strain provider's highest held-out validated level, or a protocol surrogate's own protocol strain), and `FCHEM-PROT-STRAIN-DOMAIN` above it (G-PROT-50; R3X review, S09); Ordinal hydrolysis claims from measured rates (kinetics only if UA-07 is answered). Latent retention as DUR1 measured. An admitted SR3 or SRM slot used only for the operations its G-RUNG-06 test granted (§6.4). L4 only through MVC-2; otherwise the gate records "no L4" |
-| **Process, architecture and lanes** | SRP's 1-D path if OPEN-RUNG-40 adds the worker kind; the G-RUNG-42 equal-inventory architecture comparison (KILL-RUNG-41); G-RUNG-140, the route-to-product chain, recorded at the exit (KILL-RUNG-40 per endpoint), and G-GYM-40 arm (r), the retrospective coupled decision with its fixed-selection-policy ablation (§54.15; KILL-GYM-40), in one frozen analysis where the arms share held-out clusters; both are records outside the wedge rows; A01's graph schema and its synthetic arm (G-GYM-43 (a); PD-263, PD-315, PD-316) and its model compiler's consistency arm (G-GYM-43 (c); PD-410 as a planted drift; R6X review, X01), outside the lane cap; capped lanes entered only on their gates, at most three active, in §28A's order: A02 feasibility (G-GYM-41; PD-261, PD-262), A05 synthetic worlds (G-GYM-42; PD-260), A08 economics inputs (OPEN-OWN-43), then A07's workbench (G-IO-40; plain views, franken_manim only through OPEN-SUB-40 (b)). OPEN-OWN-41…43 answered or defaulted by month 18 |
+| **Process, architecture and lanes** | SRP's 1-D path if OPEN-RUNG-40 adds the Describe-declared capability operation (§43.6; no new frame kind); the G-RUNG-42 equal-inventory architecture comparison (KILL-RUNG-41); G-RUNG-140, the route-to-product chain, recorded at the exit (KILL-RUNG-40 per endpoint), and G-GYM-40 arm (r), the retrospective coupled decision with its fixed-selection-policy ablation (§54.15; KILL-GYM-40), in one frozen analysis where the arms share held-out clusters; both are records outside the wedge rows; A01's graph schema and its synthetic arm (G-GYM-43 (a); PD-263, PD-315, PD-316) and its model compiler's consistency arm (G-GYM-43 (c); PD-410 as a planted drift; R6X review, X01), outside the lane cap; capped lanes entered only on their gates, at most three active, in §28A's order: A02 feasibility (G-GYM-41; PD-261, PD-262), A05 synthetic worlds (G-GYM-42; PD-260), A08 economics inputs (OPEN-OWN-43), then A07's workbench (G-IO-40; plain views, franken_manim only through OPEN-SUB-40 (b)). OPEN-OWN-41…43 answered or defaulted by month 18 |
 
 ### 54.6 M4 — months 18–24: blind rankings and first ER-V attempts (exit G-WEDGE-04)
 
@@ -13155,7 +13188,7 @@ the owner is asked again with that list (§53.2).
 | Series found, or lab funded | Month 3 | rung-network (kinetic MC) and rung-meso built in months 6–12, timed to the lab batch if funded; the no-aging coating network coupon joins wedge 1A (DR-X2-16) |
 | G-WK-00 failure, G-WK-01 measured miss or G-WK-01 `Unavailable` at its date (KILL-WK-03) | Week 1; M1 | Fail-closed (R2 ruling): while the worker is unadmitted, continuum-backed claims and verdicts refuse `FCHEM-WK-NOT-ADMITTED`, and offline batch runs execute only as labelled diagnostics that mint no claim and feed no gate or score (§43.4); `J0-touch` thermal tooling runs on synthetic oracles; `fchem-rung-meso` bounds give Rank-only answers from M2 where D-003 permits. A G-WK-00 failure leaves BD-078 and BD-079 open as gated (ADR-015) and the worker unbuilt: BD-016's branch record releases BD-081's edge to BD-079 before BD-081 runs, and BD-081 and BD-082 close in their KILL-WK-03 forms. A measured G-WK-01 miss (BD-082, `MEASURED-MISS`) keeps the built crate and its measurement with worker use disabled. With no qualified runner, BD-183 records the host-availability branch before its affected beads run. If G-WK-00 passed, the built crate stays disabled and BD-082 records G-WK-01 and G-WK-07 `Unavailable`, KILL-WK-03 `UNMEASURED-KILLED` and the same M2 graph projection as for a measured miss. BD-142 cites each applicable record (§56.7; R5 review). G-WEDGE-01 rows 1, 2, 6 and 8 use their named fallbacks, with the label "tooling proven" (row 8: R3 review); the M1 count is 22 main crates, with worker built and admitted counts reported separately; M2's `fchem-laws` and fs-bo route stay gated (BD-148, BD-161), and G-WEDGE-02 row 2 uses its KILL-WK-03 fallback (§56.5; R1, R2 review) |
 | KILL-RUNG-01 fires (month 9 miss or no eligible measurement, or month 6 with no feasible design; BD-193, BD-155) | Months 6–9 | Within the tested scope only (SR1b/SR2 on the PU network observables; §54.0 rule 7; ADR-114): no claim of predictive edge over R∅ and no further rung investment for that family and observable, while grants earned under their own records stand (§51.0); data-led design with physics-guided interpolation; SR3 keeps the envelope already scheduled for it in §54.9 (W7, the G-RUNG-15 timing case, the G-RUNG-05 battery and its G-RUNG-06 tests) and gets no budget beyond that until its own G-RUNG-06 passes (R1 review) |
-| KILL-VV-01 or KILL-WEDGE-06 fires | Month 6 | Freeze new crates, new rows and all [M] lanes; work only wedge rows until the ratio holds |
+| KILL-VV-01 or KILL-WEDGE-06 fires | Month 6 | Freeze new crates, new rows and all [F]/[M] lanes; work only wedge rows until the ratio holds |
 | OPEN-OWN-09 takes the X-R1-6 merges | Month 2 | Rows hold 11 / 18 / 23 / 24 crates; gate owners are renamed; the gate set is unchanged |
 | OPEN-OWN-06 funds the lab | Month 3 | MVC-2 coupons months 12–18 (J-A thermal) and across 3 polyol families (J-B); ER-V attempts at M4 only on a separately qualified cohort, since 6–10 coupons cannot pass G-CLM-05 (§34.3, §56.6; R2 review); DUR2 by month 24 |
 | OPEN-OWN-08 caps at 24 months | Month 6 | The plan ends at G-WEDGE-04; no 36-month DUR4 (a shorter fully ascertained H may qualify and is assembled in the M4 exit record, §9.6); M5 and M6 are removed, and every M5/M6 kill whose forward row does not open (among them `KILL-DUR-02`, `KILL-RUNG-492`, `KILL-DUR-493`, `KILL-GYM-494`, `KILL-RUNG-495` and KILL-RUNG-40's transfer arm; the branch manifest, §56.7, lists each applicable one) is recorded at the M4 exit as `UNMEASURED-KILLED` with status `Unavailable` and its §54.0 rule 7 conclusion and action, with `OPEN-DUR-80`'s governing default recorded beside them (beads D1) |
