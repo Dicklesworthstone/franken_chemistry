@@ -1,0 +1,119 @@
+{
+  "workspace_root": "/fixture/honest_downward_open_edge",
+  "workspace_members": [
+    "path+file:///fixture/honest_downward_open_edge/xtask#0.1.0",
+    "path+file:///fixture/honest_downward_open_edge/crates/fchem-gym#0.1.0",
+    "path+file:///fixture/honest_downward_open_edge/crates/fchem-rung-meso#0.1.0",
+    "path+file:///fixture/honest_downward_open_edge/crates/fchem-durability#0.1.0",
+    "path+file:///fixture/honest_downward_open_edge/crates/fchem-io#0.1.0",
+    "path+file:///fixture/honest_downward_open_edge/crates/fchem-process#0.1.0"
+  ],
+  "packages": [
+    {
+      "id": "path+file:///fixture/honest_downward_open_edge/xtask#0.1.0",
+      "name": "xtask",
+      "manifest_path": "/fixture/honest_downward_open_edge/xtask/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-rung-meso#0.1.0",
+      "name": "fchem-rung-meso",
+      "manifest_path": "/fixture/honest_downward_open_edge/crates/fchem-rung-meso/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-durability#0.1.0",
+      "name": "fchem-durability",
+      "manifest_path": "/fixture/honest_downward_open_edge/crates/fchem-durability/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-io#0.1.0",
+      "name": "fchem-io",
+      "manifest_path": "/fixture/honest_downward_open_edge/crates/fchem-io/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-process#0.1.0",
+      "name": "fchem-process",
+      "manifest_path": "/fixture/honest_downward_open_edge/crates/fchem-process/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-gym#0.1.0",
+      "name": "fchem-gym",
+      "manifest_path": "/fixture/honest_downward_open_edge/crates/fchem-gym/Cargo.toml",
+      "dependencies": [
+        {
+          "name": "fchem-rung-meso",
+          "rename": null,
+          "kind": null,
+          "path": "/fixture/honest_downward_open_edge/crates/fchem-rung-meso"
+        },
+        {
+          "name": "fchem-durability",
+          "rename": null,
+          "kind": null,
+          "path": "/fixture/honest_downward_open_edge/crates/fchem-durability"
+        },
+        {
+          "name": "fchem-io",
+          "rename": null,
+          "kind": null,
+          "path": "/fixture/honest_downward_open_edge/crates/fchem-io"
+        },
+        {
+          "name": "fchem-process",
+          "rename": null,
+          "kind": null,
+          "path": "/fixture/honest_downward_open_edge/crates/fchem-process"
+        }
+      ]
+    }
+  ],
+  "resolve": {
+    "nodes": [
+      {
+        "id": "path+file:///fixture/honest_downward_open_edge/xtask#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-rung-meso#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-durability#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-io#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-process#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/honest_downward_open_edge/crates/fchem-gym#0.1.0",
+        "deps": [
+          {
+            "name": "fchem_rung_meso",
+            "pkg": "path+file:///fixture/honest_downward_open_edge/crates/fchem-rung-meso#0.1.0"
+          },
+          {
+            "name": "fchem_durability",
+            "pkg": "path+file:///fixture/honest_downward_open_edge/crates/fchem-durability#0.1.0"
+          },
+          {
+            "name": "fchem_io",
+            "pkg": "path+file:///fixture/honest_downward_open_edge/crates/fchem-io#0.1.0"
+          },
+          {
+            "name": "fchem_process",
+            "pkg": "path+file:///fixture/honest_downward_open_edge/crates/fchem-process#0.1.0"
+          }
+        ]
+      }
+    ]
+  }
+}

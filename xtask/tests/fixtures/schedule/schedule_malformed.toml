@@ -1,0 +1,4 @@
+[meta]
+schema_version = "fchem.schedule.v1"
+source_section = "§44.3"
+broken_line_no_equals

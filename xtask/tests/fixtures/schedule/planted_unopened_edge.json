@@ -1,0 +1,40 @@
+{
+  "workspace_root": "/fixture/planted_unopened_edge",
+  "workspace_members": [
+    "path+file:///fixture/planted_unopened_edge/xtask#0.1.0",
+    "path+file:///fixture/planted_unopened_edge/crates/fchem-gym#0.1.0"
+  ],
+  "packages": [
+    {
+      "id": "path+file:///fixture/planted_unopened_edge/xtask#0.1.0",
+      "name": "xtask",
+      "manifest_path": "/fixture/planted_unopened_edge/xtask/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/planted_unopened_edge/crates/fchem-gym#0.1.0",
+      "name": "fchem-gym",
+      "manifest_path": "/fixture/planted_unopened_edge/crates/fchem-gym/Cargo.toml",
+      "dependencies": [
+        {
+          "name": "fchem-rung-meso",
+          "rename": null,
+          "kind": null,
+          "path": "/fixture/planted_unopened_edge/crates/fchem-rung-meso"
+        }
+      ]
+    }
+  ],
+  "resolve": {
+    "nodes": [
+      {
+        "id": "path+file:///fixture/planted_unopened_edge/xtask#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/planted_unopened_edge/crates/fchem-gym#0.1.0",
+        "deps": []
+      }
+    ]
+  }
+}

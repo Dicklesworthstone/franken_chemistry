@@ -1,0 +1,245 @@
+# FrankenChemistry dependency-closed crate creation schedule (plan §44.2, §44.3, §44.4; BD-017).
+# Enforced by `cargo xtask check-schedule` (G-SUB-05; INV-SUB-15; KILL-PORT-01; KILL-PORT-02).
+
+[meta]
+schema_version = "fchem.schedule.v1"
+source_section = "§44.2, §44.3, §44.4"
+xtask_crate = "xtask"
+composition_roots = ["fchem-gym"]
+open_own_09_policy = "separate_crates_default"
+open_own_09_authority = "ADR-016"
+open_own_09_note = "Default ADR-016 separate dependency-closed crates (12/22/27/28 + xtask); X-R1-6 merges would change rows to 11/18/23/24 (OPEN-OWN-09, month 2)"
+
+[open_confirmations]
+open_id_06_authority = "ADR-006"
+open_id_06_status = "separate_rows_encoded"
+open_id_06_note = "fchem-specimen (M0) and fchem-durability (M2) stay on separate rows apart from fchem-registry (M0); §53.1 closed_by recorded through lead"
+open_vv_01_authority = "ADR-001..ADR-014"
+open_vv_01_status = "one_crate_map_encoded"
+open_vv_01_note = "One crate map of §44.2-§44.3 encoded; §53.1 closed_by recorded through lead"
+
+# Forbidden alias names that must never appear as row or workspace crates (ADR-001, ADR-002).
+[[alias]]
+alias = "fchem-gc"
+canonical = "fchem-rung-gc"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-network"
+canonical = "fchem-rung-network"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-meso"
+canonical = "fchem-rung-meso"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-md"
+canonical = "fchem-rung-md"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-cg"
+canonical = "fchem-rung-cg"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-qm"
+canonical = "fchem-rung-qm"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-mlip"
+canonical = "fchem-rung-mlip"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-phasefield"
+canonical = "fchem-rung-phasefield"
+adr = "ADR-001"
+
+[[alias]]
+alias = "fchem-graph"
+canonical = "fchem-molgraph"
+adr = "ADR-002"
+
+[[alias]]
+alias = "fchem-structure"
+canonical = "fchem-molgraph"
+adr = "ADR-002"
+
+[[alias]]
+alias = "fchem-mol"
+canonical = "fchem-molgraph"
+adr = "ADR-002"
+
+# Off-graph expiring probes (ADR-016.8): at most two live; never a dependency of any crate.
+[probes]
+max_live = 2
+probes_root = "probes"
+
+[[probe]]
+id = "r002-tierb"
+path = "probes/r002-tierb"
+status = "live"
+bet_or_gate = "G-WK-00"
+expires_at = "G-WK-01"
+adr = "ADR-016.8"
+note = "Week-1 Tier B worker-substrate probe; retires on recorded expiry at G-WK-01 (§41.6)"
+
+[[probe]]
+id = "w7-md-pilot"
+path = "probes/w7-md-pilot"
+status = "live"
+bet_or_gate = "BET-09; G-RUNG-07; G-RUNG-15"
+expires_at = "month-12 K2"
+adr = "ADR-016.8"
+note = "W7 MD pilot and distinct G-RUNG-15 all-atom timing case (§17.7); expires at month-12 K2 decision"
+
+# Excluded admission harness (§44.1; BD-005, BD-007): neither a probe nor a row crate; never a dependency.
+[harness]
+path = "tests/admission-smoke"
+role = "excluded_admission_harness"
+is_probe = false
+is_row_crate = false
+packages = ["tier-a-smoke", "runtime-smoke", "a-star-check"]
+note = "Separate excluded workspace hosting G-SUB-01, G-SUB-02 week-1 arm and X-R1-8; neither a probe nor a row crate"
+
+# Separate non-main workspaces recorded apart (§44.1, §44.2, §44.3).
+[[separate_workspace]]
+id = "fsim-worker"
+path = "workers/fsim-worker"
+row = "M1"
+outside_main_count = true
+crates = ["fchem-fsim-worker", "fchem-laws"]
+adr = "ADR-016"
+condition = "fchem-fsim-worker at M1 after G-WK-00; fchem-laws at M2 (D-003)"
+
+[[separate_workspace]]
+id = "mcp"
+path = "adapters/mcp"
+row = "M2"
+outside_main_count = true
+crates = ["fchem-mcp"]
+adr = "ADR-008"
+condition = "Separate workspace because fastmcp_rust pins asupersync =0.6.2"
+
+[[separate_workspace]]
+id = "viz"
+path = "adapters/viz"
+row = "M3-M6"
+outside_main_count = true
+crates = ["fchem-viz"]
+adr = "ADR-042"
+condition = "[V] fchem-viz only under OPEN-SUB-40 (b) (ADR-042), in its own workspace and outside the main-workspace count"
+
+# Dependency-closed main-workspace creation rows (§44.3; ADR-016).
+[[row]]
+id = "M0"
+opens_at = "start"
+exits_at = "G-WEDGE-00"
+latest_close_month = 2
+status = "open"
+closed = "yes"
+cumulative_main_crates = 12
+cumulative_note = "12 + xtask (closed minimum per ADR-016.9)"
+worker_crates = 0
+mcp_crates = 0
+worker_mcp_note = "0 / 0"
+condition = "M0 starts open; polymer (ADR-016.1) and specimen (ADR-016.2) moved to M0 for dependency closure; thin slices for molgraph, packs, runtime (ADR-016.13)"
+crates = [
+  { name = "fchem-elements", layer = "L0", adr = "ADR-016", condition = "" },
+  { name = "fchem-formula", layer = "L1", adr = "ADR-016", condition = "" },
+  { name = "fchem-molgraph", layer = "L1", adr = "ADR-002, ADR-016.13", condition = "thin M0 slice" },
+  { name = "fchem-polymer", layer = "L1", adr = "ADR-016.1", condition = "moved M1 -> M0 for dependency closure" },
+  { name = "fchem-formulation", layer = "L1", adr = "ADR-006, ADR-016", condition = "material split with fchem-registry" },
+  { name = "fchem-registry", layer = "L1", adr = "ADR-006, ADR-016", condition = "separate from specimen and durability" },
+  { name = "fchem-specimen", layer = "L1", adr = "ADR-006, ADR-016.2", condition = "moved M1 -> M0; separate from fchem-registry" },
+  { name = "fchem-claim", layer = "L1", adr = "ADR-006, ADR-016", condition = "evidence_bridge split with fchem-packs" },
+  { name = "fchem-admit", layer = "L1", adr = "ADR-004, ADR-016", condition = "" },
+  { name = "fchem-packs", layer = "L1", adr = "ADR-006, ADR-016.13", condition = "thin M0 slice; evidence_bridge split with fchem-claim" },
+  { name = "fchem-runtime", layer = "L0", adr = "ADR-016.13", condition = "thin M0 slice; sole Cx constructor" },
+  { name = "fchem-vv", layer = "UTIL", adr = "ADR-016.7", condition = "exempt from 14-day freeze (CGR-06)" },
+]
+
+[[row]]
+id = "M1"
+opens_at = "G-WEDGE-00"
+exits_at = "G-WEDGE-01"
+latest_close_month = 6
+status = "gated"
+closed = "yes"
+cumulative_main_crates = 22
+cumulative_note = "22 + xtask"
+worker_crates = 1
+mcp_crates = 0
+worker_mcp_note = "1 (after G-WK-00) / 0"
+condition = "Opens at G-WEDGE-00; rung-network minimal (ADR-016.3), arena (ADR-016.4), ledger (ADR-016.5), ir (ADR-016.6) moved earlier for dependency closure; fchem-gym is composition root"
+crates = [
+  { name = "fchem-rung-gc", layer = "L2", adr = "ADR-001, ADR-016", condition = "" },
+  { name = "fchem-rung-network", layer = "L2", adr = "ADR-001, ADR-016.3", condition = "minimal closed forms at M1; full scope at M2 subject to D-003" },
+  { name = "fchem-protocol", layer = "L4", adr = "ADR-016.10", condition = "" },
+  { name = "fchem-wire", layer = "L1", adr = "ADR-016.10", condition = "" },
+  { name = "fchem-fsim-client", layer = "L4", adr = "ADR-016.10", condition = "" },
+  { name = "fchem-arena", layer = "L4", adr = "ADR-016.4", condition = "moved M2 -> M1 for dependency closure" },
+  { name = "fchem-ir", layer = "L4", adr = "ADR-016.6", condition = "moved M3 -> M1 for dependency closure" },
+  { name = "fchem-ledger", layer = "L4", adr = "ADR-016.5", condition = "moved M2 -> M1 for dependency closure" },
+  { name = "fchem-gym", layer = "L5", adr = "ADR-016", condition = "composition root; wires M2 (rung-meso, durability, io, process) and M3 (rung-md) downward once each row opens" },
+  { name = "fchem-cli", layer = "L6", adr = "ADR-016", condition = "" },
+]
+
+[[row]]
+id = "M2"
+opens_at = "G-WEDGE-01"
+exits_at = "G-WEDGE-02"
+latest_close_month = 12
+status = "gated"
+closed = "yes"
+cumulative_main_crates = 27
+cumulative_note = "27 + xtask (26 without io, or before process's data condition holds; 25 with both rows unopened)"
+worker_crates = 2
+mcp_crates = 1
+worker_mcp_note = "2 / 1"
+condition = "Opens at G-WEDGE-01; io at a named consumer (D-009); process after thermo-bridge on its own data condition: a measured cure trajectory card and OPEN-DATA-40's search record (ADR-040); subject to D-003 scoped freeze (ADR-016.12, ADR-114)"
+crates = [
+  { name = "fchem-io", layer = "L1", adr = "ADR-016", condition = "at a named consumer (D-009)" },
+  { name = "fchem-thermo-bridge", layer = "L1", adr = "ADR-016", condition = "D-003" },
+  { name = "fchem-rung-meso", layer = "L3", adr = "ADR-001, ADR-016", condition = "D-003" },
+  { name = "fchem-durability", layer = "L3", adr = "ADR-006, ADR-016", condition = "D-003; separate from fchem-registry (ADR-006)" },
+  { name = "fchem-process", layer = "L3", adr = "ADR-040", condition = "after fchem-thermo-bridge, on its own data condition: a measured cure trajectory card and OPEN-DATA-40's search record (ADR-040)" },
+]
+
+[[row]]
+id = "M3"
+opens_at = "G-WEDGE-02"
+exits_at = "G-WEDGE-03"
+latest_close_month = 18
+status = "gated"
+closed = "yes"
+cumulative_main_crates = 28
+cumulative_note = "28 + xtask (27 if KILL-RUNG-04 fired; the row then stays gated, never dropped)"
+worker_crates = 2
+mcp_crates = 1
+worker_mcp_note = "2 / 1"
+condition = "Opens at G-WEDGE-02; rung-md only if BET-09 passed (G-RUNG-07; united-atom scope, all-atom only if G-RUNG-15 grants entry, §17.7); if KILL-RUNG-04 fired, row stays gated, never dropped"
+crates = [
+  { name = "fchem-rung-md", layer = "L3", adr = "ADR-001, ADR-016.8", condition = "if BET-09 passed (G-RUNG-07; united-atom scope, all-atom only if G-RUNG-15 grants entry, §17.7)" },
+]
+
+[[row]]
+id = "M3-M6"
+opens_at = "per-lane-gate"
+exits_at = "per-lane-exit"
+status = "gated"
+closed = "by construction"
+cumulative_main_crates = 28
+cumulative_note = "28 + [M]; [V] fchem-viz in adapters/viz/ outside main-workspace count"
+worker_mcp_note = "—"
+condition = "[M] lanes, each only after its own gate (KILL-PORT-01; no QM crate before month 12, D-014); [V] fchem-viz only under OPEN-SUB-40 (b) (ADR-042), in its own workspace and outside the main-workspace count"
+crates = [
+  { name = "fchem-rung-cg", layer = "L3", adr = "ADR-001, KILL-PORT-01", condition = "[M] lane; gated by lane entry" },
+  { name = "fchem-rung-qm", layer = "L3", adr = "ADR-001, KILL-PORT-01", condition = "[M] lane; gated by G-RUNG-11; no QM crate before month 12 (D-014)" },
+  { name = "fchem-rung-mlip", layer = "L3", adr = "ADR-001, KILL-PORT-01", condition = "[M] lane; gated by lane entry (OPEN-RUNG-16)" },
+  { name = "fchem-rung-phasefield", layer = "L3", adr = "ADR-001, KILL-PORT-01", condition = "[M] lane; gated by lane entry" },
+]

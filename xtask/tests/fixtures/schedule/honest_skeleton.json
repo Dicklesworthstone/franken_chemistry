@@ -1,0 +1,22 @@
+{
+  "workspace_root": "/fixture/honest_skeleton",
+  "workspace_members": [
+    "path+file:///fixture/honest_skeleton/xtask#0.1.0"
+  ],
+  "packages": [
+    {
+      "id": "path+file:///fixture/honest_skeleton/xtask#0.1.0",
+      "name": "xtask",
+      "manifest_path": "/fixture/honest_skeleton/xtask/Cargo.toml",
+      "dependencies": []
+    }
+  ],
+  "resolve": {
+    "nodes": [
+      {
+        "id": "path+file:///fixture/honest_skeleton/xtask#0.1.0",
+        "deps": []
+      }
+    ]
+  }
+}

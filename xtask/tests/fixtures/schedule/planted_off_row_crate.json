@@ -1,0 +1,33 @@
+{
+  "workspace_root": "/fixture/planted_off_row",
+  "workspace_members": [
+    "path+file:///fixture/planted_off_row/xtask#0.1.0",
+    "path+file:///fixture/planted_off_row/crates/fchem-rung-gc#0.1.0"
+  ],
+  "packages": [
+    {
+      "id": "path+file:///fixture/planted_off_row/xtask#0.1.0",
+      "name": "xtask",
+      "manifest_path": "/fixture/planted_off_row/xtask/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/planted_off_row/crates/fchem-rung-gc#0.1.0",
+      "name": "fchem-rung-gc",
+      "manifest_path": "/fixture/planted_off_row/crates/fchem-rung-gc/Cargo.toml",
+      "dependencies": []
+    }
+  ],
+  "resolve": {
+    "nodes": [
+      {
+        "id": "path+file:///fixture/planted_off_row/xtask#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/planted_off_row/crates/fchem-rung-gc#0.1.0",
+        "deps": []
+      }
+    ]
+  }
+}

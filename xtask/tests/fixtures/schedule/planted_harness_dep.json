@@ -1,0 +1,40 @@
+{
+  "workspace_root": "/fixture/planted_harness_dep",
+  "workspace_members": [
+    "path+file:///fixture/planted_harness_dep/xtask#0.1.0",
+    "path+file:///fixture/planted_harness_dep/crates/fchem-elements#0.1.0"
+  ],
+  "packages": [
+    {
+      "id": "path+file:///fixture/planted_harness_dep/xtask#0.1.0",
+      "name": "xtask",
+      "manifest_path": "/fixture/planted_harness_dep/xtask/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "path+file:///fixture/planted_harness_dep/crates/fchem-elements#0.1.0",
+      "name": "fchem-elements",
+      "manifest_path": "/fixture/planted_harness_dep/crates/fchem-elements/Cargo.toml",
+      "dependencies": [
+        {
+          "name": "tier-a-smoke",
+          "rename": null,
+          "kind": "dev",
+          "path": "/fixture/planted_harness_dep/tests/admission-smoke/tier-a-smoke"
+        }
+      ]
+    }
+  ],
+  "resolve": {
+    "nodes": [
+      {
+        "id": "path+file:///fixture/planted_harness_dep/xtask#0.1.0",
+        "deps": []
+      },
+      {
+        "id": "path+file:///fixture/planted_harness_dep/crates/fchem-elements#0.1.0",
+        "deps": []
+      }
+    ]
+  }
+}

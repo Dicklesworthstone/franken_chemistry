@@ -3,3 +3,6 @@ jobs = 8
 
 [env]
 RAYON_NUM_THREADS = "8"
+
+[alias]
+xtask = "run --package xtask --locked --"
