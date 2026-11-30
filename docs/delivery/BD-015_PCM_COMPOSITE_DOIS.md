@@ -41,15 +41,18 @@ No hard-reject source surfaced.
 
 ## DOI table (BD-015.02)
 
-| DOI | Matrix | Members | DSC | Contact cooling | Effusivity | Licence (Crossref) | Counts | Evidence BLAKE3 | Notes |
-|---|---|---|---|---|---|---|---|---|---|
-| 10.3390/jcs10010010 | TPU + MPCM28D (paraffin core) + MWCNT | not confirmed (tables did not render) | yes | no | derivable (α·ρ·c_p) | CC-BY-4.0 | **yes (1)** | d3f4429ddffd4e24… | No uncertainties except constituent densities |
-| 10.3390/ma15062307 | PES/BICO nonwoven with MPCM layers | 6 (3 with PCM) | yes | transient skin-model heat flux | no | CC-BY-4.0 | borderline, no | 0230a88468e918a3… | Paraffin core not stated in text; not a continuous matrix |
-| 10.3390/polym16233291 | MF capsules (n-octadecane) on PP nonwoven | 6 | yes (capsules) | Qmax, 2 fabrics | no | CC-BY-4.0 | borderline, no | 87bb481a7f392adf… | No instrument, standard or uncertainty for Qmax |
-| 10.3390/polym16030362 | POE/paraffin/Al2O3/GNP | 7 | melting only | no | not derivable from published numbers | CC-BY-4.0 | no | 51854785b2d06ee0… | k partly in figures only |
-| 10.3390/ma17040888 | rigid PU foam + paraffin microcapsules | 7 | 2 samples | no | no | CC-BY-4.0 | no | 369aa79f480c1934… | Rigid foam |
-| 10.3390/ma13153285 | SEBS + hexadecane | 9 | yes | no | no | CC-BY-4.0 | no | 5729effd2a64b5e0… | Form-stable PCM |
-| 10.3390/ma18235317 | viscose (bio-based PCM) | 18 | yes | steady manikin only | no | CC-BY-4.0 | no | 07f8b313e962d2cf… | Not paraffin |
-| 10.1016/j.energy.2025.139857 | rigid PU foam + ethyl palmitate | not read | not read | not read | not read | CC-BY-NC-ND-4.0 (VOR) | no | cacc3dc1bde31f2a… | Not paraffin; NC-ND, so T-QUARANTINE |
-| 10.15587/1729-4061.2023.273437 | HDPE + paraffin | not read | yes (abstract) | no (storage unit) | not read | CC-BY-4.0 | no | 5f3e5408419b1ce4… | Full text not read |
-| 10.3390/polym11101616 | multilayer fabric with microPCM | not read | yes (abstract) | not confirmed | not confirmed | CC-BY-4.0 | no | bdc5d05ba4282ac6… | Abstract only |
+Tier is the one `data/chemreg/licence-map.toml` gives the SPDX id (`CC-BY-4.0` → T-OPEN); an id the map does not
+carry is T-QUARANTINE (fail closed, §33.2). Article tables are numerical facts, not raw datasets.
+
+| DOI | Matrix | Members | DSC | Contact cooling | Effusivity | Licence (SPDX, from Crossref) | Tier | Counts | Evidence BLAKE3 (Crossref record) | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 10.3390/jcs10010010 | TPU + MPCM28D (paraffin core) + MWCNT | not confirmed (tables did not render) | yes | no | derivable (α·ρ·c_p) | CC-BY-4.0 | T-OPEN | **yes (1)** | `d3f4429ddffd4e2402ae2140dd7d23b0797db2cb57d68321b9c41ca4c023da26` | No uncertainties except constituent densities |
+| 10.3390/ma15062307 | PES/BICO nonwoven with MPCM layers | 6 (3 with PCM) | yes | transient skin-model heat flux | no | CC-BY-4.0 | T-OPEN | borderline, no | `0230a88468e918a3a74d3e20a6f23c6b17bbe10d1f3371bfbced007a4f589314` | Paraffin core not stated in text; not a continuous matrix |
+| 10.3390/polym16233291 | MF capsules (n-octadecane) on PP nonwoven | 6 | yes (capsules) | Qmax, 2 fabrics | no | CC-BY-4.0 | T-OPEN | borderline, no | `87bb481a7f392adf1a9d713a5f4cc19f96cd3c1c524fa5b45598b86a71bd1ade` | No instrument, standard or uncertainty for Qmax |
+| 10.3390/polym16030362 | POE/paraffin/Al2O3/GNP | 7 | melting only | no | not derivable from published numbers | CC-BY-4.0 | T-OPEN | no | `51854785b2d06ee06fd67a7bf41e42a977ba580f1a78da736f3a4e83355f2865` | k partly in figures only |
+| 10.3390/ma17040888 | rigid PU foam + paraffin microcapsules | 7 | 2 samples | no | no | CC-BY-4.0 | T-OPEN | no | `369aa79f480c1934393dae9ee6c55ce0393e25c254f12cee73b3f78fec0a9403` | Rigid foam |
+| 10.3390/ma13153285 | SEBS + hexadecane | 9 | yes | no | no | CC-BY-4.0 | T-OPEN | no | `5729effd2a64b5e09be73a4e4a85ad3909e08121bb8c3c6afb5d2b0e137d867b` | Form-stable PCM |
+| 10.3390/ma18235317 | viscose (bio-based PCM) | 18 | yes | steady manikin only | no | CC-BY-4.0 | T-OPEN | no | `07f8b313e962d2cfebfa5e780a5c2679dbc26108bae59b34bd77746c043554c3` | Not paraffin |
+| 10.1016/j.energy.2025.139857 | rigid PU foam + ethyl palmitate | not read | not read | not read | not read | CC-BY-NC-ND-4.0 | T-QUARANTINE | no | `cacc3dc1bde31f2a6980127a2e110fbb9fbbf044987330f3700b2395a4629669` | Not paraffin; CC-BY-NC-ND-4.0 on the version of record is not in the licence map, so T-QUARANTINE (fail closed) |
+| 10.15587/1729-4061.2023.273437 | HDPE + paraffin | not read | yes (abstract) | no (storage unit) | not read | CC-BY-4.0 | T-OPEN | no | `5f3e5408419b1ce4153ef753af105012233c5507c7ac2c8d50a5145986f46b2d` | Full text not read |
+| 10.3390/polym11101616 | multilayer fabric with microPCM | not read | yes (abstract) | not confirmed | not confirmed | CC-BY-4.0 | T-OPEN | no | `bdc5d05ba4282ac6d3fff6847372d15efb900e2f0f6c9d6de8c37aef46e301c6` | Abstract only |

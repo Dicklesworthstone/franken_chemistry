@@ -43,18 +43,19 @@ No hard-reject source (PoLyInfo, MatWeb, CAMPUS, UL Prospector) surfaced.
 
 ## Per-hit table (BD-014.02)
 
-Tier is from `data/chemreg/licence-map.toml` (`CC-BY-4.0` → T-OPEN). Article tables are numerical facts, not raw
+Tier is the one `data/chemreg/licence-map.toml` gives the SPDX id (`CC-BY-4.0` → T-OPEN); a hit with no licence
+(`none`) or an id the map does not carry is T-QUARANTINE (fail closed, §33.2). Article tables are numerical facts, not raw
 datasets. No value enters a pack here.
 
-| DOI | Members | Varied | DSC Tg each | DMA plateau each | Uncertainty | Licence (Crossref) | Tier | Evidence BLAKE3 | Notes |
+| DOI | Members | Varied | DSC Tg each | DMA plateau each | Uncertainty | Licence (SPDX, from Crossref) | Tier | Evidence BLAKE3 (Crossref record) | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 10.3390/polym11050825 | 5 | crosslinker (sucrose) content | yes | yes (ν from DMA, in text; E′ as curves) | no | CC-BY-4.0 | T-OPEN | 0e5e0319b9c2357f… | Best compliant series. Table 6's header mislabels Tm as Tg |
-| 10.3390/molecules30112466 | 3 | index 1.1–1.3 | yes | yes (νe) | no | CC-BY-4.0 | T-OPEN | b0a5b9ac9470a5da… | PU/bitumen 40:60, not neat PU |
-| 10.3390/polym15051154 | 4 | index 0.5–0.8 | no (Tg from tan δ) | yes (E′, temperature unstated) | no | CC-BY-4.0 | T-OPEN | dff6296e19a6521e… | Text and Table 4 disagree on one Tg |
-| 10.3390/polym12030666 | 8 | polyol/crosslinker blend | no (DMA E″ peak) | no (curves only) | no | CC-BY-4.0 | T-OPEN | 90913714c8d1de32… | 8 members but no DSC |
-| 10.3390/polym14245419 | 8 | index 0.80–1.10; PEG blend | no | no | no | CC-BY-4.0 | T-OPEN | 0e9cc677afaa3556… | No DMA; Mc from swelling only |
-| 10.3390/polym17202778 | 2 | polyol Mn | yes | yes (E′ ±, νe ±) | yes (DMA only) | CC-BY-4.0 | T-OPEN | 1ca3a432f5c5c60d… | Only 2 members |
-| 10.1039/c5ra15190b | not read | chain-extender functionality | unknown | unknown | unknown | none in Crossref | T-QUARANTINE | 1a2a25ddaea6b3df… | Lead only: licence unconfirmed |
+| 10.3390/polym11050825 | 5 | crosslinker (sucrose) content | yes | yes (ν from DMA, in text; E′ as curves) | no | CC-BY-4.0 | T-OPEN | `0e5e0319b9c2357fb3276ac515bc775b9a88bcffa417f2979a85792678a83057` | Best compliant series. Table 6's header mislabels Tm as Tg |
+| 10.3390/molecules30112466 | 3 | index 1.1–1.3 | yes | yes (νe) | no | CC-BY-4.0 | T-OPEN | `b0a5b9ac9470a5dabc2ec1b351073b5900a020061b4a6afbc4babb5a67633bb5` | PU/bitumen 40:60, not neat PU |
+| 10.3390/polym15051154 | 4 | index 0.5–0.8 | no (Tg from tan δ) | yes (E′, temperature unstated) | no | CC-BY-4.0 | T-OPEN | `dff6296e19a6521e93887329cf6d23794e0ec630a76834dc95d32bfcb7fe8bc2` | Text and Table 4 disagree on one Tg |
+| 10.3390/polym12030666 | 8 | polyol/crosslinker blend | no (DMA E″ peak) | no (curves only) | no | CC-BY-4.0 | T-OPEN | `90913714c8d1de321826335607c52abd29cb108eea3fdda3218b09a8dfdb1363` | 8 members but no DSC |
+| 10.3390/polym14245419 | 8 | index 0.80–1.10; PEG blend | no | no | no | CC-BY-4.0 | T-OPEN | `0e9cc677afaa3556a95ce72a68b81b7153bb4f425740f0813b2a1a858bbe099c` | No DMA; Mc from swelling only |
+| 10.3390/polym17202778 | 2 | polyol Mn | yes | yes (E′ ±, νe ±) | yes (DMA only) | CC-BY-4.0 | T-OPEN | `1ca3a432f5c5c60daf0ac7efa589d72d04b82f6b4129a48e5dd2699434851ac0` | Only 2 members |
+| 10.1039/c5ra15190b | not read | chain-extender functionality | unknown | unknown | unknown | none | T-QUARANTINE | `1a2a25ddaea6b3df08987c9c9565ed08e8f85ababb0dd31e6563902f6a013aa2` | Lead only: licence unconfirmed |
 
 Members with both measurements, summed over the compliant series: 5 + 3 + 2 = 10. These are three series, so
 they are not independent clusters, and none reaches 8 on its own.
