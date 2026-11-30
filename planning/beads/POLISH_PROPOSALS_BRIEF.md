@@ -11,6 +11,21 @@ that earlier decisions bind all apply. Only these points change.
   - `ROUND_6_cod_p3.md` and `ROUND_7_cod_p4.md`.
 
   Logs that are not finished go to a later cycle.
+- **Sources, cycle 2.** The same sections, plus proposals and questions written inline under a family's line
+  (`  - Proposal:`, `  - Question:`), from:
+  - forward epics: `ROUND_6_cod_p5.md`, `ROUND_7_cod_p6.md`, `ROUND_8_cod_p7.md`, `ROUND_9_cod_p8.md`,
+    `ROUND_10_agy_p5.md`, `ROUND_11_cod_p13.md` and `ROUND_12_cc_p15.md`;
+  - lane 1: `ROUND_6_agy_p3.md`, `ROUND_6_cc_p10.md`, `ROUND_7_cod_p14.md` (partial) and `ROUND_7_cc_p14.md`;
+  - lane 2: `ROUND_8_cc_p11.md`;
+  - lane 3: `ROUND_6_agy_p4.md`, `ROUND_7_cod_p9.md`, `ROUND_8_cod_p10.md`, `ROUND_9_cod_p11.md`,
+    `ROUND_10_cod_p12.md` and `ROUND_11_cc_p12.md`;
+  - the cycle 1 recheck logs `PRP_RECHECK_cod_r1.md`, `PRP_RECHECK2_cc_v8.md` and `PRP_RECHECK3_agy_v1.md`, for any
+    item they leave outside cycle 1.
+
+  Cycle 1's register, integration and fix logs bind cycle 2. The cycle 2 register is
+  `planning/beads/PRP2_PROPOSALS.md`, with IDs continuing from `PRP-054`; it ends `PASS PRP2 REGISTER DONE`. New IDs
+  take the next free numbers in the ranges below. Cycle 2 logs are `PRP2_INTEGRATION_<id>.md` and
+  `PRP2_VERIFY_<id>.md`, ending `PASS PRP2 INTEGRATION <id> DONE` and `PASS PRP2 VERIFY <id> DONE`.
 - **Check the live state first.** A proposal or question may already be resolved, by the D1 cycle (its register, its
   integration, and the fix logs `D1_PROPOSALS_FIX_*.md` and `*_FIX2_*`/`*_FIX3_*`) or by a later round. Before giving
   an entry a disposition, check the current plan and the live `br` text. If it is resolved, record `Resolved`, with the
