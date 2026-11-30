@@ -26,6 +26,10 @@ that earlier decisions bind all apply. Only these points change.
   `planning/beads/PRP2_PROPOSALS.md`, with IDs continuing from `PRP-054`; it ends `PASS PRP2 REGISTER DONE`. New IDs
   take the next free numbers in the ranges below. Cycle 2 logs are `PRP2_INTEGRATION_<id>.md` and
   `PRP2_VERIFY_<id>.md`, ending `PASS PRP2 INTEGRATION <id> DONE` and `PASS PRP2 VERIFY <id> DONE`.
+- **Integration carries each amendment into the beads.** After changing a rule in the plan, the integrator updates
+  every child, in every lane, that quotes or implements the rule. Cycle 1's integration did not do this for three
+  cross-cutting rules, and later rounds kept finding the residue (`PRP1_AMENDMENT_CHECKLIST.md`). The verifier checks
+  this propagation for each amended rule.
 - **Check the live state first.** A proposal or question may already be resolved, by the D1 cycle (its register, its
   integration, and the fix logs `D1_PROPOSALS_FIX_*.md` and `*_FIX2_*`/`*_FIX3_*`) or by a later round. Before giving
   an entry a disposition, check the current plan and the live `br` text. If it is resolved, record `Resolved`, with the
