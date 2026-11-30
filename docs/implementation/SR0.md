@@ -35,9 +35,13 @@ negatives and honest controls in `xtask/tests/`.
 - `check-contracts` (INV-SUB-13, CGR-07) requires every `CONTRACT.md` to carry the ten headings of
   `docs/templates/CONTRACT.md`, and no section to shrink below 80 % unless its lines survive elsewhere.
 - `check-layers` (INV-WEDGE-01) requires that no core crate depends on `data/journeys/` or a gym crate.
+- `journey --check-schema --lint` (BD-018) validates the `data/journeys/` specs against `schedule.toml`, and runs the
+  INV-WEDGE-01 identifier and literal lints over the crates.
+- `check-log <file.jsonl>` (BD-018) validates §56.0 JSON-lines logs against `docs/delivery/LOG_SCHEMA.md`.
 
-At 4353a30 all five passed on the working tree's 7 crates, and `cargo test -p xtask` passed 70 tests through rch.
-Known overrun: `xtask` is 7287 non-test LOC against its 6900 ceiling, and `loc` still exits 0 on it.
+At 2ba65f1 all of them passed on the working tree's crates, and `cargo test -p xtask` passed 87 tests through rch.
+Known overrun (G-SUB-07): `xtask` is 10764 non-test LOC against its 6900 ceiling, with no approved `BUDGET-AMEND`.
+`loc` reports the over-ceiling band but still exits 0 without a merge delta.
 
 Builds and tests run under ADR-120's cooperative exception, not a qualified boundary
 (`docs/delivery/BUILD_PATH.md`). Its limits are cooperative: 8 jobs, 8 Rayon threads, 8 test threads and a
