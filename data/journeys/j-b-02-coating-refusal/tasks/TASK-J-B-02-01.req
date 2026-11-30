@@ -1,0 +1,6 @@
+; TASK-J-B-02-01 — no tack after exposure E (plan §39.7, §39.8, §39.11; MR47 service-life refusal)
+; Stage content populated by BD-066 / BD-064.
+(task TASK-J-B-02-01
+  (mode bounds-only)
+  (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max)))
+  (counter-requirement soft-feel-window))

@@ -1,0 +1,7 @@
+# Recipe scaffold for J-A-01 (J0-touch) — exact rational recipe content owned by BD-067 (§38.8, IW-05).
+schema_version = "fchem.recipe-scaffold.v1"
+journey_id = "J-A-01"
+populated_by = "BD-067"
+entry_basis = "mass_fraction"
+w_pcm_rational = "3/10"
+w_matrix_rational = "7/10"

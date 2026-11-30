@@ -1,0 +1,11 @@
+# Foil set for J-B-01 (J0-network) (IW-04, §28, §39.7; INV-WEDGE-06).
+schema_version = "fchem.journey-foils.v1"
+journey_id = "J-B-01"
+
+[[foil]]
+id = "FOIL-IDEAL-ZERO-SOL"
+defeats = "Ideal zero-sol network foil; checks counter-requirement and plateau-eligibility refusal"
+
+[[foil]]
+id = "FOIL-ALL-UNSTATED"
+defeats = "All-Unstated card; catches unpropagated uncertainty"

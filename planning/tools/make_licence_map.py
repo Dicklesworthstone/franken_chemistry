@@ -9,6 +9,8 @@ import collections
 import datetime
 import hashlib
 import json
+import os
+import subprocess
 import sys
 import time
 import tomllib
@@ -22,6 +24,9 @@ def opt(name):
 
 
 LOG, GIT_REV = opt("--log"), opt("--git-rev")  # --log <new file> writes one JSON line per string (never overwrites)
+GIT_REV = GIT_REV or subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                                    stdin=subprocess.DEVNULL, timeout=60).stdout.strip()  # §56.0: full 40-hex
+LOG_INPUTS = {}  # b3: digests of the files read; filled in place before the log is written
 T0 = time.monotonic()
 RUN = opt("--run") or "make_licence_map-" + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
@@ -174,22 +179,29 @@ for r in m["row"]:
     resolved[tier] += r["packs"]
     if nsig < 2:
         print(f"unsigned ({nsig} curator): {r['licence']!r} ({r['packs']} packs) -> T-QUARANTINE")
-    # One JSON line per string with the §56.0 field set (names as BD-013.01 lists them; BD-018 owns the schema).
+    # One §56.0 line per string, as BD-018.06 fixes it (docs/delivery/LOG_SCHEMA.md): inputs are b3: digests of what
+    # was read, outcome is PASS (resolved by two curators) or PENDING (awaiting a second curator; T-QUARANTINE until
+    # then), policy is null (no admission decision); the resolution rides in the extra `detail` field.
     lines.append({
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "run": RUN, "bead": "BD-013.01", "journey": None,
         "stage": "licence-map/" + hashlib.sha256(r["licence"].encode()).hexdigest()[:16],
-        "crate": None, "git_rev": GIT_REV,
-        "inputs": {"manifests": MANIFESTS, "packs": r["packs"], "licence": r["licence"]},
-        "outcome": {"tier": tier, "proposed_tier": r["proposed_tier"], "signatures": nsig},
-        "refusal": None, "colour": None, "grants": [], "policy": "INV-DATA-09 fail-closed",
+        "crate": None, "git_rev": GIT_REV, "inputs": LOG_INPUTS,
+        "outcome": "PASS" if nsig >= 2 else "PENDING",
+        "refusal": None, "colour": None, "grants": [], "policy": None,
         "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8}, "elapsed_ms": round((time.monotonic() - T0) * 1000),
+        "detail": {"licence": r["licence"], "packs": r["packs"], "manifests": MANIFESTS, "tier": tier,
+                   "proposed_tier": r["proposed_tier"], "signatures": nsig},
     })
 print(f"resolved tiers by packs: {dict(resolved)}")
 absent = resolve(keys.get("no such licence", {"proposed_tier": "T-OPEN"}))[0]
 print(f"check absent string resolves to {absent} -> {'pass' if absent == 'T-QUARANTINE' else 'FAIL'}")
 ok &= absent == "T-QUARANTINE"
 if LOG:
+    for name, path in (("licence_lines", sys.argv[1]), ("licence_map", sys.argv[3])):
+        if os.path.exists(path):
+            LOG_INPUTS[name] = "b3:" + subprocess.run(["b3sum", "--no-names", path], capture_output=True, text=True,
+                                                      stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
     with open(LOG, "x", encoding="utf-8") as f:
         f.write("".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in lines))
     print(f"log: {len(lines)} JSON lines -> {LOG}")

@@ -1,0 +1,62 @@
+# Journey specification for J-B-01 (alias J0-network) — plan §37.2, §37.4, §39.11; BD-018.02.
+# Stage implementations are owned by BD-065 (stoichiometry) and BD-064/M1 network beads.
+schema_version = "fchem.journey.v1"
+id = "J-B-01"
+aliases = ["J0-network"]
+flagship = "J-B"
+first_phase = "M0"
+owning_gate = "G-WEDGE-00"
+cadence = "EveryMerge"
+tasks = ["TASK-J-B-01-01"]
+nulls = ["NULL-0", "NULL-R"]
+foils = "foils.toml"
+
+[budget]
+per_run_wall_s = 30
+per_run_rss_mib = 1024
+per_run_cores = 1
+journey_total_wall_s = 120
+journey_total_rss_mib = 2048
+journey_total_cores = 2
+retries_charged = true
+
+[[stages]]
+name = "identity"
+owner_crate = "fchem-registry"
+first_phase = "M0"
+inputs = ["ingredients.toml"]
+produces = ["formulation_id", "ingredient_licence_status"]
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+
+[[stages]]
+name = "stoichiometry"
+owner_crate = "fchem-formulation"
+first_phase = "M0"
+inputs = ["recipe.toml", "formulation_id"]
+produces = ["nco_oh_index", "exact_equivalents_balance"]
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+
+[[stages]]
+name = "network"
+owner_crate = "fchem-rung-network"
+first_phase = "M1"
+inputs = ["exact_equivalents_balance"]
+produces = ["gel_point_conversion", "sol_fraction", "plateau_modulus_bracket"]
+known_answer = "GF-05"
+allowed = { M1 = ["Evaluated"] }
+
+[[stages]]
+name = "plateau_eligibility"
+owner_crate = "fchem-claim"
+first_phase = "M1"
+inputs = ["plateau_modulus_bracket"]
+produces = ["plateau_eligibility_verdict"]
+allowed = { M1 = ["Refused(FCHEM-RUNG-OFF-PLATEAU)", "Evaluated"] }
+
+[[stages]]
+name = "verdict"
+owner_crate = "fchem-arena"
+first_phase = "M1"
+inputs = ["plateau_eligibility_verdict", "nulls.toml", "foils.toml"]
+produces = ["task_verdicts", "null_margins"]
+allowed = { M1 = ["Indeterminate", "Evaluated"] }

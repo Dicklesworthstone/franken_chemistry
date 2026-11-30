@@ -1,0 +1,19 @@
+# Foil set for J-A-01 (J0-touch) (IW-04, §28, §38.5; INV-WEDGE-06).
+schema_version = "fchem.journey-foils.v1"
+journey_id = "J-A-01"
+
+[[foil]]
+id = "FOIL-ALUMINIUM-BLOCK"
+defeats = "Passes initial touch while failing compliance counter-requirement"
+
+[[foil]]
+id = "FOIL-LIQUID-PARAFFIN-SLAB"
+defeats = "Passes sustained absorption while failing shape-retention counter-requirement"
+
+[[foil]]
+id = "FOIL-UNLOADED-FOAM"
+defeats = "NULL-0 material; catches missing latent-capacity advantage"
+
+[[foil]]
+id = "FOIL-ALL-UNSTATED"
+defeats = "All-Unstated card; catches unpropagated uncertainty"

@@ -1,0 +1,26 @@
+# Unrelated fixture journey A consuming `FoamMorphology` through explicit inputs (PD-455).
+# Never listed in data/journeys/INDEX.toml.
+schema_version = "fchem.journey.v1"
+id = "FIX-ACOUSTIC-01"
+flagship = "FIX-ALPHA"
+cadence = "Nightly"
+tasks = ["TASK-FIX-ACOUSTIC-01"]
+nulls = ["NULL-0"]
+foils = "foils.toml"
+
+[budget]
+per_run_wall_s = 30
+per_run_rss_mib = 512
+per_run_cores = 1
+journey_total_wall_s = 60
+journey_total_rss_mib = 512
+journey_total_cores = 1
+retries_charged = true
+
+[[stages]]
+name = "acoustic_absorption"
+owner_crate = "fchem-rung-meso"
+first_phase = "M2"
+inputs = ["FoamMorphology(porosity=0.92,cell_diameter_um=320,open_cell_fraction=0.95,solid_density_kg_m3=1180)"]
+produces = ["normal_incidence_absorption_coeff"]
+allowed = { M2 = ["Evaluated", "Indeterminate"] }

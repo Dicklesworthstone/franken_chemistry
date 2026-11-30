@@ -28,6 +28,12 @@ INV-SUB-13 dependency-target rule, journey-step and non-empty no-claim checks, a
 80 % non-shrink with move detection), and `xtask check-layers` (`L0`–`L6`, `UTIL`, `CI` layer direction and
 INV-WEDGE-01 core isolation from `data/journeys/` and gym crates).
 
+In BD-018, `xtask` adds `journey` (`--check-schema` for `data/journeys/INDEX.toml`, §37.2 layout, `journey.toml`
+schema against `registries/schedule.toml` with INV-WEDGE-02/-03/-06 and INV-WEDGE-01 crate-path checks; `--lint`
+for the INV-WEDGE-01 identifier lint over crate/module/public-type/cfg-feature positions and the core-crate
+constant-and-branch lint) and `check-log` (std-only §56.0 JSON-lines log schema validator against
+`docs/delivery/LOG_SCHEMA.md`).
+
 ## Public types and semantics
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `help`,
@@ -94,6 +100,7 @@ Per-operation numerical and replay properties (§44.5, §45.5; ADR-107).
 | `check_scope::evaluate_scope` | `ExactValue` | n/a (exact) | `cross-isa` | none | sorted deterministic; shown on rch worker ISA |
 | `check_contracts::check_contract_text`, `check_file_shrink`, `check_section_shrinks`, `evaluate_contracts` | `ExactValue` | n/a (exact) | `cross-isa` | none | exact byte/line matching; shown on rch worker ISA |
 | `check_layers::evaluate_layers` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic edge/cycle traversal; shown on rch worker ISA |
+| `journey::schema::parse_and_validate_journey`, `journey::lint::lint_crate_paths`, `journey::lint::lint_workspace`, `journey::log::validate_jsonl` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic TOML/JSON/token scans; shown on rch worker ISA |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
 
 ## Cancellation behavior

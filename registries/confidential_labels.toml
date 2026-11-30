@@ -1,0 +1,9 @@
+# Operator-maintained confidential product labels for INV-WEDGE-01 (plan §37.2; BD-018.04).
+# Empty until the operator registers confidential product labels that must never appear in
+# any crate name, module path, public type, cfg feature, or core-crate literal.
+
+[meta]
+schema_version = "fchem.confidential-labels.v1"
+source_section = "§37.2"
+
+labels = []

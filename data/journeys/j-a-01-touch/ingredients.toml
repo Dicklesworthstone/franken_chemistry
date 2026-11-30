@@ -1,0 +1,32 @@
+# Ingredient cards for J-A-01 (J0-touch) — scaffold populated with stage content by BD-067 (§38.8).
+# Every ingredient carries its §33 licence tier and uncertainty status.
+schema_version = "fchem.journey-ingredients.v1"
+journey_id = "J-A-01"
+populated_by = "BD-067"
+
+[[ingredient]]
+id = "synthetic-gf-02a-pcm"
+role = "pcm_capsule"
+profile = "known-answer"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = true
+note = "GF-02a synthetic PCM card (cp = 2 kJ/(kg*K), L = 200 kJ/kg over 26-30 C); kernel test only"
+
+[[ingredient]]
+id = "synthetic-matrix-pad"
+role = "matrix"
+profile = "known-answer"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = true
+note = "Synthetic matrix card paired with GF-02a in the known-answer profile"
+
+[[ingredient]]
+id = "fsri-memory-foam-pad-unconditioned-2022"
+role = "matrix"
+profile = "real-anchor"
+licence_tier = "T-FACTS"
+uncertainty_status = "unstated"
+synthetic = false
+note = "Seed-v1 matrix pack (all 8 uncertainty rows unstated -> weakest-wins NoClaim demonstration, §38.8)"

@@ -211,15 +211,20 @@ if edir:  # every hit's hash equals the cached Crossref record's BLAKE3
     ok &= not bad
 
 if opt("--log"):  # one §56.0 line for the honest record and one per control
-    def line(stage, outcome):
+    # §56.0 line as fixed by BD-018.06 (docs/delivery/LOG_SCHEMA.md): outcome is a verdict string, inputs are named
+    # b3: digests, policy is null (no admission decision); per-case detail rides in the extra `detail` field.
+    ins = {p: "b3:" + d for p, d in sorted(digests.items())}
+    ins["planning/tools/check_g_data_17.py"] = "b3:" + blake3(open(__file__, "rb").read())
+
+    def line(stage, verdict, detail):
         return {"ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
                 "run": "check_g_data_17", "bead": "BD-073.04", "journey": None, "stage": stage,
-                "crate": None, "git_rev": rec["commit"], "inputs": sorted(digests.values()), "outcome": outcome,
+                "crate": None, "git_rev": rec["commit"], "inputs": ins, "outcome": verdict,
                 "refusal": None, "colour": None, "grants": [], "policy": None,
                 "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8},
-                "elapsed_ms": round((time.monotonic() - T0) * 1000)}
-    lines = [line("g-data-17/record-check/honest", {"pass": not errs, "errors": errs})]
-    lines += [line("g-data-17/record-check/control", c) for c in control_log]
+                "elapsed_ms": round((time.monotonic() - T0) * 1000), "detail": detail}
+    lines = [line("g-data-17/record-check/honest", "PASS" if not errs else "FAIL", {"errors": errs})]
+    lines += [line("g-data-17/record-check/control", "PASS" if c["caught"] else "FAIL", c) for c in control_log]
     with open(opt("--log"), "x", encoding="utf-8") as f:
         f.write("".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in lines))
     print(f"log: {len(lines)} JSON lines -> {opt('--log')}")

@@ -1,0 +1,6 @@
+; TASK-J-B-01-01 — network formed (plan §39.7; Rank beside R0 once fchem-rung-network lands at M1)
+; Stage content populated by BD-065 / BD-064.
+(task TASK-J-B-01-01
+  (mode bounds-only)
+  (requirement (atom network-formed (and (> (obs conversion) p_gel) (<= (obs sol_fraction) w_sol_max))))
+  (counter-requirement ideal-zero-sol-foil))

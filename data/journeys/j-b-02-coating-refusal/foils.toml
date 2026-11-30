@@ -1,0 +1,15 @@
+# Foil set for J-B-02 (coating refusal journey) (IW-04, §28, §39.7; INV-WEDGE-06).
+schema_version = "fchem.journey-foils.v1"
+journey_id = "J-B-02"
+
+[[foil]]
+id = "FOIL-GLASSY-HARD-COAT"
+defeats = "Passes no-tack while failing soft-feel counter-requirement"
+
+[[foil]]
+id = "FOIL-PSA-GEL"
+defeats = "Passes soft-feel while failing probe-tack counter-requirement"
+
+[[foil]]
+id = "FOIL-ALL-UNSTATED"
+defeats = "All-Unstated card; catches unpropagated uncertainty"

@@ -1,0 +1,11 @@
+# Null comparator arms for J-B-01 (J0-network) (§25, §39.11; INV-WEDGE-06).
+schema_version = "fchem.journey-nulls.v1"
+journey_id = "J-B-01"
+
+[[null_arm]]
+id = "NULL-0"
+description = "Nearest catalogue/seed network baseline"
+
+[[null_arm]]
+id = "NULL-R"
+description = "Rule-of-thumb index/functionality ordering baseline (R0)"

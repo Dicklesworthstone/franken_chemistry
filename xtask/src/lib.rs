@@ -5,6 +5,7 @@ pub mod check_contracts;
 pub mod check_layers;
 pub mod check_schedule;
 pub mod check_scope;
+pub mod journey;
 pub mod json;
 pub mod loc;
 pub mod registry_toml;
@@ -36,6 +37,8 @@ Subcommands:
   check-scope      Verify each crate's top-level module families stay inside its declared charter (G-SUB-07, KILL-SUB-04)
   check-contracts  Verify CONTRACT.md verbatim headings, INV-SUB-13 dependency targets and CGR-07 non-shrink
   check-layers     Verify §44.2 layer direction (L0-L6, UTIL, CI) and INV-WEDGE-01 core isolation
+  journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint)
+  check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
   help             Show this subcommand list and exit 0
 ";
 
@@ -68,6 +71,8 @@ where
         "check-scope" => run_check_scope(&items[1..], stdout, stderr),
         "check-contracts" => run_check_contracts(&items[1..], stdout, stderr),
         "check-layers" => run_check_layers(&items[1..], stdout, stderr),
+        "journey" => journey::run_journey_cli(&items[1..], stdout, stderr),
+        "check-log" | "log" => journey::run_check_log_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {
@@ -79,7 +84,11 @@ where
     }
 }
 
-fn next_arg<'a>(args: &'a [String], i: &mut usize, flag: &str) -> Result<&'a str, String> {
+pub(crate) fn next_arg<'a>(
+    args: &'a [String],
+    i: &mut usize,
+    flag: &str,
+) -> Result<&'a str, String> {
     let val = args
         .get(*i + 1)
         .ok_or_else(|| format!("`{flag}` requires an argument"))?;
@@ -87,11 +96,15 @@ fn next_arg<'a>(args: &'a [String], i: &mut usize, flag: &str) -> Result<&'a str
     Ok(val.as_str())
 }
 
-fn next_path(args: &[String], i: &mut usize, flag: &str) -> Result<Option<PathBuf>, String> {
+pub(crate) fn next_path(
+    args: &[String],
+    i: &mut usize,
+    flag: &str,
+) -> Result<Option<PathBuf>, String> {
     Ok(Some(PathBuf::from(next_arg(args, i, flag)?)))
 }
 
-fn emit(
+pub(crate) fn emit(
     ok: bool,
     text: &str,
     json: &str,

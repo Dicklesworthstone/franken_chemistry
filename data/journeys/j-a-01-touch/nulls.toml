@@ -1,0 +1,15 @@
+# Null comparator arms for J-A-01 (J0-touch) (§25, §38.8; INV-WEDGE-06).
+schema_version = "fchem.journey-nulls.v1"
+journey_id = "J-A-01"
+
+[[null_arm]]
+id = "NULL-0"
+description = "Nearest seed card: unloaded foam pad with no latent term"
+
+[[null_arm]]
+id = "NULL-1"
+description = "Rule-of-mixtures k, rho, and c_p without latent plateau"
+
+[[null_arm]]
+id = "NULL-2"
+description = "Frozen room-temperature c_p baseline"

@@ -1,0 +1,12 @@
+# Planted defect (PD-455 / BD-018.03): malformed journey.toml missing required fields and broken stage.
+schema_version = "fchem.journey.v1"
+id = "J-A-01"
+# missing flagship, cadence, tasks, budget
+nulls = []
+
+[[stages]]
+name = "broken"
+owner_crate = "fchem-unscheduled-phantom"
+first_phase = "M0"
+produces = []
+allowed = { M0 = ["NotAnOutcome"] }

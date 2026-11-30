@@ -1,0 +1,4 @@
+# Protocols referenced by J-A-01 (J0-touch) (§38.6, §38.8).
+schema_version = "fchem.journey-protocols.v1"
+journey_id = "J-A-01"
+protocols = ["PROT-DSC-02", "PROT-TOUCH-01", "PROT-TOUCH-02"]

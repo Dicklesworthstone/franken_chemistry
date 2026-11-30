@@ -1,0 +1,13 @@
+# Ingredient cards for J-B-02 (coating refusal journey) — stage content owned by BD-066 (§39.8, §39.11).
+# Every ingredient carries its §33 licence tier and uncertainty status.
+schema_version = "fchem.journey-ingredients.v1"
+journey_id = "J-B-02"
+populated_by = "BD-066"
+
+[[ingredient]]
+id = "illustrative-ester-polyol-coating"
+role = "polyol"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = true
+note = "Illustrative polyester polyol card for DUR0 structure screen and MR47 refusal check"

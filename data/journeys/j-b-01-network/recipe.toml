@@ -1,0 +1,8 @@
+# Recipe scaffold for J-B-01 (J0-network) — exact stoichiometry content owned by BD-065 (§31.5, §39.11).
+schema_version = "fchem.recipe-scaffold.v1"
+journey_id = "J-B-01"
+populated_by = "BD-065"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+target_index = 105
+count_water = true

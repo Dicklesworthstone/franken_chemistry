@@ -1,0 +1,11 @@
+# Null comparator arms for J-B-02 (coating refusal journey) (§25, §39.11; INV-WEDGE-06).
+schema_version = "fchem.journey-nulls.v1"
+journey_id = "J-B-02"
+
+[[null_arm]]
+id = "NULL-0"
+description = "Nearest measured coating baseline without uncalibrated extrapolation"
+
+[[null_arm]]
+id = "NULL-R"
+description = "Rule-of-thumb DUR0 polyol-family risk screen (R0)"

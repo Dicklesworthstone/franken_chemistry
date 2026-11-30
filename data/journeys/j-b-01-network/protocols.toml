@@ -1,0 +1,4 @@
+# Protocols referenced by J-B-01 (J0-network) (§39.7, §39.11).
+schema_version = "fchem.journey-protocols.v1"
+journey_id = "J-B-01"
+protocols = ["PROT-DMA-01", "PROT-SOL-01", "PROT-TACK-01"]

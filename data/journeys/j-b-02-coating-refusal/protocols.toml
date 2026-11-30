@@ -1,0 +1,14 @@
+# Protocols cited in the J-B-02 MR47 measurement plan (§39.8, §39.11).
+schema_version = "fchem.journey-protocols.v1"
+journey_id = "J-B-02"
+protocols = [
+  "PROT-AGE-01",
+  "PROT-AGE-03",
+  "PROT-AGE-05",
+  "PROT-AGE-06",
+  "PROT-AGE-07",
+  "PROT-DMA-01",
+  "PROT-SOL-01",
+  "PROT-SURF-01",
+  "PROT-TACK-01",
+]

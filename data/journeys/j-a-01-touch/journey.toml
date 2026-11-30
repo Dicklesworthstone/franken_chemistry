@@ -1,0 +1,88 @@
+# Journey specification for J-A-01 (alias J0-touch) — plan §37.2, §37.4, §38.8; BD-018.02.
+# Stage implementations are owned by BD-067 (identity/recipe) and BD-064/BD-130 (runner/worker).
+schema_version = "fchem.journey.v1"
+id = "J-A-01"
+aliases = ["J0-touch"]
+flagship = "J-A"
+first_phase = "M0"
+owning_gate = "G-WEDGE-01"
+cadence = "EveryMerge"
+tasks = ["TASK-J-A-01-01", "TASK-J-A-01-02"]
+nulls = ["NULL-0", "NULL-1", "NULL-2"]
+foils = "foils.toml"
+
+[budget]
+per_run_wall_s = 60
+per_run_rss_mib = 2048
+per_run_cores = 2
+journey_total_wall_s = 300
+journey_total_rss_mib = 4096
+journey_total_cores = 4
+retries_charged = true
+
+[[stages]]
+name = "identity"
+owner_crate = "fchem-registry"
+first_phase = "M0"
+inputs = ["ingredients.toml"]
+produces = ["formulation_id", "ingredient_licence_status"]
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+
+[[stages]]
+name = "recipe"
+owner_crate = "fchem-formulation"
+first_phase = "M0"
+inputs = ["recipe.toml", "formulation_id"]
+produces = ["exact_simplex_mass_fraction", "pcm_mass_fraction"]
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+
+[[stages]]
+name = "latent_budget"
+owner_crate = "fchem-claim"
+first_phase = "M0"
+inputs = ["pcm_mass_fraction", "ingredients.toml"]
+produces = ["latent_heat_budget_j_kg", "claim_passport_fragment"]
+known_answer = "GF-02a"
+allowed = { M0 = ["Evaluated", "Indeterminate"], M1 = ["Evaluated", "Indeterminate"] }
+
+[[stages]]
+name = "worker_request"
+owner_crate = "fchem-fsim-client"
+first_phase = "M1"
+inputs = ["exact_simplex_mass_fraction", "protocols.toml"]
+produces = ["worker_request_digest"]
+allowed = { M1 = ["Evaluated", "Refused(FCHEM-WK-NOT-ADMITTED)"] }
+
+[[stages]]
+name = "worker_eval"
+owner_crate = "fchem-fsim-worker"
+first_phase = "M1"
+inputs = ["worker_request_digest"]
+produces = ["protocol_trace_touch", "detector_flags"]
+allowed = { M1 = ["Evaluated", "Refused(FCHEM-WK-NOT-ADMITTED)"] }
+
+[[stages]]
+name = "initial_touch"
+owner_crate = "fchem-protocol"
+first_phase = "M1"
+inputs = ["protocol_trace_touch"]
+produces = ["contact_temperature", "contact_heat_flux", "effusivity"]
+known_answer = "GF-02b"
+allowed = { M1 = ["Evaluated", "Refused(FCHEM-WK-NOT-ADMITTED)"] }
+
+[[stages]]
+name = "sustained_absorption"
+owner_crate = "fchem-protocol"
+first_phase = "M1"
+inputs = ["protocol_trace_touch"]
+produces = ["contact_heat_integral", "four_ledger_closure"]
+known_answer = "GF-11"
+allowed = { M1 = ["Evaluated", "Refused(FCHEM-WK-NOT-ADMITTED)", "Refused(FCHEM-PROT-SUPERCOOL-UNMODELLED)"] }
+
+[[stages]]
+name = "verdicts"
+owner_crate = "fchem-arena"
+first_phase = "M1"
+inputs = ["contact_temperature", "contact_heat_integral", "nulls.toml", "foils.toml"]
+produces = ["task_verdicts", "null_margins"]
+allowed = { M1 = ["Indeterminate", "Evaluated"] }

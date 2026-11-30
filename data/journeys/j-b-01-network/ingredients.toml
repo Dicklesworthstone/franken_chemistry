@@ -1,0 +1,29 @@
+# Ingredient cards for J-B-01 (J0-network) — scaffold populated with stage content by BD-065 (§39.11).
+# Every ingredient carries its §33 licence tier and uncertainty status.
+schema_version = "fchem.journey-ingredients.v1"
+journey_id = "J-B-01"
+populated_by = "BD-065"
+
+[[ingredient]]
+id = "illustrative-ester-diol"
+role = "polyol"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = true
+note = "Illustrative polyester diol card with OH number range (IW-05); stage content owned by BD-065"
+
+[[ingredient]]
+id = "illustrative-triol"
+role = "crosslinker"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = true
+note = "Illustrative triol crosslinker card with OH number range (IW-05)"
+
+[[ingredient]]
+id = "illustrative-hdi-trimer"
+role = "isocyanate"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = true
+note = "Illustrative HDI trimer card with NCO percent range (IW-05)"

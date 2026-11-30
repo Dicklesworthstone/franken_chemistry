@@ -70,6 +70,14 @@ def map_tier(key):
     return "T-QUARANTINE"
 
 
+def b3file(path):
+    return "b3:" + subprocess.run(["b3sum", "--no-names", path], capture_output=True, text=True, check=True,
+                                  stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
+
+
+GIT_REV = opt("--git-rev") or subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                                             stdin=subprocess.DEVNULL, timeout=60).stdout.strip()  # full 40-hex
+REGISTER_B3 = b3file(sys.argv[1])
 reg = tomllib.load(open(sys.argv[1], "rb"))
 sources, rejected = reg.get("source", []), reg.get("rejected", [])
 ok = True
@@ -121,16 +129,19 @@ for s in sources:
     if not s.get("evidence_blake3"):
         print(f"    no licence evidence hashed: {s.get('id')} resolves T-QUARANTINE")
     ok &= not errs
+    # §56.0 line as BD-018.06 fixes it (docs/delivery/LOG_SCHEMA.md): b3: inputs, a verdict string, policy null.
+    ins = {"register": REGISTER_B3}
+    if s.get("evidence_blake3"):
+        ins["licence_evidence"] = "b3:" + s["evidence_blake3"]
     lines.append({
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "run": opt("--run") or "check_source_register", "bead": s.get("survey") or "BD-013.02", "journey": None,
-        "stage": ("survey/hit/" if s.get("survey") else "source-register/") + s.get("id", "?"), "crate": None, "git_rev": opt("--git-rev"),
-        "inputs": {"evidence_blake3": s.get("evidence_blake3") or None,
-                   "register_sha256": hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()},
-        "outcome": {"tier": tier, "proposed_tier": s.get("proposed_tier"), "errors": errs},
-        "refusal": None, "colour": None, "grants": [], "policy": "INV-DATA-09 fail-closed",
+        "stage": ("survey/hit/" if s.get("survey") else "source-register/") + s.get("id", "?"), "crate": None,
+        "git_rev": GIT_REV, "inputs": ins, "outcome": "FAIL" if errs else "PASS",
+        "refusal": None, "colour": None, "grants": [], "policy": None,
         "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8},
         "elapsed_ms": round((time.monotonic() - T0) * 1000),
+        "detail": {"tier": tier, "proposed_tier": s.get("proposed_tier"), "errors": errs},
     })
 
 if opt("--survey-log"):  # BD-013.03 coverage and search-log checks
@@ -154,11 +165,12 @@ if opt("--survey-log"):  # BD-013.03 coverage and search-log checks
             lines.append({
                 "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
                 "run": opt("--run") or "check_source_register", "bead": "BD-013.03", "journey": None,
-                "stage": "survey/" + s["observable"] + "/query", "crate": None, "git_rev": opt("--git-rev"),
-                "inputs": {"query": q["q"], "where": q["where"]}, "outcome": {"considered": q["considered"]},
-                "refusal": None, "colour": None, "grants": [], "policy": "INV-DATA-09 fail-closed",
+                "stage": "survey/" + s["observable"] + "/query", "crate": None, "git_rev": GIT_REV,
+                "inputs": {"survey_log": b3file(opt("--survey-log"))}, "outcome": "PASS",
+                "refusal": None, "colour": None, "grants": [], "policy": None,
                 "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8},
                 "elapsed_ms": round((time.monotonic() - T0) * 1000),
+                "detail": {"query": q["q"], "where": q["where"], "considered": q["considered"]},
             })
     for n in log.get("none_found", []):
         print(f"  none found (direct): {n['observable']}")

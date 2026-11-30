@@ -1,0 +1,57 @@
+# FrankenChemistry journey index (plan §37.2, §37.4, §54.2; BD-018.01).
+#
+# Flagship specifics live only under `data/journeys/` as data parameterising generic crates
+# (INV-SUB-05; INV-WEDGE-01). No crate, module path, public type, or cfg feature carries a
+# journey or flagship identifier listed here.
+#
+# OPEN items in force (defaults active until closed by ADR):
+# - OPEN-WEDGE-01 (§37.8): minimal `fchem-rung-network` (closed forms only: gel point,
+#   ideal Macosko-Miller w_sol and nu_e, affine/phantom bracket) moved to M1 by ADR-016.3;
+#   default: network stages stay `Absent` until it lands.
+# - OPEN-WEDGE-06 (§37.8): adopt a third flagship; default: none adopted (§37.6 stays
+#   illustrative only).
+# - OPEN-WEDGE-08 (§53.1; BD-072): content and order of the first journeys; default:
+#   worker-free journey (`J0-network` / J-B-01) from month 1, `J0-touch` (J-A-01) worker
+#   stage at the later of G-WEDGE-00 and G-WK-00 (ADR-016.10) and by month 6, and the
+#   coating refusal journey (J-B-02) on the same contract from the first claim crate.
+#
+# Future M1 addition (noted per §37.2/§37.4, beads R1; NOT created at M0):
+# - id = "WEDGE-1A", dir = "wedge-1a-tg-coupon", first_phase = "M1", owning_gate = "G-WEDGE-01"
+
+[meta]
+schema_version = "fchem.journey-index.v1"
+source_section = "§37.2, §37.4, §54.2"
+recipes_dir = "recipes"
+
+[[journey]]
+id = "J-A-01"
+aliases = ["J0-touch"]
+flagship = "J-A"
+title = "Cooling viscoelastic PCM-loaded foam: initial touch and sustained absorption"
+dir = "j-a-01-touch"
+cadence = "EveryMerge"
+first_phase = "M0"
+owning_gate = "G-WEDGE-01"
+open_items = ["OPEN-WEDGE-08", "OPEN-OWN-05", "OPEN-OWN-11"]
+
+[[journey]]
+id = "J-B-01"
+aliases = ["J0-network"]
+flagship = "J-B"
+title = "Soft-touch 2K polyurethane coating: exact stoichiometry and ideal network screen"
+dir = "j-b-01-network"
+cadence = "EveryMerge"
+first_phase = "M0"
+owning_gate = "G-WEDGE-00"
+open_items = ["OPEN-WEDGE-01", "OPEN-WEDGE-08"]
+
+[[journey]]
+id = "J-B-02"
+aliases = []
+flagship = "J-B"
+title = "Coating refusal journey: MR47 service-life refusal and measurement plan"
+dir = "j-b-02-coating-refusal"
+cadence = "EveryMerge"
+first_phase = "M0"
+owning_gate = "G-WEDGE-00"
+open_items = ["OPEN-WEDGE-08", "OPEN-OWN-11"]

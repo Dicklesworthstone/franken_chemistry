@@ -1,0 +1,6 @@
+# Recipe scaffold for J-B-02 (coating refusal journey) — stage content owned by BD-066 (§39.8, §39.11).
+schema_version = "fchem.recipe-scaffold.v1"
+journey_id = "J-B-02"
+populated_by = "BD-066"
+entry_basis = "mass_g"
+polyol_family = "ester"

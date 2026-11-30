@@ -1,0 +1,29 @@
+{
+  "workspace_root": "/ws",
+  "workspace_members": [
+    "fchem-elements 0.1.0",
+    "fchem-softtouch 0.1.0",
+    "xtask 0.1.0"
+  ],
+  "packages": [
+    {
+      "id": "fchem-elements 0.1.0",
+      "name": "fchem-elements",
+      "manifest_path": "/ws/crates/fchem-elements/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "fchem-softtouch 0.1.0",
+      "name": "fchem-softtouch",
+      "manifest_path": "/ws/crates/fchem-softtouch/Cargo.toml",
+      "dependencies": []
+    },
+    {
+      "id": "xtask 0.1.0",
+      "name": "xtask",
+      "manifest_path": "/ws/xtask/Cargo.toml",
+      "dependencies": []
+    }
+  ],
+  "resolve": null
+}

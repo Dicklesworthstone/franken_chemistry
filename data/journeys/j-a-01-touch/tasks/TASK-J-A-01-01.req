@@ -1,0 +1,6 @@
+; TASK-J-A-01-01 — initial touch (plan §38.5; bounds-only until OPEN-OWN-11 sets thresholds)
+; Stage content populated by BD-067 / BD-064.
+(task TASK-J-A-01-01
+  (mode bounds-only)
+  (requirement (atom touch (<= (obs contact_temperature :at t_c) T_max) :scale 1K))
+  (counter-requirement compliance-window))
