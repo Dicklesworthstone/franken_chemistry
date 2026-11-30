@@ -18,6 +18,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 4" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 4 names this string; no source licence, so numerical facts only (§33.2 T-FACTS)" },
 ]
 
 [[row]]
@@ -27,6 +28,7 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 2" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 2 names this string; its NASA-CR contractor packs need the per-pack §105 check, else T-FACTS" },
 ]
 
 [[row]]
@@ -36,6 +38,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 4" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 4 names this string" },
 ]
 
 [[row]]
@@ -45,6 +48,7 @@ proposed_tier = "T-OPEN"
 conditions = "SRD or SRM-term packs resolve to T-FACTS; attribution to NIST retained"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 3" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 3; the SRM-certificate packs (SRM 1720, 1826b, 2728) must resolve per pack to T-FACTS" },
 ]
 
 [[row]]
@@ -54,6 +58,7 @@ proposed_tier = "T-OPEN"
 conditions = ""
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 1; SPDX allow-list §33.2" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "SPDX CC-BY-4.0 is on the §33.2 T-OPEN allow-list (§33.3 row 1)" },
 ]
 
 [[row]]
@@ -63,6 +68,7 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 2" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 2 names this string; its NASA-CR packs need the per-pack §105 check, else T-FACTS" },
 ]
 
 [[row]]
@@ -72,6 +78,7 @@ proposed_tier = "T-OPEN"
 conditions = ""
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 1 (CC BY 4.0 with url)" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 1; the url is the CC BY 4.0 legal code" },
 ]
 
 [[row]]
@@ -81,6 +88,7 @@ proposed_tier = "T-OPEN"
 conditions = "NIST-developed software notice: copy and redistribution permitted with the notice intact; jurisdiction US recorded; else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NIST public-service notice (not SRD), 17 U.S.C. §105" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "CFAST thermal.csv and NIST SP 1041 are NIST-staff work outside SRD; the notice permits copying, modification and redistribution with the notice kept (§33.2 NIST §105 basis, US jurisdiction)" },
 ]
 
 [[row]]
@@ -90,6 +98,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 4" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 4 names this string" },
 ]
 
 [[row]]
@@ -99,6 +108,7 @@ proposed_tier = "T-OPEN"
 conditions = "under FrankenSim's licence, with the rider recorded [U]"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 6" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 6; MIT is on the allow-list and the rider's reach stays OPEN-OWN-13" },
 ]
 
 [[row]]
@@ -108,6 +118,7 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NTRS copyright determination: government work, no third-party material" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NTRS GOV_PUBLIC_USE_PERMITTED with no third-party material: the §33.3 row 2 basis" },
 ]
 
 [[row]]
@@ -117,6 +128,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "public use permitted, origin not stated: facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "six NTRS packs, some by non-government NASA CP contributors: no §105 basis for the string, facts only" },
 ]
 
 [[row]]
@@ -126,6 +138,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "public use permitted but not stated to be a government work: facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NTRS PUBLIC_USE_PERMITTED, not GOV_PUBLIC_USE_PERMITTED: no §105 basis, facts only" },
 ]
 
 [[row]]
@@ -135,6 +148,7 @@ proposed_tier = "T-OPEN"
 conditions = ""
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "spelled-out CC BY 4.0, same licence as §33.3 row 1" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "spelled-out CC-BY-4.0 (two MDPI articles), on the §33.2 allow-list" },
 ]
 
 [[row]]
@@ -144,6 +158,7 @@ proposed_tier = "T-QUARANTINE"
 conditions = "consumed in process by UpstreamPackRef; no derived pack is ever emitted; its RightsRecord grants compute and validate for non-commercial purposes only"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "§33.3 row 5" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "§33.3 row 5; NC and ND terms are T-QUARANTINE under §33.2" },
 ]
 
 [[row]]
@@ -153,6 +168,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "non-US jurisdiction (UrhG §5(2)): facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "a non-US public-domain basis is not on the §33.2 T-OPEN list: facts only" },
 ]
 
 [[row]]
@@ -162,6 +178,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "attribution permitted, redistribution of the release text not stated: facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "IAPWS permits publication with attribution, but its terms are not on the §33.2 T-OPEN allow-list: facts only" },
 ]
 
 [[row]]
@@ -171,6 +188,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "contractor report: not necessarily a US Government work, so facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "GE contractor report quoting Schott Duran data: no §105 basis, facts only" },
 ]
 
 [[row]]
@@ -180,6 +198,7 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "spelling variant of §33.3 row 2's NTRS string" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "spelling variant of the §33.3 row 2 string, same per-pack condition" },
 ]
 
 [[row]]
@@ -189,6 +208,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "public use permitted without a government-work determination: facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "university author quoting an SAE table: no §105 basis, facts only with the SAE attribution kept" },
 ]
 
 [[row]]
@@ -198,6 +218,7 @@ proposed_tier = "T-OPEN"
 conditions = "NIST public information outside the SRD Act; attribution retained; else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "same basis as §33.3 row 3" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NISTIR 6475 is a NIST-staff report outside SRD: §33.2 NIST §105 basis, US jurisdiction" },
 ]
 
 [[row]]
@@ -207,6 +228,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "government work but with a reproduction caveat on the preprint: facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "the preprint carries an author reproduction caveat: facts only" },
 ]
 
 [[row]]
@@ -216,6 +238,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "patent publication: facts only, no drawings or text reproduced" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NASA-CR contractor report plus a patent: no §105 basis for the whole pack, facts only" },
 ]
 
 [[row]]
@@ -225,6 +248,7 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "NBS (now NIST) publication, US work" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NBS Handbook 100 is an NBS corporate-author publication outside SRD: §105, US jurisdiction" },
 ]
 
 [[row]]
@@ -243,6 +267,7 @@ proposed_tier = "T-FACTS"
 conditions = "attributed numerical facts only: no document text or table layout, curation cap per §33.2"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "'typically' is not a determination: facts only" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "'typically' is not a determination; WO/US patent publication, facts only" },
 ]
 
 [[row]]
@@ -252,6 +277,7 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "US Government work per its NTRS record" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NASA-TN-D-2223 by NASA Lewis staff; NTRS marks it a US Government work" },
 ]
 
 [[row]]
@@ -261,4 +287,5 @@ proposed_tier = "T-OPEN"
 conditions = "US Government work: T-OPEN with jurisdiction US recorded per pack (17 U.S.C. §105); else T-FACTS"
 attributions = [
   { curator = "lead-operator (Claude Opus 5.5 session, 2026-11-30)", date = "2026-11-30", rationale = "US Government work per its NTRS record" },
+  { curator = "second-curator (Claude session, pane 2)", date = "2026-11-30", rationale = "NASA-authored ASLE paper that NTRS marks a US Government work; facts only, no figures" },
 ]

@@ -1,18 +1,29 @@
 """Generate data/chemreg/licence-map.toml from FrankenSim seed-v1 at a pinned revision (BD-013.01).
 
-Usage: python3 -I make_licence_map.py <licence-lines file> <rev> <out.toml> [--check]
+Usage: python3 -I make_licence_map.py <licence-lines file> <rev> <out.toml> [--check] [--log <new.jsonl>] [--git-rev <rev>]
 The licence keys are read verbatim from the manifests' `license` lines through git objects (never the working tree).
 --check re-reads the manifests and checks an existing map: keys equal the distinct strings, counts match, and each
 row's resolved tier is its proposal only with two distinct curator attributions that carry a rationale.
 """
 import collections
+import datetime
+import hashlib
 import json
-import subprocess
 import sys
+import time
 import tomllib
 
 LICENCES, rev, out = sys.argv[1], sys.argv[2], sys.argv[3]
 check = "--check" in sys.argv
+
+
+def opt(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+
+
+LOG, GIT_REV = opt("--log"), opt("--git-rev")  # --log <new file> writes one JSON line per string (never overwrites)
+T0 = time.monotonic()
+RUN = opt("--run") or "make_licence_map-" + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def counts():
@@ -124,10 +135,29 @@ default_tier = "T-QUARANTINE"
     with open(out, "w", encoding="utf-8") as f:
         f.write(head + "\n" + "\n\n".join(rows) + "\n")
 
+def resolve(row):
+    """§33.3, §47.3: the proposed tier only with two distinct curators, each with a non-blank rationale."""
+    signed = {a["curator"] for a in row.get("attributions", []) if a.get("rationale", "").strip()}
+    return (row["proposed_tier"] if len(signed) >= 2 else "T-QUARANTINE"), len(signed)
+
+
 # Checks.
 m = tomllib.load(open(out, "rb"))
 keys = {r["licence"]: r for r in m["row"]}
 ok = True
+# Planted negatives for the signature rule: each must resolve to T-QUARANTINE.
+A = {"curator": "a", "date": "2026-11-30", "rationale": "r"}
+planted = {
+    "one attribution": [A],
+    "second rationale blank": [A, {**A, "curator": "b", "rationale": "  "}],
+    "same curator twice": [A, dict(A)],
+    "no attributions": [],
+}
+neg = all(resolve({"proposed_tier": "T-OPEN", "attributions": v})[0] == "T-QUARANTINE" for v in planted.values())
+pos = resolve({"proposed_tier": "T-OPEN", "attributions": [A, {**A, "curator": "b"}]})[0] == "T-OPEN"
+print(f"check signature rule: {len(planted)} planted unsigned rows resolve T-QUARANTINE, a two-curator row its "
+      f"proposal -> {'pass' if neg and pos else 'FAIL'}")
+ok &= neg and pos
 print(f"upstream_rev {rev}; manifests {MANIFESTS}; distinct strings {len(C)}")
 cov = set(keys) == set(C)
 print(f"check coverage: map keys == distinct seed-v1 strings -> {'pass' if cov else 'FAIL'}"
@@ -138,11 +168,30 @@ print(f"check counts: per-string pack counts match -> {'pass' if cnt else 'FAIL'
 ok &= cnt
 ok &= m["manifests"] == MANIFESTS == 873 and len(C) == 28
 resolved = collections.Counter()
+lines = []
 for r in m["row"]:
-    signed = {a["curator"] for a in r.get("attributions", []) if a.get("rationale", "").strip()}
-    resolved["T-QUARANTINE" if len(signed) < 2 else r["proposed_tier"]] += r["packs"]
+    tier, nsig = resolve(r)
+    resolved[tier] += r["packs"]
+    if nsig < 2:
+        print(f"unsigned ({nsig} curator): {r['licence']!r} ({r['packs']} packs) -> T-QUARANTINE")
+    # One JSON line per string with the §56.0 field set (names as BD-013.01 lists them; BD-018 owns the schema).
+    lines.append({
+        "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "run": RUN, "bead": "BD-013.01", "journey": None,
+        "stage": "licence-map/" + hashlib.sha256(r["licence"].encode()).hexdigest()[:16],
+        "crate": None, "git_rev": GIT_REV,
+        "inputs": {"manifests": MANIFESTS, "packs": r["packs"], "licence": r["licence"]},
+        "outcome": {"tier": tier, "proposed_tier": r["proposed_tier"], "signatures": nsig},
+        "refusal": None, "colour": None, "grants": [], "policy": "INV-DATA-09 fail-closed",
+        "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8}, "elapsed_ms": round((time.monotonic() - T0) * 1000),
+    })
 print(f"resolved tiers by packs: {dict(resolved)}")
-absent = "T-QUARANTINE" if "no such licence" not in keys else "?"
+absent = resolve(keys.get("no such licence", {"proposed_tier": "T-OPEN"}))[0]
 print(f"check absent string resolves to {absent} -> {'pass' if absent == 'T-QUARANTINE' else 'FAIL'}")
+ok &= absent == "T-QUARANTINE"
+if LOG:
+    with open(LOG, "x", encoding="utf-8") as f:
+        f.write("".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in lines))
+    print(f"log: {len(lines)} JSON lines -> {LOG}")
 print("ALL CHECKS PASS" if ok else "CHECKS FAILED")
 sys.exit(0 if ok else 1)
