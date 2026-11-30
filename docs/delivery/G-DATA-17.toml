@@ -1,0 +1,43 @@
+# G-DATA-17 gate_evidence record (BD-073.03; plan §34.1, §50.0, §50.1). Candidate-bound docs/delivery record
+# (§55 "BD-063 form"); BD-142 ingests it into fchem-ledger at the M1 exit. Checked by planning/tools/check_g_data_17.py
+# (BD-073.04). The gate is a reporting gate: it asks what was found, with licences, not that a target was met.
+schema = "fchem.gate-evidence.v0"  # [U] the plan fixes the fields, not a file schema
+gate = "G-DATA-17"
+owner = "data lead"
+date = "2026-11-30"
+commit = "2728a912cfdd637b8373da401d833d722d8d5e22"
+# BLAKE3 over "path<TAB>blake3" lines, path order, of both reports, licence-map.toml and the source register at commit.
+execution_input_digest = "9b2b596f3db862d676061b2792e1b2cff9bcdc7eb23f240bb497bbd77f25772d"
+on_failure = "Input to the month-3 branch (D-003); zero found and no lab → freeze branch"
+# Control probe for "record bound to another revision": the first filing of the reports, whose bytes differ.
+stale_probe_commit = "6f6a4c8dbce124bbd7fe59897b2e5f0c5d288536"
+
+[value.a]  # crosslinked-PU series (OPEN-DATA-11), target at least 8 members with DSC Tg and DMA plateau each
+hits = 7
+series_meeting_target = 0
+best_series_members = 5
+best_series_doi = "10.3390/polym11050825"
+search_effort = "about 22 minutes of a two-engineer-day budget; the report calls the negative weak"
+
+[value.b]  # PCM composites (OPEN-DATA-12), target six CC-BY DOIs with DSC and contact-cooling or effusivity data
+hits = 10
+cc_by_meeting_all = 1
+target = 6
+borderline_not_counted = 2
+search_effort = "about 20 minutes of a 1-2-day budget; the report calls the count a floor"
+
+[[artefact]]
+search = "a"
+bead = "BD-073.01"
+path = "docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md"
+blake3 = "a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0"
+
+[[artefact]]
+search = "b"
+bead = "BD-073.02"
+path = "docs/delivery/BD-015_PCM_COMPOSITE_DOIS.md"
+blake3 = "2ee05fe8f6a5ddcb00363fefb74dd28f889013e7dcdc9e6a12786ca0a39e2e7e"
+
+[inputs]
+"data/chemreg/licence-map.toml" = "e7328e4681de88e49d056ab37c73f2fe06950f47c78c2d1cf9328cb743ab68ab"
+"data/chemreg/source-register.toml" = "0cf90a1280d35875ea4f8620104d7810e1fc696977af572b3b5627e0bdd291e3"
