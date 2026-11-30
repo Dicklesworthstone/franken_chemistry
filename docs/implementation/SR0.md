@@ -16,13 +16,38 @@ Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spel
 Use the pinned `nightly-2026-08-31` toolchain:
 
 ```bash
-cargo test --locked --workspace
+cargo test --locked --workspace --all-targets
 cargo fmt --all -- --check
 ```
 
 The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16`. Only `fs-qty` and its `fs-blake3` dependency are in the current normal dependency closure. There is no async runtime or crates.io dependency in this slice. The upstream checkout is read-only; no conservation or hashing implementation is copied into this repository.
 
-Verification ran 55 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Three real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, and missing-water refusal with exit 2. The nominal doses matched independent `fractions.Fraction` calculations exactly. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+Verification ran 66 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Six real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, missing-water refusal, hydrate parsing, balanced reaction and unbalanced-reaction refusal. Both refusal processes exited 2. The nominal doses matched independent `fractions.Fraction` calculations exactly; the formula checks independently asserted atom counts, charge and full certificate encoding. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+
+## Parse formulas and check reactions
+
+The formula example exposes the parser and the upstream conservation adapter directly:
+
+```bash
+cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
+cargo run --locked -p fchem-formula --example formula -- 'SO4-2'
+cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+```
+
+Formula mode emits `fchem.formula.v1` with canonical composition, exact integer count strings, retained isotope
+labels and charge. The hydrate above becomes `H10O9SCu`: 10 H, 9 O, 1 S and 1 Cu. Canonical order is atomic number,
+with isotope identity preserved; it is a composition identity, not a molecular-structure identity.
+
+Reaction mode takes signed exact `COEFFICIENT FORMULA` pairs: negative reactants, positive products. It returns
+`fchem.conservation.v1` with the full BLAKE3 certificate for element and charge conservation. Reordering terms,
+rescaling rational coefficients and adding cancelling spectators preserve that certificate. Coefficients are
+supplied by the caller; the command does not balance an equation automatically.
+
+An unbalanced input such as `--reaction -1 H2 -1 O2 1 H2O` emits `fchem.refusal.v1` with
+`FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. Isotope-bearing reactions also refuse, because the
+current upstream proof is not a nuclide-conservation proof. Success and `--help` exit 0. All paths produce one JSON
+line; argument count, individual formula size, nesting and total input bytes are bounded. Successful outputs remain
+unadmitted and do not assert kinetics, thermodynamics or physical feasibility.
 
 ## Run a formulation calculation
 
