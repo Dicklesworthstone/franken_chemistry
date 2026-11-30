@@ -1,0 +1,221 @@
+# Candidate-source register (plan §33.2, §34.1; BD-013.02).
+# One [[source]] per candidate data source: locator, the observables it could supply, a proposed tier, and the licence
+# evidence that was read. `evidence_blake3` is the BLAKE3 of the exact bytes fetched from `evidence_url` on
+# `date_read`. Those bytes stay out of git, under cache/raw/licence-evidence/ (§32.4). Web pages change, so a later
+# fetch may hash differently; the hash identifies what was read.
+# A source's tier is its proposed_tier only when licence evidence is hashed. A row without evidence, and any source
+# absent from this register, resolves to T-QUARANTINE (fail-closed; INV-DATA-09).
+# Checked by planning/tools/check_source_register.py.
+schema = "fchem.source-register.v1"
+hash_algorithm = "BLAKE3"
+default_tier = "T-QUARANTINE"
+rules = [
+  "A tier is a placement profile. It never authorizes a purpose; the source's RightsRecord does (§33.7; BD-550).",
+  "The T-FACTS 32-claims-per-document cap is a curation cap, not an authorization predicate (OPEN-DATA-07).",
+  "OPEN-OWN-13 (c) default: T-FACTS tables quarantined until the owner rules (month 1).",
+  "OPEN-OWN-13 (d) default: RadonPy PI1070 used for rho, c_p and k only.",
+  "OPEN-OWN-13 (e) default: PolyMetriX at dataset-level T-OPEN, with the lineage audit (OPEN-DATA-15, R007).",
+  "Hard-reject sources (the [[rejected]] rows) are never registered for use (C138, C139; B5).",
+]
+
+[[source]]
+id = "polymetrix-cgtd"
+name = "PolyMetriX CuratedGlassTempDataset"
+locator = "https://doi.org/10.5281/zenodo.15210035"
+pin = "Zenodo record 15210035: LAMALAB_CURATED_Tg_structured_polymerclass.csv, 5296460 B, md5 833ca70192089b0613b3292394b91c57, published 2025-04-14"
+observables = ["Tg (experimental, 7,367 cleaned points; labels are linear repeat units)"]
+proposed_tier = "T-OPEN"
+licence = "CC-BY-4.0"
+evidence_url = "https://zenodo.org/api/records/15210035"
+evidence_blake3 = "5ce0b7ab9507ce7c0e709e5106fa0e80f627673dc734fcaf8ac296b41a096644"
+evidence_says = "metadata.license.id = cc-by-4.0; one file whose size and md5 match the pin"
+date_read = "2026-11-30"
+open_items = ["OPEN-DATA-05 (newer record versions)", "OPEN-DATA-15 (upstream literature terms not checked)"]
+
+[[source]]
+id = "radonpy-pi1070"
+name = "RadonPy PI1070"
+locator = "https://github.com/RadonPy/RadonPy"
+pin = "unpinned [U]: a commit is pinned when the pack is built (OPEN-DATA-14)"
+observables = ["rho, c_p, k (Computed-MD); no Tg column, so no Tg role (DR-X2-14)"]
+proposed_tier = "T-OPEN"
+licence = "BSD-3-Clause"
+evidence_url = "https://raw.githubusercontent.com/RadonPy/RadonPy/main/LICENSE"
+evidence_blake3 = "51640b1fd7ef192aff33d58fd90396d1fcafe987cd24768ad71134adda443579"
+evidence_says = "BSD 3-Clause License, Copyright (c) 2022, RadonPy developers (the GitHub API also reports spdx BSD-3-Clause)"
+date_read = "2026-11-30"
+open_items = ["OPEN-DATA-14"]
+
+[[source]]
+id = "nist-srd"
+name = "NIST Standard Reference Data, including TRC ThermoML"
+locator = "https://www.nist.gov/srd"
+pin = "per release; each release is reviewed on its own terms (R3X review, D04)"
+observables = ["thermophysical properties (density, heat capacity, phase-change enthalpy, transport)"]
+proposed_tier = "T-QUARANTINE"
+licence = "SRD: copyrighted by the U.S. Secretary of Commerce, all rights reserved"
+evidence_url = "https://www.nist.gov/srd/public-law"
+evidence_blake3 = "513df89daaa5a4eb1bfd02c6a4e1e7e3cb2d715e67148d047ec36b81ed3b1b27"
+evidence_says = "Standard Reference Data (SRD) are copyrighted by the U.S. Secretary of Commerce on behalf of the United States of America. All rights reserved."
+date_read = "2026-11-30"
+open_items = ["OPEN-DATA-01 (T-FACTS or T-QUARANTINE; fail-closed T-QUARANTINE until it resolves)", "OPEN-DATA-90"]
+
+[[source]]
+id = "nist-non-srd"
+name = "NIST works outside the SRD Act"
+locator = "https://www.nist.gov/open/license"
+pin = "per work; US jurisdiction recorded per pack"
+observables = ["per work"]
+proposed_tier = "T-OPEN"
+licence = "17 U.S.C. §105 US Government work; may be subject to foreign copyright"
+evidence_url = "https://www.nist.gov/open/license"
+evidence_blake3 = "6cefe3087dafa4c1263f27f20b53374d806c2f71333e8e50080873bea142ecd7"
+evidence_says = "Data/works created by NIST employees that are not covered by the Standard Reference Data Act are subject to 17 U.S.C. §105 and generally are not subject to copyright protection within the United States ... may be subject to copyright protection in foreign countries; modified works carry a change notice; acknowledge NIST as the source"
+date_read = "2026-11-30"
+open_items = ["3 of the 55 NIST-Public seed-v1 packs hit SRD/SRM terms and resolve per pack to T-FACTS (X2)"]
+
+[[source]]
+id = "openff-sage"
+name = "OpenFF Sage force field"
+locator = "https://github.com/openforcefield/openff-forcefields"
+pin = "unpinned [U]: a release tag is pinned when used"
+observables = ["force-field parameters (the shippable alternative to TraPPE)"]
+proposed_tier = "T-OPEN"
+licence = "CC-BY-4.0"
+evidence_url = "https://api.github.com/repos/openforcefield/openff-forcefields"
+evidence_blake3 = "4a9cf5131b4527537ae8c95aba3c0115fd501acfff7a2837c5310132d6513ce4"
+evidence_says = "license.spdx_id = CC-BY-4.0"
+date_read = "2026-11-30"
+open_items = []
+
+[[source]]
+id = "freesolv"
+name = "FreeSolv"
+locator = "https://github.com/MobleyLab/FreeSolv"
+pin = "unpinned [U]"
+observables = ["hydration free energies (experimental and calculated, kept apart by origin)"]
+proposed_tier = "T-OPEN"
+licence = "CC-BY-4.0"
+evidence_url = "https://api.github.com/repos/MobleyLab/FreeSolv"
+evidence_blake3 = "abcebd0347d35bc87da0e1ff9cb07ea8f99fa98cc58c84d2d53558c39103e5ab"
+evidence_says = "license.spdx_id = CC-BY-4.0"
+date_read = "2026-11-30"
+open_items = []
+
+[[source]]
+id = "qcarchive"
+name = "QCArchive (MolSSI) quantum-chemistry data"
+locator = "https://docs.qcarchive.molssi.org/"
+pin = "unpinned [U]"
+observables = ["quantum-chemistry reference energies and properties"]
+proposed_tier = "T-OPEN"
+licence = "not found for the data: the QCFractal software is BSD-3-Clause; that licence does not cover the archived data"
+evidence_url = ""
+evidence_blake3 = ""
+evidence_says = "no data licence statement on docs.qcarchive.molssi.org (BLAKE3 75f2b174…3739) or qcarchive.molssi.org (a redirect); the software repository MolSSI/QCFractal reports BSD-3-Clause (BLAKE3 1067e0b7…ae10)"
+date_read = "2026-11-30"
+open_items = ["The plan's T-OPEN (B5, B7) is not yet backed by a data-licence record; the row resolves T-QUARANTINE until one is hashed, per dataset"]
+
+[[source]]
+id = "pubchem-nih"
+name = "PubChem, NIH-origin fields"
+locator = "https://pubchem.ncbi.nlm.nih.gov/"
+pin = "per field; NIH-computed fields only"
+observables = ["identifiers and computed descriptors of NIH origin"]
+proposed_tier = "T-OPEN"
+licence = "US Government work, public domain (NLM policy)"
+evidence_url = "https://www.ncbi.nlm.nih.gov/home/about/policies/"
+evidence_blake3 = "ce961547e7840e3cdb4d0015a83c6151389cc98b06d1a5109cd3654412d542ce"
+evidence_says = "Information that is created by or for the US government on this site is within the public domain ... may be freely distributed and copied; acknowledgement requested"
+date_read = "2026-11-30"
+open_items = []
+
+[[source]]
+id = "pubchem-depositor"
+name = "PubChem, depositor-supplied fields"
+locator = "https://pubchem.ncbi.nlm.nih.gov/"
+pin = "per depositor"
+observables = ["depositor-supplied values"]
+proposed_tier = "T-QUARANTINE"
+licence = "follows each depositor [U]"
+evidence_url = "https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines"
+evidence_blake3 = "d768cffde4ffd3ba869f7450d153d4729eeac2ae07cf710c11d43e162c006b88"
+evidence_says = "the page served is a script shell; the depositor terms are not stated in the bytes read"
+date_read = "2026-11-30"
+open_items = ["per-depositor terms [U]"]
+
+[[source]]
+id = "fsri-materials"
+name = "FSRI materials database"
+locator = "https://github.com/ulfsri/fsri_materials_database"
+pin = "unpinned [U]"
+observables = ["thermal and fire properties of materials (k, c_p, density, heat-release data)"]
+proposed_tier = "T-FACTS"
+licence = "none: the repository has no licence file"
+evidence_url = "https://api.github.com/repos/ulfsri/fsri_materials_database"
+evidence_blake3 = "decc76f8dba4ddab27add44888e50b57abc3e970116c06c37b1772d03f068741"
+evidence_says = "license = null"
+date_read = "2026-11-30"
+open_items = ["OPEN-OWN-13 (c): T-FACTS tables quarantined until the owner rules"]
+
+[[source]]
+id = "neurips-opp-2025"
+name = "NeurIPS Open Polymer Prediction 2025"
+locator = "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025"
+pin = "none"
+observables = ["Tg, FFV, Tc, density, Rg labels, MD-derived and never experimental (C133)"]
+proposed_tier = "T-QUARANTINE"
+licence = "not read: the competition rules sit behind a login"
+evidence_url = "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025"
+evidence_blake3 = "2aac2531598b60fcf228b870d8e10eb1b8a4448261404cf40a03932b3d48ce45"
+evidence_says = "the public page shell only; no licence text in the bytes read"
+date_read = "2026-11-30"
+open_items = ["OPEN-DATA-02"]
+
+[[source]]
+id = "qm9-mirrors"
+name = "QM9 and its mirrors"
+locator = "https://figshare.com/collections/Quantum_chemistry_structures_and_properties_of_134_kilo_molecules/978904"
+pin = "none"
+observables = ["DFT properties of 134k small molecules"]
+proposed_tier = "T-QUARANTINE"
+licence = "per mirror [U]"
+evidence_url = "https://api.figshare.com/v2/collections/978904"
+evidence_blake3 = "0c18e13b57e941e7ca4f88b86035d551757478cf166c0f11fbda22f40dbe35a6"
+evidence_says = "collection metadata; no licence field in the collection record (items carry their own)"
+date_read = "2026-11-30"
+open_items = ["OPEN-DATA-02"]
+
+[[source]]
+id = "trappe"
+name = "TraPPE force field (W7 pilot)"
+locator = "http://trappe.oit.umn.edu/"
+pin = "none"
+observables = ["force-field parameters, dev-only fixtures, never shipped"]
+proposed_tier = "T-QUARANTINE"
+licence = "not stated in the bytes read"
+evidence_url = "http://trappe.oit.umn.edu/"
+evidence_blake3 = "a5354495c714b366a65a3e1737a4e6c96e7884bbb78964ab96879c0f1a6d185c"
+evidence_says = "home page; no licence statement found"
+date_read = "2026-11-30"
+open_items = ["D-012"]
+
+[[rejected]]
+name = "PoLyInfo"
+reason = "terms forbid redistribution and bulk acquisition"
+cite = "C138, C139"
+
+[[rejected]]
+name = "MatWeb"
+reason = "commercial database; no redistribution"
+cite = "B5"
+
+[[rejected]]
+name = "CAMPUS"
+reason = "commercial database; no redistribution"
+cite = "B5"
+
+[[rejected]]
+name = "UL Prospector"
+reason = "commercial database; no redistribution"
+cite = "B5"

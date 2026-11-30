@@ -1,0 +1,123 @@
+"""Check data/chemreg/source-register.toml (BD-013.02; plan §33.2).
+
+Usage: python3 -I check_source_register.py <register.toml> [--evidence-dir <dir>] [--quarantine-tracked <n>]
+                                           [--log <new.jsonl>] [--git-rev <rev>]
+
+Record check: every source has its fields, a tier from §33.2's four, and resolves to its proposed tier only when its
+licence evidence is hashed (else T-QUARANTINE); no hard-reject source is registered for use. With --evidence-dir, each
+cached evidence file's BLAKE3 is recomputed with b3sum and must match. --quarantine-tracked takes the line count of
+`git ls-files quarantine/`, which must be 0. Planted negatives run through the same functions and must fail.
+"""
+import datetime
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+import tomllib
+
+T0 = time.monotonic()
+TIERS = {"T-OPEN", "T-SHAREALIKE", "T-FACTS", "T-QUARANTINE"}
+FIELDS = ("id", "name", "locator", "observables", "proposed_tier", "licence", "evidence_url", "evidence_blake3",
+          "evidence_says", "date_read")
+EVIDENCE_FILES = {  # source id -> cached file under --evidence-dir
+    "polymetrix-cgtd": "polymetrix-zenodo.json", "radonpy-pi1070": "radonpy-LICENSE",
+    "nist-srd": "nist-srd-terms.html", "nist-non-srd": "nist-license.html",
+    "openff-sage": "openff-forcefields-repo.json", "freesolv": "freesolv-repo.json",
+    "pubchem-nih": "ncbi-policies.html", "pubchem-depositor": "pubchem-citation.html",
+    "fsri-materials": "fsri-repo.json", "neurips-opp-2025": "neurips-opp-2025.html",
+    "qm9-mirrors": "qm9-figshare.json", "trappe": "trappe-home.html",
+}
+
+
+def opt(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+
+
+def resolve(src):
+    """The proposed tier only with hashed licence evidence; otherwise T-QUARANTINE (INV-DATA-09)."""
+    h = src.get("evidence_blake3", "")
+    hashed = len(h) == 64 and all(c in "0123456789abcdef" for c in h)
+    tier = src.get("proposed_tier")
+    return tier if hashed and tier in TIERS else "T-QUARANTINE"
+
+
+def record_errors(src, rejected):
+    errs = [f"missing field {f}" for f in FIELDS if f not in src]
+    if src.get("proposed_tier") not in TIERS:
+        errs.append(f"tier {src.get('proposed_tier')!r} is not one of §33.2's four")
+    text = (src.get("name", "") + " " + src.get("locator", "")).lower()
+    hits = [r["name"] for r in rejected if r["name"].lower() in text or r["name"].lower().replace(" ", "") in text]
+    if hits:
+        errs.append(f"hard-reject source registered for use: {hits}")
+    return errs
+
+
+reg = tomllib.load(open(sys.argv[1], "rb"))
+sources, rejected = reg.get("source", []), reg.get("rejected", [])
+ok = True
+
+# Planted negatives through the same functions.
+good = {f: "x" for f in FIELDS} | {"proposed_tier": "T-OPEN", "evidence_blake3": "a" * 64}
+neg = [
+    resolve(good | {"evidence_blake3": ""}) == "T-QUARANTINE",  # tier without evidence
+    resolve(good | {"evidence_blake3": "zz"}) == "T-QUARANTINE",  # malformed hash
+    bool(record_errors(good | {"name": "PoLyInfo polymer database"}, rejected)),  # hard reject
+    bool(record_errors(good | {"locator": "https://www.matweb.com/x"}, rejected)),  # hard reject by locator
+    bool(record_errors(good | {"proposed_tier": "T-PUBLIC"}, rejected)),  # unknown tier
+    bool(record_errors({k: v for k, v in good.items() if k != "licence"}, rejected)),  # missing field
+]
+pos = resolve(good) == "T-OPEN" and not record_errors(good, rejected)
+print(f"check planted: {len(neg)} planted defects caught, honest control passes -> "
+      f"{'pass' if all(neg) and pos else 'FAIL'}")
+ok &= all(neg) and pos
+
+ids = [s.get("id") for s in sources]
+dup = len(ids) != len(set(ids))
+print(f"check ids: {len(ids)} sources, unique -> {'FAIL' if dup else 'pass'}")
+ok &= not dup
+ok &= len(rejected) == 4 and {r["name"] for r in rejected} == {"PoLyInfo", "MatWeb", "CAMPUS", "UL Prospector"}
+print(f"check hard-reject list: {[r['name'] for r in rejected]}")
+
+edir = opt("--evidence-dir")
+lines = []
+for s in sources:
+    errs = record_errors(s, rejected)
+    tier = resolve(s)
+    if edir and s.get("evidence_blake3"):
+        path = os.path.join(edir, EVIDENCE_FILES.get(s["id"], "?"))
+        if not os.path.exists(path):
+            errs.append(f"evidence file {path} absent")
+        else:
+            got = subprocess.run(["b3sum", "--no-names", path], capture_output=True, text=True, check=True,
+                                 stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
+            if got != s["evidence_blake3"]:
+                errs.append(f"evidence BLAKE3 mismatch: {got}")
+    status = "FAIL " + "; ".join(errs) if errs else "pass"
+    print(f"  {s.get('id')}: proposed {s.get('proposed_tier')} -> resolved {tier} [{status}]")
+    if not s.get("evidence_blake3"):
+        print(f"    no licence evidence hashed: {s.get('id')} resolves T-QUARANTINE")
+    ok &= not errs
+    lines.append({
+        "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "run": opt("--run") or "check_source_register", "bead": "BD-013.02", "journey": None,
+        "stage": "source-register/" + s.get("id", "?"), "crate": None, "git_rev": opt("--git-rev"),
+        "inputs": {"evidence_blake3": s.get("evidence_blake3") or None,
+                   "register_sha256": hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()},
+        "outcome": {"tier": tier, "proposed_tier": s.get("proposed_tier"), "errors": errs},
+        "refusal": None, "colour": None, "grants": [], "policy": "INV-DATA-09 fail-closed",
+        "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8},
+        "elapsed_ms": round((time.monotonic() - T0) * 1000),
+    })
+
+qt = opt("--quarantine-tracked")
+if qt is not None:
+    print(f"check git: files tracked under quarantine/ = {qt} -> {'pass' if qt == '0' else 'FAIL'}")
+    ok &= qt == "0"
+if opt("--log"):
+    with open(opt("--log"), "x", encoding="utf-8") as f:
+        f.write("".join(json.dumps(x, ensure_ascii=False, sort_keys=True) + "\n" for x in lines))
+    print(f"log: {len(lines)} JSON lines -> {opt('--log')}")
+print("ALL CHECKS PASS" if ok else "CHECKS FAILED")
+sys.exit(0 if ok else 1)
