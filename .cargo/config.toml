@@ -3,6 +3,9 @@ jobs = 8
 
 [env]
 RAYON_NUM_THREADS = "8"
+# ADR-120's bootstrap build exception caps test threads at 8; the harness default is the worker's core count (16 on
+# some rch workers). See docs/delivery/BUILD_PATH.md.
+RUST_TEST_THREADS = "8"
 
 [alias]
 xtask = "run --package xtask --locked --"
