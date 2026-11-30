@@ -2043,7 +2043,7 @@ whose bank was registered with one channel stays conforming (G-DUR-80 (d)).
 | OPEN-DUR-80 | Decision-grade lifetime prediction route: the evidence package (mechanism-resolved markers at ≥ 3 stresses, a use-near holdout, field anchors on reserved lots, prospectively scored `ConditionalPrognosis` records) and admission policy under which a lifetime prediction could qualify | **Default:** no route; every lifetime request refuses as a qualified claim and is expressible only as a `ConditionalPrognosis`; owner `fchem-durability` with a policy amendment (§6.0 rule 4); roadmap row in §56.6, reviewed at the G-WEDGE-05 exit (R3X review, EP-18) |
 | KILL-DUR-01 | Trigger: by month 12 no partner, owner lab or public dataset with multi-temperature replicated aging of a relevant coating chemistry (C143 reversal; E036) | Fallback: coating durability is a declared no-claim above DUR1; outputs are a measurement plan and refusals |
 | KILL-DUR-02 | Trigger: at the first DUR3 qualification attempt, and no later than the G-WEDGE-05 review (month 30; month 24 under a 24-month cap), no registered design reaches detector power ≥ **TARGET** 0.8 against the declared material alternatives inside the window, or the executed holdout fails §9.5's equivalence check | Fallback: no DUR3 `AccelerationMapping` for the affected endpoint and family; DUR2 only where admitted |
-| INV-DUR-50 | Migrant reversibility is a property of each `MigrantTransition` under its boundary conditions, never of the species; every transition declares its rate law and reverse law (or none), and each species closes its amount balance across bulk, surface, wipe, medium and vapour reservoirs and the network's bound groups, nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ(t) + net transferᵢ(t), with element and charge inventories closing through the reaction matrix; a species that no booked reaction touches is conserved, and water has one authoritative inventory that `CoatingState.water` views (R6X review, S10); persistent change left by a departed species (extracted sol, bound adduct, damage) is booked separately (§39.2; R3X review, S05). The wipe and surface reservoirs are the ones INV-DUR-61 books to | Type; `FCHEM-DUR-TRANSITION-UNDECLARED`; G-DUR-50 |
+| INV-DUR-50 | Migrant reversibility is a property of each `MigrantTransition` under its boundary conditions, never of the species; every transition declares its rate law and reverse law (or none), and each species closes its amount balance across bulk, surface, wipe, counterface, medium and vapour reservoirs and the network's bound groups (beads PRP), nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ(t) + net transferᵢ(t), with element and charge inventories closing through the reaction matrix; a species that no booked reaction touches is conserved, and water has one authoritative inventory that `CoatingState.water` views (R6X review, S10); persistent change left by a departed species (extracted sol, bound adduct, damage) is booked separately (§39.2; R3X review, S05). The wipe and surface reservoirs are the ones INV-DUR-61 books to | Type; `FCHEM-DUR-TRANSITION-UNDECLARED`; G-DUR-50 |
 | G-DUR-50 | Migrant transition fixtures GF-53 (R3X review, S05): (a) ethanol or IPA exposure, then drying: the solvent leaves to vapour and the ledger closes, while the extracted sol booked to the medium and a persistent `PersistentDamage` or plasticizer-loss entry remain, so the dried film differs from the unexposed one; (b) oil exposure then a wipe: the removed mass appears in the wipe reservoir; (c) a sealed, no-reaction arm conserves total migrant mass and returns to its equilibrium partition after a temperature step and back. PD-153 (migrant reversibility fixed by species: ethanol mass kept after drying, or the dried film reset to unexposed) fails both directions. (d) Reaction arms (R6X review, S10; computed): hydrolysis (ester + H₂O → acid + alcohol; from 1.0 mmol ester bonds and 0.5 mmol water, extent 0.2 mmol leaves 0.8, 0.3, 0.2 and 0.2 mmol, with the C, H and O inventories closing exactly), oxygen uptake and oxidation, a reversible binding reaction that its declared reverse law undoes, and a wipe transfer of a reaction product each close element and charge inventories exactly and every species' stoichiometric balance to 1e-12 relative; an amount that falls with no booked extent or transfer (0.05 mmol of acid lost) refuses `FCHEM-DUR-TRANSITION-UNDECLARED`; PD-423, a hydrolysis that leaves water at 0.5 mmol because a second water store was not updated, fails element closure by 0.4 mmol H and 0.2 mmol O, and a `CoatingState.water` that differs from the inventory's water entry fails; a provider that enforces unconditional per-species conservation fails the honest hydrolysis arm | Schema and arm (d) at M2 (BD-354); measured-card arms M3 (§56.6) |
 | INV-DUR-60 | In a `glass_in_window` family the `structural` slot is measured, computed by an admitted card from the ordered history, or `Unknown`; never defaulted to equilibrium or "fresh"; a physical-versus-chemical attribution needs an erasure arm and chemical markers (§9.3.1; R3X review, S10) | Type; `FCHEM-DUR-STRUCTURAL-STATE-UNKNOWN`, `FCHEM-DUR-AGING-UNSEPARATED` |
 | INV-DUR-61 | Surface-state transitions close every tracked species' amount balance within the declared measurement error (bulk + surface + removed = initial for a pure transfer; a booked reaction changes it only by its stoichiometry, INV-DUR-50; R6X review, S10); friction and normal adhesion are separate observables and never substitute for each other (§39.2; R3X review, S15) | `FCHEM-DUR-SURFACE-MASS-UNCLOSED`, `FCHEM-GYM-TACK-BY-FRICTION` |
@@ -2697,7 +2697,7 @@ discrepancy, never a unit change.
 | Self or tracer D* → Fick D, dilute | D_Fick → D*₁ as φ₁ → 0 | an explicit dilute bound and its own discrepancy, `+∞` until fitted on (rung, measured uptake) pairs | loading above the declared dilute bound |
 | Self D* → Fick D, finite loading | Darken, volume-fraction form: D_V = (φ₂D*₁ + φ₁D*₂)·Γ; binary Maxwell–Stefan: D_Fick = Đ·Γ (molar frame); Γ = ∂ln a₁/∂ln φ₁ from an admitted free energy (§16.7; App. E.22) | Darken neglects cross-correlations [U: Darken 1948]; frame and basis | no admitted Γ provider; Γ ≤ 0 is uphill transport, never clipped or replaced by \|D\| and never evolved as a negative-D Fick equation: inside the spinodal the conversion yields the spinodal diagnostic, and a transient needs an admitted square-gradient free energy with its κ, mobility and boundary conditions (§16.4), else `FCHEM-RUNG-SPINODAL-UNREGULARIZED` (R6X review, S13) |
 | Flux frame A → frame B | registered frame transformation through partial specific volumes | the partial volumes and their source | partial volumes unknown |
-| Inventory → source flux | per-species transport, summed; an underidentified inventory yields the extremal flux range over its admissible set | each species' amount balance across bulk, surface, wipe, vapour and external reservoirs, nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ(t) + net transferᵢ(t), with element and charge closure through the reaction matrix; a species no booked reaction touches is conserved (§39.2; R6X review, S10) | a point flux from a scalar w_sol (`FCHEM-RUNG-SOURCE-UNRESOLVED`); a species amount that changes with no booked reaction extent or transfer (`FCHEM-DUR-TRANSITION-UNDECLARED`) |
+| Inventory → source flux | per-species transport, summed; an underidentified inventory yields the extremal flux range over its admissible set | each species' amount balance across bulk, surface, wipe, counterface, vapour and external reservoirs, nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ(t) + net transferᵢ(t), with element and charge closure through the reaction matrix; a species no booked reaction touches is conserved (§39.2; R6X review, S10) | a point flux from a scalar w_sol (`FCHEM-RUNG-SOURCE-UNRESOLVED`); a species amount that changes with no booked reaction extent or transfer (`FCHEM-DUR-TRANSITION-UNDECLARED`) |
 
 **Refusal propagation (DESIGN).**
 
@@ -2832,7 +2832,7 @@ part     := group+ charge?
 group    := atom count? | "(" group+ ")" count? | "[" group+ "]" count?
 atom     := ("[" mass_number "]")? Symbol        // isotope label explicit, e.g. [2]H
 count    := positive integer                     // decimals refused: non-stoichiometric phases are not formulas
-charge   := ("+" | "-") digits?                  // sign first: sulfate(2-) is SO4-2; SO42- is O42 with charge -1
+charge   := ("+" | "-") digits?                  // sign first: sulfate(2-) is SO4-2; SO42- is S, O42, charge -1
 ```
 
 Outputs: `ElementalMatrix` columns with `i128` counts, a `ChargeVector` and `SpeciesId` labels in canonical order.
@@ -3353,7 +3353,7 @@ with a matrix-free operator (C110, C112); explicit microstructure contact transi
 | **OPEN-RUNG-06** | Pneumatic foam contribution. Default: excluded; low-airflow foams out of domain. |
 | **OPEN-RUNG-09** | Film-migration transport owner. Default: local kernel (UA-23). |
 | **G-RUNG-51** | Diffusion-kind contract (R3X review, S03; `fchem-rung-meso`, `fchem-claim`; M2, BD-353). GF-51 passes: the ideal dilute limit agrees (D_Fick → D*₁ as φ₁ → 0); equal self-D with different nonideality gives different transport D (Darken, FH polymer–solvent: D_V/D*₁ = φ₂²(1 − 2χφ₁) = 0.7614 at χ = 0.3 and 0.6156 at χ = 1.2, φ₁ = 0.1); inside the spinodal (χ = 1.2, φ₁ = 0.5) the conversion reports D_V/D*₁ = −0.0500, unclipped, as a spinodal diagnostic and does not evolve it with Fick's law (R6X review, S13). At M2 the transient refuses `FCHEM-RUNG-SPINODAL-UNREGULARIZED`; a kernel that evolves it fails the refinement arm, since the unregularized negative-D Fick equation (PD-418) puts its fastest mode at the grid Nyquist with Fourier-spectral growth rates \|D\|(πN)² = 2,021, 8,085 and 32,341 D*₁/L² at N = 64, 128 and 256 (4\|D\|N² = 819, 3,277 and 13,107 in second-order finite differences), so it never converges, even where a short coarse run looks plausible. With an admitted square-gradient provider (SRM-PF's fs-flux consumer, §18.4; the arm is due when a phase claims that provider, M4 at the earliest, §54.9; R7 review), GF-72 passes: on a unit cell with f″ = −1, M = 1 and κ = 10⁻³, the fastest-growing mode is k = 4 (λ = 0.25; continuum λ* = 2π√(2κ/\|f″\|) = 0.2810) at N = 64, 128 and 256; periodic and no-flux (natural) boundary runs drift in mass by ≤ 1e-12 (computed ≤ 3.8e-17) while a clamped-boundary mutant drifts 2.7e-3; and the free energy never rises (computed, python3). Moving-domain arm (R6X review, S09; M3, with §16.7 stage 2): a manufactured advected field exp(−(x − vt)²/2s²) (v = 1, s = 0.1) is reproduced to a relative L² error of at most 1e-2, where a no-advection solver's relative L² error at t = 0.5 is 1.41; a passive species in a laterally constrained slab under a prescribed J(t) keeps its total amount to 1e-12, where PD-417 (ρ or c changed on the fixed mesh) loses 1 − 1/J (33.3% at J = 1.5, 50% at J = 2); a moving-boundary swelling slab closes its balance; and the amount transferred through a face is equal in the spatial and reference representations to 1e-12 (H = J^{2/3}·j under free isotropic swelling, 4j at J = 8; H = j in the laterally constrained film). At M2 the fixed-domain kernel passes the bound arm instead: inside its declared swelling-strain bound it reports the error bound, and a planted deforming-domain query beyond it refuses `FCHEM-RUNG-TRANSPORT-KINEMATICS`. A two-component case conserves total mass and gives the same mass history in volume- and polymer-fixed frames, and a ternary case (polymer, plasticizer, water: the J-B film is at least ternary) with nonzero Maxwell–Stefan cross terms conserves each species' mass and gives the same species histories in volume-, mass- and polymer-fixed frames (S03's multicomponent arm). PD-151 (an MSD self-D written to the Fick slot at finite loading with no Γ) fails. A self or tracer D offered where a Fick D is required, or any D without a declared frame and basis, refuses `FCHEM-RUNG-DIFFUSION-KIND`. Admission of a W3 provider scores the downstream uptake observable, never the MSD slope alone. |
-| **G-RUNG-52** | Mobile-species inventory (R3X review, S04; `fchem-rung-meso`, `fchem-rung-network`; M2, BD-353). GF-52 passes: at equal w_sol = 0.05, inventory A (one species, D = 10⁻¹³ m²/s) and inventory B (two equal-mass species, D = 10⁻¹³ and 10⁻¹⁵ m²/s) give early-time accumulation into a perfect surface sink, M(t) = 2c₀√(Dt/π) per species, in the ratio M_B/M_A = 0.55 at every early t; with no booked reaction, every species conserves mass across bulk, surface, wipe, vapour and external reservoirs to 1e-12 relative (with reactions, §39.2's stoichiometric balance; R6X review, S10); a mass-fraction run with uptake-dependent density stays conservative on a fixed domain inside its declared swelling-strain bound (App. E.13; §16.4's kinematic form beyond it, R6X review, S09). PD-152 (a scalar-w_sol source that returns one flux for both inventories) fails. |
+| **G-RUNG-52** | Mobile-species inventory (R3X review, S04; `fchem-rung-meso`, `fchem-rung-network`; M2, BD-353). GF-52 passes: at equal w_sol = 0.05, inventory A (one species, D = 10⁻¹³ m²/s) and inventory B (two equal-mass species, D = 10⁻¹³ and 10⁻¹⁵ m²/s) give early-time accumulation into a perfect surface sink, M(t) = 2c₀√(Dt/π) per species, in the ratio M_B/M_A = 0.55 at every early t; with no booked reaction, every species conserves mass across bulk, surface, wipe, counterface, vapour and external reservoirs to 1e-12 relative (with reactions, §39.2's stoichiometric balance; R6X review, S10); a mass-fraction run with uptake-dependent density stays conservative on a fixed domain inside its declared swelling-strain bound (App. E.13; §16.4's kinematic form beyond it, R6X review, S09). PD-152 (a scalar-w_sol source that returns one flux for both inventories) fails. |
 
 **Failure modes.** The closed-cell endpoint defect; the φ ↔ 1 − φ swap that the endpoints cannot see (PD-66); a
 homogenized 1 s contact claim without a measured transient; PCM loading omitted from effusivity (C111 audit); latent
@@ -4326,8 +4326,9 @@ emitted slot has a consumer (INV-RUNG-01):
 ### 20A.5 The spatial and continuum path (M3 onward)
 **DESIGN.** Between the two limits, through-thickness transport needs a 1-D field: fs-thermal's scalar diffusion
 operator with a source term (§20; C073) carries T and species, with a reaction-source adapter in `fchem-laws` (the
-reaction-source law node offered upstream as UA-20). It lowers through `worker.call` as one new `Describe`-declared worker capability operation under §43.6's seven control verbs (never a new frame kind; beads D1)
-under the ≤ 12 ratchet (INV-SUB-06; v1 uses 7), so the opcode set stays closed; whether that capability operation is added is
+reaction-source law node offered upstream as UA-20). It lowers through `worker.call` as one new `Describe`-declared
+worker capability operation under §43.6's seven control verbs (never a new frame kind; beads D1) under the ≤ 12
+ratchet (INV-SUB-06; v1 uses 7), so the opcode set stays closed; whether that capability operation is added is
 OPEN-RUNG-40. Mould geometry, venting and flow come later and consume a FrankenSim owner for foam bubble populations
 (UA-41), never a local CFD code: fs-flux's `EvolvingBubblePopulation` is fixed-number and dilute (void fraction
 ≤ 0.01) with no nucleation, coalescence or gas diffusion (FACT, `fs-flux/CONTRACT.md:5604+`). Product geometry stays
@@ -7294,8 +7295,9 @@ was chosen. Whether FrankenSim's sibling-using members compile against these rev
 xtask, whose closure is sibling-free. The other five clones serve only this workspace load. They are not the
 FD-17/19/20/21/22 pins, which stay git revs. If `--locked` refuses (the asupersync
 skew above), the build re-resolves the lock: that cannot change xtask's sibling-free closure, and the clone's tracked
-files are restored and re-hashed afterwards (`check-stack-lock`). The binary's BLAKE3 and each sibling's revision and tracked-file hash (§41.5 encoding; beads PRP) go in
-`upstream.lock`; `import-upstream` and G-DATA-05 run that binary with absolute paths. The week-1 smoke test decides
+files are restored and re-hashed afterwards (`check-stack-lock`). The binary's BLAKE3 and each sibling's revision and
+tracked-file hash (§41.5 encoding; beads PRP) go in `upstream.lock`; `import-upstream` and G-DATA-05 run that binary
+with absolute paths. The week-1 smoke test decides
 the procedure (OPEN-DATA-10), because G-ID-02 (M0) reads seed-v1 Tg packs, which enter only by `UpstreamPackRef`.
 
 ### 32.6 New families: upstream asks and local fallbacks
@@ -9629,8 +9631,9 @@ little-endian integer, then the payload, so no two distinct inputs share a strea
 to the clone or crate root, `/`-separated) followed by a bytes record (tag `0x02`, the raw file bytes). Ordering is
 byte-wise ascending on the UTF-8 encoding. `deps_clone_blake3` holds one file pair per `git ls-files` path in that
 order; each sibling clone's hash in `upstream.lock` (§32.5) uses the same records and domain record over that clone's
-`git ls-files` paths. `normal_build_inputs_blake3` holds, per crate in package-name order, a crate record (tag `0x10`, the package
-name), the file pairs of its `src/**` and `build.rs` paths in path order, then one TOML record (tag `0x11`) holding the
+`git ls-files` paths. `normal_build_inputs_blake3` holds, per crate in package-name order, a crate record (tag `0x10`,
+the package name), the file pairs of its `src/**` and `build.rs` paths in path order, then one TOML record (tag
+`0x11`) holding the
 canonical TOML of its `[dependencies]` and `[features]`. The producer (BD-004) and every recomputing check (BD-020,
 BD-605) use this encoding. Both paths compute one fixture digest identically, and the `a`/`bc` and `ab`/`c` inputs
 produce different digests.
@@ -11552,11 +11555,11 @@ condensed-phase kinetics, Flory–Huggins with chain length, or reaction–diffu
   500 seeds, P[X > 38] = 0.0046, passing a 0.10-FPR detector with probability 0.039; G-VV-CGR-80; beads D1).
 - **DESIGN. A fooled gate is Sev-0** (KILL-VV-02), and **nothing goes green before its oracle runs** (FrankenSim's
   Verification-Tooling Honesty, `xtask/src/kitchen_claims.rs:6-9`).
-- **DESIGN. Gates live in the crate under test** (`tests/` plus the `CONTRACT.md` conformance list: one entry per gate arm or rule, naming its id,
-  its planted defect where it has one, and its test names, written by the bead that runs that arm; beads PRP).
-  Shared drivers, planted fixtures, convention vectors, the asymptotic-range fitter and the closed-system σ auditor
-  live in `fchem-vv`
-  behind a non-release `gauntlet` feature; no crate is added for verification (ADR-009).
+- **DESIGN. Gates live in the crate under test** (`tests/` plus the `CONTRACT.md` conformance list: one entry per gate
+  arm or rule, naming its id, its planted defect where it has one, and its test names, written by the bead that runs
+  that arm; beads PRP). Shared drivers, planted fixtures, convention vectors, the asymptotic-range fitter and the
+  closed-system σ auditor live in `fchem-vv` behind a non-release `gauntlet` feature; no crate is added for
+  verification (ADR-009).
 - **Invariants.** INV-VV-01: no green row has a battery gate whose planted defect does not fail (INV-B6-1).
   INV-VV-02: every tolerance is read from `fchem-gate-tolerances.toml`, never a literal in a test (INV-B6-2).
   INV-VV-03: an oracle is never linked into the runtime path it verifies (INV-B6-3). INV-VV-80: every gate in the
@@ -13671,13 +13674,16 @@ decision-function or design digest goes in `"inputs"`; beads R1; beads PRP):
 ### 56.1 Graph facts
 
 **FACT (drafting check, 2026-11-27; rerun at R3, after the R3X review, after the R6X review, after R7, 2026-11-28,
-after beads R1 proposals, 2026-11-29, after beads R2 proposals, 2026-11-29, and after beads D1 proposals, 2026-11-29).** A graph check over this part's tables (the drafter's script; after import into
-`br` the polishing round reruns the same checks on the exported graph [U]) finds 258 beads (week 1: 17; M0: 72; M1: 95;
-M2 outline: 74) and 694 dependency edges. The
-R6X review added one bead, BD-675, and two edges, BD-675 → BD-084 and BD-109 → BD-675 (R6X review, E20); R7 added
-BD-607 → BD-675 (R7 review); beads R1 added ten edges (BD-091 → BD-087, BD-131 → BD-100, BD-136 → BD-134,
-BD-300 → BD-452, BD-300 → BD-557, BD-401 → BD-182, BD-555 → BD-039, BD-557 → BD-453, BD-559 → BD-555, BD-600 → BD-018;
-beads R1), and Phase C added BD-108 → BD-103 (beads R1, Phase C); beads R2 added four edges (BD-132 → BD-128, BD-172 → BD-506, BD-185 → BD-089, BD-553 → BD-018; beads R2); beads D1 added four edges (BD-064 → BD-059, BD-074 → BD-064, BD-071 → BD-017, BD-106 → BD-102; beads D1). At R3 it
+after beads R1 proposals, 2026-11-29, after beads R2 proposals, 2026-11-29, after beads D1 proposals, 2026-11-29, and
+after beads PRP proposals, 2026-11-29).** A graph check over this part's tables (the drafter's script; after import
+into `br` the polishing round reruns the same checks on the exported graph [U]) finds 258 beads (week 1: 17; M0: 72;
+M1: 95; M2 outline: 74) and 694 dependency edges. The R6X review added one bead, BD-675, and two edges,
+BD-675 → BD-084 and BD-109 → BD-675 (R6X review, E20); R7 added BD-607 → BD-675 (R7 review); beads R1 added ten edges
+(BD-091 → BD-087, BD-131 → BD-100, BD-136 → BD-134, BD-300 → BD-452, BD-300 → BD-557, BD-401 → BD-182,
+BD-555 → BD-039, BD-557 → BD-453, BD-559 → BD-555, BD-600 → BD-018; beads R1), and Phase C added BD-108 → BD-103
+(beads R1, Phase C); beads R2 added four edges (BD-132 → BD-128, BD-172 → BD-506, BD-185 → BD-089, BD-553 → BD-018;
+beads R2); beads D1 added four edges (BD-064 → BD-059, BD-074 → BD-064, BD-071 → BD-017, BD-106 → BD-102; beads D1);
+beads PRP added one edge (BD-167 → BD-152; beads PRP). At R3 it
 found 193 beads (17, 60, 72, 44) and 459 edges. The R3X review's 64 beads brought 171 edges, each touching a new bead,
 and removed none. The consolidation after it added 27 edges and no bead, wiring the 33 beads that reached no phase
 exit: BD-075 → BD-450, BD-551, BD-552, BD-553, BD-561 (M0 gates); BD-142 → BD-300, BD-451, BD-453, BD-454, BD-554,
@@ -13716,10 +13722,10 @@ at either end; regenerated after the R3X review). The chain to BD-016 is unchang
 lengthens the M0 chain by one, and the chains to BD-142 and BD-180 grow with it; BD-142's now runs through BD-088's
 edge to BD-081 (R2 review). The six R3 edges left all four longest chains at their lengths (7, 27, 39, 47); BD-006 →
 BD-005 adds a tied route to BD-016, and only WP-33's "Draws on" changed, gaining WP-20 (BD-100) and WP-26 (BD-082)
-(R3 review). After the R3X review the chains are 7, 27, 41 and 50. BD-502's evidence-action plans sit between the gap
-ladder and the passport (BD-098 → BD-502 → BD-100), which lengthens the M1 chain by two, and BD-142's edge to BD-300
-adds a tied route; BD-180's edge to BD-311 (the scorecards read BD-177's battery) adds one more to M2. Where several
-chains tie, the table shows one.
+(R3 review). After the R3X review the chains were 7, 27, 41 and 50 (the rerun after beads PRP finds 7, 27, 42 and 52).
+BD-502's evidence-action plans sit between the gap ladder and the passport (BD-098 → BD-502 → BD-100), which lengthens
+the M1 chain by two, and BD-142's edge to BD-300 adds a tied route; BD-180's edge to BD-311 (the scorecards read
+BD-177's battery) adds one more to M2. Where several chains tie, the table shows one.
 
 **FACT (branch projections, R2 review).** The same script, applying each §56.7 item 5 manifest, finds every branch
 executable: the G-WK-00 failure branch (5 gated, 4 released edges), the G-WK-01 miss branch (3 gated, 3 released),
@@ -14199,7 +14205,7 @@ apply to it.
 | BD-190 | Film-migration transport in `fchem-rung-meso` (§16; OPEN-RUNG-09 default: local kernel, UA-23) | WP-13 | BD-145, BD-353 | 1-D migration per species of BD-353's inventory, with typed D, partition and declared source faces (R3X review, S03, S04): a migrant without a declared source face refuses `FCHEM-RUNG-SOURCE-UNRESOLVED` (beads R1); the substrate-face (x = 0) reservoir is supported beside the cleaner and air faces; unit tests per boundary condition; the migration-with-partition MMS rows declared as data (CG1-01); metamorphic: mirroring the faces mirrors the profile; surface accumulation reported as a flag, never as tack (§16.6 failure modes); e2e: the J-B-05 exposure stage's migration flag logged (R1 review) |
 | BD-191 | Measured-only M2 cards and their keys (§23.1; R6X review, ED-08) | WP-18 | BD-152, BD-151, BD-157 | PROT-AGE-06 (with its mandatory dark-control arm at matched specimen T and RH), PROT-AGE-07, PROT-SURF-01 and PROT-DSC-04 pass `protocol.check` with zero `ExecutionBinding`s (no dummy kernel) as measured-ingest-only cards: their witnessed fixture admits through K-OBS only under BD-157's test-only policy fingerprint, a virtual run of each refuses `FCHEM-PROT-NO-PHYSICS`, and production without A3 may retain the permitted raw record but yields no positive admission; the fixture's receipt cannot enter the production receipt store or satisfy KILL-CLM-02 (R2 review); `lab.sheet` refuses a planted light-only plan with `FCHEM-DUR-NO-DARK-CONTROL`; the §30.5 rows `recovery_time_to_fraction`, `oxidation_induction_time` and the four surface keys (`surface_roughness_sq`, `specular_gloss_60`, `water_contact_angle`, `kinetic_friction_coefficient`) registered with their mandatory axes, a card missing one refused (G-DATA-13); e2e: the J-B-05 measurement plan lists the cards (R1 review) |
 | BD-352 | Coupled swelling potential (`fchem-rung-meso`; §16.7; R3X review, S02) | WP-13 | BD-144, BD-145, BD-116 | ψ = ψ_mix (through `fchem-thermo-bridge` or a measured card) + ψ_network (SR1b ν_e, dry reference volume, permanent part only) + the lateral constraint; free and constrained scalar equilibria; unit tests on GF-50's values (J = 6.442, 3.747, 3.028, 2.194; stresses 2.010 and 3.754 MPa); property test: with F, C and the multiplier Π independent, μ (with its Π·v term) and stress (with −Π·J·F⁻ᵀ) equal finite-difference derivatives of the augmented ℒ to 1e-8 over random (F, C, Π, χ, ν_e), in molar and molecular units, and the constrained virtual-work identity holds; PD-410 (Π·v omitted, GF-50's roots hard-coded) fails both (R6X review, S01); metamorphic: ν_e → 0 recovers the mixture and activity → 0 gives J → 1 with shear modulus ν_eRT; G-RUNG-50 with PD-150 failing; INV-RUNG-51; `FCHEM-RUNG-SWELLING-NO-NETWORK` on a mixing-only provider; e2e: J-B-05's cleaner-exposure stage logs the ψ terms, J and swelling stress in JSON-lines |
-| BD-354 | Migrant transition ledger (`fchem-durability`; §39.2; R3X review, S05) | WP-17 | BD-146, BD-353 | `MigrantState` with inventory, `MigrantTransition` ledger and persistent residue; `CoatingState.water` a view of the inventory's water entry (R6X review, S10); unit tests per transition kind; property test: for random transition sequences, reactions included, each species closes its stoichiometric balance nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ + net transferᵢ across bulk, surface, wipe, medium and vapour, element and charge inventories close exactly, and a sequence without reactions conserves every species; G-DUR-50 arm (d) with PD-423 failing; metamorphic: a sorption followed by its declared desorption restores the state, while an extraction followed by drying does not; G-DUR-50 (GF-53 arms a–c) with PD-153 failing both ways; INV-DUR-50; `FCHEM-DUR-TRANSITION-UNDECLARED`; e2e: J-B-05's cleaner-wipe segment logs the ledger and the residue in JSON-lines |
+| BD-354 | Migrant transition ledger (`fchem-durability`; §39.2; R3X review, S05) | WP-17 | BD-146, BD-353 | `MigrantState` with inventory, `MigrantTransition` ledger and persistent residue; `CoatingState.water` a view of the inventory's water entry (R6X review, S10); unit tests per transition kind; property test: for random transition sequences, reactions included, each species closes its stoichiometric balance nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ + net transferᵢ across bulk, surface, wipe, counterface, medium and vapour (beads PRP), element and charge inventories close exactly, and a sequence without reactions conserves every species; G-DUR-50 arm (d) with PD-423 failing; metamorphic: a sorption followed by its declared desorption restores the state, while an extraction followed by drying does not; G-DUR-50 (GF-53 arms a–c) with PD-153 failing both ways; INV-DUR-50; `FCHEM-DUR-TRANSITION-UNDECLARED`; e2e: J-B-05's cleaner-wipe segment logs the ledger and the residue in JSON-lines |
 | BD-403 | Evolvable surface state and the transition-card interface (`fchem-durability`; §39.2; R3X review, S15; ADR-060) | WP-17 | BD-146, BD-152, BD-354 | `SurfaceState` with evaluation area, per-additive coverage, liquid inventory, surface energy and contamination; `SurfaceTransitionCard` with its box and removed reservoirs; PROT-SURF-60 passes `protocol.check` as measured-ingest; `additive_surface_coverage`, `surface_liquid_mass`, `wipe_extract_mass` registered in §30.5; unit tests per action kind; property test: tracked mass closes across bulk, surface and removed reservoirs for random rub, wipe and rest sequences; metamorphic: a rest-only arm moves additive to the surface without removal and a wipe-only arm removes without new bloom; a planted unbooked removal fails (`FCHEM-DUR-SURFACE-MASS-UNCLOSED`), friction offered as tack refuses (`FCHEM-GYM-TACK-BY-FRICTION`), a roughness value with too small an evaluation area refuses; G-DUR-61 arms (a), (b), (d), (e); INV-DUR-61; the G-WEDGE-02 row-6 count stays three; e2e: J-B-05's cleaner-wipe segment logs surface state and extract mass in JSON-lines. **Shelved form** (ADR-063; §56.7 item 5; R4 review): if G-DUR-61's arms (a), (b), (d) or (e) cannot pass by the M2 cut, the bead closes on its §54.9 record, `UNMEASURED-KILLED` with status `OperationallyBlocked` (KILL-DUR-61 keeps its M4 date), with the surface slot measured-only (KILL-DUR-61's fallback): every virtual PROT-AGE-07 run refuses `FCHEM-PROT-NO-PHYSICS`, and the mass-closure, tack-by-friction and evaluation-area refusals still pass |
 | BD-404 | Structural-state slot and physical-aging refusals (`fchem-durability`, `fchem-specimen`; §9.3.1; R3X review, S10; ADR-064) | WP-17 | BD-146, BD-152 | `glass_in_window` flag from a method-keyed Tg band and declared margin; `structural: Option<StructuralState>` in `CoatingState` and `StateSlots`; the structural-history mandatory axis on cards of flagged families; PROT-AGE-60 passes `protocol.check` as measured-ingest and `enthalpy_relaxation_aging` is registered in §30.5; unit tests: a flagged family without the slot refuses and an unflagged family carries none; property test: no code path defaults the slot to an equilibrium value over random histories; metamorphic: an erasure segment resets the structural history and a second erasure changes nothing; G-DUR-60 arm (a) with a planted structural-slot-free provider failing on synthetic histories; INV-DUR-60; `FCHEM-DUR-STRUCTURAL-STATE-UNKNOWN`, `FCHEM-DUR-AGING-UNSEPARATED`; e2e: the J-B-05 measurement plan lists PROT-AGE-60 with its erasure and marker arms, logged in JSON-lines. **Shelved form** (ADR-063; §56.7 item 5; R4 review): if G-DUR-60 arm (a) cannot pass by the M2 cut, the bead closes on its §54.9 record, `UNMEASURED-KILLED` with status `OperationallyBlocked` (KILL-DUR-60 keeps its M4 date), with the `structural` slot measured-only and no response coupling (KILL-DUR-60's fallback); the `glass_in_window` flag, erase-and-retest and the `FCHEM-DUR-STRUCTURAL-STATE-UNKNOWN` refusal still pass |
 | BD-172 | J-B-05 exposure stage and the service-life battery | WP-33 | BD-147, BD-131, BD-190, BD-191, BD-352, BD-354, BD-504, BD-403, BD-404, BD-506 | Ordered histories through durability, including light (`Irradiance`) and cleaner-wipe segments; the migration flag from BD-190, swelling from BD-352, the migrant transition ledger from BD-354 and the surface slot, with BD-403's surface state and BD-404's structural-state slot and PROT-AGE-60 plan rerunning their J-B-05 e2e checks inside the stage (§56.0 rule 3), or, as its **shelved-input form** (BD-403 or BD-404 shelved; §56.7 item 5; R4 review), that slot measured-only with its refusals (KILL-DUR-61's or KILL-DUR-60's fallback); BD-506's J-B-05 discrimination step rerun inside the journey in both ordinary and shelved-input forms (beads R2); `FCHEM-DUR-MECHANISM-UNRANKED` before marker data; 100 % of planted "N-year" queries refuse [402] as qualified claims (G-WEDGE-02 row 4), and where a research prognosis is requested it comes only as BD-504's conforming `ConditionalPrognosis` (§9.7), never a bare time (R3X review, EP-18), its L1 `ForecastRegistrationRef` verified against BD-156's live §10.1 hash-chained seal (beads R1, Phase C) |
@@ -14231,9 +14237,10 @@ apply to it.
 
 **DESIGN.** Beads for M3 and later are minted at each exit record, from this table and §54.5–§54.9, in the same
 format and under the same rules; each new bead takes the next id above the highest id in the §56 tables when it is
-minted (BD-675 in this revision), so no id collides (R7 review), and is listed above its first dependent (§56.0); the minting maps each forward child (FW-NN.NN) of the rows it mints
-to its new bead (beads PRP). Nothing below may start before its opening condition. As each row opens, the bead that
-opens it also adds `fchem-gym`'s downward edge to that crate (rung-meso, durability, io and process at M2, rung-md
+minted (BD-675 in this revision), so no id collides (R7 review), and is listed above its first dependent (§56.0); the
+minting maps each forward child (FW-NN.NN) of the rows it mints to its new bead (beads PRP). Nothing below may start
+before its opening condition. As each row opens, the bead that opens it also adds `fchem-gym`'s downward edge to that
+crate (rung-meso, durability, io and process at M2, rung-md
 at M3; §44.3 rule), which `check-schedule` accepts only once the row is open.
 
 **DESIGN (host-dependent rows, R6 review).** A bead minted here that runs on a qualified host depends on its
@@ -15618,7 +15625,7 @@ restatements (same meaning). Meanings are at most twelve words. Generated at int
 Refusal codes are catalogued once in §29.6; the FCHEM group indexes that catalogue under the rule at its head, and
 §29.6 governs (R2 review).
 
-Total: 1,584 IDs (counting the two gate aliases G-FC-0 and G-FC-1, the 6 named refusal aliases and the 32 numeric
+Total: 1,586 IDs (counting the two gate aliases G-FC-0 and G-FC-1, the 6 named refusal aliases and the 32 numeric
 ones), plus WP-01…WP-41 (defined in §55.1) and the 258 beads BD-001…BD-193, BD-300…BD-311, BD-350…BD-354,
 BD-400…BD-404, BD-450…BD-460, BD-500…BD-506, BD-550…BD-562, BD-600…BD-610 and BD-675 (verified store checkpoint
 and restore, §56.4; R6X review, E20) (defined in §56; every bead after BD-180 sits above its first dependent,
@@ -17018,7 +17025,7 @@ and restore, §56.4; R6X review, E20) (defined in §56; every bead after BD-180 
 | PD-634 | uniform-at-the-mean profile provider for G-RUNG-491's M3 arm | §50.2 (G-RUNG-491; FW-19; beads PRP) |
 | PD-635 | always-accept A05 workbench breaching the false-discovery bound | §50.2 (G-GYM-494; FW-33; beads PRP) |
 | PD-636 | catch-all restatement credited as beating the catch-all | §50.2 (G-GYM-494; FW-33; beads PRP) |
-| PD-637 | a ternary frame map dropping the Maxwell–Stefan cross terms | §16.6 (G-RUNG-51; BD-353; beads PRP) |
+| PD-637 | a ternary frame map dropping the Maxwell–Stefan cross terms | §50.2 (G-RUNG-51; BD-353; beads PRP) |
 | PD-638 | a sealed no-reaction repartition that does not return to its equilibrium partition | §50.2 (G-DUR-50 arm (c); BD-354; beads PRP) |
 
 ### MVC — Minimum viable corpora (3)
@@ -17038,9 +17045,9 @@ and restore, §56.4; R6X review, E20) (defined in §56; every bead after BD-180 
 | NULL-2 | Null arm: frozen scalar comparator | §25.5 |
 | NULL-R | Null arm: sourced rule of thumb (rule pack) | §25.5 |
 
-### FCHEM — Refusal codes (FCHEM-*) (282)
+### FCHEM — Refusal codes (FCHEM-*) (292)
 
-This group follows one rule (R2 review). It indexes the §29.6 catalogue completely: one row per canonical code (243,
+This group follows one rule (R2 review). It indexes the §29.6 catalogue completely: one row per canonical code (254,
 from the §29.6 table and its complete register), per named alias (6, from the alias table) and per B3 numeric alias
 (32, the bracketed numbers). It is regenerated from §29.6 at each integration, and where the two differ §29.6
 governs. *Defined in* is the first use in plan order.
@@ -17200,8 +17207,8 @@ governs. *Defined in* is the first use in plan order.
 | FCHEM-PROT-CELLGAS | Cell-gas drift without measured gas, skin and morphology | §29.6 (also §38.7) |
 | FCHEM-PROT-CONFORMANCE-UNPINNED | "Conformant" without a pinned, licensed standard edition; alias FCHEM-REF-104 | §23.3 (also §29.6, §50.2, §53.1) |
 | FCHEM-PROT-EXTRACT-UNDEFINED | Extraction rule undefined on this trace; alias FCHEM-REF-103 | §29.6 |
-| FCHEM-PROT-FH-NO-BRIDGE | Flory–Huggins fit, or a ψ_mix provider, without fchem-thermo-bridge (UA-08) | §29.6 (also §36) |
-| FCHEM-PROT-PARTITION-UNMEASURED | Partition coefficient requested with no measurement under OPEN-RUNG-07's default (D1 refusal no. 958) | §29.6 (also §19.3; BD-144) |
+| FCHEM-PROT-FH-NO-BRIDGE | Flory–Huggins fit, or a ψ_mix provider, without fchem-thermo-bridge (UA-08) | §29.6 (also §16.7, §36) |
+| FCHEM-PROT-PARTITION-UNMEASURED | Partition coefficient requested with no measurement under OPEN-RUNG-07's default (D1 refusal no. 958) | §29.6 (also §19.3, §23.3; BD-144) |
 | FCHEM-PROT-FIT-SCOPE | Fit replayed outside its source mode | §23.3 (also §29.6) |
 | FCHEM-PROT-KERNEL-CLOSED | An eighth protocol kernel requested; the set is closed | §23.3 (also §29.6) |
 | FCHEM-PROT-KK-FAIL | Kramers–Kronig consistency check fails | §29.6 (also §36) |
@@ -17287,7 +17294,7 @@ governs. *Defined in* is the first use in plan order.
 | FCHEM-RUNG-MULTIPHASE-OUT-OF-HULL | Stage-1 multiphase query outside the measured hull | §20.4 (also §29.6) |
 | FCHEM-RUNG-TRANSPORT-KINEMATICS | Deforming-domain transport without declared kinematics, or beyond its fixed-domain bound | §16.4 (also §29.6) |
 | FCHEM-RUNG-SPINODAL-UNREGULARIZED | Transient inside a negative-Γ region without admitted square-gradient regularization | §12.3 (also §16.4, §29.6) |
-| FCHEM-RUNG-RATE-DYNAMICS-UNDECLARED | Rate claim without dynamics, a rate asked of a free-energy method, or a rate reused at an unequal spec | §18.5 (also §29.6) |
+| FCHEM-RUNG-RATE-DYNAMICS-UNDECLARED | Rate without dynamics, asked of free-energy methods, or reused at unequal spec | §18.5 (also §29.6) |
 | FCHEM-THERMO-UNSUPPORTED | Alias of FCHEM-IO-CANTERA-UNSUPPORTED (retired name; R2 review) | §19 (also §29.6) |
 | FCHEM-WK-BUDGET | Worker request over its budget | §29.6 (also §43.2) |
 | FCHEM-WK-CRASH-REPEAT | The same item hash crashes twice; quarantined | §29.6 (also §43.3) |
