@@ -5,6 +5,9 @@
 //! Supplied ranges and provenance survive conversions. Conventional constants
 //! are the illustrative PU-CONV-1 values in plan section 31.2.
 
+pub mod recipe;
+pub mod route;
+
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use std::collections::{BTreeMap, BTreeSet};
 

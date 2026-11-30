@@ -97,9 +97,103 @@ material evidence, and are not claimed as full plan gate admission.
 
 ## Known gaps
 
-Ingredient catalogue identity, sourced atomic-weight admission, routes and
-`CandidateDesign`, protocol and claim passport integration, full conversion-kind
+Resolved molecular/polymer identity, authenticated catalogue/source admission,
+sourced atomic-weight admission, protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
 performance-gate receipts remain open. Measured masses, reaction extents and
 losses need BD-554's joint `RealizedComposition`; this crate does not emit a
 `final-after-co2` fraction or independent marginal intervals for that basis.
+
+## Commanded recipe identity
+
+`recipe::FormulationSpec` (`ExactRecipe`) adds the BD-041.01/.02/.03/.05 kernel
+slice: declared ingredient references, roles, packages, stages, entered exact
+amounts, and `MassGrams`, `MassFraction` or explicit-polyol-reference `Pphp` bases.
+Slot and amount key sets must match. Pphp reference slots must be declared polyols
+and total exactly 100. Fractions already declared as fractions must total exactly
+one; they are never repaired by normalization. All arithmetic and identity
+encoding remain fallible and bounded.
+
+Feed, package and stage simplexes are derived explicitly and retained with their
+source amounts, entry basis and denominator. Package/stage projections are
+conditional compositions within the named group, not additional whole-recipe
+fractions. A zero-only group has no normalized basis: its zero commands remain in
+the slots and feed. Typed `BasisScope` names keep feed, package and stage scopes
+distinct even when their text labels coincide. Solids and final-after-CO2 bases
+are not inferred from ingredient role names.
+
+`FormulationId` uses the shared `fchem-elements` canonical codec and full-width
+`Id<K>` machinery. It hashes the sorted slots (ingredient/specification, role,
+package, stage) and exact fractions for every named commanded basis. The entered
+amounts and basis remain a separate trace, so uniform batch scaling and equivalent
+mass/pphp/fraction entry preserve identity. A specification revision, role,
+package, stage or normalized-composition change changes identity. Slot names and
+explicit zero slots are part of the commanded record; identity is not an assertion
+of chemical equivalence between differently decomposed recipes.
+
+`IngredientRef` currently supports immutable opaque grades and bounded core/shell
+PCM subassemblies. A grade requires supplier, grade, revision, a full 64-character
+document BLAKE3 digest and a caller-declared `SourceTier`. A tier declaration and
+document digest neither authenticate unavailable bytes nor grant rights. No
+source document payload is stored. Capsule core-fraction intervals remain
+intervals. Structural molecule/polymer references await their owning records;
+this module does not invent resolved structures from names or digests.
+`require_resolved_composition` refuses these unresolved references with
+`FCHEM-ID-UNKNOWN-COMPOSITION` and names the required specification/composition.
+The arithmetic PU compiler still operates on explicitly supplied functional
+equivalents; it does not infer them by looking up an opaque grade.
+
+`LotReceipt` retains batch/COA references separately; a new lot never mutates a
+`FormulationId`. Measured masses, achieved state, grants and empirical properties
+have no input fields in the commanded recipe identity.
+
+### Recipe identity conformance
+
+`tests/recipes.rs` checks exact feed/package/stage derivations, entry-basis
+equivalence, 1,000 deterministic scale/insertion-order cases, identity sensitivity
+to metadata and composition, lot separation, retained capsule intervals,
+zero-only groups, reference-size limits, overflow, exact closure and opaque-grade
+refusal. These are bounded synthetic kernel tests, not a full G-ID/G-DATA gate or
+BD-041 close-out. Every new public recipe/reference operation is synchronous,
+Cx-free and exact over its encoded inputs; identity uses the shared canonical
+BLAKE3 path. No operation emits a colour, admission handle or rights grant.
+
+## Commanded routes and candidates
+
+`route::ProcessRoute` hashes a bounded, ordered action sequence independently of
+the formulation: Mix (seconds, rpm), Apply (wet micrometres), Cure and PostCure
+(temperature in kelvin and relative-humidity fraction over seconds), Foam
+(seconds and absolute pascals), and Cut (three millimetre dimensions). Environment
+profiles begin at time zero, have strictly increasing times and declare linear
+or previous-knot interpolation. They retain every knot; no sorting, clipping or
+implicit interpolation repairs a malformed history. Durations, dimensions,
+absolute temperatures, mixing speeds and pressures are positive; humidity is in
+[0, 1]. These are commanded settings, not recorded physical exposure.
+
+Split consumes one active stream and creates fresh named streams with strictly
+positive exact fractions summing to one. Merge consumes two or more distinct
+active streams and creates a fresh output. Unknown, consumed or reused stream
+names refuse. The bounds are 256 operations, 256 profile knots and 256 distinct
+streams, in addition to the shared canonical byte/depth bounds. Final streams are
+reported; topology validation does not prove process feasibility, reaction mass
+balance or delivery of every input to one final product.
+
+`ProcessRoute::on_feed` explicitly commands the whole combined feed.
+`ProcessRoute::new` commands package inputs; `CandidateDesign::new` requires that
+set to match all declared packages, including explicitly zero-only packages.
+These are different typed bindings and different route IDs, even if a package is
+literally named `feed`. Stream-name text never chooses a binding implicitly.
+
+`CandidateDesign` binds full typed formulation and route IDs; its architecture
+is always `None` (the M0 uniform-layer interpretation). Changing a cure schedule
+changes route and candidate identity while leaving formulation identity alone;
+changing a specification revision changes formulation and candidate identity
+while leaving route identity alone. No action can set conversion, network
+density, molecular weight or another achieved material state. Architecture
+construction, chemistry/process solvers and execution receipts remain absent.
+
+`tests/routes.rs` exercises both independent identities, operation-order and
+profile-field sensitivity, every action family, stream lifecycle/refusals,
+exact split closure, resource bounds, package matching, explicit zero packages,
+and the whole-feed/package-name collision control. Errors use
+`FCHEM-ID-COMPOSITION-UNCLOSED` with the specific invalid command and its repair.

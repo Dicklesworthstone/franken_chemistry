@@ -4,9 +4,9 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 ## Available foundation
 
-- `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
+- `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, bounded canonical encoding/decoding, full-width typed BLAKE3 identities, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
-- `fchem-formulation`: exact commanded simplexes, explicit mass/pphp basis derivation, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
+- `fchem-formulation`: versioned ingredient references and exact commanded recipes with independent route/candidate identities, explicit mass/fraction/pphp basis derivations, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
 Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
@@ -23,6 +23,36 @@ cargo fmt --all -- --check
 The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16`. Only `fs-qty` and its `fs-blake3` dependency are in the current normal dependency closure. There is no async runtime or crates.io dependency in this slice. The upstream checkout is read-only; no conservation or hashing implementation is copied into this repository.
 
 Verification ran 66 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Six real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, missing-water refusal, hydrate parsing, balanced reaction and unbalanced-reaction refusal. Both refusal processes exited 2. The nominal doses matched independent `fractions.Fraction` calculations exactly; the formula checks independently asserted atom counts, charge and full certificate encoding. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+
+The 2026-11-30 identity/recipe extension fetched the pinned Git dependency normally and tested against the production
+lock without a path replacement. Validation uses the exact pinned nightly through the real rch shim's documented local
+fallback, with eight-CPU affinity, a 16 GiB address-space ceiling and cumulative time tracking. Canonical identity passed
+19 tests (including two compile-fail doctests); recipes/routes passed 24 tests, including 1,000 generated recipe
+scale/permutation cases. These are local kernel checks; the qualified-host, DSR, scientific-admission and full journey
+gates remain open.
+
+## Reusable recipes, process routes and candidates
+
+`recipe::FormulationSpec` binds named slots to versioned opaque grades or PCM core/shell references, roles, packages
+and stages. Its constructor accepts commanded masses, already-closed mass fractions or pphp with an explicit polyol
+reference. It derives exact feed, package and stage simplexes and preserves every entered amount and normalization
+denominator. A new lot is a separate `LotReceipt`; it does not silently change the recipe.
+
+`FormulationId` identifies normalized commanded composition and metadata, so uniform batch scaling and reordered
+inputs retain the ID. Changing a specification revision, role, package, stage or fraction changes it. Source hashes
+and declared tiers retain provenance assertions without authenticating documents or granting rights. Unknown
+composition remains explicit and refuses composition-dependent use with `FCHEM-ID-UNKNOWN-COMPOSITION`.
+
+`route::ProcessRoute` describes ordered mix, apply, cure, foam, post-cure and cut commands, plus exact split/merge
+stream topology. Cure profiles retain all knots and their explicit interpolation. `on_feed` means the complete
+combined feed; `new` declares package inputs. `CandidateDesign::new` checks those inputs against the recipe, keeping
+a package literally called `feed` distinct from the whole-feed binding. Route order and settings enter
+`ProcessRouteId` independently of `FormulationId`.
+
+The candidate combines these two IDs with the M0 uniform-layer interpretation (`architecture: None`). Changing
+cure temperature therefore changes the route and candidate while preserving the recipe ID. These records are
+commands; they do not predict achieved conversion, crosslink density, cell geometry, loss streams or performance.
+Stream validation checks the declared graph, not a chemistry solver or a proof that a manufacturing route succeeds.
 
 ## Parse formulas and check reactions
 
@@ -101,4 +131,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: BD-032's element identities and numeric foundation, BD-034's parser and conservation adapter, and BD-041's commanded-composition and equivalent-conversion kernel. Ingredient/route identities and jointly realized post-reaction composition remain unimplemented. Atomic-weight source admission, molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. Resolved molecular/polymer ingredients and jointly realized post-reaction composition remain unimplemented. Atomic-weight source admission, molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
