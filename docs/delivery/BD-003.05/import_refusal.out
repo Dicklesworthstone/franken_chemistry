@@ -1,0 +1,26 @@
+refusing to import: the §56.1 graph check fails:
+'BD-180', 'BD-155')]} -> refused
+  D3 adds an edge to an unknown bead: {'unknown-bead': ['BD-99999']} -> refused
+  D3 adds a cyclic edge: {'cycle': 128} -> refused
+  D3 names gated BD-169 as a fallback producer: {'fallback-no-live-producer': [('BD-177', ['BD-169'])]} -> refused
+  D3 omits every producer for a fallback: {'fallback-no-live-producer': [('BD-177', [])]} -> refused
+  no-runner host forms use the later BD-082 recorder: {'recorder-not-ancestor-ordinary': [('BD-081', 'BD-082'), ('BD-088', 'BD-082'), ('BD-089', 'BD-082'), ('BD-097', 'BD-082'), ('BD-110', 'BD-082'), ('BD-120', 'BD-082'), ('BD-183', 'BD-082'), ('BD-189', 'BD-082'), ('BD-606', 'BD-082'), ('BD-607', 'BD-082')], 'recorder-not-ancestor-projected': [('BD-081', 'BD-082'), ('BD-088', 'BD-082'), ('BD-089', 'BD-082'), ('BD-097', 'BD-082'), ('BD-110', 'BD-082'), ('BD-120', 'BD-082'), ('BD-183', 'BD-082'), ('BD-189', 'BD-082'), ('BD-606', 'BD-082'), ('BD-607', 'BD-082')]} -> refused
+  no-runner host forms omit their recorder: {'missing-recorder': ['BD-081', 'BD-082', 'BD-088', 'BD-089', 'BD-097', 'BD-110', 'BD-120', 'BD-130', 'BD-132', 'BD-136', 'BD-183', 'BD-186', 'BD-187', 'BD-189', 'BD-300', 'BD-606', 'BD-607']} -> refused
+  BD-110 reaches BD-180 but cannot reach its own exit: {'not-reaching-own-exit': ['BD-110']} -> refused
+  BD-400 removed from BD-180's shelving-record clause -> refused
+
+R7 negative controls:
+  BD-003 build-path disposition clause removed: ['BD-003'] -> refused
+  BD-016 build-path disposition clause removed: ['BD-016'] -> refused
+  a Depends-on cell emptied (a new source, one edge fewer): ['sources/sinks', 'totals'] -> refused
+  a dropped edge: ['totals'] -> refused
+
+§55.1 WPs 41 | draws-on mismatches (wp, listed-only, derived-only):
+   ('WP-03', ['WP-41'], []) -> derived: WP-02, WP-05, WP-08
+FAIL draws-on drift
+WPs without beads [] | bead WPs unknown []
+BD ids cited in Part IX but missing []
+largest WP SCC 35 outside ['WP-04', 'WP-15', 'WP-16', 'WP-21', 'WP-39', 'WP-41']
+
+FAILURES
+

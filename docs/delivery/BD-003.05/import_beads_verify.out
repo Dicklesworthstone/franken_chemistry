@@ -1,0 +1,3 @@
+issues by kind: child 2276, fw 49, fwchild 428, plan 258, wp 41
+plan: 258 beads, 694 edges; br: 3052 issues, 694 blocks edges between BD issues
+VERIFY OK: br equals the plan (ids, titles, blocks edges); no cycles; every issue has a BD, WP or FW id; epics, children and their edges follow DECOMPOSE_BRIEF.md

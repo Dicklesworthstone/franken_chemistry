@@ -1,0 +1,158 @@
+beads 258 edges 694 badcols []
+duplicate ids [] | duplicate deps in a row [] | unknown or not-earlier deps []
+kahn visited 258 of 258 (cycle-free)
+sources ['BD-001', 'BD-013'] | sinks ['BD-180']
+per section {'56.2': 17, '56.3': 72, '56.4': 95, '56.5': 74}
+ids > BD-180: 78
+beads not reaching their own phase exit: []
+beads not reaching BD-180: []
+M2 beads upstream of an M0/M1 exit: []
+chain BD-016 7: 001 -> 002 -> 003 -> 004 -> 005 -> 006 -> 016
+   predecessors of BD-016 at depth 6: ['BD-006', 'BD-010']
+chain BD-075 27: 001 -> 002 -> 003 -> 004 -> 005 -> 006 -> 016 -> 017 -> 018 -> 022 -> 031 -> 033 -> 035 -> 037 -> 040 -> 042 -> 044 -> 046 -> 049 -> 057 -> 058 -> 059 -> 064 -> 065 -> 068 -> 069 -> 075
+   predecessors of BD-075 at depth 26: ['BD-069']
+chain BD-142 42: 001 -> 002 -> 003 -> 004 -> 005 -> 006 -> 016 -> 017 -> 018 -> 022 -> 031 -> 033 -> 035 -> 037 -> 040 -> 042 -> 044 -> 046 -> 049 -> 057 -> 058 -> 059 -> 064 -> 065 -> 068 -> 069 -> 075 -> 076 -> 085 -> 086 -> 087 -> 091 -> 093 -> 095 -> 098 -> 502 -> 100 -> 108 -> 109 -> 112 -> 141 -> 142
+   predecessors of BD-142 at depth 41: ['BD-141', 'BD-300']
+chain BD-180 52: 001 -> 002 -> 003 -> 004 -> 005 -> 006 -> 016 -> 017 -> 018 -> 022 -> 031 -> 033 -> 035 -> 037 -> 040 -> 042 -> 044 -> 046 -> 049 -> 057 -> 058 -> 059 -> 064 -> 065 -> 068 -> 069 -> 075 -> 076 -> 085 -> 086 -> 087 -> 091 -> 093 -> 095 -> 098 -> 502 -> 100 -> 108 -> 109 -> 112 -> 141 -> 142 -> 143 -> 150 -> 156 -> 158 -> 306 -> 302 -> 303 -> 305 -> 307 -> 180
+   predecessors of BD-180 at depth 51: ['BD-307']
+
+D3 seeds (text) ['BD-144', 'BD-145', 'BD-146', 'BD-147', 'BD-148', 'BD-153']
+D3 released (text) 17 [('BD-176', 'BD-170'), ('BD-176', 'BD-171'), ('BD-177', 'BD-169'), ('BD-177', 'BD-170'), ('BD-177', 'BD-171'), ('BD-177', 'BD-172'), ('BD-178', 'BD-144'), ('BD-178', 'BD-145'), ('BD-178', 'BD-147'), ('BD-178', 'BD-148'), ('BD-178', 'BD-153'), ('BD-180', 'BD-155'), ('BD-180', 'BD-159'), ('BD-180', 'BD-163'), ('BD-180', 'BD-167'), ('BD-180', 'BD-307'), ('BD-180', 'BD-400')]
+D3 added (text) [('BD-180', 'BD-154'), ('BD-180', 'BD-158'), ('BD-180', 'BD-162'), ('BD-180', 'BD-191'), ('BD-180', 'BD-500')]
+D3 computed downstream closure 23 ['BD-155', 'BD-159', 'BD-163', 'BD-165', 'BD-167', 'BD-169', 'BD-170', 'BD-171', 'BD-172', 'BD-190', 'BD-302', 'BD-303', 'BD-304', 'BD-305', 'BD-307', 'BD-352', 'BD-353', 'BD-354', 'BD-400', 'BD-403', 'BD-404', 'BD-504', 'BD-506']
+   listed in text but not computed [] | computed but not listed []
+worker manifest sentences found in §56.5: True
+WK0 closure beyond the listed gated set: []
+WK1 closure beyond the listed gated set: []
+
+R2 and R3 negative controls:
+  D3 without its added edges: {'not-reaching-BD-180': ['BD-162', 'BD-191', 'BD-500', 'BD-503']} -> refused
+  D3+WK0 without BD-178 → BD-143: {'M2-ready-in-M1': ['BD-178'], 'recorder-not-ancestor-projected': [('BD-178', 'BD-143')], 'phase-record-lost': [('BD-178', 'BD-142'), ('BD-178', 'BD-143')]} -> refused
+  D3+WK1 without BD-178 → BD-143: {'M2-ready-in-M1': ['BD-178'], 'recorder-not-ancestor-projected': [('BD-178', 'BD-143')], 'phase-record-lost': [('BD-178', 'BD-142'), ('BD-178', 'BD-143')]} -> refused
+  D3 without BD-180 → BD-500: {'not-reaching-BD-180': ['BD-500']} -> refused
+  WK0 without the live routes to BD-400: {'not-reaching-BD-180': ['BD-400']} -> refused
+  WK1 without the live routes to BD-400: {'not-reaching-BD-180': ['BD-400']} -> refused
+  normal without BD-558 → BD-143: {'M2-ready-in-M1': ['BD-558']} -> refused
+  normal without BD-562 → BD-143: {'M2-ready-in-M1': ['BD-562']} -> refused
+D3s seeds (text) ['BD-153'] | released 4 [('BD-176', 'BD-171'), ('BD-177', 'BD-171'), ('BD-178', 'BD-153'), ('BD-180', 'BD-155')] | added []
+D3s computed downstream closure ['BD-155', 'BD-171'] | listed ['BD-155', 'BD-171']
+ADR-063 module beads on an exit path (§56.7 item 5): ['BD-400', 'BD-403', 'BD-404']
+  BD-400: record edges from ['BD-180']; science edges from ['BD-169', 'BD-303']; without a shelved-input form: []
+  BD-403: record edges from []; science edges from ['BD-172']; without a shelved-input form: []
+  BD-404: record edges from []; science edges from ['BD-172']; without a shelved-input form: []
+
+Branch projections:
+normal   live=258 gated=0 released=0 added=0 forms=0 kahn=258/258 -> OK
+WK0      live=253 gated=5 released=4 added=0 forms=17 kahn=253/253 -> OK
+WK1      live=255 gated=3 released=3 added=0 forms=10 kahn=255/255 -> OK
+NR       live=255 gated=3 released=3 added=0 forms=21 kahn=255/255 -> OK
+NRh+WK0  live=253 gated=5 released=4 added=0 forms=21 kahn=253/253 -> OK
+D3       live=229 gated=29 released=17 added=5 forms=5 kahn=229/229 -> OK
+D3+WK0   live=226 gated=32 released=19 added=5 forms=19 kahn=226/226 -> OK
+D3+WK1   live=228 gated=30 released=18 added=5 forms=12 kahn=228/228 -> OK
+D3+NR    live=228 gated=30 released=18 added=5 forms=23 kahn=228/228 -> OK
+D3+NRh+WK0 live=226 gated=32 released=19 added=5 forms=23 kahn=226/226 -> OK
+D3s      live=255 gated=3 released=4 added=0 forms=4 kahn=255/255 -> OK
+D3s+WK0  live=250 gated=8 released=8 added=0 forms=19 kahn=250/250 -> OK
+D3s+WK1  live=252 gated=6 released=7 added=0 forms=12 kahn=252/252 -> OK
+D3s+NR   live=252 gated=6 released=7 added=0 forms=23 kahn=252/252 -> OK
+D3s+NRh+WK0 live=250 gated=8 released=8 added=0 forms=23 kahn=250/250 -> OK
+S400     live=258 gated=0 released=0 added=0 forms=3 kahn=258/258 -> OK
+S400+WK0 live=253 gated=5 released=4 added=0 forms=20 kahn=253/253 -> OK
+S400+WK1 live=255 gated=3 released=3 added=0 forms=13 kahn=255/255 -> OK
+S400+NR  live=255 gated=3 released=3 added=0 forms=24 kahn=255/255 -> OK
+S400+NRh+WK0 live=253 gated=5 released=4 added=0 forms=24 kahn=253/253 -> OK
+S400+D3  live=229 gated=29 released=17 added=5 forms=8 kahn=229/229 -> OK
+S400+D3+WK0 live=226 gated=32 released=19 added=5 forms=22 kahn=226/226 -> OK
+S400+D3+WK1 live=228 gated=30 released=18 added=5 forms=15 kahn=228/228 -> OK
+S400+D3+NR live=228 gated=30 released=18 added=5 forms=26 kahn=228/228 -> OK
+S400+D3+NRh+WK0 live=226 gated=32 released=19 added=5 forms=26 kahn=226/226 -> OK
+S400+D3s live=255 gated=3 released=4 added=0 forms=7 kahn=255/255 -> OK
+S400+D3s+WK0 live=250 gated=8 released=8 added=0 forms=22 kahn=250/250 -> OK
+S400+D3s+WK1 live=252 gated=6 released=7 added=0 forms=15 kahn=252/252 -> OK
+S400+D3s+NR live=252 gated=6 released=7 added=0 forms=26 kahn=252/252 -> OK
+S400+D3s+NRh+WK0 live=250 gated=8 released=8 added=0 forms=26 kahn=250/250 -> OK
+S403     live=258 gated=0 released=0 added=0 forms=2 kahn=258/258 -> OK
+S403+WK0 live=253 gated=5 released=4 added=0 forms=19 kahn=253/253 -> OK
+S403+WK1 live=255 gated=3 released=3 added=0 forms=12 kahn=255/255 -> OK
+S403+NR  live=255 gated=3 released=3 added=0 forms=23 kahn=255/255 -> OK
+S403+NRh+WK0 live=253 gated=5 released=4 added=0 forms=23 kahn=253/253 -> OK
+S403+D3  live=229 gated=29 released=17 added=5 forms=7 kahn=229/229 -> OK
+S403+D3+WK0 live=226 gated=32 released=19 added=5 forms=21 kahn=226/226 -> OK
+S403+D3+WK1 live=228 gated=30 released=18 added=5 forms=14 kahn=228/228 -> OK
+S403+D3+NR live=228 gated=30 released=18 added=5 forms=25 kahn=228/228 -> OK
+S403+D3+NRh+WK0 live=226 gated=32 released=19 added=5 forms=25 kahn=226/226 -> OK
+S403+D3s live=255 gated=3 released=4 added=0 forms=6 kahn=255/255 -> OK
+S403+D3s+WK0 live=250 gated=8 released=8 added=0 forms=21 kahn=250/250 -> OK
+S403+D3s+WK1 live=252 gated=6 released=7 added=0 forms=14 kahn=252/252 -> OK
+S403+D3s+NR live=252 gated=6 released=7 added=0 forms=25 kahn=252/252 -> OK
+S403+D3s+NRh+WK0 live=250 gated=8 released=8 added=0 forms=25 kahn=250/250 -> OK
+S404     live=258 gated=0 released=0 added=0 forms=2 kahn=258/258 -> OK
+S404+WK0 live=253 gated=5 released=4 added=0 forms=19 kahn=253/253 -> OK
+S404+WK1 live=255 gated=3 released=3 added=0 forms=12 kahn=255/255 -> OK
+S404+NR  live=255 gated=3 released=3 added=0 forms=23 kahn=255/255 -> OK
+S404+NRh+WK0 live=253 gated=5 released=4 added=0 forms=23 kahn=253/253 -> OK
+S404+D3  live=229 gated=29 released=17 added=5 forms=7 kahn=229/229 -> OK
+S404+D3+WK0 live=226 gated=32 released=19 added=5 forms=21 kahn=226/226 -> OK
+S404+D3+WK1 live=228 gated=30 released=18 added=5 forms=14 kahn=228/228 -> OK
+S404+D3+NR live=228 gated=30 released=18 added=5 forms=25 kahn=228/228 -> OK
+S404+D3+NRh+WK0 live=226 gated=32 released=19 added=5 forms=25 kahn=226/226 -> OK
+S404+D3s live=255 gated=3 released=4 added=0 forms=6 kahn=255/255 -> OK
+S404+D3s+WK0 live=250 gated=8 released=8 added=0 forms=21 kahn=250/250 -> OK
+S404+D3s+WK1 live=252 gated=6 released=7 added=0 forms=14 kahn=252/252 -> OK
+S404+D3s+NR live=252 gated=6 released=7 added=0 forms=25 kahn=252/252 -> OK
+S404+D3s+NRh+WK0 live=250 gated=8 released=8 added=0 forms=25 kahn=250/250 -> OK
+Sall     live=258 gated=0 released=0 added=0 forms=6 kahn=258/258 -> OK
+Sall+WK0 live=253 gated=5 released=4 added=0 forms=23 kahn=253/253 -> OK
+Sall+WK1 live=255 gated=3 released=3 added=0 forms=16 kahn=255/255 -> OK
+Sall+NR  live=255 gated=3 released=3 added=0 forms=27 kahn=255/255 -> OK
+Sall+NRh+WK0 live=253 gated=5 released=4 added=0 forms=27 kahn=253/253 -> OK
+Sall+D3  live=229 gated=29 released=17 added=5 forms=11 kahn=229/229 -> OK
+Sall+D3+WK0 live=226 gated=32 released=19 added=5 forms=25 kahn=226/226 -> OK
+Sall+D3+WK1 live=228 gated=30 released=18 added=5 forms=18 kahn=228/228 -> OK
+Sall+D3+NR live=228 gated=30 released=18 added=5 forms=29 kahn=228/228 -> OK
+Sall+D3+NRh+WK0 live=226 gated=32 released=19 added=5 forms=29 kahn=226/226 -> OK
+Sall+D3s live=255 gated=3 released=4 added=0 forms=10 kahn=255/255 -> OK
+Sall+D3s+WK0 live=250 gated=8 released=8 added=0 forms=25 kahn=250/250 -> OK
+Sall+D3s+WK1 live=252 gated=6 released=7 added=0 forms=18 kahn=252/252 -> OK
+Sall+D3s+NR live=252 gated=6 released=7 added=0 forms=29 kahn=252/252 -> OK
+Sall+D3s+NRh+WK0 live=250 gated=8 released=8 added=0 forms=29 kahn=250/250 -> OK
+Projections: 75 of 75 OK
+
+R4 negative controls:
+  D3s without BD-155 in its listed closure: ['BD-155'] -> refused
+  D3s without releasing BD-180 → BD-155: {'exits-gated': ['BD-180']} -> refused
+  BD-400 shelved with its ID removed from BD-169's input form: {'exits-gated': ['BD-180']} -> refused
+  BD-400 shelved with its ID removed from BD-303's input form: {'exits-gated': ['BD-180']} -> refused
+  S400 with record edges read as science edges: {'exits-gated': ['BD-180']} -> refused
+  S400+WK0 with record edges read as science edges: {'exits-gated': ['BD-180']} -> refused
+  S400+WK1 with record edges read as science edges: {'exits-gated': ['BD-180']} -> refused
+  BD-403 shelved with its ID removed from BD-172's input form: {'exits-gated': ['BD-180']} -> refused
+  BD-404 shelved with its ID removed from BD-172's input form: {'exits-gated': ['BD-180']} -> refused
+
+R5 negative controls:
+  WK1 releases a non-edge: {'released-not-edge': [('BD-162', 'BD-161')]} -> refused
+  WK1 releases a live-to-live edge: {'released-not-live-to-gated': [('BD-162', 'BD-143')]} -> refused
+  WK1 leaves BD-177 dependent on gated BD-169: {'live->gated': [('BD-177', 'BD-169')]} -> refused
+  D3 adds an edge to gated BD-155: {'added-touching-gated': [('BD-180', 'BD-155')]} -> refused
+  D3 adds an edge to an unknown bead: {'unknown-bead': ['BD-99999']} -> refused
+  D3 adds a cyclic edge: {'cycle': 128} -> refused
+  D3 names gated BD-169 as a fallback producer: {'fallback-no-live-producer': [('BD-177', ['BD-169'])]} -> refused
+  D3 omits every producer for a fallback: {'fallback-no-live-producer': [('BD-177', [])]} -> refused
+  no-runner host forms use the later BD-082 recorder: {'recorder-not-ancestor-ordinary': [('BD-081', 'BD-082'), ('BD-088', 'BD-082'), ('BD-089', 'BD-082'), ('BD-097', 'BD-082'), ('BD-110', 'BD-082'), ('BD-120', 'BD-082'), ('BD-183', 'BD-082'), ('BD-189', 'BD-082'), ('BD-606', 'BD-082'), ('BD-607', 'BD-082')], 'recorder-not-ancestor-projected': [('BD-081', 'BD-082'), ('BD-088', 'BD-082'), ('BD-089', 'BD-082'), ('BD-097', 'BD-082'), ('BD-110', 'BD-082'), ('BD-120', 'BD-082'), ('BD-183', 'BD-082'), ('BD-189', 'BD-082'), ('BD-606', 'BD-082'), ('BD-607', 'BD-082')]} -> refused
+  no-runner host forms omit their recorder: {'missing-recorder': ['BD-081', 'BD-082', 'BD-088', 'BD-089', 'BD-097', 'BD-110', 'BD-120', 'BD-130', 'BD-132', 'BD-136', 'BD-183', 'BD-186', 'BD-187', 'BD-189', 'BD-300', 'BD-606', 'BD-607']} -> refused
+  BD-110 reaches BD-180 but cannot reach its own exit: {'not-reaching-own-exit': ['BD-110']} -> refused
+  BD-400 removed from BD-180's shelving-record clause -> refused
+
+R7 negative controls:
+  BD-003 build-path disposition clause removed: ['BD-003'] -> refused
+  BD-016 build-path disposition clause removed: ['BD-016'] -> refused
+  a Depends-on cell emptied (a new source, one edge fewer): ['sources/sinks', 'totals'] -> refused
+  a dropped edge: ['totals'] -> refused
+
+§55.1 WPs 41 | draws-on mismatches (wp, listed-only, derived-only):
+WPs without beads [] | bead WPs unknown []
+BD ids cited in Part IX but missing []
+largest WP SCC 35 outside ['WP-04', 'WP-15', 'WP-16', 'WP-21', 'WP-39', 'WP-41']
+
+ALL OK
