@@ -94,8 +94,8 @@ The epistemic core is non-negotiable. Read §6.0 before writing anything that em
 | `CHANGELOG.md` | The plan's revision history. |
 
 The plan declares several stores **out of git** (§32.4, §33): `evidence/` (rights-restricted payloads),
-`quarantine/` (NIST SRD, NC/ND and unknown-licence material), `cache/upstream/` and `.deps/`. `.gitignore` enforces
-this. Never commit restricted or quarantined bytes, even temporarily.
+`quarantine/` (NIST SRD, NC/ND and unknown-licence material), `cache/upstream/`, `cache/raw/` and `.deps/`.
+`.gitignore` enforces this. Never commit restricted or quarantined bytes, even temporarily.
 
 ---
 
