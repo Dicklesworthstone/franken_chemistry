@@ -24,6 +24,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fchem-molgraph"
+version = "0.1.0"
+
+[[package]]
+name = "fchem-runtime"
+version = "0.1.0"
+
+[[package]]
 name = "fs-blake3"
 version = "0.0.1"
 source = "git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb841e4f1303660983800cd6b8f6343fa16"
@@ -35,3 +43,7 @@ source = "git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1
 dependencies = [
  "fs-blake3",
 ]
+
+[[package]]
+name = "xtask"
+version = "0.1.0"

@@ -1,0 +1,12 @@
+[package]
+name = "fchem-molgraph"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Molecular graphs: canonical identity, valence, rings and stereo indeterminacy (BD-035, BD-036)"
+
+[dependencies]
+
+[lints]
+workspace = true

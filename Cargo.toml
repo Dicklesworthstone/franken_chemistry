@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/fchem-elements", "crates/fchem-formula", "crates/fchem-formulation"]
+members = [
+    "crates/fchem-elements",
+    "crates/fchem-formula",
+    "crates/fchem-formulation",
+    "crates/fchem-molgraph",
+    "crates/fchem-runtime",
+    "xtask",
+]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]
 
 [workspace.package]
@@ -13,6 +20,8 @@ repository = "https://github.com/Dicklesworthstone/franken_chemistry"
 fchem-elements = { path = "crates/fchem-elements" }
 fchem-formula = { path = "crates/fchem-formula" }
 fchem-formulation = { path = "crates/fchem-formulation" }
+fchem-molgraph = { path = "crates/fchem-molgraph" }
+fchem-runtime = { path = "crates/fchem-runtime" }
 fs-qty = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 

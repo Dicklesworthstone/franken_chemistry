@@ -1,0 +1,12 @@
+[package]
+name = "fchem-runtime"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "The sole asupersync Cx constructor: region tree, budgets and lab entry (BD-028, BD-029)"
+
+[dependencies]
+
+[lints]
+workspace = true
