@@ -12817,7 +12817,9 @@ OPEN-OWN-04 (ADR-018) and OPEN-OWN-09 (ADR-016). Maintainer questions run in par
 are listed in OPEN-OWN-14. OPEN-OWN-02 and -04 are expanded below the table. The R3X review added five rulings, sent
 in the same packet, each with its own fail-closed default and deadline: OPEN-OWN-40 (cure kinetics for SRP, month 9),
 -41 (a perception study, month 18), -42 (exploratory synthesis requests, month 18), -43 (declared prices and duties,
-month 18) and -100 (the authority threat model and custodian, month 6).
+month 18) and -100 (the authority threat model and custodian, month 6). The packet is
+`docs/delivery/OWNER_RULING_PACKET.md` (BLAKE3 `5457f78c2c049c9abcfec97f33b3c71d260e7e15f83c9bbf346f71a860f3f9e2`,
+sent 2026-11-30; BD-001), and every row below is in it.
 
 | ID | Question (source) | Why it matters | Default while unanswered | What changes under each answer | Deadline |
 |---|---|---|---|---|---|
