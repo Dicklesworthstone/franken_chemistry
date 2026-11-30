@@ -1,0 +1,113 @@
+# BD-013.03 search log (plan §34.1 DESIGN): every query, where it ran, and when, for the flagship-observable survey.
+# The run used a research subagent's web and repository-API searches on 2026-11-30. The lead then re-fetched every
+# hit's licence record from the repository's own API (or landing page) and hashed it; the register rows
+# (survey = "BD-013.03" in source-register.toml) carry those hashes. The budget was at most ~4 searches and ~6 hits
+# per observable; no compute.
+schema = "fchem.survey-log.v1"
+bead = "BD-013.03"
+date = "2026-11-30"
+observables = [
+  "J-A DSC (PCM melting and crystallization)", "J-A effusivity and contact cooling", "J-A compression set",
+  "J-A PCM cycling retention", "J-B Tg", "J-B DMA", "J-B tack", "J-B migration", "J-B exposure ageing",
+]
+hard_reject_seen = []
+
+# An observable with no DIRECT candidate (the observable itself, on a material close to the flagship, openly
+# licensed) is recorded here even when adjacent rows exist.
+[[none_found]]
+observable = "J-A effusivity and contact cooling"
+scope = "no open dataset of thermal effusivity, Qmax or transient skin-contact heat flux on foams; only foam thermal-conductivity and PCM cooling-patch data (adjacent rows)"
+[[none_found]]
+observable = "J-A compression set"
+scope = "no openly licensed compression-set dataset; the one direct hit (sv-zenodo-21990645) has a licence conflict and is T-QUARANTINE, and the Mendeley set is compressive properties, not compression set"
+[[none_found]]
+observable = "J-B tack"
+scope = "no open probe-tack dataset on a PU coating or soft elastomer; only peel, AFM nano-adhesion and prepreg tack-drift data (adjacent rows)"
+[[none_found]]
+observable = "J-B migration"
+scope = "no open plasticizer- or additive-migration dataset on PU; only PVAc plasticizer segregation by neutron reflectometry (adjacent row)"
+
+[[search]]
+observable = "J-A DSC (PCM melting and crystallization)"
+queries = [
+  { q = "phase change material DSC enthalpy dataset (type=dataset)", where = "zenodo", considered = 10 },
+  { q = "\"phase change\" AND (DSC OR calorimetry) AND (microcapsule* OR \"paraffin\") (type=dataset)", where = "zenodo", considered = 1 },
+  { q = "phase change material microcapsules DSC (item_type=dataset)", where = "figshare", considered = 1 },
+  { q = "phase change material foam (item_type=dataset)", where = "figshare", considered = 13 },
+  { q = "\"Data in Brief\" phase change material DSC latent heat dataset microencapsulated paraffin", where = "web search", considered = 10 },
+  { q = "Mendeley Data dataset polyurethane foam microencapsulated phase change material DSC thermal conductivity", where = "web search", considered = 10 },
+  { q = "phase change material", where = "dryad", considered = 15 },
+  { q = "\"phase change material\" (type=dataset)", where = "harvard dataverse search API (returned a harvested Borealis record)", considered = 5 },
+  { q = "phase change material DSC enthalpy", where = "mendeley data search API", considered = 10 },
+]
+
+[[search]]
+observable = "J-A effusivity and contact cooling"
+queries = [
+  { q = "\"thermal effusivity\" OR \"contact cooling\" OR \"cool feeling\" OR \"Qmax\" OR \"warm-cool\" (type=dataset)", where = "zenodo", considered = 15 },
+  { q = "\"thermal conductivity\" AND (foam OR foams) AND (polyurethane OR polymer) (type=dataset)", where = "zenodo", considered = 3 },
+  { q = "thermal effusivity (item_type=dataset)", where = "figshare", considered = 11 },
+  { q = "Qmax contact cool feeling fabric (item_type=dataset)", where = "figshare", considered = 0 },
+  { q = "dataset \"thermal absorptivity\" OR \"contact cooling\" OR \"cool-to-touch\" fabric foam measured Qmax open data", where = "web search", considered = 10 },
+]
+
+[[search]]
+observable = "J-A compression set"
+queries = [
+  { q = "polyurethane foam compression set (type=dataset)", where = "zenodo", considered = 10 },
+  { q = "\"compression set\" (type=dataset)", where = "zenodo", considered = 0 },
+  { q = "\"flexible polyurethane foam\" OR \"viscoelastic foam\" OR \"memory foam\" OR \"flexible PU foam\" (all record types)", where = "zenodo", considered = 15 },
+  { q = "polyurethane foam compression set; flexible polyurethane foam compression; memory foam viscoelastic (item_type=dataset)", where = "figshare", considered = 0 },
+  { q = "\"compression set\" polyurethane foam dataset \"Data in Brief\" OR zenodo OR figshare OR \"Mendeley Data\" OR dryad", where = "web search", considered = 10 },
+]
+
+[[search]]
+observable = "J-A PCM cycling retention"
+queries = [
+  { q = "phase change material thermal cycling (type=dataset)", where = "zenodo", considered = 10 },
+  { q = "\"phase change\" AND (\"thermal cycling\" OR \"thermal reliability\") (type=dataset)", where = "zenodo", considered = 1 },
+  { q = "phase change material thermal cycling enthalpy (item_type=dataset)", where = "figshare", considered = 7 },
+  { q = "dataset phase change material \"thermal cycling\" latent heat retention DSC cycles \"Data in Brief\" OR \"Mendeley Data\" OR zenodo", where = "web search", considered = 10 },
+]
+
+[[search]]
+observable = "J-B Tg"
+queries = [
+  { q = "polyurethane AND (\"glass transition\" OR DSC) AND (coating OR film OR elastomer) (type=dataset)", where = "zenodo", considered = 2 },
+  { q = "polyurethane glass transition DSC (item_type=dataset)", where = "figshare", considered = 0 },
+  { q = "polyurethane (type=dataset)", where = "harvard dataverse search API", considered = 4 },
+  { q = "\"soft-touch\" OR \"soft feel\" polyurethane coating glass transition DMA tan delta dataset open data", where = "web search", considered = 10 },
+]
+
+[[search]]
+observable = "J-B DMA"
+queries = [
+  { q = "polyurethane AND (\"dynamic mechanical\" OR DMA OR \"storage modulus\" OR \"tan delta\") (type=dataset)", where = "zenodo", considered = 3 },
+  { q = "polyurethane dynamic mechanical analysis (item_type=dataset)", where = "figshare", considered = 8 },
+  { q = "polyurethane coating DMA (item_type=dataset)", where = "figshare", considered = 0 },
+]
+
+[[search]]
+observable = "J-B tack"
+queries = [
+  { q = "\"probe tack\" OR \"tack test\" OR tackiness OR stickiness (type=dataset)", where = "zenodo", considered = 20 },
+  { q = "\"peel test\" OR \"peel strength\" OR \"pressure-sensitive adhesive\" (type=dataset)", where = "zenodo", considered = 8 },
+  { q = "probe tack (item_type=dataset)", where = "figshare", considered = 5 },
+  { q = "tack adhesion soft elastomer (item_type=dataset)", where = "figshare", considered = 0 },
+]
+
+[[search]]
+observable = "J-B migration"
+queries = [
+  { q = "plasticizer AND (migration OR exudation OR leaching OR bleeding) (type=dataset)", where = "zenodo", considered = 0 },
+  { q = "(additive OR antioxidant OR \"slip agent\") AND (migration OR blooming OR exudation) AND (polymer OR film) (type=dataset)", where = "zenodo", considered = 2 },
+  { q = "plasticizer migration; plasticiser leaching PVC (item_type=dataset)", where = "figshare", considered = 12 },
+  { q = "plasticizer migration", where = "dryad", considered = 15 },
+  { q = "plasticizer migration exudation polymer film measured dataset open data \"Mendeley Data\" OR zenodo OR \"Data in Brief\"", where = "web search", considered = 10 },
+]
+
+[[search]]
+observable = "J-B exposure ageing"
+queries = [
+  { q = "polyurethane AND (hydrolysis OR ageing OR aging OR weathering OR \"UV exposure\" OR photodegradation OR \"hygrothermal\") (type=dataset)", where = "zenodo", considered = 6 },
+]

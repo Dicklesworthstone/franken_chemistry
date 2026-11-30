@@ -51,12 +51,31 @@ def record_errors(src, rejected):
     hits = [r["name"] for r in rejected if r["name"].lower() in text or r["name"].lower().replace(" ", "") in text]
     if hits:
         errs.append(f"hard-reject source registered for use: {hits}")
+    if src.get("tier_basis") == "licence-map":  # survey rows: the tier is the map's for the SPDX id, or quarantine
+        want = "T-QUARANTINE" if src.get("quarantine_reason") else map_tier(src.get("licence_spdx", ""))
+        if src.get("proposed_tier") != want:
+            errs.append(f"proposed {src.get('proposed_tier')} but licence-map gives {want}")
     return errs
+
+
+MAP = tomllib.load(open(opt("--licence-map") or "data/chemreg/licence-map.toml", "rb"))
+
+
+def map_tier(key):
+    """The licence map's resolved tier for a verbatim key (two curators with rationale), else T-QUARANTINE."""
+    for r in MAP["row"]:
+        if r["licence"] == key:
+            signed = {a["curator"] for a in r.get("attributions", []) if a.get("rationale", "").strip()}
+            return r["proposed_tier"] if len(signed) >= 2 else "T-QUARANTINE"
+    return "T-QUARANTINE"
 
 
 reg = tomllib.load(open(sys.argv[1], "rb"))
 sources, rejected = reg.get("source", []), reg.get("rejected", [])
 ok = True
+if map_tier("CC0-1.0-not-a-key") != "T-QUARANTINE" or map_tier("CC-BY-4.0") != "T-OPEN":
+    print("check licence-map lookup: FAIL")
+    ok = False
 
 # Planted negatives through the same functions.
 good = {f: "x" for f in FIELDS} | {"proposed_tier": "T-OPEN", "evidence_blake3": "a" * 64}
@@ -67,6 +86,9 @@ neg = [
     bool(record_errors(good | {"locator": "https://www.matweb.com/x"}, rejected)),  # hard reject by locator
     bool(record_errors(good | {"proposed_tier": "T-PUBLIC"}, rejected)),  # unknown tier
     bool(record_errors({k: v for k, v in good.items() if k != "licence"}, rejected)),  # missing field
+    bool(record_errors(good | {"tier_basis": "licence-map", "licence_spdx": "CC0-1.0"}, rejected)),  # not in map
+    bool(record_errors(good | {"tier_basis": "licence-map", "licence_spdx": "CC-BY-4.0",
+                               "quarantine_reason": "restricted"}, rejected)),  # quarantine reason ignored
 ]
 pos = resolve(good) == "T-OPEN" and not record_errors(good, rejected)
 print(f"check planted: {len(neg)} planted defects caught, honest control passes -> "
@@ -86,7 +108,7 @@ for s in sources:
     errs = record_errors(s, rejected)
     tier = resolve(s)
     if edir and s.get("evidence_blake3"):
-        path = os.path.join(edir, EVIDENCE_FILES.get(s["id"], "?"))
+        path = os.path.join(edir, s.get("evidence_file") or EVIDENCE_FILES.get(s["id"], "?"))
         if not os.path.exists(path):
             errs.append(f"evidence file {path} absent")
         else:
@@ -101,8 +123,8 @@ for s in sources:
     ok &= not errs
     lines.append({
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "run": opt("--run") or "check_source_register", "bead": "BD-013.02", "journey": None,
-        "stage": "source-register/" + s.get("id", "?"), "crate": None, "git_rev": opt("--git-rev"),
+        "run": opt("--run") or "check_source_register", "bead": s.get("survey") or "BD-013.02", "journey": None,
+        "stage": ("survey/hit/" if s.get("survey") else "source-register/") + s.get("id", "?"), "crate": None, "git_rev": opt("--git-rev"),
         "inputs": {"evidence_blake3": s.get("evidence_blake3") or None,
                    "register_sha256": hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()},
         "outcome": {"tier": tier, "proposed_tier": s.get("proposed_tier"), "errors": errs},
@@ -110,6 +132,36 @@ for s in sources:
         "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8},
         "elapsed_ms": round((time.monotonic() - T0) * 1000),
     })
+
+if opt("--survey-log"):  # BD-013.03 coverage and search-log checks
+    log = tomllib.load(open(opt("--survey-log"), "rb"))
+    covered = {o for s in sources if s.get("survey") for o in s.get("observables", [])}
+    nonefound = {n["observable"] for n in log.get("none_found", [])}
+    searched = {s["observable"] for s in log.get("search", [])}
+    queries = [q for s in log.get("search", []) for q in s["queries"]]
+    gaps = [o for o in log["observables"] if o not in covered and o not in nonefound]
+    unsearched = [o for o in log["observables"] if o not in searched]
+    badq = [q for q in queries if not (q.get("q") and q.get("where") and "considered" in q)]
+    stray = sorted(covered - set(log["observables"]))
+    print(f"check survey coverage: {len(log['observables'])} observables, {len(covered)} with candidate rows, "
+          f"{len(nonefound)} with a none-found entry -> {'FAIL ' + str(gaps) if gaps else 'pass'}")
+    print(f"check search log: {len(queries)} queries over {len(searched)} observables; unsearched {unsearched}; "
+          f"incomplete entries {len(badq)}; rows naming an unknown observable {stray} -> "
+          f"{'pass' if not (unsearched or badq or stray) else 'FAIL'}")
+    ok &= not (gaps or unsearched or badq or stray) and bool(log.get("date"))
+    for s in log.get("search", []):
+        for q in s["queries"]:
+            lines.append({
+                "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                "run": opt("--run") or "check_source_register", "bead": "BD-013.03", "journey": None,
+                "stage": "survey/" + s["observable"] + "/query", "crate": None, "git_rev": opt("--git-rev"),
+                "inputs": {"query": q["q"], "where": q["where"]}, "outcome": {"considered": q["considered"]},
+                "refusal": None, "colour": None, "grants": [], "policy": "INV-DATA-09 fail-closed",
+                "budget": {"wall_s": 3600, "rss_mib": 16384, "cores": 8},
+                "elapsed_ms": round((time.monotonic() - T0) * 1000),
+            })
+    for n in log.get("none_found", []):
+        print(f"  none found (direct): {n['observable']}")
 
 qt = opt("--quarantine-tracked")
 if qt is not None:
