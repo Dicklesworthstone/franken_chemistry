@@ -182,9 +182,9 @@ proposed_tier = "T-QUARANTINE"
 licence = "per mirror [U]"
 evidence_url = "https://api.figshare.com/v2/collections/978904"
 evidence_blake3 = "0c18e13b57e941e7ca4f88b86035d551757478cf166c0f11fbda22f40dbe35a6"
-evidence_says = "collection metadata; no licence field in the collection record (items carry their own)"
+evidence_says = "collection metadata; no licence field in the collection record (items carry their own). The main item, article 1057646 (133,885 GDB-9 molecules), is CC0 (API record BLAKE3 55f39418…9c92e); mirrors are not yet inspected"
 date_read = "2026-11-30"
-open_items = ["OPEN-DATA-02"]
+open_items = ["OPEN-DATA-02 (asked 2026-11-30, data/chemreg/asks.toml)"]
 
 [[source]]
 id = "trappe"

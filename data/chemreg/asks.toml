@@ -1,0 +1,33 @@
+# Dated asks on open data-licence questions (BD-013.04; plan §53.1 OPEN-DATA-01, OPEN-DATA-02).
+# Each ask names its addressee, its date, and the default in force until it is answered. An answer is recorded
+# with its own date and source here, and a tier changes only through the register's two-key curation.
+schema = "fchem.data-asks.v1"
+
+[[ask]]
+id = "OPEN-DATA-01"
+source_id = "OPEN-B5-LIC-1"
+addressee = "counsel, through the owner"
+asked = "2026-11-30"
+channel = "the lead's session report to the owner of 2026-11-30, which carries this ask verbatim"
+question = "Do ThermoML publisher agreements permit redistributing compiled packs?"
+cheapest_step = "a written reading of the distribution terms"
+deadline = "month 1 (the MVC-0 freeze)"
+default_in_force = "ThermoML bulk XML is T-QUARANTINE: locators plus SHA-256 digests of bytes obtained under a granted Obtain. Fetch-at-test and bounded T-FACTS apply only to a release whose §33.7 RightsRecord grants Obtain, Retain and Compute, or carries a counsel-signed FactsOnly basis; otherwise denied (OPEN-DATA-90 default)."
+signature_note = "A counsel-signed FactsOnly basis is a recorded attribution with author, reviewer and rationale, never an authenticated signature, until OPEN-OWN-100 names an external custodian (§47.3, §47.7 rule 4)."
+answer = ""
+
+[[ask]]
+id = "OPEN-DATA-02"
+source_id = "OPEN-B5-LIC-2"
+addressee = "corpus lead"
+asked = "2026-11-30"
+channel = "this record, and the lead's session report to the owner of 2026-11-30"
+question = "What are the exact licences of NeurIPS Open Polymer Prediction 2025 and of the QM9 mirrors?"
+cheapest_step = "inspect each upstream LICENSE or terms page and commit its hash"
+deadline = "month 2"
+default_in_force = "T-QUARANTINE; excluded from MVC-0."
+evidence_so_far = [
+  "QM9 original (figshare article 1057646, 'Data for 133885 GDB-9 molecules', DOI 10.6084/m9.figshare.978904_D12): license CC0, per the figshare API record read 2026-11-30 (BLAKE3 55f39418…9c92e, cached under cache/raw/licence-evidence/). Mirrors other than this record are not yet inspected.",
+  "NeurIPS OPP 2025: the competition rules sit behind a Kaggle login, and the public page bytes state no licence (BLAKE3 2aac2531…ce45).",
+]
+answer = ""
