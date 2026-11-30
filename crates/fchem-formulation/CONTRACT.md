@@ -197,3 +197,44 @@ profile-field sensitivity, every action family, stream lifecycle/refusals,
 exact split closure, resource bounds, package matching, explicit zero packages,
 and the whole-feed/package-name collision control. Errors use
 `FCHEM-ID-COMPOSITION-UNCLOSED` with the specific invalid command and its repair.
+
+## Recipe-bound PU arithmetic
+
+`bound_pu::compile_bound_pu` requires a validated `FormulationSpec`, an explicit positive total batch mass in grams
+and a `PuBinding` pinned to its exact `FormulationId`. Changed ingredient/specification, role, package or composition
+records reject stale property bindings. Uniform scaling and equivalent entry bases preserve composition identity;
+the calculation separately retains its explicit batch scale.
+
+Exactly one isocyanate slot supplies NCO content. Every positive nonwater/nonisocyanate slot has one OH, equivalent
+weight, acid or explicit exclusion-with-rationale assignment. Unknown, duplicate, overlapping and unaccounted
+positive slots refuse. Roles do not prove functional chemistry or inertness. Zero slots remain in the command
+record without requiring invented properties.
+
+Residual participating water is an explicit sourced interval or declared zero, excludes commanded Water slots, and
+is already inside nonwater slot masses. Its upper bound cannot exceed that mass. Total water combines the two
+sources once, retaining the original inputs in a conversion receipt and using `InputKind::Derived` for the aggregate.
+Derived provenance carries no measured origin or admission grant.
+
+`BoundPuBalance` keeps the complete recipe, binding, exact slot masses, water decomposition, unchanged `PuRecipe`
+and `PuBalance`, supplied isocyanate mass, and supplied-index interval/receipt. The supplied index is computed
+independently of target index, including target zero. Required-dose intervals remain intervals; no manufacturing
+dose is chosen or written back. All fields remain private behind read-only accessors. Existing typed refusal codes
+and checked rational overflow behavior apply.
+
+The 16 bound-PU tests cover independent coating/foam and supplied-index oracles, range retention, scale/basis
+equivalence, residual water exactly once, zero-dose/zero-target cases, stale bindings and accounting failures.
+These calculations are conditional on the supplied functional-property meanings and source applicability. They
+do not resolve hidden composition, predict achieved conversion or qualify a batch.
+
+## Design JSON command
+
+`examples/design.rs` is a bounded synchronous entry point over the public recipe/route/candidate APIs.
+It emits `fchem.design.v1` with raw arguments, full declared source references, exact basis traces, ordered commands
+and all three full identities; authority is unadmitted, colour is null and grants are empty. Help uses
+`fchem.design.help.v1`. Success/help exit 0; typed `fchem.refusal.v1` responses exit 2. Intake is bounded before
+collection, with 4,096 arguments, 2,048 bytes each and 256 KiB total, in addition to library limits.
+
+Twelve parser/rendering tests exercise the executable's real code. Fourteen actual processes additionally passed
+independent Python JSON parsing and exact-fraction assertions for basis closure, identity behavior, source/operation
+retention, UTF-8/control escaping, profiles, branching and refusal exits. Full invocation and interpretation
+examples are in `docs/implementation/SR0.md`. This is a usable example interface, not the future `fchem` daemon.

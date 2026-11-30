@@ -22,14 +22,21 @@ cargo fmt --all -- --check
 
 The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16`. Only `fs-qty` and its `fs-blake3` dependency are in the current normal dependency closure. There is no async runtime or crates.io dependency in this slice. The upstream checkout is read-only; no conservation or hashing implementation is copied into this repository.
 
-Verification ran 66 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Six real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, missing-water refusal, hydrate parsing, balanced reaction and unbalanced-reaction refusal. Both refusal processes exited 2. The nominal doses matched independent `fractions.Fraction` calculations exactly; the formula checks independently asserted atom counts, charge and full certificate encoding. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+Current validation (2026-11-30) ran 128 passing Rust unit/integration tests and two compile-fail doctests on the
+pinned nightly. The production lock and normal pinned Git dependency source were used unchanged; no isolated
+manifest or path replacement was needed. The tests include 1,000 generated canonical round trips, 1,000 recipe
+scale/permutation cases, recipe/route independence, stale PU bindings, water accounting, supplied-index intervals
+and bounded command/refusal paths. Workspace formatting and first-party Clippy with warnings denied passed.
 
-The 2026-11-30 identity/recipe extension fetched the pinned Git dependency normally and tested against the production
-lock without a path replacement. Validation uses the exact pinned nightly through the real rch shim's documented local
-fallback, with eight-CPU affinity, a 16 GiB address-space ceiling and cumulative time tracking. Canonical identity passed
-19 tests (including two compile-fail doctests); recipes/routes passed 24 tests, including 1,000 generated recipe
-scale/permutation cases. These are local kernel checks; the qualified-host, DSR, scientific-admission and full journey
-gates remain open.
+Fourteen real design-command processes also passed independent Python standard-library JSON parsing and exact
+`fractions.Fraction` checks: whole-feed and package routes, exact basis closure, mass/fraction/pphp equivalence,
+uniform scaling, cure/specification identity changes, split/merge and profile commands, Unicode/control escaping,
+help and four refusal paths. Success/help exited 0; refusals exited 2. These checks complement the earlier PU and
+formula CLI evidence.
+
+Validation ran through the real rch shim's documented local fallback with eight-CPU affinity, a 16 GiB address-space
+ceiling and cumulative time tracking. These are local kernel checks, not qualified-host, DSR, scientific-admission
+or full journey gate evidence. No full bead was closed.
 
 ## Reusable recipes, process routes and candidates
 
@@ -53,6 +60,48 @@ The candidate combines these two IDs with the M0 uniform-layer interpretation (`
 cure temperature therefore changes the route and candidate while preserving the recipe ID. These records are
 commands; they do not predict achieved conversion, crosslink density, cell geometry, loss streams or performance.
 Stream validation checks the declared graph, not a chemistry solver or a proof that a manufacturing route succeeds.
+
+## Compile a design from the command line
+
+The `design` example exposes the complete commanded-recipe/route/candidate path. The following is a synthetic
+reference fixture, not a production formulation; its document hash is a placeholder, not an authenticated source:
+
+```bash
+fixture_spec_blake3=abababababababababababababababababababababababababababababababab
+cargo run --locked -p fchem-formulation --example design -- \
+  --basis mass \
+  --slot diol 70 polyol A feed fixture-supplier fixture-diol rev-1 "$fixture_spec_blake3" T-QUARANTINE \
+  --slot triol 30 polyol A feed fixture-supplier fixture-triol rev-1 "$fixture_spec_blake3" T-QUARANTINE \
+  --slot iso 50 isocyanate B feed fixture-supplier fixture-iso rev-1 "$fixture_spec_blake3" T-QUARANTINE \
+  --whole-feed --mix feed 60 300 --cure feed 3600 298.15 1/2
+```
+
+Each slot takes `NAME AMOUNT ROLE PACKAGE STAGE SUPPLIER GRADE REVISION DOC_BLAKE3 TIER`. Use real specification
+references and appropriate source declarations for your own records; a digest or declared tier does not verify
+source content or grant rights. All numbers accept exact integer, decimal or rational strings.
+
+`--basis fraction` requires exact closure to one. `--basis pphp` additionally requires repeated
+`--reference POLYOL_SLOT` arguments identifying the 100-part polyol basis. To process packages separately, replace
+`--whole-feed` with `--package A --package B`, operate on those streams, then merge them explicitly:
+
+```text
+--mix A 60 300 --merge mixed 2 A B --apply mixed 100
+--cure-profile mixed linear 2 0 298.15 1/2 3600 333.15 2/5
+```
+
+The profile arguments are `STREAM INTERPOLATION COUNT` followed by `TIME_S TEMPERATURE_K RH_FRACTION` triples.
+`--post-cure-profile` has the same shape. The schema returned by `--help` also describes constant cure/post-cure,
+foam, cut, exact split and merge commands, role names and the declared source-tier vocabulary.
+
+Successful `fchem.design.v1` output contains the original argument trace; recipe ID, input basis, exact amounts,
+slot references and all derived bases; route ID, typed input binding, ordered operations and final streams; and
+candidate ID with `architecture: null`. Numeric values are exact strings. The 150 g fixture's feed fractions are
+`diol = 7/15`, `triol = 1/5`, `iso = 1/3`. It reports `authority: unadmitted`, `colour: null` and empty grants.
+
+Every outcome is one JSON line. Success and `fchem.design.help.v1` help exit 0; a `fchem.refusal.v1` response with
+repair actions exits 2. Intake is bounded to 4,096 arguments, 2,048 bytes per argument and 256 KiB total, followed by
+the recipe/route/codec limits. Invalid fractions, unknown streams, conflicting bindings and malformed histories
+refuse without repairing, sorting or truncating the command.
 
 ## Parse formulas and check reactions
 
@@ -124,6 +173,46 @@ The coating's full declared OH/NCO ranges produce a required-dose interval of ab
 the foam ranges produce about [44.061152, 47.450463] pphp. These are enclosures of conditional arithmetic over the
 supplied input ranges, not batch-performance bounds or a guaranteed single production dose. The §31.6 explicitly
 dry comparison gives about 21.351821 pphp, demonstrating why water accounting is mandatory.
+
+## Bind PU calculations to an identified recipe
+
+`bound_pu::compile_bound_pu(&FormulationSpec, batch_mass_g, &PuBinding)` connects the existing PU calculator to a
+complete recipe. Slot masses are exact `feed_fraction × batch_mass_g` for every entry basis. The explicit positive
+batch mass is separate from composition identity: scaling a recipe retains its ID but changes the calculation's
+recorded mass scale.
+
+`PuBinding.expected_formulation` must match the recipe's full `FormulationId`. Reusing properties after an ingredient
+specification, composition, role or package change refuses until the caller explicitly checks and rebinds them.
+One named isocyanate slot carries its NCO-content interval. Every other positive nonwater slot needs one OH,
+active-H equivalent-weight or acid declaration, or an explicit exclusion rationale. Unknown names, overlapping
+channels, multiple isocyanate grades and double counting of water/NCO refuse. An exclusion records an assumption;
+it does not prove chemical inertness.
+
+Participating residual moisture is mandatory, including an explicit zero assumption when appropriate. It means
+water already inside the other ingredient masses, excluding separately commanded Water slots. The wrapper adds
+the two sources exactly once for equivalent accounting and never adds residual moisture to batch mass. Original
+source kinds and bounds remain in a dedicated water receipt; the combined input is `Derived`, not relabelled
+`Measurement` or `Command`. Residual moisture is an absolute gram input for this evaluation, not a quantity
+silently rescaled from an earlier measured batch.
+
+`BoundPuBalance` retains the original recipe and binding, full formulation identity, exact batch and slot masses,
+water decomposition, kernel inputs, dose calculation and conversion receipts. It separately exposes:
+
+- the caller's supplied isocyanate mass;
+- the kernel's complete required-dose interval for the target index;
+- the supplied stoichiometric-index interval under the declared property ranges.
+
+A target of zero or a commanded isocyanate dose of zero is handled explicitly; neither calculation substitutes a
+required dose for the commanded one. No endpoint or midpoint is silently selected. For the illustrative coating
+with a supplied 42 g isocyanate dose and the declared OH/NCO ranges, the required-dose interval remains
+`[16855035516/425469863, 90027893118/2069593225]` g and the supplied index interval is
+`[1521151020375/15004648853, 104240116435/936390862]`. These are exact conditional arithmetic over illustrative
+inputs, not empirical performance bounds.
+
+The 16 tests in `crates/fchem-formulation/tests/bound_pu.rs` include complete coating/foam examples, equivalent
+pphp/fraction entries, explicit scaling, independent rational oracles, zero-target/zero-dose cases, multiple water
+slots, source retention, stale bindings and missing/overlapping accounting. Source applicability and disjoint
+physical functional sites remain declarations; recipe identity does not authenticate those scientific assumptions.
 
 ## Boundaries
 

@@ -5,6 +5,7 @@
 //! Supplied ranges and provenance survive conversions. Conventional constants
 //! are the illustrative PU-CONV-1 values in plan section 31.2.
 
+pub mod bound_pu;
 pub mod recipe;
 pub mod route;
 
@@ -53,6 +54,8 @@ pub enum InputKind {
     Specification,
     Measurement,
     Illustrative,
+    /// A calculation over retained inputs; never a new physical measurement.
+    Derived,
 }
 
 /// Declared bounds and an immutable source label, carrying no admission authority.
@@ -78,6 +81,11 @@ impl QuantityInput {
     }
     pub fn illustrative(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
         Self::sourced(bounds, InputKind::Illustrative, source.into())
+    }
+    /// Label a derived input without promoting it to a command or measurement.
+    /// The caller must retain its original inputs and transformation receipt.
+    pub fn derived(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
+        Self::sourced(bounds, InputKind::Derived, source.into())
     }
     fn sourced(bounds: RationalInterval, kind: InputKind, source: String) -> Result<Self> {
         if source.trim().is_empty() {

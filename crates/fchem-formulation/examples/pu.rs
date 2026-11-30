@@ -246,6 +246,7 @@ fn origin(kind: InputKind) -> &'static str {
         InputKind::Specification => "user-declared specification",
         InputKind::Measurement => "measurement",
         InputKind::Illustrative => "illustrative",
+        InputKind::Derived => "derived calculation",
     }
 }
 
