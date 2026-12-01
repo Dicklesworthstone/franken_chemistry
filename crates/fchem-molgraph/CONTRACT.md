@@ -58,6 +58,9 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
 - A molecule above 200 heavy atoms is refused before canonicalization starts (`canonicalization_entries`).
 - `MoleculeId` is invariant under vertex permutation and equal exactly for isomorphic graphs (stereo meaning and flags
   included), on every construction path.
+- Vertex order (relied on by fchem-polymer's BigSMILES site typing): `parse_smiles` numbers vertices in text order,
+  atoms and `*` attachment sites in one sequence through branches and ring closures; perception folds only plain
+  hydrogens (`H_CONVENTION`) and keeps the relative order of every other vertex (`tests/vertex_order.rs`).
 
 ## Error model
 
