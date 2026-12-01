@@ -10,7 +10,8 @@
 //!   `material-tsv-v1` scalar);
 //! - a computed claim has run-record provenance: a `Computed` pack names its run receipt (the sidecar's input
 //!   selection, or the `ClaimOrigin` the emitter was given);
-//! - an undeclared or unreadable origin on a corpus pack fails closed.
+//! - an undeclared or unreadable origin on a corpus pack fails closed, and so do unreadable claims on a `Computed`
+//!   pack (`claims-unreadable`, `Rule::CorpusLayout`, uncatalogued): an empty claim list has no observations to find.
 //!
 //! The role and zero-observation arms raise `FCHEM-DATA-ROLE-DESTINATION` (§29.6: a record whose provenance roles or
 //! root bar the destination); the run-provenance arm is uncatalogued (`Rule::RunProvenance`).
@@ -50,6 +51,10 @@ impl Check for Nl01 {
             out.push(finding(Defect::ComputedAsObservation, refusal));
         }
         if origin == OriginClass::Computed {
+            // Unreadable claims are a finding, never an empty list that has no observations to find.
+            if let Some(refusal) = s.claims_unread_refusal() {
+                out.push(finding(Defect::ClaimsUnreadable, refusal));
+            }
             for claim in s.claims.iter().filter(|c| c.observations > 0) {
                 out.push(finding(
                     Defect::ComputedWithObservations,

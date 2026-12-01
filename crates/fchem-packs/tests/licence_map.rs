@@ -162,6 +162,34 @@ fn rows_without_two_distinct_attributed_curators_are_not_applied() {
             String::new(),
             Resolution::Unsigned { signatures: 0 },
         ),
+        // A curator name is compared trimmed: one curator with and without a trailing space signs once.
+        (
+            "same-curator-padded",
+            format!(
+                "{a}  {{ curator = \"alice \", date = \"2026-11-30\", rationale = \"agree\" }},\n"
+            ),
+            Resolution::Unsigned { signatures: 1 },
+        ),
+        // A blank curator name is no curator, with a rationale or not.
+        (
+            "blank-curator",
+            format!("{a}  {{ curator = \"  \", date = \"2026-11-30\", rationale = \"agree\" }},\n"),
+            Resolution::Unsigned { signatures: 1 },
+        ),
+        (
+            "two-blank-curators",
+            "  { curator = \"\", date = \"2026-11-30\", rationale = \"r\" },\n  \
+             { curator = \" \", date = \"2026-11-30\", rationale = \"r\" },\n"
+                .to_owned(),
+            Resolution::Unsigned { signatures: 0 },
+        ),
+        (
+            "two-distinct-padded (honest control)",
+            "  { curator = \" alice\", date = \"2026-11-30\", rationale = \"r\" },\n  \
+             { curator = \"bob \", date = \"2026-11-30\", rationale = \"agree\" },\n"
+                .to_owned(),
+            Resolution::Applied { signatures: 2 },
+        ),
         (
             "two-distinct (honest control)",
             format!(

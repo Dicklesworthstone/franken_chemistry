@@ -173,6 +173,90 @@ fn card_unit_each_remaining_check_fails_on_its_fixture_and_names_it() {
     emit_log("bd053_05_failing.jsonl", &lines);
 }
 
+/// Malformed or extreme cards fail closed instead of passing or panicking:
+/// - a card whose terms are finite but whose term-magnitude sum overflows (c_p/R = 1e308 with dh/dT = 1.5e308, g
+///   consistent with that h) is not "consistent": an infinite scale must not divide the 5e307 mismatch down to 0;
+/// - a reaction order whose conversion exponent 1 − n does not fit an i32 refuses the conversion, and one that just
+///   fits (n = 2^31) converts without overflowing;
+/// - a range that states an `s` set and then a `nasa9` line is refused: the `nasa9` line would silently replace it.
+#[test]
+fn card_unit_overflowing_terms_huge_orders_and_mixed_range_forms_fail_closed() {
+    let started = Instant::now();
+    let mut lines = Vec::new();
+    let huge = SpeciesCard {
+        id: "overflowing-scale".into(),
+        boundary_bound: Some(1e-6),
+        ranges: vec![ThermoRange {
+            t_lo: 1.0,
+            t_hi: 1.1,
+            cp: [0.0, 0.0, 1e308, 0.0, 0.0, 0.0, 0.0],
+            // H/R = 1.5e308·T, so dh/dT = 1.5·c_p: inconsistent by 5e307.
+            h: [0.0, 0.0, 0.0, 1.5e308, 0.0, 0.0, 0.0, 0.0],
+            s: [0.0, 0.0, 1e308, 0.0, 0.0, 0.0, 0.0, 0.0],
+            // G/R = H/R − T·S/R for that h and s: −1e308·T ln T + 1.5e308·T.
+            g: [0.0, 0.0, -1e308, 0.0, 1.5e308, 0.0, 0.0, 0.0, 0.0],
+        }],
+    };
+    let report = lint_species(&huge);
+    assert!(
+        report.failed(CardCheck::DhDt),
+        "dh/dT = 1.5 c_p passed: {:#?}",
+        report.worst
+    );
+    assert!(!report.passed());
+    lines.extend(card_lines(&report, huge.encode().as_bytes(), started));
+
+    let huge_order = |n: u32| {
+        format!(
+            "fchem.kinetics-card.v1\ncard\thuge-order\ntemperature\t298.15\nrate_convention\tconcentration\tmol/L\n\
+             standard\tA\t1\tmol/L\nstandard\tB\t1\tmol/L\nreaction\tr\tA:{n}\tB:1\t0\t1\t1\n"
+        )
+    };
+    // n = 2^31: the exponent 1 − n = −2147483647 fits an i32, so the card converts (k_f = 1000^(1−n) underflows to
+    // 0) and nothing panics; an i32 order sum read n as i32::MIN and overflowed computing 1 − n.
+    let text = huge_order(1 << 31);
+    let converted = KineticsCard::parse(&text)
+        .expect("parses: coefficients are u32")
+        .in_unit(fchem_packs::lint::card::ConcUnit::MolPerM3)
+        .expect("1 − 2^31 fits an i32");
+    assert_eq!(
+        (converted.reactions[0].k_f, converted.reactions[0].k_r),
+        (0.0, 1.0)
+    );
+    // n = u32::MAX: 1 − n does not fit an i32, so the conversion is refused; an i32 order sum read n as −1 and
+    // silently scaled k_f by 1000² instead.
+    let order = huge_order(u32::MAX);
+    let card = KineticsCard::parse(&order).expect("parses: coefficients are u32");
+    let refusal = card
+        .in_unit(fchem_packs::lint::card::ConcUnit::MolPerM3)
+        .expect_err("an exponent past i32 refuses the conversion");
+    assert_eq!(refusal.rule, fchem_packs::Rule::CardLint, "{refusal}");
+    lines.push(
+        Line::check("BD-053.05", "lint/cg0-09/structure", started)
+            .input("card", b3(order.as_bytes()))
+            .refused(&refusal)
+            .render(),
+    );
+
+    let n2_first = N2
+        .lines()
+        .find(|l| l.starts_with("nasa9\t"))
+        .expect("N2 nasa9 line");
+    let mixed = format!(
+        "fchem.species-thermo-card.v1\ncard\tmixed-forms\nboundary_jump_bound\t1e-6\nrange\t200.0\t1000.0\n\
+         s\t0\t0\t0\t0\t0\t0\t0\t0\n{n2_first}\n"
+    );
+    let refusal = SpeciesCard::parse(&mixed).expect_err("an s set and a nasa9 line in one range");
+    assert_eq!(refusal.rule, fchem_packs::Rule::CardLint, "{refusal}");
+    lines.push(
+        Line::check("BD-053.05", "lint/cg0-09/structure", started)
+            .input("card", b3(mixed.as_bytes()))
+            .refused(&refusal)
+            .render(),
+    );
+    emit_log("bd053_05_fail_closed.jsonl", &lines);
+}
+
 fn uniform(rng: &mut Rng, lo: f64, hi: f64) -> f64 {
     lo + (hi - lo) * (rng.below(1 << 52) as f64 / (1u64 << 52) as f64)
 }

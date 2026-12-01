@@ -14,7 +14,9 @@
 //! fchem-pack import-upstream --lock <f> --xtask <bin> --manifest <abs> --cache <abs> <pack_id>
 //! ```
 //!
-//! Exit codes: 0 success, 1 a refusal or a finding (an unknown rule id is a refusal), 2 a usage error.
+//! Exit codes: 0 success, 1 a refusal or a finding (an unknown rule id is a refusal), 2 a usage error: an unknown
+//! command, an option the command does not take (`--root=<ws>` included: values are separate arguments), a missing
+//! option value, or a positional argument a command does not take.
 
 #![forbid(unsafe_code)]
 
@@ -41,7 +43,35 @@ struct Args {
     positional: Vec<String>,
 }
 
-fn parse(args: &[String], valued: &[&str]) -> std::result::Result<Args, String> {
+/// What one command takes: its options with a value, its options without one, and whether positional arguments
+/// are allowed (their count is checked where they are read).
+struct Spec {
+    valued: &'static [&'static str],
+    boolean: &'static [&'static str],
+    positional: bool,
+}
+
+fn spec(cmd: &str) -> Option<Spec> {
+    let (valued, boolean, positional): (&'static [&'static str], &'static [&'static str], bool) =
+        match cmd {
+            "seal" => (&["root"], &["write"], false),
+            "lint" => (&["root", "rules"], &[], true),
+            "resolve" | "licence" => (&["root"], &[], true),
+            "tracked" => (&[], &[], false),
+            "parity" => (&["root"], &[], false),
+            "import-upstream" => (&["lock", "xtask", "manifest", "cache"], &[], true),
+            _ => return None,
+        };
+    Some(Spec {
+        valued,
+        boolean,
+        positional,
+    })
+}
+
+/// Parse `args` against `spec`. Fails closed: an unknown option or a stray positional argument is a usage error,
+/// never silently ignored (an ignored `--root=<ws>` would lint or seal the current directory instead).
+fn parse(cmd: &str, args: &[String], spec: &Spec) -> std::result::Result<Args, String> {
     let mut out = Args {
         flags: Vec::new(),
         positional: Vec::new(),
@@ -49,14 +79,18 @@ fn parse(args: &[String], valued: &[&str]) -> std::result::Result<Args, String> 
     let mut it = args.iter();
     while let Some(a) = it.next() {
         if let Some(name) = a.strip_prefix("--") {
-            if valued.contains(&name) {
+            if spec.valued.contains(&name) {
                 let v = it.next().ok_or_else(|| format!("--{name} needs a value"))?;
                 out.flags.push((name.to_owned(), Some(v.clone())));
-            } else {
+            } else if spec.boolean.contains(&name) {
                 out.flags.push((name.to_owned(), None));
+            } else {
+                return Err(format!("{cmd} takes no option {a:?}"));
             }
-        } else {
+        } else if spec.positional {
             out.positional.push(a.clone());
+        } else {
+            return Err(format!("{cmd} takes no argument {a:?}"));
         }
     }
     Ok(out)
@@ -97,18 +131,32 @@ fn registry(root: &Path) -> Result<Registry> {
 /// Print a report: one `finding` line per finding, or one `pass` line.
 fn print_report(report: &LintReport) {
     if report.findings.is_empty() {
-        println!("pass\t{}", report.pack);
+        println!("pass\t{}", printable(&report.pack));
     }
     for f in &report.findings {
         println!(
             "finding\t{}\t{}\t{}\t{}\t{}",
             f.rule.as_str(),
-            f.pack,
+            printable(&f.pack),
             f.defect.as_str(),
             f.code().unwrap_or("uncatalogued"),
-            f.refusal.reason
+            printable(&f.refusal.reason)
         );
     }
+}
+
+/// `text` with every control character escaped (`\n`, `\t`, `\u{1b}`, …), so a pack id, a directory name the id fell
+/// back to, or a reason quoting either can neither split a finding's tab-separated fields nor forge an output line.
+fn printable(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() {
+                c.escape_default().to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
 }
 
 /// Every pack directory under the corpus partitions and `ledger/computed`.
@@ -121,21 +169,28 @@ fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>> {
         ("ledger/computed", &[][..]),
     ] {
         let dir = root.join(dir);
-        if !dir.exists() {
-            continue;
-        }
-        let entries = std::fs::read_dir(&dir).map_err(|e| {
+        let io = |path: &Path, e: std::io::Error| {
             Refusal::new(
                 fchem_packs::Rule::Io,
-                format!("{}: {e}", dir.display()),
+                format!("{}: {e}", path.display()),
                 USAGE,
             )
-        })?;
+        };
+        // A partition is absent only when the filesystem says so; a stat error refuses (fail closed).
+        if !dir.try_exists().map_err(|e| io(&dir, e))? {
+            continue;
+        }
+        let entries = std::fs::read_dir(&dir).map_err(|e| io(&dir, e))?;
         let mut found: Vec<PathBuf> = Vec::new();
-        for entry in entries.flatten() {
+        for entry in entries {
+            // An entry that cannot be read or stat'ed (a dangling symlink included) refuses: skipped, whatever it
+            // names would go unlinted while the partition passed.
+            let entry = entry.map_err(|e| io(&dir, e))?;
+            let path = entry.path();
             let name = entry.file_name().to_string_lossy().into_owned();
-            if entry.path().is_dir() && !nested.contains(&name.as_str()) {
-                found.push(entry.path());
+            let is_dir = std::fs::metadata(&path).map_err(|e| io(&path, e))?.is_dir();
+            if is_dir && !nested.contains(&name.as_str()) {
+                found.push(path);
             }
         }
         found.sort();
@@ -159,7 +214,17 @@ fn lint(args: &Args) -> Result<bool> {
     };
     let mut findings = 0;
     for dir in &dirs {
-        let mut subject = Subject::from_dir(dir)?;
+        // The partition a pack sits in is read from its parent, so the name is made absolute first: a bare
+        // `<pack-dir>` has an empty parent and `.` none, which would lose the `data/chemdb` or `ledger/computed`
+        // context. Symlinks are not resolved: the pack is checked where it is placed, as the scan of `--root` does.
+        let dir = std::path::absolute(dir).map_err(|e| {
+            Refusal::new(
+                fchem_packs::Rule::Io,
+                format!("{}: {e}", dir.display()),
+                USAGE,
+            )
+        })?;
+        let mut subject = Subject::from_dir(&dir)?;
         if let Some(parent) = dir.parent() {
             subject = subject.with_target(parent.to_path_buf());
         }
@@ -280,10 +345,10 @@ fn main() -> ExitCode {
     let Some((cmd, rest)) = argv.split_first() else {
         return usage("no command");
     };
-    let args = match parse(
-        rest,
-        &["root", "lock", "xtask", "manifest", "cache", "rules"],
-    ) {
+    let Some(spec) = spec(cmd) else {
+        return usage(&format!("unknown command {cmd:?}"));
+    };
+    let args = match parse(cmd, rest, &spec) {
         Ok(a) => a,
         Err(why) => return usage(&why),
     };

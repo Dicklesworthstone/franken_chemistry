@@ -15,10 +15,11 @@
 //!
 //! A re-key creates no observation, no anchor and no colour (NL-03; ADR-019). A [`RekeyedClaim`] carries no
 //! `ClaimOrigin` and no `ObservationDataset`, and nothing converts a [`RekeyView`] into an `EmitRequest`. BD-055.04
-//! step 3 runs the built part of the no-laundering lint over the view ([`RekeyView::check_offer`]: NL-03, INV-DATA-05,
-//! NL-01, NL-02), so an offer to write re-keyed rows as a pack refuses; the `fchem-packs lint` harness, NL-04, the
-//! NL-05 lineage walk and the species-card lint are BD-053's and stay OPEN. A record marked `anchor_eligible` on the
-//! legacy key or on a method-unstated row is rejected before it applies.
+//! step 3 runs the no-laundering checks that apply to a view over the view ([`RekeyView::check_offer`]: NL-03,
+//! INV-DATA-05, NL-01, NL-02), so an offer to write re-keyed rows as a pack refuses. A re-key view is not a pack, so
+//! it keeps these checks rather than running the BD-053 `lint::Registry` harness (which reads pack files: NL-04's
+//! rights, NL-05's provenance chains, NL-08's sidecar). A record marked `anchor_eligible` on the legacy key or on a
+//! method-unstated row is rejected before it applies.
 //!
 //! KILL-ID-01 ([`evaluate_kill_id_01`]): fires when a re-key is not invertible or creates an anchor from a
 //! method-unstated row. A fired kill blocks the re-key ([`rekey_gated`]) and serves Tg rows only through the legacy
@@ -470,14 +471,14 @@ impl RekeyView {
         self.claims.iter().filter(|c| c.anchor_eligible()).count()
     }
 
-    /// BD-055.04 step 3 over the built part of the no-laundering lint: an offer to write this view as a pack of `role`
+    /// BD-055.04 step 3, the no-laundering checks that apply to a view: an offer to write this view as a pack of `role`
     /// with `origin` at `target` runs NL-03 ([`lint::check_not_frankensim`]), INV-DATA-05 ([`lint::check_not_chemdb`]:
     /// rows derived from upstream packs never enter `data/chemdb`, whose partitions hold every observation pack,
     /// §32.4), NL-01 ([`lint::check_role`]: an observation or reference pack takes only a `Measured` origin, which only
     /// fchem-claim's ingest capability mints, and the re-key path holds none) and NL-02 ([`PackId::parse`] on each
     /// upstream pack id), in that order, and returns the first refusal. `Ok` names an offer outside every corpus
-    /// partition, so it is never an observation row. The `fchem-packs lint` harness, NL-04, the NL-05 lineage walk and
-    /// the species-card lint are BD-053's (OPEN).
+    /// partition, so it is never an observation row. The BD-053 `lint::Registry` harness reads pack files (rights,
+    /// provenance chains, sidecar), which a view does not have, so it is not run here.
     pub fn check_offer(&self, role: PackRole, origin: &ClaimOrigin, target: &Path) -> Result<()> {
         lint::check_not_frankensim(target)?;
         lint::check_not_chemdb(target)?;

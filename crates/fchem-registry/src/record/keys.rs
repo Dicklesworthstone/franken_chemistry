@@ -241,7 +241,9 @@ impl KeyRegistry {
 
     /// Build a registry from `entries` and the `(source, compiled)` spellings of the upstream keys it reuses. Rejects a
     /// key or axis that is not `snake_case`, a key with the `fchem_` prefix, a duplicate key or axis, and a reused
-    /// spelling whose source names no entry; a spelling already bound elsewhere refuses `FCHEM-ID-SOURCE-AMBIGUOUS`.
+    /// spelling whose source names no entry; a spelling already bound elsewhere, or a compiled spelling that is
+    /// another registered key's name (a lookup by it would silently reach that key), refuses
+    /// `FCHEM-ID-SOURCE-AMBIGUOUS`.
     pub fn build(entries: Vec<KeyEntry>, reused: &[(&str, &str)]) -> Result<Self> {
         let mut map = BTreeMap::new();
         for entry in entries {
@@ -284,6 +286,17 @@ impl KeyRegistry {
                 return Err(Error::rejected(format!(
                     "reused upstream key {source:?} names no registered key"
                 )));
+            }
+            if compiled != source && map.contains_key(*compiled) {
+                return Err(Refusal::new(
+                    RefusalCode::SourceAmbiguous,
+                    format!(
+                        "the compiled spelling {compiled:?} of reused key {source:?} is itself a registered key; a \
+                         lookup by it would reach that key, not {source:?}"
+                    ),
+                    "Name the manifest version whose compiled name applies, or record the key under one spelling pair.",
+                )
+                .into());
             }
             let id = upstream.record_upstream_key(source, compiled)?;
             reused_ids.insert((*source).to_owned(), id);

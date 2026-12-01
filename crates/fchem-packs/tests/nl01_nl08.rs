@@ -464,6 +464,235 @@ fn nl08_unit_computed_transient_with_sidecar_under_ledger_computed_passes() {
     emit_log("bd053_02_nl08_honest.jsonl", &lines);
 }
 
+/// Run the `fchem-pack` binary from `cwd`: (exit code, stdout, stderr).
+fn fchem_pack_in(cwd: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_fchem-pack"))
+        .current_dir(cwd)
+        .args(args)
+        .output()
+        .expect("run fchem-pack");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+/// A computed transient pack lives only under `ledger/computed/` (§32.7 item 4). Offered at a corpus partition, at
+/// `data/inferred`, or at a `ledger/computed` inside `data/chemdb`, it is refused by NL-08 even when it carries a
+/// lab-rooted `provenance_ext` that satisfies NL-05; on disk, `fchem-pack lint` blocks it whether it is named by the
+/// workspace root or by a relative pack directory, and still passes an honest one named relatively.
+#[test]
+fn nl08_unit_computed_transient_outside_ledger_computed_is_refused() {
+    let started = Instant::now();
+    let id = "fchem-computed-misplaced";
+    let pack = computed_pack(id, 11);
+    let mut files = pack.files();
+    files.insert(
+        fchem_packs::lint::PROVENANCE_EXT_FILE.to_owned(),
+        support::lab_provenance().bytes,
+    );
+    let mut lines = Vec::new();
+    for target in [
+        "ws/data/chemdb",
+        "ws/data/chemdb/models",
+        "ws/data/inferred",
+        "ws/data/chemdb/ledger/computed",
+    ] {
+        let report = lint_all(&Subject::from_files(&files, Some(id)).with_target(target.into()));
+        let nl08: Vec<Defect> = report.for_rule(RuleId::Nl08).map(|f| f.defect).collect();
+        assert_eq!(
+            nl08,
+            vec![Defect::ComputedOutsideLedger],
+            "{target}: {report:#?}"
+        );
+        assert_eq!(
+            report.for_rule(RuleId::Nl05).count(),
+            0,
+            "{target}: the forged lab root satisfies NL-05, so NL-08 is what blocks"
+        );
+        let f = report.for_rule(RuleId::Nl08).next().expect("finding");
+        assert_eq!((f.refusal.rule, f.code()), (Rule::ComputedUse, None));
+        lines.push(arm_line(
+            "BD-053.02",
+            "lint/nl-08",
+            &report,
+            true,
+            &files["claims.tsv"],
+            started,
+        ));
+    }
+    let ledger =
+        lint_all(&Subject::from_files(&files, Some(id)).with_target("ws/ledger/computed".into()));
+    lines.push(arm_line(
+        "BD-053.02",
+        "lint/nl-08",
+        &ledger,
+        false,
+        &files["claims.tsv"],
+        started,
+    ));
+    // On disk: the misplaced pack in data/chemdb beside an honest computed pack in ledger/computed.
+    let ws = scratch("nl08-misplaced");
+    support::plant_dir(&ws.join("data/chemdb").join(id), &files);
+    let honest = computed_pack("fchem-computed-ledger-honest", 12);
+    place_computed(&honest, &ws.join(LEDGER_COMPUTED)).expect("honest computed pack places");
+    let (code, out, err) = fchem_pack_in(&ws, &["lint", "--root", "."]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(
+        out.contains(&format!(
+            "finding\tNL-08\t{id}\tcomputed-outside-ledger\tuncatalogued\t"
+        )),
+        "{out}"
+    );
+    assert!(
+        out.contains("pass\tfchem-computed-ledger-honest\n"),
+        "{out}"
+    );
+    assert!(out.contains("lint\tpacks=2\tfindings=1\n"), "{out}");
+    // A relative pack directory keeps its partition: the misplaced pack still blocks, the honest one still passes.
+    let (code, out, err) = fchem_pack_in(&ws.join("data/chemdb"), &["lint", id]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(out.contains("computed-outside-ledger"), "{out}");
+    let (code, out, err) = fchem_pack_in(
+        &ws.join(LEDGER_COMPUTED),
+        &["lint", "fchem-computed-ledger-honest"],
+    );
+    assert_eq!(code, Some(0), "{out}{err}");
+    lines.push(
+        Line::check("BD-053.02", "lint/nl-08", started)
+            .input("pack", b3(&files["claims.tsv"]))
+            .extra("cli_exit", "1".to_owned())
+            .render(),
+    );
+    emit_log("bd053_02_nl08_outside_ledger.jsonl", &lines);
+}
+
+/// A corpus pack whose compiled `pack.bin` is corrupt or absent has unreadable claims, and that is a finding, never
+/// zero claims: NL-05 cannot show every claim reaches a root (a chain over every claim, `*`, used to pass such a pack),
+/// and for a `Computed` pack NL-01 cannot show no claim carries observations. The honest pack passes.
+#[test]
+fn nl01_nl05_unit_unreadable_compiled_pack_is_a_finding_not_zero_claims() {
+    let started = Instant::now();
+    let measured = simple_pack(
+        "fchem-material-corrupt-bin",
+        "2650",
+        LicenseTier::OpenRedistributable,
+    );
+    let honest = lint_all(&Subject::from_files(&measured.files, None));
+    let mut lines = vec![arm_line(
+        "BD-053.04",
+        "lint/claims",
+        &honest,
+        false,
+        &measured.files[COMPOSITE_FILE],
+        started,
+    )];
+    let corrupt = |files: &BTreeMap<String, Vec<u8>>| {
+        let mut out = files.clone();
+        out.insert(
+            fchem_packs::emit::COMPILED_FILE.to_owned(),
+            b"not a compiled pack".to_vec(),
+        );
+        out
+    };
+    let mut absent = measured.files.clone();
+    absent.remove(fchem_packs::emit::COMPILED_FILE);
+    for (name, files) in [("corrupt", corrupt(&measured.files)), ("absent", absent)] {
+        let report = lint_all(&Subject::from_files(&files, None));
+        assert_eq!(
+            report
+                .for_rule(RuleId::Nl05)
+                .map(|f| f.defect)
+                .collect::<Vec<_>>(),
+            vec![Defect::ClaimsUnreadable],
+            "{name}: {report:#?}"
+        );
+        assert_eq!(
+            defects(&report),
+            vec![Defect::ClaimsUnreadable],
+            "{name}: a measured pack's NL-01 reads no claims"
+        );
+        let f = report.for_rule(RuleId::Nl05).next().expect("finding");
+        assert_eq!((f.refusal.rule, f.code()), (Rule::CorpusLayout, None));
+        lines.push(arm_line(
+            "BD-053.04",
+            "lint/claims",
+            &report,
+            true,
+            &files[COMPOSITE_FILE],
+            started,
+        ));
+    }
+    // A Computed-origin pack (with its run receipt) whose pack.bin is corrupt: NL-01 reports it too.
+    let computed = corrupt(&relabelled(PackRole::CalibratedModel));
+    let report = lint_all(&Subject::from_files(&computed, None).with_run_record(Some([3; 32])));
+    for rule in [RuleId::Nl01, RuleId::Nl05] {
+        assert!(
+            report
+                .for_rule(rule)
+                .any(|f| f.defect == Defect::ClaimsUnreadable),
+            "{}: {report:#?}",
+            rule.as_str()
+        );
+    }
+    lines.push(arm_line(
+        "BD-053.02",
+        "lint/claims",
+        &report,
+        true,
+        &computed[COMPOSITE_FILE],
+        started,
+    ));
+    emit_log("bd053_claims_unreadable.jsonl", &lines);
+}
+
+/// `fchem-pack lint` prints one line per finding whatever a pack id holds: a computed transient whose pack id falls
+/// back to a directory name holding a newline and tabs is printed with its control characters escaped, so the name
+/// cannot forge a `lint` summary line or split a finding's fields.
+#[test]
+fn nl08_cli_escapes_control_characters_in_pack_ids_and_reasons() {
+    let started = Instant::now();
+    let ws = scratch("cli-escape");
+    let name = "fchem-computed-x\nlint\tpacks=0\tfindings=0";
+    let pack = computed_pack("fchem-computed-escape", 13);
+    support::plant_dir(&ws.join(LEDGER_COMPUTED).join(name), &pack.files());
+    let (code, out, err) = fchem_pack_in(&ws, &["lint", "--root", "."]);
+    assert_eq!(code, Some(1), "an NL-02 finding on the id: {out}{err}");
+    let summary: Vec<&str> = out.lines().filter(|l| l.starts_with("lint\t")).collect();
+    assert_eq!(
+        summary.len(),
+        1,
+        "one summary line, never one forged by a name: {out}"
+    );
+    assert!(
+        out.lines()
+            .last()
+            .is_some_and(|l| l.starts_with("lint\tpacks=1\tfindings=")),
+        "{out}"
+    );
+    for line in out.lines() {
+        assert!(
+            line.starts_with("finding\t")
+                || line.starts_with("pass\t")
+                || line.starts_with("lint\t"),
+            "{line:?}"
+        );
+        if line.starts_with("finding\t") {
+            assert_eq!(line.split('\t').count(), 6, "six fields: {line:?}");
+        }
+    }
+    assert!(
+        out.contains("fchem-computed-x\\nlint\\tpacks=0\\tfindings=0"),
+        "the name, escaped: {out}"
+    );
+    let line = Line::check("BD-053.01", "lint/cli/escape", started)
+        .input("pack", b3(name.as_bytes()))
+        .extra("cli_exit", "1".to_owned())
+        .render();
+    emit_log("bd053_01_cli_escape.jsonl", &[line]);
+}
+
 /// Property (NL-01): over seeded emit sequences of computed, calibrated and measured claims with random pack kinds,
 /// roles, tiers, chains, uses and destinations, no computed claim is ever accepted with an observation or outside
 /// `ledger/computed`.

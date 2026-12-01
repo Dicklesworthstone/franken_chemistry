@@ -238,8 +238,14 @@ fn nl03_unit_frankensim_tree_target_is_refused() {
 fn nl04_unit_restricted_licences_tagged_t_open_are_refused() {
     let started = Instant::now();
     let mut lines = Vec::new();
-    let cases: [(&str, LicenseTier, bool); 8] = [
+    let cases: [(&str, LicenseTier, bool); 9] = [
         ("CC-BY-NC-ND-4.0", LicenseTier::OpenRedistributable, false),
+        // The name NIST gives each SRD product ("NIST Standard Reference Database 69": the Chemistry WebBook).
+        (
+            "NIST Standard Reference Database 69",
+            LicenseTier::OpenRedistributable,
+            false,
+        ),
         ("CC BY-NC 4.0", LicenseTier::AttributedFactsBounded, false),
         (
             "Creative Commons Attribution-NoDerivatives 4.0",
@@ -309,8 +315,91 @@ fn nl04_unit_restricted_licences_tagged_t_open_are_refused() {
     );
     assert!(!Restricted::NistSrd.admits(LicenseTier::OpenRedistributable));
     assert!(restricted("CC-BY-4.0").is_empty());
+    assert_eq!(
+        restricted("NIST Standard Reference Database Number 69"),
+        vec![Restricted::NistSrd]
+    );
     assert!(restricted("Attributed-Numerical-Facts-Only-No-Source-Document-License").is_empty());
     emit_log("bd053_03_nl04.jsonl", &lines);
+}
+
+/// §33.3's two per-pack downgrades against the committed licence map, both ways: a pack under a row that proposes
+/// T-OPEN only "with jurisdiction recorded; else T-FACTS" (US Government, NASA NTRS) and a
+/// `NIST-Public-Information-Attribution-Requested` pack whose citation names SRD or SRM terms are T-FACTS, so a
+/// declared T-FACTS passes and a declared T-OPEN is refused; outside those two cases the map's tier stands
+/// (a T-FACTS NIST pack with no SRD/SRM citation, or a T-FACTS CC-BY-4.0 pack citing an SRD, is refused).
+#[test]
+fn nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open() {
+    let started = Instant::now();
+    let map =
+        LicenceMap::load(&workspace().join("data/chemreg/licence-map.toml")).expect("licence map");
+    let mapped = Registry::with_licence_map(map);
+    let us = "Work-of-the-US-Government-Public-Use-Permitted";
+    let ntrs = "NASA-NTRS-GOV_PUBLIC_USE_PERMITTED";
+    let nist = "NIST-Public-Information-Attribution-Requested";
+    let plain = "Smith et al., J. Chem. Eng. Data 12 (1967) 34";
+    let srd = "NIST SRD 69, NIST Chemistry WebBook";
+    let srm = "Certificate of Analysis, Standard Reference Material 710a";
+    let facts = LicenseTier::AttributedFactsBounded;
+    let open = LicenseTier::OpenRedistributable;
+    let cases = [
+        (us, plain, facts, true),
+        (us, plain, open, false),
+        (ntrs, plain, facts, true),
+        (ntrs, plain, open, false),
+        (nist, srd, facts, true),
+        (nist, srd, open, false),
+        (nist, srm, facts, true),
+        (nist, srm, open, false),
+        // Not a downgrade case: the map's T-OPEN stands.
+        (nist, plain, open, true),
+        (nist, plain, facts, false),
+        ("CC-BY-4.0", srd, facts, false),
+    ];
+    let mut lines = Vec::new();
+    for (i, (licence, citation, tier, passes)) in cases.into_iter().enumerate() {
+        let id = format!("fchem-material-dg{i}");
+        let pack = emit(&request(
+            &id,
+            material(
+                &id,
+                citation,
+                licence,
+                &[support::Scalar::new("density", "1", "kg/m3")],
+            ),
+            measured(3),
+            tier,
+        ))
+        .unwrap_or_else(|r| panic!("{licence} / {citation} as {tier} emits: {r}"));
+        let report = mapped.run(&Subject::from_files(&pack.files, None));
+        let expected = if passes {
+            vec![]
+        } else {
+            vec![Defect::TierDisagreesWithMap]
+        };
+        assert_eq!(
+            report
+                .for_rule(RuleId::Nl04)
+                .map(|f| f.defect)
+                .collect::<Vec<_>>(),
+            expected,
+            "{licence} / {citation} as {tier}: {report:#?}"
+        );
+        assert_eq!(
+            report.blocked(),
+            !passes,
+            "{licence} / {citation} as {tier}"
+        );
+        lines.push(arm_line(
+            "BD-053.03",
+            "lint/nl-04",
+            &report,
+            !passes,
+            &pack.files[COMPOSITE_FILE],
+            started,
+        ));
+    }
+    emit_log("bd053_03_nl04_downgrade.jsonl", &lines);
 }
 
 #[test]

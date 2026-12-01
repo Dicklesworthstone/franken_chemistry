@@ -11,8 +11,8 @@
 //! gives the same lines apart from `ts`, `run` and `elapsed_ms`.
 //!
 //! Green does NOT prove: FrankenSim parity of the compiled packs (OPEN-DATA-10), that `data/chemreg/SEAL` is committed
-//! (BD-056 owns it; the seal here is pinned in the fixture), the BD-053 lint over the view (OPEN), or the journey's
-//! later stages (BD-067).
+//! (BD-056 owns it; the seal here is pinned in the fixture), the BD-053 harness over the view (not run: a view is
+//! not a pack), or the journey's later stages (BD-067).
 
 mod rekey_oracle;
 mod support;

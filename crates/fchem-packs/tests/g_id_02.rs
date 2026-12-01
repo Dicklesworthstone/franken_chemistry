@@ -13,7 +13,8 @@
 //! (UA-03 push included); the honest run records `CriterionMet`, `Inconclusive`, `Continue`; and a status record that
 //! merges the three fields, drops, repeats or crosses one, or pairs them inconsistently, is rejected. No arm is ignored.
 //! Green does NOT prove: that UA-03 was pushed upstream (the fallback text records the push; filing it with FrankenSim
-//! is the owner's, OPEN), the BD-053 lint over the view (OPEN), or FrankenSim parity (OPEN-DATA-10).
+//! is the owner's, OPEN), the BD-053 harness over the view (not run: a view is not a pack), or FrankenSim parity
+//! (OPEN-DATA-10).
 
 mod rekey_oracle;
 mod support;
@@ -173,7 +174,7 @@ fn g_id_02_honest_five_rows_rekey_invert_and_create_no_anchor() {
             .extra(
                 "status",
                 json_str(
-                    "draft: parity-unverified (OPEN-DATA-10, G-DATA-05 red); BD-053 lint OPEN; UA-03 not filed",
+                    "draft: parity-unverified (OPEN-DATA-10, G-DATA-05 red); BD-053 harness not run over the view; UA-03 not filed",
                 ),
             )
             .render(),
@@ -313,6 +314,10 @@ fn kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_ancho
     let refusal =
         Rekeyer::new(planted.clone(), &keys).expect_err("an anchor on row 1 was admitted");
     assert_eq!(refusal.rule, Rule::Rekey);
+    assert!(
+        refusal.reason.contains("anchor_eligible on the legacy key"),
+        "refused for another reason than the anchor: {refusal}"
+    );
     let kill = evaluate_kill_id_01(&planted, &keys, &packs);
     assert!(kill.non_invertible.is_empty());
     assert_eq!(kill.unstated_anchors.len(), 1, "second arm did not fire");

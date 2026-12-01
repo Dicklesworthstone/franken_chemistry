@@ -21,7 +21,7 @@ Module families: [emit, import, licence, lint, manifest, pack, quarantine, refus
   `RightsRecord`s).
 - `licence::map`: `LicenceMap` reads `data/chemreg/licence-map.toml` as committed (BD-013.01; never regenerated here).
   `resolve(s)` gives the proposed tier only when ≥ 2 distinct curators attribute the row, each with a non-blank
-  rationale; otherwise, and for any string not byte-equal to a key, T-QUARANTINE (`Resolution::{Applied, Unsigned,
+  rationale (curator names compared trimmed, case as written; a blank name is no curator); otherwise, and for any string not byte-equal to a key, T-QUARANTINE (`Resolution::{Applied, Unsigned,
   Unmapped}`). An attribution is recorded, not an authenticated signature (§47.3, §47.7 rule 4).
 - `quarantine`: `QuarantineStore::admit` writes a T-QUARANTINE pack only under `quarantine/<pack_id>/` with a
   `QuarantineReceipt` (locator, BLAKE3 of the composite and of each file, derived receipt ids); `check_destination`,
@@ -41,12 +41,15 @@ Module families: [emit, import, licence, lint, manifest, pack, quarantine, refus
 - `lint` harness (BD-053.01): `RuleId` (`NL-01`, `NL-02`, `NL-03`, `NL-04`, `NL-05`, `NL-08`; any other id refuses),
   `Check` (one per rule), `standard_checks`, `Registry::{standard, with_licence_map, from_checks, register, select,
   run}` (one check per rule; findings sorted, so check order never changes the set), `Subject` (a pack as built,
-  placed, sealed or offered: `from_files`, `from_dir`, `worker_trace`, `with_target`, `with_use`, `with_run_record`),
+  placed, sealed or offered: `from_files`, `from_dir`, `worker_trace`, `with_target`, `with_use`, `with_run_record`;
+  `claims_unread` and `claims_unread_refusal` when a corrupt or absent `pack.bin` or a non-UTF-8 `claims.tsv` leaves
+  the claims unread),
   `Finding` (rule, pack, `Defect`, typed refusal), `LintReport::{blocked, into_result, for_rule}`, `check_role_class`.
   `emit`, `place`/`check_place`, `place_computed`/`check_place_computed`, `SealedCorpus::{lint, write_seal_file}` and
   `fchem-pack seal` run the standard registry; any finding blocks the pack.
 - `lint::{nl01, nl02, nl03, nl04, nl05, nl08}`: the six checks. `nl04::{restricted, Restricted}` (NC, ND, NIST SRD
-  terms in a licence string); `nl05::{RootKind, StepKind, ChainRoot, ProvenanceStep, ClaimSelector, ProvenanceChain,
+  terms in a licence string), `nl04::{names_srd_or_srm, downgrade, NIST_PUBLIC_INFORMATION}` (§33.3's two per-pack
+  T-FACTS downgrades); `nl05::{RootKind, StepKind, ChainRoot, ProvenanceStep, ClaimSelector, ProvenanceChain,
   ProvenanceExt, walk}` (M0 chain types, `provenance_ext` schema `fchem.provenance-ext.v1`; BD-557 replaces them);
   `nl08::WorkerTrace`.
 - `lint::card` (G-VV-CG0-09 lint arm, BD-053.05): `SpeciesCard` (`fchem.species-thermo-card.v1`, NASA-9 ranges with
@@ -57,7 +60,11 @@ Module families: [emit, import, licence, lint, manifest, pack, quarantine, refus
   `pack::computed::{ComputedPack, ComputedClaim, place_computed, check_place_computed, LEDGER_COMPUTED}` (computed
   transient packs under `ledger/computed/` only, claims in `fchem.computed-claims.v1` with no observation column).
 - `fchem-pack lint [--root <ws>] [--rules NL-01,…] [<pack-dir>…]` (BD-053.01): one `finding` line per finding, exit 1
-  on any finding or an unknown rule id; `seal` lints every pack before it writes or accepts SEAL.
+  on any finding or an unknown rule id; a `<pack-dir>` is made absolute so its parent names its partition; `seal`
+  lints every pack before it writes or accepts SEAL. Every command exits 2 on an option it does not take
+  (`--root=<ws>` included) or a positional argument it does not take. A partition entry `lint --root` cannot read or
+  stat (a dangling symlink included) refuses with exit 1, never skipped. Pack ids and reasons print with control
+  characters escaped, so a finding is one line of six tab-separated fields.
 - `seal`: `Partition` (`data/chemdb`, `data/chemdb/models`, `data/chemdb/sharealike`), `SealedCorpus::scan`,
   `open_pack`, `seal_digest`, SEAL file text, `check_seal_file`, `write_seal_file`, `resolve`.
 - `manifest`: `MvcManifest` of `MvcRow` (§34.5 minimal fields: pack_id, claim_id, tier, typed_root, uncertainty
@@ -86,7 +93,7 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 - NL-03: nothing is written under a `frankensim*` directory or any `data/matdb` directory.
 - NL-04: the licence map is read as committed; unmapped or unsigned strings are T-QUARANTINE (INV-DATA-09); hard
   rejects refuse.
-- NL-05 / §33.2: T-QUARANTINE bytes live only under `quarantine/` (gitignored); T-SHAREALIKE only in its own partition
+- NL-04 / §33.2: T-QUARANTINE bytes live only under `quarantine/` (gitignored); T-SHAREALIKE only in its own partition
   and seal, never co-packed with T-OPEN; T-FACTS ≤ 32 claims per source document across a partition.
 - NL-08 / §32.7: every pack carries `fchem.sidecar.v1` (origin, role, wire version, consumer).
 - INV-DATA-05: upstream packs compile into `cache/upstream/<rev>/`, never into `data/chemdb`.
@@ -110,18 +117,28 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 - NL-01 (BD-053.02): a `Computed` claim has zero observations and names its run receipt; a computed transient pack
   lives only under `ledger/computed/`.
 - NL-04 (BD-053.03): every corpus pack carries a tier; NC or ND terms are T-QUARANTINE only and NIST SRD is never
-  T-OPEN (§33.2; DR-X2-12); with a licence map, the pack's tier is the map's.
+  T-OPEN (§33.2; DR-X2-12); with a licence map, the pack's tier is the map's, except §33.3's two per-pack
+  downgrades of an applied T-OPEN row to T-FACTS (a row whose conditions require a recorded jurisdiction, which
+  `rights_ext` cannot record; `NIST-Public-Information-Attribution-Requested` with a citation naming SRD or SRM
+  terms), where the pack's tier is T-FACTS and a declared T-OPEN is refused.
 - NL-05 (BD-053.04; INV-DATA-160, INV-DATA-94): every chemdb-bound claim has a `provenance_ext` chain to a
   lab-acquisition root (M0); run-, virtual-specimen- and Shadow-rooted chains, forward-prediction and latent-state
   steps, and rootless claims refuse `FCHEM-DATA-ROLE-DESTINATION`; a run or fit receipt on a lab-rooted chain never
-  refuses by itself; the walk reads typed kinds, never labels.
+  refuses by itself; the walk reads typed kinds, never labels. Claims that cannot be read (a corrupt or absent
+  `pack.bin`) are a `claims-unreadable` finding (`Rule::CorpusLayout`) under NL-05, and under NL-01 for a `Computed`
+  pack, never an empty claim list.
 - NL-08 (BD-053.02): a computed transient pack carries a sidecar with origin `Computed`, role `computed-transient` and
-  its run receipt; computed material (a pack or a worker trace) offered as an observation, holdout data or a
-  positive endpoint is refused, one finding per use; a corpus pack's sidecar agrees with its `COMPOSITE`.
+  its run receipt, and is refused at any target that is not a `ledger/computed` directory or lies inside
+  `data/chemdb` (`computed-outside-ledger`, §32.7 item 4); computed material (a pack or a worker trace) offered as an
+  observation, holdout data or a positive endpoint is refused, one finding per use; a corpus pack's sidecar agrees
+  with its `COMPOSITE`.
 - G-VV-CG0-09 lint (BD-053.05, .08): dh/dT = c_p, ds/dT = c_p/T and g = h − Ts to 1e-10 (relative to the sum of term
   magnitudes) at both endpoints and 16 interior points per range; boundary jumps ≤ the declared bound;
-  |ln(k_f/k_r) − ln K_c| ≤ 1e-12 under the declared rate convention, standards converted exactly between units; a
-  kinetics card with no rate convention fails.
+  |ln(k_f/k_r) − ln K_c| ≤ 1e-12 under the declared rate convention, standards converted into the card's unit by the
+  declared factor (1 mol/L = 1000 mol/m³, one binary64 multiplication, so mol/m³ → mol/L rounds); a kinetics card
+  with no rate convention fails. Fail closed: a residual whose term magnitudes overflow binary64 is
+  NaN (a failure), a range states either one `nasa9` line or the four explicit sets, and a reaction order whose
+  conversion exponent does not fit an i32 refuses the conversion.
 
 ## Error model
 
@@ -172,7 +189,7 @@ Rows follow §45.5 as text until BD-604's typed properties land. Portability is 
 | `import::{read_seed_pack, verify_binary, verify_compiled, compile_upstream, UpstreamLock::{encode, parse}, g_data_05_green}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `import::rekey::{Rekeyer::{new, read, lookup, apply_rows, invert, inverse_row}, SourcePack::{read_seed, from_tsv}, injectivity_collisions, SealedRekeys::{seal, open, resolve}}` (re-key on read and the inverse map; BD-055.04) | ExactValue | Proof | same-isa (cross-isa declared; fails closed to same-isa on the §45.4 / OPEN-SUB-102 single-ISA branch: shown on one ISA) | none | shown: rch worker ISA |
 | `import::rekey::{evaluate_kill_id_01, rekey_gated, KillStatus::{measured, encode, parse}, RekeyView::check_offer}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
-| `lint::{Registry::{standard, with_licence_map, from_checks, select, run}, Subject::{from_files, from_dir}, RuleId::parse, check_role_class}`, `lint::nl04::restricted`, `lint::nl05::{walk, ProvenanceExt::{encode, parse}}`, `Sidecar::{encode, parse}`, `pack::computed::{ComputedPack::new, place_computed, check_place_computed}`, `emit::check_place` (BD-053.01–.04) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `lint::{Registry::{standard, with_licence_map, from_checks, select, run}, Subject::{from_files, from_dir}, RuleId::parse, check_role_class}`, `lint::nl04::{restricted, names_srd_or_srm, downgrade}`, `lint::nl05::{walk, ProvenanceExt::{encode, parse}}`, `Sidecar::{encode, parse}`, `pack::computed::{ComputedPack::new, place_computed, check_place_computed}`, `emit::check_place` (BD-053.01–.04) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `lint::card::{lint_species, ThermoRange::from_nasa9, SpeciesCard::{parse, encode}}` (BD-053.05) | BoundedApproximation (binary64; relative residual ≤ 1e-10) | Proof for the polynomial terms (fixed-length sums, IEEE-754 rounding); EmpiricalBenchmark for the ln T terms (`tests/card_lint.rs` property) | same-isa (platform `ln`) | none | shown: rch worker ISA |
 | `lint::card::{lint_kinetics, ln_kc, KineticsCard::{parse, encode, in_unit}}` (BD-053.05, .08) | BoundedApproximation (binary64 `ln`; absolute residual ≤ 1e-12) | EmpiricalBenchmark (`tests/cg0_09_lint.rs`, honest pair in both units) | same-isa (platform `ln`) | none | shown: rch worker ISA |
 
@@ -200,7 +217,7 @@ Live rows (BD-052):
 | Gate | Planted defect | Planted test | Honest control |
 |---|---|---|---|
 | Tiers (BD-052.01) | 33rd T-FACTS claim from one source; hard-reject sources; T-SHAREALIKE beside T-OPEN | `tests/tier.rs::thirty_third_claim_from_one_source_is_refused`, `tests/tier.rs::each_hard_reject_source_is_refused`, `tests/tier.rs::sharealike_co_packed_with_open_is_refused` | `tests/tier.rs::each_tier_places_per_33_2`, `tests/tier.rs::facts_cap_accepts_exactly_counts_at_or_under_32` |
-| Licence map (BD-052.02) | One curator, a curator named twice, a blank rationale; perturbed keys; malformed maps | `tests/licence_map.rs::rows_without_two_distinct_attributed_curators_are_not_applied`, `tests/licence_map.rs::any_string_not_byte_equal_to_a_signed_key_is_quarantine`, `tests/licence_map.rs::malformed_maps_refuse` | `tests/licence_map.rs::committed_map_resolves_as_the_independent_python_reading`, `tests/licence_map.rs::unmapped_string_is_quarantine` |
+| Licence map (BD-052.02) | One curator, a curator named twice (also once padded with a space), a blank rationale, a blank curator name; perturbed keys; malformed maps | `tests/licence_map.rs::rows_without_two_distinct_attributed_curators_are_not_applied`, `tests/licence_map.rs::any_string_not_byte_equal_to_a_signed_key_is_quarantine`, `tests/licence_map.rs::malformed_maps_refuse` | `tests/licence_map.rs::committed_map_resolves_as_the_independent_python_reading`, `tests/licence_map.rs::unmapped_string_is_quarantine` |
 | Quarantine (BD-052.03) | A T-QUARANTINE pack in data/chemdb; a staged quarantine/cache/evidence path | `tests/quarantine.rs::planted_quarantined_pack_in_chemdb_is_refused`, `tests/quarantine.rs::staged_quarantine_file_is_caught` | `tests/quarantine.rs::quarantined_bytes_never_leave_quarantine` |
 | Seal tamper (BD-052.04) | One-byte tamper, re-tier with unchanged bytes, covariance-only change; non-fchem and over-long ids; supersede without a link; stray file; missing extension | `tests/seal.rs::tamper_retier_and_covariance_change_each_change_the_seal`, `tests/seal.rs::pack_ids_follow_nl_02_and_lineage`, `tests/seal.rs::deleted_extension_and_stray_file_refuse` | `tests/seal.rs::seal_is_independent_of_file_order`, `tests/seal.rs::fchem_pack_seal_writes_checks_and_resolves` |
 | MVC manifest (BD-052.06) | A row without a typed root counted; duplicate or non-canonical rows | `tests/mvc.rs::rootless_row_is_incomplete_and_never_counted` | `tests/mvc.rs::manifest_round_trips_all_minimal_fields`, `tests/mvc.rs::encode_decode_encode_is_identity` |
@@ -213,12 +230,12 @@ Live rows (BD-052):
 | G-ID-02 (BD-055.05) | A re-key that drops `*_known` axes: the row-3 record without `heating_rate_known [0,0]`; an apply path that omits added axes | `tests/g_id_02.rs::g_id_02_planted_axis_dropping_rekey_fails` | `tests/g_id_02.rs::g_id_02_honest_five_rows_rekey_invert_and_create_no_anchor` |
 | KILL-ID-01 (BD-055.05) | A non-invertible re-key (rows 3 and 4 without their source label); `anchor_eligible = true` on method-unstated row 1; a status record merging its three fields | `tests/g_id_02.rs::kill_id_01_planted_non_invertible_rekey_fires_and_blocks`, `tests/g_id_02.rs::kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_anchor`, `tests/g_id_02.rs::kill_id_01_status_record_keeps_three_separate_fields` | `tests/g_id_02.rs::g_id_02_honest_five_rows_rekey_invert_and_create_no_anchor` |
 | E2e J0-touch identity re-key (BD-055.06) | A row with no record (Duran `density`); a tampered record set under the pinned seal | `tests/e2e_touch_identity_rekey.rs::the_five_rekeyed_rows_resolve_under_the_corpus_seal` | `tests/e2e_touch_identity_rekey.rs::the_five_rekeyed_rows_resolve_under_the_corpus_seal` |
-| Lint harness (BD-053.01) | An unknown rule id; a second check for one rule; a run-rooted pack refused by emit, place, the seal write and `fchem-pack lint` | `tests/lint_harness.rs::lint_unit_registry_holds_exactly_the_six_nl_checks_and_refuses_unknown_ids`, `tests/lint_harness.rs::lint_unit_a_finding_blocks_emit_place_seal_and_the_cli_and_a_clean_run_exits_zero` | `tests/lint_harness.rs::lint_unit_a_finding_blocks_emit_place_seal_and_the_cli_and_a_clean_run_exits_zero`, `tests/lint_harness.rs::lint_property_check_order_does_not_change_the_finding_set` |
-| NL-01, NL-08 (BD-053.02) | A rung output as a `material-tsv-v1` scalar and as observation rows; a computed claim with no run receipt; a computed transient without its sidecar; a worker trace as a holdout row; computed material as an observation or positive endpoint | `tests/nl01_nl08.rs::nl01_unit_rung_output_emitted_as_material_tsv_scalar_is_refused`, `tests/nl01_nl08.rs::nl01_unit_rung_output_encoded_as_observation_dataset_is_refused`, `tests/nl01_nl08.rs::nl01_unit_computed_claim_without_run_record_and_undeclared_origin_are_refused`, `tests/nl01_nl08.rs::nl08_unit_computed_transient_without_sidecar_is_refused`, `tests/nl01_nl08.rs::nl08_unit_worker_trace_reimported_as_holdout_row_is_refused`, `tests/nl01_nl08.rs::nl08_unit_three_uses_refused_for_a_computed_pack_and_a_worker_trace` | `tests/nl01_nl08.rs::nl01_unit_measured_pack_with_ingest_capability_origin_passes`, `tests/nl01_nl08.rs::nl08_unit_computed_transient_with_sidecar_under_ledger_computed_passes`, `tests/nl01_nl08.rs::nl01_property_a_computed_claim_never_acquires_observations` |
-| NL-02, NL-03, NL-04 (BD-053.03) | A `seed-…`, 129-byte or non-ASCII id; a FrankenSim-tree target; NC/ND or NIST SRD tagged T-OPEN; no tier; a tier the licence map disagrees with | `tests/nl02_nl03_nl04.rs::nl02_unit_pack_id_cases`, `tests/nl02_nl03_nl04.rs::nl03_unit_frankensim_tree_target_is_refused`, `tests/nl02_nl03_nl04.rs::nl04_unit_restricted_licences_tagged_t_open_are_refused`, `tests/nl02_nl03_nl04.rs::nl04_unit_missing_tier_and_tier_against_the_licence_map_are_refused` | `tests/nl02_nl03_nl04.rs::nl02_property_accepts_exactly_the_grammar`, `tests/nl02_nl03_nl04.rs::nl04_unit_restricted_licences_tagged_t_open_are_refused` |
-| NL-05 lineage walk (BD-053.04) | Run-, virtual- and Shadow-rooted chains; forward-prediction and latent-state steps; rootless claims | `tests/nl05.rs::nl05_unit_run_virtual_and_shadow_roots_are_refused`, `tests/nl05.rs::nl05_unit_forward_prediction_and_latent_state_steps_are_refused`, `tests/nl05.rs::nl05_unit_rootless_values_are_refused` | `tests/nl05.rs::nl05_unit_lab_root_with_fit_receipt_is_admitted`, `tests/nl05.rs::nl05_property_relabelling_never_changes_the_verdict`, `tests/nl05.rs::nl05_property_a_run_or_fit_receipt_never_refuses_a_lab_rooted_chain` |
-| Card lint (BD-053.05) | A kinetics card with no rate convention; ds/dT ≠ c_p/T; g ≠ h − Ts; a boundary jump above the declared bound; k_f/k_r ≠ K_c; non-contiguous ranges | `tests/card_lint.rs::card_unit_kinetics_card_without_rate_convention_fails`, `tests/card_lint.rs::card_unit_each_remaining_check_fails_on_its_fixture_and_names_it` | `tests/card_lint.rs::card_unit_consistent_nasa9_card_passes`, `tests/card_lint.rs::card_property_random_consistent_nasa9_sets_pass_every_species_check` |
-| G-DATA-01 (BD-053.06) | Every NL-01…NL-05 and NL-08 planted fixture (all six NL checks), a rung output as a `material-tsv-v1` scalar included | `tests/g_data_01.rs::g_data_01_every_planted_fixture_is_blocked_by_its_rule` | `tests/g_data_01.rs::g_data_01_every_honest_pack_passes`, `tests/g_data_01.rs::g_data_01_property_computed_claims_never_acquire_observations` |
+| Lint harness (BD-053.01) | An unknown rule id; a second check for one rule; a run-rooted pack refused by emit, place, the seal write and `fchem-pack lint`; an unknown option (`--root=<ws>`) or stray argument to the CLI; a dangling symlink in a partition | `tests/lint_harness.rs::lint_unit_registry_holds_exactly_the_six_nl_checks_and_refuses_unknown_ids`, `tests/lint_harness.rs::lint_unit_a_finding_blocks_emit_place_seal_and_the_cli_and_a_clean_run_exits_zero`, `tests/lint_harness.rs::lint_unit_cli_unknown_options_and_stray_arguments_are_usage_errors`, `tests/lint_harness.rs::lint_unit_cli_refuses_an_unreadable_partition_entry` | `tests/lint_harness.rs::lint_unit_a_finding_blocks_emit_place_seal_and_the_cli_and_a_clean_run_exits_zero`, `tests/lint_harness.rs::lint_property_check_order_does_not_change_the_finding_set` |
+| NL-01, NL-08 (BD-053.02) | A rung output as a `material-tsv-v1` scalar and as observation rows; a computed claim with no run receipt; a computed transient without its sidecar; a worker trace as a holdout row; computed material as an observation or positive endpoint; a computed transient in `data/chemdb` with a lab-rooted chain; a corrupt or absent `pack.bin`; a pack id holding a newline and tabs | `tests/nl01_nl08.rs::nl08_unit_computed_transient_outside_ledger_computed_is_refused`, `tests/nl01_nl08.rs::nl01_nl05_unit_unreadable_compiled_pack_is_a_finding_not_zero_claims`, `tests/nl01_nl08.rs::nl08_cli_escapes_control_characters_in_pack_ids_and_reasons`, `tests/nl01_nl08.rs::nl01_unit_rung_output_emitted_as_material_tsv_scalar_is_refused`, `tests/nl01_nl08.rs::nl01_unit_rung_output_encoded_as_observation_dataset_is_refused`, `tests/nl01_nl08.rs::nl01_unit_computed_claim_without_run_record_and_undeclared_origin_are_refused`, `tests/nl01_nl08.rs::nl08_unit_computed_transient_without_sidecar_is_refused`, `tests/nl01_nl08.rs::nl08_unit_worker_trace_reimported_as_holdout_row_is_refused`, `tests/nl01_nl08.rs::nl08_unit_three_uses_refused_for_a_computed_pack_and_a_worker_trace` | `tests/nl01_nl08.rs::nl01_unit_measured_pack_with_ingest_capability_origin_passes`, `tests/nl01_nl08.rs::nl08_unit_computed_transient_with_sidecar_under_ledger_computed_passes`, `tests/nl01_nl08.rs::nl01_property_a_computed_claim_never_acquires_observations` |
+| NL-02, NL-03, NL-04 (BD-053.03) | A `seed-…`, 129-byte or non-ASCII id; a FrankenSim-tree target; NC/ND or NIST SRD (as "SRD", "Standard Reference Data" or "Standard Reference Database") tagged T-OPEN; no tier; a tier the licence map disagrees with; T-OPEN where §33.3 downgrades the map's T-OPEN to T-FACTS | `tests/nl02_nl03_nl04.rs::nl02_unit_pack_id_cases`, `tests/nl02_nl03_nl04.rs::nl03_unit_frankensim_tree_target_is_refused`, `tests/nl02_nl03_nl04.rs::nl04_unit_restricted_licences_tagged_t_open_are_refused`, `tests/nl02_nl03_nl04.rs::nl04_unit_missing_tier_and_tier_against_the_licence_map_are_refused`, `tests/nl02_nl03_nl04.rs::nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open` | `tests/nl02_nl03_nl04.rs::nl02_property_accepts_exactly_the_grammar`, `tests/nl02_nl03_nl04.rs::nl04_unit_restricted_licences_tagged_t_open_are_refused` |
+| NL-05 lineage walk (BD-053.04) | Run-, virtual- and Shadow-rooted chains; forward-prediction and latent-state steps; rootless claims; a `provenance_ext` label with a control character | `tests/nl05.rs::nl05_unit_run_virtual_and_shadow_roots_are_refused`, `tests/nl05.rs::nl05_unit_forward_prediction_and_latent_state_steps_are_refused`, `tests/nl05.rs::nl05_unit_rootless_values_are_refused`, `tests/nl05.rs::nl05_unit_provenance_ext_refuses_a_label_with_a_control_character` | `tests/nl05.rs::nl05_unit_lab_root_with_fit_receipt_is_admitted`, `tests/nl05.rs::nl05_property_relabelling_never_changes_the_verdict`, `tests/nl05.rs::nl05_property_a_run_or_fit_receipt_never_refuses_a_lab_rooted_chain` |
+| Card lint (BD-053.05) | A kinetics card with no rate convention; ds/dT ≠ c_p/T; g ≠ h − Ts; a boundary jump above the declared bound; k_f/k_r ≠ K_c; non-contiguous ranges; overflowing term magnitudes; a reaction order past i32; a `nasa9` line after an explicit set | `tests/card_lint.rs::card_unit_kinetics_card_without_rate_convention_fails`, `tests/card_lint.rs::card_unit_each_remaining_check_fails_on_its_fixture_and_names_it`, `tests/card_lint.rs::card_unit_overflowing_terms_huge_orders_and_mixed_range_forms_fail_closed` | `tests/card_lint.rs::card_unit_consistent_nasa9_card_passes`, `tests/card_lint.rs::card_property_random_consistent_nasa9_sets_pass_every_species_check` |
+| G-DATA-01 (BD-053.06) | Every NL-01…NL-05 and NL-08 planted fixture (all six NL checks), a rung output as a `material-tsv-v1` scalar included, each caught by its own defect class | `tests/g_data_01.rs::g_data_01_every_planted_fixture_is_blocked_by_its_rule` | `tests/g_data_01.rs::g_data_01_every_honest_pack_passes`, `tests/g_data_01.rs::g_data_01_property_computed_claims_never_acquire_observations` |
 | G-DATA-02 (BD-053.07) | M0 arms: run-, virtual-specimen- and Shadow-rooted chemdb chains, each also under a renamed provenance string; forward-prediction and latent-state steps (M1 arms: BD-557) | `tests/g_data_02.rs::g_data_02_planted_chains_are_refused_on_every_path_into_chemdb` | `tests/g_data_02.rs::g_data_02_honest_lab_root_with_run_or_fit_receipt_passes`, `tests/g_data_02.rs::g_data_02_properties_rerun_inside_the_gate` |
 | G-VV-CG0-09 lint (BD-053.08) | PD-18 (h-coefficients inconsistent with c_p); PD-412 in mol/m³ (residual ln 1000) and mol/L (coincides with the honest pair) | `tests/cg0_09_lint.rs::cg0_09_pd18_h_coefficients_inconsistent_with_cp_fails`, `tests/cg0_09_lint.rs::cg0_09_pd412_fails_in_mol_m3_and_coincides_with_the_honest_pair_in_mol_l` | `tests/cg0_09_lint.rs::cg0_09_honest_nasa9_card_passes`, `tests/cg0_09_lint.rs::cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_verdict` |
 
@@ -254,14 +271,17 @@ Owned gates (BD-051.02 list; owners, planted defects, live beads):
   rows stay `parity-unverified` under OPEN-DATA-10, and the "corpus seal" they resolve under is the `data/chemreg`
   store seal over their records, pinned in `data/journeys/j-a-01-touch/fixtures/rekey.toml` (committing
   `data/chemreg/SEAL` is BD-056's).
-- OPEN (BD-055): the `fchem-packs lint` harness, NL-04, the NL-05 lineage walk and the species-card lint are BD-053's
-  and not built, so BD-055.04 step 3 runs only the built checks; the KILL-ID-01 fallback records "push UA-03" but
-  filing UA-03 with FrankenSim is the owner's; the G-ID-02 re-key receipt is a draft log line, not a signed receipt.
-- BD-053 builds the lint harness, NL-04, the NL-05 walk and the card lint named in the OPEN (BD-055) item above;
-  `RekeyView::check_offer` keeps its own checks (a re-key view is not a pack).
+- OPEN (BD-055): the KILL-ID-01 fallback records "push UA-03" but filing UA-03 with FrankenSim is the owner's; the
+  G-ID-02 re-key receipt is a draft log line, not a signed receipt.
+- A re-key view is not a pack: `RekeyView::check_offer` runs NL-03, INV-DATA-05, NL-01 and NL-02. The BD-053 harness
+  (which reads pack files) is not run over the view; `tests/rekey.rs` shows the upstream files fail NL-08 under it
+  (no `fchem.sidecar.v1`), after the corpus scan has refused them for having no COMPOSITE.
 - A lint pass means a pack's declarations are consistent with the NL rules, not that a root is a real acquisition, a
   licence string is what its source grants, or a consistent card is true.
 - OPEN (BD-053): the NL-05 chain types (`RootKind`, `StepKind`, `ProvenanceChain`, `fchem.provenance-ext.v1`) are M0
   stand-ins in this crate; BD-557 (M1) replaces them with `ChainRoot` and `TransformRole` and adds the M1 G-DATA-02
-  arms. The §29.6 catalogue has no code for NL-02, NL-03, NL-04, NL-08 or CG0-09 (reported to the lead). The NL-08
+  arms. The §29.6 catalogue has no code for NL-02, NL-03, NL-04, NL-08 or CG0-09 (reported to the lead). §48.3 does
+  not say whether CG0-09's 1e-10 and 1e-12 are absolute or relative: the species checks read 1e-10 relative to the
+  sum of term magnitudes, the kinetics check 1e-12 absolute in ln K, both literals in `lint::card` rather than rows
+  of `fchem-gate-tolerances.toml` (INV-VV-02; reported to the lead). The NL-08
   worker-side re-import guard is `fchem-wire`'s (§43); BD-081.16 runs a real worker trace through this check.

@@ -15,15 +15,17 @@
 //!
 //! Validation against the key registry ([`Rekey::validate`]) checks that the target key is registered, that a
 //! method-named target agrees with the record's `method_family`, and that `anchor_eligible` is set only on the §8.2
-//! anchor key from a row whose method is stated (INV-ID-06; KILL-ID-01's anchor arm). Added axes are never checked
-//! against the target's declared axes: the legacy target declares none (§8.2 "—"), so that check would refuse every
-//! §30.6 record (BD-055.02 [U]). §29.6 names no code for a record-validation failure: it is [`Error::Rejected`].
+//! anchor key from a row whose method is stated (INV-ID-06; KILL-ID-01's anchor arm) and whose heating rate is
+//! stated: an added `heating_rate_known [0,0]` leaves the midpoint without the stated rate §8.5 requires of an anchor,
+//! and OPEN-ID-01 gives no default. Added axes are otherwise never checked against the target's declared axes: the
+//! legacy target declares none (§8.2 "—"), so that check would refuse every §30.6 record (BD-055.02 [U]). §29.6 names
+//! no code for a record-validation failure: it is [`Error::Rejected`].
 //!
 //! After UA-03 a record is meant to re-emit as one key plus a `ThermalTransitionTestContext` whose unknown fields keep
 //! the `*_known [0,0]` values (§30.6). That upstream type does not exist yet; the record keeps every field the re-emit
 //! needs, and the re-emit itself is not built here (OPEN until UA-03 lands).
 
-use super::keys::{AnchorRole, KNOWN_SUFFIX, KeyEntry, KeyRegistry, MethodFamily};
+use super::keys::{AnchorRole, HEATING_RATE, KNOWN_SUFFIX, KeyEntry, KeyRegistry, MethodFamily};
 use crate::refusal::{Error, Result};
 use fchem_elements::codec::{self, Canonical, Decoder, Encoder, Field, Id, IdKind};
 use std::collections::BTreeSet;
@@ -31,6 +33,9 @@ use std::path::Path;
 
 /// The schema line of a record's text form.
 pub const SCHEMA: &str = "fchem.rekey.v1";
+/// The text form's value for "no source label". It is an xtask identifier, so [`Rekey::new`] refuses it as a label:
+/// a record labelled `-` would write the same text as an unlabelled one.
+pub const NO_LABEL: &str = "-";
 /// The one added axis that is not a `*_known` axis (§30.6 row 5): `value_qualifier_approximate [1,1]` with a caveat.
 pub const APPROXIMATE_AXIS: &str = "value_qualifier_approximate";
 
@@ -260,8 +265,9 @@ pub struct Rekey {
 }
 
 impl Rekey {
-    /// Rejects a missing or malformed identifier field (claim id, either key spelling, target key, source label), an
-    /// empty added-axis list, and an axis named twice. Added axes are sorted by name.
+    /// Rejects a missing or malformed identifier field (claim id, either key spelling, target key, source label), a
+    /// source label spelled as the text form's [`NO_LABEL`], an empty added-axis list, and an axis named twice. Added
+    /// axes are sorted by name.
     pub fn new(mut fields: RekeyFields) -> Result<Self> {
         identifier("claim_id", &fields.claim_id)?;
         identifier("source_key", &fields.source_key)?;
@@ -269,6 +275,12 @@ impl Rekey {
         identifier("target_key", &fields.target_key)?;
         if let Some(label) = &fields.source_label {
             identifier("source_label", label)?;
+            if label == NO_LABEL {
+                return Err(Error::rejected(format!(
+                    "rekey.v1 field `source_label` = {label:?} is the text form's \"no label\"; a source label is the \
+                     original key name"
+                )));
+            }
         }
         if fields.added_axes.is_empty() {
             return Err(Error::rejected(
@@ -341,7 +353,8 @@ impl Rekey {
     }
 
     /// Validate against the key registry: the target is a registered key name; a method-named target agrees with
-    /// `method_family`; `anchor_eligible` only on the §8.2 anchor key from a row whose method is stated.
+    /// `method_family`; `anchor_eligible` only on the §8.2 anchor key from a row whose method and heating rate are
+    /// stated (§8.5; OPEN-ID-01: an added `heating_rate_known [0,0]` means the rate is unknown, with no default).
     pub fn validate<'r>(&self, keys: &'r KeyRegistry) -> Result<&'r KeyEntry> {
         let target = keys.entry(self.target_key()).ok_or_else(|| {
             Error::rejected(format!(
@@ -373,6 +386,16 @@ impl Rekey {
             if target.anchor() != AnchorRole::AnchorKey {
                 return Err(Error::rejected(format!(
                     "anchor_eligible on {}, which §8.2 does not name as the anchor key",
+                    target.name()
+                )));
+            }
+            let rate_unknown = format!("{HEATING_RATE}{KNOWN_SUFFIX}");
+            if target.requires_heating_rate()
+                && self.added_axes().iter().any(|a| a.name() == rate_unknown)
+            {
+                return Err(Error::rejected(format!(
+                    "anchor_eligible on {} with {rate_unknown} [0,0]: an anchor is a midpoint at a stated heating \
+                     rate (§8.5) and there is no default rate (OPEN-ID-01)",
                     target.name()
                 )));
             }

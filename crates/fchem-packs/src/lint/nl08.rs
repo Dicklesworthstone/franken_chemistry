@@ -4,7 +4,8 @@
 //!
 //! - Every corpus pack carries a sidecar that parses and agrees with its `COMPOSITE` on origin and role.
 //! - A computed transient pack carries a sidecar with origin `Computed`, role `computed-transient` and an input
-//!   selection that names its run receipt (`run:b3:<hex64>`).
+//!   selection that names its run receipt (`run:b3:<hex64>`), and is offered only at a `ledger/computed` target
+//!   outside every corpus partition (§32.7 item 4).
 //! - Computed material (a computed transient pack, a worker trace, or any `Computed` origin) offered as an observation
 //!   (explicitly, or by an observation or reference role), as holdout data or as a positive endpoint is a finding,
 //!   one per use.
@@ -12,7 +13,8 @@
 //! The plan names no §29.6 code for NL-08: sidecar findings are `Rule::Sidecar`, use findings `Rule::ComputedUse`,
 //! both uncatalogued.
 
-use super::{Check, Defect, Finding, Form, Part, RuleId, Subject, Use};
+use super::{Check, Defect, Finding, Form, Part, RuleId, Subject, Use, is_chemdb};
+use crate::pack::computed::is_ledger_computed;
 use crate::pack::{PackRole, SidecarRole, hex};
 use crate::refusal::{Refusal, Rule};
 use fchem_claim::origin::OriginClass;
@@ -37,6 +39,7 @@ impl Subject {
             origin: Some(OriginClass::Computed),
             role: None,
             claims: Vec::new(),
+            claims_unread: None,
             run_record: Some(trace.run),
             rights: None,
             citation: None,
@@ -122,6 +125,26 @@ impl Check for Nl08 {
                     }
                 },
             }
+        }
+        // A computed transient lives only under ledger/computed/ (§32.7 item 4), never in a corpus partition: its
+        // claims.tsv has no COMPOSITE, so at a chemdb target nothing else (the seal scan excepted) would stop it.
+        if s.form == Form::ComputedTransient
+            && let Some(target) = &s.target
+            && (!is_ledger_computed(target) || is_chemdb(target))
+        {
+            out.push(finding(
+                Defect::ComputedOutsideLedger,
+                Refusal::new(
+                    Rule::ComputedUse,
+                    format!(
+                        "{}: a computed transient pack offered at {}, not ledger/computed",
+                        s.pack_id,
+                        target.display()
+                    ),
+                    "place computed transient packs under ledger/computed/ only (§32.7 item 4); never in a corpus \
+                     partition",
+                ),
+            ));
         }
         if s.computed() {
             let mut uses = s.uses.clone();

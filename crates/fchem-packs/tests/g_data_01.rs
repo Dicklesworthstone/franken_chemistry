@@ -1,6 +1,7 @@
 //! BD-053.06: G-DATA-01 both ways. Every NL-01…NL-05 and NL-08 planted fixture is blocked by the rule it plants
-//! against (a finding of that rule, through the standard registry on every pack build path), every honest pack passes,
-//! and the NL-01 sequence property holds over 1,000 seeded emit sequences.
+//! against with the defect it plants (a finding of that rule and defect class, through the standard registry on every
+//! pack build path; another arm of the same rule catching it does not count), every honest pack passes, and the NL-01
+//! sequence property holds over 1,000 seeded emit sequences.
 //!
 //! Green does NOT prove: that the lint runs on every merge (no CI exists yet; `cargo test` is the M0 merge check);
 //! G-DATA-06 or `check-corpus-licenses` (BD-054); the M1 G-DATA-02 arms (BD-557); or that any honest pack's values are
@@ -13,7 +14,7 @@ use fchem_packs::emit::{SIDECAR_FILE, WIRE_VERSION, check_place, emit, place};
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::lint::nl05::{RootKind, StepKind};
 use fchem_packs::lint::nl08::WorkerTrace;
-use fchem_packs::lint::{LintReport, Registry, RuleId, Subject, Use};
+use fchem_packs::lint::{Defect, LintReport, PROVENANCE_EXT_FILE, Registry, RuleId, Subject, Use};
 use fchem_packs::pack::computed::{ComputedClaim, ComputedPack, LEDGER_COMPUTED, place_computed};
 use fchem_packs::pack::{COMPOSITE_FILE, PackId, PackRole, sidecar_text};
 use fchem_packs::seal::{Partition, SealedCorpus};
@@ -31,14 +32,22 @@ const SEQUENCES: u64 = 1_000;
 
 struct Arm {
     rule: RuleId,
+    defect: Defect,
     name: &'static str,
     input: Vec<u8>,
     report: LintReport,
 }
 
-fn planted(rule: RuleId, name: &'static str, input: &[u8], subject: &Subject) -> Arm {
+fn planted(
+    rule: RuleId,
+    defect: Defect,
+    name: &'static str,
+    input: &[u8],
+    subject: &Subject,
+) -> Arm {
     Arm {
         rule,
+        defect,
         name,
         input: input.to_vec(),
         report: lint_all(subject),
@@ -92,13 +101,16 @@ fn planted_arms() -> Vec<Arm> {
     let scalar = relabelled(&honest.files, PackRole::Observation);
     arms.push(planted(
         RuleId::Nl01,
+        Defect::ComputedAsObservation,
         "rung-output-as-material-tsv-scalar",
         &scalar[COMPOSITE_FILE],
         &Subject::from_files(&scalar, None),
     ));
     let dataset = relabelled(&honest.files, PackRole::CalibratedModel);
+    // A calibrated-model role, so the role arm also fires: the gate needs the observation-rows arm itself.
     arms.push(planted(
         RuleId::Nl01,
+        Defect::ComputedWithObservations,
         "rung-output-as-observation-dataset",
         &dataset[COMPOSITE_FILE],
         &Subject::from_files(&dataset, None).with_run_record(Some([1; 32])),
@@ -111,6 +123,7 @@ fn planted_arms() -> Vec<Arm> {
     norun.insert(SIDECAR_FILE.into(), side.into_bytes());
     arms.push(planted(
         RuleId::Nl01,
+        Defect::ComputedWithoutRun,
         "computed-without-run-record",
         &norun[SIDECAR_FILE],
         &Subject::from_files(&norun, Some("fchem-computed-gate-norun")),
@@ -123,11 +136,18 @@ fn planted_arms() -> Vec<Arm> {
     ] {
         let mut s = base();
         s.pack_id = id.clone();
-        arms.push(planted(RuleId::Nl02, name, id.as_bytes(), &s));
+        arms.push(planted(
+            RuleId::Nl02,
+            Defect::PackId,
+            name,
+            id.as_bytes(),
+            &s,
+        ));
     }
     // NL-03.
     arms.push(planted(
         RuleId::Nl03,
+        Defect::FrankensimTarget,
         "frankensim-tree-target",
         b"frankensim/data/matdb",
         &at(base(), "frankensim/data/matdb"),
@@ -136,33 +156,58 @@ fn planted_arms() -> Vec<Arm> {
     for (name, licence) in [
         ("nc-nd-tagged-t-open", "CC-BY-NC-ND-4.0"),
         ("nist-srd-tagged-t-open", "NIST SRD 69 terms of use"),
+        (
+            "nist-srd-database-tagged-t-open",
+            "NIST Standard Reference Database 69",
+        ),
     ] {
         let mut s = base();
         if let Some(r) = &mut s.rights {
             r.licence = licence.to_owned();
             r.tier = LicenseTier::OpenRedistributable;
         }
-        arms.push(planted(RuleId::Nl04, name, licence.as_bytes(), &s));
+        arms.push(planted(
+            RuleId::Nl04,
+            Defect::RestrictedLicence,
+            name,
+            licence.as_bytes(),
+            &s,
+        ));
     }
     let mut untiered = base();
     untiered.rights = None;
     arms.push(planted(
         RuleId::Nl04,
+        Defect::NoTier,
         "no-tier",
         &honest.files[COMPOSITE_FILE],
         &untiered,
     ));
     // NL-05.
-    for (name, c) in [
-        ("run-rooted", chain(Some(RootKind::RunReceipt), 2, &[])),
+    for (name, defect, c) in [
+        (
+            "run-rooted",
+            Defect::RunRooted,
+            chain(Some(RootKind::RunReceipt), 2, &[]),
+        ),
         (
             "virtual-rooted",
+            Defect::VirtualRooted,
             chain(Some(RootKind::VirtualSpecimen), 2, &[]),
         ),
-        ("shadow-rooted", chain(Some(RootKind::ShadowWorld), 2, &[])),
-        ("rootless", chain(None, 2, &[StepKind::Acquisition])),
+        (
+            "shadow-rooted",
+            Defect::ShadowRooted,
+            chain(Some(RootKind::ShadowWorld), 2, &[]),
+        ),
+        (
+            "rootless",
+            Defect::Rootless,
+            chain(None, 2, &[StepKind::Acquisition]),
+        ),
         (
             "forward-prediction-step",
+            Defect::ForwardPredictionStep,
             chain(
                 Some(RootKind::LabAcquisition),
                 2,
@@ -171,6 +216,7 @@ fn planted_arms() -> Vec<Arm> {
         ),
         (
             "latent-state-step",
+            Defect::LatentStateStep,
             chain(
                 Some(RootKind::LabAcquisition),
                 2,
@@ -182,6 +228,7 @@ fn planted_arms() -> Vec<Arm> {
         let files = with_part(&honest.files, "provenance_ext", &ext.bytes);
         arms.push(planted(
             RuleId::Nl05,
+            defect,
             name,
             &ext.bytes,
             &at(Subject::from_files(&files, None), "ws/data/chemdb"),
@@ -192,6 +239,7 @@ fn planted_arms() -> Vec<Arm> {
     nosidecar.remove(SIDECAR_FILE);
     arms.push(planted(
         RuleId::Nl08,
+        Defect::SidecarMissing,
         "computed-transient-without-sidecar",
         &nosidecar["claims.tsv"],
         &at(
@@ -206,17 +254,27 @@ fn planted_arms() -> Vec<Arm> {
     };
     arms.push(planted(
         RuleId::Nl08,
+        Defect::ComputedOfferedAsHoldout,
         "worker-trace-as-holdout-row",
         &trace.trace,
         &Subject::worker_trace("fchem-holdout-gate", &trace).with_use(Use::Holdout),
     ));
     let cpf = computed_pack("fchem-computed-gate-uses").files();
-    for (name, offered) in [
-        ("computed-pack-as-observation", Use::Observation),
-        ("computed-pack-as-positive-endpoint", Use::PositiveEndpoint),
+    for (name, offered, defect) in [
+        (
+            "computed-pack-as-observation",
+            Use::Observation,
+            Defect::ComputedOfferedAsObservation,
+        ),
+        (
+            "computed-pack-as-positive-endpoint",
+            Use::PositiveEndpoint,
+            Defect::ComputedOfferedAsPositiveEndpoint,
+        ),
     ] {
         arms.push(planted(
             RuleId::Nl08,
+            defect,
             name,
             &cpf["claims.tsv"],
             &at(
@@ -239,9 +297,26 @@ fn planted_arms() -> Vec<Arm> {
     );
     arms.push(planted(
         RuleId::Nl08,
+        Defect::SidecarDisagrees,
         "sidecar-disagrees-with-composite",
         &lying[COMPOSITE_FILE],
         &Subject::from_files(&lying, None),
+    ));
+    // A computed transient in data/chemdb carrying a lab-rooted chain (so NL-05 passes it): NL-08 blocks it.
+    let mut misplaced = computed_pack("fchem-computed-gate-misplaced").files();
+    misplaced.insert(
+        PROVENANCE_EXT_FILE.to_owned(),
+        support::lab_provenance().bytes,
+    );
+    arms.push(planted(
+        RuleId::Nl08,
+        Defect::ComputedOutsideLedger,
+        "computed-transient-in-chemdb",
+        &misplaced["claims.tsv"],
+        &at(
+            Subject::from_files(&misplaced, Some("fchem-computed-gate-misplaced")),
+            "ws/data/chemdb",
+        ),
     ));
     arms
 }
@@ -252,20 +327,32 @@ fn g_data_01_every_planted_fixture_is_blocked_by_its_rule() {
     let arms = planted_arms();
     let mut lines = Vec::new();
     let mut per_rule: BTreeMap<RuleId, usize> = BTreeMap::new();
+    let mut uncaught = Vec::new();
     for arm in &arms {
         let stage = format!(
             "g-data-01/{}/{}",
             arm.rule.as_str().to_lowercase(),
             arm.name
         );
-        let by_rule: Vec<_> = arm.report.for_rule(arm.rule).collect();
-        assert!(
-            !by_rule.is_empty(),
-            "{stage}: uncaught: pack {} rule {} passed (findings {:#?})",
-            arm.report.pack,
-            arm.rule.as_str(),
-            arm.report.findings
-        );
+        // The planted defect itself, under its rule: another arm of the rule firing does not count.
+        let Some(hit) = arm
+            .report
+            .for_rule(arm.rule)
+            .find(|f| f.defect == arm.defect)
+        else {
+            uncaught.push(format!(
+                "{stage}: uncaught: pack {} rule {} defect {} (findings {:?})",
+                arm.report.pack,
+                arm.rule.as_str(),
+                arm.defect.as_str(),
+                arm.report
+                    .findings
+                    .iter()
+                    .map(|f| (f.rule.as_str(), f.defect.as_str()))
+                    .collect::<Vec<_>>()
+            ));
+            continue;
+        };
         assert!(
             arm.report.clone().into_result().is_err(),
             "{stage}: not blocked"
@@ -274,11 +361,12 @@ fn g_data_01_every_planted_fixture_is_blocked_by_its_rule() {
         lines.push(
             Line::check("BD-053.06", stage, started)
                 .input("fixture", b3(&arm.input))
-                .refused(&by_rule[0].refusal)
-                .extra("defect", json_str(by_rule[0].defect.as_str()))
+                .refused(&hit.refusal)
+                .extra("defect", json_str(hit.defect.as_str()))
                 .render(),
         );
     }
+    assert!(uncaught.is_empty(), "{}", uncaught.join("\n"));
     assert_eq!(
         per_rule.keys().copied().collect::<Vec<_>>(),
         RuleId::ALL.to_vec(),

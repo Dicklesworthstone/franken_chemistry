@@ -107,7 +107,7 @@ Typed `FCHEM-ID-*` refusals (§29.6 ID row) with ranked repairs, plus two integr
 | `FCHEM-ID-STATE-REQUIRED` | A state-sensitive law meets phase `unstated`; a phase tag outside the closed vocabulary (BD-043.04 defaults) | Record the achieved phase with a listed tag; add a tag by review |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | An opaque grade is resolved to a structure | Supply its composition, or use measured cards only |
 | `FCHEM-ID-MISSING-AXIS` | An opaque grade's name, a named supplier or a spec revision label is blank (§31.1); a `Polymer` or `PcmSubassembly` reference is resolved to a structure (no §30.2 kind) | State the value as the datasheet prints it, or record that the spec names no supplier; resolve a capsule's core and shell, or a spec's repeat units, separately |
-| `FCHEM-ID-SOURCE-AMBIGUOUS` | At M0: one upstream key spelling offered for two key records. Its card-selection use (several eligible cards, no registered selector) arrives with BD-454 at M1 | Name the manifest version; record one spelling pair |
+| `FCHEM-ID-SOURCE-AMBIGUOUS` | At M0: one upstream key spelling offered for two key records, or a reused key's compiled spelling that is another registered key's name (`KeyRegistry::build`). Its card-selection use (several eligible cards, no registered selector) arrives with BD-454 at M1 | Name the manifest version; record one spelling pair |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes, a truncated identity, a non-identifier key spelling (the shared codec's code) | Supply encoder-produced bytes and full 64-hex ids |
 | `FCHEM-ID-EQUIVALENCE-TRANSPORT` | Not raised yet: arrives with BD-552 (G-ID-90) | — |
 | `FCHEM-ID-ESTIMAND-MISMATCH`, `FCHEM-ID-JOINT-SUPPORT` | Not raised yet: arrive with BD-454 at M1 (G-ID-70; §8.1) | — |
@@ -119,14 +119,19 @@ never a refusal to repair; `Error::RevisionNotZero` is a revision other than 0 o
 BD-055: `KeyRegistry::check_query` raises `FCHEM-ID-MISSING-AXIS` (above) for an omitted mandatory axis and for an
 omitted, unknown or non-positive `heating_rate` (OPEN-ID-01). `Error::Rejected` has no §29.6 code (catalogue gap,
 reported; `code()` is `None`): a `rekey.v1` record or key-registry entry that fails validation (a missing field, a
-`method_family` outside the five, an unregistered or mismatched target key, an anchor where none is allowed, a key or
-axis outside the §8.1 naming rules, a misnamed record file) or a query on an unregistered key.
+`method_family` outside the five, an unregistered or mismatched target key, an anchor where none is allowed, an anchor
+on a DSC midpoint whose record adds `heating_rate_known [0,0]` (§8.5; OPEN-ID-01), a source label spelled `-`, the
+text form's "no label", a key or axis outside the §8.1 naming rules, a misnamed record file) or a query on an
+unregistered key.
 
 ## Determinism class
 
 Rows follow §45.5 (CG5-01); one row per public operation. Portability is where the tests were shown: the rch Linux
 x86_64 workers. Every operation is integer and byte work with no floating-point arithmetic (`f64` source literals are
-carried as bits), so cross-isa is the declared scope; other ISAs are not yet shown.
+carried as bits), so cross-isa is the declared scope; other ISAs are not yet shown. The two BD-055 rows
+(`KeyRegistry`, `Rekey`) follow the BD-055.01/.02 bead text and the convention other crates use: their exactness holds
+by construction (Bound provenance `Proof`), and their "cross-isa" fails closed to `same-isa` / `DeterministicPerIsa`
+on the §45.4 `OPEN-SUB-102` single-ISA branch.
 
 | Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
 |---|---|---|---|---|---|
@@ -139,8 +144,8 @@ carried as bits), so cross-isa is the declared scope; other ISAs are not yet sho
 | `Chemistry::field`, `parse`; `MaterialState::new`, accessors, `chemistry_field`, `process_field`, `to_fs_matdb`, `from_fs_matdb`, `xtask_args`, `require_stated_phase`, `id`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `ResolveStructure::resolve` (on `IngredientRef`) | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `IngredientRef::id`, `display`, `case`, its codec; `OpaqueGrade::new`, accessors; `SpecRevisionRef::new`, accessors; `Supplier::named`, `name`; `LicenseTier::tag`, `display_name`, `from_display_name` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
-| `KeyRegistry::tg`, `build`, `entries`, `entry`, `get`, `spellings`, `check_query` (f64 comparisons only, no arithmetic); `KeyQuery::from_validity`, `to_validity` (bounds carried as bits); `KeyEntry`, `MethodFamily` accessors | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
-| `Rekey::new`, `validate`, `id`, `file_name`, `to_text`, `parse_text`, its codec; `load_dir`; `AddedAxis::new`, `unknown`, `approximate`; `PackRef::new` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `KeyRegistry::tg`, `build`, `entries`, `entry`, `get`, `spellings`, `check_query` (f64 comparisons only, no arithmetic); `KeyQuery::from_validity`, `to_validity` (bounds carried as bits); `KeyEntry`, `MethodFamily` accessors | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Rekey::new`, `validate`, `id`, `file_name`, `to_text`, `parse_text`, its codec; `load_dir`; `AddedAxis::new`, `unknown`, `approximate`; `PackRef::new` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -174,8 +179,8 @@ names a test that does not exist (§48.2). Rows marked "not yet" are owned gates
 | G-ID-90 immutable versioned identities, purpose-typed equivalence | PD-444, PD-445 (`FCHEM-ID-EQUIVALENCE-TRANSPORT`) | not yet: BD-552 (M0) | not yet |
 | G-ID-70 estimand comparability | PD-176 (a DSC midpoint relabelled as onset refuses `FCHEM-ID-ESTIMAND-MISMATCH`) | not yet: BD-454 (M1) | not yet |
 | G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | not yet: every crate's arm at M0 | not yet |
-| Tg key family (BD-055.01) | An omitted, `heating_rate_known [0,0]`, zero, negative or NaN heating rate; a prefixed, non-snake_case or duplicate key; a legacy entry under one spelling; a compiled spelling bound twice | `tg_keys::tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it`, `tg_keys::tg_keys_unit_legacy_key_records_both_spellings`, `tg_keys::tg_keys_unit_historical_records_keep_unknown_context_as_known_00` | `tg_keys::tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules`, `tg_keys::tg_keys_property_mandatory_axis_check_matches_the_oracle` |
-| rekey.v1 record type (BD-055.02) | A missing field; an unregistered target key; a sixth `method_family` in text and in canonical bytes; misspelled axes; an anchor on the legacy key | `rekey_record::rekey_unit_missing_field_is_refused_and_the_address_is_stable`, `rekey_record::rekey_unit_unregistered_target_key_is_refused`, `rekey_record::rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused` | `rekey_record::rekey_property_encode_decode_encode_is_byte_identical` |
+| Tg key family (BD-055.01) | An omitted, `heating_rate_known [0,0]`, zero, negative or NaN heating rate; a prefixed, non-snake_case or duplicate key; a legacy entry under one spelling; a compiled spelling bound twice or naming another registered key | `tg_keys::tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it`, `tg_keys::tg_keys_unit_legacy_key_records_both_spellings`, `tg_keys::tg_keys_unit_historical_records_keep_unknown_context_as_known_00` | `tg_keys::tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules`, `tg_keys::tg_keys_property_mandatory_axis_check_matches_the_oracle` |
+| rekey.v1 record type (BD-055.02) | A missing field; an unregistered target key; a sixth `method_family` in text and in canonical bytes; misspelled axes; an anchor on the legacy key; an anchor on a DSC midpoint that adds `heating_rate_known [0,0]`; a source label `-` (the text form's "no label") | `rekey_record::rekey_unit_missing_field_is_refused_and_the_address_is_stable`, `rekey_record::rekey_unit_unregistered_target_key_is_refused`, `rekey_record::rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused`, `rekey_record::rekey_unit_source_label_dash_is_refused_so_the_text_form_is_one_to_one`, `rekey_record::rekey_unit_anchor_on_a_midpoint_needs_a_stated_heating_rate` | `rekey_record::rekey_property_encode_decode_encode_is_byte_identical` |
 | rekey.v1 seed-v1 records (BD-055.03) | Row 2 promoted to `tg_dma_storage_onset` (OPEN-ID-05); `anchor_eligible = true` on any row; a record without either spelling; a misnamed record file | `rekey_records::rekey_records_unit_planted_promotion_anchor_and_misnamed_file_are_caught` | `rekey_records::rekey_records_unit_five_records_canonical_axes_both_spellings_zero_anchors` |
 
 Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `src/record.rs`; key spellings),

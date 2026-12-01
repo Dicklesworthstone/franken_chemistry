@@ -9,14 +9,16 @@
 //! original key as source label; row 5 those two plus `value_qualifier_approximate [1,1]` with caveat
 //! `source_rounded`); `anchor_eligible = false` for all five; rows 1 and 2 carry both spellings
 //! `glass_transition_temperature` and `glass-transition-temperature`; and a record with either spelling missing is
-//! rejected. The expectations are typed here from §30.6, not read from the records.
+//! rejected. Planted: row 2 promoted to `tg_dma_storage_onset` fails the §30.6 record check (and nothing else), an
+//! anchor on any of the five is rejected as an anchor on the legacy key, and a misnamed record file is rejected by
+//! the loader. The expectations are typed here from §30.6, not read from the records.
 //! Green does NOT prove: that each record's compiled content hash matches the pack as read (BD-055.04 and BD-055.06
 //! check that in `fchem-packs`), nor that the rows 3–5 compiled spellings agree with their manifests (same).
 
 mod support;
 
 use fchem_registry::record::rekey::load_dir;
-use fchem_registry::{KeyRegistry, LEGACY_TG, LEGACY_TG_COMPILED, MethodFamily, Rekey};
+use fchem_registry::{Error, KeyRegistry, LEGACY_TG, LEGACY_TG_COMPILED, MethodFamily, Rekey};
 use std::path::Path;
 use std::time::Instant;
 use support::{LogLine, b3, json_str};
@@ -102,6 +104,48 @@ const PLAN_30_6: [(
 
 fn records_dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/chemreg/rekey")
+}
+
+/// Every way `records` departs from §30.6 as typed in `PLAN_30_6` (empty when they are exactly its five records).
+fn plan_disagreements(records: &[Rekey]) -> Vec<String> {
+    let mut out = Vec::new();
+    if records.len() != PLAN_30_6.len() {
+        out.push(format!("{} records, not five", records.len()));
+    }
+    for (row, pack_id, claim_id, source, compiled, family, axes, label) in PLAN_30_6 {
+        let matching: Vec<&Rekey> = records
+            .iter()
+            .filter(|r| r.pack().pack_id() == pack_id && r.claim_id() == claim_id)
+            .collect();
+        let [record] = matching[..] else {
+            out.push(format!("row {row}: {} records", matching.len()));
+            continue;
+        };
+        if record.target_key() != LEGACY_TG {
+            out.push(format!("row {row}: target {}", record.target_key()));
+        }
+        if (record.source_key(), record.compiled_key()) != (source, compiled) {
+            out.push(format!("row {row}: spellings"));
+        }
+        if record.method_family() != family {
+            out.push(format!("row {row}: method_family"));
+        }
+        let got: Vec<(&str, u8, u8, Option<&str>)> = record
+            .added_axes()
+            .iter()
+            .map(|a| (a.name(), a.bounds().0, a.bounds().1, a.caveat()))
+            .collect();
+        if got != axes {
+            out.push(format!("row {row}: added axes"));
+        }
+        if record.source_label() != label {
+            out.push(format!("row {row}: source label"));
+        }
+        if record.anchor_eligible() {
+            out.push(format!("row {row}: anchor_eligible"));
+        }
+    }
+    out
 }
 
 #[test]
@@ -213,26 +257,42 @@ fn rekey_records_unit_planted_promotion_anchor_and_misnamed_file_are_caught() {
         .iter()
         .find(|r| r.claim_id() == "glass-transition")
         .expect("row 2");
-    // Planted: row 2 promoted to tg_dma_storage_onset validates structurally, so the record check above is what
-    // catches it (its target differs from §30.6's legacy key); the promotion also changes the address.
+    // Honest control for the §30.6 check: the committed records pass it.
+    assert_eq!(plan_disagreements(&records), Vec::<String>::new());
+    // Planted: row 2 promoted to tg_dma_storage_onset validates structurally (a DMA key for a DMA row), so the §30.6
+    // record check is what catches it; the promotion also changes the address.
     let mut promoted = row_2.to_fields();
     promoted.target_key = "tg_dma_storage_onset".to_owned();
     let promoted = Rekey::new(promoted).expect("shape");
     assert!(promoted.validate(&keys).is_ok());
-    assert_ne!(promoted.target_key(), LEGACY_TG);
     assert_ne!(promoted.id(), row_2.id());
+    let planted: Vec<Rekey> = records
+        .iter()
+        .map(|r| {
+            if r.id() == row_2.id() {
+                promoted.clone()
+            } else {
+                r.clone()
+            }
+        })
+        .collect();
+    assert_eq!(
+        plan_disagreements(&planted),
+        ["row 2: target tg_dma_storage_onset"],
+        "the promoted row 2 passed the §30.6 record check"
+    );
     // Planted: anchor_eligible = true on any of the five is rejected by validation (legacy key; INV-ID-06).
     for record in &records {
         let mut anchored = record.to_fields();
         anchored.anchor_eligible = true;
-        assert!(
-            Rekey::new(anchored)
-                .expect("shape")
-                .validate(&keys)
-                .is_err(),
-            "{}: an anchor was admitted",
-            record.claim_id()
-        );
+        match Rekey::new(anchored).expect("shape").validate(&keys) {
+            Err(Error::Rejected { reason }) => assert!(
+                reason.contains("anchor_eligible on the legacy key"),
+                "{}: {reason}",
+                record.claim_id()
+            ),
+            other => panic!("{}: an anchor was admitted: {other:?}", record.claim_id()),
+        }
     }
     // A file whose name is not its record's address is rejected by the loader.
     let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
@@ -242,8 +302,14 @@ fn rekey_records_unit_planted_promotion_anchor_and_misnamed_file_are_caught() {
     ));
     std::fs::create_dir_all(&scratch).expect("scratch");
     let wrong = format!("{}.tsv", records[1].id().pack_safe());
-    std::fs::write(scratch.join(wrong), records[0].to_text()).expect("write");
-    assert!(load_dir(&scratch).is_err(), "a misnamed record file loaded");
+    std::fs::write(scratch.join(&wrong), records[0].to_text()).expect("write");
+    match load_dir(&scratch) {
+        Err(Error::Rejected { reason }) => assert!(
+            reason.contains(&wrong) && reason.contains("holds the record whose address is"),
+            "{reason}"
+        ),
+        other => panic!("a misnamed record file loaded: {other:?}"),
+    }
     let render = LogLine::check(BEAD, "rekey/records/planted", started)
         .input("record", b3(row_2.to_text().as_bytes()))
         .extra(

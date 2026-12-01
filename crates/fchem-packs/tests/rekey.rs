@@ -14,13 +14,14 @@
 //! roles, three origins, five destinations) refuses with the rule an independent oracle predicts (NL-03 for the
 //! FrankenSim tree, INV-DATA-05 for the `data/chemdb` partitions, NL-01 for a non-`Measured` origin, NL-02 for an
 //! upstream pack id); a full `emit` of a re-keyed pack's material as an observation refuses NL-01; the upstream files
-//! placed in a corpus partition without an `fchem.sidecar.v1` do not scan (NL-08); and the checks pass where they
+//! placed in a corpus partition do not scan (the scan refuses them on layout, no `COMPOSITE`, before any sidecar
+//! check) and the BD-053 harness's NL-08 check finds their `fchem.sidecar.v1` missing; and the checks pass where they
 //! should (a synthetic `fchem-*` view offered outside every corpus partition), so the refusals are not vacuous.
-//! Green does NOT prove: the parts of BD-053 not built (the `fchem-packs lint` harness, NL-04, the NL-05 lineage walk,
-//! the species-card lint: OPEN); that a `Measured` origin is unobtainable in production (fchem-claim's ingest
-//! capability has no production issuer until BD-151; the test reaches one only through the `admission-fixtures`
-//! door); that the compiled hash is FrankenSim's own (OPEN-DATA-10, `parity-unverified`, G-DATA-05 red); or anything
-//! about the Tg values themselves.
+//! Green does NOT prove: that the whole BD-053 harness (NL-04, the NL-05 lineage walk) runs over the view (a re-key
+//! view is not a pack; `check_offer` keeps its own checks); that a `Measured` origin is unobtainable in production
+//! (fchem-claim's ingest capability has no production issuer until BD-151; the test reaches one only through the
+//! `admission-fixtures` door); that the compiled hash is FrankenSim's own (OPEN-DATA-10, `parity-unverified`,
+//! G-DATA-05 red); or anything about the Tg values themselves.
 
 mod rekey_oracle;
 mod support;
@@ -32,6 +33,7 @@ use fchem_packs::import::SEED_DIR;
 use fchem_packs::import::rekey::{Image, KeyedRow, Rekeyer, SourcePack, UpstreamPackRef};
 use fchem_packs::import::{FRANKENSIM_REV, SEED_TG_PACKS};
 use fchem_packs::licence::LicenseTier;
+use fchem_packs::lint::{Defect, Registry, RuleId, Subject};
 use fchem_packs::pack::PackRole;
 use fchem_packs::seal::{Partition, SealedCorpus};
 use fchem_registry::{AddedAxis, KeyRegistry, LEGACY_TG, MethodFamily, Rekey, RekeyFields};
@@ -191,7 +193,7 @@ fn rekey_unit_each_claim_carries_exactly_its_records_axes_and_label() {
         .extra("anchors_created", view.anchors_created().to_string())
         .extra(
             "bd053_lint",
-            json_str("OPEN: fchem-packs lint (NL-01..05, NL-08) not built; view kept outside every emit path"),
+            json_str("a re-key view is not a pack: check_offer runs NL-03, INV-DATA-05, NL-01, NL-02; view kept outside every emit path"),
         )
         .render();
     support::emit("bd055_04_axes.jsonl", &[render]);
@@ -339,7 +341,12 @@ fn rekey_unit_planted_spelling_drift_unread_pack_and_double_match_refuse() {
     log("two-compiled-claims", &r, twin_record.to_text().as_bytes());
     // A pack ref with a malformed rev is not a record field; an image no record maps to does not invert.
     let bad_rev = UpstreamPackRef::of("dca8bbb", twin.compiled());
-    let r = refused_with(bad_rev.to_record(), Rule::Rekey, "", "short rev");
+    let r = refused_with(
+        bad_rev.to_record(),
+        Rule::Rekey,
+        "is not 40 lowercase hex digits",
+        "short rev",
+    );
     log("malformed-rev", &r, bad_rev.frankensim_rev().as_bytes());
     let rekeyer = Rekeyer::new(honest.clone(), &keys).expect("valid");
     let stray = Image {
@@ -709,7 +716,9 @@ fn rekey_unit_built_no_laundering_checks_refuse_every_offer_of_the_view_as_a_pac
             .refused(&refusal)
             .render(),
     );
-    // NL-08: the upstream files placed in a corpus partition carry no fchem.sidecar.v1 and do not scan as a pack.
+    // The upstream files placed in a corpus partition are not a pack. The corpus scan refuses them on layout (no
+    // COMPOSITE) before it reads any part, so it never reaches a sidecar check; NL-08 itself is shown by the BD-053
+    // harness, whose NL-08 check finds no fchem.sidecar.v1 on the same directory.
     let corpus = scratch("rekey-nl08").join("data/chemdb");
     let dir = corpus.join("fchem-glass-rekey-duran");
     std::fs::create_dir_all(&dir).expect("mkdir");
@@ -718,11 +727,30 @@ fn rekey_unit_built_no_laundering_checks_refuse_every_offer_of_the_view_as_a_pac
     }
     let refusal = SealedCorpus::scan(&corpus, Partition::Root)
         .expect_err("sidecar-less upstream files scanned as a pack");
+    assert_eq!(refusal.rule, Rule::CorpusLayout, "{refusal}");
+    assert!(refusal.reason.contains("has no COMPOSITE"), "{refusal}");
     lines.push(
-        line("rekey/lint/nl-08-scan", started)
+        line("rekey/lint/corpus-scan", started)
             .input("source", b3(&pack_file(id, "properties.tsv")))
             .refused(&refusal)
             .extra("rule", json_str(refusal.rule.name()))
+            .render(),
+    );
+    let subject = Subject::from_dir(&dir)
+        .expect("reads the directory")
+        .with_target(dir.clone());
+    let report = Registry::standard().run(&subject);
+    let nl08 = report
+        .for_rule(RuleId::Nl08)
+        .find(|f| f.defect == Defect::SidecarMissing)
+        .unwrap_or_else(|| panic!("NL-08 found no missing sidecar: {report:?}"));
+    assert_eq!(nl08.refusal.rule, Rule::Sidecar, "{}", nl08.refusal);
+    lines.push(
+        line("rekey/lint/nl-08", started)
+            .input("source", b3(&pack_file(id, "properties.tsv")))
+            .refused(&nl08.refusal)
+            .extra("rule", json_str(nl08.refusal.rule.name()))
+            .extra("defect", json_str(nl08.defect.as_str()))
             .render(),
     );
     // Honest controls: each check passes where it should. A synthetic view whose upstream id is an fchem id, offered with

@@ -8,6 +8,8 @@
 //! - Refused with `FCHEM-DATA-ROLE-DESTINATION` (§29.6 DATA row; §32.8 NL-05 row): a chain rooted in a `RunReceipt`
 //!   (any computed or virtual output), a virtual specimen or a Shadow world; a chain carrying a forward-prediction or
 //!   latent-state step; a claim with no chain to a typed root (`SecondaryCompilation`, INV-DATA-160).
+//! - Refused as `claims-unreadable` (`Rule::CorpusLayout`, uncatalogued): claims that cannot be read (a corrupt or
+//!   absent `pack.bin`), since coverage cannot be shown over an empty list.
 //! - Admitted: a lab-acquisition root whose chain holds acquisition, correction or extraction steps and any run or fit
 //!   receipt: "a run, fit or extraction receipt on the chain is not itself a refusal" (§32.8; INV-DATA-94).
 //!
@@ -252,6 +254,13 @@ impl ProvenanceExt {
                 .and_then(parse_hex32)
                 .ok_or_else(|| bad(format!("digest {cell:?}")))
         };
+        let label = |cell: &str| {
+            if cell.chars().any(char::is_control) {
+                Err(bad(format!("label {cell:?} holds a control character")))
+            } else {
+                Ok(cell.to_owned())
+            }
+        };
         let mut chains: Vec<ProvenanceChain> = Vec::new();
         let mut expect_root = false;
         for line in lines {
@@ -277,7 +286,7 @@ impl ProvenanceExt {
                     });
                     expect_root = true;
                 }
-                ["root", kind, record, label] if expect_root => {
+                ["root", kind, record, text_label] if expect_root => {
                     let chain = chains.last_mut().ok_or_else(|| bad("root".into()))?;
                     chain.root = match (*kind, *record) {
                         ("none", "-") => None,
@@ -287,15 +296,15 @@ impl ProvenanceExt {
                             record: digest(r)?,
                         }),
                     };
-                    chain.root_label = (*label).to_owned();
+                    chain.root_label = label(text_label)?;
                     expect_root = false;
                 }
-                ["step", kind, record, label] if !expect_root && !chains.is_empty() => {
+                ["step", kind, record, text_label] if !expect_root && !chains.is_empty() => {
                     let step = ProvenanceStep {
                         kind: StepKind::parse(kind)
                             .ok_or_else(|| bad(format!("step kind {kind:?}")))?,
                         record: digest(record)?,
-                        label: (*label).to_owned(),
+                        label: label(text_label)?,
                     };
                     if let Some(chain) = chains.last_mut() {
                         chain.steps.push(step);
@@ -330,25 +339,31 @@ impl Check for Nl05 {
             return Vec::new();
         }
         let finding = |defect, refusal| Finding::new(RuleId::Nl05, s, defect, refusal);
+        let mut out = Vec::new();
+        // Coverage needs the claims: unreadable claims are a finding, never an empty list a `*` chain covers.
+        if let Some(refusal) = s.claims_unread_refusal() {
+            out.push(finding(Defect::ClaimsUnreadable, refusal));
+        }
         let ext = match &s.provenance {
             Part::Present(ext) => ext,
             Part::Absent => {
-                return vec![finding(
+                out.push(finding(
                     Defect::Rootless,
                     role_destination(format!(
                         "{}: no provenance_ext, so no claim's chain reaches a typed root (INV-DATA-160)",
                         s.pack_id
                     )),
-                )];
+                ));
+                return out;
             }
             Part::Malformed(why) => {
-                return vec![finding(
+                out.push(finding(
                     Defect::Rootless,
                     role_destination(format!("{}: {why}", s.pack_id)),
-                )];
+                ));
+                return out;
             }
         };
-        let mut out = Vec::new();
         for chain in &ext.chains {
             if let Err((defect, mut refusal)) = walk(chain) {
                 refusal.reason = format!("{}: {}", s.pack_id, refusal.reason);

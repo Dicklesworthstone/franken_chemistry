@@ -9,7 +9,8 @@
 //! runs every registered check over one [`Subject`] (a pack as built, placed, sealed or offered) and returns a
 //! [`LintReport`] of typed [`Finding`]s. Any finding blocks the pack: `emit`, `place`, `place_computed` and the seal
 //! write call the harness before they return or write, and `fchem-pack lint` exits non-zero. A finding carries a §29.6
-//! code only where the plan names one (`FCHEM-DATA-ROLE-DESTINATION` for NL-01's role arm and NL-05); every other
+//! code only where the plan names one (`FCHEM-DATA-ROLE-DESTINATION` for NL-01's role, origin and observation arms
+//! and NL-05); every other
 //! rule is typed but uncatalogued (`code() == None`). The species-thermo and kinetics card lint (G-VV-CG0-09) is
 //! [`card`]; it is not a no-laundering rule and is not in the registry.
 
@@ -238,6 +239,12 @@ pub enum Defect {
     ComputedOfferedAsHoldout,
     /// NL-08: computed material offered as a positive endpoint.
     ComputedOfferedAsPositiveEndpoint,
+    /// NL-08, §32.7 item 4: a computed transient pack at a target outside `ledger/computed` (a corpus partition
+    /// included).
+    ComputedOutsideLedger,
+    /// NL-01, NL-05: the subject's claims could not be read (a corpus pack's compiled `pack.bin` absent or
+    /// unparseable, or a computed transient's `claims.tsv` not UTF-8), so the claim-level arms cannot run.
+    ClaimsUnreadable,
 }
 
 impl Defect {
@@ -265,6 +272,8 @@ impl Defect {
             Self::ComputedOfferedAsObservation => "computed-offered-as-observation",
             Self::ComputedOfferedAsHoldout => "computed-offered-as-holdout",
             Self::ComputedOfferedAsPositiveEndpoint => "computed-offered-as-positive-endpoint",
+            Self::ComputedOutsideLedger => "computed-outside-ledger",
+            Self::ClaimsUnreadable => "claims-unreadable",
         }
     }
 }
@@ -358,6 +367,10 @@ pub struct Subject {
     /// The role bound in the composite.
     pub role: Option<PackRole>,
     pub claims: Vec<ClaimLine>,
+    /// Why `claims` could not be read (a corpus pack's compiled `pack.bin` absent or unparseable, or a computed
+    /// transient's `claims.tsv` not UTF-8); `None` when they were read. `claims` is then empty, and every check that
+    /// reads claims reports [`Defect::ClaimsUnreadable`] instead of passing over an empty list (fail closed).
+    pub claims_unread: Option<String>,
     /// The run receipt a computed claim came from (run-record provenance).
     pub run_record: Option<[u8; 32]>,
     pub rights: Option<RightsExt>,
@@ -447,23 +460,28 @@ impl Subject {
                 None,
             ),
         };
-        let claims = match form {
-            Form::CorpusPack => files
-                .get(COMPILED_FILE)
-                .and_then(|b| fs_matdb::NormalizedPack::from_bytes(b).ok())
-                .map(|p| {
-                    p.claims()
-                        .claims_ordered()
-                        .map(|(id, c)| ClaimLine {
-                            id: id.0.to_hex(),
-                            observations: c.observations.len(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-            _ => text(CLAIMS_FILE)
-                .and_then(std::result::Result::ok)
-                .map(|t| {
+        let (claims, claims_unread) = match form {
+            Form::CorpusPack => match files.get(COMPILED_FILE) {
+                None => (Vec::new(), Some(format!("no {COMPILED_FILE}"))),
+                Some(bytes) => match fs_matdb::NormalizedPack::from_bytes(bytes) {
+                    Ok(p) => (
+                        p.claims()
+                            .claims_ordered()
+                            .map(|(id, c)| ClaimLine {
+                                id: id.0.to_hex(),
+                                observations: c.observations.len(),
+                            })
+                            .collect(),
+                        None,
+                    ),
+                    Err(e) => (
+                        Vec::new(),
+                        Some(format!("{COMPILED_FILE} does not parse: {e}")),
+                    ),
+                },
+            },
+            _ => match text(CLAIMS_FILE) {
+                Some(Ok(t)) => (
                     t.lines()
                         .filter(|l| l.starts_with("claim\t"))
                         .enumerate()
@@ -471,9 +489,12 @@ impl Subject {
                             id: format!("claim-{i}"),
                             observations: 0,
                         })
-                        .collect()
-                })
-                .unwrap_or_default(),
+                        .collect(),
+                    None,
+                ),
+                Some(Err(why)) => (Vec::new(), Some(why)),
+                None => (Vec::new(), Some(format!("no {CLAIMS_FILE}"))),
+            },
         };
         let run_record = match &sidecar {
             Part::Present(s) => s.run(),
@@ -488,6 +509,7 @@ impl Subject {
             origin,
             role,
             claims,
+            claims_unread,
             run_record,
             rights,
             citation: manifest.as_deref().and_then(|m| raw_field(m, "citation")),
@@ -533,6 +555,21 @@ impl Subject {
             self.run_record = run;
         }
         self
+    }
+
+    /// The refusal a check that reads `claims` raises when they could not be read ([`Subject::claims_unread`]).
+    pub fn claims_unread_refusal(&self) -> Option<Refusal> {
+        self.claims_unread.as_ref().map(|why| {
+            Refusal::new(
+                Rule::CorpusLayout,
+                format!(
+                    "{}: claims unreadable ({why}), so no claim-level check can run",
+                    self.pack_id
+                ),
+                "re-emit the pack (fchem-pack emit, or the computed-pack writer); never edit pack.bin or claims.tsv \
+                 by hand",
+            )
+        })
     }
 
     /// `true` when the subject is bound for a `data/chemdb` partition: a corpus pack (every corpus role is a chemdb

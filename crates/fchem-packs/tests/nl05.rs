@@ -245,6 +245,46 @@ fn nl05_unit_rootless_values_are_refused() {
     emit_log("bd053_04_rootless.jsonl", &lines);
 }
 
+/// `ProvenanceExt::parse` refuses a label holding a control character (its documented contract), so a malformed
+/// extension reads as `Rootless`; the same chain with clean labels parses.
+#[test]
+fn nl05_unit_provenance_ext_refuses_a_label_with_a_control_character() {
+    let started = Instant::now();
+    let mut c = chain(
+        Some(RootKind::LabAcquisition),
+        0x2b,
+        &[StepKind::Acquisition],
+    );
+    let clean = ProvenanceExt {
+        chains: vec![c.clone()],
+    }
+    .encode();
+    ProvenanceExt::parse(&clean).expect("clean labels parse");
+    let mut lines = vec![chain_line(&c, started).render()];
+    for (root_label, step_label) in [
+        ("bell\u{7}", "acquired"),
+        ("lab", "escape\u{1b}[2J"),
+        ("lab", "nul\u{0}"),
+        ("mid\rline", "acquired"),
+    ] {
+        c.root_label = root_label.to_owned();
+        c.steps[0].label = step_label.to_owned();
+        let text = ProvenanceExt {
+            chains: vec![c.clone()],
+        }
+        .encode();
+        let refusal =
+            ProvenanceExt::parse(&text).expect_err(&format!("{root_label:?} {step_label:?}"));
+        assert_eq!(
+            refusal.code(),
+            Some("FCHEM-DATA-ROLE-DESTINATION"),
+            "{refusal}"
+        );
+        lines.push(chain_line(&c, started).refused(&refusal).render());
+    }
+    emit_log("bd053_04_labels.jsonl", &lines);
+}
+
 /// Relabelling (G-DATA-02's planted renamed-string form): renaming every provenance string never changes the verdict.
 #[test]
 fn nl05_property_relabelling_never_changes_the_verdict() {

@@ -204,6 +204,89 @@ fn lint_unit_a_finding_blocks_emit_place_seal_and_the_cli_and_a_clean_run_exits_
     emit_log("bd053_01_runs.jsonl", &lines);
 }
 
+/// Argument handling fails closed: an unknown option (`--root=<ws>`, a misspelt `--wirte`) and a positional argument
+/// to a command that takes none are usage errors (exit 2), never a run over the current directory that passes the lint
+/// or verifies an empty corpus.
+#[test]
+fn lint_unit_cli_unknown_options_and_stray_arguments_are_usage_errors() {
+    let started = Instant::now();
+    let ws = scratch("lint-cli-usage");
+    let chemdb = ws.join("data/chemdb");
+    let root = ws.to_str().expect("utf-8");
+    // A workspace with a finding (a run-rooted pack planted past emit) and no SEAL: a run that ignored the root
+    // and read the test's own directory would see an empty corpus and pass.
+    let id = "fchem-lint-usage";
+    let honest = emit(&request(
+        id,
+        material(
+            id,
+            "usage",
+            "CC-BY-4.0",
+            &[support::Scalar::new("density", "3", "kg/m3")],
+        ),
+        measured(5),
+        LicenseTier::OpenRedistributable,
+    ))
+    .expect("honest twin emits");
+    let run_rooted = provenance_ext(vec![chain(Some(RootKind::RunReceipt), 5, &[])]);
+    plant_dir(
+        &chemdb.join(id),
+        &with_part(&honest.files, "provenance_ext", &run_rooted.bytes),
+    );
+    let (code, out, err) = fchem_pack(&["lint", "--root", root]);
+    assert_eq!(code, Some(1), "the planted finding is visible: {out}{err}");
+    let root_eq = format!("--root={root}");
+    let mut lines = Vec::new();
+    for args in [
+        vec!["lint", root_eq.as_str()],
+        vec!["lint", "--rule", "NL-05", "--root", root],
+        vec!["seal", root],
+        vec!["seal", "--root", root, "--wirte"],
+        vec!["parity", root],
+        vec!["lint", "--rules"],
+    ] {
+        let (code, out, err) = fchem_pack(&args);
+        assert_eq!(code, Some(2), "{args:?}: {out}{err}");
+        assert!(err.contains("usage: fchem-pack"), "{args:?}: {err}");
+        lines.push(
+            Line::check("BD-053.01", "lint/cli/usage", started)
+                .input("args", b3(args.join(" ").as_bytes()))
+                .extra("exit", "2".to_owned())
+                .render(),
+        );
+    }
+    emit_log("bd053_01_cli_usage.jsonl", &lines);
+}
+
+/// `fchem-pack lint --root <ws>` refuses an entry of a partition it cannot stat (a dangling symlink in `data/chemdb`)
+/// instead of skipping it: skipped, whatever it named was never linted, and the empty partition passed with exit 0.
+#[cfg(unix)]
+#[test]
+fn lint_unit_cli_refuses_an_unreadable_partition_entry() {
+    let started = Instant::now();
+    let ws = scratch("lint-cli-dangling");
+    let chemdb = ws.join("data/chemdb");
+    std::fs::create_dir_all(&chemdb).expect("create data/chemdb");
+    std::os::unix::fs::symlink(
+        ws.join("absent-pack"),
+        chemdb.join("fchem-material-dangling"),
+    )
+    .expect("symlink");
+    let root = ws.to_str().expect("utf-8");
+    let (code, out, err) = fchem_pack(&["lint", "--root", root]);
+    assert_eq!(code, Some(1), "a refusal, not a pass: {out}{err}");
+    assert!(err.contains("fchem-material-dangling"), "{err}");
+    assert!(
+        !out.contains("lint\tpacks="),
+        "no summary over a partition it could not read: {out}"
+    );
+    let line = Line::check("BD-053.01", "lint/cli/unreadable-entry", started)
+        .input("entry", b3(b"data/chemdb/fchem-material-dangling"))
+        .extra("exit", "1".to_owned())
+        .render();
+    emit_log("bd053_01_cli_unreadable_entry.jsonl", &[line]);
+}
+
 /// A seeded variation of a subject: each field flips with some chance, so cases with and without findings occur.
 fn vary(rng: &mut Rng, base: &Subject) -> Subject {
     let mut s = base.clone();
@@ -351,6 +434,8 @@ fn lint_unit_defect_names_are_distinct() {
         Defect::ComputedOfferedAsObservation,
         Defect::ComputedOfferedAsHoldout,
         Defect::ComputedOfferedAsPositiveEndpoint,
+        Defect::ComputedOutsideLedger,
+        Defect::ClaimsUnreadable,
     ];
     let names: std::collections::BTreeSet<&str> = all.iter().map(|d| d.as_str()).collect();
     assert_eq!(names.len(), all.len());

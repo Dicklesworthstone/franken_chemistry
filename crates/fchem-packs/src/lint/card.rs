@@ -11,9 +11,9 @@
 //!
 //! Kinetics card: every reversible reaction satisfies |ln(k_f/k_r) − ln K_c| ≤ 1e-12 with K_a = exp(−Δ_rG°/RT) and
 //! K_c = K_a·Πᵢ(c°ᵢ)^νᵢ, νᵢ = βᵢ − αᵢ, under the card's declared rate convention: a concentration form with its
-//! unit and per-species standard concentrations (each converted exactly into the card's unit: a 1 mol/L standard is
-//! 1000 mol/m³, never a normalization by 1 mol/m³), or an activity form, which compares with K_a. A kinetics card
-//! with no declared rate convention fails the lint.
+//! unit and per-species standard concentrations (each converted into the card's unit by the declared factor in one
+//! binary64 multiplication: a 1 mol/L standard is 1000 mol/m³, never a normalization by 1 mol/m³), or an activity
+//! form, which compares with K_a. A kinetics card with no declared rate convention fails the lint.
 //!
 //! Numbers are binary64. The polynomial identities are `BoundedApproximation` under an IEEE-754 rounding bound; `ln`
 //! and `exp` are the platform's, so replay is same-isa. Nothing here mints `Verified`: a passing card is consistent,
@@ -154,11 +154,16 @@ impl CardReport {
     }
 }
 
-/// |lhs − rhs| over the sum of every term's magnitude (0 when both sides vanish).
+/// |lhs − rhs| over the sum of every term's magnitude (0 when both sides vanish). When a term or that sum overflows,
+/// the identity cannot be evaluated in binary64 and the residual is NaN, a failure (fail closed): an infinite scale
+/// would otherwise divide any finite mismatch down to 0.
 fn residual(lhs: &[f64], rhs: &[f64]) -> f64 {
     let l: f64 = lhs.iter().sum();
     let r: f64 = rhs.iter().sum();
     let scale: f64 = lhs.iter().chain(rhs).map(|t| t.abs()).sum();
+    if !scale.is_finite() {
+        return f64::NAN;
+    }
     let diff = (l - r).abs();
     if diff == 0.0 { 0.0 } else { diff / scale }
 }
@@ -411,7 +416,11 @@ impl SpeciesCard {
                         .last_mut()
                         .ok_or_else(|| bad(s, format!("{other:?} line before any range")))?;
                     match other {
-                        "nasa9" if r.2.is_none() && r.3.is_none() => {
+                        // Either one `nasa9` line or the four explicit sets: a `nasa9` line after any of them would
+                        // silently replace what the card states.
+                        "nasa9"
+                            if r.2.is_none() && r.3.is_none() && r.4.is_none() && r.5.is_none() =>
+                        {
                             let v = numbers::<9>(s, rest)?;
                             let d = ThermoRange::from_nasa9(
                                 r.0,
@@ -665,8 +674,9 @@ impl Reaction {
         nu
     }
 
-    fn order(side: &[(String, u32)]) -> i32 {
-        side.iter().map(|(_, n)| *n as i32).sum()
+    /// The total order of one side, in i64 (a parsed coefficient is any u32, so an i32 sum could wrap).
+    fn order(side: &[(String, u32)]) -> i64 {
+        side.iter().map(|(_, n)| i64::from(*n)).sum()
     }
 }
 
@@ -811,7 +821,8 @@ impl KineticsCard {
 
     /// The same card with rate constants expressed in `to` (a concentration convention only). A mass-action rate
     /// constant of order n carries concentration^(1−n): it scales by f^(1−n), f the concentration factor. Standards keep
-    /// their declared units. Refuses an activity or undeclared convention (nothing to convert).
+    /// their declared units. Refuses an activity or undeclared convention (nothing to convert), and a reaction whose
+    /// exponent 1 − n does not fit an i32.
     pub fn in_unit(&self, to: ConcUnit) -> Result<Self> {
         let Some(RateConvention::Concentration { unit, standards }) = &self.convention else {
             return Err(bad(
@@ -820,15 +831,27 @@ impl KineticsCard {
             ));
         };
         let f = unit.factor_to(to);
+        let scale = |id: &str, side: &[(String, u32)]| -> Result<f64> {
+            let order = Reaction::order(side);
+            let exponent = i32::try_from(1 - order).map_err(|_| {
+                bad(
+                    KINETICS_SCHEMA,
+                    format!("reaction {id}: order {order} is out of range for a unit conversion"),
+                )
+            })?;
+            Ok(f.powi(exponent))
+        };
         let reactions = self
             .reactions
             .iter()
-            .map(|r| Reaction {
-                k_f: r.k_f * f.powi(1 - Reaction::order(&r.reactants)),
-                k_r: r.k_r * f.powi(1 - Reaction::order(&r.products)),
-                ..r.clone()
+            .map(|r| {
+                Ok(Reaction {
+                    k_f: r.k_f * scale(&r.id, &r.reactants)?,
+                    k_r: r.k_r * scale(&r.id, &r.products)?,
+                    ..r.clone()
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             convention: Some(RateConvention::Concentration {
                 unit: to,

@@ -414,7 +414,7 @@ fn tg_keys_unit_legacy_key_records_both_spellings() {
     ));
     // Planted: the compiled spelling bound to a second key refuses FCHEM-ID-SOURCE-AMBIGUOUS.
     let ambiguous = KeyRegistry::build(
-        entries,
+        entries.clone(),
         &[
             (LEGACY_TG, LEGACY_TG_COMPILED),
             ("tg_tma", LEGACY_TG_COMPILED),
@@ -423,6 +423,17 @@ fn tg_keys_unit_legacy_key_records_both_spellings() {
     assert_eq!(
         ambiguous.err().and_then(|e| e.code()),
         Some(RefusalCode::SourceAmbiguous)
+    );
+    // Planted: a compiled spelling that is another registered key's name. A lookup by it would reach that key, so the
+    // reused key's compiled name would silently miss (§30.7 "key spelling drift"); it refuses the same code.
+    let shadowed = KeyRegistry::build(
+        entries,
+        &[(LEGACY_TG, LEGACY_TG_COMPILED), ("tg_tma", "tg_dsc_onset")],
+    );
+    assert_eq!(
+        shadowed.err().and_then(|e| e.code()),
+        Some(RefusalCode::SourceAmbiguous),
+        "a compiled spelling naming another registered key was accepted"
     );
     let render = line("legacy-spellings", started)
         .input(
@@ -475,11 +486,15 @@ fn tg_keys_property_mandatory_axis_check_matches_the_oracle() {
                 Draw::Unknown if *axis == HEATING_RATE => Some(*axis),
                 _ => None,
             });
-            let observed = registry.check_query(&query);
-            let observed_axis = if observed.is_ok() {
-                None
-            } else {
-                missing_axis(observed)
+            // Every refusal must be FCHEM-ID-MISSING-AXIS naming an axis: any other error is a failure, never read as
+            // "no axis named" (which would match an expected pass).
+            let observed_axis = match registry.check_query(&query) {
+                Ok(_) => None,
+                Err(e) => Some(missing_axis(Err(e.clone())).unwrap_or_else(|| {
+                    panic!(
+                        "seed {seed} key {name} axes {draws:?}: refused without naming an axis: {e}"
+                    )
+                })),
             };
             assert_eq!(
                 observed_axis.as_deref(),

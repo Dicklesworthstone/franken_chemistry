@@ -4,9 +4,13 @@
 //! the target key, a `method_family` of the five, the added `*_known` axes, the source label and `anchor_eligible`);
 //! a text record missing any field, or with a `method_family` outside the five, is rejected, and so is canonical
 //! bytes naming a sixth family; a target key outside the key registry is rejected; a record with both spellings, the
-//! legacy target and `dma_convention_known [0,0]` validates; added axes must be spelled as §30.6 spells them; the
-//! content address is stable across re-encodes; and over 1,000 seeded random valid records, encode → decode → encode
-//! and text → parse → text are byte-identical and changing any one field changes the address.
+//! legacy target and `dma_convention_known [0,0]` validates; added axes must be spelled as §30.6 spells them; a
+//! source label spelled `-` (the text form's "no label") is refused in fields and in canonical bytes, so a record and
+//! its text are one-to-one; `anchor_eligible` on the DSC midpoint is refused when the record adds
+//! `heating_rate_known [0,0]` (§8.5; OPEN-ID-01) and admitted when the rate is left stated; the content address is
+//! stable across re-encodes; and over 1,000 seeded random valid records, encode → decode → encode and text → parse →
+//! text are byte-identical, changing any one of the eleven fields changes the address, and a generated midpoint that
+//! adds `heating_rate_known [0,0]` is refused as an anchor.
 //! Green does NOT prove: that a record matches any upstream pack (BD-055.04 binds records to the packs read), that
 //! the five committed records are right (BD-055.03), or that BLAKE3 has no collisions.
 
@@ -237,6 +241,108 @@ fn rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused() {
     support::emit("bd055_02_family.jsonl", &[render]);
 }
 
+#[test]
+fn rekey_unit_source_label_dash_is_refused_so_the_text_form_is_one_to_one() {
+    let started = Instant::now();
+    // The text form writes "no source label" as `-`, so a record labelled `-` would share its text with the
+    // unlabelled record: parse_text(to_text(r)) would return a different record, under a different address, and the
+    // loader would refuse the file named by r's address. The label is refused at construction instead.
+    let unlabelled = Rekey::new(row_2_shape()).expect("valid");
+    let mut dash = row_2_shape();
+    dash.source_label = Some("-".to_owned());
+    rejected(Rekey::new(dash), "source label `-`");
+    // The codec path refuses it too: canonical bytes carrying Some("-") do not decode.
+    let mut encoder = Encoder::new();
+    encoder.str_field("org.franken-chemistry.rekey.v1");
+    encoder.str_field(REV);
+    encoder.str_field("henkel-loctite-ea9466-seven-day-film-2025");
+    encoder.raw(&(32u64).to_le_bytes());
+    encoder.raw(&[7; 32]);
+    for s in [
+        "glass-transition",
+        LEGACY_TG,
+        LEGACY_TG_COMPILED,
+        LEGACY_TG,
+        "dma",
+    ] {
+        encoder.str_field(s);
+    }
+    encoder.field(&unlabelled.added_axes().to_vec());
+    encoder.field(&Some("-".to_owned()));
+    encoder.field(&false);
+    let planted = encoder.finish();
+    let err = codec::decode::<Rekey>(&planted).expect_err("a `-` source label decoded");
+    assert!(err.reason.contains("source_label"), "{}", err.reason);
+    // Honest controls: an unlabelled record and a labelled one each round-trip through the text form.
+    let mut labelled = row_2_shape();
+    labelled.source_label = Some(LEGACY_TG.to_owned());
+    for record in [unlabelled, Rekey::new(labelled).expect("valid")] {
+        let back = Rekey::parse_text(&record.to_text()).expect("parses");
+        assert_eq!(back, record);
+        assert_eq!(back.file_name(), record.file_name());
+    }
+    let render = line("source-label-dash", started)
+        .input("planted", b3(&planted))
+        .render();
+    support::emit("bd055_02_label.jsonl", &[render]);
+}
+
+/// A DSC-midpoint record (the §8.2 anchor key) with `method_family = dsc` and the given added axes.
+fn midpoint_shape(axes: &[&str], anchor_eligible: bool) -> RekeyFields {
+    RekeyFields {
+        pack: PackRef::new(REV, "henkel-loctite-ea9466-seven-day-film-2025", [7; 32])
+            .expect("pack ref"),
+        claim_id: "glass-transition-dsc".to_owned(),
+        source_key: "tg_dsc_midpoint".to_owned(),
+        compiled_key: "tg-dsc-midpoint".to_owned(),
+        target_key: "tg_dsc_midpoint".to_owned(),
+        method_family: MethodFamily::Dsc,
+        added_axes: axes
+            .iter()
+            .map(|a| AddedAxis::unknown(a).expect("axis"))
+            .collect(),
+        source_label: None,
+        anchor_eligible,
+    }
+}
+
+#[test]
+fn rekey_unit_anchor_on_a_midpoint_needs_a_stated_heating_rate() {
+    let started = Instant::now();
+    let keys = KeyRegistry::tg();
+    // Stated rate: an anchor-eligible midpoint whose added axes leave the heating rate alone validates.
+    let stated = Rekey::new(midpoint_shape(&["cooling_rate_known"], true)).expect("shape");
+    assert_eq!(
+        stated
+            .validate(&keys)
+            .expect("a stated-rate midpoint anchors")
+            .name(),
+        "tg_dsc_midpoint"
+    );
+    // Unstated rate: the same record adding heating_rate_known [0,0] is no anchor (§8.5 "a DSC midpoint at a stated
+    // rate"; OPEN-ID-01 gives no default rate), whichever other axes it adds.
+    for axes in [
+        &["heating_rate_known"][..],
+        &["cooling_rate_known", "heating_rate_known"][..],
+    ] {
+        let unstated = Rekey::new(midpoint_shape(axes, true)).expect("shape");
+        match unstated.validate(&keys) {
+            Err(Error::Rejected { reason }) => assert!(
+                reason.contains("heating_rate_known [0,0]") && reason.contains("OPEN-ID-01"),
+                "{axes:?}: refused for another reason: {reason}"
+            ),
+            other => panic!("{axes:?}: an unstated-rate anchor was admitted: {other:?}"),
+        }
+        // The axis alone is honest: the same record without the anchor flag validates.
+        let unanchored = Rekey::new(midpoint_shape(axes, false)).expect("shape");
+        assert!(unanchored.validate(&keys).is_ok(), "{axes:?}: unanchored");
+    }
+    let render = line("anchor-heating-rate", started)
+        .input("stated", b3(stated.to_text().as_bytes()))
+        .render();
+    support::emit("bd055_02_anchor_rate.jsonl", &[render]);
+}
+
 const AXIS_POOL: [&str; 8] = [
     "heating_rate_known",
     "dsc_convention_known",
@@ -278,7 +384,10 @@ fn random_record(rng: &mut Rng, keys: &KeyRegistry) -> Rekey {
     } else {
         source.clone()
     };
-    let anchor_eligible = target == "tg_dsc_midpoint" && rng.below(2) == 0;
+    // The coin is drawn as before (the seeded stream is unchanged); an unstated heating rate keeps the anchor off.
+    let coin = target == "tg_dsc_midpoint" && rng.below(2) == 0;
+    let rate_unstated = axes.iter().any(|a| a.name() == "heating_rate_known");
+    let anchor_eligible = coin && !rate_unstated;
     let record = Rekey::new(RekeyFields {
         pack,
         claim_id: rng.ident(30),
@@ -292,7 +401,76 @@ fn random_record(rng: &mut Rng, keys: &KeyRegistry) -> Rekey {
     })
     .expect("generated record is structurally valid");
     record.validate(keys).expect("generated record validates");
+    if coin && rate_unstated {
+        // The other side of the rule: the same record marked anchor-eligible is refused.
+        let mut anchored = record.to_fields();
+        anchored.anchor_eligible = true;
+        rejected(
+            Rekey::new(anchored).expect("shape").validate(keys),
+            "a generated unstated-rate midpoint anchor",
+        );
+    }
     record
+}
+
+type Mutation = fn(&mut RekeyFields);
+
+/// One change per field of a record, each keeping it structurally valid.
+fn field_mutations() -> [(&'static str, Mutation); 11] {
+    fn pack(f: &mut RekeyFields, rev: Option<&str>, id: Option<&str>, hash: Option<[u8; 32]>) {
+        let p = &f.pack;
+        f.pack = PackRef::new(
+            rev.unwrap_or(p.frankensim_rev()),
+            id.unwrap_or(p.pack_id()),
+            hash.unwrap_or(*p.compiled_content_hash()),
+        )
+        .expect("pack ref");
+    }
+    [
+        ("frankensim_rev", |f| {
+            let rev = f.pack.frankensim_rev();
+            let flipped = if rev.starts_with('0') { "1" } else { "0" };
+            let rev = format!("{flipped}{}", &rev[1..]);
+            pack(f, Some(&rev), None, None);
+        }),
+        ("pack_id", |f| {
+            let id = format!("{}x", f.pack.pack_id());
+            pack(f, None, Some(&id), None);
+        }),
+        ("compiled_content_hash", |f| {
+            let mut hash = *f.pack.compiled_content_hash();
+            hash[31] ^= 1;
+            pack(f, None, None, Some(hash));
+        }),
+        ("claim_id", |f| f.claim_id.push('x')),
+        ("source_key", |f| f.source_key.push('x')),
+        ("compiled_key", |f| f.compiled_key.push('x')),
+        ("target_key", |f| f.target_key.push('x')),
+        ("method_family", |f| {
+            let i = MethodFamily::ALL
+                .iter()
+                .position(|m| *m == f.method_family)
+                .expect("one of five");
+            f.method_family = MethodFamily::ALL[(i + 1) % 5];
+        }),
+        ("added_axes", |f| {
+            let extra = AddedAxis::unknown("zz_added_known").expect("axis");
+            if f.added_axes.contains(&extra) {
+                f.added_axes.retain(|a| *a != extra);
+            } else {
+                f.added_axes.push(extra);
+            }
+        }),
+        ("source_label", |f| {
+            f.source_label = match f.source_label.take() {
+                Some(_) => None,
+                None => Some("label".to_owned()),
+            }
+        }),
+        ("anchor_eligible", |f| {
+            f.anchor_eligible = !f.anchor_eligible
+        }),
+    ]
 }
 
 #[test]
@@ -319,21 +497,17 @@ fn rekey_property_encode_decode_encode_is_byte_identical() {
             Rekey::parse_text(&text).unwrap_or_else(|e| panic!("seed {seed}: {e:?}\n{text}"));
         assert_eq!(parsed.to_text(), text, "seed {seed}: text round trip");
         assert_eq!(parsed.id(), record.id(), "seed {seed}: address");
-        // Field sensitivity: flipping anchor_eligible where it stays structurally valid changes the address.
-        let mut flipped = record.to_fields();
-        flipped.anchor_eligible = !flipped.anchor_eligible;
-        assert_ne!(
-            Rekey::new(flipped).expect("shape").id(),
-            record.id(),
-            "seed {seed}: anchor_eligible not in the address"
-        );
-        let mut relabelled = record.to_fields();
-        relabelled.claim_id.push('x');
-        assert_ne!(
-            Rekey::new(relabelled).expect("shape").id(),
-            record.id(),
-            "seed {seed}: claim id not in the address"
-        );
+        // Field sensitivity: changing any one field (and only it), where the record stays structurally valid,
+        // changes the address.
+        for (field, mutate) in field_mutations() {
+            let mut changed = record.to_fields();
+            mutate(&mut changed);
+            assert_ne!(
+                Rekey::new(changed).expect("shape").id(),
+                record.id(),
+                "seed {seed}: {field} not in the address"
+            );
+        }
         families[MethodFamily::ALL
             .iter()
             .position(|f| *f == record.method_family())

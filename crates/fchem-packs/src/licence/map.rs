@@ -29,12 +29,15 @@ pub struct MapRow {
 }
 
 impl MapRow {
-    /// Distinct curators that carry a non-blank rationale.
+    /// Distinct curators that carry a non-blank rationale. A curator name is compared trimmed, and a blank one is
+    /// no curator: `"curator-a"` and `"curator-a "` are one signature, never two. Names are otherwise compared as
+    /// written (§33.3 "Two curators sign each row" sets no case rule).
     pub fn signatures(&self) -> usize {
         self.attributions
             .iter()
             .filter(|a| !a.rationale.trim().is_empty())
-            .map(|a| a.curator.as_str())
+            .map(|a| a.curator.trim())
+            .filter(|c| !c.is_empty())
             .collect::<BTreeSet<_>>()
             .len()
     }
