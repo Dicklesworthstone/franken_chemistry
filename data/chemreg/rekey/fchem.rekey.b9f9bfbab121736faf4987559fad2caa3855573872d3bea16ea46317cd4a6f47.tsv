@@ -1,0 +1,13 @@
+fchem.rekey.v1
+frankensim_rev	dca8bbb841e4f1303660983800cd6b8f6343fa16
+pack_id	rosin-glass-transition-woodhouse-euphonics-9-6
+compiled_content_hash	b3:0e5a0658a6a8223582c4ca2771df8a46d062adf6008bb02f98415bebe02d3033
+claim_id	violin-rosin-glass-transition
+source_key	violin_rosin_glass_transition_temperature
+compiled_key	violin_rosin_glass_transition_temperature
+target_key	glass_transition_temperature
+method_family	dsc
+added_axis	dsc_convention_known	0	0
+added_axis	heating_rate_known	0	0
+source_label	violin_rosin_glass_transition_temperature
+anchor_eligible	false

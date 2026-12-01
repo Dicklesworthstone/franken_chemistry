@@ -8,6 +8,13 @@
 //!
 //! Records are identity, never property claims: a digest says which bytes were encoded, not that a material is
 //! completely known (§30.7; INV-ID-90). Two distinct encodings under one id are a Sev-0 [`Collision`] (§13 table).
+//!
+//! The property-key registry lives with the records (BD-055.01): [`keys`] holds §8.2's method-keyed Tg family and the
+//! legacy key with their mandatory axes, and [`rekey`] the `rekey.v1` mapping record of the lossless `seed-v1` re-key
+//! (BD-055.02).
+
+pub mod keys;
+pub mod rekey;
 
 use crate::refusal::{Collision, Error, Refusal, RefusalCode, Result};
 use fchem_elements::codec::{self, Canonical, Decoder, Encoder, Id, IdKind};

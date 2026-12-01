@@ -5,7 +5,15 @@
 
 use std::path::Path;
 
-const GATES: &[&str] = &["G-ID-05", "G-WEDGE-00 row 3", "G-VV-CGX-04"];
+/// The M0 gates, then the BD-055 rows (BD-055.01–.03).
+const GATES: &[&str] = &[
+    "G-ID-05",
+    "G-WEDGE-00 row 3",
+    "G-VV-CGX-04",
+    "Tg key family",
+    "rekey.v1 record type",
+    "rekey.v1 seed-v1 records",
+];
 
 /// Check `contract` (the CONTRACT.md text) against the crate at `root`. Returns the first problem.
 fn read_back(contract: &str, root: &Path, gates: &[&str]) -> Result<(), String> {

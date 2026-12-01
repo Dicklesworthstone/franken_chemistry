@@ -104,14 +104,24 @@ pub enum Error {
     /// The xtask material-state path writes revision 0 only (§30.3; `matdb_pack.rs:915-935`); a later revision goes
     /// through `MaterialCard::supersede`, never through this crate. §29.6 names no code for it.
     RevisionNotZero { revision: u32 },
+    /// A record or key-registry entry that fails validation where §29.6 names no code: a `rekey.v1` record naming an
+    /// unregistered target key, missing a field or carrying a `method_family` outside the five (BD-055.02 [U]); a key
+    /// that breaks the §8.1 naming rules; a query on an unregistered key. A catalogue gap, never repaired.
+    Rejected { reason: String },
 }
 
 impl Error {
-    /// The §29.6 code, for a refusal; `None` for the two integrity faults.
+    pub(crate) fn rejected(reason: impl Into<String>) -> Self {
+        Self::Rejected {
+            reason: reason.into(),
+        }
+    }
+
+    /// The §29.6 code, for a refusal; `None` for the two integrity faults and for a rejection.
     pub fn code(&self) -> Option<RefusalCode> {
         match self {
             Self::Refused(refusal) => Some(refusal.code),
-            Self::Collision(_) | Self::RevisionNotZero { .. } => None,
+            Self::Collision(_) | Self::RevisionNotZero { .. } | Self::Rejected { .. } => None,
         }
     }
 
@@ -119,7 +129,7 @@ impl Error {
     pub fn refusal(&self) -> Option<&Refusal> {
         match self {
             Self::Refused(refusal) => Some(refusal),
-            Self::Collision(_) | Self::RevisionNotZero { .. } => None,
+            Self::Collision(_) | Self::RevisionNotZero { .. } | Self::Rejected { .. } => None,
         }
     }
 }
@@ -149,6 +159,7 @@ impl fmt::Display for Error {
                 f,
                 "the xtask material-state path writes revision 0 only, not {revision}; use MaterialCard::supersede"
             ),
+            Self::Rejected { reason } => write!(f, "rejected (no §29.6 code): {reason}"),
         }
     }
 }

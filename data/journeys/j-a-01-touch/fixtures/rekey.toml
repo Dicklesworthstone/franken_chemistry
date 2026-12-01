@@ -1,0 +1,66 @@
+# Bead-owned re-key fixture for J-A-01 (J0-touch), stage `identity`, owner fchem-packs (BD-055.06; §30.6, §32.10
+# OPEN-DATA-10, §56.0 rule 3; rerun by BD-067 once the journey lands). Each [[row]] is one of the five seed-v1 Tg rows
+# §30.6 re-keys: its upstream pack and claim id, the key properties.tsv spells, the 1-based line of its `scalar` line
+# in the pinned FrankenSim checkout, and the content-addressed rekey.v1 record in data/chemreg/rekey/ that re-keys it.
+# Upstream packs never enter data/chemdb (INV-DATA-05), so the seal the rows resolve under is the data/chemreg store
+# seal over the five records (fchem-registry RecordStore::seal), pinned here as `store_seal`; committing
+# data/chemreg/SEAL is BD-056's. Each record binds its pack's compiled content hash (parity-unverified under
+# OPEN-DATA-10), so a row resolves only from the pack bytes its record was made from.
+# The [[planted]] cases must not resolve: the Duran `density` row has no record, and a record set in which the Henkel
+# record gains a source label (`source_label`) is not the sealed set.
+schema_version = "fchem.journey-rekey-fixture.v1"
+journey_id = "J-A-01"
+stage = "identity"
+owner_crate = "fchem-packs"
+store_seal = "b3:411365ac9bd422810e3ead7ecb7f377d60c2f228c74e558838b3eb9cd43ff341"
+
+[[row]]
+row = "1"
+pack_id = "glass-borosilicate-duran-ntrs-19860021558"
+claim_id = "glass-transition-temperature"
+source_key = "glass_transition_temperature"
+line = "18"
+record = "fchem.rekey.64b9318befd656609e59691e3f3672190adaf7cc11a790def74053e15e428afe.tsv"
+
+[[row]]
+row = "2"
+pack_id = "henkel-loctite-ea9466-seven-day-film-2025"
+claim_id = "glass-transition"
+source_key = "glass_transition_temperature"
+line = "33"
+record = "fchem.rekey.962169cf74ca0010ef15b76ea0f4729a043474a55abc8942eea4dcaacb74d106.tsv"
+
+[[row]]
+row = "3"
+pack_id = "rosin-glass-transition-woodhouse-euphonics-9-6"
+claim_id = "violin-rosin-glass-transition"
+source_key = "violin_rosin_glass_transition_temperature"
+line = "3"
+record = "fchem.rekey.b9f9bfbab121736faf4987559fad2caa3855573872d3bea16ea46317cd4a6f47.tsv"
+
+[[row]]
+row = "4"
+pack_id = "rosin-glass-transition-woodhouse-euphonics-9-6"
+claim_id = "bass-rosin-glass-transition"
+source_key = "double_bass_rosin_glass_transition_temperature"
+line = "6"
+record = "fchem.rekey.87765699d0772477310091ca4945daad6a636a6ddf4badec6324265b77a1bb24.tsv"
+
+[[row]]
+row = "5"
+pack_id = "rosin-violin-glass-transition-woodhouse-galluzzo-2025"
+claim_id = "glass-transition-temperature"
+source_key = "glass_transition_temperature_about"
+line = "3"
+record = "fchem.rekey.128d2df8f87210635932441bb6395b21a0577027682f6bd6b5fb0bb59de327bd.tsv"
+
+[[planted]]
+case = "no-record"
+pack_id = "glass-borosilicate-duran-ntrs-19860021558"
+claim_id = "density"
+
+[[planted]]
+case = "tampered-record"
+pack_id = "henkel-loctite-ea9466-seven-day-film-2025"
+claim_id = "glass-transition"
+source_label = "glass_transition_temperature"

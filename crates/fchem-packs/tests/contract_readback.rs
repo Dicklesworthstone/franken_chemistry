@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+/// The BD-052 rows, then the BD-055 re-key rows (BD-055.04–.06).
 const LIVE: &[&str] = &[
     "Tiers (BD-052.01)",
     "Licence map (BD-052.02)",
@@ -16,6 +17,10 @@ const LIVE: &[&str] = &[
     "G-DATA-01 LAUNDER (BD-052.09)",
     "G-VV-CG3-04 (BD-052.10)",
     "E2e J0-touch identity (BD-052.11)",
+    "Re-key on read (BD-055.04)",
+    "G-ID-02 (BD-055.05)",
+    "KILL-ID-01 (BD-055.05)",
+    "E2e J0-touch identity re-key (BD-055.06)",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.

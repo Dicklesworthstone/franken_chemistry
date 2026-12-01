@@ -52,6 +52,10 @@ pub enum Rule {
     CorpusLayout,
     /// A filesystem or process error while reading or writing (uncatalogued).
     Io,
+    /// §8.5, §30.6, INV-ID-07, KILL-ID-01: a re-key record set or application that is not lossless (an invalid record,
+    /// a record matching no row or two rows, key-spelling drift, a non-injective map, an anchor, a merged kill status)
+    /// (uncatalogued).
+    Rekey,
 }
 
 impl Rule {
@@ -92,6 +96,7 @@ impl Rule {
             Self::OutsideSeal => "§32.8 outside the seal",
             Self::CorpusLayout => "§32.4 corpus layout",
             Self::Io => "io",
+            Self::Rekey => "§8.5/§30.6 re-key",
         }
     }
 }

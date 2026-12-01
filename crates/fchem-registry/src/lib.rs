@@ -4,6 +4,8 @@
 //! - [`record`]: the record store, keyed only by full 32-byte [`Id<K>`](fchem_elements::codec::Id) over the §30.1
 //!   encoding, with its seal, the full-width join and both spellings of every reused upstream key (INV-ID-09; §30.7
 //!   rule 6).
+//! - [`record::keys`]: the property-key registry, §8.2's method-keyed Tg family and the legacy key with mandatory axes
+//!   (BD-055.01); [`record::rekey`]: the `rekey.v1` mapping record of the lossless `seed-v1` re-key (BD-055.02).
 //! - [`structure`]: [`StructureRef`] over the five structure kinds (§30.2).
 //! - [`state`]: the closed `chemreg` phase/morphology vocabulary (`data/chemreg/phase_vocabulary.toml`; §30.3).
 //! - [`material`]: the `MaterialStateId` mapping to fs-matdb's four fields (§30.3; INV-ID-08, -11, -12).
@@ -24,6 +26,11 @@ pub mod state;
 pub mod structure;
 
 pub use material::{Chemistry, MaterialState, MaterialStateKind, XTASK_REVISION};
+pub use record::keys::{
+    AnchorRole, AxisState, KeyEntry, KeyQuery, KeyRegistry, LEGACY_TG, LEGACY_TG_COMPILED,
+    MethodFamily,
+};
+pub use record::rekey::{AddedAxis, PackRef, Rekey, RekeyFields, RekeyKind};
 pub use record::{RecordStore, StoreSeal, UpstreamKey, UpstreamKeyKind, join_on_id};
 pub use refusal::{Collision, Error, Refusal, RefusalCode, Result};
 pub use registry::{

@@ -57,6 +57,19 @@ polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. 
   (`FCHEM-ID-MISSING-AXIS`). `registry::Supplier` is a stated name or `Supplier::NOT_NAMED_BY_SPEC` when the spec
   document names none (recorded, never guessed; §31.1 types it as a `String`). `registry::LicenseTier` is §33.2's
   enum, owned by `fchem-formulation` and re-exported, read only from the four §33.2 display names.
+- `record::keys` (BD-055.01; §8.2): `KeyRegistry::tg` holds the six method-keyed Tg keys (`tg_dsc_midpoint`, the
+  anchor key; `tg_dsc_onset`; `tg_dma_tan_delta_peak`, `tg_dma_loss_modulus_peak`, `tg_dma_storage_onset`; `tg_tma`),
+  each with its §8.2 mandatory axes, and the legacy `glass_transition_temperature` (no axes, never anchors) under both
+  spellings (`glass-transition-temperature` compiled). `KeyEntry`, `MethodFamily` (dsc, dma, tma, calorimetry,
+  unstated), `AnchorRole`; `KeyRegistry::{build, entries, entry, get, spellings, check_query}`; `KeyQuery` of
+  `AxisState::{Stated, Unknown}`, read from and written to validity bounds with unknown context as `<axis>_known
+  [0,0]` (`from_validity`, `to_validity`).
+- `record::rekey` (BD-055.02): the content-addressed `rekey.v1` record (kind `rekey`, text schema `fchem.rekey.v1`):
+  `PackRef` (FrankenSim rev, pack id, compiled content hash), claim id, source and compiled key spellings, target key,
+  `method_family`, `AddedAxis` list (`<axis>_known [0,0]`, or `value_qualifier_approximate [1,1]` with a caveat),
+  source label, `anchor_eligible`. `Rekey::{new, validate, id, file_name, to_text, parse_text, to_fields}`, its codec,
+  and `load_dir` (each file named by its record's address). The five `seed-v1` records live in `data/chemreg/rekey/`
+  (BD-055.03).
 
 Nothing here emits a number about a material, so nothing here carries an epistemic colour; model outputs elsewhere
 are `Estimated`, and nothing in this crate mints `Verified` or `Validated` (§6.0).
@@ -77,6 +90,13 @@ are `Estimated`, and nothing in this crate mints `Verified` or `Validated` (§6.
   lot, and `IngredientRef` has no lot case (a `compile_fail` doctest in `src/registry.rs`).
 - This crate writes revision 0 only; later revisions are `MaterialCard::supersede`'s (§30.3).
 - No flagship identifier in `src/` (INV-WEDGE-01); journey identities are data under `data/journeys/`.
+- OPEN-ID-01 (BD-055.01): no default heating rate. A query on a key that declares `heating_rate` refuses
+  `FCHEM-ID-MISSING-AXIS` naming it when the rate is omitted, `heating_rate_known [0,0]` or not positive; any
+  omitted mandatory axis is named the same way, in declared order.
+- INV-ID-03: unknown historical context is `<axis>_known [0,0]`, never absent and never zero; it reads as
+  `AxisState::Unknown` and writes back unchanged.
+- A `rekey.v1` record targets a registered native key name; a method-named target matches its `method_family`; only
+  `tg_dsc_midpoint` may be marked `anchor_eligible`, never the legacy key or a method-unstated row.
 
 ## Error model
 
@@ -96,6 +116,12 @@ Integrity faults: `Error::Collision`, a hash collision on distinct content, is S
 never a refusal to repair; `Error::RevisionNotZero` is a revision other than 0 on the xtask path (use
 `MaterialCard::supersede`).
 
+BD-055: `KeyRegistry::check_query` raises `FCHEM-ID-MISSING-AXIS` (above) for an omitted mandatory axis and for an
+omitted, unknown or non-positive `heating_rate` (OPEN-ID-01). `Error::Rejected` has no §29.6 code (catalogue gap,
+reported; `code()` is `None`): a `rekey.v1` record or key-registry entry that fails validation (a missing field, a
+`method_family` outside the five, an unregistered or mismatched target key, an anchor where none is allowed, a key or
+axis outside the §8.1 naming rules, a misnamed record file) or a query on an unregistered key.
+
 ## Determinism class
 
 Rows follow §45.5 (CG5-01); one row per public operation. Portability is where the tests were shown: the rch Linux
@@ -113,6 +139,8 @@ carried as bits), so cross-isa is the declared scope; other ISAs are not yet sho
 | `Chemistry::field`, `parse`; `MaterialState::new`, accessors, `chemistry_field`, `process_field`, `to_fs_matdb`, `from_fs_matdb`, `xtask_args`, `require_stated_phase`, `id`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `ResolveStructure::resolve` (on `IngredientRef`) | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `IngredientRef::id`, `display`, `case`, its codec; `OpaqueGrade::new`, accessors; `SpecRevisionRef::new`, accessors; `Supplier::named`, `name`; `LicenseTier::tag`, `display_name`, `from_display_name` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `KeyRegistry::tg`, `build`, `entries`, `entry`, `get`, `spellings`, `check_query` (f64 comparisons only, no arithmetic); `KeyQuery::from_validity`, `to_validity` (bounds carried as bits); `KeyEntry`, `MethodFamily` accessors | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `Rekey::new`, `validate`, `id`, `file_name`, `to_text`, `parse_text`, its codec; `load_dir`; `AddedAxis::new`, `unknown`, `approximate`; `PackRef::new` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
 
@@ -146,6 +174,9 @@ names a test that does not exist (§48.2). Rows marked "not yet" are owned gates
 | G-ID-90 immutable versioned identities, purpose-typed equivalence | PD-444, PD-445 (`FCHEM-ID-EQUIVALENCE-TRANSPORT`) | not yet: BD-552 (M0) | not yet |
 | G-ID-70 estimand comparability | PD-176 (a DSC midpoint relabelled as onset refuses `FCHEM-ID-ESTIMAND-MISMATCH`) | not yet: BD-454 (M1) | not yet |
 | G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | not yet: every crate's arm at M0 | not yet |
+| Tg key family (BD-055.01) | An omitted, `heating_rate_known [0,0]`, zero, negative or NaN heating rate; a prefixed, non-snake_case or duplicate key; a legacy entry under one spelling; a compiled spelling bound twice | `tg_keys::tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it`, `tg_keys::tg_keys_unit_legacy_key_records_both_spellings`, `tg_keys::tg_keys_unit_historical_records_keep_unknown_context_as_known_00` | `tg_keys::tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules`, `tg_keys::tg_keys_property_mandatory_axis_check_matches_the_oracle` |
+| rekey.v1 record type (BD-055.02) | A missing field; an unregistered target key; a sixth `method_family` in text and in canonical bytes; misspelled axes; an anchor on the legacy key | `rekey_record::rekey_unit_missing_field_is_refused_and_the_address_is_stable`, `rekey_record::rekey_unit_unregistered_target_key_is_refused`, `rekey_record::rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused` | `rekey_record::rekey_property_encode_decode_encode_is_byte_identical` |
+| rekey.v1 seed-v1 records (BD-055.03) | Row 2 promoted to `tg_dma_storage_onset` (OPEN-ID-05); `anchor_eligible = true` on any row; a record without either spelling; a misnamed record file | `rekey_records::rekey_records_unit_planted_promotion_anchor_and_misnamed_file_are_caught` | `rekey_records::rekey_records_unit_five_records_canonical_axes_both_spellings_zero_anchors` |
 
 Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `src/record.rs`; key spellings),
 `structure_ref`, `chemreg_vocabulary`, `material_state`, and `e2e_identity` (`J0-network`/identity and
@@ -161,3 +192,8 @@ Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `s
   nothing about BD-041's and BD-038's hashed contents. The `RepeatUnit` kind does not certify that a graph is a repeat
   unit, and its key ignores site typing (`fchem_polymer::RepeatUnit::key` is the typed key).
 - `MaterialStateId` revision 0 only; no supersession, specimen, exposure or lot identity (BD-045, fs-matdb).
+- A Tg key names a method and its context; it certifies neither the method nor the value. Anchoring is decided
+  elsewhere (GR-3, BD-450); estimand comparability and pooling refusals are BD-454's and BD-050's. A `rekey.v1`
+  record is identity for a relabelling, not a property claim; the five records keep `anchor_eligible = false`.
+- OPEN (BD-055): re-emitting the five rows under UA-03's `ThermalTransitionTestContext` is not built (the plan's
+  re-key target once UA-03 lands); `data/chemreg/SEAL` is BD-056's.

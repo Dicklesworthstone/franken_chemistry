@@ -1,0 +1,12 @@
+fchem.rekey.v1
+frankensim_rev	dca8bbb841e4f1303660983800cd6b8f6343fa16
+pack_id	henkel-loctite-ea9466-seven-day-film-2025
+compiled_content_hash	b3:e8d345717aae505f7a3a3c3c8137944b6a0a01ef8cde933698ef7dabaab32a01
+claim_id	glass-transition
+source_key	glass_transition_temperature
+compiled_key	glass-transition-temperature
+target_key	glass_transition_temperature
+method_family	dma
+added_axis	dma_convention_known	0	0
+source_label	-
+anchor_eligible	false

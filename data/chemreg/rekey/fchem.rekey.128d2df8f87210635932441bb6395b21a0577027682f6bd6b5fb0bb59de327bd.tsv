@@ -1,0 +1,14 @@
+fchem.rekey.v1
+frankensim_rev	dca8bbb841e4f1303660983800cd6b8f6343fa16
+pack_id	rosin-violin-glass-transition-woodhouse-galluzzo-2025
+compiled_content_hash	b3:5b0ec797b46158593571c722475a47f143b74cc0ecc9cae1906afe640b7b4939
+claim_id	glass-transition-temperature
+source_key	glass_transition_temperature_about
+compiled_key	glass_transition_temperature_about
+target_key	glass_transition_temperature
+method_family	calorimetry
+added_axis	dsc_convention_known	0	0
+added_axis	heating_rate_known	0	0
+added_axis	value_qualifier_approximate	1	1	source_rounded
+source_label	glass_transition_temperature_about
+anchor_eligible	false

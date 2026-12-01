@@ -1,0 +1,12 @@
+fchem.rekey.v1
+frankensim_rev	dca8bbb841e4f1303660983800cd6b8f6343fa16
+pack_id	glass-borosilicate-duran-ntrs-19860021558
+compiled_content_hash	b3:277257a9dea0e970b20a779c5618c3f925518281f1128e36033c3cb528ced81b
+claim_id	glass-transition-temperature
+source_key	glass_transition_temperature
+compiled_key	glass-transition-temperature
+target_key	glass_transition_temperature
+method_family	unstated
+added_axis	test_method_known	0	0
+source_label	-
+anchor_eligible	false

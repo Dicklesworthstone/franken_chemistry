@@ -11,6 +11,10 @@
 //!   the pinned FrankenSim checkout, after checking their BLAKE3 against the pins below, through this crate's
 //!   `material-tsv-v1` reader into `NormalizedPack::new`. Such a pack is [`Parity::Unverified`]: nothing shows the
 //!   reader agrees with FrankenSim's compiler, so G-DATA-05 stays red.
+//!
+//! [`rekey`] re-keys the five `seed-v1` Tg rows on read through their `data/chemreg` `rekey.v1` records (BD-055.04).
+
+pub mod rekey;
 
 use crate::emit::material_tsv::{self, MANIFEST_FILE, MaterialPack, SOURCE_FILE, TsvFiles};
 use crate::lint;
@@ -117,6 +121,12 @@ pub fn locate_frankensim(
 /// Read one seed-v1 pack under the OPEN-DATA-10 default. Refuses a pack not in [`SEED_TG_PACKS`] and any file whose
 /// BLAKE3 differs from its pin.
 pub fn read_seed_pack(frankensim: &Path, pack_id: &str) -> Result<ImportedPack> {
+    read_seed_files(frankensim, pack_id).map(|(pack, _)| pack)
+}
+
+/// [`read_seed_pack`], also returning the pinned `manifest.tsv` and `properties.tsv` bytes it read (the re-key keeps
+/// them untouched for its inverse; BD-055.04).
+pub fn read_seed_files(frankensim: &Path, pack_id: &str) -> Result<(ImportedPack, TsvFiles)> {
     let (_, manifest_pin, source_pin) = SEED_TG_PACKS
         .iter()
         .find(|(id, ..)| *id == pack_id)
@@ -147,14 +157,18 @@ pub fn read_seed_pack(frankensim: &Path, pack_id: &str) -> Result<ImportedPack> 
     let mut files = BTreeMap::new();
     files.insert(MANIFEST_FILE.to_owned(), manifest);
     files.insert(SOURCE_FILE.to_owned(), source);
-    let material = material_tsv::read(&TsvFiles { files })?;
-    Ok(ImportedPack {
-        pack_id: pack_id.to_owned(),
-        material,
-        parity: Parity::Unverified,
-        manifest_b3,
-        source_b3,
-    })
+    let files = TsvFiles { files };
+    let material = material_tsv::read(&files)?;
+    Ok((
+        ImportedPack {
+            pack_id: pack_id.to_owned(),
+            material,
+            parity: Parity::Unverified,
+            manifest_b3,
+            source_b3,
+        },
+        files,
+    ))
 }
 
 /// One locked upstream pack.
