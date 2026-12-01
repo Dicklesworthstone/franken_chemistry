@@ -68,3 +68,31 @@ temperature and flux controls, time scaling, signed reversal, complete input-box
 corners, equilibrium, and temperature-domain refusals. The `thermal` command exposes
 both calculations as one-line JSON, including every declared source, unit, support,
 model assumption and typed refusal. Run `thermal --help` for its full flag schema.
+
+## Cellular mechanical scaling
+
+The open-cell member is C1 r², where r is foam/matrix relative density. The closed-cell
+member is C1 phi² r² + Cface (1-phi) r, with phi the fraction of solid in cell edges.
+It includes no pneumatic term. Coefficients, relative density and edge fraction retain
+their sources. Their uncertainty supports are independent except for the shared phi
+and (1-phi). The convex quadratic's possible interior minimum is evaluated exactly.
+
+Every card declares a maximum relative density. A domain reaching r=1 is accepted only
+when the entire parameter support recovers exactly the solid endpoint. Otherwise the
+card must declare a maximum below one; queries beyond it refuse FCHEM-RUNG-ENDPOINT.
+The gas endpoint is exactly zero. For the plan's PD-66 control, C1=Cface=1, r=0.05 and
+phi=0.8 give 0.0116. Swapping the edge and face fractions gives 0.0401 and is a defect.
+
+`YoungModuli` explicitly carries same-condition Young storage and loss supports. The
+cellular factor scales both under the declared correspondence-principle assumption.
+This performs no shear-to-Young conversion or evaluation of a constitutive spectrum.
+Results have PriorUse and unadmitted authority. An illustrative executable control is:
+
+```sh
+cargo run --locked -p fchem-rung-meso --example thermal -- cellular \
+  --topology closed --c1 1 1 illustrative "bending control" \
+  --c-face 1 1 illustrative "face control" \
+  --edge-solid-fraction 0.8 0.8 illustrative "edge fraction" \
+  --relative-density 0.05 0.05 illustrative "relative density" \
+  --max-relative-density 0.2
+```

@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
-//! Source-qualified conductivity bounds and ideal sensible-heat contact diagnostics.
+//! Source-qualified composite, cellular and ideal sensible-heat contact diagnostics.
+
+#[path = "thermal/cellular.rs"]
+mod cellular;
 
 #[allow(dead_code)]
 #[path = "../../fchem-formulation/examples/bound_pu.rs"]
@@ -41,10 +44,10 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     design::bounded_arguments(arguments)?;
     let operation = arguments
         .first()
-        .ok_or_else(|| missing("conductivity or contact"))?;
+        .ok_or_else(|| missing("conductivity, contact or cellular"))?;
     if (arguments.len() == 1 && matches!(operation.as_str(), "--help" | "-h"))
         || (arguments.len() == 2
-            && matches!(operation.as_str(), "conductivity" | "contact")
+            && matches!(operation.as_str(), "conductivity" | "contact" | "cellular")
             && matches!(arguments[1].as_str(), "--help" | "-h"))
     {
         return Ok(help_json());
@@ -52,6 +55,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     match operation.as_str() {
         "conductivity" => conductivity_command(&arguments[1..]),
         "contact" => contact_command(&arguments[1..]),
+        "cellular" => cellular::command(&arguments[1..]),
         _ => Err(invalid(format!("unknown thermal operation {operation:?}"))),
     }
 }
@@ -286,9 +290,11 @@ fn help_json() -> String {
     );
     format!(
         concat!(
-            r#"{{"schema":"fchem.thermal.help.v1","operations":{{"conductivity":{},"contact":{}}},"source_kinds":["specification","measurement","illustrative"],"#,
-            r#""numeric_encoding":"finite integer, decimal with leading digit, or rational","scope":"conditional composite bounds and ideal contact diagnostics; no product, latent-heat or duration claim"}}"#
+            r#"{{"schema":"fchem.thermal.help.v1","operations":{{"conductivity":{},"contact":{},"cellular":{}}},"source_kinds":["specification","measurement","illustrative"],"#,
+            r#""numeric_encoding":"finite integer, decimal with leading digit, or rational","scope":"conditional composite bounds, cellular scaling and ideal contact diagnostics; no product, latent-heat or duration claim"}}"#
         ),
-        conductivity, contact,
+        conductivity,
+        contact,
+        strings(cellular::HELP.iter().copied()),
     )
 }

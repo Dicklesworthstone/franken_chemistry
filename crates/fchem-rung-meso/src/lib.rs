@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod cellular;
 pub mod conductivity;
 pub mod contact;
 
