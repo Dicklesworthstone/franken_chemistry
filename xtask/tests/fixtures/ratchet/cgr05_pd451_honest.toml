@@ -1,0 +1,36 @@
+# CGR-05 gate fixture (BD-060.05), a candidate against cgr05_base.toml.
+# PD-451 honest control: 1,000 seeds with K <= 18 on its recomputed record (0.0069; 0.9881).
+schema = "franken-chemistry-gate-tolerances-v1"
+
+[gate."G-VV-CG0-05".arm."i"]
+semantics        = "numerical"
+quantity         = "abs_ln_rate_ratio_minus_ln_Kc"
+bound            = 1e-10
+error_enclosure  = 1e-14
+honest_residual  = 0.0
+planted_residual = 0.405465
+margin_class     = "wide"
+history = [
+  { change = "initial", phase = "M0", bead = "BD-060.05", evidence = "xtask/tests/cgr_05.rs" },
+]
+
+[gate."G-VV-CG0-05".arm."ii"]
+semantics        = "numerical"
+quantity         = "abs_cycle_affinity"
+bound            = 1e-10
+error_enclosure  = 1e-14
+honest_residual  = 0.0
+planted_residual = 0.405465
+margin_class     = "wide"
+history = [
+  { change = "initial", phase = "M0", bead = "BD-060.05", evidence = "xtask/tests/cgr_05.rs" },
+]
+
+[gate."G-VV-CG5-05"]
+semantics                  = "statistical"
+accept_max_honest_failures = 18
+oc_record                  = "oc/cg5_05_n1000_k18.toml"
+history = [
+  { change = "initial", phase = "M0", bead = "BD-060.05", evidence = "oc/cg5_05_n500_k11.toml" },
+  { change = "1,000 seeds with K <= 18 on its recomputed OC record", phase = "M0", bead = "BD-060.05", evidence = "oc/cg5_05_n1000_k18.toml" },
+]

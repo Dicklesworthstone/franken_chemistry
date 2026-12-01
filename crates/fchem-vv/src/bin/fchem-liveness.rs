@@ -220,7 +220,7 @@ fn run() -> Result<ExitCode, String> {
             }
         }
         for ((krate, file), bounds) in files {
-            let path = args.source_root.join(&krate).join(&file);
+            let path = fchem_vv::gauntlet::crate_dir(&krate, &args.source_root).join(&file);
             let Ok(src) = std::fs::read_to_string(&path) else {
                 continue;
             };

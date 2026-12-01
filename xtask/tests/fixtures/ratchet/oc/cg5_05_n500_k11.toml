@@ -1,0 +1,14 @@
+# CGR-05 OC record fixture (BD-060.02, BD-060.05). The base record (plan §48.13): K <= 11 over 500 seeds.
+# Values computed exactly (python3 fractions); CGR-05 recomputes them with exact integer arithmetic.
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-VV-CG5-05"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.0052080443
+alternative_rate = 0.03
+min_detection = 0.80
+detection = 0.8192775417
+dependence = "seeds independent: one fresh SplitMix64 stream per seed, no shared state"
+multiplicity = "one region per gate; no family-wise correction at M0"

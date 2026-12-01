@@ -15,6 +15,7 @@ pub mod tolerances;
 pub mod toml;
 
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 include!(concat!(env!("OUT_DIR"), "/gate_id.rs"));
 include!(concat!(env!("OUT_DIR"), "/planted_defect_id.rs"));
@@ -168,6 +169,19 @@ impl GateKind {
     }
 }
 
+/// The workspace tool crate, the one non-`fchem-` crate a [`FixtureRef`] may name; its root is the workspace's `xtask/`.
+pub const XTASK: &str = "xtask";
+
+/// The directory holding `krate`'s sources, given the workspace `crates/` directory (see [`FixtureRef::crate_dir`]).
+#[must_use]
+pub fn crate_dir(krate: &str, crates_root: &Path) -> PathBuf {
+    if krate == XTASK {
+        crates_root.join("..").join(XTASK)
+    } else {
+        crates_root.join(krate)
+    }
+}
+
 /// Where a registered arm's test lives: the crate, the source file (relative to the crate root) and the libtest name
 /// within its test binary (`module::path::fn_name` for a unit test, the function path for an integration test).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -221,7 +235,15 @@ impl FixtureRef {
         self.krate.replace('-', "_")
     }
 
-    /// Checks the locator's shape: an `fchem-` crate, a resolvable target, and a `::`-path of identifiers.
+    /// The directory holding the crate's sources, given the workspace `crates/` directory: `<crates>/<krate>`, or the
+    /// workspace's `xtask/` for [`XTASK`] (BD-060: the G-VV-CGR-05/07/08 arms are `xtask` tests).
+    #[must_use]
+    pub fn crate_dir(&self, crates_root: &Path) -> PathBuf {
+        crate_dir(self.krate, crates_root)
+    }
+
+    /// Checks the locator's shape: an `fchem-` crate (or [`XTASK`]), a resolvable target, and a `::`-path of
+    /// identifiers.
     pub fn validate(&self) -> Result<(), String> {
         let ident = |s: &str| {
             !s.is_empty()
@@ -229,7 +251,7 @@ impl FixtureRef {
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
                 && !s.as_bytes()[0].is_ascii_digit()
         };
-        if !self.krate.starts_with("fchem-")
+        if (self.krate != XTASK && !self.krate.starts_with("fchem-"))
             || !self
                 .krate
                 .bytes()

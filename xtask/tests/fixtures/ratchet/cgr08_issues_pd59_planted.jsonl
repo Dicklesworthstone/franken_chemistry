@@ -1,0 +1,7 @@
+{"id": "fx-001", "title": "fixture bead", "status": "closed", "priority": 2, "issue_type": "task", "close_reason": "CGR-08 gate arms land: xtask/tests/cgr_08.rs::cgr_08_planted_pd59_generic_close_reason_fails passes; log b3:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+{"id": "fx-002", "title": "fixture bead", "status": "closed", "priority": 2, "issue_type": "bug", "close_reason": "Regression fixed; xtask/tests/cgr_08_rules.rs::a_closed_bug_cites_a_regression_test_or_a_disposition guards it"}
+{"id": "fx-003", "title": "fixture bead", "status": "closed", "priority": 2, "issue_type": "bug", "close_reason": "Defect caught by G-VV-CG0-05 before merge; disposition DISP-0001 records the pre-fix replay"}
+{"id": "fx-004", "title": "fixture bead", "status": "closed", "priority": 2, "issue_type": "task", "close_reason": "Gate record docs/delivery/G-VV-CGR-08.md written with the per-family counts"}
+{"id": "fx-007", "title": "fixture bead", "status": "closed", "priority": 2, "issue_type": "task", "close_reason": "Done; all tests pass."}
+{"id": "fx-005", "title": "fixture bead", "status": "open", "priority": 2, "issue_type": "task"}
+{"id": "fx-006", "title": "fixture bead", "status": "in_progress", "priority": 2, "issue_type": "feature"}

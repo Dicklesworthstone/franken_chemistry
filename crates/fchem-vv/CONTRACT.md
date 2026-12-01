@@ -186,6 +186,18 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-WEDGE-00 row 7 (BD-064.07) | a crate counted from a trace span or a link | `journey_arms::arm_reach_planted_span_and_link_only_crates_are_not_exercised` | `journey_arms::arm_reach_honest_consumed_output_counts` |
 | G-WEDGE-00 row 7 (BD-064.07) | an `Absent` stage counted green or red | `journey_arms::arm_absent_planted_judges_that_count_absent_fail_the_check` | `journey_arms::arm_absent_honest_absent_is_neither` |
 | G-WEDGE-00 row 7 (BD-064.07, in `xtask`) | a seventh or a missing normal dependency of the journey target | `xtask/tests/journey_target.rs` planted cases | the committed `crates/fchem-vv/Cargo.toml` |
+| G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-56, a loosened bound with no history row | `cgr_05::cgr_05_planted_pd56_loosened_bound_without_history_row_fails` | `cgr_05::cgr_05_honest_pd56_loosening_with_history_row_and_margin_passes` |
+| G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-451, K ≤ 11 tightened to K ≤ 5 over 500 seeds at rate 0.01 (honest false rejection 0.0052 → 0.384) | `cgr_05::cgr_05_planted_pd451_binomial_tightening_fails_requalification` | `cgr_05::cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes` |
+| G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-451, a threshold change with no power analysis | `cgr_05::cgr_05_planted_pd451_threshold_change_without_power_analysis_fails` | `cgr_05::cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes` |
+| G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-452, CG0-05 tightened 1e-10 → 1e-15 against an enclosure of 1e-14 | `cgr_05::cgr_05_planted_pd452_bound_below_enclosure_fails` | `cgr_05::cgr_05_honest_pd452_bound_a_decade_above_enclosure_passes` |
+| G-VV-CGR-07 (BD-060.06, in `xtask`) | PD-58, a deleted gate id | `cgr_07::cgr_07_planted_pd58_deleted_gate_id_fails` | `cgr_07::cgr_07_honest_superseded_row_and_corrected_gate_pass` |
+| G-VV-CGR-08 (BD-060.07, in `xtask`) | PD-59, a generic close reason | `cgr_08::cgr_08_planted_pd59_generic_close_reason_fails` | `cgr_08::cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch` |
+| G-VV-CGR-08 (BD-060.07, in `xtask`) | PD-59, one close reason shared by two beads | `cgr_08::cgr_08_planted_pd59_shared_close_reason_fails_both_beads` | `cgr_08::cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch` |
+
+The G-VV-CGR-05, -07 and -08 rows are registered in `src/planted/entries.rs` with `xtask` locators:
+`FixtureRef::validate` admits the one non-`fchem-` crate `xtask` (`gauntlet::XTASK`), and `FixtureRef::crate_dir`
+maps it to the workspace's `xtask/` for the source scan (BD-060.05-.07). Their liveness rerun needs an `xtask` test
+capture (BD-058.04).
 
 Registered arms of other crates (BD-058.02, `src/planted/entries.rs`): G-RUNG-01, G-VV-CG3-01, G-VV-CG3-02,
 G-VV-CG3-11 and G-VV-CGX-04 (`fchem-molgraph`); G-VV-CG0-01 and G-VV-CG3-01 (`fchem-formula`); G-VV-CG0-01 and

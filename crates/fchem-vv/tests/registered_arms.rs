@@ -34,7 +34,7 @@ fn every_registered_arm_is_a_live_test_in_source() {
             .chain([("honest", p.honest)])
         {
             let state = observer.source_state(&t);
-            let text = std::fs::read(root.join(t.krate).join(t.file)).unwrap_or_default();
+            let text = std::fs::read(t.crate_dir(&root).join(t.file)).unwrap_or_default();
             if state != Some(SourceState::Present) {
                 problems.push(format!("{}/{} {side} {t}: {state:?}", p.gate, p.arm));
             }

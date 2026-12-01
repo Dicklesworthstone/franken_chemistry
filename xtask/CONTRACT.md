@@ -42,6 +42,17 @@ names, deny-list digests, listed-source packs, restricted SPDX headers, vendored
 KILL-WEDGE-04 / KILL-DATA-05 finding table; and a corpus-bound seal receipt (`--receipt`, `--verify-receipt`,
 `--seal`). Git is asked only by the CLI (`git ls-files -z`); `--tracked-list` injects a listing instead.
 
+In BD-060, `xtask` adds the `ratchet` family: `check-tolerances` (G-VV-CGR-05, §48.13: per-entry and per-arm diffs of
+`fchem-gate-tolerances.toml` against a base revision, append-only history rows, the per-semantics rules, exact-binomial
+requalification of `statistical` regions from their OC records, sealed-region scope, PD-454's TaskSpec rule and the
+thin-margin `live_default` rule), `check-non-deletion` (G-VV-CGR-07, D21: row and gate-id non-deletion across every
+registry named in `registries/non_deletion.toml`, fail-closed coverage, and the 80 % contract shrink rule with removed
+lines counted as moved when they appear verbatim in another contract or `docs/**.md`) and `check-closures`
+(G-VV-CGR-08, §56.0 rule 1, §51.1: closure evidence over the tracked `.beads/issues.jsonl`, defect dispositions in
+`fchem-defect-dispositions.json`, and the per-family KILL-VV-05 counts in `registries/cgr08_counts.json`). The checks
+are functions over injected texts; only the CLI asks git for a base revision (`--base REV`), and `--base-file`,
+`--no-base` and `--base-dir` inject one instead.
+
 ## Public types and semantics
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `help`,
@@ -60,6 +71,15 @@ and amendment schemas against `UtcDate`, `loc::thresholds::evaluate_crate_thresh
 `LocReceipt`. `check_scope::evaluate_scope` checks discovered top-level module families against `loc_budget.toml` and
 `CONTRACT.md` charters. `check_contracts::evaluate_contracts` enforces verbatim `CONTRACT_SECTIONS`, INV-SUB-13, and
 CGR-07 non-shrink. `check_layers::evaluate_layers` enforces §44.2 layering and INV-WEDGE-01.
+
+`ratchet::tol_file::TolFile` reads the §48.13 subset of `fchem-gate-tolerances.toml` (entries keyed `EntryKey` = gate
+plus optional arm; `Region::{Exact, Numerical, Statistical}`; history rows) with BD-017's reader and a decimal pre-pass
+into exact `ratchet::bignum::Dec` values; `OcRecord` is the M0 OC record ([U]; superseded by BD-505's CGR-80 record).
+`ratchet::binomial::upper_tail` and `recompute` give exact `P[K > c]` for `K ~ Bin(n, p)` by integer arithmetic.
+`ratchet::gate_tolerances::check_tolerances` returns a `TolVerdict` of per-entry `EntryReport`s (`Change`, regions,
+recomputed OC, findings); `ratchet::non_deletion::check_non_deletion` returns an `NdVerdict` over two `Tree`s;
+`ratchet::closures::check_closures` returns a `ClosureVerdict` with per-family `FamilyCount`s. Every finding is a
+`ratchet::Finding` with a `cgr-05/…`, `cgr-07/…` or `cgr-08/…` rule slug.
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).
@@ -80,6 +100,9 @@ and no operation grant (§6.0).
 - `check-scope` and `check-layers` fail closed on missing charters or missing layer assignments (never pass by default).
 - `check-contracts` enforces exact byte-for-byte `CONTRACT_SECTIONS` strings independent of section order and checks
   CGR-07 non-shrink at both whole-file and per-section granularity relative to base revision.
+- `check-tolerances`, `check-non-deletion` and `check-closures` fail closed: an unknown gate, an unresolvable OC record,
+  an uncovered registry, an unknown extractor and an unpublished or stale count file are findings, never passes; a
+  lowered error enclosure and a change of semantics are refused rather than requalified.
 - Live metadata checks invoke `cargo metadata --format-version 1 --locked` via plain `cargo` on `PATH` (through the
   rch shim) and never mutate `Cargo.lock`.
 
@@ -108,6 +131,7 @@ Per-operation numerical and replay properties (§44.5, §45.5; ADR-107).
 | `check_scope::evaluate_scope` | `ExactValue` | n/a (exact) | `cross-isa` | none | sorted deterministic; shown on rch worker ISA |
 | `check_contracts::check_contract_text`, `check_file_shrink`, `check_section_shrinks`, `evaluate_contracts` | `ExactValue` | n/a (exact) | `cross-isa` | none | exact byte/line matching; shown on rch worker ISA |
 | `check_layers::evaluate_layers` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic edge/cycle traversal; shown on rch worker ISA |
+| `ratchet::binomial::upper_tail`, `recompute`, `ratchet::gate_tolerances::check_tolerances`, `ratchet::non_deletion::check_non_deletion`, `ratchet::closures::check_closures` | `ExactValue` | n/a (exact) | `cross-isa` | none | exact integer and decimal arithmetic over injected texts; shown on rch worker ISA |
 | `journey::schema::parse_and_validate_journey`, `journey::lint::lint_crate_paths`, `journey::lint::lint_workspace`, `journey::log::validate_jsonl` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic TOML/JSON/token scans; shown on rch worker ISA |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
 
@@ -145,6 +169,13 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   per-check planted/honest arms; 256-case seeded order, permitted-terms, quarantine-rename, cap-split and
   KILL-DATA-05-rename properties; and the four G-DATA-06 planted arms (NC-ND, PoLyInfo, quarantine-tier, unlicensed),
   each rejected in 256 of 256 seeded cases.
+- Ratchet unit/property/integration tests (BD-060): `xtask/tests/cgr_05_rules.rs` (history, per-semantics, per-arm,
+  sealed, TaskSpec, thin-margin and OC-record rules), `xtask/tests/cgr_05_requalify.rs` (the plan's exact OC values,
+  a float oracle, and 320 seeded edits on which direction alone never decides), `xtask/tests/cgr_07_rules.rs` (each
+  deletion, coverage and shrink rule, and 288 seeded trees: additions never fail, any one removal always does),
+  `xtask/tests/cgr_08_rules.rs` (evidence, bug, disposition and count rules, and 272 seeded tracker logs), and the
+  gate arms `xtask/tests/cgr_05.rs` (PD-56, PD-451 both forms, PD-452), `xtask/tests/cgr_07.rs` (PD-58) and
+  `xtask/tests/cgr_08.rs` (PD-59), registered in `crates/fchem-vv/src/planted/entries.rs`.
 
 ## No-claim boundaries
 
@@ -157,3 +188,9 @@ Green `xtask` runs verify only the checks currently implemented (`check-schedule
 A green `check-corpus-licenses` run does not pass checks (9) or (10) (BD-550), does not wire its CI triggers (BD-003,
 BD-027), does not guard the `fchem-pack seal` entry point itself (BD-052.04), holds no KILL-DATA-05 content digest at
 M0, and grants no licence: the T-FACTS cap is a curation cap, not an authorization (§33.2).
+
+Since BD-060, `check-non-deletion` runs the CGR-07 gate-id non-deletion (PD-58) excluded above. A green
+`check-tolerances`, `check-non-deletion` or `check-closures` run does not prove that a cited test, record or receipt
+exists or supports its closure, does not rerun the gate liveness of the registered arms (BD-058.04, BD-058.08), does
+not check a live stochastic gate's OC (no `statistical` entry exists at M0; CGR-80 is BD-505's), does not decide
+KILL-VV-05 (BD-137), and does not wire CI triggers (BD-003); a run without `--base` checks the static rules only.

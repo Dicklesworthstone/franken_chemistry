@@ -11,6 +11,7 @@ pub mod check_slots;
 pub mod journey;
 pub mod json;
 pub mod loc;
+pub mod ratchet;
 pub mod registry_toml;
 pub mod schedule;
 
@@ -45,6 +46,9 @@ Subcommands:
   check-slots      Verify every rung output type maps to a SlotSpec and every consumer id resolves (G-RUNG-09)
   check-corpus-licenses  Licence firewall over data/chemdb, quarantine/ and the tracked tree: checks (1)-(8) live, (9)-(10) hooks (G-DATA-06)
   check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
+  check-tolerances Tolerance ratchet over fchem-gate-tolerances.toml against a base revision (G-VV-CGR-05)
+  check-non-deletion  Rows and gate ids never deleted; CONTRACT.md never cut below 80 % unless moved (G-VV-CGR-07)
+  check-closures   Closure evidence for closed beads and defect dispositions; KILL-VV-05 counts (G-VV-CGR-08)
   help             Show this subcommand list and exit 0
 ";
 
@@ -82,6 +86,9 @@ where
         "check-chem-claims" => check_chem_claims::check::run_cli(&items[1..], stdout, stderr),
         "check-slots" => check_slots::run_cli(&items[1..], stdout, stderr),
         "check-corpus-licenses" => check_corpus_licenses::run_cli(&items[1..], stdout, stderr),
+        "check-tolerances" => ratchet::cli::run_check_tolerances(&items[1..], stdout, stderr),
+        "check-non-deletion" => ratchet::cli::run_check_non_deletion(&items[1..], stdout, stderr),
+        "check-closures" => ratchet::cli::run_check_closures(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

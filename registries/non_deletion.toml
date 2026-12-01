@@ -1,0 +1,103 @@
+# CGR-07 coverage inventory (plan §48.10 G-VV-CGR-07, D21; BD-060.03). Read by `cargo xtask check-non-deletion`.
+#
+# Every protected registry names the extractor that reads its row and gate identities. The protected set is every file
+# under registries/, data/chemreg/, crates/<crate>/registers/ and crates/<crate>/data/, the four seeds (fchem-claims.json,
+# fchem-gate-tolerances.toml, chem-v1.tsv, and gates.txt, which build.rs turns into GateId) and every path below. A
+# protected file without a row here, a row removed while its registry exists at the base, and a table array a
+# toml-rows extractor does not key all fail closed. Rows are never removed from this file either (it covers itself).
+#
+# Extractors: claims-rows, tolerance-entries, id-lines (first token per line), tsv-first-column (vvreg: ids),
+# tsv-keys (rows = ["kind:column"]), toml-rows (rows = ["table:key", "a.b[]"]), json-keys (rows = ["dotted.path"]).
+# A path may end in /<prefix>*<suffix> to cover every such file of one directory. `producer` names a file that must
+# exist and keep naming the registry's file name.
+schema = "franken-chemistry-non-deletion-v1"
+
+# The four seeds.
+[[registry]]
+path = "fchem-claims.json"
+extractor = "claims-rows"
+
+[[registry]]
+path = "crates/fchem-vv/fchem-gate-tolerances.toml"
+extractor = "tolerance-entries"
+
+[[registry]]
+path = "data/corpus/chem-v1.tsv"
+extractor = "tsv-first-column"
+
+[[registry]]
+path = "crates/fchem-vv/registers/gates.txt"
+extractor = "id-lines"
+producer = "crates/fchem-vv/build.rs"
+
+# The planted-defect register, generated into PlantedDefectId by the same build script.
+[[registry]]
+path = "crates/fchem-vv/registers/planted_defects.txt"
+extractor = "id-lines"
+producer = "crates/fchem-vv/build.rs"
+
+[[registry]]
+path = "registries/non_deletion.toml"
+extractor = "toml-rows"
+rows = ["registry:path"]
+
+[[registry]]
+path = "registries/schedule.toml"
+extractor = "toml-rows"
+rows = ["alias:alias", "probe:id", "row:id", "separate_workspace:id"]
+
+[[registry]]
+path = "registries/loc_budget.toml"
+extractor = "toml-rows"
+rows = ["crate:name"]
+
+[[registry]]
+path = "registries/confidential_labels.toml"
+extractor = "toml-rows"
+rows = ["meta.labels[]"]
+
+[[registry]]
+path = "registries/cgr08_counts.json"
+extractor = "json-keys"
+rows = ["families"]
+
+[[registry]]
+path = "crates/fchem-claim/data/slots.toml"
+extractor = "toml-rows"
+rows = ["law:id", "slot:slot"]
+producer = "crates/fchem-claim/src/slot/registry.rs"
+
+[[registry]]
+path = "crates/fchem-elements/data/ciaaw-2024.tsv"
+extractor = "tsv-keys"
+rows = ["meta:1", "source:1", "weight:1", "isotopes:1", "provenance:1", "absent:1", "constant:1"]
+producer = "crates/fchem-elements/src/table.rs"
+
+[[registry]]
+path = "data/chemreg/asks.toml"
+extractor = "toml-rows"
+rows = ["ask:id"]
+
+[[registry]]
+path = "data/chemreg/licence-map.toml"
+extractor = "toml-rows"
+rows = ["row:licence"]
+
+[[registry]]
+path = "data/chemreg/phase_vocabulary.toml"
+extractor = "toml-rows"
+rows = ["entry:tag"]
+
+[[registry]]
+path = "data/chemreg/source-register.toml"
+extractor = "toml-rows"
+rows = ["source:id", "rejected:name"]
+
+[[registry]]
+path = "data/chemreg/survey-log.toml"
+extractor = "toml-rows"
+rows = ["search:observable", "none_found:observable"]
+
+[[registry]]
+path = "data/chemreg/rekey/fchem.rekey.*.tsv"
+extractor = "id-lines"

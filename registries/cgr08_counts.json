@@ -1,0 +1,31 @@
+{
+  "schema": "franken-chemistry-cgr08-counts-v1",
+  "source": "G-VV-CGR-08 (§48.10) for KILL-VV-05 (§51.1); written by cargo xtask check-closures --write-counts",
+  "dispositions": "absent",
+  "eligible_incidents_total": 0,
+  "attributed_catches_total": 0,
+  "families": {
+    "G-CLM": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-DATA": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-DUR": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-GYM": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-ID": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-IO": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-PORT": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-PROT": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-RUNG": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-SUB": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CG0": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CG1": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CG2": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CG3": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CG4": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CG5": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CGO": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CGR": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-VV-CGX": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-WEDGE": { "eligible_incidents": 0, "attributed_catches": 0 },
+    "G-WK": { "eligible_incidents": 0, "attributed_catches": 0 }
+  }
+}

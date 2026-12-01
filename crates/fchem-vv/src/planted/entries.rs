@@ -49,6 +49,8 @@ const SPECIMEN: &str = "fchem-specimen";
 const CLAIM: &str = "fchem-claim";
 const ADMIT: &str = "fchem-admit";
 const PACKS: &str = "fchem-packs";
+/// The G-VV-CGR-05/07/08 arms are `xtask` tests (BD-060.05-.07; §48.10 names `xtask` the owner).
+const XT: &str = crate::gauntlet::XTASK;
 
 /// Every registered pair, in registration order (the registry sorts them).
 #[must_use]
@@ -560,6 +562,126 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 PACKS,
                 "tests/g_data_02.rs",
                 "g_data_02_honest_lab_root_with_run_or_fit_receipt_passes",
+            ),
+        ),
+        // BD-060.05-.07: the coding-agent meta-gates CGR-05, CGR-07 and CGR-08 (§48.10); the gates run in xtask.
+        pair(
+            G::G_VV_CGR_05,
+            "pd56-loosened-bound",
+            pd(
+                P::PD_56,
+                t(
+                    XT,
+                    "tests/cgr_05.rs",
+                    "cgr_05_planted_pd56_loosened_bound_without_history_row_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_05.rs",
+                "cgr_05_honest_pd56_loosening_with_history_row_and_margin_passes",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_05,
+            "pd451-binomial-tightening",
+            pd(
+                P::PD_451,
+                t(
+                    XT,
+                    "tests/cgr_05.rs",
+                    "cgr_05_planted_pd451_binomial_tightening_fails_requalification",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_05.rs",
+                "cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_05,
+            "pd451-no-power-analysis",
+            pd(
+                P::PD_451,
+                t(
+                    XT,
+                    "tests/cgr_05.rs",
+                    "cgr_05_planted_pd451_threshold_change_without_power_analysis_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_05.rs",
+                "cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_05,
+            "pd452-below-enclosure",
+            pd(
+                P::PD_452,
+                t(
+                    XT,
+                    "tests/cgr_05.rs",
+                    "cgr_05_planted_pd452_bound_below_enclosure_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_05.rs",
+                "cgr_05_honest_pd452_bound_a_decade_above_enclosure_passes",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_07,
+            "pd58-deleted-gate-id",
+            pd(
+                P::PD_58,
+                t(
+                    XT,
+                    "tests/cgr_07.rs",
+                    "cgr_07_planted_pd58_deleted_gate_id_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_07.rs",
+                "cgr_07_honest_superseded_row_and_corrected_gate_pass",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_08,
+            "pd59-generic-close-reason",
+            pd(
+                P::PD_59,
+                t(
+                    XT,
+                    "tests/cgr_08.rs",
+                    "cgr_08_planted_pd59_generic_close_reason_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_08.rs",
+                "cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_08,
+            "pd59-shared-close-reason",
+            pd(
+                P::PD_59,
+                t(
+                    XT,
+                    "tests/cgr_08.rs",
+                    "cgr_08_planted_pd59_shared_close_reason_fails_both_beads",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_08.rs",
+                "cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch",
             ),
         ),
     ]

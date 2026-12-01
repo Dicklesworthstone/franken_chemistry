@@ -1,0 +1,11 @@
+# CGR-05 OC record fixture (BD-060.02, BD-060.05). PD-451 planted: K <= 13 with only the null side stated; no power analysis.
+# Values computed exactly (python3 fractions); CGR-05 recomputes them with exact integer arithmetic.
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-VV-CG5-05"
+seeds = 500
+accept_max_honest_failures = 13
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.0006463479
+dependence = "seeds independent: one fresh SplitMix64 stream per seed, no shared state"
+multiplicity = "one region per gate; no family-wise correction at M0"

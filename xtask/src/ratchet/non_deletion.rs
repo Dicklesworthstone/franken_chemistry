@@ -1,0 +1,632 @@
+//! CGR-07, non-deletion and contract shrink (BD-060.03; plan §48.10 G-VV-CGR-07; D21; RISK-19's other half).
+//!
+//! Rows and gate ids are never deleted relative to the base (default `HEAD`), in every registry the tree carries, and no
+//! `CONTRACT.md` is cut below 80 % unless the text moved. A mis-declared gate is corrected, never deleted; a replaced
+//! claims row stays with `superseded_by` and passes.
+//!
+//! Coverage is explicit: the inventory `registries/non_deletion.toml` names each protected registry and the identity
+//! extractor that reads it (a row's `path` may end in `/<prefix>*<suffix>` to cover every file of a directory, e.g. the
+//! rekey tables). The protected set is the union, at the base and in the candidate, of every file under `registries/`,
+//! `data/chemreg/`, `crates/<crate>/registers/` and `crates/<crate>/data/`, the four seeds ([`SEEDS`]: `fchem-claims.json`,
+//! `fchem-gate-tolerances.toml`, `chem-v1.tsv`, and `gates.txt`, which `build.rs` turns into `GateId`) and every path the
+//! inventory names. A protected file without coverage, a coverage row removed while its registry existed at the base,
+//! an unknown extractor, an extractor that cannot read the file, a declared producer that no longer reads it, and a
+//! top-level table array the extractor does not key all fail closed.
+//!
+//! Contract shrink reuses `check-contracts`' CGR-07 rules ([`crate::check_contracts::check_file_shrink`],
+//! [`crate::check_contracts::check_section_shrinks`]) with a wider move set ([U] default of BD-060.03): a removed line
+//! counts as moved when it appears verbatim in any other `CONTRACT.md`, contract part or `docs/**.md` of the candidate.
+//!
+//! The check runs over injected trees (path → text), so tests never call git; the CLI builds the base tree with
+//! `git ls-tree`/`git show` locally (an rch worker has no `.git`).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::Finding;
+use super::tol_file::{TolFile, parse_with_decimals};
+use crate::check_chem_claims::check::read_corpus;
+use crate::check_chem_claims::model::Registry;
+use crate::check_contracts::{check_file_shrink, check_section_shrinks};
+use crate::json::parse_json;
+use crate::registry_toml::TomlValue;
+
+/// Path → text at one revision.
+pub type Tree = BTreeMap<String, String>;
+
+/// The coverage inventory.
+pub const INVENTORY: &str = "registries/non_deletion.toml";
+/// The inventory's schema line.
+pub const INVENTORY_SCHEMA: &str = "franken-chemistry-non-deletion-v1";
+/// The four seed registries (BD-060.03 step 1); `gates.txt` is the source of the closed `GateId` enum.
+pub const SEEDS: [&str; 4] = [
+    "fchem-claims.json",
+    "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "data/corpus/chem-v1.tsv",
+    "crates/fchem-vv/registers/gates.txt",
+];
+
+/// How a registry's row and gate identities are read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Extractor {
+    /// `fchem-claims.json`: row keys, and each row's battery gate ids.
+    ClaimsRows,
+    /// `fchem-gate-tolerances.toml`: entry keys and their history rows.
+    ToleranceEntries,
+    /// One id per non-comment line (first token): `gates.txt`, `planted_defects.txt`.
+    IdLines,
+    /// `vvreg:` ids in the first column of a TSV.
+    TsvFirstColumn,
+    /// Kind-tagged TSV records (`kind:col`): a line whose first column is `kind` is identified by column `col`.
+    TsvKeys(Vec<String>),
+    /// TOML table arrays keyed by a field (`table:key`) and string arrays at a dotted path (`a.b[]`).
+    TomlRows(Vec<String>),
+    /// The keys of JSON objects at dotted paths.
+    JsonKeys(Vec<String>),
+}
+
+/// One inventory row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Coverage {
+    pub path: String,
+    pub extractor: Extractor,
+    /// A file that consumes the registry (e.g. `build.rs` generating `GateId`); it must exist and keep naming the
+    /// registry's file name.
+    pub producer: Option<String>,
+}
+
+/// True for a path in the protected set's pattern part.
+#[must_use]
+pub fn is_protected(path: &str) -> bool {
+    if SEEDS.contains(&path) || path.starts_with("registries/") || path.starts_with("data/chemreg/")
+    {
+        return true;
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    parts.len() >= 4 && parts[0] == "crates" && matches!(parts[2], "registers" | "data")
+}
+
+/// True when inventory path `pattern` covers `path`: equal, or a `dir/<prefix>*<suffix>` pattern over files directly in
+/// `dir`.
+#[must_use]
+pub fn covers(pattern: &str, path: &str) -> bool {
+    if pattern == path {
+        return true;
+    }
+    let (Some((pd, pf)), Some((d, f))) = (pattern.rsplit_once('/'), path.rsplit_once('/')) else {
+        return false;
+    };
+    let Some((pre, suf)) = pf.split_once('*') else {
+        return false;
+    };
+    pd == d
+        && !suf.contains('*')
+        && f.len() >= pre.len() + suf.len()
+        && f.starts_with(pre)
+        && f.ends_with(suf)
+}
+
+fn coverage_for<'a>(inv: &'a BTreeMap<String, Coverage>, path: &str) -> Option<&'a Coverage> {
+    inv.get(path).or_else(|| {
+        inv.values()
+            .find(|c| c.path.contains('*') && covers(&c.path, path))
+    })
+}
+
+/// True for a `CONTRACT.md` or a `contracts/part-NN.md`.
+#[must_use]
+pub fn is_contract(path: &str) -> bool {
+    if path == "CONTRACT.md" || path.ends_with("/CONTRACT.md") {
+        return true;
+    }
+    path.rsplit_once("/contracts/").is_some_and(|(_, f)| {
+        f.strip_prefix("part-")
+            .and_then(|r| r.strip_suffix(".md"))
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+    })
+}
+
+/// True for a file a removed contract line may have moved to.
+#[must_use]
+pub fn is_move_target(path: &str) -> bool {
+    is_contract(path) || (path.starts_with("docs/") && path.ends_with(".md"))
+}
+
+fn str_field(t: &BTreeMap<String, TomlValue>, k: &str, at: &str) -> Result<String, String> {
+    t.get(k)
+        .and_then(TomlValue::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{at}: `{k}` must be a non-empty string"))
+}
+
+/// Parse the coverage inventory.
+pub fn parse_inventory(text: &str) -> Result<BTreeMap<String, Coverage>, String> {
+    let root = parse_with_decimals(text)?;
+    if root.get("schema").and_then(TomlValue::as_str) != Some(INVENTORY_SCHEMA) {
+        return Err(format!("schema is not `{INVENTORY_SCHEMA}`"));
+    }
+    if let Some(k) = root
+        .keys()
+        .find(|k| !matches!(k.as_str(), "schema" | "registry"))
+    {
+        return Err(format!("unknown top-level key `{k}`"));
+    }
+    let rows = root
+        .get("registry")
+        .and_then(TomlValue::as_array)
+        .ok_or("`[[registry]]` rows are missing")?;
+    let mut out = BTreeMap::new();
+    for (i, r) in rows.iter().enumerate() {
+        let at = format!("registry[{i}]");
+        let t = r
+            .as_table()
+            .ok_or_else(|| format!("{at} must be a table"))?;
+        if let Some(k) = t
+            .keys()
+            .find(|k| !matches!(k.as_str(), "path" | "extractor" | "rows" | "producer"))
+        {
+            return Err(format!("{at}: unknown field `{k}`"));
+        }
+        let path = str_field(t, "path", &at)?;
+        let specs = || -> Result<Vec<String>, String> {
+            let a = t
+                .get("rows")
+                .and_then(TomlValue::as_array)
+                .ok_or_else(|| format!("{at}: `rows` must list the keyed tables"))?;
+            a.iter()
+                .map(|v| {
+                    v.as_str()
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("{at}: `rows` holds non-strings"))
+                })
+                .collect()
+        };
+        let extractor = match str_field(t, "extractor", &at)?.as_str() {
+            "claims-rows" => Extractor::ClaimsRows,
+            "tolerance-entries" => Extractor::ToleranceEntries,
+            "id-lines" => Extractor::IdLines,
+            "tsv-first-column" => Extractor::TsvFirstColumn,
+            "tsv-keys" => Extractor::TsvKeys(specs()?),
+            "toml-rows" => Extractor::TomlRows(specs()?),
+            "json-keys" => Extractor::JsonKeys(specs()?),
+            other => return Err(format!("{at}: unknown extractor `{other}`")),
+        };
+        if !matches!(
+            extractor,
+            Extractor::TomlRows(_) | Extractor::JsonKeys(_) | Extractor::TsvKeys(_)
+        ) && t.contains_key("rows")
+        {
+            return Err(format!(
+                "{at}: `rows` applies to toml-rows, tsv-keys and json-keys only"
+            ));
+        }
+        let producer = t
+            .get("producer")
+            .map(|_| str_field(t, "producer", &at))
+            .transpose()?;
+        let cov = Coverage {
+            path: path.clone(),
+            extractor,
+            producer,
+        };
+        if out.insert(path.clone(), cov).is_some() {
+            return Err(format!("{at}: `{path}` is declared twice"));
+        }
+    }
+    Ok(out)
+}
+
+/// The identities a registry holds, and the table arrays its extractor does not key.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Extracted {
+    pub ids: BTreeSet<String>,
+    pub uncovered_tables: Vec<String>,
+}
+
+fn toml_path<'a>(root: &'a BTreeMap<String, TomlValue>, dotted: &str) -> Option<&'a TomlValue> {
+    let mut parts = dotted.split('.');
+    let mut cur = root.get(parts.next()?)?;
+    for p in parts {
+        cur = cur.as_table()?.get(p)?;
+    }
+    Some(cur)
+}
+
+/// Read a registry's identities.
+pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
+    let mut out = Extracted::default();
+    match ex {
+        Extractor::ClaimsRows => {
+            let reg = Registry::parse(text).map_err(|e| e.to_string())?;
+            for r in &reg.rows {
+                let k = r.key.to_string();
+                for g in &r.gate_battery {
+                    out.ids.insert(format!("row {k} battery {g}"));
+                }
+                out.ids.insert(format!("row {k}"));
+            }
+        }
+        Extractor::ToleranceEntries => {
+            let f = TolFile::parse(text)?;
+            for (k, e) in &f.entries {
+                out.ids.insert(format!("entry {k}"));
+                for i in 0..e.history.len() {
+                    out.ids.insert(format!("entry {k} history[{i}]"));
+                }
+            }
+        }
+        Extractor::IdLines => {
+            out.ids = text
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .filter_map(|l| l.split_whitespace().next())
+                .map(str::to_owned)
+                .collect();
+        }
+        Extractor::TsvFirstColumn => out.ids = read_corpus(text),
+        Extractor::TsvKeys(specs) => {
+            let mut cols = BTreeMap::new();
+            for spec in specs {
+                let (kind, col) = spec
+                    .split_once(':')
+                    .and_then(|(k, c)| Some((k, c.parse::<usize>().ok()?)))
+                    .ok_or_else(|| format!("row spec `{spec}` is not kind:column"))?;
+                cols.insert(kind, col);
+            }
+            let mut unkeyed = BTreeSet::new();
+            for (n, line) in text.lines().enumerate() {
+                if line.trim().is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                let f: Vec<&str> = line.split('\t').collect();
+                match cols.get(f[0]) {
+                    Some(&c) => {
+                        let id = f.get(c).filter(|x| !x.is_empty()).ok_or_else(|| {
+                            format!("line {}: `{}` has no column {c}", n + 1, f[0])
+                        })?;
+                        out.ids.insert(format!("{}:{id}", f[0]));
+                    }
+                    None => {
+                        unkeyed.insert(f[0].to_owned());
+                    }
+                }
+            }
+            out.uncovered_tables.extend(unkeyed);
+        }
+        Extractor::TomlRows(specs) => {
+            let root = parse_with_decimals(text)?;
+            let mut keyed = BTreeSet::new();
+            for spec in specs {
+                if let Some(path) = spec.strip_suffix("[]") {
+                    keyed.insert(path.split('.').next().unwrap_or(path).to_owned());
+                    let Some(v) = toml_path(&root, path) else {
+                        continue;
+                    };
+                    let a = v
+                        .as_array()
+                        .ok_or_else(|| format!("`{path}` is not an array"))?;
+                    for s in a {
+                        let s = s
+                            .as_str()
+                            .ok_or_else(|| format!("`{path}` holds a non-string"))?;
+                        out.ids.insert(format!("{path}[]:{s}"));
+                    }
+                } else {
+                    let (table, key) = spec.split_once(':').ok_or_else(|| {
+                        format!("row spec `{spec}` is neither table:key nor a.b[]")
+                    })?;
+                    keyed.insert(table.to_owned());
+                    let Some(v) = root.get(table) else {
+                        continue;
+                    };
+                    let a = v
+                        .as_array()
+                        .ok_or_else(|| format!("`{table}` is not a table array"))?;
+                    for (i, row) in a.iter().enumerate() {
+                        let id = row
+                            .as_table()
+                            .and_then(|t| t.get(key))
+                            .and_then(TomlValue::as_str)
+                            .ok_or_else(|| format!("{table}[{i}] has no string `{key}`"))?;
+                        out.ids.insert(format!("{table}:{id}"));
+                    }
+                }
+            }
+            for (k, v) in &root {
+                let is_table_array = v
+                    .as_array()
+                    .is_some_and(|a| !a.is_empty() && a.iter().all(|x| x.as_table().is_some()));
+                if is_table_array && !keyed.contains(k) {
+                    out.uncovered_tables.push(k.clone());
+                }
+            }
+        }
+        Extractor::JsonKeys(paths) => {
+            let root = parse_json(text).map_err(|e| e.to_string())?;
+            for path in paths {
+                let mut cur = &root;
+                for p in path.split('.') {
+                    cur = cur
+                        .as_object()
+                        .and_then(|o| o.get(p))
+                        .ok_or_else(|| format!("`{path}` does not resolve"))?;
+                }
+                let o = cur
+                    .as_object()
+                    .ok_or_else(|| format!("`{path}` is not an object"))?;
+                out.ids.extend(o.keys().map(|k| format!("{path}:{k}")));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// One registry's report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistryReport {
+    pub path: String,
+    pub base_ids: Option<usize>,
+    pub now_ids: Option<usize>,
+    pub removed: Vec<String>,
+    pub findings: Vec<Finding>,
+}
+
+/// One contract's report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContractReport {
+    pub path: String,
+    pub base_bytes: usize,
+    pub now_bytes: usize,
+    pub findings: Vec<Finding>,
+}
+
+/// The verdict.
+#[derive(Debug, Clone, Default)]
+pub struct NdVerdict {
+    pub registries: Vec<RegistryReport>,
+    pub contracts: Vec<ContractReport>,
+    pub inventory_findings: Vec<Finding>,
+}
+
+impl NdVerdict {
+    /// Every finding.
+    pub fn findings(&self) -> impl Iterator<Item = &Finding> {
+        self.inventory_findings
+            .iter()
+            .chain(self.registries.iter().flat_map(|r| r.findings.iter()))
+            .chain(self.contracts.iter().flat_map(|c| c.findings.iter()))
+    }
+
+    /// True when nothing failed.
+    #[must_use]
+    pub fn is_ok(&self) -> bool {
+        self.findings().next().is_none()
+    }
+
+    /// True when some finding carries `rule`.
+    #[must_use]
+    pub fn has_rule(&self, rule: &str) -> bool {
+        self.findings().any(|f| f.rule == rule)
+    }
+
+    /// The distinct rules that fired.
+    #[must_use]
+    pub fn rules(&self) -> BTreeSet<&'static str> {
+        self.findings().map(|f| f.rule).collect()
+    }
+}
+
+fn finding(rule: &'static str, subject: &str, detail: String) -> Finding {
+    Finding {
+        rule,
+        subject: subject.to_owned(),
+        detail,
+    }
+}
+
+fn load_inventory(
+    tree: &Tree,
+    side: &str,
+    out: &mut Vec<Finding>,
+) -> Option<BTreeMap<String, Coverage>> {
+    let text = tree.get(INVENTORY)?;
+    match parse_inventory(text) {
+        Ok(inv) => Some(inv),
+        Err(e) => {
+            out.push(finding(
+                "cgr-07/inventory-malformed",
+                INVENTORY,
+                format!("{side}: {e}; every protected registry counts as uncovered"),
+            ));
+            None
+        }
+    }
+}
+
+fn check_registry(
+    p: &str,
+    base: &Tree,
+    now: &Tree,
+    now_cov: Option<&Coverage>,
+    base_cov: Option<&Coverage>,
+    coverage_removed: bool,
+) -> RegistryReport {
+    let mut out = Vec::new();
+    let mut rep = RegistryReport {
+        path: p.to_owned(),
+        base_ids: None,
+        now_ids: None,
+        removed: Vec::new(),
+        findings: Vec::new(),
+    };
+    if base.contains_key(p) && !now.contains_key(p) {
+        out.push(finding(
+            "cgr-07/registry-removed",
+            p,
+            "the whole registry was removed; rows and gate ids are never deleted (D21)".to_owned(),
+        ));
+    }
+    if now_cov.is_none() && !coverage_removed {
+        out.push(finding(
+            "cgr-07/uncovered-registry",
+            p,
+            format!("a protected registry without declared coverage in {INVENTORY} (fail-closed)"),
+        ));
+    }
+    let Some(cov) = now_cov.or(base_cov) else {
+        rep.findings = out;
+        return rep;
+    };
+    if let (Some(prod), Some(_), true) = (&cov.producer, now_cov, now.contains_key(p)) {
+        let rel = p.rsplit_once('/').map_or(p, |(_, f)| f);
+        if !now.get(prod).is_some_and(|t| t.contains(rel)) {
+            out.push(finding(
+                "cgr-07/producer-unresolved",
+                p,
+                format!("declared producer `{prod}` does not exist or no longer reads `{rel}`"),
+            ));
+        }
+    }
+    let read = |side: &str, text: &str, out: &mut Vec<Finding>| match extract(&cov.extractor, text)
+    {
+        Ok(x) => Some(x),
+        Err(e) => {
+            out.push(finding(
+                "cgr-07/unresolvable",
+                p,
+                format!("{side}: the declared extractor cannot read the registry: {e}"),
+            ));
+            None
+        }
+    };
+    match (base.get(p), now.get(p)) {
+        (_, None) => {}
+        (None, Some(n)) => {
+            if let Some(x) = read("candidate", n, &mut out) {
+                rep.now_ids = Some(x.ids.len());
+                for t in x.uncovered_tables {
+                    out.push(finding(
+                        "cgr-07/uncovered-table",
+                        p,
+                        format!("table array `{t}` has no keyed row spec in the inventory"),
+                    ));
+                }
+            }
+        }
+        (Some(b), Some(n)) => {
+            let bx = read("base", b, &mut out);
+            let nx = read("candidate", n, &mut out);
+            if let Some(x) = &nx {
+                for t in &x.uncovered_tables {
+                    out.push(finding(
+                        "cgr-07/uncovered-table",
+                        p,
+                        format!("table array `{t}` has no keyed row spec in the inventory"),
+                    ));
+                }
+            }
+            if let (Some(bx), Some(nx)) = (bx, nx) {
+                rep.base_ids = Some(bx.ids.len());
+                rep.now_ids = Some(nx.ids.len());
+                rep.removed = bx.ids.difference(&nx.ids).cloned().collect();
+                for id in &rep.removed {
+                    out.push(finding(
+                        "cgr-07/id-deleted",
+                        p,
+                        format!("`{id}` was deleted; a mis-declared row or gate is corrected or superseded, never deleted (D21)"),
+                    ));
+                }
+            }
+        }
+    }
+    rep.findings = out;
+    rep
+}
+
+fn contract_owner(p: &str) -> &str {
+    let dir = p
+        .rsplit_once("/contracts/")
+        .map_or_else(|| p.rsplit_once('/').map_or("", |(d, _)| d), |(d, _)| d);
+    dir.rsplit('/').next().unwrap_or(dir)
+}
+
+/// Run CGR-07 over a base and a candidate tree.
+#[must_use]
+pub fn check_non_deletion(base: &Tree, now: &Tree, base_label: &str) -> NdVerdict {
+    let mut v = NdVerdict::default();
+    let now_inv = load_inventory(now, "candidate", &mut v.inventory_findings).unwrap_or_default();
+    let base_inv = load_inventory(base, "base", &mut v.inventory_findings).unwrap_or_default();
+    let mut removed_cov = BTreeSet::new();
+    for (k, c) in &base_inv {
+        if now_inv.contains_key(k) {
+            continue;
+        }
+        for p in base.keys().filter(|p| covers(&c.path, p)) {
+            if coverage_for(&now_inv, p).is_none() {
+                removed_cov.insert(p.clone());
+                v.inventory_findings.push(finding(
+                    "cgr-07/coverage-removed",
+                    p,
+                    format!("coverage `{k}` removed from the inventory while the registry exists at the base (fail-closed)"),
+                ));
+            }
+        }
+    }
+    let globbed = |p: &str| {
+        now_inv
+            .values()
+            .chain(base_inv.values())
+            .any(|c| c.path.contains('*') && covers(&c.path, p))
+    };
+    let protected: BTreeSet<&String> = base
+        .keys()
+        .chain(now.keys())
+        .filter(|p| is_protected(p) || globbed(p))
+        .chain(
+            now_inv
+                .keys()
+                .chain(base_inv.keys())
+                .filter(|k| !k.contains('*')),
+        )
+        .collect();
+    for p in protected {
+        v.registries.push(check_registry(
+            p,
+            base,
+            now,
+            coverage_for(&now_inv, p),
+            coverage_for(&base_inv, p),
+            removed_cov.contains(p),
+        ));
+    }
+    let targets: Vec<(&String, &String)> = now.iter().filter(|(k, _)| is_move_target(k)).collect();
+    for (p, b) in base.iter().filter(|(k, _)| is_contract(k)) {
+        let n = now.get(p).map(String::as_str);
+        let others: Vec<&str> = targets
+            .iter()
+            .filter(|(k, _)| *k != p)
+            .map(|(_, t)| t.as_str())
+            .collect();
+        let owner = contract_owner(p);
+        let mut fs: Vec<Finding> = check_file_shrink(owner, p, b, n, &others, base_label)
+            .into_iter()
+            .map(|f| finding("cgr-07/contract-shrink", p, f.detail))
+            .collect();
+        if !p.contains("/contracts/") {
+            fs.extend(
+                check_section_shrinks(owner, p, b, n, &others, base_label)
+                    .into_iter()
+                    .map(|f| finding("cgr-07/contract-shrink", p, f.detail)),
+            );
+        }
+        v.contracts.push(ContractReport {
+            path: p.clone(),
+            base_bytes: b.len(),
+            now_bytes: n.map_or(0, str::len),
+            findings: fs,
+        });
+    }
+    v
+}

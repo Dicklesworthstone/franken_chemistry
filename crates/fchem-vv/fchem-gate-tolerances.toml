@@ -25,6 +25,30 @@ history = [
   { change = "initial", phase = "M0", bead = "BD-058.07", evidence = "crates/fchem-vv/tests/cgr_06.rs" },
 ]
 
+[gate."G-VV-CGR-05"]                    # tolerance ratchet (§48.10, §48.13)
+semantics = "exact"
+quantity  = "unrequalified_region_changes_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-060.05", evidence = "xtask/tests/cgr_05.rs" },
+]
+
+[gate."G-VV-CGR-07"]                    # non-deletion and contract shrink (§48.10)
+semantics = "exact"
+quantity  = "deleted_ids_or_unmoved_contract_cuts_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-060.06", evidence = "xtask/tests/cgr_07.rs" },
+]
+
+[gate."G-VV-CGR-08"]                    # closure evidence (§48.10)
+semantics = "exact"
+quantity  = "unspecific_closures_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-060.07", evidence = "xtask/tests/cgr_08.rs" },
+]
+
 [gate."G-RUNG-01"]
 semantics = "exact"
 quantity  = "round_trips_changing_the_canonical_id"

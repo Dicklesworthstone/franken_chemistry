@@ -286,7 +286,7 @@ impl Observer {
         let root = self.source_root.as_ref()?;
         // A crate directory that exists with the file absent means the file was deleted: an empty text, so the test
         // reads as missing. No crate directory means the scan cannot speak.
-        let dir = root.join(f.krate);
+        let dir = f.crate_dir(root);
         if !dir.is_dir() {
             return None;
         }

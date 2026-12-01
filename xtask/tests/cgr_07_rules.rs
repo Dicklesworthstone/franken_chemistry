@@ -1,0 +1,496 @@
+//! CGR-07 rule tests (BD-060.03; plan §48.10 G-VV-CGR-07, D21): a deleted row, a deleted gate id, a row removed from a
+//! later non-seed registry, a whole removed registry and a protected registry without coverage each fail; a contract
+//! cut below 80 % without a verbatim move fails; a moved text and a superseded row pass. Property: over at least 256
+//! seeded trees, adding rows never fails and removing any one always does. Trees are injected; no case calls git.
+
+mod ratchet_support;
+
+use std::collections::BTreeSet;
+use std::time::Instant;
+
+use ratchet_support::{
+    DEMO_CONTRACT, FIXTURE_REGISTRY, Rng, Tree, add_claims_row, case_line, claims_row_spans,
+    demo_contract, exact_entry, fixture_registry, remove_claims_row, seed_tree, swap,
+    tolerance_blocks, write_log,
+};
+use xtask::journey::b3::digest;
+use xtask::ratchet::non_deletion::{
+    Extractor, NdVerdict, check_non_deletion, covers, extract, is_protected, parse_inventory,
+};
+
+const CLAIMS: &str = "fchem-claims.json";
+const TOL: &str = "crates/fchem-vv/fchem-gate-tolerances.toml";
+const GATES: &str = "crates/fchem-vv/registers/gates.txt";
+const PDS: &str = "crates/fchem-vv/registers/planted_defects.txt";
+const CORPUS: &str = "data/corpus/chem-v1.tsv";
+const INV: &str = "registries/non_deletion.toml";
+
+fn check(base: &Tree, now: &Tree) -> NdVerdict {
+    check_non_deletion(base, now, "base")
+}
+
+fn rules_on(v: &NdVerdict, subject: &str) -> BTreeSet<&'static str> {
+    v.findings()
+        .filter(|f| f.subject == subject)
+        .map(|f| f.rule)
+        .collect()
+}
+
+fn all(v: &NdVerdict) -> Vec<String> {
+    v.findings().map(ToString::to_string).collect()
+}
+
+fn edit(t: &Tree, path: &str, f: impl FnOnce(&str) -> String) -> Tree {
+    let mut n = t.clone();
+    let new = f(&t[path]);
+    n.insert(path.to_owned(), new);
+    n
+}
+
+#[test]
+fn the_seed_tree_passes_against_itself() {
+    let t = seed_tree();
+    let v = check(&t, &t);
+    assert!(v.is_ok(), "{:#?}", all(&v));
+    for p in [CLAIMS, TOL, GATES, PDS, CORPUS, FIXTURE_REGISTRY, INV] {
+        let r = v
+            .registries
+            .iter()
+            .find(|r| r.path == p)
+            .unwrap_or_else(|| panic!("{p} reported"));
+        assert!(r.base_ids.unwrap_or(0) > 0, "{p} has identities");
+    }
+    assert_eq!(v.contracts.len(), 1);
+}
+
+#[test]
+fn a_deleted_claims_row_fails() {
+    let t = seed_tree();
+    let v = check(&t, &edit(&t, CLAIMS, |c| remove_claims_row(c, 0)));
+    assert_eq!(rules_on(&v, CLAIMS), BTreeSet::from(["cgr-07/id-deleted"]));
+    let r = v
+        .registries
+        .iter()
+        .find(|r| r.path == CLAIMS)
+        .expect("claims");
+    assert!(
+        r.removed.iter().any(|id| id.starts_with("row ")),
+        "{:?}",
+        r.removed
+    );
+}
+
+#[test]
+fn a_superseded_row_with_superseded_by_passes() {
+    let t = seed_tree();
+    let now = edit(&t, CLAIMS, |c| {
+        let added = add_claims_row(c, "sr0-ciaaw-pack-v2");
+        let (s, e) = claims_row_spans(&added)[1];
+        let row = &added[s..e];
+        let replaced = swap(
+            row,
+            "\"superseded_by\": null",
+            "\"superseded_by\": {\"subject_family\": \"elements\", \"numerical_image\": \"sr0-ciaaw-pack-v2\", \"qoi\": \"standard-atomic-weight-interval\"}",
+        );
+        format!("{}{replaced}{}", &added[..s], &added[e..])
+    });
+    let v = check(&t, &now);
+    assert!(v.is_ok(), "{:#?}", all(&v));
+}
+
+#[test]
+fn a_deleted_gate_id_fails_and_a_corrected_kind_passes() {
+    let t = seed_tree();
+    let gates = t[GATES].clone();
+    let line = gates
+        .lines()
+        .find(|l| l.starts_with("G-VV-CGR-07"))
+        .expect("CGR-07 line")
+        .to_owned();
+    let v = check(&t, &edit(&t, GATES, |g| swap(g, &format!("{line}\n"), "")));
+    assert_eq!(rules_on(&v, GATES), BTreeSet::from(["cgr-07/id-deleted"]));
+    assert!(
+        v.registries
+            .iter()
+            .any(|r| r.removed == vec!["G-VV-CGR-07".to_owned()])
+    );
+    let corrected = edit(&t, GATES, |g| {
+        swap(
+            g,
+            &format!("{line}\n"),
+            "G-VV-CGR-07 DeterministicInvariant\n",
+        )
+    });
+    assert!(check(&t, &corrected).is_ok());
+}
+
+#[test]
+fn a_row_removed_from_a_later_non_seed_registry_fails() {
+    let t = seed_tree();
+    let fewer: Vec<String> = ["item-0", "item-2"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    let mut now = t.clone();
+    now.insert(FIXTURE_REGISTRY.to_owned(), fixture_registry(&fewer));
+    let v = check(&t, &now);
+    assert_eq!(
+        rules_on(&v, FIXTURE_REGISTRY),
+        BTreeSet::from(["cgr-07/id-deleted"])
+    );
+    let r = v
+        .registries
+        .iter()
+        .find(|r| r.path == FIXTURE_REGISTRY)
+        .expect("fixture");
+    assert_eq!(r.removed, vec!["item:item-1".to_owned()]);
+}
+
+#[test]
+fn a_whole_removed_registry_fails() {
+    let t = seed_tree();
+    let mut now = t.clone();
+    now.remove(PDS);
+    let v = check(&t, &now);
+    assert_eq!(
+        rules_on(&v, PDS),
+        BTreeSet::from(["cgr-07/registry-removed"])
+    );
+    let mut no_corpus = t.clone();
+    no_corpus.remove(CORPUS);
+    assert_eq!(
+        rules_on(&check(&t, &no_corpus), CORPUS),
+        BTreeSet::from(["cgr-07/registry-removed"])
+    );
+}
+
+#[test]
+fn a_protected_registry_without_coverage_fails_closed() {
+    let t = seed_tree();
+    let mut now = t.clone();
+    now.insert(
+        "registries/new_rows.toml".to_owned(),
+        "schema = \"x\"\n".to_owned(),
+    );
+    now.insert(
+        "crates/fchem-demo/registers/kinds.txt".to_owned(),
+        "K-1\n".to_owned(),
+    );
+    let v = check(&t, &now);
+    assert_eq!(
+        rules_on(&v, "registries/new_rows.toml"),
+        BTreeSet::from(["cgr-07/uncovered-registry"])
+    );
+    assert_eq!(
+        rules_on(&v, "crates/fchem-demo/registers/kinds.txt"),
+        BTreeSet::from(["cgr-07/uncovered-registry"])
+    );
+}
+
+#[test]
+fn coverage_removed_while_the_registry_exists_fails_closed() {
+    let t = seed_tree();
+    let row = format!(
+        "\n[[registry]]\npath = \"{FIXTURE_REGISTRY}\"\nextractor = \"toml-rows\"\nrows = [\"item:id\"]\n"
+    );
+    let v = check(&t, &edit(&t, INV, |i| swap(i, &row, "")));
+    assert_eq!(
+        rules_on(&v, FIXTURE_REGISTRY),
+        BTreeSet::from(["cgr-07/coverage-removed"])
+    );
+    assert_eq!(rules_on(&v, INV), BTreeSet::from(["cgr-07/id-deleted"]));
+}
+
+#[test]
+fn producer_extractor_and_inventory_failures_fail_closed() {
+    let t = seed_tree();
+    let v = check(
+        &t,
+        &edit(&t, "crates/fchem-vv/build.rs", |b| {
+            b.replace("planted_defects.txt", "pds.txt")
+        }),
+    );
+    assert_eq!(
+        rules_on(&v, PDS),
+        BTreeSet::from(["cgr-07/producer-unresolved"])
+    );
+    let v = check(
+        &t,
+        &edit(&t, TOL, |x| {
+            x.replacen(
+                "schema = \"franken-chemistry-gate-tolerances-v1\"",
+                "schema = \"other-v9\"",
+                1,
+            )
+        }),
+    );
+    assert_eq!(rules_on(&v, TOL), BTreeSet::from(["cgr-07/unresolvable"]));
+    let v = check(
+        &t,
+        &edit(&t, FIXTURE_REGISTRY, |x| {
+            format!("{x}\n[[other]]\nid = \"o-1\"\n")
+        }),
+    );
+    assert_eq!(
+        rules_on(&v, FIXTURE_REGISTRY),
+        BTreeSet::from(["cgr-07/uncovered-table"])
+    );
+    let v = check(
+        &t,
+        &edit(&t, INV, |x| {
+            x.replacen("extractor = \"id-lines\"", "extractor = \"lines\"", 1)
+        }),
+    );
+    assert!(v.has_rule("cgr-07/inventory-malformed"));
+    assert!(
+        !rules_on(&v, GATES).is_empty(),
+        "a malformed inventory leaves no registry covered"
+    );
+}
+
+#[test]
+fn inventory_parsing_globs_and_discovery() {
+    let inv = parse_inventory(&ratchet_support::nd_inventory()).expect("inventory parses");
+    assert_eq!(inv[GATES].extractor, Extractor::IdLines);
+    assert_eq!(
+        inv[GATES].producer.as_deref(),
+        Some("crates/fchem-vv/build.rs")
+    );
+    assert!(parse_inventory("schema = \"franken-chemistry-non-deletion-v1\"\n[[registry]]\npath = \"a\"\nextractor = \"id-lines\"\n\n[[registry]]\npath = \"a\"\nextractor = \"id-lines\"\n").is_err());
+    assert!(parse_inventory("schema = \"franken-chemistry-non-deletion-v1\"\n[[registry]]\npath = \"a\"\nextractor = \"id-lines\"\nrows = [\"x:y\"]\n").is_err());
+    assert!(covers(
+        "data/chemreg/rekey/fchem.rekey.*.tsv",
+        "data/chemreg/rekey/fchem.rekey.abc.tsv"
+    ));
+    assert!(!covers(
+        "data/chemreg/rekey/fchem.rekey.*.tsv",
+        "data/chemreg/rekey/sub/fchem.rekey.abc.tsv"
+    ));
+    assert!(!covers(
+        "data/chemreg/rekey/fchem.rekey.*.tsv",
+        "data/chemreg/rekey/other.tsv"
+    ));
+    for p in [
+        "registries/x.toml",
+        "data/chemreg/asks.toml",
+        "crates/fchem-vv/registers/gates.txt",
+        "crates/fchem-elements/data/ciaaw-2024.tsv",
+        CLAIMS,
+        TOL,
+        CORPUS,
+    ] {
+        assert!(is_protected(p), "{p}");
+    }
+    assert!(!is_protected("crates/fchem-vv/src/lib.rs"));
+    let keyed = extract(
+        &Extractor::TsvKeys(vec!["weight:1".to_owned()]),
+        "# c\nweight\t1\tH\nweight\t2\tHe\nmeta\tschema\tx\n",
+    )
+    .expect("tsv-keys");
+    assert_eq!(
+        keyed.ids,
+        BTreeSet::from(["weight:1".to_owned(), "weight:2".to_owned()])
+    );
+    assert_eq!(keyed.uncovered_tables, vec!["meta".to_owned()]);
+}
+
+#[test]
+fn a_contract_cut_below_80_percent_fails_unless_the_text_moved() {
+    let t = seed_tree();
+    let full = demo_contract();
+    let cut: String = full
+        .lines()
+        .filter(|l| !l.starts_with("- Invariants") && !l.starts_with("- Purpose line 1"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let mut now = t.clone();
+    now.insert(DEMO_CONTRACT.to_owned(), cut.clone());
+    let v = check(&t, &now);
+    assert_eq!(
+        rules_on(&v, DEMO_CONTRACT),
+        BTreeSet::from(["cgr-07/contract-shrink"])
+    );
+    let moved: String = full
+        .lines()
+        .filter(|l| l.starts_with("- Invariants") || l.starts_with("- Purpose line 1"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let mut to_doc = now.clone();
+    to_doc.insert(
+        "docs/demo/invariants.md".to_owned(),
+        format!("# Moved invariants\n\n{moved}"),
+    );
+    assert!(
+        check(&t, &to_doc).is_ok(),
+        "{:#?}",
+        all(&check(&t, &to_doc))
+    );
+    let mut to_contract = now.clone();
+    to_contract.insert(
+        "crates/fchem-other/CONTRACT.md".to_owned(),
+        format!("# other\n\n## Invariants\n\n{moved}"),
+    );
+    assert!(check(&t, &to_contract).is_ok());
+    let mut deleted = t.clone();
+    deleted.remove(DEMO_CONTRACT);
+    assert_eq!(
+        rules_on(&check(&t, &deleted), DEMO_CONTRACT),
+        BTreeSet::from(["cgr-07/contract-shrink"])
+    );
+}
+
+/// One seeded mutation: what was removed, or `None` for additions only.
+fn mutate(t: &Tree, r: &mut Rng, remove: bool) -> (Tree, Option<(&'static str, String)>) {
+    let mut now = t.clone();
+    let adds = 1 + r.below(3);
+    for a in 0..adds {
+        match r.below(5) {
+            0 => {
+                let c = add_claims_row(
+                    &now[CLAIMS],
+                    &format!("gen-image-{a}-{}", r.below(1_000_000)),
+                );
+                now.insert(CLAIMS.to_owned(), c);
+            }
+            1 => {
+                let x = format!(
+                    "{}{}",
+                    now[TOL],
+                    exact_entry(&format!("G-GEN-{a}-{}", r.below(1_000_000)))
+                );
+                now.insert(TOL.to_owned(), x);
+            }
+            2 => {
+                let x = format!("{}G-GEN-{a}-{}\n", now[GATES], r.below(1_000_000));
+                now.insert(GATES.to_owned(), x);
+            }
+            3 => {
+                let x = format!("{}vvreg:gen-{a}-{}\tgen\n", now[CORPUS], r.below(1_000_000));
+                now.insert(CORPUS.to_owned(), x);
+            }
+            _ => {
+                let x = format!(
+                    "{}\n[[item]]\nid = \"gen-{a}-{}\"\n",
+                    now[FIXTURE_REGISTRY],
+                    r.below(1_000_000)
+                );
+                now.insert(FIXTURE_REGISTRY.to_owned(), x);
+            }
+        }
+    }
+    if !remove {
+        return (now, None);
+    }
+    let removed = match r.below(6) {
+        0 => {
+            let n = claims_row_spans(&t[CLAIMS]).len() as u64;
+            let i = usize::try_from(r.below(n)).expect("fits");
+            // Remove the base's row i: in `now` it sits after the added rows, which are inserted first.
+            let added = claims_row_spans(&now[CLAIMS]).len() - claims_row_spans(&t[CLAIMS]).len();
+            now.insert(
+                CLAIMS.to_owned(),
+                remove_claims_row(&now[CLAIMS], added + i),
+            );
+            (CLAIMS, format!("row {i}"))
+        }
+        1 => {
+            let blocks = tolerance_blocks(&t[TOL]);
+            let (s, e) = *r.pick(&blocks);
+            let block = t[TOL][s..e].to_owned();
+            now.insert(TOL.to_owned(), swap(&now[TOL], &block, ""));
+            (TOL, block.lines().next().unwrap_or("").to_owned())
+        }
+        2 => {
+            let ids: Vec<&str> = t[GATES].lines().filter(|l| l.starts_with("G-")).collect();
+            let line = (*r.pick(&ids)).to_owned();
+            now.insert(
+                GATES.to_owned(),
+                swap(&now[GATES], &format!("\n{line}\n"), "\n"),
+            );
+            (GATES, line)
+        }
+        3 => {
+            let i = r.below(3);
+            let x = now[CORPUS].replace(&format!("vvreg:fixture-{i}\tfixture\n"), "");
+            now.insert(CORPUS.to_owned(), x);
+            (CORPUS, format!("vvreg:fixture-{i}"))
+        }
+        4 => {
+            let i = r.below(3);
+            let x = now[FIXTURE_REGISTRY].replace(
+                &format!("[[item]]\nid = \"item-{i}\"\nnote = \"fixture row\"\n"),
+                "",
+            );
+            now.insert(FIXTURE_REGISTRY.to_owned(), x);
+            (FIXTURE_REGISTRY, format!("item-{i}"))
+        }
+        _ => {
+            let p = *r.pick(&[CLAIMS, TOL, GATES, PDS, CORPUS, FIXTURE_REGISTRY]);
+            now.remove(p);
+            (p, "whole registry".to_owned())
+        }
+    };
+    (now, Some(removed))
+}
+
+#[test]
+fn adding_rows_never_fails_and_removing_any_one_always_does() {
+    let base = seed_tree();
+    let mut rng = Rng(0x0BD0_6003);
+    let mut lines = Vec::new();
+    let cases = 288;
+    for case in 0..cases {
+        let seed = rng.next();
+        let mut r = Rng(seed);
+        let started = Instant::now();
+        let remove = case % 2 == 1;
+        let (now, removed) = mutate(&base, &mut r, remove);
+        let v = check(&base, &now);
+        match &removed {
+            None => assert!(
+                v.is_ok(),
+                "case {case} seed {seed:#x}: additions failed: {:#?}",
+                all(&v)
+            ),
+            Some((path, what)) => {
+                let on = rules_on(&v, path);
+                assert!(
+                    on.contains("cgr-07/id-deleted") || on.contains("cgr-07/registry-removed"),
+                    "case {case} seed {seed:#x}: removing {what} from {path} passed: {:#?}",
+                    all(&v)
+                );
+                assert!(
+                    v.findings().all(|f| f.subject == *path),
+                    "case {case} seed {seed:#x}: findings outside {path}: {:#?}",
+                    all(&v)
+                );
+            }
+        }
+        let tree_digest: String = now
+            .iter()
+            .map(|(k, t)| format!("{k}={}\n", digest(t.as_bytes())))
+            .collect();
+        lines.push(case_line(
+            "BD-060.03",
+            &format!("cgr-07/property/{case}"),
+            started,
+            v.is_ok(),
+            &[
+                ("seed", &seed.to_le_bytes()),
+                ("candidate_tree", tree_digest.as_bytes()),
+            ],
+            &[
+                ("seed", seed.to_string()),
+                (
+                    "removed",
+                    removed.as_ref().map_or_else(
+                        || "null".to_owned(),
+                        |(p, w)| ratchet_support::js(&format!("{p}: {w}")),
+                    ),
+                ),
+            ],
+        ));
+    }
+    assert!(lines.len() >= 256);
+    write_log("cgr_07_property.jsonl", &lines);
+}

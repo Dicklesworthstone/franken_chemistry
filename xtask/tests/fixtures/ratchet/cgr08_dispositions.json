@@ -1,0 +1,49 @@
+{
+  "schema": "franken-chemistry-defect-dispositions-v1",
+  "dispositions": [
+    {
+      "id": "DISP-0001",
+      "bead": "fx-003",
+      "in_scope": "yes",
+      "gate_family": "G-VV-CG0",
+      "pre_fix_rev": "0000000000000000000000000000000000000001",
+      "detection_stage": "ci-gate",
+      "detected_by": "G-VV-CG0-05",
+      "replay_receipt": "b3:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "exception": null
+    },
+    {
+      "id": "DISP-0002",
+      "bead": null,
+      "in_scope": "yes",
+      "gate_family": "G-RUNG",
+      "pre_fix_rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "detection_stage": "review",
+      "detected_by": null,
+      "replay_receipt": "b3:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "exception": null
+    },
+    {
+      "id": "DISP-0003",
+      "bead": null,
+      "in_scope": "yes",
+      "gate_family": "G-VV-CG0",
+      "pre_fix_rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "detection_stage": "manual",
+      "detected_by": null,
+      "replay_receipt": null,
+      "exception": "pre-fix revision predates the replay harness (BD-018)"
+    },
+    {
+      "id": "DISP-0004",
+      "bead": null,
+      "in_scope": "no",
+      "gate_family": null,
+      "pre_fix_rev": null,
+      "detection_stage": null,
+      "detected_by": null,
+      "replay_receipt": null,
+      "exception": null
+    }
+  ]
+}
