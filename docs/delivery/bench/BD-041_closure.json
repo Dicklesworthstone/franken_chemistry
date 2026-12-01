@@ -1,0 +1,39 @@
+{
+  "schema": "fchem.bench-record.v1",
+  "bead": "BD-041.10",
+  "benchmark": "closure",
+  "basis": "i128 rational ops",
+  "target_us": 20.0,
+  "target_status": "TARGET (section 46.4), calibrated at M1; a miss is reported and the bead stays open ([U] default)",
+  "slots": 32,
+  "reps": 10000,
+  "seed": 198197520,
+  "kernels": {
+    "closure": {
+      "what": "FormulationSpec::from_amounts: slot checks, identity merging, feed ExactSimplex and its BasisStep receipt",
+      "p50_us": 39.274,
+      "p10_us": 39.123,
+      "p90_us": 39.464,
+      "p99_us": 47.198,
+      "target_met": false
+    },
+    "index": {
+      "what": "index ratio r: 31 eq_oh conversions (each with its ConversionReceipt) summed, then achieved_index",
+      "p50_us": 354.503,
+      "p10_us": 354.053,
+      "p90_us": 361.977,
+      "p99_us": 365.754,
+      "target_met": false
+    }
+  },
+  "machine": "x86_64-linux-64cpu",
+  "host": "an rch worker",
+  "host_topology_blake3": "0447139575497bf5f6d0ae702b5501e32a58e117663c61e223885d007da74c1b",
+  "harness": "std-only cargo bench target (xtask bench, section 46.4, does not exist at this revision)",
+  "artefact": "crates/fchem-formulation/benches/closure.rs",
+  "artefact_blake3": "92782b7302054d10df2757a30f60ba5e1571eab956c97886ee81b69c7560196f",
+  "git_rev": "8e44593e9da48a7ff32eca1319b13ad99c2922c5",
+  "git_rev_note": "the bench source and fchem-formulation sources were uncommitted working-tree files at git_rev; artefact_blake3 pins the bench source that ran",
+  "date_utc": "2026-12-01T02:22:11Z",
+  "log": "one section 56.0 line per kernel, stage formulation/bench/closure, bead BD-041.10; cargo xtask check-log PASS (2 lines)"
+}
