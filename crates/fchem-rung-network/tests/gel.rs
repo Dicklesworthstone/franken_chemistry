@@ -107,7 +107,7 @@ fn large_integer_casts_and_one_thousand_exact_squared_root_checks() {
     let ratio = R::new(i128::MAX - 2, i128::MAX).unwrap();
     let enclosed = rational_enclosure(ratio);
     assert!(enclosed.lo() < 1.0 && enclosed.hi() > 1.0);
-    let mut seed = 0x116_02_u64;
+    let mut seed = 0x0001_1602_u64;
     for case in 0..1000 {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
         let r = R::new((seed % 1000 + 1).into(), 1000).unwrap();

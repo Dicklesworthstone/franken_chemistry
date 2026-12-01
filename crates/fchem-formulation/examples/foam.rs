@@ -192,6 +192,18 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
         return Ok(help_json());
     }
+    compile_with_composition(arguments).map(|result| result.output)
+}
+
+/// The same validated command evaluated once for downstream thermal consumers.
+pub struct CompiledFoam {
+    pub composition: FoamComposition,
+    pub selected_composition: Option<(Rational, Rational)>,
+    pub output: String,
+}
+
+pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
+    design::bounded_arguments(arguments)?;
     let options = FoamOptions::parse(arguments)?;
     let (batch, binding, design_args) = parse_binding(options.bound_arguments)?;
     let (recipe, route) = design::parse(design_args)?;
@@ -212,7 +224,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         None => "null".into(),
     };
     let design_record = design::design_json(design_args, &recipe, &route)?;
-    Ok(format!(
+    let output = format!(
         concat!(
             r#"{{"schema":"fchem.foam.v1","ok":true,"authority":"unadmitted","scope":"conditional arithmetic","#,
             r#""modeled_step":{{"operation_index_zero_based":{},"stream":{},"mass_basis":"whole batch at foaming"}},"bound_pu":{},"gas":{},"composition":{},"latent_budget":{},"point":{}}}"#
@@ -224,7 +236,14 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         composition_json(&composition, slot, composition.marginals()?),
         latent_budget,
         point.as_ref().map_or_else(|| "null".into(), point_json),
-    ))
+    );
+    Ok(CompiledFoam {
+        selected_composition: point
+            .as_ref()
+            .map(|point| (point.escaped_g, point.core_share)),
+        composition,
+        output,
+    })
 }
 
 fn gas_json(gas: &FoamGasSupport) -> String {
@@ -313,7 +332,7 @@ fn point_json(point: &SelectedPoint) -> String {
     )
 }
 
-fn help_json() -> String {
+pub(crate) fn help_json() -> String {
     let flags = [
         dsc::FLAG,
         "--dsc-point-j-g-core H (optional measured-interval selection at --point or --reaction-point)",

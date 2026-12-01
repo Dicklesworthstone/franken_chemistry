@@ -8,6 +8,7 @@
 pub mod cellular;
 pub mod conductivity;
 pub mod contact;
+pub mod foam;
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
