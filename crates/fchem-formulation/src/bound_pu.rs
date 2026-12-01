@@ -22,7 +22,7 @@ use crate::recipe::{FormulationId, FormulationSpec, IngredientRef, Role};
 use crate::{
     AcidConvention, AcidInput, AcidNumber, ConversionReceipt, EquivalentInput, EquivalentWeight,
     IsocyanateIndex, MAX_SLOTS, NcoContent, OhNumber, PolyolInput, PuBalance, PuRecipe,
-    QuantityInput, Unit, compile_pu, invalid, label, named, nonnegative, receipt,
+    QuantityInput, Unit, compile_pu_with_slots, invalid, label, named, nonnegative, receipt,
 };
 
 /// Explicit chemistry assumptions bound by slot name to a formulation.
@@ -64,6 +64,7 @@ pub struct BoundPuBalance {
     water_receipt: ConversionReceipt,
     kernel_recipe: PuRecipe,
     balance: PuBalance,
+    active_h_by_slot: BTreeMap<String, RationalInterval>,
     supplied_isocyanate_mass_g: Rational,
     supplied_index: RationalInterval,
     supplied_index_receipt: ConversionReceipt,
@@ -96,6 +97,10 @@ impl BoundPuBalance {
     }
     pub fn balance(&self) -> &PuBalance {
         &self.balance
+    }
+    /// Nonwater active-H capacities by recipe slot, under the declared acid convention.
+    pub fn active_h_by_slot(&self) -> &BTreeMap<String, RationalInterval> {
+        &self.active_h_by_slot
     }
     pub fn supplied_isocyanate_mass_g(&self) -> Rational {
         self.supplied_isocyanate_mass_g
@@ -308,7 +313,7 @@ pub fn compile_bound_pu(
         nco_content: binding.nco_content.clone(),
         target_index: binding.target_index,
     };
-    let balance = compile_pu(&kernel_recipe)?;
+    let (balance, active_h_by_slot) = compile_pu_with_slots(&kernel_recipe)?;
     let supplied_isocyanate_mass_g = slot_masses_g[&binding.isocyanate_slot];
     let supplied_index = RationalInterval::point(supplied_isocyanate_mass_g)
         .checked_div(balance.nco_equivalent_weight)?
@@ -349,6 +354,7 @@ pub fn compile_bound_pu(
         water_receipt,
         kernel_recipe,
         balance,
+        active_h_by_slot,
         supplied_isocyanate_mass_g,
         supplied_index,
         supplied_index_receipt,

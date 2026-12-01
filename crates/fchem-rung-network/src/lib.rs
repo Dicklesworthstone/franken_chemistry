@@ -5,21 +5,19 @@
 //! These are conditional model estimates with no admission grants. Group counts
 //! determine the branching statistics. Gram masses determine species sol shares.
 
+pub mod bound;
 pub mod gel;
 pub mod input;
-pub mod plateau;
 pub mod recursion;
+pub mod plateau;
 
 pub use gel::{GelPoint, gel_point, rational_enclosure};
 pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
+
+pub use recursion::{GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve, solve_at};
 
 use fchem_elements::{Refusal, RefusalCode};
 
 pub(crate) fn domain(reason: impl Into<String>, repair: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::NetworkDomain, reason, repair)
 }
-
-pub use recursion::{
-    GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve,
-    solve_at,
-};

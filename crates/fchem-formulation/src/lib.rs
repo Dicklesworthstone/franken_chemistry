@@ -438,6 +438,12 @@ fn validate_names<'a>(rows: impl Iterator<Item = (&'a str, Rational)>) -> Result
 /// Propagation encloses all combinations of the declared inputs. It assigns no
 /// probability distribution and does not claim the bounds are independent.
 pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
+    compile_pu_with_slots(recipe).map(|(balance, _)| balance)
+}
+
+pub(crate) fn compile_pu_with_slots(
+    recipe: &PuRecipe,
+) -> Result<(PuBalance, BTreeMap<String, RationalInterval>)> {
     if recipe
         .polyols
         .len()
@@ -469,9 +475,9 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
     )?;
     let zero = RationalInterval::point(Rational::ZERO);
     let koh = RationalInterval::point(Rational::integer(56105));
-    let water_ew = RationalInterval::point(Rational::new(3603, 400)?);
     let nco_conversion = RationalInterval::point(Rational::new(42017, 10)?);
     let mut receipts = Vec::new();
+    let mut active_h_by_slot = BTreeMap::new();
     let mut hydroxyl = zero;
     let mut polyols: Vec<_> = recipe.polyols.iter().collect();
     polyols.sort_by(|a, b| a.name.cmp(&b.name));
@@ -480,6 +486,7 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
             .checked_mul(row.oh_number.input().bounds())?
             .checked_div(koh)?;
         hydroxyl = hydroxyl.checked_add(eq)?;
+        active_h_by_slot.insert(row.name.clone(), eq);
         receipts.push(receipt(
             "eq_oh = mass_g * oh_number / 56105",
             vec![
@@ -498,7 +505,7 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
             Unit::Equivalents,
         ));
     }
-    let water_eq = water.bounds().checked_div(water_ew)?;
+    let water_eq = water_equivalents(water.bounds())?;
     receipts.push(receipt(
         "eq_water = water_g / 9.0075 (two equivalents per mole)",
         vec![named(
@@ -516,6 +523,7 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
         let eq = RationalInterval::point(row.mass_g)
             .checked_div(row.equivalent_weight.input().bounds())?;
         additional = additional.checked_add(eq)?;
+        active_h_by_slot.insert(row.name.clone(), eq);
         receipts.push(receipt(
             "eq_active_h = mass_g / equivalent_weight",
             vec![
@@ -542,6 +550,14 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
             .checked_mul(row.acid_number.input().bounds())?
             .checked_div(koh)?;
         acid = acid.checked_add(eq)?;
+        active_h_by_slot.insert(
+            row.name.clone(),
+            if recipe.acid_convention == AcidConvention::CountActiveHydrogen {
+                eq
+            } else {
+                zero
+            },
+        );
         receipts.push(receipt(
             "eq_cooh = mass_g * acid_number / 56105",
             vec![
@@ -597,16 +613,32 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
         AcidConvention::CountActiveHydrogen => "dose = (OH + water + additional_H + COOH) * index / 100 * ew_nco",
         AcidConvention::ExcludeDeclared => "dose = (OH + water + additional_H) * index / 100 * ew_nco; COOH explicitly excluded",
     }, all_inputs, dose, Unit::Grams));
-    Ok(PuBalance {
-        hydroxyl_equivalents: hydroxyl,
-        water_equivalents: water_eq,
-        additional_equivalents: additional,
-        acid_equivalents: acid,
-        acid_convention: recipe.acid_convention,
-        total_active_h_equivalents: total,
-        required_nco_equivalents: required_nco,
-        nco_equivalent_weight: nco_ew,
-        required_isocyanate_mass_g: dose,
-        receipts,
-    })
+    Ok((
+        PuBalance {
+            hydroxyl_equivalents: hydroxyl,
+            water_equivalents: water_eq,
+            additional_equivalents: additional,
+            acid_equivalents: acid,
+            acid_convention: recipe.acid_convention,
+            total_active_h_equivalents: total,
+            required_nco_equivalents: required_nco,
+            nco_equivalent_weight: nco_ew,
+            required_isocyanate_mass_g: dose,
+            receipts,
+        },
+        active_h_by_slot,
+    ))
+}
+
+/// Convert participating water grams to active-H equivalents under PU-CONV-1.
+/// The two-NCO convention is shared by stoichiometry and the ideal network model.
+pub fn water_equivalents(water_mass_g: RationalInterval) -> Result<RationalInterval> {
+    nonnegative(water_mass_g.lo(), "water mass")?;
+    water_mass_g.checked_div(RationalInterval::point(Rational::new(3603, 400)?))
+}
+
+/// Mass of NCO groups in a selected equivalent count under PU-CONV-1, in grams.
+pub fn nco_group_mass_g(equivalents: Rational) -> Result<Rational> {
+    nonnegative(equivalents, "NCO equivalents")?;
+    equivalents.checked_mul(Rational::new(42017, 1000)?)
 }
