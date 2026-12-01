@@ -8,8 +8,11 @@ use fchem_claim::origin::{ClaimOrigin, ModelSource};
 use fchem_claim::refs::{CalibrationSplitRef, ObservationRef, RunReceiptRef, RungId};
 use fchem_packs::Refusal;
 use fchem_packs::emit::material_tsv::{self, MaterialPack, TsvFiles};
-use fchem_packs::emit::{EmitRequest, EmittedPack};
+use fchem_packs::emit::{EmitRequest, EmittedPack, Extension};
 use fchem_packs::licence::LicenseTier;
+use fchem_packs::lint::nl05::{
+    ChainRoot, ClaimSelector, ProvenanceChain, ProvenanceExt, ProvenanceStep, RootKind, StepKind,
+};
 use fchem_packs::pack::{PackId, PackKind, PackRole, RightsExt};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -517,7 +520,43 @@ pub fn random_scalars(rng: &mut Rng) -> Vec<Scalar> {
         .collect()
 }
 
-/// An emit request with defaults: material-tsv-v1, observation role, T-OPEN rights, consumer named.
+/// A chain for every claim of a pack from a typed root (fixture: the root record is `[b; 32]`, not a real acquisition).
+pub fn chain(root: Option<RootKind>, b: u8, steps: &[StepKind]) -> ProvenanceChain {
+    ProvenanceChain {
+        claims: ClaimSelector::Every,
+        root: root.map(|kind| ChainRoot {
+            kind,
+            record: [b; 32],
+        }),
+        root_label: "fixture root".to_owned(),
+        steps: steps
+            .iter()
+            .enumerate()
+            .map(|(i, kind)| ProvenanceStep {
+                kind: *kind,
+                record: [b.wrapping_add(i as u8 + 1); 32],
+                label: format!("fixture step {i}"),
+            })
+            .collect(),
+    }
+}
+
+/// The `provenance_ext` extension holding the given chains.
+pub fn provenance_ext(chains: Vec<ProvenanceChain>) -> Extension {
+    Extension {
+        name: "provenance_ext".to_owned(),
+        schema: ProvenanceExt::SCHEMA.to_owned(),
+        bytes: ProvenanceExt { chains }.encode().into_bytes(),
+    }
+}
+
+/// A lab-acquisition-rooted `provenance_ext` covering every claim (NL-05 honest default for fixture packs).
+pub fn lab_provenance() -> Extension {
+    provenance_ext(vec![chain(Some(RootKind::LabAcquisition), 0x1a, &[])])
+}
+
+/// An emit request with defaults: material-tsv-v1, observation role, T-OPEN rights, consumer named, and a
+/// lab-acquisition-rooted `provenance_ext` (every chemdb-bound pack needs a chain to a typed root, NL-05).
 pub fn request(
     id: &str,
     material: MaterialPack,
@@ -538,7 +577,7 @@ pub fn request(
             resolution: "fixture".to_owned(),
         },
         material,
-        extensions: Vec::new(),
+        extensions: vec![lab_provenance()],
         card_state: None,
     }
 }
@@ -552,4 +591,409 @@ pub fn simple_pack(id: &str, value: &str, tier: LicenseTier) -> EmittedPack {
         &[Scalar::new("density", value, "kg/m3")],
     );
     fchem_packs::emit::emit(&request(id, m, measured(1), tier)).expect("fixture pack emits")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Seeded emit sequences (the NL-01 sequence property: BD-053.02 at 256 cases, BD-053.06 at 1,000 sequences).
+
+/// Destinations an emit sequence offers packs to, relative to a workspace root (nothing is written: the sequence uses
+/// the check-only halves of `place` and `place_computed`).
+pub const SEQ_TARGETS: [&str; 6] = [
+    "data/chemdb",
+    "data/chemdb/models",
+    "data/chemdb/sharealike",
+    "ledger/computed",
+    "frankensim/data/matdb",
+    "staging/upstream/r1/data/matdb/fchem-v1",
+];
+
+/// One emit the pipeline accepted: the step, the claim's origin class, the observations its accepted pack binds,
+/// the destination, and what was offered.
+#[derive(Clone, Debug)]
+pub struct Accepted {
+    pub step: usize,
+    pub origin: fchem_claim::origin::OriginClass,
+    pub observations: usize,
+    pub target: &'static str,
+    pub offer: String,
+}
+
+/// Run one seeded sequence of `steps` emits over computed, calibrated and measured claims with random pack forms,
+/// kinds, roles, tiers, chains, uses and destinations. Every accepted emit is returned; refused ones are counted in
+/// the second value.
+pub fn emit_sequence(rng: &mut Rng, tag: u64, steps: usize) -> (Vec<Accepted>, usize) {
+    use fchem_packs::emit::check_place;
+    use fchem_packs::lint::{Registry, Subject, Use};
+    use fchem_packs::pack::computed::{ComputedClaim, ComputedPack, check_place_computed};
+    let mut accepted = Vec::new();
+    let mut refused = 0;
+    for step in 0..steps {
+        let b = rng.below(250) as u8;
+        let origin = match rng.below(3) {
+            0 => computed(b),
+            1 => calibrated(b),
+            _ => measured(b),
+        };
+        let class = origin.class();
+        let target = SEQ_TARGETS[rng.index(SEQ_TARGETS.len())];
+        let dir = Path::new("seq-ws").join(target);
+        let id = format!("fchem-seq{tag}-s{step}");
+        if rng.chance(65) {
+            let role = [
+                PackRole::Observation,
+                PackRole::Reference,
+                PackRole::CalibratedModel,
+            ][rng.index(3)];
+            let kind = if rng.chance(85) {
+                PackKind::MaterialTsvV1
+            } else {
+                [PackKind::InterfaceTsvV1, PackKind::ConstitutiveV1][rng.index(2)]
+            };
+            let tier = [
+                LicenseTier::OpenRedistributable,
+                LicenseTier::AttributedFactsBounded,
+                LicenseTier::ShareAlikeIsolated,
+                LicenseTier::QuarantinedNoRedistribute,
+            ][rng.index(4)];
+            let chain_root = match rng.below(10) {
+                0 => None,
+                1 => Some(RootKind::RunReceipt),
+                2 => Some(RootKind::VirtualSpecimen),
+                _ => Some(RootKind::LabAcquisition),
+            };
+            let steps_kinds: &[StepKind] = match rng.below(6) {
+                0 => &[StepKind::ForwardPrediction],
+                1 => &[StepKind::FitReceipt, StepKind::RunReceipt],
+                _ => &[],
+            };
+            let m = material(&id, "sequence source", "CC-BY-4.0", &random_scalars(rng));
+            let mut req = request(&id, m, origin, tier);
+            req.role = role;
+            req.kind = kind;
+            req.extensions = vec![provenance_ext(vec![chain(chain_root, b, steps_kinds)])];
+            let offer = format!(
+                "corpus {} {} {} {tier} root {:?} steps {steps_kinds:?} -> {target}",
+                class.as_str(),
+                kind.as_str(),
+                role.as_str(),
+                chain_root
+            );
+            match fchem_packs::emit::emit(&req).and_then(|p| check_place(&p, &dir).map(|()| p)) {
+                Ok(pack) => accepted.push(Accepted {
+                    step,
+                    origin: class,
+                    observations: Subject::from_files(&pack.files, None)
+                        .claims
+                        .iter()
+                        .map(|c| c.observations)
+                        .sum(),
+                    target,
+                    offer,
+                }),
+                Err(_) => refused += 1,
+            }
+        } else {
+            let uses: Vec<Use> = Use::ALL.into_iter().filter(|_| rng.chance(25)).collect();
+            let offer = format!(
+                "computed-transient {} uses {uses:?} -> {target}",
+                class.as_str()
+            );
+            let built = ComputedPack::new(
+                PackId::parse(&id).expect("sequence id"),
+                &origin,
+                vec![[b; 32]],
+                "sequence consumer",
+                vec![ComputedClaim {
+                    property: "density".to_owned(),
+                    value: decimal(rng),
+                    unit: "kg/m3".to_owned(),
+                }],
+            );
+            let Ok(pack) = built else {
+                refused += 1;
+                continue;
+            };
+            let observations = Subject::from_files(&pack.files(), Some(&id))
+                .claims
+                .iter()
+                .map(|c| c.observations)
+                .sum();
+            let outcome = if uses.is_empty() {
+                check_place_computed(&pack, &dir)
+            } else {
+                let mut subject = Subject::from_files(&pack.files(), Some(&id)).with_target(dir);
+                for u in &uses {
+                    subject = subject.with_use(*u);
+                }
+                Registry::standard().run(&subject).into_result()
+            };
+            match outcome {
+                Ok(()) => accepted.push(Accepted {
+                    step,
+                    origin: class,
+                    observations,
+                    target,
+                    offer,
+                }),
+                Err(_) => refused += 1,
+            }
+        }
+    }
+    (accepted, refused)
+}
+
+/// The NL-01 sequence property over one sequence's accepted emits: a computed claim is accepted only into
+/// `ledger/computed`, with zero observations. Returns the offending emit, if any.
+pub fn computed_with_observations(accepted: &[Accepted]) -> Option<&Accepted> {
+    accepted.iter().find(|a| {
+        a.origin == fchem_claim::origin::OriginClass::Computed
+            && (a.observations > 0 || a.target != "ledger/computed")
+    })
+}
+
+/// An emitted pack's files with one part replaced and `COMPOSITE` rewritten to match: a consistent planted pack the
+/// seal scan accepts but that never went through emit's lint.
+pub fn with_part(
+    files: &BTreeMap<String, Vec<u8>>,
+    part: &str,
+    bytes: &[u8],
+) -> BTreeMap<String, Vec<u8>> {
+    use fchem_packs::pack::{COMPOSITE_FILE, CompositeManifest};
+    let mut out = files.clone();
+    let text = std::str::from_utf8(&files[COMPOSITE_FILE]).expect("COMPOSITE utf8");
+    let mut composite = CompositeManifest::parse(text).expect("COMPOSITE parses");
+    let p = composite
+        .parts
+        .iter_mut()
+        .find(|p| p.name == part)
+        .expect("part listed");
+    p.digest = *fs_blake3::hash_bytes(bytes).as_bytes();
+    out.insert(p.file.clone(), bytes.to_vec());
+    out.insert(COMPOSITE_FILE.to_owned(), composite.encode().into_bytes());
+    out
+}
+
+/// Write `files` into a new directory (a planted pack that bypasses `place`); returns it.
+pub fn plant_dir(dir: &Path, files: &BTreeMap<String, Vec<u8>>) -> PathBuf {
+    std::fs::create_dir_all(dir).expect("create planted pack directory");
+    for (name, bytes) in files {
+        std::fs::write(dir.join(name), bytes).expect("write planted file");
+    }
+    dir.to_path_buf()
+}
+
+/// Run the `fchem-pack` binary: (exit code, stdout, stderr).
+pub fn fchem_pack(args: &[&str]) -> (Option<i32>, String, String) {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_fchem-pack"))
+        .args(args)
+        .output()
+        .expect("run fchem-pack");
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+/// One §56.0 line per finding of a lint report (stage `lint/<rule>`), with the pack id's digest as input.
+pub fn finding_lines(
+    bead: &'static str,
+    report: &fchem_packs::lint::LintReport,
+    started: Instant,
+) -> Vec<String> {
+    report
+        .findings
+        .iter()
+        .map(|f| {
+            Line::check(bead, f.rule.stage(), started)
+                .input("pack_id", b3(f.pack.as_bytes()))
+                .refused(&f.refusal)
+                .extra("defect", json_str(f.defect.as_str()))
+                .render()
+        })
+        .collect()
+}
+
+/// An emitted pack's files with `COMPOSITE`'s fields rewritten by `edit` (part digests kept): a planted pack whose
+/// composite says something its parts do not.
+pub fn with_composite(
+    files: &BTreeMap<String, Vec<u8>>,
+    edit: impl FnOnce(&mut fchem_packs::pack::CompositeManifest),
+) -> BTreeMap<String, Vec<u8>> {
+    use fchem_packs::pack::{COMPOSITE_FILE, CompositeManifest};
+    let mut out = files.clone();
+    let text = std::str::from_utf8(&files[COMPOSITE_FILE]).expect("COMPOSITE utf8");
+    let mut composite = CompositeManifest::parse(text).expect("COMPOSITE parses");
+    edit(&mut composite);
+    out.insert(COMPOSITE_FILE.to_owned(), composite.encode().into_bytes());
+    out
+}
+
+/// The standard registry over one subject.
+pub fn lint_all(subject: &fchem_packs::lint::Subject) -> fchem_packs::lint::LintReport {
+    fchem_packs::lint::Registry::standard().run(subject)
+}
+
+/// The defects of a report, in report order.
+pub fn defects(report: &fchem_packs::lint::LintReport) -> Vec<fchem_packs::lint::Defect> {
+    report.findings.iter().map(|f| f.defect).collect()
+}
+
+/// One §56.0 line for a fixture the lint must pass (`PASS`, no refusal) or refuse (`PASS`, the refusal recorded):
+/// the arm behaved as the gate requires. Panics with the pack, the defects and `why` when it did not.
+pub fn arm_line(
+    bead: &'static str,
+    stage: &str,
+    report: &fchem_packs::lint::LintReport,
+    expect_blocked: bool,
+    input: &[u8],
+    started: Instant,
+) -> String {
+    assert_eq!(
+        report.blocked(),
+        expect_blocked,
+        "{stage}: pack {} expected blocked={expect_blocked}, findings {:#?}",
+        report.pack,
+        report.findings
+    );
+    let mut line = Line::check(bead, stage, started).input("pack", b3(input));
+    if let Some(f) = report.findings.first() {
+        line = line
+            .refused(&f.refusal)
+            .extra("defect", json_str(f.defect.as_str()))
+            .extra("rule", json_str(f.rule.as_str()));
+    }
+    line.extra("findings", report.findings.len().to_string())
+        .render()
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Seeded provenance chains (the NL-05 properties: BD-053.04, rerun inside G-DATA-02 by BD-053.07).
+
+/// A random provenance label, drawn to mislead: words naming lab roots, runs and Shadow worlds, in any order.
+pub fn random_label(rng: &mut Rng) -> String {
+    const WORDS: [&str; 12] = [
+        "lab-acquisition",
+        "LabAcquisition",
+        "measured",
+        "run",
+        "RunReceipt",
+        "shadow",
+        "virtual specimen",
+        "fit",
+        "NIST",
+        "calibrated",
+        "\u{e9}chantillon",
+        "x",
+    ];
+    (0..1 + rng.index(4))
+        .map(|_| WORDS[rng.index(WORDS.len())])
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A random chain over every root kind (and none) and every step kind, with random labels and records.
+pub fn random_chain(rng: &mut Rng) -> ProvenanceChain {
+    let root = match rng.index(RootKind::ALL.len() + 1) {
+        0 => None,
+        i => Some(RootKind::ALL[i - 1]),
+    };
+    let steps: Vec<StepKind> = (0..rng.index(5))
+        .map(|_| StepKind::ALL[rng.index(StepKind::ALL.len())])
+        .collect();
+    let mut chain = chain(root, rng.below(256) as u8, &steps);
+    relabel(rng, &mut chain);
+    chain
+}
+
+/// Give every provenance string in `chain` a fresh random label.
+pub fn relabel(rng: &mut Rng, chain: &mut ProvenanceChain) {
+    chain.root_label = random_label(rng);
+    for step in &mut chain.steps {
+        step.label = random_label(rng);
+    }
+}
+
+/// The walk's verdict, as the defect class it refuses with (or `None` when admitted).
+pub fn verdict(chain: &ProvenanceChain) -> Option<fchem_packs::lint::Defect> {
+    fchem_packs::lint::nl05::walk(chain).err().map(|(d, r)| {
+        assert_eq!(r.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{r}");
+        d
+    })
+}
+
+/// Relabelling property: for `cases` seeded chains, renaming every provenance string (and an encode/parse round trip
+/// of the extension) never changes the walk's verdict. Returns (refused, admitted) counts.
+pub fn relabel_property(master: u64, cases: u64) -> (u64, u64) {
+    let (mut refused, mut admitted) = (0, 0);
+    for case in 0..cases {
+        let seed = case_seed(master, case);
+        let mut rng = Rng::new(seed);
+        let original = random_chain(&mut rng);
+        let before = verdict(&original);
+        let mut renamed = original.clone();
+        relabel(&mut rng, &mut renamed);
+        let after = verdict(&renamed);
+        assert_eq!(
+            before, after,
+            "seed {seed}: relabelling changed the verdict of {original:?} -> {renamed:?}"
+        );
+        let ext = ProvenanceExt {
+            chains: vec![renamed.clone()],
+        };
+        let parsed = ProvenanceExt::parse(&ext.encode()).expect("round trip");
+        assert_eq!(
+            verdict(&parsed.chains[0]),
+            before,
+            "seed {seed}: {renamed:?} after a round trip"
+        );
+        if before.is_some() {
+            refused += 1;
+        } else {
+            admitted += 1;
+        }
+    }
+    (refused, admitted)
+}
+
+/// INV-DATA-94 property: for `cases` seeded lab-rooted chains of admitted steps, inserting run and fit receipts at
+/// random positions never refuses the chain. Returns the number of receipts inserted.
+pub fn receipt_property(master: u64, cases: u64) -> u64 {
+    const ADMITTED: [StepKind; 5] = [
+        StepKind::Acquisition,
+        StepKind::InstrumentCorrection,
+        StepKind::ObservableExtraction,
+        StepKind::RunReceipt,
+        StepKind::FitReceipt,
+    ];
+    let mut inserted = 0;
+    for case in 0..cases {
+        let seed = case_seed(master, case);
+        let mut rng = Rng::new(seed);
+        let steps: Vec<StepKind> = (0..rng.index(4))
+            .map(|_| ADMITTED[rng.index(ADMITTED.len())])
+            .collect();
+        let mut c = chain(Some(RootKind::LabAcquisition), rng.below(256) as u8, &steps);
+        relabel(&mut rng, &mut c);
+        assert_eq!(verdict(&c), None, "seed {seed}: lab-rooted {c:?}");
+        for _ in 0..1 + rng.index(4) {
+            let kind = [StepKind::RunReceipt, StepKind::FitReceipt][rng.index(2)];
+            let at = rng.index(c.steps.len() + 1);
+            c.steps.insert(
+                at,
+                ProvenanceStep {
+                    kind,
+                    record: [rng.below(256) as u8; 32],
+                    label: random_label(&mut rng),
+                },
+            );
+            inserted += 1;
+            assert_eq!(
+                verdict(&c),
+                None,
+                "seed {seed}: a {kind:?} at {at} refused {c:?}"
+            );
+        }
+    }
+    inserted
 }

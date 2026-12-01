@@ -6,8 +6,7 @@
 //! such). Registered here by BD-058.02 from each crate's conformance table at revision 299281e plus the working tree.
 //!
 //! Not registered (and why): G-VV-CG3-04 (elements and packs arms; fchem-packs is under construction and the gate's
-//! numerical tolerance is not yet declared); G-WEDGE-00 row 3 and fchem-packs' G-DATA-01 (no kind declared yet;
-//! BD-505); fchem-claim's NL-01, NL-06, INV-CLM-05 and metamorphic arms (invariants, not register gates).
+//! numerical tolerance is not yet declared); G-WEDGE-00 row 3 (no kind declared yet; BD-505); fchem-claim's NL-01, NL-06, INV-CLM-05 and metamorphic arms (invariants, not register gates).
 
 use super::{LivenessPair, PlantedArm};
 use crate::gauntlet::tolerances::TolKey;
@@ -49,6 +48,7 @@ const REGISTRY: &str = "fchem-registry";
 const SPECIMEN: &str = "fchem-specimen";
 const CLAIM: &str = "fchem-claim";
 const ADMIT: &str = "fchem-admit";
+const PACKS: &str = "fchem-packs";
 
 /// Every registered pair, in registration order (the registry sorts them).
 #[must_use]
@@ -491,6 +491,75 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 VV,
                 "tests/journey_arms.rs",
                 "arm_absent_honest_absent_is_neither",
+            ),
+        ),
+        // BD-053.06-.08: fchem-packs' lint gates (kinds declared in registers/gates.txt by this registration).
+        pair(
+            G::G_VV_CG0_09,
+            "pd-18",
+            pd(
+                P::PD_18,
+                t(
+                    PACKS,
+                    "tests/cg0_09_lint.rs",
+                    "cg0_09_pd18_h_coefficients_inconsistent_with_cp_fails",
+                ),
+            ),
+            t(
+                PACKS,
+                "tests/cg0_09_lint.rs",
+                "cg0_09_honest_nasa9_card_passes",
+            ),
+        ),
+        pair(
+            G::G_VV_CG0_09,
+            "pd-412",
+            pd(
+                P::PD_412,
+                t(
+                    PACKS,
+                    "tests/cg0_09_lint.rs",
+                    "cg0_09_pd412_fails_in_mol_m3_and_coincides_with_the_honest_pair_in_mol_l",
+                ),
+            ),
+            t(
+                PACKS,
+                "tests/cg0_09_lint.rs",
+                "cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_verdict",
+            ),
+        ),
+        pair(
+            G::G_DATA_01,
+            "nl-planted-set",
+            described(
+                "every NL-01..05 and NL-08 planted fixture",
+                t(
+                    PACKS,
+                    "tests/g_data_01.rs",
+                    "g_data_01_every_planted_fixture_is_blocked_by_its_rule",
+                ),
+            ),
+            t(
+                PACKS,
+                "tests/g_data_01.rs",
+                "g_data_01_every_honest_pack_passes",
+            ),
+        ),
+        pair(
+            G::G_DATA_02,
+            "refused-roots-and-steps",
+            described(
+                "run-, virtual- and Shadow-rooted chemdb chains, renamed labels, forward-prediction and latent-state steps",
+                t(
+                    PACKS,
+                    "tests/g_data_02.rs",
+                    "g_data_02_planted_chains_are_refused_on_every_path_into_chemdb",
+                ),
+            ),
+            t(
+                PACKS,
+                "tests/g_data_02.rs",
+                "g_data_02_honest_lab_root_with_run_or_fit_receipt_passes",
             ),
         ),
     ]

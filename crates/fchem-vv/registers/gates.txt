@@ -14,7 +14,7 @@ G-VV-CG0-05
 G-VV-CG0-06
 G-VV-CG0-07
 G-VV-CG0-08
-G-VV-CG0-09
+G-VV-CG0-09 DeterministicInvariant
 G-VV-CG0-10
 G-VV-CG0-80
 G-VV-CG0-11
@@ -88,8 +88,8 @@ G-WK-00
 G-WK-01
 G-WK-02
 G-WK-03
-G-DATA-01
-G-DATA-02
+G-DATA-01 DeterministicInvariant
+G-DATA-02 DeterministicInvariant
 G-DATA-06
 G-DATA-17
 G-DATA-18

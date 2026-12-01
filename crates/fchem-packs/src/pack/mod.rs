@@ -6,6 +6,7 @@
 //! whether it is mandatory, and its BLAKE3 digest. The composite digest is computed over the header and the digests of
 //! the part bytes as they are on disk, so any byte change in any part, the tier in `rights_ext` included, changes it.
 
+pub mod computed;
 pub mod units;
 
 use crate::licence::LicenseTier;
@@ -416,6 +417,106 @@ pub fn sidecar_text(
         origin.as_str(),
         role.as_str()
     )
+}
+
+/// The role a sidecar names: a corpus pack role, or a computed transient pack (NL-08; `ledger/computed` only).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SidecarRole {
+    Pack(PackRole),
+    ComputedTransient,
+}
+
+impl SidecarRole {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pack(role) => role.as_str(),
+            Self::ComputedTransient => "computed-transient",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        if text == Self::ComputedTransient.as_str() {
+            Some(Self::ComputedTransient)
+        } else {
+            PackRole::parse(text).map(Self::Pack)
+        }
+    }
+}
+
+/// A parsed `fchem.sidecar.v1` (§32.7, NL-08): origin, role, wire version, consumer and input selection. A corpus
+/// pack's input selection is `-`; a computed transient pack's is `run:b3:<hex64>`, then `;input:b3:<hex64>` per input.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sidecar {
+    pub origin: OriginClass,
+    pub role: SidecarRole,
+    pub wire_version: u32,
+    pub consumer: String,
+    pub input_selection: String,
+}
+
+impl Sidecar {
+    pub const SCHEMA: &'static str = "fchem.sidecar.v1";
+
+    /// Canonical text; for a corpus pack it is byte-equal to [`sidecar_text`].
+    pub fn encode(&self) -> String {
+        format!(
+            "{}\norigin\t{}\nrole\t{}\nwire_version\t{}\nconsumer\t{}\ninput_selection\t{}\n",
+            Self::SCHEMA,
+            self.origin.as_str(),
+            self.role.as_str(),
+            self.wire_version,
+            self.consumer,
+            self.input_selection
+        )
+    }
+
+    /// Parse canonical text; refuses anything whose re-encoding differs (`Rule::Sidecar`).
+    pub fn parse(text: &str) -> Result<Self> {
+        let bad = |why: &str| {
+            Refusal::new(
+                Rule::Sidecar,
+                format!("fchem.sidecar.v1: {why}"),
+                "regenerate the sidecar with the pack (fchem-pack emit, or the computed-pack writer)",
+            )
+        };
+        let mut lines = text.lines();
+        if lines.next() != Some(Self::SCHEMA) {
+            return Err(bad("wrong schema line"));
+        }
+        let mut field = |name: &str| -> Result<String> {
+            lines
+                .next()
+                .and_then(|l| l.strip_prefix(name))
+                .and_then(|r| r.strip_prefix('\t'))
+                .map(str::to_owned)
+                .ok_or_else(|| bad(&format!("expected {name}")))
+        };
+        let origin = parse_origin(&field("origin")?).ok_or_else(|| bad("unknown origin"))?;
+        let role = SidecarRole::parse(&field("role")?).ok_or_else(|| bad("unknown role"))?;
+        let wire_version = field("wire_version")?
+            .parse()
+            .map_err(|_| bad("wire_version"))?;
+        let sidecar = Self {
+            origin,
+            role,
+            wire_version,
+            consumer: field("consumer")?,
+            input_selection: field("input_selection")?,
+        };
+        if sidecar.encode() != text {
+            return Err(bad("not in canonical form"));
+        }
+        Ok(sidecar)
+    }
+
+    /// The run receipt the input selection names first (`run:b3:<hex64>`), if any.
+    pub fn run(&self) -> Option<[u8; 32]> {
+        self.input_selection
+            .split(';')
+            .next()
+            .and_then(|first| first.strip_prefix("run:b3:"))
+            .and_then(parse_hex32)
+    }
 }
 
 /// The `fchem.rights-ext.v1` part: the tier, the verbatim licence, the map digest and how the string resolved. The

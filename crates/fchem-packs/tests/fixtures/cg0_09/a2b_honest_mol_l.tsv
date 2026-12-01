@@ -1,0 +1,7 @@
+fchem.kinetics-card.v1
+card	a2b-honest-mol-l
+temperature	298.15
+rate_convention	concentration	mol/L
+standard	A	1	mol/L
+standard	B	1	mol/L
+reaction	a-to-2b	A:1	B:2	0	1	1

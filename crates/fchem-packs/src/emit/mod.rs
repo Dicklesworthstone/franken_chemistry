@@ -4,7 +4,8 @@
 //! manifest and source, the compiled fs-matdb pack read back from that TSV, the `fchem.sidecar.v1`, the rights
 //! extension, any further semantic extensions, an optional fs-matdb material-card pack, and the `COMPOSITE` that binds
 //! them. The bytes depend only on the request, never on the destination (INV-DATA-06). [`place`] writes them under a
-//! partition directory, append-only.
+//! partition directory, append-only. Both run the `fchem-packs lint` harness (every registered no-laundering check)
+//! before they return or write, so any finding blocks the pack (BD-053.01; G-DATA-01).
 
 pub mod material_tsv;
 
@@ -196,6 +197,11 @@ pub fn emit(req: &EmitRequest) -> Result<EmittedPack> {
         parts,
     };
     files.insert(COMPOSITE_FILE.to_owned(), composite.encode().into_bytes());
+    // The no-laundering lint over the built pack (BD-053.01): every registered NL check, before the pack is returned.
+    // The run receipt comes from the request's origin, which the files bind only by class.
+    let subject =
+        lint::Subject::from_files(&files, None).with_run_record(lint::run_record(&req.origin));
+    lint::Registry::standard().run(&subject).into_result()?;
     Ok(EmittedPack {
         pack_id: req.pack_id.clone(),
         tier: req.rights.tier,
@@ -208,6 +214,13 @@ pub fn emit(req: &EmitRequest) -> Result<EmittedPack> {
 /// T-QUARANTINE pack (it goes through [`crate::quarantine::QuarantineStore`]), and an existing pack directory
 /// (append-only: a correction is a new id). The written bytes are exactly [`EmittedPack::files`].
 pub fn place(pack: &EmittedPack, partition_dir: &Path) -> Result<PathBuf> {
+    check_place(pack, partition_dir)?;
+    write_new_dir(&partition_dir.join(pack.pack_id.as_str()), &pack.files)
+}
+
+/// Everything [`place`] checks before it writes, without writing: NL-03 first, then T-QUARANTINE, then the
+/// no-laundering lint over the pack's files at that target (BD-053.01: every registered NL check).
+pub fn check_place(pack: &EmittedPack, partition_dir: &Path) -> Result<()> {
     lint::check_not_frankensim(partition_dir)?;
     if pack.tier == LicenseTier::QuarantinedNoRedistribute {
         return Err(Refusal::new(
@@ -219,7 +232,9 @@ pub fn place(pack: &EmittedPack, partition_dir: &Path) -> Result<PathBuf> {
             "admit it through the quarantine store (quarantine/, outside git), which keeps a receipt",
         ));
     }
-    write_new_dir(&partition_dir.join(pack.pack_id.as_str()), &pack.files)
+    let subject = lint::Subject::from_files(&pack.files, Some(pack.pack_id.as_str()))
+        .with_target(partition_dir.to_path_buf());
+    lint::Registry::standard().run(&subject).into_result()
 }
 
 /// Create `dir` (it must not exist) and write `files` into it.

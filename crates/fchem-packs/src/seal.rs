@@ -10,6 +10,7 @@
 
 use crate::emit::COMPILED_FILE;
 use crate::licence::{FactsCap, LicenseTier, check_co_pack};
+use crate::lint::{LintReport, Registry, Subject};
 use crate::pack::{
     COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, PackRole, RightsExt, b3, frame, hex,
 };
@@ -348,8 +349,21 @@ impl SealedCorpus {
         }
     }
 
-    /// Write the SEAL file.
+    /// The no-laundering lint over every pack in the partition, read from disk at its partition (BD-053.01).
+    pub fn lint(&self, registry: &Registry) -> Result<Vec<LintReport>> {
+        self.packs
+            .values()
+            .map(|p| {
+                Subject::from_dir(&p.dir).map(|s| registry.run(&s.with_target(self.root.clone())))
+            })
+            .collect()
+    }
+
+    /// Write the SEAL file, after the no-laundering lint passes on every pack (a finding blocks the seal).
     pub fn write_seal_file(&self) -> Result<PathBuf> {
+        for report in self.lint(&Registry::standard())? {
+            report.into_result()?;
+        }
         let path = self.root.join(SEAL_FILE);
         std::fs::create_dir_all(&self.root).map_err(|e| Refusal::io("create partition", &e))?;
         std::fs::write(&path, self.seal_text()).map_err(|e| Refusal::io("write SEAL", &e))?;

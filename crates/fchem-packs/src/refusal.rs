@@ -56,6 +56,21 @@ pub enum Rule {
     /// a record matching no row or two rows, key-spelling drift, a non-injective map, an anchor, a merged kill status)
     /// (uncatalogued).
     Rekey,
+    /// BD-053.01: a lint rule id outside the six no-laundering rules G-DATA-01 names (uncatalogued).
+    LintRule,
+    /// NL-01, §7.4: a computed claim without run-record provenance (uncatalogued).
+    RunProvenance,
+    /// NL-04, §33.2: a pack with no tier, or a tier the licence allow-list does not give its licence string: NC or ND
+    /// terms outside T-QUARANTINE, NIST SRD under T-OPEN, or a tier other than the licence map's (uncatalogued).
+    LicenceAllowList,
+    /// NL-08, §32.7: a pack without its `fchem.sidecar.v1`, or a sidecar that is malformed or disagrees with the pack
+    /// (uncatalogued).
+    Sidecar,
+    /// NL-08, §7.4: a computed transient pack or a worker trace offered as an observation, holdout data or a positive
+    /// endpoint, or placed outside `ledger/computed` (uncatalogued).
+    ComputedUse,
+    /// G-VV-CG0-09, §48.3: a species-thermo or kinetics card that fails the card lint (uncatalogued).
+    CardLint,
 }
 
 impl Rule {
@@ -97,6 +112,12 @@ impl Rule {
             Self::CorpusLayout => "§32.4 corpus layout",
             Self::Io => "io",
             Self::Rekey => "§8.5/§30.6 re-key",
+            Self::LintRule => "BD-053.01 lint rule",
+            Self::RunProvenance => "NL-01 run-record provenance",
+            Self::LicenceAllowList => "NL-04 licence allow-list",
+            Self::Sidecar => "NL-08 sidecar",
+            Self::ComputedUse => "NL-08 computed use",
+            Self::CardLint => "G-VV-CG0-09 card lint",
         }
     }
 }

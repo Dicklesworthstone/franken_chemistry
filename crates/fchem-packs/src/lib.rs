@@ -5,9 +5,11 @@
 //! - [`licence`]: §33.2 tiers as placement profiles, hard rejects, the T-FACTS curation cap, and the §33.3 licence
 //!   map read as committed. A tier grants no purpose (OPEN-DATA-07).
 //! - [`quarantine`]: the T-QUARANTINE store outside git, with receipts (locator, digests, derived ids).
-//! - [`pack`]: NL-02 pack ids, kinds, roles, the composite manifest, and runtime units.
+//! - [`pack`]: NL-02 pack ids, kinds, roles, the composite manifest, the sidecar, computed transient packs, and
+//!   runtime units.
 //! - [`emit`]: the `material-tsv-v1` reader/writer and the emitter (INV-DATA-06/07, NL-03).
-//! - [`lint`]: G-DATA-01 role/origin, consumer and destination lints.
+//! - [`lint`]: G-DATA-01 role/origin, consumer and destination lints, and the `fchem-packs lint` harness over the six
+//!   no-laundering rules (NL-01…NL-05, NL-08; BD-053) with the NL-05 lineage walk and the G-VV-CG0-09 card lint.
 //! - [`seal`]: the per-partition `CorpusSeal` and SEAL files.
 //! - [`manifest`]: MVC manifests (§32.9).
 //! - [`import`]: the pinned upstream compile and the OPEN-DATA-10 `parity-unverified` default.

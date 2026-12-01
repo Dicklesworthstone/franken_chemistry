@@ -1,7 +1,12 @@
 //! `fchem-pack`: the Stockroom command line (plan §32.5, §32.8; §44.2 row 11).
 //!
 //! ```text
-//! fchem-pack seal [--root <workspace>] [--write]      verify (default) or rewrite every partition's SEAL
+//! fchem-pack seal [--root <workspace>] [--write]      lint, then verify (default) or rewrite every partition's SEAL
+//! fchem-pack lint [--root <workspace>] [--rules NL-01,…] [<pack-dir>…]
+//!                                                     the no-laundering lint over the named pack directories, or
+//!                                                     over every pack under data/chemdb (all partitions) and
+//!                                                     ledger/computed; NL-04 also compares tiers with
+//!                                                     data/chemreg/licence-map.toml when the root has one
 //! fchem-pack resolve [--root <workspace>] <pack_id>   resolve a card's pack id under the data/chemdb seal
 //! fchem-pack licence [--root <workspace>] <string>    the tier the licence map gives a verbatim licence string
 //! fchem-pack tracked                                  read `git ls-files` on stdin; list tracked cache/evidence/quarantine paths
@@ -9,12 +14,13 @@
 //! fchem-pack import-upstream --lock <f> --xtask <bin> --manifest <abs> --cache <abs> <pack_id>
 //! ```
 //!
-//! Exit codes: 0 success, 1 a refusal or a finding, 2 a usage error.
+//! Exit codes: 0 success, 1 a refusal or a finding (an unknown rule id is a refusal), 2 a usage error.
 
 #![forbid(unsafe_code)]
 
 use fchem_packs::import::{self, Parity, UpstreamLock};
 use fchem_packs::licence::map::LicenceMap;
+use fchem_packs::lint::{LintReport, Registry, Subject};
 use fchem_packs::quarantine;
 use fchem_packs::seal::{Partition, SealedCorpus};
 use fchem_packs::{Refusal, Result};
@@ -23,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "usage: fchem-pack <seal|resolve|licence|tracked|parity|import-upstream> [options]";
+    "usage: fchem-pack <seal|lint|resolve|licence|tracked|parity|import-upstream> [options]";
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("fchem-pack: {why}\n{USAGE}");
@@ -78,10 +84,105 @@ fn refused(r: &Refusal) -> ExitCode {
     ExitCode::from(1)
 }
 
+/// The standard registry, NL-04 with the root's licence map when it has one.
+fn registry(root: &Path) -> Result<Registry> {
+    let map = root.join("data/chemreg/licence-map.toml");
+    if map.exists() {
+        Ok(Registry::with_licence_map(LicenceMap::load(&map)?))
+    } else {
+        Ok(Registry::standard())
+    }
+}
+
+/// Print a report: one `finding` line per finding, or one `pass` line.
+fn print_report(report: &LintReport) {
+    if report.findings.is_empty() {
+        println!("pass\t{}", report.pack);
+    }
+    for f in &report.findings {
+        println!(
+            "finding\t{}\t{}\t{}\t{}\t{}",
+            f.rule.as_str(),
+            f.pack,
+            f.defect.as_str(),
+            f.code().unwrap_or("uncatalogued"),
+            f.refusal.reason
+        );
+    }
+}
+
+/// Every pack directory under the corpus partitions and `ledger/computed`.
+fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>> {
+    let mut out = Vec::new();
+    for (dir, nested) in [
+        ("data/chemdb", &["models", "sharealike"][..]),
+        ("data/chemdb/models", &[][..]),
+        ("data/chemdb/sharealike", &[][..]),
+        ("ledger/computed", &[][..]),
+    ] {
+        let dir = root.join(dir);
+        if !dir.exists() {
+            continue;
+        }
+        let entries = std::fs::read_dir(&dir).map_err(|e| {
+            Refusal::new(
+                fchem_packs::Rule::Io,
+                format!("{}: {e}", dir.display()),
+                USAGE,
+            )
+        })?;
+        let mut found: Vec<PathBuf> = Vec::new();
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() && !nested.contains(&name.as_str()) {
+                found.push(entry.path());
+            }
+        }
+        found.sort();
+        out.extend(found);
+    }
+    Ok(out)
+}
+
+/// `fchem-pack lint`: `Ok(true)` when no pack has a finding.
+fn lint(args: &Args) -> Result<bool> {
+    let root = args.root();
+    let mut registry = registry(&root)?;
+    if let Some(rules) = args.value("rules") {
+        let ids: Vec<&str> = rules.split(',').collect();
+        registry = registry.select(&ids)?;
+    }
+    let dirs = if args.positional.is_empty() {
+        pack_dirs(&root)?
+    } else {
+        args.positional.iter().map(PathBuf::from).collect()
+    };
+    let mut findings = 0;
+    for dir in &dirs {
+        let mut subject = Subject::from_dir(dir)?;
+        if let Some(parent) = dir.parent() {
+            subject = subject.with_target(parent.to_path_buf());
+        }
+        let report = registry.run(&subject);
+        findings += report.findings.len();
+        print_report(&report);
+    }
+    println!("lint\tpacks={}\tfindings={findings}", dirs.len());
+    Ok(findings == 0)
+}
+
 fn seal(args: &Args) -> Result<()> {
     let root = args.root();
+    let registry = registry(&root)?;
     for partition in [Partition::Root, Partition::Models, Partition::ShareAlike] {
         let corpus = SealedCorpus::scan(&root.join(partition.relative_dir()), partition)?;
+        // The no-laundering lint blocks the seal (BD-053.01): any finding refuses before SEAL is written or accepted.
+        for report in corpus.lint(&registry)? {
+            if report.blocked() {
+                print_report(&report);
+                report.into_result()?;
+            }
+        }
         if args.has("write") {
             if corpus.packs.is_empty() && !corpus.root.exists() {
                 println!("{}: empty, no SEAL written", partition.relative_dir());
@@ -179,7 +280,10 @@ fn main() -> ExitCode {
     let Some((cmd, rest)) = argv.split_first() else {
         return usage("no command");
     };
-    let args = match parse(rest, &["root", "lock", "xtask", "manifest", "cache"]) {
+    let args = match parse(
+        rest,
+        &["root", "lock", "xtask", "manifest", "cache", "rules"],
+    ) {
         Ok(a) => a,
         Err(why) => return usage(&why),
     };
@@ -191,6 +295,11 @@ fn main() -> ExitCode {
     };
     let outcome = match cmd.as_str() {
         "seal" => seal(&args),
+        "lint" => match lint(&args) {
+            Ok(true) => return ExitCode::SUCCESS,
+            Ok(false) => return ExitCode::from(1),
+            Err(r) => Err(r),
+        },
         "resolve" => match one("pack id") {
             Ok(id) => resolve(&args, &id),
             Err(code) => return code,

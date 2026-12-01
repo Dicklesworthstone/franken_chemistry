@@ -144,3 +144,27 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-064.07", evidence = "crates/fchem-vv/tests/journey_arms.rs" },
 ]
+
+[gate."G-VV-CG0-09"]
+semantics = "exact"
+quantity  = "inconsistent_species_cards_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-053.08", evidence = "crates/fchem-packs/tests/cg0_09_lint.rs" },
+]
+
+[gate."G-DATA-01"]
+semantics = "exact"
+quantity  = "laundered_packs_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-053.06", evidence = "crates/fchem-packs/tests/g_data_01.rs" },
+]
+
+[gate."G-DATA-02"]
+semantics = "exact"
+quantity  = "non_lab_rooted_chemdb_chains_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-053.07", evidence = "crates/fchem-packs/tests/g_data_02.rs" },
+]

@@ -1,0 +1,4 @@
+fchem.kinetics-card.v1
+card	a2b-no-convention
+temperature	298.15
+reaction	a-to-2b	A:1	B:2	0	1	0.001
