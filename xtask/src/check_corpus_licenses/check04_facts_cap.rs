@@ -2,7 +2,8 @@
 //! §33.6; OPEN-DATA-07 default: keep the cap, ask counsel).
 //!
 //! The cap is a curation cap, not an authorization: passing it grants nothing (§33.2). Counting is per corpus, the
-//! fail-closed [U] default, so splitting one source's claims across packs never escapes it. A claim is a `scalar`
+//! fail-closed [U] default, so splitting one source's claims across packs never escapes it; the corpus is every
+//! T-FACTS pack in git, inside `data/chemdb` or tracked elsewhere (lead ruling J4). A claim is a `scalar`
 //! record of the pack's declared source TSV. A source document is keyed two ways and the cap applies to each key
 //! ([U] default, fail-closed: over-counting can only add findings):
 //! - `citation:<text>`: the pack's citation (its provenance source, as `fchem-packs`' `FactsCap` keys it), lower-cased
@@ -37,11 +38,9 @@ pub fn check(corpus: &Corpus) -> CheckRun {
     let mut run = CheckRun::default();
     let c = CheckId::FactsCap;
     let mut per_key: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
-    for p in corpus
-        .packs
-        .iter()
-        .filter(|p| p.partition.is_some() && p.tier == Some(Tier::Facts))
-    {
+    // Every T-FACTS pack wherever it is tracked (lead ruling J4): a pack outside `data/chemdb` still copies claims of
+    // its source document, so the corpus-wide count includes it.
+    for p in corpus.packs.iter().filter(|p| p.tier == Some(Tier::Facts)) {
         run.cases += 1;
         let Some(claims) = p.claims else {
             run.findings.push(

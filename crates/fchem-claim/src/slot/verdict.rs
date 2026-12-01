@@ -2,8 +2,8 @@
 //!
 //! Five variants, as §12.2 sketches them. `Admitted` carries an `OperationGrant`, and no `OperationGrant` value exists
 //! before BD-450 (grants, `GrantSet`, `grant()` and the NL-07 intersection are BD-450's): the type is uninhabited, so
-//! `Admitted` cannot be built and every slot holds `Pending` or `SeedPriorOnly` until then (the parent's fail-closed
-//! default). Naming a grant does not compile (E0599):
+//! `Admitted` cannot be built and no provider is admitted until then (the parent's fail-closed default): its current
+//! verdict is `Pending`, `SeedPriorOnly` or a tombstone. Naming a grant does not compile (E0599):
 //!
 //! ```compile_fail,E0599
 //! use fchem_claim::slot::{AdmissionVerdict, OperationGrant};

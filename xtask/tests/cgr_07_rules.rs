@@ -1,7 +1,8 @@
 //! CGR-07 rule tests (BD-060.03; plan §48.10 G-VV-CGR-07, D21): a deleted row, a deleted gate id, a row removed from a
 //! later non-seed registry, a whole removed registry and a protected registry without coverage each fail; a contract
 //! cut below 80 % without a verbatim move fails; a moved text and a superseded row pass. Property: over at least 256
-//! seeded trees, adding rows never fails and removing any one always does. Trees are injected; no case calls git.
+//! seeded trees, adding rows never fails and removing any one always does. Trees are injected and no case calls git,
+//! except the `--base REV` CLI case, which builds its own scratch repository under `CARGO_TARGET_TMPDIR`.
 
 mod ratchet_support;
 
@@ -9,11 +10,12 @@ use std::collections::BTreeSet;
 use std::time::Instant;
 
 use ratchet_support::{
-    DEMO_CONTRACT, FIXTURE_REGISTRY, Rng, Tree, add_claims_row, case_line, claims_row_spans,
-    demo_contract, exact_entry, fixture_registry, remove_claims_row, seed_tree, swap,
-    tolerance_blocks, write_log,
+    DEMO_CONTRACT, FIXTURE_REGISTRY, Rng, Tree, add_claims_row, case_line, claims_row_spans, cli,
+    corpus_tsv, demo_contract, exact_entry, fixture_registry, remove_claims_row, scratch,
+    seed_tree, swap, tolerance_blocks, write_log, write_tree, ws_text,
 };
 use xtask::journey::b3::digest;
+use xtask::ratchet::cli::{candidate_tree, fill_from_disk};
 use xtask::ratchet::non_deletion::{
     Extractor, NdVerdict, check_non_deletion, covers, extract, is_protected, parse_inventory,
 };
@@ -493,4 +495,255 @@ fn adding_rows_never_fails_and_removing_any_one_always_does() {
     }
     assert!(lines.len() >= 256);
     write_log("cgr_07_property.jsonl", &lines);
+}
+
+const REKEY: &str = "data/chemreg/rekey/fchem.rekey.128d2df8f87210635932441bb6395b21a0577027682f6bd6b5fb0bb59de327bd.tsv";
+
+#[test]
+fn a_deleted_row_whose_key_repeats_still_fails() {
+    // The committed rekey table carries three `added_axis` lines; `id-lines` keys each by its first token.
+    let mut t = seed_tree();
+    let text = ws_text(REKEY);
+    assert_eq!(
+        text.lines()
+            .filter(|l| l.starts_with("added_axis\t"))
+            .count(),
+        3,
+        "the fixture premise: a repeated first token"
+    );
+    t.insert(REKEY.to_owned(), text.clone());
+    assert!(check(&t, &t).is_ok(), "{:#?}", all(&check(&t, &t)));
+    let gone = text
+        .lines()
+        .filter(|l| !l.contains("heating_rate_known"))
+        .map(|l| format!("{l}\n"))
+        .collect::<String>();
+    let v = check(&t, &edit(&t, REKEY, |_| gone));
+    assert_eq!(rules_on(&v, REKEY), BTreeSet::from(["cgr-07/id-deleted"]));
+    let r = v
+        .registries
+        .iter()
+        .find(|r| r.path == REKEY)
+        .expect("rekey");
+    assert_eq!(r.removed, vec!["added_axis #3".to_owned()]);
+    // Each line is one identity, so the counts are the line counts.
+    let x = extract(&Extractor::IdLines, &text).expect("id-lines");
+    assert_eq!(
+        x.ids.len(),
+        text.lines().filter(|l| !l.trim().is_empty()).count()
+    );
+    // The other keyed extractors count repeats too.
+    let toml = "[[item]]\nid = \"a\"\n[[item]]\nid = \"a\"\n";
+    let one = "[[item]]\nid = \"a\"\n";
+    let spec = Extractor::TomlRows(vec!["item:id".to_owned()]);
+    let (two_x, one_x) = (
+        extract(&spec, toml).expect("two"),
+        extract(&spec, one).expect("one"),
+    );
+    assert_eq!(
+        two_x
+            .ids
+            .difference(&one_x.ids)
+            .cloned()
+            .collect::<Vec<_>>(),
+        vec!["item:a #2".to_owned()]
+    );
+    let tsv =
+        extract(&Extractor::TsvKeys(vec!["w:1".to_owned()]), "w\tH\nw\tH\n").expect("tsv-keys");
+    assert_eq!(tsv.ids.len(), 2);
+    let corpus = extract(
+        &Extractor::TsvFirstColumn,
+        "vvreg:a\tx\nvvreg:a\ty\nid\tz\n",
+    )
+    .expect("corpus");
+    assert_eq!(corpus.ids.len(), 2);
+}
+
+#[test]
+fn a_weaker_extractor_swapped_into_the_inventory_cannot_hide_a_deletion() {
+    // PD-58 with a coverage swap: `gates.txt` re-declared `tsv-first-column` (which reads only `vvreg:` lines, so
+    // nothing) in the same change that deletes a gate id.
+    let t = seed_tree();
+    let swapped = edit(&t, INV, |i| {
+        swap(
+            i,
+            "path = \"crates/fchem-vv/registers/gates.txt\"\nextractor = \"id-lines\"",
+            "path = \"crates/fchem-vv/registers/gates.txt\"\nextractor = \"tsv-first-column\"",
+        )
+    });
+    assert!(
+        check(&t, &swapped).is_ok(),
+        "the swap alone deletes nothing"
+    );
+    let line = t[GATES]
+        .lines()
+        .find(|l| l.starts_with("G-VV-CGR-07"))
+        .expect("CGR-07 line")
+        .to_owned();
+    let planted = edit(&swapped, GATES, |g| swap(g, &format!("{line}\n"), ""));
+    let v = check(&t, &planted);
+    assert_eq!(rules_on(&v, GATES), BTreeSet::from(["cgr-07/id-deleted"]));
+    assert!(
+        v.registries
+            .iter()
+            .any(|r| r.path == GATES && r.removed == vec!["G-VV-CGR-07".to_owned()])
+    );
+    // A coverage refinement that adds a keyed table passes, and still sees a deletion under the old keying.
+    let refined = edit(&t, INV, |i| {
+        swap(
+            i,
+            "rows = [\"item:id\"]",
+            "rows = [\"item:id\", \"other:id\"]",
+        )
+    });
+    let refined = edit(&refined, FIXTURE_REGISTRY, |x| {
+        format!("{x}\n[[other]]\nid = \"o-1\"\n")
+    });
+    assert!(
+        check(&t, &refined).is_ok(),
+        "{:#?}",
+        all(&check(&t, &refined))
+    );
+    let fewer: Vec<String> = ["item-0", "item-2"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    let mut refined_cut = refined.clone();
+    refined_cut.insert(
+        FIXTURE_REGISTRY.to_owned(),
+        format!("{}\n[[other]]\nid = \"o-1\"\n", fixture_registry(&fewer)),
+    );
+    assert_eq!(
+        rules_on(&check(&t, &refined_cut), FIXTURE_REGISTRY),
+        BTreeSet::from(["cgr-07/id-deleted"])
+    );
+}
+
+const OUTSIDE: &str = "workers/fsim-worker/CONTRACT.md";
+
+#[test]
+fn a_contract_outside_the_candidate_walk_is_read_from_disk_not_called_deleted() {
+    // `base_tree` takes every tracked `CONTRACT.md`; the candidate walk visits only `crates/<crate>/`, `xtask/` and
+    // `docs/`. A contract elsewhere (the out-of-process worker's) must be compared with its own bytes on disk.
+    let dir = scratch("cgr07-outside-contract");
+    let mut base = Tree::new();
+    base.insert(OUTSIDE.to_owned(), demo_contract());
+    write_tree(&dir, &base);
+    let walked = candidate_tree(&dir).expect("candidate tree");
+    assert!(!walked.contains_key(OUTSIDE), "the walk alone misses it");
+    let mut now = walked.clone();
+    fill_from_disk(&dir, &base, &mut now).expect("fill");
+    assert_eq!(now.get(OUTSIDE), base.get(OUTSIDE));
+    assert!(
+        check(&base, &now).is_ok(),
+        "{:#?}",
+        all(&check(&base, &now))
+    );
+    // A contract deleted on disk stays absent, and is still a shrink.
+    let gone = scratch("cgr07-outside-contract-gone");
+    let mut deleted = candidate_tree(&gone).expect("candidate tree");
+    fill_from_disk(&gone, &base, &mut deleted).expect("fill");
+    assert!(!deleted.contains_key(OUTSIDE));
+    assert_eq!(
+        rules_on(&check(&base, &deleted), OUTSIDE),
+        BTreeSet::from(["cgr-07/contract-shrink"])
+    );
+}
+
+fn git_in(dir: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_AUTHOR_NAME", "xtask-test")
+        .env("GIT_AUTHOR_EMAIL", "xtask-test@local")
+        .env("GIT_COMMITTER_NAME", "xtask-test")
+        .env("GIT_COMMITTER_EMAIL", "xtask-test@local")
+        .output()
+        .expect("run git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn cli_base_rev_compares_a_contract_outside_the_walk_with_its_bytes_on_disk() {
+    let repo = scratch("cgr07-git-outside");
+    git_in(&repo, &["init", "-q"]);
+    let mut tree = Tree::new();
+    tree.insert(OUTSIDE.to_owned(), demo_contract());
+    write_tree(&repo, &tree);
+    git_in(&repo, &["add", "-A"]);
+    git_in(&repo, &["commit", "-q", "-m", "base"]);
+    let root = repo.to_str().expect("utf-8");
+    let (code, out, err) = cli(&[
+        "check-non-deletion",
+        "--workspace-root",
+        root,
+        "--base",
+        "HEAD",
+    ]);
+    assert_eq!(code, 0, "an unchanged tree passes\n{out}\n{err}");
+    assert!(out.contains("contracts=1"), "{out}");
+    let cut: String = demo_contract()
+        .lines()
+        .take(5)
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(repo.join(OUTSIDE), cut).expect("write");
+    let (code, out, err) = cli(&[
+        "check-non-deletion",
+        "--workspace-root",
+        root,
+        "--base",
+        "HEAD",
+    ]);
+    assert_eq!(code, 1, "a real cut still fails\n{out}\n{err}");
+    assert!(
+        err.contains("[cgr-07/contract-shrink] workers/fsim-worker/CONTRACT.md"),
+        "{err}"
+    );
+}
+
+/// Plan §48.5's path for the chemistry corpus seed.
+const VV_CORPUS: &str = "data/vv-corpus/chem/chem-v1.tsv";
+
+#[test]
+fn the_plan_corpus_path_is_a_covered_seed_and_a_deleted_row_fails() {
+    assert!(is_protected(VV_CORPUS) && is_protected(CORPUS));
+    let mut t = seed_tree();
+    assert!(
+        !t.contains_key(VV_CORPUS),
+        "absent by default, which is harmless"
+    );
+    let ids: Vec<String> = (0..3).map(|i| format!("vvreg:plan-{i}")).collect();
+    t.insert(VV_CORPUS.to_owned(), corpus_tsv(&ids));
+    assert!(check(&t, &t).is_ok(), "{:#?}", all(&check(&t, &t)));
+    let cut = edit(&t, VV_CORPUS, |x| swap(x, "vvreg:plan-1\tfixture\n", ""));
+    let v = check(&t, &cut);
+    assert_eq!(
+        rules_on(&v, VV_CORPUS),
+        BTreeSet::from(["cgr-07/id-deleted"])
+    );
+    let r = v
+        .registries
+        .iter()
+        .find(|r| r.path == VV_CORPUS)
+        .expect("vv-corpus registry");
+    assert_eq!(r.removed, vec!["vvreg:plan-1".to_owned()]);
+    let mut gone = t.clone();
+    gone.remove(VV_CORPUS);
+    assert_eq!(
+        rules_on(&check(&t, &gone), VV_CORPUS),
+        BTreeSet::from(["cgr-07/registry-removed"])
+    );
+    // As a seed it is protected even under an inventory that never had its row: uncovered, never unprotected.
+    let row = "[[registry]]\npath = \"data/vv-corpus/chem/chem-v1.tsv\"\nextractor = \"tsv-first-column\"\n";
+    let no_row = edit(&t, INV, |i| swap(i, row, ""));
+    assert_eq!(
+        rules_on(&check(&no_row, &no_row), VV_CORPUS),
+        BTreeSet::from(["cgr-07/uncovered-registry"])
+    );
 }

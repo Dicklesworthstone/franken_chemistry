@@ -63,12 +63,15 @@ fn resolve_rev(root: &Path, rev: &str) -> Result<String, String> {
     Ok(c)
 }
 
-/// The text of `path` at `commit`, `None` when the path does not exist there.
+/// The text of `path` at `commit`, `None` when the tree at `commit` has no such path. Absence is read from the tree
+/// listing; a listed path that git cannot read (a missing object in a partial clone, a directory, any git failure) is
+/// an error, never an absent base, so an unreadable base cannot turn every entry into a new one (fail-closed).
 fn show(root: &Path, commit: &str, path: &str) -> Result<Option<String>, String> {
-    let spec = format!("{commit}:{path}");
-    if git(root, &["cat-file", "-e", &spec]).is_err() {
+    let listing = git(root, &["ls-tree", "-z", "--name-only", commit, "--", path])?;
+    if !listing.split(|b| *b == 0).any(|r| r == path.as_bytes()) {
         return Ok(None);
     }
+    let spec = format!("{commit}:{path}");
     let bytes = git(root, &["cat-file", "blob", &spec])?;
     String::from_utf8(bytes)
         .map(Some)
@@ -215,12 +218,23 @@ pub fn run_check_tolerances(
     } else if let Some(bf) = base_file {
         let t = crate::read_text(&bf)?;
         let b = TolFile::parse(&t).map_err(|e| format!("{}: {e}", bf.display()))?;
-        if let Some(dir) = &base_oc_dir {
-            for p in oc_paths(&b) {
-                if let Ok(x) = std::fs::read_to_string(dir.join(&p)) {
-                    base_oc.insert(p, x);
+        match &base_oc_dir {
+            Some(dir) => {
+                for p in oc_paths(&b) {
+                    if let Ok(x) = std::fs::read_to_string(dir.join(&p)) {
+                        base_oc.insert(p, x);
+                    }
                 }
             }
+            // Without the base records every statistical entry would read as changed (its seed count unknown) and
+            // its registered characteristics would go uncompared.
+            None if !oc_paths(&b).is_empty() => {
+                return Err(format!(
+                    "{} has statistical entries: give their base OC records with --base-oc-dir\n\n{TOL_USE}",
+                    bf.display()
+                ));
+            }
+            None => {}
         }
         (Some(b), Some(t), format!("file {}", bf.display()))
     } else {
@@ -452,6 +466,21 @@ pub fn candidate_tree(root: &Path) -> Result<Tree, String> {
     Ok(tree)
 }
 
+/// Read from disk every path of `base` that the candidate walk did not visit (a `CONTRACT.md` outside `crates/<crate>/`,
+/// `xtask/` and `docs/`, say), so each base file is compared with its candidate bytes, never with an absence the walk
+/// created. A path deleted on disk stays absent.
+pub fn fill_from_disk(root: &Path, base: &Tree, now: &mut Tree) -> Result<(), String> {
+    for p in base.keys() {
+        let f = root.join(p);
+        if now.contains_key(p) || !f.is_file() {
+            continue;
+        }
+        let t = std::fs::read_to_string(&f).map_err(|e| format!("read `{}`: {e}", f.display()))?;
+        now.insert(p.clone(), t);
+    }
+    Ok(())
+}
+
 /// The base tree at `commit` (local-only: needs `.git`).
 pub fn base_tree(root: &Path, commit: &str) -> Result<Tree, String> {
     let listing = git(root, &["ls-tree", "-r", "-z", "--name-only", commit])?;
@@ -525,7 +554,8 @@ pub fn run_check_non_deletion(
             (base_tree(&root, &commit)?, label)
         }
     };
-    let now = candidate_tree(&root)?;
+    let mut now = candidate_tree(&root)?;
+    fill_from_disk(&root, &base, &mut now)?;
     let v = check_non_deletion(&base, &now, &label);
     let tag = if v.is_ok() { "PASS" } else { "FAIL" };
     let removed: usize = v.registries.iter().map(|r| r.removed.len()).sum();

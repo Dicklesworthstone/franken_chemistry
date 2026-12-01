@@ -3,9 +3,10 @@
 //! Exit `0`: every live check passed (hooks (9) and (10) are reported not live, never passed). Exit `1`: a finding,
 //! a refused receipt, or a seal the wrapper would not run. Exit `2`: a usage or I/O error.
 //!
-//! Git is asked only here, and only without `--tracked-list`: `git ls-files -z` (and, when a digest set needs content,
-//! `git diff -z --name-only` plus `git show :<path>` for staged bytes). These arms are local-only; on a host without
-//! `.git` (an rch worker) they fail closed unless a listing is supplied.
+//! Git is asked only here, and only without `--tracked-list`: `git ls-files -z`, and `git diff -z --name-only
+//! --relative` plus `git show :./<path>` for staged bytes (the SPDX arm, and the hash arms when a digest set needs
+//! content). These arms are local-only; on a host without `.git` (an rch worker) they fail closed unless a listing is
+//! supplied.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

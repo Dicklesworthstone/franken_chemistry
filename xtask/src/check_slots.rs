@@ -17,13 +17,16 @@
 //!
 //! Discovery ([U] defaults, BD-048.05 cod_v2b #2): the marker is the line comment [`OUTPUT_MARKER`] before a
 //! `pub struct` or `pub enum` (attributes and doc comments may sit between). The output boundary is every module-level
-//! `pub fn` (written at column 0) in a rung crate's `src/` and every `pub fn register_slot*` at any depth; each
-//! returned type is peeled of `&`, `Result`, `Option`, `Vec`, `Box`, `Arc`, `Rc`, tuples and `impl Iterator<Item =
-//! ..>`, and enumerated whether or not it is marked. `SlotClaim` (the handoff type itself, §12.2) and `()` are not
-//! output types; any other returned type, a bare `f64` included, must be a marked output type.
+//! `pub fn` (written at column 0, with or without `const`, `async`, `unsafe` or `extern "<abi>"`) in a rung crate's
+//! `src/` and every `pub fn register_slot*` at any depth; the return type is read after the generic parameters (whose
+//! bounds may hold `Fn(..) -> ..`), peeled of `&`, `Result`, `Option`, `Vec`, `Box`, `Arc`, `Rc`, tuples and
+//! `impl`/`dyn Iterator<Item = ..>` (trailing bounds dropped), and enumerated whether or not it is marked. `SlotClaim`
+//! (the handoff type itself, §12.2) and `()` are not output types; any other returned type, a bare `f64` included,
+//! must be a marked output type.
 //!
 //! Green does NOT prove: that a catalogue law exists in the FrankenSim source (the catalogue is declared data with its
-//! source file named; the lint checks the crate and the pin, not the item); that a rung's value is right or admitted;
+//! source file named; for an `fs-*` law the lint checks the crate prefix and the pin, not that the crate or the item
+//! exists; for an `fchem-*` law, that the crate is a workspace member); that a rung's value is right or admitted;
 //! anything about rung crates outside the workspace. With no rung crate in the workspace (M0) only the registry's
 //! consumer arm has cases.
 
@@ -260,6 +263,20 @@ fn split_top(text: &str) -> Vec<&str> {
     parts.into_iter().filter(|p| !p.is_empty()).collect()
 }
 
+/// The leading generic argument of `text`: up to the first `,` or `>` outside nested `<>`, `()` and `[]`.
+fn leading_generic_arg(text: &str) -> &str {
+    let mut depth = 0i32;
+    for (i, c) in text.char_indices() {
+        match c {
+            '<' | '(' | '[' => depth += 1,
+            ',' | '>' if depth == 0 => return text[..i].trim(),
+            '>' | ')' | ']' => depth -= 1,
+            _ => {}
+        }
+    }
+    text.trim()
+}
+
 const WRAPPERS: &[&str] = &["Result", "Option", "Vec", "Box", "Arc", "Rc"];
 
 /// The leaf type names a return type text names, peeled of references and wrappers.
@@ -275,12 +292,13 @@ pub fn peel_return_type(text: &str) -> Vec<String> {
             t = t.strip_prefix("mut ").unwrap_or(t).trim_start();
             continue;
         }
-        if let Some(rest) = t.strip_prefix("impl ") {
+        if let Some(rest) = t.strip_prefix("impl ").or_else(|| t.strip_prefix("dyn ")) {
             let Some((_, item)) = rest.split_once("Item") else {
-                return vec![rest.trim().to_owned()];
+                return vec![rest.split('+').next().unwrap_or(rest).trim().to_owned()];
             };
-            let item = item.trim_start().trim_start_matches('=').trim();
-            t = item.strip_suffix('>').unwrap_or(item).trim();
+            // `Item = X` ends at the `>` closing the trait's generics; bounds after it (`+ '_`, `+ Send`) are not
+            // part of the item type.
+            t = leading_generic_arg(item.trim_start().trim_start_matches('=').trim());
             continue;
         }
         break;
@@ -313,6 +331,40 @@ pub fn peel_return_type(text: &str) -> Vec<String> {
     }
 }
 
+/// Where the parameter list of `signature` (`... fn <name><generics>(...)`) opens: the first `(` after the name and
+/// its generic parameters. A bound may hold `Fn(..) -> ..`, so the `(` of the bound is not the parameter list and the
+/// `>` of `->` does not close the generics.
+fn params_open(signature: &str) -> Option<usize> {
+    let bytes = signature.as_bytes();
+    let mut i = signature.find("fn ")? + "fn ".len();
+    let skip = |i: &mut usize, keep: fn(u8) -> bool| {
+        while bytes.get(*i).is_some_and(|b| keep(*b)) {
+            *i += 1;
+        }
+    };
+    skip(&mut i, |b| b == b' ');
+    skip(&mut i, |b| b.is_ascii_alphanumeric() || b == b'_');
+    skip(&mut i, |b| b == b' ');
+    if bytes.get(i) == Some(&b'<') {
+        let mut depth = 0i32;
+        while let Some(&b) = bytes.get(i) {
+            i += 1;
+            match b {
+                b'<' => depth += 1,
+                b'>' if i >= 2 && bytes[i - 2] == b'-' => {}
+                b'>' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    signature.get(i..)?.find('(').map(|at| i + at)
+}
+
 /// The return type text of the function whose signature starts at `lines[at]`, if it returns one.
 fn return_type(lines: &[&str], at: usize) -> Option<String> {
     let mut signature = String::new();
@@ -323,7 +375,7 @@ fn return_type(lines: &[&str], at: usize) -> Option<String> {
             break;
         }
     }
-    let open = signature.find('(')?;
+    let open = params_open(&signature)?;
     let mut depth = 0i32;
     let mut close = None;
     for (i, c) in signature[open..].char_indices() {
@@ -347,6 +399,36 @@ fn return_type(lines: &[&str], at: usize) -> Option<String> {
         .min()
         .unwrap_or(ret.len());
     Some(ret[..end].trim().to_owned())
+}
+
+/// The name of the public function a trimmed source line declares: `pub`, then any of the qualifiers `const`,
+/// `async`, `unsafe` and `extern "<abi>"`, then `fn <name>`. `pub(crate)` and the other restricted visibilities are
+/// not public.
+fn pub_fn_name(line: &str) -> Option<String> {
+    let mut rest = line.strip_prefix("pub ")?.trim_start();
+    loop {
+        if let Some(after) = ["const ", "async ", "unsafe "]
+            .iter()
+            .find_map(|q| rest.strip_prefix(q))
+        {
+            rest = after.trim_start();
+        } else if let Some(after) = rest.strip_prefix("extern ") {
+            let after = after.trim_start();
+            rest = match after.strip_prefix('"') {
+                Some(abi) => abi.split_once('"').map_or("", |(_, r)| r).trim_start(),
+                None => after,
+            };
+        } else {
+            break;
+        }
+    }
+    let name: String = rest
+        .strip_prefix("fn ")?
+        .trim_start()
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    (!name.is_empty()).then_some(name)
 }
 
 fn type_decl_name(line: &str) -> Option<String> {
@@ -386,19 +468,18 @@ pub fn scan_rung_sources(name: &str, files: &[(String, String)]) -> RungCrate {
                     pending = None;
                 }
             }
-            let module_level = raw.starts_with("pub fn ");
-            let registration = line.starts_with("pub fn register_slot");
-            if module_level || registration {
-                let function: String = line["pub fn ".len()..]
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    .collect();
-                if let Some(ret) = return_type(&lines, n) {
-                    for ty in peel_return_type(&ret) {
-                        rung.boundary
-                            .entry(ty)
-                            .or_insert_with(|| format!("{function} at {path}:{}", n + 1));
-                    }
+            let Some(function) = pub_fn_name(line) else {
+                continue;
+            };
+            // `line` is `raw` trimmed, so a `raw` that starts with `pub ` is written at column 0.
+            let module_level = raw.starts_with("pub ");
+            if (module_level || function.starts_with("register_slot"))
+                && let Some(ret) = return_type(&lines, n)
+            {
+                for ty in peel_return_type(&ret) {
+                    rung.boundary
+                        .entry(ty)
+                        .or_insert_with(|| format!("{function} at {path}:{}", n + 1));
                 }
             }
         }

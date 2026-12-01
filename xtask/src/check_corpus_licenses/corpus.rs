@@ -10,9 +10,9 @@
 //! `RightsExt::encode`, `sidecar_text`, `emit::material_tsv::write`): `COMPOSITE`, `rights_ext.tsv`, `manifest.tsv`,
 //! the declared source TSV, and an optional `provenance_ext` part. Only the fields the licence checks need are read.
 //!
-//! Git is asked only by [`git_tracked`] and [`git_index_overrides`] (`git ls-files -z`, `git diff -z --name-only`,
-//! `git show :<path>`), which the CLI calls in a local checkout; a missing git or `.git` yields `None` and the
-//! git-dependent arms fail closed.
+//! Git is asked only by [`git_tracked`] and [`git_index_overrides`] (`git ls-files -z`, `git diff -z --name-only
+//! --relative`, `git show :./<path>`), which the CLI calls in a local checkout; a missing git or `.git` yields `None`
+//! and the git-dependent arms fail closed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -347,6 +347,73 @@ fn parse_composite(bytes: &[u8]) -> Result<(String, String, CompositeParts), Str
     Ok((id, role, parts))
 }
 
+/// The sidecar's schema line value and its fields in order (`fchem-packs` `Sidecar::encode`).
+const SIDECAR_SCHEMA: &str = "fchem.sidecar.v1";
+const SIDECAR_FIELDS: [&str; 5] = [
+    "origin",
+    "role",
+    "wire_version",
+    "consumer",
+    "input_selection",
+];
+
+/// Bytes in canonical `fchem.sidecar.v1` form: the schema line, then `origin`, `role`, `wire_version` (decimal),
+/// `consumer` and `input_selection`, each `key\tvalue` with a non-blank tab-free value, `\n`-terminated, nothing
+/// else. Structural only (no origin or role vocabulary), so the check holds whatever `fchem-packs` adds.
+fn canonical_sidecar(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return false;
+    };
+    let Some(body) = text.strip_suffix('\n') else {
+        return false;
+    };
+    let mut lines = body.split('\n');
+    if lines.next() != Some(SIDECAR_SCHEMA) {
+        return false;
+    }
+    for key in SIDECAR_FIELDS {
+        let value = lines
+            .next()
+            .and_then(|l| l.strip_prefix(key))
+            .and_then(|r| r.strip_prefix('\t'));
+        let ok = value.is_some_and(|v| {
+            !v.trim().is_empty()
+                && !v.contains(['\t', '\r'])
+                && (key != "wire_version" || v.bytes().all(|b| b.is_ascii_digit()))
+        });
+        if !ok {
+            return false;
+        }
+    }
+    lines.next().is_none()
+}
+
+/// The last path component.
+fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// The digest of the generated `sidecar` part of one quarantine directory, when its `COMPOSITE` parses, names exactly
+/// one `sidecar` part, and that part's file is present, matches its digest and is a canonical sidecar; else `None`
+/// (every file stays a payload).
+fn generated_sidecar(files: &[(String, Vec<u8>)]) -> Option<[u8; 32]> {
+    let named = |name: &str| {
+        let mut hits = files.iter().filter(|(p, _)| file_name(p) == name);
+        match (hits.next(), hits.next()) {
+            (Some((_, b)), None) => Some(b.as_slice()),
+            _ => None,
+        }
+    };
+    let (_, _, parts) = parse_composite(named(COMPOSITE_FILE)?).ok()?;
+    let mut sidecars = parts.iter().filter(|(name, _, _)| name == "sidecar");
+    let (_, file, digest) = match (sidecars.next(), sidecars.next()) {
+        (Some(part), None) => part,
+        _ => return None,
+    };
+    let bytes = named(file)?;
+    (b3::hash(bytes) == *digest && canonical_sidecar(bytes)).then_some(*digest)
+}
+
 /// `rights_ext.tsv` → (declared tier, verbatim licence).
 fn parse_rights(bytes: &[u8]) -> Result<(Tier, String), String> {
     let mut lines = utf8(bytes)?.lines();
@@ -470,7 +537,8 @@ pub fn parse_receipt(path: &str, bytes: &[u8]) -> Result<Receipt, String> {
 pub struct Quarantine {
     pub receipts: Vec<Receipt>,
     /// Payload digests (receipt-listed and of every non-receipt file under `quarantine/`) → where each came from.
-    /// The digest of empty input is never a payload digest (an empty file carries no restricted bytes).
+    /// The digest of empty input is never a payload digest (an empty file carries no restricted bytes), nor is a
+    /// directory's generated sidecar part (`add_dir`).
     pub digests: BTreeMap<[u8; 32], String>,
     pub errors: Vec<(String, String)>,
 }
@@ -487,11 +555,33 @@ impl Quarantine {
 
     /// Add a receipt file's bytes (parsed; its listed digests become payload digests).
     pub fn add_receipt(&mut self, path: &str, bytes: &[u8]) {
+        self.add_receipt_except(path, bytes, None);
+    }
+
+    /// Add one directory of the store, `(path, bytes)` per file: its `RECEIPT` is parsed and every other file is a
+    /// payload, except the generated `sidecar` part the directory's `COMPOSITE` names (lead ruling J1). T-QUARANTINE
+    /// bytes are a quarantined pack's source-derived content; a `fchem.sidecar.v1` part carries only origin, role,
+    /// wire version, consumer and input selection, byte-identical across packs of one kind, so it is excluded from
+    /// this directory's payload digests (file and receipt-listed) as the empty-file digest already is. Fail-closed:
+    /// with no `COMPOSITE`, an unparseable one, no single `sidecar` part, a part file absent or not matching its
+    /// digest, or bytes not in canonical sidecar form, every file stays a payload.
+    pub fn add_dir(&mut self, files: &[(String, Vec<u8>)]) {
+        let generated = generated_sidecar(files);
+        for (path, bytes) in files {
+            if file_name(path) == RECEIPT_FILE {
+                self.add_receipt_except(path, bytes, generated);
+            } else if generated != Some(b3::hash(bytes)) {
+                self.add_payload(path, bytes);
+            }
+        }
+    }
+
+    fn add_receipt_except(&mut self, path: &str, bytes: &[u8], generated: Option<[u8; 32]>) {
         match parse_receipt(path, bytes) {
             Ok(r) => {
                 let empty = b3::hash(b"");
                 for d in &r.digests {
-                    if *d != empty {
+                    if *d != empty && Some(*d) != generated {
                         self.digests
                             .entry(*d)
                             .or_insert_with(|| format!("{path} ({})", r.pack_id));
@@ -560,7 +650,8 @@ pub fn spdx_marker() -> &'static str {
 /// never copied; G-DATA-06: zero GPL/LGPL code).
 pub const RESTRICTED_SPDX_PREFIXES: [&str; 4] = ["GPL-", "LGPL-", "AGPL-", "GFDL-"];
 
-/// Restricted SPDX ids declared in `bytes` (`<marker> <id>` with id starting with a restricted prefix).
+/// Restricted SPDX ids declared in `bytes` (`<marker> <id>` with id starting with a restricted prefix). The SPDX
+/// specification matches licence identifiers case-insensitively, so the prefix test is too (`gpl-2.0-only` is GPL).
 #[must_use]
 pub fn restricted_spdx(bytes: &[u8]) -> Vec<String> {
     let marker = spdx_marker().as_bytes();
@@ -575,9 +666,10 @@ pub fn restricted_spdx(bytes: &[u8]) -> Vec<String> {
             .unwrap_or(rest.len());
         let expr = String::from_utf8_lossy(&rest[..end]);
         for token in expr.split(|c: char| c.is_whitespace() || c == '(' || c == ')') {
+            let upper = token.to_ascii_uppercase();
             if RESTRICTED_SPDX_PREFIXES
                 .iter()
-                .any(|p| token.starts_with(p))
+                .any(|p| upper.starts_with(p))
             {
                 out.push(token.to_owned());
             }
@@ -597,19 +689,30 @@ pub struct DataManifest {
 }
 
 impl DataManifest {
-    /// `Some` when the root table (before any `[` header) sets `role` to `oracle` or `evidence`.
+    /// `Some` when the root table sets `role` to `oracle` or `evidence`: read from the parsed TOML (so a quoted `role`
+    /// key, or a multi-line array before it, still marks the file), and, for text the parse refuses, from the root
+    /// lines before any `[` header (so a marked file outside the reader's subset still reaches the harness).
     #[must_use]
     pub fn from_text(path: &str, text: &str) -> Option<Self> {
-        let role = root_role(text)?;
+        let table = parse_toml(text).map_err(|e| e.to_string());
+        let parsed = table
+            .as_ref()
+            .ok()
+            .and_then(|t| t.get("role"))
+            .and_then(TomlValue::as_str)
+            .filter(|r| matches!(*r, "oracle" | "evidence"))
+            .map(str::to_owned);
+        let role = parsed.or_else(|| root_role(text))?;
         Some(Self {
             path: path.to_owned(),
             role,
-            table: parse_toml(text).map_err(|e| e.to_string()),
+            table,
             digest: b3::hash(text.as_bytes()),
         })
     }
 }
 
+/// The line-level root `role` reading, for text outside the reader's subset.
 fn root_role(text: &str) -> Option<String> {
     for line in text.lines() {
         let line = line.trim();
@@ -718,17 +821,22 @@ fn input_from<T>(text: &str, parse: fn(&str) -> Result<T, String>) -> Input<T> {
     }
 }
 
-/// Vendored source directories named by tracked paths: `<..>/vendor/<name>` and `<..>/third_party/<name>`.
+/// Vendored source directories named by tracked paths: `<..>/vendor/<name>` and `<..>/third_party/<name>`, and the
+/// marker directory itself (`<..>/vendor`) when a file sits directly inside it, so that file's licence is recorded at
+/// `<..>/vendor/LICENCE-RECORD.toml` (fail-closed; lead ruling J3). The record file alone names nothing.
 #[must_use]
 pub fn vendored_dirs(tracked: &[TrackedFile]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for t in tracked {
         let parts: Vec<&str> = t.path.split('/').collect();
+        let Some(i) = parts.iter().position(|p| VENDOR_DIRS.contains(p)) else {
+            continue;
+        };
         // `vendor/<name>/<file..>`: the component after the marker is a directory only when something follows it.
-        if let Some(i) = parts.iter().position(|p| VENDOR_DIRS.contains(p))
-            && i + 2 < parts.len()
-        {
+        if i + 2 < parts.len() {
             out.insert(parts[..=i + 1].join("/"));
+        } else if i + 2 == parts.len() && parts[i + 1] != VENDOR_RECORD {
+            out.insert(parts[..=i].join("/"));
         }
     }
     out
@@ -802,15 +910,16 @@ pub fn git_tracked(root: &Path) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// Staged bytes of every path whose index content differs from the working tree (`git diff -z --name-only`, then
-/// `git show :<path>`). Empty when git is unavailable.
+/// Staged bytes of every path whose index content differs from the working tree (`git diff -z --name-only
+/// --relative`, then `git show :./<path>`), keyed by paths relative to `root` as `git ls-files` lists them, also when
+/// `root` is a subdirectory of the repository. Empty when git is unavailable.
 #[must_use]
 pub fn git_index_overrides(root: &Path) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
     let Ok(diff) = std::process::Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["diff", "-z", "--name-only"])
+        .args(["diff", "-z", "--name-only", "--relative"])
         .output()
     else {
         return out;
@@ -823,7 +932,7 @@ pub fn git_index_overrides(root: &Path) -> BTreeMap<String, Vec<u8>> {
             .arg("-C")
             .arg(root)
             .arg("show")
-            .arg(format!(":{path}"))
+            .arg(format!(":./{path}"))
             .output()
             && show.status.success()
         {
@@ -969,15 +1078,24 @@ pub fn load(root: &Path, tracked: &TrackedSource, deny_digests: bool) -> Result<
     if qdir.is_dir() {
         let mut files = Vec::new();
         walk(&qdir, &mut files)?;
+        // One directory at a time (read, then added), so its COMPOSITE can name its generated sidecar
+        // (`Quarantine::add_dir`) and only one directory's bytes are held at once.
+        let mut dirs: BTreeMap<std::path::PathBuf, Vec<std::path::PathBuf>> = BTreeMap::new();
         for f in files {
-            let path = rel(root, &f);
-            match std::fs::read(&f) {
-                Ok(bytes) if f.file_name().is_some_and(|n| n == RECEIPT_FILE) => {
-                    c.quarantine.add_receipt(&path, &bytes)
+            dirs.entry(f.parent().map(Path::to_path_buf).unwrap_or_default())
+                .or_default()
+                .push(f);
+        }
+        for paths in dirs.values() {
+            let mut dir = Vec::new();
+            for f in paths {
+                let path = rel(root, f);
+                match std::fs::read(f) {
+                    Ok(bytes) => dir.push((path, bytes)),
+                    Err(e) => c.quarantine.errors.push((path, format!("unreadable: {e}"))),
                 }
-                Ok(bytes) => c.quarantine.add_payload(&path, &bytes),
-                Err(e) => c.quarantine.errors.push((path, format!("unreadable: {e}"))),
             }
+            c.quarantine.add_dir(&dir);
         }
     }
     let ddir = root.join("data");
@@ -1003,7 +1121,8 @@ pub fn load(root: &Path, tracked: &TrackedSource, deny_digests: bool) -> Result<
     };
     c.hashed = deny_digests || !c.quarantine.digests.is_empty();
     c.tracked = listing.map(|l| {
-        let overrides = if c.hashed && *tracked == TrackedSource::Git {
+        // Staged bytes feed the SPDX arm on every git run, and the hash arms when hashing.
+        let overrides = if *tracked == TrackedSource::Git {
             git_index_overrides(root)
         } else {
             BTreeMap::new()
@@ -1025,7 +1144,7 @@ pub fn load(root: &Path, tracked: &TrackedSource, deny_digests: bool) -> Result<
                 }
                 if let Some(staged) = overrides.get(&path) {
                     let d = b3::hash(staged);
-                    if !t.digests.contains(&d) {
+                    if c.hashed && !t.digests.contains(&d) {
                         t.digests.push(d);
                     }
                     t.readable = true;

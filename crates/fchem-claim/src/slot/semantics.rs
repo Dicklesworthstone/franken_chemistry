@@ -316,10 +316,18 @@ pub struct FractionInterval {
     hi: f64,
 }
 
+/// `-0.0` as `0.0`: the two compare equal, so they must share one canonical text (`"0"`, never `"-0"`).
+fn unsigned_zero(value: f64) -> f64 {
+    if value == 0.0 { 0.0 } else { value }
+}
+
 impl FractionInterval {
     pub fn new(lo: f64, hi: f64) -> Option<Self> {
         let ok = lo.is_finite() && hi.is_finite() && 0.0 <= lo && lo <= hi && hi <= 1.0;
-        ok.then_some(Self { lo, hi })
+        ok.then(|| Self {
+            lo: unsigned_zero(lo),
+            hi: unsigned_zero(hi),
+        })
     }
 
     pub const fn lo(self) -> f64 {
@@ -1249,6 +1257,38 @@ mod tests {
             }
         }
         assert_eq!(parse_quantity_kind("kelvin"), None);
+    }
+
+    /// Regression: a sol-total bound of `-0.0` compares equal to `0.0`, so it must not spell a second canonical text
+    /// (`-0..0.5` beside `0..0.5`): two equal sources would otherwise carry two encodings, two registry digests and two
+    /// `SlotClaim` ids. Green proves the interval stores `+0.0`, both spellings parse to one record with one text, and
+    /// the canonical decode refuses the `-0` spelling.
+    #[test]
+    fn negative_zero_fraction_bounds_keep_one_canonical_text() {
+        let inventory = MobileSpeciesInventoryRef::from_full_bytes([5; 32]);
+        let source = |lo: f64, hi: f64| {
+            SlotSemantics::Source(SourceSpec {
+                inventory,
+                chemical_sol_total: Some(FractionInterval::new(lo, hi).expect("interval")),
+            })
+        };
+        let signed = FractionInterval::new(-0.0, -0.0).expect("interval");
+        assert!(signed.lo().is_sign_positive() && signed.hi().is_sign_positive());
+        let (minus, plus) = (source(-0.0, 0.5), source(0.0, 0.5));
+        assert_eq!(minus, plus);
+        assert_eq!(minus.to_text(), plus.to_text());
+        assert!(plus.to_text().contains("sol_total=0..0.5"), "{plus}");
+        let spelled = plus.to_text().replace("sol_total=0..", "sol_total=-0..");
+        let parsed = SlotSemantics::parse_text(&spelled).expect("a -0 bound is a valid fraction");
+        assert_eq!(parsed.to_text(), plus.to_text());
+        let mut e = Encoder::new();
+        e.str_field(&spelled);
+        let bytes = e.finish();
+        let mut d = Decoder::new(&bytes);
+        assert!(
+            d.field::<SlotSemantics>().is_err(),
+            "the -0 spelling is not canonical"
+        );
     }
 
     /// Green proves each `SlotSemantics` variant constructs, names itself and round-trips through its canonical

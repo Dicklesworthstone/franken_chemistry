@@ -53,10 +53,17 @@ lines counted as moved when they appear verbatim in another contract or `docs/**
 are functions over injected texts; only the CLI asks git for a base revision (`--base REV`), and `--base-file`,
 `--no-base` and `--base-dir` inject one instead.
 
+In BD-059 (partial), `xtask` adds `check-chem-claims` (`check_chem_claims::{model, check}`; G-VV-CGR-01, §49.3): the
+rules decidable at M0 over `fchem-claims.json` (`--claims`), with rule 1 against a base registry (`--base REV`,
+`--base-file`, `--no-base`; an unresolvable `--base` is exit 2, while outside a git checkout the default base is
+reported absent) and corpus refs resolved against `--corpus` (default `data/vv-corpus/chem/chem-v1.tsv`, §48.5).
+Every report lists the rules and clauses it does not check; a PASS is not G-VV-CGR-01 green.
+
 ## Public types and semantics
 
-`run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `help`,
-no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by `registries/*.toml` into deterministic
+`run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
+`check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
+`check-closures`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by `registries/*.toml` into deterministic
 `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics. `json::parse_json` parses strict RFC 8259 JSON into
 `JsonValue`. `schedule::Schedule` represents the §44.2–§44.3 creation rows (`RowId`, `RowStatus`, `ClosedKind`,
 `Layer`), forbidden alias map (ADR-001, ADR-002), off-graph probes (ADR-016.8), excluded admission harness
@@ -102,7 +109,14 @@ and no operation grant (§6.0).
   CGR-07 non-shrink at both whole-file and per-section granularity relative to base revision.
 - `check-tolerances`, `check-non-deletion` and `check-closures` fail closed: an unknown gate, an unresolvable OC record,
   an uncovered registry, an unknown extractor and an unpublished or stale count file are findings, never passes; a
-  lowered error enclosure and a change of semantics are refused rather than requalified.
+  lowered error enclosure and a change of semantics are refused rather than requalified. A base file listed at the
+  base revision whose blob cannot be read is an error, never an empty base, and `--base-file` with statistical entries
+  needs `--base-oc-dir`. A statistical entry's registered OC characteristics never change, whether or not its region
+  does, and a history row's evidence names workspace-relative paths that resolve. Keyed registry rows are counted (a
+  repeated key is one identity per row); a coverage row whose extractor changes is also judged under the base's
+  extractor; a tracked contract outside the candidate walk is read from disk. A close reason citing `docs/delivery/`
+  must name a record under it. These checks read `<rev>:<path>` relative to `--workspace-root`, which must be the git
+  root.
 - Live metadata checks invoke `cargo metadata --format-version 1 --locked` via plain `cargo` on `PATH` (through the
   rch shim) and never mutate `Cargo.lock`.
 
@@ -167,20 +181,35 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   INV-SUB-13 / CGR-07 planted/honest arms.
 - Corpus-licence unit/property/integration tests (`xtask/tests/check_corpus_licenses.rs`, `xtask/tests/g_data_06.rs`):
   per-check planted/honest arms; 256-case seeded order, permitted-terms, quarantine-rename, cap-split and
-  KILL-DATA-05-rename properties; and the four G-DATA-06 planted arms (NC-ND, PoLyInfo, quarantine-tier, unlicensed),
-  each rejected in 256 of 256 seeded cases.
+  KILL-DATA-05-rename properties (by name and by content hash); and the four G-DATA-06 planted arms (NC-ND, PoLyInfo,
+  quarantine-tier, unlicensed), each rejected in 256 of 256 seeded cases. Also: quarantine-tier packs tracked outside
+  `data/chemdb`; unregistered provenance sources (NL-11); oracle/evidence marks read from the parsed TOML root;
+  case-insensitive SPDX ids; staged bytes from a subdirectory root (real git repo); a quarantined pack's generated
+  sidecar excluded from payload digests via its `COMPOSITE` (fail-closed when `COMPOSITE` is missing or unparseable);
+  the §33.3 expected tier identical to `fchem-packs` NL-04 (T-FACTS for an applied T-OPEN jurisdiction row, or for
+  the NIST-Public string with an SRD/SRM citation; else the map's tier); files directly
+  inside `vendor/` or `third_party/` need a marker-level `LICENCE-RECORD.toml`; the T-FACTS cap and T-SHAREALIKE
+  placement over packs tracked outside `data/chemdb`; arms that could not run (`git-unavailable`,
+  `tracked-file-unreadable`, `tracked-not-hashed`) exit 1 with no kill; curator names trimmed before the two-key count;
+  misregistered or duplicate hooks are harness `hook-slot` findings; "Standard Reference Database" named as NIST SRD
+  terms.
 - Ratchet unit/property/integration tests (BD-060): `xtask/tests/cgr_05_rules.rs` (history, per-semantics, per-arm,
   sealed, TaskSpec, thin-margin and OC-record rules), `xtask/tests/cgr_05_requalify.rs` (the plan's exact OC values,
-  a float oracle, and 320 seeded edits on which direction alone never decides), `xtask/tests/cgr_07_rules.rs` (each
+  a float oracle, and at least 256 of 320 seeded edits on which direction alone never decides), `xtask/tests/cgr_07_rules.rs` (each
   deletion, coverage and shrink rule, and 288 seeded trees: additions never fail, any one removal always does),
   `xtask/tests/cgr_08_rules.rs` (evidence, bug, disposition and count rules, and 272 seeded tracker logs), and the
   gate arms `xtask/tests/cgr_05.rs` (PD-56, PD-451 both forms, PD-452), `xtask/tests/cgr_07.rs` (PD-58) and
   `xtask/tests/cgr_08.rs` (PD-59), registered in `crates/fchem-vv/src/planted/entries.rs`.
+- Slot-registry lint (G-RUNG-09, BD-048.05; `xtask/tests/check_slots.rs`): return-type peeling and boundary discovery
+  (qualified and generic entry points included), the matching logic on hand-built lists, the planted orphan-output,
+  unresolved-consumer and unmarked-boundary arms, the honest toy workspace, the empty-workspace control, the
+  add/remove-`SlotSpec` metamorphic arm and the e2e run over this workspace's registry.
 
 ## No-claim boundaries
 
 Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
-`check-contracts`, `check-layers`). They do **not** run or replace `check-stack-lock` (BD-020), `check-substrate`
+`check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
+`check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`). They do **not** run or replace `check-stack-lock` (BD-020), `check-substrate`
 (BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06 (BD-068), `check-licenses` (BD-026),
 `fchem doctor`'s 80 % warning surface (BD-111), `CGR-07` gate-id non-deletion (`PD-58`, BD-060), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.

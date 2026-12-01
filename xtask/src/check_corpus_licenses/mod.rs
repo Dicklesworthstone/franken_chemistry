@@ -280,11 +280,34 @@ impl Config {
     }
 }
 
-/// Run every slot over `corpus`. `hooks` fill slots (9) and (10); a slot without a hook is not live.
+/// Run every slot over `corpus`. `hooks` fill slots (9) and (10), one hook each; a slot without a hook is not live,
+/// and a hook for any other slot or a second hook for one slot is a harness `hook-slot` finding.
 pub fn evaluate(corpus: &Corpus, config: &Config, hooks: &mut [&mut dyn RightsHook]) -> Report {
     let mut runs: Vec<(CheckId, SlotStatus, CheckRun)> = Vec::new();
     let live = |check, run| (check, SlotStatus::Live, run);
-    runs.push(live(CheckId::Harness, check01_tier::harness(corpus)));
+    let mut harness = check01_tier::harness(corpus);
+    // A hook for a slot other than (9)/(10), or a second hook for one slot, is never run: a harness finding (lead
+    // ruling J7), not a silent skip. The first hook per slot still fills it.
+    let mut filled = Vec::new();
+    for h in hooks.iter() {
+        let slot = h.slot();
+        let observed = if !matches!(slot, CheckId::Rights | CheckId::Evidence) {
+            "a hook registered for another slot"
+        } else if filled.contains(&slot) {
+            "a second hook registered for this slot"
+        } else {
+            filled.push(slot);
+            continue;
+        };
+        harness.findings.push(Finding::new(
+            CheckId::Harness,
+            "hook-slot",
+            slot.label(),
+            "hooks fill slots (9) and (10) only, one hook each",
+            observed,
+        ));
+    }
+    runs.push(live(CheckId::Harness, harness));
     runs.push(live(CheckId::Tier, check01_tier::check(corpus)));
     runs.push(live(CheckId::Quarantine, check02_quarantine::check(corpus)));
     runs.push(live(CheckId::ShareAlike, check03_sharealike::check(corpus)));

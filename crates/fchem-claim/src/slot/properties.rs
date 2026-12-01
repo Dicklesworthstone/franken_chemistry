@@ -418,9 +418,29 @@ fn assemble(blocks: &[String]) -> String {
     format!("schema = \"fchem.slots.v1\"\n\n{}", blocks.join("\n"))
 }
 
-/// BD-048.03. Honest: a registry's canonical text and digest do not depend on the order of its blocks or list
-/// items; the canonical text reloads to the same registry; a slot without `state_sensitive` loads as
-/// state-sensitive (§8.6 default). Planted: a digest over the file as written changes under the same shuffles and is
+/// `block` with the items of its one-line `mandatory_axes` and `cheaper_nulls` arrays reversed (no generated item
+/// holds a comma). `verdicts` keeps its order: a verdict history is ordered.
+fn reverse_set_lists(block: &str) -> String {
+    let mut out = String::new();
+    for line in block.lines() {
+        match line.split_once(" = [") {
+            Some((key, items)) if matches!(key, "mandatory_axes" | "cheaper_nulls") => {
+                let inner = items.strip_suffix(']').expect("a one-line array");
+                let mut parts: Vec<&str> = inner.split(", ").filter(|p| !p.is_empty()).collect();
+                parts.reverse();
+                out.push_str(&format!("{key} = [{}]", parts.join(", ")));
+            }
+            _ => out.push_str(line),
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// BD-048.03. Honest: a registry's canonical text and digest do not depend on the order of its blocks or of the
+/// items of its set-valued lists (`mandatory_axes`, `cheaper_nulls`; the second file reverses both and shuffles the
+/// blocks); the canonical text reloads to the same registry; a slot without `state_sensitive` loads as
+/// state-sensitive (§8.6 default). Planted: a digest over the file as written changes under the same reorders and is
 /// caught. Green does NOT prove the registry's content is physically right.
 #[test]
 fn registry_digest_is_order_independent_and_state_sensitivity_defaults_true() {
@@ -430,7 +450,7 @@ fn registry_digest_is_order_independent_and_state_sensitivity_defaults_true() {
     let failures = run_cases(master, CASES, THREADS, |i, seed| {
         let mut rng = Rng::new(seed);
         let (blocks, defaulted) = registry_blocks(&mut rng);
-        let mut shuffled = blocks.clone();
+        let mut shuffled: Vec<String> = blocks.iter().map(|b| reverse_set_lists(b)).collect();
         for k in (1..shuffled.len()).rev() {
             shuffled.swap(k, rng.index(k + 1));
         }
@@ -441,7 +461,7 @@ fn registry_digest_is_order_independent_and_state_sensitivity_defaults_true() {
         };
         if ra.digest() != rb.digest() || ra.to_text() != rb.to_text() {
             return Some(format!(
-                "case {i} seed {seed}: block order changed the digest; orders {:?} and {:?}",
+                "case {i} seed {seed}: block or list order changed the digest; orders {:?} and {:?}",
                 heads(&blocks),
                 heads(&shuffled)
             ));

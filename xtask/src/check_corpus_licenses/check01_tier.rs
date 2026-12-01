@@ -12,7 +12,9 @@
 //! `Retain` and `Compute` at M0, BD-550); NeurIPS OPC 2025 or QM9 material is T-QUARANTINE (OPEN-DATA-02 default); a
 //! PolyMetriX pack must carry the pinned record's md5 (OPEN-DATA-05 default); a hard-reject source is never tiered; a
 //! T-OPEN pack under a map row that requires US jurisdiction recorded per pack fails, because `rights_ext` (BD-052)
-//! records no jurisdiction (fail-closed until it does). An applied map row proposing T-OPEN for a string with NC, ND,
+//! records no jurisdiction (fail-closed until it does). The expected tier is the map's, except §33.3's two per-pack
+//! downgrades to T-FACTS (a jurisdiction row; the NIST-Public string with an SRD/SRM citation), the same rule as
+//! `fchem-packs` NL-04. An applied map row proposing T-OPEN for a string with NC, ND,
 //! SRD or share-alike terms, or naming a hard reject, is itself a finding.
 
 use super::corpus::{Corpus, Input};
@@ -21,6 +23,9 @@ use super::licence::{
     names_thermoml, restricted, share_alike, words,
 };
 use super::{CheckId, CheckRun, Finding};
+
+/// The verbatim licence string of §33.3 row 3, whose SRD/SRM-term packs are T-FACTS.
+pub const NIST_PUBLIC_INFORMATION: &str = "NIST-Public-Information-Attribution-Requested";
 
 /// The harness's own refusals: the map, the register and every pack must be readable, and no `[[source]]` row may
 /// name a hard-reject source (§33.2: never registered for use).
@@ -207,19 +212,51 @@ pub fn check(corpus: &Corpus) -> CheckRun {
                 format!("{r:?}"),
             );
         }
-        let (mapped, resolution) = match map {
+        let citation = p.citation();
+        let (mapped, resolution, row) = match map {
             Some(m) => {
-                let (t, r, _) = m.resolve(licence);
-                (t, r.as_str())
+                let (t, r, row) = m.resolve(licence);
+                (t, r.as_str(), row.filter(|_| r == Resolution::Applied))
             }
-            None => (Tier::Quarantine, "no readable licence map"),
+            None => (Tier::Quarantine, "no readable licence map", None),
         };
-        if mapped != declared {
+        let row_needs_jurisdiction =
+            row.is_some_and(|r| words(&r.conditions).iter().any(|w| w == "jurisdiction"));
+        // §33.3 downgrades (lead ruling J2; the same rule as `fchem-packs` NL-04 `downgrade`, round 3), plan text
+        // verbatim:
+        //   "`Work-of-the-US-Government-Public-Use-Permitted` (110); `NASA-NTRS-GOV_PUBLIC_USE_PERMITTED` (27) |
+        //    T-OPEN with jurisdiction recorded; else T-FACTS"
+        //   "`NIST-Public-Information-Attribution-Requested` (55) | T-OPEN, except SRD/SRM-term packs → T-FACTS"
+        // The expected tier is T-FACTS iff the map resolves an applied T-OPEN row and either the row's conditions name
+        // jurisdiction (rights_ext records none, so T-OPEN is unreachable there) or the licence is that NIST-Public
+        // string verbatim and the citation names SRD/SRM terms; otherwise it is the map's tier. A declared T-OPEN in
+        // the downgrade cases therefore disagrees with the map, besides `jurisdiction-unrecorded` or
+        // `nist-srd-never-open`.
+        let downgrade = if mapped != Tier::Open || row.is_none() {
+            None
+        } else if row_needs_jurisdiction {
+            Some(
+                "§33.3: T-OPEN with jurisdiction recorded, else T-FACTS; rights_ext records no jurisdiction",
+            )
+        } else if licence == NIST_PUBLIC_INFORMATION && names_srd_or_srm(citation) {
+            Some("§33.3: T-OPEN, except SRD/SRM-term packs → T-FACTS")
+        } else {
+            None
+        };
+        let expected = if downgrade.is_some() {
+            Tier::Facts
+        } else {
+            mapped
+        };
+        if expected != declared {
             push(
                 "tier-disagrees-with-map",
                 format!(
-                    "{} (licence map, {resolution}, keyed on {licence:?})",
-                    mapped.code()
+                    "{} (licence map, {resolution}, keyed on {licence:?}{})",
+                    expected.code(),
+                    downgrade.map_or(String::new(), |why| format!(
+                        ", downgraded from T-OPEN: {why}"
+                    ))
                 ),
                 format!("{} (declared in rights_ext)", declared.code()),
             );
@@ -236,7 +273,6 @@ pub fn check(corpus: &Corpus) -> CheckRun {
                 );
             }
         }
-        let citation = p.citation();
         if matches!(declared, Tier::Open | Tier::ShareAlike) && names_srd_or_srm(citation) {
             push(
                 "nist-srd-never-open",
@@ -277,11 +313,7 @@ pub fn check(corpus: &Corpus) -> CheckRun {
                 "a PolyMetriX pack without the pinned md5".into(),
             );
         }
-        if declared == Tier::Open
-            && let Some(m) = map
-            && let (_, Resolution::Applied, Some(row)) = m.resolve(licence)
-            && words(&row.conditions).iter().any(|w| w == "jurisdiction")
-        {
+        if declared == Tier::Open && row_needs_jurisdiction {
             push(
                 "jurisdiction-unrecorded",
                 "T-OPEN under this row needs US jurisdiction recorded per pack (17 U.S.C. §105), else T-FACTS".into(),

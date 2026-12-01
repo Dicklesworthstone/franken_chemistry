@@ -80,6 +80,13 @@ fn evidence_kinds_and_families_are_read_from_the_reason_text() {
     assert_eq!(ev("BLAKE3 1a2b3c4d9f9f"), vec!["receipt-hash"]);
     assert_eq!(ev(&format!("digest {H}")), vec!["receipt-hash"]);
     assert!(ev("Done; all tests pass.").is_empty());
+    // The bare record directory names no record.
+    assert!(ev("Closed; record in docs/delivery/ later.").is_empty());
+    assert!(ev("see `docs/delivery/`").is_empty());
+    assert_eq!(
+        ev("evidence docs/delivery/BD-003.05/: log.jsonl"),
+        vec!["gate-record"]
+    );
     assert!(ev("ADR pending; b3:xyz").is_empty());
     assert_eq!(
         cited_dispositions("see DISP-0007, DISP-x and (DISP-12)"),

@@ -4,7 +4,8 @@
 //! At M0 a pack has one source, so every claim carries the pack's licence and provenance. A claim is share-alike when
 //! the pack's licence string or citation carries share-alike terms (`CC-BY-SA-*`, "ShareAlike"), or its provenance
 //! names a register source whose licence is share-alike or whose tier is T-SHAREALIKE. Such a claim in a T-OPEN pack
-//! fails, as does a T-SHAREALIKE pack outside the share-alike partition, any other pack inside it, a non-empty
+//! fails, as does a T-SHAREALIKE pack outside the share-alike partition (in another partition or tracked anywhere
+//! else in git), any other pack inside it, a non-empty
 //! share-alike partition without its own `SEAL`, and a `data/chemdb/SEAL` that lists a share-alike pack.
 
 use super::corpus::{Corpus, Partition};
@@ -17,7 +18,7 @@ pub fn check(corpus: &Corpus) -> CheckRun {
     let c = CheckId::ShareAlike;
     let register = corpus.register.value();
     let mut share_ids = Vec::new();
-    for p in corpus.packs.iter().filter(|p| p.partition.is_some()) {
+    for p in &corpus.packs {
         run.cases += 1;
         let Some(tier) = p.tier else { continue };
         let in_share = p.partition == Some(Partition::ShareAlike);
@@ -27,6 +28,18 @@ pub fn check(corpus: &Corpus) -> CheckRun {
                     .with_input(p.composite_digest),
             );
         };
+        // A pack tracked outside `data/chemdb` (lead ruling J4): only the placement arm applies, so a T-SHAREALIKE
+        // pack there is outside its partition; the co-packing and seal arms stay with the partitions.
+        if p.partition.is_none() {
+            if tier == Tier::ShareAlike {
+                push(
+                    "sharealike-outside-partition",
+                    "T-SHAREALIKE packs only under data/chemdb/sharealike/, sealed apart (§33.2)",
+                    format!("T-SHAREALIKE pack tracked at {}", p.dir),
+                );
+            }
+            continue;
+        }
         if tier == Tier::ShareAlike {
             share_ids.push(p.id().to_owned());
             if !in_share {

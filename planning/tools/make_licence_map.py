@@ -141,8 +141,10 @@ default_tier = "T-QUARANTINE"
         f.write(head + "\n" + "\n\n".join(rows) + "\n")
 
 def resolve(row):
-    """§33.3, §47.3: the proposed tier only with two distinct curators, each with a non-blank rationale."""
-    signed = {a["curator"] for a in row.get("attributions", []) if a.get("rationale", "").strip()}
+    """§33.3, §47.3: the proposed tier only with two distinct curators, each with a non-blank rationale. Curator names
+    are trimmed and blank names skipped before the count; case is kept (as xtask's and fchem-packs' maps read it)."""
+    signed = {a.get("curator", "").strip() for a in row.get("attributions", []) if a.get("rationale", "").strip()}
+    signed.discard("")
     return (row["proposed_tier"] if len(signed) >= 2 else "T-QUARANTINE"), len(signed)
 
 
@@ -156,10 +158,14 @@ planted = {
     "one attribution": [A],
     "second rationale blank": [A, {**A, "curator": "b", "rationale": "  "}],
     "same curator twice": [A, dict(A)],
+    "same curator, stray spaces": [A, {**A, "curator": " a "}],
+    "second curator name blank": [A, {**A, "curator": "  "}],
     "no attributions": [],
 }
 neg = all(resolve({"proposed_tier": "T-OPEN", "attributions": v})[0] == "T-QUARANTINE" for v in planted.values())
-pos = resolve({"proposed_tier": "T-OPEN", "attributions": [A, {**A, "curator": "b"}]})[0] == "T-OPEN"
+# Names differing only in case are two curators (no case-folding, as in xtask and fchem-packs).
+pos = all(resolve({"proposed_tier": "T-OPEN", "attributions": [A, {**A, "curator": b}]})[0] == "T-OPEN"
+          for b in ("b", "A"))
 print(f"check signature rule: {len(planted)} planted unsigned rows resolve T-QUARANTINE, a two-curator row its "
       f"proposal -> {'pass' if neg and pos else 'FAIL'}")
 ok &= neg and pos

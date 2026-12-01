@@ -3,7 +3,8 @@
 //! - [`kill_for`]: the fixed four-row finding-to-kill table. Checks (2), (3) and (4), and check (6)'s
 //!   unattributed-data findings (`blank-citation`, `attribution-missing`), fire KILL-WEDGE-04; the KILL-DATA-05
 //!   detector fires KILL-DATA-05. Each is a hard failure: the command exits `1`, which blocks the merge once the CI
-//!   command calls it.
+//!   command calls it. An arm that could not run (`git-unavailable`, `tracked-file-unreadable`,
+//!   `tracked-not-hashed`) also exits `1` but fires no kill: it is no evidence of a breach.
 //! - [`record_check`]: no tracked file under `.github/workflows/` (§47.6 rule 1: CI is one command run through DSR,
 //!   never GitHub Actions), and, when `docs/delivery/CI.md` exists, it runs `check-corpus-licenses` on the three
 //!   triggers (a change under `data/`, every merge, before every `fchem-pack seal`). CI.md is BD-003's and absent at
@@ -22,6 +23,13 @@ use crate::journey::b3;
 /// The finding-to-kill table (BD-054.09; §51.1).
 #[must_use]
 pub fn kill_for(check: CheckId, rule: &str) -> Option<Kill> {
+    // An arm that could not run fails the run (exit 1) but is not a breach, so it fires no kill (lead ruling J5).
+    if matches!(
+        rule,
+        "git-unavailable" | "tracked-file-unreadable" | "tracked-not-hashed"
+    ) {
+        return None;
+    }
     match check {
         CheckId::Quarantine | CheckId::ShareAlike | CheckId::FactsCap => Some(Kill::Wedge04),
         CheckId::Attribution if matches!(rule, "blank-citation" | "attribution-missing") => {

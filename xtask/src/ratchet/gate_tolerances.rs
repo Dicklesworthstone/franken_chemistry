@@ -15,7 +15,9 @@
 //! NOT checked here (and listed in every report, see [`NOT_CHECKED`]): the rerun of a changed gate's registered
 //! `LivenessPair` under the new bound needs a liveness-harness capture (BD-058.04, BD-058.08); the CGR-80 envelope driver
 //! is BD-505's (M1); whether a history row's evidence actually supports the change is a reviewer's call (only that it
-//! names a bead and resolves to a file is checked).
+//! names a bead and at least one workspace-relative path, each of which resolves to a file, is checked). A statistical
+//! entry's registered characteristics never change, whether or not its region does (a removed power analysis is
+//! `cgr-05/no-power-analysis`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -191,15 +193,34 @@ fn history_row_ok(c: &mut Ctx<'_, '_>, i: usize, row: &HistoryRow) {
             ),
         );
     }
-    if let Some(exists) = c.input.exists {
-        for part in row.evidence.split(';').map(str::trim) {
-            let path = part.split("::").next().unwrap_or(part).trim();
-            if path.contains('/') && !exists(path) {
-                c.push(
-                    "cgr-05/history-evidence-unresolved",
-                    format!("history[{i}] evidence path `{path}` does not exist in the candidate"),
-                );
-            }
+    let paths: Vec<&str> = row
+        .evidence
+        .split(';')
+        .map(|part| part.split("::").next().unwrap_or(part).trim())
+        .filter(|p| p.contains('/'))
+        .collect();
+    if paths.is_empty() {
+        c.push(
+            "cgr-05/history-evidence-unresolved",
+            format!(
+                "history[{i}] evidence `{}` names no workspace path (`<path>[::<test>]`, `;`-separated)",
+                row.evidence
+            ),
+        );
+    }
+    for path in paths {
+        if path.starts_with('/') || path.split('/').any(|s| s == "..") {
+            c.push(
+                "cgr-05/history-evidence-unresolved",
+                format!("history[{i}] evidence path `{path}` is not a workspace-relative path"),
+            );
+        } else if let Some(exists) = c.input.exists
+            && !exists(path)
+        {
+            c.push(
+                "cgr-05/history-evidence-unresolved",
+                format!("history[{i}] evidence path `{path}` does not exist in the candidate"),
+            );
         }
     }
 }
@@ -504,6 +525,14 @@ fn check_diff(c: &mut Ctx<'_, '_>, b: &Entry, e: &Entry) -> Change {
         );
         return Change::Changed;
     }
+    // The registered characteristics are frozen whether or not the region moves: weakening them in place first and
+    // changing the region in a later commit would otherwise requalify the region against the weakened ones (PD-451
+    // in two steps).
+    if let (Region::Statistical { oc_record: bo, .. }, Region::Statistical { oc_record: eo, .. }) =
+        (&b.region, &e.region)
+    {
+        characteristics_frozen(c, bo, eo);
+    }
     if !region_changed(c.input, b, e) {
         return Change::Unchanged;
     }
@@ -563,43 +592,52 @@ fn check_diff(c: &mut Ctx<'_, '_>, b: &Entry, e: &Entry) -> Change {
                 );
             }
         }
-        (Region::Statistical { oc_record: bo, .. }, Region::Statistical { oc_record: eo, .. }) => {
-            let base_rec = c
-                .input
-                .base_oc
-                .get(bo)
-                .and_then(|t| OcRecord::parse(t).ok());
-            let now_rec = c.input.now_oc.get(eo).and_then(|t| OcRecord::parse(t).ok());
-            if let (Some(br), Some(nr)) = (base_rec, now_rec) {
-                let mut changed = Vec::new();
-                if br.null_rate != nr.null_rate {
-                    changed.push("null_rate");
-                }
-                if br.max_false_rejection != nr.max_false_rejection {
-                    changed.push("max_false_rejection");
-                }
-                if let (Some((ba, bm, _)), Some((na, nm, _))) = (&br.power, &nr.power) {
-                    if ba != na {
-                        changed.push("alternative_rate");
-                    }
-                    if bm != nm {
-                        changed.push("min_detection");
-                    }
-                }
-                if !changed.is_empty() {
-                    c.push(
-                        "cgr-05/oc-characteristics-changed",
-                        format!(
-                            "the registered characteristics ({}) changed with the region; the region is requalified against the declared characteristics, never new ones",
-                            changed.join(", ")
-                        ),
-                    );
-                }
-            }
-        }
         _ => {}
     }
     Change::Changed
+}
+
+/// A statistical entry's registered characteristics (null rate, honest false-rejection bound, alternative rate and
+/// minimum detection) never change, with or without a region change. A removed power analysis is already
+/// `cgr-05/no-power-analysis` on the candidate record, so only a pair of power analyses is compared here.
+fn characteristics_frozen(c: &mut Ctx<'_, '_>, base_path: &str, now_path: &str) {
+    let base_rec = c
+        .input
+        .base_oc
+        .get(base_path)
+        .and_then(|t| OcRecord::parse(t).ok());
+    let now_rec = c
+        .input
+        .now_oc
+        .get(now_path)
+        .and_then(|t| OcRecord::parse(t).ok());
+    let (Some(br), Some(nr)) = (base_rec, now_rec) else {
+        return;
+    };
+    let mut changed = Vec::new();
+    if br.null_rate != nr.null_rate {
+        changed.push("null_rate");
+    }
+    if br.max_false_rejection != nr.max_false_rejection {
+        changed.push("max_false_rejection");
+    }
+    if let (Some((ba, bm, _)), Some((na, nm, _))) = (&br.power, &nr.power) {
+        if ba != na {
+            changed.push("alternative_rate");
+        }
+        if bm != nm {
+            changed.push("min_detection");
+        }
+    }
+    if !changed.is_empty() {
+        c.push(
+            "cgr-05/oc-characteristics-changed",
+            format!(
+                "the registered characteristics ({}) changed; a region is requalified against the declared characteristics, never new ones",
+                changed.join(", ")
+            ),
+        );
+    }
 }
 
 /// Run CGR-05.

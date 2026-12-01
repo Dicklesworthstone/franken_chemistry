@@ -14,9 +14,11 @@ use xtask::check_corpus_licenses::check05_ids_paths::nl02_violation;
 use xtask::check_corpus_licenses::check09_10_hooks::{
     HookItem, HookOutcome, NotLiveHook, RightsHook, run_hook,
 };
-use xtask::check_corpus_licenses::corpus::{Partition, TrackedFile, spdx_marker};
+use xtask::check_corpus_licenses::corpus::{
+    Partition, TrackedFile, TrackedSource, load, spdx_marker,
+};
 use xtask::check_corpus_licenses::kill_data_05::{DenyList, names_listed};
-use xtask::check_corpus_licenses::licence::LicenceMap;
+use xtask::check_corpus_licenses::licence::{LicenceMap, Resolution, Tier};
 use xtask::check_corpus_licenses::{
     CheckId, Config, Corpus, Finding, Kill, Report, SlotStatus, ci, evaluate, evaluate_m0,
     evaluate_with,
@@ -288,6 +290,111 @@ fn nist_thermoml_neurips_polymetrix_and_jurisdiction_arms() {
     expect(&run(&w), CheckId::Tier, "hard-reject");
 }
 
+/// §33.3 downgrades (lead ruling J2, aligned with `fchem-packs` NL-04 in round 3): the expected tier is T-FACTS iff
+/// the map resolves an applied T-OPEN row and either its conditions name jurisdiction ("T-OPEN with jurisdiction
+/// recorded; else T-FACTS") or the licence is `NIST-Public-Information-Attribution-Requested` and the citation names
+/// SRD/SRM terms ("T-OPEN, except SRD/SRM-term packs → T-FACTS"); otherwise the map's tier. So a declared T-FACTS
+/// passes there, a declared T-OPEN disagrees with the map (and fails its own guard), and T-FACTS under any other
+/// T-OPEN row (an SRD/SRM citation under CC-BY included) disagrees.
+#[test]
+fn section_33_3_t_facts_downgrades_are_accepted_and_t_open_still_fails() {
+    let srm = "NIST SRM 1475 certificate values (synthetic)";
+    let srdb = "NIST Standard Reference Database 69 (synthetic)";
+    for (licence, citation) in [
+        (US_GOV, "A US Government work (synthetic)"),
+        (corpus_support::NIST_PUBLIC, srm),
+        (corpus_support::NIST_PUBLIC, srdb),
+    ] {
+        let mut w = honest_world();
+        w.add_pack(&spec("fchem-facts-down", "T-FACTS", licence, citation));
+        let r = run(&w);
+        assert!(r.is_ok(), "{licence}: {}", r.render_text());
+    }
+    for (licence, citation, rule) in [
+        (
+            US_GOV,
+            "A US Government work (synthetic)",
+            "jurisdiction-unrecorded",
+        ),
+        (corpus_support::NIST_PUBLIC, srm, "nist-srd-never-open"),
+    ] {
+        let mut w = honest_world();
+        w.add_pack(&spec("fchem-tg-open", "T-OPEN", licence, citation));
+        let r = run(&w);
+        expect(&r, CheckId::Tier, rule);
+        // The expected tier is T-FACTS, as `fchem-packs` NL-04 computes it.
+        assert!(
+            r.of(CheckId::Tier)
+                .any(|f| f.rule == "tier-disagrees-with-map"
+                    && f.expected.starts_with("T-FACTS")
+                    && f.observed.starts_with("T-OPEN")),
+            "{licence}: {}",
+            r.render_text()
+        );
+    }
+    for (licence, citation) in [
+        (CC_BY, "Synthetic CC-BY paper"),
+        (
+            corpus_support::NIST_PUBLIC,
+            "NIST public data page (synthetic)",
+        ),
+        // The SRD/SRM downgrade is §33.3's NIST-Public row only (`fchem-packs` NL-04 parity).
+        (CC_BY, srm),
+        (CC_BY, srdb),
+    ] {
+        let mut w = honest_world();
+        w.add_pack(&spec("fchem-facts-wrong", "T-FACTS", licence, citation));
+        expect(&run(&w), CheckId::Tier, "tier-disagrees-with-map");
+    }
+}
+
+/// "Standard Reference Database" names NIST SRD terms, like "Standard Reference Data" (round 3; `fchem-packs` NL-04
+/// parity): in a citation, in a licence string's restricted terms, and so in the map-row guard.
+#[test]
+fn standard_reference_database_names_nist_srd_terms() {
+    use xtask::check_corpus_licenses::licence::{Restricted, names_srd_or_srm, restricted};
+    let db = "NIST Standard Reference Database 69 (synthetic)";
+    assert!(names_srd_or_srm(db));
+    assert_eq!(restricted(db), vec![Restricted::NistSrd]);
+    let mut w = honest_world();
+    w.add_pack(&spec("fchem-tg-srdb", "T-OPEN", CC_BY, db));
+    expect(&run(&w), CheckId::Tier, "nist-srd-never-open");
+    let mut rows = map_rows();
+    rows.push(corpus_support::row(
+        "NIST Standard Reference Database terms (synthetic)",
+        "T-OPEN",
+        &corpus_support::TWO,
+    ));
+    let mut w = honest_world();
+    w.add("data/chemreg/licence-map.toml", map_toml(&rows));
+    expect(&run(&w), CheckId::Tier, "map-row-not-allow-listed");
+}
+
+/// The two-key count (lead ruling J6): curator names are trimmed before dedup, so one curator with a stray space is
+/// one signature (T-QUARANTINE); names differing in case stay two (§33.3 names no case rule).
+#[test]
+fn curator_names_are_trimmed_before_the_two_key_count() {
+    use xtask::check_corpus_licenses::licence::{Attribution, MapRow};
+    let row = |a: &str, b: &str| MapRow {
+        licence: "Synthetic-Licence".to_owned(),
+        proposed_tier: Tier::Open,
+        conditions: String::new(),
+        attributions: [a, b]
+            .iter()
+            .map(|c| Attribution {
+                curator: (*c).to_owned(),
+                rationale: "synthetic rationale".to_owned(),
+            })
+            .collect(),
+    };
+    let one = LicenceMap::from_rows([row("curator-a", " curator-a ")]);
+    let (tier, res, _) = one.resolve("Synthetic-Licence");
+    assert_eq!((tier, res), (Tier::Quarantine, Resolution::Unsigned));
+    let two = LicenceMap::from_rows([row("Curator-A", "curator-a")]);
+    let (tier, res, _) = two.resolve("Synthetic-Licence");
+    assert_eq!((tier, res), (Tier::Open, Resolution::Applied));
+}
+
 #[test]
 fn a_map_row_putting_restricted_terms_in_t_open_fails() {
     let mut rows = map_rows();
@@ -322,7 +429,8 @@ fn the_committed_map_and_register_pass_the_guards() {
 }
 
 /// Property (BD-054.02, INV-DATA-08): over the 28 committed licence strings and random strings, the tier is the
-/// map's, and the `permitted` terms never change a verdict.
+/// map's (or, under an applied T-OPEN row whose conditions require jurisdiction, the §33.3 T-FACTS downgrade, as
+/// `fchem-packs` NL-04 computes it; lead ruling J2, round 3), and the `permitted` terms never change a verdict.
 #[test]
 fn property_permitted_terms_never_set_the_tier() {
     let root = xtask::check_corpus_licenses::cli::default_root();
@@ -336,7 +444,12 @@ fn property_permitted_terms_never_set_the_tier() {
     }
     let mut cases = 0;
     for (i, licence) in licences.iter().enumerate() {
-        let (mapped, _, _) = map.resolve(licence);
+        let (mapped, resolution, row) = map.resolve(licence);
+        // The fixture citation names no SRD/SRM terms, so only the jurisdiction downgrade applies (§33.3: "T-OPEN
+        // with jurisdiction recorded; else T-FACTS").
+        let downgrade = mapped == Tier::Open
+            && resolution == Resolution::Applied
+            && row.is_some_and(|r| r.conditions.to_lowercase().contains("jurisdiction"));
         for tier in corpus_support::TIERS {
             let seed = 0x5EED_0000 + i as u64;
             let mut rng = Rng(seed);
@@ -356,9 +469,10 @@ fn property_permitted_terms_never_set_the_tier() {
                 let disagrees = r
                     .of(CheckId::Tier)
                     .any(|f| f.rule == "tier-disagrees-with-map" && f.subject == "fchem-tg-terms");
+                let expected = if downgrade { Tier::Facts } else { mapped };
                 assert_eq!(
                     disagrees,
-                    tier != mapped.code(),
+                    tier != expected.code(),
                     "seed {seed} {licence:?} {tier}"
                 );
                 let v = r.verdicts();
@@ -422,6 +536,159 @@ fn nl_11_a_pack_derived_from_a_quarantined_source_fails() {
     }
 }
 
+/// NL-11 (BD-054.03): a provenance source absent from the register resolves to the register's default T-QUARANTINE
+/// (INV-DATA-09; the register header says so), so a redistributable pack naming one fails.
+#[test]
+fn nl_11_a_provenance_source_absent_from_the_register_is_quarantine() {
+    let mut w = honest_world();
+    w.add_pack(
+        &spec("fchem-tg-unreg", "T-OPEN", CC_BY, POLYMETRIX_CITATION)
+            .provenance("source\tpolymetrix-cgtd\nsource\tunregistered-src\n"),
+    );
+    let r = run(&w);
+    expect(&r, CheckId::Quarantine, "nl-11-derived-from-quarantine");
+    assert!(
+        r.of(CheckId::Quarantine)
+            .any(|f| f.subject == "fchem-tg-unreg"
+                && f.rule == "nl-11-derived-from-quarantine"
+                && f.observed.contains("unregistered-src")),
+        "{}",
+        r.render_text()
+    );
+    // Control: the same pack naming only registered, cleared sources passes check (2).
+    let mut w = honest_world();
+    w.add_pack(
+        &spec("fchem-tg-reg", "T-OPEN", CC_BY, POLYMETRIX_CITATION)
+            .provenance("source\tpolymetrix-cgtd\n"),
+    );
+    assert!(run(&w).passed(CheckId::Quarantine));
+}
+
+/// Check (2) (BD-054.03, KILL-WEDGE-04): a pack whose own `rights_ext` says T-QUARANTINE is T-QUARANTINE bytes in git
+/// wherever it is tracked, not only inside a `data/chemdb` partition.
+#[test]
+fn a_quarantine_tier_pack_tracked_outside_chemdb_fails() {
+    let mut w = honest_world();
+    let mut s = spec(
+        "fchem-nd-fixture",
+        "T-QUARANTINE",
+        NC_ND,
+        "Synthetic NC-ND fixture",
+    );
+    s.dir = "crates/demo/tests/fixtures/fchem-nd-fixture".to_owned();
+    s.partition = None;
+    w.add_pack(&s);
+    let mem = run(&w);
+    expect(&mem, CheckId::Quarantine, "quarantine-tier-in-pack");
+    let disk = evaluate_m0(&w.load("quarantine-fixture", false));
+    assert!(
+        disk.of(CheckId::Quarantine)
+            .any(|f| f.rule == "quarantine-tier-in-pack" && f.subject == "fchem-nd-fixture"),
+        "{}",
+        disk.render_text()
+    );
+}
+
+/// The quarantined pack of the generated-metadata arms: an NC-ND observation pack whose `sidecar.tsv` is byte-identical
+/// to the honest chemdb packs' (same origin, role, wire version and consumer; the sidecar names no pack).
+fn quarantined_pack() -> std::collections::BTreeMap<String, Vec<u8>> {
+    spec(
+        "fchem-nd-quar",
+        "T-QUARANTINE",
+        NC_ND,
+        "Synthetic NC-ND upstream (test fixture)",
+    )
+    .claims(7)
+    .files()
+}
+
+/// Check (2) (lead ruling J1): T-QUARANTINE bytes are a quarantined pack's source-derived content, not the
+/// generated `sidecar` part its `COMPOSITE` names. Honest packs sharing that sidecar pass; a quarantined payload copied
+/// into git or into a chemdb pack still fails; with no parseable `COMPOSITE`, or a `sidecar` part that is not a
+/// canonical sidecar, every file stays a payload (fail-closed).
+#[test]
+fn a_quarantined_packs_generated_sidecar_is_not_a_payload() {
+    let q = quarantined_pack();
+    let mut w = honest_world();
+    for pack in [
+        "fchem-tg-polymetrix",
+        "fchem-facts-handbook",
+        "sharealike/fchem-sa-chembl",
+    ] {
+        assert_eq!(
+            q["sidecar.tsv"],
+            w.files[&format!("data/chemdb/{pack}/sidecar.tsv")],
+            "fixture: {pack} shares the quarantined pack's sidecar"
+        );
+    }
+    w.add_quarantined("fchem-nd-quar", &q);
+    let mem = run(&w);
+    assert!(mem.is_ok(), "{}", mem.render_text());
+    let disk = evaluate_m0(&w.load("quarantine-sidecar", false));
+    assert!(disk.is_ok(), "{}", disk.render_text());
+
+    let mut copied = w.clone();
+    copied.add("docs/notes/table.tsv", q["properties.tsv"].clone());
+    let mut s = spec("fchem-tg-copy", "T-OPEN", CC_BY, POLYMETRIX_CITATION);
+    s.compiled = q["pack.bin"].clone();
+    copied.add_pack(&s);
+    for r in [
+        run(&copied),
+        evaluate_m0(&copied.load("quarantine-sidecar-copied", false)),
+    ] {
+        assert!(
+            r.of(CheckId::Quarantine).any(
+                |f| f.rule == "quarantine-bytes-by-hash" && f.subject == "docs/notes/table.tsv"
+            ),
+            "{}",
+            r.render_text()
+        );
+        assert!(
+            r.of(CheckId::Quarantine)
+                .any(|f| f.rule == "quarantine-bytes-in-pack"
+                    && f.subject == "data/chemdb/fchem-tg-copy/pack.bin"),
+            "{}",
+            r.render_text()
+        );
+    }
+
+    // Fail-closed: an unparseable COMPOSITE keeps the sidecar a payload, so the shared sidecar is flagged again.
+    let mut broken = w.clone();
+    broken.add_untracked("quarantine/fchem-nd-quar/COMPOSITE", "not a composite\n");
+    let r = run(&broken);
+    assert!(
+        r.of(CheckId::Quarantine)
+            .any(|f| f.rule == "quarantine-bytes-in-pack"
+                && f.subject == "data/chemdb/fchem-tg-polymetrix/sidecar.tsv"),
+        "{}",
+        r.render_text()
+    );
+
+    // Fail-closed: a COMPOSITE naming the source TSV as its `sidecar` part does not launder that payload.
+    let composite = String::from_utf8(q["COMPOSITE"].clone()).expect("utf8");
+    let source_digest = b3::hex(&b3::hash(&q["properties.tsv"]));
+    let relabelled: String = composite
+        .lines()
+        .map(|l| {
+            if l.starts_with("part\tsidecar\t") {
+                format!("part\tsidecar\tproperties.tsv\tfchem.sidecar.v1\tmandatory\tb3:{source_digest}\n")
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect();
+    let mut relabel = w.clone();
+    relabel.add_untracked("quarantine/fchem-nd-quar/COMPOSITE", relabelled);
+    relabel.add("docs/notes/table.tsv", q["properties.tsv"].clone());
+    let r = run(&relabel);
+    assert!(
+        r.of(CheckId::Quarantine)
+            .any(|f| f.rule == "quarantine-bytes-by-hash" && f.subject == "docs/notes/table.tsv"),
+        "{}",
+        r.render_text()
+    );
+}
+
 #[test]
 fn no_tracked_listing_fails_closed_and_receipt_text_is_citeable() {
     let mut c = honest_corpus();
@@ -429,6 +696,13 @@ fn no_tracked_listing_fails_closed_and_receipt_text_is_citeable() {
     let r = evaluate_m0(&c);
     expect(&r, CheckId::Quarantine, "git-unavailable");
     expect(&r, CheckId::KillData05, "git-unavailable");
+    // A check that could not run fails the run (exit 1) but is not a breach: it fires no kill.
+    assert!(
+        r.findings.iter().all(|f| f.kill().is_none()),
+        "{}",
+        r.render_text()
+    );
+    assert!(!r.render_text().contains("[KILL-"), "{}", r.render_text());
     // The honest world tracks a receipt copy under docs/: receipts are derived records, never payloads.
     assert!(
         honest_world()
@@ -553,6 +827,54 @@ fn facts_cap_is_32_per_source_document_across_the_corpus() {
     assert_eq!(
         citation_key("  Handbook   OF\tdata "),
         citation_key("handbook of data")
+    );
+}
+
+/// Check (4) over packs tracked outside `data/chemdb` (lead ruling J4): a 33rd claim of one source document in a
+/// T-FACTS pack tracked elsewhere breaks the cap.
+#[test]
+fn facts_cap_counts_t_facts_packs_tracked_elsewhere() {
+    let mut w = honest_world();
+    let mut s = spec(
+        "fchem-facts-extra",
+        "T-FACTS",
+        FACTS,
+        "Handbook of polymer data, table 4",
+    )
+    .claims(1);
+    s.dir = "crates/demo/tests/fixtures/fchem-facts-extra".to_owned();
+    s.partition = None;
+    w.add_pack(&s);
+    let r = run(&w);
+    assert!(
+        r.of(CheckId::FactsCap)
+            .any(|f| f.rule == "facts-cap-exceeded" && f.observed.contains("fchem-facts-extra=1")),
+        "{}",
+        r.render_text()
+    );
+}
+
+/// Check (3) over packs tracked outside `data/chemdb` (lead ruling J4): a T-SHAREALIKE pack tracked elsewhere is
+/// outside its partition.
+#[test]
+fn a_sharealike_pack_tracked_outside_its_partition_fails() {
+    let mut w = honest_world();
+    let mut s = spec(
+        "fchem-sa-extra",
+        "T-SHAREALIKE",
+        CC_BY_SA,
+        "ChEMBL 33, https://www.ebi.ac.uk/chembl/",
+    )
+    .provenance("source\tchembl\n");
+    s.dir = "crates/demo/tests/fixtures/fchem-sa-extra".to_owned();
+    s.partition = None;
+    w.add_pack(&s);
+    let r = run(&w);
+    assert!(
+        r.of(CheckId::ShareAlike)
+            .any(|f| f.rule == "sharealike-outside-partition" && f.subject == "fchem-sa-extra"),
+        "{}",
+        r.render_text()
     );
 }
 
@@ -716,6 +1038,35 @@ fn every_evidence_corpus_fails_at_m0() {
     assert!(run(&w).passed(CheckId::Lineage));
 }
 
+/// Checks (7) and (8) read the role from the TOML root table: a nested array before `role`, or a quoted `role` key,
+/// still marks the file (each is valid TOML setting the root `role`); a `role` inside a table does not.
+#[test]
+fn oracle_and_evidence_marks_are_read_from_the_parsed_root_table() {
+    for text in [
+        "matrix = [\n  [1, 2],\n  [3, 4],\n]\nrole = \"oracle\"\ntool = \"synthetic-dft\"\n",
+        "\"role\" = \"oracle\"\ntool = \"synthetic-dft\"\n",
+    ] {
+        let mut w = honest_world();
+        w.add("data/oracles/b.toml", text);
+        let r = run(&w);
+        assert_eq!(
+            r.slot(CheckId::Oracle).map(|s| s.cases),
+            Some(1),
+            "{text:?}"
+        );
+        expect(&r, CheckId::Oracle, "oracle-field-missing");
+    }
+    let mut w = honest_world();
+    w.add(
+        "data/corpora/b.toml",
+        "groups = [\n  [\"a\"],\n]\nrole = \"evidence\"\n",
+    );
+    expect(&run(&w), CheckId::Lineage, "evidence-without-lineage-audit");
+    let mut w = honest_world();
+    w.add("data/corpora/c.toml", "[meta]\nrole = \"evidence\"\n");
+    assert!(run(&w).passed(CheckId::Lineage));
+}
+
 // ---- BD-054.07: hooks (9) and (10) ----
 
 struct LiveHook {
@@ -777,6 +1128,53 @@ fn hooks_are_never_passed_while_not_live_and_count_once_live() {
     let (status, wrong) = run_hook(&mut NotLiveHook::new(CheckId::Tier), &c);
     assert_eq!(status, SlotStatus::Live);
     assert!(wrong.findings.iter().any(|f| f.rule == "hook-slot"));
+}
+
+/// `evaluate` reports a hook registered for a slot other than (9)/(10), and a second hook on one slot, as the
+/// harness's `hook-slot` finding (lead ruling J7); the correctly registered pair still runs.
+#[test]
+fn evaluate_reports_misregistered_and_duplicate_hooks() {
+    let c = honest_corpus();
+    let (mut h9, mut h10, mut stray) = (
+        NotLiveHook::new(CheckId::Rights),
+        NotLiveHook::new(CheckId::Evidence),
+        NotLiveHook::new(CheckId::Tier),
+    );
+    let r = evaluate(
+        &c,
+        &Config::standard(),
+        &mut [&mut h9, &mut h10, &mut stray],
+    );
+    expect(&r, CheckId::Harness, "hook-slot");
+    assert!(
+        r.of(CheckId::Harness)
+            .any(|f| f.rule == "hook-slot" && f.subject == "1"),
+        "{}",
+        r.render_text()
+    );
+
+    let (mut h9, mut h9b, mut h10) = (
+        NotLiveHook::new(CheckId::Rights),
+        NotLiveHook::new(CheckId::Rights),
+        NotLiveHook::new(CheckId::Evidence),
+    );
+    let r = evaluate(&c, &Config::standard(), &mut [&mut h9, &mut h9b, &mut h10]);
+    assert!(
+        r.of(CheckId::Harness)
+            .any(|f| f.rule == "hook-slot" && f.subject == "9"),
+        "{}",
+        r.render_text()
+    );
+    assert_eq!(
+        r.slot(CheckId::Rights).map(|s| s.status),
+        Some(SlotStatus::NotLive { owner: "BD-550" })
+    );
+
+    let (mut h9, mut h10) = (
+        NotLiveHook::new(CheckId::Rights),
+        NotLiveHook::new(CheckId::Evidence),
+    );
+    assert!(evaluate(&c, &Config::standard(), &mut [&mut h9, &mut h10]).is_ok());
 }
 
 // ---- BD-054.08: KILL-DATA-05 ----
@@ -852,8 +1250,119 @@ fn kill_data_05_arms() {
     expect(&r, CheckId::KillData05, "listed-hash");
 }
 
+/// A file directly inside `vendor/` or `third_party/` is vendored source too (lead ruling J3): it needs an
+/// allow-listed licence record at the marker directory, fail-closed.
+#[test]
+fn a_file_directly_inside_a_vendor_marker_needs_a_licence_record() {
+    for (file, record) in [
+        ("third_party/port.c", "third_party/LICENCE-RECORD.toml"),
+        (
+            "crates/demo/vendor/shim.rs",
+            "crates/demo/vendor/LICENCE-RECORD.toml",
+        ),
+    ] {
+        let marker = record.trim_end_matches("/LICENCE-RECORD.toml");
+        let mut w = honest_world();
+        w.add(file, "int x;\n");
+        let r = run(&w);
+        assert!(
+            r.of(CheckId::KillData05)
+                .any(|f| f.rule == "vendored-unlicensed" && f.subject == marker),
+            "{file}\n{}",
+            r.render_text()
+        );
+        w.add(record, "spdx = \"GPL-2.0-only\"\n");
+        expect(&run(&w), CheckId::KillData05, "vendored-unlicensed");
+        w.add(record, "spdx = \"MIT\"\n");
+        let r = run(&w);
+        assert!(r.passed(CheckId::KillData05), "{file}\n{}", r.render_text());
+    }
+}
+
+/// The SPDX specification matches licence identifiers case-insensitively, so a lower- or mixed-case GPL-family id in
+/// a header is restricted (KILL-DATA-05); a permissive expression in any case is not.
+#[test]
+fn restricted_spdx_ids_match_case_insensitively() {
+    for id in ["gpl-2.0-only", "Lgpl-2.1-or-later", "agpl-3.0", "gfdl-1.3"] {
+        let header = format!("// {} {id}\n", spdx_marker());
+        let t = TrackedFile::from_bytes("a/b.rs", header.as_bytes());
+        assert_eq!(t.spdx, vec![id.to_owned()], "{id}");
+        let mut w = honest_world();
+        w.add("crates/demo/src/port.rs", header);
+        expect(&run(&w), CheckId::KillData05, "restricted-spdx");
+    }
+    let t = TrackedFile::from_bytes(
+        "a/b.rs",
+        format!("// {} mit OR Apache-2.0\n", spdx_marker()).as_bytes(),
+    );
+    assert!(t.spdx.is_empty(), "{:?}", t.spdx);
+}
+
+fn git_in(dir: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("run git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// The loader reads staged bytes whenever git gives the listing (not only when a digest set needs hashing), keyed by
+/// paths relative to the workspace root even when the root is a subdirectory of the repository: a restricted SPDX
+/// header that is staged but edited out of the working tree is still found (KILL-DATA-05).
+#[test]
+fn staged_bytes_reach_the_spdx_arm_from_a_subdirectory_root() {
+    let repo = corpus_support::scratch("git-staged");
+    git_in(&repo, &["init", "-q"]);
+    let ws = repo.join("ws");
+    let w = honest_world();
+    for (p, b) in w.files.iter().filter(|(p, _)| !w.untracked.contains(p)) {
+        let path = ws.join(p);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, b).expect("write");
+    }
+    let port = ws.join("crates/demo/src/port.rs");
+    std::fs::write(
+        &port,
+        format!("// {} GPL-3.0-only\nfn f() {{}}\n", spdx_marker()),
+    )
+    .expect("write");
+    git_in(&repo, &["add", "-A"]);
+    std::fs::write(&port, "fn f() {}\n").expect("edit working tree");
+    let c = load(&ws, &TrackedSource::Git, false).expect("load");
+    assert!(
+        !c.hashed,
+        "no quarantine or deny digest: the loader does not hash"
+    );
+    assert!(
+        c.tracked
+            .as_ref()
+            .is_some_and(|t| t.iter().any(|f| f.path == "crates/demo/src/port.rs")),
+        "root-relative listing"
+    );
+    let r = evaluate_m0(&c);
+    let codes: Vec<String> = r
+        .findings
+        .iter()
+        .map(|f| format!("{}@{}", f.code(), f.subject))
+        .collect();
+    assert_eq!(
+        codes,
+        vec![
+            "check-corpus-licenses/kill-data-05/restricted-spdx@crates/demo/src/port.rs".to_owned()
+        ],
+        "{}",
+        r.render_text()
+    );
+}
+
 /// Property (BD-054.08): a listed name is caught under any directory, case, separator or extension; random benign
-/// names never are.
+/// names never are; and a listed artefact renamed to a benign name is still caught by its digest (the hash arm),
+/// which the committed (digest-free) deny list cannot do.
 #[test]
 fn property_kill_data_05_names_survive_renames() {
     let tokens = listed_tokens();
@@ -882,6 +1391,25 @@ fn property_kill_data_05_names_survive_renames() {
             has(&run(&w), CheckId::KillData05, "listed-name"),
             "seed {seed}"
         );
+        let listed =
+            format!("synthetic stand-in for a listed artefact, case {seed}\n").into_bytes();
+        let cfg = Config {
+            deny: DenyList::standard().with_digest(b3::hash(&listed), "synthetic listed artefact"),
+        };
+        let mut w = honest_world();
+        w.add(&benign, listed);
+        let c = corpus_of(&w);
+        assert!(
+            evaluate_m0(&c).passed(CheckId::KillData05),
+            "seed {seed}: the name arm alone must miss {benign}"
+        );
+        let r = evaluate_with(&c, &cfg);
+        assert!(
+            r.of(CheckId::KillData05)
+                .any(|f| f.rule == "listed-hash" && f.subject == benign),
+            "seed {seed}: renamed artefact {benign} missed\n{}",
+            r.render_text()
+        );
     }
 }
 
@@ -906,6 +1434,16 @@ fn the_kill_table_has_exactly_four_rows() {
         ci::kill_for(CheckId::Attribution, "attribution-missing"),
         Some(Kill::Wedge04)
     );
+    // An arm that could not run is no breach (lead ruling J5): no kill, whichever check reports it.
+    for c in CheckId::ALL {
+        for rule in [
+            "git-unavailable",
+            "tracked-file-unreadable",
+            "tracked-not-hashed",
+        ] {
+            assert_eq!(ci::kill_for(c, rule), None, "{c:?} {rule}");
+        }
+    }
 }
 
 #[test]

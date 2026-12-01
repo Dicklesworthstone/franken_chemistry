@@ -2,7 +2,7 @@
 
 ## Purpose and layer
 
-L1, M0 row, crate 15 of §44.2 (Assayer, WP-05; BD-046, BD-047). The claim and colour core: origin × form over
+L1, M0 row, crate 9 of §44.2 (Assayer, WP-05; BD-046, BD-047). The claim and colour core: origin × form over
 FrankenSim's `fs_evidence::Evidence<T>` envelope, the sealed `EstimatedDeclaration`, and the ordered composition
 axes (plan §6.0, §6.1, §6.3, §6.5, §6.7, §12).
 
@@ -190,7 +190,8 @@ never an observation, and no composite inherits authority, grants or an observat
 caller's statement until `capability-maturity.json` exists (§6.6). Grants, endpoint validation, joint
 uncertainty budgets, validity-domain intersection and the §45.5 composite properties are later beads'.
 
-BD-048's slot types decide nothing: no slot carries a grant, every provider is `Pending` or `SeedPriorOnly` until
-BD-450, and a `SlotClaim` proves neither that its provider is admitted nor that its value is right. The consumer
-catalogue is declared data checked against the pinned FrankenSim source by review, not by reading it. A checkpoint is
-not yet checked to belong to a specimen of the subject's design (fchem-specimen has no such accessor).
+BD-048's slot types decide nothing: no slot carries a grant, no provider is `Admitted` before BD-450 (its current
+verdict is `Pending`, `SeedPriorOnly` or a tombstone), and a `SlotClaim` proves neither that its provider is admitted
+nor that its value is right. The consumer catalogue is declared data checked against the pinned FrankenSim source by
+review, not by reading it. A checkpoint is not yet checked to belong to a specimen of the subject's design
+(fchem-specimen has no such accessor).

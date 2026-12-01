@@ -70,13 +70,15 @@ pub struct MapRow {
 }
 
 impl MapRow {
-    /// Distinct curators carrying a non-blank rationale.
+    /// Distinct curators carrying a non-blank rationale. Names are trimmed before the dedup, so one curator with a
+    /// stray space is one signature; case is kept ("Two curators sign each row", §33.3, names no case rule; lead
+    /// ruling J6).
     #[must_use]
     pub fn signatures(&self) -> usize {
         self.attributions
             .iter()
             .filter(|a| !a.rationale.trim().is_empty() && !a.curator.trim().is_empty())
-            .map(|a| a.curator.as_str())
+            .map(|a| a.curator.trim())
             .collect::<BTreeSet<_>>()
             .len()
     }
@@ -424,20 +426,27 @@ pub fn restricted(text: &str) -> Vec<Restricted> {
     {
         out.push(Restricted::NoDerivatives);
     }
-    if has("srd") || has("nistsrd") || has_seq(&ws, &["standard", "reference", "data"]) {
+    if has("srd")
+        || has("nistsrd")
+        || has_seq(&ws, &["standard", "reference", "data"])
+        || has_seq(&ws, &["standard", "reference", "database"])
+    {
         out.push(Restricted::NistSrd);
     }
     out
 }
 
-/// A citation naming NIST SRD or SRM-certificate terms (§33.3 row 3: such packs resolve per pack to T-FACTS).
+/// A citation naming NIST SRD or SRM-certificate terms (§33.3 row 3: such packs resolve per pack to T-FACTS): the
+/// word `SRD`, `SRM` or `NISTSRD`, or "standard reference data", "standard reference database" or "standard
+/// reference material" (word-level, as `fchem-packs` NL-04 reads it).
 #[must_use]
 pub fn names_srd_or_srm(text: &str) -> bool {
     let ws = words(text);
     ws.iter()
         .any(|w| w == "srd" || w == "srm" || w == "nistsrd")
-        || has_seq(&ws, &["standard", "reference", "data"])
-        || has_seq(&ws, &["standard", "reference", "material"])
+        || ["data", "database", "material"]
+            .iter()
+            .any(|last| has_seq(&ws, &["standard", "reference", last]))
 }
 
 /// TRC ThermoML named (OPEN-DATA-01).

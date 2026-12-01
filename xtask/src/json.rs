@@ -140,6 +140,15 @@ pub fn format_json_string(s: &str) -> String {
     out
 }
 
+/// The value of one ASCII hex digit (the caller has checked `b.is_ascii_hexdigit()`).
+fn hex_value(b: u8) -> u8 {
+    match b {
+        b'0'..=b'9' => b - b'0',
+        b'a'..=b'f' => b - b'a' + 10,
+        _ => b - b'A' + 10,
+    }
+}
+
 struct JsonParser<'a> {
     src: &'a str,
     bytes: &'a [u8],
@@ -282,9 +291,18 @@ impl<'a> JsonParser<'a> {
         if self.pos + 4 > self.bytes.len() {
             return Err(self.err("truncated \\uXXXX escape"));
         }
-        let slice = &self.src[self.pos..self.pos + 4];
-        let val = u16::from_str_radix(slice, 16)
-            .map_err(|_| self.err(format!("invalid hex digits `{slice}` in \\u escape")))?;
+        // Exactly four ASCII hex digits (RFC 8259 §7). Checked on bytes first: slicing `src` at `pos + 4` panics when
+        // that lands inside a multi-byte character, and `from_str_radix` alone would accept a `+` sign (`\u+041`).
+        let digits = &self.bytes[self.pos..self.pos + 4];
+        if !digits.iter().all(u8::is_ascii_hexdigit) {
+            return Err(self.err(format!(
+                "invalid hex digits `{}` in \\u escape",
+                String::from_utf8_lossy(digits)
+            )));
+        }
+        let val = digits
+            .iter()
+            .fold(0u16, |acc, &b| (acc << 4) | u16::from(hex_value(b)));
         self.advance_ascii(4);
         Ok(val)
     }
@@ -460,6 +478,20 @@ mod tests {
         let obj = val.as_object().unwrap();
         assert_eq!(obj["s"].as_str(), Some("a\nb\"\\/A"));
         assert_eq!(obj["n"].as_u64(), Some(42));
+    }
+
+    #[test]
+    fn a_unicode_escape_takes_exactly_four_hex_digits_and_never_panics() {
+        // `\u000é`: the fourth "digit" is the first byte of a two-byte character (slicing there used to panic).
+        assert!(parse_json("\"\\u000\u{e9}\"").is_err());
+        assert!(parse_json("{\"k\":\"\\u00\u{e9}\"}").is_err());
+        // A sign is not a hex digit (`from_str_radix` alone accepted `\u+041` as `A`).
+        assert!(parse_json("\"\\u+041\"").is_err());
+        assert!(parse_json("\"\\u-041\"").is_err());
+        assert_eq!(
+            parse_json("\"\\u00e9\\u00C9\\ud83d\\ude00\"").unwrap(),
+            JsonValue::String("\u{e9}\u{c9}\u{1f600}".into())
+        );
     }
 
     #[test]

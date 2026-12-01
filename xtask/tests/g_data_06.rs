@@ -156,8 +156,27 @@ fn kill_wedge_04_arms_fail_for_the_right_reason() {
             "{what}"
         );
     }
-    let r = evaluate_m0(&corpus_of(&honest_world()));
+    // "Only there": a check (1) breach (a T-OPEN pack under an unmapped licence) fails the run but fires no kill.
+    let mut w = honest_world();
+    w.add_pack(
+        &PackSpec::new(
+            "fchem-tg-unmapped",
+            Partition::Root,
+            "T-OPEN",
+            "Some-Unmapped-Licence-1.0",
+            POLYMETRIX_CITATION,
+        )
+        .provenance("source\tpolymetrix-cgtd\n"),
+    );
+    let r = evaluate_m0(&corpus_of(&w));
+    assert!(
+        !r.is_ok() && r.findings.iter().all(|f| f.check == CheckId::Tier),
+        "{}",
+        r.render_text()
+    );
     assert!(r.findings.iter().all(|f| f.kill().is_none()));
+    assert!(!r.render_text().contains("[KILL-"), "{}", r.render_text());
+    assert!(evaluate_m0(&corpus_of(&honest_world())).is_ok());
 }
 
 /// KILL-DATA-05 fires on a listed name, a listed source pack and a restricted SPDX header.

@@ -227,7 +227,8 @@ impl Dec {
                 let v: i64 = e
                     .parse()
                     .map_err(|_| format!("`{tok}` has a malformed exponent"))?;
-                if v.abs() > MAX_EXPONENT {
+                // `unsigned_abs`: `i64::MIN.abs()` overflows (a panic in debug, a negative pass in release).
+                if v.unsigned_abs() > MAX_EXPONENT.unsigned_abs() {
                     return Err(format!("`{tok}`: exponent beyond ±{MAX_EXPONENT}"));
                 }
                 (&t[..i], v)
@@ -428,6 +429,58 @@ mod tests {
         ] {
             assert!(Dec::parse(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn extreme_exponents_are_refused_without_overflow() {
+        // `i64::MIN` as an exponent used to overflow `abs()` (a panic in a debug build of `check-tolerances`).
+        for bad in [
+            "1e-9223372036854775808",
+            "1e9223372036854775807",
+            "1e+9223372036854775807",
+            "1e-99999999999999999999",
+        ] {
+            assert!(Dec::parse(bad).is_err(), "{bad}");
+        }
+        assert_eq!(d("1e-400").scale(), 400);
+        assert_eq!(d("1e400"), d("1e400"));
+        assert!(d("1e400") > d("9e399"));
+    }
+
+    #[test]
+    fn big_integer_arithmetic_matches_independent_values() {
+        // Carries across every limb: (2^96 - 1) + 1 = 2^96.
+        let mut a = BigUint::from_u64(u64::MAX);
+        a.mul_small(1 << 16);
+        a.mul_small(1 << 16);
+        a.add(&BigUint::from_u64((1 << 32) - 1));
+        assert_eq!(a.to_decimal(), "79228162514264337593543950335");
+        a.add(&BigUint::from_u64(1));
+        assert_eq!(a.to_decimal(), "79228162514264337593543950336");
+        // Borrows across every limb: 2^96 - 1.
+        let b = a.checked_sub(&BigUint::from_u64(1)).expect("no underflow");
+        assert_eq!(b.to_decimal(), "79228162514264337593543950335");
+        assert_eq!(a.checked_sub(&a), Some(BigUint::zero()));
+        assert!(BigUint::zero().is_zero() && BigUint::from_u64(0).is_zero());
+        assert_eq!(BigUint::zero().to_decimal(), "0");
+        // 10^30 / 7 = 142857142857142857142857142857 remainder 1 (python3: divmod(10**30, 7)).
+        let mut t = BigUint::from_u64(1);
+        t.mul_pow10(30);
+        assert_eq!(t.div_small(7), 1);
+        assert_eq!(t.to_decimal(), "142857142857142857142857142857");
+        // Order is by value, not by limb count of an untrimmed value.
+        let mut z = BigUint::from_u64(5);
+        z.mul_small(0);
+        assert_eq!(z, BigUint::zero());
+        assert!(BigUint::from_u64(1 << 32) > BigUint::from_u64(u64::from(u32::MAX)));
+        // 3^200 (python3: 3**200), and its decimal digit count.
+        let p = BigUint::pow_small(3, 200);
+        assert_eq!(
+            p.to_decimal(),
+            "265613988875874769338781322035779626829233452653394495974574961739092490901302182994384699044001"
+        );
+        assert_eq!(BigUint::pow_small(7, 0), BigUint::from_u64(1));
+        assert!(BigUint::pow_small(0, 3).is_zero());
     }
 
     #[test]

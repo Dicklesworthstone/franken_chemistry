@@ -8,10 +8,13 @@
 //! extractor that reads it (a row's `path` may end in `/<prefix>*<suffix>` to cover every file of a directory, e.g. the
 //! rekey tables). The protected set is the union, at the base and in the candidate, of every file under `registries/`,
 //! `data/chemreg/`, `crates/<crate>/registers/` and `crates/<crate>/data/`, the four seeds ([`SEEDS`]: `fchem-claims.json`,
-//! `fchem-gate-tolerances.toml`, `chem-v1.tsv`, and `gates.txt`, which `build.rs` turns into `GateId`) and every path the
-//! inventory names. A protected file without coverage, a coverage row removed while its registry existed at the base,
+//! `fchem-gate-tolerances.toml`, `chem-v1.tsv` (at §48.5's `data/vv-corpus/chem/` and the earlier `data/corpus/`), and
+//! `gates.txt`, which `build.rs` turns into `GateId`) and every path the inventory names.
+//! A protected file without coverage, a coverage row removed while its registry existed at the base,
 //! an unknown extractor, an extractor that cannot read the file, a declared producer that no longer reads it, and a
-//! top-level table array the extractor does not key all fail closed.
+//! top-level table array the extractor does not key all fail closed. Keyed rows are counted (a repeated key is one
+//! identity per row), and when a coverage row's extractor changes, deletions are judged under the base's extractor as
+//! well as the candidate's, so a weaker extractor cannot hide one.
 //!
 //! Contract shrink reuses `check-contracts`' CGR-07 rules ([`crate::check_contracts::check_file_shrink`],
 //! [`crate::check_contracts::check_section_shrinks`]) with a wider move set ([U] default of BD-060.03): a removed line
@@ -24,7 +27,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Finding;
 use super::tol_file::{TolFile, parse_with_decimals};
-use crate::check_chem_claims::check::read_corpus;
 use crate::check_chem_claims::model::Registry;
 use crate::check_contracts::{check_file_shrink, check_section_shrinks};
 use crate::json::parse_json;
@@ -37,10 +39,12 @@ pub type Tree = BTreeMap<String, String>;
 pub const INVENTORY: &str = "registries/non_deletion.toml";
 /// The inventory's schema line.
 pub const INVENTORY_SCHEMA: &str = "franken-chemistry-non-deletion-v1";
-/// The four seed registries (BD-060.03 step 1); `gates.txt` is the source of the closed `GateId` enum.
-pub const SEEDS: [&str; 4] = [
+/// The four seed registries (BD-060.03 step 1); `gates.txt` is the source of the closed `GateId` enum. `chem-v1.tsv`
+/// is listed at §48.5's `data/vv-corpus/chem/` and at the earlier `data/corpus/` (an absent seed is harmless).
+pub const SEEDS: [&str; 5] = [
     "fchem-claims.json",
     "crates/fchem-vv/fchem-gate-tolerances.toml",
+    "data/vv-corpus/chem/chem-v1.tsv",
     "data/corpus/chem-v1.tsv",
     "crates/fchem-vv/registers/gates.txt",
 ];
@@ -233,9 +237,30 @@ fn toml_path<'a>(root: &'a BTreeMap<String, TomlValue>, dotted: &str) -> Option<
     Some(cur)
 }
 
-/// Read a registry's identities.
+/// Identities with their multiplicity: the first `id` is itself, its `n`-th repeat is `id #n`, so deleting one of
+/// several rows that share a key (a rekey table's `added_axis` lines) still removes an identity.
+#[derive(Default)]
+struct Counted {
+    seen: BTreeMap<String, usize>,
+}
+
+impl Counted {
+    fn insert(&mut self, ids: &mut BTreeSet<String>, id: String) {
+        let n = self.seen.entry(id.clone()).or_insert(0);
+        *n += 1;
+        if *n == 1 {
+            ids.insert(id);
+        } else {
+            ids.insert(format!("{id} #{n}"));
+        }
+    }
+}
+
+/// Read a registry's identities. Keyed rows (`id-lines`, `tsv-first-column`, `tsv-keys`, `toml-rows`) are counted, so a
+/// repeated key is one identity per row.
 pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
     let mut out = Extracted::default();
+    let mut counted = Counted::default();
     match ex {
         Extractor::ClaimsRows => {
             let reg = Registry::parse(text).map_err(|e| e.to_string())?;
@@ -257,15 +282,26 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
             }
         }
         Extractor::IdLines => {
-            out.ids = text
+            for id in text
                 .lines()
                 .map(str::trim)
                 .filter(|l| !l.is_empty() && !l.starts_with('#'))
                 .filter_map(|l| l.split_whitespace().next())
-                .map(str::to_owned)
-                .collect();
+            {
+                counted.insert(&mut out.ids, id.to_owned());
+            }
         }
-        Extractor::TsvFirstColumn => out.ids = read_corpus(text),
+        Extractor::TsvFirstColumn => {
+            // `check-chem-claims`' corpus reader (`read_corpus`), row by row.
+            for id in text
+                .lines()
+                .filter(|l| !l.starts_with('#'))
+                .filter_map(|l| l.split('\t').next())
+                .filter(|c| c.starts_with("vvreg:"))
+            {
+                counted.insert(&mut out.ids, id.to_owned());
+            }
+        }
         Extractor::TsvKeys(specs) => {
             let mut cols = BTreeMap::new();
             for spec in specs {
@@ -286,7 +322,7 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
                         let id = f.get(c).filter(|x| !x.is_empty()).ok_or_else(|| {
                             format!("line {}: `{}` has no column {c}", n + 1, f[0])
                         })?;
-                        out.ids.insert(format!("{}:{id}", f[0]));
+                        counted.insert(&mut out.ids, format!("{}:{id}", f[0]));
                     }
                     None => {
                         unkeyed.insert(f[0].to_owned());
@@ -311,7 +347,7 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
                         let s = s
                             .as_str()
                             .ok_or_else(|| format!("`{path}` holds a non-string"))?;
-                        out.ids.insert(format!("{path}[]:{s}"));
+                        counted.insert(&mut out.ids, format!("{path}[]:{s}"));
                     }
                 } else {
                     let (table, key) = spec.split_once(':').ok_or_else(|| {
@@ -330,7 +366,7 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
                             .and_then(|t| t.get(key))
                             .and_then(TomlValue::as_str)
                             .ok_or_else(|| format!("{table}[{i}] has no string `{key}`"))?;
-                        out.ids.insert(format!("{table}:{id}"));
+                        counted.insert(&mut out.ids, format!("{table}:{id}"));
                     }
                 }
             }
@@ -489,22 +525,22 @@ fn check_registry(
             ));
         }
     }
-    let read = |side: &str, text: &str, out: &mut Vec<Finding>| match extract(&cov.extractor, text)
-    {
-        Ok(x) => Some(x),
-        Err(e) => {
-            out.push(finding(
-                "cgr-07/unresolvable",
-                p,
-                format!("{side}: the declared extractor cannot read the registry: {e}"),
-            ));
-            None
-        }
-    };
+    let read =
+        |ex: &Extractor, side: &str, text: &str, out: &mut Vec<Finding>| match extract(ex, text) {
+            Ok(x) => Some(x),
+            Err(e) => {
+                out.push(finding(
+                    "cgr-07/unresolvable",
+                    p,
+                    format!("{side}: the declared extractor cannot read the registry: {e}"),
+                ));
+                None
+            }
+        };
     match (base.get(p), now.get(p)) {
         (_, None) => {}
         (None, Some(n)) => {
-            if let Some(x) = read("candidate", n, &mut out) {
+            if let Some(x) = read(&cov.extractor, "candidate", n, &mut out) {
                 rep.now_ids = Some(x.ids.len());
                 for t in x.uncovered_tables {
                     out.push(finding(
@@ -516,8 +552,8 @@ fn check_registry(
             }
         }
         (Some(b), Some(n)) => {
-            let bx = read("base", b, &mut out);
-            let nx = read("candidate", n, &mut out);
+            let bx = read(&cov.extractor, "base", b, &mut out);
+            let nx = read(&cov.extractor, "candidate", n, &mut out);
             if let Some(x) = &nx {
                 for t in &x.uncovered_tables {
                     out.push(finding(
@@ -527,17 +563,30 @@ fn check_registry(
                     ));
                 }
             }
+            let mut removed = BTreeSet::new();
             if let (Some(bx), Some(nx)) = (bx, nx) {
                 rep.base_ids = Some(bx.ids.len());
                 rep.now_ids = Some(nx.ids.len());
-                rep.removed = bx.ids.difference(&nx.ids).cloned().collect();
-                for id in &rep.removed {
-                    out.push(finding(
-                        "cgr-07/id-deleted",
-                        p,
-                        format!("`{id}` was deleted; a mis-declared row or gate is corrected or superseded, never deleted (D21)"),
-                    ));
+                removed.extend(bx.ids.difference(&nx.ids).cloned());
+            }
+            // A coverage row whose extractor changed: deletions are judged under the base's identity definition too,
+            // so swapping in an extractor that reads fewer identities cannot hide one (fail-closed).
+            if let (Some(nc), Some(bc)) = (now_cov, base_cov)
+                && nc.extractor != bc.extractor
+            {
+                let bx = read(&bc.extractor, "base (base coverage)", b, &mut out);
+                let nx = read(&bc.extractor, "candidate (base coverage)", n, &mut out);
+                if let (Some(bx), Some(nx)) = (bx, nx) {
+                    removed.extend(bx.ids.difference(&nx.ids).cloned());
                 }
+            }
+            rep.removed = removed.into_iter().collect();
+            for id in &rep.removed {
+                out.push(finding(
+                    "cgr-07/id-deleted",
+                    p,
+                    format!("`{id}` was deleted; a mis-declared row or gate is corrected or superseded, never deleted (D21)"),
+                ));
             }
         }
     }

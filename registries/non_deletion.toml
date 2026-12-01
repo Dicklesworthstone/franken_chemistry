@@ -9,7 +9,8 @@
 # Extractors: claims-rows, tolerance-entries, id-lines (first token per line), tsv-first-column (vvreg: ids),
 # tsv-keys (rows = ["kind:column"]), toml-rows (rows = ["table:key", "a.b[]"]), json-keys (rows = ["dotted.path"]).
 # A path may end in /<prefix>*<suffix> to cover every such file of one directory. `producer` names a file that must
-# exist and keep naming the registry's file name.
+# exist and keep naming the registry's file name. Keyed rows are counted, so a key repeated on n rows (a rekey table's
+# added_axis lines) is n identities; a row whose extractor changes is judged under the base's extractor as well.
 schema = "franken-chemistry-non-deletion-v1"
 
 # The four seeds.
@@ -22,7 +23,12 @@ path = "crates/fchem-vv/fchem-gate-tolerances.toml"
 extractor = "tolerance-entries"
 
 [[registry]]
+# Plan §48.5 names data/vv-corpus/chem/chem-v1.tsv (the next row); this earlier path stays, as rows are never removed.
 path = "data/corpus/chem-v1.tsv"
+extractor = "tsv-first-column"
+
+[[registry]]
+path = "data/vv-corpus/chem/chem-v1.tsv"
 extractor = "tsv-first-column"
 
 [[registry]]

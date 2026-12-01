@@ -14,8 +14,9 @@
 //!   behind a strict wall, GFDL OpenSMILES spec text never copied; G-DATA-06: zero GPL/LGPL code). A GPL
 //!   translation without such a header is not detectable by name or hash: the vendored-licence arm and review carry
 //!   it;
-//! - **vendored source**: every directory under a `vendor/` or `third_party/` component needs a tracked
-//!   `LICENCE-RECORD.toml` whose `spdx` is on the §33.2 allow-list (`CC-BY-4.0`, `CC0-1.0`, `MIT`, `BSD-3-Clause`;
+//! - **vendored source**: every directory under a `vendor/` or `third_party/` component, and the marker directory
+//!   itself when a file sits directly inside it, needs a tracked `LICENCE-RECORD.toml` whose `spdx` is on the §33.2
+//!   allow-list (`CC-BY-4.0`, `CC0-1.0`, `MIT`, `BSD-3-Clause`;
 //!   [U] default until BD-026's `registries/licences.toml` exists);
 //! - **CI**: a line of `docs/delivery/CI.md` that fetches (names a URL) a listed artefact. CI.md is absent at M0
 //!   (BD-003), stated as a note, never as a pass.

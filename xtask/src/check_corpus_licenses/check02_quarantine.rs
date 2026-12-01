@@ -4,12 +4,16 @@
 //! Arms:
 //! - **by path**: no tracked or staged path under `quarantine/` (the listing is the index, so a staged file counts);
 //! - **by content hash**: no tracked file (working-tree bytes, and staged bytes where they differ) and no pack file
-//!   whose BLAKE3 equals a quarantine payload digest (receipt-listed, or of a non-receipt file under `quarantine/`).
+//!   whose BLAKE3 equals a quarantine payload digest (receipt-listed, or of a non-receipt file under `quarantine/`;
+//!   never the empty file, nor the generated `sidecar` part a quarantined pack's `COMPOSITE` names, which is
+//!   metadata byte-identical across packs of one kind; fail-closed when the `COMPOSITE` is missing or unparseable).
 //!   Renaming or moving a quarantined file changes neither digest, so it is still caught;
-//! - **quarantine tier in a pack partition**: a `data/chemdb` pack whose `rights_ext` says T-QUARANTINE;
-//! - **NL-11**: a redistributable pack whose provenance (the `provenance_ext` source list, its citation and its
-//!   provenance text; BD-054.03 [U] default) names a quarantined pack or locator, or a register source whose effective
-//!   tier is T-QUARANTINE, fails: no value derived from a T-QUARANTINE source enters a redistributable pack.
+//! - **quarantine tier in a pack**: a pack whose `rights_ext` says T-QUARANTINE, in a `data/chemdb` partition or
+//!   tracked anywhere else in git;
+//! - **NL-11**: a redistributable pack (in a partition or tracked elsewhere) whose provenance (the `provenance_ext`
+//!   source list, its citation and its provenance text; BD-054.03 [U] default) names a quarantined pack or locator, a
+//!   register source whose effective tier is T-QUARANTINE, or a source absent from the register (the register's
+//!   default tier, INV-DATA-09), fails: no value derived from a T-QUARANTINE source enters a redistributable pack.
 //!
 //! The by-path and by-hash arms need the tracked-file listing; without one (no git, no `--tracked-list`) the check
 //! fails closed with `git-unavailable`. A receipt's own text may be cited anywhere (§32.4: locators, digests and
@@ -100,9 +104,7 @@ pub fn check(corpus: &Corpus) -> CheckRun {
                 );
             }
         }
-        if p.partition.is_none() {
-            continue;
-        }
+        // Every pack the corpus holds: a chemdb partition's, or one tracked anywhere else in git.
         run.cases += 1;
         if p.tier == Some(Tier::Quarantine) {
             run.findings.push(
@@ -110,7 +112,7 @@ pub fn check(corpus: &Corpus) -> CheckRun {
                     c,
                     "quarantine-tier-in-pack",
                     p.id().to_owned(),
-                    "T-QUARANTINE only under quarantine/ (outside git), never in a pack partition",
+                    "T-QUARANTINE only under quarantine/ (outside git), never in a pack partition or elsewhere in git",
                     format!("T-QUARANTINE pack in {}", p.dir),
                 )
                 .with_input(p.composite_digest),
@@ -125,6 +127,13 @@ pub fn check(corpus: &Corpus) -> CheckRun {
             .filter(|n| text.contains(&n.to_lowercase()))
             .map(|n| format!("quarantined {n}"))
             .collect();
+        // A source absent from the register (or with no readable register) is the register's default T-QUARANTINE.
+        let unregistered = |id: &&String| register.is_none_or(|reg| reg.get(id).is_none());
+        for id in p.provenance_sources.iter().filter(unregistered) {
+            derived.push(format!(
+                "source `{id}`, absent from the register (default T-QUARANTINE)"
+            ));
+        }
         if let Some(reg) = register {
             for s in reg
                 .sources

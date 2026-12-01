@@ -2,13 +2,17 @@
 //! rule (`exact` never changes, `numerical` keeps a decade above its enclosure, `statistical` needs a new record),
 //! arms are separate entries, sealed regions are never requalified in place, a TaskSpec threshold is not an entry
 //! (PD-454), a thin-margin gate is not in a `live_default` battery, and the committed file passes its static rules.
-//! Every case runs over injected texts; none calls git.
+//! Every case runs over injected texts and calls no git, except the `--base REV` CLI case, which builds its own scratch
+//! repository under `CARGO_TARGET_TMPDIR` (never the workspace's `.git`).
 
 mod ratchet_support;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ratchet_support::{cgr05, cgr05_with, fixture, gates, oc_fixtures, rules, swap, ws_text};
+use ratchet_support::{
+    cgr05, cgr05_with, cli, fixture, fixtures, gates, oc_fixtures, rules, scratch, swap, ws_root,
+    ws_text,
+};
 use xtask::ratchet::cli::live_default_map;
 use xtask::ratchet::gate_tolerances::{Change, TolInput, TolVerdict, check_tolerances};
 use xtask::ratchet::tol_file::{EntryKey, TolFile};
@@ -405,4 +409,242 @@ fn k12_loosening_fails_on_detection_and_registered_characteristics_are_frozen() 
         rules_x,
         BTreeSet::from(["cgr-05/oc-characteristics-changed"])
     );
+}
+
+#[test]
+fn registered_characteristics_are_frozen_even_when_the_region_does_not_move() {
+    // PD-451 in two steps: first weaken the record's registered characteristics with the region unchanged, then
+    // tighten K <= 11 to K <= 5 against the weakened ones. The first step must already fail.
+    let st = k("G-VV-CG5-05", None);
+    let rec = fixture("oc/cg5_05_n500_k11.toml");
+    let weakened = swap(
+        &swap(
+            &rec,
+            "max_false_rejection = 0.01",
+            "max_false_rejection = 0.5",
+        ),
+        "min_detection = 0.80",
+        "min_detection = 0.50",
+    );
+    let at_x = swap(
+        &base(),
+        "oc/cg5_05_n500_k11.toml\"\nhistory",
+        "oc/x.toml\"\nhistory",
+    );
+    let v = stat_input(&rec, &weakened, &at_x, &at_x);
+    assert_eq!(v.report(&st).expect("stat").change, Change::Unchanged);
+    assert_eq!(
+        entry_rules(&v, &st),
+        BTreeSet::from(["cgr-05/oc-characteristics-changed"])
+    );
+    // The same record moved to a new path is the same change.
+    let at_y = swap(
+        &base(),
+        "oc/cg5_05_n500_k11.toml\"\nhistory",
+        "oc/y.toml\"\nhistory",
+    );
+    let b = TolFile::parse(&at_x).expect("base");
+    let n = TolFile::parse(&at_y).expect("now");
+    let base_oc = BTreeMap::from([("oc/x.toml".to_owned(), rec.clone())]);
+    let now_oc = BTreeMap::from([("oc/y.toml".to_owned(), weakened.clone())]);
+    let g = gates();
+    let moved = check_tolerances(&TolInput {
+        base: Some(&b),
+        now: &n,
+        base_oc: &base_oc,
+        now_oc: &now_oc,
+        gates: &g,
+        live_default: &BTreeMap::new(),
+        exists: None,
+    });
+    assert_eq!(
+        entry_rules(&moved, &st),
+        BTreeSet::from(["cgr-05/oc-characteristics-changed"])
+    );
+    // An unchanged record still passes.
+    assert!(stat_input(&rec, &rec, &at_x, &at_x).is_ok());
+}
+
+#[test]
+fn a_power_analysis_removed_in_place_fails_even_with_the_region_unchanged() {
+    // Dropping `alternative_rate`, `min_detection` and `detection` leaves the region and the null characteristics alone
+    // but unregisters the detection requirement PD-451's second arm relies on. The candidate record's static rule
+    // catches it, so the removal is never silent (and is reported once, not again as a characteristics change).
+    let st = k("G-VV-CG5-05", None);
+    let rec = fixture("oc/cg5_05_n500_k11.toml");
+    let no_power: String = rec
+        .lines()
+        .filter(|l| {
+            !["alternative_rate = ", "min_detection = ", "detection = "]
+                .iter()
+                .any(|p| l.starts_with(p))
+        })
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert_eq!(
+        rec.lines().count() - no_power.lines().count(),
+        3,
+        "the fixture premise: a three-line power analysis"
+    );
+    let at_x = swap(
+        &base(),
+        "oc/cg5_05_n500_k11.toml\"\nhistory",
+        "oc/x.toml\"\nhistory",
+    );
+    let v = stat_input(&rec, &no_power, &at_x, &at_x);
+    let r = v.report(&st).expect("stat");
+    assert_eq!(r.change, Change::Unchanged);
+    assert_eq!(
+        entry_rules(&v, &st),
+        BTreeSet::from(["cgr-05/no-power-analysis"])
+    );
+    // Registering a power analysis where none was registered adds a characteristic; it is not flagged.
+    let added = stat_input(&no_power, &rec, &at_x, &at_x);
+    assert!(added.is_ok(), "{:#?}", added.report(&st));
+}
+
+#[test]
+fn appended_history_evidence_names_a_resolving_workspace_path() {
+    let ii = k("G-VV-CG0-05", Some("ii"));
+    let loosened = swap(
+        &base(),
+        "bound            = 1e-10\nerror_enclosure  = 1e-14\nhonest_residual  = 0.0\nplanted_residual = 0.405465\nmargin_class     = \"wide\"\nhistory = [\n  { change = \"initial\", phase = \"M0\", bead = \"BD-060.05\", evidence = \"xtask/tests/cgr_05.rs\" },\n]\n\n[gate.\"G-VV-CG5-05\"]",
+        "bound            = 1e-9\nerror_enclosure  = 1e-14\nhonest_residual  = 0.0\nplanted_residual = 0.405465\nmargin_class     = \"wide\"\nhistory = [\n  { change = \"initial\", phase = \"M0\", bead = \"BD-060.05\", evidence = \"xtask/tests/cgr_05.rs\" },\n]\n\n[gate.\"G-VV-CG5-05\"]",
+    );
+    for evidence in [
+        "trust me",
+        "BD-060.01 reviewed it",
+        "/etc/hosts",
+        "xtask/../xtask/tests/cgr_05.rs",
+    ] {
+        let row = format!(
+            "{{ change = \"loosen\", phase = \"M0\", bead = \"BD-060.01\", evidence = \"{evidence}\" }},"
+        );
+        let v = cgr05(Some(&base()), &append_row_ii(&loosened, &row));
+        assert_eq!(
+            entry_rules(&v, &ii),
+            BTreeSet::from(["cgr-05/history-evidence-unresolved"]),
+            "{evidence}"
+        );
+    }
+    let ok = append_row_ii(
+        &loosened,
+        "{ change = \"loosen\", phase = \"M0\", bead = \"BD-060.01\", evidence = \"xtask/tests/cgr_05_rules.rs::appended_history_evidence_names_a_resolving_workspace_path; xtask/tests/cgr_05.rs\" },",
+    );
+    assert!(cgr05(Some(&base()), &ok).is_ok());
+}
+
+#[test]
+fn base_file_with_statistical_entries_needs_its_base_oc_records() {
+    let fx = fixtures();
+    let base_file = fx.join("cgr05_base.toml");
+    let (s, w) = (ws_root(), base_file.to_str().expect("utf-8"));
+    let common = [
+        "check-tolerances",
+        "--workspace-root",
+        s.to_str().expect("utf-8"),
+        "--file",
+        w,
+        "--oc-dir",
+        fx.to_str().expect("utf-8"),
+        "--base-file",
+        w,
+    ];
+    let (code, out, err) = cli(&common);
+    assert_eq!(code, 2, "{out}\n{err}");
+    assert!(
+        err.contains("has statistical entries: give their base OC records with --base-oc-dir"),
+        "{err}"
+    );
+    let mut with_dir = common.to_vec();
+    with_dir.extend(["--base-oc-dir", fx.to_str().expect("utf-8")]);
+    let (code, out, err) = cli(&with_dir);
+    assert_eq!(
+        code, 0,
+        "an unchanged file against itself passes\n{out}\n{err}"
+    );
+}
+
+fn git_in(dir: &std::path::Path, args: &[&str], stdin: Option<&str>) -> String {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("git")
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_AUTHOR_NAME", "xtask-test")
+        .env("GIT_AUTHOR_EMAIL", "xtask-test@local")
+        .env("GIT_COMMITTER_NAME", "xtask-test")
+        .env("GIT_COMMITTER_EMAIL", "xtask-test@local")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run git");
+    if let Some(s) = stdin {
+        child
+            .stdin
+            .take()
+            .expect("stdin")
+            .write_all(s.as_bytes())
+            .expect("write stdin");
+    }
+    let out = child.wait_with_output().expect("git output");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+#[test]
+fn an_unreadable_base_file_is_an_error_never_an_empty_base() {
+    // A base commit whose tree lists the tolerance file but whose blob is missing (a partial clone, a damaged object
+    // store). Reading it as "absent at the base" would make every entry new and skip every diff rule.
+    let repo = scratch("cgr05-missing-blob");
+    git_in(&repo, &["init", "-q"], None);
+    let candidate = format!(
+        "{EXACT}\n[gate.\"G-VV-CG0-03\"]\nsemantics = \"exact\"\nquantity  = \"violations\"\nbound     = 0\nhistory = [\n  {{ change = \"initial\", phase = \"M0\", bead = \"BD-058.01\", evidence = \"ev/record.md\" }},\n]\n"
+    )
+    .replace("xtask/tests/cgr_05_rules.rs", "ev/record.md");
+    std::fs::create_dir_all(repo.join("ev")).expect("mkdir");
+    std::fs::write(repo.join("ev/record.md"), "record\n").expect("write");
+    std::fs::write(repo.join("tol.toml"), &candidate).expect("write");
+    let tree = git_in(
+        &repo,
+        &["mktree", "--missing"],
+        Some("100644 blob 1234567890abcdef1234567890abcdef12345678\ttol.toml\n"),
+    );
+    let commit = git_in(&repo, &["commit-tree", &tree, "-m", "base"], None);
+    let gates_path = ws_root().join("crates/fchem-vv/registers/gates.txt");
+    let (code, out, err) = cli(&[
+        "check-tolerances",
+        "--workspace-root",
+        repo.to_str().expect("utf-8"),
+        "--file",
+        repo.join("tol.toml").to_str().expect("utf-8"),
+        "--gates",
+        gates_path.to_str().expect("utf-8"),
+        "--base",
+        &commit,
+    ]);
+    assert_eq!(code, 2, "an unreadable base is an error\n{out}\n{err}");
+    assert!(err.contains("cat-file"), "{err}");
+    // The same candidate against a commit without the file is a genuine new file, and passes.
+    let empty = git_in(&repo, &["mktree"], Some(""));
+    let none = git_in(&repo, &["commit-tree", &empty, "-m", "empty"], None);
+    let (code, out, err) = cli(&[
+        "check-tolerances",
+        "--workspace-root",
+        repo.to_str().expect("utf-8"),
+        "--file",
+        repo.join("tol.toml").to_str().expect("utf-8"),
+        "--gates",
+        gates_path.to_str().expect("utf-8"),
+        "--base",
+        &none,
+    ]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("new=2"), "{out}");
 }

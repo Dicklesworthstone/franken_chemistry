@@ -3,15 +3,19 @@
 //!
 //! Checked here: rule 1 (rows and battery ids never deleted against a base registry), rule 2 fail-closed (no receipt
 //! verifier exists yet, so a `green` row is refused, and `green` also needs `implemented` and a `gate_evidence` entry
-//! per battery id), rule 3, rule 5 (in the reader), rule 8's `AbsoluteThreshold` refusals, rule 9, rule 10, rule 11
-//! fail-closed (`ER-V` refused while Validated is deny-all, D-005), rule 12, rule 13, rule 14 fail-closed (`DUR4` and
-//! service-life or lifetime qois refused: no CR-07 receipt reader or `ConditionalPrognosis` model exists yet), rule 15,
-//! rule 16, and §49.1's owner rule (an `implemented` row's owners exist as workspace crates).
+//! per battery id), rule 3, rule 5 (in the reader), rule 8's `AbsoluteThreshold` refusals, rule 9's class-on-a-refusal
+//! clauses, rule 10, rule 11 fail-closed (`ER-V` refused while Validated is deny-all, D-005), rule 12, rule 13's
+//! `null_arms` clauses, rule 14 fail-closed (`DUR4` and service-life or lifetime qois refused: no CR-07 receipt reader
+//! or `ConditionalPrognosis` model exists yet), rule 15, rule 16, and §49.1's owner rule (an `implemented` row's owners
+//! exist as workspace crates).
 //!
 //! NOT checked, and listed as such in every report: rule 4 (replay scope by the weakest owner needs the owners' CG5-01
 //! ceilings), rule 6 (the §48.12 floor map, BD-059.05), rule 7 (CGR-06 liveness and CGR-80 envelopes, BD-059.06),
-//! rule 2's receipt derivation and publish-and-recheck (BD-059.04) and CGR-02 manifest parity (BD-059.07). A PASS here
-//! is therefore not G-VV-CGR-01 green.
+//! rule 2's receipt derivation and publish-and-recheck (BD-059.04), CGR-02 manifest parity (BD-059.07), and the
+//! clauses of checked rules that need inputs this check lacks: rule 8's composed-row `NL-07` uses, ordering and
+//! OPEN-VV-10 ceiling (BD-059.06), rule 9's "only on a row refusing a specific chaotic MD trajectory" (no field names
+//! what a refusal row refuses), rule 14's "durability rows carry `dur_rung`" and the §49.5 notes and proxy-row checks
+//! (BD-059.03). A PASS here is therefore not G-VV-CGR-01 green.
 
 use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
@@ -26,15 +30,23 @@ use crate::json::format_json_string as jstr;
 /// Numerical images on rule 12's model-free allow-list (atomic-weight intervals, exact simplex ratios).
 pub const MODEL_FREE_IMAGES: [&str; 2] = ["sr0-ciaaw-pack", "sr0-exact-simplex"];
 /// Rules this check does not decide yet, with the bead that adds each.
-pub const NOT_CHECKED: [(&str, &str); 5] = [
+pub const NOT_CHECKED: [(&str, &str); 9] = [
     ("rule-2-receipts", "BD-059.04"),
     ("rule-4", "BD-059.03"),
     ("rule-6", "BD-059.05"),
     ("rule-7", "BD-059.06"),
     ("cgr-02", "BD-059.07"),
+    ("rule-8-composed-uses", "BD-059.06"),
+    ("rule-9-trajectory-rows", "BD-059.03"),
+    ("rule-14-durability-dur-rung", "BD-059.03"),
+    ("notes-and-proxy-rows", "BD-059.03"),
 ];
 /// RULE 1.1 caps for rule 3.
 pub const RULE_1_1: (u64, u64, u64) = (16, 8, 3600);
+/// The V&V corpus manifest rule 10 resolves `corpus_refs` into, relative to the workspace root (§48.5: "every CG2 row
+/// is pinned in `data/vv-corpus/chem/chem-v1.tsv`"; FrankenSim's kitchen manifest sits at the same place,
+/// `data/vv-corpus/kitchen/kitchen-v1.tsv`). `--corpus` overrides it.
+pub const CORPUS_PATH: &str = "data/vv-corpus/chem/chem-v1.tsv";
 
 /// One refusal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,7 +71,8 @@ pub struct Context {
     pub journeys: BTreeSet<String>,
     /// The closed gate register (`crates/fchem-vv/registers/gates.txt`).
     pub gates: BTreeSet<String>,
-    /// `vvreg:` ids in `chem-v1.tsv`, or `None` when the corpus file does not exist.
+    /// `vvreg:` ids in the corpus manifest ([`CORPUS_PATH`] unless overridden), or `None` when that file does not
+    /// exist (every corpus ref is then unresolved).
     pub corpus: Option<BTreeSet<String>>,
     /// Workspace crate names.
     pub crates: BTreeSet<String>,
@@ -449,7 +462,8 @@ pub fn read_corpus(tsv: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Build the context from a workspace.
+/// Build the context from a workspace: the gate register, the journey index, the corpus manifest (`corpus`, or
+/// [`CORPUS_PATH`] under `root`) and the crate directories.
 pub fn context(
     root: &Path,
     base: Option<Registry>,
@@ -457,8 +471,7 @@ pub fn context(
 ) -> Result<Context, String> {
     let gates = crate::read_text(&root.join("crates/fchem-vv/registers/gates.txt"))?;
     let index = crate::read_text(&root.join("data/journeys/INDEX.toml"))?;
-    let corpus_path =
-        corpus.map_or_else(|| root.join("data/corpus/chem-v1.tsv"), Path::to_path_buf);
+    let corpus_path = corpus.map_or_else(|| root.join(CORPUS_PATH), Path::to_path_buf);
     let corpus = corpus_path
         .is_file()
         .then(|| crate::read_text(&corpus_path))
@@ -483,15 +496,52 @@ pub fn context(
     })
 }
 
-/// The base registry at `rev` via `git show`, `None` when that revision has no `fchem-claims.json`.
+fn git_succeeds(root: &Path, args: &[&str]) -> Result<bool, String> {
+    std::process::Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .output()
+        .map(|o| o.status.success())
+        .map_err(|e| format!("failed to invoke git: {e}"))
+}
+
+/// True when `rev` names a commit in the repository at `root`.
+pub fn rev_resolves(root: &Path, rev: &str) -> Result<bool, String> {
+    git_succeeds(
+        root,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{rev}^{{commit}}"),
+        ],
+    )
+}
+
+/// The base registry at `rev` via `git show`, `None` when that revision has no `fchem-claims.json`. A revision that
+/// does not resolve is an error, never an absent base: rule 1 against it would pass vacuously.
 pub fn base_from_git(root: &Path, rev: &str) -> Result<Option<Registry>, String> {
+    if !rev_resolves(root, rev)? {
+        return Err(format!(
+            "base revision `{rev}` does not resolve to a commit in `{}`; rule 1 needs it (or pass --no-base)",
+            root.display()
+        ));
+    }
+    let blob = format!("{rev}:fchem-claims.json");
+    if !git_succeeds(root, &["cat-file", "-e", &blob])? {
+        return Ok(None);
+    }
     let out = std::process::Command::new("git")
         .current_dir(root)
-        .args(["show", &format!("{rev}:fchem-claims.json")])
+        .args(["show", &blob])
         .output()
         .map_err(|e| format!("failed to invoke git: {e}"))?;
     if !out.status.success() {
-        return Ok(None);
+        return Err(format!(
+            "git show {blob} failed ({}): {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
     let text = String::from_utf8(out.stdout).map_err(|e| format!("base registry: {e}"))?;
     Registry::parse(&text)
@@ -555,8 +605,13 @@ pub fn run_cli(
     } else if let Some(f) = base_file {
         let t = crate::read_text(&f)?;
         Some(Registry::parse(&t).map_err(|e| format!("{}: {e}", f.display()))?)
+    } else if let Some(rev) = base_rev.as_deref() {
+        base_from_git(&root, rev)?
+    } else if rev_resolves(&root, "HEAD")? {
+        base_from_git(&root, "HEAD")?
     } else {
-        base_from_git(&root, base_rev.as_deref().unwrap_or("HEAD"))?
+        // The default base outside a git checkout (an exported tree): rule 1 is reported `absent (vacuous)`.
+        None
     };
     let ctx = context(&root, base, corpus.as_deref())?;
     let v = check(&reg, &crate::journey::b3::digest(text.as_bytes()), &ctx);

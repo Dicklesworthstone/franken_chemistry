@@ -329,6 +329,19 @@ pub fn receipt(id: &str, payload: &[u8]) -> String {
     )
 }
 
+/// A receipt for a whole quarantined pack, as `fchem-packs`' `QuarantineStore::admit` writes it: the `COMPOSITE`
+/// digest, then every pack file (the `COMPOSITE` included) by name and digest.
+pub fn full_receipt(id: &str, files: &BTreeMap<String, Vec<u8>>) -> String {
+    let mut t = format!(
+        "fchem.quarantine-receipt.v1\npack_id\t{id}\nlocator\tquarantine/{id}\ncomposite\tb3:{}\n",
+        b3::hex(&b3::hash(&files["COMPOSITE"]))
+    );
+    for (name, bytes) in files {
+        t.push_str(&format!("file\t{name}\tb3:{}\n", b3::hex(&b3::hash(bytes))));
+    }
+    t
+}
+
 /// A whole synthetic workspace: files on disk (relative path → bytes) and which of them git tracks.
 #[derive(Debug, Clone, Default)]
 pub struct World {
@@ -350,6 +363,14 @@ impl World {
         for (name, bytes) in spec.files() {
             self.add(&format!("{}/{name}", spec.dir), bytes);
         }
+    }
+
+    /// Admit `files` (a whole pack, synthetic) to the untracked quarantine store with its receipt.
+    pub fn add_quarantined(&mut self, id: &str, files: &BTreeMap<String, Vec<u8>>) {
+        for (name, bytes) in files {
+            self.add_untracked(&format!("quarantine/{id}/{name}"), bytes.clone());
+        }
+        self.add_untracked(&format!("quarantine/{id}/RECEIPT"), full_receipt(id, files));
     }
 
     pub fn remove(&mut self, path: &str) {
@@ -466,6 +487,8 @@ pub fn corpus_of(w: &World) -> Corpus {
     }
     let mut packs: BTreeMap<(String, Option<Partition>), BTreeMap<String, Vec<u8>>> =
         BTreeMap::new();
+    // Quarantine directory → its files, added a directory at a time as the loader does (`Quarantine::add_dir`).
+    let mut quarantine: BTreeMap<String, Vec<(String, Vec<u8>)>> = BTreeMap::new();
     for (p, b) in &w.files {
         let parts: Vec<&str> = p.split('/').collect();
         let partition = if p.starts_with("data/chemdb/sharealike/") {
@@ -490,11 +513,10 @@ pub fn corpus_of(w: &World) -> Corpus {
                     .insert(parts[depth + 1].to_owned(), b.clone());
             }
         } else if p.starts_with("quarantine/") {
-            if p.ends_with("/RECEIPT") {
-                c.quarantine.add_receipt(p, b);
-            } else {
-                c.quarantine.add_payload(p, b);
-            }
+            quarantine
+                .entry(parts[..parts.len() - 1].join("/"))
+                .or_default()
+                .push((p.clone(), b.clone()));
         } else if p.ends_with("/COMPOSITE")
             || parts.len() >= 2
                 && w.files
@@ -515,6 +537,9 @@ pub fn corpus_of(w: &World) -> Corpus {
     }
     for ((dir, part), files) in packs {
         c.packs.push(Pack::from_files(&dir, part, &files));
+    }
+    for files in quarantine.values() {
+        c.quarantine.add_dir(files);
     }
     c.ci_record = w
         .files

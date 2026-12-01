@@ -242,7 +242,7 @@ pub fn register_slots() -> Vec<ToyRaw> {
 /// Green proves the return-type peeling the boundary scan relies on.
 #[test]
 fn peel_return_type_strips_wrappers_references_and_tuples() {
-    let cases: [(&str, &[&str]); 9] = [
+    let cases: [(&str, &[&str]); 13] = [
         ("Result<NetworkOut, Refusal>", &["NetworkOut"]),
         ("Option<Box<crate::out::GelPoint>>", &["GelPoint"]),
         ("&'a Vec<Tg>", &["Tg"]),
@@ -255,6 +255,12 @@ fn peel_return_type_strips_wrappers_references_and_tuples() {
             "std::sync::Arc<fchem_claim::slot::SlotClaim>",
             &["SlotClaim"],
         ),
+        // Regression: trailing bounds after the trait's generics are not part of the item type (an honest marked
+        // `Mc` was reported as the unmarked type `Mc> + '_`), and a `dyn` iterator peels like an `impl` one.
+        ("impl Iterator<Item = Mc> + '_", &["Mc"]),
+        ("impl Iterator<Item = Vec<Mc>> + Send", &["Mc"]),
+        ("Box<dyn Iterator<Item = Tg> + Send>", &["Tg"]),
+        ("impl ExactSizeIterator<Item = (A, B)>", &["A", "B"]),
     ];
     for (text, expected) in cases {
         assert_eq!(peel_return_type(text), expected, "{text}");
@@ -403,6 +409,61 @@ pub fn nothing() {}
         ["GelPoint", "NetworkOut", "SlotClaim"]
     );
     assert!(rung.boundary["GelPoint"].starts_with("register_slots_for at src/lib.rs:16"));
+}
+
+/// Regression: a public entry point is a boundary whatever its qualifiers, and its return type is read after generic
+/// parameters whose bounds hold `Fn(..)`. Before the fix a `pub const fn`, `pub async fn` or `pub unsafe extern "C"
+/// fn` was never scanned, `run<F: Fn(f64)>(f: F) -> T` lost its return type (the bound's `(` was taken for the
+/// parameter list), and `<F: Fn(f64) -> f64>` yielded the garbage type `f64>(f: F) -> T`: each type below escaped
+/// the lint or was misnamed. `pub(crate)` stays outside the boundary.
+#[test]
+fn qualified_and_generic_entry_points_are_boundaries() {
+    let source = "\
+pub struct ToyParams;
+pub const fn defaults() -> ToyParams { ToyParams }
+pub async fn fetch() -> ToyAsync { todo!() }
+pub unsafe extern \"C\" fn raw_entry() -> ToyFfi { todo!() }
+pub fn evaluate_with<F: Fn(f64) -> f64>(f: F) -> ToyGeneric { todo!() }
+pub fn map_with<F: Fn(f64)>(
+    f: F,
+) -> Result<ToyBounded, String>
+where
+    F: Copy,
+{
+    todo!()
+}
+impl ToyParams {
+    pub const fn register_slot_defaults() -> Option<ToyRegistered> { None }
+    pub const fn helper(&self) -> f64 { 0.0 }
+}
+pub(crate) const fn hidden() -> Hidden { Hidden }
+";
+    let rung = scan_rung_sources("fchem-rung-toy", &[("src/lib.rs".into(), source.into())]);
+    assert_eq!(
+        rung.boundary.keys().collect::<Vec<_>>(),
+        [
+            "ToyAsync",
+            "ToyBounded",
+            "ToyFfi",
+            "ToyGeneric",
+            "ToyParams",
+            "ToyRegistered"
+        ]
+    );
+    assert!(rung.boundary["ToyParams"].starts_with("defaults at src/lib.rs:2"));
+    assert!(rung.boundary["ToyBounded"].starts_with("map_with at src/lib.rs:6"));
+    // Unmarked and unadmitted, each fails the lint by its own rule.
+    let ws = Workspace {
+        members: BTreeSet::from(["fchem-rung-toy".to_owned()]),
+        frankensim_revs: BTreeSet::from([PIN.to_owned()]),
+        rungs: vec![rung],
+    };
+    let unmarked: Vec<String> = evaluate(&ws, &Registry::default())
+        .into_iter()
+        .filter(|f| f.rule == SlotRule::UnmarkedOutput)
+        .map(|f| f.subject)
+        .collect();
+    assert_eq!(unmarked.len(), 6, "{unmarked:?}");
 }
 
 // ---------------------------------------------------------------------------------------------------------------

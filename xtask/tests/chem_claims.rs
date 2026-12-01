@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use xtask::check_chem_claims::check::{self, Context, MODEL_FREE_IMAGES};
+use xtask::check_chem_claims::check::{self, CORPUS_PATH, Context, MODEL_FREE_IMAGES};
 use xtask::check_chem_claims::model::{
     BudgetRow, ClaimClass, ClaimForm, DeclaredColor, Determinism, DurRung, ErRung, Evidence,
     EvidenceKind, Exactness, Flag, GateEvidence, GateState, ImplStatus, NullArm, NumericalKind,
@@ -583,7 +583,10 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
         "check-chem-claims failed on the committed registry"
     );
     assert!(
-        stdout.contains("rows=14") && stdout.contains("NOT checked: rule-2-receipts (BD-059.04)"),
+        stdout.contains("rows=14")
+            && stdout.contains("NOT checked: rule-2-receipts (BD-059.04)")
+            && stdout.contains("rule-9-trajectory-rows (BD-059.03)")
+            && stdout.contains("notes-and-proxy-rows (BD-059.03)"),
         "{stdout}"
     );
     let planted = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -609,5 +612,203 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
     assert!(
         stderr.contains("rule 5") && stderr.contains("PD-253"),
         "{stderr}"
+    );
+}
+
+/// The details of `rule`'s findings when `r` is the only row.
+fn details(ctx: &Context, r: Row, rule: &str) -> Vec<String> {
+    check::check(&registry(vec![r]), "b3:x", ctx)
+        .findings
+        .into_iter()
+        .filter(|f| f.rule == rule)
+        .map(|f| f.detail)
+        .collect()
+}
+
+#[test]
+fn check_chem_claims_rule_3_caps_and_rule_10_resolution_are_decided_by_value() {
+    let touch = "touch/wk-pcm-composite-contact-transient/contact-temperature";
+    let mut ctx = live_context();
+    let budget = |ram: &str, cores: &str, wall: &str, receipt: &str| BudgetRow {
+        ram_gib: ram.into(),
+        cores: cores.into(),
+        wall_s: wall.into(),
+        receipt: receipt.into(),
+    };
+    // Rule 3: `live_default: "yes"` on a green row (rule 2 refuses green separately) with a budget at the RULE 1.1
+    // caps raises no rule-3 finding; one step over any cap, an empty receipt, an SR3 rung or a non-green row does.
+    let live = |b: BudgetRow| {
+        let mut r = seed_row(touch);
+        r.live_default = Flag::Yes;
+        r.gate = GateState::Green;
+        r.budget_row = Some(b);
+        r
+    };
+    let mut lines = Vec::new();
+    let mut fail = Vec::new();
+    let t = Instant::now();
+    let at_caps = details(&ctx, live(budget("16", "8", "3600", "b3:r")), "rule-3");
+    if !at_caps.is_empty() {
+        fail.push(format!("rule-3 at the caps: {at_caps:?}"));
+    }
+    let mut sr3 = live(budget("1", "1", "1", "b3:r"));
+    sr3.rung = Rung::Sr3;
+    let mut not_green = live(budget("1", "1", "1", "b3:r"));
+    not_green.gate = GateState::Ungated;
+    for (name, r, want) in [
+        (
+            "ram",
+            live(budget("16.5", "8", "3600", "b3:r")),
+            "exceeds RULE 1.1",
+        ),
+        (
+            "cores",
+            live(budget("16", "9", "3600", "b3:r")),
+            "exceeds RULE 1.1",
+        ),
+        (
+            "wall",
+            live(budget("16", "8", "3600.001", "b3:r")),
+            "exceeds RULE 1.1",
+        ),
+        (
+            "receipt",
+            live(budget("1", "1", "1", " ")),
+            "no measured receipt",
+        ),
+        ("sr3", sr3, "campaign jobs"),
+        ("ungated", not_green, "needs `green`"),
+    ] {
+        let got = details(&ctx, r, "rule-3");
+        if !(got.len() == 1 && got[0].contains(want)) {
+            fail.push(format!(
+                "rule-3 {name}: expected one `{want}`, observed {got:?}"
+            ));
+        }
+    }
+    lines.push(line(
+        "BD-059.03",
+        "chem-claims/rule-3/caps".into(),
+        &[("row", b3::digest(touch.as_bytes()))],
+        fail.is_empty(),
+        t,
+    ));
+    // Rule 10: a `vvreg:chem-*` ref in the corpus resolves; an unknown one, or a listed id without the prefix, does not.
+    let t = Instant::now();
+    let before = fail.len();
+    ctx.corpus = Some(BTreeSet::from([
+        "vvreg:chem-known".to_owned(),
+        "vvreg:other-known".to_owned(),
+    ]));
+    for (cref, resolves) in [
+        ("vvreg:chem-known", true),
+        ("vvreg:chem-unknown", false),
+        ("vvreg:other-known", false),
+    ] {
+        let mut r = seed_row(touch);
+        r.corpus_refs.insert(cref.into());
+        let got = details(&ctx, r, "rule-10");
+        if got.is_empty() != resolves {
+            fail.push(format!(
+                "rule-10 {cref}: resolves {resolves}, observed {got:?}"
+            ));
+        }
+    }
+    lines.push(line(
+        "BD-059.07",
+        "chem-claims/rule-10/resolution".into(),
+        &[("row", b3::digest(touch.as_bytes()))],
+        fail.len() == before,
+        t,
+    ));
+    emit(
+        Path::new(env!("CARGO_TARGET_TMPDIR")),
+        "bd059_rule_3_10.jsonl",
+        &lines,
+    )
+    .expect("log");
+    assert!(fail.is_empty(), "{}", fail.join("\n"));
+}
+
+#[test]
+fn check_chem_claims_refuses_a_base_revision_that_does_not_resolve() {
+    // Rule 1 against a revision that does not exist used to read as "no base" and pass vacuously.
+    let rev = "refs/heads/fchem-no-such-base-revision-d2";
+    let t = Instant::now();
+    let direct = check::base_from_git(root(), rev);
+    let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .current_dir(root())
+        .args(["check-chem-claims", "--base", rev])
+        .output()
+        .expect("run xtask");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let ok = direct.is_err() && out.status.code() == Some(2);
+    emit(
+        Path::new(env!("CARGO_TARGET_TMPDIR")),
+        "bd059_rule_1_base.jsonl",
+        &[line(
+            "BD-059.03",
+            "chem-claims/rule-1/unresolved-base".into(),
+            &[("rev", b3::digest(rev.as_bytes()))],
+            ok,
+            t,
+        )],
+    )
+    .expect("log");
+    assert!(direct.is_err(), "{direct:?}");
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "an unresolvable --base must not pass: {stderr}"
+    );
+}
+
+#[test]
+fn check_chem_claims_reads_the_corpus_at_the_plan_path_by_default() {
+    // §48.5 pins the manifest at data/vv-corpus/chem/chem-v1.tsv; the default once read data/corpus/chem-v1.tsv.
+    assert_eq!(CORPUS_PATH, "data/vv-corpus/chem/chem-v1.tsv");
+    let t = Instant::now();
+    let stage = |name: &str, corpus_at: &str| -> std::path::PathBuf {
+        let ws = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("chem-claims-corpus-{name}-{}", std::process::id()));
+        for (rel, text) in [
+            (
+                "crates/fchem-vv/registers/gates.txt",
+                std::fs::read_to_string(root().join("crates/fchem-vv/registers/gates.txt"))
+                    .expect("gates.txt"),
+            ),
+            (
+                "data/journeys/INDEX.toml",
+                std::fs::read_to_string(root().join("data/journeys/INDEX.toml")).expect("INDEX"),
+            ),
+            (corpus_at, "vvreg:chem-d2-probe\tfixture\n".to_owned()),
+        ] {
+            let path = ws.join(rel);
+            std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+            std::fs::write(&path, text).expect("write");
+        }
+        ws
+    };
+    let plan = check::context(&stage("plan", CORPUS_PATH), None, None).expect("context");
+    let old =
+        check::context(&stage("old", "data/corpus/chem-v1.tsv"), None, None).expect("context");
+    let want = BTreeSet::from(["vvreg:chem-d2-probe".to_owned()]);
+    let ok = plan.corpus.as_ref() == Some(&want) && old.corpus.is_none();
+    emit(
+        Path::new(env!("CARGO_TARGET_TMPDIR")),
+        "bd059_rule_10_corpus_path.jsonl",
+        &[line(
+            "BD-059.07",
+            "chem-claims/rule-10/default-corpus-path".into(),
+            &[("corpus_path", b3::digest(CORPUS_PATH.as_bytes()))],
+            ok,
+            t,
+        )],
+    )
+    .expect("log");
+    assert_eq!(plan.corpus, Some(want), "the plan path is the default");
+    assert_eq!(
+        old.corpus, None,
+        "a manifest at the old data/corpus/ path is not read by default"
     );
 }

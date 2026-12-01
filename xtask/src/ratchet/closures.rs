@@ -20,7 +20,8 @@
 //! attributed catch when it was detected at `ci-gate` by a gate of its own family before the fix.
 //!
 //! NOT checked: whether the cited test or receipt exists or supports the closure (a reviewer's call; BD-137's month-6
-//! review adjudicates eligibility), and KILL-VV-05's verdict itself (BD-137).
+//! review adjudicates eligibility), KILL-VV-05's verdict itself (BD-137), and §56.0 rule 1's other two clauses (no
+//! bead closes over an open blocker; no close reason cites a gate before its record exists in `docs/delivery/`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -40,12 +41,21 @@ pub const COUNTS_SCHEMA: &str = "franken-chemistry-cgr08-counts-v1";
 pub const STAGES: [&str; 5] = ["ci-gate", "ci-other", "review", "manual", "field"];
 
 /// What CGR-08 does not decide, with the bead that does.
-pub const NOT_CHECKED: [(&str, &str); 2] = [
+pub const NOT_CHECKED: [(&str, &str); 4] = [
     (
         "whether a cited test, record or receipt exists and supports the closure",
         "reviewer",
     ),
     ("KILL-VV-05's month-6 verdict over the counts", "BD-137"),
+    // §56.0 rule 1's other two clauses, which this check does not implement.
+    (
+        "that no bead closed over an open blocker (§56.0 rule 1)",
+        "reviewer",
+    ),
+    (
+        "that a cited gate's record existed in docs/delivery/ when the bead closed (§56.0 rule 1)",
+        "reviewer",
+    ),
 ];
 
 /// One tracker row (the fields CGR-08 reads).
@@ -203,7 +213,12 @@ pub fn cited_evidence(reason: &str) -> BTreeSet<&'static str> {
         if t.contains(".rs") && (t.contains("tests/") || t.contains(".rs::")) {
             out.insert("test");
         }
-        if t.contains("docs/delivery/") {
+        // A record under `docs/delivery/`, not the bare directory ("see docs/delivery/" names no record).
+        if t.split_once("docs/delivery/").is_some_and(|(_, rest)| {
+            rest.trim_end_matches(['/', '.', ':'])
+                .bytes()
+                .any(|b| b.is_ascii_alphanumeric())
+        }) {
             out.insert("gate-record");
         }
         if t.strip_prefix("ADR-")
