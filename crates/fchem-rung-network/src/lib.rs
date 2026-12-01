@@ -7,6 +7,7 @@
 
 pub mod gel;
 pub mod input;
+pub mod plateau;
 pub mod recursion;
 
 pub use gel::{GelPoint, gel_point, rational_enclosure};
