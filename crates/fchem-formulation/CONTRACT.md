@@ -315,3 +315,22 @@ The corresponding generation/retention control attains `9/16` inside the segment
 `tests/coupled_fraction.rs` for the §31.8 / PD-440 controls and subdivision checks across
 1,000 generated supports. These calculations describe a specified dependence; they do not
 infer a joint support or an uncertainty distribution from marginal data.
+
+## Running the PCM-loaded foam example
+
+From the repository root, run the synthetic §31.6 recipe with Python 3 and the repository's Rust toolchain.
+Each invocation runs the `design` example to obtain the formulation ID, binds the PU properties to that
+recipe, and prints one complete `fchem.foam.v1` JSON record. These commands keep the exact same index-90
+pMDI dose and 100 g polyol reference. The first uses nominal OH and NCO values and allows all generated
+CO₂ to escape. The second uses the specified grade ranges and retains all generated gas.
+
+```sh
+python3 crates/fchem-formulation/examples/visco_pcm_b.py --point 4 0.85 > nominal.json
+python3 crates/fchem-formulation/examples/visco_pcm_b.py --specs ranged --retained-co2 1 > ranged.json
+```
+
+Use `--retained-co2 1/4 3/4` for bounded fractional retention. Read `gas.escaped_co2` for the gram
+bounds, `composition.marginals` for final mass and loading on the final-after-CO₂ basis, and `point`
+for the selected joint realization when supplied. The record retains the grade declarations and
+stoichiometric receipts under `bound_pu`. Every material reference and route condition in this
+example is illustrative. The calculation supplies mass fractions without assigning any DSC enthalpy.
