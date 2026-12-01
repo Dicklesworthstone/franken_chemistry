@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
-use fchem_elements::{Rational, Refusal, RefusalCode, Result};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::MAX_SLOTS;
 use fchem_formulation::recipe::{
     BasisScope, FormulationSpec, IngredientRef, RecipeBasis, Role, Slot, SourceTier,
@@ -233,7 +233,7 @@ pub(crate) fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRou
                     )));
                 }
             }
-            "--slot" | "--molecule-slot" | "--polymer-slot" => {
+            "--slot" | "--molecule-slot" | "--polymer-slot" | "--pcm-slot" => {
                 if slots.len() >= MAX_SLOTS {
                     return Err(invalid("more than 64 recipe slots"));
                 }
@@ -242,16 +242,16 @@ pub(crate) fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRou
                     return Err(invalid(format!("duplicate recipe slot {:?}", values[0])));
                 }
                 let ingredient = match flag.as_str() {
+                    "--pcm-slot" => {
+                        let fraction = take(arguments, &mut cursor, 2, flag)?;
+                        let fraction = RationalInterval::new(q(&fraction[0])?, q(&fraction[1])?)?;
+                        let core = pcm_component(arguments, &mut cursor)?;
+                        let shell = pcm_component(arguments, &mut cursor)?;
+                        IngredientRef::pcm_subassembly(core, shell, fraction)?
+                    }
                     "--polymer-slot" => polymer_slot(arguments, &mut cursor)?,
-                    "--molecule-slot" => {
-                        let structure = &take(arguments, &mut cursor, 1, flag)?[0];
-                        IngredientRef::Molecule(smiles::parse(structure)?)
-                    }
-                    _ => {
-                        let grade = take(arguments, &mut cursor, 5, flag)?;
-                        let spec = SpecRevisionRef::new(&grade[3], &grade[2], tier(&grade[4])?)?;
-                        IngredientRef::opaque_grade(&grade[0], &grade[1], spec)?
-                    }
+                    "--molecule-slot" => molecule(arguments, &mut cursor)?,
+                    _ => grade(arguments, &mut cursor)?,
                 };
                 let slot = Slot::new(ingredient, role(&values[2])?, &values[3], &values[4])?;
                 amounts.insert(values[0].clone(), q(&values[1])?);
@@ -468,6 +468,29 @@ fn scope_json(scope: &BasisScope) -> String {
         BasisScope::Solids => r#"{"kind":"solids"}"#.into(),
         BasisScope::Package(name) => format!("{{\"kind\":\"package\",\"name\":{}}}", string(name)),
         BasisScope::Stage(name) => format!("{{\"kind\":\"stage\",\"name\":{}}}", string(name)),
+    }
+}
+
+fn molecule(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
+    let structure = &take(arguments, cursor, 1, "molecule")?[0];
+    Ok(IngredientRef::Molecule(smiles::parse(structure)?))
+}
+
+fn grade(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
+    let fields = take(arguments, cursor, 5, "opaque grade")?;
+    let spec = SpecRevisionRef::new(&fields[3], &fields[2], tier(&fields[4])?)?;
+    IngredientRef::opaque_grade(&fields[0], &fields[1], spec)
+}
+
+fn pcm_component(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
+    let kind = &take(arguments, cursor, 1, "--pcm-slot component")?[0];
+    match kind.as_str() {
+        "molecule" => molecule(arguments, cursor),
+        "grade" => grade(arguments, cursor),
+        "polymer" => polymer_slot(arguments, cursor),
+        _ => Err(invalid(format!(
+            "unknown PCM component {kind:?}; declare molecule, grade or polymer"
+        ))),
     }
 }
 
@@ -742,6 +765,8 @@ pub(crate) fn help_json() -> String {
         "--slot NAME AMOUNT ROLE PACKAGE STAGE SUPPLIER GRADE REVISION DOC_BLAKE3 TIER",
         "--molecule-slot NAME AMOUNT ROLE PACKAGE STAGE SMILES",
         "--polymer-slot NAME AMOUNT ROLE PACKAGE STAGE REPEAT_PSMILES MN_G_MOL MW_G_MOL number|weight SOURCE CALIBRATION unknown|pair [CAP_PSMILES CAP_PSMILES]",
+        "--pcm-slot NAME AMOUNT ROLE PACKAGE STAGE CORE_FRACTION_LOW CORE_FRACTION_HIGH CORE_COMPONENT SHELL_COMPONENT",
+        "Each PCM component begins with molecule, grade or polymer, followed by the same ingredient fields as --molecule-slot, --slot or --polymer-slot. Core and shell are ordered; their masses are included in the capsule slot.",
         "Use two attachment sites for the repeat and one per cap. A cap pair has no assigned orientation. Molar-mass moments are declarations over a distribution.",
         "--nonvolatile SLOT FRACTION (optional solids basis; declare every slot, including zeros)",
         "--whole-feed OR --package NAME (repeat package for every declared package)",

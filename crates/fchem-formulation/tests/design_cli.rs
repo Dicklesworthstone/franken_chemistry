@@ -596,3 +596,63 @@ fn graph_backed_slots_preserve_constitution_through_candidate_identity() {
     assert_eq!(refused.exit_code, 2);
     assert!(!refused.output.contains("fchem:candidate:"));
 }
+
+#[test]
+fn pcm_slot_binds_ordered_core_shell_and_fraction_into_design_identity() {
+    let mut input = coating();
+    let pcm = args(&[
+        "--pcm-slot",
+        "mpcm",
+        "15",
+        "pcm-capsule",
+        "A",
+        "feed",
+        "0.80",
+        "9/10",
+        "molecule",
+        "CCCC",
+        "grade",
+        "supplier",
+        "shell",
+        "revision-1",
+        &"cd".repeat(32),
+        "T-QUARANTINE",
+    ]);
+    input.extend(pcm.clone());
+    let record = cli::execute(&input);
+    assert_eq!(record.exit_code, 0, "{}", record.output);
+    assert!(
+        record
+            .output
+            .contains(r#""kind":"pcm-subassembly","core":{"kind":"molecule""#)
+    );
+    assert!(
+        record
+            .output
+            .contains(r#""shell":{"kind":"opaque-grade","supplier":"supplier","grade":"shell""#)
+    );
+    assert!(
+        record
+            .output
+            .contains(r#""core_mass_fraction":{"lo":"4/5","hi":"9/10","unit":"1"}"#)
+    );
+
+    let mut swapped = coating();
+    swapped.extend_from_slice(&pcm[..8]);
+    swapped.extend_from_slice(&pcm[10..]);
+    swapped.extend_from_slice(&pcm[8..10]);
+    let swapped = cli::execute(&swapped);
+    assert_eq!(swapped.exit_code, 0, "{}", swapped.output);
+    assert_ne!(id(&record.output, "recipe"), id(&swapped.output, "recipe"));
+    assert_eq!(id(&record.output, "route"), id(&swapped.output, "route"));
+
+    for (position, value) in [(6, "2"), (7, "1.01"), (8, "unknown"), (14, "bad-hash")] {
+        let mut malformed = pcm.clone();
+        malformed[position] = value.into();
+        let mut command = coating();
+        command.extend(malformed);
+        assert_refused(&command);
+    }
+    input.pop();
+    assert_refused(&input);
+}
