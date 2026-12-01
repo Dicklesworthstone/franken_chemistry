@@ -1,0 +1,18 @@
+#![forbid(unsafe_code)]
+
+//! Ideal A–B step-growth network statistics under declared functionality and conversion.
+//!
+//! These are conditional model estimates with no admission grants. Group counts
+//! determine the branching statistics. Gram masses determine species sol shares.
+
+pub mod gel;
+pub mod input;
+
+pub use gel::{GelPoint, gel_point, rational_enclosure};
+pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
+
+use fchem_elements::{Refusal, RefusalCode};
+
+pub(crate) fn domain(reason: impl Into<String>, repair: impl Into<String>) -> Refusal {
+    Refusal::new(RefusalCode::NetworkDomain, reason, repair)
+}

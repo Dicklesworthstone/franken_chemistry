@@ -22,6 +22,9 @@ pub enum RefusalCode {
     NonFinite,
     UnstatedUncertainty,
     MissingAxis,
+    NetworkDomain,
+    PlateauPremise,
+    RungSlotSemantics,
     NoAdmission,
 }
 
@@ -43,6 +46,9 @@ impl RefusalCode {
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
+            Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
+            Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",
+            Self::RungSlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
         }
     }

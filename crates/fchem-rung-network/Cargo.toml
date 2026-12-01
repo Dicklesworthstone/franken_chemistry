@@ -1,0 +1,15 @@
+[package]
+name = "fchem-rung-network"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+fchem-elements.workspace = true
+fchem-formulation.workspace = true
+fs-ivl.workspace = true
+fs-math.workspace = true
+
+[lints]
+workspace = true
