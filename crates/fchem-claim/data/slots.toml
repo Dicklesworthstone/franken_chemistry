@@ -1,0 +1,50 @@
+# FrankenChemistry slot registry (plan §12.2; BD-048.03). Loaded at start by `fchem_claim::slot::SlotRegistry` and
+# checked on every merge by the G-RUNG-09 slot-registry lint in xtask.
+#
+# [[law]]        the consumer-law catalogue: every slot's consumer resolves to one entry (§12.4), which names where
+#                the law is defined.
+# [[slot]]       one SlotSpec per SlotId. state_sensitive defaults to true (§8.6); a state-independent slot states why.
+# [[admission]]  one provider's append-only verdict history for one slot. None at M0: no rung crate exists yet.
+#
+# The two slots are §12.2's illustrative ids whose consuming laws exist at the pinned FrankenSim rev
+# dca8bbb841e4f1303660983800cd6b8f6343fa16 and whose semantics §12.2 states in full. Rung slots arrive with the rung
+# beads (BD-113, BD-115, BD-117 and later). mandatory_axes for the shift reference temperature are the state column of
+# §12.2's table (cure, water, plasticizer).
+schema = "fchem.slots.v1"
+
+[[law]]
+id = "fs-material::visco::TemperatureShift"
+version = "frankensim@dca8bbb841e4f1303660983800cd6b8f6343fa16"
+unit_semantics = "reference temperature of the WLF/Arrhenius shift: absolute temperature, K"
+source = "frankensim crates/fs-material/src/visco/temperature.rs: struct TemperatureShift, field reference_temperature_k"
+
+[[law]]
+id = "fs-material::phase::PcmComposite"
+version = "frankensim@dca8bbb841e4f1303660983800cd6b8f6343fa16"
+unit_semantics = "PCM mass fraction of the composite: dimensionless, 0 < w < 1"
+source = "frankensim crates/fs-material/src/phase/composite.rs: struct PcmComposite, field pcm_mass_fraction"
+
+[[slot]]
+slot = "fs-material::visco::TemperatureShift::reference_temperature"
+consumer = "fs-material::visco::TemperatureShift"
+consumer_version = "frankensim@dca8bbb841e4f1303660983800cd6b8f6343fa16"
+consumer_unit_semantics = "reference temperature of the WLF/Arrhenius shift: absolute temperature, K"
+kind = "absolute-temperature"
+semantics = "scalar"
+state_class = "wlf-t-ref"
+mandatory_axes = ["cure_state", "water", "plasticizer"]
+cheaper_nulls = []
+monotone_maps = []
+
+[[slot]]
+slot = "fs-material::phase::PcmComposite::pcm_mass_fraction"
+consumer = "fs-material::phase::PcmComposite"
+consumer_version = "frankensim@dca8bbb841e4f1303660983800cd6b8f6343fa16"
+consumer_unit_semantics = "PCM mass fraction of the composite: dimensionless, 0 < w < 1"
+kind = "composition-mass-fraction"
+semantics = "scalar"
+state_sensitive = false
+state_independence = "§12.2: provided exactly by the formulation; not state-sensitive until capsule loss (C083) is confirmed"
+mandatory_axes = []
+cheaper_nulls = []
+monotone_maps = []

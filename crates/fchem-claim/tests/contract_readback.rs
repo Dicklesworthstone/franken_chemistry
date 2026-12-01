@@ -12,6 +12,12 @@ const GATES: &[&str] = &[
     "NL-01",
     "NL-06",
     "INV-CLM-05",
+    // BD-048: the slot rows.
+    "G-VV-CGX-06",
+    "INV-RUNG-50 types",
+    "INV-RUNG-02 cache key",
+    "Slot registry",
+    "Verdict tombstones",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

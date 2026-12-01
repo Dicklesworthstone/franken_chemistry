@@ -17,6 +17,16 @@ pub enum RefusalCode {
     /// `FCHEM-CLM-UNSTATED-UNCERTAINTY`: an estimated declaration whose estimator identity is unusable or whose
     /// dispersion is NaN or negative, so its uncertainty source is not stated (A6).
     UnstatedUncertainty,
+    /// `FCHEM-ID-STATE-REQUIRED` (alias `FCHEM-RUNG-STATE-REQUIRED`, §29.6 alias table): a state-sensitive slot offered a
+    /// subject without a `StateCheckpointRef`, or a §8.6 state-sensitive quantity registered state-independent
+    /// (INV-RUNG-02, §8.6).
+    StateRequired,
+    /// `FCHEM-RUNG-SLOT-SEMANTICS`: a slot filled by a quantity whose `SlotSemantics` or quantity kind differ from the
+    /// slot's with no registered §12.3 conversion, or a semantics record §12.2 forbids (a tensor of tensors, a tensor
+    /// without a frame, D(T) only) (INV-RUNG-50).
+    SlotSemantics,
+    /// `FCHEM-CLM-NO-ADMISSION`: an `Admitted` slot verdict where no admission exists (BD-450 owns grants).
+    NoAdmission,
     /// A malformed canonical encoding, with the shared codec's code (`FCHEM-ID-COMPOSITION-UNCLOSED`).
     Codec(fchem_elements::RefusalCode),
 }
@@ -28,8 +38,30 @@ impl RefusalCode {
             Self::RawColor => "FCHEM-CLM-RAW-COLOR",
             Self::FlipUncalibrated => "FCHEM-CLM-FLIP-UNCALIBRATED",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+            Self::StateRequired => "FCHEM-ID-STATE-REQUIRED",
+            Self::SlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
+            Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
             Self::Codec(code) => code.as_str(),
         }
+    }
+
+    /// The code a catalogue spelling names: each canonical spelling of a code this crate raises, and the §29.6 alias
+    /// `FCHEM-RUNG-STATE-REQUIRED`, which resolves to the one `FCHEM-ID-STATE-REQUIRED` refusal. [`Self::as_str`]
+    /// always writes the canonical spelling, so an alias never reaches a response or a log.
+    pub fn parse(text: &str) -> Option<Self> {
+        const CODES: [RefusalCode; 7] = [
+            RefusalCode::RawColor,
+            RefusalCode::FlipUncalibrated,
+            RefusalCode::UnstatedUncertainty,
+            RefusalCode::StateRequired,
+            RefusalCode::SlotSemantics,
+            RefusalCode::NoAdmission,
+            RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed),
+        ];
+        if text == "FCHEM-RUNG-STATE-REQUIRED" {
+            return Some(Self::StateRequired);
+        }
+        CODES.into_iter().find(|code| code.as_str() == text)
     }
 }
 

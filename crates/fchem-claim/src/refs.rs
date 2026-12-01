@@ -162,3 +162,17 @@ opaque_ref!(
     FamilyKind,
     "family"
 );
+opaque_ref!(
+    /// A mobile-species inventory (§16.4; `SourceSpec.inventory`, §12.2 S04): the species-resolved migration source,
+    /// never a scalar sol total.
+    MobileSpeciesInventoryRef,
+    MobileSpeciesInventoryKind,
+    "mobile-species-inventory"
+);
+opaque_ref!(
+    /// A held-out rank-validity record (`SlotClaim.rank_validity`, §6.3: family, QoI, n_pairs, τ with CI). No
+    /// producer exists at M0; a reference names a record and vouches for nothing.
+    RankValidityRef,
+    RankValidityKind,
+    "rank-validity"
+);

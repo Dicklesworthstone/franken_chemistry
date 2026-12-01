@@ -6,6 +6,7 @@ pub mod check_contracts;
 pub mod check_layers;
 pub mod check_schedule;
 pub mod check_scope;
+pub mod check_slots;
 pub mod journey;
 pub mod json;
 pub mod loc;
@@ -40,6 +41,7 @@ Subcommands:
   check-layers     Verify §44.2 layer direction (L0-L6, UTIL, CI) and INV-WEDGE-01 core isolation
   journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint); `journey run <ID>` runs one
   check-chem-claims  Check fchem-claims.json against the §49.3 rules decidable at M0 (G-VV-CGR-01, partial)
+  check-slots      Verify every rung output type maps to a SlotSpec and every consumer id resolves (G-RUNG-09)
   check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
   help             Show this subcommand list and exit 0
 ";
@@ -76,6 +78,7 @@ where
         "journey" => journey::run_journey_cli(&items[1..], stdout, stderr),
         "check-log" | "log" => journey::run_check_log_cli(&items[1..], stdout, stderr),
         "check-chem-claims" => check_chem_claims::check::run_cli(&items[1..], stdout, stderr),
+        "check-slots" => check_slots::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

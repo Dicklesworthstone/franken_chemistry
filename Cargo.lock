@@ -480,6 +480,8 @@ name = "fchem-claim"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
+ "fchem-formulation",
+ "fchem-specimen",
  "fs-blake3",
  "fs-evidence",
  "fs-qty",

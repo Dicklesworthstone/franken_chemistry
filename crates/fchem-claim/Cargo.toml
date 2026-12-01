@@ -8,6 +8,12 @@ description = "Origin x form claim algebra, the sealed EstimatedDeclaration and 
 
 [dependencies]
 fchem-elements.workspace = true
+# BD-048.04: `SlotClaim.subject` is `(CandidateDesign, Option<StateCheckpointRef>)` (§6.3). fchem-specimen is a
+# §44.2 row 9 edge and owns `StateCheckpointRef` (BD-045). `CandidateDesign` is fchem-formulation's (BD-041): a
+# same-layer L1 edge inside claim's plan-level closure (claim -> registry -> formulation), as fchem-admit takes it;
+# acyclic, so `check-layers` passes it.
+fchem-formulation.workspace = true
+fchem-specimen.workspace = true
 fs-blake3.workspace = true
 fs-qty.workspace = true
 # fs-evidence: the plan's upstream colour, envelope and numerical-kind owner (§6.2, §6.3 "Deps by exact rev:

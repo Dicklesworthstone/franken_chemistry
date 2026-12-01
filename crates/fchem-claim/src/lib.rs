@@ -9,8 +9,9 @@
 //! inherits authority ([`claim::compose`]).
 //!
 //! Layer L1. Downward edge: `fchem-elements` (the shared canonical codec, `Id<K>`, `Rational`, the codec refusal).
-//! The plan's `fchem-registry` and `fchem-specimen` edges are absent because those crates do not exist yet; their
-//! references are opaque content-addressed newtypes in [`refs`], replaced by the owners' types when they land.
+//! The plan's `fchem-registry` edge is absent; claim-level references are opaque content-addressed newtypes in
+//! [`refs`], replaced by the owners' types when they are wired in. BD-048 adds the `fchem-specimen` edge and the
+//! `fchem-formulation` edge for [`slot::SlotClaim`]'s `(CandidateDesign, Option<StateCheckpointRef>)` subject.
 
 #![forbid(unsafe_code)]
 
@@ -21,6 +22,7 @@ pub mod form;
 pub mod origin;
 pub mod refs;
 pub mod refusal;
+pub mod slot;
 
 #[cfg(test)]
 mod test_support;

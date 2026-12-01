@@ -17,11 +17,16 @@ refusal journey's requirement and refusal stages (J-B-02, §39.11), and J-A-01 `
 `tests/e2e_latent_budget.rs`).
 
 Module families: [claim, codec, evidence_bridge, form, identified, origin, passport, permission, refs, refusal, slot].
-At M0 `identified`, `passport`, `permission` and `slot` are not yet written (BD-048, BD-450 and later).
+At M0 `identified`, `passport` and `permission` are not yet written (BD-450 and later). BD-048 writes `slot` (§12.2
+slot types, the `SlotSpec` registry, `SlotClaim`).
 
-Layer edges: down to `fchem-elements` (L0: the shared codec, `Id<K>`, `Rational`, the codec refusal). The planned
-`fchem-registry` and `fchem-specimen` edges are absent because those crates do not exist; their references are
-opaque `Id<K>` newtypes in `refs`, replaced by the owners' types when they land.
+Layer edges: down to `fchem-elements` (L0: the shared codec, `Id<K>`, `Rational`, the codec refusal), plus the BD-048
+edges below. The `fchem-registry` edge is absent; `ClaimSubject`'s registry references stay opaque `Id<K>` newtypes in
+`refs`.
+
+BD-048 layer edges: `fchem-specimen` (§44.2 row 9; `StateCheckpointRef`, BD-045) and `fchem-formulation`
+(`CandidateDesign`, BD-041; inside row 9's closure through `fchem-registry`, row 7), for `SlotClaim.subject`.
+`fchem-registry` stays absent; `ClaimSubject` keeps its opaque refs, bound to the slot subject by full 32-byte id.
 
 ## Public types and semantics
 
@@ -45,6 +50,18 @@ opaque `Id<K>` newtypes in `refs`, replaced by the owners' types when they land.
   axes; `ChemClaim::as_input` is the only producer of an input.
 - `evidence_bridge::ClaimValue` (for `f64` and `Rational`): the payload's one canonical encoding.
 - `refusal::{Refusal, RefusalCode}`; `refs`: opaque content-addressed references.
+- `slot` (BD-048; §12.2, §6.3): `SlotId` (`<consumer-crate>::<law>::<parameter>`; the law may hold module
+  segments, as §12.2's ids do); `SlotSemantics` = `Mechanical(MechanicalMeasure)` | `Diffusion(DiffusionSpec)` |
+  `Source(SourceSpec)` | `Tensor(TensorSpec)` | `Scalar`, with one canonical text form that is also its encoding;
+  `AdmissionVerdict` = `Admitted{grant, family, regime}` | `SeedPriorOnly` | `MeasuredMiss` | `UnmeasuredKilled` |
+  `Pending`, where `OperationGrant` is uninhabited until BD-450; the append-only `VerdictHistory`; `SlotSpec` (private
+  fields, produced only by `SlotRegistry`); `SlotValue` (an fs-qty `SemanticQty`, static form); `SlotClaim` (subject
+  `(fchem_formulation::CandidateDesign, Option<fchem_specimen::StateCheckpointRef>)`, built only by
+  `SlotClaim::new`); `SlotCacheKey`.
+- Slot registry location: data, not code. `crates/fchem-claim/data/slots.toml` (schema `fchem.slots.v1`: `[[law]]`
+  consumer catalogue, `[[slot]]`, `[[admission]]`) is compiled in and parsed at start by
+  `SlotRegistry::load_default` / `shared`; its digest is BLAKE3 under `org.franken-chemistry.slot-registry.v1` over
+  the sorted canonical text, so file order never changes it. `xtask check-slots` (G-RUNG-09) reads the same file.
 
 Model outputs are `Estimated`. Nothing in this crate mints `Verified` or `Validated`: only `fchem-admit` does (§6.0),
 and a composite's colour always folds in its step's own `Estimated` declaration.
@@ -62,6 +79,17 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   ER-E0 for a finite declared dispersion, in domain, provider at L2), never set; decode refuses ER-E1, ER-V and any
   stored rung above the re-derivation.
 - Codec: every decode re-encodes and refuses unless the bytes are reproduced, so decode then encode is the identity.
+- INV-RUNG-50 (types): `SlotClaim::new` refuses offered semantics or a quantity kind unequal to the slot's
+  (`FCHEM-RUNG-SLOT-SEMANTICS`); no §12.3 conversion is registered at M0 (BD-350). A tensor names its frame
+  (compile_fail doctest, E0061, `src/slot/semantics.rs`) and its component is never a tensor.
+- INV-RUNG-02 / DR-X1-5: a state-sensitive slot refuses a subject, claim or cache-key subject without a
+  `StateCheckpointRef` (`FCHEM-ID-STATE-REQUIRED`), and its cache key includes the checkpoint. `state_sensitive`
+  defaults to `true`; a §8.6 class (WLF T_ref, M_c, sol fraction, aged Tg, latent fraction after partial recharge)
+  cannot be registered `false`, and a state-independent slot states why (DR-X3-06).
+- §54.0 rule 7: `MeasuredMiss` and `UnmeasuredKilled` are tombstones, never deleted: `VerdictHistory::remove`
+  refuses every deletion and `SlotRegistry::supersedes` names a lost one. `Admitted` is not constructible before
+  BD-450 (compile_fail doctest, E0599, `src/slot/verdict.rs`); no `SlotSpec` literal compiles (E0451,
+  `src/slot/mod.rs`).
 
 ## Error model
 
@@ -71,9 +99,16 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-CLM-FLIP-UNCALIBRATED` | `flip_prob` without a receipt for the edit class, or not one per pair; any decoded flip probabilities | omit flip probabilities, or calibrate them for that edit class on a held-out record |
 | `FCHEM-CLM-UNSTATED-UNCERTAINTY` | an `Estimated` declaration with an unusable estimator identity or a NaN or negative dispersion (A6) | name the estimator and state a non-negative dispersion, or `+inf` |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | malformed claim bytes: non-canonical, a `Measured` origin without the ingest capability, an undeclared `Computed`/`Calibrated` record, an asserted rung | supply the encoder's bytes; re-ingest observations through BD-151 |
+| `FCHEM-ID-STATE-REQUIRED` | a state-sensitive slot's subject, claim or cache key lacks a `StateCheckpointRef`; a §8.6 class registered `state_sensitive = false`; a state-independent slot without its reason (`FCHEM-RUNG-STATE-REQUIRED` parses to this code) | evaluate at a realized checkpoint; register the slot state-sensitive |
+| `FCHEM-RUNG-SLOT-SEMANTICS` | a slot fill whose semantics or quantity kind differ from the slot's; a tensor component that is a tensor; a diffusivity whose dependence lacks T, c or state | fill with equal semantics, or through a registered §12.3 conversion (BD-350) |
+| `FCHEM-CLM-NO-ADMISSION` | an `admitted` slot verdict in registry data before BD-450 | record `pending` or `seed-prior-only` |
 
-Not raised yet (owners): the rest of the §29.6 CLM authority row (`-NO-ADMISSION`, `-SELECTION-NOT-COVERED` at
-`grant()`, ...: BD-050, BD-450) and CLM use row (`-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`: BD-450;
+Slot data that is malformed (a bad `SlotId`, registry syntax, an unknown key or table, a duplicate `SlotId` or
+provider, an unresolved consumer, a claim subject that is not the slot subject) refuses with the codec's
+`FCHEM-ID-COMPOSITION-UNCLOSED`; no §29.6 code names it.
+
+Not raised yet (owners): the rest of the §29.6 CLM authority row (`-NO-ADMISSION` beyond the BD-048 slot-verdict
+case above, `-SELECTION-NOT-COVERED` at `grant()`, ...: BD-050, BD-450) and CLM use row (`-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`: BD-450;
 `-UNIT-SENSITIVITY`: BD-452; `-AMBIGUITY-UNDECLARED` with `fchem-arena`; `-NO-MONOTONE-MAP` at rank use).
 A form that cannot survive composition becomes `Prior` (§6.7), not a refusal.
 
@@ -90,6 +125,9 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `compose`, `ChemClaim::as_input`, `CompositionInput` accessors (numerical kind, rung, form, origin, domain) | ExactValue (ordered lattices) | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `compose`: the composite's Estimated dispersion | EmpiricalEstimate (fs-evidence's IEEE-754 sum of declared dispersions) | EmpiricalBenchmark (upstream's) | as fs-evidence declares | none | shown: rch worker ISA |
 | `ClaimValue` for `f64` (exact bits) and `Rational`; `refs::*::{from_full_bytes, display}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `SlotId::parse`, `SlotSemantics::{to_text, parse_text}` and the record constructors, `AdmissionVerdict`, `VerdictHistory` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `SlotRegistry::{load_str, load_default, shared, to_text, digest, supersedes}` (order-independent canonical text) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `SlotClaim::{new, id}`, `SlotCacheKey::new`, `SlotValue` (`ClaimValue`: kind name and exact bits) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -123,6 +161,11 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | NL-01 | a `Measured` origin built outside the ingest capability or read from bytes | `src/origin.rs`, `src/origin.rs::measured_bytes_refuse_without_the_ingest_capability` | `src/origin.rs::every_origin_and_model_source_variant_round_trips_byte_identically` |
 | NL-06 | an undeclared `Computed` claim; an asserted rung | `src/claim/mod.rs`, `src/claim/mod.rs::decode_refuses_undeclared_records_asserted_rungs_and_raw_colours` | `src/claim/mod.rs::rung_is_derived_none_n_e0_and_copying_fields_moves_no_authority` |
 | INV-CLM-05 | `flip_prob` without a receipt for its edit class | `src/form.rs`, `src/form.rs::ordinal_constructor_inv_clm_05_both_arms` | `src/form.rs::ordinal_constructor_inv_clm_05_both_arms` |
+| G-VV-CGX-06 | PD-49 arm 1: a state-sensitive slot with a `None` subject (BD-048); arm 2 (a grant no input supports) is BD-450's and the M1 activation over rung crates BD-136's | `tests/cgx_06_pd49_arm1.rs::pd_49_arm_1_state_sensitive_slot_with_none_subject_refuses`, `src/slot/claim.rs::state_sensitive_slot_refuses_a_missing_checkpoint` | `tests/cgx_06_pd49_arm1.rs::pd_49_arm_1_honest_subject_with_checkpoint_passes`, `tests/cgx_06_pd49_arm1.rs::pd_49_arm_1_refuses_exactly_when_the_checkpoint_is_missing` |
+| INV-RUNG-50 types | an equal-unit fill with unequal semantics or kind; a tensor of tensors; D(T) only | `src/slot/claim.rs::unequal_semantics_kind_or_subject_refuse`, `src/slot/semantics.rs::records_refuse_what_section_12_2_forbids_and_keep_one_canonical_text`, `src/slot/semantics.rs` | `src/slot/claim.rs::honest_fills_pass`, `src/slot/properties.rs::slot_semantics_and_ids_round_trip_canonically` |
+| INV-RUNG-02 cache key | a formulation-level key for a state-sensitive slot | `src/slot/properties.rs::state_sensitive_cache_keys_never_collide_across_checkpoints` | `src/slot/claim.rs::cache_key_binds_the_checkpoint_only_where_state_matters` |
+| Slot registry | a §8.6 slot registered state-independent; a duplicate `SlotId`; an unresolved consumer; a file-order digest | `src/slot/registry.rs::section_8_6_classes_default_state_sensitive_and_refuse_false`, `src/slot/registry.rs::malformed_registries_refuse_with_their_codes`, `src/slot/mod.rs` | `src/slot/registry.rs::default_registry_loads_resolves_and_round_trips`, `src/slot/properties.rs::registry_digest_is_order_independent_and_state_sensitivity_defaults_true` |
+| Verdict tombstones | a deleted tombstone; `Admitted` before BD-450 | `src/slot/verdict.rs::removing_a_tombstone_is_refused_and_supersession_keeps_it`, `src/slot/registry.rs::supersession_keeps_every_earlier_history_and_tombstone`, `src/slot/verdict.rs` | `src/slot/properties.rs::verdict_histories_are_append_only_and_keep_tombstones`, `src/slot/verdict.rs::each_constructible_variant_round_trips_and_admitted_refuses` |
 
 Arms not live here: G-CLM-02's PD-54 positive-literal lint (`xtask check-color`, BD-023, unbuilt); G-CLM-03's grant
 arms (BD-450) and NL-70 (BD-459, M2). Registry `gate_evidence` for `fchem-claims.json` (BD-059/BD-063/BD-075) is not
@@ -144,5 +187,10 @@ M0) or `Validated` (deny-all until a `ReceiptStore` and an independent acquisiti
 §7.1). A declared `Estimated` dispersion is the producer's statement, not a calibrated error. ER-E0 records that a
 claim is estimated and unscored, never that it is accurate; ER-E1 and ER-V are unreachable at M0. A `Computed` claim is
 never an observation, and no composite inherits authority, grants or an observation. Provider maturity is the
-caller's statement until `capability-maturity.json` exists (§6.6). Grants, `SlotClaim`, endpoint validation, joint
+caller's statement until `capability-maturity.json` exists (§6.6). Grants, endpoint validation, joint
 uncertainty budgets, validity-domain intersection and the §45.5 composite properties are later beads'.
+
+BD-048's slot types decide nothing: no slot carries a grant, every provider is `Pending` or `SeedPriorOnly` until
+BD-450, and a `SlotClaim` proves neither that its provider is admitted nor that its value is right. The consumer
+catalogue is declared data checked against the pinned FrankenSim source by review, not by reading it. A checkpoint is
+not yet checked to belong to a specimen of the subject's design (fchem-specimen has no such accessor).

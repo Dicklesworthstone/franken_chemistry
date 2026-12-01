@@ -9,8 +9,9 @@ CI: std-only workspace checks invoked via `cargo xtask` (`[alias] xtask = "run -
 Journey step served: none (CI gate crate; exempt from the 14-day journey freeze under CGR-06).
 
 Module families: [check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_journey_coverage,
-check_layers, check_licenses, check_maturity, check_runtime_identity, check_schedule, check_scope, check_stack_lock,
-check_substrate, ci, dsr, journey, json, loc, plan, ratchet, registry_toml, schedule, scorecards, upstream_audit].
+check_layers, check_licenses, check_maturity, check_runtime_identity, check_schedule, check_scope, check_slots,
+check_stack_lock, check_substrate, ci, dsr, journey, json, loc, plan, ratchet, registry_toml, schedule, scorecards,
+upstream_audit].
 
 In BD-017, `xtask` delivers the subcommand dispatcher, a reusable std-only minimal TOML reader (`registry_toml`),
 a strict std-only RFC 8259 JSON reader (`json`), the typed parser and canonical serializer for

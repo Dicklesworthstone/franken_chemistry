@@ -175,3 +175,131 @@ pub(crate) fn emit(file: &str, lines: &[String]) -> String {
     println!("log {} blake3 {digest}", path.display());
     digest
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// §56.0 lines in the binding `docs/delivery/LOG_SCHEMA.md` format (BD-048 onward): RFC 3339 `ts`, a 40-hex `git_rev`
+// (or the sentinel "unrecorded", which `cargo xtask check-log` rejects on purpose), `inputs` as named `b3:` digests or
+// a `seed:` entry, and the non-journey outcome vocabulary.
+
+fn is_lower_hex(text: &str, len: usize) -> bool {
+    text.len() == len
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// `FCHEM_GIT_REV` when it is 40 lowercase hex digits, else "unrecorded". Never calls git.
+pub(crate) fn git_rev() -> String {
+    match std::env::var("FCHEM_GIT_REV") {
+        Ok(rev) if is_lower_hex(&rev, 40) => rev,
+        _ => "unrecorded".to_owned(),
+    }
+}
+
+/// UTC now as RFC 3339 with milliseconds, std only.
+pub(crate) fn rfc3339_now() -> String {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock after 1970");
+    let secs = now.as_secs();
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",
+        rem / 3_600,
+        rem / 60 % 60,
+        rem % 60,
+        now.subsec_millis()
+    )
+}
+
+/// `b3:<hex64>` of `bytes`.
+pub(crate) fn b3(bytes: &[u8]) -> String {
+    format!("b3:{}", fs_blake3::hash_bytes(bytes).to_hex())
+}
+
+/// One non-journey check line (`journey` null, crate `fchem-claim`, RULE 1.1 budget). `inputs` are `(name,
+/// "b3:<hex64>")` pairs or `("seed", "seed:<u64>")`; `extra` holds already-rendered JSON values.
+pub(crate) struct CheckLine {
+    pub(crate) bead: &'static str,
+    pub(crate) stage: String,
+    pub(crate) inputs: Vec<(String, String)>,
+    pub(crate) outcome: &'static str,
+    pub(crate) refusal: Option<&'static str>,
+    pub(crate) extra: Vec<(String, String)>,
+    pub(crate) started: Instant,
+}
+
+impl CheckLine {
+    /// Render, asserting the LOG_SCHEMA rules this line could break.
+    pub(crate) fn render(&self) -> String {
+        assert!(
+            ["PASS", "PENDING", "FAIL", "Unavailable"].contains(&self.outcome),
+            "outcome {:?} is outside the non-journey vocabulary",
+            self.outcome
+        );
+        if let Some(code) = self.refusal {
+            assert!(
+                code.starts_with("FCHEM-"),
+                "refusal {code} is not canonical"
+            );
+        }
+        assert!(
+            !self.inputs.is_empty(),
+            "inputs must name what the case read"
+        );
+        for (name, value) in &self.inputs {
+            let ok = value
+                .strip_prefix("b3:")
+                .is_some_and(|h| is_lower_hex(h, 64))
+                || (name == "seed"
+                    && value
+                        .strip_prefix("seed:")
+                        .is_some_and(|s| s.parse::<u64>().is_ok()));
+            assert!(
+                ok,
+                "input {name} = {value:?} is neither b3:<hex64> nor a seed"
+            );
+        }
+        let inputs: Vec<String> = self
+            .inputs
+            .iter()
+            .map(|(n, v)| format!("{}:{}", json_str(n), json_str(v)))
+            .collect();
+        let run = std::env::var("FCHEM_RUN_ID").unwrap_or_else(|_| {
+            format!(
+                "fchem-claim-{}-{}",
+                std::process::id(),
+                self.started.elapsed().as_nanos()
+            )
+        });
+        let mut line = format!(
+            "{{\"ts\":{},\"run\":{},\"bead\":{},\"journey\":null,\"stage\":{},\"crate\":\"fchem-claim\",\"git_rev\":{},\
+             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":null,\"grants\":[],\"policy\":null,\
+             \"budget\":{{\"wall_s\":3600,\"rss_mib\":16384,\"cores\":8}},\"elapsed_ms\":{}",
+            json_str(&rfc3339_now()),
+            json_str(&run),
+            json_str(self.bead),
+            json_str(&self.stage),
+            json_str(&git_rev()),
+            inputs.join(","),
+            json_str(self.outcome),
+            self.refusal.map_or("null".to_owned(), json_str),
+            self.started.elapsed().as_millis(),
+        );
+        for (name, json) in &self.extra {
+            let _ = write!(line, ",{}:{json}", json_str(name));
+        }
+        line.push('}');
+        line
+    }
+}
