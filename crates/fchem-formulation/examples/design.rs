@@ -194,6 +194,7 @@ fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
     let mut amounts = BTreeMap::new();
     let mut basis = None;
     let mut references = BTreeSet::new();
+    let mut nonvolatile = BTreeMap::new();
     let mut whole_feed = false;
     let mut packages = BTreeSet::new();
     let mut operations = Vec::new();
@@ -216,6 +217,18 @@ fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
                 let value = &take(arguments, &mut cursor, 1, flag)?[0];
                 if !references.insert(value.clone()) {
                     return Err(invalid(format!("duplicate pphp reference {value:?}")));
+                }
+            }
+            "--nonvolatile" => {
+                let values = take(arguments, &mut cursor, 2, flag)?;
+                if nonvolatile
+                    .insert(values[0].clone(), q(&values[1])?)
+                    .is_some()
+                {
+                    return Err(invalid(format!(
+                        "duplicate nonvolatile declaration for {:?}",
+                        values[0]
+                    )));
                 }
             }
             "--slot" => {
@@ -377,7 +390,10 @@ fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
     if operations.is_empty() {
         return Err(missing("at least one route operation"));
     }
-    let recipe = FormulationSpec::new(slots, amounts, basis)?;
+    let mut recipe = FormulationSpec::new(slots, amounts, basis)?;
+    if !nonvolatile.is_empty() {
+        recipe = recipe.with_solids(nonvolatile)?;
+    }
     let route = if whole_feed {
         ProcessRoute::on_feed(operations)?
     } else if packages.is_empty() {
@@ -437,6 +453,7 @@ fn basis_json(basis: &RecipeBasis) -> String {
 fn scope_json(scope: &BasisScope) -> String {
     match scope {
         BasisScope::Feed => "{\"kind\":\"feed\"}".into(),
+        BasisScope::Solids => r#"{"kind":"solids"}"#.into(),
         BasisScope::Package(name) => format!("{{\"kind\":\"package\",\"name\":{}}}", string(name)),
         BasisScope::Stage(name) => format!("{{\"kind\":\"stage\",\"name\":{}}}", string(name)),
     }
@@ -592,6 +609,19 @@ fn design_json(
         "{{\"scope\":{},\"source_basis\":{},\"source_amounts\":{},\"total\":{},\"fractions\":{}}}",
         scope_json(scope), basis_json(derivation.source_basis()), rational_map(derivation.source_amounts()), string(&derivation.total().to_string()), rational_map(derivation.simplex().fractions()),
     )).collect::<Vec<_>>().join(",");
+    let solids = match recipe.nonvolatile_fractions() {
+        Some(fractions) => {
+            let share = recipe.bases()[&BasisScope::Solids]
+                .total()
+                .checked_div(recipe.bases()[&BasisScope::Feed].total())?;
+            format!(
+                r#","commanded_solids":{{"nonvolatile_mass_fractions":{},"fraction_of_feed":{}}}"#,
+                rational_map(fractions),
+                string(&share.to_string())
+            )
+        }
+        None => String::new(),
+    };
     let binding = match route.input_binding() {
         InputBinding::WholeFeed => "whole-feed",
         InputBinding::Packages => "packages",
@@ -603,7 +633,7 @@ fn design_json(
         .collect::<Vec<_>>()
         .join(",");
     Ok(format!(
-        "{{\"schema\":\"fchem.design.v1\",\"ok\":true,\"authority\":\"unadmitted\",\"scope\":\"commanded recipe and process identity\",\"colour\":null,\"grants\":[],\"arguments\":{},\"recipe\":{{\"id\":{},\"entry_basis\":{},\"amounts\":{},\"slots\":[{}],\"bases\":[{}]}},\"route\":{{\"id\":{},\"input_binding\":{},\"initial_streams\":{},\"operations\":[{}],\"final_streams\":{}}},\"candidate\":{{\"id\":{},\"formulation\":{},\"route\":{},\"architecture\":null}}}}",
+        "{{\"schema\":\"fchem.design.v1\",\"ok\":true,\"authority\":\"unadmitted\",\"scope\":\"commanded recipe and process identity\",\"colour\":null,\"grants\":[],\"arguments\":{},\"recipe\":{{\"id\":{},\"entry_basis\":{},\"amounts\":{},\"slots\":[{}],\"bases\":[{}]{solids}}},\"route\":{{\"id\":{},\"input_binding\":{},\"initial_streams\":{},\"operations\":[{}],\"final_streams\":{}}},\"candidate\":{{\"id\":{},\"formulation\":{},\"route\":{},\"architecture\":null}}}}",
         strings(arguments.iter().map(String::as_str)),
         string(&formulation_id),
         basis_json(recipe.entry_basis()),
@@ -626,6 +656,7 @@ fn help_json() -> String {
         "--basis mass|fraction|pphp",
         "--reference SLOT (repeat for the explicit pphp polyol reference, totaling 100)",
         "--slot NAME AMOUNT ROLE PACKAGE STAGE SUPPLIER GRADE REVISION DOC_BLAKE3 TIER",
+        "--nonvolatile SLOT FRACTION (optional solids basis; declare every slot, including zeros)",
         "--whole-feed OR --package NAME (repeat package for every declared package)",
         "--mix STREAM DURATION_S RPM",
         "--apply STREAM THICKNESS_UM",

@@ -521,3 +521,29 @@ fn help_and_all_input_envelopes_have_defined_one_line_outcomes() {
     assert_eq!(total.exit_code, 2);
     assert!(total.output.contains("total argument bytes"));
 }
+
+#[test]
+fn solids_command_records_declared_loading_and_refuses_partial_inputs() {
+    let mut input = coating();
+    input.extend(args(&["--nonvolatile", "diol", "1/2"]));
+    assert_refused(&input);
+    input.extend(args(&[
+        "--nonvolatile",
+        "triol",
+        "0",
+        "--nonvolatile",
+        "iso",
+        "1",
+    ]));
+    let result = cli::execute(&input);
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    assert!(result.output.contains(r#""scope":{"kind":"solids"}"#));
+    assert!(
+        result
+            .output
+            .contains(r#""total":"85","fractions":{"diol":"7/17","iso":"10/17","triol":"0"}"#)
+    );
+    assert!(result.output.contains(r#""commanded_solids":{"nonvolatile_mass_fractions":{"diol":"1/2","iso":"1","triol":"0"},"fraction_of_feed":"17/30"}"#));
+    input.extend(args(&["--nonvolatile", "iso", "1"]));
+    assert_refused(&input);
+}

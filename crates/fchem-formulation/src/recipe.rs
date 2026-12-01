@@ -383,12 +383,14 @@ pub enum BasisScope {
     Feed,
     Package(String),
     Stage(String),
+    Solids,
 }
 
 impl Canonical for BasisScope {
     fn encode(&self, encoder: &mut Encoder) -> Result<()> {
         encoder.record("commanded-basis-scope.v1", |e| match self {
             Self::Feed => e.text("feed"),
+            Self::Solids => e.text("solids"),
             Self::Package(name) => {
                 e.text("package")?;
                 e.text(name)
@@ -411,6 +413,23 @@ pub struct BasisDerivation {
 }
 
 impl BasisDerivation {
+    fn normalize(
+        source_basis: &RecipeBasis,
+        source_amounts: BTreeMap<String, Rational>,
+        total: Rational,
+    ) -> Result<Self> {
+        let fractions = source_amounts
+            .iter()
+            .map(|(name, amount)| Ok((name.clone(), amount.checked_div(total)?)))
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            source_basis: source_basis.clone(),
+            source_amounts,
+            total,
+            simplex: ExactSimplex::new(fractions)?,
+        })
+    }
+
     pub fn source_basis(&self) -> &RecipeBasis {
         &self.source_basis
     }
@@ -446,6 +465,7 @@ pub struct FormulationSpec {
     amounts: BTreeMap<String, Rational>,
     entry_basis: RecipeBasis,
     bases: BTreeMap<BasisScope, BasisDerivation>,
+    nonvolatile_fractions: Option<BTreeMap<String, Rational>>,
 }
 
 pub type ExactRecipe = FormulationSpec;
@@ -512,18 +532,9 @@ impl FormulationSpec {
             if total.is_zero() {
                 continue;
             }
-            let fractions = source_amounts
-                .iter()
-                .map(|(name, amount)| Ok((name.clone(), amount.checked_div(total)?)))
-                .collect::<Result<BTreeMap<_, _>>>()?;
             bases.insert(
                 scope,
-                BasisDerivation {
-                    source_basis: entry_basis.clone(),
-                    source_amounts,
-                    total,
-                    simplex: ExactSimplex::new(fractions)?,
-                },
+                BasisDerivation::normalize(&entry_basis, source_amounts, total)?,
             );
         }
         Ok(Self {
@@ -531,7 +542,48 @@ impl FormulationSpec {
             amounts,
             entry_basis,
             bases,
+            nonvolatile_fractions: None,
         })
+    }
+
+    /// Derive a commanded solids basis from explicit nonvolatile mass fractions.
+    /// Fractions are declarations for each wet ingredient, including mixtures.
+    /// The projection does not assert a measured dry yield or a cured film state.
+    pub fn with_solids(
+        mut self,
+        nonvolatile_fractions: BTreeMap<String, Rational>,
+    ) -> Result<Self> {
+        if self.amounts.keys().ne(nonvolatile_fractions.keys()) {
+            return Err(invalid(
+                "the solids declaration must cover exactly the commanded slots",
+                "Declare one nonvolatile mass fraction for every slot; use exact zero for a fully volatile ingredient.",
+            ));
+        }
+        let mut contributions = BTreeMap::new();
+        for (name, fraction) in &nonvolatile_fractions {
+            if !(Rational::ZERO..=Rational::ONE).contains(fraction) {
+                return Err(invalid(
+                    format!("nonvolatile mass fraction for {name:?} is outside [0,1]"),
+                    "Supply the declared nonvolatile mass fraction as an exact number from zero to one.",
+                ));
+            }
+            contributions.insert(name.clone(), self.amounts[name].checked_mul(*fraction)?);
+        }
+        let total = sum(&contributions)?;
+        if total.is_zero() {
+            return Err(invalid(
+                "the declared solids basis has a zero denominator",
+                "Use the feed basis for an entirely volatile recipe, or correct the declared nonvolatile contributions.",
+            ));
+        }
+        let basis = BasisDerivation::normalize(&self.entry_basis, contributions, total)?;
+        self.bases.insert(BasisScope::Solids, basis);
+        self.nonvolatile_fractions = Some(nonvolatile_fractions);
+        Ok(self)
+    }
+
+    pub fn nonvolatile_fractions(&self) -> Option<&BTreeMap<String, Rational>> {
+        self.nonvolatile_fractions.as_ref()
     }
 
     pub fn slots(&self) -> &BTreeMap<String, Slot> {
@@ -591,7 +643,13 @@ impl Canonical for FormulationSpec {
                     })?;
                 }
                 Ok(())
-            })
+            })?;
+            // Absent declarations retain the original canonical byte sequence.
+            // The projection's simplex alone loses the absolute solids loading.
+            if let Some(fractions) = &self.nonvolatile_fractions {
+                e.record("commanded-nonvolatile-fractions.v1", |e| e.value(fractions))?;
+            }
+            Ok(())
         })
     }
 }

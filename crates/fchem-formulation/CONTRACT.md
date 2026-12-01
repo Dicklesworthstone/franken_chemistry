@@ -119,8 +119,15 @@ source amounts, entry basis and denominator. Package/stage projections are
 conditional compositions within the named group, not additional whole-recipe
 fractions. A zero-only group has no normalized basis: its zero commands remain in
 the slots and feed. Typed `BasisScope` names keep feed, package and stage scopes
-distinct even when their text labels coincide. Solids and final-after-CO2 bases
-are not inferred from ingredient role names.
+distinct even when their text labels coincide. A declared solids projection accepts one exact nonvolatile mass fraction in [0,1] for every slot
+(`FormulationSpec::with_solids` or repeated `--nonvolatile SLOT FRACTION` in the design example).
+It multiplies each entered amount by that ingredient's declared fraction, retains those contributions and
+their positive sum, and normalizes them into a solids simplex. The design receipt also reports the total
+solids as a fraction of the wet feed. Missing/extra declarations, out-of-range fractions and a zero solids
+denominator refuse. Recipe identity includes the individual declarations, even when two loadings have
+the same normalized solids proportions. Omitting the optional projection preserves previous recipe identities.
+This conditional C0 arithmetic describes commanded solids only. Actual cured mass and final-after-CO2
+composition require separate physical inputs.
 
 `FormulationId` uses the shared `fchem-elements` canonical codec and full-width
 `Id<K>` machinery. It hashes the sorted slots (ingredient/specification, role,

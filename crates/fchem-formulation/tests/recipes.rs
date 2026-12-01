@@ -384,3 +384,89 @@ fn rejects_unbounded_or_ambiguous_reference_inputs() {
         .is_err()
     );
 }
+
+#[test]
+fn solids_projection_preserves_conditional_basis_and_absolute_loading() {
+    let declared = BTreeMap::from([
+        ("diol".into(), r("1/2")),
+        ("triol".into(), r("0")),
+        ("isocyanate".into(), r("1")),
+    ]);
+    let original = mass_recipe();
+    assert!(original.nonvolatile_fractions().is_none());
+    let wet = original.clone().with_solids(declared.clone()).unwrap();
+    assert_eq!(wet.feed(), original.feed());
+    assert_eq!(wet.nonvolatile_fractions(), Some(&declared));
+    let solids = &wet.bases()[&BasisScope::Solids];
+    assert_eq!(solids.source_basis(), &RecipeBasis::MassGrams);
+    assert_eq!(solids.total(), r("85"));
+    assert_eq!(solids.source_amounts()["diol"], r("35"));
+    assert_eq!(solids.simplex().fractions()["diol"], r("7/17"));
+    assert_eq!(solids.simplex().fractions()["isocyanate"], r("10/17"));
+    assert_eq!(solids.simplex().fractions()["triol"], r("0"));
+
+    let scaled = FormulationSpec::new(slots(), amounts(3), RecipeBasis::MassGrams)
+        .unwrap()
+        .with_solids(declared.clone())
+        .unwrap();
+    let pphp = FormulationSpec::new(
+        slots(),
+        amounts(1),
+        RecipeBasis::Pphp {
+            polyol_reference: BTreeSet::from(["diol".into(), "triol".into()]),
+        },
+    )
+    .unwrap()
+    .with_solids(declared.clone())
+    .unwrap();
+    let fraction = FormulationSpec::new(
+        slots(),
+        original.feed().fractions().clone(),
+        RecipeBasis::MassFraction,
+    )
+    .unwrap()
+    .with_solids(declared.clone())
+    .unwrap();
+    assert_eq!(fraction.bases()[&BasisScope::Solids].total(), r("17/30"));
+    for recipe in [scaled, pphp, fraction] {
+        assert_eq!(wet.id().unwrap(), recipe.id().unwrap());
+        assert_eq!(
+            solids.simplex(),
+            recipe.bases()[&BasisScope::Solids].simplex()
+        );
+    }
+    let diluted = original
+        .with_solids(
+            declared
+                .into_iter()
+                .map(|(k, v)| (k, v.checked_mul(r("1/2")).unwrap()))
+                .collect(),
+        )
+        .unwrap();
+    assert_eq!(
+        diluted.bases()[&BasisScope::Solids].simplex(),
+        solids.simplex()
+    );
+    assert_ne!(diluted.id().unwrap(), wet.id().unwrap());
+}
+
+#[test]
+fn solids_require_full_slot_coverage_valid_fractions_and_positive_denominator() {
+    let recipe = mass_recipe();
+    for declarations in [
+        vec![("diol", "1"), ("isocyanate", "1")],
+        vec![("diol", "1"), ("triol", "1"), ("typo", "1")],
+        vec![("diol", "0"), ("triol", "0"), ("isocyanate", "0")],
+        vec![("diol", "-0.01"), ("triol", "1"), ("isocyanate", "1")],
+        vec![("diol", "1.01"), ("triol", "1"), ("isocyanate", "1")],
+    ] {
+        let values = declarations
+            .into_iter()
+            .map(|(name, value)| (name.into(), r(value)))
+            .collect();
+        assert_eq!(
+            recipe.clone().with_solids(values).unwrap_err().code,
+            RefusalCode::CompositionUnclosed
+        );
+    }
+}
