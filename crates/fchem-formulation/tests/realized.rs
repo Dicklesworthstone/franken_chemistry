@@ -249,3 +249,18 @@ fn inconsistent_capsule_bindings_refuse_before_a_fraction_is_issued() {
         );
     }
 }
+
+#[test]
+fn conserved_capsule_mass_is_unavailable_to_water_and_nco_groups() {
+    let slots = [("cap", Role::PcmCapsule, true)];
+    // 16 g feed, 2 g capsule, 1 g explicit water, 3 g grade at 31% NCO.
+    // Water plus NCO exactly fill the available 14 g at 12.07 g residual.
+    for residual in ["0", "0.01", "12.07"] {
+        assert!(FoamComposition::from_batch(&batch(&slots, None, residual)).is_ok());
+    }
+    let gas = batch(&slots, None, "12.071");
+    assert!(gas.bound().water_receipt().output.hi() < q("14"));
+    let err = FoamComposition::from_batch(&gas).unwrap_err();
+    assert_eq!(err.code, RefusalCode::CompositionEnclosure);
+    assert!(err.reason.contains("available 14 g"));
+}

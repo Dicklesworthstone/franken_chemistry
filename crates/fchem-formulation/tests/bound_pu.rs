@@ -466,3 +466,75 @@ fn stale_binding_refuses_changed_spec_revision_and_changed_composition() {
             .admitted()
     );
 }
+
+#[test]
+fn water_and_nco_group_masses_must_fit_the_same_commanded_batch() {
+    let (recipe, mut binding) = coating("42", false);
+    let batch = entered_total(&recipe);
+    binding.nco_content = NcoContent::new(sample("20", "25")).unwrap();
+    // No extra feed mass is created by residual water. 25% of the 42 g grade
+    // reserves 10.5 g for NCO groups even before any reaction is modeled.
+    let limit = batch
+        .checked_sub(q("10.5"))
+        .unwrap()
+        .checked_sub(q("0.06"))
+        .unwrap();
+    for hi in [R::ZERO, q("0.01"), limit] {
+        binding.residual_water_g = Some(sample("0", &hi.to_string()));
+        assert!(compile_bound_pu(&recipe, batch, &binding).is_ok());
+    }
+    let excessive = limit.checked_add(q("0.001")).unwrap();
+    binding.residual_water_g = Some(sample("0", &excessive.to_string()));
+    let err = compile_bound_pu(&recipe, batch, &binding).unwrap_err();
+    assert_eq!(err.code, RefusalCode::CompositionEnclosure);
+    assert!(err.reason.contains("NCO groups (21/2 g)"));
+}
+
+#[test]
+fn water_equivalents_use_canonical_ordinary_h2o_or_an_explicit_opaque_grade() {
+    let (base, mut binding) = foam();
+    let run = |water, binding: &mut PuBinding| {
+        let mut slots = base.slots().clone();
+        slots.insert(
+            "water".into(),
+            Slot::new(water, Role::Water, "A", "feed").unwrap(),
+        );
+        let recipe =
+            FormulationSpec::new(slots, base.amounts().clone(), base.entry_basis().clone())
+                .unwrap();
+        binding.expected_formulation = recipe.id().unwrap();
+        compile_bound_pu(&recipe, entered_total(&recipe), binding)
+    };
+    for smiles in ["O", "[OH2]", "[H]O[H]"] {
+        let molecule = fchem_molgraph::smiles::parse(smiles).unwrap();
+        assert_eq!(
+            run(IngredientRef::Molecule(molecule), &mut binding)
+                .unwrap()
+                .commanded_water_mass_g(),
+            q("1.8")
+        );
+    }
+    for smiles in ["C", "[18OH2]", "[2H]O", "[OH3+]", "[OH-].[H+]"] {
+        let molecule = fchem_molgraph::smiles::parse(smiles).unwrap();
+        assert!(
+            run(IngredientRef::Molecule(molecule), &mut binding)
+                .unwrap_err()
+                .reason
+                .contains("ordinary H2O")
+        );
+    }
+    let capsule = IngredientRef::pcm_subassembly(
+        ingredient("core"),
+        ingredient("shell"),
+        range("0.8", "0.9"),
+    )
+    .unwrap();
+    assert!(run(capsule, &mut binding).is_err());
+    assert!(
+        run(ingredient("opaque water"), &mut binding)
+            .unwrap()
+            .water_receipt()
+            .operation
+            .contains("declared wholly ordinary H2O")
+    );
+}

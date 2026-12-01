@@ -237,12 +237,12 @@ impl FoamComposition {
                         "Model a reactive capsule with an explicit material-transfer balance, or provide a compatible capsule accounting declaration.",
                     ));
                 }
-                if batch.water_receipt().output.hi() > batch.batch_mass_g().checked_sub(mass)? {
-                    return Err(enclosure_error(
-                        "the participating water support exceeds all feed mass outside the conserved capsule",
-                        "Provide a feasible non-capsule moisture support or model the transfer of material from the capsule.",
-                    ));
-                }
+                crate::bound_pu::ensure_water_and_nco_fit(
+                    batch.water_receipt().output.hi(),
+                    batch.supplied_isocyanate_mass_g(),
+                    &binding.nco_content,
+                    batch.batch_mass_g().checked_sub(mass)?,
+                )?;
                 (Some(name.as_str()), mass, pcm.core_mass_fraction())
             }
             None => (

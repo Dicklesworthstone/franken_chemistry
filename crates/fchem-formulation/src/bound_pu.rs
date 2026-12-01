@@ -8,7 +8,9 @@
 //!
 //! Residual water means participating moisture already contained in the other
 //! ingredient masses, excluding all explicitly commanded `Role::Water` slots.
-//! It is added to those slots once for equivalent accounting, never to the batch
+//! A water-role opaque grade declares that its entire mass is ordinary water.
+//! A structured ingredient must identify ordinary neutral, unlabelled water.
+//! Residual water is added to those slots once for equivalent accounting, never to the batch
 //! mass. This does not predict evaporation, reaction extent, cure or performance.
 //! All results are conditional arithmetic over supplied intervals, unadmitted.
 
@@ -16,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 
-use crate::recipe::{FormulationId, FormulationSpec, Role};
+use crate::recipe::{FormulationId, FormulationSpec, IngredientRef, Role};
 use crate::{
     AcidConvention, AcidInput, AcidNumber, ConversionReceipt, EquivalentInput, EquivalentWeight,
     IsocyanateIndex, MAX_SLOTS, NcoContent, OhNumber, PolyolInput, PuBalance, PuRecipe,
@@ -219,6 +221,21 @@ pub fn compile_bound_pu(
     let mut water_inputs = Vec::new();
     for (name, slot) in formulation.slots() {
         if slot.role() == Role::Water {
+            // Molecular graph equality folds ordinary attached hydrogens and
+            // preserves isotope labels, charges, bonds and disconnected species.
+            match slot.ingredient() {
+                IngredientRef::OpaqueGrade(_) => {}
+                IngredientRef::Molecule(molecule)
+                    if *molecule == fchem_molgraph::smiles::parse("O")? => {}
+                _ => {
+                    return Err(invalid(
+                        format!(
+                            "water slot {name:?} does not identify the ordinary H2O molecule required by PU-CONV-1"
+                        ),
+                        "Supply neutral, unlabelled water, or account for water in another ingredient through its declared residual participating moisture.",
+                    ));
+                }
+            }
             let mass = slot_masses_g[name];
             commanded_water_mass_g = commanded_water_mass_g.checked_add(mass)?;
             water_inputs.push(named(
@@ -237,13 +254,19 @@ pub fn compile_bound_pu(
     }
     let total_water_bounds =
         RationalInterval::point(commanded_water_mass_g).checked_add(residual.bounds())?;
+    ensure_water_and_nco_fit(
+        total_water_bounds.hi(),
+        slot_masses_g[&binding.isocyanate_slot],
+        &binding.nco_content,
+        batch_mass_g,
+    )?;
     water_inputs.push(named(
         "residual_participating_water",
         Unit::Grams,
         residual.clone(),
     ));
     let water_receipt = receipt(
-        "total_water_g = sum(commanded water slot masses) + residual_water_g; residual already contained in other slot masses",
+        "total_water_g = sum(commanded water slot masses) + residual_water_g; residual already contained in other slot masses; opaque water-role grades are declared wholly ordinary H2O",
         water_inputs,
         total_water_bounds,
         Unit::Grams,
@@ -330,4 +353,30 @@ pub fn compile_bound_pu(
         supplied_index,
         supplied_index_receipt,
     })
+}
+
+/// Both are masses already inside the input stream. Under the declared box
+/// their maxima can occur together, and water contains no NCO groups.
+pub(crate) fn ensure_water_and_nco_fit(
+    water_upper_g: Rational,
+    isocyanate_g: Rational,
+    nco: &NcoContent,
+    available_g: Rational,
+) -> Result<()> {
+    let nco_fraction_hi = nco
+        .input()
+        .bounds()
+        .hi()
+        .checked_div(Rational::integer(100))?;
+    let nco_upper_g = isocyanate_g.checked_mul(nco_fraction_hi)?;
+    if water_upper_g.checked_add(nco_upper_g)? > available_g {
+        return Err(Refusal::new(
+            RefusalCode::CompositionEnclosure,
+            format!(
+                "water ({water_upper_g} g) and NCO groups ({nco_upper_g} g) exceed the available {available_g} g at the declared upper corner"
+            ),
+            "Reconcile the moisture and as-supplied NCO-content bounds with the mass available to the reacting ingredients. Provide a joint support if their upper endpoints cannot occur together.",
+        ));
+    }
+    Ok(())
 }

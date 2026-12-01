@@ -260,3 +260,29 @@ fn a_polymer_property_binding_stays_with_its_declared_population() {
     assert_eq!(refused.exit_code, 2);
     assert!(refused.output.contains("different formulation identity"));
 }
+
+#[test]
+fn contradictory_water_identity_refuses_even_when_the_binding_matches() {
+    let mut recipe = fixture("mass");
+    let start = recipe.iter().position(|v| v == "water").unwrap() - 1;
+    recipe.splice(
+        start..start + 11,
+        words(&["--molecule-slot", "water", "1", "water", "A", "feed", "C"]),
+    );
+    let mut args = binding();
+    let id = args
+        .iter()
+        .position(|v| v == "--expect-formulation")
+        .unwrap()
+        + 1;
+    args[id] = design::parse(&recipe).unwrap().0.id().unwrap().display();
+    args.push("--design".into());
+    args.extend(recipe);
+    let result = cli::execute(&args);
+    assert_eq!(result.exit_code, 2);
+    assert!(
+        result
+            .output
+            .contains("ordinary H2O molecule required by PU-CONV-1")
+    );
+}
