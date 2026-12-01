@@ -8,6 +8,11 @@ pub type Result<T> = std::result::Result<T, Refusal>;
 #[non_exhaustive]
 pub enum RefusalCode {
     FormulaSyntax,
+    SmilesSyntax,
+    SmilesValence,
+    SmilesUnsupported,
+    SmilesStereoAmbiguous,
+    GraphSizeCap,
     UnknownElement,
     UnknownComposition,
     CompositionUnclosed,
@@ -21,6 +26,11 @@ pub enum RefusalCode {
 impl RefusalCode {
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::SmilesSyntax => "FCHEM-IO-SMILES-SYNTAX",
+            Self::SmilesValence => "FCHEM-IO-SMILES-VALENCE",
+            Self::SmilesUnsupported => "FCHEM-IO-FORMAT-SUBSET-UNSUPPORTED",
+            Self::SmilesStereoAmbiguous => "FCHEM-IO-SMILES-STEREO-AMBIG",
+            Self::GraphSizeCap => "FCHEM-IO-GRAPH-SIZE-CAP",
             Self::FormulaSyntax => "FCHEM-ID-FORMULA-SYNTAX",
             Self::UnknownElement => "FCHEM-ID-UNKNOWN-ELEMENT",
             Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
