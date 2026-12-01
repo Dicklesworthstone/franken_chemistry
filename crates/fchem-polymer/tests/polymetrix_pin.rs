@@ -68,6 +68,32 @@ fn md5_matches_the_rfc_1321_test_vectors() {
 }
 
 #[test]
+fn md5_matches_reference_digests_at_the_padding_and_block_boundaries() {
+    // RFC 1321's vectors are 0, 1, 3, 14, 26, 62 and 80 bytes long: none is 55 (the longest one-block tail), 56 (the
+    // shortest two-block tail), 64 (an empty tail after a full block) or a multiple of 64. Bytes (31 i + 7) mod 251;
+    // digests from an independent MD5 (Python's hashlib).
+    let cases: [(usize, &str); 13] = [
+        (55, "d39f7454bbe034082797e66c125a31ad"),
+        (56, "8e9dbcce67719f0304ad52c59ff3d743"),
+        (57, "a299b8643026995363f4eb94158bce68"),
+        (63, "19a31d9b1afbd6867266fd6cf4c8821f"),
+        (64, "8d9cfa334d4e690843fa68e59c798b84"),
+        (65, "72d8b171f7f46898ee558ad1a86fb907"),
+        (119, "ae6c390e7155118a1660c98861bc0d69"),
+        (120, "b4a4ce125f8932c19665e554892473c4"),
+        (127, "57aaebf11a34753459f9b60e725d4f4a"),
+        (128, "8ce39ed43121181a0846c282c5ce287a"),
+        (129, "5a9404193c887c3ea510ca8550471c2c"),
+        (1_000, "e722bbb0c3185d08f1a31567e66a825b"),
+        (65_537, "38708aed1ecdbc550d8de92139247363"),
+    ];
+    for (len, expected) in cases {
+        let bytes: Vec<u8> = (0..len).map(|i| ((i * 31 + 7) % 251) as u8).collect();
+        assert_eq!(md5_hex(&bytes), expected, "md5 of {len} bytes");
+    }
+}
+
+#[test]
 fn the_pin_record_states_the_plan_identity_and_no_local_path() {
     let text = pin_record_text();
     let fields = pin_record_fields(&text);
@@ -187,6 +213,47 @@ fn pin_refuses_a_file_one_byte_short_and_a_missing_file_before_any_read() {
         "bd039_01_pin_short_missing.jsonl",
         &[short_line, missing_line],
     );
+}
+
+#[test]
+fn pin_accepts_a_matching_synthetic_file_and_reads_it_once() {
+    // The accepting path of `run_pinned` on a file, everywhere: the real-file arm (`polymetrix_pin`) evaluates only
+    // where FCHEM_POLYMETRIX_15210035 is set, and every other test here exercises refusals or `verify_bytes` alone.
+    // A synthetic file checked against its own md5 and size passes; the reader runs once, on exactly those bytes.
+    let started = Instant::now();
+    let path = scratch("bd039_01_honest_synthetic.bin");
+    let bytes = synthetic(65_537, 0x0b39_0021);
+    std::fs::write(&path, &bytes).unwrap();
+    let pin = Pin {
+        md5: md5_hex(&bytes),
+        size: bytes.len() as u64,
+    };
+    assert_ne!(pin, Pin::plan());
+    let calls = Cell::new(0usize);
+    let result = run_pinned(&path, "honest/synthetic", &pin, |pinned| {
+        calls.set(calls.get() + 1);
+        pinned.clone()
+    });
+    let pinned = result.unwrap_or_else(|e| panic!("an honest synthetic file was refused: {e}"));
+    assert_eq!(calls.get(), 1, "the record reader must run exactly once");
+    assert_eq!(pinned.bytes, bytes);
+    assert_eq!(pinned.md5, pin.md5);
+    assert_eq!(pinned.blake3, support::digest(&bytes));
+    assert_eq!(pinned.path, "honest/synthetic");
+    let line = pin_line(
+        BEAD,
+        &run_id("-pin-honest-synthetic"),
+        "PASS",
+        "Evaluated",
+        &pin,
+        Some(&pinned.blake3),
+        Some((&pinned.md5, pinned.bytes.len() as u64)),
+        "honest/synthetic",
+        "a synthetic file matches its own md5 and size; not the pinned file",
+        started,
+    );
+    assert!(schema_violations(&line).is_empty(), "{line}");
+    emit("bd039_01_pin_honest_synthetic.jsonl", &[line]);
 }
 
 #[test]

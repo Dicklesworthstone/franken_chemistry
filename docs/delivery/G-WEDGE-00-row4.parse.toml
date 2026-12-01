@@ -1,7 +1,8 @@
 # G-WEDGE-00 row 4 (PolyMetriX parse) gate_evidence record (BD-039.05 step 8; plan §37.5, §50.0, DR-X2-13).
 # Written in the form BD-075 binds (row, value, artefact, commit, date); BD-059's registry is not in BD-039's
 # ancestry (round-D1 log, Q-2). The G-WEDGE-00 record itself is BD-075's. Row 4's parse rate is a TARGET: a miss is
-# recorded here, not failed; panics, an untyped refusal, a count other than 7,367 or two runs that differ fail it.
+# recorded here, not failed; panics, an untyped refusal, a count other than 7,367, two runs that differ, or fewer
+# records parsed than [value] parsed below (the parse floor, read by the test; lower it here deliberately) fail it.
 schema = "fchem.gate-evidence.v0"  # [U] the plan fixes the fields, not a file schema
 gate = "G-WEDGE-00"
 row = 4

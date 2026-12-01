@@ -131,7 +131,14 @@ The G-WEDGE-00 row 4 rows are read back by `polymetrix_pin::pin_conformance_entr
 `polymetrix_controls::controls_conformance_entries_read_back`. Row 4's full-set runs over the pinned file are
 `polymetrix_full::polymetrix_full_set_two_runs` (BD-039.05; it needs `FCHEM_POLYMETRIX_15210035`, else it logs
 `Unavailable` and is not evidence); the harness is `tests/support/polymetrix.rs` and its synthetic-fixture tests are
-`polymetrix_harness` (BD-039.02).
+`polymetrix_harness` (BD-039.02). The full-set test also fails when either run parses fewer records than the
+`[value] parsed` count of `docs/delivery/G-WEDGE-00-row4.parse.toml`, read at test time: §37.5 records a TARGET
+miss, it does not let a parser regression hide, so a lower count is written into that record deliberately first.
+`polymetrix_full::parse_floor_compares_against_the_recorded_count` tests that comparison and the record's reader
+without the data file. The Pin row's honest test `polymetrix_pin::polymetrix_pin` needs the same variable:
+without it, it also logs `Unavailable` and passes, and that pass is not evidence for the Pin arm. The accepting path
+on a file runs everywhere in `polymetrix_pin::pin_accepts_a_matching_synthetic_file_and_reads_it_once` (synthetic
+bytes against their own md5 and size, not the pinned file).
 
 ## No-claim boundaries
 

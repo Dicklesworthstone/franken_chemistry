@@ -10,7 +10,8 @@
 //! `Unavailable`. A record line is `PASS` when the record got a typed verdict (`Parsed`, or `Refused` with a
 //! registered `FCHEM-IO-*` code) and `FAIL` otherwise (`Panicked`, or a refusal without a registered code); the
 //! verdict itself is the extra field `verdict`. A pin line is `PASS` when the check gave the expected verdict,
-//! `Unavailable` when the pinned file is not configured; `verdict` holds `Evaluated` or `Refused`.
+//! `Unavailable` when the pinned file is not configured; `verdict` holds `Evaluated`, `Refused` or (on the
+//! `Unavailable` line, which is never evidence) `NotConfigured`.
 #![allow(dead_code)]
 
 use crate::md5::md5_hex;
@@ -787,6 +788,70 @@ pub fn tally(verdicts: &[Verdict]) -> Tally {
         }
     }
     t
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The parse floor (BD-039.05): the committed gate record's parsed count, read at test time.
+
+/// The committed G-WEDGE-00 row 4 gate record (workspace-relative).
+pub const GATE_RECORD: &str = "docs/delivery/G-WEDGE-00-row4.parse.toml";
+
+pub fn gate_record_text() -> Result<String, String> {
+    std::fs::read_to_string(workspace_root().join(GATE_RECORD))
+        .map_err(|e| format!("cannot read {GATE_RECORD}: {e}"))
+}
+
+/// `parsed` in the gate record's `[value]` table (not in a subtable such as `[value.refused_by_code]`, nor at top
+/// level): the parsed count last recorded on purpose. A missing, repeated or non-integer value is an error.
+pub fn recorded_parsed(text: &str) -> Result<usize, String> {
+    let mut in_value = false;
+    let mut found: Option<usize> = None;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.starts_with('[') {
+            in_value = line.split('#').next().unwrap_or("").trim() == "[value]";
+            continue;
+        }
+        if !in_value {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() != "parsed" {
+            continue;
+        }
+        let bare = value
+            .split('#')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .replace('_', "");
+        let count = bare.parse::<usize>().map_err(|_| {
+            format!(
+                "{GATE_RECORD}: [value] parsed {:?} is not a count",
+                value.trim()
+            )
+        })?;
+        if found.replace(count).is_some() {
+            return Err(format!("{GATE_RECORD}: [value] parsed is given twice"));
+        }
+    }
+    found.ok_or_else(|| format!("{GATE_RECORD}: no parsed count in its [value] table"))
+}
+
+/// The parse floor: fewer records parsed than the gate record holds fails; as many or more passes. §37.5 records a
+/// TARGET miss; it does not let a parser regression hide.
+pub fn check_parse_floor(parsed: usize, recorded: usize) -> Result<(), String> {
+    if parsed >= recorded {
+        Ok(())
+    } else {
+        Err(format!(
+            "parse floor: {parsed} records parsed, below the {recorded} recorded in {GATE_RECORD}; a lower count must \
+             be recorded in that file deliberately (§37.5 records a TARGET miss; it does not let a parser regression \
+             hide)"
+        ))
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -5,8 +5,11 @@
 //! exactly 7,367 records; parsed + refused = 7,367 with every refusal a registered `FCHEM-IO-*` code, each line equal
 //! to the reader's own verdict recomputed (the typed-count check, BD-039.03); zero panics; the two runs' per-record
 //! lines byte-identical without `ts`, `run`, `elapsed_ms` and the measured budget values (the run comparison); the
-//! spot check. The 100 % parse is a TARGET: a miss is recorded in the summary (`target` `missed` with the
-//! shortfall), never failed (§37.5 "target miss recorded").
+//! spot check; the parse floor: each run parses at least the `[value] parsed` count of
+//! `docs/delivery/G-WEDGE-00-row4.parse.toml`, read at test time. The 100 % parse is a TARGET: a miss is recorded
+//! in the summary (`target` `missed` with the shortfall), never failed (§37.5 "target miss recorded"). The floor
+//! does not change that: §37.5 records a miss, it does not let a parser regression hide, so a lower count is written
+//! into the gate record deliberately before the test accepts it.
 //!
 //! Without `FCHEM_POLYMETRIX_15210035` the test writes one `Unavailable` line ("pinned file not configured") and
 //! passes; that line is not evidence. Run it with the variable forwarded, e.g.
@@ -28,10 +31,11 @@ mod polymetrix;
 use fchem_molgraph::{AromaticForm, BondOrder, read_smiles, write_smiles};
 use fchem_polymer::{RepeatUnit, SiteType};
 use polymetrix::{
-    LineCtx, PLAN_RECORDS, RunError, STAGE_COMPARE, STAGE_SPOT, STAGE_SUMMARY, Tally, Verdict,
-    compare_runs, emit, log_digest, pin_from_record, pin_line, pin_refused_line,
-    pin_unconfigured_line, pinned_path, read_psmiles_column, run_digest, run_harness, run_id,
-    run_pinned, schema_violations, tally, typed_count,
+    GATE_RECORD, LineCtx, PLAN_RECORDS, RunError, STAGE_COMPARE, STAGE_SPOT, STAGE_SUMMARY, Tally,
+    Verdict, check_parse_floor, compare_runs, emit, gate_record_text, log_digest, pin_from_record,
+    pin_line, pin_refused_line, pin_unconfigured_line, pinned_path, read_psmiles_column,
+    recorded_parsed, run_digest, run_harness, run_id, run_pinned, schema_violations, tally,
+    typed_count,
 };
 use std::fmt::Write as _;
 use std::time::Instant;
@@ -200,6 +204,10 @@ fn polymetrix_full_set_two_runs() {
         return;
     };
     let pin = pin_from_record();
+    // The parse floor, read before any run so a missing or malformed gate record fails at once.
+    let floor = gate_record_text()
+        .and_then(|text| recorded_parsed(&text))
+        .unwrap_or_else(|e| panic!("the parse floor: {e}"));
     let mut checks: Vec<String> = Vec::new();
     let mut runs: Vec<RunRecord> = Vec::new();
     let mut file_blake3 = String::new();
@@ -257,9 +265,10 @@ fn polymetrix_full_set_two_runs() {
             .collect();
         assert!(bad_lines.is_empty(), "schema violations: {bad_lines:?}");
         let shortfall = PLAN_RECORDS - t.parsed;
-        let hard_ok = typed.is_ok() && t.panicked.is_empty() && t.untyped == 0;
+        let floor_ok = check_parse_floor(t.parsed, floor).is_ok();
+        let hard_ok = typed.is_ok() && t.panicked.is_empty() && t.untyped == 0 && floor_ok;
         let mut extra = format!(
-            ",\"records\":{},\"parsed\":{},\"refused\":{},\"refused_by_code\":{},\"examples_by_code\":{},\"panicked\":{},\"untyped\":{},\"target\":{},\"shortfall\":{shortfall},\"parse_rate\":\"{}/{}\",\"run_digest\":\"b3:{run_digest}\",\"log_blake3\":\"b3:{log_blake3}\",\"run_wall_s\":{wall_s:.3},\"typed_count\":{}",
+            ",\"records\":{},\"parsed\":{},\"refused\":{},\"refused_by_code\":{},\"examples_by_code\":{},\"panicked\":{},\"untyped\":{},\"target\":{},\"shortfall\":{shortfall},\"parse_floor\":{floor},\"parse_floor_met\":{floor_ok},\"parse_rate\":\"{}/{}\",\"run_digest\":\"b3:{run_digest}\",\"log_blake3\":\"b3:{log_blake3}\",\"run_wall_s\":{wall_s:.3},\"typed_count\":{}",
             t.records,
             t.parsed,
             t.refused,
@@ -400,6 +409,9 @@ fn polymetrix_full_set_two_runs() {
             panic!("{}: typed-count check failed: {e}", record.run);
         }
         assert_eq!(record.tally.parsed + record.tally.refused, PLAN_RECORDS);
+        if let Err(e) = check_parse_floor(record.tally.parsed, floor) {
+            panic!("{}: {e}", record.run);
+        }
     }
     if let Err(defect) = &comparison {
         panic!(
@@ -410,4 +422,55 @@ fn polymetrix_full_set_two_runs() {
     if let Err(e) = &spot_result {
         panic!("spot check failed at record {spot:?}: {e}");
     }
+}
+
+#[test]
+fn parse_floor_compares_against_the_recorded_count() {
+    // Runs without the data file: the comparison on synthetic counts, the reader of the gate record on synthetic
+    // records, and the committed record readable as a count no larger than the set.
+    for (parsed, recorded) in [(99, 100), (0, 1), (7_366, 7_367)] {
+        let refused = check_parse_floor(parsed, recorded).unwrap_err();
+        assert!(
+            refused.contains(&format!("{parsed} records parsed, below the {recorded}"))
+                && refused.contains(GATE_RECORD)
+                && refused.contains("recorded in that file deliberately"),
+            "{refused}"
+        );
+    }
+    for (parsed, recorded) in [(100, 100), (101, 100), (0, 0), (7_367, 1)] {
+        assert_eq!(
+            check_parse_floor(parsed, recorded),
+            Ok(()),
+            "{parsed} vs {recorded}"
+        );
+    }
+
+    let record = |value_table: &str| {
+        format!(
+            "gate = \"G-WEDGE-00\"\nrow = 4\n\n[input]\nsize_bytes = 5_296_460\n\n{value_table}\n\
+             [value.refused_by_code]  # count and examples\n\"FCHEM-IO-SMILES-VALENCE\" = {{ count = 2 }}\n\n\
+             [[artefact]]\nlines = 9_999\n"
+        )
+    };
+    let ok = record("[value]\nrecords = 10\nparsed = 1_234  # a comment\nrefused = 5\n");
+    assert_eq!(recorded_parsed(&ok), Ok(1_234));
+    let cases = [
+        ("no [value] parsed", record("[value]\nrecords = 10\n")),
+        (
+            "parsed outside [value]",
+            record("[value]\nrecords = 10\n").replace("[input]\n", "[input]\nparsed = 7\n"),
+        ),
+        ("not a count", record("[value]\nparsed = \"many\"\n")),
+        ("negative", record("[value]\nparsed = -3\n")),
+        ("twice", record("[value]\nparsed = 3\nparsed = 4\n")),
+    ];
+    for (name, text) in cases {
+        assert!(recorded_parsed(&text).is_err(), "{name}: {text}");
+    }
+
+    let committed = recorded_parsed(&gate_record_text().unwrap()).unwrap();
+    assert!(
+        committed <= PLAN_RECORDS,
+        "the record's parsed count {committed} exceeds the set"
+    );
 }
