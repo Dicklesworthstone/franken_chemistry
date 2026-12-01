@@ -289,6 +289,18 @@ fn reaction_point_shares_one_allocation_and_retention_across_gas_and_article() {
     assert!(result.contains(r#""escaped_co2_g":"1188243/400000","capsule_core_share":"17/20","final_mass_g":"64543157/400000""#));
     assert!(result.contains(r#""generated_co2_g":"396081/100000","retained_co2_g":"396081/400000","escaped_co2_g":"1188243/400000""#));
 
+    let mut with_dsc = words(&["--dsc-point-j-g-core", "190"]);
+    with_dsc.extend(calorimetry(args.clone(), "J/g-core", "core"));
+    let thermal = assert_success(&with_dsc);
+    let specific = "4845/2"
+        .parse::<Rational>()
+        .unwrap()
+        .checked_div("64543157/400000".parse().unwrap())
+        .unwrap();
+    assert!(thermal.contains(&format!(
+        r#""total_batch_j":"4845/2","j_per_g_final_article":"{specific}""#
+    )));
+
     // A point within the marginal extent projection can still be impossible
     // for this specific selection of water, nonwater demand and supplied NCO.
     args[i + 4] = "0.08".into();
@@ -297,6 +309,67 @@ fn reaction_point_shares_one_allocation_and_retention_across_gas_and_article() {
     assert!(bad.output.contains("extent is infeasible"));
     args.splice(i..i, words(&["--point", "3", "0.85"]));
     assert!(cli::execute(&args).output.contains("may occur only once"));
+}
+
+fn calorimetry(mut args: Vec<String>, basis: &str, grade: &str) -> Vec<String> {
+    let mut card = words(&[
+        "--core-dsc",
+        basis,
+        "180",
+        "200",
+        "synthetic DSC control",
+        "test scan 7",
+        &"ef".repeat(32),
+        "T-QUARANTINE",
+        "melting",
+        "10",
+        "2",
+        "synthetic second heating",
+        "grade",
+        "fixture",
+        grade,
+        "illustrative",
+        &"cd".repeat(32),
+        "T-QUARANTINE",
+    ]);
+    card.append(&mut args);
+    card
+}
+
+#[test]
+fn matching_core_card_supplies_thermal_budget_and_keeps_gas_loss_out_of_batch_joules() {
+    let mut args = words(&["--dsc-point-j-g-core", "190"]);
+    args.extend(calorimetry(command(false, "0", "4"), "J/g-core", "core"));
+    let escaped = assert_success(&args);
+    assert!(escaped.contains(r#""observable":"full-transition latent energy magnitude""#));
+    assert!(escaped.contains(r#""source":"synthetic DSC control""#));
+    assert!(escaped.contains(r#""total_batch":{"lo":"2160","hi":"2700","unit":"J"}"#));
+    assert!(escaped.contains(r#""total_batch_j":"4845/2""#));
+    let expected_density = "4845/2"
+        .parse::<Rational>()
+        .unwrap()
+        .checked_div("160.3285".parse().unwrap())
+        .unwrap();
+    assert!(escaped.contains(&format!(r#""j_per_g_final_article":"{expected_density}""#)));
+    let retained = assert_success(&calorimetry(command(false, "1", "0"), "J/g-core", "core"));
+    assert!(retained.contains(r#""total_batch":{"lo":"2160","hi":"2700","unit":"J"}"#));
+    assert!(retained.contains(r#""point":null"#));
+    assert!(assert_success(&command(false, "1", "0")).contains(r#""latent_budget":null"#));
+}
+
+#[test]
+fn thermal_budget_refuses_wrong_sample_basis_and_out_of_support_witnesses() {
+    for (basis, grade) in [("J/g-capsule", "core"), ("J/g-core", "shell")] {
+        let failure = cli::execute(&calorimetry(command(false, "0", "4"), basis, grade));
+        assert_eq!(failure.exit_code, 2, "{}", failure.output);
+        assert!(failure.output.contains("next_actions"));
+    }
+    let mut invalid = words(&["--dsc-point-j-g-core", "201"]);
+    invalid.extend(calorimetry(command(false, "0", "4"), "J/g-core", "core"));
+    assert_eq!(cli::execute(&invalid).exit_code, 2);
+    let mut no_card = words(&["--dsc-point-j-g-core", "190"]);
+    no_card.extend(command(false, "0", "4"));
+    assert_eq!(cli::execute(&no_card).exit_code, 2);
 }
 
 #[test]

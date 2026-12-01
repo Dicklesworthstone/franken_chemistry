@@ -334,3 +334,29 @@ bounds, `composition.marginals` for final mass and loading on the final-after-CO
 for the selected joint realization when supplied. The record retains the grade declarations and
 stoichiometric receipts under `bound_pu`. Every material reference and route condition in this
 example is illustrative. The calculation supplies mass fractions without assigning any DSC enthalpy.
+
+### Binding a full-transition DSC budget
+
+The `foam` example accepts an optional DSC record for the ordered capsule core. Pass the
+card's measured enthalpy magnitude interval in J per gram of core, source label, revision,
+full document digest, declared source tier, scan branch, positive ramp-rate magnitude in
+K/min, cycle, thermal history, and the core ingredient described by the card. The ingredient
+uses the same `molecule`, `grade`, or `polymer` syntax as a capsule component. The record
+must match the recipe's core identity. The record remains a caller declaration.
+
+```text
+--core-dsc J/g-core LO HI SOURCE REVISION DOC_BLAKE3 TIER melting|crystallization SCAN_K_PER_MIN CYCLE THERMAL_HISTORY CORE_COMPONENT
+--dsc-point-j-g-core H
+```
+
+The second flag selects an enthalpy from the measured interval for an existing `--point`
+or `--reaction-point`. The JSON field `latent_budget.total_batch` is the retained core mass
+times its full-transition enthalpy. Dividing those joules by the same realization's final
+mass yields `latent_budget.per_final_mass`. Varying only CO₂ escape changes the latter.
+Without a DSC record, `latent_budget` is null. Quantifying usable heat after foaming, leakage,
+or repeated cycling requires observations on the article.
+
+The `modeled_step` field names the foamed stream and its zero-based index in the supplied
+route. The whole-batch calculation requires one foaming step that receives all positive-mass
+inputs. A subsequent split changes the amount in each resulting article; the reported batch
+budget belongs to the foaming step.

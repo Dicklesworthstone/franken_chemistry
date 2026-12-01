@@ -69,7 +69,10 @@ impl CoreDscCard {
                 "Provide the measured full-transition heat magnitude in J/g core from the referenced scan.",
             ));
         }
-        nonnegative(enthalpy_j_per_g.bounds().lo(), "DSC transition heat magnitude")?;
+        nonnegative(
+            enthalpy_j_per_g.bounds().lo(),
+            "DSC transition heat magnitude",
+        )?;
         if scan.scan_rate_k_per_min <= Rational::ZERO {
             return Err(Refusal::new(
                 RefusalCode::MissingAxis,
@@ -78,7 +81,12 @@ impl CoreDscCard {
             ));
         }
         label(&scan.thermal_history, "DSC thermal history")?;
-        Ok(Self { core, record, enthalpy_j_per_g_core: enthalpy_j_per_g, scan })
+        Ok(Self {
+            core,
+            record,
+            enthalpy_j_per_g_core: enthalpy_j_per_g,
+            scan,
+        })
     }
 
     pub fn core(&self) -> &IngredientRef {
@@ -121,7 +129,11 @@ pub struct PcmLatentBudget<'a> {
 }
 
 impl<'a> PcmLatentBudget<'a> {
-    pub fn from_foam(gas: &'a FoamGasSupport, capsule_slot: &str, card: CoreDscCard) -> Result<Self> {
+    pub fn from_foam(
+        gas: &'a FoamGasSupport,
+        capsule_slot: &str,
+        card: CoreDscCard,
+    ) -> Result<Self> {
         let composition = FoamComposition::from_foam(gas, capsule_slot)?;
         let slot = &gas.bound().formulation().slots()[capsule_slot];
         let IngredientRef::PcmSubassembly(pcm) = slot.ingredient() else {
@@ -139,7 +151,11 @@ impl<'a> PcmLatentBudget<'a> {
                 "Provide the DSC record for the ordered core, including the matching material specification revision.",
             ));
         }
-        Ok(Self { gas, composition, card })
+        Ok(Self {
+            gas,
+            composition,
+            card,
+        })
     }
 
     pub fn gas(&self) -> &FoamGasSupport {
@@ -158,9 +174,18 @@ impl<'a> PcmLatentBudget<'a> {
     /// Compute Q = m_capsule * core_share * h and q = Q / (feed - escaped).
     /// Keeping Q on the core mass avoids introducing an artificial dependence
     /// of total energy on the uncertain final mass.
-    pub fn evaluate(&self, escaped_co2_mass_g: Rational, core_share: Rational, enthalpy_j_per_g_core: Rational)
-        -> Result<LatentPoint> {
-        if !self.card.enthalpy_j_per_g_core.bounds().contains(enthalpy_j_per_g_core) {
+    pub fn evaluate(
+        &self,
+        escaped_co2_mass_g: Rational,
+        core_share: Rational,
+        enthalpy_j_per_g_core: Rational,
+    ) -> Result<LatentPoint> {
+        if !self
+            .card
+            .enthalpy_j_per_g_core
+            .bounds()
+            .contains(enthalpy_j_per_g_core)
+        {
             return Err(invalid(
                 "selected enthalpy is outside this core DSC card's bounds",
                 "Use an enthalpy within the sourced measurement range on the same branch and cycle.",

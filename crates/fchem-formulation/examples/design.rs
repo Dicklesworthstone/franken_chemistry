@@ -179,7 +179,7 @@ fn role(value: &str) -> Result<Role> {
     }
 }
 
-fn tier(value: &str) -> Result<SourceTier> {
+pub(crate) fn tier(value: &str) -> Result<SourceTier> {
     match value {
         "T-OPEN" => Ok(SourceTier::OpenRedistributable),
         "T-SHAREALIKE" => Ok(SourceTier::ShareAlikeIsolated),
@@ -482,7 +482,7 @@ fn grade(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
     IngredientRef::opaque_grade(&fields[0], &fields[1], spec)
 }
 
-fn pcm_component(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
+pub(crate) fn pcm_component(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
     let kind = &take(arguments, cursor, 1, "--pcm-slot component")?[0];
     match kind.as_str() {
         "molecule" => molecule(arguments, cursor),
@@ -559,7 +559,7 @@ fn polymer_json(spec: &PolymerSpec) -> Result<String> {
     ))
 }
 
-fn ingredient_json(ingredient: &IngredientRef) -> Result<String> {
+pub(crate) fn ingredient_json(ingredient: &IngredientRef) -> Result<String> {
     match ingredient {
         IngredientRef::Polymer(spec) => polymer_json(spec),
         IngredientRef::Molecule(molecule) => Ok(format!(

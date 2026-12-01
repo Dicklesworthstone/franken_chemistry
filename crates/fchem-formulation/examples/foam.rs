@@ -6,6 +6,9 @@
 #[path = "bound_pu.rs"]
 pub(crate) mod bound_pu;
 
+#[path = "foam/dsc.rs"]
+mod dsc;
+
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take};
 use bound_pu::pu::{origin, quantity, receipt_json};
 use bound_pu::{parse_binding, set_once, sourced};
@@ -39,6 +42,8 @@ struct FoamOptions<'a> {
     reaction: WaterReaction,
     retained: QuantityInput,
     point: Option<PointSelection>,
+    dsc: Option<fchem_formulation::pcm_budget::CoreDscCard>,
+    point_enthalpy: Option<Rational>,
     bound_arguments: &'a [String],
 }
 
@@ -110,6 +115,8 @@ impl<'a> FoamOptions<'a> {
         let mut loss_model = None;
         let mut retained = None;
         let mut point = None;
+        let mut dsc = None;
+        let mut point_enthalpy = None;
         let bound_arguments = loop {
             let flag = arguments.get(cursor).ok_or_else(|| missing("--bound-pu"))?;
             cursor += 1;
@@ -135,6 +142,11 @@ impl<'a> FoamOptions<'a> {
                     let fields = take(arguments, &mut cursor, 4, flag)?;
                     set_once(&mut retained, sourced(fields)?, flag)?;
                 }
+                "--core-dsc" => set_once(&mut dsc, dsc::parse(arguments, &mut cursor)?, flag)?,
+                "--dsc-point-j-g-core" => {
+                    let value = &take(arguments, &mut cursor, 1, flag)?[0];
+                    set_once(&mut point_enthalpy, value.parse()?, flag)?;
+                }
                 "--point" | "--reaction-point" => {
                     let selection = if flag == "--point" {
                         let fields = take(arguments, &mut cursor, 2, flag)?;
@@ -159,10 +171,17 @@ impl<'a> FoamOptions<'a> {
             }
         };
         loss_model.ok_or_else(|| missing("--loss-model"))?;
+        if point_enthalpy.is_some() && (dsc.is_none() || point.is_none()) {
+            return Err(invalid(
+                "--dsc-point-j-g-core requires --core-dsc and a selected --point or --reaction-point",
+            ));
+        }
         Ok(Self {
             reaction: reaction.ok_or_else(|| missing("--water-reaction"))?,
             retained: retained.ok_or_else(|| missing("--retained-co2-fraction"))?,
             point,
+            dsc,
+            point_enthalpy,
             bound_arguments,
         })
     }
@@ -184,17 +203,26 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         .point
         .map(|input| input.evaluate(&gas, &composition))
         .transpose()?;
+    let calorimetry_point = point
+        .as_ref()
+        .zip(options.point_enthalpy)
+        .map(|(article, enthalpy)| (article.escaped_g, article.core_share, enthalpy));
+    let latent_budget = match options.dsc {
+        Some(card) => dsc::output(&gas, slot, card, calorimetry_point)?,
+        None => "null".into(),
+    };
     let design_record = design::design_json(design_args, &recipe, &route)?;
     Ok(format!(
         concat!(
             r#"{{"schema":"fchem.foam.v1","ok":true,"authority":"unadmitted","scope":"conditional arithmetic","#,
-            r#""modeled_step":{{"operation_index_zero_based":{},"stream":{},"mass_basis":"whole batch at foaming"}},"bound_pu":{},"gas":{},"composition":{},"point":{}}}"#
+            r#""modeled_step":{{"operation_index_zero_based":{},"stream":{},"mass_basis":"whole batch at foaming"}},"bound_pu":{},"gas":{},"composition":{},"latent_budget":{},"point":{}}}"#
         ),
         foam_step,
         string(foam_stream),
         bound_pu::balance_json(&pu, design_record),
         gas_json(&gas),
         composition_json(&composition, slot, composition.marginals()?),
+        latent_budget,
         point.as_ref().map_or_else(|| "null".into(), point_json),
     ))
 }
@@ -287,6 +315,8 @@ fn point_json(point: &SelectedPoint) -> String {
 
 fn help_json() -> String {
     let flags = [
+        dsc::FLAG,
+        "--dsc-point-j-g-core H (optional measured-interval selection at --point or --reaction-point)",
         "--water-reaction exhaust-limiting-reagent (two NCO equivalents per water molecule; allocation to nonwater sites can vary)",
         "--loss-model co2-only (all capsule material is retained; escaped CO2 is the only mass lost from the batch)",
         "--retained-co2-fraction LOW HIGH KIND SOURCE (fraction of generated CO2 remaining in the article)",
