@@ -4,9 +4,12 @@
 
 #![forbid(unsafe_code)]
 
+pub mod smiles;
+
 mod composition;
 
-pub mod smiles;
+mod repeat;
+pub use repeat::{AttachmentSite, RepeatUnit};
 
 use fchem_elements::codec::{Canonical, Encoder, Id, IdKind};
 use fchem_elements::{Element, Refusal, RefusalCode, Result};
@@ -73,55 +76,9 @@ pub struct Molecule {
 
 impl Molecule {
     pub fn new(atoms: Vec<Atom>, bonds: Vec<Bond>) -> Result<Self> {
-        if atoms.is_empty() {
-            return Err(syntax("molecule requires at least one atom"));
-        }
-        if atoms.len() > MAX_ATOMS {
-            return Err(Refusal::new(
-                RefusalCode::GraphSizeCap,
-                "more than 200 submitted atom vertices",
-                "Use a graph representation supporting this size; do not omit atoms.",
-            ));
-        }
-        if bonds.len() >= MAX_ATOMS {
-            return Err(unsupported("the bounded forest supports at most 199 bonds"));
-        }
-        let mut order_sums = vec![0u16; atoms.len()];
-        let mut edges = BTreeSet::new();
-        for bond in &bonds {
-            if bond.a >= atoms.len() || bond.b >= atoms.len() || bond.a == bond.b {
-                return Err(syntax("invalid bond endpoint or self bond"));
-            }
-            if !edges.insert((bond.a.min(bond.b), bond.a.max(bond.b))) {
-                return Err(syntax("duplicate bond; specify the bond order once"));
-            }
-            order_sums[bond.a] += bond.order as u16;
-            order_sums[bond.b] += bond.order as u16;
-        }
-        for (i, atom) in atoms.iter().enumerate() {
-            if atom.isotope == Some(0) {
-                return Err(syntax("isotope mass number must be positive"));
-            }
-            if atom.element.atomic_number() == 1 && atom.hydrogens != 0 {
-                return Err(unsupported(
-                    "hydrogen bound to hydrogen requires separate vertices",
-                ));
-            }
-            let valence = Atom::closed_shell_valence(atom.element, atom.charge)?;
-            let sum = order_sums[i] + u16::from(atom.hydrogens);
-            if sum != u16::from(valence) {
-                return Err(Refusal::new(
-                    RefusalCode::SmilesValence,
-                    format!(
-                        "atom {i} ({}) has bond-order sum {sum}, expected {valence}",
-                        atom.element
-                    ),
-                    "Check bond orders, attached hydrogens and charge; radicals and unsupported valences require another representation.",
-                ));
-            }
-        }
-        let (atoms, bonds) = fold_hydrogens(atoms, bonds);
-        let components = canonical_components(&atoms, &bonds)?;
+        validate_graph(&atoms, &bonds, &[])?;
+        let (atoms, bonds) = fold_hydrogens(atoms, bonds, &mut []);
+        let components = canonical_components(&atoms, &bonds, None)?;
         Ok(Self {
             atoms,
             bonds,
@@ -166,6 +123,68 @@ impl Canonical for Molecule {
     }
 }
 
+fn validate_graph(atoms: &[Atom], bonds: &[Bond], sites: &[AttachmentSite]) -> Result<()> {
+    if atoms.is_empty() {
+        return Err(syntax("molecule requires at least one atom"));
+    }
+    if atoms.len().saturating_add(sites.len()) > MAX_ATOMS {
+        return Err(Refusal::new(
+            RefusalCode::GraphSizeCap,
+            "more than 200 submitted atom vertices",
+            "Use a graph representation supporting this size; do not omit atoms.",
+        ));
+    }
+    if bonds.len() >= MAX_ATOMS {
+        return Err(unsupported("the bounded forest supports at most 199 bonds"));
+    }
+    let mut order_sums = vec![0u16; atoms.len()];
+    let mut edges = BTreeSet::new();
+    for bond in bonds {
+        if bond.a >= atoms.len() || bond.b >= atoms.len() || bond.a == bond.b {
+            return Err(syntax("invalid bond endpoint or self bond"));
+        }
+        if !edges.insert((bond.a.min(bond.b), bond.a.max(bond.b))) {
+            return Err(syntax("duplicate bond; specify the bond order once"));
+        }
+        order_sums[bond.a] += bond.order as u16;
+        order_sums[bond.b] += bond.order as u16;
+    }
+    for site in sites {
+        let host = atoms
+            .get(site.atom)
+            .ok_or_else(|| syntax("invalid attachment-site atom index"))?;
+        if host.element.atomic_number() == 1 {
+            return Err(unsupported(
+                "a repeat-unit port must attach to a non-hydrogen atom",
+            ));
+        }
+        order_sums[site.atom] += 1;
+    }
+    for (i, atom) in atoms.iter().enumerate() {
+        if atom.isotope == Some(0) {
+            return Err(syntax("isotope mass number must be positive"));
+        }
+        if atom.element.atomic_number() == 1 && atom.hydrogens != 0 {
+            return Err(unsupported(
+                "hydrogen bound to hydrogen requires separate vertices",
+            ));
+        }
+        let valence = Atom::closed_shell_valence(atom.element, atom.charge)?;
+        let sum = order_sums[i] + u16::from(atom.hydrogens);
+        if sum != u16::from(valence) {
+            return Err(Refusal::new(
+                RefusalCode::SmilesValence,
+                format!(
+                    "atom {i} ({}) has bond-order sum {sum}, expected {valence}",
+                    atom.element
+                ),
+                "Check bond orders, attached hydrogens and charge; radicals and unsupported valences require another representation.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn unsupported(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::SmilesUnsupported,
@@ -184,7 +203,11 @@ fn syntax(reason: impl Into<String>) -> Refusal {
 
 /// Only a validated neutral, unlabelled hydrogen with one heavy-atom bond
 /// is equivalent to a count on that neighbour. H2, isotope-H and ions survive.
-fn fold_hydrogens(mut atoms: Vec<Atom>, mut bonds: Vec<Bond>) -> (Vec<Atom>, Vec<Bond>) {
+fn fold_hydrogens(
+    mut atoms: Vec<Atom>,
+    mut bonds: Vec<Bond>,
+    sites: &mut [AttachmentSite],
+) -> (Vec<Atom>, Vec<Bond>) {
     let mut folded = vec![false; atoms.len()];
     bonds.retain(|bond| {
         for (h, host) in [(bond.a, bond.b), (bond.b, bond.a)] {
@@ -212,12 +235,19 @@ fn fold_hydrogens(mut atoms: Vec<Atom>, mut bonds: Vec<Bond>) -> (Vec<Atom>, Vec
         bond.a = indices[bond.a];
         bond.b = indices[bond.b];
     }
+    for site in sites {
+        site.atom = indices[site.atom];
+    }
     (kept, bonds)
 }
 
 type Neighbours = Vec<Vec<(usize, BondOrder)>>;
 
-fn canonical_components(atoms: &[Atom], bonds: &[Bond]) -> Result<Vec<Vec<u8>>> {
+fn canonical_components(
+    atoms: &[Atom],
+    bonds: &[Bond],
+    ports: Option<&[u8]>,
+) -> Result<Vec<Vec<u8>>> {
     let mut neighbours: Neighbours = vec![Vec::new(); atoms.len()];
     for bond in bonds {
         neighbours[bond.a].push((bond.b, bond.order));
@@ -272,7 +302,7 @@ fn canonical_components(atoms: &[Atom], bonds: &[Bond]) -> Result<Vec<Vec<u8>>> 
         }
         let code = leaves
             .into_iter()
-            .map(|centre| rooted_code(centre, None, atoms, &neighbours))
+            .map(|centre| rooted_code(centre, None, atoms, &neighbours, ports))
             .min()
             .expect("every nonempty tree has a centre");
         codes.push(code);
@@ -289,18 +319,22 @@ fn rooted_code(
     parent: Option<usize>,
     atoms: &[Atom],
     neighbours: &Neighbours,
+    ports: Option<&[u8]>,
 ) -> Vec<u8> {
     let atom = atoms[i];
     let mut children = Vec::new();
     for &(j, order) in &neighbours[i] {
         if Some(j) != parent {
-            children.push((order, rooted_code(j, Some(i), atoms, neighbours)));
+            children.push((order, rooted_code(j, Some(i), atoms, neighbours, ports)));
         }
     }
     children.sort_unstable();
     let mut output = vec![atom.element.atomic_number()];
     output.extend_from_slice(&atom.isotope.unwrap_or(0).to_le_bytes());
     output.extend_from_slice(&[atom.charge as u8, atom.hydrogens, children.len() as u8]);
+    if let Some(counts) = ports {
+        output.push(counts[i]);
+    }
     for (order, code) in children {
         output.push(order as u8);
         output.extend(code);

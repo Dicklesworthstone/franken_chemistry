@@ -26,19 +26,25 @@ fn arguments_error() -> Refusal {
     Refusal::new(
         RefusalCode::SmilesSyntax,
         "expected one SMILES argument",
-        "Pass one quoted SMILES or --help.",
+        "Pass one quoted SMILES, --repeat-unit followed by one PSMILES, or --help.",
     )
 }
 
 fn run() -> Result<String> {
     let mut args = std::env::args_os().skip(1);
     let input = args.next().ok_or_else(arguments_error)?;
+    let repeat = input == "--repeat-unit";
+    let input = if repeat {
+        args.next().ok_or_else(arguments_error)?
+    } else {
+        input
+    };
     if args.next().is_some() {
         return Err(arguments_error());
     }
-    if input == "--help" || input == "-h" {
+    if !repeat && (input == "--help" || input == "-h") {
         return Ok(format!(
-            r#"{{"schema":"fchem.smiles.help.v1","ok":true,"usage":"smiles SMILES","scope":"acyclic, aliphatic closed-shell H/C/N/O/F/Cl/Br/I subset with unspecified stereochemistry","input_bytes_max":{},"input_atoms_max":{MAX_ATOMS}}}"#,
+            r#"{{"schema":"fchem.smiles.help.v1","ok":true,"usage":"smiles SMILES | smiles --repeat-unit PSMILES","scope":"acyclic, aliphatic closed-shell H/C/N/O/F/Cl/Br/I subset with unspecified stereochemistry","input_bytes_max":{},"input_atoms_max":{MAX_ATOMS}}}"#,
             smiles::MAX_SMILES_BYTES
         ));
     }
@@ -49,6 +55,15 @@ fn run() -> Result<String> {
             "Use ASCII SMILES tokens.",
         )
     })?;
+    if repeat {
+        let unit = smiles::parse_repeat_unit(input)?;
+        let id = unit.id()?;
+        let psmiles = smiles::write_repeat_unit(&unit);
+        let ports = unit.sites().len();
+        return Ok(format!(
+            r#"{{"schema":"fchem.repeat-unit.v1","ok":true,"repeat_unit_id":"{id}","plain_psmiles":"{psmiles}","attachment_sites":{ports},"stereochemistry":"unassigned","authority":"unadmitted","colour":null,"grants":[]}}"#,
+        ));
+    }
     let molecule = smiles::parse(input)?;
     let id = molecule.id()?;
     let plain_smiles = smiles::write(&molecule);

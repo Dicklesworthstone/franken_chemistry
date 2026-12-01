@@ -6,9 +6,9 @@
 //! Unsupported features always refuse the entire input.
 
 mod write;
-pub use write::write;
+pub use write::{write, write_repeat_unit};
 
-use crate::{Atom, Bond, BondOrder, MAX_ATOMS, Molecule};
+use crate::{Atom, AttachmentSite, Bond, BondOrder, MAX_ATOMS, Molecule, RepeatUnit};
 use fchem_elements::{Element, Refusal, RefusalCode, Result};
 
 pub const MAX_SMILES_BYTES: usize = 16 * 1024;
@@ -36,11 +36,29 @@ pub fn parse(text: &str) -> Result<Molecule> {
 
 /// Byte-oriented entry point. The grammar accepted here is ASCII.
 pub fn parse_bytes(input: &[u8]) -> Result<Molecule> {
+    let graph = read_graph(input, false)?;
+    Molecule::new(graph.atoms, graph.bonds)
+}
+
+/// Read a PSMILES repeat unit with anonymous terminal single-bonded `*`
+/// or `[*]` attachment sites. The caller explicitly requests this semantics.
+pub fn parse_repeat_unit(input: &str) -> Result<RepeatUnit> {
+    let graph = read_graph(input.as_bytes(), true)?;
+    RepeatUnit::new(graph.atoms, graph.bonds, graph.sites)
+}
+
+struct ParsedGraph {
+    atoms: Vec<Atom>,
+    bonds: Vec<Bond>,
+    sites: Vec<AttachmentSite>,
+}
+
+fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
     if input.len() > MAX_SMILES_BYTES {
         return Err(syntax(0, "input exceeds the 16 KiB byte limit"));
     }
     let mut reader = Reader { input, at: 0 };
-    let mut atoms: Vec<Atom> = Vec::new();
+    let mut vertices = Vec::new();
     let mut bonds = Vec::new();
     let mut infer_h = Vec::new();
     let mut bond_sums: Vec<u16> = Vec::new();
@@ -93,12 +111,12 @@ pub fn parse_bytes(input: &[u8]) -> Result<Molecule> {
             }
             b'0'..=b'9' | b'%' => return Err(unsupported(at, "ring closures")),
             b'/' | b'\\' | b'@' => return Err(unsupported(at, "stereochemical notation")),
-            b'*' => return Err(unsupported(at, "attachment sites")),
+            b'*' if !allow_sites => return Err(unsupported(at, "attachment sites")),
             b':' | b'b' | b'c' | b'n' | b'o' | b'p' | b's' => {
                 return Err(unsupported(at, "aromatic notation"));
             }
             _ => {
-                let next = atoms.len();
+                let next = vertices.len();
                 if next >= MAX_ATOMS {
                     return Err(Refusal::new(
                         RefusalCode::GraphSizeCap,
@@ -106,7 +124,15 @@ pub fn parse_bytes(input: &[u8]) -> Result<Molecule> {
                         "Supply a structure inside the declared input budget.",
                     ));
                 }
-                let (atom, implicit) = reader.atom()?;
+                let (atom, implicit) = if allow_sites && reader.consume(b'*') {
+                    (None, false)
+                } else if allow_sites && input[reader.at..].starts_with(b"[*]") {
+                    reader.at += 3;
+                    (None, false)
+                } else {
+                    let (atom, implicit) = reader.atom()?;
+                    (Some(atom), implicit)
+                };
                 let mut sum = 0;
                 if let Some(a) = previous {
                     let (order, value) = pending_order.take().unwrap_or((BondOrder::Single, 1));
@@ -115,7 +141,7 @@ pub fn parse_bytes(input: &[u8]) -> Result<Molecule> {
                     sum = value;
                 }
                 bond_sums.push(sum);
-                atoms.push(atom);
+                vertices.push(atom);
                 infer_h.push(implicit);
                 previous = Some(next);
                 after_atom = true;
@@ -128,14 +154,52 @@ pub fn parse_bytes(input: &[u8]) -> Result<Molecule> {
             "missing atom, trailing bond or unclosed branch",
         ));
     }
-    for ((atom, sum), infer) in atoms.iter_mut().zip(bond_sums).zip(infer_h) {
-        if infer {
-            let valence = Atom::closed_shell_valence(atom.element, atom.charge)?;
-            // Over-valent atoms keep all their bonds. Molecule::new refuses them.
-            atom.hydrogens = u16::from(valence).saturating_sub(sum) as u8;
+    let mut atoms = Vec::with_capacity(vertices.len());
+    let mut real_indices = Vec::with_capacity(vertices.len());
+    for ((vertex, sum), infer) in vertices.into_iter().zip(bond_sums).zip(infer_h) {
+        if let Some(mut atom) = vertex {
+            if infer {
+                let valence = Atom::closed_shell_valence(atom.element, atom.charge)?;
+                // Preserve excess bonds for the graph's valence refusal.
+                atom.hydrogens = u16::from(valence).saturating_sub(sum) as u8;
+            }
+            real_indices.push(Some(atoms.len()));
+            atoms.push(atom);
+        } else {
+            if sum != 1 {
+                return Err(Refusal::new(
+                    RefusalCode::SmilesUnsupported,
+                    "a repeat-unit attachment site needs exactly one single bond",
+                    "Declare each anonymous site as a terminal single bond to one real atom.",
+                ));
+            }
+            real_indices.push(None);
         }
     }
-    Molecule::new(atoms, bonds)
+    let mut real_bonds = Vec::with_capacity(bonds.len());
+    let mut sites = Vec::new();
+    for bond in bonds {
+        match (real_indices[bond.a], real_indices[bond.b]) {
+            (Some(a), Some(b)) => real_bonds.push(Bond {
+                a,
+                b,
+                order: bond.order,
+            }),
+            (None, Some(atom)) | (Some(atom), None) => sites.push(AttachmentSite { atom }),
+            (None, None) => {
+                return Err(Refusal::new(
+                    RefusalCode::SmilesUnsupported,
+                    "bond between two attachment sites",
+                    "Attach each site to a real repeat-unit atom.",
+                ));
+            }
+        }
+    }
+    Ok(ParsedGraph {
+        atoms,
+        bonds: real_bonds,
+        sites,
+    })
 }
 
 struct Reader<'a> {

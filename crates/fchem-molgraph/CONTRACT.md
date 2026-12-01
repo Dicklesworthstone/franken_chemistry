@@ -41,7 +41,7 @@ also identifies the hydrogen, aromaticity, stereochemistry and tautomer policies
 All stereochemistry in this representation is unassigned and tautomers are
 preserved as drawn. Both specified stereo and aromatic or cyclic bonds require a
 richer schema. The direct builder takes connectivity with **no supplied stereo**.
-It does not determine which sites are stereogenic. Attachment sites, radicals,
+It does not determine which sites are stereogenic. Radicals,
 hypervalent states and general ring-containing molecular graphs are outside the
 implemented subset. This is partial coverage of BD-036.
 
@@ -100,3 +100,25 @@ the full typed graph ID is the comparison key.
 returns one JSON line with the full identity, graph, plain SMILES and unadmitted
 authority. Unsupported aromatic, ring and stereo notation returns a typed refusal
 with exit status 2. These synchronous parsing and rendering operations are C0.
+
+## Open repeat-unit graphs
+
+`RepeatUnit::new` takes a connected acyclic graph and separate `AttachmentSite`
+records. Each anonymous terminal site consumes one single bond of a real
+non-hydrogen atom. The atom counts record actual atoms and attached hydrogens.
+The degree check includes every site and the 200-vertex input cap counts sites.
+The typed repeat unit has no closed-molecule formula or formulation-ingredient
+conversion. Its identity uses the graph namespace, a distinct versioned record,
+and the number of sites attached to each canonical node. Site order has no
+meaning. The ordinary molecule encoding remains byte-compatible.
+
+`smiles::parse_repeat_unit` and `write_repeat_unit` read and write this PSMILES
+subset. Bare `*` and undecorated `[*]` denote the same port. Decorated sites,
+multiple bonds to ports, sites attached to other sites, disconnected repeat units,
+and units without sites refuse. The ordinary molecule reader continues to refuse
+wildcards. The repeat-unit graph alone supplies no end groups, polymer sequence,
+molar mass distribution or material property.
+
+```sh
+cargo run --locked -p fchem-molgraph --example smiles -- --repeat-unit '*CC*'
+```
