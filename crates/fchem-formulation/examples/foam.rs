@@ -176,6 +176,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let options = FoamOptions::parse(arguments)?;
     let (batch, binding, design_args) = parse_binding(options.bound_arguments)?;
     let (recipe, route) = design::parse(design_args)?;
+    let (foam_step, foam_stream) = route.whole_batch_foam_step(&recipe)?;
     let pu = compile_bound_pu(&recipe, batch, &binding)?;
     let gas = FoamGasSupport::from_bound(&pu, options.reaction, options.retained)?;
     let (slot, composition) = FoamComposition::from_batch(&gas)?;
@@ -187,8 +188,10 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     Ok(format!(
         concat!(
             r#"{{"schema":"fchem.foam.v1","ok":true,"authority":"unadmitted","scope":"conditional arithmetic","#,
-            r#""bound_pu":{},"gas":{},"composition":{},"point":{}}}"#
+            r#""modeled_step":{{"operation_index_zero_based":{},"stream":{},"mass_basis":"whole batch at foaming"}},"bound_pu":{},"gas":{},"composition":{},"point":{}}}"#
         ),
+        foam_step,
+        string(foam_stream),
         bound_pu::balance_json(&pu, design_record),
         gas_json(&gas),
         composition_json(&composition, slot, composition.marginals()?),

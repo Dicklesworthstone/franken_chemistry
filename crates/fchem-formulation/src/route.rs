@@ -453,6 +453,70 @@ impl ProcessRoute {
     pub fn initial_streams(&self) -> &BTreeSet<String> {
         &self.initial_streams
     }
+    /// Locate the single foaming operation that receives every positive-mass
+    /// input. A later split describes another article; this method identifies
+    /// the pre-split batch at the modeled step. Each validated split has
+    /// strictly positive output shares, so mass presence alone is sufficient.
+    pub fn whole_batch_foam_step(&self, recipe: &FormulationSpec) -> Result<(usize, &str)> {
+        CandidateDesign::new(recipe, self)?;
+        let mut events = self
+            .operations()
+            .iter()
+            .enumerate()
+            .filter_map(|(index, op)| {
+                if let Operation::Foam { stream, .. } = op {
+                    Some((index, stream.as_str()))
+                } else {
+                    None
+                }
+            });
+        let Some((index, stream)) = events.next() else {
+            return Err(invalid(
+                "the route has no foaming operation",
+                "Supply a route with one foaming step for the modeled batch.",
+            ));
+        };
+        if events.next().is_some() {
+            return Err(invalid(
+                "the route contains multiple foaming operations",
+                "A whole-batch balance requires a single foaming step; model staged reactions separately.",
+            ));
+        }
+        let mut occupied: BTreeSet<&str> = match self.input_binding() {
+            InputBinding::WholeFeed => self.initial_streams().iter().map(String::as_str).collect(),
+            InputBinding::Packages => recipe
+                .slots()
+                .iter()
+                .filter(|(name, _)| !recipe.amounts()[*name].is_zero())
+                .map(|(_, slot)| slot.package())
+                .collect(),
+        };
+        for op in &self.operations()[..index] {
+            match op {
+                Operation::Split { input, outputs } if occupied.remove(input.as_str()) => {
+                    occupied.extend(outputs.keys().map(String::as_str));
+                }
+                Operation::Merge { inputs, output } => {
+                    let mut carries_mass = false;
+                    for input in inputs {
+                        carries_mass |= occupied.remove(input.as_str());
+                    }
+                    if carries_mass {
+                        occupied.insert(output);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if occupied.len() != 1 || !occupied.contains(stream) {
+            return Err(invalid(
+                "the selected foaming operation does not receive the whole positive-mass batch",
+                "Merge the batch before foaming or bind a separate recipe to the actual foamed stream.",
+            ));
+        }
+        Ok((index, stream))
+    }
+
     pub fn operations(&self) -> &[Operation] {
         &self.ops
     }

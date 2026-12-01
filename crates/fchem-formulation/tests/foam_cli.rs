@@ -298,3 +298,73 @@ fn reaction_point_shares_one_allocation_and_retention_across_gas_and_article() {
     args.splice(i..i, words(&["--point", "3", "0.85"]));
     assert!(cli::execute(&args).output.contains("may occur only once"));
 }
+
+#[test]
+fn foam_result_belongs_to_one_operation_receiving_the_entire_batch() {
+    let mut args = command(false, "0", "4");
+    let pos = args.iter().position(|x| x == "--foam").unwrap();
+    args.truncate(pos);
+    for invalid_route in [
+        words(&["--mix", "feed", "60", "10"]),
+        words(&[
+            "--split", "feed", "2", "left", "1/2", "right", "1/2", "--foam", "left", "60", "101325",
+        ]),
+        words(&[
+            "--foam", "feed", "60", "101325", "--foam", "feed", "60", "101325",
+        ]),
+    ] {
+        let mut invalid = args.clone();
+        invalid.extend(invalid_route);
+        let outcome = cli::execute(&invalid);
+        assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+        assert!(outcome.output.contains("foaming operation"));
+    }
+    args.extend(words(&[
+        "--split", "feed", "2", "left", "1/2", "right", "1/2", "--merge", "merged", "2", "left",
+        "right", "--foam", "merged", "60", "101325", "--split", "merged", "2", "coupon", "1/2",
+        "reserve", "1/2",
+    ]));
+    let output = assert_success(&args);
+    assert!(output.contains(r#""modeled_step":{"operation_index_zero_based":2,"stream":"merged","mass_basis":"whole batch at foaming"}"#));
+}
+
+#[test]
+fn whole_batch_route_checks_positive_mass_across_declared_package_streams() {
+    let mut args = command(false, "0", "4");
+    let stop = args.iter().position(|s| s == "--whole-feed").unwrap();
+    args.truncate(stop);
+    args.extend(words(&[
+        "--slot",
+        "reserve",
+        "0",
+        "filler",
+        "spare",
+        "feed",
+        "fixture",
+        "unused",
+        "revision",
+        &"ab".repeat(32),
+        "T-QUARANTINE",
+        "--package",
+        "batch",
+        "--package",
+        "spare",
+        "--foam",
+        "batch",
+        "60",
+        "101325",
+    ]));
+    rebind(&mut args);
+    let result = assert_success(&args);
+    assert!(result.contains(r#""stream":"batch","mass_basis":"whole batch at foaming""#));
+    let amount = args.iter().position(|s| s == "reserve").unwrap() + 1;
+    args[amount] = "1".into();
+    rebind(&mut args);
+    let invalid = cli::execute(&args);
+    assert_eq!(invalid.exit_code, 2);
+    assert!(
+        invalid
+            .output
+            .contains("does not receive the whole positive-mass batch")
+    );
+}
