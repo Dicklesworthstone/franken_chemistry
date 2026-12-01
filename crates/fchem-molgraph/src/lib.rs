@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod smiles;
+
 use fchem_elements::codec::{Canonical, Encoder, Id, IdKind};
 use fchem_elements::{Element, Refusal, RefusalCode, Result};
 use std::collections::{BTreeSet, VecDeque};

@@ -82,3 +82,18 @@ ions, valence, cycles, malformed edges and maximum-length chains.
 An identity identifies a labelled constitution in the stated subset. It grants
 no permission and establishes no synthesis feasibility, purity, sample identity,
 measured property, packing state or polymer architecture.
+
+## SMILES input and output
+
+`smiles::parse` and `parse_bytes` read up to 16 KiB of acyclic, aliphatic SMILES
+under the graph's 200-vertex cap. Bare organic atoms acquire hydrogens after bond
+orders are known. Bracket atoms use their declared hydrogen count. Branches,
+dot-separated components, single/double/triple bonds, isotopes and supported
+formal charges survive a round trip through `smiles::write`. The writer emits
+a plain SMILES traversal whose atom ordering may differ for equivalent inputs;
+the full typed graph ID is the comparison key.
+
+`cargo run --locked -p fchem-molgraph --example smiles -- 'OCCNCCO'`
+returns one JSON line with the full identity, graph, plain SMILES and unadmitted
+authority. Unsupported aromatic, ring and stereo notation returns a typed refusal
+with exit status 2. These synchronous parsing and rendering operations are C0.
