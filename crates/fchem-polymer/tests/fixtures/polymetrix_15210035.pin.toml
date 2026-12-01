@@ -1,0 +1,24 @@
+# Pin record for PolyMetriX record 15210035 (BD-039.01; plan §33.2, §53.1 OPEN-DATA-05, DR-X2-13).
+# Metadata only: the data file is never committed. It lives outside git under cache/raw/polymetrix-15210035/
+# (§32.4; ignored by the /cache/ rule in .gitignore) until BD-052 / BD-054 clear its tier, and the tests locate it
+# through the environment variable below. No code fetches it (App. I rejects network use for this dataset).
+schema = "fchem.source-pin.v0"  # [U] the plan fixes the fields, not a file schema
+dataset = "PolyMetriX CuratedGlassTempDataset"
+doi = "10.5281/zenodo.15210035"
+record_id = "15210035"
+file_name = "LAMALAB_CURATED_Tg_structured_polymerclass.csv"  # as published
+md5 = "833ca70192089b0613b3292394b91c57"
+size_bytes = 5_296_460
+blake3 = "fe04efa1deaf6a71107c53072d2819506a70ae5b9c2b216aa2df7d4865e10940"  # the `inputs` digest of every BD-039 line
+published = "2025-04-14"
+acquired = "2026-12-01T02:49:05Z"
+acquired_by = "downloaded by the lead agent acting as operator"
+acquisition = "one download of the record's single file from the DOI landing page; no code fetched it"
+location = "cache/raw/polymetrix-15210035/LAMALAB_CURATED_Tg_structured_polymerclass.csv"  # workspace-relative
+location_env = "FCHEM_POLYMETRIX_15210035"
+tier = "T-OPEN"  # §33.2 tier table
+licence = "CC-BY-4.0"  # §33.2; dataset level, upstream literature terms not checked [U]
+format = "CSV with one header row (RFC 4180)"
+psmiles_column = "PSMILES"  # also present: PSMILES_not_canonicalize, which the harness does not read
+row_count = 7_367
+# A newer record (15783761 v6 and later, C138) enters only as a new pin after a row diff (OPEN-DATA-05 default).

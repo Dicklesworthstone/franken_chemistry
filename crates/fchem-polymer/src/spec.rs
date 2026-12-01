@@ -193,6 +193,30 @@ impl RepeatUnit {
         Ok(Self(typed))
     }
 
+    /// The PSMILES path (G-WEDGE-00 row 4; BD-039): `molecule` is a PSMILES as `fchem_molgraph::read_smiles` reads
+    /// it. A PSMILES repeat unit has exactly two `*` sites, and the second site of one unit bonds to the first site
+    /// of the next, so the sites are typed head to tail: the first in text order `[<]`, the second `[>]` (the reader
+    /// numbers vertices in text order and perception keeps that order). Every failure is a typed [`Refusal`]: a site
+    /// count other than two, or a site that is not one single bond to one atom (a `=`, `#` or `$` bond to `*` is a
+    /// double-, triple- or quadruple-bond descriptor, outside the M0 subset as on the BigSMILES path), refuses
+    /// `FCHEM-IO-BIGSMILES-DESC`; a typed key above molgraph's size cap passes `FCHEM-IO-GRAPH-SIZE-CAP` through.
+    /// Nothing is repaired.
+    pub fn from_psmiles(molecule: Molecule) -> Result<Self, Refusal> {
+        let sites = molecule.graph().attachment_sites();
+        let &[head, tail] = sites.as_slice() else {
+            return Err(Refusal::psmiles(format!(
+                "a PSMILES repeat unit has exactly two * sites; this one has {}",
+                sites.len()
+            )));
+        };
+        Self::new(molecule, [(head, SiteType::Lt), (tail, SiteType::Gt)]).map_err(|error| {
+            match error {
+                SpecError::Refused(refusal) => refusal,
+                other => Refusal::psmiles(other.to_string()),
+            }
+        })
+    }
+
     pub fn molecule(&self) -> &Molecule {
         &self.0.molecule
     }

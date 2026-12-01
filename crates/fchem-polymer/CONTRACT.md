@@ -40,6 +40,13 @@ Module families: [architecture, bigsmiles, mwd, network, polymer, record, refusa
   object `{[t] unit, …; end, … [t]}` with positional terminals `[]`, `[$]`, `[<]`, `[>]`, explicit SMILES end
   fragments outside the braces, and descriptors `[$]`, `[<]`, `[>]` single-bonded to atoms; units are read by
   `fchem_molgraph::parse_smiles`. The string supplies graph content only; MWD and architecture are arguments.
+- `RepeatUnit::from_psmiles(molecule)`: the PSMILES path of G-WEDGE-00 row 4 (BD-039). `molecule` is a PSMILES as
+  `fchem_molgraph::read_smiles` reads it; its two `*` sites are typed head to tail, the first in text order `[<]` and
+  the second `[>]`, because a PSMILES joins the second site of one unit to the first site of the next. Every failure
+  is a typed `Refusal`: a site count other than two, or a site not single-bonded to one atom (a double-, triple- or
+  quadruple-bond descriptor, outside the M0 subset as on the BigSMILES path), refuses `FCHEM-IO-BIGSMILES-DESC`;
+  `FCHEM-IO-GRAPH-SIZE-CAP` passes through. It mints no `PolymerSpecId`: that hashes an MWD artefact, which a
+  PSMILES does not carry.
 - Model outputs elsewhere are `Estimated`; this crate holds identities and validated inputs, carries no colour and
   mints nothing (`Verified` and `Validated` are minted only in `fchem-admit`, §6.0).
 
@@ -61,6 +68,7 @@ Module families: [architecture, bigsmiles, mwd, network, polymer, record, refusa
 |---|---|---|
 | `FCHEM-IO-MWD-INVALID` | Mn ≤ 0; Mw < Mn; Đ < 1 (PD-21); a missing basis (record without basis, trace without calibration, blank calibration text); a moments-only record (INV-ID-91); a trace that is empty, has non-increasing or non-positive masses, negative or all-zero amounts; stated moments that do not enclose a trace's exact moments; a trace given a family | supply the measured trace with its calibration basis, or the supplier's Mn with Mw or Đ and a named parametric family; correct the moments |
 | `FCHEM-IO-BIGSMILES-DESC` | a descriptor outside `[$]`, `[<]`, `[>]` (indexed, ladder, placeholder, `*`), a mismatched descriptor (no partner in the units), wrong descriptor counts, a non-single descriptor bond, missing terminals, zero or several stochastic objects, non-ASCII text | write one stochastic object in the subset, or build the `PolymerSpec` from repeat-unit graphs |
+| `FCHEM-IO-BIGSMILES-DESC` (PSMILES path) | `RepeatUnit::from_psmiles`: a PSMILES with other than two `*` sites, or a site joined by `=`, `#` or `$` (a multiple-bond descriptor) or to more than one atom | supply two `*` sites each single-bonded to one atom, or build the unit with `RepeatUnit::new` and explicit site types; widening the M0 descriptor subset is BD-038's decision |
 | passed through | `FCHEM-IO-SMILES-*` and `FCHEM-IO-GRAPH-SIZE-CAP` from `fchem-molgraph` (a unit's SMILES, or a typed key over 200 heavy atoms); `FCHEM-NUM-OVERFLOW` from exact arithmetic on a trace | as the passed-through refusal's `next_actions` |
 
 `SpecError` reports API-construction errors (site typing, counts, duplicates, architecture and record fields) without
@@ -80,6 +88,7 @@ shown on; the typed property definitions are BD-604's, so these rows are text.
 | `PolymerSpec::id`, `content`, `PolymerSpecContent` encode/decode (`PolymerSpecId`) | ExactValue | none | cross-isa | none | shown: x86_64-linux rch workers |
 | `NetworkModelRecord::new`, `id`, encode/decode (`NetworkModelId`) | ExactValue | none | cross-isa | none | shown: x86_64-linux rch workers |
 | `parse_bigsmiles`, `BigSmiles::into_spec` (BigSMILES parse) | ExactValue | none | cross-isa | none | shown: x86_64-linux rch workers |
+| `RepeatUnit::from_psmiles` (PSMILES repeat unit) | ExactValue | none | cross-isa | none | shown: x86_64-linux rch workers |
 
 ## Cancellation behavior
 
@@ -105,6 +114,9 @@ Each row names its gate, planted defect and the planted and honest tests (`file:
 |---|---|---|---|
 | G-VV-CG0-12 | PD-21: Đ < 1 (also an enclosure below 1 and Mw < Mn) refused `FCHEM-IO-MWD-INVALID` | `cg0_12::cg0_12_planted_pd21_dispersity_below_one_refuses` | `cg0_12::cg0_12_honest_valid_mwd_artefact_passes` |
 | G-VV-CG0-01 | PD-14: Mn as an integer, refused by type (the `compile_fail,E0308` doctest in `src/mwd.rs`; PD-13's arm is BD-034's in `fchem-formula`) | `cg0_01_polymer::cg0_01_planted_pd14_integer_mn_is_a_live_compile_fail_doctest` | `cg0_01_polymer::cg0_01_honest_rational_and_interval_mn_accepted` |
+| G-WEDGE-00 row 4 Pin | a file presented as the pinned PolyMetriX file with the pinned size (5,296,460 B) and a different md5, built in the test (no PD id; BD-039.01) | `polymetrix_pin::pin_planted_wrong_md5_same_size_refuses` | `polymetrix_pin::polymetrix_pin` |
+| G-WEDGE-00 row 4 Determinism | a nondeterministic parse order affecting ids: record-scoped values assigned in two forced traversal orders (no PD id; BD-039.03) | `polymetrix_controls::planted_nondeterministic_order_fails_the_run_comparison` | `polymetrix_controls::honest_two_runs_pass_the_run_comparison` |
+| G-WEDGE-00 row 4 Typed refusal | an untyped skip (a record that fails to parse dropped without a line) and a repaired record (a valence refusal re-read with a lowered bracket H count) (no PD ids; BD-039.03) | `polymetrix_controls::planted_untyped_skip_fails_the_typed_count`, `polymetrix_controls::planted_repaired_record_fails_the_typed_count` | `polymetrix_controls::honest_harness_passes_the_typed_count` |
 
 CG0-12 is part of G-RUNG-01's SR0 identity bundle (BD-063). Owned gates with no row yet: G-VV-CG3-11 (PD-33, dropped
 end groups; no BD-038 child assigns this arm; `identity::each_hashed_field_changes_the_id` and
@@ -114,6 +126,12 @@ grammar suite `tests/oracles/bigsmiles_suite/` has no M0 gate id), G-VV-CG5-01 (
 the checker is BD-604's) and G-VV-CGO-01 (PD-60). Unit and property tests: `spec`, `mwd`, `identity` (1,000 seeded
 atom permutations per fixture spec), `network`, `bigsmiles` (12,000-input no-panic property), `bigsmiles_suite`;
 e2e: `e2e_j0_network_identity`.
+
+The G-WEDGE-00 row 4 rows are read back by `polymetrix_pin::pin_conformance_entry_reads_back` and
+`polymetrix_controls::controls_conformance_entries_read_back`. Row 4's full-set runs over the pinned file are
+`polymetrix_full::polymetrix_full_set_two_runs` (BD-039.05; it needs `FCHEM_POLYMETRIX_15210035`, else it logs
+`Unavailable` and is not evidence); the harness is `tests/support/polymetrix.rs` and its synthetic-fixture tests are
+`polymetrix_harness` (BD-039.02).
 
 ## No-claim boundaries
 

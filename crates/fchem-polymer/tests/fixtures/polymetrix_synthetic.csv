@@ -1,0 +1,12 @@
+PSMILES,meta.polymer,PSMILES_not_canonicalize,meta.source
+[*]CC([*])c1ccccc1,polystyrene,*CC(*)c1ccccc1,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]CC[*],polyethylene,*CC*,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]CCO[*],"poly(ethylene oxide), PEO",*CCO*,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+"[*]CC([*])C#N",polyacrylonitrile,*CC(*)C#N,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]Oc1ccc([*])cc1,"poly(1,4-phenylene oxide)",*Oc1ccc(*)cc1,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]C1CC([*])C,unclosed ring bond,*C1CC(*)C,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]C[CH3]C[*],pentavalent carbon,*C[CH3]C*,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]/C(\F)=C/C[*],conflicting stereo marks,*/C(\F)=C/C*,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC[*],repeat unit above the 200-heavy-atom cap,*CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC*,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]=CC=[*],double-bond descriptor,*=CC=*,"hand-written, ""synthetic"" (no PolyMetriX bytes)"
+[*]CC,one attachment site,*CC,"hand-written, ""synthetic"" (no PolyMetriX bytes)"

@@ -1,0 +1,74 @@
+# G-WEDGE-00 row 4 (PolyMetriX parse) gate_evidence record (BD-039.05 step 8; plan §37.5, §50.0, DR-X2-13).
+# Written in the form BD-075 binds (row, value, artefact, commit, date); BD-059's registry is not in BD-039's
+# ancestry (round-D1 log, Q-2). The G-WEDGE-00 record itself is BD-075's. Row 4's parse rate is a TARGET: a miss is
+# recorded here, not failed; panics, an untyped refusal, a count other than 7,367 or two runs that differ fail it.
+schema = "fchem.gate-evidence.v0"  # [U] the plan fixes the fields, not a file schema
+gate = "G-WEDGE-00"
+row = 4
+bead = "BD-039.05"
+date = "2026-12-01"
+commit = "2615b8d77b4d9bdf22d8dde64ced8ae8c1d11c53"
+# The runs used the uncommitted BD-039 working tree of crates/fchem-polymer on top of `commit`. BD-039.06 reruns at
+# the closing revision and replaces `commit` and the digests below if they change.
+working_tree = "uncommitted"
+harness = "crates/fchem-polymer/tests/polymetrix_full.rs::polymetrix_full_set_two_runs"
+rule_1_1 = "rch, cargo test -j 1, timeout 3500 s, one test thread; each run under 3600 s wall, under 16 GiB"
+
+[input]
+pin_record = "crates/fchem-polymer/tests/fixtures/polymetrix_15210035.pin.toml"
+pin_record_blake3 = "18caff10f8323afc50dd8b654b63301ebc742e5d3c1bb15bcab37bc93f691e7d"
+doi = "10.5281/zenodo.15210035"
+md5 = "833ca70192089b0613b3292394b91c57"
+size_bytes = 5_296_460
+blake3 = "fe04efa1deaf6a71107c53072d2819506a70ae5b9c2b216aa2df7d4865e10940"
+pin_verdict = "Evaluated"  # both runs: md5 and size match before any record is read
+
+[value]
+records = 7_367
+parsed = 7_237
+refused = 130
+panicked = 0
+untyped = 0
+target = "100 % of records parsed"
+target_disposition = "missed"
+shortfall = 130
+typed_count = "PASS: 7237 parsed + 130 refused = 7367"
+
+[value.refused_by_code]  # count and up to three record indexes (0-based, data rows after the header)
+"FCHEM-IO-BIGSMILES-DESC" = { count = 128, examples = [0, 1, 2] }  # a * site bonded by = (125) or # (3)
+"FCHEM-IO-SMILES-VALENCE" = { count = 2, examples = [3347, 3501] }  # [Cd]: no allowed-valence row
+
+[determinism]
+run_digest_run1 = "d4c001f8e93ca6b97a0f095494cafbd059c678430144b316cb39daa620c14b30"
+run_digest_run2 = "d4c001f8e93ca6b97a0f095494cafbd059c678430144b316cb39daa620c14b30"
+first_differing_index = "none"
+removed_fields = ["ts", "run", "elapsed_ms", "budget.wall_s", "budget.rss_mib"]
+# Two earlier rch invocations at `commit` gave the same run digest; one at the parent commit 7bf790222dcadcf3 gave a
+# different digest only through git_rev: with git_rev also removed its per-record lines are identical.
+other_invocations_same_digest = 2
+
+[spot_check]
+record_index = 165  # the first record whose PSMILES has two [*] sites with no bond symbol next to either
+record_blake3 = "a51a9d9ce10996578b94d23b18256d6029e2c1e1ecf5d1de482b17d979bc2c98"
+result = "PASS: two sites typed < and >, each single-bonded; 20 heavy atoms; MoleculeId kept through the plain writer"
+
+# Run logs are run artefacts, not committed (NL-01, NL-05: nothing enters data/chemdb/); their digests are.
+[[artefact]]
+log = "bd039_05_run1.jsonl"
+lines = 7_367
+blake3 = "eb27d55aacd370b257ff5a1303c1c6d1d6f99207ec2d2d28a1ee12143b09c4e5"
+run_wall_s = 97.641
+committed = false
+
+[[artefact]]
+log = "bd039_05_run2.jsonl"
+lines = 7_367
+blake3 = "d37793f01463a815b91cea6d4d4b15dc0b468518b33f2971947987b8f239576d"
+run_wall_s = 162.172
+committed = false
+
+[[artefact]]
+log = "bd039_05_summary.jsonl"  # two pin lines, two summary lines, the comparison line and the spot-check line
+lines = 6
+blake3 = "0a3ecdb292c53f9eba50633bfb2a521f43957ce9263b6d7d361c553aed1c9e41"
+committed = false

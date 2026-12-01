@@ -80,6 +80,22 @@ impl Refusal {
         }
     }
 
+    /// A PSMILES repeat unit outside the M0 descriptor subset ([`crate::RepeatUnit::from_psmiles`]; BD-039).
+    pub(crate) fn psmiles(reason: impl Into<String>) -> Self {
+        Self {
+            code: Code::BigsmilesDesc,
+            reason: reason.into(),
+            next_actions: vec![
+                "Supply the repeat unit with exactly two * sites, each bonded to one atom by one single bond; double-, \
+                 triple- and quadruple-bond descriptors are outside the M0 BigSMILES subset."
+                    .to_owned(),
+                "Build the RepeatUnit from its graph with RepeatUnit::new and explicit site types when head-to-tail \
+                 typing does not describe the polymer."
+                    .to_owned(),
+            ],
+        }
+    }
+
     pub(crate) fn exact(refusal: fchem_elements::Refusal) -> Self {
         Self {
             code: Code::Exact(refusal.code),
