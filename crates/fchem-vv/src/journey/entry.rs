@@ -13,7 +13,12 @@
 //! | `FCHEM_JOURNEY_LINKED` | comma-separated normal `fchem-*` dependencies of the target |
 //! | `FCHEM_JOURNEY_MAX_ATTEMPTS` | attempts per stage (default 2) |
 //! | `FCHEM_JOURNEY_TOOLCHAIN` | toolchain id (default `unrecorded`) |
+//! | `FCHEM_JOURNEY_PROFILE` | the profile to run; required when `journey.toml` declares `profiles`, refused otherwise |
+//! | `FCHEM_JOURNEY_BEAD` | `BD-<n>` or `BD-<n>.<m>`, named by every log line of the run (default: the harness's own) |
 //! | `FCHEM_GIT_REV` | candidate revision (default `unrecorded`) |
+//!
+//! The sealed corpus partition a stage resolves corpus cards under is always the workspace's `data/chemdb`
+//! ([`workspace_corpus`]).
 //!
 //! The host class is the machine the target runs on (an rch worker when offloaded), never the machine that asked; no
 //! host name is recorded, only `macos-dev` or `unqualified:<os>`.

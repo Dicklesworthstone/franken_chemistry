@@ -277,6 +277,21 @@ fn leading_generic_arg(text: &str) -> &str {
     text.trim()
 }
 
+/// The type bound to an `Item` associated type in `text` (`Item = X`, with `Item` a whole word), trimmed; `None` when
+/// there is no such binding. A type name holding `Item` (`LineItem`, `ItemSource`) is not the binding.
+fn item_binding(text: &str) -> Option<&str> {
+    let mut from = 0;
+    while let Some(at) = text[from..].find("Item") {
+        let end = from + at + "Item".len();
+        let whole = !text[..from + at].ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        if whole && let Some(ty) = text[end..].trim_start().strip_prefix('=') {
+            return Some(ty.trim());
+        }
+        from = end;
+    }
+    None
+}
+
 const WRAPPERS: &[&str] = &["Result", "Option", "Vec", "Box", "Arc", "Rc"];
 
 /// The leaf type names a return type text names, peeled of references and wrappers.
@@ -293,12 +308,12 @@ pub fn peel_return_type(text: &str) -> Vec<String> {
             continue;
         }
         if let Some(rest) = t.strip_prefix("impl ").or_else(|| t.strip_prefix("dyn ")) {
-            let Some((_, item)) = rest.split_once("Item") else {
+            let Some(item) = item_binding(rest) else {
                 return vec![rest.split('+').next().unwrap_or(rest).trim().to_owned()];
             };
             // `Item = X` ends at the `>` closing the trait's generics; bounds after it (`+ '_`, `+ Send`) are not
             // part of the item type.
-            t = leading_generic_arg(item.trim_start().trim_start_matches('=').trim());
+            t = leading_generic_arg(item);
             continue;
         }
         break;

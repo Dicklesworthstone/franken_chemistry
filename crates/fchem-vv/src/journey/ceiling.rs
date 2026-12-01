@@ -6,8 +6,12 @@
 //!   G-WEDGE-00 ceiling outright (§37.5: `Verified` exact arithmetic, `Estimated` Prior, or a typed refusal). The
 //!   runner applies both rules to every stage report ([`verified_without_admission`], [`above_phase_ceiling`]), so a
 //!   stage that claims either colour otherwise is red.
+//!   A colour outside §56.0's set (`harness::log::is_colour`) is a finding, and any colour that begins `Verified` or
+//!   `Validated` is held to the admission rule (fail-closed on a malformed one, such as a `Debug` rendering); the
+//!   fingerprint is checked with `harness::log::is_policy`, the rule `check-log` applies.
 //! - **Absent.** A stage before its `first_phase` is `Absent` with verdict neither: a record that shows such a stage
-//!   run, or green, is a defect (a worker stage reported green at M0).
+//!   run (an attempt, a consumed output, a produced key or a colour), or green, is a defect (a worker stage reported
+//!   green at M0).
 //!
 //! The third arm, weakest wins, is the latent-budget stage's own check (`latent::weakest_wins`): it needs the cards.
 //!
@@ -17,11 +21,22 @@
 use super::receipt::{JourneyReceipt, StageRecord};
 use super::spec::JourneySpec;
 use super::{Phase, StageOutcome, StageVerdict};
+use crate::harness::log::{is_colour, is_policy};
 
-/// Whether `colour` is one only an `fchem-admit` admission mints: `Verified`, or any `Validated…` (bare or with a
-/// regime; fail-closed on a malformed one).
+/// Whether `colour` is one only an `fchem-admit` admission mints: `Verified` or `Validated` (bare or with a regime).
+/// Fail-closed on a malformed one: any colour that begins with either word counts.
 fn admission_minted(colour: &str) -> bool {
-    colour == "Verified" || colour.starts_with("Validated")
+    colour.starts_with("Verified") || colour.starts_with("Validated")
+}
+
+/// Why `colour` is not a §56.0 colour (`Verified`, `Estimated`, `Validated`, `Validated(<regime>)`), or `None`.
+#[must_use]
+pub fn unknown_colour(colour: Option<&str>) -> Option<String> {
+    let colour = colour.filter(|c| !is_colour(c))?;
+    Some(format!(
+        "claims colour `{colour}`, which is not a §56.0 colour (Verified, Estimated, Validated or \
+         Validated(<regime>))"
+    ))
 }
 
 /// Why a report's `Verified` (or `Validated…`) colour is not backed by an admission, or `None` when it is (or claims
@@ -33,11 +48,8 @@ pub fn verified_without_admission(
     consumed_admit: bool,
 ) -> Option<String> {
     let colour = colour.filter(|c| admission_minted(c))?;
-    let policy_ok = policy.is_some_and(|p| {
-        p.strip_prefix("b3:")
-            .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-    });
-    let by = if colour == "Verified" {
+    let policy_ok = policy.is_some_and(is_policy);
+    let by = if colour.starts_with("Verified") {
         "a K-VER"
     } else {
         "an fchem-admit"
@@ -83,11 +95,14 @@ pub fn check(spec: &JourneySpec, receipt: &JourneyReceipt) -> Vec<String> {
         ) {
             findings.push(format!("stage `{}` {why}", record.name));
         }
+        if let Some(why) = unknown_colour(record.claim_colour.as_deref()) {
+            findings.push(format!("stage `{}` {why}", record.name));
+        }
         if record.admission_policy.is_some()
             && !record.claim_colour.as_deref().is_some_and(admission_minted)
         {
             findings.push(format!(
-                "stage `{}` carries an admission policy without a Verified colour",
+                "stage `{}` carries an admission policy without a Verified or Validated colour",
                 record.name
             ));
         }
@@ -100,13 +115,22 @@ pub fn check(spec: &JourneySpec, receipt: &JourneyReceipt) -> Vec<String> {
         };
         if stage.absent_at(phase).is_some() {
             let absent = matches!(record.outcome, StageOutcome::Absent { .. });
-            if !absent || record.verdict != StageVerdict::Neither || !record.produced.is_empty() {
+            let shows_a_run = record.attempts != 0
+                || !record.produced.is_empty()
+                || !record.consumed.is_empty()
+                || !record.spans.is_empty()
+                || record.claim_colour.is_some()
+                || record.admission_policy.is_some();
+            if !absent || record.verdict != StageVerdict::Neither || shows_a_run {
+                let run = if shows_a_run {
+                    " with a run's evidence (attempts, produced, consumed, spans, colour or policy)"
+                } else {
+                    ""
+                };
                 findings.push(format!(
-                    "stage `{}` first runs at {} but the {phase} receipt shows it {:?} ({:?}); it must be Absent",
-                    record.name,
-                    stage.first_phase,
-                    record.outcome,
-                    record.verdict
+                    "stage `{}` first runs at {} but the {phase} receipt shows it {:?} ({:?}){run}; it must be \
+                     Absent",
+                    record.name, stage.first_phase, record.outcome, record.verdict
                 ));
             }
         }

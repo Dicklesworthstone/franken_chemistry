@@ -108,8 +108,23 @@ impl Args {
         self.flags.iter().any(|(n, _)| n == name)
     }
 
-    fn root(&self) -> PathBuf {
-        PathBuf::from(self.value("root").unwrap_or("."))
+    /// The workspace root (`--root`, default `.`). It must be a directory: a `--root` naming nothing (a typo) would
+    /// otherwise find every partition absent, so `lint` would pass zero packs and `seal` report an empty, agreeing
+    /// corpus with exit 0, the same fail-open an ignored `--root=<ws>` has.
+    fn root(&self) -> Result<PathBuf> {
+        let root = PathBuf::from(self.value("root").unwrap_or("."));
+        let refuse = |why: String| {
+            Refusal::new(
+                fchem_packs::Rule::Io,
+                format!("--root {}: {why}", root.display()),
+                USAGE,
+            )
+        };
+        match std::fs::metadata(&root) {
+            Ok(m) if m.is_dir() => Ok(root),
+            Ok(_) => Err(refuse("not a directory".to_owned())),
+            Err(e) => Err(refuse(e.to_string())),
+        }
     }
 }
 
@@ -118,10 +133,27 @@ fn refused(r: &Refusal) -> ExitCode {
     ExitCode::from(1)
 }
 
-/// The standard registry, NL-04 with the root's licence map when it has one.
+/// Whether anything is at `path`. Absent only when the filesystem says nothing is there (`NotFound`): a dangling
+/// symlink is present, so reading through it refuses, and any other stat error refuses (fail closed). `exists()` and
+/// `try_exists()` would read a dangling symlink, or for `exists()` any stat error, as absent: a partition on an
+/// unmounted volume would lint as zero packs, and a licence map behind one would silently drop NL-04's map comparison.
+fn present(path: &Path) -> Result<bool> {
+    match std::fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(Refusal::new(
+            fchem_packs::Rule::Io,
+            format!("{}: {e}", path.display()),
+            USAGE,
+        )),
+    }
+}
+
+/// The standard registry, NL-04 with the root's licence map when it has one (see [`present`]: a map that is there but
+/// cannot be read refuses).
 fn registry(root: &Path) -> Result<Registry> {
     let map = root.join("data/chemreg/licence-map.toml");
-    if map.exists() {
+    if present(&map)? {
         Ok(Registry::with_licence_map(LicenceMap::load(&map)?))
     } else {
         Ok(Registry::standard())
@@ -176,8 +208,8 @@ fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>> {
                 USAGE,
             )
         };
-        // A partition is absent only when the filesystem says so; a stat error refuses (fail closed).
-        if !dir.try_exists().map_err(|e| io(&dir, e))? {
+        // A partition is absent only when nothing is there; a dangling symlink or a stat error refuses (fail closed).
+        if !present(&dir)? {
             continue;
         }
         let entries = std::fs::read_dir(&dir).map_err(|e| io(&dir, e))?;
@@ -201,7 +233,7 @@ fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>> {
 
 /// `fchem-pack lint`: `Ok(true)` when no pack has a finding.
 fn lint(args: &Args) -> Result<bool> {
-    let root = args.root();
+    let root = args.root()?;
     let mut registry = registry(&root)?;
     if let Some(rules) = args.value("rules") {
         let ids: Vec<&str> = rules.split(',').collect();
@@ -237,7 +269,7 @@ fn lint(args: &Args) -> Result<bool> {
 }
 
 fn seal(args: &Args) -> Result<()> {
-    let root = args.root();
+    let root = args.root()?;
     let registry = registry(&root)?;
     for partition in [Partition::Root, Partition::Models, Partition::ShareAlike] {
         let corpus = SealedCorpus::scan(&root.join(partition.relative_dir()), partition)?;
@@ -273,7 +305,7 @@ fn seal(args: &Args) -> Result<()> {
 }
 
 fn resolve(args: &Args, id: &str) -> Result<()> {
-    let root = args.root();
+    let root = args.root()?;
     let corpus = SealedCorpus::scan(&root.join(Partition::Root.relative_dir()), Partition::Root)?;
     corpus.check_seal_file()?;
     let pack = corpus.resolve(id)?;
@@ -286,14 +318,14 @@ fn resolve(args: &Args, id: &str) -> Result<()> {
 }
 
 fn licence(args: &Args, text: &str) -> Result<()> {
-    let map = LicenceMap::load(&args.root().join("data/chemreg/licence-map.toml"))?;
+    let map = LicenceMap::load(&args.root()?.join("data/chemreg/licence-map.toml"))?;
     let r = map.resolve(text);
     println!("{}\t{:?}", r.tier, r.resolution);
     Ok(())
 }
 
 fn parity(args: &Args) -> Result<bool> {
-    let root = args.root();
+    let root = args.root()?;
     let home = std::env::var_os("CARGO_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cargo")));

@@ -93,7 +93,8 @@ pub struct TolInput<'a> {
     pub gates: &'a BTreeSet<String>,
     /// Gate id → keys of the `live_default: "yes"` claims rows whose battery holds it.
     pub live_default: &'a BTreeMap<String, Vec<String>>,
-    /// Whether a workspace path exists in the candidate (history evidence); `None` leaves it unchecked.
+    /// Whether a workspace path is a file in the candidate (history evidence; a directory names no record); `None`
+    /// leaves it unchecked.
     pub exists: Option<&'a dyn Fn(&str) -> bool>,
 }
 
@@ -193,11 +194,13 @@ fn history_row_ok(c: &mut Ctx<'_, '_>, i: usize, row: &HistoryRow) {
             ),
         );
     }
+    // A part is a path when it holds a `/`, or when it names a file at the workspace root (`fchem-claims.json`): a
+    // root-level record is as workspace-relative as a nested one, while prose ("trust me") resolves to no file.
     let paths: Vec<&str> = row
         .evidence
         .split(';')
         .map(|part| part.split("::").next().unwrap_or(part).trim())
-        .filter(|p| p.contains('/'))
+        .filter(|p| p.contains('/') || (!p.is_empty() && c.input.exists.is_some_and(|f| f(p))))
         .collect();
     if paths.is_empty() {
         c.push(

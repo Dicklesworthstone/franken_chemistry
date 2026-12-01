@@ -155,7 +155,8 @@ fn parse_doc(text: &str) -> Result<BTreeMap<String, TomlValue>, String> {
 
 impl LicenceMap {
     /// Parse the committed map. Refuses a wrong schema, a default tier other than T-QUARANTINE, an unknown tier code,
-    /// a duplicate licence key, a malformed attribution, or TOML outside the reader's subset.
+    /// a row without a string `conditions`, a duplicate licence key, a malformed attribution, or TOML outside the
+    /// reader's subset.
     pub fn parse(text: &str) -> Result<Self, String> {
         let doc = parse_doc(text)?;
         if doc.get("schema").and_then(TomlValue::as_str) != Some(MAP_SCHEMA) {
@@ -185,10 +186,12 @@ impl LicenceMap {
                     });
                 }
             }
+            // Required, as `fchem-packs`' map reader requires it: an absent or non-string `conditions` read as "" would
+            // drop a row's jurisdiction condition, so a §33.3 jurisdiction row would expect T-OPEN (fail-open).
             let row = MapRow {
                 licence: licence.clone(),
                 proposed_tier,
-                conditions: opt_str(t, "conditions").to_owned(),
+                conditions: str_field(t, "conditions", "[[row]]")?.to_owned(),
                 attributions,
             };
             if rows.insert(licence.clone(), row).is_some() {

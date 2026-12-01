@@ -74,9 +74,11 @@ Every report lists the rules and clauses it does not check; a PASS is not G-VV-C
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by `registries/*.toml` into deterministic
-`BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics. `json::parse_json` parses strict RFC 8259 JSON into
-`JsonValue`. `schedule::Schedule` represents the §44.2–§44.3 creation rows (`RowId`, `RowStatus`, `ClosedKind`,
+`check-closures`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
+`registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
+`json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);
+`json::parse_json_strict` refuses a repeated key.
+`schedule::Schedule` represents the §44.2–§44.3 creation rows (`RowId`, `RowStatus`, `ClosedKind`,
 `Layer`), forbidden alias map (ADR-001, ADR-002), off-graph probes (ADR-016.8), excluded admission harness
 (`tests/admission-smoke/`), separate workspaces, OPEN-ID-06 / OPEN-VV-01 confirmation records, and ADR-118 extraction
 records (`fchem-elements` -> `fchem-core`). `check_schedule::evaluate_schedule` evaluates `Schedule` against
@@ -122,9 +124,11 @@ and no operation grant (§6.0).
   an uncovered registry, an unknown extractor and an unpublished or stale count file are findings, never passes; a
   lowered error enclosure and a change of semantics are refused rather than requalified. A base file listed at the
   base revision whose blob cannot be read is an error, never an empty base, and `--base-file` with statistical entries
-  needs `--base-oc-dir`. A statistical entry's registered OC characteristics never change, whether or not its region
-  does, and a history row's evidence names workspace-relative paths that resolve. Keyed registry rows are counted (a
-  repeated key is one identity per row); a coverage row whose extractor changes is also judged under the base's
+  needs `--base-oc-dir` holding every base OC record the base file names (a missing one exits 2). A statistical
+  entry's registered OC characteristics never change, whether or not its region does, and a history row's evidence
+  names workspace-relative files that resolve (a root-level file counts; a directory names no record). Keyed registry
+  rows are counted (a repeated key is one identity per row; `json-keys` reads strict JSON, so a repeated object key is
+  unresolvable); a coverage row whose extractor changes is also judged under the base's
   extractor; a tracked contract outside the candidate walk is read from disk. A close reason citing `docs/delivery/`
   must name a record under it. `check-contracts`, `check-tolerances` and `check-non-deletion` read a base revision only
   from the git root: a `--workspace-root` below it is refused (exit 2; set `GIT_DIR`/`GIT_WORK_TREE` to check an
@@ -198,13 +202,13 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   `data/chemdb`; unregistered provenance sources (NL-11); oracle/evidence marks read from the parsed TOML root;
   case-insensitive SPDX ids; staged bytes from a subdirectory root (real git repo); a quarantined pack's generated
   sidecar excluded from payload digests via its `COMPOSITE` (fail-closed when `COMPOSITE` is missing or unparseable);
-  the §33.3 expected tier identical to `fchem-packs` NL-04 (T-FACTS for an applied T-OPEN jurisdiction row, or for
-  the NIST-Public string with an SRD/SRM citation; else the map's tier); files directly
-  inside `vendor/` or `third_party/` need a marker-level `LICENCE-RECORD.toml`; the T-FACTS cap and T-SHAREALIKE
-  placement over packs tracked outside `data/chemdb`; arms that could not run (`git-unavailable`,
-  `tracked-file-unreadable`, `tracked-not-hashed`) exit 1 with no kill; curator names trimmed before the two-key count;
-  misregistered or duplicate hooks are harness `hook-slot` findings; "Standard Reference Database" named as NIST SRD
-  terms.
+  the §33.3 expected tier identical to `fchem-packs` NL-04 (T-FACTS for an applied T-OPEN or share-alike row whose
+  conditions name jurisdiction, or whose pack's citation names SRD/SRM terms under any licence string (DR-X2-12);
+  else the map's tier); files directly inside `vendor/` or `third_party/` need a marker-level `LICENCE-RECORD.toml`;
+  the T-FACTS cap and T-SHAREALIKE placement over packs tracked outside `data/chemdb`; arms that could not run
+  (`git-unavailable`, `tracked-file-unreadable`, `tracked-not-hashed`) exit 1 with no kill; curator names trimmed
+  before the two-key count; misregistered or duplicate hooks are harness `hook-slot` findings; "Standard Reference
+  Database" named as NIST SRD terms.
 - Ratchet unit/property/integration tests (BD-060): `xtask/tests/cgr_05_rules.rs` (history, per-semantics, per-arm,
   sealed, TaskSpec, thin-margin and OC-record rules), `xtask/tests/cgr_05_requalify.rs` (the plan's exact OC values,
   a float oracle, and at least 256 of 320 seeded edits on which direction alone never decides), `xtask/tests/cgr_07_rules.rs` (each
@@ -221,16 +225,16 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
 
 Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
-`check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`). They do **not** run or replace `check-stack-lock` (BD-020), `check-substrate`
-(BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06 (BD-068), `check-licenses` (BD-026),
-`fchem doctor`'s 80 % warning surface (BD-111), `CGR-07` gate-id non-deletion (`PD-58`, BD-060), or DSR qualification
+`check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`). They do **not** run or replace
+`check-stack-lock` (BD-020), `check-substrate` (BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06
+(BD-068), `check-licenses` (BD-026), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
 
 A green `check-corpus-licenses` run does not pass checks (9) or (10) (BD-550), does not wire its CI triggers (BD-003,
 BD-027), does not guard the `fchem-pack seal` entry point itself (BD-052.04), holds no KILL-DATA-05 content digest at
 M0, and grants no licence: the T-FACTS cap is a curation cap, not an authorization (§33.2).
 
-Since BD-060, `check-non-deletion` runs the CGR-07 gate-id non-deletion (PD-58) excluded above. A green
+Since BD-060, `check-non-deletion` runs the CGR-07 gate-id non-deletion (PD-58). A green
 `check-tolerances`, `check-non-deletion` or `check-closures` run does not prove that a cited test, record or receipt
 exists or supports its closure, does not rerun the gate liveness of the registered arms (BD-058.04, BD-058.08), does
 not check a live stochastic gate's OC (no `statistical` entry exists at M0; CGR-80 is BD-505's), does not decide

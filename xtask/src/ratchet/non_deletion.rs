@@ -13,8 +13,9 @@
 //! A protected file without coverage, a coverage row removed while its registry existed at the base,
 //! an unknown extractor, an extractor that cannot read the file, a declared producer that no longer reads it, and a
 //! top-level table array the extractor does not key all fail closed. Keyed rows are counted (a repeated key is one
-//! identity per row), and when a coverage row's extractor changes, deletions are judged under the base's extractor as
-//! well as the candidate's, so a weaker extractor cannot hide one.
+//! identity per row; `json-keys` reads strict JSON, where a repeated object key is unresolvable), and when a coverage
+//! row's extractor changes, deletions are judged under the base's extractor as well as the candidate's, so a weaker
+//! extractor cannot hide one.
 //!
 //! Contract shrink reuses `check-contracts`' CGR-07 rules ([`crate::check_contracts::check_file_shrink`],
 //! [`crate::check_contracts::check_section_shrinks`]) with a wider move set ([U] default of BD-060.03): a removed line
@@ -29,7 +30,7 @@ use super::Finding;
 use super::tol_file::{TolFile, parse_with_decimals};
 use crate::check_chem_claims::model::Registry;
 use crate::check_contracts::{check_file_shrink, check_section_shrinks};
-use crate::json::parse_json;
+use crate::json::parse_json_strict;
 use crate::registry_toml::TomlValue;
 
 /// Path → text at one revision.
@@ -380,7 +381,9 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
             }
         }
         Extractor::JsonKeys(paths) => {
-            let root = parse_json(text).map_err(|e| e.to_string())?;
+            // Strict: a repeated object key is unresolvable, never collapsed to one identity (last-wins reading let a
+            // candidate drop one occurrence unseen).
+            let root = parse_json_strict(text).map_err(|e| e.to_string())?;
             for path in paths {
                 let mut cur = &root;
                 for p in path.split('.') {

@@ -4,8 +4,9 @@
 //!
 //! The transcript is the §56.0 lines `cargo xtask journey run <id> --profile <p> --bead BD-067.08` printed. The
 //! comparison keeps the fields a rerun reproduces (`bead`, `journey`, `stage`, `crate`, `outcome`, `refusal`,
-//! `colour`, `grants`, `policy`, the `spec_hash` input and the `profile` and `verdict` extras) and drops those it does
-//! not (`ts`, `run`, `git_rev`, `budget`, `elapsed_ms`, digests over timed records). A change to a journey file or a
+//! `colour`, `grants`, `policy`, the `spec_hash` input and the `profile`, `verdict`, `journey_id`, `attempts`,
+//! `consumed` and `counted` extras) and drops those it does not (`ts`, `run`, `git_rev`, `budget`, `elapsed_ms`,
+//! digests over timed records). A change to a journey file or a
 //! stage outcome is drift: empty `transcript.jsonl`, rerun the command above for each profile, and write the lines.
 //! The transcript records the `spec_hash` of the directory with `transcript.jsonl` empty, since the hash covers the
 //! whole directory and a transcript cannot record the hash of a directory holding it (`support::take_transcript`).
@@ -43,7 +44,14 @@ fn project(line: &str) -> String {
             )
         })
         .collect();
-    for extra in ["profile", "verdict", "journey_id"] {
+    for extra in [
+        "profile",
+        "verdict",
+        "journey_id",
+        "attempts",
+        "consumed",
+        "counted",
+    ] {
         if let Some(v) = fields.get(extra) {
             kept.insert(extra.to_owned(), v.clone());
         }

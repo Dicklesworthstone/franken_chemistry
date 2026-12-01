@@ -534,6 +534,94 @@ fn appended_history_evidence_names_a_resolving_workspace_path() {
     assert!(cgr05(Some(&base()), &ok).is_ok());
 }
 
+/// History evidence names workspace files at any depth and never a directory. A root-level record
+/// (`fchem-claims.json`) was refused as "names no workspace path" because it holds no `/`; a directory
+/// (`docs/delivery/`, `xtask/tests/`) passed because existence accepted any directory, though it names no record (the
+/// CGR-08 close-reason rule refuses the bare `docs/delivery/` the same way). Prose, `.` and a bare directory name
+/// still name nothing.
+#[test]
+fn history_evidence_is_a_file_at_any_depth_and_never_a_directory() {
+    let ii = k("G-VV-CG0-05", Some("ii"));
+    let loosened = swap(
+        &base(),
+        "bound            = 1e-10\nerror_enclosure  = 1e-14\nhonest_residual  = 0.0\nplanted_residual = 0.405465\nmargin_class     = \"wide\"\nhistory = [\n  { change = \"initial\", phase = \"M0\", bead = \"BD-060.05\", evidence = \"xtask/tests/cgr_05.rs\" },\n]\n\n[gate.\"G-VV-CG5-05\"]",
+        "bound            = 1e-9\nerror_enclosure  = 1e-14\nhonest_residual  = 0.0\nplanted_residual = 0.405465\nmargin_class     = \"wide\"\nhistory = [\n  { change = \"initial\", phase = \"M0\", bead = \"BD-060.05\", evidence = \"xtask/tests/cgr_05.rs\" },\n]\n\n[gate.\"G-VV-CG5-05\"]",
+    );
+    let row = |evidence: &str| {
+        format!(
+            "{{ change = \"loosen\", phase = \"M0\", bead = \"BD-060.01\", evidence = \"{evidence}\" }},"
+        )
+    };
+    assert!(
+        ws_root().join("fchem-claims.json").is_file() && ws_root().join("docs/delivery").is_dir(),
+        "the fixture premise: a root-level record and a directory under docs/"
+    );
+    for evidence in [
+        "fchem-claims.json",
+        "fchem-claims.json::rows; xtask/tests/cgr_05.rs",
+    ] {
+        let v = cgr05(Some(&base()), &append_row_ii(&loosened, &row(evidence)));
+        assert!(v.is_ok(), "{evidence}: {:#?}", v.report(&ii));
+    }
+    for evidence in [
+        "docs/delivery/",
+        "xtask/tests/",
+        "xtask/tests",
+        ".",
+        "xtask",
+    ] {
+        let v = cgr05(Some(&base()), &append_row_ii(&loosened, &row(evidence)));
+        assert_eq!(
+            entry_rules(&v, &ii),
+            BTreeSet::from(["cgr-05/history-evidence-unresolved"]),
+            "{evidence}"
+        );
+    }
+    // The CLI resolves evidence the same way: a new entry's rows against a base file without it.
+    let dir = scratch("cgr05-evidence-files");
+    std::fs::create_dir_all(dir.join("ev")).expect("mkdir");
+    std::fs::write(dir.join("ev/record.md"), "record\n").expect("write");
+    std::fs::write(dir.join("record.md"), "record\n").expect("write");
+    let base_file = dir.join("base.toml");
+    std::fs::write(
+        &base_file,
+        "schema = \"franken-chemistry-gate-tolerances-v1\"\n",
+    )
+    .expect("write");
+    let gates_path = ws_root().join("crates/fchem-vv/registers/gates.txt");
+    for (evidence, ok) in [
+        ("ev/record.md", true),
+        ("record.md", true),
+        ("ev/", false),
+        ("ev", false),
+    ] {
+        let file = dir.join("tol.toml");
+        std::fs::write(
+            &file,
+            EXACT.replace("xtask/tests/cgr_05_rules.rs", evidence),
+        )
+        .expect("write");
+        let (code, out, err) = cli(&[
+            "check-tolerances",
+            "--workspace-root",
+            dir.to_str().expect("utf-8"),
+            "--file",
+            file.to_str().expect("utf-8"),
+            "--gates",
+            gates_path.to_str().expect("utf-8"),
+            "--base-file",
+            base_file.to_str().expect("utf-8"),
+        ]);
+        assert_eq!(code == 0, ok, "{evidence}: exit {code}\n{out}\n{err}");
+        if !ok {
+            assert!(
+                code == 1 && format!("{out}{err}").contains("cgr-05/history-evidence-unresolved"),
+                "{evidence}: exit {code}\n{out}\n{err}"
+            );
+        }
+    }
+}
+
 #[test]
 fn base_file_with_statistical_entries_needs_its_base_oc_records() {
     let fx = fixtures();
@@ -562,6 +650,67 @@ fn base_file_with_statistical_entries_needs_its_base_oc_records() {
     assert_eq!(
         code, 0,
         "an unchanged file against itself passes\n{out}\n{err}"
+    );
+}
+
+/// `--base-oc-dir` must hold every base record the base file names. A directory without them (a wrong path) left the
+/// statistical entry's registered characteristics uncompared: a candidate that weakened `max_false_rejection` and
+/// `min_detection` in place, with a history row, passed (exit 0) where the right directory fails it.
+#[test]
+fn a_base_oc_dir_missing_a_base_record_is_refused() {
+    let fx = fixtures();
+    let rec = fixture("oc/cg5_05_n500_k11.toml");
+    let weakened = swap(
+        &swap(
+            &rec,
+            "max_false_rejection = 0.01",
+            "max_false_rejection = 0.5",
+        ),
+        "min_detection = 0.80",
+        "min_detection = 0.50",
+    );
+    let cand = scratch("cgr05-base-oc-missing");
+    let empty = scratch("cgr05-base-oc-empty");
+    std::fs::create_dir_all(cand.join("oc")).expect("mkdir");
+    std::fs::write(cand.join("oc/cg5_05_n500_k11.toml"), &weakened).expect("write");
+    let file = cand.join("tol.toml");
+    std::fs::write(
+        &file,
+        swap(
+            &base(),
+            "evidence = \"oc/cg5_05_n500_k11.toml\" },\n]",
+            "evidence = \"oc/cg5_05_n500_k11.toml\" },\n  { change = \"requalified\", phase = \"M0\", bead = \"BD-060.01\", evidence = \"oc/cg5_05_n500_k11.toml\" },\n]",
+        ),
+    )
+    .expect("write");
+    let (s, base_file) = (ws_root(), fx.join("cgr05_base.toml"));
+    let run = |base_oc: &std::path::Path| {
+        cli(&[
+            "check-tolerances",
+            "--workspace-root",
+            s.to_str().expect("utf-8"),
+            "--file",
+            file.to_str().expect("utf-8"),
+            "--oc-dir",
+            cand.to_str().expect("utf-8"),
+            "--base-file",
+            base_file.to_str().expect("utf-8"),
+            "--base-oc-dir",
+            base_oc.to_str().expect("utf-8"),
+        ])
+    };
+    let (code, out, err) = run(&empty);
+    assert_eq!(code, 2, "a missing base record is refused\n{out}\n{err}");
+    assert!(
+        err.contains("base OC record `oc/cg5_05_n500_k11.toml` is unreadable under --base-oc-dir"),
+        "{err}"
+    );
+    // With the base records the in-place weakening is caught.
+    let (code, out, err) = run(&fx);
+    assert_eq!(code, 1, "{out}\n{err}");
+    assert!(
+        format!("{out}{err}").contains("cgr-05/oc-characteristics-changed"),
+        "{out}\n{err}"
     );
 }
 

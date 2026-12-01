@@ -217,14 +217,23 @@ pub fn seal_digest<'a>(entries: impl IntoIterator<Item = &'a SealEntry>) -> [u8;
 }
 
 impl SealedCorpus {
-    /// Scan and verify a partition directory. A missing directory is an empty partition.
+    /// Scan and verify a partition directory. A missing directory is an empty partition; missing means nothing is
+    /// there (`NotFound`). A dangling symlink, or a directory that cannot be stat'ed or listed, refuses: read as
+    /// missing, it would scan as an empty partition whose absent SEAL "agrees" (fail closed).
     pub fn scan(root: &Path, partition: Partition) -> Result<Self> {
         let mut packs = BTreeMap::new();
-        if root.exists() {
-            let entries = std::fs::read_dir(root).map_err(|e| Refusal::io("list partition", &e))?;
+        let list =
+            |e: &std::io::Error| Refusal::io(&format!("list partition {}", root.display()), e);
+        let present = match std::fs::symlink_metadata(root) {
+            Ok(_) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(e) => return Err(list(&e)),
+        };
+        if present {
+            let entries = std::fs::read_dir(root).map_err(|e| list(&e))?;
             let mut names: Vec<(String, bool)> = Vec::new();
             for entry in entries {
-                let entry = entry.map_err(|e| Refusal::io("list partition", &e))?;
+                let entry = entry.map_err(|e| list(&e))?;
                 let is_dir = entry
                     .file_type()
                     .map_err(|e| Refusal::io("stat", &e))?

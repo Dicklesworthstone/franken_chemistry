@@ -371,6 +371,144 @@ fn an_i128_overflowing_network_recipe_refuses_num_overflow() {
     log.finish();
 }
 
+/// `text` with the first occurrence of `from` replaced by `to` (which must occur).
+fn replace_first(text: &str, from: &str, to: &str) -> String {
+    assert!(text.contains(from), "`{from}`");
+    text.replacen(from, to, 1)
+}
+
+/// BD-065.03 "r computed from the cards" (§39.11 stage 1: the catalogue cards carry the OH number and NCO %): every OH
+/// number and NCO content the recipe computes with is its card's own row, nominal and range. Planted (each card edit
+/// re-cited as the recipe slot's spec, so the hash still binds card and slot): the diol card's OH number moved to 120,
+/// its half-width narrowed to 1/56, the trimer card's NCO row made `unstated`, and that row dropped. Each is refused at
+/// stage 1 naming the slot and the property; before this check every one loaded and stage 2 computed the index from
+/// the recipe's figures, which no card carried. Honest: the checked-in cards agree with the recipe.
+///
+/// Green does NOT prove the card values are any supplier's (they are §31.5's illustrative ones).
+#[test]
+fn stage_one_refuses_a_recipe_value_that_is_not_the_cards() {
+    const DIOL: &str = "cards/illustrative-ester-diol.toml";
+    const TRIMER: &str = "cards/illustrative-hdi-trimer.toml";
+    let files = journey_files(DIR);
+    let id = journey_id(&files);
+    let mut log = Log::new("bd065_03_card_values.jsonl");
+    let t = Instant::now();
+    let get = |p: &str| files.get(p).map(Vec::as_slice);
+    identity::identify(&get, None, None)
+        .unwrap_or_else(|e| panic!("honest: {}", not_identified(&e)));
+    log.push(
+        line(
+            "BD-065.03",
+            "identity/card-values/honest",
+            "fchem-formulation",
+            &id,
+            "Evaluated",
+            t,
+        )
+        .input(RECIPE, b3(&files[RECIPE]))
+        .input(DIOL, b3(&files[DIOL]))
+        .input(TRIMER, b3(&files[TRIMER])),
+    );
+    let spec_of = |bytes: &[u8]| format!("blake3:{}", fs_blake3::hash_bytes(bytes).to_hex());
+    let text = |p: &str| String::from_utf8(files[p].clone()).expect("utf-8");
+    let nco_row = "[[row]]\nproperty = \"nco_content\"\nvalue = \"109/5\"\nunit = \"%\"\nuncertainty = \"stated\"\n\
+                   rel_half_width = \"3/218\"\n\n";
+    for (case, card, from, to, slot, property, status) in [
+        (
+            "diol OH moved",
+            DIOL,
+            "value = \"112\"",
+            "value = \"120\"",
+            "polyester_diol",
+            "oh_number",
+            None,
+        ),
+        (
+            "diol OH range narrowed",
+            DIOL,
+            "rel_half_width = \"1/28\"",
+            "rel_half_width = \"1/56\"",
+            "polyester_diol",
+            "oh_number",
+            None,
+        ),
+        (
+            "trimer NCO unstated",
+            TRIMER,
+            "uncertainty = \"stated\"\nrel_half_width = \"3/218\"",
+            "uncertainty = \"unstated\"",
+            "hdi_trimer",
+            "nco_content",
+            Some("mixed"),
+        ),
+        (
+            "trimer NCO row dropped",
+            TRIMER,
+            nco_row,
+            "",
+            "hdi_trimer",
+            "nco_content",
+            None,
+        ),
+    ] {
+        let t = Instant::now();
+        let original = text(card);
+        let planted = replace_first(&original, from, to);
+        let mut f = files.clone();
+        f.insert(
+            RECIPE.into(),
+            replace_first(
+                &text(RECIPE),
+                &spec_of(original.as_bytes()),
+                &spec_of(planted.as_bytes()),
+            )
+            .into_bytes(),
+        );
+        f.insert(card.into(), planted.into_bytes());
+        if let Some(status) = status {
+            // The listing follows its rows, so the card loads and reaches the value check.
+            let anchor = "id = \"illustrative-hdi-trimer\"";
+            let listing = text("ingredients.toml");
+            let at = listing.find(anchor).expect("trimer listing");
+            let (head, rest) = listing.split_at(at);
+            let rest = replace_first(
+                rest,
+                "uncertainty_status = \"stated\"",
+                &format!("uncertainty_status = \"{status}\""),
+            );
+            f.insert(
+                "ingredients.toml".into(),
+                format!("{head}{rest}").into_bytes(),
+            );
+        }
+        let get = |p: &str| f.get(p).map(Vec::as_slice);
+        let why = match identity::identify(&get, None, None) {
+            Err(NotIdentified::Failed(why)) => why,
+            Err(other) => panic!("{case}: expected Failed, got {}", not_identified(&other)),
+            Ok(_) => panic!("{case}: a recipe value its card does not carry loaded"),
+        };
+        assert!(
+            why.contains(&format!("slot `{slot}`")) && why.contains(property),
+            "{case}: the refusal must name the slot and the property: {why}"
+        );
+        log.push(
+            line(
+                "BD-065.03",
+                "identity/card-values/planted",
+                "fchem-formulation",
+                &id,
+                "Failed",
+                t,
+            )
+            .input(RECIPE, b3(&f[RECIPE]))
+            .input(card, b3(&f[card]))
+            .extra("case", json_str(case))
+            .extra("refusal_reason", json_str(&why)),
+        );
+    }
+    log.finish();
+}
+
 const TIER: &str = "licence_tier = \"T-OPEN\"\n";
 
 /// `text` without the first licence-tier line after `anchor`.
@@ -678,7 +816,14 @@ fn project(line: &str) -> String {
             )
         })
         .collect();
-    for extra in ["profile", "verdict", "journey_id"] {
+    for extra in [
+        "profile",
+        "verdict",
+        "journey_id",
+        "attempts",
+        "consumed",
+        "counted",
+    ] {
         if let Some(v) = fields.get(extra) {
             kept.insert(extra.to_owned(), v.clone());
         }

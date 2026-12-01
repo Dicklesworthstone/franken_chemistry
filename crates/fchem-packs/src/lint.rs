@@ -10,7 +10,7 @@
 //! [`LintReport`] of typed [`Finding`]s. Any finding blocks the pack: `emit`, `place`, `place_computed` and the seal
 //! write call the harness before they return or write, and `fchem-pack lint` exits non-zero. A finding carries a §29.6
 //! code only where the plan names one (`FCHEM-DATA-ROLE-DESTINATION` for NL-01's role, origin and observation arms
-//! and NL-05); every other
+//! and NL-05's lineage arms); every other arm (`claims-unreadable` under NL-01 and NL-05 included) and every other
 //! rule is typed but uncatalogued (`code() == None`). The species-thermo and kinetics card lint (G-VV-CG0-09) is
 //! [`card`]; it is not a no-laundering rule and is not in the registry.
 
@@ -211,7 +211,8 @@ pub enum Defect {
     NoTier,
     /// NL-04 / §33.2: a hard-rejected source.
     HardReject,
-    /// NL-04 / §33.2, DR-X2-12: NC or ND terms outside T-QUARANTINE, or NIST SRD under T-OPEN or T-SHAREALIKE.
+    /// NL-04 / §33.2, §33.3, DR-X2-12: NC or ND terms outside T-QUARANTINE, or NIST SRD (in the licence string) or
+    /// SRD/SRM terms (in the citation, under any licence string; lead ruling R1) under T-OPEN or T-SHAREALIKE.
     RestrictedLicence,
     /// NL-04 / §33.3: a tier other than the one the licence map gives the licence string.
     TierDisagreesWithMap,

@@ -55,7 +55,8 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
   scan, libtest capture, in-process verdicts), `Evaluation` (arms, gate states, row states), `Row`, `RowState`, and
   `LivenessRule` (G-VV-CGR-06 as a `ChemAudit`). `harness::libtest::Capture` reads a captured `cargo test` run;
   `harness::source::scan_test_fn` checks a test function in source; `harness::log` renders §56.0 lines (an extra
-  never repeats one of the 15 required fields or another extra: `LogLine::extra` panics and `render` refuses).
+  never repeats one of the 15 required fields or another extra: `LogLine::extra` panics and `render` refuses; `colour`
+  and `policy` follow `check-log`'s rules, `is_colour` and `is_policy`, through the builder and again at `render`).
 - `fixtures`: PD-04's temperature ladder reconstructed from its published local orders, and its global-fit claim.
 - Binary `fchem-liveness` (feature `gauntlet`): runs the harness over the registry and captured runs; exit 0 live,
   1 a gate red, 3 pending, 2 usage or configuration error.
@@ -135,6 +136,9 @@ its repair: fix the register, tolerance file or locator it cites. `fchem-livenes
 | `harness::log::LogLine::render`, `emit`, `rfc3339_now` | ExactValue | Proof | none (`ts`, `run` and `elapsed_ms` are wall-clock and process values) | none | shown: rch x86_64 Linux workers |
 | `journey::bundle::Bundle` encode, decode, `spec_hash`; `spec::JourneySpec::from_bundle`; `judge_stage`, `journey_verdict`; `reach::crates_exercised`; `no_stub::check`; `receipt::JourneyReceipt::render`, `parse` | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers, macOS arm64 for the bundle |
 | `journey::runner::run`, `entry::execute` | ExactValue for the receipt's structure; stage values are their owners' | Proof | none (`budget_used`, `charged_ms` and the log are wall-clock values; a deadline can cancel a run) | none | shown: rch x86_64 Linux workers |
+| `journey::cards` (`profile_cards`, `resolve`, `rational`, `recipe_index`, `budget_claims_row`, `root_string`); `identity::identify`, `compile`, `by_slot`; `recipe::fraction`; `stoichiometry::check_reported`; `latent::weakest_wins`, `passport`; `ceiling::check`, `verified_without_admission`, `above_phase_ceiling`, `unknown_colour`; `harness::log::is_colour`, `is_policy` | ExactValue (exact `Rational` arithmetic, i128 overflow refused; text and hashes) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `recipe::definitional`, `admit`; `stoichiometry::stoichiometry` | ExactValue for the produced number; the certificate is K-VER's recomputation (`ExactValue` at a point, `CertifiedEnclosure` over a range, §45.5 rule 3) | Proof (exact recomputation; outward-rounded enclosure) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `latent::budget` | ExactValue for `w·Δh`; the composed certificate is an `Estimate` (colour `Estimated`, form `Prior`) whose row bands are nearest-rounded `f64` | none (an Estimated Prior, unscored) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
 
@@ -234,7 +238,9 @@ outside the seal, card-order property, `w_pcm` = 3/10 `Verified` through K-VER, 
 `unstated` flip and back, 1,000 seeded exact rescalings), `tests/journey_pcm_recipe_arms.rs` (BD-067.07),
 `tests/journey_pcm_recipe_transcript.rs` (BD-067.08), `tests/journey_pu_stoichiometry.rs` (BD-065.03, .04, .06: the
 stoichiometry stage through K-VER with `ExactValue` nominals and `CertifiedEnclosure` ranges, the §31.5 water pair
-105 / 101.6 and its refusals, i128 overflow, BD-065.02's missing-licence-tier refusal both ways, 256 rescalings and 256 reorderings, the transcript) and
+105 / 101.6 and its refusals, i128 overflow, BD-065.02's missing-licence-tier refusal both ways, every recipe OH number
+and NCO content bound to its card's row (planted moved, narrowed, unstated and missing rows refused at stage 1), 256
+rescalings and 256 reorderings, the transcript) and
 `tests/journey_pu_stoichiometry_arms.rs` (BD-065.05). The
 journey stage adapters (`src/journey/identity.rs`, `recipe.rs`, `latent.rs`, the card reader `cards.rs`) and the
 receipt ceiling check (`ceiling.rs`; the runner applies its colour rules to every stage) are BD-067's; the
@@ -248,7 +254,8 @@ run 256 seeded cases (the journey properties 200) (`FCHEM_SEED` overrides the ba
   `Color::Validated` are constructed only in `fchem-admit` (CGR-03, INV-CLM-01). A journey stage reads an admission's
   colour back (a pattern match, never a construction) and reports it by name with the admission's policy fingerprint;
   it declares `Estimated` only through `EstimatedDeclaration`. The runner and `ceiling::check` turn a `Verified` or
-  `Validated…` report without an admission red, and any `Validated` at M0 is above the G-WEDGE-00 ceiling (§37.5).
+  `Validated…` report without an admission red (any colour beginning with either word, fail-closed), a colour outside
+  §56.0's set is red too, and any `Validated` at M0 is above the G-WEDGE-00 ceiling (§37.5).
 - A live gate says its planted defect fails it and its honest control passes it on the inputs registered; it is not
   evidence that the code under test is correct elsewhere.
 - PD-04's ladder is reconstructed from the orders §48.1 publishes; G-VV-CG1-02 here judges order claims, it does not

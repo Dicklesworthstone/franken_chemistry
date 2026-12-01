@@ -7,11 +7,15 @@
 //! - NC or ND terms in the licence string under any tier but T-QUARANTINE, and NIST SRD terms under T-OPEN or
 //!   T-SHAREALIKE (§33.2: "NIST SRD … never T-OPEN"; T-FACTS or T-QUARANTINE until OPEN-DATA-01). Detection is on
 //!   lower-cased alphanumeric words of the licence string and fails closed (a stray word `NC`, `ND` or `SRD` refuses
-//!   a permissive tier; repair: resolve the string through the licence map to T-QUARANTINE). It never reads the
-//!   citation, which may quote a site licence the extracted facts are not under;
+//!   a permissive tier; repair: resolve the string through the licence map to T-QUARANTINE). This arm never reads
+//!   the citation, which may quote a site licence the extracted facts are not under;
+//! - a citation naming NIST SRD or SRM terms ([`names_srd_or_srm`]) under T-OPEN or T-SHAREALIKE, whatever the
+//!   licence string, with or without a licence map (§33.3 "NIST SRD, incl. TRC ThermoML | Never T-OPEN (DR-X2-12).
+//!   T-FACTS or T-QUARANTINE until OPEN-DATA-01 resolves"; lead ruling R1, the same rule as `xtask
+//!   check-corpus-licenses`' `nist-srd-never-open`);
 //! - when a licence map is given, a tier other than the one the map gives the verbatim licence string (§33.3: the tier
-//!   is computed from the map, never assigned beside it), after §33.3's two per-pack downgrades of a row's T-OPEN to
-//!   T-FACTS ([`downgrade`]): there the pack's tier is T-FACTS, and a declared T-OPEN is a finding.
+//!   is computed from the map, never assigned beside it), after §33.3's per-pack downgrades of an applied T-OPEN or
+//!   share-alike row to T-FACTS ([`downgrade`]): there the pack's tier is T-FACTS, and a declared T-OPEN is a finding.
 //!
 //! Hard rejects keep `Rule::HardReject`; the rest is `Rule::LicenceAllowList`. Both are uncatalogued.
 
@@ -85,8 +89,17 @@ pub fn restricted(licence: &str) -> Vec<Restricted> {
     out
 }
 
-/// The verbatim licence string of §33.3 row 3.
+/// The verbatim licence string of §33.3 row 3: one instance of the SRD/SRM rule, which binds every licence string
+/// (lead ruling R1), so it no longer gates [`downgrade`].
 pub const NIST_PUBLIC_INFORMATION: &str = "NIST-Public-Information-Attribution-Requested";
+
+/// [`downgrade`]'s reason for a row whose conditions name a jurisdiction.
+pub const JURISDICTION_DOWNGRADE: &str =
+    "§33.3: T-OPEN with jurisdiction recorded, else T-FACTS; rights_ext records no jurisdiction";
+
+/// [`downgrade`]'s reason for a citation naming SRD or SRM terms (the same text as `xtask check-corpus-licenses`).
+pub const SRD_SRM_DOWNGRADE: &str =
+    "§33.3: NIST SRD/SRM terms are never T-OPEN (DR-X2-12) → T-FACTS";
 
 /// Lower-cased alphanumeric words.
 fn words(text: &str) -> Vec<String> {
@@ -109,33 +122,31 @@ pub fn names_srd_or_srm(text: &str) -> bool {
         })
 }
 
-/// §33.3's two per-pack downgrades of an applied T-OPEN row to T-FACTS, with the reason; `None` when the map's tier
-/// stands. Exactly two cases, from the §33.3 table:
+/// §33.3's per-pack downgrades of an applied T-OPEN or share-alike row to T-FACTS, with the reason; `None` when the
+/// map's tier stands (lead rulings J2 and R1; the same rule as `xtask check-corpus-licenses`). Two cases, from the
+/// §33.3 table; when both hold, the jurisdiction reason is reported:
 ///
 /// - "`Work-of-the-US-Government-Public-Use-Permitted` (110); `NASA-NTRS-GOV_PUBLIC_USE_PERMITTED` (27) | T-OPEN with
-///   jurisdiction recorded; else T-FACTS": an applied T-OPEN row whose conditions name a jurisdiction (the
-///   US-Government, NASA, NTRS, NBS and NIST-software rows). `rights_ext` records no jurisdiction (BD-052), so the
-///   pack is T-FACTS.
-/// - "`NIST-Public-Information-Attribution-Requested` (55) | T-OPEN, except SRD/SRM-term packs → T-FACTS": that
-///   verbatim string with a citation naming SRD or SRM terms.
-pub fn downgrade(
-    resolved: &Resolved<'_>,
-    licence: &str,
-    citation: Option<&str>,
-) -> Option<&'static str> {
-    if resolved.tier != LicenseTier::OpenRedistributable
-        || !matches!(resolved.resolution, Resolution::Applied { .. })
+///   jurisdiction recorded; else T-FACTS": a row whose conditions name a jurisdiction (the US-Government, NASA, NTRS,
+///   NBS and NIST-software rows). `rights_ext` records no jurisdiction (BD-052), so the pack is T-FACTS.
+/// - "NIST SRD, incl. TRC ThermoML | Never T-OPEN (DR-X2-12). T-FACTS or T-QUARANTINE until OPEN-DATA-01 resolves":
+///   a citation naming SRD or SRM terms, whatever the licence string. The row
+///   "`NIST-Public-Information-Attribution-Requested` (55) | T-OPEN, except SRD/SRM-term packs → T-FACTS" is one
+///   instance of it, not its scope.
+pub fn downgrade(resolved: &Resolved<'_>, citation: Option<&str>) -> Option<&'static str> {
+    if !matches!(
+        resolved.tier,
+        LicenseTier::OpenRedistributable | LicenseTier::ShareAlikeIsolated
+    ) || !matches!(resolved.resolution, Resolution::Applied { .. })
     {
         return None;
     }
     let row = resolved.row?;
     if words(&row.conditions).iter().any(|w| w == "jurisdiction") {
-        return Some(
-            "§33.3: T-OPEN with jurisdiction recorded, else T-FACTS; rights_ext records no jurisdiction",
-        );
+        return Some(JURISDICTION_DOWNGRADE);
     }
-    if licence == NIST_PUBLIC_INFORMATION && citation.is_some_and(names_srd_or_srm) {
-        return Some("§33.3: T-OPEN, except SRD/SRM-term packs → T-FACTS");
+    if citation.is_some_and(names_srd_or_srm) {
+        return Some(SRD_SRM_DOWNGRADE);
     }
     None
 }
@@ -200,9 +211,29 @@ impl Check for Nl04 {
                 ));
             }
         }
+        // §33.3 / DR-X2-12 (lead ruling R1): NIST SRD/SRM terms in the citation are never T-OPEN or T-SHAREALIKE,
+        // whatever the licence string and with or without a map.
+        if matches!(
+            rights.tier,
+            LicenseTier::OpenRedistributable | LicenseTier::ShareAlikeIsolated
+        ) && let Some(citation) = s.citation.as_deref().filter(|c| names_srd_or_srm(c))
+        {
+            out.push(finding(
+                Defect::RestrictedLicence,
+                Refusal::new(
+                    Rule::LicenceAllowList,
+                    format!(
+                        "{}: citation {citation:?} names NIST SRD/SRM terms but is tagged {}",
+                        s.pack_id, rights.tier
+                    ),
+                    "NIST SRD/SRM-term packs are T-FACTS or T-QUARANTINE, never T-OPEN or T-SHAREALIKE, under any \
+                     licence string (§33.3, DR-X2-12)",
+                ),
+            ));
+        }
         if let Some(map) = &self.map {
             let resolved = map.resolve(&rights.licence);
-            let downgraded = downgrade(&resolved, &rights.licence, s.citation.as_deref());
+            let downgraded = downgrade(&resolved, s.citation.as_deref());
             let expected =
                 downgraded.map_or(resolved.tier, |_| LicenseTier::AttributedFactsBounded);
             if expected != rights.tier {
@@ -218,7 +249,8 @@ impl Check for Nl04 {
                             expected,
                             resolved.resolution,
                             downgraded.map_or(String::new(), |why| format!(
-                                ", downgraded from T-OPEN: {why}"
+                                ", downgraded from {}: {why}",
+                                resolved.tier
                             ))
                         ),
                         "take the tier the licence map computes; never assign a tier beside it (§33.3)",

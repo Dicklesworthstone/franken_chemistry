@@ -323,11 +323,13 @@ fn nl04_unit_restricted_licences_tagged_t_open_are_refused() {
     emit_log("bd053_03_nl04.jsonl", &lines);
 }
 
-/// §33.3's two per-pack downgrades against the committed licence map, both ways: a pack under a row that proposes
-/// T-OPEN only "with jurisdiction recorded; else T-FACTS" (US Government, NASA NTRS) and a
-/// `NIST-Public-Information-Attribution-Requested` pack whose citation names SRD or SRM terms are T-FACTS, so a
-/// declared T-FACTS passes and a declared T-OPEN is refused; outside those two cases the map's tier stands
-/// (a T-FACTS NIST pack with no SRD/SRM citation, or a T-FACTS CC-BY-4.0 pack citing an SRD, is refused).
+/// §33.3's per-pack downgrades against the committed licence map, both ways: a pack under a row that proposes T-OPEN
+/// only "with jurisdiction recorded; else T-FACTS" (US Government, NASA NTRS), and a pack whose citation names SRD or
+/// SRM terms (lead ruling R1: under any licence string, the `NIST-Public-Information-Attribution-Requested` row being
+/// one instance), are T-FACTS, so a declared T-FACTS passes and a declared T-OPEN is refused (with an SRD/SRM
+/// citation also by the declared-tier arm); outside those cases the map's tier stands (a T-FACTS NIST pack with no
+/// SRD/SRM citation is refused). Each pack is emitted as T-FACTS and the declared tier set on the read subject, so the
+/// map comparison runs even where `emit`'s own lint refuses the declared tier first.
 #[test]
 fn nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open() {
     let started = Instant::now();
@@ -342,22 +344,26 @@ fn nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open() {
     let srm = "Certificate of Analysis, Standard Reference Material 710a";
     let facts = LicenseTier::AttributedFactsBounded;
     let open = LicenseTier::OpenRedistributable;
-    let cases = [
-        (us, plain, facts, true),
-        (us, plain, open, false),
-        (ntrs, plain, facts, true),
-        (ntrs, plain, open, false),
-        (nist, srd, facts, true),
-        (nist, srd, open, false),
-        (nist, srm, facts, true),
-        (nist, srm, open, false),
+    let disagrees: &[Defect] = &[Defect::TierDisagreesWithMap];
+    let srd_open: &[Defect] = &[Defect::RestrictedLicence, Defect::TierDisagreesWithMap];
+    let cases: [(&str, &str, LicenseTier, &[Defect]); 11] = [
+        (us, plain, facts, &[]),
+        (us, plain, open, disagrees),
+        (ntrs, plain, facts, &[]),
+        (ntrs, plain, open, disagrees),
+        (nist, srd, facts, &[]),
+        (nist, srd, open, srd_open),
+        (nist, srm, facts, &[]),
+        (nist, srm, open, srd_open),
         // Not a downgrade case: the map's T-OPEN stands.
-        (nist, plain, open, true),
-        (nist, plain, facts, false),
-        ("CC-BY-4.0", srd, facts, false),
+        (nist, plain, open, &[]),
+        (nist, plain, facts, disagrees),
+        // Lead ruling R1: an SRD citation is T-FACTS under any licence string. Before R1 this pack was refused (only
+        // the NIST-Public row downgraded, and CC-BY-4.0's T-OPEN was refused by xtask's SRD arm: no admissible tier).
+        ("CC-BY-4.0", srd, facts, &[]),
     ];
     let mut lines = Vec::new();
-    for (i, (licence, citation, tier, passes)) in cases.into_iter().enumerate() {
+    for (i, (licence, citation, tier, expected)) in cases.into_iter().enumerate() {
         let id = format!("fchem-material-dg{i}");
         let pack = emit(&request(
             &id,
@@ -368,15 +374,12 @@ fn nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open() {
                 &[support::Scalar::new("density", "1", "kg/m3")],
             ),
             measured(3),
-            tier,
+            facts,
         ))
-        .unwrap_or_else(|r| panic!("{licence} / {citation} as {tier} emits: {r}"));
-        let report = mapped.run(&Subject::from_files(&pack.files, None));
-        let expected = if passes {
-            vec![]
-        } else {
-            vec![Defect::TierDisagreesWithMap]
-        };
+        .unwrap_or_else(|r| panic!("{licence} / {citation} as T-FACTS emits: {r}"));
+        let mut subject = Subject::from_files(&pack.files, None);
+        subject.rights.as_mut().expect("rights_ext").tier = tier;
+        let report = mapped.run(&subject);
         assert_eq!(
             report
                 .for_rule(RuleId::Nl04)
@@ -387,19 +390,130 @@ fn nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open() {
         );
         assert_eq!(
             report.blocked(),
-            !passes,
+            !expected.is_empty(),
             "{licence} / {citation} as {tier}"
         );
         lines.push(arm_line(
             "BD-053.03",
             "lint/nl-04",
             &report,
-            !passes,
+            !expected.is_empty(),
             &pack.files[COMPOSITE_FILE],
             started,
         ));
     }
     emit_log("bd053_03_nl04_downgrade.jsonl", &lines);
+}
+
+/// Lead ruling R1, §33.3 "NIST SRD, incl. TRC ThermoML | Never T-OPEN (DR-X2-12). T-FACTS or T-QUARANTINE until
+/// OPEN-DATA-01 resolves", whatever the licence string: a pack citing SRD or SRM terms under an applied T-OPEN or
+/// share-alike row is T-FACTS. Declared T-FACTS passes; declared T-OPEN or T-SHAREALIKE is refused by the map
+/// comparison and by the declared-tier arm, and with no map by the declared-tier arm alone (so `emit`, which lints
+/// without a map, refuses it too). Controls: the same rows with a plain citation keep the map's tier. The committed
+/// map has no share-alike row, so one is added with two curators.
+#[test]
+fn nl04_unit_srd_srm_citations_are_t_facts_under_any_open_or_share_alike_row() {
+    let started = Instant::now();
+    let committed = std::fs::read_to_string(workspace().join("data/chemreg/licence-map.toml"))
+        .expect("licence map");
+    let sa = "CC-BY-SA-4.0";
+    let text = format!(
+        "{committed}\n[[row]]\nlicence = \"{sa}\"\npacks = 0\nproposed_tier = \"T-SHAREALIKE\"\n\
+         conditions = \"share-alike: its own partition and seal\"\nattributions = [\n  \
+         {{ curator = \"curator-a\", date = \"2026-12-01\", rationale = \"fixture\" }},\n  \
+         {{ curator = \"curator-b\", date = \"2026-12-01\", rationale = \"fixture\" }},\n]\n"
+    );
+    let map = LicenceMap::parse(&text).expect("the committed map with a share-alike row");
+    assert_eq!(map.resolve(sa).tier, LicenseTier::ShareAlikeIsolated);
+    let mapped = Registry::with_licence_map(map);
+    let unmapped = Registry::standard();
+    let unmarked = "NIST-Unmarked-Public-Information-With-Attribution";
+    let srm = "NIST SRM 1475";
+    let plain = "Smith et al., J. Chem. Eng. Data 12 (1967) 34";
+    let facts = LicenseTier::AttributedFactsBounded;
+    let open = LicenseTier::OpenRedistributable;
+    let share = LicenseTier::ShareAlikeIsolated;
+    let both: &[Defect] = &[Defect::RestrictedLicence, Defect::TierDisagreesWithMap];
+    let srd_arm: &[Defect] = &[Defect::RestrictedLicence];
+    let disagrees: &[Defect] = &[Defect::TierDisagreesWithMap];
+    // (licence, citation, declared tier, NL-04 with the map, NL-04 without a map)
+    type Case<'a> = (&'a str, &'a str, LicenseTier, &'a [Defect], &'a [Defect]);
+    let cases: [Case<'_>; 11] = [
+        ("CC-BY-4.0", srm, facts, &[], &[]),
+        ("CC-BY-4.0", srm, open, both, srd_arm),
+        (unmarked, srm, facts, &[], &[]),
+        (unmarked, srm, open, both, srd_arm),
+        (sa, srm, facts, &[], &[]),
+        (sa, srm, share, both, srd_arm),
+        // Controls: no SRD/SRM term, the map's tier stands.
+        ("CC-BY-4.0", plain, open, &[], &[]),
+        ("CC-BY-4.0", plain, facts, disagrees, &[]),
+        (unmarked, plain, open, &[], &[]),
+        (sa, plain, share, &[], &[]),
+        (sa, plain, facts, disagrees, &[]),
+    ];
+    let mut lines = Vec::new();
+    for (i, (licence, citation, tier, with_map, without_map)) in cases.into_iter().enumerate() {
+        let id = format!("fchem-material-srd{i}");
+        let req = |t| {
+            request(
+                &id,
+                material(
+                    &id,
+                    citation,
+                    licence,
+                    &[support::Scalar::new("density", "1", "kg/m3")],
+                ),
+                measured(3),
+                t,
+            )
+        };
+        let pack = emit(&req(facts))
+            .unwrap_or_else(|r| panic!("{licence} / {citation} as T-FACTS emits: {r}"));
+        let mut subject = Subject::from_files(&pack.files, None);
+        subject.rights.as_mut().expect("rights_ext").tier = tier;
+        let ctx = format!("{licence} / {citation} as {tier}");
+        for (registry, expected, which) in [
+            (&mapped, with_map, "with the map"),
+            (&unmapped, without_map, "without a map"),
+        ] {
+            let report = registry.run(&subject);
+            let nl04: Vec<_> = report.for_rule(RuleId::Nl04).collect();
+            assert_eq!(
+                nl04.iter().map(|f| f.defect).collect::<Vec<_>>(),
+                expected,
+                "{ctx} {which}: {report:#?}"
+            );
+            for f in nl04
+                .iter()
+                .filter(|f| f.defect == Defect::RestrictedLicence)
+            {
+                let text = f.refusal.to_string();
+                assert!(
+                    text.contains("DR-X2-12") && text.contains(citation),
+                    "{ctx}: {text}"
+                );
+            }
+            assert_eq!(report.blocked(), !expected.is_empty(), "{ctx} {which}");
+            lines.push(arm_line(
+                "BD-053.03",
+                "lint/nl-04/srd-citation",
+                &report,
+                !expected.is_empty(),
+                ctx.as_bytes(),
+                started,
+            ));
+        }
+        // `emit` lints without a map: it refuses exactly the declared-tier arm's cases.
+        match emit(&req(tier)) {
+            Ok(_) => assert!(without_map.is_empty(), "{ctx}: emit accepted"),
+            Err(r) => {
+                assert!(!without_map.is_empty(), "{ctx}: emit refused: {r}");
+                assert_eq!(r.rule, Rule::LicenceAllowList, "{ctx}: {r}");
+            }
+        }
+    }
+    emit_log("bd053_03_nl04_srd_citation.jsonl", &lines);
 }
 
 #[test]

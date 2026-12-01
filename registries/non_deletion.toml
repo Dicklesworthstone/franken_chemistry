@@ -7,7 +7,8 @@
 # toml-rows extractor does not key all fail closed. Rows are never removed from this file either (it covers itself).
 #
 # Extractors: claims-rows, tolerance-entries, id-lines (first token per line), tsv-first-column (vvreg: ids),
-# tsv-keys (rows = ["kind:column"]), toml-rows (rows = ["table:key", "a.b[]"]), json-keys (rows = ["dotted.path"]).
+# tsv-keys (rows = ["kind:column"]), toml-rows (rows = ["table:key", "a.b[]"]), json-keys (rows = ["dotted.path"];
+# strict JSON, so a repeated object key is unresolvable).
 # A path may end in /<prefix>*<suffix> to cover every such file of one directory. `producer` names a file that must
 # exist and keep naming the registry's file name. Keyed rows are counted, so a key repeated on n rows (a rekey table's
 # added_axis lines) is n identities; a row whose extractor changes is judged under the base's extractor as well.

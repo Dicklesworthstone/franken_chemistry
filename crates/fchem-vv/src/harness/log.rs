@@ -146,6 +146,47 @@ fn extra_name_clash(name: &str, extra: &[(String, String)]) -> Option<String> {
     }
 }
 
+/// Whether `c` is a §56.0 colour: `Verified`, `Estimated`, `Validated`, or `Validated(<regime>)` with a non-blank
+/// regime. This is the set `cargo xtask check-log` accepts; [`LogLine::colour`], [`LogLine::render`] and the journey
+/// ceiling check (`journey::ceiling`) all read it from here, so the three cannot drift apart.
+#[must_use]
+pub fn is_colour(c: &str) -> bool {
+    matches!(c, "Verified" | "Estimated" | "Validated")
+        || c.strip_prefix("Validated(")
+            .and_then(|r| r.strip_suffix(')'))
+            .is_some_and(|r| !r.trim().is_empty())
+}
+
+/// Whether `p` is a §56.0 admission-policy fingerprint, `b3:<64 lowercase hex>` (the form `check-log` accepts).
+#[must_use]
+pub fn is_policy(p: &str) -> bool {
+    p.strip_prefix("b3:").is_some_and(|h| is_lower_hex(h, 64))
+}
+
+/// The colour rule: a §56.0 colour ([`is_colour`]), and only on a journey stage line.
+fn colour_rule(colour: Option<&str>, journey_line: bool) -> Result<(), String> {
+    match colour {
+        Some(c) if !is_colour(c) => Err(format!("colour `{c}` is not a §56.0 colour")),
+        Some(_) if !journey_line => Err("only a journey stage line carries a colour".into()),
+        _ => Ok(()),
+    }
+}
+
+/// The policy rule: a `b3:<hex64>` fingerprint ([`is_policy`]), and only beside a colour an admission mints
+/// (`Verified` or `Validated…`).
+fn policy_rule(policy: Option<&str>, colour: Option<&str>) -> Result<(), String> {
+    let Some(p) = policy else {
+        return Ok(());
+    };
+    if !is_policy(p) {
+        return Err(format!("policy `{p}` is not b3:<hex64>"));
+    }
+    if !colour.is_some_and(|c| c == "Verified" || c.starts_with("Validated")) {
+        return Err("a policy fingerprint needs an admitted colour on the same line".into());
+    }
+    Ok(())
+}
+
 /// Valid outcomes when `journey` is set (§37.2 `StageOutcome`; LOG_SCHEMA).
 pub const JOURNEY_OUTCOMES: [&str; 5] =
     ["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"];
@@ -210,47 +251,18 @@ impl LogLine {
     /// # Errors
     /// A malformed fingerprint, or a fingerprint without an admitted colour.
     pub fn policy(mut self, policy: Option<&str>) -> Result<LogLine, String> {
-        if let Some(p) = policy {
-            let hex = p.strip_prefix("b3:").unwrap_or("");
-            if hex.len() != 64
-                || !hex
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-            {
-                return Err(format!("policy `{p}` is not b3:<hex64>"));
-            }
-            if !self
-                .colour
-                .as_deref()
-                .is_some_and(|c| c == "Verified" || c.starts_with("Validated"))
-            {
-                return Err(
-                    "a policy fingerprint needs an admitted colour on the same line".into(),
-                );
-            }
-        }
+        policy_rule(policy, self.colour.as_deref())?;
         self.policy = policy.map(str::to_owned);
         Ok(self)
     }
 
     /// Report the colour a journey stage's owner minted. Refuses anything but `Verified`, `Estimated`, `Validated`
-    /// or `Validated(<regime>)`, and refuses on a non-journey line (the harness itself mints nothing).
+    /// or `Validated(<regime>)` ([`is_colour`]), and refuses on a non-journey line (the harness itself mints nothing).
     ///
     /// # Errors
     /// A colour outside §56.0's set, or a colour on a line that is not a journey line.
     pub fn colour(mut self, colour: Option<&str>) -> Result<LogLine, String> {
-        if let Some(c) = colour {
-            let regime = c
-                .strip_prefix("Validated(")
-                .and_then(|r| r.strip_suffix(')'))
-                .is_some_and(|r| !r.is_empty());
-            if !matches!(c, "Verified" | "Estimated" | "Validated") && !regime {
-                return Err(format!("colour `{c}` is not a §56.0 colour"));
-            }
-            if self.journey.is_none() {
-                return Err("only a journey stage line carries a colour".into());
-            }
-        }
+        colour_rule(colour, self.journey.is_some())?;
         self.colour = colour.map(str::to_owned);
         Ok(self)
     }
@@ -363,6 +375,9 @@ impl LogLine {
                 return Err(LogError(why));
             }
         }
+        // So are `colour` and `policy`: a value set past [`LogLine::colour`] or [`LogLine::policy`] meets the same rules.
+        colour_rule(self.colour.as_deref(), self.journey.is_some()).map_err(LogError)?;
+        policy_rule(self.policy.as_deref(), self.colour.as_deref()).map_err(LogError)?;
         for (name, value) in &self.inputs {
             let ok = value
                 .strip_prefix("b3:")
@@ -465,5 +480,66 @@ mod tests {
         let mut pushed = line().extra("a", "1".into());
         pushed.extra.push(("a".into(), "2".into()));
         assert!(pushed.render().is_err(), "a pushed repeated extra rendered");
+    }
+
+    /// Colour and policy follow `check-log`'s rules (`is_valid_colour`, `is_b3_digest`) through the builder and
+    /// through `render`, whose fields are public: a blank `Validated( )` regime, an upper-case fingerprint, a colour
+    /// set on a non-journey line, a malformed colour or a policy beside an unadmitted colour never render.
+    #[test]
+    fn colour_and_policy_match_check_log_through_the_builder_and_render() {
+        let journey = || line().journey("J-Z-99", "fchem-claim").outcome("Evaluated");
+        let lower = format!("b3:{}", "a".repeat(64));
+        let upper = format!("b3:{}", "A".repeat(64));
+        for c in [
+            "Verified",
+            "Estimated",
+            "Validated",
+            "Validated(touch-panel)",
+        ] {
+            assert!(super::is_colour(c), "{c}");
+            assert!(journey().colour(Some(c)).is_ok(), "{c}");
+        }
+        for c in [
+            "Validated( )",
+            "Validated()",
+            "verified",
+            "Verified { lo: 0.3, hi: 0.3 }",
+            "Prior",
+        ] {
+            assert!(!super::is_colour(c), "{c}");
+            assert!(journey().colour(Some(c)).is_err(), "{c} accepted");
+        }
+        assert!(super::is_policy(&lower) && !super::is_policy(&upper));
+        let verified = journey().colour(Some("Verified")).expect("colour");
+        assert!(verified.clone().policy(Some(&lower)).is_ok());
+        assert!(verified.policy(Some(&upper)).is_err(), "upper-case hex");
+
+        // The same values written straight into the public fields are refused at render.
+        let mut bad = journey();
+        bad.colour = Some("Validated( )".into());
+        assert!(bad.render().is_err(), "a blank regime rendered");
+        let mut off_journey = line();
+        off_journey.colour = Some("Verified".into());
+        assert!(
+            off_journey.render().is_err(),
+            "a colour on a non-journey line rendered"
+        );
+        let mut no_colour = journey();
+        no_colour.policy = Some(lower.clone());
+        assert!(
+            no_colour.render().is_err(),
+            "a policy with no colour rendered"
+        );
+        let mut upper_policy = journey();
+        upper_policy.colour = Some("Verified".into());
+        upper_policy.policy = Some(upper);
+        assert!(
+            upper_policy.render().is_err(),
+            "an upper-case fingerprint rendered"
+        );
+        let mut honest = journey();
+        honest.colour = Some("Verified".into());
+        honest.policy = Some(lower);
+        assert!(honest.render().is_ok());
     }
 }

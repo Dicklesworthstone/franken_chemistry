@@ -84,9 +84,9 @@ pub fn oc_fixtures() -> BTreeMap<String, String> {
     out
 }
 
-/// True when `p` exists in the workspace or the fixture directory.
+/// True when `p` is a file in the workspace or the fixture directory (as `check-tolerances` resolves history evidence).
 pub fn exists(p: &str) -> bool {
-    ws_root().join(p).exists() || fixtures().join(p).exists()
+    ws_root().join(p).is_file() || fixtures().join(p).is_file()
 }
 
 /// Parse a tolerance text, panicking with the error.

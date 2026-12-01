@@ -559,6 +559,29 @@ fn a_deleted_row_whose_key_repeats_still_fails() {
     assert_eq!(corpus.ids.len(), 2);
 }
 
+/// A `json-keys` registry is read as strict JSON: a repeated object key is unresolvable, never collapsed. Read
+/// last-wins, a base holding a key twice and a candidate dropping one occurrence both had one identity per key, so the
+/// dropped row passed unseen (keyed rows are otherwise counted per row; `check-log` and the journey receipt refuse a
+/// repeated key the same way).
+#[test]
+fn a_json_keys_registry_with_a_repeated_key_is_unresolvable() {
+    const COUNTS: &str = "registries/cgr08_counts.json";
+    let spec = Extractor::JsonKeys(vec!["families".to_owned()]);
+    let once = "{\"families\":{\"G-A\":{\"n\":0},\"G-B\":{\"n\":0}}}\n";
+    let twice = "{\"families\":{\"G-A\":{\"n\":0},\"G-A\":{\"n\":1},\"G-B\":{\"n\":0}}}\n";
+    assert_eq!(extract(&spec, once).expect("json-keys").ids.len(), 2);
+    assert!(extract(&spec, twice).is_err(), "a repeated key is refused");
+    let mut t = seed_tree();
+    t.insert(COUNTS.to_owned(), once.to_owned());
+    assert!(check(&t, &t).is_ok(), "{:#?}", all(&check(&t, &t)));
+    let mut base = t.clone();
+    base.insert(COUNTS.to_owned(), twice.to_owned());
+    assert_eq!(
+        rules_on(&check(&base, &t), COUNTS),
+        BTreeSet::from(["cgr-07/unresolvable"])
+    );
+}
+
 #[test]
 fn a_weaker_extractor_swapped_into_the_inventory_cannot_hide_a_deletion() {
     // PD-58 with a coverage swap: `gates.txt` re-declared `tsv-first-column` (which reads only `vvreg:` lines, so

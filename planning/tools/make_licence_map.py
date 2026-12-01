@@ -140,10 +140,16 @@ default_tier = "T-QUARANTINE"
     with open(out, "w", encoding="utf-8") as f:
         f.write(head + "\n" + "\n\n".join(rows) + "\n")
 
+# Rust's `str::trim` set (Unicode White_Space), which xtask's and fchem-packs' map readers trim with. Python's bare
+# `strip()` also drops U+001C..U+001F, which Rust keeps, so a name or rationale made of those would count differently.
+RUST_WS = "\t\n\x0b\x0c\r \x85\xa0\u1680" + "".join(map(chr, range(0x2000, 0x200B))) + "\u2028\u2029\u202f\u205f\u3000"
+
+
 def resolve(row):
     """§33.3, §47.3: the proposed tier only with two distinct curators, each with a non-blank rationale. Curator names
     are trimmed and blank names skipped before the count; case is kept (as xtask's and fchem-packs' maps read it)."""
-    signed = {a.get("curator", "").strip() for a in row.get("attributions", []) if a.get("rationale", "").strip()}
+    signed = {a.get("curator", "").strip(RUST_WS) for a in row.get("attributions", [])
+              if a.get("rationale", "").strip(RUST_WS)}
     signed.discard("")
     return (row["proposed_tier"] if len(signed) >= 2 else "T-QUARANTINE"), len(signed)
 
@@ -160,15 +166,19 @@ planted = {
     "same curator twice": [A, dict(A)],
     "same curator, stray spaces": [A, {**A, "curator": " a "}],
     "second curator name blank": [A, {**A, "curator": "  "}],
+    "same curator, NBSP and ideographic-space padding": [A, {**A, "curator": "\xa0a\u3000"}],
     "no attributions": [],
 }
 neg = all(resolve({"proposed_tier": "T-OPEN", "attributions": v})[0] == "T-QUARANTINE" for v in planted.values())
-# Names differing only in case are two curators (no case-folding, as in xtask and fchem-packs).
+# Names differing only in case are two curators (no case-folding, as in xtask and fchem-packs), and so are names
+# differing by a character Rust's trim keeps (U+001F): parity with the Rust readers, never Python's wider strip().
 pos = all(resolve({"proposed_tier": "T-OPEN", "attributions": [A, {**A, "curator": b}]})[0] == "T-OPEN"
-          for b in ("b", "A"))
+          for b in ("b", "A", "a\x1f"))
+# RUST_WS is Python's whitespace less U+001C..U+001F, which is Rust's `char::is_whitespace` set.
+ws = set(RUST_WS) == {c for c in map(chr, range(0x110000)) if c.isspace()} - set(map(chr, range(0x1C, 0x20)))
 print(f"check signature rule: {len(planted)} planted unsigned rows resolve T-QUARANTINE, a two-curator row its "
-      f"proposal -> {'pass' if neg and pos else 'FAIL'}")
-ok &= neg and pos
+      f"proposal, names trimmed as Rust trims them -> {'pass' if neg and pos and ws else 'FAIL'}")
+ok &= neg and pos and ws
 print(f"upstream_rev {rev}; manifests {MANIFESTS}; distinct strings {len(C)}")
 cov = set(keys) == set(C)
 print(f"check coverage: map keys == distinct seed-v1 strings -> {'pass' if cov else 'FAIL'}"

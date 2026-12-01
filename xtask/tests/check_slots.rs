@@ -411,6 +411,24 @@ pub fn nothing() {}
     assert!(rung.boundary["GelPoint"].starts_with("register_slots_for at src/lib.rs:16"));
 }
 
+/// Regression: the iterator item is the `Item = X` binding, never the first `Item` substring. A trait or type whose
+/// name holds `Item` was split inside its name: `impl ItemSource<Item = Out>` named the non-type `Source` (so `Out`
+/// escaped), and `impl AsRef<LineItem>` peeled to nothing, so its type escaped the lint entirely.
+#[test]
+fn peel_return_type_reads_the_item_binding_not_an_item_substring() {
+    let cases: [(&str, &[&str]); 5] = [
+        ("impl ItemSource<Item = Out>", &["Out"]),
+        ("impl Iterator<Item = LineItem> + '_", &["LineItem"]),
+        ("impl Iterator<Item=ItemId>", &["ItemId"]),
+        ("Box<dyn ItemStream<Item = Vec<Tg>> + Send>", &["Tg"]),
+        // No binding: the trait text is the type named, as for `impl Display`, so it is never silently dropped.
+        ("impl AsRef<LineItem>", &["AsRef<LineItem>"]),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(peel_return_type(text), expected, "{text}");
+    }
+}
+
 /// Regression: a public entry point is a boundary whatever its qualifiers, and its return type is read after generic
 /// parameters whose bounds hold `Fn(..)`. Before the fix a `pub const fn`, `pub async fn` or `pub unsafe extern "C"
 /// fn` was never scanned, `run<F: Fn(f64)>(f: F) -> T` lost its return type (the bound's `(` was taken for the

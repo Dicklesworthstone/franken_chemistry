@@ -66,7 +66,9 @@ impl Budget {
 }
 
 fn f64_of(r: Rational) -> f64 {
-    // Display-only conversion of an exact rational; every exact result stays a `Rational`.
+    // Nearest-rounded conversion of an exact rational, for the `Estimate` bands, validity windows and point values of
+    // this stage's `Estimated` claims and as `enclose`'s starting point (never a `Verified` bound); every exact
+    // result stays a `Rational`.
     #[allow(clippy::cast_precision_loss)]
     let (n, d) = (r.numerator() as f64, r.denominator() as f64);
     n / d

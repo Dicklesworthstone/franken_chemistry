@@ -290,12 +290,13 @@ fn nist_thermoml_neurips_polymetrix_and_jurisdiction_arms() {
     expect(&run(&w), CheckId::Tier, "hard-reject");
 }
 
-/// §33.3 downgrades (lead ruling J2, aligned with `fchem-packs` NL-04 in round 3): the expected tier is T-FACTS iff
-/// the map resolves an applied T-OPEN row and either its conditions name jurisdiction ("T-OPEN with jurisdiction
-/// recorded; else T-FACTS") or the licence is `NIST-Public-Information-Attribution-Requested` and the citation names
-/// SRD/SRM terms ("T-OPEN, except SRD/SRM-term packs → T-FACTS"); otherwise the map's tier. So a declared T-FACTS
-/// passes there, a declared T-OPEN disagrees with the map (and fails its own guard), and T-FACTS under any other
-/// T-OPEN row (an SRD/SRM citation under CC-BY included) disagrees.
+/// §33.3 downgrades (lead rulings J2 and R1, the same rule as `fchem-packs` NL-04): the expected tier is T-FACTS iff
+/// the map resolves an applied T-OPEN or share-alike row and either its conditions name jurisdiction ("T-OPEN with
+/// jurisdiction recorded; else T-FACTS") or the citation names SRD/SRM terms under any licence string ("NIST SRD ... |
+/// Never T-OPEN (DR-X2-12)"; the `NIST-Public-Information-Attribution-Requested` row is one instance); otherwise the
+/// map's tier. So a declared T-FACTS passes there, a declared T-OPEN disagrees with the map (and fails its own guard),
+/// and T-FACTS under a T-OPEN row with neither condition disagrees. Updated for ruling R1: an SRD/SRM citation under
+/// CC-BY declared T-FACTS used to disagree with the map, so that pack had no passing tier.
 #[test]
 fn section_33_3_t_facts_downgrades_are_accepted_and_t_open_still_fails() {
     let srm = "NIST SRM 1475 certificate values (synthetic)";
@@ -304,6 +305,8 @@ fn section_33_3_t_facts_downgrades_are_accepted_and_t_open_still_fails() {
         (US_GOV, "A US Government work (synthetic)"),
         (corpus_support::NIST_PUBLIC, srm),
         (corpus_support::NIST_PUBLIC, srdb),
+        (CC_BY, srm),
+        (CC_BY, srdb),
     ] {
         let mut w = honest_world();
         w.add_pack(&spec("fchem-facts-down", "T-FACTS", licence, citation));
@@ -317,6 +320,7 @@ fn section_33_3_t_facts_downgrades_are_accepted_and_t_open_still_fails() {
             "jurisdiction-unrecorded",
         ),
         (corpus_support::NIST_PUBLIC, srm, "nist-srd-never-open"),
+        (CC_BY, srm, "nist-srd-never-open"),
     ] {
         let mut w = honest_world();
         w.add_pack(&spec("fchem-tg-open", "T-OPEN", licence, citation));
@@ -338,14 +342,88 @@ fn section_33_3_t_facts_downgrades_are_accepted_and_t_open_still_fails() {
             corpus_support::NIST_PUBLIC,
             "NIST public data page (synthetic)",
         ),
-        // The SRD/SRM downgrade is §33.3's NIST-Public row only (`fchem-packs` NL-04 parity).
-        (CC_BY, srm),
-        (CC_BY, srdb),
     ] {
         let mut w = honest_world();
         w.add_pack(&spec("fchem-facts-wrong", "T-FACTS", licence, citation));
         expect(&run(&w), CheckId::Tier, "tier-disagrees-with-map");
     }
+}
+
+/// Lead ruling R1 (§33.3 "NIST SRD, incl. TRC ThermoML | Never T-OPEN (DR-X2-12). T-FACTS or T-QUARANTINE until
+/// OPEN-DATA-01 resolves", which binds whatever the licence string): an SRD/SRM citation under any applied T-OPEN or
+/// share-alike row expects T-FACTS. Before the ruling only the NIST-Public string was downgraded, so under CC-BY,
+/// `NIST-Unmarked-Public-Information-With-Attribution` or CC-BY-SA such a pack had no passing tier (T-OPEN or
+/// T-SHAREALIKE failed `nist-srd-never-open`, T-FACTS failed `tier-disagrees-with-map`), where `fchem-packs` NL-04
+/// accepted T-OPEN. When a jurisdiction row also applies, its reason is the one reported.
+#[test]
+fn an_srd_or_srm_citation_is_t_facts_under_any_open_or_share_alike_row() {
+    const UNMARKED: &str = "NIST-Unmarked-Public-Information-With-Attribution";
+    const SRD_REASON: &str = "§33.3: NIST SRD/SRM terms are never T-OPEN (DR-X2-12) → T-FACTS";
+    let srm = "NIST SRM 1475 certificate values (synthetic)";
+    let mut rows = map_rows();
+    rows.push(corpus_support::row(
+        UNMARKED,
+        "T-OPEN",
+        &corpus_support::TWO,
+    ));
+    let map = map_toml(&rows);
+    let world = |pack: PackSpec| {
+        let mut w = honest_world();
+        w.add("data/chemreg/licence-map.toml", map.clone());
+        w.add_pack(&pack);
+        w
+    };
+    for licence in [CC_BY, UNMARKED, CC_BY_SA] {
+        let r = run(&world(spec("fchem-srm-facts", "T-FACTS", licence, srm)));
+        assert!(r.is_ok(), "{licence}: {}", r.render_text());
+    }
+    for (licence, declared, partition, from) in [
+        (CC_BY, "T-OPEN", Partition::Root, "T-OPEN"),
+        (UNMARKED, "T-OPEN", Partition::Root, "T-OPEN"),
+        (
+            CC_BY_SA,
+            "T-SHAREALIKE",
+            Partition::ShareAlike,
+            "T-SHAREALIKE",
+        ),
+    ] {
+        let r = run(&world(PackSpec::new(
+            "fchem-srm-open",
+            partition,
+            declared,
+            licence,
+            srm,
+        )));
+        expect(&r, CheckId::Tier, "nist-srd-never-open");
+        assert!(
+            r.of(CheckId::Tier)
+                .any(|f| f.rule == "tier-disagrees-with-map"
+                    && f.expected.starts_with("T-FACTS")
+                    && f.expected
+                        .contains(&format!("downgraded from {from}: {SRD_REASON}"))
+                    && f.observed.starts_with(declared)),
+            "{licence}: {}",
+            r.render_text()
+        );
+    }
+    // Both downgrades apply: the jurisdiction reason is reported.
+    let r = run(&world(spec("fchem-srm-us", "T-OPEN", US_GOV, srm)));
+    assert!(
+        r.of(CheckId::Tier)
+            .any(|f| f.rule == "tier-disagrees-with-map"
+                && f.expected.contains("T-OPEN with jurisdiction recorded")
+                && !f.expected.contains("DR-X2-12")),
+        "{}",
+        r.render_text()
+    );
+    // No SRD/SRM terms in the citation: the map's tier stands.
+    let r = run(&world(spec(
+        "fchem-tg-unmarked",
+        "T-OPEN",
+        UNMARKED,
+        "NIST public web page (synthetic)",
+    )));
+    assert!(r.is_ok(), "{}", r.render_text());
 }
 
 /// "Standard Reference Database" names NIST SRD terms, like "Standard Reference Data" (round 3; `fchem-packs` NL-04
@@ -408,6 +486,35 @@ fn a_map_row_putting_restricted_terms_in_t_open_fails() {
     expect(&run(&w), CheckId::Tier, "map-row-not-allow-listed");
 }
 
+/// A map row without a string `conditions` makes the map invalid, as `fchem-packs`' map reader refuses it. Read as
+/// empty it dropped the jurisdiction condition of §33.3's US-Government row, so a T-OPEN pack under that row passed
+/// check (1) with no `jurisdiction-unrecorded` and no T-FACTS downgrade (fail-open), where NL-04 refuses the map.
+#[test]
+fn a_map_row_without_conditions_is_an_invalid_map() {
+    let text = map_toml(&map_rows());
+    let us_conditions = "conditions = \"US Government work: T-OPEN with jurisdiction US recorded per pack; else \
+                         T-FACTS\"\n";
+    for cut in [
+        text.replacen(us_conditions, "", 1),
+        text.replacen(us_conditions, "conditions = 1\n", 1),
+    ] {
+        assert_ne!(
+            cut, text,
+            "the fixture premise: the US row carries its conditions"
+        );
+        assert!(LicenceMap::parse(&cut).is_err(), "{cut}");
+        let mut w = honest_world();
+        w.add("data/chemreg/licence-map.toml", cut);
+        w.add_pack(&spec(
+            "fchem-us-open",
+            "T-OPEN",
+            US_GOV,
+            "A US Government work (synthetic)",
+        ));
+        expect(&run(&w), CheckId::Harness, "licence-map-invalid");
+    }
+}
+
 /// The real map and register parse, and their rows pass the map guard and the hard-reject scan.
 #[test]
 fn the_committed_map_and_register_pass_the_guards() {
@@ -429,8 +536,9 @@ fn the_committed_map_and_register_pass_the_guards() {
 }
 
 /// Property (BD-054.02, INV-DATA-08): over the 28 committed licence strings and random strings, the tier is the
-/// map's (or, under an applied T-OPEN row whose conditions require jurisdiction, the §33.3 T-FACTS downgrade, as
-/// `fchem-packs` NL-04 computes it; lead ruling J2, round 3), and the `permitted` terms never change a verdict.
+/// map's (or, under an applied T-OPEN or share-alike row whose conditions require jurisdiction, the §33.3 T-FACTS
+/// downgrade, as `fchem-packs` NL-04 computes it; lead rulings J2 and R1), and the `permitted` terms never change a
+/// verdict.
 #[test]
 fn property_permitted_terms_never_set_the_tier() {
     let root = xtask::check_corpus_licenses::cli::default_root();
@@ -447,7 +555,7 @@ fn property_permitted_terms_never_set_the_tier() {
         let (mapped, resolution, row) = map.resolve(licence);
         // The fixture citation names no SRD/SRM terms, so only the jurisdiction downgrade applies (§33.3: "T-OPEN
         // with jurisdiction recorded; else T-FACTS").
-        let downgrade = mapped == Tier::Open
+        let downgrade = matches!(mapped, Tier::Open | Tier::ShareAlike)
             && resolution == Resolution::Applied
             && row.is_some_and(|r| r.conditions.to_lowercase().contains("jurisdiction"));
         for tier in corpus_support::TIERS {

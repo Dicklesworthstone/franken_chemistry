@@ -287,6 +287,127 @@ fn lint_unit_cli_refuses_an_unreadable_partition_entry() {
     emit_log("bd053_01_cli_unreadable_entry.jsonl", &[line]);
 }
 
+/// A partition or a licence map is absent only when nothing is there, and a workspace root must be a directory. A
+/// `--root` with nothing there (a typo), or a dangling symlink at `data/chemdb` (a corpus on an unmounted volume) or at
+/// `data/chemreg/licence-map.toml`, refuses with exit 1: read as absent, `lint --root` passed zero packs, `seal`
+/// reported "0 packs, SEAL agrees", `seal --write` "empty, no SEAL written", and NL-04 ran without the map, so a
+/// T-FACTS pack under the map's T-OPEN row passed. Honest controls: the committed map, copied in, is read (that T-FACTS
+/// pack is a `tier-disagrees-with-map` finding and its T-OPEN twin passes), and a workspace with no `data/chemreg` at
+/// all still lints without a map.
+#[cfg(unix)]
+#[test]
+fn lint_unit_cli_refuses_a_missing_root_or_a_dangling_partition_or_licence_map() {
+    let started = Instant::now();
+    let mut lines = Vec::new();
+    let log = |stage: &str, input: &[u8], exit: Option<i32>| {
+        Line::check("BD-053.01", stage, started)
+            .input("case", b3(input))
+            .extra("exit", exit.map_or("null".to_owned(), |c| c.to_string()))
+            .render()
+    };
+    // Every arm that reads a missing root or a dangling path as absent is collected, so one run shows them all.
+    let mut fail_open: Vec<String> = Vec::new();
+    let parted = scratch("lint-cli-dangling-partition");
+    std::fs::create_dir_all(parted.join("data")).expect("create data");
+    std::os::unix::fs::symlink(parted.join("absent-volume"), parted.join("data/chemdb"))
+        .expect("symlink");
+    let root = parted.to_str().expect("utf-8");
+    if let Ok(corpus) = SealedCorpus::scan(&parted.join("data/chemdb"), Partition::Root) {
+        fail_open.push(format!(
+            "scan: a dangling partition scanned as a corpus of {} packs",
+            corpus.packs.len()
+        ));
+    }
+    for args in [
+        vec!["lint", "--root", root],
+        vec!["seal", "--root", root],
+        vec!["seal", "--root", root, "--write"],
+    ] {
+        let (code, out, err) = fchem_pack(&args);
+        let refused = code == Some(1)
+            && err.contains("data/chemdb")
+            && !out.contains("lint\tpacks=")
+            && !out.contains("SEAL agrees")
+            && !out.contains("empty");
+        if !refused {
+            fail_open.push(format!(
+                "{args:?}: exit {code:?}, stdout {out:?}, stderr {err:?}"
+            ));
+        }
+        lines.push(log(
+            "lint/cli/dangling-partition",
+            args.join(" ").as_bytes(),
+            code,
+        ));
+    }
+    // A --root with nothing there lints and seals nothing; it refuses instead of passing.
+    let missing = parted.join("no-such-workspace");
+    let missing = missing.to_str().expect("utf-8");
+    for args in [
+        vec!["lint", "--root", missing],
+        vec!["seal", "--root", missing],
+        vec!["seal", "--root", missing, "--write"],
+    ] {
+        let (code, out, err) = fchem_pack(&args);
+        if code != Some(1) || !err.contains("no-such-workspace") || !out.is_empty() {
+            fail_open.push(format!(
+                "{args:?}: exit {code:?}, stdout {out:?}, stderr {err:?}"
+            ));
+        }
+        lines.push(log(
+            "lint/cli/missing-root",
+            args.join(" ").as_bytes(),
+            code,
+        ));
+    }
+    let facts_id = "fchem-material-map-facts";
+    let open_id = "fchem-material-map-open";
+    let facts = support::simple_pack(facts_id, "7", LicenseTier::AttributedFactsBounded);
+    let open = support::simple_pack(open_id, "7", LicenseTier::OpenRedistributable);
+    let workspace = |name: &str, map: Option<&str>| {
+        let ws = scratch(name);
+        plant_dir(&ws.join("data/chemdb").join(facts_id), &facts.files);
+        plant_dir(&ws.join("data/chemdb").join(open_id), &open.files);
+        if let Some(map) = map {
+            std::fs::create_dir_all(ws.join("data/chemreg")).expect("create data/chemreg");
+            let to = ws.join("data/chemreg/licence-map.toml");
+            if map == "dangling" {
+                std::os::unix::fs::symlink(ws.join("absent-map.toml"), &to).expect("symlink");
+            } else {
+                std::fs::copy(support::workspace().join(map), &to).expect("copy the map");
+            }
+        }
+        ws
+    };
+    let dangling = workspace("lint-cli-dangling-map", Some("dangling"));
+    let (code, out, err) = fchem_pack(&["lint", "--root", dangling.to_str().expect("utf-8")]);
+    if code != Some(1) || !err.contains("licence map") || out.contains("pass\t") {
+        fail_open.push(format!(
+            "lint over a dangling licence map (NL-04 ran without it): exit {code:?}, stdout {out:?}, stderr {err:?}"
+        ));
+    }
+    lines.push(log("lint/cli/dangling-licence-map", b"dangling", code));
+    assert!(fail_open.is_empty(), "{}", fail_open.join("\n"));
+    // Honest controls.
+    let mapped = workspace("lint-cli-mapped", Some("data/chemreg/licence-map.toml"));
+    let (code, out, err) = fchem_pack(&["lint", "--root", mapped.to_str().expect("utf-8")]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(
+        out.contains(&format!(
+            "finding\tNL-04\t{facts_id}\ttier-disagrees-with-map\tuncatalogued\t"
+        )),
+        "{out}"
+    );
+    assert!(out.contains(&format!("pass\t{open_id}\n")), "{out}");
+    assert!(out.contains("lint\tpacks=2\tfindings=1\n"), "{out}");
+    lines.push(log("lint/cli/licence-map", b"committed", code));
+    let unmapped = workspace("lint-cli-no-map", None);
+    let (code, out, err) = fchem_pack(&["lint", "--root", unmapped.to_str().expect("utf-8")]);
+    assert_eq!(code, Some(0), "no map, no comparison: {out}{err}");
+    lines.push(log("lint/cli/no-licence-map", b"absent", code));
+    emit_log("bd053_01_cli_dangling.jsonl", &lines);
+}
+
 /// A seeded variation of a subject: each field flips with some chance, so cases with and without findings occur.
 fn vary(rng: &mut Rng, base: &Subject) -> Subject {
     let mut s = base.clone();

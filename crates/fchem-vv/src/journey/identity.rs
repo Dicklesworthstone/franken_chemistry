@@ -5,7 +5,9 @@
 //! `fchem.recipe.v1` file from `recipe.toml`'s `[[profile]]` entry, and compiles the recipe with
 //! `fchem_formulation::RecipeDecl::from_toml(..).compile()`. Every card must fill the recipe slot it names with its
 //! own role and, for a fixture card, with a grade whose `spec` is the card file's BLAKE3 (a capsule's shell grade for a
-//! capsule): the card and the recipe name the same ingredient. Every card must resolve under its seal; one that does
+//! capsule): the card and the recipe name the same ingredient. Every PU value the recipe states for a card's slot (OH
+//! number, acid number, NCO content) must be that card's row, nominal and range, so the balance and the index are
+//! computed from the cards. Every card must resolve under its seal; one that does
 //! not makes the stage `Failed` (red), never a fallback card. A recipe refusal is the stage's typed `Refused`.
 //!
 //! Output: `formulation_id` (`fchem:formulation:<hex64>`) and `ingredient_licence_status`, one `id: tier, status,
@@ -16,10 +18,10 @@
 
 use std::collections::BTreeMap;
 
-use fchem_formulation::{CompiledRecipe, IngredientRef, RecipeDecl, Role};
+use fchem_formulation::{CompiledRecipe, IngredientRef, Rational, RecipeDecl, Role};
 
 use super::StageOutcome;
-use super::cards::{self, Card, Resolved, Source};
+use super::cards::{self, Card, Resolved, Source, Uncertainty};
 use super::reach::{Consumed, Destination};
 use super::runner::{Attempt, Execution, StageContext, StageImpl, StageReport, Value};
 
@@ -190,6 +192,67 @@ fn bind(card: &Card, bytes: Option<&[u8]>, compiled: &CompiledRecipe) -> Result<
                 card.slot,
                 grade.spec().doc_hash().to_hex(),
                 hash.to_hex()
+            ));
+        }
+    }
+    bind_values(card, compiled)
+}
+
+/// Every PU value the recipe states for the card's slot (OH number, acid number, NCO content: what the balance and the
+/// index are computed from) is the card's own row: the same labelled nominal and the same range,
+/// `[v·(1 − h), v·(1 + h)]` for the row's stated relative half-width `h`. A value the card does not state, or states
+/// with no uncertainty, is refused, so a stage-2 number is never computed from figures the card does not carry
+/// (§39.11 stage 1: the catalogue cards carry the OH number and NCO %; BD-065.03: r is computed from the cards).
+fn bind_values(card: &Card, compiled: &CompiledRecipe) -> Result<(), String> {
+    let Some(stated) = compiled.cards.get(&card.slot) else {
+        return Ok(());
+    };
+    let kinds = [
+        (
+            "oh_number",
+            stated
+                .oh_number()
+                .map(|v| (v.input().bounds(), v.input().nominal())),
+        ),
+        (
+            "acid_number",
+            stated
+                .acid_number()
+                .map(|v| (v.input().bounds(), v.input().nominal())),
+        ),
+        (
+            "nco_content",
+            stated
+                .nco_content()
+                .map(|v| (v.input().bounds(), v.input().nominal())),
+        ),
+    ];
+    for (property, recipe) in kinds {
+        let Some((bounds, nominal)) = recipe else {
+            continue;
+        };
+        let at = format!(
+            "slot `{}` states {property} {bounds} but card `{}`",
+            card.slot, card.id
+        );
+        let row = card.row(property).ok_or_else(|| {
+            format!("{at} has no `{property}` row; the recipe's value must be the card's")
+        })?;
+        let (Some(value), Uncertainty::Stated(h)) = (row.value, &row.uncertainty) else {
+            return Err(format!(
+                "{at} states no value with a stated uncertainty for it; an unstated row is never a range"
+            ));
+        };
+        let one = Rational::integer(1);
+        let scaled = |f: Result<Rational, _>| -> Result<Rational, String> {
+            f.and_then(|k| value.checked_mul(k))
+                .map_err(|e| format!("{at}: {e}"))
+        };
+        let (a, b) = (scaled(one.checked_sub(*h))?, scaled(one.checked_add(*h))?);
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        if bounds.lo() != lo || bounds.hi() != hi || nominal.is_some_and(|n| n != value) {
+            return Err(format!(
+                "{at} gives {value} with range [{lo}, {hi}]; the recipe's value must be the card's"
             ));
         }
     }

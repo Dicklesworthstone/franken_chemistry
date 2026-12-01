@@ -220,11 +220,18 @@ pub fn run_check_tolerances(
         let t = crate::read_text(&bf)?;
         let b = TolFile::parse(&t).map_err(|e| format!("{}: {e}", bf.display()))?;
         match &base_oc_dir {
+            // Every record the base file names must be there: a missing one (a wrong directory, say) would leave its
+            // entry's registered characteristics uncompared, as no directory at all would.
             Some(dir) => {
                 for p in oc_paths(&b) {
-                    if let Ok(x) = std::fs::read_to_string(dir.join(&p)) {
-                        base_oc.insert(p, x);
-                    }
+                    let x = std::fs::read_to_string(dir.join(&p)).map_err(|e| {
+                        format!(
+                            "{}: base OC record `{p}` is unreadable under --base-oc-dir {}: {e}\n\n{TOL_USE}",
+                            bf.display(),
+                            dir.display()
+                        )
+                    })?;
+                    base_oc.insert(p, x);
                 }
             }
             // Without the base records every statistical entry would read as changed (its seed count unknown) and
@@ -276,7 +283,8 @@ pub fn run_check_tolerances(
     } else {
         BTreeMap::new()
     };
-    let exists = |p: &str| root.join(p).exists() || oc_dir.join(p).exists();
+    // History evidence resolves to a file: a directory (`docs/delivery/`) names no record.
+    let exists = |p: &str| root.join(p).is_file() || oc_dir.join(p).is_file();
     let v = check_tolerances(&TolInput {
         base: base.as_ref(),
         now: &now,

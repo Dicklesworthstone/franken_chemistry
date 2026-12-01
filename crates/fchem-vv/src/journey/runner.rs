@@ -14,7 +14,9 @@
 //! - a produced number with no `fchem-claims.json` row is withheld (never printed or passed on) and the stage is red,
 //!   with the JSON-lines `refusal` left null because the plan names no code for it (§37.3);
 //! - reachability ([`super::reach`]) and the no-stub check ([`super::no_stub`]) are applied to every run stage, and a
-//!   produced key the journey file does not declare fails integrity.
+//!   produced key the journey file does not declare fails integrity;
+//! - a stage's claimed colour is checked ([`super::ceiling`]): one outside §56.0's set, a `Verified` or `Validated…`
+//!   without an admission policy and an `fchem-admit` consumption, or any `Validated…` at M0 turns the stage red.
 //!
 //! The envelope is cooperative here: `run_bounded` stops a stage at a checkpoint after the deadline, and memory and
 //! cores are not enforced (BD-030's). Green does NOT prove a stage stayed inside 16 GiB or 8 cores.
@@ -532,6 +534,10 @@ pub fn run(
                     _ => None,
                 },
             });
+        }
+        // §56.0: a colour outside the log schema's set is red (and `entry::execute` refuses to log it).
+        if let Some(why) = super::ceiling::unknown_colour(report.colour.as_deref()) {
+            red.push(why);
         }
         // §37.5: `Verified` (and `Validated…`) only through an admission (BD-067.07's colour arm).
         if let Some(why) = super::ceiling::verified_without_admission(

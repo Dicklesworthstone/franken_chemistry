@@ -265,7 +265,107 @@ fn arm_colour_planted_verified_without_kver_is_red() {
             .extra("case", json_str("receipt edited: w_pcm Validated at M0"))
             .extra("findings", json_str(&findings.join("; "))),
     );
+    // Siblings on an edited receipt: `Verified` rendered with its bounds and no policy (fail-closed on a malformed
+    // admission colour), a well-placed but upper-case fingerprint (`check-log` accepts only `b3:<64-lower-hex>`), and
+    // a colour outside §56.0's set. Each is a finding of its own named rule.
+    let upper = format!("b3:{}", "A".repeat(64));
+    for (case, colour, policy, needle) in [
+        (
+            "receipt edited: w_pcm Verified with its bounds, no policy",
+            "Verified { lo: 0.3, hi: 0.3 }",
+            None,
+            "without a K-VER admission policy fingerprint",
+        ),
+        (
+            "receipt edited: w_pcm Verified, upper-case fingerprint",
+            "Verified",
+            Some(upper.as_str()),
+            "without a K-VER admission policy fingerprint",
+        ),
+        (
+            "receipt edited: w_pcm colour outside §56.0",
+            "verified",
+            None,
+            "not a §56.0 colour",
+        ),
+    ] {
+        let t = Instant::now();
+        let mut receipt =
+            run_profile(files.clone(), "known-answer", None, Some("BD-067.07")).receipt;
+        let rec = receipt
+            .stages
+            .iter_mut()
+            .find(|s| s.name == "recipe")
+            .expect("recipe");
+        rec.claim_colour = Some(colour.into());
+        rec.admission_policy = policy.map(str::to_owned);
+        let findings = ceiling::check(&spec(&files), &receipt);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.contains("stage `recipe`") && f.contains(needle)),
+            "{case}: {findings:?}"
+        );
+        log.push(
+            arm_line("colour", "planted", &files, "Evaluated", t)
+                .extra("case", json_str(case))
+                .extra("findings", json_str(&findings.join("; "))),
+        );
+    }
+    // The runner applies the same rule to a stage report: a `Verified` rendered with its bounds, no admission, is red
+    // (run directly: `entry::execute` refuses to log such a colour at all).
+    let t = Instant::now();
+    let mut lib = library();
+    lib.register(
+        "fchem-formulation",
+        "recipe",
+        Box::new(Forged {
+            real: Box::new(Recipe),
+            colour: "Verified { lo: 0.3, hi: 0.3 }",
+            policy: None,
+            drop_admit: true,
+        }),
+    );
+    let receipt = run_direct(&files, "known-answer", &lib);
+    let rec = stage(&receipt, "recipe");
+    assert!(
+        red_with(rec, "without a K-VER admission policy fingerprint")
+            && red_with(rec, "not a §56.0 colour"),
+        "a Verified rendered with its bounds stayed {:?}",
+        rec.verdict
+    );
+    log.push(
+        arm_line("colour", "planted", &files, "Evaluated", t)
+            .extra(
+                "case",
+                json_str("runner: w_pcm Verified with its bounds, no admission"),
+            )
+            .extra("caught", "true".into()),
+    );
     log.finish();
+}
+
+/// One profile through `runner::run` itself (no logging), at M0 on this host with the workspace claims rows.
+fn run_direct(
+    files: &Files,
+    profile: &str,
+    lib: &fchem_vv::journey::runner::Library,
+) -> JourneyReceipt {
+    use fchem_vv::journey::runner::{self, RunConfig};
+    let bundle = Bundle::from_files(files.clone()).expect("bundle");
+    let cfg = RunConfig {
+        phase: fchem_vv::journey::Phase::M0,
+        host: fchem_vv::journey::entry::local_host(),
+        max_attempts: 1,
+        claims_rows: support::claims_rows(),
+        invalidations: Vec::new(),
+        git_rev: "unrecorded".into(),
+        toolchain: "unrecorded".into(),
+        crates_linked: std::collections::BTreeSet::new(),
+        profile: Some(profile.to_owned()),
+        corpus: None,
+    };
+    runner::run(&spec(files), &bundle, lib, &cfg).0
 }
 
 /// Colour, honest: `w_pcm` is `Verified` with the K-VER policy and green; the budget is `Estimated`; the ceiling
@@ -462,6 +562,54 @@ fn arm_absent_planted_green_worker_stage_at_m0_fails() {
             )
             .extra("findings", json_str(&findings.join("; "))),
     );
+
+    // Still `Absent` and neither, but showing a run: an attempt and a consumed worker output, or a claimed colour.
+    for (case, edit) in [
+        (
+            "receipt edited: worker_eval Absent with an attempt and a consumed output",
+            (|r: &mut StageRecord| {
+                r.attempts = 1;
+                r.consumed.push(fchem_vv::journey::reach::Consumed {
+                    krate: "fchem-fsim-worker".into(),
+                    operation: "fchem_fsim_worker::evaluate".into(),
+                    into: fchem_vv::journey::reach::Destination::Quantity(
+                        "protocol_trace_touch".into(),
+                    ),
+                });
+            }) as fn(&mut StageRecord),
+        ),
+        (
+            "receipt edited: worker_eval Absent claiming Estimated",
+            (|r: &mut StageRecord| r.claim_colour = Some("Estimated".into()))
+                as fn(&mut StageRecord),
+        ),
+    ] {
+        let t = Instant::now();
+        let mut receipt =
+            run_profile(files.clone(), "known-answer", None, Some("BD-067.07")).receipt;
+        let rec = receipt
+            .stages
+            .iter_mut()
+            .find(|r| r.name == "worker_eval")
+            .expect("worker_eval");
+        assert!(
+            matches!(rec.outcome, StageOutcome::Absent { .. })
+                && rec.verdict == StageVerdict::Neither
+        );
+        edit(rec);
+        let findings = ceiling::check(&s, &receipt);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.contains("worker_eval") && f.contains("must be Absent")),
+            "{case}: {findings:?}"
+        );
+        log.push(
+            arm_line("absent", "planted", &files, "Evaluated", t)
+                .extra("case", json_str(case))
+                .extra("findings", json_str(&findings.join("; "))),
+        );
+    }
 
     // An adapter for the worker stage (one that would report green) is not run before the stage's first phase.
     let t = Instant::now();
