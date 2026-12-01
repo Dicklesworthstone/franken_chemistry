@@ -36,7 +36,7 @@ fn main() -> ExitCode {
     ExitCode::from(outcome.exit_code)
 }
 
-fn process_arguments() -> Result<Vec<String>> {
+pub(crate) fn process_arguments() -> Result<Vec<String>> {
     let mut arguments = Vec::new();
     let mut total = 0_usize;
     for argument in std::env::args_os().skip(1) {
@@ -80,7 +80,7 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
     }
 }
 
-fn bounded_arguments(arguments: &[String]) -> Result<()> {
+pub(crate) fn bounded_arguments(arguments: &[String]) -> Result<()> {
     if arguments.len() > MAX_ARGUMENTS
         || arguments
             .iter()
@@ -100,7 +100,7 @@ fn bounded_arguments(arguments: &[String]) -> Result<()> {
     Ok(())
 }
 
-fn invalid(reason: impl Into<String>) -> Refusal {
+pub(crate) fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::CompositionUnclosed,
         reason,
@@ -108,7 +108,7 @@ fn invalid(reason: impl Into<String>) -> Refusal {
     )
 }
 
-fn missing(field: &str) -> Refusal {
+pub(crate) fn missing(field: &str) -> Refusal {
     Refusal::new(
         RefusalCode::MissingAxis,
         format!("required input {field} is missing"),
@@ -116,7 +116,7 @@ fn missing(field: &str) -> Refusal {
     )
 }
 
-fn refused(error: Refusal) -> CliOutcome {
+pub(crate) fn refused(error: Refusal) -> CliOutcome {
     CliOutcome {
         output: format!(
             "{{\"schema\":\"fchem.refusal.v1\",\"ok\":false,\"code\":{},\"reason\":{},\"next_actions\":{}}}",
@@ -128,7 +128,7 @@ fn refused(error: Refusal) -> CliOutcome {
     }
 }
 
-fn take<'a>(
+pub(crate) fn take<'a>(
     arguments: &'a [String],
     cursor: &mut usize,
     count: usize,
@@ -190,7 +190,7 @@ fn tier(value: &str) -> Result<SourceTier> {
     }
 }
 
-fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
+pub(crate) fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
     let mut slots = BTreeMap::new();
     let mut amounts = BTreeMap::new();
     let mut basis = None;
@@ -410,7 +410,7 @@ fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
     Ok((recipe, route))
 }
 
-fn string(value: &str) -> String {
+pub(crate) fn string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
     for character in value.chars() {
@@ -430,11 +430,11 @@ fn string(value: &str) -> String {
     out
 }
 
-fn strings<'a>(values: impl Iterator<Item = &'a str>) -> String {
+pub(crate) fn strings<'a>(values: impl Iterator<Item = &'a str>) -> String {
     format!("[{}]", values.map(string).collect::<Vec<_>>().join(","))
 }
 
-fn rational_map(values: &BTreeMap<String, Rational>) -> String {
+pub(crate) fn rational_map(values: &BTreeMap<String, Rational>) -> String {
     format!(
         "{{{}}}",
         values
@@ -594,7 +594,7 @@ fn operation_json(operation: &Operation) -> String {
     }
 }
 
-fn design_json(
+pub(crate) fn design_json(
     arguments: &[String],
     recipe: &FormulationSpec,
     route: &ProcessRoute,
@@ -663,7 +663,7 @@ fn design_json(
     ))
 }
 
-fn help_json() -> String {
+pub(crate) fn help_json() -> String {
     let flags = [
         "--basis mass|fraction|pphp",
         "--reference SLOT (repeat for the explicit pphp polyol reference, totaling 100)",

@@ -250,7 +250,7 @@ fn origin(kind: InputKind) -> &'static str {
     }
 }
 
-fn quantity(bounds: RationalInterval, unit_name: &str) -> String {
+pub(crate) fn quantity(bounds: RationalInterval, unit_name: &str) -> String {
     format!(
         "{{\"lo\":{},\"hi\":{},\"unit\":{}}}",
         json_string(&bounds.lo().to_string()),
@@ -271,7 +271,7 @@ fn convention_json() -> String {
     )
 }
 
-fn receipt_json(receipt: &ConversionReceipt) -> String {
+pub(crate) fn receipt_json(receipt: &ConversionReceipt) -> String {
     let inputs = receipt
         .inputs
         .iter()

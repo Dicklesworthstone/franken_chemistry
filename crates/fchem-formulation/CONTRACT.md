@@ -248,3 +248,29 @@ Twelve parser/rendering tests exercise the executable's real code. Fourteen actu
 independent Python JSON parsing and exact-fraction assertions for basis closure, identity behavior, source/operation
 retention, UTF-8/control escaping, profiles, branching and refusal exits. Full invocation and interpretation
 examples are in `docs/implementation/SR0.md`. This is a usable example interface, not the future `fchem` daemon.
+
+## Bound PU command
+
+The `bound_pu` example evaluates a complete design at a declared batch mass using independently pinned
+properties. Keep the original full `recipe.id` from the `design` output with the property declarations.
+A changed specification or formulation requires rechecking and rebinding those declarations. The binding
+uses the formulation ID, so changing only the ordered process preserves its applicability to the recipe.
+
+Pass the binding flags first, then `--design` and the ordinary design arguments. For example, with
+`FORMULATION_ID` set to the saved ID and the Bash array `design_args` holding the matching two-slot
+synthetic design (`poly` and `iso`):
+
+```bash
+cargo run --locked -p fchem-formulation --example bound_pu -- \
+  --expect-formulation "$FORMULATION_ID" --batch-g 20 --index 100 --acid-convention exclude \
+  --oh poly 50 60 illustrative "polyol fixture" --nco iso 40 42 illustrative "NCO fixture" \
+  --residual-water-g 0 0 illustrative "dry fixture" --design "${design_args[@]}"
+```
+
+`--help` gives the full schemas for both halves. Each material-property interval identifies a source kind
+and source label. Positive nonwater slots other than the isocyanate need an OH, total active-H, acid, or
+explicit exclusion declaration. Residual moisture excludes commanded water slots. The output retains
+the complete design, slot masses in grams, commanded water, source-labelled water and conversion
+receipts, supplied isocyanate mass, required dose range, and supplied index range. The acid convention
+and exclusion rationales remain explicit. All endpoints are exact rational strings. The calculation
+carries unadmitted authority. A typed refusal exits 2; success and help exit 0.
