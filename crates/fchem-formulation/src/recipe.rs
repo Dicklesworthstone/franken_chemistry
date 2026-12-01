@@ -9,6 +9,7 @@
 use crate::{ExactSimplex, MAX_SLOTS, invalid, label, nonnegative};
 use fchem_elements::codec::{Canonical, Encoder, Id, IdKind};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_molgraph::Molecule;
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_INGREDIENT_DEPTH: usize = 8;
@@ -135,11 +136,11 @@ impl PcmSubassembly {
     }
 }
 
-/// Reference identities available without inventing molecular/polymer records.
-/// Future resolved variants belong to the actual molgraph/polymer owners.
+/// An exact molecular constitution, a declared commercial grade, or a capsule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum IngredientRef {
+    Molecule(Molecule),
     OpaqueGrade(OpaqueGrade),
     PcmSubassembly(PcmSubassembly),
 }
@@ -190,7 +191,7 @@ impl IngredientRef {
 
     fn shape(&self) -> (usize, usize) {
         match self {
-            Self::OpaqueGrade(_) => (1, 1),
+            Self::Molecule(_) | Self::OpaqueGrade(_) => (1, 1),
             Self::PcmSubassembly(pcm) => {
                 let (core_depth, core_nodes) = pcm.core.shape();
                 let (shell_depth, shell_nodes) = pcm.shell.shape();
@@ -202,10 +203,11 @@ impl IngredientRef {
         }
     }
 
-    /// Guard any operation requiring resolved elemental/functional composition.
-    /// A valid catalogue reference does not resolve that composition.
+    /// Require known structural composition. A molecular graph provides no assay,
+    /// property specification, or declaration of participating functional sites.
     pub fn require_resolved_composition(&self) -> Result<()> {
         let needed = match self {
+            Self::Molecule(_) => return Ok(()),
             Self::OpaqueGrade(grade) => format!(
                 "Resolve the chemical composition of supplier {:?}, grade {:?}, specification revision {:?} against document {} before performing a composition-dependent calculation.",
                 grade.supplier, grade.grade, grade.spec.revision, grade.spec.document_blake3,
@@ -225,6 +227,9 @@ impl IngredientRef {
 impl Canonical for IngredientRef {
     fn encode(&self, encoder: &mut Encoder) -> Result<()> {
         match self {
+            Self::Molecule(molecule) => {
+                encoder.record("ingredient.molecule.v1", |e| e.value(&molecule.id()?))
+            }
             Self::OpaqueGrade(grade) => encoder.record("ingredient.opaque-grade.v1", |e| {
                 e.text(&grade.supplier)?;
                 e.text(&grade.grade)?;

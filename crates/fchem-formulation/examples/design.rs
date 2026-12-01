@@ -16,6 +16,7 @@ use fchem_formulation::route::{
     CandidateDesign, EnvironmentKnot, EnvironmentProfile, InputBinding, Interpolation,
     MAX_OPERATIONS, MAX_PROFILE_KNOTS, Operation, ProcessRoute,
 };
+use fchem_molgraph::smiles;
 
 const MAX_ARGUMENTS: usize = 4096;
 const MAX_ARGUMENT_BYTES: usize = 2048;
@@ -231,16 +232,21 @@ fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
                     )));
                 }
             }
-            "--slot" => {
+            "--slot" | "--molecule-slot" => {
                 if slots.len() >= MAX_SLOTS {
                     return Err(invalid("more than 64 recipe slots"));
                 }
-                let values = take(arguments, &mut cursor, 10, flag)?;
+                let molecular = flag == "--molecule-slot";
+                let values = take(arguments, &mut cursor, if molecular { 6 } else { 10 }, flag)?;
                 if slots.contains_key(&values[0]) {
                     return Err(invalid(format!("duplicate recipe slot {:?}", values[0])));
                 }
-                let spec = SpecRevisionRef::new(&values[8], &values[7], tier(&values[9])?)?;
-                let ingredient = IngredientRef::opaque_grade(&values[5], &values[6], spec)?;
+                let ingredient = if molecular {
+                    IngredientRef::Molecule(smiles::parse(&values[5])?)
+                } else {
+                    let spec = SpecRevisionRef::new(&values[8], &values[7], tier(&values[9])?)?;
+                    IngredientRef::opaque_grade(&values[5], &values[6], spec)?
+                };
                 let slot = Slot::new(ingredient, role(&values[2])?, &values[3], &values[4])?;
                 amounts.insert(values[0].clone(), q(&values[1])?);
                 slots.insert(values[0].clone(), slot);
@@ -385,7 +391,7 @@ fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRoute)> {
         },
     };
     if slots.is_empty() {
-        return Err(missing("--slot"));
+        return Err(missing("--slot or --molecule-slot"));
     }
     if operations.is_empty() {
         return Err(missing("at least one route operation"));
@@ -461,6 +467,12 @@ fn scope_json(scope: &BasisScope) -> String {
 
 fn ingredient_json(ingredient: &IngredientRef) -> Result<String> {
     match ingredient {
+        IngredientRef::Molecule(molecule) => Ok(format!(
+            r#"{{"kind":"molecule","id":{},"formula":{},"smiles":{},"stereo":"unassigned"}}"#,
+            string(&molecule.id()?.display()),
+            string(&molecule.formula()?.canonical()),
+            string(&smiles::write(molecule)),
+        )),
         IngredientRef::OpaqueGrade(grade) => Ok(format!(
             "{{\"kind\":\"opaque-grade\",\"supplier\":{},\"grade\":{},\"composition\":\"unresolved\",\"specification\":{{\"document_blake3\":{},\"revision\":{},\"declared_tier\":{},\"authority\":\"unverified declaration\"}}}}",
             string(grade.supplier()),
@@ -656,6 +668,7 @@ fn help_json() -> String {
         "--basis mass|fraction|pphp",
         "--reference SLOT (repeat for the explicit pphp polyol reference, totaling 100)",
         "--slot NAME AMOUNT ROLE PACKAGE STAGE SUPPLIER GRADE REVISION DOC_BLAKE3 TIER",
+        "--molecule-slot NAME AMOUNT ROLE PACKAGE STAGE SMILES",
         "--nonvolatile SLOT FRACTION (optional solids basis; declare every slot, including zeros)",
         "--whole-feed OR --package NAME (repeat package for every declared package)",
         "--mix STREAM DURATION_S RPM",

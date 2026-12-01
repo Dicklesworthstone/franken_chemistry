@@ -97,7 +97,7 @@ material evidence, and are not claimed as full plan gate admission.
 
 ## Known gaps
 
-Resolved molecular/polymer identity, authenticated catalogue/source admission,
+General molecular graphs and resolved polymer identity, authenticated catalogue/source admission,
 sourced atomic-weight admission, protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
 performance-gate receipts remain open. Measured masses, reaction extents and
@@ -138,14 +138,17 @@ package, stage or normalized-composition change changes identity. Slot names and
 explicit zero slots are part of the commanded record; identity is not an assertion
 of chemical equivalence between differently decomposed recipes.
 
-`IngredientRef` currently supports immutable opaque grades and bounded core/shell
+`IngredientRef` supports molecular graphs, immutable opaque grades and bounded core/shell
 PCM subassemblies. A grade requires supplier, grade, revision, a full 64-character
 document BLAKE3 digest and a caller-declared `SourceTier`. A tier declaration and
 document digest neither authenticate unavailable bytes nor grant rights. No
 source document payload is stored. Capsule core-fraction intervals remain
-intervals. Structural molecule/polymer references await their owning records;
-this module does not invent resolved structures from names or digests.
-`require_resolved_composition` refuses these unresolved references with
+intervals. A molecular ingredient stores a validated `fchem_molgraph::Molecule` and hashes its complete
+typed identity. The design command accepts a constitution with
+`--molecule-slot NAME AMOUNT ROLE PACKAGE STAGE SMILES` and returns its full identity, plain
+SMILES, exact formula and unassigned stereo policy. Polymer ingredients require a PolymerSpec.
+Opaque grade references remain opaque.
+`require_resolved_composition` refuses opaque grades and unresolved PCM composites with
 `FCHEM-ID-UNKNOWN-COMPOSITION` and names the required specification/composition.
 The arithmetic PU compiler still operates on explicitly supplied functional
 equivalents; it does not infer them by looking up an opaque grade.

@@ -7,6 +7,7 @@ repository.workspace = true
 
 [dependencies]
 fchem-elements.workspace = true
+fchem-molgraph.workspace = true
 fs-blake3.workspace = true
 
 [lints]

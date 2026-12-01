@@ -547,3 +547,52 @@ fn solids_command_records_declared_loading_and_refuses_partial_inputs() {
     input.extend(args(&["--nonvolatile", "iso", "1"]));
     assert_refused(&input);
 }
+
+#[test]
+fn graph_backed_slots_preserve_constitution_through_candidate_identity() {
+    let candidate = |notation: &str| {
+        cli::execute(&args(&[
+            "--basis",
+            "mass",
+            "--molecule-slot",
+            "liquid",
+            "20",
+            "solvent",
+            "A",
+            "mix",
+            notation,
+            "--whole-feed",
+            "--mix",
+            "feed",
+            "1",
+            "1",
+        ]))
+    };
+    let first = candidate("CCO");
+    let second = candidate("OCC");
+    let isomer = candidate("COC");
+    let isotope = candidate("[13CH3]CO");
+    for result in [&first, &second, &isomer, &isotope] {
+        assert_eq!(result.exit_code, 0, "{}", result.output);
+        assert!(
+            result
+                .output
+                .contains(r#""kind":"molecule","id":"fchem:molecule:"#)
+        );
+        assert_eq!(id(&result.output, "route"), id(&first.output, "route"));
+    }
+    assert!(first.output.contains(r#""formula":"H6C2O""#));
+    assert!(isomer.output.contains(r#""formula":"H6C2O""#));
+    assert_eq!(
+        id(&first.output, "candidate"),
+        id(&second.output, "candidate")
+    );
+    assert_ne!(
+        id(&first.output, "candidate"),
+        id(&isomer.output, "candidate")
+    );
+    assert_ne!(id(&first.output, "recipe"), id(&isotope.output, "recipe"));
+    let refused = candidate("c1ccccc1");
+    assert_eq!(refused.exit_code, 2);
+    assert!(!refused.output.contains("fchem:candidate:"));
+}

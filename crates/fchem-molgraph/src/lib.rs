@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+mod composition;
+
 pub mod smiles;
 
 use fchem_elements::codec::{Canonical, Encoder, Id, IdKind};

@@ -13,6 +13,9 @@ element, optional positive isotope mass number, signed formal charge, and a coun
 of attached unlabelled hydrogens. Each distinct bond names two vertices and one
 fixed integer order. `atoms()` and `bonds()` expose the validated representation.
 `id()` derives the full-width typed `MoleculeId` with the shared identity codec.
+`formula()` projects the graph to the existing `fchem_formula::Formula` type.
+It counts all components, ordinary and labelled H, and the net formal charge;
+this C0 projection preserves elemental bookkeeping across structural isomers.
 
 ## Invariants
 

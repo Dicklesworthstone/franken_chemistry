@@ -40,7 +40,7 @@ These follow the normative grammar literally; the parser never infers a presumed
 
 | Operation | Class | Scope |
 |---|---|---|
-| Formula parsing, lookup, equality and canonical rendering | C0 | Exact checked integers; cross-ISA |
+| Formula parsing, construction from positive atom counts, lookup, equality and canonical rendering | C0 | Exact checked integers; cross-ISA |
 | Reaction construction and FrankenSim conservation check | C0 | Exact checked integers; cross-ISA |
 
 ## Cancellation behavior

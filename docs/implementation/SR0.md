@@ -6,6 +6,7 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 - `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, bounded canonical encoding/decoding, full-width typed BLAKE3 identities, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
+- `fchem-molgraph`: bounded acyclic molecular constitutions with exact bond orders, isotopes, charges and a full graph identity.
 - `fchem-formulation`: versioned ingredient references and exact commanded recipes with independent route/candidate identities, explicit mass/fraction/pphp basis derivations, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
@@ -22,7 +23,7 @@ cargo fmt --all -- --check
 
 The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16`. Only `fs-qty` and its `fs-blake3` dependency are in the current normal dependency closure. There is no async runtime or crates.io dependency in this slice. The upstream checkout is read-only; no conservation or hashing implementation is copied into this repository.
 
-Current validation (2026-11-30) ran 128 passing Rust unit/integration tests and two compile-fail doctests on the
+Baseline validation before the molecular-identity extension (2026-11-30) ran 128 passing Rust unit/integration tests and two compile-fail doctests on the
 pinned nightly. The production lock and normal pinned Git dependency source were used unchanged; no isolated
 manifest or path replacement was needed. The tests include 1,000 generated canonical round trips, 1,000 recipe
 scale/permutation cases, recipe/route independence, stale PU bindings, water accounting, supplied-index intervals
@@ -102,6 +103,30 @@ Every outcome is one JSON line. Success and `fchem.design.help.v1` help exit 0; 
 repair actions exits 2. Intake is bounded to 4,096 arguments, 2,048 bytes per argument and 256 KiB total, followed by
 the recipe/route/codec limits. Invalid fractions, unknown streams, conflicting bindings and malformed histories
 refuse without repairing, sorting or truncating the command.
+
+## Use a molecular ingredient in a design
+
+The same recipe may contain supplier grades and structurally identified ingredients. This synthetic example
+declares a single solvent slot by constitution and runs the design command through to candidate identity.
+
+```bash
+cargo run --locked -p fchem-formulation --example design -- \
+  --basis mass --molecule-slot solvent 20 solvent A wet CCO \
+  --whole-feed --mix feed 60 100
+```
+
+`CCO` and `OCC` identify the same ethanol constitution and give the same candidate. Substituting dimethyl
+ether (`COC`) preserves the elemental formula `H6C2O` but changes both the ingredient and candidate IDs.
+A molecular slot preserves isotope labels, formal charges and disconnected components. The graph has
+unassigned stereochemistry. Explicit stereo, aromaticity and rings currently return typed refusals.
+The molecular formula is accessible as a typed `fchem_formula::Formula` for exact downstream bookkeeping.
+Functional-site participation, lot purity and physical properties still require their own declarations or evidence.
+
+To request a solids basis for a wet coating recipe, pass `--nonvolatile SLOT FRACTION` once for every slot.
+For 20 g of binder at 3/4 nonvolatile, 5 g of fully nonvolatile filler, and 15 g of fully volatile solvent,
+the receipt gives 20 g of commanded solids in 40 g of feed. The solids fractions are respectively
+3/4, 1/4 and zero. This calculation uses the declared ingredient fractions. Actual dry film mass remains
+a separate observation.
 
 ## Parse formulas and check reactions
 
@@ -220,4 +245,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. Resolved molecular/polymer ingredients and jointly realized post-reaction composition remain unimplemented. Atomic-weight source admission, molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. Resolved polymer ingredients and jointly realized post-reaction composition remain open. Atomic-weight source admission, general cyclic and stereospecified molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.

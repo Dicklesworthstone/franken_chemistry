@@ -275,3 +275,22 @@ fn bounded_arbitrary_bytes_never_panic() {
         }
     }
 }
+
+#[test]
+fn direct_atomic_counts_have_the_same_domain_as_parsed_formulas() {
+    let source = Formula::parse("[13]CH4+").unwrap();
+    assert_eq!(
+        Formula::from_counts(source.atoms().clone(), 1).unwrap(),
+        source
+    );
+    let key = *source.atoms().keys().next().unwrap();
+    for count in [0, -1] {
+        assert!(Formula::from_counts([(key, count)].into(), 0).is_err());
+    }
+    let invalid_isotope = fchem_formula::Atom {
+        isotope: Some(0),
+        ..key
+    };
+    assert!(Formula::from_counts([(invalid_isotope, 1)].into(), 0).is_err());
+    assert!(Formula::from_counts(Default::default(), 0).is_err());
+}

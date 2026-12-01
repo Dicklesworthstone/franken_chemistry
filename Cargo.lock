@@ -23,6 +23,7 @@ name = "fchem-formulation"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
+ "fchem-molgraph",
  "fs-blake3",
 ]
 
@@ -31,6 +32,7 @@ name = "fchem-molgraph"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
+ "fchem-formula",
 ]
 
 [[package]]

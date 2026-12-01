@@ -38,6 +38,27 @@ pub struct Formula {
 }
 
 impl Formula {
+    /// Build a composition from exact positive atom counts and net charge.
+    /// Isotopes carry the same syntactic mass-number semantics as parsed formulas.
+    pub fn from_counts(atoms: BTreeMap<Atom, i128>, charge: i128) -> Result<Self> {
+        if atoms.is_empty() || atoms.len() > MAX_FORMULA_BYTES {
+            return Err(syntax(
+                0,
+                "atom counts are empty or exceed the formula size limit",
+            ));
+        }
+        if atoms
+            .iter()
+            .any(|(atom, count)| atom.isotope == Some(0) || *count <= 0)
+        {
+            return Err(syntax(
+                0,
+                "counts and explicit isotope mass numbers must be positive",
+            ));
+        }
+        Self { atoms, charge }.bounded()
+    }
+
     /// Parse the full input or return a typed refusal; no partial result escapes.
     pub fn parse(input: &str) -> Result<Self> {
         if input.is_empty() || input.len() > MAX_FORMULA_BYTES {
@@ -68,13 +89,17 @@ impl Formula {
         result.charge = sum_charges(&charges)?;
         // A compact group can expand into many long counts. Check the canonical
         // encoding too so every accepted value can round-trip under these limits.
-        if result.canonical().len() > MAX_FORMULA_BYTES {
+        result.bounded()
+    }
+
+    fn bounded(self) -> Result<Self> {
+        if self.canonical().len() > MAX_FORMULA_BYTES {
             return Err(syntax(
                 0,
                 "expanded canonical formula exceeds the 16 KiB limit",
             ));
         }
-        Ok(result)
+        Ok(self)
     }
 
     /// Byte-input entry point: invalid UTF-8 is a refusal, never a panic.
