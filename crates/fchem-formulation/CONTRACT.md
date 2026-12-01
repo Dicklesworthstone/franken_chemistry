@@ -15,8 +15,8 @@ Journey step served: J0-network stoichiometry stage (J-B-01, `stoichiometry`).
 
 Module families: [basis, design, equivalents, formulation, pu, recipe, refusal, route, simplex, units].
 
-Today all code is in `lib.rs`; the families are the charter's (`registries/loc_budget.toml`) for BD-041's remaining
-children.
+Each family is a module of that name under `src/` (`recipe` is a directory: `mod.rs`, the `fchem.recipe.v1` reader
+`file.rs` and its strict TOML-subset parser `toml.rs`); `lib.rs` re-exports the public types.
 
 ## Public types and semantics
 
@@ -24,6 +24,33 @@ Public input types: `QuantityInput` (with `InputKind`: command, specified, measu
 `OhNumber`, `AcidNumber`, `NcoContent`, `EquivalentWeight`, `IsocyanateIndex`, `PolyolInput`, `EquivalentInput`,
 `AcidInput`, `AcidConvention`, `PuRecipe`, `AmountBasis`, `Unit`, `NamedInput`. Outputs: `ExactSimplex`,
 `SimplexDerivation`, the `compile_pu` result, and `ConventionReceipt` (from `pu_convention()`).
+
+BD-041 types (§31.1–§31.6):
+
+- `IngredientRef` (§31.1; kind `ingredient`, codec VERSION 2): `Molecule(MoleculeId)`, `Polymer(PolymerSpecId)`,
+  `PcmSubassembly { core, shell, core_mass_fraction }` (built by `pcm_subassembly`, fraction in [0, 1], nesting at
+  most 4) and `OpaqueGrade(OpaqueGrade { supplier, grade, spec: SpecRevisionRef { doc_hash, revision, tier } })`.
+  `id`, `display`, `case`; `resolved_composition(CompositionUse)` refuses an opaque grade, or a capsule holding one,
+  for element balance, group contribution and composition closure. `formulation::require_resolved` refuses an
+  ensemble member. `Supplier` is a name or `NOT_NAMED_BY_SPEC`; `LicenseTier` is §33.2's four tiers. `LotReceipt`
+  is a receipt with no codec: a lot never enters an ingredient identity (INV-ID-08).
+- `IngredientCard { ref, roles, kinds, tier }`: `Role` (11 roles), formulator-native semantic values under PU-CONV-1
+  (`OhNumber`, `AcidNumber`, `NcoContent`, `EquivalentWeight`, `Density`, `CoreMassFraction`), and the exact eq/kg
+  `FunctionalGroup` totals derived from them.
+- `equivalents`: the `CONVENTION` text, `pu_constants()` and `conventional_weight_checks()` against the pinned
+  atomic-weight pack; conversions `ew_oh`, `eq_oh`, `eq_cooh`, `ew_nco`, `eq_from_ew`, `eq_water`,
+  `isocyanate_index`, `achieved_index`, `parts_to_mass`, `mass_to_parts`, `mass_ppm`, `solids_fraction`,
+  `mix_ratio_by_mass`, `mix_ratio_by_volume`, `pcm_capsule_loading_feed`, `pcm_core_loading`,
+  `functionality_distribution`, `functionality_number_average`, `functionality_number_from_distribution` and
+  `functionality_group_weighted`, each returning a `Conversion` with its `ConversionReceipt`.
+- `FormulationSpec` (`ExactRecipe` is the same type): exact commanded amounts per `Slot`, the entry basis and the
+  derived `ExactSimplex` bases (`feed`, `solids`, `package:<x>`), with `BasisStep` receipts; `FormulationId` hashes
+  the merged ingredient fractions on the feed basis, never batch size, entry basis or route. `RecipeDecl::from_toml`
+  reads `fchem.recipe.v1`; `compile` gives a `CompiledRecipe` (cards, target index, nominal and range equivalent
+  balances, achieved index, route, core fractions; `admitted()` is false) and `final_after_co2_rows` the §31.6
+  derivation-only `FinalAfterCo2Rows`.
+- `ProcessRoute`/`ProcessRouteId` (typed `Operation` steps; kind `route`) and `CandidateDesign` (formulation id,
+  route id, no architecture at M0; kind `candidate`).
 
 **Inputs.**
 
@@ -85,6 +112,12 @@ declared point, not proof of exact physical knowledge.
 - No result or conversion receipt can be assigned admission authority through this
   API. `admitted()` always returns false.
 - No unsafe code, runtime, external registry dependency, I/O, or floating arithmetic.
+- Every derived basis sums to exactly one; an `f64` amount, an unquoted number or a negative amount is refused, never
+  rounded or clipped (G-VV-CG0-04, G-VV-CG0-03).
+- Slots with one ingredient identity merge before any fraction is taken, so a split ingredient equals the pure one
+  bitwise (G-VV-CG3-07 formulation part); `FormulationId` and the index are invariant under slot order.
+- A datasheet nominal is used only when labelled as one; no midpoint is ever taken. Ranges travel with every value.
+- An opaque grade has an identity and no composition: nothing is inferred from a grade name.
 
 ## Error model
 
@@ -95,6 +128,10 @@ Every refusal is a typed error carrying one canonical code; nothing is repaired 
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Non-unit simplex, negative amount, zero denominator domain, invalid semantic range, duplicate names, invalid pphp reference or excessive slots. Correct the input; no silent repair. |
 | `FCHEM-CLM-UNSTATED-UNCERTAINTY` | Missing water accounting or non-command source. Provide explicit water/moisture bounds and their source, or a labelled dry assumption. |
 | `FCHEM-NUM-OVERFLOW` | Checked `i128` operation is not representable. Reduce the bounded problem or supply representable exact inputs; no bigint fallback. |
+| `FCHEM-ID-MISSING-AXIS` | A blank or over-long grade, supplier or revision label; a functionality distribution asked of a spec that is not a network precursor; a volume ratio without both densities at one temperature; a recipe file missing a required key; a `final-after-co2` row without its capsule, isocyanate or feed basis. State the missing value. |
+| `FCHEM-ID-UNKNOWN-COMPOSITION` | A composition-dependent operation on an opaque grade (or a capsule holding one), or an ensemble member offered as a resolved composition. Supply the composition, or keep the grade opaque and use measured cards. |
+| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed). Correct the recipe or its NCO and water values. |
+| `FCHEM-IO-*` | A recipe file's SMILES refused by `fchem-molgraph`; its code passes through unchanged. Correct the SMILES. |
 
 ## Determinism class
 
@@ -108,18 +145,25 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | Commanded mass/pphp basis conversion | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | PU equivalent and dosage compilation (sorted ingredient reductions) | `ExactValue` (interval endpoints exact) | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | Conversion convention digest (full upstream `fs-blake3` domain-separated identity) | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `IngredientRef::id`, `display`, `case`, `pcm_subassembly`, `resolved_composition`, its codec; `OpaqueGrade::new`; `SpecRevisionRef::new`; `Supplier::named`; `LicenseTier`; `formulation::require_resolved` | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `IngredientCard::new` and its lookups; `pu_constants`, `conventional_weight_checks` | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `equivalents` conversions (each input occurs once, so the interval is the exact range) | `ExactValue` (interval endpoints exact) | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `RecipeDecl::from_toml`, `FormulationSpec::from_amounts`, `basis`, `ingredient_fractions`, `id`, `ProcessRoute`, `CandidateDesign` ids | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 
 ## Cancellation behavior
 
 Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 active-hydrogen slots, 512 bytes per
-label), so every call finishes in bounded time; there is nothing to cancel mid-operation.
+label), so every call finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
+256 KiB, a recipe at 64 slots and a capsule at nesting depth 4.
 
 ## Unsafe boundary
 
 `#![forbid(unsafe_code)]` at the crate root with zero `allow(unsafe_code)` in first-party source
 (INV-SUB-08; §44.5).
 
-Trusted boundary: Rust `std`, `fchem-elements`, and `fs-blake3` at the pinned FrankenSim revision.
+Trusted boundary: Rust `std`, `fchem-elements`, `fchem-molgraph` (SMILES and `MoleculeId`), `fchem-polymer`
+(`PolymerSpecId`, functionality distributions), and `fs-blake3` at the pinned FrankenSim revision.
 
 ## Feature flags
 
@@ -137,9 +181,23 @@ material evidence, and are not claimed as full plan gate admission.
 
 `tests/pu_cli.rs` exercises the `pu` example's JSON interface, including its refusals.
 
+BD-041 tests: `tests/ingredient.rs` (§31.1 identity, opaque grades, cards), `tests/kinds.rs` (PU-CONV-1 conversions,
+nominals, functionality), `tests/recipe.rs` (the strict reader and both fixtures), `tests/design.rs` (routes and
+`CandidateDesign`), `tests/gates.rs` (each gate's planted defect and honest control), `tests/properties.rs` (seeded
+properties, 1,000 cases each, seed logged), `tests/g_data_15.rs` (§31.5 and §31.6 bit-identical, three planted
+recipes), `tests/e2e_j0_network_index.rs` (J-B-01 `stoichiometry`) and `tests/contract_readback.rs` (this table).
+
 | Gate | Planted defect | Planted test | Honest control |
 |---|---|---|---|
-| none owned yet (BD-041's gates land with its remaining children) | — | the refusal tests in `tests/formulation.rs` (missing water, invalid domains, overflow) | the §31.5–31.6 `Fraction`-pinned cases in `tests/formulation.rs` |
+| SR0 kernel (no gate id) | — | the refusal tests in `tests/formulation.rs` (missing water, invalid domains, overflow) | the §31.5–31.6 `Fraction`-pinned cases in `tests/formulation.rs` |
+| G-VV-CG0-04 (PD-09) | `f64` mass fractions [0.7, 0.2, 0.1] | `gates::pd_09_f64_mass_fractions_are_refused` | `gates::pd_09_f64_mass_fractions_are_refused`, `properties::cg0_04_every_derived_basis_sums_to_exactly_one` |
+| G-VV-CG0-03 (PD-542; formulation arm) | a negative amount | `gates::pd_542_negative_amounts_are_refused_never_clipped`, `properties::cg0_03_negative_amounts_are_refused_never_clipped` | `gates::pd_542_negative_amounts_are_refused_never_clipped` |
+| G-VV-CG3-07 (PD-31; formulation part) | identity merging skipped (per-slot mixing entropy R ln 2 for a pure substance) | `gates::pd_31_same_identity_slots_merge` | `gates::pd_31_same_identity_slots_merge`, `properties::cg3_07_pure_endpoint_zero_component_and_same_identity_split` |
+| G-DATA-15 | water dropped from the index; a pphp dose entered as a simplex; `f64` sums | `g_data_15::the_three_planted_recipes_are_refused` | `g_data_15::section_31_5_reproduces_bit_identically`, `g_data_15::section_31_6_reproduces_bit_identically` |
+| `i128` overflow (no gate id) | three amounts of `i128::MAX/2` | `gates::overflow_is_refused_and_large_recipes_within_headroom_pass` | `gates::overflow_is_refused_and_large_recipes_within_headroom_pass` |
+
+The gate rows are evidence for the registry's `gate_evidence` records, which are not written yet (`fchem-claims.json`
+has none for these gates), so no gate is claimed met.
 
 ## No-claim boundaries
 
@@ -148,9 +206,9 @@ qualifies a recipe for production.
 
 **Known gaps.**
 
-Ingredient catalogue identity, sourced atomic-weight admission, routes and
-`CandidateDesign`, protocol and claim passport integration, full conversion-kind
+Sourced atomic-weight admission (PU-CONV-1's O 15.999 and K 39.098 lie outside the pinned
+pack's intervals; `conventional_weight_checks`), `CandidateDesign` architecture (refused at M0), protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
 performance-gate receipts remain open. Measured masses, reaction extents and
-losses need BD-554's joint `RealizedComposition`; this crate does not emit a
-`final-after-co2` fraction or independent marginal intervals for that basis.
+losses need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
+derivation from the commanded feed (`derivation_only()`), not a realized composition or independent marginals.

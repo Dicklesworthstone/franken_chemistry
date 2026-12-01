@@ -1,0 +1,5 @@
+ILLUSTRATIVE DATASHEET - NOT A REAL PRODUCT (plan section 31, beads R1)
+grade: ILLUSTRATIVE-ETHER-TRIOL-56
+revision: illustrative-r1
+supplier: not named
+OH number: 54-58 mg KOH/g, nominal 56

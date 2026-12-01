@@ -1,7 +1,7 @@
 //! BD-043.02: `StructureRef` over the five structure kinds (§30.2).
 //!
 //! Green proves: each kind builds from its source identity (a real `MoleculeId` from `fchem-molgraph` for Molecule and
-//! for the `*`-site repeat-unit graph; interim full-width ids for Network, Formulation and ProcessRoute), carries the
+//! for the `*`-site repeat-unit graph; the owners' full-width ids for Network, Formulation and ProcessRoute), carries the
 //! source's 32-byte hash, has 32-byte record ids with display and pack-safe forms; one hash under the five kinds gives
 //! five distinct refs; over seeded random source ids, encode -> decode -> encode is byte-identical for every kind.
 //! Green does NOT prove: the owners' hashed contents for Network, Formulation or ProcessRoute (BD-038, BD-041), nor

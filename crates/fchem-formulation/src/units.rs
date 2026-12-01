@@ -1,0 +1,320 @@
+//! Formulator-native semantic kinds (§31.2; BD-041.04): typed, sourced, interval-valued inputs.
+//!
+//! Every non-command input keeps its source label, its origin ([`InputKind`]) and its exact rational interval. A
+//! datasheet range stays an interval; a nominal is a labelled point inside it, never a replacement (INV-DATA-04). A
+//! measured OH number, NCO content, moisture or density stays an uncertain input although its decimal is rational
+//! (§31.2; R3X review, D01, D12).
+
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+
+pub(crate) const MAX_LABEL_BYTES: usize = 512;
+
+pub(crate) fn invalid(reason: impl Into<String>, repair: impl Into<String>) -> Refusal {
+    Refusal::new(RefusalCode::CompositionUnclosed, reason, repair)
+}
+pub(crate) fn label(value: &str, field: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > MAX_LABEL_BYTES {
+        return Err(invalid(
+            format!("{field} must contain 1..={MAX_LABEL_BYTES} bytes and not be blank"),
+            "Supply a nonblank, bounded ingredient or source label.",
+        ));
+    }
+    Ok(())
+}
+pub(crate) fn nonnegative(value: Rational, field: &str) -> Result<()> {
+    if value.is_negative() {
+        return Err(invalid(
+            format!("{field} must be nonnegative"),
+            "Correct the commanded amount or supply nonnegative bounds; values are never clipped.",
+        ));
+    }
+    Ok(())
+}
+pub(crate) fn positive_bounds(value: RationalInterval, field: &str) -> Result<()> {
+    if value.lo() <= Rational::ZERO {
+        return Err(invalid(
+            format!("{field} must have a strictly positive lower bound"),
+            "Supply bounds that exclude zero and negative values before dividing.",
+        ));
+    }
+    Ok(())
+}
+
+/// Exact decimal encoding does not change an input's origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputKind {
+    Command,
+    Specification,
+    Measurement,
+    Illustrative,
+}
+
+/// Declared bounds and an immutable source label, carrying no admission authority.
+///
+/// A labelled nominal, when declared, lies inside the bounds and never replaces them (INV-DATA-04).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuantityInput {
+    bounds: RationalInterval,
+    kind: InputKind,
+    source: String,
+    nominal: Option<Rational>,
+}
+impl QuantityInput {
+    pub fn command(value: Rational) -> Self {
+        Self {
+            bounds: RationalInterval::point(value),
+            kind: InputKind::Command,
+            source: "commanded value, not a measurement".into(),
+            nominal: None,
+        }
+    }
+    pub fn specified(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
+        Self::sourced(bounds, InputKind::Specification, source.into())
+    }
+    pub fn measured(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
+        Self::sourced(bounds, InputKind::Measurement, source.into())
+    }
+    pub fn illustrative(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
+        Self::sourced(bounds, InputKind::Illustrative, source.into())
+    }
+    fn sourced(bounds: RationalInterval, kind: InputKind, source: String) -> Result<Self> {
+        if source.trim().is_empty() {
+            return Err(Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                "a bounded input needs a source for its declared uncertainty",
+                "Supply a datasheet revision, measurement record, or explicitly illustrative source with its bounds.",
+            ));
+        }
+        label(&source, "source")?;
+        Ok(Self {
+            bounds,
+            kind,
+            source,
+            nominal: None,
+        })
+    }
+    /// Attach a labelled nominal. It must lie inside the bounds; the bounds are kept unchanged (INV-DATA-04).
+    pub fn with_nominal(mut self, nominal: Rational) -> Result<Self> {
+        if !self.bounds.contains(nominal) {
+            return Err(invalid(
+                format!(
+                    "nominal {nominal} lies outside the declared range {}",
+                    self.bounds
+                ),
+                "A nominal is a labelled point inside the datasheet range; correct the nominal or the range.",
+            ));
+        }
+        self.nominal = Some(nominal);
+        Ok(self)
+    }
+    pub fn bounds(&self) -> RationalInterval {
+        self.bounds
+    }
+    pub fn kind(&self) -> InputKind {
+        self.kind
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    /// The labelled nominal, if one was declared. A command's nominal is its value.
+    pub fn nominal(&self) -> Option<Rational> {
+        match self.kind {
+            InputKind::Command => Some(self.bounds.lo()),
+            _ => self.nominal,
+        }
+    }
+    /// The same input collapsed to its labelled nominal, kept with its kind and source and marked as the nominal
+    /// evaluation. Refuses when no nominal was declared: a midpoint is never taken (INV-DATA-04).
+    pub fn at_nominal(&self) -> Result<Self> {
+        let nominal = self.nominal().ok_or_else(|| {
+            Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                format!(
+                    "input from {:?} declares the range {} but no labelled nominal",
+                    self.source, self.bounds
+                ),
+                "Declare the datasheet's labelled nominal, or work with the interval; a midpoint is never taken as the value.",
+            )
+        })?;
+        Ok(Self {
+            bounds: RationalInterval::point(nominal),
+            kind: self.kind,
+            source: self.source.clone(),
+            nominal: Some(nominal),
+        })
+    }
+}
+
+/// Hydroxyl number in mg KOH/g; its range is never replaced by a midpoint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OhNumber(QuantityInput);
+impl OhNumber {
+    pub fn new(input: QuantityInput) -> Result<Self> {
+        nonnegative(input.bounds().lo(), "OH number")?;
+        Ok(Self(input))
+    }
+    pub fn input(&self) -> &QuantityInput {
+        &self.0
+    }
+}
+/// Acid number in mg KOH/g, counted only under an explicit convention.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcidNumber(QuantityInput);
+impl AcidNumber {
+    pub fn new(input: QuantityInput) -> Result<Self> {
+        nonnegative(input.bounds().lo(), "acid number")?;
+        Ok(Self(input))
+    }
+    pub fn input(&self) -> &QuantityInput {
+        &self.0
+    }
+}
+/// NCO mass percent, with strictly positive bounds at most 100.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NcoContent(QuantityInput);
+impl NcoContent {
+    pub fn new(input: QuantityInput) -> Result<Self> {
+        positive_bounds(input.bounds(), "NCO mass percent")?;
+        if input.bounds().hi() > Rational::integer(100) {
+            return Err(invalid(
+                "NCO mass percent exceeds 100",
+                "Supply NCO content as mass percent in (0, 100].",
+            ));
+        }
+        Ok(Self(input))
+    }
+    pub fn input(&self) -> &QuantityInput {
+        &self.0
+    }
+}
+/// Active-hydrogen equivalent weight in g/eq, including declared OH/NH sites.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EquivalentWeight(QuantityInput);
+impl EquivalentWeight {
+    pub fn new(input: QuantityInput) -> Result<Self> {
+        positive_bounds(input.bounds(), "equivalent weight")?;
+        Ok(Self(input))
+    }
+    pub fn input(&self) -> &QuantityInput {
+        &self.0
+    }
+}
+/// A commanded index; 100 means one NCO equivalent per active hydrogen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IsocyanateIndex(Rational);
+impl IsocyanateIndex {
+    pub fn new(value: Rational) -> Result<Self> {
+        nonnegative(value, "target isocyanate index")?;
+        Ok(Self(value))
+    }
+    pub fn value(self) -> Rational {
+        self.0
+    }
+}
+
+/// A density in g/cm³ at a stated temperature in kelvin. A density without its temperature does not exist here, so a
+/// volume conversion always names the temperature it holds at (§31.2 `MixRatio`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Density {
+    value: QuantityInput,
+    temperature_k: Rational,
+}
+impl Density {
+    pub fn new(value: QuantityInput, temperature_k: Rational) -> Result<Self> {
+        positive_bounds(value.bounds(), "density")?;
+        if temperature_k <= Rational::ZERO {
+            return Err(invalid(
+                "a density's temperature must be a positive kelvin value",
+                "State the temperature, in kelvin, at which the density holds.",
+            ));
+        }
+        Ok(Self {
+            value,
+            temperature_k,
+        })
+    }
+    pub fn input(&self) -> &QuantityInput {
+        &self.value
+    }
+    pub fn temperature_k(&self) -> Rational {
+        self.temperature_k
+    }
+}
+
+/// A capsule subassembly's core mass fraction: an interval with an optional labelled nominal (§31.1, §31.6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoreMassFraction(QuantityInput);
+impl CoreMassFraction {
+    pub fn new(input: QuantityInput) -> Result<Self> {
+        nonnegative(input.bounds().lo(), "core mass fraction")?;
+        if input.bounds().hi() > Rational::ONE {
+            return Err(invalid(
+                "a core mass fraction exceeds one",
+                "State the core mass fraction of the capsule in [0, 1].",
+            ));
+        }
+        Ok(Self(input))
+    }
+    pub fn input(&self) -> &QuantityInput {
+        &self.0
+    }
+}
+
+/// Units of the formulator kinds and their conversions (§31.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unit {
+    Grams,
+    MilligramsKohPerGram,
+    MassPercent,
+    GramsPerEquivalent,
+    Equivalents,
+    Index,
+    /// A dimensionless ratio or fraction (functionality, solids, mix ratio, loading).
+    Dimensionless,
+    /// Parts per hundred parts of the declared polyol reference set, by mass.
+    PartsPerHundredPolyol,
+    /// Parts per hundred parts of the declared resin reference set, by mass.
+    PartsPerHundredResin,
+    /// Parts per million by mass on a named basis.
+    PartsPerMillion,
+    GramsPerCubicCentimetre,
+    CubicCentimetres,
+    Kelvin,
+    GramsPerMole,
+    Moles,
+}
+impl Unit {
+    /// A short unit symbol for traces.
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Unit::Grams => "g",
+            Unit::MilligramsKohPerGram => "mg KOH/g",
+            Unit::MassPercent => "mass %",
+            Unit::GramsPerEquivalent => "g/eq",
+            Unit::Equivalents => "eq",
+            Unit::Index => "index",
+            Unit::Dimensionless => "1",
+            Unit::PartsPerHundredPolyol => "pphp",
+            Unit::PartsPerHundredResin => "phr",
+            Unit::PartsPerMillion => "ppm",
+            Unit::GramsPerCubicCentimetre => "g/cm3",
+            Unit::CubicCentimetres => "cm3",
+            Unit::Kelvin => "K",
+            Unit::GramsPerMole => "g/mol",
+            Unit::Moles => "mol",
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedInput {
+    pub name: String,
+    pub unit: Unit,
+    pub value: QuantityInput,
+}
+pub(crate) fn named(name: impl Into<String>, unit: Unit, value: QuantityInput) -> NamedInput {
+    NamedInput {
+        name: name.into(),
+        unit,
+        value,
+    }
+}

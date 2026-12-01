@@ -3,11 +3,11 @@
 //! Each kind is built from its source identity by its own constructor; there is no constructor from a bare hash and
 //! no conversion between kinds, and kind and hash both enter equality, ordering and the record id.
 //!
-//! Source identities whose owners have not landed are interim full-width [`Id<K>`] aliases declared here, each to be
-//! replaced by the owner's type when it exists: [`FormulationId`] and [`ProcessRouteId`] (`fchem-formulation`,
-//! BD-041.05) and [`NetworkModelId`] (`fchem-polymer`, BD-038.04). The `RepeatUnit` kind is keyed by the repeat-unit
-//! graph's `MoleculeId` (its graph with `*` attachment sites), the BD-043.02 step 2 default, until BD-038 exposes a
-//! repeat-unit identity. `MoleculeId` is `fchem-molgraph`'s own.
+//! Source identities are their owners' full-width [`Id<K>`] types, re-exported here: [`FormulationId`] and
+//! [`ProcessRouteId`] (`fchem-formulation`, BD-041.05) and [`NetworkModelId`] (`fchem-polymer`, BD-038.04), with the
+//! same kind strings the interim aliases had, so bytes and display are unchanged. The `RepeatUnit` kind is keyed by the
+//! repeat-unit graph's `MoleculeId` (its graph with `*` attachment sites), the BD-043.02 step 2 default; it ignores site
+//! typing (`fchem_polymer::RepeatUnit::key` is the typed key). `MoleculeId` is `fchem-molgraph`'s own.
 //!
 //! Identities of different kinds never convert into one another; a route id offered where a formulation id is
 //! expected does not compile:
@@ -23,39 +23,10 @@ use fchem_molgraph::MoleculeId;
 use fs_blake3::ContentHash;
 use std::fmt;
 
-macro_rules! interim_kind {
-    ($(#[$doc:meta])* $kind:ident, $tag:literal, $alias:ident) => {
-        #[doc(hidden)]
-        #[derive(Debug)]
-        pub enum $kind {}
-
-        impl IdKind for $kind {
-            const KIND: &'static str = $tag;
-        }
-
-        $(#[$doc])*
-        pub type $alias = Id<$kind>;
-    };
-}
-
-interim_kind!(
-    /// A formulation identity (§30.2 kind `formulation`; interim until BD-041.05's `FormulationId`).
-    FormulationKind,
-    "formulation",
-    FormulationId
-);
-interim_kind!(
-    /// A process-route identity (§30.2 kind `route`; interim until BD-041.05's `ProcessRouteId`).
-    RouteKind,
-    "route",
-    ProcessRouteId
-);
-interim_kind!(
-    /// A network-model identity (§30.2 kind `network`; interim until BD-038.04's `NetworkModelId`).
-    NetworkKind,
-    "network",
-    NetworkModelId
-);
+pub use fchem_formulation::design::FormulationKind;
+pub use fchem_formulation::route::RouteKind;
+pub use fchem_formulation::{FormulationId, ProcessRouteId};
+pub use fchem_polymer::{NetworkKind, NetworkModelId};
 
 /// Identity kind of a `StructureRef` record (§30.2 kind `structure`).
 #[derive(Debug)]

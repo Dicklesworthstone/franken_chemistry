@@ -16,8 +16,8 @@ Journey step served: `J-B-01 / J0-network identity stage` (first receipt, §44.2
 
 Module families: [material, record, refusal, registry, state, structure].
 
-The `fchem-*` edges of §44.2 row 7 are `fchem-molgraph`, `fchem-polymer` and `fchem-formulation`. `fchem-polymer`
-does not exist yet (BD-037), so its edge is added when it lands. The §30.1 codec and `Id<K>` come from
+The `fchem-*` edges of §44.2 row 7 are `fchem-molgraph`, `fchem-polymer` and `fchem-formulation`, all three declared:
+polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. The §30.1 codec and `Id<K>` come from
 `fchem-elements` (L0; OPEN-SUB-07). fs-matdb (FD-03) is consumed at the pinned FrankenSim rev `dca8bbb8`.
 
 ## Public types and semantics
@@ -34,8 +34,8 @@ does not exist yet (BD-037), so its edge is added when it lands. The §30.1 code
   `Formulation`, `ProcessRoute` (§30.2), one constructor per kind from its source identity, kind and hash both in
   equality and in the record id (kind `structure`). `MoleculeId` is `fchem-molgraph`'s; `RepeatUnit` takes the
   repeat-unit graph's `MoleculeId` (its graph with `*` attachment sites; BD-043.02 step 2 default); `FormulationId`,
-  `ProcessRouteId` and `NetworkModelId` are interim full-width `Id<K>` aliases (kinds `formulation`, `route`,
-  `network`) until BD-041.05 and BD-038.04 land, and are replaced by the owners' types then.
+  `ProcessRouteId` (`fchem-formulation`, BD-041.05) and `NetworkModelId` (`fchem-polymer`, BD-038.04) are the owners'
+  full-width `Id<K>` types, re-exported (kinds `formulation`, `route`, `network`, unchanged from the interim aliases).
 - `state::PhaseVocabulary` and `state::PhaseTag`: the closed `chemreg` phase/morphology vocabulary,
   `data/chemreg/phase_vocabulary.toml`, compiled in. `PhaseVocabulary::check` is the record check; `PhaseTag::parse`
   admits only a tag the committed file lists.
@@ -44,9 +44,11 @@ does not exist yet (BD-037), so its edge is added when it lands. The §30.1 code
   `process` = `fchem:route:<hex64>`, `revision` = 0); `from_fs_matdb` reads one back; `xtask_args` gives FrankenSim
   xtask's `--material-state` arguments; `require_stated_phase` is the guard a state-sensitive law calls. The record
   kind is `material-state`.
-- `registry::IngredientRef`: an interim stand-in for BD-041.03's `IngredientRef` with its four cases (`Molecule`,
-  `Polymer` by repeat-unit graph, `PcmSubassembly` by formulation id, `OpaqueGrade` with spec revision); `resolve`
-  gives the `StructureRef` or `FCHEM-ID-UNKNOWN-COMPOSITION` for an opaque grade.
+- `registry::IngredientRef`: BD-041.03's `IngredientRef` (`fchem-formulation`), re-exported, with its four cases
+  (`Molecule`, `Polymer` by `PolymerSpecId`, `PcmSubassembly { core, shell, core_mass_fraction }`, `OpaqueGrade`; codec
+  VERSION 2). `ResolveStructure::resolve` gives a `Molecule` its `StructureRef`, refuses an opaque grade
+  `FCHEM-ID-UNKNOWN-COMPOSITION`, and refuses `Polymer` and `PcmSubassembly` `FCHEM-ID-MISSING-AXIS`: §30.2 names no
+  polymer-spec or capsule structure kind, so nothing is relabelled (fail-closed; OPEN until the plan names the kind).
 - `IngredientRef::id` hashes every case into a §30.2 `ingredient` record, opaque grades included (§31.1: an
   `OpaqueGrade` plus `SpecRevisionRef` is a first-class ingredient whose structure may stay hidden). Identity and
   structure resolution are separate: an opaque grade has an identity and no structure.
@@ -54,7 +56,7 @@ does not exist yet (BD-037), so its edge is added when it lands. The §30.1 code
   (§31.1), built only through constructors that refuse a blank grade, supplier name or revision label
   (`FCHEM-ID-MISSING-AXIS`). `registry::Supplier` is a stated name or `Supplier::NOT_NAMED_BY_SPEC` when the spec
   document names none (recorded, never guessed; §31.1 types it as a `String`). `registry::LicenseTier` is §33.2's
-  enum, interim here until its owner lands, read only from the four §33.2 display names.
+  enum, owned by `fchem-formulation` and re-exported, read only from the four §33.2 display names.
 
 Nothing here emits a number about a material, so nothing here carries an epistemic colour; model outputs elsewhere
 are `Estimated`, and nothing in this crate mints `Verified` or `Validated` (§6.0).
@@ -84,7 +86,7 @@ Typed `FCHEM-ID-*` refusals (§29.6 ID row) with ranked repairs, plus two integr
 |---|---|---|
 | `FCHEM-ID-STATE-REQUIRED` | A state-sensitive law meets phase `unstated`; a phase tag outside the closed vocabulary (BD-043.04 defaults) | Record the achieved phase with a listed tag; add a tag by review |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | An opaque grade is resolved to a structure | Supply its composition, or use measured cards only |
-| `FCHEM-ID-MISSING-AXIS` | An opaque grade's name, a named supplier or a spec revision label is blank (§31.1) | State the value as the datasheet prints it, or record that the spec names no supplier |
+| `FCHEM-ID-MISSING-AXIS` | An opaque grade's name, a named supplier or a spec revision label is blank (§31.1); a `Polymer` or `PcmSubassembly` reference is resolved to a structure (no §30.2 kind) | State the value as the datasheet prints it, or record that the spec names no supplier; resolve a capsule's core and shell, or a spec's repeat units, separately |
 | `FCHEM-ID-SOURCE-AMBIGUOUS` | At M0: one upstream key spelling offered for two key records. Its card-selection use (several eligible cards, no registered selector) arrives with BD-454 at M1 | Name the manifest version; record one spelling pair |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes, a truncated identity, a non-identifier key spelling (the shared codec's code) | Supply encoder-produced bytes and full 64-hex ids |
 | `FCHEM-ID-EQUIVALENCE-TRANSPORT` | Not raised yet: arrives with BD-552 (G-ID-90) | — |
@@ -109,7 +111,7 @@ carried as bits), so cross-isa is the declared scope; other ISAs are not yet sho
 | `StructureRef::molecule`, `repeat_unit`, `network`, `formulation`, `process_route`, `kind`, `content_hash`, `id`, `display`, `pack_safe`, its codec; `StructureKind::tag`, `as_str` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `PhaseVocabulary::committed`, `check`, `entries`, `contains`, `digest`; `PhaseTag::parse`, `as_str`, `is_unstated` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `Chemistry::field`, `parse`; `MaterialState::new`, accessors, `chemistry_field`, `process_field`, `to_fs_matdb`, `from_fs_matdb`, `xtask_args`, `require_stated_phase`, `id`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
-| `IngredientRef::resolve` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `ResolveStructure::resolve` (on `IngredientRef`) | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `IngredientRef::id`, `display`, `case`, its codec; `OpaqueGrade::new`, accessors; `SpecRevisionRef::new`, accessors; `Supplier::named`, `name`; `LicenseTier::tag`, `display_name`, `from_display_name` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
@@ -155,6 +157,7 @@ Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `s
   completely specified (§30.7; INV-ID-90). A hash collision on distinct content is Sev-0 (§13 table).
 - No property value, uncertainty, colour or admission is produced or implied; the carrier claim in the pack round-trip
   test is a fixture, not a measurement.
-- The interim `FormulationId`, `ProcessRouteId`, `NetworkModelId` and `IngredientRef` claim nothing about BD-041's and
-  BD-038's hashed contents; the `RepeatUnit` kind does not certify that a graph is a repeat unit.
+- A `FormulationId`, `ProcessRouteId`, `NetworkModelId` or `IngredientRef` here is the owner's id; this crate claims
+  nothing about BD-041's and BD-038's hashed contents. The `RepeatUnit` kind does not certify that a graph is a repeat
+  unit, and its key ignores site typing (`fchem_polymer::RepeatUnit::key` is the typed key).
 - `MaterialStateId` revision 0 only; no supersession, specimen, exposure or lot identity (BD-045, fs-matdb).

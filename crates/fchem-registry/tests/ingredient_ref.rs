@@ -4,17 +4,22 @@
 //! Green proves: every case has a 32-byte `fchem:ingredient:` id; encode -> decode -> encode is byte-identical for all
 //! four cases and both supplier forms; each opaque-grade field (supplier, grade, doc hash, revision, tier) enters the
 //! id; the blank-field constructors refuse `FCHEM-ID-MISSING-AXIS`; bytes the encoder could not write (an unknown case
-//! or tier byte, a blank grade) refuse on decode; only an opaque grade refuses structure resolution.
-//! Green does NOT prove: BD-041.03's owner type (this is the interim stand-in), BD-041's `FormulationId` contents, or
-//! that any stated doc hash is the hash of a real datasheet.
+//! or tier byte, a blank grade) refuse on decode; a molecule resolves, an opaque grade refuses
+//! `FCHEM-ID-UNKNOWN-COMPOSITION`, and a polymer spec or capsule subassembly refuses `FCHEM-ID-MISSING-AXIS` (no §30.2
+//! structure kind; fail-closed). The types are BD-041.03's owner types (`fchem-formulation`), re-exported here.
+//! Green does NOT prove: that any stated doc hash is the hash of a real datasheet, or the owners' own tests (they run in
+//! `fchem-formulation`).
 
 mod support;
 
 use fchem_elements::codec::{self, Encoder, Id};
+use fchem_elements::{Rational, RationalInterval};
+use fchem_formulation::FormulationCode;
 use fchem_molgraph::MoleculeId;
+use fchem_polymer::PolymerSpecId;
 use fchem_registry::{
-    FormulationId, IngredientKind, IngredientRef, LicenseTier, OpaqueGrade, RefusalCode,
-    SpecRevisionRef, Supplier,
+    IngredientKind, IngredientRef, LicenseTier, OpaqueGrade, ResolveStructure, SpecRevisionRef,
+    Supplier,
 };
 use fs_blake3::ContentHash;
 use std::time::Instant;
@@ -41,8 +46,13 @@ fn base() -> IngredientRef {
 fn all_cases() -> Vec<IngredientRef> {
     vec![
         IngredientRef::Molecule(MoleculeId::from_full_bytes([1; 32])),
-        IngredientRef::Polymer(MoleculeId::from_full_bytes([1; 32])),
-        IngredientRef::PcmSubassembly(FormulationId::from_full_bytes([1; 32])),
+        IngredientRef::Polymer(PolymerSpecId::from_full_bytes([1; 32])),
+        IngredientRef::pcm_subassembly(
+            IngredientRef::Molecule(MoleculeId::from_full_bytes([1; 32])),
+            base(),
+            RationalInterval::point(Rational::new(4, 5).expect("4/5")),
+        )
+        .expect("honest capsule"),
         base(),
         grade(
             Supplier::named("a-supplier").expect("named"),
@@ -66,7 +76,7 @@ fn ingredient_ref_ids_round_trip_and_every_field_enters_the_identity() {
         assert_eq!(&back, case);
         assert_eq!(codec::encode(&back), bytes, "re-encode differs");
     }
-    // One 32-byte source under three cases, and the two supplier forms: five distinct ids.
+    // One 32-byte source under two cases, a capsule of it, and the two supplier forms: five distinct ids.
     let mut sorted = ids.clone();
     sorted.sort_by_key(|id| *id.as_bytes());
     sorted.dedup_by_key(|id| *id.as_bytes());
@@ -132,7 +142,11 @@ fn ingredient_ref_planted_blank_fields_and_malformed_bytes_refuse() {
             .expect_err("blank grade"),
     ];
     for refusal in &refusals {
-        assert_eq!(refusal.code, RefusalCode::MissingAxis, "{refusal}");
+        assert_eq!(
+            refusal.code,
+            FormulationCode::Core(fchem_elements::RefusalCode::MissingAxis),
+            "{refusal}"
+        );
         assert_eq!(refusal.code.as_str(), "FCHEM-ID-MISSING-AXIS");
         assert!(
             !refusal.next_actions.is_empty(),
@@ -174,15 +188,18 @@ fn ingredient_ref_planted_blank_fields_and_malformed_bytes_refuse() {
         "honest control"
     );
 
-    // Structure resolution: only the opaque grade refuses, with UNKNOWN-COMPOSITION.
+    // Structure resolution: a molecule resolves; an opaque grade refuses UNKNOWN-COMPOSITION; a polymer spec and a
+    // capsule subassembly refuse MISSING-AXIS (§30.2 names no structure kind for them; fail-closed).
     for case in all_cases() {
         match (&case, case.resolve()) {
+            (IngredientRef::Molecule(_), Ok(s)) => assert_eq!(s.kind().as_str(), "molecule"),
             (IngredientRef::OpaqueGrade(_), Err(r)) => {
                 assert_eq!(r.code.as_str(), "FCHEM-ID-UNKNOWN-COMPOSITION")
             }
-            (IngredientRef::OpaqueGrade(_), Ok(s)) => panic!("an opaque grade resolved to {s:?}"),
-            (_, Err(r)) => panic!("{} refused: {r}", case.case()),
-            (_, Ok(_)) => {}
+            (IngredientRef::Polymer(_) | IngredientRef::PcmSubassembly { .. }, Err(r)) => {
+                assert_eq!(r.code.as_str(), "FCHEM-ID-MISSING-AXIS", "{}", case.case())
+            }
+            (_, outcome) => panic!("{}: unexpected resolution {outcome:?}", case.case()),
         }
     }
     let mut line = LogLine::check(

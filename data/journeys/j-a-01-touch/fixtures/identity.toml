@@ -2,9 +2,11 @@
 # J-A note, §56.0 rule 3). ingredients.toml lists the journey's ingredient cards but no structures (BD-067 owns their
 # stage content), so each [[ref]] gives a stand-in ingredient reference for one listed ingredient id, chosen for the
 # identity stage only. `case` is the IngredientRef case; `expect` is the StructureRef kind or the typed refusal code.
-# The PCM capsule is an IngredientRef::PcmSubassembly. GF-02a states no capsule chemistry, so the subassembly here is
-# an illustrative stand-in (n-octadecane core, which melts near 28 C inside GF-02a's 26-30 C window, in an opaque
-# shell grade); its formulation identity is hashed by the test until BD-041's FormulationId exists. The matrix cards
+# The PCM capsule is §31.1's IngredientRef::PcmSubassembly { core, shell, core_mass_fraction }. GF-02a states no
+# capsule chemistry, so the subassembly here is an illustrative stand-in (n-octadecane core, which melts near 28 C
+# inside GF-02a's 26-30 C window, in an opaque shell grade whose spec is the capsule's own synthetic card; the
+# `shell_` fields follow the opaque-grade rules below). §30.2 names no capsule-subassembly structure kind, so its
+# resolution refuses FCHEM-ID-MISSING-AXIS (fail-closed until the plan names one). The matrix cards
 # state no composition, so they are opaque grades (§31.1 OpaqueGrade { supplier, grade, spec: SpecRevisionRef }).
 # An opaque grade is a first-class identity: the identity stage hashes it like any other case and reports Evaluated.
 # Only structure resolution refuses it (`expect` = FCHEM-ID-UNKNOWN-COMPOSITION), checked apart from the stage.
@@ -24,8 +26,11 @@ ingredient = "synthetic-gf-02a-pcm"
 case = "pcm-subassembly"
 core_smiles = "CCCCCCCCCCCCCCCCCC"
 shell_grade = "illustrative-melamine-formaldehyde-shell"
+shell_supplier = "not-named-by-spec"
+shell_spec_revision = "illustrative"
+shell_spec_doc = "card"
 core_mass_fraction = "4/5"
-expect = "formulation"
+expect = "FCHEM-ID-MISSING-AXIS"
 
 [[ref]]
 ingredient = "synthetic-matrix-pad"

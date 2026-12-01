@@ -507,6 +507,8 @@ name = "fchem-formulation"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
+ "fchem-molgraph",
+ "fchem-polymer",
  "fs-blake3",
 ]
 
@@ -546,6 +548,7 @@ dependencies = [
  "fchem-elements",
  "fchem-formulation",
  "fchem-molgraph",
+ "fchem-polymer",
  "fs-blake3",
  "fs-evidence",
  "fs-matdb",

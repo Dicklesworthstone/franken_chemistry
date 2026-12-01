@@ -1,0 +1,25 @@
+# PLANTED DEFECT (G-DATA-15, §31.7): commanded amounts written as unquoted floats, which a generic TOML reader sums as f64.
+# Derived from the sibling fixture; must refuse. ALL VALUES ILLUSTRATIVE.
+# illustrative-2k-pu-a.toml: the plan's §31.5 recipe. ALL VALUES ILLUSTRATIVE, NOT A REAL PRODUCT (beads R1).
+# Differences from the plan's text, each required by the fchem.recipe.v1 reader (BD-041.01):
+# - `values = "illustrative"` is declared (the plan says so in a comment);
+# - every grade has a real `spec` hash: BLAKE3 of the illustrative datasheet in specs/<grade>.txt, plus spec_revision and tier;
+# - the solvent is named by SMILES (n-butyl acetate) and the catalyst by an illustrative grade, where the plan elides them.
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+target_index = { value = "105", count_water = true }
+slot = [
+  { name = "polyester_diol", role = "polyol", package = "A", grade = "ILLUSTRATIVE-ESTER-DIOL", spec = "blake3:0cf8316dfd439527d814d912faf6d612ceb7ea522d12b9eb7864fb21b5cee519", spec_revision = "illustrative-r1", tier = "T-OPEN",
+    oh_number = [108, 116], nominal = 112, amount = "70" },
+  { name = "triol", role = "crosslinker", package = "A", grade = "ILLUSTRATIVE-TRIOL", spec = "blake3:d5dc3b3dc2498f175b168906d77d6df704d75f2d434ba4ffebe67872718c5408", spec_revision = "illustrative-r1", tier = "T-OPEN",
+    oh_number = [320, 340], nominal = 330, amount = "10" },
+  { name = "solvent", role = "solvent", package = "A", smiles = "CCCCOC(C)=O", amount = "40" },
+  { name = "catalyst", role = "catalyst", package = "A", grade = "ILLUSTRATIVE-TIN-CATALYST", spec = "blake3:da2f15fd129615f25f5eb44102754bce2d4ad796c75a4a3d1dad3dbeefd2660a", spec_revision = "illustrative-r1", tier = "T-OPEN", amount = 0.05 },
+  { name = "water", role = "water", package = "A", amount = 0.06 },  # 0.05 % residual moisture in part A
+  { name = "hdi_trimer", role = "isocyanate", package = "B", grade = "ILLUSTRATIVE-HDI-TRIMER", spec = "blake3:66589160e4a12baeed7c1e05611c8e4e07db4d14a62c409b6174f716953769c0", spec_revision = "illustrative-r1", tier = "T-OPEN",
+    nco_pct = [21.5, 22.1], nominal = 21.8, amount = "from_index" },
+]
+[route]
+ops = ["mix A:B", "apply 60 µm wet", "flash 10 min 296 K", "cure 30 min 353 K", "condition 7 d 296 K 0.5 RH"]

@@ -1,0 +1,5 @@
+ILLUSTRATIVE DATASHEET - NOT A REAL PRODUCT (plan section 31, beads R1)
+grade: ILLUSTRATIVE-HDI-TRIMER
+revision: illustrative-r1
+supplier: not named
+NCO content: 21.5-22.1 mass %, nominal 21.8

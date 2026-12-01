@@ -230,14 +230,9 @@ fn json_string(value: &str) -> String {
 }
 
 fn unit(unit: Unit) -> &'static str {
-    match unit {
-        Unit::Grams => "g",
-        Unit::MilligramsKohPerGram => "mg KOH/g",
-        Unit::MassPercent => "mass %",
-        Unit::GramsPerEquivalent => "g/eq",
-        Unit::Equivalents => "eq",
-        Unit::Index => "index",
-    }
+    // `Unit::symbol` spells the six SR0 units exactly as this renderer did ("g", "mg KOH/g", "mass %", "g/eq", "eq",
+    // "index") and also covers the §31.2 units added by BD-041.04.
+    unit.symbol()
 }
 
 fn origin(kind: InputKind) -> &'static str {

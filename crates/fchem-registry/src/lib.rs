@@ -7,8 +7,8 @@
 //! - [`structure`]: [`StructureRef`] over the five structure kinds (§30.2).
 //! - [`state`]: the closed `chemreg` phase/morphology vocabulary (`data/chemreg/phase_vocabulary.toml`; §30.3).
 //! - [`material`]: the `MaterialStateId` mapping to fs-matdb's four fields (§30.3; INV-ID-08, -11, -12).
-//! - [`registry`]: ingredient references hashed into identity records (opaque grades included) and resolved to a
-//!   `StructureRef` or a typed refusal.
+//! - [`registry`]: `fchem-formulation`'s ingredient references (opaque grades included), re-exported, and their
+//!   resolution to a `StructureRef` or a typed refusal.
 //! - [`refusal`]: the `FCHEM-ID-*` refusals this crate raises, and the Sev-0 collision fault.
 //!
 //! Records are identity, never property claims. Nothing here emits a number about a material, so nothing here carries
@@ -27,7 +27,8 @@ pub use material::{Chemistry, MaterialState, MaterialStateKind, XTASK_REVISION};
 pub use record::{RecordStore, StoreSeal, UpstreamKey, UpstreamKeyKind, join_on_id};
 pub use refusal::{Collision, Error, Refusal, RefusalCode, Result};
 pub use registry::{
-    IngredientKind, IngredientRef, LicenseTier, OpaqueGrade, SpecRevisionRef, Supplier,
+    IngredientKind, IngredientRef, LicenseTier, OpaqueGrade, ResolveStructure, SpecRevisionRef,
+    Supplier,
 };
 pub use state::{PhaseTag, PhaseVocabulary, UNSTATED};
 pub use structure::{

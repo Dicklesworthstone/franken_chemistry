@@ -7,7 +7,7 @@
 //! and swapping recipes under one route changes `chemistry` (seeded); attaching specimens or exposures to a card never
 //! changes its state (the INV-ID-11 form available at M0).
 //! Green does NOT prove BD-041's `FormulationId`/`ProcessRouteId` hashing: the recipe and route here are test-local
-//! canonical stand-ins hashed under the interim kinds. G-ID-06's full permutation test is BD-045's.
+//! canonical stand-ins hashed under the owners' kinds. G-ID-06's full permutation test is BD-045's.
 
 mod support;
 

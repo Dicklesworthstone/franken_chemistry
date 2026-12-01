@@ -1,0 +1,31 @@
+# PLANTED DEFECT (G-DATA-15, §31.7): pphp amounts declared as a mass-fraction simplex (they sum to 118.6 + the isocyanate, not 1).
+# Derived from the sibling fixture; must refuse. ALL VALUES ILLUSTRATIVE.
+# illustrative-visco-pcm-b.toml: the plan's §31.6 recipe. ALL VALUES ILLUSTRATIVE (beads R1).
+# Differences from the plan's text, each required by the fchem.recipe.v1 reader (BD-041.01):
+# - `values = "illustrative"` is declared;
+# - the labelled nominals the plan's derivation table uses (OH 56 and 170, NCO 31.0, core fraction 0.85) are stated,
+#   because the reader never takes a midpoint;
+# - every grade has a real `spec` hash (specs/<grade>.txt) with revision and tier; DEOA and the PCM core are named by
+#   SMILES (diethanolamine; n-octadecane), the surfactant, catalysts and shell by illustrative grades.
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_fraction"
+conversions = "PU-CONV-1"
+target_index = { value = "90", count_water = true, count_amines = true }
+slot = [
+  { name = "polyol_a", role = "polyol", grade = "ILLUSTRATIVE-ETHER-TRIOL-56", spec = "blake3:8aaadef1deeb9344be32e27da9f220096f171bd1dacefd4b22a3446674f9d17f", spec_revision = "illustrative-r1", tier = "T-OPEN", oh_number = [54, 58], nominal = 56, amount = "70" },
+  { name = "polyol_b", role = "polyol", grade = "ILLUSTRATIVE-VISCO-170", spec = "blake3:6ad300a503bb1d792b8153715bb16c9c2af0233b84417accfa6a5bcf6c2e5f6b", spec_revision = "illustrative-r1", tier = "T-OPEN", oh_number = [160, 180], nominal = 170, amount = "30" },
+  { name = "water", role = "water", amount = "1.8" },
+  { name = "deoa", role = "crosslinker", smiles = "OCCNCCO", eq_weight = "105.14/3", amount = "0.5" },
+  { name = "surfactant", role = "surfactant", grade = "ILLUSTRATIVE-SILICONE-SURFACTANT", spec = "blake3:3b95e6ae718619a858de433c08404f60fae12e2a5b6cfe39f3e38ae6ee693886", spec_revision = "illustrative-r1", tier = "T-OPEN", amount = "1.0" },
+  { name = "catalysts", role = "catalyst", grade = "ILLUSTRATIVE-AMINE-CATALYST-BLEND", spec = "blake3:05c4dd4b48a30e07a26d10e26adbca9e58cecba952fb382244add91fed97df49", spec_revision = "illustrative-r1", tier = "T-OPEN", amount = "0.3" },
+  { name = "mpcm", role = "pcm_capsule", subassembly = "mpcm-core-shell", amount = "15" },
+  { name = "pmdi", role = "isocyanate", grade = "ILLUSTRATIVE-PMDI", spec = "blake3:e44cd6165bb4ab3375303a56f8fcda65223f0f0f316ccae83af7d6c0a90d7e72", spec_revision = "illustrative-r1", tier = "T-OPEN", nco_pct = [30.5, 31.5], nominal = 31.0, amount = "45.7285" },
+]
+[subassembly.mpcm-core-shell]
+core = { smiles = "CCCCCCCCCCCCCCCCCC" }  # Δh_core comes from the core's measured DSC card, never from this file
+shell = { grade = "ILLUSTRATIVE-SHELL", spec = "blake3:08a3f6f8fb3b5207a84b87bbeeb0ff571cb05a408f876051e1db6596f55e134d", spec_revision = "illustrative-r1", tier = "T-OPEN" }
+core_mass_fraction = [0.80, 0.90]
+core_mass_fraction_nominal = 0.85
+[route]
+ops = ["premix polyols+water+additives", "disperse mpcm", "add pmdi", "free-rise", "cure 24 h 296 K", "crush"]

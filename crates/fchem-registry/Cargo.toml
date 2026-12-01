@@ -7,9 +7,10 @@ repository.workspace = true
 description = "Content-addressed records, StructureRef and the MaterialStateId mapping (BD-042, BD-043)"
 
 [dependencies]
-# §44.2 row 7: the fchem edges are molgraph, polymer and formulation. fchem-polymer does not exist yet (BD-037 open),
-# so its edge is added when that crate lands; fchem-formulation is declared for its edge (BD-042.02 step 2 default).
+# §44.2 row 7: the fchem edges are molgraph, polymer and formulation. fchem-polymer owns `PolymerSpecId` and
+# `NetworkModelId`; fchem-formulation owns `IngredientRef`, `FormulationId` and `ProcessRouteId` (BD-041).
 fchem-molgraph.workspace = true
+fchem-polymer.workspace = true
 fchem-formulation.workspace = true
 # The §30.1 codec and `Id<K>` live in fchem-elements (L0; OPEN-SUB-07), which molgraph and formulation also reach.
 fchem-elements.workspace = true

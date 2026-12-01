@@ -2,8 +2,10 @@
 # §56.0 rule 3). ingredients.toml lists the journey's ingredient cards but no structures (BD-065 owns their stage
 # content), so each [[ref]] gives a stand-in ingredient reference for one listed ingredient id, chosen for the identity
 # stage only. `case` is the IngredientRef case; `expect` is the StructureRef kind or the typed refusal code.
-# The ester diol is taken here as a polymer (its poly(butylene adipate) repeat unit, `*` attachment sites), so the
-# RepeatUnit kind is exercised; fchem-molgraph's BD-036.16 stand-in hashes a discrete diol ester instead.
+# The ester diol is taken here as a polymer: fchem-polymer's BD-038.09 stand-in PolymerSpec (poly(butylene adipate),
+# BigSMILES, architecture and illustrative MWD from crates/fchem-polymer/tests/data/j_b_01_polyol_specs.tsv), hashed to
+# its PolymerSpecId. §30.2 names no polymer-spec structure kind, so its resolution refuses FCHEM-ID-MISSING-AXIS
+# (fail-closed until the plan names one); fchem-molgraph's BD-036.16 stand-in hashes a discrete diol ester instead.
 schema_version = "fchem.journey-identity-fixture.v1"
 journey_id = "J-B-01"
 stage = "identity"
@@ -12,8 +14,10 @@ owner_crate = "fchem-registry"
 [[ref]]
 ingredient = "illustrative-ester-diol"
 case = "polymer"
-smiles = "*OCCCCOC(=O)CCCCC(=O)*"
-expect = "repeat-unit"
+bigsmiles = "{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}"
+architecture = "linear"
+mwd = "number:flory-schulz:mn=2000:mw=3900"
+expect = "FCHEM-ID-MISSING-AXIS"
 
 [[ref]]
 ingredient = "illustrative-triol"

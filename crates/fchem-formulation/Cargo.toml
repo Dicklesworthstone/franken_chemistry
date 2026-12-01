@@ -7,7 +7,14 @@ repository.workspace = true
 
 [dependencies]
 fchem-elements.workspace = true
+fchem-molgraph.workspace = true
+fchem-polymer.workspace = true
 fs-blake3.workspace = true
+
+# BD-041.10: std-only bench target (no criterion); `xtask bench` (§46.4) does not exist yet.
+[[bench]]
+name = "closure"
+harness = false
 
 [lints]
 workspace = true

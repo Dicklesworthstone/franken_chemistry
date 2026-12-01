@@ -4,32 +4,35 @@
 //!
 //! Inputs are the bead-owned fixtures `data/journeys/<dir>/fixtures/identity.toml` and the journeys'
 //! `ingredients.toml` (BD-018's layout). Every listed ingredient must have exactly one reference and every reference
-//! must name a listed ingredient. Molecules and the repeat-unit graph are read and hashed by `fchem-molgraph`; the PCM
-//! capsule is an `IngredientRef::PcmSubassembly`; an opaque grade is built from its fixture row's supplier, grade, spec
-//! revision and spec document, and the card's licence tier, each required (a missing field refuses, nothing is
-//! defaulted). Per reference the test writes one journey line (stage `identity`, outcome `Evaluated`, the identity
+//! must name a listed ingredient. Molecules are read and hashed by `fchem-molgraph`; a polymer is a `PolymerSpec` built
+//! by `fchem-polymer` from the row's BigSMILES, architecture and MWD (its `PolymerSpecId`); the PCM capsule is §31.1's
+//! `IngredientRef::PcmSubassembly { core, shell, core_mass_fraction }`; an opaque grade (or the capsule's shell) is
+//! built from its fixture row's supplier, grade, spec revision and spec document, and the card's licence tier, each
+//! required (a missing field refuses, nothing is defaulted). Per reference the test writes one journey line (stage `identity`, outcome `Evaluated`, the identity
 //! record id) and one non-stage line (`identity/structure-resolution/<ingredient>`, outcome `PASS` when
-//! `IngredientRef::resolve` gives the fixture's `expect`: a `StructureRef` kind, or `FCHEM-ID-UNKNOWN-COMPOSITION` for
-//! an opaque grade).
+//! `ResolveStructure::resolve` gives the fixture's `expect`: a `StructureRef` kind, `FCHEM-ID-UNKNOWN-COMPOSITION` for
+//! an opaque grade, or `FCHEM-ID-MISSING-AXIS` for a polymer spec or capsule subassembly, which §30.2 gives no structure
+//! kind; fail-closed).
 //!
 //! Green proves: both journeys' identity stages hash every reference into the store and report only outcomes in the
 //! stage's M0 allowed set read from `journey.toml`; structure resolution gives the expected kind or code for every
 //! reference; the log lines pass the §56.0 schema rules; a second run gives the same records apart from `ts`, `run`
 //! and `elapsed_ms`; a fixture row missing an opaque-grade field, or with a blank one or an unknown tier, is refused.
-//! Green does NOT prove: BD-041's `FormulationId` (the capsule subassembly's id is a test-local stand-in hash under the
-//! interim `formulation` kind), the stage's `formulation_id` output (BD-041/BD-065/BD-067), that the FSRI row's
+//! Green does NOT prove: the stage's `formulation_id` output (BD-041/BD-065/BD-067), that the FSRI row's
 //! `spec_doc` digest equals FrankenSim's manifest at the pinned rev (the file is not in this repo; it was computed
 //! with b3sum when the fixture was written), or `crates_exercised` (G-SUB-06 is checked on BD-065's receipt; this
 //! crate was created 2026-11-30).
 
 mod support;
 
-use fchem_elements::Rational;
-use fchem_elements::codec::{Canonical, Decoder, Encoder, Id};
+use fchem_elements::{Rational, RationalInterval};
 use fchem_molgraph::{MoleculeId, read_smiles};
-use fchem_registry::structure::FormulationKind;
+use fchem_polymer::{
+    Architecture, MolarMass, Moments, Mwd, MwdBasis, MwdForm, ParametricFamily, parse_bigsmiles,
+};
 use fchem_registry::{
-    IngredientRef, LicenseTier, OpaqueGrade, RecordStore, SpecRevisionRef, StructureRef, Supplier,
+    IngredientRef, LicenseTier, OpaqueGrade, RecordStore, ResolveStructure, SpecRevisionRef,
+    Supplier,
 };
 use fs_blake3::ContentHash;
 use std::collections::BTreeMap;
@@ -116,30 +119,6 @@ fn per_run_budget(spec: &str) -> Budget {
     )
 }
 
-/// Stand-in for the capsule subassembly's formulation content until BD-041's `FormulationSpec` exists.
-struct Subassembly {
-    core: StructureRef,
-    shell_grade: String,
-    core_mass_fraction: Rational,
-}
-
-impl Canonical for Subassembly {
-    type Kind = FormulationKind;
-    const VERSION: u32 = 1;
-    fn encode_fields(&self, encoder: &mut Encoder) {
-        encoder.canonical(&self.core);
-        encoder.str_field(&self.shell_grade);
-        encoder.field(&self.core_mass_fraction);
-    }
-    fn decode_fields(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
-        Ok(Self {
-            core: decoder.canonical()?,
-            shell_grade: decoder.field()?,
-            core_mass_fraction: decoder.field()?,
-        })
-    }
-}
-
 fn molecule_id(ingredient: &str, smiles: &str) -> Result<(MoleculeId, usize), String> {
     let molecule =
         read_smiles(smiles).map_err(|r| format!("{ingredient}: SMILES {smiles}: {r:?}"))?;
@@ -187,6 +166,90 @@ fn digest(text: &str) -> Result<ContentHash, String> {
     Ok(ContentHash(bytes))
 }
 
+/// An opaque grade from the row's `<prefix>supplier`, `<prefix>grade`, `<prefix>spec_revision` and `<prefix>spec_doc`
+/// fields and the card's licence tier; every field is required.
+fn opaque_grade(
+    ingredient: &str,
+    prefix: &str,
+    row: &Table,
+    card: &Table,
+    ingredients: &str,
+) -> Result<OpaqueGrade, String> {
+    let field = |key: &str| {
+        let key = format!("{prefix}{key}");
+        row.get(&key)
+            .map(String::as_str)
+            .ok_or_else(|| format!("{ingredient}: fixture lacks {key}"))
+    };
+    let supplier = match field("supplier")? {
+        "not-named-by-spec" => Supplier::NOT_NAMED_BY_SPEC,
+        name => Supplier::named(name).map_err(|r| format!("{ingredient}: {r}"))?,
+    };
+    let doc_hash = match field("spec_doc")? {
+        "card" => fs_blake3::hash_bytes(card_block(ingredients, ingredient)?.as_bytes()),
+        stated => {
+            field("spec_doc_source")?;
+            digest(stated)?
+        }
+    };
+    let tier_name = card
+        .get("licence_tier")
+        .ok_or_else(|| format!("{ingredient}: card lacks licence_tier"))?;
+    let tier = LicenseTier::from_display_name(tier_name)
+        .ok_or_else(|| format!("{ingredient}: licence_tier {tier_name:?} is not a §33.2 tier"))?;
+    let spec = SpecRevisionRef::new(doc_hash, field("spec_revision")?, tier)
+        .map_err(|r| format!("{ingredient}: {r}"))?;
+    OpaqueGrade::new(supplier, field("grade")?, spec).map_err(|r| format!("{ingredient}: {r}"))
+}
+
+/// A `PolymerSpecId` from the row's `bigsmiles`, `architecture` (`linear` only here) and `mwd`
+/// (`number:flory-schulz:mn=<q>:mw=<q>`), each required.
+fn polymer_spec(ingredient: &str, row: &Table) -> Result<fchem_polymer::PolymerSpecId, String> {
+    let field = |key: &str| {
+        row.get(key)
+            .map(String::as_str)
+            .ok_or_else(|| format!("{ingredient}: fixture lacks {key}"))
+    };
+    let architecture = match field("architecture")? {
+        "linear" => Architecture::Linear,
+        other => {
+            return Err(format!(
+                "{ingredient}: architecture {other:?} is not read here"
+            ));
+        }
+    };
+    let mwd_text = field("mwd")?;
+    let moment = |name: &str| -> Result<Rational, String> {
+        let text = mwd_text
+            .split(':')
+            .find_map(|part| part.strip_prefix(name))
+            .ok_or_else(|| format!("{ingredient}: mwd {mwd_text:?} lacks {name}"))?;
+        text.parse()
+            .map_err(|r| format!("{ingredient}: {text}: {r:?}"))
+    };
+    if !mwd_text.starts_with("number:flory-schulz:") {
+        return Err(format!(
+            "{ingredient}: mwd {mwd_text:?} is not number:flory-schulz"
+        ));
+    }
+    let mwd = Mwd::new(
+        MwdBasis::Number,
+        MwdForm::Parametric {
+            family: ParametricFamily::FlorySchulz,
+            moments: Moments::MnMw {
+                mn: MolarMass::exact(moment("mn=")?),
+                mw: MolarMass::exact(moment("mw=")?),
+            },
+        },
+    )
+    .map_err(|e| format!("{ingredient}: {e:?}"))?;
+    let spec = parse_bigsmiles(field("bigsmiles")?)
+        .map_err(|r| format!("{ingredient}: {r:?}"))?
+        .into_spec(architecture, mwd)
+        .map_err(|e| format!("{ingredient}: {e:?}"))?;
+    Ok(spec.id())
+}
+
 /// Build one reference from its fixture row; every field it needs must be present, and nothing is defaulted.
 fn ingredient_ref(
     ingredient: &str,
@@ -205,46 +268,20 @@ fn ingredient_ref(
             assert_eq!(sites, 0, "{ingredient}: a molecule has no attachment site");
             Ok(IngredientRef::Molecule(id))
         }
-        "polymer" => {
-            let (id, sites) = molecule_id(ingredient, field("smiles")?)?;
-            assert!(
-                sites >= 2,
-                "{ingredient}: a repeat unit needs at least two attachment sites, found {sites}"
-            );
-            Ok(IngredientRef::Polymer(id))
-        }
+        "polymer" => Ok(IngredientRef::Polymer(polymer_spec(ingredient, row)?)),
         "pcm-subassembly" => {
             let (core, _) = molecule_id(ingredient, field("core_smiles")?)?;
-            let stand_in = Subassembly {
-                core: StructureRef::molecule(&core),
-                shell_grade: field("shell_grade")?.to_owned(),
-                core_mass_fraction: rational(field("core_mass_fraction")?)?,
-            };
-            Ok(IngredientRef::PcmSubassembly(Id::of(&stand_in)))
+            let shell = opaque_grade(ingredient, "shell_", row, card, ingredients)?;
+            let fraction = rational(field("core_mass_fraction")?)?;
+            IngredientRef::pcm_subassembly(
+                IngredientRef::Molecule(core),
+                IngredientRef::OpaqueGrade(shell),
+                RationalInterval::point(fraction),
+            )
+            .map_err(|r| format!("{ingredient}: {r}"))
         }
         "opaque-grade" => {
-            let supplier = match field("supplier")? {
-                "not-named-by-spec" => Supplier::NOT_NAMED_BY_SPEC,
-                name => Supplier::named(name).map_err(|r| format!("{ingredient}: {r}"))?,
-            };
-            let doc_hash = match field("spec_doc")? {
-                "card" => fs_blake3::hash_bytes(card_block(ingredients, ingredient)?.as_bytes()),
-                stated => {
-                    field("spec_doc_source")?;
-                    digest(stated)?
-                }
-            };
-            let tier_name = card
-                .get("licence_tier")
-                .ok_or_else(|| format!("{ingredient}: card lacks licence_tier"))?;
-            let tier = LicenseTier::from_display_name(tier_name).ok_or_else(|| {
-                format!("{ingredient}: licence_tier {tier_name:?} is not a §33.2 tier")
-            })?;
-            let spec = SpecRevisionRef::new(doc_hash, field("spec_revision")?, tier)
-                .map_err(|r| format!("{ingredient}: {r}"))?;
-            OpaqueGrade::new(supplier, field("grade")?, spec)
-                .map(IngredientRef::OpaqueGrade)
-                .map_err(|r| format!("{ingredient}: {r}"))
+            opaque_grade(ingredient, "", row, card, ingredients).map(IngredientRef::OpaqueGrade)
         }
         other => Err(format!("{ingredient}: unknown case {other:?}")),
     }
@@ -412,8 +449,18 @@ fn run(journey: &Journey) -> Run {
                     journey.id
                 );
                 assert!(
-                    matches!(reference, IngredientRef::OpaqueGrade(_)),
-                    "{ingredient}: only an opaque grade may refuse a structure"
+                    matches!(
+                        (&reference, refusal.code.as_str()),
+                        (
+                            IngredientRef::OpaqueGrade(_),
+                            "FCHEM-ID-UNKNOWN-COMPOSITION"
+                        ) | (
+                            IngredientRef::Polymer(_) | IngredientRef::PcmSubassembly { .. },
+                            "FCHEM-ID-MISSING-AXIS"
+                        )
+                    ),
+                    "{ingredient}: only an opaque grade (UNKNOWN-COMPOSITION) or a case without a §30.2 structure \
+                     kind (MISSING-AXIS) may refuse a structure"
                 );
                 (Some(refusal.code.as_str().to_owned()), None)
             }
@@ -462,7 +509,12 @@ fn e2e_j0_network_identity_resolves_every_ingredient_ref() {
             "{line}"
         );
     }
-    for line in &first.check_lines {
+    assert!(
+        first.check_lines[0].contains("\"outcome\":\"PASS\",\"refusal\":\"FCHEM-ID-MISSING-AXIS\""),
+        "the ester diol is a polymer spec, which has no §30.2 structure kind (fail-closed): {}",
+        first.check_lines[0]
+    );
+    for line in &first.check_lines[1..] {
         assert!(
             line.contains("\"outcome\":\"PASS\",\"refusal\":null"),
             "{line}"
@@ -495,8 +547,10 @@ fn e2e_j0_touch_identity_hashes_opaque_grades_and_refuses_only_their_structure()
         );
     }
     assert!(
-        first.check_lines[0].contains("\"structure_kind\":\"formulation\""),
-        "the PCM capsule must resolve as a formulation"
+        first.check_lines[0].contains("\"outcome\":\"PASS\",\"refusal\":\"FCHEM-ID-MISSING-AXIS\"")
+            && first.check_lines[0].contains("\"structure_kind\":null"),
+        "the PCM capsule is a subassembly, which has no §30.2 structure kind (fail-closed): {}",
+        first.check_lines[0]
     );
     for line in &first.check_lines[1..] {
         assert!(

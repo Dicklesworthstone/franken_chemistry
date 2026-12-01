@@ -6,7 +6,7 @@
 //! conflicting spelling refuses; over seeded random records, encode -> decode -> encode is byte-identical, the store
 //! returns the value it was given, and changing any one field changes the id.
 //! Green does NOT prove: that BLAKE3 has no collisions (the Sev-0 branch is exercised by planted bytes in the crate's
-//! unit tests), nor anything about the owners' hashed contents (FormulationId, ProcessRouteId are interim ids here).
+//! unit tests), nor anything about the owners' hashed contents (FormulationId, ProcessRouteId are bare ids here).
 
 mod support;
 
