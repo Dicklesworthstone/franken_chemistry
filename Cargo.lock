@@ -519,6 +519,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "fchem-packs"
+version = "0.1.0"
+dependencies = [
+ "fchem-claim",
+ "fchem-registry",
+ "fs-blake3",
+ "fs-evidence",
+ "fs-matdb",
+ "fs-qty",
+]
+
+[[package]]
 name = "fchem-polymer"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,31 @@
+[package]
+name = "fchem-packs"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Licence tiers, quarantine, NL lints, the corpus seal, MVC manifests and the material-tsv-v1 emitter (plan §32, §33)"
+
+[[bin]]
+name = "fchem-pack"
+path = "src/bin/fchem-pack.rs"
+
+[dependencies]
+# §44.2 row 11: the fchem edges are registry and claim only.
+fchem-claim.workspace = true
+fchem-registry.workspace = true
+# FrankenSim at the pinned rev (§32.5, FD-03): fs-matdb's `NormalizedPack` and card pack, with the fs-qty `Dims`,
+# fs-evidence `ValidityDomain` and fs-blake3 hashes its constructors take. All four are already in the lockfile
+# (fchem-registry uses them); no crates.io dependency is added.
+fs-blake3.workspace = true
+fs-qty.workspace = true
+fs-matdb = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[dev-dependencies]
+# Tests need `Measured` origins (G-DATA-01 honest arms). There is no production ingest issuer until BD-151; this is the
+# fixture door fchem-admit's tests already use (BD-050). Tests only: the library never sees the feature.
+fchem-claim = { workspace = true, features = ["admission-fixtures"] }
+
+[lints]
+workspace = true

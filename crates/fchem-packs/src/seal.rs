@@ -1,0 +1,375 @@
+//! The corpus seal (plan §32.8, §38.8; NL-04; INV-DATA-06).
+//!
+//! `CorpusSeal` is BLAKE3 (domain `org.franken-chemistry.packs.corpus-seal.v1`) over the tuples
+//! `(pack_id, content_hash, composite_manifest_digest, kind, origin, role, wire_version)` sorted by pack id.
+//! `content_hash` is the plain BLAKE3 of the compiled pack bytes (`pack.bin`); fs-matdb's own domain hash is bound
+//! too, inside the composite (`compiled_hash`). The composite digest is recomputed from the part bytes on disk, so a
+//! changed byte in any part (a re-tiered `rights_ext`, a changed uncertainty extension) changes the seal.
+//!
+//! Each partition has its own seal: `data/chemdb/SEAL`, `data/chemdb/models/SEAL`, `data/chemdb/sharealike/SEAL`.
+
+use crate::emit::COMPILED_FILE;
+use crate::licence::{FactsCap, LicenseTier, check_co_pack};
+use crate::pack::{
+    COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, PackRole, RightsExt, b3, frame, hex,
+};
+use crate::refusal::{Refusal, Result, Rule};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+pub const SEAL_FILE: &str = "SEAL";
+const SEAL_SCHEMA: &str = "fchem.corpus-seal.v1";
+const SEAL_DOMAIN: &str = "org.franken-chemistry.packs.corpus-seal.v1";
+
+/// A sealed partition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Partition {
+    /// `data/chemdb/`: T-OPEN and T-FACTS observation and reference packs.
+    Root,
+    /// `data/chemdb/models/`: calibrated cards.
+    Models,
+    /// `data/chemdb/sharealike/`: T-SHAREALIKE packs, sealed apart.
+    ShareAlike,
+}
+
+impl Partition {
+    pub const fn relative_dir(self) -> &'static str {
+        match self {
+            Self::Root => "data/chemdb",
+            Self::Models => "data/chemdb/models",
+            Self::ShareAlike => "data/chemdb/sharealike",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Root, Self::Models, Self::ShareAlike]
+            .into_iter()
+            .find(|p| p.relative_dir() == text)
+    }
+
+    /// Sub-partitions that live inside this one's directory and are skipped by its scan.
+    fn nested(self) -> &'static [&'static str] {
+        match self {
+            Self::Root => &["models", "sharealike"],
+            _ => &[],
+        }
+    }
+}
+
+/// One sealed tuple.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SealEntry {
+    pub pack_id: PackId,
+    pub content_hash: [u8; 32],
+    pub composite_digest: [u8; 32],
+    pub kind: String,
+    pub origin: String,
+    pub role: String,
+    pub wire_version: u32,
+}
+
+/// A verified pack inside a partition.
+#[derive(Clone, Debug)]
+pub struct SealedPack {
+    pub dir: PathBuf,
+    pub composite: CompositeManifest,
+    pub rights: RightsExt,
+    pub entry: SealEntry,
+    /// Claims per source document (the compiled pack's provenance source), for the T-FACTS cap.
+    pub claims_per_source: BTreeMap<String, usize>,
+}
+
+/// A scanned, verified partition and its seal.
+#[derive(Clone, Debug)]
+pub struct SealedCorpus {
+    pub partition: Partition,
+    pub root: PathBuf,
+    pub packs: BTreeMap<PackId, SealedPack>,
+    pub digest: [u8; 32],
+}
+
+fn layout(why: String) -> Refusal {
+    Refusal::new(
+        Rule::CorpusLayout,
+        why,
+        "a partition holds only fchem pack directories written by fchem-pack emit, and its SEAL",
+    )
+}
+
+/// Open and verify one pack directory.
+pub fn open_pack(dir: &Path) -> Result<SealedPack> {
+    let name = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let composite_bytes = std::fs::read(dir.join(COMPOSITE_FILE))
+        .map_err(|_| layout(format!("{} has no COMPOSITE", dir.display())))?;
+    let composite_text =
+        String::from_utf8(composite_bytes).map_err(|_| layout("COMPOSITE is not UTF-8".into()))?;
+    let composite = CompositeManifest::parse(&composite_text)?;
+    if composite.pack_id.as_str() != name {
+        return Err(layout(format!(
+            "directory {name} holds pack {}",
+            composite.pack_id
+        )));
+    }
+    let mut listed: Vec<&str> = composite.parts.iter().map(|p| p.file.as_str()).collect();
+    listed.push(COMPOSITE_FILE);
+    let entries = std::fs::read_dir(dir).map_err(|e| Refusal::io("list pack directory", &e))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| Refusal::io("list pack directory", &e))?;
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if !listed.contains(&file.as_str()) {
+            return Err(layout(format!("{name}/{file} is not listed in COMPOSITE")));
+        }
+    }
+    let mut digests = Vec::new();
+    let mut compiled = None;
+    let mut rights = None;
+    for part in &composite.parts {
+        let bytes = std::fs::read(dir.join(&part.file));
+        let is_ext = EXTENSIONS.contains(&part.name.as_str());
+        let bytes = match bytes {
+            Ok(bytes) => bytes,
+            Err(_) if is_ext => {
+                return Err(Refusal::new(
+                    Rule::ExtensionMissing,
+                    format!("{name}: mandatory extension {} is absent", part.name),
+                    "re-emit the pack with its extensions; never drop one after sealing",
+                ));
+            }
+            Err(_) => return Err(layout(format!("{name}: part {} is absent", part.name))),
+        };
+        let digest = b3(&bytes);
+        if digest != part.digest {
+            if is_ext {
+                return Err(Refusal::new(
+                    Rule::ExtensionMissing,
+                    format!(
+                        "{name}: extension {} does not match its recorded digest",
+                        part.name
+                    ),
+                    "re-emit the pack; an edited extension is a new pack revision",
+                ));
+            }
+            return Err(layout(format!(
+                "{name}: part {} does not match its recorded digest",
+                part.name
+            )));
+        }
+        digests.push(digest);
+        if part.file == COMPILED_FILE {
+            compiled = Some(bytes);
+        } else if part.name == "rights_ext" {
+            let text =
+                String::from_utf8(bytes).map_err(|_| layout("rights_ext is not UTF-8".into()))?;
+            rights = Some(RightsExt::parse(&text)?);
+        }
+    }
+    let compiled = compiled.ok_or_else(|| layout(format!("{name}: no {COMPILED_FILE}")))?;
+    let rights = rights.ok_or_else(|| layout(format!("{name}: no rights_ext")))?;
+    let pack = fs_matdb::NormalizedPack::from_bytes_verified(
+        fs_blake3::ContentHash(composite.compiled_hash),
+        &compiled,
+    )
+    .map_err(|e| layout(format!("{name}: compiled pack does not verify: {e}")))?;
+    let mut claims_per_source = BTreeMap::new();
+    for (_, claim) in pack.claims().claims_ordered() {
+        *claims_per_source
+            .entry(claim.provenance.source.clone())
+            .or_insert(0) += 1;
+    }
+    let entry = SealEntry {
+        pack_id: composite.pack_id.clone(),
+        content_hash: b3(&compiled),
+        composite_digest: composite.digest_with(&digests),
+        kind: composite.kind.as_str().to_owned(),
+        origin: composite.origin.as_str().to_owned(),
+        role: composite.role.as_str().to_owned(),
+        wire_version: composite.wire_version,
+    };
+    Ok(SealedPack {
+        dir: dir.to_path_buf(),
+        composite,
+        rights,
+        entry,
+        claims_per_source,
+    })
+}
+
+/// The seal digest over sorted entries.
+pub fn seal_digest<'a>(entries: impl IntoIterator<Item = &'a SealEntry>) -> [u8; 32] {
+    let mut sorted: Vec<&SealEntry> = entries.into_iter().collect();
+    sorted.sort_by(|a, b| a.pack_id.cmp(&b.pack_id));
+    let mut payload = Vec::new();
+    frame(&mut payload, &(sorted.len() as u64).to_le_bytes());
+    for e in sorted {
+        frame(&mut payload, e.pack_id.as_str().as_bytes());
+        frame(&mut payload, &e.content_hash);
+        frame(&mut payload, &e.composite_digest);
+        frame(&mut payload, e.kind.as_bytes());
+        frame(&mut payload, e.origin.as_bytes());
+        frame(&mut payload, e.role.as_bytes());
+        frame(&mut payload, &e.wire_version.to_le_bytes());
+    }
+    *fs_blake3::hash_domain(SEAL_DOMAIN, &payload).as_bytes()
+}
+
+impl SealedCorpus {
+    /// Scan and verify a partition directory. A missing directory is an empty partition.
+    pub fn scan(root: &Path, partition: Partition) -> Result<Self> {
+        let mut packs = BTreeMap::new();
+        if root.exists() {
+            let entries = std::fs::read_dir(root).map_err(|e| Refusal::io("list partition", &e))?;
+            let mut names: Vec<(String, bool)> = Vec::new();
+            for entry in entries {
+                let entry = entry.map_err(|e| Refusal::io("list partition", &e))?;
+                let is_dir = entry
+                    .file_type()
+                    .map_err(|e| Refusal::io("stat", &e))?
+                    .is_dir();
+                names.push((entry.file_name().to_string_lossy().into_owned(), is_dir));
+            }
+            names.sort();
+            for (name, is_dir) in names {
+                if !is_dir {
+                    if name == SEAL_FILE {
+                        continue;
+                    }
+                    return Err(layout(format!(
+                        "{} holds a stray file {name}",
+                        partition.relative_dir()
+                    )));
+                }
+                if partition.nested().contains(&name.as_str()) {
+                    continue;
+                }
+                let id = PackId::parse(&name)?;
+                packs.insert(id, open_pack(&root.join(&name))?);
+            }
+        }
+        let corpus = Self {
+            partition,
+            root: root.to_path_buf(),
+            digest: seal_digest(packs.values().map(|p: &SealedPack| &p.entry)),
+            packs,
+        };
+        corpus.check_rules()?;
+        Ok(corpus)
+    }
+
+    /// Partition rules: tier placement, co-pack, role destination, and the T-FACTS cap across the partition.
+    fn check_rules(&self) -> Result<()> {
+        check_co_pack(self.packs.values().map(|p| p.rights.tier))?;
+        let mut cap = FactsCap::new();
+        for (id, pack) in &self.packs {
+            let tier = pack.rights.tier;
+            if tier == LicenseTier::QuarantinedNoRedistribute {
+                return Err(Refusal::new(
+                    Rule::QuarantinePlacement,
+                    format!(
+                        "{id} is T-QUARANTINE inside {}",
+                        self.partition.relative_dir()
+                    ),
+                    "move it to quarantine/ through the quarantine store; quarantined bytes never enter git",
+                ));
+            }
+            let share_ok = (tier == LicenseTier::ShareAlikeIsolated)
+                == (self.partition == Partition::ShareAlike);
+            if !share_ok {
+                return Err(Refusal::new(
+                    Rule::CoPack,
+                    format!("{id} ({tier}) is in {}", self.partition.relative_dir()),
+                    "T-SHAREALIKE packs live only under data/chemdb/sharealike/ with their own seal",
+                ));
+            }
+            let model_ok = (pack.composite.role == PackRole::CalibratedModel)
+                == (self.partition == Partition::Models);
+            if !model_ok {
+                return Err(Refusal::new(
+                    Rule::RoleDestination,
+                    format!(
+                        "{id} ({}) is in {}",
+                        pack.composite.role.as_str(),
+                        self.partition.relative_dir()
+                    ),
+                    "calibrated cards live only under data/chemdb/models/; observations never do",
+                ));
+            }
+            if tier == LicenseTier::AttributedFactsBounded {
+                for (source, n) in &pack.claims_per_source {
+                    cap.admit(source, *n)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The SEAL file text.
+    pub fn seal_text(&self) -> String {
+        let mut out = format!(
+            "{SEAL_SCHEMA}\npartition\t{}\npacks\t{}\n",
+            self.partition.relative_dir(),
+            self.packs.len()
+        );
+        for p in self.packs.values() {
+            let e = &p.entry;
+            out.push_str(&format!(
+                "pack\t{}\t{}\t{}\t{}\t{}\tb3:{}\tb3:{}\n",
+                e.pack_id,
+                e.kind,
+                e.origin,
+                e.role,
+                e.wire_version,
+                hex(&e.content_hash),
+                hex(&e.composite_digest)
+            ));
+        }
+        out.push_str(&format!("seal\tb3:{}\n", hex(&self.digest)));
+        out
+    }
+
+    /// Compare the partition's SEAL file with the scan. A missing SEAL is accepted only for an empty partition.
+    pub fn check_seal_file(&self) -> Result<()> {
+        let path = self.root.join(SEAL_FILE);
+        match std::fs::read_to_string(&path) {
+            Ok(text) if text == self.seal_text() => Ok(()),
+            Ok(_) => Err(Refusal::new(
+                Rule::CorpusLayout,
+                format!("{} disagrees with the packs on disk", path.display()),
+                "run fchem-pack seal --write after an append; never edit a sealed pack",
+            )),
+            Err(_) if self.packs.is_empty() => Ok(()),
+            Err(_) => Err(Refusal::new(
+                Rule::CorpusLayout,
+                format!("{} is missing for a non-empty partition", path.display()),
+                "run fchem-pack seal --write",
+            )),
+        }
+    }
+
+    /// Write the SEAL file.
+    pub fn write_seal_file(&self) -> Result<PathBuf> {
+        let path = self.root.join(SEAL_FILE);
+        std::fs::create_dir_all(&self.root).map_err(|e| Refusal::io("create partition", &e))?;
+        std::fs::write(&path, self.seal_text()).map_err(|e| Refusal::io("write SEAL", &e))?;
+        Ok(path)
+    }
+
+    /// Resolve a card's pack id to a sealed pack (§38.8: a card outside the seal does not resolve).
+    pub fn resolve(&self, pack_id: &str) -> Result<&SealedPack> {
+        PackId::parse(pack_id)
+            .ok()
+            .and_then(|id| self.packs.get(&id))
+            .ok_or_else(|| {
+                Refusal::new(
+                    Rule::OutsideSeal,
+                    format!(
+                        "{pack_id} is not sealed in {}",
+                        self.partition.relative_dir()
+                    ),
+                    "emit and place the pack, then reseal; a card cites only sealed packs",
+                )
+            })
+    }
+}

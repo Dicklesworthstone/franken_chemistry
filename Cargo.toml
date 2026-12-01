@@ -7,6 +7,7 @@ members = [
     "crates/fchem-formula",
     "crates/fchem-formulation",
     "crates/fchem-molgraph",
+    "crates/fchem-packs",
     "crates/fchem-polymer",
     "crates/fchem-registry",
     "crates/fchem-runtime",
@@ -28,6 +29,7 @@ fchem-elements = { path = "crates/fchem-elements" }
 fchem-formula = { path = "crates/fchem-formula" }
 fchem-formulation = { path = "crates/fchem-formulation" }
 fchem-molgraph = { path = "crates/fchem-molgraph" }
+fchem-packs = { path = "crates/fchem-packs" }
 fchem-polymer = { path = "crates/fchem-polymer" }
 fchem-registry = { path = "crates/fchem-registry" }
 fchem-runtime = { path = "crates/fchem-runtime" }

@@ -1,0 +1,145 @@
+//! Typed refusals (plan §29.6 DATA row where a code exists).
+//!
+//! Every refusal names the rule it enforces and a repair. Rules the §29.6 catalogue gives a code to carry it
+//! (`Rule::code`); the others are typed but uncatalogued (`code() == None`): the catalogue has no DATA code for a hard
+//! reject, the T-FACTS cap, a co-pack, an NL-02 pack id, a missing consumer, an NL-03 target, an upstream hash or
+//! binary mismatch, or a card outside the seal. They are reported as a catalogue gap, never given an invented code.
+
+use std::fmt;
+
+/// The rule a refusal enforces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Rule {
+    /// §32.7 item 4, §36.8, NL-01/NL-05: a record whose origin or role bars the destination (G-DATA-01).
+    RoleDestination,
+    /// §32.11: a mandatory semantic extension absent or with a mismatched digest.
+    ExtensionMissing,
+    /// §32.7 item 1: a request outside the pack family's limits or outside this reader's M0 subset.
+    EmitFamilyLimit,
+    /// §32.7 items 1–2: TSV that violates FrankenSim's grammar at the chosen manifest version.
+    EmitGrammar,
+    /// §45.2: a non-finite number.
+    NonFinite,
+    /// §45.2: an exact or floating result outside its representation.
+    Overflow,
+    /// §33.2: PoLyInfo, MatWeb, CAMPUS or UL Prospector (uncatalogued).
+    HardReject,
+    /// §33.2: more than 32 claims from one source document under T-FACTS (uncatalogued).
+    FactsCap,
+    /// §33.2: T-SHAREALIKE packed with T-OPEN (uncatalogued).
+    CoPack,
+    /// §33.2, §32.4: a T-QUARANTINE pack placed outside `quarantine/` (uncatalogued).
+    QuarantinePlacement,
+    /// NL-02, §32.8: a pack id outside `fchem-<family>-<slug>[-r<n>]` (uncatalogued).
+    PackId,
+    /// §32.8 append-only: a supersede revision without its `supersedes` link, or an overwrite (uncatalogued).
+    AppendOnly,
+    /// INV-DATA-07: an emitted pack without a consumer (uncatalogued).
+    ConsumerMissing,
+    /// NL-03: a target inside the FrankenSim tree (uncatalogued).
+    FrankensimTree,
+    /// INV-DATA-05: an upstream pack copied into `data/chemdb` (uncatalogued).
+    ChemdbCopy,
+    /// §32.5: a compiled content hash or pinned source digest that disagrees with the lock (uncatalogued).
+    UpstreamHash,
+    /// §32.5: a pinned xtask binary whose BLAKE3 disagrees with `upstream.lock` (uncatalogued).
+    UpstreamBinary,
+    /// §33.3: a malformed licence map (uncatalogued).
+    LicenceMap,
+    /// §32.8, §38.8: a card that resolves to no sealed pack (uncatalogued).
+    OutsideSeal,
+    /// §32.4, §32.8: an entry in a sealed partition that is not a pack, or a malformed pack directory (uncatalogued).
+    CorpusLayout,
+    /// A filesystem or process error while reading or writing (uncatalogued).
+    Io,
+}
+
+impl Rule {
+    /// The canonical §29.6 code, where the catalogue has one.
+    pub const fn code(self) -> Option<&'static str> {
+        match self {
+            Self::RoleDestination => Some("FCHEM-DATA-ROLE-DESTINATION"),
+            Self::ExtensionMissing => Some("FCHEM-DATA-EXTENSION-MISSING"),
+            Self::EmitFamilyLimit => Some("FCHEM-DATA-EMIT-FAMILY-LIMIT"),
+            Self::EmitGrammar => Some("FCHEM-DATA-EMIT-GRAMMAR"),
+            Self::NonFinite => Some("FCHEM-NUM-NONFINITE"),
+            Self::Overflow => Some("FCHEM-NUM-OVERFLOW"),
+            _ => None,
+        }
+    }
+
+    /// The plan rule, as a short name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::RoleDestination => "NL-01/§32.7 role-destination",
+            Self::ExtensionMissing => "§32.11 extension",
+            Self::EmitFamilyLimit => "§32.7 family limit",
+            Self::EmitGrammar => "§32.7 grammar",
+            Self::NonFinite => "§45.2 non-finite",
+            Self::Overflow => "§45.2 overflow",
+            Self::HardReject => "§33.2 hard reject",
+            Self::FactsCap => "§33.2 T-FACTS cap",
+            Self::CoPack => "§33.2 co-pack",
+            Self::QuarantinePlacement => "§33.2 quarantine placement",
+            Self::PackId => "NL-02 pack id",
+            Self::AppendOnly => "§32.8 append-only",
+            Self::ConsumerMissing => "INV-DATA-07 consumer",
+            Self::FrankensimTree => "NL-03 FrankenSim tree",
+            Self::ChemdbCopy => "INV-DATA-05 chemdb copy",
+            Self::UpstreamHash => "§32.5 upstream hash",
+            Self::UpstreamBinary => "§32.5 pinned binary",
+            Self::LicenceMap => "§33.3 licence map",
+            Self::OutsideSeal => "§32.8 outside the seal",
+            Self::CorpusLayout => "§32.4 corpus layout",
+            Self::Io => "io",
+        }
+    }
+}
+
+/// A typed refusal: the rule, what happened, and what would repair it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    pub rule: Rule,
+    pub reason: String,
+    pub repair: String,
+}
+
+impl Refusal {
+    pub fn new(rule: Rule, reason: impl Into<String>, repair: impl Into<String>) -> Self {
+        Self {
+            rule,
+            reason: reason.into(),
+            repair: repair.into(),
+        }
+    }
+
+    /// The canonical code, if the catalogue has one.
+    pub fn code(&self) -> Option<&'static str> {
+        self.rule.code()
+    }
+
+    pub(crate) fn io(what: &str, error: &std::io::Error) -> Self {
+        Self::new(
+            Rule::Io,
+            format!("{what}: {error}"),
+            "check the path exists and is readable or writable",
+        )
+    }
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} [{}]: {} (repair: {})",
+            self.rule.code().unwrap_or("uncatalogued"),
+            self.rule.name(),
+            self.reason,
+            self.repair
+        )
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+pub type Result<T> = std::result::Result<T, Refusal>;
