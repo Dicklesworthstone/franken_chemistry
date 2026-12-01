@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![status: partial SR0 kernels](https://img.shields.io/badge/status-partial_SR0_kernels-blue.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
+[![status: partial SR0, SR1 and SR2 kernels](https://img.shields.io/badge/status-partial_SR0_SR1_SR2_kernels-blue.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 [![License: MIT + Rider](https://img.shields.io/badge/License-MIT_+_OpenAI/Anthropic_Rider-blue.svg)](./LICENSE)
 [![toolchain: nightly-2026-08-31](https://img.shields.io/badge/toolchain-nightly--2026--08--31-purple.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 [![unsafe: forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/)
@@ -14,8 +14,8 @@
 
 </div>
 
-> **Status: partial SR0 implementation.** The workspace now handles exact formulas, acyclic molecular graphs, linear homopolymer specifications, commanded recipes and recipe-bound polyurethane balances.
-> See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
+> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, acyclic molecular graphs, linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau calculations and mesoscale conductivity, cellular stiffness and sensible-heat contact models are executable, Estimated and unadmitted.
+> See [SR0 implementation status](docs/implementation/SR0.md), the [network contract](crates/fchem-rung-network/CONTRACT.md) and the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for usage and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
 > [`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md) (version 0.9; 17,114
@@ -113,6 +113,27 @@ typed refusals with repair actions and exit 2; explicit zero water is a declared
 provide `--help` as JSON and label successful arithmetic as unadmitted.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
+
+### Run the connected network and thermal models
+
+The two workflows below build the actual recipe identity and carry it through the model inputs and JSON output:
+
+```bash
+python3 crates/fchem-rung-network/examples/j0_network.py
+python3 crates/fchem-rung-meso/examples/j0_thermal.py
+cargo run --locked -p fchem-rung-meso --example thermal -- --help
+cargo run --locked -p fchem-rung-meso --example foam_thermal -- --help
+```
+
+The network workflow reports gel, sol/connectivity and an affine/phantom plateau bracket under its declared
+topology and conversion assumptions. The thermal workflow binds effective bulk properties to a selected final
+foam article, preserves the original composition and any separately supplied DSC budget, and evaluates an ideal
+sensible-heat contact diagnostic. Its defaults are illustrative: an observed contact result refuses until the
+caller supplies matching measured-window declarations. Those declarations confer no validation authority.
+
+The standalone `thermal` command also exposes two-phase Wiener/Hashin–Shtrikman/Maxwell conduction bounds and
+open/closed-cell stiffness scaling, including optional scaling of supplied Young storage and loss moduli.
+The [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) gives the formulas, assumptions and executable controls.
 
 ## TL;DR
 
