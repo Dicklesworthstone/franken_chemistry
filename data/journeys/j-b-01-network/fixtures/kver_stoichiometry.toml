@@ -1,0 +1,28 @@
+# K-VER fixture for J-B-01 (J0-network) / stoichiometry, owned by BD-050.08 and rerun by BD-065 once the journey
+# lands (§56.0 rule 3). The §31.5 coating: ALL VALUES ILLUSTRATIVE, NOT A REAL PRODUCT. `nominal` gives the §31.5
+# point derivation; `range` gives the datasheet interval version. Ingredient ids match ingredients.toml.
+schema_version = "fchem.kver-fixture.v1"
+journey_id = "J-B-01"
+stage = "stoichiometry"
+owner_bead = "BD-050.08"
+conversions = "PU-CONV-1"
+target_index = "105"
+count_water = true
+water_g = "0.06"
+# B-side doses for the index check: the §31.5 mass counting water, and the mass that ignores it (true index 101.6).
+dose_counting_water_g = "41.53"
+dose_ignoring_water_g = "40.18"
+
+[polyol.illustrative-ester-diol]
+mass_g = "70"
+oh_number_nominal = "112"
+oh_number_range = ["108", "116"]
+
+[polyol.illustrative-triol]
+mass_g = "10"
+oh_number_nominal = "330"
+oh_number_range = ["320", "340"]
+
+[isocyanate.illustrative-hdi-trimer]
+nco_pct_nominal = "21.8"
+nco_pct_range = ["21.5", "22.1"]

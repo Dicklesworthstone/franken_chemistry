@@ -1,0 +1,167 @@
+<!--
+  fchem-specimen crate contract (BD-044.02, BD-045; plan §8.6, §24.1, §29.6, §30, §44.2 row 8, §44.5, §45.5, §56.0
+  rule 2). Headings follow docs/templates/CONTRACT.md (FrankenSim CONTRACT_SECTIONS, xtask/src/main.rs:212-223 at
+  dca8bbb8).
+-->
+
+# fchem-specimen
+
+## Purpose and layer
+
+L1, M0 (moved from M1 by ADR-016.2), crate 8 of §44.2 (Alembic group, WP-03; FD columns 01 and 03): SpecimenRef,
+ordered ExposureHistory hashing, StateCheckpoint and ObservationRef (A-4 order-reversal identity).
+
+Journey step served: the coating refusal journey `J-B-02` (first receipt; the state-qualified subject of
+`TASK-J-B-02-01`'s atom `(obs probe_tack_work :after E)`) and A-4, the wet→hot ≠ hot→wet order-reversal identity
+(G-ID-01). J-B-02's `journey.toml` declares no stage owned by this crate yet, so BD-045.07 logs the subject parts as
+non-journey checks until BD-066 composes the journey. Crate created 2026-11-30; G-SUB-06 asks BD-066 to list it in
+`crates_exercised` within 14 days.
+
+Module families: [checkpoint, exposure, history, observation, refusal, specimen].
+
+The `fchem-*` edge of §44.2 row 8 is `fchem-registry` (its `MaterialState`, `FormulationId`, `ProcessRouteId` and
+`PhaseTag`). The §30.1 codec and `Id<K>` come from `fchem-elements` (L0; OPEN-SUB-07), the same direct edge
+`fchem-registry` takes. FrankenSim crates at the pinned rev `dca8bbb8`: `fs-blake3` (hashes) and `fs-matdb` (its
+`ObservationId`, FD-03). No crates.io dependency.
+
+## Public types and semantics
+
+Every id here is the full 32-byte BLAKE3 domain hash of the value's §30.1 canonical encoding (domain tag
+`org.franken-chemistry.<kind>.v1`, `u64` LE framing, `BTreeMap` key order, exact rationals), with display form
+`fchem:<kind>:<hex64>` and pack-safe form `fchem.<kind>.<hex64>`. Decoding re-runs the public constructors, so decoded
+bytes give a value the constructors accept or a refusal. Nothing in this crate is a model output: it computes no
+property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s, §6.0) and grades nothing.
+
+- `specimen::SpecimenRef` (kind `specimen`, §30.2): a candidate design, a recipe revision, an origin, a geometry, an
+  optional cut label and parent specimen ids. `SpecimenRef::measured` takes a lot and a route receipt hash (public at
+  M0; BD-151 gates it behind the ingest capability). `SpecimenRef::virtual_specimen` returns the `VirtualSpecimen`
+  builder: `recipe_revision`, `solver(name, version)` (one or more), `seed`, `conditioning(segments)`, `build`. A
+  virtual specimen is synthetic (`is_synthetic`), has no lot and binds its solver versions, seed and conditioning
+  stage (`virtual_binding`, `conditioning_id`). `cut(label)` makes a child specimen whose parents are `[self.id()]`.
+  `material_state(phase)` is the `fchem-registry` `MaterialState` of the design's formulation, the phase and the
+  design's route: specimen, lot, cut, seed and exposure do not enter it. `CandidateDesign` is an interim pair
+  (`FormulationId`, `ProcessRouteId`) until BD-041's design type lands. There is no foil role on a specimen
+  (INV-GYM-15; a `compile_fail` doctest).
+- `exposure::ExposureSegment` from `SegmentSpec`: kind (`Exposure`, `Recovery`, `Cycling { cycles }`), duration (s),
+  temperature (K), ambient relative humidity (a fraction in [0, 1]; the environment's, never the specimen's moisture),
+  medium, strain and irradiance (W/m²), all exact rationals.
+- `history::ExposureHistory` (kind `exposure`): an ordered list of segments, hashed in order. `ExposureHistoryId`
+  is the order-sensitive identity; `prefix(n)` and `total_duration_s` are helpers. There is no dose function and no
+  identity over sums.
+- `checkpoint::StateCheckpointRef` (kind `checkpoint`): parent (`CheckpointParent::Specimen` for the root,
+  `Checkpoint(id)` after), specimen id, applied-history-prefix id, depth, elapsed time (exact), age reference,
+  reservoirs (`Reservoirs`, named exact values such as `specimen_moisture`) and state schema. `root`, `advance`
+  (applies the next segment of a history), `chain` (root plus one checkpoint per segment) and `verify_chain`. Its
+  pack-safe form is 81 bytes (§30.1). `ReadoutBinding` binds a protocol hash to a checkpoint id; `cache_key` is a
+  BLAKE3 under `READOUT_KEY_DOMAIN` over both.
+- `observation::ObservationRef` (kind `observation`): wraps `fs_matdb::ObservationId` (`matdb_id`) with the specimen
+  id, raw artefact hash, method and revision, instrument and calibration hash, condition trace hash, `Censoring`,
+  `RightsRecordId` (kind `rights-record`), `PhysicalMeasurementEventId` (kind `measurement-event`) and the
+  `ChainRoot` (`LabAcquisition`, `ReportedEvent`, `EvaluatedReference`). Built from `ObservationDraft`, whose
+  `OfferedRoot` may also be a `SimulatedTrace`, which `ObservationRef::new` refuses.
+- `refusal::Refusal` (code, reason, `next_actions`) and `refusal::Error` (`Refused`, `SimulatedRoot`,
+  `OutOfDomain`) with `code()` and `repair()`.
+
+## Invariants
+
+- INV-ID-11: specimen, lot, cut, parents, seed, solver versions and exposure never enter `MaterialStateId`
+  (`material_state` reads the design's formulation and route and the phase only; G-ID-06).
+- Exposure histories are order-sensitive: two orderings of distinct segments have distinct ids, checkpoints and
+  readout cache keys, whatever their summed dose (A-4; G-ID-01; §8.6).
+- A virtual specimen always binds at least one solver with a version, a seed and a non-empty conditioning stage
+  (§24.1), is synthetic and has no lot; a measured specimen names a lot and a route receipt.
+- A checkpoint chain is parent-bound: the root's parent is its specimen and its depth 0; each later checkpoint's
+  parent is the previous checkpoint's id, its exposure the id of the applied prefix and its time the exact sum of
+  the applied durations. A chain verifies only against the specimen and history it was built from.
+- NL-05: an observation is never of a synthetic specimen and never rooted in a simulated trace; it always carries a
+  rights record id and a physical measurement event id.
+- Ambient relative humidity lives on segments (environment); specimen moisture lives in checkpoint reservoirs
+  (state). No constructor copies one into the other.
+- Ids are 32 bytes; decode accepts only bytes the encoder could write (unknown tags, trailing bytes, blank required
+  strings and a root checkpoint at depth ≠ 0 refuse).
+
+## Error model
+
+| Canonical code | Raised when | Repair |
+|---|---|---|
+| `FCHEM-ID-HISTORY-MISMATCH` | A checkpoint advanced along, or a chain verified against, a history or specimen it was not built from; a reordered, skipped or extra link; an advance past the history's last segment (§7.6) | Rebuild the chain from the specimen along the history the claim names |
+| `FCHEM-ID-MISSING-AXIS` | A blank lot, geometry, cut label, medium, solver name or version, age reference, schema or reservoir name; a virtual specimen with no solver or no seed; an observation with no rights record or measurement event, or a blank method, revision or instrument | State the missing value; a virtual specimen names every solver version and its seed |
+| `FCHEM-PROT-NO-CONDITIONING` | A virtual specimen built with no conditioning stage or an empty one (§24.1) | Add the conditioning segments the protocol prescribes |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes (the shared codec's code): an unknown tag, a non-`ChainRoot` observation root, a root checkpoint at depth ≠ 0, trailing bytes | Supply encoder-produced bytes |
+| `FCHEM-ID-REFERENCE-SCOPE` | Not raised yet: arrives with BD-453 (M1, G-ID-04) | — |
+
+Two errors carry no §29.6 code, because §29.6 lists none for them: `Error::SimulatedRoot` (NL-05: a synthetic
+specimen or a simulated trace offered as an observation root; repair: measure a physical specimen) and
+`Error::OutOfDomain` (a segment value outside its domain: duration or temperature ≤ 0, ambient RH outside [0, 1],
+negative strain or irradiance, zero cycles; repair: state the commanded value). Both carry a repair action.
+
+## Determinism class
+
+| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
+|---|---|---|---|---|---|
+| `SpecimenRef::measured`, `virtual_specimen`, `VirtualSpecimen` builder and `build`, `cut`, accessors, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `SpecimenRef::material_state` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `ExposureSegment::new`, accessors, `spec`, `Display`; `SegmentKind` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `ExposureHistory::new`, `then`, `segments`, `len`, `is_empty`, `prefix`, `total_duration_s`, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `StateCheckpointRef::root`, `advance`, `chain`, `verify_chain`, accessors, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `ReadoutBinding::new`, `protocol`, `checkpoint`, `cache_key` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `ObservationRef::new`, accessors, `matdb_id`, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+
+## Cancellation behavior
+
+Synchronous and bounded: every operation is a pure function of its inputs, linear in the number of segments, solvers,
+reservoirs or chain links it is given. No async operation, no `Checkpoint` polling and no resource cap beyond the
+caller's input size.
+
+## Unsafe boundary
+
+`#![forbid(unsafe_code)]` at the crate root with zero `allow(unsafe_code)` in first-party source (INV-SUB-08; §44.5).
+
+Trusted boundary: Rust `std` and the dependencies declared in `registries/trusted-boundary.toml` (§44.5).
+
+## Feature flags
+
+None.
+
+## Conformance tests
+
+Owned gates (BD-044 parent table, row by row):
+
+| Gate | Owner(s) | Planted defect | Live (bead) |
+|---|---|---|---|
+| G-ID-01 order-reversal identity (A-4) | `fchem-specimen` | Additive dose used as identity (§30.7) | Commit 1; an exit item of G-WEDGE-01 (BD-045 at M0) |
+| G-ID-06 state distinctness | `fchem-specimen` | A specimen cut changes `MaterialStateId` | M0 (BD-045) |
+| G-ID-90 immutable versioned identities | `fchem-registry`, `fchem-specimen` | PD-444, PD-445 | M0 (BD-552) |
+| G-ID-04 scoped reference uncertainty | `fchem-specimen` (§8.7) | PD-175 | M1 (BD-453) |
+| G-DATA-97 transformation-role trace | `fchem-specimen`, `fchem-packs` | A forward trace offered as an observation; a prediction relabelled `ObservableExtraction`; a role-bound latent-state record offered to `Chemdb` | M1 (BD-557) |
+| G-VV-CG5-01; G-VV-CGO-01 | every crate | PD-39; PD-60 | M0 |
+
+Later gates naming this crate: G-DUR-60, G-GYM-530 and G-GYM-531 (later phases).
+
+Live arms:
+
+| Gate | Planted defect | Planted test | Honest control |
+|---|---|---|---|
+| G-ID-01 order-reversal identity (BD-045.05) | Additive dose used as identity | `g_id_01_order::g_id_01_planted_arm_additive_dose_identity_fails` | `g_id_01_order::g_id_01_honest_arm_order_reversal_gives_distinct_bindings_and_cache_keys` |
+| G-ID-06 state distinctness (BD-045.06) | A specimen cut changes `MaterialStateId` | `g_id_06_state::g_id_06_planted_arm_specimen_cut_in_material_state_fails` | `g_id_06_state::g_id_06_honest_arm_specimen_cut_and_exposure_never_enter_material_state` |
+
+Unit, property and e2e tests: `tests/specimen.rs` (BD-045.01: hashed fields, refusals, 1,000-case round trip and C1
+replay), `tests/exposure_history.rs` (BD-045.02: fields, B4 pair, refusals, 1,000-case reorder metamorphic test),
+`tests/checkpoint.rs` (BD-045.03: parent binding, 81-byte pack-safe form, HISTORY-MISMATCH, 1,000-case divergence
+property), `tests/observation.rs` (BD-045.04: wrapped id, NL-05, missing fields, 1,000-case round trip),
+`tests/e2e_requirement_subject.rs` (BD-045.07: J-B-02 requirement subject and the planted ambient-RH-as-moisture
+case), `tests/contract_readback.rs` (BD-044.02: this file read back). G-ID-90, G-ID-04, G-DATA-97 and the CG5-01 /
+CGO-01 arms have no test here yet; their beads add them.
+
+## No-claim boundaries
+
+- A specimen, its lot, cut, seed or exposure history never enters `MaterialStateId` (INV-ID-11): this crate makes no
+  claim about the material state beyond passing recipe, phase and route to `fchem-registry`.
+- A virtual specimen is synthetic: it binds solver versions and a seed, carries no lot, and is never offered as a
+  physical specimen or an observation's subject.
+- A simulated trace never qualifies as an observation root (NL-05; §30.2); computed values never enter the measured
+  corpus (NL-01).
+- No dose model, state model, ageing prediction, service-life estimate or moisture value: an exposure history is a
+  commanded sequence, not a realised one, and reservoir values are whatever the caller supplies.
+- No `Verified` or `Validated` authority and no grading; observation references name records, they do not vouch
+  for their content (rights and event records are `fchem-packs`', BD-555; provenance roles BD-557).

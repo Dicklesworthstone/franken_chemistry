@@ -2,19 +2,39 @@
 
 ## Purpose and layer
 
-L1: parse the plan's §13.2 formula grammar into exact composition and charge for the SR0 `J0-network`
-stoichiometry stage. Construction belongs here; conservation proofs use FrankenSim's checker unchanged (BD-034).
+L1 (crate 2, Alembic, WP-01; BD-034): parse the plan's §13.2 formula grammar into exact composition and charge,
+emit element-by-species matrices, charge vectors and species labels in canonical order, and balance reaction sets
+through FrankenSim's checker unchanged, for the SR0 `J0-network` stoichiometry stage.
+
+Journey step served: J0-network stoichiometry stage (J-B-01, `stoichiometry`).
 
 ## Public types and semantics
 
 `Formula` contains a sorted map of `Atom` to positive `i128` count and an `i128` net charge.
 `Atom` preserves its optional positive `u16` isotope label. Inputs use conventional element symbols, positive
 integer counts, nested `()`/`[]` groups, explicit isotope labels `[mass_number]Symbol`, middle-dot adduct parts
-and optional sign-first charge. Charges apply to each adduct part; its multiplier scales charge and atoms.
+and optional sign-first charge. Charges apply to each adduct part; its multiplier scales charge and atoms. A `[`
+immediately followed by a digit is an isotope label; otherwise it opens a group.
 
 Canonical strings order elements by atomic number, then isotope label with unlabelled atoms first.
 Groups and adduct parts are flattened because this identity represents composition, not bonds.
-Identity and algebraic bookkeeping mint no colour, physical observation, empirical validation or operation grant.
+
+- `Formula` is `Canonical` (fchem-elements §30.1 codec, kind `formula`, v1); `Formula::id()` is its
+  `Id<FormulaKind>` (`fchem:formula:<hex64>`) and `species_id()` the fs-qty `SpeciesId` `fchem.formula.<hex64>`.
+  Decoding accepts only values the parser produces.
+- `matrix::CompositionMatrix::build(&[Formula])`: elements by atomic number, species by id (equal compositions
+  merge), `i128` columns and charges; `elemental_matrix()`, `charge_vector()` and `species_ids()` give the fs-qty
+  views, which re-sort their own axes by id text with the values. Isotope-labelled formulas refuse (an element column
+  would erase the label). `Canonical` (kind `formula-matrix`, v1).
+- `conservation::verify_reaction` and `verify_reaction_set`: per reaction, equal compositions combine, zero terms
+  drop, rational coefficients scale by their exact LCM to primitive integers; one shared species basis; FrankenSim's
+  `verify_conservation` proves `A·N = 0` and `zᵀ·N = 0`. Polymers balance at functional-group or repeat-unit level;
+  counts are integers by type, so Mn or DPn is never rounded into a count.
+- `Formula::neutral_element_counts()`: the bridge to fchem-elements interval molar mass. It refuses labelled atoms and
+  charged formulas rather than drop the label or the electron-mass term.
+
+Identity and algebraic bookkeeping mint no colour, physical observation, empirical validation or operation grant. A
+certificate is an exact algebraic fact; it becomes `Verified` only through `fchem-admit` (BD-050).
 
 ## Invariants
 
@@ -22,15 +42,17 @@ Every input byte must be consumed. No partial parse escapes on failure. All coun
 No floating-point values, implicit atoms, noninteger counts or chemical corrections enter the parser.
 Every successful canonical rendering round-trips under the same parser limits.
 Input and canonical output are at most 16 KiB; nesting is at most 64 group levels.
+Matrix, labels, charges and the balance verdict (including a refusal's text) do not depend on the order of groups
+within a formula or of terms within a reaction.
 
 ## Error model
 
 | Canonical code | Meaning and repair |
 |---|---|
 | `FCHEM-ID-FORMULA-SYNTAX` | Invalid grammar, invalid UTF-8, zero atom count or resource-bound violation; correct the named byte/construct or provide a bounded formula. |
-| `FCHEM-ID-UNKNOWN-ELEMENT` | Unsupported symbol; supply the conventional case-sensitive symbol. |
+| `FCHEM-ID-UNKNOWN-ELEMENT` | Unsupported symbol; supply the conventional case-sensitive symbol. Also: a labelled atom asked for a standard-atomic-weight molar mass (isotope masses are BD-551's). |
 | `FCHEM-NUM-OVERFLOW` | Integer arithmetic/encoding or isotope label exceeds its representable range; provide a representable exact composition, never rounded counts. |
-| `FCHEM-ID-COMPOSITION-UNCLOSED` | Reaction stoichiometry fails exact elemental/charge closure; correct the named imbalance. |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | Reaction stoichiometry fails exact elemental/charge closure, with the element and reaction named (`element H does not balance in reaction-0000: …`); an isotope-bearing matrix or reaction; a charged formula asked for neutral counts; malformed canonical bytes. Correct the named imbalance or input. |
 
 `SO4-2` has four oxygens and charge minus two. `SO42-` has forty-two oxygens and charge minus one.
 `[Cu(NH3)4]+2` is a singly counted complex; `[Cu(NH3)4]2+` doubles its atoms and has charge plus one.
@@ -38,15 +60,22 @@ These follow the normative grammar literally; the parser never infers a presumed
 
 ## Determinism class
 
-| Operation | Class | Scope |
-|---|---|---|
-| Formula parsing, lookup, equality and canonical rendering | C0 | Exact checked integers; cross-ISA |
-| Reaction construction and FrankenSim conservation check | C0 | Exact checked integers; cross-ISA |
+Rows follow §45.5 (CG5-01); integer only. Portability is the ISA set the tests were shown on; the typed
+`DeterminismClass` is BD-604's, so these rows are text.
+
+| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
+|---|---|---|---|---|---|
+| `Formula::parse`, `parse_bytes`, `FromStr`, `atoms`, `charge`, equality | ExactValue | none | cross-isa | none | shown: rch worker ISA (see run log) |
+| `Formula::canonical`, `Display` (the canonical writer) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `Formula::id`, `species_id`, `Canonical` encode/decode | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `Formula::neutral_element_counts` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `CompositionMatrix::build`, accessors, `elemental_matrix`, `charge_vector`, `species_ids`, `id`, `Canonical` encode/decode | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `verify_reaction`, `verify_reaction_set` (the balance verdict) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
 Synchronous, bounded-by-construction kernels. No runtime, tasks, I/O or detached work. Parsing is bounded by the
-input/output size and group-depth limits; an over-limit request refuses before returning a formula.
+input/output size and group-depth limits; matrices by 512 species; reaction sets by 512 reactions of 512 terms.
 
 ## Unsafe boundary
 
@@ -59,15 +88,23 @@ None. The strict grammar and arithmetic checks cannot be disabled.
 
 ## Conformance tests
 
-Hand-worked integer fixtures cover water, calcium hydroxide, a coordination complex, hydrates and isotopes.
-Tests cover every integer arithmetic path, malformed input, canonical round-trips, group/adduct permutations,
-extreme signed charge and deterministic bounded arbitrary-byte input. Reaction tests use the upstream checker
-and include the balanced urethane step versus the missing-hydrogen planted defect (PD-13).
+Each row names its gate, planted defect and the planted and honest tests (`file::function` under `tests/`).
+`tests/contract_readback.rs` fails if a row is missing or names a test that does not exist (§48.2).
+
+| Gate | Planted defect | Planted tests | Honest tests |
+|---|---|---|---|
+| G-VV-CG0-01 | PD-13: the urethane step missing one H, refused with the element named (PD-14's polymer arm is BD-038's entry in `fchem-polymer`) | `cg0_01::cg0_01_planted_pd13_missing_hydrogen_refuses_naming_h` | `cg0_01::cg0_01_honest_balanced_urethane_step_certifies` |
+| G-VV-CG3-01 | PD-540: an order-dependent `ElementalMatrix` or `SpeciesId` under formula-term permutation (formula part) | `cg3_01::cg3_01_planted_pd540_order_dependent_builder_is_detected` | `cg3_01::cg3_01_honest_outputs_are_bitwise_identical_over_1000_permutations` |
+
+Also: hand-worked fixtures for every grammar construct and refusal (`grammar`, `formulas`), matrix order and views
+(`matrix`), LCM scaling and reaction sets (`balance`), fuzz and round-trip properties (`properties`), and the
+`J0-network` stoichiometry e2e (`e2e_j0_network_balance`).
 
 ## No-claim boundaries
 
-No molecular graph, molar mass, physical plausibility, purity, isotope mass, equilibrium, kinetics or admission
-is inferred. Isotope labels are preserved syntactically, not validated against a nuclide-mass database.
-`SpeciesId` labels used in a matrix are not physical specimen identifiers. Formula equality states equal
-composition and charge, not equal molecule or sample. Full upstream source admission, claim/gate registry and
-journey qualification remain separate from these kernel tests. A later admitted claim requires its own evidence.
+No molecular graph, physical plausibility, purity, isotope mass, equilibrium, kinetics or admission is inferred.
+Isotope labels are preserved syntactically, not validated against a nuclide list (the convention check is BD-551's).
+`SpeciesId` labels used in a matrix name compositions, not physical specimens or molecules (isomers share one).
+Formula equality states equal composition and charge, not equal molecule or sample. Molar mass is fchem-elements';
+this crate only supplies neutral, unlabelled counts. The `gate_evidence` registry record and journey qualification
+remain separate from these kernel tests. A later admitted claim requires its own evidence.

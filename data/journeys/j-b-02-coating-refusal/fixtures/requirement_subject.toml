@@ -1,0 +1,87 @@
+# Bead-owned fixture for J-B-02 (coating refusal journey): the state-qualified subject of TASK-J-B-02-01's requirement
+# atom `(obs probe_tack_work :after E)` (BD-045.07; §8.6, §24, §30.2; owner fchem-specimen). BD-066 composes the
+# journey; this fixture only names the subject parts: a coating specimen, its ordered exposure history E (aging,
+# skin-oil, humidity) and the checkpoint chain under it, bound to the tack protocol.
+#
+# ALL VALUES ILLUSTRATIVE, NOT A REAL PRODUCT OR TEST RESULT. The formulation and route identities are stand-ins (BLAKE3
+# of the labels below under the test's domain) until BD-041's FormulationId and ProcessRouteId exist; the protocol hash
+# is a stand-in (BLAKE3 of the protocol id) until BD-066's protocol card ids exist.
+#
+# Ambient RH and specimen moisture are separate fields (§8.6 failure mode; X4 §2 C): `ambient_rh` belongs to a
+# [[segment]] or [[conditioning]] row (the environment), `specimen_moisture` to a [[checkpoint]] row (the specimen's
+# state). No moisture measurement exists for this illustrative coating, so every checkpoint says `unstated`; a stated
+# value must cite its own measurement digest in `specimen_moisture_source`.
+schema_version = "fchem.journey-requirement-subject-fixture.v1"
+journey_id = "J-B-02"
+task = "TASK-J-B-02-01"
+owner_crate = "fchem-specimen"
+ingredient = "illustrative-ester-polyol-coating"
+formulation_label = "illustrative-ester-polyol-coating/2k-pu-film"
+route_label = "illustrative-spray-flash-cure-80c-30min"
+geometry = "film-50um-on-pc-abs-plaque"
+solver = "fsim-visco"
+solver_version = "0.4.1"
+seed = "20261130"
+protocol = "PROT-TACK-01"
+age_reference = "end-of-cure"
+schema = "jb-coating-state.v1"
+
+[[conditioning]]
+name = "standard-conditioning"
+kind = "exposure"
+duration_s = "86400"
+temperature_k = "29623/100"
+ambient_rh = "1/2"
+medium = "air"
+strain = "0"
+irradiance_w_m2 = "0"
+
+[[segment]]
+name = "aging"
+kind = "exposure"
+duration_s = "604800"
+temperature_k = "34315/100"
+ambient_rh = "1/10"
+medium = "air"
+strain = "0"
+irradiance_w_m2 = "0"
+
+[[segment]]
+name = "skin-oil"
+kind = "exposure"
+duration_s = "172800"
+temperature_k = "30815/100"
+ambient_rh = "1/2"
+medium = "artificial-sebum"
+strain = "0"
+irradiance_w_m2 = "0"
+
+[[segment]]
+name = "humidity"
+kind = "exposure"
+duration_s = "259200"
+temperature_k = "31315/100"
+ambient_rh = "9/10"
+medium = "air"
+strain = "0"
+irradiance_w_m2 = "0"
+
+[[checkpoint]]
+depth = "0"
+specimen_moisture = "unstated"
+specimen_moisture_source = "unstated"
+
+[[checkpoint]]
+depth = "1"
+specimen_moisture = "unstated"
+specimen_moisture_source = "unstated"
+
+[[checkpoint]]
+depth = "2"
+specimen_moisture = "unstated"
+specimen_moisture_source = "unstated"
+
+[[checkpoint]]
+depth = "3"
+specimen_moisture = "unstated"
+specimen_moisture_source = "unstated"

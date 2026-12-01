@@ -1,0 +1,11 @@
+# BD-038.09 stand-in polymer specs for the J-B-01 polyol-class ingredients (role polyol or crosslinker in
+# data/journeys/j-b-01-network/ingredients.toml). The journey cards are synthetic and carry no structures (BD-065 owns
+# their stage content); these rows are illustrative stand-ins, not supplier data.
+# Columns (tab-separated): ingredient id, repeat units, end groups, architecture, MWD, BigSMILES cross-check.
+# Units and end groups: ';'-separated PSMILES with '*' sites, '|' then one type per site in '*' text order ($ < >);
+#   '-' for unstated end groups. Architecture: linear | branched | star:<arms> | network:<f>=<fraction>,...
+# MWD: <number|weight>:<flory-schulz|schulz-zimm>:mn=<q>:mw=<q>, or <number|weight>:trace:<M>=<amount>,...:<conventional|universal|absolute>=<text>
+# A row whose id starts with "planted-" is not a journey ingredient and must refuse.
+illustrative-ester-diol	*OCCCCO*|<<;*C(=O)CCCCC(=O)*|>>	*[H]|>	linear	number:flory-schulz:mn=2000:mw=3900	{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}
+illustrative-triol	*CC(C)O*|<>;*OCC(O*)CO*|>>>	*[H]|<	network:3=1	weight:trace:2000=1/4,3000=1/2,4000=1/4:conventional=polystyrene	{[][<]CC(C)O[>],[>]OCC(O[>])CO[>];[<][H][]}
+planted-ester-diol-mw-below-mn	*OCCCCO*|<<;*C(=O)CCCCC(=O)*|>>	*[H]|>	linear	number:flory-schulz:mn=2000:mw=1800	{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}

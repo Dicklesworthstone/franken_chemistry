@@ -1,0 +1,63 @@
+# Bead-owned seal fixture for J-A-01 (J0-touch), stage `identity`, owner fchem-packs (BD-052.11; §38.8 stage 2,
+# §56.0 rule 3; rerun by BD-067 once the journey lands). §38.8 stage 2 reads four cards under the seal: the GF-02a
+# synthetic PCM card, a synthetic matrix card, the n-octadecane MVC-0 card and fsri-memory-foam-pad-unconditioned-2022.
+# No real card is in data/chemdb at M0, so each [[card]] is a synthetic stand-in in the cards' schema: one scalar, the
+# card's licence tier and uncertainty status. Cards listed in ingredients.toml must agree with it on tier and status
+# (the test checks); the MVC-0 card is named by §38.8 but not yet listed there (BD-067 owns that file).
+# `value`/`unit` are stand-in numbers for the pack data path only, never a claim about the material:
+# - GF-02a cp = 2 kJ/(kg*K) is the card's own known-answer value (ingredients.toml note);
+# - n-octadecane melts near 28 C (301.3 K), inside GF-02a's 26-30 C window;
+# - the matrix and FSRI densities are placeholders; the FSRI card's rows are all `unstated` (§38.8 NoClaim demo).
+# The [[planted]] card names a pack that is never sealed: it must not resolve.
+schema_version = "fchem.journey-seal-fixture.v1"
+journey_id = "J-A-01"
+stage = "identity"
+owner_crate = "fchem-packs"
+
+[[card]]
+ingredient = "synthetic-gf-02a-pcm"
+pack_id = "fchem-pcm-synthetic-gf-02a"
+listed = "ingredients.toml"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+property = "specific_heat_capacity"
+value = "2000"
+unit = "J/kg/K"
+half_width = "40"
+
+[[card]]
+ingredient = "synthetic-matrix-pad"
+pack_id = "fchem-matrix-synthetic-pad"
+listed = "ingredients.toml"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+property = "density"
+value = "1200"
+unit = "kg/m3"
+half_width = "24"
+
+[[card]]
+ingredient = "n-octadecane-mvc0"
+pack_id = "fchem-mvc0-n-octadecane"
+listed = "§38.8"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+property = "melting_temperature"
+value = "301.3"
+unit = "K"
+half_width = "0.5"
+
+[[card]]
+ingredient = "fsri-memory-foam-pad-unconditioned-2022"
+pack_id = "fchem-matrix-fsri-memory-foam-pad-2022"
+listed = "ingredients.toml"
+licence_tier = "T-FACTS"
+uncertainty_status = "unstated"
+property = "density"
+value = "50"
+unit = "kg/m3"
+half_width = "-"
+
+[[planted]]
+ingredient = "unsealed-matrix-card"
+pack_id = "fchem-matrix-not-sealed"

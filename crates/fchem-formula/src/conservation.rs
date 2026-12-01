@@ -1,22 +1,23 @@
-//! Exact reaction bookkeeping through FrankenSim's conservation verifier.
+//! Exact reaction bookkeeping through FrankenSim's conservation verifier (BD-034.04; G-VV-CG0-01).
 //!
 //! This module prepares the canonical matrices; it does not reimplement their
 //! proof, solve for coefficients, or grant scientific authority. A successful
-//! certificate proves element and charge conservation only.
+//! certificate proves element and charge conservation only. It is an exact
+//! algebraic fact, not an admitted claim: `Verified` is minted only by
+//! `fchem-admit` (BD-050), and this crate mints no colour.
 
 use crate::Formula;
+use crate::matrix::{CompositionMatrix, FormulaId, upstream};
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
-use fs_blake3::hash_domain;
-use fs_qty::chemistry::{
-    ChargeVector, ChemistryError, ElementId, ElementalMatrix, ReactionId, SpeciesId,
-    StoichiometricMatrix,
-};
-use std::collections::{BTreeMap, BTreeSet};
+use fs_qty::chemistry::{ChemistryError, ReactionId, StoichiometricMatrix};
+use std::collections::BTreeMap;
 
 pub use fs_qty::chemistry::ConservationCertificate;
 
 /// Intake bound keeps matrix preparation bounded even for untrusted requests.
 pub const MAX_REACTION_TERMS: usize = 512;
+/// Bound on the reactions in one set.
+pub const MAX_REACTIONS: usize = 512;
 
 /// Verify supplied signed stoichiometric coefficients exactly.
 ///
@@ -29,14 +30,73 @@ pub const MAX_REACTION_TERMS: usize = 512;
 ///
 /// Formula identity is composition identity, not molecular identity: two
 /// isomers with the same formula are the same bookkeeping species here.
+/// Polymers are balanced at functional-group level (for example `NCO` + `OH`
+/// -> `NHCOO`); a number-average quantity is never rounded into a count.
 /// Isotope-bearing terms refuse because this adapter has no nuclide-balance
 /// proof. It never erases an isotope label to claim that it was conserved.
 ///
 /// # Errors
 /// Returns a typed refusal for unsupported isotope bookkeeping, a vacuous
-/// reaction, overflow, or the original verifier's element/charge mismatch.
+/// reaction, overflow, or the original verifier's element/charge mismatch,
+/// with the unbalanced element named.
 /// The certificate conveys no kinetics, physical feasibility, or colour.
 pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCertificate> {
+    verify_reaction_set(&[terms])
+}
+
+/// Verify a set of reactions over one shared species basis: `A·N = 0` and `zᵀ·N = 0`, with `A` the element-by-species
+/// matrix, `N` one LCM-scaled primitive integer column per reaction (`reaction-0000`, `reaction-0001`, … in the
+/// caller's reaction order) and `z` the charges. Species order is canonical, so permuting terms or species within a
+/// reaction never changes the certificate.
+///
+/// # Errors
+/// As [`verify_reaction`], for the first reaction that refuses; an empty or oversized set refuses.
+pub fn verify_reaction_set<R: AsRef<[(Formula, Rational)]>>(
+    reactions: &[R],
+) -> Result<ConservationCertificate> {
+    if reactions.is_empty() || reactions.len() > MAX_REACTIONS {
+        return Err(unclosed(
+            format!("a reaction set must contain between 1 and {MAX_REACTIONS} reactions"),
+            "Supply a bounded set of reactions, or verify it in parts.",
+        ));
+    }
+    let mut columns = Vec::with_capacity(reactions.len());
+    let mut basis: BTreeMap<FormulaId, Formula> = BTreeMap::new();
+    for reaction in reactions {
+        let column = primitive_column(reaction.as_ref())?;
+        for (id, (formula, _)) in &column {
+            basis.entry(*id).or_insert_with(|| formula.clone());
+        }
+        columns.push(column);
+    }
+    let formulas: Vec<Formula> = basis.into_values().collect();
+    let matrix = CompositionMatrix::build(&formulas)?;
+    let species = matrix.species_ids()?;
+    let rows = matrix
+        .species()
+        .iter()
+        .map(|(id, _)| {
+            columns
+                .iter()
+                .map(|column| column.get(id).map_or(0, |(_, coefficient)| *coefficient))
+                .collect()
+        })
+        .collect();
+    let reaction_ids = (0..reactions.len())
+        .map(|index| ReactionId::new(format!("reaction-{index:04}")).map_err(upstream))
+        .collect::<Result<Vec<_>>>()?;
+    let stoichiometric =
+        StoichiometricMatrix::new(species, reaction_ids, rows).map_err(upstream)?;
+    fs_qty::chemistry::verify_conservation(
+        &matrix.elemental_matrix()?,
+        &stoichiometric,
+        &matrix.charge_vector()?,
+    )
+    .map_err(from_verifier)
+}
+
+/// One reaction's terms grouped by composition, net zeros removed, scaled to primitive integers.
+fn primitive_column(terms: &[(Formula, Rational)]) -> Result<BTreeMap<FormulaId, (Formula, i128)>> {
     if terms.is_empty() || terms.len() > MAX_REACTION_TERMS {
         return Err(unclosed(
             "a reaction must contain between 1 and 512 supplied terms",
@@ -44,7 +104,7 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
         ));
     }
 
-    let mut grouped: BTreeMap<String, (&Formula, Vec<Rational>)> = BTreeMap::new();
+    let mut grouped: BTreeMap<FormulaId, (&Formula, Vec<Rational>)> = BTreeMap::new();
     for (formula, coefficient) in terms {
         if formula.atoms().keys().any(|atom| atom.isotope.is_some()) {
             return Err(unclosed(
@@ -53,14 +113,14 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
             ));
         }
         grouped
-            .entry(formula.canonical())
+            .entry(formula.id())
             .or_insert_with(|| (formula, Vec::new()))
             .1
             .push(*coefficient);
     }
 
     let mut effective = Vec::new();
-    for (canonical, (formula, mut coefficients)) in grouped {
+    for (id, (formula, mut coefficients)) in grouped {
         // A fixed reduction order makes even an overflow refusal independent
         // of how the caller orders repeated composition terms.
         coefficients
@@ -70,7 +130,7 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
             coefficient = coefficient.checked_add(next)?;
         }
         if coefficient.numerator() != 0 {
-            effective.push((canonical, formula, coefficient));
+            effective.push((id, formula, coefficient));
         }
     }
     if !effective
@@ -112,57 +172,11 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
     for coefficient in &mut integers {
         *coefficient /= common;
     }
-
-    let symbols: BTreeSet<_> = effective
-        .iter()
-        .flat_map(|(_, formula, _)| formula.atoms().keys().map(|atom| atom.element.symbol()))
-        .collect();
-    let elements = symbols
-        .iter()
-        .map(|symbol| ElementId::new(*symbol).map_err(from_upstream))
-        .collect::<Result<Vec<_>>>()?;
-    let species = effective
-        .iter()
-        .map(|(canonical, _, _)| {
-            // The ASCII prefix meets SpeciesId's grammar even when a formula
-            // writer's syntax changes. All 32 digest bytes remain in the id.
-            let digest = hash_domain("fchem.formula.bookkeeping-species.v1", canonical.as_bytes());
-            SpeciesId::new(format!("formula-{}", digest.to_hex())).map_err(from_upstream)
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let rows = symbols
-        .iter()
-        .map(|symbol| {
-            effective
-                .iter()
-                .map(|(_, formula, _)| {
-                    formula
-                        .atoms()
-                        .iter()
-                        .find(|(atom, _)| atom.element.symbol() == *symbol)
-                        .map_or(0, |(_, count)| *count)
-                })
-                .collect()
-        })
-        .collect();
-    let elemental = ElementalMatrix::new(elements, species.clone(), rows).map_err(from_upstream)?;
-    let stoichiometric = StoichiometricMatrix::new(
-        species.clone(),
-        vec![ReactionId::new("reaction").map_err(from_upstream)?],
-        integers.into_iter().map(|value| vec![value]).collect(),
-    )
-    .map_err(from_upstream)?;
-    let charge = ChargeVector::new(
-        species,
-        effective
-            .iter()
-            .map(|(_, formula, _)| formula.charge())
-            .collect(),
-    )
-    .map_err(from_upstream)?;
-
-    fs_qty::chemistry::verify_conservation(&elemental, &stoichiometric, &charge)
-        .map_err(from_upstream)
+    Ok(effective
+        .into_iter()
+        .zip(integers)
+        .map(|((id, formula, _), integer)| (id, (formula.clone(), integer)))
+        .collect())
 }
 
 fn gcd(mut left: u128, mut right: u128) -> u128 {
@@ -184,17 +198,24 @@ fn overflow() -> Refusal {
     )
 }
 
-fn from_upstream(error: ChemistryError) -> Refusal {
-    let code = if matches!(error, ChemistryError::ArithmeticOverflow { .. }) {
-        RefusalCode::Overflow
-    } else {
-        RefusalCode::CompositionUnclosed
-    };
-    Refusal::new(
-        code,
-        format!("FrankenSim conservation refused: {error}"),
-        "Check every species formula, signed coefficient, and net charge against the specified reaction; include any omitted products or charged species.",
-    )
+/// The verifier's refusal, with the unbalanced element named first when there is one (CG0-01).
+fn from_verifier(error: ChemistryError) -> Refusal {
+    match &error {
+        ChemistryError::ElementImbalance {
+            element,
+            reaction,
+            residual,
+        } => Refusal::new(
+            RefusalCode::CompositionUnclosed,
+            format!(
+                "element {element} does not balance in {reaction}: exact residual {residual} (FrankenSim conservation refused: {error})"
+            ),
+            format!(
+                "Check the {element} count of every species and every signed coefficient in {reaction}; include any omitted product."
+            ),
+        ),
+        _ => upstream(error),
+    }
 }
 
 #[cfg(test)]

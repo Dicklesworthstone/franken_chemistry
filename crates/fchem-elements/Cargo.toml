@@ -4,7 +4,13 @@ version.workspace = true
 edition.workspace = true
 license-file.workspace = true
 repository.workspace = true
-description = "Element symbol identities for exact FrankenChemistry formulas"
+description = "Element identities, the pinned CIAAW atomic-weight pack, interval molar mass and the §30.1 canonical encoding"
+
+[dependencies]
+fs-blake3.workspace = true
+# fs-ivl: the plan's certified outward-rounded interval arithmetic for molar mass (§13.1). Same pinned FrankenSim rev
+# as fs-qty and fs-blake3; declared here because the root manifest is outside this crate's assignment.
+fs-ivl = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 
 [lints]
 workspace = true

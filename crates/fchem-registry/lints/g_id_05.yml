@@ -1,0 +1,30 @@
+# G-ID-05 (plan §30.7, §50.1; INV-ID-09; BD-043.05): no join, seal or cache lookup on less than a full 32-byte id.
+#
+# Honest arm:  ast-grep scan --rule crates/fchem-registry/lints/g_id_05.yml crates/fchem-registry/src
+#              must report no match (every key path takes the full `Id<K>`).
+# Planted arm: ast-grep scan --rule crates/fchem-registry/lints/g_id_05.yml crates/fchem-registry/tests/g_id_05.rs
+#              must match `provenance_prefix_join` and its 8-byte key (the planted defect "join on provenance_prefix").
+id: g-id-05-short-identity-key
+language: rust
+severity: error
+message: "G-ID-05 (INV-ID-09): an identity narrowed below its full 32 bytes, or a provenance_prefix key"
+note: "Key every join, seal and cache lookup on the full Id<K>; a truncated form may be printed for humans only (§30.1)."
+rule:
+  any:
+    # A sub-slice or single byte taken from an identity's bytes.
+    - pattern: $ID.as_bytes()[$RANGE]
+    # The human-only short form used in code.
+    - pattern: $ID.short()
+    # fs-matdb material_answer's 8-byte prefix, as a field or a name.
+    - pattern: $ID.provenance_prefix
+    - kind: identifier
+      regex: ^provenance_prefix
+    # A fixed-width byte key narrower than 32 bytes.
+    - kind: array_type
+      all:
+        - has:
+            kind: primitive_type
+            regex: ^u8$
+        - has:
+            kind: integer_literal
+            regex: ^(1|2|4|8|12|16|20|24)$

@@ -1,0 +1,99 @@
+//! Typed `FCHEM-CLM-*` refusals raised by `fchem-claim` (plan §7.6; §29.6 CLM authority and CLM use rows).
+//!
+//! `fchem_elements::RefusalCode` is a closed enum without CLM codes, so this crate carries its own code type with the
+//! same shape (code, reason, ranked repairs), as `fchem-molgraph` does for its IO codes. Malformed canonical bytes keep
+//! the shared codec's own code ([`RefusalCode::Codec`]), so no code outside §29.6 is minted here.
+
+use std::fmt;
+
+/// The codes this crate raises.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RefusalCode {
+    /// `FCHEM-CLM-RAW-COLOR`: a raw `Color::Validated` or `Verified` built outside `fchem-admit` (App. K).
+    RawColor,
+    /// `FCHEM-CLM-FLIP-UNCALIBRATED`: a flip probability offered without a calibration receipt for the edit class
+    /// (INV-CLM-05).
+    FlipUncalibrated,
+    /// `FCHEM-CLM-UNSTATED-UNCERTAINTY`: an estimated declaration whose estimator identity is unusable or whose
+    /// dispersion is NaN or negative, so its uncertainty source is not stated (A6).
+    UnstatedUncertainty,
+    /// A malformed canonical encoding, with the shared codec's code (`FCHEM-ID-COMPOSITION-UNCLOSED`).
+    Codec(fchem_elements::RefusalCode),
+}
+
+impl RefusalCode {
+    /// The canonical catalogue spelling.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::RawColor => "FCHEM-CLM-RAW-COLOR",
+            Self::FlipUncalibrated => "FCHEM-CLM-FLIP-UNCALIBRATED",
+            Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+            Self::Codec(code) => code.as_str(),
+        }
+    }
+}
+
+impl fmt::Display for RefusalCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// A typed refusal: nothing is returned with it and the input is never repaired.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    pub code: RefusalCode,
+    pub reason: String,
+    /// Ranked repairs; the first is the recommended one.
+    pub next_actions: Vec<String>,
+}
+
+impl Refusal {
+    pub(crate) fn new(
+        code: RefusalCode,
+        reason: impl Into<String>,
+        next_action: impl Into<String>,
+    ) -> Self {
+        Self {
+            code,
+            reason: reason.into(),
+            next_actions: vec![next_action.into()],
+        }
+    }
+
+    pub(crate) fn raw_color(variant: &str, at: &str) -> Self {
+        Self::new(
+            RefusalCode::RawColor,
+            format!(
+                "a `{variant}` colour reached {at}; only fchem-admit mints Verified or Validated, and a computed or \
+                 caller-built record declares Estimated only (NL-06, INV-CLM-01)"
+            ),
+            "Declare the record Estimated; seek positive authority through fchem-admit's claim-bound admission \
+             (K-VER for a model-free enclosure, K-OBS or K-PROMO otherwise, §7.1).",
+        )
+    }
+
+    pub(crate) fn malformed(reason: &str) -> Self {
+        fchem_elements::codec::malformed(reason).into()
+    }
+}
+
+impl From<fchem_elements::Refusal> for Refusal {
+    fn from(refusal: fchem_elements::Refusal) -> Self {
+        Self {
+            code: RefusalCode::Codec(refusal.code),
+            reason: refusal.reason,
+            next_actions: refusal.next_actions,
+        }
+    }
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code, self.reason)
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+pub type Result<T> = std::result::Result<T, Refusal>;

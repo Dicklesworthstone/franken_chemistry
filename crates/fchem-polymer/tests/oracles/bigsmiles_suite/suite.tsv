@@ -1,0 +1,50 @@
+# BigSMILES grammar suite for the fchem-polymer M0 subset (BD-038.06; D-009). Source: SOURCE.md.
+# Columns (tab-separated): verdict, string, origin, note.
+# verdict: valid (must parse), invalid (malformed BigSMILES; must refuse), outside (valid BigSMILES v1.1 outside
+# the M0 subset; must refuse with FCHEM-IO-BIGSMILES-DESC). origin: spec (verbatim from the v1.1 line-notation page)
+# or local (written for this suite).
+valid	{[][$]CC[$],[$]CC(CC)[$][]}	spec	poly(ethylene-co-butene)
+valid	{[][<]C(=O)CCCCC(=O)[<],[>]NCCCCCCN[>][]}	spec	nylon-6,6 as two units
+valid	{[][<]C(=O)CCCCC(=O)NCCCCCCN[>][]}	spec	nylon-6,6 as one unit
+valid	{[][$]CC(C#N)[$],[$]CC(c1ccccc1)[$][]}	spec	poly(acrylonitrile-co-styrene)
+valid	{[][<]C(=O)c1ccc(cc1)C(=O)[<],[>]OCCO[>][]}	spec	PET
+valid	{[][$]CC[$],[$]CC([$])[$][]}	spec	branched polyethylene
+valid	{[][$]CC[$],[$]CC([$])[$],[$]C([$])C([$])[$][]}	spec	branched polyethylene, tri- and tetrafunctional units
+valid	{[][$]CC(C)(C(=O)[O-])[$].[Na+][]}	spec	sodium polymethacrylate, counter-ion in the unit
+valid	{[][$]CC(C(=O)O)[$],[$]CC(C(=O)[O-])[$].[OH3+][]}	spec	partially ionised poly(acrylic acid)
+valid	[H]O{[>][<]C(=O)CCCCC(=O)[<],[>]NCCCCCCN[>][<]}[H]	spec	nylon-6,6 with explicit outer end fragments
+valid	{[][<]C(=O)CCCCC(=O)[<],[>]NCCCCCCN[>];[>]O[H],[<][H][]}	spec	nylon-6,6 with end groups after ';'
+valid	{[][<]CCN([>])[>][]}	spec	hyperbranched AB2 unit
+valid	{[>][<]C[C@@H](C)[>][<]}	spec	isotactic polypropylene stereocentre, descriptor terminals
+valid	{[][<]CCO[>][]}	local	PEO, head-to-tail
+valid	{[][$]CC[$][]}	local	polyethylene, empty terminals
+valid	{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}	local	poly(butylene adipate) diol, J-B-01 polyol shape
+valid	{[][<]CC(C)O[>],[>]OCC(O[>])CO[>];[<][H][]}	local	PO triol on a glycerol core, J-B-01 crosslinker shape
+valid	{[][$][Si](C)(C)O[$][]}	local	PDMS, bracket atom next to a descriptor
+valid	{[][H]C([<])([H])O[>][]}	local	explicit [H] before and between descriptors
+outside	{[]CC,CC(CC)[]}	spec	abbreviated form without descriptors
+outside	{[][<]OCC[>][<]}{[>][<]OC(C)C[>][]}	spec	block copolymer: two sequenced stochastic objects
+outside	{[][$1]=CCCCCCCC=[$1][]}	spec	indexed descriptor (and double-bond descriptors)
+outside	{[][<]CC{[>][<]CCO[>][<]}[>][]}	local	nested stochastic object
+outside	{[][$]CC[#A][$][]}	local	placeholder
+outside	{[$]CC[$]}	local	terminals omitted; v1.1 reads the brackets as terminals around a descriptor-free unit
+outside	{[][$]=CC=[$][]}	local	ladder-style double-bond descriptor
+invalid	{[][<]CC[<][]}	local	mismatched: < with no > in any unit
+invalid	{[][>]CCO[>][]}	local	mismatched: > with no < in any unit
+invalid	{[<][$]CC[$][]}	local	mismatched terminal: < with no > in the units
+invalid	{[][$]CC[$];[<][H][]}	local	mismatched end group: < with no > in the units
+invalid	{[][$]CC[]}	local	repeat unit with one descriptor
+invalid	{[][$]CC[$];[$]CC[$][]}	local	end group with two descriptors
+invalid	{[][$]C[]C[$][]}	local	empty descriptor inside a unit
+invalid	{[][$]CC*[$][]}	local	bare * inside a unit
+invalid	{[][$]CC([*])[$][]}	local	[*] inside a unit
+invalid	{[][$]CC[$],[]}	local	empty unit after ','
+invalid	{[][$]CC[$];;[$][H][]}	local	two ';'
+invalid	{[][$]CC[$][]	local	unbalanced brace
+invalid	}[][$]CC[$][]{	local	braces reversed
+invalid	CCO	local	plain SMILES, no stochastic object
+invalid	[H]{[][$]CC[$][]}	local	outer fragment bonded through the empty terminal
+invalid	{[][$]C(C[$][]}	local	SMILES syntax error inside a unit
+invalid	{[][$]CC[$}	local	unterminated right terminal
+invalid	{}	local	empty object
+invalid	{[][<]C(=O)CCCCC(=O)[<],[>]NCCCCCCN[>];[>]O[H],[<][H]}	local	right terminal missing after the end groups

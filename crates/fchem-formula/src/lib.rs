@@ -7,7 +7,9 @@
 #![forbid(unsafe_code)]
 
 pub mod conservation;
+pub mod matrix;
 
+use fchem_elements::molar_mass::ElementCounts;
 use fchem_elements::{Element, Refusal, RefusalCode, Result};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -120,6 +122,38 @@ impl Formula {
             }
         }
         output
+    }
+
+    /// Element counts for `fchem_elements::molar_mass` (the BD-032 interval molar mass over exact counts).
+    ///
+    /// Refuses an isotope-labelled atom (`FCHEM-ID-UNKNOWN-ELEMENT`: a standard atomic weight does not apply to a
+    /// labelled nuclide; isotope masses are BD-551's) and a charged formula (`FCHEM-ID-COMPOSITION-UNCLOSED`: an ion's
+    /// molar mass needs the electron-mass term, about 5.5e-4 g/mol per charge, wider than many atomic-weight
+    /// intervals, which these counts cannot carry). The label and the charge are never dropped to obtain counts.
+    pub fn neutral_element_counts(&self) -> Result<ElementCounts> {
+        if self.charge != 0 {
+            return Err(Refusal::new(
+                RefusalCode::CompositionUnclosed,
+                format!("{self} is charged; element counts alone cannot state an ion's molar mass"),
+                "Use the neutral formula, or add the electron-mass term explicitly outside this bridge.",
+            ));
+        }
+        let mut counts = ElementCounts::new();
+        for (atom, count) in &self.atoms {
+            if let Some(mass_number) = atom.isotope {
+                return Err(Refusal::new(
+                    RefusalCode::UnknownElement,
+                    format!(
+                        "[{mass_number}]{} has no standard atomic weight; isotope-specific masses are not in the pinned pack",
+                        atom.element
+                    ),
+                    "Use an unlabelled formula for material of natural isotopic composition, or the nuclide-mass table when it lands (BD-551); never drop the label.",
+                ));
+            }
+            // Unlabelled atoms have one key per element, so no two entries merge here.
+            counts.insert(atom.element, *count);
+        }
+        Ok(counts)
     }
 }
 

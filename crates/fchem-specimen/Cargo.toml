@@ -1,0 +1,21 @@
+[package]
+name = "fchem-specimen"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "SpecimenRef, ordered ExposureHistory hashing, StateCheckpointRef and ObservationRef (BD-044, BD-045)"
+
+[dependencies]
+# §44.2 row 8: the one fchem-* edge is fchem-registry (records, the MaterialStateId mapping, the interim FormulationId
+# and ProcessRouteId).
+fchem-registry.workspace = true
+# The §30.1 codec, `Id<K>` and `Rational` live in fchem-elements (L0; OPEN-SUB-07), as for fchem-registry.
+fchem-elements.workspace = true
+fs-blake3.workspace = true
+# FD-03 (§41.4): `ObservationRef` wraps fs-matdb's `ObservationId` (§30.2). Same pinned rev as fs-blake3 and
+# fchem-registry's fs-matdb; it adds no crates.io dependency.
+fs-matdb = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[lints]
+workspace = true

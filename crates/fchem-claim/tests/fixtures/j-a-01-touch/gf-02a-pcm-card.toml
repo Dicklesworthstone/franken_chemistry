@@ -1,0 +1,12 @@
+# GF-02a synthetic PCM card (plan §38.8 stage 2): a bead-owned fixture for BD-047.09 (§56.0 rule 3).
+# Synthetic: not a measured material and not a datasheet value. BD-018 has not yet created
+# data/journeys/j-a-01-touch/; this file is laid out for that directory and moves there when it exists,
+# where BD-067 reruns the check inside J0-touch.
+card = "GF-02a"
+synthetic = "true"
+latent_heat_kj_per_kg = "200"
+melt_window_c_lo = "26"
+melt_window_c_hi = "30"
+# Bead-owned synthetic stated uncertainty on the latent heat: a relative half-width of 1/20 (5 %).
+latent_heat_rel_half_width = "1/20"
+estimator = "fchem:gf-02a-synthetic-card"

@@ -7,6 +7,14 @@ repository.workspace = true
 description = "Molecular graphs: canonical identity, valence, rings and stereo indeterminacy (BD-035, BD-036)"
 
 [dependencies]
+# §44.2 row 3: fchem-molgraph depends on fchem-formula (element identities reach it through Formula/Atom).
+fchem-formula.workspace = true
+# §30.1: domain-separated BLAKE3 for MoleculeId, pinned FrankenSim rev from the workspace.
+fs-blake3.workspace = true
+
+[[bench]]
+name = "canonical_identity"
+harness = false
 
 [lints]
 workspace = true

@@ -1,0 +1,10 @@
+# J-B-01 (J0-network) ingredient structures, bead-owned stand-in fixture for BD-036.16.
+# data/journeys/j-b-01-network/ingredients.toml (BD-018) lists the journey's ingredient cards
+# (illustrative, synthetic = true) but no structures; BD-065 owns their stage content. Each
+# row gives a stand-in structure for one journey ingredient id, chosen here for the identity
+# stage only. The planted row is not a journey ingredient: it must refuse.
+# Columns: journey ingredient id (or planted-*), name, SMILES, expected (`id` or the FCHEM code).
+illustrative-ester-diol	bis(4-hydroxybutyl) adipate	OCCCCOC(=O)CCCCC(=O)OCCCCO	id
+illustrative-triol	trimethylolpropane	CCC(CO)(CO)CO	id
+illustrative-hdi-trimer	HDI isocyanurate	O=C=NCCCCCCN1C(=O)N(CCCCCCN=C=O)C(=O)N(CCCCCCN=C=O)C1=O	id
+planted-malformed-diol	1,4-butanediol, unclosed branch	OCCCCO(	FCHEM-IO-SMILES-SYNTAX

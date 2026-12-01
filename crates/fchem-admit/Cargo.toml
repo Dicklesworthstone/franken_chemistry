@@ -1,0 +1,27 @@
+[package]
+name = "fchem-admit"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "The only AdmissionVerifier: Verified from recomputed model-free enclosures (K-VER); K-OBS and K-PROMO deny-all (plan §7)"
+
+[dependencies]
+fchem-claim.workspace = true
+# K-VER recomputes its four families itself (§7.1): atomic-weight intervals and the codec (elements), formula
+# parsing and element/charge balance (formula), exact simplex and PU stoichiometry (formulation). §44.2 lists `claim`;
+# these are in claim's plan-level transitive closure and are same-layer or downward edges (check-layers).
+fchem-elements.workspace = true
+fchem-formula.workspace = true
+fchem-formulation.workspace = true
+# fs-evidence: FD-02, the upstream AdmissionVerifier / AdmittedColor owner (§6.2, §7.1); same pinned rev as fchem-claim.
+fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[dev-dependencies]
+# The reported fixture door: K-OBS refusal fixtures need `Measured` claims before BD-151's ingest path exists.
+fchem-claim = { workspace = true, features = ["admission-fixtures"] }
+# BLAKE3 digests of what each logged case reads (§56.0 `inputs`).
+fs-blake3.workspace = true
+
+[lints]
+workspace = true

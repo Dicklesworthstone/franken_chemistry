@@ -7,6 +7,13 @@ repository.workspace = true
 description = "The sole asupersync Cx constructor: region tree, budgets and lab entry (BD-028, BD-029)"
 
 [dependencies]
+# FD-16 (§44.2 row 24: fchem deps none). `full-runtime` is the feature that exports `LabRuntime`/`LabConfig` and
+# `RuntimeBuilder` (asupersync `src/lib.rs:237-264,502` at 9c64d5d89); it does not enable tokio, proc macros or
+# the service protocols.
+asupersync = { workspace = true, features = ["full-runtime", "runtime-core", "native-runtime"] }
+# The workspace's content-hash owner (zero dependencies), for `LineageId(ContentHash)`. Row 24 lists FD-16 only;
+# this reuse of FrankenSim's hash type instead of a local copy is recorded as a deviation (IMPL brief: reuse).
+fs-blake3.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,189 @@
+//! BD-045.05: G-ID-01 (A-4): wet→hot and hot→wet under one protocol hash bind distinct readouts and cache keys
+//! (§8.6, §24.2, §30.7). Planted defect: additive dose used as identity.
+//!
+//! The gate check takes an identity function `(specimen, history) -> (readout binding, cache key)` and fails when any
+//! equal-dose, different-order pair collides. The honest arm runs it over the crate's own identity (the final
+//! `StateCheckpointRef` of the history's chain, bound with the protocol hash by `ReadoutBinding`); the planted arm runs
+//! it over a test-only identity that hashes the additive dose (per-segment sums), which must collide and fail the gate.
+//! Both arms run on B4's toy pair and on 1,000 seeded random pairs (a random segment multiset in two distinct orders,
+//! so the dose is equal by construction). Neither arm is ignored (CGR-06).
+//!
+//! Green proves: the gate check separates the two orders through the public API and catches the dose identity, and
+//! B4's toy state (a test-only model) ends wet→hot at (1, 1/2) and hot→wet at (1, 0) under equal total exposure.
+//! Green does NOT prove: the candidate-bound M0 registry `gate_evidence` for `fchem-claims.json` (BD-059/BD-063/
+//! BD-075 are not built), or any state model's prediction for either order.
+
+mod support;
+
+use fchem_elements::Rational;
+use fchem_specimen::{ExposureHistory, ReadoutBinding, SpecimenRef, StateCheckpointRef};
+use fs_blake3::ContentHash;
+use std::time::Instant;
+use support::make::{hot, random_segment, random_virtual, wet};
+use support::{LogLine, Rng, case_seed, master_seed};
+
+const BEAD: &str = "BD-045.05";
+const PAIRS: u64 = 1_000;
+
+type Identity = dyn Fn(&SpecimenRef, &ExposureHistory) -> (ContentHash, ContentHash);
+
+fn protocol() -> ContentHash {
+    fs_blake3::hash_domain(
+        "org.franken-chemistry.test-protocol.v1",
+        b"PROT-DMA-01 at 1 Hz, 305 K",
+    )
+}
+
+/// The crate's identity: the final checkpoint's readout binding under the protocol, and its cache key.
+fn honest(specimen: &SpecimenRef, history: &ExposureHistory) -> (ContentHash, ContentHash) {
+    let chain =
+        StateCheckpointRef::chain(specimen, history, "end-of-cure", "toy-ms.v1").expect("chain");
+    let binding = ReadoutBinding::new(protocol(), chain.last().expect("root"));
+    (binding.checkpoint().content_hash(), binding.cache_key())
+}
+
+/// PLANTED: the additive dose (exact per-segment sums of duration, duration x T, duration x RH, duration x strain and
+/// duration x irradiance) as identity. Equal-dose histories collide whatever their order.
+fn dose(specimen: &SpecimenRef, history: &ExposureHistory) -> (ContentHash, ContentHash) {
+    let mut sums = [Rational::integer(0); 5];
+    for s in history.segments() {
+        let d = s.duration_s();
+        let terms = [
+            d,
+            d.checked_mul(s.temperature_k()).unwrap(),
+            d.checked_mul(s.ambient_rh()).unwrap(),
+            d.checked_mul(s.strain()).unwrap(),
+            d.checked_mul(s.irradiance_w_m2()).unwrap(),
+        ];
+        for (sum, t) in sums.iter_mut().zip(terms) {
+            *sum = sum.checked_add(t).unwrap();
+        }
+    }
+    let text = format!(
+        "{}|{:?}|{:?}",
+        specimen.display(),
+        sums,
+        protocol().to_hex()
+    );
+    let id = fs_blake3::hash_domain("org.franken-chemistry.planted-dose.v1", text.as_bytes());
+    (id, fs_blake3::hash_domain("planted-cache", &id.0))
+}
+
+/// The G-ID-01 gate check: every pair must get distinct readout bindings and distinct cache keys.
+fn gate(
+    identity: &Identity,
+    specimen: &SpecimenRef,
+    pairs: &[(ExposureHistory, ExposureHistory)],
+) -> Result<(), String> {
+    for (k, (a, b)) in pairs.iter().enumerate() {
+        let (ra, ka) = identity(specimen, a);
+        let (rb, kb) = identity(specimen, b);
+        if ra == rb || ka == kb {
+            return Err(format!(
+                "additive dose not detected: pair {k} collides\n  a = {:?}\n  b = {:?}",
+                a.segments()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+                b.segments()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// B4's pair plus seeded random pairs: one segment multiset in two distinct orders.
+fn pairs(master: u64) -> Vec<(ExposureHistory, ExposureHistory)> {
+    let mut out = vec![(
+        ExposureHistory::new(vec![wet(), hot()]),
+        ExposureHistory::new(vec![hot(), wet()]),
+    )];
+    for index in 0..PAIRS {
+        let mut rng = Rng::new(case_seed(master, index));
+        let n = 2 + rng.below(4) as usize;
+        let segments: Vec<_> = (0..n).map(|_| random_segment(&mut rng)).collect();
+        let mut other = segments.clone();
+        // A random rotation or swap that changes the sequence (the generated segments are distinct with
+        // overwhelming probability; a pair that would not change is redrawn by rotating once more).
+        let i = rng.below(n as u64) as usize;
+        let j = (i + 1 + rng.below(n as u64 - 1) as usize) % n;
+        other.swap(i, j);
+        if other == segments {
+            other.rotate_left(1);
+        }
+        assert_ne!(other, segments, "case {index}: no distinct order");
+        out.push((ExposureHistory::new(segments), ExposureHistory::new(other)));
+    }
+    out
+}
+
+fn run_arm(arm: &str, identity: &Identity) -> (Result<(), String>, String) {
+    let started = Instant::now();
+    let master = master_seed(0x61d0_0001);
+    let specimen = random_virtual(&mut Rng::new(master));
+    let pairs = pairs(master);
+    let result = gate(identity, &specimen, &pairs);
+    let (wh, hw) = (&pairs[0].0, &pairs[0].1);
+    let (rw, kw) = identity(&specimen, wh);
+    let (rh, kh) = identity(&specimen, hw);
+    let line = LogLine::check(BEAD, format!("g-id-01/{arm}"), started)
+        .input("seed", format!("seed:{master}"))
+        .extra("pairs", pairs.len().to_string())
+        .extra(
+            "gate",
+            support::json_str(if result.is_ok() { "pass" } else { "fail" }),
+        )
+        .extra("wet_hot_binding", support::json_str(&rw.to_hex()))
+        .extra("hot_wet_binding", support::json_str(&rh.to_hex()))
+        .extra("wet_hot_cache_key", support::json_str(&kw.to_hex()))
+        .extra("hot_wet_cache_key", support::json_str(&kh.to_hex()))
+        .render();
+    (result, line)
+}
+
+/// B4's toy state (§8.6, §24.2): state `(m, s)`; `wet(m, s) = (1, s)`, `hot(m, s) = (m, s + m/2)`. Test-only: it shows
+/// the pair the gate separates really ends in different states; the crate itself runs no state model.
+fn b4_toy_state(order: &[&str]) -> (Rational, Rational) {
+    let half = Rational::new(1, 2).unwrap();
+    order.iter().fold(
+        (Rational::integer(0), Rational::integer(0)),
+        |(m, s), step| match *step {
+            "wet" => (Rational::integer(1), s),
+            "hot" => (m, s.checked_add(m.checked_mul(half).unwrap()).unwrap()),
+            other => panic!("unknown B4 step {other}"),
+        },
+    )
+}
+
+#[test]
+fn g_id_01_honest_arm_order_reversal_gives_distinct_bindings_and_cache_keys() {
+    // B4: wet→hot ends at (1, 1/2), hot→wet at (1, 0), with equal total exposure.
+    let (wet_hot, hot_wet) = (b4_toy_state(&["wet", "hot"]), b4_toy_state(&["hot", "wet"]));
+    assert_eq!(
+        wet_hot,
+        (Rational::integer(1), Rational::new(1, 2).unwrap())
+    );
+    assert_eq!(hot_wet, (Rational::integer(1), Rational::integer(0)));
+    assert_eq!(
+        ExposureHistory::new(vec![wet(), hot()]).total_duration_s(),
+        ExposureHistory::new(vec![hot(), wet()]).total_duration_s()
+    );
+    let (result, line) = run_arm("honest", &honest);
+    result.expect("G-ID-01 honest arm");
+    support::emit("bd-045-05-g-id-01-honest.jsonl", &[line]);
+}
+
+#[test]
+fn g_id_01_planted_arm_additive_dose_identity_fails() {
+    let (result, line) = run_arm("planted", &dose);
+    let err =
+        result.expect_err("additive dose not detected: the planted dose identity passed G-ID-01");
+    assert!(
+        err.contains("pair 0 collides"),
+        "B4's wet/hot pair must be the first collision: {err}"
+    );
+    support::emit("bd-045-05-g-id-01-planted.jsonl", &[line]);
+}

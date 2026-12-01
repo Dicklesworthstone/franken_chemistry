@@ -1,0 +1,148 @@
+# fchem-molgraph
+
+## Purpose and layer
+
+L1, M0, crate 3 (Alembic, WP-01; BD-035, BD-036): Molecular graph, canonical BLAKE3 identity, valence, rings, explicit
+stereo/tautomer indeterminacy, OpenSMILES/PSMILES and SMARTS subset.
+
+This revision holds molecular graphs, the canonical BLAKE3 identity `MoleculeId`, valence, rings, aromaticity under one
+declared model, explicit stereo and tautomer/protonation indeterminacy, and an OpenSMILES reader and plain writer
+(§13.3). Its only `fchem-*` dependency is `fchem-formula`. FD-20 (`fnx-algorithms`) is not linked: rings use the §41.3
+in-house fallback. The `smarts` (BD-182) and `tautomer` families have no module yet.
+
+Journey step served: `J-B-01 / J0-network stoichiometry stage` (first receipt, §44.2 row 3);
+`tests/e2e_j0_network_identity.rs` runs its `identity` stage on bead-owned ingredient stand-ins.
+
+Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, refusal, rings, smarts, smiles, stereo, tautomer, valence].
+
+## Public types and semantics
+
+- `GraphBuilder` → `MolGraph`: vertices are atoms (`AtomSpec`: element, optional isotope, charge, counted H) or `*`
+  attachment sites; bonds carry `BondOrder` (single, double, triple, quadruple, aromatic). The first construction
+  error poisons the builder and `finish` returns it; no partial graph exists. Components are kept, never merged.
+  `MolGraph::relabeled` permutes vertex indices; `==` is equality of vertices, bonds, normalized stereo and flags in
+  index order (not isomorphism; use `MoleculeId`).
+- `TetrahedralSpec` / `DoubleBondSpec`: specified stereo; absence of a spec on a stereogenic element is the explicit
+  `UnspecifiedPossible` state, never a default configuration. `Indeterminacy { tautomer, protonation }` are
+  `Determination::{Asserted, Undetermined}` flags.
+- `Molecule::perceive(graph)`: folds plain H vertices into counts (`H_CONVENTION`,
+  `fchem.h-convention.counted-plain-h` version 1), checks valence, kekulizes and perceives aromaticity under
+  `AROMATICITY_MODEL`, `fchem.aromaticity.kekule-resonance` version 1: a bond is aromatic iff it is in some but not
+  all perfect matchings of the π graph (resonance). Benzenoids and azines are aromatic; pyrrole, furan and
+  thiophene keep their Kekulé bonds. The model is this crate's choice; the plan leaves the model open [U].
+- `MoleculeId`: 32 bytes, `hash_domain("org.franken-chemistry.molecule.v1", preimage)`; the preimage is a §30.1
+  field map (u64 LE lengths, BTreeMap key order) of the canonical certificate and its format
+  (`fchem.molgraph.certificate` version 1), the component count, the H convention, the aromaticity model and both
+  flags. Forms: `display()` (`fchem:molecule:` + 64 hex) and `pack_safe()` (`fchem.molecule.` + 64 hex); parsing
+  refuses any other prefix, length or case. The encoder is
+  private and moves to fchem-elements' codec when BD-032's lands; no second `Id<K>` is published.
+- `StereoAssignment { element, state }`: `StereoState::{Specified, UnspecifiedPossible, NotStereogenic}` per
+  tetrahedral centre (4 ligands counting H, at most one H) and double bond (1–2 ligands per end, not in a ring of
+  size ≤ 7). The state is part of the certificate.
+- `perceive_rings` → `RingInfo`: a minimum cycle basis (Horton candidates, GF(2) elimination), ring atoms and bonds.
+- `check_valence`, `ValenceTable`: the sourced table `src/valence_table.txt` (every row cites a source).
+- `read_smiles` / `parse_smiles`: OpenSMILES with `*` sites. Directional marks across a double bond on a ring of at
+  most seven atoms set no configuration (the ring fixes it, and v1 hashes none there); conflicting marks there still
+  refuse. `write_smiles(molecule, AromaticForm)` → plain,
+  non-canonical text plus the atom order; it re-reads its own output and fails rather than emit a different graph.
+  Writer output is never an identity.
+
+## Invariants
+
+- INV-ID-09: every `MoleculeId` is 32 bytes over a schema-tagged encoding; no public API takes a shorter key
+  (`src/id.rs` compile_fail doctest; `cgx_04_full_width`).
+- INV-ID-10 and INV-RUNG-08: undetermined stereo, tautomer and protonation stay explicit and are hashed; only the
+  declared H convention and aromaticity model normalize.
+- INV-RUNG-07: a graph is structure only; no property is inferred, nothing mints `Verified` or `Validated`.
+- Valence is checked and refused, never repaired: no H, charge or bond order is ever altered.
+- A molecule above 200 heavy atoms is refused before canonicalization starts (`canonicalization_entries`).
+- `MoleculeId` is invariant under vertex permutation and equal exactly for isomorphic graphs (stereo meaning and flags
+  included), on every construction path.
+
+## Error model
+
+| Canonical code | Raised when | Repair |
+|---|---|---|
+| `FCHEM-IO-SMILES-SYNTAX` | text outside the OpenSMILES subset: grammar errors, unclosed rings or branches, atom classes, `@AL/@SP/@TB/@OH`, isotope 0, `%(nnn)`, text after whitespace, SMARTS-only tokens, unknown elements | correct the text at the reported byte; write plain OpenSMILES |
+| `FCHEM-IO-SMILES-VALENCE` | an atom outside its valence-table row, an element or charge with no row, an aromatic system the model cannot kekulize | state H, charge or bond orders explicitly; supply a Kekulé form or `[nH]` |
+| `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting directional marks at one double-bond end, a directional mark on a ring closure, chirality on an atom without four ligands | one configuration per element, or no marks (unspecified) |
+| `FCHEM-IO-GRAPH-SIZE-CAP` | more than 200 heavy atoms at `MoleculeId::of` | split into fragments or repeat units; the cap is a §46.4 budget |
+
+Each `Refusal` carries its code, reason, ranked `next_actions`, and the byte offset or atom. `GraphError` is a
+construction error of the builder API, and `WriteError` reports what plain SMILES cannot carry (a non-default
+indeterminacy flag, some stereo placements; see No-claim boundaries); the §29.6 catalogue has no code for either.
+
+## Determinism class
+
+Rows follow §45.5 (CG5-01). Portability is the ISA set the tests were shown on; the typed `DeterminismClass` is
+BD-604's, so these rows are text.
+
+| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
+|---|---|---|---|---|---|
+| `GraphBuilder`, `MolGraph` accessors, `relabeled`, `components` | ExactValue | none | cross-isa | none | shown: rch worker ISA (see run log) |
+| `check_valence`, `ValenceTable::parse`, `valence_table` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `Molecule::perceive`, `kekule_graph`, `stereo_elements`, `perceive_rings` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `MoleculeId::of`, `Molecule::id`, `display`, `pack_safe`, `FromStr` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `read_smiles`, `parse_smiles` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `write_smiles` (BD-036.08) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+
+## Cancellation behavior
+
+Synchronous kernels; no runtime, I/O or detached work. The valence table is parsed once per process (`OnceLock`).
+Work per molecule is bounded by the 200-heavy-atom cap.
+
+## Unsafe boundary
+
+First-party source forbids unsafe code. Trusted boundary: the standard library, `fchem-formula` (and its
+`fchem-elements`), and the pinned FrankenSim crate `fs-blake3`; no FFI.
+
+## Feature flags
+
+None. Valence, size-cap and stereo checks cannot be disabled.
+
+## Conformance tests
+
+Each row names its gate, planted defect and the planted and honest tests (`file::function` under `tests/`,
+`src/<file>.rs::function` for an in-crate test, or a source file holding a `compile_fail` doctest).
+`tests/contract.rs` fails if a row is missing or names a test that does not exist (§48.2).
+
+| Gate | Planted defect | Planted tests | Honest tests |
+|---|---|---|---|
+| G-RUNG-01 | isotope-dropping writer; kekulizing writer (round-trip clause) | `g_rung_01_round_trip::g_rung_01_planted_isotope_dropping_writer_is_caught`, `g_rung_01_round_trip::g_rung_01_planted_kekulizing_writer_is_caught` | `g_rung_01_round_trip::g_rung_01_honest_round_trip_preserves_id_with_full_coverage` |
+| G-VV-CG3-01 | PD-27 ties broken by input order (colour refinement only) | `cg3_01_permutation::cg3_01_planted_pd27_input_order_tie_break_fails` | `cg3_01_permutation::cg3_01_honest_one_thousand_permutations_give_one_id` |
+| G-VV-CG3-02 | PD-27 ties broken by input order | `cg3_02_completeness::cg3_02_planted_pd27_breaks_the_equivalence` | `cg3_02_completeness::cg3_02_honest_id_equality_matches_the_oracle`, `cg3_02_completeness::oracle_on_known_pairs` |
+| G-VV-CG3-11 | PD-541 aromatic vs Kekulé path giving distinct ids (PD-33, dropped end groups, is fchem-polymer's) | `src/perceive.rs::cg3_11_planted_pd541_unperceived_aromaticity_fails` | `cg3_11_paths::cg3_11_honest_every_path_gives_one_id` |
+| G-VV-CGX-04 | PD-47 an 8-byte prefix key | `src/id.rs` (compile_fail doctest: no From<[u8; 8]>), `cgx_04_full_width::cgx_04_planted_pd47_short_prefix_alias_is_reported` | `cgx_04_full_width::cgx_04_honest_last_byte_difference_stays_distinct`, `cgx_04_full_width::cgx_04_honest_shared_prefix_pairs_stay_distinct_on_every_key_path`, `cgx_04_full_width::cgx_04_public_api_has_no_sub_32_byte_key` |
+
+Owned gates with no row yet: G-ID-07 (chemistry parity, M3), CG5-01 (planted PD-39, a cross-isa row over an
+fs-thermochem owner; the Determinism class table is its input and the checker is BD-604's) and CGO-01 (planted PD-60,
+a runtime library used as its own path's oracle; franken_networkx would be a dev-only oracle, FD-20 is not linked,
+and CG3-02 uses an in-test exhaustive oracle for n ≤ 9). CG3-02's honest arm covers regular, strongly regular, cage, symmetric repeat-unit and
+stereo-pair fixtures; insert-time collision checks are fchem-registry's.
+
+## No-claim boundaries
+
+- Identity carries no colour or grant and no property (§13.5, INV-RUNG-07); nothing here mints `Verified` or
+  `Validated`.
+- No FFI or process link to an external chemistry or ML tool (G-SUB-11 allows those only under `tests/oracles/`; this
+  crate has none, and its CG3-02 oracle is plain Rust in `tests/support/oracle.rs`). RDKit is never linked (CGO-02).
+- Canonical SMILES output and SMARTS are BD-182's; mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's.
+- Rings: FD-20 `fnx-algorithms` is not linked (§41.3 fallback); the fnx-agreement items of BD-036.03 are not met.
+- Stereo: only tetrahedral centres and double bonds outside rings of size ≤ 7. Allene, atropisomer, square-planar
+  and ring cis/trans (ring size < 8) specifications are not encoded and are reported `NotStereogenic`. An element
+  whose stereogenicity depends on three or more other unresolved elements at once is reported `NotStereogenic`.
+- Writer: `StereoNotExpressible` for a double-bond end whose only ligand is the implicit H, for an unspecified
+  double bond outside a ring of at most seven atoms between marked neighbours, and for an API-given configuration on
+  a double bond in such a ring (never hashed; the reader sets none there). A non-default
+  indeterminacy flag is refused (`IndeterminacyNotRepresentable`), never dropped.
+- Polymers, `PolymerSpec` and end-group bookkeeping are fchem-polymer's (BD-037); identity insert and collision
+  registry are fchem-registry's. Gate records in `docs/delivery/`, the ledger, `xtask check-substrate` and
+  `xtask bench` do not exist at this revision; `xtask check-contracts` checks the headings, not the conformance rows
+  (`tests/contract.rs` reads those back).
+- Performance: the ≤ 1 ms p50 at 200 heavy atoms is a TARGET calibrated at M1 (§46.4); `benches/canonical_identity.rs`
+  records the measured value and does not enforce it. Measured 2026-11-30 (1000 reps per graph, release, rch worker
+  (name withheld), x86_64-linux 64 CPUs, host class unrecorded; rev 299281e plus the uncommitted crate): p50 0.199, 1.91, 2.76
+  and 9.09 ms at 50, 100, 150 and 200 (191-194 heavy atoms): the 200-atom TARGET is missed, about 9x. Canonicalization starts from vertex attributes plus BFS distance
+  profiles and prunes by automorphisms (at most 256 stored); it has no best-certificate pruning and no search budget,
+  so its time stays exponential in the worst case on graphs whose ties neither colour refinement nor the profiles
+  separate (strongly regular graphs, for example). No refusal code exists for a search budget; none is raised.

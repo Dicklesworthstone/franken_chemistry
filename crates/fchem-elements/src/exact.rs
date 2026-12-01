@@ -154,6 +154,50 @@ impl Rational {
         )
     }
 
+    /// The exact value of a finite `f64` (every finite binary64 is a dyadic rational). Refuses non-finite values,
+    /// and values whose reduced numerator or denominator does not fit `i128`.
+    pub fn from_f64_exact(value: f64) -> Result<Self> {
+        if !value.is_finite() {
+            return Err(Refusal::new(
+                RefusalCode::NonFinite,
+                format!("{value} has no exact rational value"),
+                "Supply a finite binary64 value.",
+            ));
+        }
+        let bits = value.to_bits();
+        let negative = bits >> 63 == 1;
+        let biased = ((bits >> 52) & 0x7ff) as i32;
+        let fraction = bits & ((1 << 52) - 1);
+        let (mut mantissa, mut exponent) = if biased == 0 {
+            (fraction, -1074)
+        } else {
+            (fraction | (1 << 52), biased - 1075)
+        };
+        if mantissa == 0 {
+            return Ok(Self::ZERO);
+        }
+        // Strip common factors of two so a denominator is as small as the value allows.
+        while exponent < 0 && mantissa & 1 == 0 {
+            mantissa >>= 1;
+            exponent += 1;
+        }
+        let significant_bits = 64 - mantissa.leading_zeros();
+        let (numerator, denominator) = if exponent >= 0 {
+            // mantissa · 2^exponent must stay below 2^127 to fit i128.
+            if significant_bits + exponent.unsigned_abs() > 127 {
+                return Err(overflow());
+            }
+            (u128::from(mantissa) << exponent, 1u128)
+        } else {
+            let shift = exponent.unsigned_abs();
+            if shift > 126 {
+                return Err(overflow());
+            }
+            (u128::from(mantissa), 1u128 << shift)
+        };
+        Self::from_magnitudes(numerator, denominator, negative)
+    }
+
     pub fn checked_div(self, rhs: Self) -> Result<Self> {
         if rhs.is_zero() {
             return Err(invalid("division by zero"));

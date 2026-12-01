@@ -1,0 +1,164 @@
+//! Opaque content-addressed references to records other beads own (§6.3).
+//!
+//! `RunReceiptRef`, `CalibrationSplitRef`, `RungId`, `StudyId`, `ModelCardRef` (BD-047.01), `ObservationRef`,
+//! `SpecimenRef`, `StateCheckpointRef` (BD-045), `CandidateDesignRef` (BD-041), `AnchorRef`, `MechanismId` and the
+//! rest are not built by this crate. Until their owners land, each is a full 32-byte [`Id<K>`] newtype declared here
+//! (BD-047.01 step 2 default), replaced by the owner's type when it exists. None of them carries authority: a
+//! reference names a record, it never vouches for one.
+
+use fchem_elements::codec::{Decoder, Encoder, Field, Id, IdKind};
+
+macro_rules! opaque_ref {
+    ($(#[$doc:meta])* $name:ident, $kind:ident, $tag:literal) => {
+        #[doc(hidden)]
+        #[derive(Debug)]
+        pub enum $kind {}
+
+        impl IdKind for $kind {
+            const KIND: &'static str = $tag;
+        }
+
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub struct $name(Id<$kind>);
+
+        impl $name {
+            /// Wrap the full 32-byte identity of the referenced record.
+            pub fn from_id(id: Id<$kind>) -> Self {
+                Self(id)
+            }
+
+            /// Rebuild from all 32 bytes (there is no shorter constructor; INV-ID-09).
+            pub fn from_full_bytes(bytes: [u8; 32]) -> Self {
+                Self(Id::from_full_bytes(bytes))
+            }
+
+            pub fn id(&self) -> Id<$kind> {
+                self.0
+            }
+
+            /// `fchem:<kind>:<hex64>`.
+            pub fn display(&self) -> String {
+                self.0.display()
+            }
+        }
+
+        impl Field for $name {
+            fn encode_payload(&self, encoder: &mut Encoder) {
+                encoder.raw(self.0.as_bytes());
+            }
+            fn decode_payload(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
+                Ok(Self(Id::from_full_bytes(decoder.raw::<32>()?)))
+            }
+        }
+    };
+}
+
+opaque_ref!(
+    /// A run receipt (§22.4): the execution a `Computed` or `Calibrated` value came from.
+    RunReceiptRef,
+    RunReceiptKind,
+    "run-receipt"
+);
+opaque_ref!(
+    /// A frozen calibration/validation/blind split (fs-evidence `CalibrationSplit`, §6.2).
+    CalibrationSplitRef,
+    CalibrationSplitKind,
+    "calibration-split"
+);
+opaque_ref!(
+    /// A ladder rung (§12.1).
+    RungId,
+    RungKind,
+    "rung"
+);
+opaque_ref!(
+    /// A fitting study (§36).
+    StudyId,
+    StudyKind,
+    "study"
+);
+opaque_ref!(
+    /// A fitted model card (a `ConstitutiveFit` card, §36.8).
+    ModelCardRef,
+    ModelCardKind,
+    "model-card"
+);
+opaque_ref!(
+    /// An observation on a real specimen (BD-045's `ObservationRef`).
+    ObservationRef,
+    ObservationKind,
+    "observation"
+);
+opaque_ref!(
+    /// A physical specimen (BD-045's `SpecimenRef`).
+    SpecimenRef,
+    SpecimenKind,
+    "specimen"
+);
+opaque_ref!(
+    /// A specimen state checkpoint (BD-045's `StateCheckpointRef`).
+    StateCheckpointRef,
+    StateCheckpointKind,
+    "state-checkpoint"
+);
+opaque_ref!(
+    /// A candidate design (BD-041's `CandidateDesign`), by identity.
+    CandidateDesignRef,
+    CandidateDesignKind,
+    "candidate-design"
+);
+opaque_ref!(
+    /// A measured anchor of an `AnchoredContrast` (INV-CLM-13).
+    AnchorRef,
+    AnchorKind,
+    "anchor"
+);
+opaque_ref!(
+    /// A mechanism hypothesis (§39.2).
+    MechanismId,
+    MechanismKind,
+    "mechanism"
+);
+opaque_ref!(
+    /// A method-keyed property (§8) used as a mechanism marker.
+    PropertyKeyRef,
+    PropertyKeyKind,
+    "property-key"
+);
+opaque_ref!(
+    /// A flip-probability calibration receipt (INV-CLM-05). No producer exists at M0.
+    CalibrationReceiptRef,
+    CalibrationReceiptKind,
+    "calibration-receipt"
+);
+opaque_ref!(
+    /// A blind-set scoring record (ER-E1, §6.5; `fchem-vv`, M2).
+    ScoreRecordRef,
+    ScoreRecordKind,
+    "score-record"
+);
+opaque_ref!(
+    /// An anchoring dataset (ER-V, §6.5; `fchem-admit`, M4).
+    DatasetRef,
+    DatasetKind,
+    "dataset"
+);
+opaque_ref!(
+    /// A declared monotone map (INV-CLM-06; `SlotSpec.monotone_maps`).
+    MonotoneMapRef,
+    MonotoneMapKind,
+    "monotone-map"
+);
+opaque_ref!(
+    /// A protocol (§24), one link key of a contrast chain (§6.7 Form row).
+    ProtocolRef,
+    ProtocolKind,
+    "protocol"
+);
+opaque_ref!(
+    /// A property family (§25), one link key of a contrast chain (§6.7 Form row).
+    FamilyRef,
+    FamilyKind,
+    "family"
+);

@@ -1,0 +1,25 @@
+[package]
+name = "fchem-claim"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Origin x form claim algebra, the sealed EstimatedDeclaration and the ordered composition axes (plan §6)"
+
+[dependencies]
+fchem-elements.workspace = true
+fs-blake3.workspace = true
+fs-qty.workspace = true
+# fs-evidence: the plan's upstream colour, envelope and numerical-kind owner (§6.2, §6.3 "Deps by exact rev:
+# fs-evidence, ..."). Same pinned FrankenSim rev as fs-qty and fs-blake3, and already in Cargo.lock through fs-ivl.
+# Declared here because the root manifest's dependency table is outside this crate's assignment.
+fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[features]
+# BD-050 door (reported): lets fchem-admit's tests, through its dev-dependency only, issue an `IngestCapability` so
+# its K-OBS refusal fixtures can hold `Measured` claims before BD-151's ingest path exists. No production build
+# enables it, and it disables no seal or refusal.
+admission-fixtures = []
+
+[lints]
+workspace = true

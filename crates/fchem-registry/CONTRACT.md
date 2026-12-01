@@ -1,0 +1,160 @@
+<!--
+  fchem-registry crate contract (BD-042.03; plan §13, §30, §44.2 row 7, §44.5, §45.5, §56.0 rule 2).
+  Headings follow docs/templates/CONTRACT.md (FrankenSim CONTRACT_SECTIONS, xtask/src/main.rs:212-223 at dca8bbb8).
+-->
+
+# fchem-registry
+
+## Purpose and layer
+
+L1, M0, crate 7 of §44.2 (Alembic group, WP-02; FD columns 01 and 03): Content-addressed records, StructureRef and
+MaterialStateId mapping (separate from specimen and durability per ADR-006).
+
+Journey step served: `J-B-01 / J0-network identity stage` (first receipt, §44.2 row 7); also
+`J-A-01 / J0-touch identity stage`. Crate created 2026-11-30; G-SUB-06 asks BD-065 to list it in
+`crates_exercised` within 14 days.
+
+Module families: [material, record, refusal, registry, state, structure].
+
+The `fchem-*` edges of §44.2 row 7 are `fchem-molgraph`, `fchem-polymer` and `fchem-formulation`. `fchem-polymer`
+does not exist yet (BD-037), so its edge is added when it lands. The §30.1 codec and `Id<K>` come from
+`fchem-elements` (L0; OPEN-SUB-07). fs-matdb (FD-03) is consumed at the pinned FrankenSim rev `dca8bbb8`.
+
+## Public types and semantics
+
+- `record::RecordStore`: an in-memory content-addressed store. `insert` keeps a value's complete §30.1 encoding under
+  `Id::of(value)`, the full 32-byte BLAKE3 domain hash (domain tag `org.franken-chemistry.<kind>.v<n>`, `u64` LE
+  framing, `BTreeMap` key order, exact rationals, `f64` bits; the codec is `fchem-elements'`). `get`, `encoding`,
+  `contains` and `lookup_text` (display `fchem:<kind>:<hex64>` or pack-safe `fchem.<kind>.<hex64>` only) are its cache
+  lookups; `seal` is one BLAKE3 (`org.franken-chemistry.registry-seal.v1`) over every kind, full id and encoding
+  digest in key order. `record_upstream_key` records a reused upstream key under its source spelling and its compiled
+  name, and `resolve_upstream_key` finds the one record from either (§30.7 rule 6). `record::join_on_id` is the inner
+  join of two keyed lists on the full id. `UpstreamKey` (kind `upstream-key`) is the two-spelling record.
+- `structure::StructureRef`: `(StructureKind, ContentHash)` over the five kinds `Molecule`, `RepeatUnit`, `Network`,
+  `Formulation`, `ProcessRoute` (§30.2), one constructor per kind from its source identity, kind and hash both in
+  equality and in the record id (kind `structure`). `MoleculeId` is `fchem-molgraph`'s; `RepeatUnit` takes the
+  repeat-unit graph's `MoleculeId` (its graph with `*` attachment sites; BD-043.02 step 2 default); `FormulationId`,
+  `ProcessRouteId` and `NetworkModelId` are interim full-width `Id<K>` aliases (kinds `formulation`, `route`,
+  `network`) until BD-041.05 and BD-038.04 land, and are replaced by the owners' types then.
+- `state::PhaseVocabulary` and `state::PhaseTag`: the closed `chemreg` phase/morphology vocabulary,
+  `data/chemreg/phase_vocabulary.toml`, compiled in. `PhaseVocabulary::check` is the record check; `PhaseTag::parse`
+  admits only a tag the committed file lists.
+- `material::MaterialState` and `material::Chemistry`: the §30.3 mapping. `to_fs_matdb` fills fs-matdb's
+  `MaterialStateId` (`chemistry` = `fchem:formulation:<hex64>` or `fchem:molecule:<hex64>`, `phase` = the tag,
+  `process` = `fchem:route:<hex64>`, `revision` = 0); `from_fs_matdb` reads one back; `xtask_args` gives FrankenSim
+  xtask's `--material-state` arguments; `require_stated_phase` is the guard a state-sensitive law calls. The record
+  kind is `material-state`.
+- `registry::IngredientRef`: an interim stand-in for BD-041.03's `IngredientRef` with its four cases (`Molecule`,
+  `Polymer` by repeat-unit graph, `PcmSubassembly` by formulation id, `OpaqueGrade` with spec revision); `resolve`
+  gives the `StructureRef` or `FCHEM-ID-UNKNOWN-COMPOSITION` for an opaque grade.
+- `IngredientRef::id` hashes every case into a §30.2 `ingredient` record, opaque grades included (§31.1: an
+  `OpaqueGrade` plus `SpecRevisionRef` is a first-class ingredient whose structure may stay hidden). Identity and
+  structure resolution are separate: an opaque grade has an identity and no structure.
+- `registry::OpaqueGrade { supplier, grade, spec }` and `registry::SpecRevisionRef { doc_hash, revision, tier }`
+  (§31.1), built only through constructors that refuse a blank grade, supplier name or revision label
+  (`FCHEM-ID-MISSING-AXIS`). `registry::Supplier` is a stated name or `Supplier::NOT_NAMED_BY_SPEC` when the spec
+  document names none (recorded, never guessed; §31.1 types it as a `String`). `registry::LicenseTier` is §33.2's
+  enum, interim here until its owner lands, read only from the four §33.2 display names.
+
+Nothing here emits a number about a material, so nothing here carries an epistemic colour; model outputs elsewhere
+are `Estimated`, and nothing in this crate mints `Verified` or `Validated` (§6.0).
+
+## Invariants
+
+- INV-ID-09: every identity is 32 bytes. The store key is private and built only from an `Id<K>`, which has no
+  constructor from fewer bytes; the text lookups and every `from_display` read refuse a truncated digest; no join,
+  cache key or seal here takes a prefix (G-ID-05).
+- A stored encoding is never overwritten: a different encoding under a held id is a Sev-0 `Collision` and the store
+  is unchanged; `get` re-hashes what it decodes.
+- One upstream key spelling names one record; a conflicting second binding refuses and changes nothing.
+- `StructureRef` kinds never convert into one another (there is no such API; a `compile_fail` doctest in
+  `src/structure.rs` shows a route id offered as a formulation id does not compile).
+- The phase vocabulary is closed: a tag is admitted only from the committed, record-checked file.
+- INV-ID-12: recipe and route are separate inputs to `MaterialState`, so two recipes under one route, or one recipe
+  under two routes, give distinct states. INV-ID-11 and INV-ID-08: `MaterialState` takes no specimen, cut, exposure or
+  lot, and `IngredientRef` has no lot case (a `compile_fail` doctest in `src/registry.rs`).
+- This crate writes revision 0 only; later revisions are `MaterialCard::supersede`'s (§30.3).
+- No flagship identifier in `src/` (INV-WEDGE-01); journey identities are data under `data/journeys/`.
+
+## Error model
+
+Typed `FCHEM-ID-*` refusals (§29.6 ID row) with ranked repairs, plus two integrity faults §29.6 has no code for.
+
+| Canonical code | Raised when | Repair |
+|---|---|---|
+| `FCHEM-ID-STATE-REQUIRED` | A state-sensitive law meets phase `unstated`; a phase tag outside the closed vocabulary (BD-043.04 defaults) | Record the achieved phase with a listed tag; add a tag by review |
+| `FCHEM-ID-UNKNOWN-COMPOSITION` | An opaque grade is resolved to a structure | Supply its composition, or use measured cards only |
+| `FCHEM-ID-MISSING-AXIS` | An opaque grade's name, a named supplier or a spec revision label is blank (§31.1) | State the value as the datasheet prints it, or record that the spec names no supplier |
+| `FCHEM-ID-SOURCE-AMBIGUOUS` | At M0: one upstream key spelling offered for two key records. Its card-selection use (several eligible cards, no registered selector) arrives with BD-454 at M1 | Name the manifest version; record one spelling pair |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes, a truncated identity, a non-identifier key spelling (the shared codec's code) | Supply encoder-produced bytes and full 64-hex ids |
+| `FCHEM-ID-EQUIVALENCE-TRANSPORT` | Not raised yet: arrives with BD-552 (G-ID-90) | — |
+| `FCHEM-ID-ESTIMAND-MISMATCH`, `FCHEM-ID-JOINT-SUPPORT` | Not raised yet: arrive with BD-454 at M1 (G-ID-70; §8.1) | — |
+
+Integrity faults: `Error::Collision`, a hash collision on distinct content, is Sev-0 (§13 table) and is an incident,
+never a refusal to repair; `Error::RevisionNotZero` is a revision other than 0 on the xtask path (use
+`MaterialCard::supersede`).
+
+## Determinism class
+
+Rows follow §45.5 (CG5-01); one row per public operation. Portability is where the tests were shown: the rch Linux
+x86_64 workers. Every operation is integer and byte work with no floating-point arithmetic (`f64` source literals are
+carried as bits), so cross-isa is the declared scope; other ISAs are not yet shown.
+
+| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
+|---|---|---|---|---|---|
+| `RecordStore::new`, `insert`, `get`, `encoding`, `contains`, `lookup_text`, `len`, `is_empty` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `RecordStore::seal`, `StoreSeal::as_bytes`, `to_hex` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `RecordStore::record_upstream_key`, `resolve_upstream_key`; `UpstreamKey::new`, `source`, `compiled`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `join_on_id` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `StructureRef::molecule`, `repeat_unit`, `network`, `formulation`, `process_route`, `kind`, `content_hash`, `id`, `display`, `pack_safe`, its codec; `StructureKind::tag`, `as_str` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `PhaseVocabulary::committed`, `check`, `entries`, `contains`, `digest`; `PhaseTag::parse`, `as_str`, `is_unstated` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `Chemistry::field`, `parse`; `MaterialState::new`, accessors, `chemistry_field`, `process_field`, `to_fs_matdb`, `from_fs_matdb`, `xtask_args`, `require_stated_phase`, `id`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `IngredientRef::resolve` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `IngredientRef::id`, `display`, `case`, its codec; `OpaqueGrade::new`, accessors; `SpecRevisionRef::new`, accessors; `Supplier::named`, `name`; `LicenseTier::tag`, `display_name`, `from_display_name` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+
+## Cancellation behavior
+
+Synchronous, bounded kernels: every operation is linear in its input bytes (the store seal in the stored bytes) and
+holds no lock, thread or async region, so there is nothing to cancel. Callers bound store size.
+
+## Unsafe boundary
+
+`#![forbid(unsafe_code)]` at the crate root with zero `allow(unsafe_code)` in first-party source
+(INV-SUB-08; §44.5).
+
+Trusted boundary: Rust `std` and the dependencies declared in `registries/trusted-boundary.toml`
+(§44.5).
+
+## Feature flags
+
+None.
+
+## Conformance tests
+
+Each row names its gate, planted defect and the planted and honest tests (`file::function` under `tests/`, a lint
+file, or a source file holding a `compile_fail` doctest). `tests/contract_readback.rs` fails if a row is missing or
+names a test that does not exist (§48.2). Rows marked "not yet" are owned gates whose arms arrive with the named bead.
+
+| Gate | Planted defect | Planted test | Honest control |
+|---|---|---|---|
+| G-ID-05 32-byte identities (BD-043.05) | A join on `provenance_prefix` (also an 8-byte cache key and an 8-byte seal) | `g_id_05::g_id_05_planted_arm_provenance_prefix_join_cache_and_seal_fail`; `lints/g_id_05.yml` over tests/g_id_05.rs (must match) | `g_id_05::g_id_05_honest_arm_full_width_join_lookup_and_seal`; `lints/g_id_05.yml` over src/ (must not match) |
+| G-WEDGE-00 row 3 fs-matdb pack round trip (BD-043.06) | [U] A record set re-encoded with a reordered map | `matdb_pack_round_trip::matdb_pack_round_trip_planted_reordered_map_is_caught` | `matdb_pack_round_trip::matdb_pack_round_trip_honest_arm_replays_bit_identically` |
+| G-VV-CGX-04 identity and cache poisoning (registry arm) | PD-47, a short-prefix alias | `record::record_unit_ids_are_32_bytes_and_short_forms_are_refused_as_keys` | `record::record_property_encode_decode_encode_and_field_sensitivity_over_every_kind` |
+| G-VV-CG3-02 canonicalisation completeness | PD-27, ties broken by input order | not yet: `fchem-molgraph`'s arm (BD-036.12); this crate keys on its ids | not yet |
+| G-ID-90 immutable versioned identities, purpose-typed equivalence | PD-444, PD-445 (`FCHEM-ID-EQUIVALENCE-TRANSPORT`) | not yet: BD-552 (M0) | not yet |
+| G-ID-70 estimand comparability | PD-176 (a DSC midpoint relabelled as onset refuses `FCHEM-ID-ESTIMAND-MISMATCH`) | not yet: BD-454 (M1) | not yet |
+| G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | not yet: every crate's arm at M0 | not yet |
+
+Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `src/record.rs`; key spellings),
+`structure_ref`, `chemreg_vocabulary`, `material_state`, and `e2e_identity` (`J0-network`/identity and
+`J0-touch`/identity on `data/journeys/<dir>/fixtures/identity.toml`).
+
+## No-claim boundaries
+
+- Records are identity, not property claims: a digest proves which bytes were encoded, never that a material is
+  completely specified (§30.7; INV-ID-90). A hash collision on distinct content is Sev-0 (§13 table).
+- No property value, uncertainty, colour or admission is produced or implied; the carrier claim in the pack round-trip
+  test is a fixture, not a measurement.
+- The interim `FormulationId`, `ProcessRouteId`, `NetworkModelId` and `IngredientRef` claim nothing about BD-041's and
+  BD-038's hashed contents; the `RepeatUnit` kind does not certify that a graph is a repeat unit.
+- `MaterialStateId` revision 0 only; no supersession, specimen, exposure or lot identity (BD-045, fs-matdb).

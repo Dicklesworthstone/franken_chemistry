@@ -1,0 +1,30 @@
+# Closed chemreg phase/morphology vocabulary for `MaterialStateId.phase` (plan §30.3, §44.1; BD-043.03).
+#
+# `phase` holds the achieved (not the commanded) phase or morphology of a material state. The vocabulary is closed:
+# fchem-registry refuses any tag not listed here (FCHEM-ID-STATE-REQUIRED; BD-043.04), so two cards cannot describe one
+# state with two spellings. The four entries below are the §30.3 examples (`origin = "plan-30.3"`). Every further
+# entry is added only by review and carries `reviewed_by`, `review_date` (YYYY-MM-DD) and `review_reason`; the record
+# check in crates/fchem-registry (tests/chemreg_vocabulary.rs) fails an entry without them.
+# Tags are 1-64 bytes of [a-z0-9-] starting with a letter. BD-056 seals this file with the rest of data/chemreg/.
+
+schema_version = "fchem.chemreg.phase-vocabulary.v1"
+
+[[entry]]
+tag = "cured-network"
+definition = "A chemically crosslinked polymer network after its cure, as achieved rather than as commanded."
+origin = "plan-30.3"
+
+[[entry]]
+tag = "flexible-foam-open-cell"
+definition = "A flexible cellular solid whose cells are predominantly open and interconnected, as achieved."
+origin = "plan-30.3"
+
+[[entry]]
+tag = "pcm-capsule-dispersion"
+definition = "Encapsulated phase-change material dispersed as discrete capsules in a continuous matrix."
+origin = "plan-30.3"
+
+[[entry]]
+tag = "unstated"
+definition = "No achieved phase or morphology is stated; every state-sensitive law refuses a card carrying it."
+origin = "plan-30.3"

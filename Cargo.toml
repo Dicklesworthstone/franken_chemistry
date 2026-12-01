@@ -1,11 +1,16 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/fchem-admit",
+    "crates/fchem-claim",
     "crates/fchem-elements",
     "crates/fchem-formula",
     "crates/fchem-formulation",
     "crates/fchem-molgraph",
+    "crates/fchem-polymer",
+    "crates/fchem-registry",
     "crates/fchem-runtime",
+    "crates/fchem-specimen",
     "xtask",
 ]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]
@@ -17,13 +22,26 @@ license-file = "LICENSE"
 repository = "https://github.com/Dicklesworthstone/franken_chemistry"
 
 [workspace.dependencies]
+fchem-admit = { path = "crates/fchem-admit" }
+fchem-claim = { path = "crates/fchem-claim" }
 fchem-elements = { path = "crates/fchem-elements" }
 fchem-formula = { path = "crates/fchem-formula" }
 fchem-formulation = { path = "crates/fchem-formulation" }
 fchem-molgraph = { path = "crates/fchem-molgraph" }
+fchem-polymer = { path = "crates/fchem-polymer" }
+fchem-registry = { path = "crates/fchem-registry" }
 fchem-runtime = { path = "crates/fchem-runtime" }
+fchem-specimen = { path = "crates/fchem-specimen" }
 fs-qty = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+# FD-16 (plan §41.4, §41.5, §42.7): named by crates.io version here and resolved by the one root
+# `[patch.crates-io]` below to the pinned git rev, so the main workspace holds exactly one asupersync package.
+# Confined to fchem-runtime, fchem-fsim-client, fchem-ledger, fchem-gym and fchem-cli (direct dependencies).
+asupersync = { version = "0.7.0", default-features = false }
+
+[patch.crates-io]
+# FD-16 pin (§42.7): once in the root. 9c64d5d89 is the asupersync revision the plan cites as FACT (§42.1, §42.2).
+asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "9c64d5d890577de8d5ae414adf8250c14bc196bd" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

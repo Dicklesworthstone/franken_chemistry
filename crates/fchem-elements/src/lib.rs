@@ -1,12 +1,18 @@
-//! Periodic-table identities, without atomic weights or physical authority.
+//! Element identities, the pinned CIAAW atomic-weight pack, interval molar mass and the §30.1 canonical encoding
+//! (plan §13.1, §30.1; BD-031, BD-032).
 //!
-//! An [`Element`] recognizes a conventional element symbol. It does not imply
-//! that a particular isotope, compound, sample, or atomic-weight source exists.
+//! An [`Element`] recognizes a conventional element symbol. [`table::AtomicWeightTable`] is the pinned, sourced
+//! standard-atomic-weight pack; [`molar_mass`] computes enclosures from it; [`codec`] is the canonical encoding and
+//! [`codec::Id`] the content identity every FrankenChemistry identity is built on. Nothing here mints a colour,
+//! an observation, a validation or a grant.
 
 #![forbid(unsafe_code)]
 
+pub mod codec;
 mod exact;
+pub mod molar_mass;
 mod refusal;
+pub mod table;
 
 pub use exact::{Rational, RationalInterval};
 pub use refusal::{Refusal, RefusalCode, Result};
@@ -15,7 +21,7 @@ use std::str::FromStr;
 
 /// Conventional element symbols, indexed by atomic number minus one.
 ///
-/// This identity table deliberately contains no empirical atomic weights.
+/// This identity table contains no atomic weights; those live in the pinned pack ([`table`]).
 pub const ELEMENT_SYMBOLS: [&str; 118] = [
     "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl",
     "Ar", "K", "Ca", "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As",

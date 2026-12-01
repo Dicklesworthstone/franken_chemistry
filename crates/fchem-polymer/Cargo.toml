@@ -1,0 +1,21 @@
+[package]
+name = "fchem-polymer"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "PolymerSpec, MWD with basis, architecture, network records and the BigSMILES subset (BD-037, BD-038)"
+
+[dependencies]
+# §44.2 row 5: the one fchem edge is molgraph (repeat units and end groups are its graphs).
+fchem-molgraph.workspace = true
+# The §30.1 codec, `Id<K>` and the exact `Rational`/`RationalInterval` live in fchem-elements (L0; OPEN-SUB-07,
+# §44.2 row 1), which molgraph already reaches through fchem-formula; fchem-registry takes the same L0 edge.
+fchem-elements.workspace = true
+
+[dev-dependencies]
+# BLAKE3 digests of what each test case reads (§56.0 `inputs`); same pinned FrankenSim rev as the workspace.
+fs-blake3.workspace = true
+
+[lints]
+workspace = true

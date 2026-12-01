@@ -1,0 +1,165 @@
+# fchem-admit
+
+## Purpose and layer
+
+L1 (Assayer), M0, crate 10 of §44.2: Sole AdmissionVerifier (ADR-004): Verified for model-free enclosures and deny-all
+for Validated until independent evidence and receipts qualify.
+
+Journey step served: all journeys, because every positive colour any journey prints passes through this crate's
+admission or is refused here; first `J-B-01` (J0-network) / stoichiometry, colour `Verified` (BD-050.08's e2e,
+`tests/e2e_stoichiometry.rs`).
+
+Module families: [admit, enclosure, grant, policy, refusal, verifier].
+
+`grant` holds no module at M0 (operation grants are BD-450's).
+
+## Public types and semantics
+
+- `Admitter`: the admitting authority. It owns P-FCHEM-ADMIT-1 and the in-memory receipt store (OPEN-CLM-03 default:
+  D-005, K-VER live at M0 with in-memory recomputation receipts; ADR-004 as amended, §7.1, §53).
+  - `admit_kver(&KVerRequest)` (K-VER, §7.1) admits `Verified{lo,hi}` for a Computed (`ModelSource::Rung`),
+    definitional, `Absolute`, model-free claim. The claim's certificate must equal, bit for bit, the enclosure this
+    crate recomputes from the `Definition`'s identity and the pinned input. It returns an `Admission`: the upstream
+    `AdmittedColor` plus a `ClaimAdmissionHandle`.
+  - `admit_evidence(&EvidenceRequest)` covers K-OBS and K-PROMO. It returns a typed refusal for every request at M0
+    (OPEN-CLM-01 default).
+  - `resolve(handle, claim, query)` re-resolves an admission at a use (§7.3). `revoke(receipt)` deactivates a receipt.
+    `record(receipt)` reads a receipt. `reimport(frame)` never trusts authority read from bytes.
+- `enclosure::Definition` names the four K-VER families: `MolarMass` (atomic-weight intervals), `SimplexFraction` and
+  `PuStoichiometry` (exact equivalent and stoichiometric ratios, G-VV-CG0-04), `ReactionBalance` (element and charge
+  balance, G-VV-CG0-01) and `MassUnitConversion` (IW-05).
+  - `recompute()` gives the exact `RationalInterval`, the `f64` interval of the family's runtime path (fs-ivl outward
+    rounding for molar mass and mass conversion), the §45.5 semantics, and the conditional `Proposition`: family,
+    definition id, table version (`None` when no table is used), predicate and input claims.
+- `admit::ClaimDigest` is the canonical claim digest, with nine per-field sub-digests: subject and state checkpoint;
+  key (property and method); origin (model source and version, run); value and QoI; uncertainty (numerical and
+  statistical certificates, sensitivities, declared `Estimated` colour); model evidence; provenance; form; quantity
+  and provider maturity. It never covers the derived rung, nor authority, grants or dur, which `ChemClaim` does not
+  carry.
+- `ClaimAdmissionHandle` has private fields and only this crate issues one. It binds the receipt id, the claim digest
+  and the `AdmittedScope` (decision kind plus the definition and table version a query must state). It carries no
+  colour, and its JSON frame is one-way.
+- `policy::{PolicyFingerprint, DecisionKind, POLICY_ID, POLICY_TEXT}`: `policy/P-FCHEM-ADMIT-1.md` (clauses A1-A13)
+  hashed under its id; K-VER, K-OBS, K-PROMO.
+- `verifier::evidence` types state a K-OBS or K-PROMO request: use (reference, anchor, holdout, scoring), provenance
+  chain (root and steps), dataset grade, seal, nonce, acquisition commitment, pooled method keys, cited receipt.
+- Model outputs stay `Estimated`: a model `Enclosure` (e.g. a Flory–Stockmayer interval root) is never `Verified`
+  (`color_of`). A measurement is never `Verified`. Only this crate mints `Verified`, and nothing mints `Validated` at
+  M0 (§6.0).
+
+## Invariants
+
+- INV-CLM-02: the main workspace has exactly one FrankenChemistry `impl AdmissionVerifier`, in `fchem-admit`
+  (`src/verifier/mod.rs`, on the private type `Gate`). Only `fchem-admit` calls `AdmittedColor::from_receipt` or issues
+  a `ClaimAdmissionHandle`.
+  - Checked by `tests/inv_clm_02.rs`: an alias- and re-export-aware scan of every member's non-test `src/`, with
+    planted second impls.
+  - The xtask resolved-path and type check BD-050.04 names is unmet: xtask is frozen at its LOC ceiling.
+- ADR-004 (amended): `Verified` for model-free enclosures from M0. `Validated` is deny-all until a `ReceiptStore` and
+  an independent acquisition commitment exist (OPEN-CLM-01).
+- K-VER never trusts a caller's interval or colour. A widened, narrowed or shifted interval refuses. Every proposition
+  is conditional on its table version, predicate and inputs; inputs keep their own kind and source (§7.1; D12).
+- Every admission binds decision kind, declared colour payload, policy fingerprint and claim digest (§7.3).
+  - Every use re-resolves the receipt, recomputes the digest and checks scope. Admission never changes the claim's
+    digest.
+  - A handle never transfers to another claim, including a composite: composition folds declared `Estimated` colours
+    only (fchem-claim).
+- P-FCHEM-ADMIT-1 is fixed per id. A revision gets a new id; tightening re-checks, loosening never re-admits silently.
+
+## Error model
+
+The §29.6 CLM authority and use rows (owners `fchem-admit`, `fchem-claim`), plus `FCHEM-ID-POOLED-METHOD`. Every
+refusal carries a reason and a ranked repair.
+
+| Canonical code | Raised when | Repair |
+|---|---|---|
+| `FCHEM-CLM-NO-ADMISSION` | a handle's receipt is unknown or does not match it (`unknown-receipt`); revoked (`revoked`); the claim's digest differs (`subject`, `key`, `origin`, `value`, `uncertainty`, `model`, `provenance`, `form`, `quantity`); the query misses the scope (`out-of-scope`); authority read from bytes (`deserialized`) | re-admit this exact claim; a handle authorizes only its claim, scope and receipt |
+| `FCHEM-CLM-VERIFIER-DENY` | K-VER: a Measured, Calibrated, fitter or fitted-card claim, an Empirical quantity, a non-Absolute form, a model output or estimate (`color_of` not `Verified`), an interval not equal to the recomputed one, a value outside it; every K-OBS and K-PROMO request that reaches the final deny-all (OPEN-CLM-01) | state the recomputed enclosure; keep model outputs and measurements `Estimated` |
+| `FCHEM-CLM-POLICY-MISMATCH` | the request names another policy fingerprint (A10) | re-issue under the current P-FCHEM-ADMIT-1 fingerprint |
+| `FCHEM-CLM-RAW-COLOR` | a caller-supplied `Verified` or `Validated` colour in a K-VER, K-OBS or K-PROMO request, or in a re-imported frame (A-2; code owned by `fchem-claim`) | submit the claim, never a colour |
+| `FCHEM-CLM-RUN-DERIVED-ANCHOR` | a Computed or Calibrated claim offered as an anchor (L2; INV-CLM-13) | anchor on a measured observation |
+| `FCHEM-CLM-MISSING-ANCHOR` | a Measured anchor whose chain carries a latent-state-inference step, e.g. a source-reported ν_e (INV-CLM-13) | anchor on the observable the source measured |
+| `FCHEM-CLM-SYNTHETIC-PROVENANCE` | a reference whose origin is not Measured, whose chain is rooted in a run receipt, virtual specimen or Shadow Lab world, or carries a fit, inference or prediction step (A8; L7) | reference an authenticated acquisition with an observational chain |
+| `FCHEM-CLM-VVREG-CAP` | a dataset graded other than OriginalRaw (A4; L4) | retain and grade the original raw data through fs-vvreg |
+| `FCHEM-ID-POOLED-METHOD` | observations pooled across method keys without a registered transfer model (L5) | keep method keys apart, or register a transfer model |
+| `FCHEM-CLM-SEAL-AFTER-ACQUISITION` | a scoring request whose acquisition record predates the prediction seal (A1; L3) | seal before acquisition |
+| `FCHEM-CLM-NONCE-PRESEAL` | a specimen nonce not derived from the sealed prediction body after the seal (A2; L3) | derive nonces from the sealed body after sealing |
+| `FCHEM-CLM-NO-ACQUISITION-COMMITMENT` | any scoring request that passes A1 and A2: ledger order and checksums never bind acquisition time, and no commitment mechanism is approved at M0 (A3; A-1; L3) | wait for OPEN-CLM-01's approved commitment |
+| recomputing crate's `FCHEM-ID-*` / `FCHEM-NUM-*` | a K-VER definition that cannot be recomputed (charged or isotope-labelled formula, unbalanced reaction, malformed recipe) | correct the definition |
+
+Not raised at M0, because deny-all subsumes them: `FCHEM-CLM-OUT-OF-REGIME`, `-NO-RAW`, `-INSUFFICIENT-CLUSTERS`,
+`-MATURITY`, `-SELECTION-NOT-COVERED`, `-OBSERVATION-USE`, `-EXPOSED-BENCHMARK`, and `FCHEM-CLM-BOUND-UNPROVEN` (with
+`fchem-vv`). `FCHEM-CLM-UNSTATED-UNCERTAINTY` is raised by `fchem-claim`.
+
+## Determinism class
+
+Per operation (§45.5). "cross-isa" fails closed to `same-isa` / `DeterministicPerIsa` on the §45.4 `OPEN-SUB-102`
+single-ISA branch.
+
+| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
+|---|---|---|---|---|---|
+| `PolicyFingerprint::{of, current, id, display, b3}`, `DecisionKind::{as_str, parse}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Definition::{id, family}`, `ClaimDigest::{of, field, first_difference, hex}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Definition::recompute`, `Admitter::admit_kver` for `SimplexFraction`, `PuStoichiometry`, `ReactionBalance`, point `MassUnitConversion` (exact rational; outward `f64` rendering) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Definition::recompute`, `Admitter::admit_kver` for `MolarMass` and interval `MassUnitConversion` (fs-ivl outward rounding) | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
+| `Admitter::{resolve, revoke, record, reimport}`, `AdmittedScope::admits`, `Query`, `ClaimAdmissionHandle::{receipt, claim, scope, to_json}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Admitter::admit_evidence` (K-OBS, K-PROMO: always a typed refusal at M0) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+
+## Cancellation behavior
+
+Synchronous and bounded: no async operation, no I/O, no polling. Each recomputation is one bounded call into
+`fchem-elements`, `fchem-formula` or `fchem-formulation` under their own size caps.
+
+## Unsafe boundary
+
+`#![forbid(unsafe_code)]` at the crate root with zero `allow(unsafe_code)` in first-party source (INV-SUB-08; §44.5).
+
+Trusted boundary: Rust `std` and the dependencies declared in `registries/trusted-boundary.toml` (§44.5). Direct
+dependencies: `fchem-claim`, `fchem-elements`, `fchem-formula`, `fchem-formulation` and FrankenSim `fs-evidence` at
+the pinned rev (FD-02).
+
+## Feature flags
+
+None. Dev-only: tests enable `fchem-claim`'s `admission-fixtures` feature to build `Measured` fixtures. No production
+build enables it, and it disables no check.
+
+## Conformance tests
+
+| Gate | Planted defect | Planted tests | Honest tests |
+|---|---|---|---|
+| G-CLM-04 (L2-L7, ν_e anchor) | L2 run-derived anchor `FCHEM-CLM-RUN-DERIVED-ANCHOR`; L3 `FCHEM-CLM-SEAL-AFTER-ACQUISITION` / `FCHEM-CLM-NONCE-PRESEAL` / `FCHEM-CLM-NO-ACQUISITION-COMMITMENT`; L4 `FCHEM-CLM-VVREG-CAP`; L5 `FCHEM-ID-POOLED-METHOD`; L6 `FCHEM-CLM-RAW-COLOR`; L7 `FCHEM-CLM-SYNTHETIC-PROVENANCE` / `FCHEM-CLM-NO-ADMISSION`; ν_e anchor `FCHEM-CLM-MISSING-ANCHOR` | `tests/g_clm_04_forgeries.rs::forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits` | same test, honest molar-mass arm |
+| G-CLM-04 (L12) | handle reused on a changed value, method, model version or checkpoint, or after revocation, at every boundary: `FCHEM-CLM-NO-ADMISSION` | `tests/g_clm_04_l12.rs::l12_transfer_and_revocation_refuse_at_every_boundary`, `tests/g_clm_04_l12.rs::no_mutation_or_revocation_admits_at_any_boundary` | `tests/g_clm_04_l12.rs::l12_transfer_and_revocation_refuse_at_every_boundary` (honest arm per boundary) |
+| G-GYM-09 (A-1, M0 arm) | measurement acquired before the seal, ingested after, valid checksum and ledger order: `FCHEM-CLM-NO-ACQUISITION-COMMITMENT` | `tests/a1_late_ingest.rs::a1_late_ingested_pre_seal_measurement_is_refused` | same test, honest controls |
+| G-CLM-02 (A-2, fchem-admit arm) | caller-minted `Color::Validated` at K-VER, K-OBS, K-PROMO, re-import and the verifier gate: `FCHEM-CLM-RAW-COLOR` | `tests/a2_raw_color.rs::a2_caller_minted_validated_is_rejected_at_every_boundary`, `src/verifier/tests.rs::gate_accepts_only_its_own_active_kver_receipt` | same tests, honest controls |
+| INV-CLM-02 | a second impl, directly, through a re-export, through an alias, in a test-named crate; an outside `from_receipt`; an outside handle literal | `tests/inv_clm_02.rs::exactly_one_verifier_in_the_workspace_and_planted_ones_fail` | same test, workspace and controls |
+| K-VER (D-005) | widened, narrowed or shifted interval; model Enclosure; measured, calibrated, fitter, empirical, non-Absolute claims: `FCHEM-CLM-VERIFIER-DENY` | `tests/kver.rs::caller_intervals_models_and_measurements_are_refused`, `tests/kver.rs::only_the_recomputed_interval_admits` | `tests/kver.rs::honest_claims_in_all_four_families_admit` |
+| A10; K-OBS and K-PROMO deny-all | another fingerprint: `FCHEM-CLM-POLICY-MISMATCH`; any K-OBS or K-PROMO request | `tests/verifier.rs::fingerprint_mismatch_refuses_and_honest_fingerprint_passes`, `tests/verifier.rs::every_kobs_and_kpromo_request_is_denied`, `tests/verifier.rs::kobs_and_kpromo_deny_every_request` | `tests/verifier.rs::fingerprint_hashes_the_checked_in_policy_text` |
+| §7.3 claim binding | any covered-field mutation, revocation, out-of-scope query, serialized handle | `tests/handle.rs::handle_admits_only_its_bound_claim`, `tests/handle.rs::revocation_and_scope_refuse_with_their_cause`, `tests/handle.rs::readmission_after_round_trip_matches_and_frames_never_admit` | `tests/handle.rs::digest_covers_the_named_fields_only` |
+| J-B-01 stoichiometry (e2e) | a colour other than `Verified`, or a receipt missing table version, predicate or inputs | `tests/e2e_stoichiometry.rs::j0_network_stoichiometry_is_admitted_verified_through_kver` | same test |
+
+Read back by `tests/contract_readback.rs::contract_names_existing_tests_codes_and_gates`: every test named above exists
+and is not ignored, every code above is one the crate spells, and the owned-gate rows below match BD-049's table.
+
+| Owned gate | Owner(s) | Planted defect | Live (bead) |
+|---|---|---|---|
+| G-CLM-04 admission liveness | `fchem-admit` | Forgeries L2–L7; L12 handle reuse; a source-reported ν_e as an anchor (`FCHEM-CLM-MISSING-ANCHOR`) | M0 K-VER and refusals (BD-050); M2 K-OBS (BD-151); M4 K-PROMO |
+| G-ID-92 isotope-conditional mass | `fchem-elements`, `fchem-admit` | A K-VER index printed as a verified batch value | M0 (BD-551) |
+| G-GYM-09 late-ingest attack, acquisition witness (A-1) | `fchem-gym`, `fchem-ledger`, `fchem-admit` | A measurement acquired before the seal but ingested after | M0 `fchem-admit` refusal fixture (BD-050, A-1); M1 ledger-order refusal fixture (BD-104); M2 both arms (BD-157) |
+| G-CLM-05 ER-V promotion per regime | `fchem-admit` | — | M4 |
+| G-CLM-72 endpoint scope | `fchem-claim`, `fchem-admit` | PD-172 | M2 fixture (BD-459); M4 |
+| G-CLM-100 authority boundary | `fchem-cli` (`fchemd`), `fchem-admit` | Unauthorised ingest (`FCHEM-SUB-PRINCIPAL-DENIED`); stale capability (`FCHEM-SUB-CAPABILITY-STALE`) | M1 (BD-608); the OS arm only after OPEN-OWN-100 chooses strong separation |
+| G-VV-CG5-01; G-VV-CGO-01 | every crate | PD-39; PD-60 | M0 |
+
+## No-claim boundaries
+
+- No admitted value is an experimentally verified batch property. A K-VER value is exact only given its table
+  version, predicate and stated inputs, which keep their own uncertainty and origin (G-ID-92 is BD-551's).
+- Nothing here mints `Validated` at M0. Upstream `AdmittedColor` is capability-gated, not cryptographically
+  unforgeable (§6.2 FACT). Receipts live in memory only (OPEN-CLM-03), so a handle does not survive the process and
+  authority read from bytes is never honoured.
+- A positive colour without a claim-bound admission is KILL-CLM-01 (G-CLM-04).
+- Admission does not fix fs-evidence's cross-axis lift (fc-bd-047-h76): `Validated ⊕ Estimated` composes to infinite
+  dispersion, while `Verified ⊕ Estimated` adds a finite relative half-width. It is unreachable at M0, because nothing
+  mints `Validated` and composition reads declared colours only. It is recorded by
+  `tests/g_clm_04_l12.rs::admission_never_enters_composition_and_the_cross_axis_case_is_recorded` for BD-151.
+- No physical validity, regime coverage or predictive guarantee is claimed: K-OBS and K-PROMO are deny-all.
