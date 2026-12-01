@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing, reaction conservation and water-aware formulation kernels now exist.
+> **Status: partial M0 implementation.** Nine of the twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, content-addressed records, specimen and exposure-history identity, the claim core, the deny-by-default admission verifier and the runtime, plus the water-aware formulation kernel. No crate bead is closed yet (gate evidence records are still to build), and no chemistry claim is admitted.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,7 +78,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with exact element/formula/formulation kernels, JSON examples and regression tests | Remaining M0 foundations and scientific admission |
+| A Rust workspace with nine M0 crates (elements, formula, molgraph, polymer, registry, specimen, claim, admit, runtime), the formulation kernel, JSON examples and 499 passing tests | Remaining M0 crates (packs, vv), gate evidence, journeys and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |

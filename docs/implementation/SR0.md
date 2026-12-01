@@ -4,9 +4,16 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 ## Available foundation
 
-- `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
+- `fchem-elements`: 118 element-symbol identities, the pinned and sourced CIAAW standard-atomic-weight pack, interval molar mass, checked exact `Rational` and `RationalInterval` arithmetic, the §30.1 canonical codec and the content identity `Id<K>`, and typed refusals with repair actions. No nuclide-mass table is supplied.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
 - `fchem-formulation`: exact commanded simplexes, explicit mass/pphp basis derivation, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
+- `fchem-molgraph`: molecular graphs built through a builder or read from OpenSMILES, a sourced valence table that refuses and never repairs, minimum cycle basis rings, a declared aromaticity model, tri-state stereo and tautomer flags, and the canonical `MoleculeId` (32-byte BLAKE3 over the canonical certificate). Canonical identity at 200 heavy atoms measured p50 9.09 ms, about 9× over the ≤ 1 ms TARGET (calibrated at M1).
+- `fchem-polymer`: `PolymerSpec` (repeat units with typed attachment sites, architecture, end groups, a measurement- or supplier-backed MWD that never infers a distribution from moments), `PolymerSpecId`, network-model output records and a BigSMILES subset checked against a 45-string suite.
+- `fchem-registry`: the content-addressed record store keyed by full 32-byte ids, `StructureRef` over the §30.2 structure kinds, the closed `chemreg` phase vocabulary and the `MaterialStateId` mapping. Ingredient and polymer references still use interim stand-ins until `fchem-formulation`'s BD-041 types land.
+- `fchem-specimen`: `SpecimenRef` (lot-bound or virtual and marked synthetic), ordered `ExposureHistory` hashed in order and never as a dose, parent-bound state checkpoints and `ObservationRef` over FrankenSim's `fs-matdb`.
+- `fchem-claim`: the claim and colour core: FrankenSim's evidence envelope plus origin and form axes, sealed `EstimatedDeclaration`s and weakest-input composition. It mints neither `Verified` nor `Validated`.
+- `fchem-admit`: the only admission verifier. K-VER mints `Verified{lo,hi}` only for model-free definitional claims from an enclosure it recomputes; K-OBS and K-PROMO deny every request at M0.
+- `fchem-runtime`: the sole asupersync `Cx` constructor, the region tree, budgets mapped to RULE 1.1 envelopes and the versioned `RuntimeProfile`. Its limits are cooperative.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
 Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
@@ -20,9 +27,11 @@ cargo test --locked --workspace --all-targets
 cargo fmt --all -- --check
 ```
 
-The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16`. Only `fs-qty` and its `fs-blake3` dependency are in the current normal dependency closure. There is no async runtime or crates.io dependency in this slice. The upstream checkout is read-only; no conservation or hashing implementation is copied into this repository.
+The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343fa16` (`fs-qty`, `fs-blake3`, `fs-matdb`, `fs-evidence` and their closure). `fchem-runtime` depends on asupersync (FD-16), named as 0.7.0 and resolved by the root `[patch.crates-io]` to git revision `9c64d5d890577de8d5ae414adf8250c14bc196bd`; it brings crates.io dependencies, all recorded in `Cargo.lock`. The upstream checkouts are read-only; no conservation or hashing implementation is copied into this repository.
 
 Verification ran 66 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Six real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, missing-water refusal, hydrate parsing, balanced reaction and unbalanced-reaction refusal. Both refusal processes exited 2. The nominal doses matched independent `fractions.Fraction` calculations exactly; the formula checks independently asserted atom counts, charge and full certificate encoding. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
+
+At 8a6921b (nine M0 crates: elements, formula, molgraph, polymer, registry, specimen, claim, admit and runtime), the exact committed tree was exported and tested through rch: `cargo test --workspace --locked -j 1` ran 115 test binaries, 499 tests passed and 0 failed. Each crate carries a `CONTRACT.md` and honest and planted arms for its gates; gate evidence records, the ledger and DSR do not exist yet, so no crate bead is closed.
 
 ## Workspace checks (`cargo xtask`)
 
@@ -120,8 +129,8 @@ dry comparison gives about 21.351821 pphp, demonstrating why water accounting is
 
 ## Boundaries
 
-Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. No admission types or measured-data emitters exist in this slice.
+Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: BD-032's element identities and numeric foundation, BD-034's parser and conservation adapter, and BD-041's commanded-composition and equivalent-conversion kernel. Ingredient/route identities and jointly realized post-reaction composition remain unimplemented. Atomic-weight source admission, molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: nine crates' functional items are implemented (BD-028 to BD-038, BD-042 to BD-047, BD-049 and BD-050), but their close-out items (gate evidence, ledger, DSR, check-substrate) are not, and BD-041's ingredient, route and candidate-design identities, `fchem-packs` and `fchem-vv` are in progress. Jointly realized post-reaction composition, runner qualification and journey receipts remain open. `xtask` is over its LOC ceiling, so the `xtask journey` runner and `check-chem-claims` need a `BUDGET-AMEND` or a net-negative refactor first. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
