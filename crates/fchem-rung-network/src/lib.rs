@@ -7,6 +7,7 @@
 
 pub mod gel;
 pub mod input;
+pub mod recursion;
 
 pub use gel::{GelPoint, gel_point, rational_enclosure};
 pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
@@ -16,3 +17,8 @@ use fchem_elements::{Refusal, RefusalCode};
 pub(crate) fn domain(reason: impl Into<String>, repair: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::NetworkDomain, reason, repair)
 }
+
+pub use recursion::{
+    GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve,
+    solve_at,
+};
