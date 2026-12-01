@@ -50,6 +50,8 @@ version = "0.1.0"
 dependencies = [
  "fchem-elements",
  "fchem-formulation",
+ "fchem-molgraph",
+ "fchem-polymer",
  "fs-ivl",
  "fs-math",
 ]

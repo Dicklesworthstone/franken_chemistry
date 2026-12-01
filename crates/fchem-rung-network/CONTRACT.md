@@ -66,3 +66,80 @@ to exact rationals before the squared-root containment check.
 
 The full BD-116 gates, model admission, benchmark qualification, and cross-host determinism
 receipts remain separate work. This contract records the implemented numerical scope.
+
+## Finite-component recursion and network amounts
+
+The branching recursion encloses the physical finite-component probabilities for each
+family. A no-gel input has finite-component probability one. Above the ideal threshold,
+the solver brackets the nontrivial root, checks its enclosure and residual, and refuses
+when the declared numerical support cannot be established. A numerical enclosure describes
+this ideal model; it does not account for missing loops, unequal reactivity or phase effects.
+
+Species sol shares use their own precursor mass fractions and functionality powers. Their
+sum gives the chemical sol fraction on the participating precursor basis. The output also
+contains effective strand and junction amounts, the phantom-network strand amount, and a
+dangling fraction. For a conversion support, monotonicity supplies the sol and effective
+amount ranges from the endpoint solutions. The dangling fraction uses a separately marked
+conservative enclosure because its maximum need not occur at a conversion endpoint.
+An optional point solution must lie within the original declared conversion support.
+
+## Binding the PU recipe
+
+The bound adapter keeps the actual formulation identity, original sourced PU property
+supports and excluded feed visible. A non-point equivalent-count support requires an
+explicit selected scalar within that support; the adapter does not select its midpoint.
+That selection defines a conditional property realization, not a new measurement.
+
+Each participating nonwater slot needs a sourced functionality declaration. A mixture
+declares fractions by molecule number and by precursor mass separately. Molecule counts
+derive from the selected group count and number-average functionality; group weighting
+then drives branching, while the separate mass allocation drives the sol inventory.
+Each isocyanate population must contain enough mass for its own declared NCO groups.
+
+Residual water is attributed to the ingredient slots that carry it, with exact closure to
+the selected participating water amount. Its mass is removed from those carrier populations
+before network masses are formed. Positive participating water requires the explicit
+ideal bifunctional-linker assumption. This A2 representation preserves precursor mass;
+it models neither CO2 release nor a measured cured mass. Solvent, catalyst and other
+explicitly excluded feed remain outside the participating precursor basis.
+
+## Reference volume and conditional plateau
+
+A separately sourced reference volume converts strand and junction amounts to densities.
+Actual dry density and strand molar mass require a further sourced retained participating
+mass, accepted by the CLI as --dry-mass-g. The adapter does not substitute the original
+precursor inventory for that retained mass and applies no automatic CO2 correction.
+
+The affine and phantom plateau calculations use the corresponding effective strand
+density in nu RT. They require a caller-declared homogeneous scope, a measured Tg record
+with the same declared scope and a named measurement method, and a positive temperature
+margin. The entire use-temperature support must satisfy the thermal premise. Scope
+matching checks the caller's declarations; it does not authenticate a phase association
+against the recipe. A failed plateau premise leaves valid network results available and
+reports the mechanical refusal separately. These remain conditional Estimated outputs
+with unadmitted authority and no grants.
+
+## Running the illustrative J0-network recipe
+
+The Python 3 example runs the Rust design command to obtain the actual formulation ID,
+then binds the nominal PU properties and functionality declarations to the Rust network
+command. It prints the complete fchem.network.v1 JSON record. The default active-H
+conversion is 0.95. The input recipe contains 70 g diol, 10 g triol, 0.06 g water, and a
+synthetic isocyanate grade with equivalent weight 111.1 g/eq at index 105. Solvent and catalyst
+remain visible as excluded feed. The sol fraction uses the participating precursor inventory.
+
+    python3 crates/fchem-rung-network/examples/j0_network.py
+    python3 crates/fchem-rung-network/examples/j0_network.py --conversion 0.95 1 --point 1
+    python3 crates/fchem-rung-network/examples/j0_network.py --conversion 0.85 0.95
+
+The first gives an ideal gel threshold near 0.90338 and chemical sol fraction near 0.30590.
+At full conversion the chemical sol fraction is near 0.028017. The third support crosses the
+ideal threshold. Read gel_point, network.sol_fraction, network.species_sol and network.regime
+for these results. The point field contains the optional selected conversion.
+
+The option --isocyanate-functionality 3 changes the declared ideal functionality while
+retaining the synthetic 111.1 g/eq grade assumption and its index-105 group count. This
+gives the 0.638786 threshold control. Every material reference and property in this example
+is illustrative. Mechanical outputs remain absent until the required reference volume and
+method-keyed thermal measurements are supplied. Dry density and strand molar mass also
+require the separately sourced retained participating mass described above.

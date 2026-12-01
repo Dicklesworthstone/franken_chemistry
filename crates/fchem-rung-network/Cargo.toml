@@ -13,3 +13,7 @@ fs-math.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+fchem-molgraph.workspace = true
+fchem-polymer.workspace = true
