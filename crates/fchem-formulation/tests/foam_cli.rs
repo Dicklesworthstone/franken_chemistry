@@ -268,3 +268,33 @@ fn ordinary_foam_without_capsules_closes_the_non_capsule_mass() {
     );
     assert!(output.contains(r#""matrix_fraction":"1""#));
 }
+
+#[test]
+fn reaction_point_shares_one_allocation_and_retention_across_gas_and_article() {
+    let mut args = command(true, "1/4", "4");
+    let i = args.iter().position(|value| value == "--point").unwrap();
+    args.splice(
+        i..i + 3,
+        words(&[
+            "--reaction-point",
+            "240/1201",
+            "1475029/8426971",
+            "2835167/8403400",
+            "0.09",
+            "1/4",
+            "0.85",
+        ]),
+    );
+    let result = assert_success(&args);
+    assert!(result.contains(r#""escaped_co2_g":"1188243/400000","capsule_core_share":"17/20","final_mass_g":"64543157/400000""#));
+    assert!(result.contains(r#""generated_co2_g":"396081/100000","retained_co2_g":"396081/400000","escaped_co2_g":"1188243/400000""#));
+
+    // A point within the marginal extent projection can still be impossible
+    // for this specific selection of water, nonwater demand and supplied NCO.
+    args[i + 4] = "0.08".into();
+    let bad = cli::execute(&args);
+    assert_eq!(bad.exit_code, 2);
+    assert!(bad.output.contains("extent is infeasible"));
+    args.splice(i..i, words(&["--point", "3", "0.85"]));
+    assert!(cli::execute(&args).output.contains("may occur only once"));
+}

@@ -12,7 +12,7 @@ use bound_pu::{parse_binding, set_once, sourced};
 use fchem_elements::{Rational, Result};
 use fchem_formulation::QuantityInput;
 use fchem_formulation::bound_pu::compile_bound_pu;
-use fchem_formulation::foam::{FoamGasSupport, WaterReaction};
+use fchem_formulation::foam::{FoamGasPoint, FoamGasSupport, WaterReaction};
 use fchem_formulation::realized::{FoamComposition, FoamEnclosure, FoamRealization};
 use std::process::ExitCode;
 
@@ -38,8 +38,69 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
 struct FoamOptions<'a> {
     reaction: WaterReaction,
     retained: QuantityInput,
-    point: Option<(Rational, Rational)>,
+    point: Option<PointSelection>,
     bound_arguments: &'a [String],
+}
+
+#[derive(Clone, Copy)]
+enum PointSelection {
+    Composition {
+        escaped_g: Rational,
+        core_share: Rational,
+    },
+    Reaction(ReactionSelection),
+}
+
+#[derive(Clone, Copy)]
+struct ReactionSelection {
+    water_eq: Rational,
+    nonwater_eq: Rational,
+    nco_eq: Rational,
+    extent_mol: Rational,
+    retained_fraction: Rational,
+    core_share: Rational,
+}
+
+struct SelectedPoint {
+    escaped_g: Rational,
+    core_share: Rational,
+    article: FoamRealization,
+    reaction: Option<(ReactionSelection, FoamGasPoint)>,
+}
+
+impl PointSelection {
+    fn evaluate(
+        self,
+        gas: &FoamGasSupport,
+        composition: &FoamComposition,
+    ) -> Result<SelectedPoint> {
+        let (escaped_g, core_share, reaction) = match self {
+            Self::Composition {
+                escaped_g,
+                core_share,
+            } => (escaped_g, core_share, None),
+            Self::Reaction(input) => {
+                let streams = gas.evaluate(
+                    input.water_eq,
+                    input.nonwater_eq,
+                    input.nco_eq,
+                    input.extent_mol,
+                    input.retained_fraction,
+                )?;
+                (
+                    streams.escaped_co2_mass_g,
+                    input.core_share,
+                    Some((input, streams)),
+                )
+            }
+        };
+        Ok(SelectedPoint {
+            escaped_g,
+            core_share,
+            article: composition.evaluate(escaped_g, core_share)?,
+            reaction,
+        })
+    }
 }
 
 impl<'a> FoamOptions<'a> {
@@ -74,9 +135,25 @@ impl<'a> FoamOptions<'a> {
                     let fields = take(arguments, &mut cursor, 4, flag)?;
                     set_once(&mut retained, sourced(fields)?, flag)?;
                 }
-                "--point" => {
-                    let fields = take(arguments, &mut cursor, 2, flag)?;
-                    set_once(&mut point, (fields[0].parse()?, fields[1].parse()?), flag)?;
+                "--point" | "--reaction-point" => {
+                    let selection = if flag == "--point" {
+                        let fields = take(arguments, &mut cursor, 2, flag)?;
+                        PointSelection::Composition {
+                            escaped_g: fields[0].parse()?,
+                            core_share: fields[1].parse()?,
+                        }
+                    } else {
+                        let fields = take(arguments, &mut cursor, 6, flag)?;
+                        PointSelection::Reaction(ReactionSelection {
+                            water_eq: fields[0].parse()?,
+                            nonwater_eq: fields[1].parse()?,
+                            nco_eq: fields[2].parse()?,
+                            extent_mol: fields[3].parse()?,
+                            retained_fraction: fields[4].parse()?,
+                            core_share: fields[5].parse()?,
+                        })
+                    };
+                    set_once(&mut point, selection, "--point or --reaction-point")?;
                 }
                 _ => return Err(invalid(format!("unknown foam option {flag:?}"))),
             }
@@ -102,10 +179,10 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let pu = compile_bound_pu(&recipe, batch, &binding)?;
     let gas = FoamGasSupport::from_bound(&pu, options.reaction, options.retained)?;
     let (slot, composition) = FoamComposition::from_batch(&gas)?;
-    let point = match options.point {
-        Some((escaped, share)) => point_json(escaped, share, composition.evaluate(escaped, share)?),
-        None => "null".to_owned(),
-    };
+    let point = options
+        .point
+        .map(|input| input.evaluate(&gas, &composition))
+        .transpose()?;
     let design_record = design::design_json(design_args, &recipe, &route)?;
     Ok(format!(
         concat!(
@@ -115,7 +192,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         bound_pu::balance_json(&pu, design_record),
         gas_json(&gas),
         composition_json(&composition, slot, composition.marginals()?),
-        point,
+        point.as_ref().map_or_else(|| "null".into(), point_json),
     ))
 }
 
@@ -171,15 +248,28 @@ fn composition_json(
     )
 }
 
-fn point_json(escaped: Rational, share: Rational, value: FoamRealization) -> String {
+fn point_json(point: &SelectedPoint) -> String {
+    let value = &point.article;
+    let reaction = point.reaction.map(|(input, streams)| {
+        format!(
+            concat!(
+                r#","reaction":{{"water_demand_eq":"{}","nonwater_demand_eq":"{}","supplied_nco_eq":"{}","#,
+                r#""water_extent_mol":"{}","retained_fraction":"{}","reacted_nonwater_eq":"{}","remaining_nco_eq":"{}","#,
+                r#""generated_co2_g":"{}","retained_co2_g":"{}","escaped_co2_g":"{}"}}"#
+            ),
+            input.water_eq, input.nonwater_eq, input.nco_eq, streams.water_extent_mol,
+            input.retained_fraction, streams.reacted_nonwater_equivalents, streams.remaining_nco_equivalents,
+            streams.generated_co2_mass_g, streams.retained_co2_mass_g, streams.escaped_co2_mass_g
+        )
+    }).unwrap_or_default();
     format!(
         concat!(
             r#"{{"escaped_co2_g":"{}","capsule_core_share":"{}","final_mass_g":"{}","#,
             r#""core_mass_g":"{}","shell_mass_g":"{}","matrix_mass_g":"{}","#,
-            r#""capsule_fraction":"{}","core_fraction":"{}","shell_fraction":"{}","matrix_fraction":"{}"}}"#
+            r#""capsule_fraction":"{}","core_fraction":"{}","shell_fraction":"{}","matrix_fraction":"{}"{}}}"#
         ),
-        escaped,
-        share,
+        point.escaped_g,
+        point.core_share,
         value.final_mass_g,
         value.core_mass_g,
         value.shell_mass_g,
@@ -187,7 +277,8 @@ fn point_json(escaped: Rational, share: Rational, value: FoamRealization) -> Str
         value.capsule_fraction,
         value.core_fraction,
         value.shell_fraction,
-        value.matrix_fraction
+        value.matrix_fraction,
+        reaction
     )
 }
 
@@ -197,6 +288,7 @@ fn help_json() -> String {
         "--loss-model co2-only (all capsule material is retained; escaped CO2 is the only mass lost from the batch)",
         "--retained-co2-fraction LOW HIGH KIND SOURCE (fraction of generated CO2 remaining in the article)",
         "--point ESCAPED_CO2_G CAPSULE_CORE_SHARE (optional, one feasible joint composition on the declared support)",
+        "--reaction-point WATER_DEMAND_EQ NONWATER_DEMAND_EQ SUPPLIED_NCO_EQ WATER_EXTENT_MOL RETAINED_CO2_FRACTION CAPSULE_CORE_SHARE (alternative to --point; select one feasible allocation and its complete gas and final article balance)",
         "--bound-pu BINDING_ARGUMENTS --design DESIGN_ARGUMENTS (for PCM foam declare one structured --pcm-slot with role pcm-capsule; ordinary foam uses zero capsule mass and zero core share)",
     ];
     format!(
