@@ -8,6 +8,7 @@ repository.workspace = true
 [dependencies]
 fchem-elements.workspace = true
 fchem-molgraph.workspace = true
+fchem-polymer.workspace = true
 fs-blake3.workspace = true
 
 [lints]

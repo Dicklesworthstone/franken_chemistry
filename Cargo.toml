@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/fchem-elements", "crates/fchem-formula", "crates/fchem-formulation", "crates/fchem-molgraph"]
+members = ["crates/fchem-elements", "crates/fchem-formula", "crates/fchem-formulation", "crates/fchem-molgraph", "crates/fchem-polymer"]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]
 
 [workspace.package]
@@ -11,6 +11,7 @@ repository = "https://github.com/Dicklesworthstone/franken_chemistry"
 
 [workspace.dependencies]
 fchem-molgraph = { path = "crates/fchem-molgraph" }
+fchem-polymer = { path = "crates/fchem-polymer" }
 fchem-elements = { path = "crates/fchem-elements" }
 fchem-formula = { path = "crates/fchem-formula" }
 fchem-formulation = { path = "crates/fchem-formulation" }

@@ -97,7 +97,7 @@ material evidence, and are not claimed as full plan gate admission.
 
 ## Known gaps
 
-General molecular graphs and resolved polymer identity, authenticated catalogue/source admission,
+General molecular graphs and polymer architectures beyond linear homopolymers, authenticated catalogue/source admission,
 sourced atomic-weight admission, protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
 performance-gate receipts remain open. Measured masses, reaction extents and
@@ -138,7 +138,7 @@ package, stage or normalized-composition change changes identity. Slot names and
 explicit zero slots are part of the commanded record; identity is not an assertion
 of chemical equivalence between differently decomposed recipes.
 
-`IngredientRef` supports molecular graphs, immutable opaque grades and bounded core/shell
+`IngredientRef` supports molecular graphs, linear homopolymer specifications, immutable opaque grades and bounded core/shell
 PCM subassemblies. A grade requires supplier, grade, revision, a full 64-character
 document BLAKE3 digest and a caller-declared `SourceTier`. A tier declaration and
 document digest neither authenticate unavailable bytes nor grant rights. No
@@ -146,7 +146,7 @@ source document payload is stored. Capsule core-fraction intervals remain
 intervals. A molecular ingredient stores a validated `fchem_molgraph::Molecule` and hashes its complete
 typed identity. The design command accepts a constitution with
 `--molecule-slot NAME AMOUNT ROLE PACKAGE STAGE SMILES` and returns its full identity, plain
-SMILES, exact formula and unassigned stereo policy. Polymer ingredients require a PolymerSpec.
+SMILES, exact formula and unassigned stereo policy. Linear homopolymer ingredients carry their own PolymerSpec.
 Opaque grade references remain opaque.
 `require_resolved_composition` refuses opaque grades and unresolved PCM composites with
 `FCHEM-ID-UNKNOWN-COMPOSITION` and names the required specification/composition.
@@ -274,3 +274,25 @@ the complete design, slot masses in grams, commanded water, source-labelled wate
 receipts, supplied isocyanate mass, required dose range, and supplied index range. The acid convention
 and exclusion rationales remain explicit. All endpoints are exact rational strings. The calculation
 carries unadmitted authority. A typed refusal exits 2; success and help exit 0.
+
+## Linear polymer ingredients
+
+`IngredientRef::polymer` retains a linear homopolymer specification. The recipe hashes the full
+`PolymerSpecId` under a separate ingredient tag. Changes to distribution inputs, repeat chemistry,
+or declared end groups therefore distinguish recipes even at equal feed fractions. A polymer population
+refuses requests for a single resolved chain composition with `FCHEM-ID-UNKNOWN-COMPOSITION`.
+
+The design example accepts a two-site repeat, exact Mn and Mw in g/mol, number or weight basis of
+the source distribution, source and calibration declarations, and either unknown ends or two one-site
+terminal fragments. For example, this synthetic single-slot design declares unknown ends:
+
+```sh
+cargo run --locked -p fchem-formulation --example design -- \
+  --basis mass --polymer-slot resin 1 polyol A feed '*CCO*' 1000 1500 number \
+  'fixture revision 1' 'supplier nominal' unknown --whole-feed --mix feed 60 300
+```
+
+Replace `unknown` with e.g. `pair '*C' '*O'` for an unordered pair of terminal fragments. Output
+retains the repeat-unit identity and spelling, moments, exact Mw/Mn, basis, source, calibration,
+end-group declaration and polymer identity. Linkage orientation and tacticity are unassigned.
+The role and end caps supply no functional-site assay for PU calculations. See `tests/polymer_design.rs`.

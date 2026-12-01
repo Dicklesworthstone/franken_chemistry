@@ -17,6 +17,7 @@ use fchem_formulation::route::{
     MAX_OPERATIONS, MAX_PROFILE_KNOTS, Operation, ProcessRoute,
 };
 use fchem_molgraph::smiles;
+use fchem_polymer::{DistributionBasis, EndGroups, MolarMassMoments, PolymerSpec};
 
 const MAX_ARGUMENTS: usize = 4096;
 const MAX_ARGUMENT_BYTES: usize = 2048;
@@ -232,20 +233,25 @@ pub(crate) fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRou
                     )));
                 }
             }
-            "--slot" | "--molecule-slot" => {
+            "--slot" | "--molecule-slot" | "--polymer-slot" => {
                 if slots.len() >= MAX_SLOTS {
                     return Err(invalid("more than 64 recipe slots"));
                 }
-                let molecular = flag == "--molecule-slot";
-                let values = take(arguments, &mut cursor, if molecular { 6 } else { 10 }, flag)?;
+                let values = take(arguments, &mut cursor, 5, flag)?;
                 if slots.contains_key(&values[0]) {
                     return Err(invalid(format!("duplicate recipe slot {:?}", values[0])));
                 }
-                let ingredient = if molecular {
-                    IngredientRef::Molecule(smiles::parse(&values[5])?)
-                } else {
-                    let spec = SpecRevisionRef::new(&values[8], &values[7], tier(&values[9])?)?;
-                    IngredientRef::opaque_grade(&values[5], &values[6], spec)?
+                let ingredient = match flag.as_str() {
+                    "--polymer-slot" => polymer_slot(arguments, &mut cursor)?,
+                    "--molecule-slot" => {
+                        let structure = &take(arguments, &mut cursor, 1, flag)?[0];
+                        IngredientRef::Molecule(smiles::parse(structure)?)
+                    }
+                    _ => {
+                        let grade = take(arguments, &mut cursor, 5, flag)?;
+                        let spec = SpecRevisionRef::new(&grade[3], &grade[2], tier(&grade[4])?)?;
+                        IngredientRef::opaque_grade(&grade[0], &grade[1], spec)?
+                    }
                 };
                 let slot = Slot::new(ingredient, role(&values[2])?, &values[3], &values[4])?;
                 amounts.insert(values[0].clone(), q(&values[1])?);
@@ -391,7 +397,7 @@ pub(crate) fn parse(arguments: &[String]) -> Result<(FormulationSpec, ProcessRou
         },
     };
     if slots.is_empty() {
-        return Err(missing("--slot or --molecule-slot"));
+        return Err(missing("--slot, --molecule-slot or --polymer-slot"));
     }
     if operations.is_empty() {
         return Err(missing("at least one route operation"));
@@ -465,8 +471,74 @@ fn scope_json(scope: &BasisScope) -> String {
     }
 }
 
+fn polymer_slot(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
+    let fields = take(arguments, cursor, 7, "--polymer-slot")?;
+    let repeat = smiles::parse_repeat_unit(&fields[0])?;
+    let basis = match fields[3].as_str() {
+        "number" => DistributionBasis::Number,
+        "weight" => DistributionBasis::Weight,
+        _ => {
+            return Err(Refusal::new(
+                RefusalCode::MwdInvalid,
+                "unknown polymer distribution basis",
+                "Declare number or weight according to the source distribution.",
+            ));
+        }
+    };
+    let moments = MolarMassMoments::new(
+        q(&fields[1])?,
+        q(&fields[2])?,
+        basis,
+        fields[4].clone(),
+        fields[5].clone(),
+    )?;
+    let ends = match fields[6].as_str() {
+        "unknown" => EndGroups::Unknown,
+        "pair" => {
+            let caps = take(arguments, cursor, 2, "--polymer-slot pair")?;
+            EndGroups::UnassignedPair(
+                smiles::parse_repeat_unit(&caps[0])?,
+                smiles::parse_repeat_unit(&caps[1])?,
+            )
+        }
+        _ => {
+            return Err(invalid(
+                "polymer end groups must be unknown or pair followed by two one-site PSMILES",
+            ));
+        }
+    };
+    Ok(IngredientRef::polymer(PolymerSpec::linear_homopolymer(
+        repeat, ends, moments,
+    )?))
+}
+
+fn polymer_json(spec: &PolymerSpec) -> Result<String> {
+    let moments = spec.moments();
+    let basis = moments.basis().as_str();
+    let ends = match spec.end_groups() {
+        EndGroups::Unknown => r#"{"kind":"unknown"}"#.to_owned(),
+        EndGroups::UnassignedPair(a, b) => format!(
+            r#"{{"kind":"unassigned-pair","psmiles":[{},{}]}}"#,
+            string(&smiles::write_repeat_unit(a)),
+            string(&smiles::write_repeat_unit(b))
+        ),
+    };
+    Ok(format!(
+        r#"{{"kind":"polymer","id":{},"architecture":"linear-homopolymer","linkage_orientation":"unassigned","tacticity":"unassigned","repeat_unit":{{"id":{},"psmiles":{}}},"end_groups":{ends},"molar_mass_moments":{{"mn_g_mol":{},"mw_g_mol":{},"dispersity":{},"basis":"{basis}","source":{},"calibration":{}}},"formula":null}}"#,
+        string(&spec.id()?.display()),
+        string(&spec.repeat_unit().id()?.display()),
+        string(&smiles::write_repeat_unit(spec.repeat_unit())),
+        string(&moments.mn_g_mol().to_string()),
+        string(&moments.mw_g_mol().to_string()),
+        string(&moments.dispersity().to_string()),
+        string(moments.source()),
+        string(moments.calibration()),
+    ))
+}
+
 fn ingredient_json(ingredient: &IngredientRef) -> Result<String> {
     match ingredient {
+        IngredientRef::Polymer(spec) => polymer_json(spec),
         IngredientRef::Molecule(molecule) => Ok(format!(
             r#"{{"kind":"molecule","id":{},"formula":{},"smiles":{},"stereo":"unassigned"}}"#,
             string(&molecule.id()?.display()),
@@ -669,6 +741,8 @@ pub(crate) fn help_json() -> String {
         "--reference SLOT (repeat for the explicit pphp polyol reference, totaling 100)",
         "--slot NAME AMOUNT ROLE PACKAGE STAGE SUPPLIER GRADE REVISION DOC_BLAKE3 TIER",
         "--molecule-slot NAME AMOUNT ROLE PACKAGE STAGE SMILES",
+        "--polymer-slot NAME AMOUNT ROLE PACKAGE STAGE REPEAT_PSMILES MN_G_MOL MW_G_MOL number|weight SOURCE CALIBRATION unknown|pair [CAP_PSMILES CAP_PSMILES]",
+        "Use two attachment sites for the repeat and one per cap. A cap pair has no assigned orientation. Molar-mass moments are declarations over a distribution.",
         "--nonvolatile SLOT FRACTION (optional solids basis; declare every slot, including zeros)",
         "--whole-feed OR --package NAME (repeat package for every declared package)",
         "--mix STREAM DURATION_S RPM",

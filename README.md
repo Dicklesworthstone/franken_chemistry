@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation.** Exact arithmetic, formula parsing, reaction conservation and water-aware formulation kernels now exist.
+> **Status: partial SR0 implementation.** The workspace now handles exact formulas, acyclic molecular graphs, linear homopolymer specifications, commanded recipes and recipe-bound polyurethane balances.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,7 +78,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with exact element/formula/formulation kernels, JSON examples and regression tests | Remaining M0 foundations and scientific admission |
+| A Rust workspace with element, formula, molecular graph, polymer and formulation crates with runnable JSON examples | Remaining M0 foundations and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
@@ -89,11 +89,16 @@
 
 ## Use the current SR0 slice
 
-The first executable slice covers exact compositions and conditional PU stoichiometry. It does not yet provide
-the full simulation, claim-admission, runtime or journey system described below.
+Use these examples to identify a molecular ingredient or a polymer repeat, check stoichiometry and
+compile a commanded recipe. The simulations and scientific admission gates below remain on the roadmap.
 
 ```bash
 cargo test --locked --workspace --all-targets
+cargo run --locked -p fchem-molgraph --example smiles -- 'OCCNCCO'
+cargo run --locked -p fchem-molgraph --example smiles -- --repeat-unit '*CCO*'
+cargo run --locked -p fchem-formulation --example design -- \
+  --basis mass --polymer-slot resin 20 polyol A wet '*CCO*' 1000 1500 number fixture illustrative unknown \
+  --whole-feed --mix feed 60 100
 cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
 cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
 cargo run --locked -p fchem-formulation --example pu -- \
@@ -104,7 +109,7 @@ cargo run --locked -p fchem-formulation --example pu -- \
 The formula example emits canonical composition or an exact element/charge conservation certificate for supplied
 reaction coefficients. The PU example emits exact dose bounds, units, input provenance and conversion receipts.
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
-typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. Both examples
+typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. The examples
 provide `--help` as JSON and label successful arithmetic as unadmitted.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.

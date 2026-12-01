@@ -1,0 +1,14 @@
+[package]
+name = "fchem-polymer"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Source-qualified linear homopolymer specifications with declared molar-mass moments"
+
+[dependencies]
+fchem-elements.workspace = true
+fchem-molgraph.workspace = true
+
+[lints]
+workspace = true

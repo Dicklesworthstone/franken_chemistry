@@ -192,3 +192,71 @@ fn help_exposes_binding_and_design_flags() {
     assert!(out.output.contains("--expect-formulation"));
     assert!(out.output.contains("--whole-feed"));
 }
+
+#[test]
+fn a_polymer_property_binding_stays_with_its_declared_population() {
+    let recipe = |mw| {
+        words(&[
+            "--basis",
+            "mass",
+            "--polymer-slot",
+            "poly",
+            "10",
+            "polyol",
+            "A",
+            "feed",
+            "*CCO*",
+            "1000",
+            mw,
+            "number",
+            "fixture",
+            "illustrative",
+            "unknown",
+            "--slot",
+            "iso",
+            "10",
+            "isocyanate",
+            "B",
+            "feed",
+            "fixture",
+            "iso",
+            "r1",
+            &"ab".repeat(32),
+            "T-QUARANTINE",
+            "--molecule-slot",
+            "water",
+            "1",
+            "water",
+            "A",
+            "feed",
+            "O",
+            "--nonvolatile",
+            "poly",
+            "1",
+            "--nonvolatile",
+            "iso",
+            "1",
+            "--nonvolatile",
+            "water",
+            "0",
+            "--whole-feed",
+            "--mix",
+            "feed",
+            "60",
+            "30",
+        ])
+    };
+    let design_args = recipe("1500");
+    let (spec, _) = design::parse(&design_args).unwrap();
+    let mut properties = binding();
+    properties[1] = spec.id().unwrap().display();
+    let output = run(properties.clone(), design_args);
+    assert!(output.contains(r#""dispersity":"3/2""#));
+    assert!(output.contains(r#""fraction_of_feed":"20/21""#));
+    assert!(output.contains(r#""required_isocyanate_mass":{"lo":"43603/3603""#));
+    properties.push("--design".into());
+    properties.extend(recipe("1600"));
+    let refused = cli::execute(&properties);
+    assert_eq!(refused.exit_code, 2);
+    assert!(refused.output.contains("different formulation identity"));
+}

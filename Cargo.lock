@@ -24,6 +24,7 @@ version = "0.1.0"
 dependencies = [
  "fchem-elements",
  "fchem-molgraph",
+ "fchem-polymer",
  "fs-blake3",
 ]
 
@@ -33,6 +34,14 @@ version = "0.1.0"
 dependencies = [
  "fchem-elements",
  "fchem-formula",
+]
+
+[[package]]
+name = "fchem-polymer"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-molgraph",
 ]
 
 [[package]]

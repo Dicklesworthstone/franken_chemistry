@@ -10,6 +10,7 @@ use crate::{ExactSimplex, MAX_SLOTS, invalid, label, nonnegative};
 use fchem_elements::codec::{Canonical, Encoder, Id, IdKind};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_molgraph::Molecule;
+use fchem_polymer::PolymerSpec;
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_INGREDIENT_DEPTH: usize = 8;
@@ -136,16 +137,22 @@ impl PcmSubassembly {
     }
 }
 
-/// An exact molecular constitution, a declared commercial grade, or a capsule.
+/// A molecular constitution, polymer population specification, commercial grade, or capsule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum IngredientRef {
     Molecule(Molecule),
+    Polymer(Box<PolymerSpec>),
     OpaqueGrade(OpaqueGrade),
     PcmSubassembly(PcmSubassembly),
 }
 
 impl IngredientRef {
+    /// Retain the declared population and its distribution basis as a recipe ingredient.
+    pub fn polymer(spec: PolymerSpec) -> Self {
+        Self::Polymer(Box::new(spec))
+    }
+
     pub fn opaque_grade(
         supplier: impl Into<String>,
         grade: impl Into<String>,
@@ -191,7 +198,7 @@ impl IngredientRef {
 
     fn shape(&self) -> (usize, usize) {
         match self {
-            Self::Molecule(_) | Self::OpaqueGrade(_) => (1, 1),
+            Self::Molecule(_) | Self::Polymer(_) | Self::OpaqueGrade(_) => (1, 1),
             Self::PcmSubassembly(pcm) => {
                 let (core_depth, core_nodes) = pcm.core.shape();
                 let (shell_depth, shell_nodes) = pcm.shell.shape();
@@ -208,6 +215,7 @@ impl IngredientRef {
     pub fn require_resolved_composition(&self) -> Result<()> {
         let needed = match self {
             Self::Molecule(_) => return Ok(()),
+            Self::Polymer(_) => "Supply an identified individual chain, including its degree of polymerization and end groups, for a single-formula calculation. The repeat unit and molar-mass moments describe a population.".into(),
             Self::OpaqueGrade(grade) => format!(
                 "Resolve the chemical composition of supplier {:?}, grade {:?}, specification revision {:?} against document {} before performing a composition-dependent calculation.",
                 grade.supplier, grade.grade, grade.spec.revision, grade.spec.document_blake3,
@@ -229,6 +237,9 @@ impl Canonical for IngredientRef {
         match self {
             Self::Molecule(molecule) => {
                 encoder.record("ingredient.molecule.v1", |e| e.value(&molecule.id()?))
+            }
+            Self::Polymer(polymer) => {
+                encoder.record("ingredient.polymer.v1", |e| e.value(&polymer.id()?))
             }
             Self::OpaqueGrade(grade) => encoder.record("ingredient.opaque-grade.v1", |e| {
                 e.text(&grade.supplier)?;

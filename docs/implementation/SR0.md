@@ -6,7 +6,8 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 - `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, bounded canonical encoding/decoding, full-width typed BLAKE3 identities, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
-- `fchem-molgraph`: bounded acyclic molecular constitutions with exact bond orders, isotopes, charges and a full graph identity.
+- `fchem-molgraph`: bounded acyclic molecular constitutions, open repeat-unit graphs and plain SMILES/PSMILES round trips. Graph identity retains bond orders, isotopes, charges and attachment positions.
+- `fchem-polymer`: linear homopolymer specifications with a two-port repeat, explicit end-group knowledge and source-labelled number- and weight-average molar masses.
 - `fchem-formulation`: versioned ingredient references and exact commanded recipes with independent route/candidate identities, explicit mass/fraction/pphp basis derivations, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
@@ -128,6 +129,27 @@ the receipt gives 20 g of commanded solids in 40 g of feed. The solids fractions
 3/4, 1/4 and zero. This calculation uses the declared ingredient fractions. Actual dry film mass remains
 a separate observation.
 
+## Identify a polymer ingredient
+
+```bash
+cargo run --locked -p fchem-formulation --example design -- \
+  --basis mass --polymer-slot resin 20 polyol A wet '*CCO*' 1000 1500 number fixture illustrative unknown \
+  --whole-feed --mix feed 60 100
+```
+
+This synthetic declaration uses one two-port repeat, unknown termini, number-average molar mass
+1,000 g/mol and weight-average molar mass 1,500 g/mol. It records an exact dispersity of 3/2, the source
+distribution basis, and the source and calibration labels. To specify an unordered pair of end groups,
+replace `unknown` with `pair` and two single-port PSMILES. Both the repeat and the polymer specification
+have full identities. The output retains unknown linkage orientation and tacticity and leaves the
+single-chain formula null. Assigning the slot a polyol role does not establish its active-hydrogen content.
+
+The `bound_pu` example accepts an independently saved formulation ID, batch mass, and separately supplied
+OH, active-H, acid, NCO and water declarations followed by `--design` and the same design arguments.
+Use `cargo run --locked -p fchem-formulation --example bound_pu -- --help` for the complete schema.
+Its JSON receipt includes the identified design, supplied isocyanate mass and index, required dose
+interval and sources. Changing the declared polymer moments invalidates the old formulation binding.
+
 ## Parse formulas and check reactions
 
 The formula example exposes the parser and the upstream conservation adapter directly:
@@ -245,4 +267,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. Resolved polymer ingredients and jointly realized post-reaction composition remain open. Atomic-weight source admission, general cyclic and stereospecified molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. General polymer architectures and jointly realized post-reaction composition remain open. Atomic-weight source admission, general cyclic and stereospecified molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
