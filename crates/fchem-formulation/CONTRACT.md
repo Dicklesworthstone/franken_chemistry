@@ -296,3 +296,22 @@ Replace `unknown` with e.g. `pair '*C' '*O'` for an unordered pair of terminal f
 retains the repeat-unit identity and spelling, moments, exact Mw/Mn, basis, source, calibration,
 end-group declaration and polymer identity. Linkage orientation and tacticity are unassigned.
 The role and end caps supply no functional-site assay for PU calculations. See `tests/polymer_design.rs`.
+
+## Normalizing coupled masses
+
+`coupled::CoupledMassFraction` evaluates the normalized payload of a carrier on a caller-declared
+line segment. For a capsule, its core fraction in the article equals carrier mass times core
+share divided by total basis mass. Specify two simultaneous `MassState` endpoints in common
+mass units. At coordinate `t` all three quantities follow the same linear interpolation.
+The bounds apply to the whole segment, including its interior.
+
+With fixed carrier mass or fixed payload share, a positive affine denominator gives exact
+endpoint extrema. When both factors vary, the solver subdivides the segment and encloses their
+product on each subsegment. The receipt reports the outer range, the range between attained
+witness values, the maximum remaining endpoint gap, and the minimum denominator. At 256
+subdivisions the plan's normalized capsule control with mass `t` and share `1−t` has outer
+bounds `[0, 129/512]` and attained range `[0, 1/4]`. Its two endpoints both have zero payload.
+The corresponding generation/retention control attains `9/16` inside the segment. See
+`tests/coupled_fraction.rs` for the §31.8 / PD-440 controls and subdivision checks across
+1,000 generated supports. These calculations describe a specified dependence; they do not
+infer a joint support or an uncertainty distribution from marginal data.

@@ -6,6 +6,7 @@
 //! are the illustrative PU-CONV-1 values in plan section 31.2.
 
 pub mod bound_pu;
+pub mod coupled;
 pub mod recipe;
 pub mod route;
 
