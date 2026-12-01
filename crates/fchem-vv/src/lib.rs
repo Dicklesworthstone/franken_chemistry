@@ -7,7 +7,9 @@
 //!   tolerance file reader, the literal-bound lint and the asymptotic-range fitter (G-VV-CG1-02);
 //! - [`planted`]: the planted-fixture registry, one `LivenessPair` per gate arm;
 //! - [`harness`]: the liveness harness (G-VV-CGR-06), its libtest-capture reader, source scan and JSON-lines log;
-//! - [`fixtures`]: planted fixtures owned here (PD-04's temperature ladder).
+//! - [`fixtures`]: planted fixtures owned here (PD-04's temperature ladder);
+//! - [`journey`]: the M0 journey types, outcome rules, `spec_hash`, canonical-JSON receipts, reachability, the
+//!   no-stub check and the stage runner the `journeys` test target executes for `xtask journey run` (BD-064).
 //!
 //! The gauntlet tests claims; it never grants them: nothing here mints a colour or a grant (CGR-03).
 //!
@@ -25,5 +27,7 @@ pub mod fixtures;
 pub mod gauntlet;
 #[cfg(feature = "gauntlet")]
 pub mod harness;
+#[cfg(feature = "gauntlet")]
+pub mod journey;
 #[cfg(feature = "gauntlet")]
 pub mod planted;

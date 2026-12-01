@@ -440,5 +440,58 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
             ),
             a1,
         ),
+        // BD-064.07: the journey checks G-WEDGE-00 row 7 relies on. The plan names no PD id for these arms, so each
+        // is registered by name (described); the check-layers target arm lives in xtask (see CONTRACT.md).
+        pair(
+            G::G_WEDGE_00,
+            "no-stub",
+            described(
+                "a stage that returns only its inputs (INV-WEDGE-02)",
+                t(
+                    VV,
+                    "tests/journey_arms.rs",
+                    "arm_no_stub_planted_stub_stage_turns_the_journey_red",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_arms.rs",
+                "arm_no_stub_honest_new_quantity_stays_green",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "reach-span-or-link",
+            described(
+                "a crate listed from a trace span alone, or linked and never called (ADR-118)",
+                t(
+                    VV,
+                    "tests/journey_arms.rs",
+                    "arm_reach_planted_span_and_link_only_crates_are_not_exercised",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_arms.rs",
+                "arm_reach_honest_consumed_output_counts",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "absent-counted",
+            described(
+                "an Absent stage counted green or red",
+                t(
+                    VV,
+                    "tests/journey_arms.rs",
+                    "arm_absent_planted_judges_that_count_absent_fail_the_check",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_arms.rs",
+                "arm_absent_honest_absent_is_neither",
+            ),
+        ),
     ]
 }

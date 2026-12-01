@@ -1,0 +1,7 @@
+# Foil set for fixture journey J-Z-01 (INV-WEDGE-06).
+schema_version = "fchem.journey-foils.v1"
+journey_id = "J-Z-01"
+
+[[foil]]
+id = "FOIL-FIXTURE"
+defeats = "Fixture foil (no arena at M0)"

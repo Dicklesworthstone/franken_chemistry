@@ -1,0 +1,570 @@
+//! The journey harness execution module (BD-064.06; §37.3, §46.6 rule 5; OPEN-SUB-100, OPEN-SUB-170).
+//!
+//! [`run`] executes a journey's stages in order:
+//!
+//! - a stage before its `first_phase` is `Absent` (not run, not counted, reported as a coverage gap);
+//! - each run stage executes inside `fchem_runtime::enter` and `run_bounded` under its envelope: the journey file's
+//!   per-run envelope, met with RULE 1.1 and with what is left of the journey total, so retries and resumes are charged
+//!   cumulatively (`budget_used`) and a stage that outlives the remaining wall is cancelled;
+//! - on a host class without a qualified hard boundary (`macos-dev`, and every host at M0 because no class is qualified
+//!   yet) only in-process stages run, cooperatively, and the receipt says so; a child-process or worker stage refuses
+//!   `FCHEM-SUB-HOST-UNQUALIFIED`;
+//! - a cancelled run drains: later stages are recorded as not run, the receipt is written, and the journey is red;
+//! - a produced number with no `fchem-claims.json` row is withheld (never printed or passed on) and the stage is red,
+//!   with the JSON-lines `refusal` left null because the plan names no code for it (§37.3);
+//! - reachability ([`super::reach`]) and the no-stub check ([`super::no_stub`]) are applied to every run stage, and a
+//!   produced key the journey file does not declare fails integrity.
+//!
+//! The envelope is cooperative here: `run_bounded` stops a stage at a checkpoint after the deadline, and memory and
+//! cores are not enforced (BD-030's). Green does NOT prove a stage stayed inside 16 GiB or 8 cores.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
+
+use fchem_runtime::{
+    Checkpoint, Envelope, LineageId, RULE_1_1, RuntimeConfig, RuntimeProfile, enter, run_bounded,
+};
+
+use super::bundle::{Bundle, hex};
+use super::no_stub;
+use super::reach::{self, Consumed, StageTrace};
+use super::receipt::{BudgetUsed, JourneyReceipt, Produced, StageRecord};
+use super::spec::JourneySpec;
+use super::{
+    Coverage, IntegrityStatus, Invalidation, Phase, RunOutcome, StageOutcome, StageVerdict,
+    judge_stage,
+};
+
+/// The §29.6 SUB code a child-process or worker stage raises on a host class that cannot enforce its envelope.
+/// `fchem-runtime` does not carry it yet, so the runner names it here.
+pub const HOST_UNQUALIFIED: &str = "FCHEM-SUB-HOST-UNQUALIFIED";
+
+/// Host classes with a qualified hard boundary (§46.6). None at M0 (OPEN-SUB-100, OPEN-SUB-170): every host is
+/// treated as unqualified, so only in-process stages run.
+pub const QUALIFIED_HOST_CLASSES: [&str; 0] = [];
+
+/// The host class a run executes on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostClass {
+    /// The owner's development host: no hard boundary (§46.6).
+    MacosDev,
+    /// A host class not on the qualified list.
+    Unqualified(String),
+    /// A qualified host class.
+    Qualified(String),
+}
+
+impl HostClass {
+    /// `macos-dev`, `qualified:<class>` (qualified only when listed in [`QUALIFIED_HOST_CLASSES`]) or any other name
+    /// (unqualified). Fail-closed: an unknown or empty name is unqualified.
+    #[must_use]
+    pub fn parse(text: &str) -> HostClass {
+        match text {
+            "macos-dev" => HostClass::MacosDev,
+            _ => match text.strip_prefix("qualified:") {
+                Some(class) if QUALIFIED_HOST_CLASSES.contains(&class) => {
+                    HostClass::Qualified(class.to_owned())
+                }
+                _ => HostClass::Unqualified(text.to_owned()),
+            },
+        }
+    }
+
+    /// The receipt label.
+    #[must_use]
+    pub fn label(&self) -> String {
+        match self {
+            HostClass::MacosDev => "macos-dev".into(),
+            HostClass::Unqualified(name) => format!("unqualified:{name}"),
+            HostClass::Qualified(class) => format!("qualified:{class}"),
+        }
+    }
+
+    /// Whether a stage of `execution` may run here.
+    #[must_use]
+    pub fn admits(&self, execution: Execution) -> bool {
+        execution == Execution::InProcess || matches!(self, HostClass::Qualified(_))
+    }
+}
+
+/// How a stage executes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Execution {
+    /// In the runner's process, bounded by construction.
+    InProcess,
+    /// In a child process.
+    ChildProcess,
+    /// In a worker session.
+    Worker,
+}
+
+impl Execution {
+    /// The receipt label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Execution::InProcess => "in-process",
+            Execution::ChildProcess => "child-process",
+            Execution::Worker => "worker",
+        }
+    }
+}
+
+/// A produced value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Value {
+    /// A number (decimal text) and the `fchem-claims.json` row it cites (§37.3).
+    Number {
+        /// Decimal text.
+        text: String,
+        /// The row key (`subject_family/numerical_image/qoi`).
+        claims_row: Option<String>,
+    },
+    /// An identifier.
+    Id(String),
+    /// A label or other text.
+    Text(String),
+}
+
+impl Value {
+    /// `number`, `id` or `text`.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Value::Number { .. } => "number",
+            Value::Id(_) => "id",
+            Value::Text(_) => "text",
+        }
+    }
+
+    /// The value as text.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        match self {
+            Value::Number { text, .. } | Value::Id(text) | Value::Text(text) => text,
+        }
+    }
+}
+
+/// What a stage sees.
+pub struct StageContext<'a> {
+    /// The journey files.
+    pub bundle: &'a Bundle,
+    /// The stage's declared input keys.
+    pub inputs: &'a [String],
+    /// Values earlier stages produced.
+    pub values: &'a BTreeMap<String, Value>,
+    /// The cooperative checkpoint (refuses after the envelope's deadline or a cancel).
+    pub checkpoint: &'a mut dyn Checkpoint,
+}
+
+impl StageContext<'_> {
+    /// An input file's bytes.
+    #[must_use]
+    pub fn file(&self, key: &str) -> Option<&[u8]> {
+        self.inputs
+            .iter()
+            .any(|k| k == key)
+            .then(|| self.bundle.file(key))
+            .flatten()
+    }
+}
+
+/// A stage's report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageReport {
+    /// The typed outcome.
+    pub outcome: StageOutcome,
+    /// Produced `(key, value)` pairs.
+    pub produced: Vec<(String, Value)>,
+    /// Consumed public-operation outputs.
+    pub consumed: Vec<Consumed>,
+    /// Crates seen in trace spans only.
+    pub spans: Vec<String>,
+}
+
+/// One attempt's result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Attempt {
+    /// The stage finished (with any typed outcome).
+    Done(StageReport),
+    /// A transient failure: retried while attempts remain, every attempt charged.
+    Transient(String),
+}
+
+/// A stage implementation, keyed by `(owner crate, stage name)` in a [`Library`].
+pub trait StageImpl: Send + Sync {
+    /// How it executes.
+    fn execution(&self) -> Execution;
+    /// Run once.
+    fn run(&self, ctx: &mut StageContext<'_>) -> Attempt;
+}
+
+/// Stage implementations by `(owner crate, stage name)`.
+#[derive(Default)]
+pub struct Library {
+    entries: BTreeMap<(String, String), Box<dyn StageImpl>>,
+}
+
+impl Library {
+    /// Register `imp` for `owner`'s stage `name`; a later registration replaces an earlier one.
+    pub fn register(&mut self, owner: &str, name: &str, imp: Box<dyn StageImpl>) {
+        self.entries
+            .insert((owner.to_owned(), name.to_owned()), imp);
+    }
+
+    /// The implementation, if registered.
+    #[must_use]
+    pub fn get(&self, owner: &str, name: &str) -> Option<&dyn StageImpl> {
+        self.entries
+            .get(&(owner.to_owned(), name.to_owned()))
+            .map(AsRef::as_ref)
+    }
+}
+
+/// Run settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunConfig {
+    /// The phase judged against.
+    pub phase: Phase,
+    /// The host class.
+    pub host: HostClass,
+    /// Attempts per stage (≥ 1).
+    pub max_attempts: u32,
+    /// `fchem-claims.json` row keys a number may cite.
+    pub claims_rows: BTreeSet<String>,
+    /// Registered invalidation events.
+    pub invalidations: Vec<Invalidation>,
+    /// The candidate revision.
+    pub git_rev: String,
+    /// The toolchain id.
+    pub toolchain: String,
+    /// The target's normal `fchem-*` dependencies (provenance).
+    pub crates_linked: BTreeSet<String>,
+}
+
+/// Per-stage timing the caller logs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageTiming {
+    /// Stage name.
+    pub stage: String,
+    /// The envelope it ran under (the per-run one for a stage that did not run).
+    pub envelope: Envelope,
+    /// Wall time charged.
+    pub charged: Duration,
+}
+
+struct Ran {
+    report: StageReport,
+    attempts: u64,
+    charged: Duration,
+    envelope: Envelope,
+    cancelled: Option<String>,
+}
+
+fn attempt_stage(
+    spec: &JourneySpec,
+    stage_name: &str,
+    imp: &dyn StageImpl,
+    ctx_parts: (&Bundle, &[String], &BTreeMap<String, Value>),
+    max_attempts: u32,
+    charged_before: Duration,
+) -> Ran {
+    let (bundle, inputs, values) = ctx_parts;
+    let mut charged = Duration::ZERO;
+    let mut attempts = 0u64;
+    let mut envelope = spec.budget.per_run.meet(RULE_1_1);
+    loop {
+        let remaining = spec
+            .budget
+            .journey_total
+            .remaining_wall(charged_before + charged);
+        if remaining.is_zero() {
+            return Ran {
+                report: failed("the journey total wall budget is spent"),
+                attempts,
+                charged,
+                envelope,
+                cancelled: Some("journey total wall budget spent".into()),
+            };
+        }
+        envelope = Envelope {
+            wall: envelope.wall.min(remaining),
+            ..envelope
+        };
+        attempts += 1;
+        let lineage = LineageId(fs_blake3::hash_bytes(
+            format!("{}/{stage_name}/{attempts}", hex(&spec.spec_hash.0)).as_bytes(),
+        ));
+        let env = envelope;
+        let started = Instant::now();
+        let outcome = enter(
+            RuntimeConfig::with_profile(RuntimeProfile::m0("fchem-vv-journey", 1)),
+            async |cx| {
+                run_bounded(cx, &lineage, env, cx.budget(), |cp, _kb| {
+                    let mut ctx = StageContext {
+                        bundle,
+                        inputs,
+                        values,
+                        checkpoint: cp,
+                    };
+                    imp.run(&mut ctx)
+                })
+            },
+        );
+        charged += started.elapsed();
+        if outcome.is_cancelled() {
+            let why = format!("stage `{stage_name}` cancelled: {outcome:?}");
+            return Ran {
+                report: failed(&why),
+                attempts,
+                charged,
+                envelope,
+                cancelled: Some(why),
+            };
+        }
+        match outcome.into_result() {
+            Ok(Attempt::Done(report)) => {
+                return Ran {
+                    report,
+                    attempts,
+                    charged,
+                    envelope,
+                    cancelled: None,
+                };
+            }
+            Ok(Attempt::Transient(_)) if attempts < u64::from(max_attempts.max(1)) => {}
+            Ok(Attempt::Transient(why)) => {
+                return Ran {
+                    report: failed(&format!(
+                        "transient failure after {attempts} attempts: {why}"
+                    )),
+                    attempts,
+                    charged,
+                    envelope,
+                    cancelled: None,
+                };
+            }
+            Err(e) => {
+                return Ran {
+                    report: failed(&format!("{e:?}")),
+                    attempts,
+                    charged,
+                    envelope,
+                    cancelled: None,
+                };
+            }
+        }
+    }
+}
+
+fn failed(error: &str) -> StageReport {
+    StageReport {
+        outcome: StageOutcome::Failed {
+            error: error.to_owned(),
+        },
+        produced: Vec::new(),
+        consumed: Vec::new(),
+        spans: Vec::new(),
+    }
+}
+
+/// Run `spec` from `bundle` with `library` under `cfg`; returns the receipt and per-stage timing.
+#[must_use]
+pub fn run(
+    spec: &JourneySpec,
+    bundle: &Bundle,
+    library: &Library,
+    cfg: &RunConfig,
+) -> (JourneyReceipt, Vec<StageTiming>) {
+    let mut values: BTreeMap<String, Value> = BTreeMap::new();
+    let mut charged = Duration::ZERO;
+    let mut attempts_total = 0u64;
+    let mut records = Vec::new();
+    let mut timings = Vec::new();
+    let mut traces = Vec::new();
+    let mut integrity = Vec::new();
+    let mut absent = Vec::new();
+    let mut properties = BTreeMap::new();
+    let mut run_outcome = RunOutcome::Completed;
+    for stage in &spec.stages {
+        let mut execution = Execution::InProcess;
+        let mut envelope = spec.budget.per_run.meet(RULE_1_1);
+        let mut attempts = 0u64;
+        let mut stage_charged = Duration::ZERO;
+        let mut red: Vec<String> = Vec::new();
+        let report = if let RunOutcome::Cancelled(_) = run_outcome {
+            failed("not run: the run was cancelled")
+        } else if let Some(outcome) = stage.absent_at(cfg.phase) {
+            absent.push(stage.name.clone());
+            StageReport {
+                outcome,
+                produced: Vec::new(),
+                consumed: Vec::new(),
+                spans: Vec::new(),
+            }
+        } else if let Some(imp) = library.get(&stage.owner_crate, &stage.name) {
+            execution = imp.execution();
+            let missing: Vec<&String> = stage
+                .inputs
+                .iter()
+                .filter(|k| !values.contains_key(*k) && bundle.file(k).is_none())
+                .collect();
+            if !missing.is_empty() {
+                failed(&format!("inputs not available: {missing:?}"))
+            } else if !cfg.host.admits(execution) {
+                StageReport {
+                    outcome: StageOutcome::Refused {
+                        code: HOST_UNQUALIFIED.into(),
+                        decides: format!(
+                            "a {} stage needs a qualified host boundary; {} has none (§46.6 rule 5)",
+                            execution.label(),
+                            cfg.host.label()
+                        ),
+                    },
+                    produced: Vec::new(),
+                    consumed: Vec::new(),
+                    spans: Vec::new(),
+                }
+            } else {
+                let ran = attempt_stage(
+                    spec,
+                    &stage.name,
+                    imp,
+                    (bundle, &stage.inputs, &values),
+                    cfg.max_attempts,
+                    charged,
+                );
+                attempts = ran.attempts;
+                stage_charged = ran.charged;
+                envelope = ran.envelope;
+                if let Some(why) = ran.cancelled {
+                    run_outcome = RunOutcome::Cancelled(why);
+                }
+                ran.report
+            }
+        } else {
+            failed(&format!(
+                "no stage implementation registered for ({}, {})",
+                stage.owner_crate, stage.name
+            ))
+        };
+        charged += stage_charged;
+        attempts_total += attempts;
+        let ran = !matches!(report.outcome, StageOutcome::Absent { .. });
+        let mut produced = Vec::new();
+        let mut produced_keys = Vec::new();
+        for (key, value) in &report.produced {
+            if !stage.produces.contains(key) {
+                integrity.push(format!(
+                    "stage `{}` produced undeclared key `{key}`",
+                    stage.name
+                ));
+            }
+            let printable = match value {
+                Value::Number { claims_row, .. } => claims_row
+                    .as_ref()
+                    .is_some_and(|row| cfg.claims_rows.contains(row)),
+                Value::Id(_) | Value::Text(_) => true,
+            };
+            if !printable {
+                red.push(format!(
+                    "number `{key}` has no fchem-claims.json row (§37.3); withheld"
+                ));
+            } else {
+                properties.insert(key.clone(), value.text().to_owned());
+                values.insert(key.clone(), value.clone());
+            }
+            produced_keys.push(key.clone());
+            produced.push(Produced {
+                key: key.clone(),
+                kind: value.kind().into(),
+                value: printable.then(|| value.text().to_owned()),
+                claims_row: match value {
+                    Value::Number { claims_row, .. } => claims_row.clone(),
+                    _ => None,
+                },
+            });
+        }
+        if ran && !matches!(report.outcome, StageOutcome::Failed { .. }) {
+            let observables = no_stub::observables(&produced_keys, report.outcome.refusal());
+            if let Err(finding) = no_stub::check(&stage.name, &stage.inputs, &observables) {
+                red.push(finding.to_string());
+            }
+        }
+        let mut verdict = judge_stage(stage, cfg.phase, &report.outcome, &cfg.invalidations);
+        if !red.is_empty() && verdict != StageVerdict::Neither {
+            let mut reasons = red;
+            if let StageVerdict::Red(why) = &verdict {
+                reasons.insert(0, why.clone());
+            }
+            verdict = StageVerdict::Red(reasons.join("; "));
+        }
+        traces.push(StageTrace {
+            stage: stage.name.clone(),
+            declared: stage.produces.clone(),
+            produced: produced_keys,
+            refusal: report.outcome.refusal().map(str::to_owned),
+            consumed: report.consumed.clone(),
+            spans: report.spans.clone(),
+        });
+        timings.push(StageTiming {
+            stage: stage.name.clone(),
+            envelope,
+            charged: stage_charged,
+        });
+        records.push(StageRecord {
+            name: stage.name.clone(),
+            owner_crate: stage.owner_crate.clone(),
+            execution: execution.label().into(),
+            outcome: report.outcome,
+            verdict,
+            produced,
+            consumed: report.consumed,
+            spans: report.spans,
+            attempts,
+            charged_ms: u64::try_from(stage_charged.as_millis()).unwrap_or(u64::MAX),
+        });
+    }
+    let host_note = match cfg.host {
+        HostClass::Qualified(_) => "every stage under the host's hard boundary",
+        _ => "in-process stages only, cooperative RULE 1.1 envelope (no qualified host boundary)",
+    };
+    let receipt = JourneyReceipt {
+        journey: spec.id.clone(),
+        spec_hash: hex(&spec.spec_hash.0),
+        git_rev: cfg.git_rev.clone(),
+        toolchain: cfg.toolchain.clone(),
+        phase: cfg.phase.as_str().into(),
+        host: cfg.host.label(),
+        execution: host_note.into(),
+        stages: records,
+        crates_linked: cfg.crates_linked.clone(),
+        crates_exercised: reach::crates_exercised(&traces),
+        properties,
+        budget_used: BudgetUsed {
+            wall_ms: u64::try_from(charged.as_millis()).unwrap_or(u64::MAX),
+            attempts: attempts_total,
+            retries_charged: spec.budget.retries_charged,
+            total_wall_s: spec.budget.journey_total.wall.as_secs(),
+        },
+        verdicts: Vec::new(),
+        null_margins: Vec::new(),
+        passport: None,
+        contexts: Vec::new(),
+        invalidations: cfg.invalidations.clone(),
+        integrity: if integrity.is_empty() {
+            IntegrityStatus::Pass
+        } else {
+            IntegrityStatus::Fail(integrity)
+        },
+        coverage: if absent.is_empty() {
+            Coverage::Complete
+        } else {
+            Coverage::Gap(absent)
+        },
+        replay: Vec::new(),
+        run_outcome,
+    };
+    (receipt, timings)
+}

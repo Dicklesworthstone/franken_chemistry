@@ -1,0 +1,1 @@
+fixture run receipt for J-Z-01 (its BLAKE3 digest is the RunReceiptRef)

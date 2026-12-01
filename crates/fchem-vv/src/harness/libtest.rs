@@ -192,7 +192,6 @@ impl Capture {
         if cap.unpaired {
             return cap;
         }
-        let mut bodies = bodies;
         let doc_bodies = bodies.split_off(headers.len());
         for (header, body) in headers.into_iter().zip(bodies) {
             if let Some(binary) = header {

@@ -1,0 +1,4 @@
+# Fixture journey J-Z-01: no ingredients (the stages read rung.txt, run.txt and pack_role.txt).
+schema_version = "fchem.journey-ingredients.v1"
+journey_id = "J-Z-01"
+populated_by = "BD-064.08"

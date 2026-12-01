@@ -1,7 +1,10 @@
 //! `xtask journey` and `xtask check-log` subcommands (BD-018.01–BD-018.06; plan §37.2, §47.5, §56.0).
 
+pub mod b3;
 pub mod lint;
 pub mod log;
+pub mod run;
+pub mod run_log;
 pub mod schema;
 
 use std::fmt::{self, Write as _};
@@ -18,6 +21,7 @@ use crate::{emit, next_arg, next_path, read_text};
 
 const JOURNEY_USE: &str = "\
 Usage: cargo xtask journey (--check-schema | --lint) [OPTIONS]
+       cargo xtask journey run <ID> [OPTIONS]   (see `cargo xtask journey run --help`)
 
 Options:
   --check-schema               Validate data/journeys/ INDEX.toml, layout, journey.toml files, and INV-WEDGE-01 crate paths
@@ -111,6 +115,9 @@ pub fn run_journey_cli(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<i32, String> {
+    if args.first().map(String::as_str) == Some("run") {
+        return run::run_cli(&args[1..], out, err);
+    }
     let (mut check_schema, mut run_lint, mut jm) = (false, false, false);
     let (mut jdir_arg, mut sched_arg, mut meta_arg, mut conf_arg) = (None, None, None, None);
     let mut i = 0usize;

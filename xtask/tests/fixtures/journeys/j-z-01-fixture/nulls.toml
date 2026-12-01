@@ -1,0 +1,7 @@
+# Null comparator arm for fixture journey J-Z-01 (INV-WEDGE-06).
+schema_version = "fchem.journey-nulls.v1"
+journey_id = "J-Z-01"
+
+[[null_arm]]
+id = "NULL-0"
+description = "Fixture null arm (no comparator runs at M0)"

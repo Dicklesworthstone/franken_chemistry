@@ -1,0 +1,308 @@
+//! `journey.toml` read into a [`JourneySpec`] (BD-064.01; the schema is BD-018.02's, validated in full by
+//! `xtask journey --check-schema`). This reader keeps what the run needs and refuses anything it cannot place: an
+//! unknown key, a wrong type, a phase or allowed outcome outside the grammar, a duplicate stage name, or a budget past
+//! RULE 1.1. Green does NOT prove the schema rules this reader does not repeat (aliases, cadence ids, owning gates,
+//! schedule rows): those are `--check-schema`'s.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
+
+use fchem_runtime::{Envelope, RULE_1_1};
+use fs_blake3::ContentHash;
+
+use super::bundle::Bundle;
+use super::{AllowedOutcome, JourneyStage, Phase};
+use crate::gauntlet::toml::{self, Value};
+
+/// The `journey.toml` schema version read here.
+pub const JOURNEY_SCHEMA: &str = "fchem.journey.v1";
+
+/// The journey's budget (§37.3): a per-run envelope, the journey total, and whether retries are charged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JourneyBudget {
+    /// Per stage run.
+    pub per_run: Envelope,
+    /// Over the whole journey, cumulative over retries and resumes.
+    pub journey_total: Envelope,
+    /// Retries and resumes are charged to the total (always `true` in BD-018's schema).
+    pub retries_charged: bool,
+}
+
+/// A journey as the runner sees it (§37.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JourneySpec {
+    /// `J-…` id.
+    pub id: String,
+    /// The flagship id (data, never a code identifier).
+    pub flagship: String,
+    /// BLAKE3 over the directory's canonical encoding.
+    pub spec_hash: ContentHash,
+    /// The stages in run order.
+    pub stages: Vec<JourneyStage>,
+    /// Task ids.
+    pub tasks: Vec<String>,
+    /// Null-arm ids (INV-WEDGE-06).
+    pub nulls: Vec<String>,
+    /// The foils file, if any.
+    pub foils: Option<String>,
+    /// The budget.
+    pub budget: JourneyBudget,
+    /// The cadence string.
+    pub cadence: String,
+}
+
+/// A refusal to read a journey spec.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpecError(pub String);
+
+impl std::fmt::Display for SpecError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "journey.toml: {}", self.0)
+    }
+}
+
+impl std::error::Error for SpecError {}
+
+fn bad(msg: impl Into<String>) -> SpecError {
+    SpecError(msg.into())
+}
+
+const ROOT_KEYS: [&str; 10] = [
+    "schema_version",
+    "id",
+    "aliases",
+    "flagship",
+    "first_phase",
+    "owning_gate",
+    "cadence",
+    "tasks",
+    "nulls",
+    "foils",
+];
+const BUDGET_KEYS: [&str; 7] = [
+    "per_run_wall_s",
+    "per_run_rss_mib",
+    "per_run_cores",
+    "journey_total_wall_s",
+    "journey_total_rss_mib",
+    "journey_total_cores",
+    "retries_charged",
+];
+const STAGE_KEYS: [&str; 7] = [
+    "name",
+    "owner_crate",
+    "first_phase",
+    "inputs",
+    "produces",
+    "known_answer",
+    "allowed",
+];
+
+struct Fields<'a> {
+    what: String,
+    entries: BTreeMap<&'a str, &'a Value>,
+}
+
+impl<'a> Fields<'a> {
+    fn new(
+        what: String,
+        entries: &'a [(String, Value)],
+        known: &[&str],
+    ) -> Result<Self, SpecError> {
+        let mut map = BTreeMap::new();
+        for (k, v) in entries {
+            if !known.contains(&k.as_str()) {
+                return Err(bad(format!("{what}: unknown key `{k}`")));
+            }
+            map.insert(k.as_str(), v);
+        }
+        Ok(Fields { what, entries: map })
+    }
+
+    fn opt_str(&self, key: &str) -> Result<Option<String>, SpecError> {
+        match self.entries.get(key) {
+            None => Ok(None),
+            Some(Value::Str(s)) => Ok(Some(s.clone())),
+            Some(_) => Err(bad(format!("{}: `{key}` must be a string", self.what))),
+        }
+    }
+
+    fn str(&self, key: &str) -> Result<String, SpecError> {
+        self.opt_str(key)?
+            .ok_or_else(|| bad(format!("{}: missing `{key}`", self.what)))
+    }
+
+    fn strs(&self, key: &str) -> Result<Vec<String>, SpecError> {
+        match self.entries.get(key) {
+            None => Ok(Vec::new()),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|v| match v {
+                    Value::Str(s) => Ok(s.clone()),
+                    _ => Err(bad(format!("{}: `{key}` must hold strings", self.what))),
+                })
+                .collect(),
+            Some(_) => Err(bad(format!("{}: `{key}` must be an array", self.what))),
+        }
+    }
+
+    fn uint(&self, key: &str) -> Result<u64, SpecError> {
+        match self.entries.get(key) {
+            Some(Value::Int(n)) if *n > 0 => Ok(n.unsigned_abs()),
+            Some(_) => Err(bad(format!(
+                "{}: `{key}` must be a positive integer",
+                self.what
+            ))),
+            None => Err(bad(format!("{}: missing `{key}`", self.what))),
+        }
+    }
+
+    fn phase(&self, key: &str) -> Result<Phase, SpecError> {
+        let text = self.str(key)?;
+        Phase::parse(&text)
+            .ok_or_else(|| bad(format!("{}: `{key}` = `{text}` is not M0…M6", self.what)))
+    }
+}
+
+fn envelope(wall_s: u64, rss_mib: u64, cores: u64, what: &str) -> Result<Envelope, SpecError> {
+    let env = Envelope {
+        mem_bytes: rss_mib.saturating_mul(1 << 20),
+        cores: u16::try_from(cores).map_err(|_| bad(format!("{what}: cores out of range")))?,
+        wall: Duration::from_secs(wall_s),
+    };
+    if !env.fits_within(&RULE_1_1) {
+        return Err(bad(format!(
+            "{what} exceeds RULE 1.1 (16 GiB, 8 cores, 3600 s)"
+        )));
+    }
+    Ok(env)
+}
+
+fn allowed(value: &Value, stage: &str) -> Result<BTreeMap<Phase, Vec<AllowedOutcome>>, SpecError> {
+    let Value::Table(rows) = value else {
+        return Err(bad(format!(
+            "stage `{stage}`: `allowed` must be an inline table"
+        )));
+    };
+    let mut out = BTreeMap::new();
+    for (phase, list) in rows {
+        let p = Phase::parse(phase)
+            .ok_or_else(|| bad(format!("stage `{stage}`: allowed phase `{phase}`")))?;
+        let Value::Array(items) = list else {
+            return Err(bad(format!(
+                "stage `{stage}`: allowed.{phase} must be an array"
+            )));
+        };
+        let mut outcomes = Vec::new();
+        for item in items {
+            let parsed = match item {
+                Value::Str(s) => AllowedOutcome::parse(s),
+                _ => None,
+            };
+            outcomes.push(
+                parsed.ok_or_else(|| {
+                    bad(format!("stage `{stage}`: allowed.{phase} entry {item:?}"))
+                })?,
+            );
+        }
+        out.insert(p, outcomes);
+    }
+    Ok(out)
+}
+
+impl JourneySpec {
+    /// Read `journey.toml` from `bundle`; `spec_hash` is the bundle's.
+    pub fn from_bundle(bundle: &Bundle) -> Result<JourneySpec, SpecError> {
+        let bytes = bundle
+            .file("journey.toml")
+            .ok_or_else(|| bad("the bundle has no journey.toml"))?;
+        let text = std::str::from_utf8(bytes).map_err(|_| bad("not UTF-8"))?;
+        let doc = toml::parse(text).map_err(|e| bad(e.to_string()))?;
+        let root = Fields::new("root".into(), &doc.root, &ROOT_KEYS)?;
+        let schema = root.str("schema_version")?;
+        if schema != JOURNEY_SCHEMA {
+            return Err(bad(format!(
+                "schema_version `{schema}` is not `{JOURNEY_SCHEMA}`"
+            )));
+        }
+        let mut budget = None;
+        let mut stages: Vec<JourneyStage> = Vec::new();
+        for block in &doc.tables {
+            match (block.path.as_slice(), block.array) {
+                ([name], false) if name == "budget" => {
+                    let f = Fields::new("[budget]".into(), &block.entries, &BUDGET_KEYS)?;
+                    let retries = match f.entries.get("retries_charged") {
+                        Some(Value::Bool(b)) => *b,
+                        _ => return Err(bad("[budget]: `retries_charged` must be a boolean")),
+                    };
+                    budget = Some(JourneyBudget {
+                        per_run: envelope(
+                            f.uint("per_run_wall_s")?,
+                            f.uint("per_run_rss_mib")?,
+                            f.uint("per_run_cores")?,
+                            "per-run budget",
+                        )?,
+                        journey_total: envelope(
+                            f.uint("journey_total_wall_s")?,
+                            f.uint("journey_total_rss_mib")?,
+                            f.uint("journey_total_cores")?,
+                            "journey total budget",
+                        )?,
+                        retries_charged: retries,
+                    });
+                }
+                ([name], true) if name == "stages" => {
+                    let f = Fields::new(
+                        format!("stage {}", stages.len() + 1),
+                        &block.entries,
+                        &STAGE_KEYS,
+                    )?;
+                    let stage_name = f.str("name")?;
+                    let allowed = match f.entries.get("allowed") {
+                        Some(v) => allowed(v, &stage_name)?,
+                        None => {
+                            return Err(bad(format!("stage `{stage_name}`: missing `allowed`")));
+                        }
+                    };
+                    if stages.iter().any(|s| s.name == stage_name) {
+                        return Err(bad(format!("duplicate stage `{stage_name}`")));
+                    }
+                    stages.push(JourneyStage {
+                        owner_crate: f.str("owner_crate")?,
+                        first_phase: f.phase("first_phase")?,
+                        inputs: f.strs("inputs")?,
+                        produces: f.strs("produces")?,
+                        known_answer: f.opt_str("known_answer")?,
+                        allowed,
+                        name: stage_name,
+                    });
+                }
+                _ => {
+                    return Err(bad(format!(
+                        "line {}: unexpected table [{}]",
+                        block.line,
+                        block.path.join(".")
+                    )));
+                }
+            }
+        }
+        let produced: BTreeSet<&str> = stages
+            .iter()
+            .flat_map(|s| s.produces.iter().map(String::as_str))
+            .collect();
+        if produced.len() != stages.iter().map(|s| s.produces.len()).sum::<usize>() {
+            return Err(bad("two stages produce the same key"));
+        }
+        Ok(JourneySpec {
+            id: root.str("id")?,
+            flagship: root.str("flagship")?,
+            spec_hash: bundle.spec_hash(),
+            tasks: root.strs("tasks")?,
+            nulls: root.strs("nulls")?,
+            foils: root.opt_str("foils")?,
+            cadence: root.str("cadence")?,
+            budget: budget.ok_or_else(|| bad("missing [budget]"))?,
+            stages,
+        })
+    }
+}

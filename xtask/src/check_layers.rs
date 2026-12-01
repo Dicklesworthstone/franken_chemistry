@@ -22,6 +22,11 @@ pub const UTIL_ALLOWED_NORMAL_DEPS: &[&str] = &[
     "fchem-runtime",
 ];
 
+/// The crate whose `[[test]]` journey target `xtask journey run` invokes (BD-064.03). Its normal `fchem-*`
+/// dependencies must be exactly [`UTIL_ALLOWED_NORMAL_DEPS`]: a seventh fails `check-layers/util-undeclared-dep`, a
+/// missing one fails `check-layers/journey-target-missing-dep` (§44.2 row 26; OPEN-OWN-09).
+pub const JOURNEY_TARGET_CRATE: &str = "fchem-vv";
+
 const LAYER_RULE_CODES: &[&str] = &[
     "check-layers/missing-layer",
     "check-layers/upward-edge",
@@ -29,6 +34,7 @@ const LAYER_RULE_CODES: &[&str] = &[
     "check-layers/forbidden-util-or-ci-dep",
     "check-layers/util-undeclared-dep",
     "check-layers/ci-fchem-dep",
+    "check-layers/journey-target-missing-dep",
     "INV-WEDGE-01/core-depends-on-gym",
     "INV-WEDGE-01/core-reads-journeys",
 ];
@@ -41,6 +47,7 @@ pub enum LayerRuleKind {
     ForbiddenUtilOrCiDep,
     UtilUndeclaredDep,
     CiFchemDep,
+    JourneyTargetMissingDep,
     CoreDependsOnGym,
     CoreReadsJourneys,
 }
@@ -97,6 +104,9 @@ pub struct LayersVerdict {
     pub checked_crates: usize,
     pub checked_edges: usize,
     pub findings: Vec<LayerFinding>,
+    /// The journey target's normal `fchem-*` dependencies as read, or `None` when the target crate is not a
+    /// workspace member of the metadata checked (BD-064.03).
+    pub journey_target_deps: Option<Vec<String>>,
 }
 
 impl LayersVerdict {
@@ -137,7 +147,20 @@ impl LayersVerdict {
                 "{{\"rule\":{r},\"from_crate\":{fc},\"from_layer\":{fl},\"to_target\":{tt},\"to_layer\":{tl},\"detail\":{d}}}"
             );
         }
-        out.push_str("]}");
+        out.push_str("],\"journey_target\":");
+        match &self.journey_target_deps {
+            None => out.push_str("null"),
+            Some(deps) => {
+                let list: Vec<String> = deps.iter().map(|d| jstr(d)).collect();
+                let _ = write!(
+                    out,
+                    "{{\"crate\":{},\"normal_fchem_deps\":[{}]}}",
+                    jstr(JOURNEY_TARGET_CRATE),
+                    list.join(",")
+                );
+            }
+        }
+        out.push('}');
         out
     }
 }
@@ -152,6 +175,14 @@ impl fmt::Display for LayersVerdict {
             self.checked_edges,
             self.findings.len()
         )?;
+        if let Some(deps) = &self.journey_target_deps {
+            writeln!(
+                f,
+                "  journey target `{JOURNEY_TARGET_CRATE}` normal fchem-* deps ({}): {}",
+                deps.len(),
+                deps.join(", ")
+            )?;
+        }
         for fnd in &self.findings {
             writeln!(f, "  - {fnd}")?;
         }
@@ -309,6 +340,33 @@ pub fn evaluate_layers(
             msg,
         );
     }
+    let journey_target_deps = pkgs
+        .iter()
+        .find(|p| p.name == JOURNEY_TARGET_CRATE)
+        .map(|p| {
+            let deps: BTreeSet<&str> = p
+                .dependencies
+                .iter()
+                .filter(|d| d.kind.is_none() && d.name.starts_with("fchem-") && d.name != p.name)
+                .map(|d| d.name.as_str())
+                .collect();
+            for want in UTIL_ALLOWED_NORMAL_DEPS.iter().filter(|w| !deps.contains(*w)) {
+                let msg = format!(
+                    "journey target `{JOURNEY_TARGET_CRATE}` lacks normal dependency `{want}`: §44.2 row 26 requires \
+                     exactly {}",
+                    UTIL_ALLOWED_NORMAL_DEPS.join(", ")
+                );
+                push(
+                    LayerRuleKind::JourneyTargetMissingDep,
+                    JOURNEY_TARGET_CRATE,
+                    lmap.get(JOURNEY_TARGET_CRATE).copied(),
+                    Some(want),
+                    lmap.get(*want).copied(),
+                    msg,
+                );
+            }
+            deps.into_iter().map(String::from).collect::<Vec<_>>()
+        });
     for h in journey_hits.iter().filter(|h| is_core_crate(&h.crate_name)) {
         let msg = format!(
             "core `{}` reads `data/journeys/` at {}:{} ({}) (INV-WEDGE-01)",
@@ -327,6 +385,7 @@ pub fn evaluate_layers(
         checked_crates: pkgs.len(),
         checked_edges,
         findings,
+        journey_target_deps,
     }
 }
 
@@ -544,6 +603,16 @@ mod tests {
     }
 
     type TestDepSpec<'a> = (&'a str, Option<&'a str>);
+
+    /// The six §44.2 row-26 normal dependencies, as metadata edges.
+    const SIX: &[TestDepSpec<'static>] = &[
+        ("fchem-formulation", None),
+        ("fchem-specimen", None),
+        ("fchem-claim", None),
+        ("fchem-admit", None),
+        ("fchem-packs", None),
+        ("fchem-runtime", None),
+    ];
     type TestCrateEdges<'a> = (&'a str, &'a [TestDepSpec<'a>]);
 
     fn meta_from_edges(edges: &[TestCrateEdges<'_>]) -> WorkspaceMetadata {
@@ -626,10 +695,7 @@ mod tests {
         let util_ok = meta_from_edges(&[
             ("fchem-runtime", &[]),
             ("fchem-formulation", &[]),
-            (
-                "fchem-vv",
-                &[("fchem-runtime", None), ("fchem-formulation", None)],
-            ),
+            ("fchem-vv", SIX),
         ]);
         assert!(evaluate_layers(&sched, &util_ok, &[]).is_ok());
         assert!(

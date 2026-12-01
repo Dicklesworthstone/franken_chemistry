@@ -11,8 +11,8 @@
 UTIL, M0 (ADR-016.7; exempt from the 14-day freeze, CGR-06), crate 26 of §44.2 (Titration group, WP-28): gauntlet
 drivers, planted fixtures, `fchem-claims.json`, the fs-vvreg wrapper and the M0 journey harness.
 
-Journey step served: the M0 journey harness (the `fchem-vv` test target that runs the M0 journeys, ADR-016.7; that
-target is BD-064's `xtask journey` and is not built yet). Receipts: exempt (CGR-06; §44.2 row 26). The gauntlet is
+Journey step served: the M0 journey harness (ADR-016.7): the `journeys` `[[test]]` target that `cargo xtask journey
+run <ID>` invokes (BD-064), with the `journey` module that runs it. Receipts: exempt (CGR-06; §44.2 row 26). The gauntlet is
 exercised by gate liveness (every planted test must fail its gate), not by a journey quantity, so `fchem-vv` is not
 held to `crates_exercised` and the 14-day freeze (KILL-WEDGE-10) does not apply to it.
 
@@ -59,6 +59,22 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
 - Binary `fchem-liveness` (feature `gauntlet`): runs the harness over the registry and captured runs; exit 0 live,
   1 a gate red, 3 pending, 2 usage or configuration error.
 
+`journey` (BD-064): `Phase`, `AllowedOutcome`, `JourneyStage`, `StageOutcome` (`Evaluated`, `Refused`,
+`Indeterminate`, `Absent`, `Failed`), `StageVerdict`, `judge_stage`, `IntegrityStatus`, `Coverage`, `RunOutcome`,
+`JourneyVerdict`, `journey_verdict`; `bundle::Bundle` (the canonical encoding of a journey directory, domain tag
+`fchem-vv/journey-spec/fchem.journey.v1`: `frame(tag) ‖ u64le(n) ‖ (frame(path) ‖ frame(bytes))*` in path byte order,
+dotfiles skipped, links and special files refused; `spec_hash` is BLAKE3 over it); `spec::JourneySpec::from_bundle`
+(strict `journey.toml` reader); `receipt::JourneyReceipt` (canonical JSON, schema `fchem.journey-receipt.v1`, written
+to `ledger/journeys/<id>/<spec_hash>.<rev12>.json`; the reader refuses a stored verdict that disagrees with the
+recomputed one); `reach::crates_exercised` (ADR-118); `no_stub::check` (INV-WEDGE-02); `runner::run` (stages under
+`fchem-runtime`'s RULE 1.1 envelope, cumulative retry charging, host-class rule, claims-row withholding);
+`stages::library` (the fixture stage adapters over `fchem-claim` and `fchem-packs` public operations); `entry` (the
+environment contract between `xtask journey run` and the target). Outcomes: `Absent` is neither green nor red;
+`Failed` and a cancelled run are red; integrity `Fail` is red and a coverage gap is not; a registered invalidation
+derives a green outcome (INV-WEDGE-03). A worker or child-process stage on `macos-dev` or an unqualified host refuses
+`FCHEM-SUB-HOST-UNQUALIFIED` (§29.6; no host class is qualified at M0, OPEN-SUB-100/170). A produced number with no
+`fchem-claims.json` row is withheld and its stage red, with `refusal` null (§37.3 names no code).
+
 A verdict is a gate outcome, not a claim: nothing here computes a model output, mints `Verified` or `Validated`
 authority (that is `fchem-admit`'s, §6.0) or grants anything.
 
@@ -77,6 +93,11 @@ authority (that is `fchem-admit`'s, §6.0) or grants anything.
 - G-VV-CG1-02 (§48.4): a slope is reported only from the qualified range (the last two local orders agree within the
   bound); dropped levels are recorded; the global fit is a diagnostic, never the reported order.
 - ADR-009: no gauntlet code is compiled without the non-release `gauntlet` feature.
+- INV-WEDGE-02: a run stage produces at least one observable absent from its inputs (a refusal counts as
+  `refusal:<code>`), or its stage is red.
+- ADR-118: `crates_exercised` counts a crate only when a consumed public-operation output reaches a declared, produced
+  key or the recorded refusal; trace spans and links (`crates_linked`) never count.
+- INV-WEDGE-01: the runner and target carry no flagship identifier; journey specifics are data.
 
 ## Error model
 
@@ -107,11 +128,17 @@ its repair: fix the register, tolerance file or locator it cites. `fchem-livenes
 | `Capture::parse`, `outcome`; `scan_test_fn`; `classify_planted`, `classify_honest`, `judge`; `Evaluation::run`, `gate_states`, `row_state`; `LivenessRule::audit` | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `Ladder::local_orders`, `lsq_order`, `global_fit`, `refinement_ratios`; `AsymptoticRangeFitter::fit`; `AsymptoticRangeRule::residuals`, `honest_claim`, `audit`; `fixtures::pd04_t_ladder`, `pd04_global_fit_claim` | BoundedApproximation | EmpiricalBenchmark | same-isa (platform `f64::ln`, `powf`; cross-isa only through `fs_math::det` on an admitted edge) | none | shown: rch x86_64 Linux workers |
 | `harness::log::LogLine::render`, `emit`, `rfc3339_now` | ExactValue | Proof | none (`ts`, `run` and `elapsed_ms` are wall-clock and process values) | none | shown: rch x86_64 Linux workers |
+| `journey::bundle::Bundle` encode, decode, `spec_hash`; `spec::JourneySpec::from_bundle`; `judge_stage`, `journey_verdict`; `reach::crates_exercised`; `no_stub::check`; `receipt::JourneyReceipt::render`, `parse` | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers, macOS arm64 for the bundle |
+| `journey::runner::run`, `entry::execute` | ExactValue for the receipt's structure; stage values are their owners' | Proof | none (`budget_used`, `charged_ms` and the log are wall-clock values; a deadline can cancel a run) | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
 
 Synchronous and bounded: every operation is a pure function of its inputs (or reads the files it is given), linear
-in the register, registry, capture or source size. No async operation, no `Checkpoint` polling.
+in the register, registry, capture or source size, except `journey::runner::run`. That runs each stage inside
+`fchem-runtime::enter` and `run_bounded` under the per-run envelope met with RULE 1.1 and with the journey's remaining
+total; a stage polls its `Checkpoint`, a spent budget or a cancel ends the stage, later stages are drained as
+`Failed`, and the receipt records `RunOutcome::Cancelled` (red). The envelope is cooperative on `macos-dev` and
+unqualified hosts (§46.6).
 
 ## Unsafe boundary
 
@@ -155,6 +182,10 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-VV-CG1-02 (BD-058.06) | PD-04: the T-ladder's global fit (1.81) reported as the order | `cg1_02::cg1_02_planted_pd04_global_fit_is_rejected` | `cg1_02::cg1_02_honest_local_orders_qualify` |
 | G-VV-CGR-06 (BD-058.07) | PD-57, an ignored planted test | `cgr_06::cgr_06_planted_pd57_ignored_planted_test_turns_the_gate_red` | `cgr_06::cgr_06_honest_live_gate_stays_live` |
 | G-VV-CGR-06 (BD-058.07) | PD-57, a planted arm that passes its gate | `cgr_06::cgr_06_planted_pd57_passing_planted_arm_turns_the_gate_red` | `cgr_06::cgr_06_honest_live_gate_stays_live` |
+| G-WEDGE-00 row 7 (BD-064.07; no PD id in the plan, registered by name) | a stub stage returning only its inputs | `journey_arms::arm_no_stub_planted_stub_stage_turns_the_journey_red` | `journey_arms::arm_no_stub_honest_new_quantity_stays_green` |
+| G-WEDGE-00 row 7 (BD-064.07) | a crate counted from a trace span or a link | `journey_arms::arm_reach_planted_span_and_link_only_crates_are_not_exercised` | `journey_arms::arm_reach_honest_consumed_output_counts` |
+| G-WEDGE-00 row 7 (BD-064.07) | an `Absent` stage counted green or red | `journey_arms::arm_absent_planted_judges_that_count_absent_fail_the_check` | `journey_arms::arm_absent_honest_absent_is_neither` |
+| G-WEDGE-00 row 7 (BD-064.07, in `xtask`) | a seventh or a missing normal dependency of the journey target | `xtask/tests/journey_target.rs` planted cases | the committed `crates/fchem-vv/Cargo.toml` |
 
 Registered arms of other crates (BD-058.02, `src/planted/entries.rs`): G-RUNG-01, G-VV-CG3-01, G-VV-CG3-02,
 G-VV-CG3-11 and G-VV-CGX-04 (`fchem-molgraph`); G-VV-CG0-01 and G-VV-CG3-01 (`fchem-formula`); G-VV-CG0-01 and
@@ -170,8 +201,12 @@ digest, refusals, none-in-plan arm, order-independence property), `tests/toleran
 per-arm keys, refusals, round-trip property, literal-bound lint), `tests/liveness.rs` (BD-058.04: six synthetic
 cases, RISK-18, INV-VV-01 property, desk check PENDING, capture reader), `tests/asymptotic.rs` (BD-058.05: fitter
 unit tests, prepend property, fs-mms oracle), `tests/cg1_02.rs` (BD-058.06), `tests/cgr_06.rs` (BD-058.07),
-`tests/registered_arms.rs` (every registered arm present and not ignored in source). Property tests run 256 seeded
-cases (`FCHEM_SEED` overrides the base seed; a failure prints its seed).
+`tests/registered_arms.rs` (every registered arm present and not ignored in source), `tests/journey.rs` (BD-064.01–.06:
+outcome rules and the allowed-outcome lattice, `spec_hash` edits and listing-order property, receipt round trip,
+reachability and no-stub properties, host, budget, cancellation and claims-row rules), `tests/journeys.rs` (the
+target; without a request it runs the fixture journey J-Z-01), `tests/journey_arms.rs` (BD-064.07). The e2e
+(`xtask/tests/journey_e2e.rs`, BD-064.08) runs `cargo xtask journey run J-Z-01` through this target. Property tests
+run 256 seeded cases (the journey properties 200) (`FCHEM_SEED` overrides the base seed; a failure prints its seed).
 
 ## No-claim boundaries
 
@@ -183,3 +218,6 @@ cases (`FCHEM_SEED` overrides the base seed; a failure prints its seed).
   re-run the Stefan solver.
 - A liveness verdict read from a capture is only as complete as that capture: a crate absent from it is PENDING.
 - Tolerances are TARGETs calibrated at M0 (OPEN-VV-08); their ratchet (CGR-05) is BD-060's.
+- A journey receipt reports what the stages it ran produced on the bundle it was sent; the fixture stage adapters
+  exercise real public operations so the runner is tested end to end, and model no product path. Reachability
+  trusts each adapter's declared consumption; a green journey is not a passed exit (INV-WEDGE-04 is the exit beads').

@@ -136,3 +136,11 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-admit/tests/a1_late_ingest.rs" },
 ]
+
+[gate."G-WEDGE-00"]
+semantics = "exact"
+quantity  = "journey_check_planted_arms_not_caught"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-064.07", evidence = "crates/fchem-vv/tests/journey_arms.rs" },
+]

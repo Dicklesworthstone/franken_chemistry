@@ -1,0 +1,48 @@
+# Test-only fixture journey J-Z-01 for the `xtask journey` runner (BD-064.08); never listed in data/journeys/INDEX.toml.
+#
+# Stage 1 runs fchem-claim's origin constructors and `ClaimOrigin::class` (Evaluated, produces `origin_class`).
+# Stage 2 runs `fchem_packs::lint::check_role` on that origin as an observation pack: a Computed origin is refused
+# `FCHEM-DATA-ROLE-DESTINATION`, which this file allows at M0. Stage 3 belongs to an M1 crate and is Absent at M0.
+schema_version = "fchem.journey.v1"
+id = "J-Z-01"
+aliases = []
+flagship = "J-Z"
+first_phase = "M0"
+owning_gate = "G-WEDGE-00"
+cadence = "EveryMerge"
+tasks = ["TASK-J-Z-01-01"]
+nulls = ["NULL-0"]
+foils = "foils.toml"
+
+[budget]
+per_run_wall_s = 60
+per_run_rss_mib = 1024
+per_run_cores = 1
+journey_total_wall_s = 300
+journey_total_rss_mib = 2048
+journey_total_cores = 2
+retries_charged = true
+
+[[stages]]
+name = "origin-class"
+owner_crate = "fchem-claim"
+first_phase = "M0"
+inputs = ["rung.txt", "run.txt"]
+produces = ["origin_class"]
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+
+[[stages]]
+name = "pack-role-check"
+owner_crate = "fchem-packs"
+first_phase = "M0"
+inputs = ["pack_role.txt", "rung.txt", "run.txt"]
+produces = ["admitted_role"]
+allowed = { M0 = ["Refused(FCHEM-DATA-ROLE-DESTINATION)"], M1 = ["Refused(FCHEM-DATA-ROLE-DESTINATION)"] }
+
+[[stages]]
+name = "verdict"
+owner_crate = "fchem-arena"
+first_phase = "M1"
+inputs = ["origin_class"]
+produces = ["task_verdicts"]
+allowed = { M1 = ["Indeterminate", "Evaluated"] }

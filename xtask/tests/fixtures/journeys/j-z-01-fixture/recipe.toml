@@ -1,0 +1,4 @@
+# Fixture journey J-Z-01: no recipe.
+schema_version = "fchem.recipe-scaffold.v1"
+journey_id = "J-Z-01"
+populated_by = "BD-064.08"

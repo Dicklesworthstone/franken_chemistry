@@ -114,7 +114,8 @@ impl std::fmt::Display for LogError {
 impl std::error::Error for LogError {}
 
 /// Valid outcomes when `journey` is set (§37.2 `StageOutcome`; LOG_SCHEMA).
-pub const JOURNEY_OUTCOMES: [&str; 5] = ["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"];
+pub const JOURNEY_OUTCOMES: [&str; 5] =
+    ["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"];
 
 /// One §56.0 line. `colour` and `policy` are null and `grants` empty: the harness mints nothing. A non-journey line
 /// (`journey` null) takes a check outcome; a journey line takes a [`JOURNEY_OUTCOMES`] outcome, `Refused` needs a
@@ -236,10 +237,15 @@ impl LogLine {
                 )));
             }
             Some(_) if self.outcome == "Refused" && self.refusal.is_none() => {
-                return Err(LogError("a Refused journey line needs its refusal code".into()));
+                return Err(LogError(
+                    "a Refused journey line needs its refusal code".into(),
+                ));
             }
             Some(_) if matches!(self.outcome, "Evaluated" | "Absent") && self.refusal.is_some() => {
-                return Err(LogError(format!("an {} line carries no refusal", self.outcome)));
+                return Err(LogError(format!(
+                    "an {} line carries no refusal",
+                    self.outcome
+                )));
             }
             _ => {}
         }

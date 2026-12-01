@@ -44,6 +44,11 @@
       "name": "fchem-vv",
       "manifest_path": "/fixture/ws/crates/fchem-vv/Cargo.toml",
       "dependencies": [
+        { "name": "fchem-formulation", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-formulation" },
+        { "name": "fchem-specimen", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-specimen" },
+        { "name": "fchem-claim", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-claim" },
+        { "name": "fchem-admit", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-admit" },
+        { "name": "fchem-packs", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-packs" },
         { "name": "fchem-runtime", "rename": null, "kind": null, "path": "/fixture/ws/crates/fchem-runtime" }
       ]
     },

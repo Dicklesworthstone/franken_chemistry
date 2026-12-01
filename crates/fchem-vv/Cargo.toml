@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license-file.workspace = true
 repository.workspace = true
-description = "Gauntlet drivers, planted-fixture registry, liveness harness and asymptotic-range fitter (BD-057, BD-058)"
+description = "Gauntlet drivers, planted-fixture registry, liveness harness, asymptotic-range fitter and the journey target (BD-057, BD-058, BD-064)"
 
 [features]
 default = []
@@ -76,6 +76,22 @@ required-features = ["gauntlet"]
 
 [[test]]
 name = "registered_arms"
+required-features = ["gauntlet"]
+
+# BD-064: journey types, spec_hash, receipts, reachability, no-stub and runner rules.
+[[test]]
+name = "journey"
+required-features = ["gauntlet"]
+
+# BD-064.03 / BD-064.06: the journey target `xtask journey run` invokes (named for journeys, never for a flagship). Its
+# normal dependencies are the package's: exactly the six `fchem-*` crates above, which `check-layers` enforces.
+[[test]]
+name = "journeys"
+required-features = ["gauntlet"]
+
+# BD-064.07: the journey checks' planted and honest arms.
+[[test]]
+name = "journey_arms"
 required-features = ["gauntlet"]
 
 [lints]

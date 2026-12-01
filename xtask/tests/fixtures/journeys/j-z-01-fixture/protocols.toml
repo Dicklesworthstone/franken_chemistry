@@ -1,0 +1,4 @@
+# Fixture journey J-Z-01: no protocols.
+schema_version = "fchem.journey-protocols.v1"
+journey_id = "J-Z-01"
+protocols = []

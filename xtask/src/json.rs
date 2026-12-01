@@ -82,8 +82,17 @@ impl fmt::Display for JsonError {
 
 impl std::error::Error for JsonError {}
 
-/// Parse a complete RFC 8259 JSON value.
+/// Parse a complete RFC 8259 JSON value. A repeated object key keeps the last value; see [`parse_json_strict`].
 pub fn parse_json(input: &str) -> Result<JsonValue, JsonError> {
+    parse_with(input, false)
+}
+
+/// [`parse_json`], refusing a repeated object key (the claims registry's reader, BD-059.01).
+pub fn parse_json_strict(input: &str) -> Result<JsonValue, JsonError> {
+    parse_with(input, true)
+}
+
+fn parse_with(input: &str, strict_keys: bool) -> Result<JsonValue, JsonError> {
     if input.len() > MAX_JSON_BYTES {
         return Err(JsonError::new(
             1,
@@ -96,6 +105,7 @@ pub fn parse_json(input: &str) -> Result<JsonValue, JsonError> {
         ));
     }
     let mut parser = JsonParser::new(input);
+    parser.strict_keys = strict_keys;
     parser.skip_ws();
     let val = parser.parse_value(0)?;
     parser.skip_ws();
@@ -136,6 +146,8 @@ struct JsonParser<'a> {
     pos: usize,
     line: usize,
     col: usize,
+    /// Refuse a repeated object key instead of keeping the last (BD-059.01; `parse_json_strict`).
+    strict_keys: bool,
 }
 
 impl<'a> JsonParser<'a> {
@@ -146,6 +158,7 @@ impl<'a> JsonParser<'a> {
             pos: 0,
             line: 1,
             col: 1,
+            strict_keys: false,
         }
     }
 
@@ -367,6 +380,9 @@ impl<'a> JsonParser<'a> {
                 return Err(self.err("expected `:` after JSON object key"));
             }
             self.advance_ascii(1);
+            if self.strict_keys && map.contains_key(&key) {
+                return Err(self.err(format!("duplicate JSON object key `{key}`")));
+            }
             let value = self.parse_value(depth)?;
             map.insert(key, value);
             self.skip_ws();

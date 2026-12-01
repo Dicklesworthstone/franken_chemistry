@@ -1,0 +1,1024 @@
+//! BD-064.01–BD-064.06: journey types and outcome rules, `spec_hash` and receipts, reachability, the no-stub check
+//! and the runner's rules (host class, cumulative budget, cancellation, the claims-row rule). One §56.0 JSON line per
+//! case; the random arms log their seed (§56.0 rule 3; `FCHEM_SEED` overrides the default).
+//!
+//! What green does NOT prove: the stage adapters model a product path (they exercise real public operations so the
+//! runner is tested end to end), that a stage stayed inside its memory or core caps (the envelope is cooperative at
+//! M0), or that an exit cited a fresh receipt (INV-WEDGE-04 is the exit-record beads' check).
+
+mod support;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+use fchem_runtime::Envelope;
+use fchem_vv::harness::log::{LogLine, b3};
+use fchem_vv::journey::bundle::Bundle;
+use fchem_vv::journey::reach::{self, Consumed, Destination, StageTrace};
+use fchem_vv::journey::receipt::{JourneyReceipt, Json};
+use fchem_vv::journey::runner::{
+    self, Attempt, Execution, HOST_UNQUALIFIED, HostClass, Library, RunConfig, StageContext,
+    StageImpl, StageReport, Value,
+};
+use fchem_vv::journey::spec::{JourneyBudget, JourneySpec};
+use fchem_vv::journey::{
+    AllowedOutcome, Coverage, IntegrityStatus, Invalidation, JourneyStage, JourneyVerdict, Phase,
+    RunOutcome, StageOutcome, StageVerdict, journey_verdict, judge_stage, no_stub, stages,
+};
+use support::{Log, Rng, base_seed, case_seed, seed_input};
+
+const C1: &str = "FCHEM-DATA-ROLE-DESTINATION";
+const C2: &str = "FCHEM-SUB-HOST-UNQUALIFIED";
+const RANDOM_CASES: u64 = 200;
+
+fn fixture_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../xtask/tests/fixtures/journeys/j-z-01-fixture")
+}
+
+fn stage(
+    name: &str,
+    owner: &str,
+    inputs: &[&str],
+    produces: &[&str],
+    allowed: &[AllowedOutcome],
+) -> JourneyStage {
+    JourneyStage {
+        name: name.into(),
+        owner_crate: owner.into(),
+        first_phase: Phase::M0,
+        inputs: inputs.iter().map(|s| (*s).to_owned()).collect(),
+        produces: produces.iter().map(|s| (*s).to_owned()).collect(),
+        allowed: BTreeMap::from([(Phase::M0, allowed.to_vec())]),
+        known_answer: None,
+    }
+}
+
+fn envelope(wall: Duration) -> Envelope {
+    Envelope {
+        mem_bytes: 1 << 30,
+        cores: 1,
+        wall,
+    }
+}
+
+fn spec(stages: Vec<JourneyStage>, per_run: Duration, total: Duration) -> JourneySpec {
+    JourneySpec {
+        id: "J-Z-99".into(),
+        flagship: "J-Z".into(),
+        spec_hash: fs_blake3::hash_bytes(b"synthetic journey"),
+        stages,
+        tasks: Vec::new(),
+        nulls: vec!["NULL-0".into()],
+        foils: None,
+        budget: JourneyBudget {
+            per_run: envelope(per_run),
+            journey_total: envelope(total),
+            retries_charged: true,
+        },
+        cadence: "EveryMerge".into(),
+    }
+}
+
+fn config(host: HostClass) -> RunConfig {
+    RunConfig {
+        phase: Phase::M0,
+        host,
+        max_attempts: 3,
+        claims_rows: BTreeSet::new(),
+        invalidations: Vec::new(),
+        git_rev: "unrecorded".into(),
+        toolchain: "unrecorded".into(),
+        crates_linked: BTreeSet::new(),
+    }
+}
+
+fn input_bundle() -> Bundle {
+    Bundle::from_files(BTreeMap::from([("in.txt".to_owned(), b"input".to_vec())])).expect("bundle")
+}
+
+fn evaluated(key: &str, krate: &str) -> StageReport {
+    StageReport {
+        outcome: StageOutcome::Evaluated,
+        produced: vec![(key.into(), Value::Text("v".into()))],
+        consumed: vec![Consumed {
+            krate: krate.into(),
+            operation: format!("{krate}::op"),
+            into: Destination::Quantity(key.into()),
+        }],
+        spans: Vec::new(),
+    }
+}
+
+struct Fixed(Execution, StageReport);
+
+impl StageImpl for Fixed {
+    fn execution(&self) -> Execution {
+        self.0
+    }
+    fn run(&self, _ctx: &mut StageContext<'_>) -> Attempt {
+        Attempt::Done(self.1.clone())
+    }
+}
+
+struct Flaky {
+    fails: u32,
+    seen: AtomicU32,
+    nap: Duration,
+}
+
+impl StageImpl for Flaky {
+    fn execution(&self) -> Execution {
+        Execution::InProcess
+    }
+    fn run(&self, _ctx: &mut StageContext<'_>) -> Attempt {
+        let n = self.seen.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(self.nap);
+        if n < self.fails {
+            Attempt::Transient(format!("attempt {n} lost its input"))
+        } else {
+            Attempt::Done(evaluated("x", "fchem-claim"))
+        }
+    }
+}
+
+struct Spinner;
+
+impl StageImpl for Spinner {
+    fn execution(&self) -> Execution {
+        Execution::InProcess
+    }
+    fn run(&self, ctx: &mut StageContext<'_>) -> Attempt {
+        // Safety cap: 10 s of spinning means the deadline was never observed.
+        for _ in 0..5_000 {
+            if ctx.checkpoint.checkpoint().is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        Attempt::Done(evaluated("x", "fchem-claim"))
+    }
+}
+
+fn outcomes() -> Vec<StageOutcome> {
+    vec![
+        StageOutcome::Evaluated,
+        StageOutcome::Refused {
+            code: C1.into(),
+            decides: "role".into(),
+        },
+        StageOutcome::Refused {
+            code: C2.into(),
+            decides: "host".into(),
+        },
+        StageOutcome::Indeterminate {
+            flipping: vec!["x".into()],
+        },
+        StageOutcome::Absent {
+            crate_name: "fchem-arena".into(),
+        },
+        StageOutcome::Failed {
+            error: "boom".into(),
+        },
+    ]
+}
+
+fn allowables() -> Vec<AllowedOutcome> {
+    vec![
+        AllowedOutcome::Evaluated,
+        AllowedOutcome::Refused(C1.into()),
+        AllowedOutcome::Refused(C2.into()),
+        AllowedOutcome::Indeterminate,
+    ]
+}
+
+fn case_line(bead: &str, stage: String, case: &str, ok: bool, t: Instant) -> LogLine {
+    LogLine::check(bead, stage, t)
+        .input("case", b3(case.as_bytes()))
+        .outcome(if ok { "PASS" } else { "FAIL" })
+}
+
+#[test]
+fn bd064_01_each_outcome_maps_to_green_red_or_neither() {
+    let mut log = Log::new("bd064_01_outcomes.jsonl");
+    let st = stage(
+        "s",
+        "fchem-packs",
+        &[],
+        &[],
+        &[
+            AllowedOutcome::Evaluated,
+            AllowedOutcome::Refused(C1.into()),
+        ],
+    );
+    let expected = ["green", "green", "red", "red", "neither", "red"];
+    for (o, want) in outcomes().iter().zip(expected) {
+        let t = Instant::now();
+        let got = judge_stage(&st, Phase::M0, o, &[]);
+        let ok = got.label() == want;
+        assert!(
+            ok,
+            "outcome/{}: expected {want}, observed {got:?}",
+            o.label()
+        );
+        log.push(case_line(
+            "BD-064.01",
+            format!("outcome/{}", o.label()),
+            &format!("{o:?}"),
+            ok,
+            t,
+        ));
+    }
+    // A registered invalidation event derives an outcome the file does not list (INV-WEDGE-03).
+    let t = Instant::now();
+    let inv = Invalidation {
+        stage: "s".into(),
+        event: "INV-EVT-1".into(),
+        derives: AllowedOutcome::Indeterminate,
+    };
+    let derived = outcomes()[3].clone();
+    assert_eq!(
+        judge_stage(&st, Phase::M0, &derived, std::slice::from_ref(&inv)),
+        StageVerdict::Green
+    );
+    let other = Invalidation {
+        stage: "other".into(),
+        ..inv
+    };
+    assert!(matches!(
+        judge_stage(&st, Phase::M0, &derived, &[other]),
+        StageVerdict::Red(_)
+    ));
+    log.push(case_line(
+        "BD-064.01",
+        "outcome/invalidation-derived".into(),
+        "inv",
+        true,
+        t,
+    ));
+    // Before first_phase a stage is Absent; at it, it runs.
+    let t = Instant::now();
+    let later = JourneyStage {
+        first_phase: Phase::M1,
+        ..st.clone()
+    };
+    assert_eq!(
+        later.absent_at(Phase::M0),
+        Some(StageOutcome::Absent {
+            crate_name: "fchem-packs".into()
+        })
+    );
+    assert_eq!(later.absent_at(Phase::M1), None);
+    log.push(case_line(
+        "BD-064.01",
+        "outcome/absent-before-first-phase".into(),
+        "absent",
+        true,
+        t,
+    ));
+    // Integrity Fail and a cancelled run are red; a coverage gap is not.
+    let t = Instant::now();
+    let green = vec![("s".to_owned(), StageVerdict::Green)];
+    assert_eq!(
+        journey_verdict(&green, &IntegrityStatus::Pass, &RunOutcome::Completed),
+        JourneyVerdict::Green
+    );
+    assert!(matches!(
+        journey_verdict(
+            &green,
+            &IntegrityStatus::Fail(vec!["x".into()]),
+            &RunOutcome::Completed
+        ),
+        JourneyVerdict::Red(_)
+    ));
+    assert!(matches!(
+        journey_verdict(
+            &green,
+            &IntegrityStatus::Pass,
+            &RunOutcome::Cancelled("deadline".into())
+        ),
+        JourneyVerdict::Red(_)
+    ));
+    let only_absent = vec![("s".to_owned(), StageVerdict::Neither)];
+    assert_eq!(
+        journey_verdict(&only_absent, &IntegrityStatus::Pass, &RunOutcome::Completed),
+        JourneyVerdict::Neither
+    );
+    let (mut receipt, _) = runner::run(
+        &spec(
+            vec![stage(
+                "s",
+                "t",
+                &["in.txt"],
+                &["x"],
+                &[AllowedOutcome::Evaluated],
+            )],
+            Duration::from_secs(5),
+            Duration::from_secs(10),
+        ),
+        &input_bundle(),
+        &{
+            let mut lib = Library::default();
+            lib.register(
+                "t",
+                "s",
+                Box::new(Fixed(Execution::InProcess, evaluated("x", "fchem-claim"))),
+            );
+            lib
+        },
+        &config(HostClass::MacosDev),
+    );
+    assert_eq!(receipt.verdict(), JourneyVerdict::Green);
+    receipt.coverage = Coverage::Gap(vec!["later".into()]);
+    assert_eq!(
+        receipt.verdict(),
+        JourneyVerdict::Green,
+        "a coverage gap is never red"
+    );
+    receipt.integrity = IntegrityStatus::Fail(vec!["undeclared key".into()]);
+    assert!(matches!(receipt.verdict(), JourneyVerdict::Red(_)));
+    log.push(case_line(
+        "BD-064.01",
+        "outcome/integrity-and-coverage".into(),
+        "integrity",
+        true,
+        t,
+    ));
+    log.finish();
+}
+
+#[test]
+fn bd064_01_adding_an_allowed_outcome_never_turns_a_green_stage_red() {
+    let mut log = Log::new("bd064_01_lattice.jsonl");
+    let t = Instant::now();
+    let all = allowables();
+    let mut checked = 0u32;
+    for mask in 0u32..(1 << all.len()) {
+        let set: Vec<AllowedOutcome> = all
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mask >> i & 1 == 1)
+            .map(|(_, a)| a.clone())
+            .collect();
+        let st = stage("s", "c", &[], &[], &set);
+        for o in outcomes() {
+            let before = judge_stage(&st, Phase::M0, &o, &[]);
+            for extra in &all {
+                let mut wider = set.clone();
+                wider.push(extra.clone());
+                let after = judge_stage(&stage("s", "c", &[], &[], &wider), Phase::M0, &o, &[]);
+                assert!(
+                    !(before == StageVerdict::Green && after != StageVerdict::Green),
+                    "{o:?}: green under {set:?} but {after:?} after adding {extra:?}"
+                );
+                assert_eq!(
+                    before == StageVerdict::Neither,
+                    after == StageVerdict::Neither
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert_eq!(checked, 16 * 6 * 4);
+    log.push(
+        case_line(
+            "BD-064.01",
+            "outcome/lattice-monotone".into(),
+            "lattice 16x6x4",
+            true,
+            t,
+        )
+        .extra("cases", checked.to_string()),
+    );
+    log.finish();
+}
+
+fn random_tree(rng: &mut Rng) -> BTreeMap<String, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    let n = rng.inclusive(1, 12);
+    while (files.len() as u64) < n {
+        let depth = rng.inclusive(1, 3);
+        let path: Vec<String> = (0..depth)
+            .map(|_| {
+                let len = rng.inclusive(1, 6);
+                (0..len)
+                    .map(|_| char::from(b'a' + u8::try_from(rng.below(26)).expect("26 < 256")))
+                    .collect()
+            })
+            .collect();
+        let path = path.join("/");
+        // A file cannot also be a directory prefix of another file.
+        if files.keys().any(|k: &String| {
+            k.starts_with(&format!("{path}/")) || path.starts_with(&format!("{k}/"))
+        }) {
+            continue;
+        }
+        let len = usize::try_from(rng.below(64)).expect("small");
+        files.insert(
+            path,
+            (0..len)
+                .map(|_| u8::try_from(rng.below(256)).expect("byte"))
+                .collect(),
+        );
+    }
+    files
+}
+
+fn write_tree(root: &Path, files: &BTreeMap<String, Vec<u8>>, rng: &mut Rng) {
+    let mut order: Vec<&String> = files.keys().collect();
+    rng.shuffle(&mut order);
+    for path in order {
+        let full = root.join(path);
+        std::fs::create_dir_all(full.parent().expect("parent")).expect("mkdir");
+        std::fs::write(full, &files[path]).expect("write");
+    }
+}
+
+#[test]
+fn bd064_02_a_one_byte_edit_changes_spec_hash_and_the_encoding_is_strict() {
+    let mut log = Log::new("bd064_02_spec_hash.jsonl");
+    let bundle = Bundle::from_dir(&fixture_dir()).expect("fixture journey dir");
+    let base = bundle.spec_hash();
+    for (path, bytes) in bundle.files() {
+        let t = Instant::now();
+        let mut files = bundle.files().clone();
+        let mut edited = bytes.clone();
+        if edited.is_empty() {
+            edited.push(b'x');
+        } else {
+            let mid = edited.len() / 2;
+            edited[mid] ^= 1;
+        }
+        files.insert(path.clone(), edited);
+        let changed = Bundle::from_files(files).expect("edited").spec_hash();
+        assert_ne!(
+            changed, base,
+            "a one-byte edit to {path} left spec_hash unchanged"
+        );
+        log.push(
+            LogLine::check("BD-064.02", format!("spec-hash/one-byte-edit/{path}"), t)
+                .input("spec_hash", format!("b3:{}", base.to_hex()))
+                .input("edited", format!("b3:{}", changed.to_hex())),
+        );
+    }
+    let t = Instant::now();
+    assert_eq!(Bundle::decode(&bundle.encode()).expect("decode"), bundle);
+    assert_eq!(Bundle::from_hex(&bundle.to_hex()).expect("hex"), bundle);
+    let mut bad_tag = bundle.encode();
+    bad_tag[8] ^= 1;
+    let mut trailing = bundle.encode();
+    trailing.push(0);
+    for (what, bytes) in [("tag", bad_tag), ("trailing", trailing)] {
+        assert!(
+            Bundle::decode(&bytes).is_err(),
+            "decoded a bundle with a bad {what}"
+        );
+    }
+    for path in ["../x", ".hidden", "a//b", "a/./b", "/abs"] {
+        let files = BTreeMap::from([(path.to_owned(), b"x".to_vec())]);
+        assert!(Bundle::from_files(files).is_err(), "accepted path {path:?}");
+    }
+    assert!(Bundle::from_hex("ABCD").is_err(), "upper-case hex accepted");
+    log.push(
+        LogLine::check("BD-064.02", "spec-hash/strict-encoding", t)
+            .input("spec_hash", format!("b3:{}", base.to_hex())),
+    );
+    #[cfg(unix)]
+    {
+        let t = Instant::now();
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("bd064-symlink-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        std::fs::write(dir.join("journey.toml"), b"x").expect("write");
+        let link = dir.join("link.toml");
+        if !link.exists() {
+            std::os::unix::fs::symlink(dir.join("journey.toml"), &link).expect("symlink");
+        }
+        assert!(
+            Bundle::from_dir(&dir).is_err(),
+            "a symbolic link was hashed"
+        );
+        log.push(
+            LogLine::check("BD-064.02", "spec-hash/symlink-refused", t)
+                .input("dir", b3(dir.to_string_lossy().as_bytes())),
+        );
+    }
+    log.finish();
+}
+
+#[test]
+fn bd064_02_permuting_the_listing_never_changes_spec_hash() {
+    let mut log = Log::new("bd064_02_listing.jsonl");
+    let base = base_seed();
+    let root =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("bd064-trees-{}", std::process::id()));
+    for i in 0..RANDOM_CASES {
+        let seed = case_seed(base, i);
+        let t = Instant::now();
+        let mut rng = Rng::new(seed);
+        let files = random_tree(&mut rng);
+        let mut shuffled: Vec<(String, Vec<u8>)> = files.clone().into_iter().collect();
+        rng.shuffle(&mut shuffled);
+        let reordered = Bundle::from_files(shuffled.into_iter().collect()).expect("tree");
+        let hash = Bundle::from_files(files.clone()).expect("tree").spec_hash();
+        assert_eq!(reordered.spec_hash(), hash, "seed {seed}: tree {files:?}");
+        if i < 20 {
+            let a = root.join(format!("{i}-a"));
+            let b = root.join(format!("{i}-b"));
+            write_tree(&a, &files, &mut rng);
+            write_tree(&b, &files, &mut rng);
+            let from_a = Bundle::from_dir(&a).expect("dir a").spec_hash();
+            let from_b = Bundle::from_dir(&b).expect("dir b").spec_hash();
+            assert!(
+                from_a == hash && from_b == hash,
+                "seed {seed}: on-disk order changed spec_hash; tree {files:?}"
+            );
+        }
+        log.push(
+            LogLine::check("BD-064.02", format!("spec-hash/listing-order/{i}"), t)
+                .input("seed", seed_input(seed))
+                .input("spec_hash", format!("b3:{}", hash.to_hex())),
+        );
+    }
+    log.finish();
+}
+
+fn fixture_receipt() -> JourneyReceipt {
+    let bundle = Bundle::from_dir(&fixture_dir()).expect("fixture");
+    let spec = JourneySpec::from_bundle(&bundle).expect("fixture journey.toml");
+    runner::run(
+        &spec,
+        &bundle,
+        &stages::library(),
+        &config(HostClass::MacosDev),
+    )
+    .0
+}
+
+#[test]
+fn bd064_02_receipts_round_trip_byte_identical_under_ledger_journeys() {
+    let mut log = Log::new("bd064_02_receipt.jsonl");
+    let t = Instant::now();
+    let receipt = fixture_receipt();
+    let text = receipt.render();
+    assert_eq!(Json::parse(&text).expect("canonical json").render(), text);
+    let back = JourneyReceipt::parse(&text).expect("receipt reads back");
+    assert_eq!(back, receipt);
+    assert_eq!(back.render(), text, "round trip is not byte-identical");
+    let root =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("bd064-ledger-{}", std::process::id()));
+    let path = receipt.write(&root).expect("write receipt");
+    assert!(
+        path.starts_with(root.join("ledger/journeys/J-Z-01")),
+        "{}",
+        path.display()
+    );
+    assert_eq!(std::fs::read_to_string(&path).expect("read"), text);
+    log.push(
+        LogLine::check("BD-064.02", "receipt/round-trip", t)
+            .journey("J-Z-01", "fchem-vv")
+            .outcome("Evaluated")
+            .input("spec_hash", format!("b3:{}", receipt.spec_hash))
+            .input("receipt", b3(text.as_bytes())),
+    );
+    let t = Instant::now();
+    for bad in [
+        "{\"a\":1,\"a\":2}",
+        "[1.5]",
+        "[01]",
+        "[-1]",
+        "{} x",
+        "\"\u{1}\"",
+        "{\"a\":1,}",
+    ] {
+        assert!(Json::parse(bad).is_err(), "accepted {bad:?}");
+    }
+    let lying = text.replacen(
+        "\"colour\":\"green\",\"reasons\":[]}",
+        "\"colour\":\"red\",\"reasons\":[]}",
+        1,
+    );
+    assert_ne!(lying, text, "the fixture verdict is green");
+    assert!(
+        JourneyReceipt::parse(&lying).is_err(),
+        "a stored verdict that disagrees was accepted"
+    );
+    log.push(
+        LogLine::check("BD-064.02", "receipt/strict-reader", t)
+            .input("receipt", b3(text.as_bytes())),
+    );
+    log.finish();
+}
+
+fn trace(
+    stage: &str,
+    declared: &[&str],
+    produced: &[&str],
+    refusal: Option<&str>,
+    consumed: Vec<Consumed>,
+) -> StageTrace {
+    StageTrace {
+        stage: stage.into(),
+        declared: declared.iter().map(|s| (*s).to_owned()).collect(),
+        produced: produced.iter().map(|s| (*s).to_owned()).collect(),
+        refusal: refusal.map(str::to_owned),
+        consumed,
+        spans: Vec::new(),
+    }
+}
+
+fn consumed(krate: &str, into: Destination) -> Consumed {
+    Consumed {
+        krate: krate.into(),
+        operation: format!("{krate}::op"),
+        into,
+    }
+}
+
+#[test]
+fn bd064_04_only_consumed_public_operation_outputs_count() {
+    let mut log = Log::new("bd064_04_reach.jsonl");
+    let t = Instant::now();
+    let mut spanned = trace(
+        "a",
+        &["k"],
+        &["k"],
+        None,
+        vec![consumed("fchem-claim", Destination::Quantity("k".into()))],
+    );
+    spanned.spans = vec!["fchem-admit".into()];
+    let undeclared = trace(
+        "b",
+        &["k2"],
+        &["other"],
+        None,
+        vec![consumed(
+            "fchem-specimen",
+            Destination::Quantity("other".into()),
+        )],
+    );
+    let wrong_code = trace(
+        "c",
+        &[],
+        &[],
+        Some(C1),
+        vec![consumed(
+            "fchem-formulation",
+            Destination::Refusal(C2.into()),
+        )],
+    );
+    let refused = trace(
+        "d",
+        &[],
+        &[],
+        Some(C1),
+        vec![consumed("fchem-packs", Destination::Refusal(C1.into()))],
+    );
+    let got = reach::crates_exercised(&[spanned, undeclared, wrong_code, refused]);
+    let want: BTreeSet<String> = ["fchem-claim", "fchem-packs"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    assert_eq!(
+        got, want,
+        "span-only, undeclared-key and wrong-code crates must not count"
+    );
+    let receipt = fixture_receipt();
+    assert_eq!(
+        receipt.crates_exercised, want,
+        "the fixture exercises claim and packs only"
+    );
+    log.push(
+        LogLine::check("BD-064.04", "reach/unit", t)
+            .input("case", b3(format!("{got:?}").as_bytes()))
+            .extra("journey_id", "\"J-Z-01\"".into()),
+    );
+    log.finish();
+}
+
+#[test]
+fn bd064_04_spans_and_links_never_change_crates_exercised() {
+    let mut log = Log::new("bd064_04_property.jsonl");
+    let base = base_seed();
+    let crates = [
+        "fchem-formulation",
+        "fchem-specimen",
+        "fchem-claim",
+        "fchem-admit",
+        "fchem-packs",
+        "fchem-runtime",
+    ];
+    let keys = ["k0", "k1", "k2", "k3"];
+    for i in 0..RANDOM_CASES {
+        let seed = case_seed(base, i);
+        let t = Instant::now();
+        let mut rng = Rng::new(seed);
+        let pick = |rng: &mut Rng, items: &[&'static str]| {
+            items[usize::try_from(rng.below(items.len() as u64)).expect("idx")]
+        };
+        let mut traces = Vec::new();
+        for s in 0..rng.inclusive(1, 5) {
+            let declared: Vec<&str> = keys.iter().copied().filter(|_| rng.below(2) == 0).collect();
+            let produced: Vec<&str> = keys.iter().copied().filter(|_| rng.below(2) == 0).collect();
+            let refusal = (rng.below(3) == 0).then_some(C1);
+            let consumed_list = (0..rng.below(4))
+                .map(|_| {
+                    let krate = pick(&mut rng, &crates);
+                    let into = if rng.below(2) == 0 {
+                        Destination::Quantity(pick(&mut rng, &keys).into())
+                    } else {
+                        Destination::Refusal(if rng.below(2) == 0 { C1 } else { C2 }.into())
+                    };
+                    consumed(krate, into)
+                })
+                .collect();
+            traces.push(trace(
+                &format!("s{s}"),
+                &declared,
+                &produced,
+                refusal,
+                consumed_list,
+            ));
+        }
+        let got = reach::crates_exercised(&traces);
+        let oracle: BTreeSet<String> = traces
+            .iter()
+            .flat_map(|tr| {
+                tr.consumed.iter().filter_map(move |c| {
+                    let ok = match &c.into {
+                        Destination::Quantity(k) => {
+                            tr.declared.contains(k) && tr.produced.contains(k)
+                        }
+                        Destination::Refusal(code) => tr.refusal.as_ref() == Some(code),
+                    };
+                    ok.then(|| c.krate.clone())
+                })
+            })
+            .collect();
+        assert_eq!(got, oracle, "seed {seed}: graph {traces:?}");
+        let mut noisy = traces.clone();
+        for tr in &mut noisy {
+            tr.spans = crates.iter().map(|c| (*c).to_owned()).collect();
+        }
+        assert_eq!(
+            reach::crates_exercised(&noisy),
+            got,
+            "seed {seed}: spans changed the set"
+        );
+        log.push(
+            LogLine::check("BD-064.04", format!("reach/property/{i}"), t)
+                .input("seed", seed_input(seed))
+                .extra("exercised", got.len().to_string()),
+        );
+    }
+    log.finish();
+}
+
+#[test]
+fn bd064_05_a_stage_that_returns_only_its_inputs_fails() {
+    let mut log = Log::new("bd064_05_no_stub.jsonl");
+    let t = Instant::now();
+    let inputs = vec!["a".to_owned(), "b".to_owned()];
+    assert!(no_stub::check("stub", &inputs, &["a".to_owned()]).is_err());
+    assert!(no_stub::check("empty", &inputs, &[]).is_err());
+    assert!(no_stub::check("new", &inputs, &["a".to_owned(), "c".to_owned()]).is_ok());
+    assert!(no_stub::check("refused", &inputs, &no_stub::observables(&[], Some(C1))).is_ok());
+    log.push(
+        LogLine::check("BD-064.05", "no-stub/unit", t)
+            .input("case", b3(b"stub, empty, new, refused")),
+    );
+    let base = base_seed();
+    for i in 0..RANDOM_CASES {
+        let seed = case_seed(base, i);
+        let t = Instant::now();
+        let mut rng = Rng::new(seed);
+        let inputs: Vec<String> = (0..rng.inclusive(0, 4)).map(|k| format!("in{k}")).collect();
+        let mut produced: Vec<String> = inputs
+            .iter()
+            .filter(|_| rng.below(2) == 0)
+            .cloned()
+            .collect();
+        produced.push(format!("new{}", rng.below(1000)));
+        assert!(
+            no_stub::check("s", &inputs, &produced).is_ok(),
+            "seed {seed}: {inputs:?} / {produced:?}"
+        );
+        produced.push(format!("more{}", rng.below(1000)));
+        assert!(
+            no_stub::check("s", &inputs, &produced).is_ok(),
+            "seed {seed}: adding a produced quantity failed a passing stage: {inputs:?} / {produced:?}"
+        );
+        log.push(
+            LogLine::check("BD-064.05", format!("no-stub/property/{i}"), t)
+                .input("seed", seed_input(seed)),
+        );
+    }
+    log.finish();
+}
+
+fn one_stage_run(
+    imp: Box<dyn StageImpl>,
+    allowed: &[AllowedOutcome],
+    cfg: &RunConfig,
+    per_run: Duration,
+) -> JourneyReceipt {
+    let mut lib = Library::default();
+    lib.register("fchem-claim", "s", imp);
+    let sp = spec(
+        vec![
+            stage("s", "fchem-claim", &["in.txt"], &["x"], allowed),
+            stage(
+                "after",
+                "fchem-claim",
+                &["in.txt"],
+                &["y"],
+                &[AllowedOutcome::Evaluated],
+            ),
+        ],
+        per_run,
+        Duration::from_secs(30),
+    );
+    runner::run(&sp, &input_bundle(), &lib, cfg).0
+}
+
+#[test]
+fn bd064_06_runner_rules_host_budget_cancel_and_claims_rows() {
+    let mut log = Log::new("bd064_06_runner.jsonl");
+    let ok = [AllowedOutcome::Evaluated];
+    // Host class: a worker stage on macos-dev and on an unqualified host refuses FCHEM-SUB-HOST-UNQUALIFIED.
+    for host in [
+        HostClass::MacosDev,
+        HostClass::parse("qualified:any-class"),
+        HostClass::parse(""),
+    ] {
+        let t = Instant::now();
+        assert!(
+            !matches!(host, HostClass::Qualified(_)),
+            "no host class is qualified at M0"
+        );
+        let r = one_stage_run(
+            Box::new(Fixed(Execution::Worker, evaluated("x", "fchem-claim"))),
+            &ok,
+            &config(host.clone()),
+            Duration::from_secs(5),
+        );
+        let s = &r.stages[0];
+        assert_eq!(s.outcome.refusal(), Some(HOST_UNQUALIFIED), "{host:?}");
+        assert!(matches!(s.verdict, StageVerdict::Red(_)));
+        assert!(r.execution.contains("in-process stages only"));
+        log.push(
+            LogLine::check("BD-064.06", "s", t)
+                .journey("J-Z-99", "fchem-claim")
+                .outcome("Refused")
+                .refusal(Some(HOST_UNQUALIFIED))
+                .input("host", b3(host.label().as_bytes())),
+        );
+    }
+    // Retries are charged cumulatively.
+    let t = Instant::now();
+    let nap = Duration::from_millis(20);
+    let r = one_stage_run(
+        Box::new(Flaky {
+            fails: 2,
+            seen: AtomicU32::new(0),
+            nap,
+        }),
+        &ok,
+        &config(HostClass::MacosDev),
+        Duration::from_secs(5),
+    );
+    let s = &r.stages[0];
+    assert_eq!(
+        (s.attempts, s.verdict.clone()),
+        (3, StageVerdict::Green),
+        "{s:?}"
+    );
+    assert!(
+        s.charged_ms >= 60,
+        "three 20 ms attempts charged {} ms",
+        s.charged_ms
+    );
+    assert!(r.budget_used.attempts >= 3 && r.budget_used.wall_ms >= s.charged_ms);
+    log.push(
+        LogLine::check("BD-064.06", "s", t)
+            .journey("J-Z-99", "fchem-claim")
+            .outcome("Evaluated")
+            .input("case", b3(b"flaky x3"))
+            .extra("attempts", s.attempts.to_string())
+            .extra("charged_ms", s.charged_ms.to_string()),
+    );
+    // A cancelled run drains, writes its receipt and is red.
+    let t = Instant::now();
+    let r = one_stage_run(
+        Box::new(Spinner),
+        &ok,
+        &config(HostClass::MacosDev),
+        Duration::from_millis(100),
+    );
+    assert!(
+        matches!(r.run_outcome, RunOutcome::Cancelled(_)),
+        "{:?}",
+        r.run_outcome
+    );
+    assert!(
+        matches!(r.stages[1].outcome, StageOutcome::Failed { .. }),
+        "later stages are not run"
+    );
+    assert!(matches!(r.verdict(), JourneyVerdict::Red(_)));
+    assert_eq!(
+        JourneyReceipt::parse(&r.render()).expect("cancelled receipt reads back"),
+        r
+    );
+    log.push(
+        LogLine::check("BD-064.06", "s", t)
+            .journey("J-Z-99", "fchem-claim")
+            .outcome("Failed")
+            .input("receipt", b3(r.render().as_bytes())),
+    );
+    // A number with no fchem-claims.json row is withheld and the stage is red; with a row it prints.
+    let number = |row: Option<&str>| StageReport {
+        outcome: StageOutcome::Evaluated,
+        produced: vec![(
+            "x".into(),
+            Value::Number {
+                text: "0.5".into(),
+                claims_row: row.map(str::to_owned),
+            },
+        )],
+        consumed: Vec::new(),
+        spans: Vec::new(),
+    };
+    for (row, registered) in [
+        (None, false),
+        (Some("family/image/qoi"), false),
+        (Some("family/image/qoi"), true),
+    ] {
+        let t = Instant::now();
+        let mut cfg = config(HostClass::MacosDev);
+        if registered {
+            cfg.claims_rows.insert("family/image/qoi".into());
+        }
+        let r = one_stage_run(
+            Box::new(Fixed(Execution::InProcess, number(row))),
+            &ok,
+            &cfg,
+            Duration::from_secs(5),
+        );
+        let s = &r.stages[0];
+        assert_eq!(
+            s.produced[0].value.is_some(),
+            registered,
+            "{row:?} registered={registered}"
+        );
+        assert_eq!(r.properties.contains_key("x"), registered);
+        assert_eq!(
+            matches!(s.verdict, StageVerdict::Red(_)),
+            !registered,
+            "{:?}",
+            s.verdict
+        );
+        log.push(
+            LogLine::check("BD-064.06", "s", t)
+                .journey("J-Z-99", "fchem-claim")
+                .outcome("Evaluated")
+                .input("case", b3(format!("{row:?}/{registered}").as_bytes()))
+                .extra("printed", registered.to_string()),
+        );
+    }
+    // No implementation, and an undeclared produced key, are red.
+    let t = Instant::now();
+    let sp = spec(
+        vec![stage("s", "fchem-admit", &["in.txt"], &["x"], &ok)],
+        Duration::from_secs(5),
+        Duration::from_secs(10),
+    );
+    let r = runner::run(
+        &sp,
+        &input_bundle(),
+        &Library::default(),
+        &config(HostClass::MacosDev),
+    )
+    .0;
+    assert!(matches!(r.stages[0].outcome, StageOutcome::Failed { .. }));
+    let r = one_stage_run(
+        Box::new(Fixed(
+            Execution::InProcess,
+            evaluated("undeclared", "fchem-claim"),
+        )),
+        &ok,
+        &config(HostClass::MacosDev),
+        Duration::from_secs(5),
+    );
+    assert!(
+        matches!(r.integrity, IntegrityStatus::Fail(_))
+            && matches!(r.verdict(), JourneyVerdict::Red(_))
+    );
+    log.push(
+        LogLine::check("BD-064.06", "s", t)
+            .journey("J-Z-99", "fchem-admit")
+            .outcome("Failed")
+            .input("case", b3(b"no implementation; undeclared key")),
+    );
+    log.finish();
+}

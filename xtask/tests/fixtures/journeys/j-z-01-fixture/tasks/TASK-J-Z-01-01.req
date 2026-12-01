@@ -1,0 +1,4 @@
+; TASK-J-Z-01-01: fixture task for the runner e2e (BD-064.08); no requirement is evaluated at M0.
+(task TASK-J-Z-01-01
+  (mode bounds-only)
+  (requirement (atom origin-classified (= (obs origin_class) computed))))

@@ -1,0 +1,21 @@
+# Test-only journey index for the `xtask journey run` end-to-end test (BD-064.08).
+#
+# This tree is never part of the maintained `data/journeys/` and is never listed in its INDEX.toml. The e2e test
+# copies it into a scratch `data/journeys/` root and runs the runner there, so the runner reads the published layout
+# (§37.2) while the maintained tree is left byte-identical (the test digests it before and after).
+
+[meta]
+schema_version = "fchem.journey-index.v1"
+source_section = "§37.2 (test fixture)"
+recipes_dir = "recipes"
+
+[[journey]]
+id = "J-Z-01"
+aliases = []
+flagship = "J-Z"
+title = "Runner fixture: one Evaluated, one Refused and one Absent stage on real public operations"
+dir = "j-z-01-fixture"
+cadence = "EveryMerge"
+first_phase = "M0"
+owning_gate = "G-WEDGE-00"
+open_items = []

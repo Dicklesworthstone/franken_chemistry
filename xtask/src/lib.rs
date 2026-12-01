@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 //! Std-only workspace CI checks invoked via `cargo xtask` (BD-017, BD-021, BD-022; plan §44.1, §47.5).
 
+pub mod check_chem_claims;
 pub mod check_contracts;
 pub mod check_layers;
 pub mod check_schedule;
@@ -37,7 +38,8 @@ Subcommands:
   check-scope      Verify each crate's top-level module families stay inside its declared charter (G-SUB-07, KILL-SUB-04)
   check-contracts  Verify CONTRACT.md verbatim headings, INV-SUB-13 dependency targets and CGR-07 non-shrink
   check-layers     Verify §44.2 layer direction (L0-L6, UTIL, CI) and INV-WEDGE-01 core isolation
-  journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint)
+  journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint); `journey run <ID>` runs one
+  check-chem-claims  Check fchem-claims.json against the §49.3 rules decidable at M0 (G-VV-CGR-01, partial)
   check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
   help             Show this subcommand list and exit 0
 ";
@@ -73,6 +75,7 @@ where
         "check-layers" => run_check_layers(&items[1..], stdout, stderr),
         "journey" => journey::run_journey_cli(&items[1..], stdout, stderr),
         "check-log" | "log" => journey::run_check_log_cli(&items[1..], stdout, stderr),
+        "check-chem-claims" => check_chem_claims::check::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {
