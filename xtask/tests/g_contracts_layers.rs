@@ -121,6 +121,9 @@ fn inv_sub_13_arm1_missing_heading_fails_and_filled_template_passes() {
 
     let honest_ws = tmp.join("honest");
     let honest_meta = write_single_crate_workspace(&honest_ws, "fchem-elements", &honest_md);
+    // Its own git root with no commit: the shrink base is not-run (as on a worker without `.git`), never read from
+    // the outer repository that holds `CARGO_TARGET_TMPDIR`, which would now be refused as a nested root.
+    git_in(&honest_ws, &["init", "-q"]);
     let out_honest = run_xtask(&[
         "check-contracts",
         "--workspace-root",
@@ -136,6 +139,7 @@ fn inv_sub_13_arm1_missing_heading_fails_and_filled_template_passes() {
 
     let planted_ws = tmp.join("planted");
     let planted_meta = write_single_crate_workspace(&planted_ws, "fchem-elements", &planted_md);
+    git_in(&planted_ws, &["init", "-q"]);
     let out_planted = run_xtask(&[
         "check-contracts",
         "--workspace-root",
@@ -164,6 +168,9 @@ fn inv_sub_13_arm2_renamed_determinism_heading_fails_and_exact_strings_pass() {
 
     let planted_ws = tmp.join("planted");
     let planted_meta = write_single_crate_workspace(&planted_ws, "fchem-elements", &planted_md);
+    // Its own git root with no commit: the shrink base is not-run (as on a worker without `.git`), never read from
+    // the outer repository that holds `CARGO_TARGET_TMPDIR`, which would now be refused as a nested root.
+    git_in(&planted_ws, &["init", "-q"]);
     let out_planted = run_xtask(&[
         "check-contracts",
         "--workspace-root",
@@ -184,6 +191,7 @@ fn inv_sub_13_arm2_renamed_determinism_heading_fails_and_exact_strings_pass() {
 
     let honest_ws = tmp.join("honest");
     let honest_meta = write_single_crate_workspace(&honest_ws, "fchem-elements", &honest_md);
+    git_in(&honest_ws, &["init", "-q"]);
     let out_honest = run_xtask(&[
         "check-contracts",
         "--workspace-root",
@@ -290,6 +298,89 @@ fn cgr_07_arm3_real_git_shrink_unmoved_fails_and_moved_cut_passes() {
         out_honest.status.success(),
         "honest moved contract cut must pass CGR-07; stderr={}",
         String::from_utf8_lossy(&out_honest.stderr)
+    );
+}
+
+#[test]
+fn cgr_07_shrink_base_is_refused_below_the_git_root_and_read_with_git_dir() {
+    // An exported copy of the repository under its own `target/` (the observed case): there `git ls-tree` lists only
+    // the export's part of the tree, so the shrink check compared 0 base files and passed.
+    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("bd_022_nested_root_{}", std::process::id()));
+    let honest_base = std::fs::read_to_string(fixture("honest_contract.md")).unwrap();
+    let movable_lines: String = (1..=35)
+        .map(|i| {
+            format!("- Invariant clause {i:02}: checked rational conservation holds verbatim.\n")
+        })
+        .collect();
+    let full_contract = honest_base.replace(
+        "- Contract text stays above 80% of HEAD unless moved to a linked part file.\n",
+        &format!(
+            "- Contract text stays above 80% of HEAD unless moved to a linked part file.\n{movable_lines}"
+        ),
+    );
+    let repo = tmp.join("repo");
+    write_single_crate_workspace(&repo, "fchem-elements", &full_contract);
+    git_in(&repo, &["init", "-q"]);
+    git_in(&repo, &["add", "crates/fchem-elements/CONTRACT.md"]);
+    git_in(&repo, &["commit", "-q", "-m", "base contract"]);
+    // The export cuts the contract below 80 % without moving the text.
+    let export = repo.join("target").join("export");
+    let meta = write_single_crate_workspace(&export, "fchem-elements", &honest_base);
+    let args = [
+        "check-contracts",
+        "--workspace-root",
+        export.to_str().unwrap(),
+        "--metadata",
+        meta.to_str().unwrap(),
+        "--contract-base",
+        "HEAD",
+    ];
+    let nested = run_xtask(&args);
+    let stderr = String::from_utf8_lossy(&nested.stderr);
+    assert_eq!(
+        nested.status.code(),
+        Some(2),
+        "a nested root must be refused, never compare 0 base files; stdout={}, stderr={stderr}",
+        String::from_utf8_lossy(&nested.stdout)
+    );
+    assert!(
+        stderr.contains("is `target/export/` below its git root"),
+        "{stderr}"
+    );
+    // Naming the export as the work tree reads the committed contract: the unmoved cut fails CGR-07.
+    let run_named = || {
+        Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(args)
+            .env("GIT_DIR", repo.join(".git"))
+            .env("GIT_WORK_TREE", &export)
+            .output()
+            .expect("failed to execute xtask binary")
+    };
+    let named = run_named();
+    let stderr = String::from_utf8_lossy(&named.stderr);
+    assert_eq!(named.status.code(), Some(1), "stderr={stderr}");
+    assert!(
+        stderr.contains(ContractRuleKind::FileShrink.code())
+            || stderr.contains(ContractRuleKind::SectionShrink.code()),
+        "shrink failure must name CGR-07 shrink rule: {stderr}"
+    );
+    // The full contract passes, having compared its one base file.
+    std::fs::write(
+        export.join("crates/fchem-elements/CONTRACT.md"),
+        &full_contract,
+    )
+    .unwrap();
+    let honest = run_named();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&honest.stdout),
+        String::from_utf8_lossy(&honest.stderr)
+    );
+    assert!(honest.status.success(), "{text}");
+    assert!(
+        text.contains("shrink check compared 1 base file(s)"),
+        "{text}"
     );
 }
 

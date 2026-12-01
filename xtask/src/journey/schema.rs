@@ -196,6 +196,8 @@ pub struct JourneySpec {
     pub foils: Option<String>,
     pub budget: JourneyBudget,
     pub stages: Vec<JourneyStage>,
+    /// Declared profiles (§38.8, e.g. `known-answer`, `real-anchor`); empty when the journey has one implicit profile.
+    pub profiles: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -643,6 +645,23 @@ pub fn parse_and_validate_journey(
     )
     .unwrap_or_default();
     let aliases = opt_str_array(&root, "aliases", file, "aliases", &mut findings);
+    let profiles = opt_str_array(&root, "profiles", file, "profiles", &mut findings);
+    let mut seen_profiles = BTreeSet::new();
+    for p in &profiles {
+        let kebab = !p.is_empty()
+            && p.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            && !p.starts_with('-')
+            && !p.ends_with('-');
+        if !kebab || !seen_profiles.insert(p.clone()) {
+            findings.push(SchemaFinding::new(
+                file,
+                "profiles",
+                "journey-schema/invalid-field",
+                format!("profile `{p}` is not a unique kebab-case name"),
+            ));
+        }
+    }
     let first_phase = match root.get("first_phase") {
         None => None,
         Some(v) => match v.as_str().and_then(Phase::parse) {
@@ -759,6 +778,7 @@ pub fn parse_and_validate_journey(
             foils,
             budget,
             stages,
+            profiles,
         })
     } else {
         Err(findings)
@@ -1633,6 +1653,46 @@ produces = {produces}
             r#"allowed = { M0 = ["Indeterminate"] }"#,
         );
         assert!(parse_and_validate_journey("indet.toml", &no_nulls_indet, &sched).is_ok());
+    }
+
+    #[test]
+    fn profiles_are_unique_kebab_case_names() {
+        let sched = schedule();
+        let with = |profiles: &str| {
+            base_journey(
+                &format!("nulls = [\"NULL-0\"]\n{profiles}"),
+                r#"foils = "foils.toml""#,
+                r#"["exact_simplex"]"#,
+                r#"allowed = { M0 = ["Evaluated"] }"#,
+            )
+        };
+        let ok = parse_and_validate_journey(
+            "ok.toml",
+            &with(r#"profiles = ["known-answer", "real-anchor", "r2"]"#),
+            &sched,
+        )
+        .expect("declared profiles");
+        assert_eq!(ok.profiles, ["known-answer", "real-anchor", "r2"]);
+        let none = parse_and_validate_journey("none.toml", &with(""), &sched).expect("no profiles");
+        assert!(none.profiles.is_empty());
+        for bad in [
+            r#"profiles = ["known-answer", "known-answer"]"#,
+            r#"profiles = ["Known-Answer"]"#,
+            r#"profiles = ["known_answer"]"#,
+            r#"profiles = ["-lead"]"#,
+            r#"profiles = ["trail-"]"#,
+            r#"profiles = ["a/b"]"#,
+            r#"profiles = [""]"#,
+            r#"profiles = "known-answer""#,
+        ] {
+            let errs = parse_and_validate_journey("bad.toml", &with(bad), &sched).expect_err(bad);
+            assert!(
+                errs.iter()
+                    .any(|e| e.field.starts_with("profiles")
+                        && e.rule == "journey-schema/invalid-field"),
+                "{bad}: {errs:?}"
+            );
+        }
     }
 
     #[test]

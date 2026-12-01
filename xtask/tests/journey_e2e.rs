@@ -246,6 +246,14 @@ fn journey_run_writes_the_fixture_receipt_and_leaves_the_maintained_tree_untouch
         runner_lines == 3,
         format!("{runner_lines}"),
     );
+    // The target's first and last journey lines (the spec-hash and receipt lines) are in the log: the first follows
+    // libtest's `test … ... ` prefix on stdout and was once dropped there without any check failing.
+    for stage in ["spec-hash", "receipt"] {
+        let found = log_text.lines().any(|l| {
+            l.contains(&format!("\"stage\":\"{stage}\"")) && l.contains("\"journey\":\"J-Z-01\"")
+        });
+        expect(&format!("{stage} line"), found, log_text.clone());
+    }
 
     // The maintained tree is byte-identical.
     let (after, after_files) = digest_tree(&maintained);

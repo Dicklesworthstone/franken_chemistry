@@ -467,3 +467,74 @@ fn capsule_bounds_and_nesting_are_checked() {
             .is_err()
     );
 }
+
+/// BD-067: the `matrix` role is appended with tag 12, so every earlier role keeps its tag (and every earlier
+/// `FormulationId` its bytes), and a two-slot PCM composite (capsule + matrix, 3/10 and 7/10 on a declared mass-fraction
+/// basis) closes exactly. Green does NOT prove the role's physics: it is a slot label, and the composite's behaviour is
+/// the worker's (§38.8 stage 6, M1).
+#[test]
+fn the_matrix_role_is_appended_and_a_capsule_matrix_composite_closes() {
+    let names = [
+        "polyol",
+        "isocyanate",
+        "extender",
+        "crosslinker",
+        "catalyst",
+        "plasticizer",
+        "water",
+        "surfactant",
+        "solvent",
+        "pcm_capsule",
+        "filler",
+        "matrix",
+    ];
+    assert_eq!(Role::ALL.len(), names.len());
+    for (index, (role, name)) in Role::ALL.into_iter().zip(names).enumerate() {
+        assert_eq!(usize::from(role.tag()), index + 1, "{name}");
+        assert_eq!(role.name(), name);
+        assert_eq!(Role::from_name(name), Some(role));
+    }
+    let core = molecule("CCCCCCCCCCCCCCCCCC");
+    let shell = IngredientRef::OpaqueGrade(grade());
+    let pad = IngredientRef::OpaqueGrade(grade_with(
+        Supplier::NOT_NAMED_BY_SPEC,
+        "SYNTHETIC-MATRIX-PAD",
+        "synthetic matrix card",
+        "known-answer-profile",
+        LicenseTier::OpenRedistributable,
+    ));
+    let slots = [
+        (
+            "matrix".to_owned(),
+            Slot::new(pad, Role::Matrix, None, None).unwrap(),
+        ),
+        (
+            "pcm".to_owned(),
+            Slot::new(capsule(core, shell), Role::PcmCapsule, None, None).unwrap(),
+        ),
+    ];
+    let amounts = [
+        ("matrix".to_owned(), q("7/10")),
+        ("pcm".to_owned(), q("3/10")),
+    ];
+    let spec = FormulationSpec::from_amounts(
+        slots.iter().cloned().collect(),
+        amounts.iter().cloned().collect(),
+        BasisDecl::MassFraction,
+    )
+    .unwrap();
+    let feed = spec.basis("feed").expect("a feed basis");
+    assert_eq!(feed.fractions()["pcm"], q("3/10"));
+    assert_eq!(feed.fractions()["matrix"], q("7/10"));
+    let again = FormulationSpec::from_amounts(
+        slots.into_iter().rev().collect(),
+        amounts.into_iter().rev().collect(),
+        BasisDecl::MassFraction,
+    )
+    .unwrap();
+    assert_eq!(
+        spec.id(),
+        again.id(),
+        "slot order never changes the FormulationId"
+    );
+}

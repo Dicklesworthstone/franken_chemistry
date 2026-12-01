@@ -78,6 +78,7 @@ fn spec(stages: Vec<JourneyStage>, per_run: Duration, total: Duration) -> Journe
             retries_charged: true,
         },
         cadence: "EveryMerge".into(),
+        profiles: Vec::new(),
     }
 }
 
@@ -91,6 +92,8 @@ fn config(host: HostClass) -> RunConfig {
         git_rev: "unrecorded".into(),
         toolchain: "unrecorded".into(),
         crates_linked: BTreeSet::new(),
+        profile: None,
+        corpus: None,
     }
 }
 
@@ -108,6 +111,8 @@ fn evaluated(key: &str, krate: &str) -> StageReport {
             into: Destination::Quantity(key.into()),
         }],
         spans: Vec::new(),
+        colour: None,
+        policy: None,
     }
 }
 
@@ -936,6 +941,44 @@ fn bd064_06_runner_rules_host_budget_cancel_and_claims_rows() {
             .outcome("Failed")
             .input("receipt", b3(r.render().as_bytes())),
     );
+    // Cancellation does not turn a stage before its first phase into a failed one: it stays `Absent` (neither, a
+    // coverage gap), so the ceiling check finds nothing to say about it.
+    let t = Instant::now();
+    let mut lib = Library::default();
+    lib.register("fchem-claim", "s", Box::new(Spinner));
+    let mut later = stage("later", "fchem-claim", &["in.txt"], &["z"], &ok);
+    later.first_phase = Phase::M1;
+    later.allowed = BTreeMap::from([(Phase::M1, ok.to_vec())]);
+    let sp = spec(
+        vec![
+            stage("s", "fchem-claim", &["in.txt"], &["x"], &ok),
+            stage("after", "fchem-claim", &["in.txt"], &["y"], &ok),
+            later,
+        ],
+        Duration::from_millis(100),
+        Duration::from_secs(30),
+    );
+    let r = runner::run(&sp, &input_bundle(), &lib, &config(HostClass::MacosDev)).0;
+    assert!(matches!(r.run_outcome, RunOutcome::Cancelled(_)));
+    assert!(matches!(r.stages[1].outcome, StageOutcome::Failed { .. }));
+    assert!(
+        matches!(r.stages[2].outcome, StageOutcome::Absent { .. })
+            && r.stages[2].verdict == StageVerdict::Neither,
+        "{:?}",
+        r.stages[2]
+    );
+    assert_eq!(r.coverage, Coverage::Gap(vec!["later".into()]));
+    assert!(
+        fchem_vv::journey::ceiling::check(&sp, &r).is_empty(),
+        "{:?}",
+        fchem_vv::journey::ceiling::check(&sp, &r)
+    );
+    log.push(
+        LogLine::check("BD-064.06", "s", t)
+            .journey("J-Z-99", "fchem-claim")
+            .outcome("Absent")
+            .input("receipt", b3(r.render().as_bytes())),
+    );
     // A number with no fchem-claims.json row is withheld and the stage is red; with a row it prints.
     let number = |row: Option<&str>| StageReport {
         outcome: StageOutcome::Evaluated,
@@ -948,6 +991,8 @@ fn bd064_06_runner_rules_host_budget_cancel_and_claims_rows() {
         )],
         consumed: Vec::new(),
         spans: Vec::new(),
+        colour: None,
+        policy: None,
     };
     for (row, registered) in [
         (None, false),

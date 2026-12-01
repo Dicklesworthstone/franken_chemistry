@@ -5,7 +5,7 @@
 //! value is carried as a string, so no float formatting enters the bytes). The reader refuses duplicate keys, floats,
 //! negatives, leading zeros and trailing bytes, so `render(parse(render(r))) == render(r)` byte for byte.
 //!
-//! Receipts live at `ledger/journeys/<id>/<spec_hash>.<rev>.json` ([`JourneyReceipt::relative_path`]). An exit cites
+//! Receipts live at `ledger/journeys/<id>/<spec_hash>.<rev>.json` (`<spec_hash>.<profile>.<rev>.json` for a profile run) ([`JourneyReceipt::relative_path`]). An exit cites
 //! a fresh receipt whose `spec_hash` matches the candidate (INV-WEDGE-04); that check is the exit-record beads' and
 //! `fchem doctor`'s, not this module's. `verdicts`, `null_margins`, `passport` and `replay` need M1 crates and stay
 //! empty here, with `replay.reason` naming them; green does NOT mean a scientific verdict was reached.
@@ -388,6 +388,11 @@ pub struct StageRecord {
     pub attempts: u64,
     /// Wall time charged over every attempt.
     pub charged_ms: u64,
+    /// The epistemic colour the stage's output carries (`Verified`, `Estimated`, `Validated(…)`), `None` when it
+    /// claims none (a refusal, an identifier, a `NoClaim`). Distinct from the verdict colour (green/red/neither).
+    pub claim_colour: Option<String>,
+    /// The admission-policy fingerprint behind `claim_colour` when an admission minted it (`b3:<hex64>`).
+    pub admission_policy: Option<String>,
 }
 
 /// Budget charged over the run, cumulative over retries and resumes (§37.3).
@@ -408,6 +413,8 @@ pub struct BudgetUsed {
 pub struct JourneyReceipt {
     /// Journey id.
     pub journey: String,
+    /// The profile run, when the journey declares profiles (§38.8: `known-answer`, `real-anchor`).
+    pub profile: Option<String>,
     /// `spec_hash`, hex.
     pub spec_hash: String,
     /// The candidate revision (or `unrecorded`).
@@ -555,14 +562,20 @@ impl JourneyReceipt {
         super::journey_verdict(&stages, &self.integrity, &self.run_outcome)
     }
 
-    /// `ledger/journeys/<id>/<spec_hash>.<rev12>.json`.
+    /// `ledger/journeys/<id>/<spec_hash>.<rev12>.json`, or `<spec_hash>.<profile>.<rev12>.json` for a profile run.
     #[must_use]
     pub fn relative_path(&self) -> String {
         let rev: String = self.git_rev.chars().take(12).collect();
-        format!(
-            "ledger/journeys/{}/{}.{rev}.json",
-            self.journey, self.spec_hash
-        )
+        match &self.profile {
+            Some(profile) => format!(
+                "ledger/journeys/{}/{}.{profile}.{rev}.json",
+                self.journey, self.spec_hash
+            ),
+            None => format!(
+                "ledger/journeys/{}/{}.{rev}.json",
+                self.journey, self.spec_hash
+            ),
+        }
     }
 
     /// The receipt as a canonical JSON value.
@@ -601,6 +614,8 @@ impl JourneyReceipt {
                     ("spans", strs(s.spans.iter().cloned())),
                     ("attempts", Json::Int(s.attempts)),
                     ("charged_ms", Json::Int(s.charged_ms)),
+                    ("claim_colour", opt(s.claim_colour.as_deref())),
+                    ("admission_policy", opt(s.admission_policy.as_deref())),
                 ])
             })
             .collect();
@@ -620,6 +635,7 @@ impl JourneyReceipt {
         obj(vec![
             ("schema", Json::Str(RECEIPT_SCHEMA.into())),
             ("journey", Json::Str(self.journey.clone())),
+            ("profile", opt(self.profile.as_deref())),
             ("spec_hash", Json::Str(self.spec_hash.clone())),
             ("git_rev", Json::Str(self.git_rev.clone())),
             ("toolchain", Json::Str(self.toolchain.clone())),
@@ -754,6 +770,8 @@ impl JourneyReceipt {
                 spans: s.strs_at("spans")?,
                 attempts: s.int_at("attempts")?,
                 charged_ms: s.int_at("charged_ms")?,
+                claim_colour: s.opt_str_at("claim_colour")?,
+                admission_policy: s.opt_str_at("admission_policy")?,
             });
         }
         let properties = match j.get("properties")? {
@@ -806,6 +824,7 @@ impl JourneyReceipt {
         };
         let receipt = JourneyReceipt {
             journey: j.str_at("journey")?,
+            profile: j.opt_str_at("profile")?,
             spec_hash: j.str_at("spec_hash")?,
             git_rev: j.str_at("git_rev")?,
             toolchain: j.str_at("toolchain")?,

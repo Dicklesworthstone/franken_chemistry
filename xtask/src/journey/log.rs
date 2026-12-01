@@ -7,7 +7,7 @@ use std::fmt::{self, Write as _};
 use crate::journey::schema::{
     RULE_1_1_MAX_CORES, RULE_1_1_MAX_RSS_MIB, RULE_1_1_MAX_WALL_S, is_canonical_refusal_code,
 };
-use crate::json::{JsonValue, format_json_string as jstr, parse_json};
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 
 /// The 15 required §56.0 top-level field names fixed by BD-018.06.
 pub const REQUIRED_LOG_FIELDS: &[&str] = &[
@@ -178,10 +178,11 @@ pub fn validate_jsonl(file: &str, raw: &str) -> LogCheckVerdict {
     }
 }
 
-/// Validate a single §56.0 JSON-lines event at 1-based `line_no`.
+/// Validate a single §56.0 JSON-lines event at 1-based `line_no`. A repeated key is malformed: readers that keep the
+/// first or the last value would see different events.
 #[must_use]
 pub fn validate_log_line(line_no: usize, raw_line: &str) -> Vec<LogFinding> {
-    let parsed = match parse_json(raw_line) {
+    let parsed = match parse_json_strict(raw_line) {
         Ok(v) => v,
         Err(err) => {
             return vec![LogFinding::new(
@@ -685,6 +686,7 @@ fn is_valid_rfc3339(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::json::parse_json;
 
     const REV: &str = "0123456789abcdef0123456789abcdef01234567";
     const H1: &str = "b3:41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac41ac";
@@ -706,6 +708,23 @@ mod tests {
     fn sample_journey_and_non_journey_lines_validate() {
         assert_eq!(validate_log_line(1, &sample_journey_line()), Vec::new());
         assert_eq!(validate_log_line(1, &sample_non_journey_line()), Vec::new());
+    }
+
+    #[test]
+    fn a_repeated_field_is_malformed_whichever_value_comes_last() {
+        // Last-wins parsing used to pass this line on its trailing `Evaluated`; a first-wins reader sees `Bogus`.
+        let twice = sample_journey_line().replace(
+            "\"outcome\":\"Evaluated\"",
+            "\"outcome\":\"Bogus\",\"outcome\":\"Evaluated\"",
+        );
+        assert_ne!(twice, sample_journey_line());
+        let findings = validate_log_line(3, &twice);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.rule == "log-schema/malformed-json" && f.detail.contains("duplicate")),
+            "{findings:?}"
+        );
     }
 
     #[test]

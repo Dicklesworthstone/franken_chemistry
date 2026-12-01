@@ -54,7 +54,8 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
 - `harness`: `ArmEvidence`, `PlantedResult`, `HonestResult`, `RedReason`, `PairState`, `ArmPair`, `Observer` (source
   scan, libtest capture, in-process verdicts), `Evaluation` (arms, gate states, row states), `Row`, `RowState`, and
   `LivenessRule` (G-VV-CGR-06 as a `ChemAudit`). `harness::libtest::Capture` reads a captured `cargo test` run;
-  `harness::source::scan_test_fn` checks a test function in source; `harness::log` renders §56.0 lines.
+  `harness::source::scan_test_fn` checks a test function in source; `harness::log` renders §56.0 lines (an extra
+  never repeats one of the 15 required fields or another extra: `LogLine::extra` panics and `render` refuses).
 - `fixtures`: PD-04's temperature ladder reconstructed from its published local orders, and its global-fit claim.
 - Binary `fchem-liveness` (feature `gauntlet`): runs the harness over the registry and captured runs; exit 0 live,
   1 a gate red, 3 pending, 2 usage or configuration error.
@@ -65,18 +66,22 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
 `fchem-vv/journey-spec/fchem.journey.v1`: `frame(tag) ‖ u64le(n) ‖ (frame(path) ‖ frame(bytes))*` in path byte order,
 dotfiles skipped, links and special files refused; `spec_hash` is BLAKE3 over it); `spec::JourneySpec::from_bundle`
 (strict `journey.toml` reader); `receipt::JourneyReceipt` (canonical JSON, schema `fchem.journey-receipt.v1`, written
-to `ledger/journeys/<id>/<spec_hash>.<rev12>.json`; the reader refuses a stored verdict that disagrees with the
-recomputed one); `reach::crates_exercised` (ADR-118); `no_stub::check` (INV-WEDGE-02); `runner::run` (stages under
+to `ledger/journeys/<id>/<spec_hash>.<rev12>.json`, or `<spec_hash>.<profile>.<rev12>.json` for a profile run; the
+reader refuses a stored verdict that disagrees with the recomputed one); `reach::crates_exercised` (ADR-118);
+`no_stub::check` (INV-WEDGE-02); `runner::run` (stages under
 `fchem-runtime`'s RULE 1.1 envelope, cumulative retry charging, host-class rule, claims-row withholding);
-`stages::library` (the fixture stage adapters over `fchem-claim` and `fchem-packs` public operations); `entry` (the
+`stages::library` (the fixture stage adapters over `fchem-claim` and `fchem-packs` public operations, and the BD-065 and
+BD-067 journey stage adapters listed under the tests below); `entry` (the
 environment contract between `xtask journey run` and the target). Outcomes: `Absent` is neither green nor red;
 `Failed` and a cancelled run are red; integrity `Fail` is red and a coverage gap is not; a registered invalidation
 derives a green outcome (INV-WEDGE-03). A worker or child-process stage on `macos-dev` or an unqualified host refuses
 `FCHEM-SUB-HOST-UNQUALIFIED` (§29.6; no host class is qualified at M0, OPEN-SUB-100/170). A produced number with no
 `fchem-claims.json` row is withheld and its stage red, with `refusal` null (§37.3 names no code).
 
-A verdict is a gate outcome, not a claim: nothing here computes a model output, mints `Verified` or `Validated`
-authority (that is `fchem-admit`'s, §6.0) or grants anything.
+A verdict is a gate outcome, not a claim: nothing here mints `Verified` or `Validated` authority (that is
+`fchem-admit`'s, §6.0) or grants anything. The one model output a journey stage composes (the latent budget, through
+`fchem_claim::claim::compose`) is declared `Estimated`; a `Verified` stage output is reported only from an
+`fchem-admit` K-VER admission, with its policy fingerprint.
 
 ## Invariants
 
@@ -186,6 +191,12 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-WEDGE-00 row 7 (BD-064.07) | a crate counted from a trace span or a link | `journey_arms::arm_reach_planted_span_and_link_only_crates_are_not_exercised` | `journey_arms::arm_reach_honest_consumed_output_counts` |
 | G-WEDGE-00 row 7 (BD-064.07) | an `Absent` stage counted green or red | `journey_arms::arm_absent_planted_judges_that_count_absent_fail_the_check` | `journey_arms::arm_absent_honest_absent_is_neither` |
 | G-WEDGE-00 row 7 (BD-064.07, in `xtask`) | a seventh or a missing normal dependency of the journey target | `xtask/tests/journey_target.rs` planted cases | the committed `crates/fchem-vv/Cargo.toml` |
+| G-WEDGE-00, colour (BD-067.07; §37.5; no PD id in the plan, registered by name `ceiling-colour`) | `w_pcm` or the latent budget coloured `Verified` without a K-VER admission, or `Validated` (without an admission, or at all at M0) | `journey_pcm_recipe_arms::arm_colour_planted_verified_without_kver_is_red` | `journey_pcm_recipe_arms::arm_colour_honest_kver_minted_w_pcm_and_estimated_budget_pass` |
+| G-WEDGE-00, weakest wins (BD-067.07; `ceiling-weakest-wins`) | the real-anchor budget reported as `Prior` despite `unstated` rows | `journey_pcm_recipe_arms::arm_weakest_wins_planted_prior_despite_unstated_rows_fails` | `journey_pcm_recipe_arms::arm_weakest_wins_honest_no_claim_names_the_pack` |
+| G-WEDGE-00, `Absent` (BD-067.07; `ceiling-absent`) | a worker stage reported green at M0 | `journey_pcm_recipe_arms::arm_absent_planted_green_worker_stage_at_m0_fails` | `journey_pcm_recipe_arms::arm_absent_honest_worker_stages_are_absent` |
+| G-WEDGE-00, no-stub by value (BD-065.05; INV-WEDGE-02; `network-no-stub-by-value`) | a stoichiometry stage that echoes the target index | `journey_pu_stoichiometry_arms::arm_no_stub_planted_echoed_index_is_refused` | `journey_pu_stoichiometry_arms::arm_no_stub_honest_index_from_the_cards_is_admitted` |
+| G-WEDGE-00, colour (BD-065.05; `network-colour`) | the isocyanate index coloured `Verified` without a K-VER admission | `journey_pu_stoichiometry_arms::arm_colour_planted_index_verified_without_kver_is_red` | `journey_pu_stoichiometry_arms::arm_colour_honest_kver_minted_index_passes` |
+| G-WEDGE-00, `Absent` (BD-065.05; `network-absent`) | a network stage reported green at M0 | `journey_pu_stoichiometry_arms::arm_absent_planted_green_network_stage_at_m0_fails` | `journey_pu_stoichiometry_arms::arm_absent_honest_network_stages_are_absent` |
 | G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-56, a loosened bound with no history row | `cgr_05::cgr_05_planted_pd56_loosened_bound_without_history_row_fails` | `cgr_05::cgr_05_honest_pd56_loosening_with_history_row_and_margin_passes` |
 | G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-451, K ≤ 11 tightened to K ≤ 5 over 500 seeds at rate 0.01 (honest false rejection 0.0052 → 0.384) | `cgr_05::cgr_05_planted_pd451_binomial_tightening_fails_requalification` | `cgr_05::cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes` |
 | G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-451, a threshold change with no power analysis | `cgr_05::cgr_05_planted_pd451_threshold_change_without_power_analysis_fails` | `cgr_05::cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes` |
@@ -216,14 +227,28 @@ unit tests, prepend property, fs-mms oracle), `tests/cg1_02.rs` (BD-058.06), `te
 `tests/registered_arms.rs` (every registered arm present and not ignored in source), `tests/journey.rs` (BD-064.01–.06:
 outcome rules and the allowed-outcome lattice, `spec_hash` edits and listing-order property, receipt round trip,
 reachability and no-stub properties, host, budget, cancellation and claims-row rules), `tests/journeys.rs` (the
-target; without a request it runs the fixture journey J-Z-01), `tests/journey_arms.rs` (BD-064.07). The e2e
+target; without a request it runs the fixture journey J-Z-01), `tests/journey_arms.rs` (BD-064.07), `tests/journey_pcm_recipe_stages.rs` (BD-067.02: synthetic cards never enter `data/chemdb` or FrankenSim's
+`data/matdb`, both ways; BD-067.03–.05: identity per profile and
+outside the seal, card-order property, `w_pcm` = 3/10 `Verified` through K-VER, i128 overflow, the latent budget as
+`Prior`/`Estimated` and as `NoClaim` naming the pack), `tests/journey_pcm_recipe_metamorphic.rs` (BD-067.06: the
+`unstated` flip and back, 1,000 seeded exact rescalings), `tests/journey_pcm_recipe_arms.rs` (BD-067.07),
+`tests/journey_pcm_recipe_transcript.rs` (BD-067.08), `tests/journey_pu_stoichiometry.rs` (BD-065.03, .04, .06: the
+stoichiometry stage through K-VER with `ExactValue` nominals and `CertifiedEnclosure` ranges, the §31.5 water pair
+105 / 101.6 and its refusals, i128 overflow, BD-065.02's missing-licence-tier refusal both ways, 256 rescalings and 256 reorderings, the transcript) and
+`tests/journey_pu_stoichiometry_arms.rs` (BD-065.05). The
+journey stage adapters (`src/journey/identity.rs`, `recipe.rs`, `latent.rs`, the card reader `cards.rs`) and the
+receipt ceiling check (`ceiling.rs`; the runner applies its colour rules to every stage) are BD-067's; the
+stoichiometry adapter (`stoichiometry.rs`) is BD-065's. The e2e
 (`xtask/tests/journey_e2e.rs`, BD-064.08) runs `cargo xtask journey run J-Z-01` through this target. Property tests
 run 256 seeded cases (the journey properties 200) (`FCHEM_SEED` overrides the base seed; a failure prints its seed).
 
 ## No-claim boundaries
 
 - The gauntlet tests claims; it never grants them. `fchem-vv` mints no colour and no grant: `Color::Verified` and
-  `Color::Validated` exist only in `fchem-admit` (CGR-03, INV-CLM-01), and no colour literal appears here.
+  `Color::Validated` are constructed only in `fchem-admit` (CGR-03, INV-CLM-01). A journey stage reads an admission's
+  colour back (a pattern match, never a construction) and reports it by name with the admission's policy fingerprint;
+  it declares `Estimated` only through `EstimatedDeclaration`. The runner and `ceiling::check` turn a `Verified` or
+  `Validated…` report without an admission red, and any `Validated` at M0 is above the G-WEDGE-00 ceiling (§37.5).
 - A live gate says its planted defect fails it and its honest control passes it on the inputs registered; it is not
   evidence that the code under test is correct elsewhere.
 - PD-04's ladder is reconstructed from the orders §48.1 publishes; G-VV-CG1-02 here judges order claims, it does not

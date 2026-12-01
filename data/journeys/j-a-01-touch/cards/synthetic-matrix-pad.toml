@@ -1,0 +1,32 @@
+# Synthetic matrix card for the known-answer profile (§38.8 stage 2; BD-067.02). SYNTHETIC: kernel-test values with
+# stated uncertainty, not a measured foam and not a foam prediction. It lives here, covered by the journey's
+# spec_hash, never in data/chemdb (§32.4). The density and its 1/50 half-width are BD-052.11's seal stand-in
+# (1200 +/- 24 kg/m3); c_p and k and their half-widths are this bead's synthetic placeholders. Each row's uncertainty
+# is stated so that turning any one `unstated` flips the latent budget to NoClaim (BD-067.06).
+# The recipe's matrix grade cites this file's BLAKE3 as its spec.
+schema_version = "fchem.journey-card.v1"
+id = "synthetic-matrix-pad"
+synthetic = true
+licence_tier = "T-OPEN"
+estimator = "fchem:synthetic-matrix-card"
+
+[[row]]
+property = "density"
+value = "1200"
+unit = "kg/m3"
+uncertainty = "stated"
+rel_half_width = "1/50"
+
+[[row]]
+property = "specific_heat_capacity"
+value = "1500"
+unit = "J/(kg*K)"
+uncertainty = "stated"
+rel_half_width = "1/20"
+
+[[row]]
+property = "thermal_conductivity"
+value = "1/20"
+unit = "W/(m*K)"
+uncertainty = "stated"
+rel_half_width = "1/10"

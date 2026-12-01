@@ -177,6 +177,14 @@ history = [
   { change = "initial", phase = "M0", bead = "BD-053.08", evidence = "crates/fchem-packs/tests/cg0_09_lint.rs" },
 ]
 
+[gate."G-VV-CG0-09".arm."kinetics"]     # the PD-412 arm: k_f/k_r against K_c(ΔG°, c°) under the rate convention
+semantics = "exact"
+quantity  = "inconsistent_kinetics_cards_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-053.08", evidence = "crates/fchem-packs/tests/cg0_09_lint.rs" },
+]
+
 [gate."G-DATA-01"]
 semantics = "exact"
 quantity  = "laundered_packs_accepted"

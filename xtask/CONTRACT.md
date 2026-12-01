@@ -53,6 +53,17 @@ lines counted as moved when they appear verbatim in another contract or `docs/**
 are functions over injected texts; only the CLI asks git for a base revision (`--base REV`), and `--base-file`,
 `--no-base` and `--base-dir` inject one instead.
 
+In BD-064, `xtask` adds `journey run <ID>` (`journey::{run, run_log, b3}`): it validates the journeys tree, encodes
+the journey directory as the canonical bundle that `fchem_vv::journey::bundle` hashes, runs the `fchem-vv` `journeys`
+target through plain `cargo test` (`--profile`, `--bead`, `--phase`, `--max-attempts`, `--out-root`), and writes the
+collected §56.0 lines and the receipt under `<out-root>/ledger/journeys/<id>/`. It refuses a collected log whose line
+count or BLAKE3 differs from the target's own trailer, any line `check-log` refuses (a repeated JSON key included), a
+receipt whose `spec_hash` differs from xtask's own BLAKE3 of the bundle it sent, and a receipt naming another journey,
+profile or path. A missing or unreadable `fchem-claims.json` is exit 2, never an empty row set. `check-layers` adds
+`journey-target-missing-dep`: the target crate's normal `fchem-*` dependencies are exactly the declared UTIL set, so a
+missing one fails as a seventh fails `util-undeclared-dep`. `json::parse_json_strict`
+refuses repeated object keys and malformed `\u` escapes.
+
 In BD-059 (partial), `xtask` adds `check-chem-claims` (`check_chem_claims::{model, check}`; G-VV-CGR-01, §49.3): the
 rules decidable at M0 over `fchem-claims.json` (`--claims`), with rule 1 against a base registry (`--base REV`,
 `--base-file`, `--no-base`; an unresolvable `--base` is exit 2, while outside a git checkout the default base is
@@ -115,8 +126,9 @@ and no operation grant (§6.0).
   does, and a history row's evidence names workspace-relative paths that resolve. Keyed registry rows are counted (a
   repeated key is one identity per row); a coverage row whose extractor changes is also judged under the base's
   extractor; a tracked contract outside the candidate walk is read from disk. A close reason citing `docs/delivery/`
-  must name a record under it. These checks read `<rev>:<path>` relative to `--workspace-root`, which must be the git
-  root.
+  must name a record under it. `check-contracts`, `check-tolerances` and `check-non-deletion` read a base revision only
+  from the git root: a `--workspace-root` below it is refused (exit 2; set `GIT_DIR`/`GIT_WORK_TREE` to check an
+  exported tree); `--no-base`, `--base-file` and `--base-dir` read no git.
 - Live metadata checks invoke `cargo metadata --format-version 1 --locked` via plain `cargo` on `PATH` (through the
   rch shim) and never mutate `Cargo.lock`.
 

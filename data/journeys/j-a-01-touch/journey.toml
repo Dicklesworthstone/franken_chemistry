@@ -1,5 +1,14 @@
 # Journey specification for J-A-01 (alias J0-touch) — plan §37.2, §37.4, §38.8; BD-018.02.
 # Stage implementations are owned by BD-067 (identity/recipe) and BD-064/BD-130 (runner/worker).
+# BD-067.01: two profiles (§38.8; R1 review). known-answer runs only synthetic cards with stated uncertainty (it tests
+# the kernel; its values are not foam predictions); real-anchor pairs the PCM card with the seed-v1 matrix pack. Each
+# profile is its own run and receipt (`xtask journey run J-A-01 --profile <name>`). Stage 1 Load is xtask journey's at
+# M0 (fchem-gym does not exist). Stages 2-4 run from M0. The worker and later stages are M1, after the later of
+# G-WEDGE-00 and G-WK-00 (ADR-016.10), so at M0 each is Absent naming its owner crate. Their declarations carry
+# OPEN-OWN-10 (all three chains, capacity, supercooling and capsule, carried) and OPEN-OWN-05 (score both endpoints plus
+# recharge, each labelled; §38.9). The nulls in nulls.toml are inactive until stage 9 (null_arms) runs at M1.
+# Stage 2's owner is fchem-formulation (§38.8 names fchem-formulation and fchem-registry; the journey target may not
+# link fchem-registry, §44.2 row 26, so the corpus seal is read through fchem-packs).
 schema_version = "fchem.journey.v1"
 id = "J-A-01"
 aliases = ["J0-touch"]
@@ -10,6 +19,7 @@ cadence = "EveryMerge"
 tasks = ["TASK-J-A-01-01", "TASK-J-A-01-02"]
 nulls = ["NULL-0", "NULL-1", "NULL-2"]
 foils = "foils.toml"
+profiles = ["known-answer", "real-anchor"]
 
 [budget]
 per_run_wall_s = 60
@@ -22,9 +32,9 @@ retries_charged = true
 
 [[stages]]
 name = "identity"
-owner_crate = "fchem-registry"
+owner_crate = "fchem-formulation"
 first_phase = "M0"
-inputs = ["ingredients.toml"]
+inputs = ["ingredients.toml", "recipe.toml", "recipes/known-answer.toml", "recipes/real-anchor.toml", "cards/synthetic-gf-02a-pcm.toml", "cards/synthetic-matrix-pad.toml"]
 produces = ["formulation_id", "ingredient_licence_status"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 
@@ -32,15 +42,15 @@ allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 name = "recipe"
 owner_crate = "fchem-formulation"
 first_phase = "M0"
-inputs = ["recipe.toml", "formulation_id"]
-produces = ["exact_simplex_mass_fraction", "pcm_mass_fraction"]
+inputs = ["recipe.toml", "recipes/known-answer.toml", "recipes/real-anchor.toml", "formulation_id"]
+produces = ["w_pcm", "mass_basis", "kver_receipt"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 
 [[stages]]
 name = "latent_budget"
 owner_crate = "fchem-claim"
 first_phase = "M0"
-inputs = ["pcm_mass_fraction", "ingredients.toml"]
+inputs = ["w_pcm", "formulation_id", "ingredients.toml", "cards/synthetic-gf-02a-pcm.toml", "cards/synthetic-matrix-pad.toml"]
 produces = ["latent_heat_budget_j_kg", "claim_passport_fragment"]
 known_answer = "GF-02a"
 allowed = { M0 = ["Evaluated", "Indeterminate"], M1 = ["Evaluated", "Indeterminate"] }
@@ -49,7 +59,7 @@ allowed = { M0 = ["Evaluated", "Indeterminate"], M1 = ["Evaluated", "Indetermina
 name = "worker_request"
 owner_crate = "fchem-fsim-client"
 first_phase = "M1"
-inputs = ["exact_simplex_mass_fraction", "protocols.toml"]
+inputs = ["formulation_id", "w_pcm", "protocols.toml"]
 produces = ["worker_request_digest"]
 allowed = { M1 = ["Evaluated", "Refused(FCHEM-WK-NOT-ADMITTED)"] }
 
@@ -79,10 +89,29 @@ produces = ["contact_heat_integral", "four_ledger_closure"]
 known_answer = "GF-11"
 allowed = { M1 = ["Evaluated", "Refused(FCHEM-WK-NOT-ADMITTED)", "Refused(FCHEM-PROT-SUPERCOOL-UNMODELLED)"] }
 
+# §38.8 stage 9: NULL-0, NULL-1 and NULL-2 (nulls.toml) as comparator arms; the margin against each is reported beside
+# every score (INV-WEDGE-06). Inactive until this stage runs at M1.
+[[stages]]
+name = "null_arms"
+owner_crate = "fchem-arena"
+first_phase = "M1"
+inputs = ["contact_temperature", "contact_heat_integral", "nulls.toml"]
+produces = ["null_margins"]
+allowed = { M1 = ["Evaluated", "Indeterminate"] }
+
 [[stages]]
 name = "verdicts"
 owner_crate = "fchem-arena"
 first_phase = "M1"
-inputs = ["contact_temperature", "contact_heat_integral", "nulls.toml", "foils.toml"]
-produces = ["task_verdicts", "null_margins"]
+inputs = ["contact_temperature", "contact_heat_integral", "null_margins", "foils.toml"]
+produces = ["task_verdicts"]
 allowed = { M1 = ["Indeterminate", "Evaluated"] }
+
+# §38.8 stage 11: the IW-03 claim passport and the JourneyReceipt with crates_exercised (fchem-gym, M1).
+[[stages]]
+name = "passport"
+owner_crate = "fchem-gym"
+first_phase = "M1"
+inputs = ["task_verdicts", "claim_passport_fragment"]
+produces = ["claim_passport"]
+allowed = { M1 = ["Evaluated"] }

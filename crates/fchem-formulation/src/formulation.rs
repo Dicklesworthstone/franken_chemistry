@@ -575,10 +575,13 @@ pub enum Role {
     Solvent,
     PcmCapsule,
     Filler,
+    /// The finished host a dispersed phase is loaded into (a PCM composite's foam pad; §38.8 stage 2's matrix card).
+    /// Tag 12, appended so every earlier role keeps its tag and every earlier `FormulationId` its bytes (BD-067).
+    Matrix,
 }
 
 impl Role {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Polyol,
         Self::Isocyanate,
         Self::Extender,
@@ -590,6 +593,7 @@ impl Role {
         Self::Solvent,
         Self::PcmCapsule,
         Self::Filler,
+        Self::Matrix,
     ];
 
     /// The recipe-file spelling.
@@ -606,6 +610,7 @@ impl Role {
             Self::Solvent => "solvent",
             Self::PcmCapsule => "pcm_capsule",
             Self::Filler => "filler",
+            Self::Matrix => "matrix",
         }
     }
 
@@ -628,6 +633,7 @@ impl Role {
             Self::Solvent => 9,
             Self::PcmCapsule => 10,
             Self::Filler => 11,
+            Self::Matrix => 12,
         }
     }
 

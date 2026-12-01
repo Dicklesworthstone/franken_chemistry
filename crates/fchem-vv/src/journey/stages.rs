@@ -27,6 +27,29 @@ pub fn library() -> Library {
     let mut lib = Library::default();
     lib.register("fchem-claim", "origin-class", Box::new(OriginClass));
     lib.register("fchem-packs", "pack-role-check", Box::new(PackRoleCheck));
+    // BD-067: a profile's cards and exact recipe (stage 2), the capsule fraction through K-VER (stage 3) and the
+    // composed latent budget (stage 4); keyed by owner and stage name, never by journey (INV-WEDGE-01).
+    lib.register(
+        "fchem-formulation",
+        "identity",
+        Box::new(super::identity::Identity),
+    );
+    lib.register(
+        "fchem-formulation",
+        "recipe",
+        Box::new(super::recipe::Recipe),
+    );
+    lib.register(
+        "fchem-claim",
+        "latent_budget",
+        Box::new(super::latent::LatentBudget),
+    );
+    // BD-065: the exact PU equivalents and index through K-VER (§39.11 stage 2); stage 1 is the `identity` adapter.
+    lib.register(
+        "fchem-formulation",
+        "stoichiometry",
+        Box::new(super::stoichiometry::StoichiometryStage),
+    );
     lib
 }
 
@@ -52,6 +75,8 @@ fn failed(error: String) -> Attempt {
         produced: Vec::new(),
         consumed: Vec::new(),
         spans: Vec::new(),
+        colour: None,
+        policy: None,
     })
 }
 
@@ -84,6 +109,8 @@ impl StageImpl for OriginClass {
                 into: Destination::Quantity("origin_class".into()),
             }],
             spans: Vec::new(),
+            colour: None,
+            policy: None,
         })
     }
 }
@@ -126,6 +153,8 @@ impl StageImpl for PackRoleCheck {
                     into: Destination::Quantity("admitted_role".into()),
                 }],
                 spans: Vec::new(),
+                colour: None,
+                policy: None,
             }),
             Err(refusal) => match refusal.code() {
                 Some(code) => Attempt::Done(StageReport {
@@ -148,6 +177,8 @@ impl StageImpl for PackRoleCheck {
                         },
                     ],
                     spans: Vec::new(),
+                    colour: None,
+                    policy: None,
                 }),
                 None => failed(format!("uncatalogued refusal: {refusal}")),
             },

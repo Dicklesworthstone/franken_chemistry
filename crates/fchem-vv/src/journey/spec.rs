@@ -49,6 +49,8 @@ pub struct JourneySpec {
     pub budget: JourneyBudget,
     /// The cadence string.
     pub cadence: String,
+    /// Declared profiles (§38.8), in file order; empty when the journey has one implicit profile.
+    pub profiles: Vec<String>,
 }
 
 /// A refusal to read a journey spec.
@@ -67,8 +69,9 @@ fn bad(msg: impl Into<String>) -> SpecError {
     SpecError(msg.into())
 }
 
-const ROOT_KEYS: [&str; 10] = [
+const ROOT_KEYS: [&str; 11] = [
     "schema_version",
+    "profiles",
     "id",
     "aliases",
     "flagship",
@@ -293,8 +296,23 @@ impl JourneySpec {
         if produced.len() != stages.iter().map(|s| s.produces.len()).sum::<usize>() {
             return Err(bad("two stages produce the same key"));
         }
+        let profiles = root.strs("profiles")?;
+        let mut seen = BTreeSet::new();
+        for p in &profiles {
+            let kebab = !p.is_empty()
+                && p.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                && !p.starts_with('-')
+                && !p.ends_with('-');
+            if !kebab || !seen.insert(p.as_str()) {
+                return Err(bad(format!(
+                    "`profiles`: `{p}` is not a unique kebab-case name"
+                )));
+            }
+        }
         Ok(JourneySpec {
             id: root.str("id")?,
+            profiles,
             flagship: root.str("flagship")?,
             spec_hash: bundle.spec_hash(),
             tasks: root.strs("tasks")?,

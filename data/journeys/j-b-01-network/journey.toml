@@ -1,5 +1,11 @@
 # Journey specification for J-B-01 (alias J0-network) — plan §37.2, §37.4, §39.11; BD-018.02.
 # Stage implementations are owned by BD-065 (stoichiometry) and BD-064/M1 network beads.
+# BD-065.01: the six §39.11 stages. Stages 1-2 (identity, stoichiometry) run from M0; stages 3-6 carry
+# first_phase = M1 with their plan owner crates (§39.11, §39.4 row 8), so at M0 each is Absent naming its owner,
+# neither green nor red (BD-064). Stage 6 (passport, receipt, replay) is declared Absent at M0 too (BD-065.01 [U]
+# default; the runner writes the receipt regardless). The nulls and foils are inactive until stage 3 runs at M1.
+# Stage 1's owner is fchem-formulation (§39.11 resolves cards through BD-041; the journey target may not link
+# fchem-registry, §44.2 row 26).
 schema_version = "fchem.journey.v1"
 id = "J-B-01"
 aliases = ["J0-network"]
@@ -22,9 +28,9 @@ retries_charged = true
 
 [[stages]]
 name = "identity"
-owner_crate = "fchem-registry"
+owner_crate = "fchem-formulation"
 first_phase = "M0"
-inputs = ["ingredients.toml"]
+inputs = ["ingredients.toml", "recipe.toml", "recipes/network.toml", "cards/illustrative-ester-diol.toml", "cards/illustrative-triol.toml", "cards/illustrative-hdi-trimer.toml"]
 produces = ["formulation_id", "ingredient_licence_status"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 
@@ -32,8 +38,8 @@ allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 name = "stoichiometry"
 owner_crate = "fchem-formulation"
 first_phase = "M0"
-inputs = ["recipe.toml", "formulation_id"]
-produces = ["nco_oh_index", "exact_equivalents_balance"]
+inputs = ["recipe.toml", "recipes/network.toml", "formulation_id"]
+produces = ["nco_oh_index", "exact_equivalents_balance", "kver_receipt", "stoichiometry_admission"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 
 [[stages]]
@@ -47,12 +53,13 @@ allowed = { M1 = ["Evaluated"] }
 
 [[stages]]
 name = "plateau_eligibility"
-owner_crate = "fchem-claim"
+owner_crate = "fchem-rung-network"
 first_phase = "M1"
 inputs = ["plateau_modulus_bracket"]
 produces = ["plateau_eligibility_verdict"]
 allowed = { M1 = ["Refused(FCHEM-RUNG-OFF-PLATEAU)", "Evaluated"] }
 
+# §39.11 stage 5 (Tack, the arena verdict against the nulls and foils).
 [[stages]]
 name = "verdict"
 owner_crate = "fchem-arena"
@@ -60,3 +67,12 @@ first_phase = "M1"
 inputs = ["plateau_eligibility_verdict", "nulls.toml", "foils.toml"]
 produces = ["task_verdicts", "null_margins"]
 allowed = { M1 = ["Indeterminate", "Evaluated"] }
+
+# §39.11 stage 6: the IW-03 claim passport, the receipt and replay (fchem-gym, M1).
+[[stages]]
+name = "passport"
+owner_crate = "fchem-gym"
+first_phase = "M1"
+inputs = ["task_verdicts", "stoichiometry_admission"]
+produces = ["claim_passport"]
+allowed = { M1 = ["Evaluated"] }

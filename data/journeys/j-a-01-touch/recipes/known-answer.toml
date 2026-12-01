@@ -1,0 +1,21 @@
+# Known-answer profile recipe (§38.8 stages 2-3; BD-067.02): GF-02a capsules at w_pcm = 3/10 in the synthetic matrix
+# pad, entered as exact mass fractions (a declared mass basis; IW-05 formulator-native). ALL VALUES SYNTHETIC: a kernel
+# test, not a foam formulation.
+# - The capsule is §31.1's PcmSubassembly. GF-02a states no capsule chemistry, so the core and shell are BD-043.07's
+#   illustrative stand-ins (fixtures/identity.toml): an n-octadecane core (melts near 28 C, inside GF-02a's 26-30 C
+#   window) in a shell grade whose spec is the GF-02a card file, core_mass_fraction 4/5.
+# - The matrix grade's spec is the synthetic matrix card file. Each `spec` is the card file's BLAKE3, so the identity
+#   stage checks that card and recipe name the same ingredient.
+# - `conversions` is required by the reader; no PU conversion runs (there is no isocyanate slot).
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_fraction"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "pcm", role = "pcm_capsule", subassembly = "gf-02a-capsule", amount = "3/10" },
+  { name = "matrix", role = "matrix", grade = "synthetic-matrix-pad", spec = "blake3:39c58948948c0798c00e6803b6131e94b85a1c3a40eb34133bed0832b6da9b08", spec_revision = "known-answer-profile", tier = "T-OPEN", amount = "7/10" },
+]
+[subassembly.gf-02a-capsule]
+core = { smiles = "CCCCCCCCCCCCCCCCCC" }
+shell = { grade = "illustrative-melamine-formaldehyde-shell", spec = "blake3:f2273abdac5bf2bde7281bd39da1b5d400e8cc7361041d1a2e2bc47ca4f8c947", spec_revision = "illustrative", tier = "T-OPEN" }
+core_mass_fraction = [0.8, 0.8]

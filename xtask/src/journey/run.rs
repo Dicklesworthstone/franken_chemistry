@@ -1,12 +1,17 @@
 //! `cargo xtask journey run <ID>` (BD-064.06): the std-only runner. It validates the journeys tree, encodes the
 //! journey's directory as the canonical bundle (the same bytes `fchem_vv::journey::bundle` hashes), hands it to the
 //! `fchem-vv` `journeys` test target through `cargo test` (offloaded by the rch shim when run locally), collects the
-//! target's §56.0 JSON lines and its receipt line, and writes both under `<out-root>/ledger/journeys/<id>/`.
+//! target's §56.0 JSON lines and its receipt line, and writes both under `<out-root>/ledger/journeys/<id>/`. The
+//! target's output arrives on stdout when no shim intervenes and on stderr through the rch shim, so both streams are
+//! captured and the lines are taken from the one stream that carries the target's log trailer (on both or on neither,
+//! the run is refused).
 //!
 //! xtask depends on no `fchem-*` crate (§44.2): the stages run inside the target, under `fchem-runtime`'s RULE 1.1
-//! envelope. The runner checks what it can without them: every collected line passes `check-log`'s reader, the
-//! receipt's `spec_hash` equals xtask's own BLAKE3 of the bundle it sent (two independent BLAKE3 implementations
-//! agreeing on the same bytes), the receipt names the requested journey, and its path is the one the receipt implies.
+//! envelope. The runner checks what it can without them: the collected lines match the count and BLAKE3 of the
+//! target's own log trailer (none lost or altered, whichever stream carried them), every collected line passes
+//! `check-log`'s reader, the receipt's
+//! `spec_hash` equals xtask's own BLAKE3 of the bundle it sent (two independent BLAKE3 implementations agreeing on the
+//! same bytes), the receipt names the requested journey and profile, and its path is the one the receipt implies.
 //!
 //! Claims rows: the keys of `fchem-claims.json` (BD-059) travel in `FCHEM_JOURNEY_CLAIMS_ROWS`; a produced number with
 //! no row is withheld and its stage red inside the target (§37.3). A missing or unreadable `fchem-claims.json` fails
@@ -25,7 +30,7 @@ use crate::check_layers::JOURNEY_TARGET_CRATE;
 use crate::journey::b3;
 use crate::journey::log::validate_log_line;
 use crate::journey::schema::check_journeys_tree;
-use crate::json::{JsonValue, format_json_string as jstr, parse_json};
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 use crate::schedule::Schedule;
 use crate::{next_arg, next_path, read_text};
 
@@ -43,6 +48,8 @@ Options:
   --claims PATH          fchem-claims.json (default: <workspace-root>/fchem-claims.json)
   --phase M0..M6         Phase the journey runs at (default: M0)
   --max-attempts N       Attempts per stage, 1..=10 (default: 2)
+  --profile NAME         The profile to run; required when journey.toml declares `profiles`, refused otherwise
+  --bead BD-N[.M]        The bead every JSON line of the run names (default: the harness's own BD-064 beads)
   --json                 Print a JSON summary instead of text
   -h, --help             Show this message
 ";
@@ -56,8 +63,10 @@ pub const TARGET_TEST: &str = "journeys";
 /// The bundle travels as hex in one environment string; Linux caps one at 128 KiB (`MAX_ARG_STRLEN`).
 pub const MAX_BUNDLE_HEX: usize = 120 * 1024;
 /// Environment the target reads, forwarded to an rch worker through `RCH_ENV_ALLOWLIST`.
-pub const FORWARDED_ENV: [&str; 7] = [
+pub const FORWARDED_ENV: [&str; 9] = [
     "FCHEM_JOURNEY_BUNDLE",
+    "FCHEM_JOURNEY_PROFILE",
+    "FCHEM_JOURNEY_BEAD",
     "FCHEM_JOURNEY_ID",
     "FCHEM_JOURNEY_PHASE",
     "FCHEM_JOURNEY_CLAIMS_ROWS",
@@ -77,6 +86,10 @@ pub struct RunRequest {
     pub claims: PathBuf,
     pub phase: String,
     pub max_attempts: u32,
+    /// The profile (`--profile`); the target refuses a missing one when the journey declares profiles.
+    pub profile: Option<String>,
+    /// The bead the run's JSON lines name (`--bead`).
+    pub bead: Option<String>,
 }
 
 /// What a finished run wrote.
@@ -201,6 +214,7 @@ pub struct Prepared {
     pub spec_hash: String,
     pub claims_rows: Vec<String>,
     pub linked: Vec<String>,
+    pub profile: Option<String>,
 }
 
 /// Validate the tree, find the journey and encode it.
@@ -245,6 +259,7 @@ pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
         bundle,
         claims_rows: claims_row_keys(&req.claims)?,
         linked: linked_crates(&req.workspace_root)?,
+        profile: req.profile.clone(),
     })
 }
 
@@ -265,14 +280,39 @@ pub fn allowlist(existing: Option<&str>) -> String {
     names.join(",")
 }
 
-/// Split the target's stdout into JSON lines and the one receipt line.
-pub fn collect(stdout: &str) -> Result<(Vec<String>, String, String), String> {
+/// The target's log trailer after its JSON lines (`fchem_vv::harness::log::emit` for `journey_run.jsonl`):
+/// `log journey_run.jsonl lines <n> blake3 <hex64>`, the count and BLAKE3 of the newline-terminated lines.
+pub const LOG_TRAILER_PREFIX: &str = "log journey_run.jsonl lines ";
+
+/// Pick the one stream that carries the target's log trailer and [`collect`] from it. Run locally, the rch shim
+/// delivers the remote test's output on stderr; run where no shim intervenes (nested on an rch worker), it is on
+/// stdout. Exactly one stream must carry the trailer: on both or on neither, nothing says which lines are the
+/// target's, so the run is refused. The count and BLAKE3 check in [`collect`] holds whichever stream it was.
+pub fn collect_streams(
+    stdout: &str,
+    stderr: &str,
+) -> Result<(Vec<String>, String, String), String> {
+    let carries = |text: &str| text.lines().any(|line| line.contains(LOG_TRAILER_PREFIX));
+    match (carries(stdout), carries(stderr)) {
+        (true, false) => collect(stdout).map_err(|e| format!("{e} (collected from stdout)")),
+        (false, true) => collect(stderr).map_err(|e| format!("{e} (collected from stderr)")),
+        (true, true) => Err(
+            "the target's log trailer is on both stdout and stderr: refusing to guess which stream is the target's"
+                .into(),
+        ),
+        (false, false) => Err("the target printed no log trailer on stdout or on stderr".into()),
+    }
+}
+
+/// Split one stream of the target's output into JSON lines and the one receipt line. The lines collected must match
+/// the target's own trailer (count and BLAKE3), so a line lost or altered on the way (a libtest prefix, interleaved
+/// output) fails the run instead of leaving a shorter log.
+pub fn collect(stream: &str) -> Result<(Vec<String>, String, String), String> {
     let mut lines = Vec::new();
     let mut receipt = None;
-    for line in stdout.lines() {
-        if line.starts_with("{\"ts\":") {
-            lines.push(line.to_owned());
-        } else if let Some(rest) = line.strip_prefix(RECEIPT_PREFIX) {
+    let mut trailer = None;
+    for line in stream.lines() {
+        if let Some(rest) = line.strip_prefix(RECEIPT_PREFIX) {
             let (path, json) = rest.split_once(' ').ok_or("receipt line without a path")?;
             if receipt
                 .replace((path.to_owned(), json.to_owned()))
@@ -280,10 +320,40 @@ pub fn collect(stdout: &str) -> Result<(Vec<String>, String, String), String> {
             {
                 return Err("the target printed two receipts".into());
             }
+        // libtest prints `test <name> ... ` without a newline before a `--nocapture` test's own output, so the
+        // target's first line can follow that prefix (BD-067.08 found the spec-hash line dropped this way).
+        } else if let Some(at) = line.find("{\"ts\":") {
+            lines.push(line[at..].to_owned());
+        } else if let Some(at) = line.find(LOG_TRAILER_PREFIX)
+            && trailer.replace(line[at..].to_owned()).is_some()
+        {
+            return Err("the target printed two log trailers".into());
         }
+    }
+    let trailer = trailer.ok_or("the target printed no log trailer")?;
+    let mut text = String::new();
+    for line in &lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    let want = format!(
+        "{LOG_TRAILER_PREFIX}{} blake3 {}",
+        lines.len(),
+        b3::hex(&b3::hash(text.as_bytes()))
+    );
+    if trailer != want {
+        return Err(format!(
+            "the collected log differs from the target's: the target printed `{trailer}`, xtask collected `{want}`"
+        ));
     }
     let (path, json) = receipt.ok_or("the target printed no receipt")?;
     Ok((lines, path, json))
+}
+
+/// The last `n` lines of `text`, for an error message.
+fn tail(text: &str, n: usize) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
 }
 
 /// Check what the target sent back against what was asked.
@@ -301,7 +371,8 @@ pub fn verify(
             }
         }
     }
-    let receipt = parse_json(receipt_text).map_err(|e| format!("receipt is not JSON: {e}"))?;
+    let receipt =
+        parse_json_strict(receipt_text).map_err(|e| format!("receipt is not strict JSON: {e}"))?;
     let field = |k: &str| {
         receipt
             .as_object()
@@ -323,7 +394,20 @@ pub fn verify(
         ));
     }
     let rev: String = field("git_rev").unwrap_or("").chars().take(12).collect();
-    let want = format!("ledger/journeys/{}/{}.{rev}.json", prep.id, prep.spec_hash);
+    if field("profile") != prep.profile.as_deref() {
+        problems.push(format!(
+            "receipt profile {:?} differs from the profile asked for ({:?})",
+            field("profile"),
+            prep.profile
+        ));
+    }
+    let want = match &prep.profile {
+        Some(p) => format!(
+            "ledger/journeys/{}/{}.{p}.{rev}.json",
+            prep.id, prep.spec_hash
+        ),
+        None => format!("ledger/journeys/{}/{}.{rev}.json", prep.id, prep.spec_hash),
+    };
     if rel != want || rel.split('/').any(|c| c == ".." || c.is_empty()) {
         problems.push(format!("receipt path `{rel}`, expected `{want}`"));
     }
@@ -366,23 +450,32 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
         .env("FCHEM_JOURNEY_CLAIMS_ROWS", prep.claims_rows.join(","))
         .env("FCHEM_JOURNEY_LINKED", prep.linked.join(","))
         .env("FCHEM_JOURNEY_MAX_ATTEMPTS", req.max_attempts.to_string())
+        .env(
+            "FCHEM_JOURNEY_PROFILE",
+            req.profile.as_deref().unwrap_or(""),
+        )
+        .env("FCHEM_JOURNEY_BEAD", req.bead.as_deref().unwrap_or(""))
         .env("RCH_ENV_ALLOWLIST", allowlist(existing.as_deref()));
     let out = cmd
         .output()
         .map_err(|e| format!("failed to invoke cargo: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
     if !out.status.success() {
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        let tail: Vec<&str> = stderr.lines().rev().take(40).collect();
-        let tail: Vec<&str> = tail.into_iter().rev().collect();
         return Err(format!(
-            "the journeys target did not run ({}):\n{}\n{}",
+            "the journeys target did not run ({}):\n--- stdout (last 40 lines)\n{}\n--- stderr (last 40 lines)\n{}",
             out.status,
-            stdout.trim_end(),
-            tail.join("\n")
+            tail(&stdout, 40),
+            tail(&stderr, 40)
         ));
     }
-    let (lines, rel, receipt_text) = collect(&stdout)?;
+    let (lines, rel, receipt_text) = collect_streams(&stdout, &stderr).map_err(|e| {
+        format!(
+            "{e}\n--- stdout (last 20 lines)\n{}\n--- stderr (last 20 lines)\n{}",
+            tail(&stdout, 20),
+            tail(&stderr, 20)
+        )
+    })?;
     let receipt = verify(&prep, &lines, &rel, &receipt_text)?;
     let receipt_path = req.out_root.join(&rel);
     let log_path = receipt_path.with_extension("jsonl");
@@ -434,6 +527,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let (mut id, mut jdir, mut oroot, mut wroot, mut sched, mut claims) =
         (None, None, None, None, None, None);
     let (mut phase, mut attempts, mut jm, mut i) = ("M0".to_owned(), 2u32, false, 0usize);
+    let (mut profile, mut bead) = (None, None);
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
@@ -449,6 +543,8 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             "--workspace-root" => wroot = next_path(args, &mut i, "--workspace-root")?,
             "--schedule" => sched = next_path(args, &mut i, "--schedule")?,
             "--claims" => claims = next_path(args, &mut i, "--claims")?,
+            "--profile" => profile = Some(next_arg(args, &mut i, "--profile")?.to_owned()),
+            "--bead" => bead = Some(next_arg(args, &mut i, "--bead")?.to_owned()),
             "--phase" => {
                 let p = next_arg(args, &mut i, "--phase")?;
                 if crate::journey::schema::Phase::parse(p).is_none() {
@@ -491,6 +587,8 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         workspace_root: wroot,
         phase,
         max_attempts: attempts,
+        profile,
+        bead,
     };
     let r = run(&req)?;
     let red = r.colour == "red";
@@ -498,9 +596,12 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         let reasons: Vec<String> = r.reasons.iter().map(|s| jstr(s)).collect();
         let _ = writeln!(
             out,
-            "{{\"ok\":{},\"journey\":{},\"colour\":{},\"reasons\":[{}],\"spec_hash\":{},\"receipt\":{},\"log\":{},\"lines\":{}}}",
+            "{{\"ok\":{},\"journey\":{},\"profile\":{},\"colour\":{},\"reasons\":[{}],\"spec_hash\":{},\"receipt\":{},\"log\":{},\"lines\":{}}}",
             !red,
             jstr(&r.id),
+            req.profile
+                .as_deref()
+                .map_or_else(|| "null".to_owned(), jstr),
             jstr(&r.colour),
             reasons.join(","),
             jstr(&r.spec_hash),
@@ -552,17 +653,243 @@ mod tests {
         assert_eq!(allowlist(None).split(',').count(), FORWARDED_ENV.len());
     }
 
+    /// The trailer `fchem_vv::harness::log::emit` prints after `lines`.
+    fn trailer(lines: &[&str]) -> String {
+        let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        format!(
+            "{LOG_TRAILER_PREFIX}{} blake3 {}",
+            lines.len(),
+            b3::hex(&b3::hash(text.as_bytes()))
+        )
+    }
+
     #[test]
     fn collect_takes_json_lines_and_exactly_one_receipt() {
-        let out = "noise\n{\"ts\":1}\nfchem-journey-receipt ledger/journeys/J/x.y.json {\"a\":1}\ntest ok\n";
-        let (lines, path, json) = collect(out).expect("one receipt");
+        let out = format!(
+            "noise\n{{\"ts\":1}}\n{}\nfchem-journey-receipt ledger/journeys/J/x.y.json {{\"a\":1}}\ntest ok\n",
+            trailer(&["{\"ts\":1}"])
+        );
+        let (lines, path, json) = collect(&out).expect("one receipt");
         assert_eq!(
             (lines.len(), path.as_str(), json.as_str()),
             (1, "ledger/journeys/J/x.y.json", "{\"a\":1}")
         );
-        assert!(collect("{\"ts\":1}\n").is_err());
+        let no_receipt = format!("{{\"ts\":1}}\n{}\n", trailer(&["{\"ts\":1}"]));
+        assert!(collect(&no_receipt).is_err());
+        let glued = format!(
+            "test journey_target ... {{\"ts\":1}}\n{{\"ts\":2}}\n{}\nfchem-journey-receipt p {{}}\n",
+            trailer(&["{\"ts\":1}", "{\"ts\":2}"])
+        );
+        let (lines, _, _) = collect(&glued).expect("one receipt");
+        assert_eq!(
+            lines,
+            ["{\"ts\":1}", "{\"ts\":2}"],
+            "a line after libtest's prefix is kept"
+        );
         let twice = format!("{out}fchem-journey-receipt p {{}}\n");
         assert!(collect(&twice).is_err());
+        // A receipt whose JSON holds a `{"ts":…}` object is still the receipt, not a log line.
+        let ts_in_receipt = format!(
+            "{{\"ts\":1}}\n{}\nfchem-journey-receipt p {{\"properties\":{{\"ts\":\"x\"}}}}\n",
+            trailer(&["{\"ts\":1}"])
+        );
+        let (lines, _, json) = collect(&ts_in_receipt).expect("one receipt");
+        assert_eq!(
+            (lines.len(), json.as_str()),
+            (1, "{\"properties\":{\"ts\":\"x\"}}")
+        );
+    }
+
+    #[test]
+    fn collect_refuses_a_log_that_differs_from_the_targets_trailer() {
+        let receipt = "fchem-journey-receipt p {}\n";
+        let two = trailer(&["{\"ts\":1}", "{\"ts\":2}"]);
+        // A line the reader cannot recognise (here split by interleaved output) used to be dropped silently, leaving
+        // a shorter log that still passed: the class of the libtest-prefix loss BD-067.08 found.
+        let dropped = format!("{{\"ts\":1}}\n{{\"t<interleaved>s\":2}}\n{two}\n{receipt}");
+        let err = collect(&dropped).expect_err("a dropped line fails the run");
+        assert!(err.contains("differs from the target's"), "{err}");
+        // A line altered on the way (same count, different bytes).
+        let altered = format!("{{\"ts\":1}}\n{{\"ts\":3}}\n{two}\n{receipt}");
+        assert!(collect(&altered).is_err());
+        // No trailer, or two.
+        let none = format!("{{\"ts\":1}}\n{{\"ts\":2}}\n{receipt}");
+        assert!(
+            collect(&none)
+                .expect_err("no trailer")
+                .contains("no log trailer")
+        );
+        let doubled = format!("{{\"ts\":1}}\n{{\"ts\":2}}\n{two}\n{two}\n{receipt}");
+        assert!(collect(&doubled).is_err());
+        // The trailer itself after libtest's prefix (a target with no lines) is still read.
+        let empty = format!("test journey_target ... {}\n{receipt}", trailer(&[]));
+        assert_eq!(collect(&empty).expect("empty log").0, Vec::<String>::new());
+    }
+
+    const CARGO_NOISE: &str = "   Compiling fchem-vv v0.1.0 (/w/crates/fchem-vv)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.20s\n     Running tests/journeys.rs (target/debug/deps/journeys-0123abcd)\n";
+
+    #[test]
+    fn collect_streams_takes_the_trailer_from_stdout_when_only_stdout_carries_it() {
+        // Nested on an rch worker (no shim): the target's output is on stdout, cargo's on stderr.
+        let two = trailer(&["{\"ts\":1}", "{\"ts\":2}"]);
+        let stdout = format!(
+            "\nrunning 1 test\ntest journey_target ... {{\"ts\":1}}\n{{\"ts\":2}}\n{two}\nfchem-journey-receipt ledger/journeys/J/a.json {{\"a\":1}}\nok\n"
+        );
+        let (lines, path, json) = collect_streams(&stdout, CARGO_NOISE).expect("stdout carries it");
+        assert_eq!(
+            (lines, path.as_str(), json.as_str()),
+            (
+                vec!["{\"ts\":1}".to_owned(), "{\"ts\":2}".to_owned()],
+                "ledger/journeys/J/a.json",
+                "{\"a\":1}"
+            )
+        );
+        // The receipt must come from the stream that carries the trailer.
+        let no_receipt = format!("{{\"ts\":1}}\n{}\n", trailer(&["{\"ts\":1}"]));
+        let err = collect_streams(&no_receipt, "fchem-journey-receipt p {}\n")
+            .expect_err("a receipt on the other stream is not taken");
+        assert!(
+            err.contains("no receipt") && err.contains("stdout"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn collect_streams_takes_the_trailer_from_stderr_through_interleaved_noise() {
+        // Run locally, the rch shim delivers the remote test's output on stderr, between its own and cargo's lines.
+        let two = trailer(&["{\"ts\":1}", "{\"ts\":2}"]);
+        let stderr = format!(
+            "[RCH] offloading cargo test to an rch worker\n{CARGO_NOISE}\nrunning 1 test\ntest journey_target ... {{\"ts\":1}}\nwarning: an interleaved line\n{{\"ts\":2}}\n[RCH] remote progress 12.3s\n{two}\nfchem-journey-receipt ledger/journeys/J/b.json {{\"b\":2}}\nok\n\ntest result: ok. 1 passed; 0 failed\n[RCH] remote done (exit 0)\n"
+        );
+        let (lines, path, json) = collect_streams("", &stderr).expect("stderr carries it");
+        assert_eq!(
+            (lines, path.as_str(), json.as_str()),
+            (
+                vec!["{\"ts\":1}".to_owned(), "{\"ts\":2}".to_owned()],
+                "ledger/journeys/J/b.json",
+                "{\"b\":2}"
+            )
+        );
+        // The count and BLAKE3 check holds on stderr too: noise glued into a target line fails the run.
+        let split = stderr.replace("{\"ts\":2}\n", "{\"ts\"[RCH] remote progress\n:2}\n");
+        let err = collect_streams("", &split).expect_err("a split line fails the run");
+        assert!(
+            err.contains("differs from the target's") && err.contains("stderr"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn collect_streams_refuses_a_trailer_on_both_streams() {
+        let one = format!(
+            "{{\"ts\":1}}\n{}\nfchem-journey-receipt p {{}}\n",
+            trailer(&["{\"ts\":1}"])
+        );
+        let err = collect_streams(&one, &one).expect_err("a trailer on both streams");
+        assert!(
+            err.contains("both stdout and stderr"),
+            "the refusal names both streams: {err}"
+        );
+        // Even when only one stream's lines would pass the trailer check.
+        let other = format!("{{\"ts\":9}}\n{}\n", trailer(&["{\"ts\":1}"]));
+        assert!(collect_streams(&one, &other).is_err());
+    }
+
+    #[test]
+    fn collect_streams_refuses_a_trailer_on_neither_stream() {
+        // JSON lines and a receipt, but no trailer anywhere: nothing vouches for the lines.
+        let untrailed = "{\"ts\":1}\nfchem-journey-receipt p {}\n";
+        for (stdout, stderr) in [(untrailed, CARGO_NOISE), (CARGO_NOISE, untrailed), ("", "")] {
+            let err = collect_streams(stdout, stderr).expect_err("no trailer on either stream");
+            assert!(
+                err.contains("no log trailer") && err.contains("stdout") && err.contains("stderr"),
+                "the refusal names both streams: {err}"
+            );
+        }
+    }
+
+    fn prepared(profile: Option<&str>) -> Prepared {
+        Prepared {
+            id: "J-Z-01".into(),
+            bundle: Vec::new(),
+            spec_hash: "ab".repeat(32),
+            claims_rows: Vec::new(),
+            linked: Vec::new(),
+            profile: profile.map(str::to_owned),
+        }
+    }
+
+    fn receipt(journey: &str, spec_hash: &str, profile: Option<&str>) -> String {
+        let profile = profile.map_or_else(|| "null".to_owned(), jstr);
+        format!(
+            "{{\"journey\":{},\"spec_hash\":{},\"git_rev\":\"0123456789abcdef0123456789abcdef01234567\",\"profile\":{profile}}}",
+            jstr(journey),
+            jstr(spec_hash)
+        )
+    }
+
+    #[test]
+    fn verify_checks_the_journey_hash_profile_and_receipt_path() {
+        let h = "ab".repeat(32);
+        let plain = prepared(None);
+        let path = format!("ledger/journeys/J-Z-01/{h}.0123456789ab.json");
+        assert!(verify(&plain, &[], &path, &receipt("J-Z-01", &h, None)).is_ok());
+        let wrong = [
+            ("receipt journey", receipt("J-Z-02", &h, None), path.clone()),
+            (
+                "receipt spec_hash",
+                receipt("J-Z-01", &"cd".repeat(32), None),
+                path.clone(),
+            ),
+            (
+                "receipt profile",
+                receipt("J-Z-01", &h, Some("known-answer")),
+                path.clone(),
+            ),
+            (
+                "receipt path",
+                receipt("J-Z-01", &h, None),
+                format!("ledger/journeys/J-Z-01/{h}.0123456789ab.x.json"),
+            ),
+        ];
+        for (what, text, rel) in &wrong {
+            let err = verify(&plain, &[], rel, text).expect_err(what);
+            assert!(err.contains(what), "{what}: {err}");
+        }
+        // A profile run: the receipt names that profile and its path carries it.
+        let ka = prepared(Some("known-answer"));
+        let ka_path = format!("ledger/journeys/J-Z-01/{h}.known-answer.0123456789ab.json");
+        let ka_receipt = receipt("J-Z-01", &h, Some("known-answer"));
+        assert!(verify(&ka, &[], &ka_path, &ka_receipt).is_ok());
+        assert!(
+            verify(&ka, &[], &path, &ka_receipt).is_err(),
+            "profile missing from the path"
+        );
+        assert!(
+            verify(
+                &ka,
+                &[],
+                &ka_path,
+                &receipt("J-Z-01", &h, Some("real-anchor"))
+            )
+            .is_err(),
+            "another profile's receipt"
+        );
+        assert!(
+            verify(&ka, &[], &ka_path, &receipt("J-Z-01", &h, None)).is_err(),
+            "a receipt without the profile asked for"
+        );
+        // A receipt that names its journey twice is refused, whichever value a reader keeps.
+        let doubled = receipt("J-Z-01", &h, None).replacen('{', "{\"journey\":\"J-Z-02\",", 1);
+        assert!(verify(&plain, &[], &path, &doubled).is_err(), "{doubled}");
+        // A collected line that check-log refuses fails the run.
+        let bad = verify(
+            &plain,
+            &["{\"ts\":1}".to_owned()],
+            &path,
+            &receipt("J-Z-01", &h, None),
+        );
+        assert!(bad.is_err());
     }
 
     #[test]

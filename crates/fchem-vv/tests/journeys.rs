@@ -38,7 +38,10 @@ fn fixture_request() -> Request {
             .into_iter()
             .map(String::from)
             .collect(),
+            profile: None,
+            corpus: None,
         },
+        bead: None,
     }
 }
 

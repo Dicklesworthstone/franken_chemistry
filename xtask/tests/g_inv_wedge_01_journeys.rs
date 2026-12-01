@@ -152,7 +152,15 @@ fn bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule() {
     assert!(parse_and_validate_journey("j-b-01-network/journey.toml", &base_valid, &sched).is_ok());
 
     // 1. Missing required field (`cadence`).
+    // Every defect must change the journey: a data edit that turns a mutation into a no-op fails here, not silently.
+    let changed = |mutated: &str, defect: &str| {
+        assert_ne!(
+            mutated, base_valid,
+            "defect {defect} no longer changes j-b-01-network/journey.toml"
+        );
+    };
     let missing_field = base_valid.replace("cadence = \"EveryMerge\"", "");
+    changed(&missing_field, "1 (missing cadence)");
     let e1 = parse_and_validate_journey("missing.toml", &missing_field, &sched).unwrap_err();
     assert!(
         e1.iter().any(|f| f.file == "missing.toml"
@@ -166,6 +174,7 @@ fn bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule() {
         "produces = [\"formulation_id\", \"ingredient_licence_status\"]",
         "produces = []",
     );
+    changed(&empty_prod, "2 (empty produces)");
     let e2 = parse_and_validate_journey("stub.toml", &empty_prod, &sched).unwrap_err();
     assert!(
         e2.iter().any(|f| f.file == "stub.toml"
@@ -174,11 +183,13 @@ fn bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule() {
         "expected INV-WEDGE-02 finding: {e2:?}"
     );
 
-    // 3. Owner crate with no schedule row.
-    let bad_owner = base_valid.replace(
-        "owner_crate = \"fchem-registry\"",
+    // 3. Owner crate with no schedule row (the identity stage's owner, fchem-formulation since BD-065.03).
+    let bad_owner = base_valid.replacen(
+        "owner_crate = \"fchem-formulation\"",
         "owner_crate = \"fchem-ghost\"",
+        1,
     );
+    changed(&bad_owner, "3 (unscheduled owner)");
     let e3 = parse_and_validate_journey("ghost.toml", &bad_owner, &sched).unwrap_err();
     assert!(
         e3.iter().any(|f| f.file == "ghost.toml"
@@ -189,6 +200,7 @@ fn bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule() {
 
     // 4. Outcome not in the enum (INV-WEDGE-03).
     let bad_outcome = base_valid.replace("M0 = [\"Evaluated\"]", "M0 = [\"BogusOutcome\"]");
+    changed(&bad_outcome, "4 (bogus outcome)");
     let e4 = parse_and_validate_journey("bad_out.toml", &bad_outcome, &sched).unwrap_err();
     assert!(
         e4.iter().any(|f| f.file == "bad_out.toml"
@@ -199,6 +211,7 @@ fn bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule() {
 
     // 5. Journey with no null arms claiming a non-Indeterminate outcome (INV-WEDGE-06).
     let no_nulls = base_valid.replace("nulls = [\"NULL-0\", \"NULL-R\"]", "nulls = []");
+    changed(&no_nulls, "5 (no nulls)");
     let e5 = parse_and_validate_journey("no_nulls.toml", &no_nulls, &sched).unwrap_err();
     assert!(
         e5.iter().any(|f| f.file == "no_nulls.toml"
@@ -467,10 +480,20 @@ fn bd_018_06_check_log_cli_validates_samples_and_rejects_planted_bad_lines() {
         );
     }
 
-    // Empty file fails closed (exit 1); missing file exits 2.
-    let empty_path = repo_root().join("data/journeys/j-a-01-touch/transcript.jsonl");
+    // Empty file fails closed (exit 1); missing file exits 2. The empty file is a scratch one: the checked-in journey
+    // transcript is populated since BD-067.08, and it must pass the same check.
+    let empty_path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("g_inv_wedge_01_empty.jsonl");
+    std::fs::write(&empty_path, b"").expect("write scratch empty log");
     let empty = run_xtask(&["check-log", empty_path.to_str().unwrap()]);
     assert_eq!(empty.status.code(), Some(1));
+    let transcript = repo_root().join("data/journeys/j-a-01-touch/transcript.jsonl");
+    let checked = run_xtask(&["check-log", transcript.to_str().unwrap()]);
+    assert_eq!(
+        checked.status.code(),
+        Some(0),
+        "the checked-in transcript fails check-log: {}",
+        String::from_utf8_lossy(&checked.stdout)
+    );
     let missing = run_xtask(&["check-log", "/no/such/path/missing.jsonl"]);
     assert_eq!(missing.status.code(), Some(2));
 }

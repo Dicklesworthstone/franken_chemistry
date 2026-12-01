@@ -77,6 +77,7 @@ fn run_one(
             retries_charged: true,
         },
         cadence: "EveryMerge".into(),
+        profiles: Vec::new(),
     };
     let mut lib = Library::default();
     lib.register(&st.owner_crate, &st.name, Box::new(Fixed(report)));
@@ -91,6 +92,8 @@ fn run_one(
         git_rev: "unrecorded".into(),
         toolchain: "unrecorded".into(),
         crates_linked: linked.iter().map(|s| (*s).to_owned()).collect(),
+        profile: None,
+        corpus: None,
     };
     runner::run(&spec, &bundle, &lib, &cfg).0
 }
@@ -101,6 +104,8 @@ fn produces(key: &str, value: &str, consumed: Vec<Consumed>, spans: &[&str]) -> 
         produced: vec![(key.into(), Value::Text(value.into()))],
         consumed,
         spans: spans.iter().map(|s| (*s).to_owned()).collect(),
+        colour: None,
+        policy: None,
     }
 }
 

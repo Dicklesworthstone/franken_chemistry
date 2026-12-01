@@ -8,6 +8,8 @@
 # `shell_` fields follow the opaque-grade rules below). §30.2 names no capsule-subassembly structure kind, so its
 # resolution refuses FCHEM-ID-MISSING-AXIS (fail-closed until the plan names one). The matrix cards
 # state no composition, so they are opaque grades (§31.1 OpaqueGrade { supplier, grade, spec: SpecRevisionRef }).
+# The MVC-0 card (listed with `status = "licence-pending"`, run by no profile yet) names a single molecule,
+# n-octadecane, so its reference is that molecule; identity needs no card data, only the structure.
 # An opaque grade is a first-class identity: the identity stage hashes it like any other case and reports Evaluated.
 # Only structure resolution refuses it (`expect` = FCHEM-ID-UNKNOWN-COMPOSITION), checked apart from the stage.
 # Opaque-grade fields, each required (a missing one fails the test; nothing is defaulted):
@@ -52,3 +54,9 @@ spec_revision = "seed-v1"
 spec_doc = "b3:34ded06eaf26148a37030d725ff1f6a4e6fe83f00fe2d383635c54618f66737a"
 spec_doc_source = "frankensim@dca8bbb8:data/matdb/seed-v1/fsri-memory-foam-pad-unconditioned-2022/manifest.tsv"
 expect = "FCHEM-ID-UNKNOWN-COMPOSITION"
+
+[[ref]]
+ingredient = "n-octadecane-mvc0"
+case = "molecule"
+smiles = "CCCCCCCCCCCCCCCCCC"
+expect = "molecule"

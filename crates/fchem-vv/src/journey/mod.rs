@@ -15,13 +15,19 @@
 //! them empty, so a green journey here is a green path, never a scientific verdict (INV-WEDGE-06).
 
 pub mod bundle;
+pub mod cards;
+pub mod ceiling;
 pub mod entry;
+pub mod identity;
+pub mod latent;
 pub mod no_stub;
 pub mod reach;
 pub mod receipt;
+pub mod recipe;
 pub mod runner;
 pub mod spec;
 pub mod stages;
+pub mod stoichiometry;
 
 use std::collections::BTreeMap;
 use std::fmt;

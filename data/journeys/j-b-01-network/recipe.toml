@@ -6,3 +6,8 @@ entry_basis = "mass_g"
 conversions = "PU-CONV-1"
 target_index = 105
 count_water = true
+# BD-065.03: the exact recipe is recipes/network.toml (fchem.recipe.v1); this journey declares no profiles, so the
+# stages read it from this root key. No fchem-claims.json row names the isocyanate index or the equivalent balance
+# (§49.4's seed rows have none), so `index_claims_row` and `equivalents_claims_row` are not set: the runner withholds
+# both numbers and stage 2 is red until a row lands (BD-065.06's fail-closed default; OPEN in the BD-065 report).
+recipe = "recipes/network.toml"

@@ -28,6 +28,9 @@ pub use design::{CandidateDesign, FormulationId, ProcessRouteId};
 pub use equivalents::{
     ConventionReceipt, Conversion, ConversionReceipt, PuConstants, pu_constants, pu_convention,
 };
+/// The exact rational every amount, fraction and simplex here is stated in (re-exported so a consumer that may not
+/// depend on fchem-elements, such as the fchem-vv journey target, can name the values this crate hands out).
+pub use fchem_elements::{Rational, RationalInterval};
 pub use formulation::{
     IngredientCard, IngredientId, IngredientRef, LicenseTier, LotReceipt, OpaqueGrade, Role,
     SpecRevisionRef, Supplier,

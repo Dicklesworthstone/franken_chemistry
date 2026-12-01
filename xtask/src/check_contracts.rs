@@ -629,6 +629,8 @@ pub fn load_workspace_contracts(
     }
 
     let mut notes = Vec::new();
+    // A root below its git root would read every base contract as absent and compare nothing (fail-open).
+    require_git_root(root)?;
     let (base_label, base_map) = match load_git_base_contracts(root, base_rev) {
         Ok((short, files)) => {
             let n: usize = files.values().map(BTreeMap::len).sum();
@@ -739,6 +741,35 @@ fn contract_crate_dir(rp: &str) -> Option<String> {
         return Some(p.into());
     }
     None
+}
+
+/// Refuses a workspace root that sits below its git root. A base revision is read with `git ls-tree` (which lists only
+/// the working directory's part of the tree) and `<rev>:<path>` (relative to the git root), so from a nested directory
+/// (an exported tree under `target/`, say) every base file looks absent and a shrink or non-deletion check compares
+/// nothing and passes. When git cannot answer (no repository, as on an rch worker, or no git) this returns `Ok` and the
+/// caller's own base read reports or notes that.
+///
+/// # Errors
+///
+/// A usage error naming the prefix, which the CLI reports with exit 2.
+pub fn require_git_root(root: &Path) -> Result<(), String> {
+    let Ok(out) = Command::new("git")
+        .args(["rev-parse", "--show-prefix"])
+        .current_dir(root)
+        .output()
+    else {
+        return Ok(());
+    };
+    let prefix = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    if !out.status.success() || prefix.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "workspace root `{}` is `{prefix}` below its git root: base files are read relative to the git root, so each \
+         would look absent and the base comparison would pass vacuously; run at the git root, or set \
+         GIT_DIR=<repo>/.git and GIT_WORK_TREE=<workspace root>",
+        root.display()
+    ))
 }
 
 fn run_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {

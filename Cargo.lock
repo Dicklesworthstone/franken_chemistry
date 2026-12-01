@@ -591,6 +591,7 @@ dependencies = [
  "fs-crosswalk",
  "fs-detaudit",
  "fs-eproc",
+ "fs-evidence",
  "fs-mms",
  "fs-package",
  "fs-vvreg",

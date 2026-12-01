@@ -536,8 +536,8 @@ fn e2e_j0_touch_identity_hashes_opaque_grades_and_refuses_only_their_structure()
         first.stable, second.stable,
         "J-A-01 identity is not reproducible"
     );
-    assert_eq!(first.stage_lines.len(), 3);
-    assert_eq!(first.check_lines.len(), 3);
+    assert_eq!(first.stage_lines.len(), 4);
+    assert_eq!(first.check_lines.len(), 4);
     for line in &first.stage_lines {
         assert!(
             line.contains("\"journey\":\"J-A-01\"")
@@ -552,7 +552,7 @@ fn e2e_j0_touch_identity_hashes_opaque_grades_and_refuses_only_their_structure()
         "the PCM capsule is a subassembly, which has no §30.2 structure kind (fail-closed): {}",
         first.check_lines[0]
     );
-    for line in &first.check_lines[1..] {
+    for line in &first.check_lines[1..3] {
         assert!(
             line.contains("\"journey\":null")
                 && line
@@ -561,7 +561,13 @@ fn e2e_j0_touch_identity_hashes_opaque_grades_and_refuses_only_their_structure()
             "an opaque grade's structure must refuse UNKNOWN-COMPOSITION, off the stage: {line}"
         );
     }
-    for line in &first.stage_lines[1..] {
+    assert!(
+        first.check_lines[3].contains("\"outcome\":\"PASS\",\"refusal\":null")
+            && first.check_lines[3].contains("\"structure_kind\":\"molecule\""),
+        "the MVC-0 card is n-octadecane, a molecule with a structure: {}",
+        first.check_lines[3]
+    );
+    for line in &first.stage_lines[1..3] {
         assert!(
             line.contains("\"supplier\":null"),
             "neither matrix spec names a supplier: {line}"

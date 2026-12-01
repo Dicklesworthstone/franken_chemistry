@@ -3,7 +3,7 @@
 # synthetic PCM card, a synthetic matrix card, the n-octadecane MVC-0 card and fsri-memory-foam-pad-unconditioned-2022.
 # No real card is in data/chemdb at M0, so each [[card]] is a synthetic stand-in in the cards' schema: one scalar, the
 # card's licence tier and uncertainty status. Cards listed in ingredients.toml must agree with it on tier and status
-# (the test checks); the MVC-0 card is named by §38.8 but not yet listed there (BD-067 owns that file).
+# (the test checks); BD-067 lists the MVC-0 card there with `status = "licence-pending"` (no profile runs it yet).
 # `value`/`unit` are stand-in numbers for the pack data path only, never a claim about the material:
 # - GF-02a cp = 2 kJ/(kg*K) is the card's own known-answer value (ingredients.toml note);
 # - n-octadecane melts near 28 C (301.3 K), inside GF-02a's 26-30 C window;
@@ -39,7 +39,7 @@ half_width = "24"
 [[card]]
 ingredient = "n-octadecane-mvc0"
 pack_id = "fchem-mvc0-n-octadecane"
-listed = "§38.8"
+listed = "ingredients.toml"
 licence_tier = "T-OPEN"
 uncertainty_status = "stated"
 property = "melting_temperature"

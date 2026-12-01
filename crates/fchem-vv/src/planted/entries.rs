@@ -495,6 +495,111 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 "arm_absent_honest_absent_is_neither",
             ),
         ),
+        // BD-067.07: the capsule-recipe journey's M0 ceiling arms (§37.5; the plan names no PD id, so each arm is
+        // registered by name).
+        pair(
+            G::G_WEDGE_00,
+            "ceiling-colour",
+            described(
+                "a recipe fraction or latent budget coloured Verified without a K-VER admission",
+                t(
+                    VV,
+                    "tests/journey_pcm_recipe_arms.rs",
+                    "arm_colour_planted_verified_without_kver_is_red",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_pcm_recipe_arms.rs",
+                "arm_colour_honest_kver_minted_w_pcm_and_estimated_budget_pass",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "ceiling-weakest-wins",
+            described(
+                "a latent budget reported as Prior despite unstated rows",
+                t(
+                    VV,
+                    "tests/journey_pcm_recipe_arms.rs",
+                    "arm_weakest_wins_planted_prior_despite_unstated_rows_fails",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_pcm_recipe_arms.rs",
+                "arm_weakest_wins_honest_no_claim_names_the_pack",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "ceiling-absent",
+            described(
+                "a worker stage reported green at M0",
+                t(
+                    VV,
+                    "tests/journey_pcm_recipe_arms.rs",
+                    "arm_absent_planted_green_worker_stage_at_m0_fails",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_pcm_recipe_arms.rs",
+                "arm_absent_honest_worker_stages_are_absent",
+            ),
+        ),
+        // BD-065.05: the network journey's M0 arms (no PD id in the plan, registered by name).
+        pair(
+            G::G_WEDGE_00,
+            "network-no-stub-by-value",
+            described(
+                "a stoichiometry stage that echoes the target index",
+                t(
+                    VV,
+                    "tests/journey_pu_stoichiometry_arms.rs",
+                    "arm_no_stub_planted_echoed_index_is_refused",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_pu_stoichiometry_arms.rs",
+                "arm_no_stub_honest_index_from_the_cards_is_admitted",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "network-colour",
+            described(
+                "an isocyanate index coloured Verified without a K-VER admission",
+                t(
+                    VV,
+                    "tests/journey_pu_stoichiometry_arms.rs",
+                    "arm_colour_planted_index_verified_without_kver_is_red",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_pu_stoichiometry_arms.rs",
+                "arm_colour_honest_kver_minted_index_passes",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "network-absent",
+            described(
+                "a network stage reported green at M0",
+                t(
+                    VV,
+                    "tests/journey_pu_stoichiometry_arms.rs",
+                    "arm_absent_planted_green_network_stage_at_m0_fails",
+                ),
+            ),
+            t(
+                VV,
+                "tests/journey_pu_stoichiometry_arms.rs",
+                "arm_absent_honest_network_stages_are_absent",
+            ),
+        ),
         // BD-053.06-.08: fchem-packs' lint gates (kinds declared in registers/gates.txt by this registration).
         pair(
             G::G_VV_CG0_09,
@@ -513,23 +618,27 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 "cg0_09_honest_nasa9_card_passes",
             ),
         ),
-        pair(
-            G::G_VV_CG0_09,
-            "pd-412",
-            pd(
-                P::PD_412,
+        // PD-412 is the kinetics arm, which has its own tolerance entry.
+        LivenessPair {
+            tol: TolKey::arm(G::G_VV_CG0_09, "kinetics"),
+            ..pair(
+                G::G_VV_CG0_09,
+                "pd-412",
+                pd(
+                    P::PD_412,
+                    t(
+                        PACKS,
+                        "tests/cg0_09_lint.rs",
+                        "cg0_09_pd412_fails_in_mol_m3_and_coincides_with_the_honest_pair_in_mol_l",
+                    ),
+                ),
                 t(
                     PACKS,
                     "tests/cg0_09_lint.rs",
-                    "cg0_09_pd412_fails_in_mol_m3_and_coincides_with_the_honest_pair_in_mol_l",
+                    "cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_verdict",
                 ),
-            ),
-            t(
-                PACKS,
-                "tests/cg0_09_lint.rs",
-                "cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_verdict",
-            ),
-        ),
+            )
+        },
         pair(
             G::G_DATA_01,
             "nl-planted-set",

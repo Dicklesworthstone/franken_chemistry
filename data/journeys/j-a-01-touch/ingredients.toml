@@ -1,5 +1,10 @@
 # Ingredient cards for J-A-01 (J0-touch) — scaffold populated with stage content by BD-067 (§38.8).
 # Every ingredient carries its §33 licence tier and uncertainty status.
+# BD-067.02 extends it: each card names the recipe slot it fills and where it lives. A synthetic card is a fixture in
+# cards/ (covered by spec_hash, never in data/chemdb, §32.4); a corpus card is a pack_id resolved under the data/chemdb
+# seal (BD-056). [[profile]] names the two cards each §38.8 profile runs. Synthetic values are kernel tests, not foam
+# predictions (§38.8). No fchem-claims.json row exists for the latent budget at M0, so `budget_claims_row` is not set
+# and the runner withholds that number (§37.3; OPEN in the BD-067 report).
 schema_version = "fchem.journey-ingredients.v1"
 journey_id = "J-A-01"
 populated_by = "BD-067"
@@ -12,6 +17,8 @@ licence_tier = "T-OPEN"
 uncertainty_status = "stated"
 synthetic = true
 note = "GF-02a synthetic PCM card (cp = 2 kJ/(kg*K), L = 200 kJ/kg over 26-30 C); kernel test only"
+slot = "pcm"
+card = "cards/synthetic-gf-02a-pcm.toml"
 
 [[ingredient]]
 id = "synthetic-matrix-pad"
@@ -21,6 +28,8 @@ licence_tier = "T-OPEN"
 uncertainty_status = "stated"
 synthetic = true
 note = "Synthetic matrix card paired with GF-02a in the known-answer profile"
+slot = "matrix"
+card = "cards/synthetic-matrix-pad.toml"
 
 [[ingredient]]
 id = "fsri-memory-foam-pad-unconditioned-2022"
@@ -30,3 +39,29 @@ licence_tier = "T-FACTS"
 uncertainty_status = "unstated"
 synthetic = false
 note = "Seed-v1 matrix pack (all 8 uncertainty rows unstated -> weakest-wins NoClaim demonstration, §38.8)"
+slot = "matrix"
+# The pack id BD-052.11's seal fixture uses (fixtures/seal.toml); BD-056 fixes the sealed id.
+pack_id = "fchem-matrix-fsri-memory-foam-pad-2022"
+compiled_keys = ["thermal-conductivity", "apparent-thermal-conductivity", "specific-heat-capacity", "volumetric-heat-capacity", "reference-normalization-density"]
+uncertainty_rows = 8
+
+[[ingredient]]
+id = "n-octadecane-mvc0"
+role = "pcm_capsule"
+profile = "real-anchor"
+licence_tier = "T-OPEN"
+uncertainty_status = "stated"
+synthetic = false
+status = "licence-pending"
+note = "§38.8 real-anchor PCM card; GF-02a stands in until its licence clears, so no profile runs it yet"
+pack_id = "fchem-mvc0-n-octadecane"
+
+[[profile]]
+name = "known-answer"
+cards = ["synthetic-gf-02a-pcm", "synthetic-matrix-pad"]
+note = "synthetic cards only, all uncertainty stated: tests the kernel (§38.8)"
+
+[[profile]]
+name = "real-anchor"
+cards = ["synthetic-gf-02a-pcm", "fsri-memory-foam-pad-unconditioned-2022"]
+note = "the PCM card (GF-02a until the MVC-0 licence clears) with the seed-v1 matrix pack: unstated propagates to NoClaim"

@@ -151,3 +151,124 @@ pub fn plant_deletion(src: &str, name: &str) -> String {
     );
     src.replace(&needle, &format!("fn deleted_{name}("))
 }
+
+/// A checked-in journey directory, `data/journeys/<dir>` (BD-065–BD-067 journey tests).
+#[must_use]
+pub fn journey_dir(dir: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/journeys")
+        .join(dir)
+}
+
+/// Every file of a checked-in journey directory, by journey path.
+#[must_use]
+pub fn journey_files(dir: &str) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fchem_vv::journey::bundle::Bundle::from_dir(&journey_dir(dir))
+        .unwrap_or_else(|e| panic!("journey dir {dir}: {e:?}"))
+        .files()
+        .clone()
+}
+
+/// Take the checked-in `transcript.jsonl` out of a journey's files, leaving it empty, and return its text.
+///
+/// The `spec_hash` covers the whole journey directory (§37.2), `transcript.jsonl` included, and the transcript records
+/// that hash: no transcript can record the hash of the directory that holds it. A transcript is therefore generated
+/// from the directory with `transcript.jsonl` empty and records that directory's hash; a fresh run over these files
+/// (the transcript emptied again) reproduces it exactly, `spec_hash` included. Stages never read the transcript.
+#[must_use]
+pub fn take_transcript(files: &mut std::collections::BTreeMap<String, Vec<u8>>) -> String {
+    let bytes = files
+        .insert("transcript.jsonl".to_owned(), Vec::new())
+        .expect("the journey has a transcript.jsonl");
+    String::from_utf8(bytes).expect("transcript.jsonl is UTF-8")
+}
+
+/// The `fchem-claims.json` row keys (`subject_family/numerical_image/qoi`) of the workspace registry.
+#[must_use]
+pub fn claims_rows() -> std::collections::BTreeSet<String> {
+    use fchem_vv::journey::receipt::Json;
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fchem-claims.json");
+    let text = std::fs::read_to_string(&path).expect("fchem-claims.json");
+    let Ok(Json::Obj(root)) = Json::parse(&text) else {
+        panic!("fchem-claims.json does not parse as an object");
+    };
+    let Some(Json::Arr(rows)) = root.get("rows") else {
+        panic!("fchem-claims.json has no rows array");
+    };
+    rows.iter()
+        .map(|row| {
+            let Json::Obj(r) = row else {
+                panic!("a row is not an object")
+            };
+            let field = |k: &str| match r.get(k) {
+                Some(Json::Str(s)) => s.clone(),
+                _ => panic!("row lacks {k}"),
+            };
+            format!(
+                "{}/{}/{}",
+                field("subject_family"),
+                field("numerical_image"),
+                field("qoi")
+            )
+        })
+        .collect()
+}
+
+/// Run `files` as one profile of a journey at M0 on this host with the journeys target's adapter library, citing the
+/// workspace's claims rows. `corpus` is the sealed partition the run resolves corpus cards under.
+#[must_use]
+pub fn run_profile(
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+    profile: &str,
+    corpus: Option<std::path::PathBuf>,
+    bead: Option<&str>,
+) -> fchem_vv::journey::entry::Executed {
+    run_profile_with(
+        files,
+        Some(profile),
+        corpus,
+        bead,
+        &fchem_vv::journey::stages::library(),
+    )
+}
+
+/// [`run_profile`] with an explicit adapter library (a planted arm replaces one adapter).
+#[must_use]
+pub fn run_profile_with(
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+    profile: Option<&str>,
+    corpus: Option<std::path::PathBuf>,
+    bead: Option<&str>,
+    library: &fchem_vv::journey::runner::Library,
+) -> fchem_vv::journey::entry::Executed {
+    use fchem_vv::journey::entry::{self, Request};
+    use fchem_vv::journey::runner::RunConfig;
+    let request = Request {
+        bundle: fchem_vv::journey::bundle::Bundle::from_files(files).expect("bundle"),
+        id: None,
+        config: RunConfig {
+            phase: fchem_vv::journey::Phase::M0,
+            host: entry::local_host(),
+            max_attempts: 1,
+            claims_rows: claims_rows(),
+            invalidations: Vec::new(),
+            git_rev: fchem_vv::harness::log::git_rev(),
+            toolchain: "unrecorded".into(),
+            crates_linked: [
+                "fchem-admit",
+                "fchem-claim",
+                "fchem-formulation",
+                "fchem-packs",
+                "fchem-runtime",
+                "fchem-specimen",
+            ]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+            profile: profile.map(str::to_owned),
+            corpus,
+        },
+        bead: bead.map(str::to_owned),
+    };
+    entry::execute(&request, library).unwrap_or_else(|e| panic!("profile {profile:?}: {e}"))
+}

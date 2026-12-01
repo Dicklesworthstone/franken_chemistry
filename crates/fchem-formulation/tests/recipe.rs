@@ -393,3 +393,57 @@ fn the_toml_subset_reader_is_strict() {
         matches!(&ok["t"], toml::Value::Table(t) if matches!(&t["u"], toml::Value::Table(u) if u["d"] == toml::Value::Num { text: "-4.25".into(), float: true }))
     );
 }
+
+/// BD-065.03: the exact PU inputs a compiled recipe carries recompile to its reported balances (nominal and range), so
+/// a K-VER `PuStoichiometry` definition built from them recomputes the same quantities; a recipe with no target index
+/// carries none. Green does NOT prove the balances are right (the PU-CONV-1 tests do), only that inputs and results
+/// are the same computation.
+#[test]
+fn the_compiled_pu_inputs_recompile_to_the_reported_balances() {
+    let started = Instant::now();
+    let mut log = Log::new("recipe_pu_inputs.jsonl", "BD-065.03");
+    let text = fixture(COATING);
+    let compiled = compile(&text).unwrap();
+    let nominal = compiled
+        .pu_nominal
+        .as_ref()
+        .expect("a target index gives PU inputs");
+    let range = compiled.pu_range.as_ref().expect("range inputs");
+    assert_eq!(Some(compile_pu(nominal).unwrap()), compiled.balance_nominal);
+    assert_eq!(Some(compile_pu(range).unwrap()), compiled.balance_range);
+    assert_eq!(nominal.polyols.len(), range.polyols.len());
+    let foam = compile(&fixture(FOAM)).unwrap();
+    assert_eq!(foam.pu_nominal.is_some(), foam.balance_nominal.is_some());
+    assert_eq!(foam.pu_range.is_some(), foam.balance_range.is_some());
+    // The same coating with no target index (and its B-side dose commanded, since `from_index` needs one) compiles
+    // no balance, so it carries no PU inputs either.
+    let untargeted = mutate(
+        &mutate(
+            &text,
+            "target_index = { value = \"105\", count_water = true }\n",
+            "",
+        ),
+        "amount = \"from_index\"",
+        "amount = \"41.53\"",
+    );
+    let untargeted = compile(&untargeted).unwrap();
+    assert_eq!(untargeted.target_index, None);
+    assert_eq!(
+        (
+            untargeted.balance_nominal.is_some(),
+            untargeted.balance_range.is_some(),
+            untargeted.pu_nominal.is_some(),
+            untargeted.pu_range.is_some()
+        ),
+        (false, false, false, false)
+    );
+    log.case(
+        "formulation/recipe/pu-inputs",
+        &text,
+        true,
+        None,
+        &compiled.spec.id().display(),
+        started,
+    );
+    log.emit();
+}

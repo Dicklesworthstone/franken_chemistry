@@ -34,7 +34,7 @@ BD-041 types (§31.1–§31.6):
   for element balance, group contribution and composition closure. `formulation::require_resolved` refuses an
   ensemble member. `Supplier` is a name or `NOT_NAMED_BY_SPEC`; `LicenseTier` is §33.2's four tiers. `LotReceipt`
   is a receipt with no codec: a lot never enters an ingredient identity (INV-ID-08).
-- `IngredientCard { ref, roles, kinds, tier }`: `Role` (11 roles), formulator-native semantic values under PU-CONV-1
+- `IngredientCard { ref, roles, kinds, tier }`: `Role` (12 roles; `matrix`, tag 12, appended by BD-067 for a composite's host card), formulator-native semantic values under PU-CONV-1
   (`OhNumber`, `AcidNumber`, `NcoContent`, `EquivalentWeight`, `Density`, `CoreMassFraction`), and the exact eq/kg
   `FunctionalGroup` totals derived from them.
 - `equivalents`: the `CONVENTION` text, `pu_constants()` and `conventional_weight_checks()` against the pinned
@@ -47,7 +47,8 @@ BD-041 types (§31.1–§31.6):
   derived `ExactSimplex` bases (`feed`, `solids`, `package:<x>`), with `BasisStep` receipts; `FormulationId` hashes
   the merged ingredient fractions on the feed basis, never batch size, entry basis or route. `RecipeDecl::from_toml`
   reads `fchem.recipe.v1`; `compile` gives a `CompiledRecipe` (cards, target index, nominal and range equivalent
-  balances, achieved index, route, core fractions; `admitted()` is false) and `final_after_co2_rows` the §31.6
+  balances and the exact `PuRecipe` inputs each was compiled from (`pu_nominal`, `pu_range`; BD-065, for K-VER
+  recomputation), achieved index, route, core fractions; `admitted()` is false) and `final_after_co2_rows` the §31.6
   derivation-only `FinalAfterCo2Rows`.
 - `ProcessRoute`/`ProcessRouteId` (typed `Operation` steps; kind `route`) and `CandidateDesign` (formulation id,
   route id, no architecture at M0; kind `candidate`).

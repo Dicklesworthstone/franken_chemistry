@@ -3,7 +3,8 @@
 //!
 //! Local-only arms: `--base REV` (CGR-05; default the merge base of `HEAD` with `main`) and CGR-07's base tree (default
 //! `HEAD`) are read with `git`, which an rch worker does not have; `--base-file` and `--no-base` (CGR-05) need no git,
-//! and CGR-08 reads only the tracked files on disk. `--log PATH` writes one §56.0 line per changed entry, registry,
+//! and CGR-08 reads only the tracked files on disk. A git base read from a workspace root below its git root is refused
+//! (exit 2; [`crate::check_contracts::require_git_root`]): from there every base file would look absent. `--log PATH` writes one §56.0 line per changed entry, registry,
 //! contract, bead or disposition (`git_rev` from `FCHEM_GIT_REV`, else `unrecorded`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -238,6 +239,7 @@ pub fn run_check_tolerances(
         }
         (Some(b), Some(t), format!("file {}", bf.display()))
     } else {
+        crate::check_contracts::require_git_root(&root)?;
         let rev = match base_rev {
             Some(r) => r,
             None => String::from_utf8_lossy(&git(&root, &["merge-base", "HEAD", "main"])?)
@@ -548,6 +550,7 @@ pub fn run_check_non_deletion(
         }
         (None, Some(d)) => (candidate_tree(&d)?, format!("dir {}", d.display())),
         (rev, None) => {
+            crate::check_contracts::require_git_root(&root)?;
             let rev = rev.unwrap_or_else(|| "HEAD".to_owned());
             let commit = resolve_rev(&root, &rev)?;
             let label = format!("{rev} ({})", commit.chars().take(10).collect::<String>());

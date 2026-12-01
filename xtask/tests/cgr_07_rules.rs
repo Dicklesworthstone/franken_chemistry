@@ -747,3 +747,88 @@ fn the_plan_corpus_path_is_a_covered_seed_and_a_deleted_row_fails() {
         BTreeSet::from(["cgr-07/uncovered-registry"])
     );
 }
+
+/// Run the built binary with `GIT_DIR` and `GIT_WORK_TREE` set, or both cleared; an in-process run would share one
+/// environment with every other test.
+fn xtask_git_env(
+    args: &[&str],
+    git: Option<(&std::path::Path, &std::path::Path)>,
+) -> (i32, String, String) {
+    let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_xtask"));
+    c.args(args)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE");
+    if let Some((dir, tree)) = git {
+        c.env("GIT_DIR", dir).env("GIT_WORK_TREE", tree);
+    }
+    let o = c.output().expect("run xtask");
+    (
+        o.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn a_workspace_root_below_its_git_root_is_refused_not_compared_with_nothing() {
+    // An exported copy of the repository under its own `target/`, carrying a planted PD-58 deletion. From there
+    // `git ls-tree` lists only the export's part of the tree, so every registry looked absent at the base.
+    let repo = scratch("cgr07-nested-root");
+    git_in(&repo, &["init", "-q"]);
+    let t = seed_tree();
+    write_tree(&repo, &t);
+    git_in(&repo, &["add", "-A"]);
+    git_in(&repo, &["commit", "-q", "-m", "base"]);
+    let export = repo.join("target/export");
+    let line = t[GATES]
+        .lines()
+        .find(|l| l.starts_with("G-VV-CGR-07"))
+        .expect("CGR-07 line")
+        .to_owned();
+    write_tree(
+        &export,
+        &edit(&t, GATES, |g| swap(g, &format!("{line}\n"), "")),
+    );
+    let ex = export.to_str().expect("utf-8");
+    let args = [
+        "check-non-deletion",
+        "--workspace-root",
+        ex,
+        "--base",
+        "HEAD",
+    ];
+    for a in [&args[..], &args[..3]] {
+        let (code, out, err) = cli(a);
+        assert_eq!(
+            code, 2,
+            "{a:?}: refused, never a vacuous pass\n{out}\n{err}"
+        );
+        assert!(
+            err.contains("is `target/export/` below its git root"),
+            "{err}"
+        );
+    }
+    // Naming the export as the work tree compares it with the committed tree, and the deletion is caught.
+    let git_dir = repo.join(".git");
+    let (code, out, err) = xtask_git_env(&args, Some((&git_dir, &export)));
+    assert_eq!(code, 1, "{out}\n{err}");
+    assert!(
+        err.contains(
+            "[cgr-07/id-deleted] crates/fchem-vv/registers/gates.txt: `G-VV-CGR-07` was deleted"
+        ),
+        "{err}"
+    );
+    write_tree(&export, &t);
+    let (code, out, err) = xtask_git_env(&args, Some((&git_dir, &export)));
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("removed ids=0"), "{out}");
+    // `--base-dir` reads no git and is unaffected by the nesting.
+    let (code, out, err) = cli(&[
+        "check-non-deletion",
+        "--workspace-root",
+        ex,
+        "--base-dir",
+        repo.to_str().expect("utf-8"),
+    ]);
+    assert_eq!(code, 0, "{out}\n{err}");
+}

@@ -1,0 +1,26 @@
+# GF-02a synthetic PCM card (§38.8 stage 2; BD-067.02). SYNTHETIC: a kernel test, not a measured material, not a
+# datasheet value and not a foam prediction. It lives here, covered by the journey's spec_hash, and is never written
+# into data/chemdb (§32.4; BD-067.02 [U] default). §38.8 states c_p = 2 kJ/(kg*K) and L = 200 kJ/kg over 26-30 C; the
+# relative half-widths are this bead's synthetic stated uncertainty (the latent-heat one is fchem-claim's BD-047.09
+# fixture value, 1/20; the c_p one is BD-052.11's seal stand-in, 40 J/(kg*K) of 2000, i.e. 1/50).
+# The recipe's capsule shell grade cites this file's BLAKE3 as its spec.
+schema_version = "fchem.journey-card.v1"
+id = "synthetic-gf-02a-pcm"
+synthetic = true
+licence_tier = "T-OPEN"
+estimator = "fchem:gf-02a-synthetic-card"
+window_c = ["26", "30"]
+
+[[row]]
+property = "latent_heat"
+value = "200"
+unit = "kJ/kg"
+uncertainty = "stated"
+rel_half_width = "1/20"
+
+[[row]]
+property = "specific_heat_capacity"
+value = "2"
+unit = "kJ/(kg*K)"
+uncertainty = "stated"
+rel_half_width = "1/50"

@@ -1,0 +1,20 @@
+# Real-anchor profile recipe (§38.8 stages 2-3; BD-067.02): the PCM card at w_pcm = 3/10 in the seed-v1 matrix pack
+# fsri-memory-foam-pad-unconditioned-2022, entered as exact mass fractions.
+# - §38.8: the real-anchor PCM card is n-octadecane MVC-0, "GF-02a until its licence clears"; it has not cleared
+#   (ingredients.toml lists the MVC-0 card as pending), so the capsule is the same GF-02a capsule as the known-answer
+#   profile.
+# - The matrix grade's spec is the BLAKE3 of the pack's manifest.tsv at the pinned FrankenSim rev (BD-043.07,
+#   fixtures/identity.toml); tier T-FACTS (§33.2: the FSRI database has no licence file). The card resolves only under
+#   the data/chemdb seal (BD-056); until that pack is sealed, the identity stage fails (no fallback card).
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_fraction"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "pcm", role = "pcm_capsule", subassembly = "gf-02a-capsule", amount = "3/10" },
+  { name = "matrix", role = "matrix", grade = "fsri-memory-foam-pad-unconditioned-2022", spec = "blake3:34ded06eaf26148a37030d725ff1f6a4e6fe83f00fe2d383635c54618f66737a", spec_revision = "seed-v1", tier = "T-FACTS", amount = "7/10" },
+]
+[subassembly.gf-02a-capsule]
+core = { smiles = "CCCCCCCCCCCCCCCCCC" }
+shell = { grade = "illustrative-melamine-formaldehyde-shell", spec = "blake3:f2273abdac5bf2bde7281bd39da1b5d400e8cc7361041d1a2e2bc47ca4f8c947", spec_revision = "illustrative", tier = "T-OPEN" }
+core_mass_fraction = [0.8, 0.8]

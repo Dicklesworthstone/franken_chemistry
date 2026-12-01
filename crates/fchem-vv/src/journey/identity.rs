@@ -1,0 +1,294 @@
+//! Stage `identity` (BD-067.03; §38.8 stage 2, owner `fchem-formulation`): a profile's cards resolved under their seal
+//! and the profile's exact recipe compiled to a `FormulationId`.
+//!
+//! The stage reads the profile from the run, its cards from `ingredients.toml` ([`super::cards`]) and its
+//! `fchem.recipe.v1` file from `recipe.toml`'s `[[profile]]` entry, and compiles the recipe with
+//! `fchem_formulation::RecipeDecl::from_toml(..).compile()`. Every card must fill the recipe slot it names with its
+//! own role and, for a fixture card, with a grade whose `spec` is the card file's BLAKE3 (a capsule's shell grade for a
+//! capsule): the card and the recipe name the same ingredient. Every card must resolve under its seal; one that does
+//! not makes the stage `Failed` (red), never a fallback card. A recipe refusal is the stage's typed `Refused`.
+//!
+//! Output: `formulation_id` (`fchem:formulation:<hex64>`) and `ingredient_licence_status`, one `id: tier, status,
+//! resolved under …` entry per card.
+//!
+//! Green does NOT prove: that the cards' values are right (BD-067.04/.05 use them), that the structure of an opaque
+//! grade is known (fchem-registry refuses that, BD-043), or that any corpus pack is sealed at M0 (none is: BD-056).
+
+use std::collections::BTreeMap;
+
+use fchem_formulation::{CompiledRecipe, IngredientRef, RecipeDecl, Role};
+
+use super::StageOutcome;
+use super::cards::{self, Card, Resolved, Source};
+use super::reach::{Consumed, Destination};
+use super::runner::{Attempt, Execution, StageContext, StageImpl, StageReport, Value};
+
+/// A profile's compiled recipe and its resolved cards.
+#[derive(Debug)]
+pub struct Identified {
+    /// The compiled recipe.
+    pub compiled: CompiledRecipe,
+    /// The cards, resolved, in `ingredients.toml` order.
+    pub cards: Vec<Resolved>,
+    /// The recipe index entry.
+    pub index: cards::RecipeIndex,
+}
+
+/// Why identity did not complete.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotIdentified {
+    /// The recipe compiler refused with a catalogued code.
+    Refused {
+        /// The crate whose operation refused.
+        by: &'static str,
+        /// `FCHEM-…`.
+        code: String,
+        /// The reason and what would decide it.
+        decides: String,
+    },
+    /// Anything else: a malformed file, a card that does not resolve, a card the recipe does not hold.
+    Failed(String),
+}
+
+/// The profile this run names; `None` for a journey that declares none (the runner refuses a run of a journey with
+/// profiles that names none, and the card and recipe readers refuse it again).
+///
+/// # Errors
+/// None at present; kept fallible for the stage adapters' `?` chains.
+pub fn profile<'a>(ctx: &StageContext<'a>) -> Result<Option<&'a str>, NotIdentified> {
+    Ok(ctx.profile)
+}
+
+/// Compile `profile`'s recipe and resolve its cards. `file(path)` returns a declared input's bytes.
+///
+/// # Errors
+/// See [`NotIdentified`].
+pub fn identify<'a, 'p>(
+    file: &dyn Fn(&str) -> Option<&'a [u8]>,
+    profile: impl Into<Option<&'p str>>,
+    corpus: Option<&std::path::Path>,
+) -> Result<Identified, NotIdentified> {
+    let profile: Option<&str> = profile.into();
+    let (index, compiled) = compile(file, profile)?;
+    let need = |path: &str| {
+        file(path).ok_or_else(|| {
+            NotIdentified::Failed(format!("`{path}` is not among the stage's inputs"))
+        })
+    };
+    let listed = cards::profile_cards(need("ingredients.toml")?, profile, file)
+        .map_err(NotIdentified::Failed)?;
+    let mut resolved = Vec::new();
+    for (card, bytes) in &listed {
+        bind(card, *bytes, &compiled).map_err(NotIdentified::Failed)?;
+        resolved.push(cards::resolve(card, *bytes, corpus).map_err(NotIdentified::Failed)?);
+    }
+    // Every graded slot (an opaque grade, or a capsule whose shell is one) is a card's; a slot the recipe identifies
+    // by its own structure (SMILES, or plain water) needs none.
+    let filled: Vec<&String> = listed.iter().map(|(c, _)| &c.slot).collect();
+    if let Some(unbound) = compiled
+        .spec
+        .slots()
+        .iter()
+        .find(|(name, slot)| graded(slot.ingredient()) && !filled.contains(name))
+        .map(|(name, _)| name)
+    {
+        return Err(NotIdentified::Failed(format!(
+            "graded recipe slot `{unbound}` is filled by none of the profile's cards"
+        )));
+    }
+    Ok(Identified {
+        compiled,
+        cards: resolved,
+        index,
+    })
+}
+
+/// `profile`'s `recipe.toml` entry and its compiled `fchem.recipe.v1` file.
+///
+/// # Errors
+/// A missing or malformed file is `Failed`; the recipe compiler's refusal (`FCHEM-NUM-OVERFLOW`,
+/// `FCHEM-ID-COMPOSITION-UNCLOSED`, …) is `Refused` with its catalogued code.
+pub fn compile<'a, 'p>(
+    file: &dyn Fn(&str) -> Option<&'a [u8]>,
+    profile: impl Into<Option<&'p str>>,
+) -> Result<(cards::RecipeIndex, CompiledRecipe), NotIdentified> {
+    let need = |path: &str| {
+        file(path).ok_or_else(|| {
+            NotIdentified::Failed(format!("`{path}` is not among the stage's inputs"))
+        })
+    };
+    let index =
+        cards::recipe_index(need("recipe.toml")?, profile).map_err(NotIdentified::Failed)?;
+    let text = std::str::from_utf8(need(&index.recipe)?)
+        .map_err(|_| NotIdentified::Failed(format!("{}: not UTF-8", index.recipe)))?;
+    let compiled = RecipeDecl::from_toml(text)
+        .and_then(|decl| decl.compile())
+        .map_err(|r| NotIdentified::Refused {
+            by: "fchem-formulation",
+            code: r.code.as_str().to_owned(),
+            decides: format!("{}: {r}", index.recipe),
+        })?;
+    Ok((index, compiled))
+}
+
+fn graded(ingredient: &IngredientRef) -> bool {
+    match ingredient {
+        IngredientRef::OpaqueGrade(_) => true,
+        IngredientRef::PcmSubassembly { shell, .. } => {
+            matches!(shell.as_ref(), IngredientRef::OpaqueGrade(_))
+        }
+        _ => false,
+    }
+}
+
+/// The card fills the slot it names, with its role, and (for a fixture card) with a grade whose spec is the card.
+fn bind(card: &Card, bytes: Option<&[u8]>, compiled: &CompiledRecipe) -> Result<(), String> {
+    let slot = compiled.spec.slots().get(&card.slot).ok_or_else(|| {
+        format!(
+            "card `{}` names slot `{}`, which the recipe lacks",
+            card.id, card.slot
+        )
+    })?;
+    let role = Role::from_name(&card.role)
+        .ok_or_else(|| format!("card `{}`: unknown role `{}`", card.id, card.role))?;
+    if slot.role() != role {
+        return Err(format!(
+            "card `{}` is a {} but slot `{}` is a {}",
+            card.id,
+            role.name(),
+            card.slot,
+            slot.role().name()
+        ));
+    }
+    let grade = match slot.ingredient() {
+        IngredientRef::OpaqueGrade(g) => g,
+        IngredientRef::PcmSubassembly { shell, .. } => match shell.as_ref() {
+            IngredientRef::OpaqueGrade(g) => g,
+            _ => {
+                return Err(format!(
+                    "slot `{}`: the capsule's shell is not a graded card",
+                    card.slot
+                ));
+            }
+        },
+        _ => return Err(format!("slot `{}` names no graded card", card.slot)),
+    };
+    if grade.spec().tier().display_name() != card.licence_tier {
+        return Err(format!(
+            "slot `{}` states tier {} but card `{}` is listed {}",
+            card.slot,
+            grade.spec().tier().display_name(),
+            card.id,
+            card.licence_tier
+        ));
+    }
+    if let (Source::Fixture(path), Some(bytes)) = (&card.source, bytes) {
+        let hash = fs_blake3::hash_bytes(bytes);
+        if grade.spec().doc_hash() != hash {
+            return Err(format!(
+                "slot `{}` cites spec {} but card file `{path}` is b3:{}",
+                card.slot,
+                grade.spec().doc_hash().to_hex(),
+                hash.to_hex()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The stage adapter.
+pub struct Identity;
+
+impl StageImpl for Identity {
+    fn execution(&self) -> Execution {
+        Execution::InProcess
+    }
+
+    fn run(&self, ctx: &mut StageContext<'_>) -> Attempt {
+        let done = |outcome, produced, consumed| {
+            Attempt::Done(StageReport {
+                outcome,
+                produced,
+                consumed,
+                spans: Vec::new(),
+                colour: None,
+                policy: None,
+            })
+        };
+        let result = profile(ctx).and_then(|p| identify(&|path| ctx.file(path), p, ctx.corpus));
+        match result {
+            Ok(found) => {
+                let status: Vec<String> = found
+                    .cards
+                    .iter()
+                    .map(|r| {
+                        format!(
+                            "{}: {}, {}, resolved under {} ({})",
+                            r.card.id,
+                            r.card.licence_tier,
+                            r.card.uncertainty_status,
+                            r.under,
+                            r.digest
+                        )
+                    })
+                    .collect();
+                let mut consumed = vec![Consumed {
+                    krate: "fchem-formulation".into(),
+                    operation: "fchem_formulation::RecipeDecl::compile / FormulationSpec::id"
+                        .into(),
+                    into: Destination::Quantity("formulation_id".into()),
+                }];
+                if found
+                    .cards
+                    .iter()
+                    .any(|r| matches!(r.card.source, Source::Corpus(_)))
+                {
+                    consumed.push(Consumed {
+                        krate: "fchem-packs".into(),
+                        operation: "fchem_packs::seal::SealedCorpus::resolve".into(),
+                        into: Destination::Quantity("ingredient_licence_status".into()),
+                    });
+                }
+                done(
+                    StageOutcome::Evaluated,
+                    vec![
+                        (
+                            "formulation_id".into(),
+                            Value::Id(found.compiled.spec.id().display()),
+                        ),
+                        (
+                            "ingredient_licence_status".into(),
+                            Value::Text(status.join("; ")),
+                        ),
+                    ],
+                    consumed,
+                )
+            }
+            Err(NotIdentified::Refused { by, code, decides }) => done(
+                StageOutcome::Refused {
+                    code: code.clone(),
+                    decides,
+                },
+                Vec::new(),
+                vec![Consumed {
+                    krate: by.into(),
+                    operation: "fchem_formulation::RecipeDecl::compile".into(),
+                    into: Destination::Refusal(code),
+                }],
+            ),
+            Err(NotIdentified::Failed(error)) => {
+                done(StageOutcome::Failed { error }, Vec::new(), Vec::new())
+            }
+        }
+    }
+}
+
+/// Cards by slot, for the later stages.
+#[must_use]
+pub fn by_slot(found: &Identified) -> BTreeMap<&str, &Resolved> {
+    found
+        .cards
+        .iter()
+        .map(|r| (r.card.slot.as_str(), r))
+        .collect()
+}

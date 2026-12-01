@@ -369,10 +369,17 @@ impl Definition {
                         format!("{isocyanate_mass_g} g"),
                     ));
                 }
+                // §45.5 rule 3 (PD-483): an exact rational at point inputs is `ExactValue`; over datasheet ranges the
+                // result is an interval, which is `CertifiedEnclosure`, never `ExactValue` (BD-065.03).
+                let semantics = if exact.lo() == exact.hi() {
+                    Semantics::ExactValue
+                } else {
+                    Semantics::CertifiedEnclosure
+                };
                 (
                     exact,
                     outward_pair(exact)?,
-                    Semantics::ExactValue,
+                    semantics,
                     Some(TableVersion {
                         id: convention.id.to_owned(),
                         digest: convention.content_blake3.clone(),

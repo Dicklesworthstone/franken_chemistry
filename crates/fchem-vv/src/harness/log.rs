@@ -113,11 +113,46 @@ impl std::fmt::Display for LogError {
 
 impl std::error::Error for LogError {}
 
+/// The 15 required §56.0 fields (LOG_SCHEMA), in the order [`LogLine::render`] writes them. No extra may reuse one:
+/// a line with a repeated key is not the one JSON object `check-log` accepts.
+pub const REQUIRED_FIELDS: [&str; 15] = [
+    "ts",
+    "run",
+    "bead",
+    "journey",
+    "stage",
+    "crate",
+    "git_rev",
+    "inputs",
+    "outcome",
+    "refusal",
+    "colour",
+    "grants",
+    "policy",
+    "budget",
+    "elapsed_ms",
+];
+
+/// Why `name` cannot be an extra on a line already carrying `extra`, or `None`.
+fn extra_name_clash(name: &str, extra: &[(String, String)]) -> Option<String> {
+    if REQUIRED_FIELDS.contains(&name) {
+        Some(format!(
+            "extra `{name}` repeats a required §56.0 field; name the domain field distinctly"
+        ))
+    } else if extra.iter().any(|(n, _)| n == name) {
+        Some(format!("extra `{name}` is already on this line"))
+    } else {
+        None
+    }
+}
+
 /// Valid outcomes when `journey` is set (§37.2 `StageOutcome`; LOG_SCHEMA).
 pub const JOURNEY_OUTCOMES: [&str; 5] =
     ["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"];
 
-/// One §56.0 line. `colour` and `policy` are null and `grants` empty: the harness mints nothing. A non-journey line
+/// One §56.0 line. `grants` is empty: the harness mints nothing. `policy` is null unless a journey stage line reports
+/// the admission policy behind its colour ([`LogLine::policy`]). `colour` is null unless a journey
+/// stage line reports the colour its owner's operation minted ([`LogLine::colour`]). A non-journey line
 /// (`journey` null) takes a check outcome; a journey line takes a [`JOURNEY_OUTCOMES`] outcome, `Refused` needs a
 /// refusal and `Evaluated`/`Absent` forbid one.
 #[derive(Debug, Clone)]
@@ -142,6 +177,10 @@ pub struct LogLine {
     pub krate: Option<String>,
     /// `(wall_s, rss_mib, cores)` when not the RULE 1.1 default.
     pub budget: Option<(u64, u64, u64)>,
+    /// The epistemic colour a journey stage's output carries (`Verified`, `Estimated`, `Validated(<regime>)`).
+    pub colour: Option<String>,
+    /// The admission-policy fingerprint of the admission behind `colour` (`b3:<hex64>`).
+    pub policy: Option<String>,
 }
 
 impl LogLine {
@@ -159,7 +198,61 @@ impl LogLine {
             journey: None,
             krate: None,
             budget: None,
+            colour: None,
+            policy: None,
         }
+    }
+
+    /// Report the admission-policy fingerprint behind the line's colour (§56.0: set on an admission event, null
+    /// otherwise). Refuses a value that is not `b3:<hex64>`, and a policy on a line whose colour is not `Verified` or
+    /// `Validated…` (only an admission mints those).
+    ///
+    /// # Errors
+    /// A malformed fingerprint, or a fingerprint without an admitted colour.
+    pub fn policy(mut self, policy: Option<&str>) -> Result<LogLine, String> {
+        if let Some(p) = policy {
+            let hex = p.strip_prefix("b3:").unwrap_or("");
+            if hex.len() != 64
+                || !hex
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            {
+                return Err(format!("policy `{p}` is not b3:<hex64>"));
+            }
+            if !self
+                .colour
+                .as_deref()
+                .is_some_and(|c| c == "Verified" || c.starts_with("Validated"))
+            {
+                return Err(
+                    "a policy fingerprint needs an admitted colour on the same line".into(),
+                );
+            }
+        }
+        self.policy = policy.map(str::to_owned);
+        Ok(self)
+    }
+
+    /// Report the colour a journey stage's owner minted. Refuses anything but `Verified`, `Estimated`, `Validated`
+    /// or `Validated(<regime>)`, and refuses on a non-journey line (the harness itself mints nothing).
+    ///
+    /// # Errors
+    /// A colour outside §56.0's set, or a colour on a line that is not a journey line.
+    pub fn colour(mut self, colour: Option<&str>) -> Result<LogLine, String> {
+        if let Some(c) = colour {
+            let regime = c
+                .strip_prefix("Validated(")
+                .and_then(|r| r.strip_suffix(')'))
+                .is_some_and(|r| !r.is_empty());
+            if !matches!(c, "Verified" | "Estimated" | "Validated") && !regime {
+                return Err(format!("colour `{c}` is not a §56.0 colour"));
+            }
+            if self.journey.is_none() {
+                return Err("only a journey stage line carries a colour".into());
+            }
+        }
+        self.colour = colour.map(str::to_owned);
+        Ok(self)
     }
 
     /// Make this a journey line for `journey` whose `crate` is `krate`.
@@ -192,8 +285,15 @@ impl LogLine {
     }
 
     /// Add a domain field (already-rendered JSON).
+    ///
+    /// # Panics
+    /// When `name` is one of the [`REQUIRED_FIELDS`] or an extra the line already carries: the rendered line would
+    /// repeat a key. A caller names its domain field distinctly (e.g. `refusal_reason`, not `refusal`).
     #[must_use]
     pub fn extra(mut self, name: &str, json: String) -> LogLine {
+        if let Some(why) = extra_name_clash(name, &self.extra) {
+            panic!("{why}");
+        }
         self.extra.push((name.to_owned(), json));
         self
     }
@@ -257,6 +357,12 @@ impl LogLine {
         if self.inputs.is_empty() {
             return Err(LogError("inputs must name what the case read".into()));
         }
+        // `extra` is a public field: a name pushed past [`LogLine::extra`] is checked here too.
+        for (i, (name, _)) in self.extra.iter().enumerate() {
+            if let Some(why) = extra_name_clash(name, &self.extra[..i]) {
+                return Err(LogError(why));
+            }
+        }
         for (name, value) in &self.inputs {
             let ok = value
                 .strip_prefix("b3:")
@@ -282,7 +388,7 @@ impl LogLine {
         let (wall_s, rss_mib, cores) = self.budget.unwrap_or((3600, 16_384, 8));
         let mut line = format!(
             "{{\"ts\":{},\"run\":{},\"bead\":{},\"journey\":{},\"stage\":{},\"crate\":{},\"git_rev\":{},\
-             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":null,\"grants\":[],\"policy\":null,\
+             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":{},\"grants\":[],\"policy\":{},\
              \"budget\":{{\"wall_s\":{wall_s},\"rss_mib\":{rss_mib},\"cores\":{cores}}},\"elapsed_ms\":{}",
             json_str(&rfc3339_now()),
             json_str(&run),
@@ -294,6 +400,8 @@ impl LogLine {
             inputs.join(","),
             json_str(self.outcome),
             self.refusal.as_deref().map_or("null".to_owned(), json_str),
+            self.colour.as_deref().map_or("null".to_owned(), json_str),
+            self.policy.as_deref().map_or("null".to_owned(), json_str),
             elapsed.as_millis(),
         );
         for (name, json) in &self.extra {
@@ -323,4 +431,39 @@ pub fn emit(
     let digest = fs_blake3::hash_bytes(text.as_bytes()).to_hex();
     println!("log {file} lines {} blake3 {digest}", lines.len());
     Ok(digest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LogLine, REQUIRED_FIELDS, b3};
+    use std::time::Instant;
+
+    fn line() -> LogLine {
+        LogLine::check("BD-1", "s", Instant::now()).input("x", b3(b"x"))
+    }
+
+    #[test]
+    fn an_extra_never_repeats_a_required_field_or_another_extra() {
+        let ok = line()
+            .extra("refusal_reason", "\"why\"".into())
+            .render()
+            .expect("a distinct extra renders");
+        assert_eq!(ok.matches("\"refusal\":").count(), 1, "{ok}");
+        for name in REQUIRED_FIELDS {
+            let caught = std::panic::catch_unwind(|| line().extra(name, "null".into()));
+            assert!(caught.is_err(), "extra `{name}` was accepted");
+            let mut pushed = line();
+            pushed.extra.push((name.to_owned(), "null".into()));
+            let err = pushed
+                .render()
+                .expect_err("a pushed required name is refused");
+            assert!(err.0.contains(name), "{err}");
+        }
+        let twice =
+            std::panic::catch_unwind(|| line().extra("a", "1".into()).extra("a", "2".into()));
+        assert!(twice.is_err(), "a repeated extra was accepted");
+        let mut pushed = line().extra("a", "1".into());
+        pushed.extra.push(("a".into(), "2".into()));
+        assert!(pushed.render().is_err(), "a pushed repeated extra rendered");
+    }
 }

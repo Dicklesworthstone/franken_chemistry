@@ -26,6 +26,9 @@ fchem-packs.workspace = true
 fchem-runtime.workspace = true
 # Content digests of the registry listing and of every log input (§56.0 `inputs`); same pinned rev as the siblings.
 fs-blake3.workspace = true
+# FD-02 (§41.4): fs-evidence, the colour, envelope and numerical-kind owner a journey stage builds its claims with
+# (`Evidence`, `NumericalCertificate`); same pinned rev as fchem-claim, fchem-admit and fchem-packs.
+fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 # FD-05 (§41.4): fs-vvreg, Tier A; the fs-vvreg wrapper is this crate's charter (ADR-009). Same pinned FrankenSim rev.
 fs-vvreg = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 # FD-08, FD-09 (§41.4): Tier A*, optional and off (see `fd-a-star` above). Same pinned rev.
@@ -92,6 +95,37 @@ required-features = ["gauntlet"]
 # BD-064.07: the journey checks' planted and honest arms.
 [[test]]
 name = "journey_arms"
+required-features = ["gauntlet"]
+
+# BD-067.03-.05: the capsule-recipe stages (identity, recipe through K-VER, latent budget); named for the science,
+# never for a flagship or journey (INV-WEDGE-01).
+[[test]]
+name = "journey_pcm_recipe_stages"
+required-features = ["gauntlet"]
+
+# BD-067.06: the unstated-flip and exact-rescaling relations.
+[[test]]
+name = "journey_pcm_recipe_metamorphic"
+required-features = ["gauntlet"]
+
+# BD-067.07: the M0 ceiling arms (colour, weakest wins, Absent), planted and honest.
+[[test]]
+name = "journey_pcm_recipe_arms"
+required-features = ["gauntlet"]
+
+# BD-067.08: the checked-in transcript against a fresh run of both profiles.
+[[test]]
+name = "journey_pcm_recipe_transcript"
+required-features = ["gauntlet"]
+
+# BD-065.03, .04, .06: the PU stoichiometry stages, rescaling and reordering relations, and the transcript check.
+[[test]]
+name = "journey_pu_stoichiometry"
+required-features = ["gauntlet"]
+
+# BD-065.05: the network journey's no-stub (by value), colour and Absent arms, planted and honest.
+[[test]]
+name = "journey_pu_stoichiometry_arms"
 required-features = ["gauntlet"]
 
 [lints]

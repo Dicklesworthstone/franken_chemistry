@@ -9,7 +9,8 @@
 //! - on a host class without a qualified hard boundary (`macos-dev`, and every host at M0 because no class is qualified
 //!   yet) only in-process stages run, cooperatively, and the receipt says so; a child-process or worker stage refuses
 //!   `FCHEM-SUB-HOST-UNQUALIFIED`;
-//! - a cancelled run drains: later stages are recorded as not run, the receipt is written, and the journey is red;
+//! - a cancelled run drains: later stages are recorded as not run (a stage before its `first_phase` stays `Absent`),
+//!   the receipt is written, and the journey is red;
 //! - a produced number with no `fchem-claims.json` row is withheld (never printed or passed on) and the stage is red,
 //!   with the JSON-lines `refusal` left null because the plan names no code for it (§37.3);
 //! - reachability ([`super::reach`]) and the no-stub check ([`super::no_stub`]) are applied to every run stage, and a
@@ -19,6 +20,7 @@
 //! cores are not enforced (BD-030's). Green does NOT prove a stage stayed inside 16 GiB or 8 cores.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use fchem_runtime::{
@@ -156,6 +158,10 @@ pub struct StageContext<'a> {
     pub values: &'a BTreeMap<String, Value>,
     /// The cooperative checkpoint (refuses after the envelope's deadline or a cancel).
     pub checkpoint: &'a mut dyn Checkpoint,
+    /// The profile run, if the journey declares profiles: a stage reads its profile's data and nothing else.
+    pub profile: Option<&'a str>,
+    /// The sealed corpus partition, if the run names one.
+    pub corpus: Option<&'a Path>,
 }
 
 impl StageContext<'_> {
@@ -181,6 +187,21 @@ pub struct StageReport {
     pub consumed: Vec<Consumed>,
     /// Crates seen in trace spans only.
     pub spans: Vec<String>,
+    /// The epistemic colour of the stage's output (`Verified` only from an admission receipt, `Estimated` for a
+    /// model output), `None` when it claims none.
+    pub colour: Option<String>,
+    /// The admission-policy fingerprint (`b3:<hex64>`) of the admission that minted `colour`; `None` on a stage that
+    /// admitted nothing.
+    pub policy: Option<String>,
+}
+
+/// What a stage attempt reads besides its checkpoint.
+struct CtxParts<'a> {
+    bundle: &'a Bundle,
+    inputs: &'a [String],
+    values: &'a BTreeMap<String, Value>,
+    profile: Option<&'a str>,
+    corpus: Option<&'a Path>,
 }
 
 /// One attempt's result.
@@ -241,6 +262,11 @@ pub struct RunConfig {
     pub toolchain: String,
     /// The target's normal `fchem-*` dependencies (provenance).
     pub crates_linked: BTreeSet<String>,
+    /// The profile run (one of the journey's declared `profiles`), if any.
+    pub profile: Option<String>,
+    /// The sealed corpus partition a stage resolves cards under (`data/chemdb`); `None` names none, and a stage that
+    /// needs one fails.
+    pub corpus: Option<PathBuf>,
 }
 
 /// Per-stage timing the caller logs.
@@ -266,11 +292,17 @@ fn attempt_stage(
     spec: &JourneySpec,
     stage_name: &str,
     imp: &dyn StageImpl,
-    ctx_parts: (&Bundle, &[String], &BTreeMap<String, Value>),
+    ctx_parts: &CtxParts<'_>,
     max_attempts: u32,
     charged_before: Duration,
 ) -> Ran {
-    let (bundle, inputs, values) = ctx_parts;
+    let CtxParts {
+        bundle,
+        inputs,
+        values,
+        profile,
+        corpus,
+    } = *ctx_parts;
     let mut charged = Duration::ZERO;
     let mut attempts = 0u64;
     let mut envelope = spec.budget.per_run.meet(RULE_1_1);
@@ -307,6 +339,8 @@ fn attempt_stage(
                         inputs,
                         values,
                         checkpoint: cp,
+                        profile,
+                        corpus,
                     };
                     imp.run(&mut ctx)
                 })
@@ -366,6 +400,8 @@ fn failed(error: &str) -> StageReport {
         produced: Vec::new(),
         consumed: Vec::new(),
         spans: Vec::new(),
+        colour: None,
+        policy: None,
     }
 }
 
@@ -393,16 +429,19 @@ pub fn run(
         let mut attempts = 0u64;
         let mut stage_charged = Duration::ZERO;
         let mut red: Vec<String> = Vec::new();
-        let report = if let RunOutcome::Cancelled(_) = run_outcome {
-            failed("not run: the run was cancelled")
-        } else if let Some(outcome) = stage.absent_at(cfg.phase) {
+        // A stage before its first phase is `Absent` whether or not the run was cancelled: it would not have run.
+        let report = if let Some(outcome) = stage.absent_at(cfg.phase) {
             absent.push(stage.name.clone());
             StageReport {
                 outcome,
                 produced: Vec::new(),
                 consumed: Vec::new(),
                 spans: Vec::new(),
+                colour: None,
+                policy: None,
             }
+        } else if let RunOutcome::Cancelled(_) = run_outcome {
+            failed("not run: the run was cancelled")
         } else if let Some(imp) = library.get(&stage.owner_crate, &stage.name) {
             execution = imp.execution();
             let missing: Vec<&String> = stage
@@ -425,13 +464,21 @@ pub fn run(
                     produced: Vec::new(),
                     consumed: Vec::new(),
                     spans: Vec::new(),
+                    colour: None,
+                    policy: None,
                 }
             } else {
                 let ran = attempt_stage(
                     spec,
                     &stage.name,
                     imp,
-                    (bundle, &stage.inputs, &values),
+                    &CtxParts {
+                        bundle,
+                        inputs: &stage.inputs,
+                        values: &values,
+                        profile: cfg.profile.as_deref(),
+                        corpus: cfg.corpus.as_deref(),
+                    },
                     cfg.max_attempts,
                     charged,
                 );
@@ -486,6 +533,19 @@ pub fn run(
                 },
             });
         }
+        // §37.5: `Verified` (and `Validated…`) only through an admission (BD-067.07's colour arm).
+        if let Some(why) = super::ceiling::verified_without_admission(
+            report.colour.as_deref(),
+            report.policy.as_deref(),
+            report.consumed.iter().any(|c| c.krate == "fchem-admit"),
+        ) {
+            red.push(why);
+        }
+        // §37.5: no `Validated` at M0, admitted or not (G-WEDGE-00).
+        if let Some(why) = super::ceiling::above_phase_ceiling(report.colour.as_deref(), cfg.phase)
+        {
+            red.push(why);
+        }
         if ran && !matches!(report.outcome, StageOutcome::Failed { .. }) {
             let observables = no_stub::observables(&produced_keys, report.outcome.refusal());
             if let Err(finding) = no_stub::check(&stage.name, &stage.inputs, &observables) {
@@ -524,6 +584,8 @@ pub fn run(
             spans: report.spans,
             attempts,
             charged_ms: u64::try_from(stage_charged.as_millis()).unwrap_or(u64::MAX),
+            claim_colour: report.colour,
+            admission_policy: report.policy,
         });
     }
     let host_note = match cfg.host {
@@ -532,6 +594,7 @@ pub fn run(
     };
     let receipt = JourneyReceipt {
         journey: spec.id.clone(),
+        profile: cfg.profile.clone(),
         spec_hash: hex(&spec.spec_hash.0),
         git_rev: cfg.git_rev.clone(),
         toolchain: cfg.toolchain.clone(),

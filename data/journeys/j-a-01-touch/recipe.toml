@@ -5,3 +5,15 @@ populated_by = "BD-067"
 entry_basis = "mass_fraction"
 w_pcm_rational = "3/10"
 w_matrix_rational = "7/10"
+# BD-067.02/.04: the exact recipes are fchem.recipe.v1 files, one per profile (the matrix card differs). The recipe
+# stage reproduces w_pcm_rational from the compiled feed simplex exactly and shows it under this claims row (the SR0
+# exact-simplex row; whether a single component's fraction needs its own qoi is OPEN in the BD-067 report).
+w_pcm_claims_row = "formulation/sr0-exact-simplex/composition-closure"
+
+[[profile]]
+name = "known-answer"
+recipe = "recipes/known-answer.toml"
+
+[[profile]]
+name = "real-anchor"
+recipe = "recipes/real-anchor.toml"

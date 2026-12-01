@@ -216,6 +216,79 @@ fn honest_claims_in_all_four_families_admit() {
     emit("bd050_03_families.jsonl", &lines);
 }
 
+/// Unit (BD-065.03 R7; §45.5 rule 3, PD-483): a PU stoichiometry recomputation is `ExactValue` (bound provenance
+/// `Proof`) only at point inputs; over a datasheet OH-number range it is an exact rational interval, which is
+/// `CertifiedEnclosure` (`VerifiedInterval`), never `ExactValue`. Both still admit as `Verified` with exactly the
+/// recomputed interval. Green does NOT prove the ranges are a supplier's (they are the §31.5 illustrative ones).
+#[test]
+fn pu_semantics_are_exact_at_points_and_an_enclosure_over_ranges() {
+    let started = Instant::now();
+    let mut admitter = Admitter::new();
+    let mut ranged = coating();
+    ranged.polyols[0].oh_number = OhNumber::new(
+        QuantityInput::specified(
+            RationalInterval::new(r("108"), r("116")).unwrap(),
+            "§31.5 datasheet range",
+        )
+        .expect("input"),
+    )
+    .unwrap();
+    let mut lines = Vec::new();
+    for (case, recipe, want, provenance) in [
+        ("point", coating(), Semantics::ExactValue, "Proof"),
+        (
+            "range",
+            ranged,
+            Semantics::CertifiedEnclosure,
+            "VerifiedInterval",
+        ),
+    ] {
+        for quantity in [
+            PuQuantity::ActiveHEquivalents,
+            PuQuantity::Index {
+                isocyanate_mass_g: r("41.53"),
+            },
+        ] {
+            let def = Definition::PuStoichiometry {
+                recipe: Box::new(recipe.clone()),
+                quantity,
+            };
+            let recomputed = def
+                .recompute()
+                .unwrap_or_else(|e| panic!("{case} {quantity:?}: {e}"));
+            assert_eq!(
+                recomputed.exact.lo() == recomputed.exact.hi(),
+                case == "point",
+                "{case} {quantity:?}: the recomputation is a point only at point inputs"
+            );
+            assert_eq!(recomputed.semantics, want, "{case} {quantity:?}");
+            assert_eq!(recomputed.semantics.bound_provenance(), provenance);
+            let claim = honest("kver.value", &def);
+            let admission = admitter
+                .admit_kver(&request(&admitter, &claim, &def))
+                .unwrap_or_else(|e| panic!("{case} {quantity:?}: {e}"));
+            match admission.colour().admitted_color() {
+                Color::Verified { lo, hi } => assert_eq!(
+                    (lo.to_bits(), hi.to_bits()),
+                    (recomputed.lo.to_bits(), recomputed.hi.to_bits()),
+                    "{case} {quantity:?}"
+                ),
+                other => panic!("{case} {quantity:?}: admitted {other:?}"),
+            }
+            lines.push(
+                Line::check("BD-065.03", format!("kver/pu-semantics/{case}"), started)
+                    .input("definition", b3(def.id().as_bytes()))
+                    .colour("Verified")
+                    .policy(admitter.policy())
+                    .extra("semantics", json_str(recomputed.semantics.as_str()))
+                    .extra("bound_provenance", json_str(provenance))
+                    .render(),
+            );
+        }
+    }
+    emit("bd065_03_pu_semantics.jsonl", &lines);
+}
+
 fn with_numerical(
     claim_value: f64,
     numerical: NumericalCertificate,

@@ -100,8 +100,8 @@ single-ISA branch.
 |---|---|---|---|---|---|
 | `PolicyFingerprint::{of, current, id, display, b3}`, `DecisionKind::{as_str, parse}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Definition::{id, family}`, `ClaimDigest::{of, field, first_difference, hex}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
-| `Definition::recompute`, `Admitter::admit_kver` for `SimplexFraction`, `PuStoichiometry`, `ReactionBalance`, point `MassUnitConversion` (exact rational; outward `f64` rendering) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
-| `Definition::recompute`, `Admitter::admit_kver` for `MolarMass` and interval `MassUnitConversion` (fs-ivl outward rounding) | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
+| `Definition::recompute`, `Admitter::admit_kver` for `SimplexFraction`, point-input `PuStoichiometry`, `ReactionBalance`, point `MassUnitConversion` (exact rational; outward `f64` rendering) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Definition::recompute`, `Admitter::admit_kver` for `MolarMass` and interval `MassUnitConversion` (fs-ivl outward rounding), and `PuStoichiometry` over input ranges (an exact rational interval; §45.5 rule 3, PD-483) | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `Admitter::{resolve, revoke, record, reimport}`, `AdmittedScope::admits`, `Query`, `ClaimAdmissionHandle::{receipt, claim, scope, to_json}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Admitter::admit_evidence` (K-OBS, K-PROMO: always a typed refusal at M0) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 

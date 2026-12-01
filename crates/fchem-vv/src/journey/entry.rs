@@ -19,6 +19,7 @@
 //! host name is recorded, only `macos-dev` or `unqualified:<os>`.
 
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use super::bundle::Bundle;
@@ -40,6 +41,9 @@ pub struct Request {
     pub id: Option<String>,
     /// Run settings.
     pub config: RunConfig,
+    /// The bead every log line of the run names (`FCHEM_JOURNEY_BEAD`); `None` keeps the harness's own bead per line
+    /// (`BD-064.0x`).
+    pub bead: Option<String>,
 }
 
 fn var(name: &str) -> Option<String> {
@@ -100,8 +104,41 @@ pub fn request_from_env() -> Result<Option<Request>, String> {
             git_rev: git_rev(),
             toolchain: var("FCHEM_JOURNEY_TOOLCHAIN").unwrap_or_else(|| "unrecorded".into()),
             crates_linked,
+            profile: var("FCHEM_JOURNEY_PROFILE"),
+            corpus: Some(workspace_corpus()),
+        },
+        bead: match var("FCHEM_JOURNEY_BEAD") {
+            Some(b) if bead_shaped(&b) => Some(b),
+            Some(b) => {
+                return Err(format!(
+                    "FCHEM_JOURNEY_BEAD `{b}` is not BD-<n> or BD-<n>.<m>"
+                ));
+            }
+            None => None,
         },
     }))
+}
+
+/// The workspace's sealed corpus partition, `data/chemdb`, as the target was built (a missing directory is an empty
+/// partition to fchem-packs, so a card cited there does not resolve).
+#[must_use]
+pub fn workspace_corpus() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/chemdb")
+}
+
+/// `BD-<digits>` or `BD-<digits>.<digits>`.
+fn bead_shaped(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix("BD-") else {
+        return false;
+    };
+    let mut parts = rest.split('.');
+    let digits =
+        |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    let head = digits(parts.next());
+    match parts.next() {
+        None => head,
+        Some(tail) => head && digits(Some(tail)) && parts.next().is_none(),
+    }
 }
 
 /// The result of one run: the receipt, the JSON lines and the log digest.
@@ -122,6 +159,22 @@ fn started_before(charged: std::time::Duration) -> Instant {
 pub fn execute(request: &Request, library: &Library) -> Result<Executed, String> {
     let t0 = Instant::now();
     let spec = JourneySpec::from_bundle(&request.bundle).map_err(|e| e.to_string())?;
+    match (&request.config.profile, spec.profiles.is_empty()) {
+        (Some(p), false) if !spec.profiles.contains(p) => {
+            return Err(format!("profile `{p}` is not one of {:?}", spec.profiles));
+        }
+        (None, false) => {
+            return Err(format!(
+                "journey `{}` declares profiles {:?}; name one",
+                spec.id, spec.profiles
+            ));
+        }
+        (Some(p), true) => {
+            return Err(format!("profile `{p}` given but the journey declares none"));
+        }
+        _ => {}
+    }
+    let bead = |own: &'static str| request.bead.clone().unwrap_or_else(|| own.to_owned());
     let (mut receipt, timings) = runner::run(&spec, &request.bundle, library, &request.config);
     if let Some(want) = &request.id
         && *want != spec.id
@@ -144,11 +197,18 @@ pub fn execute(request: &Request, library: &Library) -> Result<Executed, String>
         lines.push(line.render().map_err(|e| e.to_string())?);
         Ok(())
     };
+    // The profile a run selected (BD-067.08): one journey's profiles share its id, so their lines are told apart here.
+    let profile = request
+        .config
+        .profile
+        .as_deref()
+        .map_or_else(|| "null".to_owned(), crate::harness::log::json_str);
     push(
-        LogLine::check("BD-064.02", "spec-hash", t0)
+        LogLine::check(&bead("BD-064.02"), "spec-hash", t0)
             .journey(&spec.id, "fchem-vv")
             .outcome("Evaluated")
-            .input("spec_hash", spec_input.clone()),
+            .input("spec_hash", spec_input.clone())
+            .extra("profile", profile.clone()),
     )?;
     for (record, timing) in receipt.stages.iter().zip(&timings) {
         let StageTiming {
@@ -156,19 +216,25 @@ pub fn execute(request: &Request, library: &Library) -> Result<Executed, String>
         } = timing;
         let record_digest = b3(format!("{record:?}").as_bytes());
         push(
-            LogLine::check("BD-064.06", record.name.clone(), started_before(*charged))
-                .journey(&spec.id, &record.owner_crate)
-                .outcome(record.outcome.label())
-                .refusal(record.outcome.refusal())
-                .budget(
-                    envelope.wall.as_secs(),
-                    envelope.mem_bytes >> 20,
-                    u64::from(envelope.cores),
-                )
-                .input("spec_hash", spec_input.clone())
-                .input("stage_record", record_digest.clone())
-                .extra("verdict", format!("\"{}\"", record.verdict.label()))
-                .extra("attempts", record.attempts.to_string()),
+            LogLine::check(
+                &bead("BD-064.06"),
+                record.name.clone(),
+                started_before(*charged),
+            )
+            .journey(&spec.id, &record.owner_crate)
+            .outcome(record.outcome.label())
+            .refusal(record.outcome.refusal())
+            .colour(record.claim_colour.as_deref())?
+            .policy(record.admission_policy.as_deref())?
+            .budget(
+                envelope.wall.as_secs(),
+                envelope.mem_bytes >> 20,
+                u64::from(envelope.cores),
+            )
+            .input("spec_hash", spec_input.clone())
+            .input("stage_record", record_digest.clone())
+            .extra("verdict", format!("\"{}\"", record.verdict.label()))
+            .extra("attempts", record.attempts.to_string()),
         )?;
         let counted = record
             .consumed
@@ -176,7 +242,7 @@ pub fn execute(request: &Request, library: &Library) -> Result<Executed, String>
             .filter(|c| receipt.crates_exercised.contains(&c.krate))
             .count();
         push(
-            LogLine::check("BD-064.04", format!("reach/{}", record.name), t0)
+            LogLine::check(&bead("BD-064.04"), format!("reach/{}", record.name), t0)
                 .input("stage_record", record_digest.clone())
                 .extra("journey_id", format!("\"{}\"", spec.id))
                 .extra("consumed", record.consumed.len().to_string())
@@ -200,7 +266,7 @@ pub fn execute(request: &Request, library: &Library) -> Result<Executed, String>
             )
             .is_err();
         push(
-            LogLine::check("BD-064.05", format!("no-stub/{}", record.name), t0)
+            LogLine::check(&bead("BD-064.05"), format!("no-stub/{}", record.name), t0)
                 .outcome(match (ran, stub) {
                     (false, _) => "Unavailable",
                     (true, true) => "FAIL",
@@ -212,12 +278,13 @@ pub fn execute(request: &Request, library: &Library) -> Result<Executed, String>
     }
     let rendered = receipt.render();
     push(
-        LogLine::check("BD-064.02", "receipt", t0)
+        LogLine::check(&bead("BD-064.02"), "receipt", t0)
             .journey(&spec.id, "fchem-vv")
             .outcome("Evaluated")
             .input("spec_hash", spec_input)
             .input("receipt", b3(rendered.as_bytes()))
-            .extra("verdict", format!("\"{}\"", receipt.verdict().label())),
+            .extra("verdict", format!("\"{}\"", receipt.verdict().label()))
+            .extra("profile", profile),
     )?;
     Ok(Executed { receipt, lines })
 }

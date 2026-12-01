@@ -1,0 +1,25 @@
+# Illustrative HDI trimer catalogue card for the network journey (BD-065.02; §39.11, §31.5). ILLUSTRATIVE: round
+# values from §31.5's worked example, labelled so; not a real product, not a datasheet. The recipe's grade cites
+# this file's BLAKE3 as its spec, so stage 1 binds card and recipe slot. Each row states its datasheet half-width
+# relative to the nominal.
+schema_version = "fchem.journey-card.v1"
+id = "illustrative-hdi-trimer"
+synthetic = true
+licence_tier = "T-OPEN"
+estimator = "fchem:illustrative-catalogue-card"
+
+# datasheet range 21.5-22.1 % (§31.5 worked example)
+[[row]]
+property = "nco_content"
+value = "109/5"
+unit = "%"
+uncertainty = "stated"
+rel_half_width = "3/218"
+
+# EW_NCO = 4 201.7 / NCO % (PU-CONV-1)
+[[row]]
+property = "equivalent_weight"
+value = "42017/218"
+unit = "g/eq"
+uncertainty = "stated"
+rel_half_width = "3/218"

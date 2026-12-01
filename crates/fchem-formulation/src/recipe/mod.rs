@@ -414,6 +414,11 @@ pub struct CompiledRecipe {
     pub achieved_index_nominal: Option<Conversion>,
     /// The index the commanded isocyanate amount achieves over the ranges.
     pub achieved_index_range: Option<Conversion>,
+    /// The exact PU inputs `balance_nominal` was compiled from (BD-065: a K-VER `PuStoichiometry` definition
+    /// recomputes the balance from these, never from the reported result).
+    pub pu_nominal: Option<PuRecipe>,
+    /// The exact PU inputs `balance_range` was compiled from.
+    pub pu_range: Option<PuRecipe>,
     pub route: Option<ProcessRoute>,
     pub core_fractions: BTreeMap<SlotName, CoreMassFraction>,
 }
@@ -579,10 +584,15 @@ impl RecipeDecl {
         let mut receipts = Vec::new();
         let (mut balance_nominal, mut balance_range) = (None, None);
         let (mut achieved_nominal, mut achieved_range) = (None, None);
+        let (mut pu_nominal, mut pu_range) = (None, None);
         if let Some(target) = &self.target_index {
             let inputs = self.balance_inputs(target, &amounts)?;
-            let nominal = compile_pu(&inputs.recipe(target, true, None)?)?;
-            let range = compile_pu(&inputs.recipe(target, false, None)?)?;
+            let nominal_inputs = inputs.recipe(target, true, None)?;
+            let range_inputs = inputs.recipe(target, false, None)?;
+            let nominal = compile_pu(&nominal_inputs)?;
+            let range = compile_pu(&range_inputs)?;
+            pu_nominal = Some(nominal_inputs);
+            pu_range = Some(range_inputs);
             if let Some(decl) = from_index.first() {
                 // A command is exact: the dose at the labelled nominals, with its trace in the receipts.
                 amounts.insert(decl.name.clone(), nominal.required_isocyanate_mass_g.lo());
@@ -623,6 +633,8 @@ impl RecipeDecl {
             balance_nominal,
             balance_range,
             achieved_index_nominal: achieved_nominal,
+            pu_nominal,
+            pu_range,
             achieved_index_range: achieved_range,
             route: self.route.clone(),
             core_fractions: self.core_fractions.clone(),

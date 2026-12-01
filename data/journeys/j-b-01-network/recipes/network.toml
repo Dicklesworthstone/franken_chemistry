@@ -1,0 +1,21 @@
+# The network journey's exact recipe (BD-065.03; §39.11 stage 2, §31.5): the §31.5 two-component coating's reactive
+# part. ALL VALUES ILLUSTRATIVE, NOT A REAL PRODUCT. Masses in grams (a declared mass basis). The polyol OH numbers and
+# the trimer's NCO content are datasheet ranges with labelled nominals; each grade's spec is its card file's BLAKE3
+# (cards/), so stage 1 binds card and slot. Water (0.06 g, residual moisture) is declared and counted
+# (target_index.count_water), per §31.5's default. The B-side dose is commanded, not derived: 41.53 g is the
+# BD-050.08 K-VER fixture's dose counting water, so the index it achieves is computed from the cards, not echoed from
+# the target.
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+target_index = { value = "105", count_water = true }
+slot = [
+  { name = "polyester_diol", role = "polyol", package = "A", grade = "illustrative-ester-diol", spec = "blake3:53995b4ebfb0241e7376af47d49dff4f4728bf6011d72e0a3d833131691794a8", spec_revision = "illustrative", tier = "T-OPEN",
+    oh_number = [108, 116], nominal = 112, amount = "70" },
+  { name = "triol", role = "crosslinker", package = "A", grade = "illustrative-triol", spec = "blake3:4e69f1baf1ba414e1cf2ec76c693a0edacd7784b8b0deaacddc217ccec02ca23", spec_revision = "illustrative", tier = "T-OPEN",
+    oh_number = [320, 340], nominal = 330, amount = "10" },
+  { name = "water", role = "water", package = "A", amount = "0.06" },
+  { name = "hdi_trimer", role = "isocyanate", package = "B", grade = "illustrative-hdi-trimer", spec = "blake3:1ec77570c68d5b072d1fec2b7e8220800e4917c3f6d2467604d336dd8fcc84b5", spec_revision = "illustrative", tier = "T-OPEN",
+    nco_pct = [21.5, 22.1], nominal = 21.8, amount = "41.53" },
+]

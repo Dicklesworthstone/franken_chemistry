@@ -3,6 +3,9 @@
 schema_version = "fchem.journey-ingredients.v1"
 journey_id = "J-B-01"
 populated_by = "BD-065"
+# BD-065.02: each card names the recipe slot it fills and its file in cards/ (illustrative values from §31.5's worked
+# example, labelled so; covered by spec_hash, never written into data/chemdb, §32.4). No profiles: the journey runs
+# every card listed here.
 
 [[ingredient]]
 id = "illustrative-ester-diol"
@@ -11,6 +14,8 @@ licence_tier = "T-OPEN"
 uncertainty_status = "stated"
 synthetic = true
 note = "Illustrative polyester diol card with OH number range (IW-05); stage content owned by BD-065"
+slot = "polyester_diol"
+card = "cards/illustrative-ester-diol.toml"
 
 [[ingredient]]
 id = "illustrative-triol"
@@ -19,6 +24,8 @@ licence_tier = "T-OPEN"
 uncertainty_status = "stated"
 synthetic = true
 note = "Illustrative triol crosslinker card with OH number range (IW-05)"
+slot = "triol"
+card = "cards/illustrative-triol.toml"
 
 [[ingredient]]
 id = "illustrative-hdi-trimer"
@@ -27,3 +34,5 @@ licence_tier = "T-OPEN"
 uncertainty_status = "stated"
 synthetic = true
 note = "Illustrative HDI trimer card with NCO percent range (IW-05)"
+slot = "hdi_trimer"
+card = "cards/illustrative-hdi-trimer.toml"
