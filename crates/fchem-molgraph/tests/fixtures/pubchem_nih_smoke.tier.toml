@@ -1,0 +1,27 @@
+# Tier record for the PubChem NIH-origin reader smoke fixture pubchem_nih_smoke.tsv (BD-039.04; plan §33.2, §32.4).
+# BD-052's licence-map.toml maps from this record; it is not that map. The raw retrieval stays outside git under
+# cache/raw/pubchem/ (ignored by the /cache/ rule) and is never committed; only the CID + SMILES extract is.
+# The fixture is a reader smoke test, outside the G-WEDGE-00 row 4 PolyMetriX count (its lines log under their own
+# stage, pubchem-nih-smoke).
+schema = "fchem.source-tier.v0"  # [U] the plan fixes the fields, not a file schema
+source = "PubChem"
+fixture = "crates/fchem-molgraph/tests/fixtures/pubchem_nih_smoke.tsv"
+fields_kept = ["CID", "SMILES"]  # SMILES: PubChem-computed, the current isomeric property
+fields_retrieved_not_kept = ["Title", "ConnectivitySMILES"]  # Title only to confirm each CID's compound
+tier = "T-OPEN"
+tier_basis = "§33.2 tier table: PubChem NIH-origin fields are T-OPEN (B5, B7); depositor fields follow the depositor"
+depositor_fields = "excluded"  # depositor fields excluded until BD-052 checks them
+cids = [241, 2519, 5234, 517045, 5950, 62695, 5287573, 24602, 71583, 5793, 2244, 7611, 931, 7416, 753, 8064, 7570, 11443, 25517, 1118]
+retrieved = "2026-12-01T04:07:17Z"
+retrieved_by = "the lead agent acting as operator"
+method = "PubChem PUG REST compound property table, one request, CSV; no code fetches PubChem"
+request = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/241,2519,5234,517045,5950,62695,5287573,24602,71583,5793,2244,7611,931,7416,753,8064,7570,11443,25517,1118/property/Title,SMILES,ConnectivitySMILES/CSV"
+raw_path = "cache/raw/pubchem/pug_rest_20cids_property.csv"  # workspace-relative, ignored, never committed
+raw_size_bytes = 1307
+raw_md5 = "c4333ae8cd81cf6cc3ae57d780fc7dbf"
+raw_blake3 = "66f2b1120fa26817b1491475a5e719825de37b44366380fa11f9860edd66345a"
+# Operator evidence at retrieval: `git check-ignore -v` on raw_path printed ".gitignore:22:/cache/" and
+# `git ls-files cache/raw` was empty. planning/tools/check_pubchem_raw_ignored.py repeats both checks locally.
+raw_git_check_ignore = ".gitignore:22:/cache/"
+coverage = "aromatic rings in Kekulé form, charges, several components, isotopes, tetrahedral and double-bond stereo, PU-domain monomers, an organometallic"
+polymetrix_overlap = "none"
