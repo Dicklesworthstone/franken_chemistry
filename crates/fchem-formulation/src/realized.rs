@@ -186,3 +186,90 @@ impl FoamComposition {
         })
     }
 }
+
+impl FoamComposition {
+    /// Compile a formulation-bound support. A PCM subassembly must be the sole
+    /// capsule and have the PCM role. Without a capsule, its mass and within-
+    /// capsule share use the exact-zero convention and the matrix is the entire
+    /// retained article. The returned name is the recipe's original slot key.
+    /// The fixed-partition model puts all participating water outside the
+    /// capsule and admits no reactive sites on a positive capsule mass.
+    pub fn from_batch(gas: &crate::foam::FoamGasSupport) -> Result<(Option<&str>, Self)> {
+        use crate::recipe::{IngredientRef, Role};
+
+        let batch = gas.bound();
+        let mut capsules = batch.formulation().slots().iter().filter(|(_, slot)| {
+            slot.role() == Role::PcmCapsule
+                || matches!(slot.ingredient(), IngredientRef::PcmSubassembly(_))
+        });
+        let selected = capsules.next();
+        if capsules.next().is_some() {
+            return Err(enclosure_error(
+                "several slots have a PCM capsule role or structure",
+                "Supply a single conserved capsule population or a model with multiple capsule streams.",
+            ));
+        }
+        let (name, mass, share) = match selected {
+            Some((name, slot)) => {
+                let (Role::PcmCapsule, IngredientRef::PcmSubassembly(pcm)) =
+                    (slot.role(), slot.ingredient())
+                else {
+                    return Err(enclosure_error(
+                        "the PCM role and the identified core/shell subassembly must describe the same slot",
+                        "Declare the capsule with its PCM role, core, shell and within-capsule core share.",
+                    ));
+                };
+                let mass = batch.slot_masses_g()[name];
+                let binding = batch.binding();
+                let supplies_sites = binding.active_h.contains_key(name)
+                    || binding
+                        .hydroxyl
+                        .get(name)
+                        .is_some_and(|oh| oh.input().bounds().hi() > Rational::ZERO)
+                    || (binding.acid_convention == crate::AcidConvention::CountActiveHydrogen
+                        && binding
+                            .acids
+                            .get(name)
+                            .is_some_and(|acid| acid.input().bounds().hi() > Rational::ZERO));
+                if mass > Rational::ZERO && supplies_sites {
+                    return Err(enclosure_error(
+                        "the PU binding assigns reactive sites to the conserved capsule",
+                        "Model a reactive capsule with an explicit material-transfer balance, or provide a compatible capsule accounting declaration.",
+                    ));
+                }
+                if batch.water_receipt().output.hi() > batch.batch_mass_g().checked_sub(mass)? {
+                    return Err(enclosure_error(
+                        "the participating water support exceeds all feed mass outside the conserved capsule",
+                        "Provide a feasible non-capsule moisture support or model the transfer of material from the capsule.",
+                    ));
+                }
+                (Some(name.as_str()), mass, pcm.core_mass_fraction())
+            }
+            None => (
+                None,
+                Rational::ZERO,
+                RationalInterval::point(Rational::ZERO),
+            ),
+        };
+        let support = Self::new(
+            batch.formulation_id(),
+            batch.batch_mass_g(),
+            mass,
+            gas.escaped_co2_mass_g(),
+            share,
+        )?;
+        Ok((name, support))
+    }
+
+    /// Compile the same joint support while requiring a specific capsule slot.
+    pub fn from_foam(gas: &crate::foam::FoamGasSupport, capsule_slot: &str) -> Result<Self> {
+        let (name, support) = Self::from_batch(gas)?;
+        if name != Some(capsule_slot) {
+            return Err(enclosure_error(
+                "the selected slot does not identify this bound foam's PCM capsule",
+                "Select the exact capsule slot name from the bound formulation.",
+            ));
+        }
+        Ok(support)
+    }
+}

@@ -240,7 +240,7 @@ fn unit(unit: Unit) -> &'static str {
     }
 }
 
-fn origin(kind: InputKind) -> &'static str {
+pub(crate) fn origin(kind: InputKind) -> &'static str {
     match kind {
         InputKind::Command => "command",
         InputKind::Specification => "user-declared specification",

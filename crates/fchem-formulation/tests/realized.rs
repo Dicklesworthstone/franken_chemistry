@@ -118,3 +118,134 @@ fn refuses_invalid_domains_and_extrapolation_without_clipping() {
         );
     }
 }
+
+use fchem_formulation::bound_pu::{PuBinding, compile_bound_pu};
+use fchem_formulation::foam::{FoamGasSupport, WaterReaction};
+use fchem_formulation::recipe::{
+    FormulationSpec, IngredientRef, RecipeBasis, Role, Slot, SourceTier, SpecRevisionRef,
+};
+use fchem_formulation::{AcidConvention, IsocyanateIndex, NcoContent, OhNumber, QuantityInput};
+use std::collections::BTreeMap;
+
+fn grade(name: &str) -> IngredientRef {
+    let spec = SpecRevisionRef::new(
+        "11".repeat(32),
+        "illustrative",
+        SourceTier::QuarantinedNoRedistribute,
+    )
+    .unwrap();
+    IngredientRef::opaque_grade("fixture", name, spec).unwrap()
+}
+
+// All gas is retained to isolate the capsule binding from the gas extrema.
+fn batch(extra: &[(&str, Role, bool)], capsule_oh: Option<&str>, residual: &str) -> FoamGasSupport {
+    let pcm = IngredientRef::pcm_subassembly(grade("core"), grade("shell"), interval("0.6", "0.8"))
+        .unwrap();
+    let mut slots = BTreeMap::new();
+    let mut amounts = BTreeMap::new();
+    let mut inactive = BTreeMap::new();
+    let mut hydroxyl = BTreeMap::new();
+    let oh = |value| OhNumber::new(QuantityInput::command(q(value))).unwrap();
+    hydroxyl.insert("polyol".to_owned(), oh("100"));
+    for (name, role, mass) in [
+        ("polyol", Role::Polyol, "10"),
+        ("iso", Role::Isocyanate, "3"),
+        ("water", Role::Water, "1"),
+    ] {
+        slots.insert(
+            name.into(),
+            Slot::new(grade(name), role, "A", "mix").unwrap(),
+        );
+        amounts.insert(name.into(), q(mass));
+    }
+    for &(name, role, structured) in extra {
+        let ingredient = if structured { pcm.clone() } else { grade(name) };
+        slots.insert(
+            name.into(),
+            Slot::new(ingredient, role, "A", "mix").unwrap(),
+        );
+        amounts.insert(name.into(), q("2"));
+        if let Some(value) = capsule_oh {
+            hydroxyl.insert(name.into(), oh(value));
+        } else {
+            inactive.insert(name.into(), "declared fixed capsule or inert filler".into());
+        }
+    }
+    let total = amounts
+        .values()
+        .try_fold(Rational::ZERO, |a, b| a.checked_add(*b))
+        .unwrap();
+    let spec = FormulationSpec::new(slots, amounts, RecipeBasis::MassGrams).unwrap();
+    let binding = PuBinding {
+        expected_formulation: spec.id().unwrap(),
+        isocyanate_slot: "iso".into(),
+        nco_content: NcoContent::new(QuantityInput::command(q("31"))).unwrap(),
+        target_index: IsocyanateIndex::new(q("90")).unwrap(),
+        hydroxyl,
+        active_h: BTreeMap::new(),
+        acids: BTreeMap::new(),
+        acid_convention: AcidConvention::ExcludeDeclared,
+        inactive,
+        residual_water_g: Some(QuantityInput::command(q(residual))),
+    };
+    let bound = compile_bound_pu(&spec, total, &binding).unwrap();
+    FoamGasSupport::from_bound(
+        &bound,
+        WaterReaction::ExhaustLimitingReagent,
+        QuantityInput::command(Rational::ONE),
+    )
+    .unwrap()
+}
+
+#[test]
+fn bound_capsule_or_plain_foam_uses_its_own_recipe_scale_and_share() {
+    let one = [("capsule", Role::PcmCapsule, true)];
+    for declared_oh in [None, Some("0")] {
+        let gas = batch(&one, declared_oh, "0");
+        let (slot, loaded) = FoamComposition::from_batch(&gas).unwrap();
+        assert_eq!(slot, Some("capsule"));
+        assert_eq!(loaded, FoamComposition::from_foam(&gas, "capsule").unwrap());
+        assert!(FoamComposition::from_foam(&gas, "unrelated").is_err());
+        assert_eq!(loaded.formulation_id(), gas.bound().formulation_id());
+        assert_eq!(loaded.escaped_co2_mass_g(), gas.escaped_co2_mass_g());
+        assert_eq!(loaded.feed_mass_g(), q("16"));
+        assert_eq!(loaded.capsule_mass_g(), q("2"));
+        assert_eq!(loaded.capsule_core_share(), interval("0.6", "0.8"));
+        assert_eq!(
+            loaded.marginals().unwrap().core_fraction,
+            interval("3/40", "1/10")
+        );
+    }
+    let plain_gas = batch(&[("filler", Role::Filler, false)], None, "0");
+    let (slot, plain) = FoamComposition::from_batch(&plain_gas).unwrap();
+    assert_eq!(slot, None);
+    assert_eq!(plain.capsule_core_share(), interval("0", "0"));
+    assert_eq!(
+        plain.evaluate(q("0"), q("0")).unwrap().matrix_fraction,
+        Rational::ONE
+    );
+    assert!(FoamComposition::from_foam(&plain_gas, "filler").is_err());
+}
+
+#[test]
+fn inconsistent_capsule_bindings_refuse_before_a_fraction_is_issued() {
+    let one = [("cap", Role::PcmCapsule, true)];
+    let ambiguous = [
+        ("cap", Role::PcmCapsule, true),
+        ("other", Role::PcmCapsule, false),
+    ];
+    for gas in [
+        batch(&ambiguous, None, "0"),
+        batch(&[("opaque", Role::PcmCapsule, false)], None, "0"),
+        batch(&[("filler", Role::Filler, true)], None, "0"),
+        batch(&one, Some("4"), "0"),
+        // Binding contains 1 g explicit and 14 g residual water, while the
+        // 16 g batch contains 2 g of mass reserved for conserved capsules.
+        batch(&one, None, "14"),
+    ] {
+        assert_eq!(
+            FoamComposition::from_batch(&gas).unwrap_err().code,
+            RefusalCode::CompositionEnclosure
+        );
+    }
+}

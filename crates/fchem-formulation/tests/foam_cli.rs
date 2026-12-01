@@ -1,0 +1,270 @@
+#![forbid(unsafe_code)]
+
+#[allow(dead_code)]
+#[path = "../examples/foam.rs"]
+mod cli;
+use cli::bound_pu::design;
+use fchem_elements::Rational;
+
+fn words(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| value.to_string()).collect()
+}
+
+// Plan §31.6. The pMDI command is fixed at the printed nominal dose; it is
+// never recomputed to chase a target when a property specification widens.
+fn design_args() -> Vec<String> {
+    let mut args = words(&["--basis", "pphp", "--reference", "a", "--reference", "b"]);
+    for (name, mass, role) in [
+        ("a", "70", "polyol"),
+        ("b", "30", "polyol"),
+        ("water", "1.8", "water"),
+        ("deoa", "0.5", "crosslinker"),
+        ("surf", "1", "surfactant"),
+        ("cat", "0.3", "catalyst"),
+        ("iso", "45.7285", "isocyanate"),
+    ] {
+        args.extend(words(&[
+            "--slot",
+            name,
+            mass,
+            role,
+            "batch",
+            "feed",
+            "fixture",
+            name,
+            "illustrative",
+            &"ab".repeat(32),
+            "T-QUARANTINE",
+        ]));
+    }
+    args.extend(words(&[
+        "--pcm-slot",
+        "mpcm",
+        "15",
+        "pcm-capsule",
+        "batch",
+        "feed",
+        "0.8",
+        "0.9",
+        "grade",
+        "fixture",
+        "core",
+        "illustrative",
+        &"cd".repeat(32),
+        "T-QUARANTINE",
+        "grade",
+        "fixture",
+        "shell",
+        "illustrative",
+        &"de".repeat(32),
+        "T-QUARANTINE",
+        "--whole-feed",
+        "--foam",
+        "feed",
+        "60",
+        "101325",
+    ]));
+    args
+}
+
+fn command(ranged: bool, retained: &str, escaped: &str) -> Vec<String> {
+    let recipe = design_args();
+    let id = design::parse(&recipe).unwrap().0.id().unwrap().display();
+    let (nco, oh_a, oh_b) = if ranged {
+        (["30.5", "31.5"], ["54", "58"], ["160", "180"])
+    } else {
+        (["31", "31"], ["56", "56"], ["170", "170"])
+    };
+    let mut args = words(&[
+        "--water-reaction",
+        "exhaust-limiting-reagent",
+        "--loss-model",
+        "co2-only",
+        "--retained-co2-fraction",
+        retained,
+        retained,
+        "illustrative",
+        "retention premise",
+        "--point",
+        escaped,
+        "0.85",
+        "--bound-pu",
+        "--expect-formulation",
+        &id,
+        "--batch-g",
+        "164.3285",
+        "--index",
+        "90",
+        "--acid-convention",
+        "exclude",
+        "--nco",
+        "iso",
+        nco[0],
+        nco[1],
+        "illustrative",
+        "31.6 pMDI",
+        "--oh",
+        "a",
+        oh_a[0],
+        oh_a[1],
+        "illustrative",
+        "31.6 triol",
+        "--oh",
+        "b",
+        oh_b[0],
+        oh_b[1],
+        "illustrative",
+        "31.6 visco",
+        "--active-h",
+        "deoa",
+        "5257/150",
+        "5257/150",
+        "illustrative",
+        "105.14 g/mol, three sites",
+        "--exclude",
+        "cat",
+        "no active hydrogen assumed",
+        "--exclude",
+        "surf",
+        "no active hydrogen assumed",
+        "--exclude",
+        "mpcm",
+        "intact inert capsules assumed",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "dry except commanded water",
+        "--design",
+    ]);
+    args.extend(recipe);
+    args
+}
+
+fn rebind(args: &mut [String]) {
+    let start = args.iter().position(|value| value == "--design").unwrap() + 1;
+    let id = design::parse(&args[start..])
+        .unwrap()
+        .0
+        .id()
+        .unwrap()
+        .display();
+    let expected = args
+        .iter()
+        .position(|value| value == "--expect-formulation")
+        .unwrap()
+        + 1;
+    args[expected] = id;
+}
+
+fn assert_success(args: &[String]) -> String {
+    let value = cli::execute(args);
+    assert_eq!(value.exit_code, 0, "{}", value.output);
+    assert!(!value.output.contains('\n'));
+    value.output
+}
+
+#[test]
+fn section_31_6_fixed_and_interval_properties_reach_the_joint_foam_result() {
+    let fixed = assert_success(&command(false, "0", "4"));
+    let ranged = assert_success(&command(true, "0", "4"));
+    // Independently computed exact endpoints. At fixed grade declarations the
+    // escape range is 3.57236..4.39724 g. The full grade envelope gives 3.28005..4.39724 g.
+    for (output, gas_min, core_min) in [
+        (
+            &fixed,
+            "72279195812431859/20232916600400000",
+            "242794999204800000/3252565639756399541",
+        ),
+        (
+            &ranged,
+            "132729820561144529/40465833200800000",
+            "161863332803200000/2172319950192172757",
+        ),
+    ] {
+        assert!(output.contains(&format!(
+            r#""escaped_co2":{{"lo":"{gas_min}","hi":"132027/30025","unit":"g"}}"#
+        )));
+        assert!(output.contains(&format!(
+            r#""core_fraction":{{"lo":"{core_min}","hi":"32427000/384154897","unit":"1"}}"#
+        )));
+        assert!(output.contains(
+            r#""status":"Exact","denominator_lower_g":"384154897/2402000","residual_gap":"0""#
+        ));
+        assert!(output.contains(r#""core_mass_g":"51/4","shell_mass_g":"9/4""#));
+        assert!(output.contains(r#""law":null"#));
+    }
+    // Two property specifications, one commanded recipe and the same realization.
+    assert_eq!(
+        fixed.split_once(r#""point":"#).unwrap().1,
+        ranged.split_once(r#""point":"#).unwrap().1
+    );
+}
+
+#[test]
+fn full_retention_preserves_feed_mass_and_rejects_escape_at_the_same_point() {
+    let all = assert_success(&command(false, "1", "0"));
+    let expected: Rational = "164.3285".parse().unwrap();
+    assert!(all.contains(&format!(r#""final_mass_g":"{expected}""#)));
+    assert!(all.contains(r#""escaped_co2":{"lo":"0","hi":"0","unit":"g"}"#));
+    let invalid = cli::execute(&command(false, "1", "4"));
+    assert_eq!(invalid.exit_code, 2, "{}", invalid.output);
+    assert!(invalid.output.contains("next_actions"));
+}
+
+#[test]
+fn foam_cli_requires_explicit_premises_and_preserves_the_pinned_identity() {
+    let args = command(false, "0", "4");
+    let mut missing = args.clone();
+    missing.drain(..2);
+    let mut duplicate = words(&["--loss-model", "co2-only"]);
+    duplicate.extend(args.clone());
+    let mut stale = args.clone();
+    let revision = stale
+        .iter_mut()
+        .find(|value| value.as_str() == "shell")
+        .unwrap();
+    *revision = "revised shell".into();
+    let mut wrong_role = args.clone();
+    *wrong_role
+        .iter_mut()
+        .find(|value| value.as_str() == "pcm-capsule")
+        .unwrap() = "filler".into();
+    // Rebind explicitly so this exercises the role check independently of the identity check.
+    rebind(&mut wrong_role);
+    for invalid in [
+        missing,
+        duplicate,
+        stale,
+        wrong_role,
+        command(false, "1.01", "0"),
+    ] {
+        let result = cli::execute(&invalid);
+        assert_eq!(result.exit_code, 2, "{}", result.output);
+        assert!(result.output.contains("next_actions"));
+    }
+}
+
+#[test]
+fn ordinary_foam_without_capsules_closes_the_non_capsule_mass() {
+    let mut args = command(false, "1", "0");
+    let start = args.iter().position(|value| value == "--pcm-slot").unwrap();
+    let end = args
+        .iter()
+        .position(|value| value == "--whole-feed")
+        .unwrap();
+    args.drain(start..end);
+    let mpcm = args.iter().position(|value| value == "mpcm").unwrap();
+    args.drain(mpcm - 1..mpcm + 2);
+    let batch = args.iter().position(|value| value == "--batch-g").unwrap() + 1;
+    args[batch] = "149.3285".into();
+    let share = args.iter().position(|value| value == "--point").unwrap() + 2;
+    args[share] = "0".into();
+    rebind(&mut args);
+    let output = assert_success(&args);
+    assert!(output.contains(r#""capsule_slot":null"#));
+    assert!(
+        output.contains(r#""core_mass_g":"0","shell_mass_g":"0","matrix_mass_g":"298657/2000""#)
+    );
+    assert!(output.contains(r#""matrix_fraction":"1""#));
+}

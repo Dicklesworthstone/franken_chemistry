@@ -8,7 +8,7 @@
 pub(crate) mod design;
 #[allow(dead_code)]
 #[path = "pu.rs"]
-mod pu;
+pub(crate) mod pu;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -55,7 +55,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
 
 /// Read the delimiter at an option boundary. A source or slot named "--design"
 /// is still consumed as a value, and the design grammar owns its entire tail.
-fn parse_binding(arguments: &[String]) -> Result<(Rational, PuBinding, &[String])> {
+pub(crate) fn parse_binding(arguments: &[String]) -> Result<(Rational, PuBinding, &[String])> {
     let mut cursor = 0;
     let mut expected = None;
     let mut batch = None;
@@ -153,14 +153,14 @@ fn parse_binding(arguments: &[String]) -> Result<(Rational, PuBinding, &[String]
     ))
 }
 
-fn set_once<T>(target: &mut Option<T>, value: T, flag: &str) -> Result<()> {
+pub(crate) fn set_once<T>(target: &mut Option<T>, value: T, flag: &str) -> Result<()> {
     if target.replace(value).is_some() {
         return Err(invalid(format!("{flag} may occur only once")));
     }
     Ok(())
 }
 
-fn sourced(values: &[String]) -> Result<QuantityInput> {
+pub(crate) fn sourced(values: &[String]) -> Result<QuantityInput> {
     let bounds = RationalInterval::new(values[0].parse()?, values[1].parse()?)?;
     let source = &values[3];
     match values[2].as_str() {
@@ -173,7 +173,7 @@ fn sourced(values: &[String]) -> Result<QuantityInput> {
     }
 }
 
-fn balance_json(result: &BoundPuBalance, design: String) -> String {
+pub(crate) fn balance_json(result: &BoundPuBalance, design: String) -> String {
     let binding = result.binding();
     let convention = match binding.acid_convention {
         AcidConvention::CountActiveHydrogen => "count",
@@ -220,7 +220,7 @@ fn balance_json(result: &BoundPuBalance, design: String) -> String {
     )
 }
 
-fn help_json() -> String {
+pub(crate) fn help_json() -> String {
     let flags = [
         "--expect-formulation FULL_FORMULATION_ID (recipe.id from the design for which the properties were declared)",
         "--batch-g TOTAL_COMMANDED_GRAMS",
