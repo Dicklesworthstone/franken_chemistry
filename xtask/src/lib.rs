@@ -3,6 +3,7 @@
 
 pub mod check_chem_claims;
 pub mod check_contracts;
+pub mod check_corpus_licenses;
 pub mod check_layers;
 pub mod check_schedule;
 pub mod check_scope;
@@ -42,6 +43,7 @@ Subcommands:
   journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint); `journey run <ID>` runs one
   check-chem-claims  Check fchem-claims.json against the §49.3 rules decidable at M0 (G-VV-CGR-01, partial)
   check-slots      Verify every rung output type maps to a SlotSpec and every consumer id resolves (G-RUNG-09)
+  check-corpus-licenses  Licence firewall over data/chemdb, quarantine/ and the tracked tree: checks (1)-(8) live, (9)-(10) hooks (G-DATA-06)
   check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
   help             Show this subcommand list and exit 0
 ";
@@ -79,6 +81,7 @@ where
         "check-log" | "log" => journey::run_check_log_cli(&items[1..], stdout, stderr),
         "check-chem-claims" => check_chem_claims::check::run_cli(&items[1..], stdout, stderr),
         "check-slots" => check_slots::run_cli(&items[1..], stdout, stderr),
+        "check-corpus-licenses" => check_corpus_licenses::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

@@ -35,6 +35,13 @@ for the INV-WEDGE-01 identifier lint over crate/module/public-type/cfg-feature p
 constant-and-branch lint) and `check-log` (std-only §56.0 JSON-lines log schema validator against
 `docs/delivery/LOG_SCHEMA.md`).
 
+In BD-054, `xtask` adds `check-corpus-licenses` (§33.6, G-DATA-06): checks (1)-(8) over `data/chemdb/`,
+`quarantine/`, `data/chemreg/` and the tracked tree, read from disk without depending on `fchem-packs`; checks (9) and
+(10) as `RightsHook` slots that report `not live` (BD-550) and are never passed; the KILL-DATA-05 detector (listed
+names, deny-list digests, listed-source packs, restricted SPDX headers, vendored-licence records, CI fetches); the
+KILL-WEDGE-04 / KILL-DATA-05 finding table; and a corpus-bound seal receipt (`--receipt`, `--verify-receipt`,
+`--seal`). Git is asked only by the CLI (`git ls-files -z`); `--tracked-list` injects a listing instead.
+
 ## Public types and semantics
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `help`,
@@ -134,6 +141,10 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   property, INV-SUB-13 dependency-target rule, journey-step and no-claim checks, CGR-07 whole-file and per-section
   shrink (81 % / 79 % / moved + real git repo tests), `{L0..L6, UTIL, CI}` + INV-WEDGE-01 layer tests, and all four
   INV-SUB-13 / CGR-07 planted/honest arms.
+- Corpus-licence unit/property/integration tests (`xtask/tests/check_corpus_licenses.rs`, `xtask/tests/g_data_06.rs`):
+  per-check planted/honest arms; 256-case seeded order, permitted-terms, quarantine-rename, cap-split and
+  KILL-DATA-05-rename properties; and the four G-DATA-06 planted arms (NC-ND, PoLyInfo, quarantine-tier, unlicensed),
+  each rejected in 256 of 256 seeded cases.
 
 ## No-claim boundaries
 
@@ -142,3 +153,7 @@ Green `xtask` runs verify only the checks currently implemented (`check-schedule
 (BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06 (BD-068), `check-licenses` (BD-026),
 `fchem doctor`'s 80 % warning surface (BD-111), `CGR-07` gate-id non-deletion (`PD-58`, BD-060), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
+
+A green `check-corpus-licenses` run does not pass checks (9) or (10) (BD-550), does not wire its CI triggers (BD-003,
+BD-027), does not guard the `fchem-pack seal` entry point itself (BD-052.04), holds no KILL-DATA-05 content digest at
+M0, and grants no licence: the T-FACTS cap is a curation cap, not an authorization (§33.2).
