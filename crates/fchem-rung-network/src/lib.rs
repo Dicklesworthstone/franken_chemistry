@@ -8,13 +8,16 @@
 pub mod bound;
 pub mod gel;
 pub mod input;
-pub mod recursion;
 pub mod plateau;
+pub mod recursion;
 
 pub use gel::{GelPoint, gel_point, rational_enclosure};
 pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
 
-pub use recursion::{GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve, solve_at};
+pub use recursion::{
+    GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve,
+    solve_at,
+};
 
 use fchem_elements::{Refusal, RefusalCode};
 

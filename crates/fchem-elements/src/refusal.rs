@@ -25,6 +25,8 @@ pub enum RefusalCode {
     NetworkDomain,
     PlateauPremise,
     RungSlotSemantics,
+    ScaleSeparation,
+    CellularEndpoint,
     NoAdmission,
 }
 
@@ -49,6 +51,8 @@ impl RefusalCode {
             Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
             Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",
             Self::RungSlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
+            Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
+            Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
         }
     }

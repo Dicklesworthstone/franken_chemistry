@@ -1,0 +1,20 @@
+[package]
+name = "fchem-rung-meso"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Conditional mesoscale thermal and composite model kernels"
+
+[dependencies]
+fchem-elements.workspace = true
+fchem-formulation.workspace = true
+fs-ivl.workspace = true
+fs-math.workspace = true
+
+[dev-dependencies]
+fchem-molgraph.workspace = true
+fchem-polymer.workspace = true
+
+[lints]
+workspace = true

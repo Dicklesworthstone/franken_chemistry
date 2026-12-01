@@ -8,6 +8,8 @@ description = "Element symbol identities for exact FrankenChemistry formulas"
 
 [dependencies]
 fs-blake3.workspace = true
+fs-ivl.workspace = true
+fs-math.workspace = true
 
 [lints]
 workspace = true

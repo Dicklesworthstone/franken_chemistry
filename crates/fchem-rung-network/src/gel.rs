@@ -18,18 +18,7 @@ pub struct GelPoint {
     pub reachable: bool,
 }
 
-/// Enclose an exact rational without treating rounded integer casts as exact.
-/// Every i128 value is finite in binary64. Neighbouring floating-point values
-/// enclose each cast, and outward interval division encloses their ratio.
-pub fn rational_enclosure(value: Rational) -> Interval {
-    if value.is_zero() {
-        return Interval::point(0.0);
-    }
-    let n = value.numerator() as f64;
-    let d = value.denominator() as f64;
-    Interval::new(fs_math::next_down(n), fs_math::next_up(n))
-        / Interval::new(fs_math::next_down(d), fs_math::next_up(d))
-}
+pub use fchem_elements::enclosure::rational_enclosure;
 
 pub fn gel_point(input: &NetworkInput) -> Result<GelPoint> {
     let maximum_conversion_a = Rational::ONE.min(Rational::ONE.checked_div(input.ratio_a_to_b())?);

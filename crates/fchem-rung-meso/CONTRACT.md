@@ -1,0 +1,70 @@
+# Conditional SR2 mesoscale models
+
+This crate implements pure, runtime-free closed forms from plan §16 and Appendix E.
+Every physical result is Estimated with unadmitted authority. Numerical enclosure
+does not establish model discrepancy, a material qualification, or a scientific grant.
+The full BD-145 admission and benchmark gates remain open.
+
+## Two-phase conduction
+
+`ConductivityInput` retains sourced phase conductivities in W/(m K) and an explicit
+phase-2 **volume fraction**. The latter is distinct from a recipe's mass fraction.
+No density or capsule-shell property is inferred. The model assumes two isotropic
+phases in three dimensions with perfect interfaces and no additional transport term.
+
+The output includes the Wiener series/parallel bounds, both Hashin–Shtrikman (HS)
+bounds, and Maxwell–Eucken with either named phase continuous. The continuous phase
+is explicit; when it is the less conductive phase, that Maxwell member is the HS
+lower bound. Reversing the phase labels preserves the HS/Wiener results and exchanges
+the two Maxwell members.
+
+All these formulas use checked reduced rational arithmetic. Positive-denominator
+forms handle equal conductivities without dividing by their contrast. Pure-phase
+endpoints are exact. Independent conductivity and volume-fraction supports are
+enclosed using monotonic extrema, including supports in which the conductivity order
+changes. Each named interval describes variation of that model member; `enclosure()`
+also spans the lower and upper HS members. The Wiener interval describes broader
+layer topologies.
+
+For k1 = 1, k2 = 10, and phase-2 volume fraction 1/2, the HS bounds are exactly 14/5
+and 80/17 W/(m K). A runnable illustrative control is:
+
+```sh
+cargo run --locked -p fchem-rung-meso --example thermal -- conductivity \
+  --phase1-k 1 1 illustrative "phase 1 control" \
+  --phase2-k 10 10 illustrative "phase 2 control" \
+  --phase2-volume-fraction 0.5 0.5 illustrative "volume-fraction control"
+```
+
+## Sensible-heat contact
+
+`ThermalBody` retains conductivity, density in kg/m3, sensible heat capacity in
+J/(kg K), and its declared constant-property temperature window. Its effusivity is
+sqrt(k rho cp), and diffusivity is k/(rho cp). The contact calculation requires both
+property windows to cover the entire hull of both initial temperature supports.
+The queried time interval must be strictly positive.
+
+`ideal_contact` implements the two homogeneous semi-infinite bodies and perfect-contact
+model in Appendix E.11. It reports interface temperature, signed heat flux into body 2,
+the signed integral of that flux from zero to the queried time, and both diffusion
+lengths sqrt(alpha t). Diffusion length is a characteristic scale, not a sharp front.
+The interface calculation uses monotone effusivity corners; the flux uses harmonic
+effusivity, preserving body-exchange symmetry and exact zero heat at equilibrium.
+Rational-to-floating conversion, roots, and arithmetic use outward enclosures.
+
+Sensible heat does not include a latent integral divided by an assumed melting width.
+These ideal diagnostics provide no finite-thickness, contact-resistance, perfusion,
+phase-change, or recharge model. A PCM latent budget and a sensible contact integral
+are separate observables. Bulk foam properties must include the actual gas/solid
+structure and its declared physical state; condensed matrix/capsule conduction alone
+does not supply those effective properties. A homogenized product-contact domain
+needs its own measured transient support under §16.2.
+
+## Verification and interfaces
+
+The conductivity tests cover exact oracles, phase exchange, all pure/equal limits,
+and seeded interior containment and monotonicity. Contact tests cover the plan's
+temperature and flux controls, time scaling, signed reversal, complete input-box
+corners, equilibrium, and temperature-domain refusals. The `thermal` command exposes
+both calculations as one-line JSON, including every declared source, unit, support,
+model assumption and typed refusal. Run `thermal --help` for its full flag schema.

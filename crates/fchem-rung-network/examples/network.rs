@@ -103,7 +103,9 @@ impl<'a> Options<'a> {
                         return Err(invalid("bin count must be in 1..=65"));
                     }
                     let bins = take(arguments, &mut cursor, count * 3, flag)?
-                        .chunks_exact(3)
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
                         .map(|bin| {
                             Ok(FunctionalityBin {
                                 functionality: bin[0].parse().map_err(|_| {

@@ -9,6 +9,7 @@ mod exact;
 mod refusal;
 
 pub mod codec;
+pub mod enclosure;
 
 pub use exact::{Rational, RationalInterval};
 pub use refusal::{Refusal, RefusalCode, Result};

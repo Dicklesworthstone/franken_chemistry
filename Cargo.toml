@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/fchem-elements", "crates/fchem-formula", "crates/fchem-formulation", "crates/fchem-molgraph", "crates/fchem-polymer", "crates/fchem-rung-network"]
+members = ["crates/fchem-elements", "crates/fchem-formula", "crates/fchem-formulation", "crates/fchem-molgraph", "crates/fchem-polymer", "crates/fchem-rung-network", "crates/fchem-rung-meso"]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]
 
 [workspace.package]
@@ -10,6 +10,7 @@ license-file = "LICENSE"
 repository = "https://github.com/Dicklesworthstone/franken_chemistry"
 
 [workspace.dependencies]
+fchem-rung-meso = { path = "crates/fchem-rung-meso" }
 fchem-rung-network = { path = "crates/fchem-rung-network" }
 fchem-molgraph = { path = "crates/fchem-molgraph" }
 fchem-polymer = { path = "crates/fchem-polymer" }
