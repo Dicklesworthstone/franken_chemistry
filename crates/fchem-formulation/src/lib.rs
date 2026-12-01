@@ -7,6 +7,7 @@
 
 pub mod bound_pu;
 pub mod coupled;
+pub mod foam;
 pub mod realized;
 pub mod recipe;
 pub mod route;
