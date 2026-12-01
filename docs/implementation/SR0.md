@@ -49,8 +49,8 @@ negatives and honest controls in `xtask/tests/`.
 - `check-log <file.jsonl>` (BD-018) validates §56.0 JSON-lines logs against `docs/delivery/LOG_SCHEMA.md`.
 
 At 2ba65f1 all of them passed on the working tree's crates, and `cargo test -p xtask` passed 87 tests through rch.
-Known overrun (G-SUB-07): `xtask` is 10764 non-test LOC against its 6900 ceiling, with no approved `BUDGET-AMEND`.
-`loc` reports the over-ceiling band but still exits 0 without a merge delta.
+`xtask` is 10764 non-test LOC against its 6900 ceiling. The owner ruled on 2026-11-30 that LOC budgets never block
+work: `loc` is a diagnostic, its bands and ceilings gate nothing, and no `BUDGET-AMEND` is needed.
 
 Builds and tests run under ADR-120's cooperative exception, not a qualified boundary
 (`docs/delivery/BUILD_PATH.md`). Its limits are cooperative: 8 jobs, 8 Rayon threads, 8 test threads and a
@@ -133,4 +133,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: nine crates' functional items are implemented (BD-028 to BD-038, BD-042 to BD-047, BD-049 and BD-050), but their close-out items (gate evidence, ledger, DSR, check-substrate) are not, and BD-041's ingredient, route and candidate-design identities, `fchem-packs` and `fchem-vv` are in progress. Jointly realized post-reaction composition, runner qualification and journey receipts remain open. `xtask` is over its LOC ceiling, so the `xtask journey` runner and `check-chem-claims` need a `BUDGET-AMEND` or a net-negative refactor first. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: nine crates' functional items are implemented (BD-028 to BD-038, BD-042 to BD-047, BD-049 and BD-050), but their close-out items (gate evidence, ledger, DSR, check-substrate) are not, and BD-041's ingredient, route and candidate-design identities, `fchem-packs` and `fchem-vv` are in progress. Jointly realized post-reaction composition, runner qualification and journey receipts remain open. The `xtask journey` runner and `check-chem-claims` are not built yet. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
