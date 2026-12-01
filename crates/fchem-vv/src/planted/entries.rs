@@ -1,0 +1,444 @@
+//! The registered liveness pairs: the explicit static list each gate's owning bead appends to (BD-058.02 step 2).
+//!
+//! Each pair names tests that already exist in the crate under test (§48.2: gates live in the crate under test; its
+//! `CONTRACT.md` conformance list names them). A planted test passes when its gate catches the defect; an honest test
+//! passes when the gate passes honest code. Where one test asserts both directions the pair is `combined` (listed as
+//! such). Registered here by BD-058.02 from each crate's conformance table at revision 299281e plus the working tree.
+//!
+//! Not registered (and why): G-VV-CG3-04 (elements and packs arms; fchem-packs is under construction and the gate's
+//! numerical tolerance is not yet declared); G-WEDGE-00 row 3 and fchem-packs' G-DATA-01 (no kind declared yet;
+//! BD-505); fchem-claim's NL-01, NL-06, INV-CLM-05 and metamorphic arms (invariants, not register gates).
+
+use super::{LivenessPair, PlantedArm};
+use crate::gauntlet::tolerances::TolKey;
+use crate::gauntlet::{FixtureRef, GateId, PlantedDefectId};
+
+const fn t(krate: &'static str, file: &'static str, test: &'static str) -> FixtureRef {
+    FixtureRef::new(krate, file, test)
+}
+
+const fn pd(id: PlantedDefectId, test: FixtureRef) -> PlantedArm {
+    PlantedArm::Defect { id, test }
+}
+
+const fn described(defect: &'static str, test: FixtureRef) -> PlantedArm {
+    PlantedArm::Described { defect, test }
+}
+
+const fn pair(
+    gate: GateId,
+    arm: &'static str,
+    planted: PlantedArm,
+    honest: FixtureRef,
+) -> LivenessPair {
+    LivenessPair {
+        gate,
+        arm,
+        planted,
+        honest,
+        tol: TolKey::gate(gate),
+    }
+}
+
+const VV: &str = "fchem-vv";
+const MOLGRAPH: &str = "fchem-molgraph";
+const FORMULA: &str = "fchem-formula";
+const POLYMER: &str = "fchem-polymer";
+const ELEMENTS: &str = "fchem-elements";
+const REGISTRY: &str = "fchem-registry";
+const SPECIMEN: &str = "fchem-specimen";
+const CLAIM: &str = "fchem-claim";
+const ADMIT: &str = "fchem-admit";
+
+/// Every registered pair, in registration order (the registry sorts them).
+#[must_use]
+pub fn registered_pairs() -> Vec<LivenessPair> {
+    use GateId as G;
+    use PlantedDefectId as P;
+    let cgr06_honest = t(VV, "tests/cgr_06.rs", "cgr_06_honest_live_gate_stays_live");
+    let rung01_honest = t(
+        MOLGRAPH,
+        "tests/g_rung_01_round_trip.rs",
+        "g_rung_01_honest_round_trip_preserves_id_with_full_coverage",
+    );
+    let l12 = t(
+        ADMIT,
+        "tests/g_clm_04_l12.rs",
+        "l12_transfer_and_revocation_refuse_at_every_boundary",
+    );
+    let forgeries = t(
+        ADMIT,
+        "tests/g_clm_04_forgeries.rs",
+        "forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits",
+    );
+    let a1 = t(
+        ADMIT,
+        "tests/a1_late_ingest.rs",
+        "a1_late_ingested_pre_seal_measurement_is_refused",
+    );
+    let a2 = t(
+        ADMIT,
+        "tests/a2_raw_color.rs",
+        "a2_caller_minted_validated_is_rejected_at_every_boundary",
+    );
+    let elements_codec = t(
+        ELEMENTS,
+        "tests/codec.rs",
+        "full_32_byte_ids_round_trip_and_cgx_04_short_prefix_cannot_be_a_key",
+    );
+    vec![
+        // fchem-vv's own gates (BD-058.06, BD-058.07).
+        pair(
+            G::G_VV_CG1_02,
+            "t-ladder",
+            pd(
+                P::PD_04,
+                t(
+                    VV,
+                    "tests/cg1_02.rs",
+                    "cg1_02_planted_pd04_global_fit_is_rejected",
+                ),
+            ),
+            t(VV, "tests/cg1_02.rs", "cg1_02_honest_local_orders_qualify"),
+        ),
+        pair(
+            G::G_VV_CGR_06,
+            "ignored-planted",
+            pd(
+                P::PD_57,
+                t(
+                    VV,
+                    "tests/cgr_06.rs",
+                    "cgr_06_planted_pd57_ignored_planted_test_turns_the_gate_red",
+                ),
+            ),
+            cgr06_honest,
+        ),
+        pair(
+            G::G_VV_CGR_06,
+            "passing-planted",
+            pd(
+                P::PD_57,
+                t(
+                    VV,
+                    "tests/cgr_06.rs",
+                    "cgr_06_planted_pd57_passing_planted_arm_turns_the_gate_red",
+                ),
+            ),
+            cgr06_honest,
+        ),
+        // fchem-molgraph.
+        pair(
+            G::G_RUNG_01,
+            "isotope-dropping-writer",
+            described(
+                "an isotope-dropping writer (round-trip clause)",
+                t(
+                    MOLGRAPH,
+                    "tests/g_rung_01_round_trip.rs",
+                    "g_rung_01_planted_isotope_dropping_writer_is_caught",
+                ),
+            ),
+            rung01_honest,
+        ),
+        pair(
+            G::G_RUNG_01,
+            "kekulizing-writer",
+            described(
+                "a kekulizing writer (round-trip clause)",
+                t(
+                    MOLGRAPH,
+                    "tests/g_rung_01_round_trip.rs",
+                    "g_rung_01_planted_kekulizing_writer_is_caught",
+                ),
+            ),
+            rung01_honest,
+        ),
+        pair(
+            G::G_VV_CG3_01,
+            "molgraph-pd27",
+            pd(
+                P::PD_27,
+                t(
+                    MOLGRAPH,
+                    "tests/cg3_01_permutation.rs",
+                    "cg3_01_planted_pd27_input_order_tie_break_fails",
+                ),
+            ),
+            t(
+                MOLGRAPH,
+                "tests/cg3_01_permutation.rs",
+                "cg3_01_honest_one_thousand_permutations_give_one_id",
+            ),
+        ),
+        pair(
+            G::G_VV_CG3_02,
+            "pd27",
+            pd(
+                P::PD_27,
+                t(
+                    MOLGRAPH,
+                    "tests/cg3_02_completeness.rs",
+                    "cg3_02_planted_pd27_breaks_the_equivalence",
+                ),
+            ),
+            t(
+                MOLGRAPH,
+                "tests/cg3_02_completeness.rs",
+                "cg3_02_honest_id_equality_matches_the_oracle",
+            ),
+        ),
+        pair(
+            G::G_VV_CG3_11,
+            "pd541",
+            pd(
+                P::PD_541,
+                t(
+                    MOLGRAPH,
+                    "src/perceive.rs",
+                    "perceive::tests::cg3_11_planted_pd541_unperceived_aromaticity_fails",
+                ),
+            ),
+            t(
+                MOLGRAPH,
+                "tests/cg3_11_paths.rs",
+                "cg3_11_honest_every_path_gives_one_id",
+            ),
+        ),
+        pair(
+            G::G_VV_CGX_04,
+            "molgraph-pd47",
+            pd(
+                P::PD_47,
+                t(
+                    MOLGRAPH,
+                    "tests/cgx_04_full_width.rs",
+                    "cgx_04_planted_pd47_short_prefix_alias_is_reported",
+                ),
+            ),
+            t(
+                MOLGRAPH,
+                "tests/cgx_04_full_width.rs",
+                "cgx_04_honest_last_byte_difference_stays_distinct",
+            ),
+        ),
+        // fchem-formula.
+        pair(
+            G::G_VV_CG0_01,
+            "formula-pd13",
+            pd(
+                P::PD_13,
+                t(
+                    FORMULA,
+                    "tests/cg0_01.rs",
+                    "cg0_01_planted_pd13_missing_hydrogen_refuses_naming_h",
+                ),
+            ),
+            t(
+                FORMULA,
+                "tests/cg0_01.rs",
+                "cg0_01_honest_balanced_urethane_step_certifies",
+            ),
+        ),
+        pair(
+            G::G_VV_CG3_01,
+            "formula-pd540",
+            pd(
+                P::PD_540,
+                t(
+                    FORMULA,
+                    "tests/cg3_01.rs",
+                    "cg3_01_planted_pd540_order_dependent_builder_is_detected",
+                ),
+            ),
+            t(
+                FORMULA,
+                "tests/cg3_01.rs",
+                "cg3_01_honest_outputs_are_bitwise_identical_over_1000_permutations",
+            ),
+        ),
+        // fchem-polymer.
+        pair(
+            G::G_VV_CG0_01,
+            "polymer-pd14",
+            pd(
+                P::PD_14,
+                t(
+                    POLYMER,
+                    "tests/cg0_01_polymer.rs",
+                    "cg0_01_planted_pd14_integer_mn_is_a_live_compile_fail_doctest",
+                ),
+            ),
+            t(
+                POLYMER,
+                "tests/cg0_01_polymer.rs",
+                "cg0_01_honest_rational_and_interval_mn_accepted",
+            ),
+        ),
+        pair(
+            G::G_VV_CG0_12,
+            "pd21",
+            pd(
+                P::PD_21,
+                t(
+                    POLYMER,
+                    "tests/cg0_12.rs",
+                    "cg0_12_planted_pd21_dispersity_below_one_refuses",
+                ),
+            ),
+            t(
+                POLYMER,
+                "tests/cg0_12.rs",
+                "cg0_12_honest_valid_mwd_artefact_passes",
+            ),
+        ),
+        // fchem-elements and fchem-registry (CGX-04 arms).
+        pair(
+            G::G_VV_CGX_04,
+            "elements-pd47",
+            pd(P::PD_47, elements_codec),
+            elements_codec,
+        ),
+        pair(
+            G::G_VV_CGX_04,
+            "registry-pd47",
+            pd(
+                P::PD_47,
+                t(
+                    REGISTRY,
+                    "tests/record.rs",
+                    "record_unit_ids_are_32_bytes_and_short_forms_are_refused_as_keys",
+                ),
+            ),
+            t(
+                REGISTRY,
+                "tests/record.rs",
+                "record_property_encode_decode_encode_and_field_sensitivity_over_every_kind",
+            ),
+        ),
+        pair(
+            G::G_ID_05,
+            "provenance-prefix",
+            described(
+                "a join on provenance_prefix (also an 8-byte cache key and an 8-byte seal)",
+                t(
+                    REGISTRY,
+                    "tests/g_id_05.rs",
+                    "g_id_05_planted_arm_provenance_prefix_join_cache_and_seal_fail",
+                ),
+            ),
+            t(
+                REGISTRY,
+                "tests/g_id_05.rs",
+                "g_id_05_honest_arm_full_width_join_lookup_and_seal",
+            ),
+        ),
+        // fchem-specimen.
+        pair(
+            G::G_ID_01,
+            "additive-dose",
+            described(
+                "additive dose used as identity (§30.7)",
+                t(
+                    SPECIMEN,
+                    "tests/g_id_01_order.rs",
+                    "g_id_01_planted_arm_additive_dose_identity_fails",
+                ),
+            ),
+            t(
+                SPECIMEN,
+                "tests/g_id_01_order.rs",
+                "g_id_01_honest_arm_order_reversal_gives_distinct_bindings_and_cache_keys",
+            ),
+        ),
+        pair(
+            G::G_ID_06,
+            "specimen-cut",
+            described(
+                "a specimen cut changes MaterialStateId",
+                t(
+                    SPECIMEN,
+                    "tests/g_id_06_state.rs",
+                    "g_id_06_planted_arm_specimen_cut_in_material_state_fails",
+                ),
+            ),
+            t(
+                SPECIMEN,
+                "tests/g_id_06_state.rs",
+                "g_id_06_honest_arm_specimen_cut_and_exposure_never_enter_material_state",
+            ),
+        ),
+        // fchem-claim.
+        pair(
+            G::G_CLM_02,
+            "claim-raw-colour",
+            described(
+                "a caller-minted Validated or Verified colour at every boundary (A-2)",
+                t(
+                    CLAIM,
+                    "tests/g_clm_02.rs",
+                    "g_clm_02_every_boundary_refuses_raw_colour_and_estimated_crosses_unchanged",
+                ),
+            ),
+            t(
+                CLAIM,
+                "tests/g_clm_02.rs",
+                "boundary_list_matches_the_public_operations",
+            ),
+        ),
+        pair(
+            G::G_CLM_03,
+            "strongest-input",
+            described(
+                "strongest-input rule; Computed ancestry yielding Measured",
+                t(
+                    CLAIM,
+                    "src/claim/properties.rs",
+                    "claim::properties::g_clm_03_planted_strongest_input_and_computed_to_measured_fail",
+                ),
+            ),
+            t(
+                CLAIM,
+                "src/claim/properties.rs",
+                "claim::properties::g_clm_03_claim_dag_arm_over_1e5_dags",
+            ),
+        ),
+        // fchem-admit.
+        pair(
+            G::G_CLM_02,
+            "admit-raw-colour",
+            described(
+                "a caller-minted Validated colour at K-VER, K-OBS, K-PROMO, re-import and the verifier gate",
+                a2,
+            ),
+            a2,
+        ),
+        pair(
+            G::G_CLM_04,
+            "forgeries-l2-l7",
+            described(
+                "forgeries L2–L7 and a source-reported ν_e as an anchor",
+                forgeries,
+            ),
+            forgeries,
+        ),
+        pair(
+            G::G_CLM_04,
+            "l12-handle-reuse",
+            described(
+                "a handle reused on a changed value, method, version or checkpoint, or after revocation",
+                l12,
+            ),
+            l12,
+        ),
+        pair(
+            G::G_GYM_09,
+            "a1-late-ingest",
+            described(
+                "a measurement acquired before the seal and ingested after (A-1)",
+                a1,
+            ),
+            a1,
+        ),
+    ]
+}

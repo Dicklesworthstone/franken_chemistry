@@ -1,0 +1,138 @@
+# fchem-gate-tolerances.toml: every gate tolerance (plan §48.13; INV-VV-02), owned by fchem-vv and read by every
+# gate, never a literal in a test. Created by BD-058.03 with the G-VV-CG1-02 entry; BD-058.02 added the exact
+# entries of the gates it registered. Thresholds are TARGETs calibrated at M0 between honest and planted residuals
+# (OPEN-VV-08). History rows are appended, never edited; CGR-05 (BD-060) polices every change.
+
+schema = "franken-chemistry-gate-tolerances-v1"
+
+[gate."G-VV-CG1-02"]                    # asymptotic-range rule (§48.4)
+semantics        = "numerical"
+quantity         = "max_abs_local_order_minus_qualified_order_over_claimed_range"
+bound            = 0.2                  # fs-mms ORDER_GATE_TOLERANCE (fs-mms/src/lib.rs:29); TARGET
+error_enclosure  = 1e-12                # TARGET: binary64 rounding of ln-ratio local orders and the 3-level fit
+honest_residual  = 0.0                  # PD-04 qualified window (levels 3..5), measured by tests/cg1_02.rs
+planted_residual = 1.34                 # PD-04 global fit over levels 0..5: |0.66 - 2.00|, measured by tests/cg1_02.rs
+margin_class     = "thin-margin"        # 1.34 is less than a decade above 0.2 (§48.13)
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.03", evidence = "crates/fchem-vv/tests/tolerances.rs::cg1_02_entry_loads_with_every_numerical_field" },
+]
+
+[gate."G-VV-CGR-06"]                    # gate liveness (§48.10)
+semantics = "exact"
+quantity  = "violated_liveness_conditions_per_arm"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.07", evidence = "crates/fchem-vv/tests/cgr_06.rs" },
+]
+
+[gate."G-RUNG-01"]
+semantics = "exact"
+quantity  = "round_trips_changing_the_canonical_id"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-molgraph/tests/g_rung_01_round_trip.rs" },
+]
+
+[gate."G-VV-CG0-01"]                    # exact by §48.13
+semantics = "exact"
+quantity  = "unbalanced_elements_or_charge_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-formula/tests/cg0_01.rs; crates/fchem-polymer/tests/cg0_01_polymer.rs" },
+]
+
+[gate."G-VV-CG0-12"]
+semantics = "exact"
+quantity  = "invalid_mwd_artefacts_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-polymer/tests/cg0_12.rs" },
+]
+
+[gate."G-VV-CG3-01"]                    # bitwise, exact by §48.13
+semantics = "exact"
+quantity  = "permutations_giving_a_bitwise_different_output"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-molgraph/tests/cg3_01_permutation.rs; crates/fchem-formula/tests/cg3_01.rs" },
+]
+
+[gate."G-VV-CG3-02"]
+semantics = "exact"
+quantity  = "id_equality_disagreements_with_the_oracle"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-molgraph/tests/cg3_02_completeness.rs" },
+]
+
+[gate."G-VV-CG3-11"]
+semantics = "exact"
+quantity  = "construction_paths_giving_distinct_ids"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-molgraph/tests/cg3_11_paths.rs" },
+]
+
+[gate."G-VV-CGX-04"]
+semantics = "exact"
+quantity  = "distinct_identities_aliased_by_a_short_key"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-molgraph/tests/cgx_04_full_width.rs; crates/fchem-elements/tests/codec.rs; crates/fchem-registry/tests/record.rs" },
+]
+
+[gate."G-ID-01"]
+semantics = "exact"
+quantity  = "order_reversed_histories_sharing_a_binding"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-specimen/tests/g_id_01_order.rs" },
+]
+
+[gate."G-ID-05"]
+semantics = "exact"
+quantity  = "joins_cache_keys_or_seals_on_fewer_than_32_bytes"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-registry/tests/g_id_05.rs" },
+]
+
+[gate."G-ID-06"]
+semantics = "exact"
+quantity  = "specimen_events_changing_material_state_id"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-specimen/tests/g_id_06_state.rs" },
+]
+
+[gate."G-CLM-02"]
+semantics = "exact"
+quantity  = "caller_minted_colours_accepted_at_a_boundary"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-claim/tests/g_clm_02.rs; crates/fchem-admit/tests/a2_raw_color.rs" },
+]
+
+[gate."G-CLM-03"]
+semantics = "exact"
+quantity  = "composites_stronger_than_their_weakest_input"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-claim/src/claim/properties.rs" },
+]
+
+[gate."G-CLM-04"]
+semantics = "exact"
+quantity  = "forged_or_reused_admissions_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-admit/tests/g_clm_04_forgeries.rs; crates/fchem-admit/tests/g_clm_04_l12.rs" },
+]
+
+[gate."G-GYM-09"]
+semantics = "exact"
+quantity  = "late_ingested_pre_seal_measurements_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-058.02", evidence = "crates/fchem-admit/tests/a1_late_ingest.rs" },
+]

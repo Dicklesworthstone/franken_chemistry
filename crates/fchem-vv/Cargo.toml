@@ -1,0 +1,82 @@
+[package]
+name = "fchem-vv"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Gauntlet drivers, planted-fixture registry, liveness harness and asymptotic-range fitter (BD-057, BD-058)"
+
+[features]
+default = []
+# ADR-009: the gauntlet is non-release. The gate data model, the planted-fixture registry, the tolerance reader, the
+# liveness harness and the asymptotic-range fitter compile only with this feature; no release build enables it, and
+# without it the public API is empty.
+gauntlet = []
+# FD-08 (fs-eproc) and FD-09 (fs-package, fs-checker, fs-crosswalk) are Tier A* (§41.4): they join at their FD admission
+# after BD-007's X-R1-8 `cargo metadata` check. Until then the consuming feature stays off (ADR-016.11).
+fd-a-star = ["dep:fs-eproc", "dep:fs-package", "dep:fs-checker", "dep:fs-crosswalk"]
+
+[dependencies]
+# §44.2 row 26: exactly these six normal `fchem-*` dependencies (check-layers, UTIL_ALLOWED_NORMAL_DEPS).
+fchem-formulation.workspace = true
+fchem-specimen.workspace = true
+fchem-claim.workspace = true
+fchem-admit.workspace = true
+fchem-packs.workspace = true
+fchem-runtime.workspace = true
+# Content digests of the registry listing and of every log input (§56.0 `inputs`); same pinned rev as the siblings.
+fs-blake3.workspace = true
+# FD-05 (§41.4): fs-vvreg, Tier A; the fs-vvreg wrapper is this crate's charter (ADR-009). Same pinned FrankenSim rev.
+fs-vvreg = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+# FD-08, FD-09 (§41.4): Tier A*, optional and off (see `fd-a-star` above). Same pinned rev.
+fs-eproc = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16", optional = true }
+fs-package = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16", optional = true }
+fs-checker = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16", optional = true }
+fs-crosswalk = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16", optional = true }
+
+[dev-dependencies]
+# FD-15 (§41.4; OPEN-VV-11): dev-dependencies only, so no oracle is linked into the runtime path it verifies
+# (INV-VV-03). fs-mms is the independent global-fit oracle and the source of ORDER_GATE_TOLERANCE (§48.4).
+fs-mms = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-casebook = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-detaudit = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[[bin]]
+name = "fchem-liveness"
+path = "src/bin/fchem-liveness.rs"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "gate_model"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "registry"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "tolerances"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "liveness"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "asymptotic"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cg1_02"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cgr_06"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "registered_arms"
+required-features = ["gauntlet"]
+
+[lints]
+workspace = true

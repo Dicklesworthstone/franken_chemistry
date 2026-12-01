@@ -1,0 +1,153 @@
+//! Shared test support: a seeded generator (SplitMix64, std only), the §56.0 log collector, and the PD-57 helpers that
+//! plant `#[ignore]` on or delete a test function in a source text.
+#![allow(dead_code)]
+
+use std::path::Path;
+use std::time::Instant;
+
+use fchem_vv::harness::log::{LogLine, emit};
+
+/// Property case count (§56.0 rule 3; the beads' `[U: default at least 256 cases]`).
+pub const CASES: u64 = 256;
+
+/// The default base seed; `FCHEM_SEED` overrides it.
+pub const DEFAULT_SEED: u64 = 0x5eed_f00d_0058_0001;
+
+/// The base seed: `FCHEM_SEED` (decimal) when set and valid, else [`DEFAULT_SEED`].
+#[must_use]
+pub fn base_seed() -> u64 {
+    std::env::var("FCHEM_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(DEFAULT_SEED)
+}
+
+/// The seed of case `i`: reproducing a failure needs only this number (`Rng::new(seed)`).
+#[must_use]
+pub fn case_seed(base: u64, i: u64) -> u64 {
+    base ^ i.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+}
+
+/// SplitMix64.
+#[derive(Debug, Clone)]
+pub struct Rng(u64);
+
+impl Rng {
+    /// A generator from `seed`.
+    #[must_use]
+    pub const fn new(seed: u64) -> Rng {
+        Rng(seed)
+    }
+
+    /// Next 64 bits.
+    pub fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    /// Uniform in `0..n` (`n > 0`).
+    pub fn below(&mut self, n: u64) -> u64 {
+        self.next_u64() % n
+    }
+
+    /// Uniform in `lo..=hi` (inclusive integers).
+    pub fn inclusive(&mut self, lo: u64, hi: u64) -> u64 {
+        lo + self.below(hi - lo + 1)
+    }
+
+    /// Uniform in `[lo, hi)`.
+    pub fn unit_range(&mut self, lo: f64, hi: f64) -> f64 {
+        let u = (self.next_u64() >> 11) as f64 / (1_u64 << 53) as f64;
+        lo + (hi - lo) * u
+    }
+
+    /// Fisher–Yates shuffle.
+    pub fn shuffle<T>(&mut self, v: &mut [T]) {
+        for i in (1..v.len()).rev() {
+            let j = self.below(i as u64 + 1) as usize;
+            v.swap(i, j);
+        }
+    }
+}
+
+/// `seed:<n>` for a log `inputs` entry.
+#[must_use]
+pub fn seed_input(seed: u64) -> String {
+    format!("seed:{seed}")
+}
+
+/// Collects rendered §56.0 lines and writes them under `CARGO_TARGET_TMPDIR` when finished.
+pub struct Log {
+    file: &'static str,
+    lines: Vec<String>,
+    pub started: Instant,
+}
+
+impl Log {
+    /// A collector for `<CARGO_TARGET_TMPDIR>/<file>`.
+    #[must_use]
+    pub fn new(file: &'static str) -> Log {
+        Log {
+            file,
+            lines: Vec::new(),
+            started: Instant::now(),
+        }
+    }
+
+    /// Render and keep `line`; a line the schema refuses is a test failure.
+    pub fn push(&mut self, line: LogLine) {
+        match line.render() {
+            Ok(text) => self.lines.push(text),
+            Err(e) => panic!("log line refused at stage {}: {e}", line.stage),
+        }
+    }
+
+    /// Lines kept so far.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.lines.len()
+    }
+
+    /// True when nothing was kept.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.lines.is_empty()
+    }
+
+    /// Print the lines and the digest, and write the file.
+    pub fn finish(self) {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+        if let Err(e) = emit(Some(dir), self.file, &self.lines) {
+            panic!("writing {}: {e}", self.file);
+        }
+    }
+}
+
+/// Insert `#[ignore]` directly above `fn <name>` (PD-57's first form). Panics when the function is absent.
+#[must_use]
+pub fn plant_ignore(src: &str, name: &str) -> String {
+    let needle = format!("fn {name}(");
+    let at = src
+        .find(&needle)
+        .unwrap_or_else(|| panic!("no fn {name} in the source to ignore"));
+    let line_start = src[..at].rfind('\n').map_or(0, |p| p + 1);
+    let mut out = String::with_capacity(src.len() + 10);
+    out.push_str(&src[..line_start]);
+    out.push_str("#[ignore]\n");
+    out.push_str(&src[line_start..]);
+    out
+}
+
+/// Rename `fn <name>` so that no function of that name remains (a deleted planted test). Panics when absent.
+#[must_use]
+pub fn plant_deletion(src: &str, name: &str) -> String {
+    let needle = format!("fn {name}(");
+    assert!(
+        src.contains(&needle),
+        "no fn {name} in the source to delete"
+    );
+    src.replace(&needle, &format!("fn deleted_{name}("))
+}

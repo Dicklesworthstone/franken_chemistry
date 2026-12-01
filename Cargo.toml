@@ -12,6 +12,7 @@ members = [
     "crates/fchem-registry",
     "crates/fchem-runtime",
     "crates/fchem-specimen",
+    "crates/fchem-vv",
     "xtask",
 ]
 exclude = ["workers/fsim-worker", "adapters/mcp", "probes", "tests/admission-smoke", ".deps", "annex"]
@@ -34,6 +35,7 @@ fchem-polymer = { path = "crates/fchem-polymer" }
 fchem-registry = { path = "crates/fchem-registry" }
 fchem-runtime = { path = "crates/fchem-runtime" }
 fchem-specimen = { path = "crates/fchem-specimen" }
+fchem-vv = { path = "crates/fchem-vv" }
 fs-qty = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 # FD-16 (plan §41.4, §41.5, §42.7): named by crates.io version here and resolved by the one root
