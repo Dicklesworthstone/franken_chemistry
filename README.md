@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers and liveness harness, and the runtime. No crate bead is closed yet (gate evidence records are still to build), and no chemistry claim is admitted.
+> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core and its slot types, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers, liveness harness and determinism and oracle gates, and the runtime. Two journeys, J0-touch and J0-network, run through `cargo xtask journey run`; both receipts are red, because their later stages are not built and the claims registry withholds numbers it has no row for. `data/chemdb` is sealed and holds no packs. No crate bead is closed yet (gate evidence records are still to build), and no chemistry claim is admitted.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,7 +78,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples and 644 passing tests | Gate evidence, the journey runner and journeys, the claims registry, a sealed `data/chemdb` and scientific admission |
+| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, 1072 passing tests, the journey runner with two journeys, the claims registry and an empty sealed `data/chemdb` | Gate evidence, green journeys, curated packs in `data/chemdb` and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |

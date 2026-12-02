@@ -11,10 +11,10 @@ This is a partial implementation of the M0 identity and formulation foundations,
 - `fchem-polymer`: `PolymerSpec` (repeat units with typed attachment sites, architecture, end groups, a measurement- or supplier-backed MWD that never infers a distribution from moments), `PolymerSpecId`, network-model output records and a BigSMILES subset checked against a 45-string suite.
 - `fchem-registry`: the content-addressed record store keyed by full 32-byte ids, `StructureRef` over the §30.2 structure kinds, the closed `chemreg` phase vocabulary and the `MaterialStateId` mapping. Ingredient, formulation and route identities come from `fchem-formulation`, and polymer and network identities from `fchem-polymer`. Resolving a polymer spec or a PCM subassembly to a structure refuses `FCHEM-ID-MISSING-AXIS`, because the plan's five structure kinds name no mapping for either (open for a plan ruling).
 - `fchem-specimen`: `SpecimenRef` (lot-bound or virtual and marked synthetic), ordered `ExposureHistory` hashed in order and never as a dose, parent-bound state checkpoints and `ObservationRef` over FrankenSim's `fs-matdb`.
-- `fchem-claim`: the claim and colour core: FrankenSim's evidence envelope plus origin and form axes, sealed `EstimatedDeclaration`s and weakest-input composition. It mints neither `Verified` nor `Validated`.
+- `fchem-claim`: the claim and colour core: FrankenSim's evidence envelope plus origin and form axes, sealed `EstimatedDeclaration`s and weakest-input composition, plus BD-048's slot types and slot registry (checked by `check-slots`). It mints neither `Verified` nor `Validated`.
 - `fchem-admit`: the only admission verifier. K-VER mints `Verified{lo,hi}` only for model-free definitional claims from an enclosure it recomputes; K-OBS and K-PROMO deny every request at M0.
-- `fchem-packs`: licence tiers read from `data/chemreg/licence-map.toml` (a row with a single curator stays T-QUARANTINE), quarantine that keeps restricted bytes out of git, the corpus seal over `pack.bin` with a recomputed composite digest, MVC manifests, the NL-01 and NL-03 pack lints, `fs-matdb` pack import (FrankenSim's `seed-v1` packs read as `parity-unverified`), the `material-tsv-v1` emitter and the `fchem-pack` binary. `data/chemdb` holds no packs yet.
-- `fchem-vv`, behind the non-release `gauntlet` feature: the gate and planted-defect registers, the tolerance reader, the asymptotic-range fitter (G-VV-CG1-02) and the liveness harness (G-VV-CGR-06) with its `fchem-liveness` binary. Its first run over a full workspace test run found all 16 registered gates live (24 honest/planted pairs from nine crates); flipping one planted test to `FAILED` in that capture turns its gate red.
+- `fchem-packs`: licence tiers read from `data/chemreg/licence-map.toml` (a row with a single curator stays T-QUARANTINE), quarantine that keeps restricted bytes out of git, the corpus seal over `pack.bin` with a recomputed composite digest, MVC manifests, the NL-01 and NL-03 pack lints, `fs-matdb` pack import (FrankenSim's `seed-v1` packs read as `parity-unverified`), the `material-tsv-v1` emitter and the `fchem-pack` binary, plus BD-053's no-laundering lints and chemdb purity checks. BD-056 sealed the stores: `data/chemdb/SEAL` covers an empty corpus (no pack is curated and licence-cleared yet), `data/chemreg/SEAL` covers the five registry records, and `upstream.lock` pins the four FrankenSim `seed-v1` Tg packs as `parity-unverified` (no pinned xtask binary exists yet; BD-181). `fchem-pack seal --write --receipt` writes a seal only after re-verifying a passing `check-corpus-licenses` receipt.
+- `fchem-vv`, behind the non-release `gauntlet` feature: the gate and planted-defect registers, the tolerance reader, the asymptotic-range fitter (G-VV-CG1-02) and the liveness harness (G-VV-CGR-06) with its `fchem-liveness` binary. Its first run over a full workspace test run found all 16 registered gates live (24 honest/planted pairs from nine crates); flipping one planted test to `FAILED` in that capture turns its gate red. It also holds the journey target that `cargo xtask journey run` drives, and the CG5 determinism gates and CGO oracle gates (`gauntlet::det`, `gauntlet::oracle`).
 - `fchem-runtime`: the sole asupersync `Cx` constructor, the region tree, budgets mapped to RULE 1.1 envelopes and the versioned `RuntimeProfile`. Its limits are cooperative.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
@@ -33,7 +33,7 @@ The production manifests pin FrankenSim to `dca8bbb841e4f1303660983800cd6b8f6343
 
 Verification ran 66 passing Rust tests on the pinned nightly with an unchanged checkout of that upstream revision, using the owned-clone path fallback in an isolated validation manifest. The submitted first-party Rust source was identical. The cloud environment repeatedly disconnected and its normal Git dependency fetch did not complete; the Git source transport and the full substrate/DSR/rch admission gates are therefore not certified by that run. The lock records the same two upstream packages and the exact Git source identity. Formatting passed and first-party Clippy passed with warnings denied. Six real CLI processes also passed independent Python JSON parsing: nominal coating, nominal foam, missing-water refusal, hydrate parsing, balanced reaction and unbalanced-reaction refusal. Both refusal processes exited 2. The nominal doses matched independent `fractions.Fraction` calculations exactly; the formula checks independently asserted atom counts, charge and full certificate encoding. This is kernel test evidence, not a full G-SUB or §0.2 completion claim.
 
-At 8a6921b (nine M0 crates: elements, formula, molgraph, polymer, registry, specimen, claim, admit and runtime), the exact committed tree was exported and tested through rch: `cargo test --workspace --locked -j 1` ran 115 test binaries, 499 tests passed and 0 failed. Later commits were verified the same way, each on its exact committed tree: `fchem-packs` at 8e44593 (131 binaries, 544 tests), the formulation identities with the registry adopting them at 7bf7902 (140 binaries, 597 tests) and `fchem-vv` at 2615b8d (with `--features fchem-vv/gauntlet`: 151 binaries, 644 tests), with 0 failed in each. Each crate carries a `CONTRACT.md` and honest and planted arms for its gates; gate evidence records, the ledger and DSR do not exist yet, so no crate bead is closed.
+At 8a6921b (nine M0 crates: elements, formula, molgraph, polymer, registry, specimen, claim, admit and runtime), the exact committed tree was exported and tested through rch: `cargo test --workspace --locked -j 1` ran 115 test binaries, 499 tests passed and 0 failed. Later commits were verified the same way, each on its exact committed tree: `fchem-packs` at 8e44593 (131 binaries, 544 tests), the formulation identities with the registry adopting them at 7bf7902 (140 binaries, 597 tests) and `fchem-vv` at 2615b8d (with `--features fchem-vv/gauntlet`: 151 binaries, 644 tests), the journeys at 2446116 (194 binaries, 987 tests), the second review pass at b8eb84a (194 binaries, 997 tests), the seals at 67c1433 (198 binaries, 1009 tests) and the determinism and oracle gates at 38f178d (209 binaries, 1072 tests), with 0 failed in each. Each crate carries a `CONTRACT.md` and honest and planted arms for its gates; gate evidence records, the ledger and DSR do not exist yet, so no crate bead is closed.
 
 ## Workspace checks (`cargo xtask`)
 
@@ -49,10 +49,28 @@ negatives and honest controls in `xtask/tests/`.
 - `journey --check-schema --lint` (BD-018) validates the `data/journeys/` specs against `schedule.toml`, and runs the
   INV-WEDGE-01 identifier and literal lints over the crates.
 - `check-log <file.jsonl>` (BD-018) validates §56.0 JSON-lines logs against `docs/delivery/LOG_SCHEMA.md`.
+- `journey run <ID> --profile <p>` (BD-064) runs a journey through the `fchem-vv` journey target and writes its
+  ledger lines and receipt (see Journeys below).
+- `check-chem-claims` (BD-059, partial) checks `fchem-claims.json`, the claims registry: a number a journey or crate
+  shows needs a row there, and is withheld without one.
+- `check-slots` (G-RUNG-09) checks the slot registry and its laws (BD-048).
+- `check-corpus-licenses` (G-DATA-06) is the corpus licence firewall (BD-054); with `--seal` a passing run hands its
+  receipt to `fchem-pack seal --write --receipt`.
+- `check-tolerances` (G-VV-CGR-05), `check-non-deletion` (G-VV-CGR-07) and `check-closures` (G-VV-CGR-08) are the
+  tolerance ratchet, the never-delete rule over gate ids and registries, and the closure-evidence check (BD-060).
+- `check-oracles` (G-VV-CGO-01) keeps every oracle a noted dev-dependency, off the runtime path it verifies (BD-061).
+- `check-det-lints` (G-VV-CG5-03) refuses platform `powi`, platform libm and misplaced `// det-ok:` escapes in
+  crates that claim or would claim cross-ISA determinism (BD-062). With only x86_64 lanes recorded in the rch fleet, every
+  `cross-isa` declaration fails closed to `same-isa` (`docs/delivery/SINGLE_ISA_BRANCH.md`).
 
 At 2ba65f1 all of them passed on the working tree's crates, and `cargo test -p xtask` passed 87 tests through rch.
 `xtask` is 10764 non-test LOC against its 6900 ceiling. The owner ruled on 2026-11-30 that LOC budgets never block
 work: `loc` is a diagnostic, its bands and ceilings gate nothing, and no `BUDGET-AMEND` is needed.
+
+At 38f178d `check-schedule`, `check-scope`, `check-layers`, `check-contracts`, `check-chem-claims`, `check-slots`,
+`check-corpus-licenses`, `check-non-deletion`, `check-oracles`, `check-det-lints`, `check-tolerances` and the journey
+lint passed on the exported committed tree. `check-closures` passes against the live tracker; the committed
+`.beads/issues.jsonl` is stale.
 
 Builds and tests run under ADR-120's cooperative exception, not a qualified boundary
 (`docs/delivery/BUILD_PATH.md`). Its limits are cooperative: 8 jobs, 8 Rayon threads, 8 test threads and a
@@ -129,10 +147,25 @@ the foam ranges produce about [44.061152, 47.450463] pphp. These are enclosures 
 supplied input ranges, not batch-performance bounds or a guaranteed single production dose. The §31.6 explicitly
 dry comparison gives about 21.351821 pphp, demonstrating why water accounting is mandatory.
 
+## Journeys
+
+`cargo xtask journey run <ID> --profile <p>` runs a spec from `data/journeys/` and records each stage's outcome,
+colour and verdict. J-A-01 (J0-touch) and J-B-01 (J0-network) are wired; J-B-02 (the coating refusal) has a spec
+and no transcript yet. At 2446116 both wired journeys recorded red receipts, as their `expected/` tables predict:
+
+- J-A-01 known-answer: identity and recipe green. The latent-heat budget is evaluated (60 kJ/kg, `Estimated`) but
+  withheld, because `fchem-claims.json` has no row for it. Every later stage is `Absent` (not built).
+- J-A-01 real-anchor: identity `Failed`, because the FSRI memory-foam pack it names is not in the sealed corpus;
+  the stages after it fail with it.
+- J-B-01: identity green; stoichiometry is `Verified` through K-VER but withheld for the same missing claims rows;
+  later stages `Absent`.
+
+Adding those claims rows (an owner decision) and curating the FSRI pack are open items, recorded on the tracker.
+
 ## Boundaries
 
 Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), but their close-out items (gate evidence, ledger, DSR, check-substrate) are not, and `fchem-claim`'s slot types (BD-048) are still open. Jointly realized post-reaction composition, runner qualification and journey receipts remain open. The `xtask journey` runner and `check-chem-claims` are not built yet. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), but their close-out items (gate evidence, ledger, DSR, check-substrate) are not. BD-039, BD-048, BD-053 to BD-056, BD-060 to BD-062, BD-064, BD-065 and BD-067 have landed their functional items too, and BD-059 part of its own, with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; no journey receipt is green yet. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
