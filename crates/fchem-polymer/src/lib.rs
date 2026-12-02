@@ -3,6 +3,9 @@
 
 #![forbid(unsafe_code)]
 
+mod distribution;
+pub use distribution::{MAX_MOLAR_MASS_BINS, MolarMassBin};
+
 use fchem_elements::codec::{Canonical, Encoder, Id, IdKind};
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_molgraph::RepeatUnit;
@@ -24,9 +27,8 @@ impl DistributionBasis {
     }
 }
 
-/// Exact encodings of the caller's declared point values in g/mol. Neither
-/// an unknown measurement uncertainty nor a full probability law is encoded
-/// by a pair of moments.
+/// Source-qualified moments in g/mol, either directly declared or computed
+/// exactly from declared discrete bins. A pair of moments alone specifies no law.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MolarMassMoments {
     mn: Rational,
@@ -35,6 +37,7 @@ pub struct MolarMassMoments {
     basis: DistributionBasis,
     source: String,
     calibration: String,
+    bins: Option<Box<[MolarMassBin]>>,
 }
 
 impl MolarMassMoments {
@@ -69,6 +72,7 @@ impl MolarMassMoments {
             basis,
             source,
             calibration,
+            bins: None,
         })
     }
 
@@ -102,6 +106,23 @@ fn invalid_mwd(reason: &str) -> Refusal {
 
 impl Canonical for MolarMassMoments {
     fn encode(&self, encoder: &mut Encoder) -> Result<()> {
+        if let Some(bins) = self.bins() {
+            return encoder.record("polymer.mwd.discrete-bins.v1", |e| {
+                e.text("g/mol")?;
+                e.text(self.basis.as_str())?;
+                e.text(&self.source)?;
+                e.text(&self.calibration)?;
+                e.sequence(|rows| {
+                    for bin in bins {
+                        rows.record("molar-mass-bin.v1", |row| {
+                            row.rational(bin.molar_mass_g_mol)?;
+                            row.rational(bin.fraction)
+                        })?;
+                    }
+                    Ok(())
+                })
+            });
+        }
         encoder.record("polymer.mwd.declared-moments.v1", |e| {
             e.text("g/mol")?;
             e.rational(self.mn)?;

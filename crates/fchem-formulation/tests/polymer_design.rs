@@ -122,3 +122,35 @@ fn missing_or_invalid_polymer_declarations_refuse_the_whole_candidate() {
         assert!(outcome.output.contains(r#""schema":"fchem.refusal.v1""#));
     }
 }
+
+#[test]
+fn material_design_retains_the_discrete_molar_mass_population() {
+    let mut args = design("*CCO*", "1500", "weight", &["pair", "*C", "*O"]);
+    args.splice(
+        9..14,
+        [
+            "bins",
+            "weight",
+            "fixture rev 1",
+            "supplier nominal",
+            "2",
+            "300",
+            "3/4",
+            "100",
+            "1/4",
+        ]
+        .map(str::to_owned),
+    );
+    let outcome = cli::execute(&args);
+    assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
+    assert!(
+        outcome
+            .output
+            .contains(r#""mn_g_mol":"200","mw_g_mol":"250","dispersity":"5/4""#)
+    );
+    assert!(outcome.output.contains(r#""distribution":{"kind":"discrete-point-bins","basis":"weight","bins":[{"molar_mass_g_mol":"100","fraction":"1/4"},{"molar_mass_g_mol":"300","fraction":"3/4"}]}"#));
+    args[17] = "1/5".into();
+    let invalid = cli::execute(&args);
+    assert_eq!(invalid.exit_code, 2, "{}", invalid.output);
+    assert!(invalid.output.contains("FCHEM-IO-MWD-INVALID"));
+}

@@ -17,7 +17,9 @@ use fchem_formulation::route::{
     MAX_OPERATIONS, MAX_PROFILE_KNOTS, Operation, ProcessRoute,
 };
 use fchem_molgraph::smiles;
-use fchem_polymer::{DistributionBasis, EndGroups, MolarMassMoments, PolymerSpec};
+use fchem_polymer::{
+    DistributionBasis, EndGroups, MAX_MOLAR_MASS_BINS, MolarMassBin, MolarMassMoments, PolymerSpec,
+};
 
 const MAX_ARGUMENTS: usize = 4096;
 const MAX_ARGUMENT_BYTES: usize = 2048;
@@ -494,28 +496,57 @@ pub(crate) fn pcm_component(arguments: &[String], cursor: &mut usize) -> Result<
     }
 }
 
+fn distribution_basis(value: &str) -> Result<DistributionBasis> {
+    match value {
+        "number" => Ok(DistributionBasis::Number),
+        "weight" => Ok(DistributionBasis::Weight),
+        _ => Err(Refusal::new(
+            RefusalCode::MwdInvalid,
+            "unknown polymer distribution basis",
+            "Declare number or weight according to the source distribution.",
+        )),
+    }
+}
+
 fn polymer_slot(arguments: &[String], cursor: &mut usize) -> Result<IngredientRef> {
-    let fields = take(arguments, cursor, 7, "--polymer-slot")?;
-    let repeat = smiles::parse_repeat_unit(&fields[0])?;
-    let basis = match fields[3].as_str() {
-        "number" => DistributionBasis::Number,
-        "weight" => DistributionBasis::Weight,
-        _ => {
-            return Err(Refusal::new(
-                RefusalCode::MwdInvalid,
-                "unknown polymer distribution basis",
-                "Declare number or weight according to the source distribution.",
-            ));
-        }
+    let header = take(arguments, cursor, 2, "--polymer-slot")?;
+    let repeat = smiles::parse_repeat_unit(&header[0])?;
+    let moments = if header[1] == "bins" {
+        let fields = take(arguments, cursor, 4, "--polymer-slot bins")?;
+        let basis = distribution_basis(&fields[0])?;
+        let n = fields[3]
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=MAX_MOLAR_MASS_BINS).contains(n))
+            .ok_or_else(|| {
+                Refusal::new(
+                    RefusalCode::MwdInvalid,
+                    "invalid molar-mass bin count",
+                    format!("Supply an integer between 1 and {MAX_MOLAR_MASS_BINS}."),
+                )
+            })?;
+        let rows = take(arguments, cursor, 2 * n, "--polymer-slot bins")?;
+        let bins = rows
+            .chunks_exact(2)
+            .map(|row| {
+                Ok(MolarMassBin {
+                    molar_mass_g_mol: q(&row[0])?,
+                    fraction: q(&row[1])?,
+                })
+            })
+            .collect::<Result<_>>()?;
+        MolarMassMoments::from_bins(bins, basis, &fields[1], &fields[2])?
+    } else {
+        let fields = take(arguments, cursor, 4, "--polymer-slot")?;
+        MolarMassMoments::new(
+            q(&header[1])?,
+            q(&fields[0])?,
+            distribution_basis(&fields[1])?,
+            &fields[2],
+            &fields[3],
+        )?
     };
-    let moments = MolarMassMoments::new(
-        q(&fields[1])?,
-        q(&fields[2])?,
-        basis,
-        fields[4].clone(),
-        fields[5].clone(),
-    )?;
-    let ends = match fields[6].as_str() {
+    let ends = match take(arguments, cursor, 1, "--polymer-slot end groups")?[0].as_str() {
         "unknown" => EndGroups::Unknown,
         "pair" => {
             let caps = take(arguments, cursor, 2, "--polymer-slot pair")?;
@@ -546,8 +577,26 @@ fn polymer_json(spec: &PolymerSpec) -> Result<String> {
             string(&smiles::write_repeat_unit(b))
         ),
     };
+    let table = match moments.bins() {
+        Some(bins) => {
+            let rows = bins
+                .iter()
+                .map(|bin| {
+                    format!(
+                        r#"{{"molar_mass_g_mol":"{}","fraction":"{}"}}"#,
+                        bin.molar_mass_g_mol, bin.fraction
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(
+                r#","distribution":{{"kind":"discrete-point-bins","basis":"{basis}","bins":[{rows}]}}"#
+            )
+        }
+        None => String::new(),
+    };
     Ok(format!(
-        r#"{{"kind":"polymer","id":{},"architecture":"linear-homopolymer","linkage_orientation":"unassigned","tacticity":"unassigned","repeat_unit":{{"id":{},"psmiles":{}}},"end_groups":{ends},"molar_mass_moments":{{"mn_g_mol":{},"mw_g_mol":{},"dispersity":{},"basis":"{basis}","source":{},"calibration":{}}},"formula":null}}"#,
+        r#"{{"kind":"polymer","id":{},"architecture":"linear-homopolymer","linkage_orientation":"unassigned","tacticity":"unassigned","repeat_unit":{{"id":{},"psmiles":{}}},"end_groups":{ends},"molar_mass_moments":{{"mn_g_mol":{},"mw_g_mol":{},"dispersity":{},"basis":"{basis}","source":{},"calibration":{}}}{table},"formula":null}}"#,
         string(&spec.id()?.display()),
         string(&spec.repeat_unit().id()?.display()),
         string(&smiles::write_repeat_unit(spec.repeat_unit())),
@@ -766,6 +815,7 @@ pub(crate) fn help_json() -> String {
         "--molecule-slot NAME AMOUNT ROLE PACKAGE STAGE SMILES",
         "--polymer-slot NAME AMOUNT ROLE PACKAGE STAGE REPEAT_PSMILES MN_G_MOL MW_G_MOL number|weight SOURCE CALIBRATION unknown|pair [CAP_PSMILES CAP_PSMILES]",
         "--pcm-slot NAME AMOUNT ROLE PACKAGE STAGE CORE_FRACTION_LOW CORE_FRACTION_HIGH CORE_COMPONENT SHELL_COMPONENT",
+        "In --polymer-slot, replace MN_G_MOL MW_G_MOL BASIS SOURCE CALIBRATION with bins BASIS SOURCE CALIBRATION COUNT followed by COUNT pairs of MOLAR_MASS_G_MOL INTEGRATED_FRACTION. Fractions must sum exactly to one. Supply end groups after the pairs.",
         "Each PCM component begins with molecule, grade or polymer, followed by the same ingredient fields as --molecule-slot, --slot or --polymer-slot. Core and shell are ordered; their masses are included in the capsule slot.",
         "Use two attachment sites for the repeat and one per cap. A cap pair has no assigned orientation. Molar-mass moments are declarations over a distribution.",
         "--nonvolatile SLOT FRACTION (optional solids basis; declare every slot, including zeros)",
