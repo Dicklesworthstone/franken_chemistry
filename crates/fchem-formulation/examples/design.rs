@@ -527,7 +527,9 @@ fn polymer_slot(arguments: &[String], cursor: &mut usize) -> Result<IngredientRe
             })?;
         let rows = take(arguments, cursor, 2 * n, "--polymer-slot bins")?;
         let bins = rows
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|row| {
                 Ok(MolarMassBin {
                     molar_mass_g_mol: q(&row[0])?,

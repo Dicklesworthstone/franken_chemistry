@@ -16,6 +16,8 @@ Canonical strings order elements by atomic number, then isotope label with unlab
 Groups and adduct parts are flattened because this identity represents composition, not bonds.
 Identity and algebraic bookkeeping mint no colour, physical observation, empirical validation or operation grant.
 
+`mass::molar_mass` computes the exact sum of input table intervals times positive atom counts for neutral formulas. Its receipt binds the canonical formula, isotope convention, version and raw-byte fingerprint of each used table. Labelled and unlabelled sites have distinct lookup rules. Checked arithmetic refuses on overflow.
+
 ## Invariants
 
 Every input byte must be consumed. No partial parse escapes on failure. All count and charge arithmetic is checked.
@@ -28,7 +30,8 @@ Input and canonical output are at most 16 KiB; nesting is at most 64 group level
 | Canonical code | Meaning and repair |
 |---|---|
 | `FCHEM-ID-FORMULA-SYNTAX` | Invalid grammar, invalid UTF-8, zero atom count or resource-bound violation; correct the named byte/construct or provide a bounded formula. |
-| `FCHEM-ID-UNKNOWN-ELEMENT` | Unsupported symbol; supply the conventional case-sensitive symbol. |
+| `FCHEM-ID-UNKNOWN-ELEMENT` | Unknown element symbol or missing mass-table row for the specified element or nuclide. |
+| `FCHEM-ID-ISOTOPE-CONVENTION` | Supply an applicable table and isotope declaration for a neutral formula. |
 | `FCHEM-NUM-OVERFLOW` | Integer arithmetic/encoding or isotope label exceeds its representable range; provide a representable exact composition, never rounded counts. |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Reaction stoichiometry fails exact elemental/charge closure; correct the named imbalance. |
 
@@ -41,6 +44,7 @@ These follow the normative grammar literally; the parser never infers a presumed
 | Operation | Class | Scope |
 |---|---|---|
 | Formula parsing, construction from positive atom counts, lookup, equality and canonical rendering | C0 | Exact checked integers; cross-ISA |
+| Conditional neutral-formula molar mass | C0 | Exact rational interval over the supplied tables and isotope convention |
 | Reaction construction and FrankenSim conservation check | C0 | Exact checked integers; cross-ISA |
 
 ## Cancellation behavior
@@ -66,7 +70,7 @@ and include the balanced urethane step versus the missing-hydrogen planted defec
 
 ## No-claim boundaries
 
-No molecular graph, molar mass, physical plausibility, purity, isotope mass, equilibrium, kinetics or admission
+No molecular graph, physical plausibility, purity, equilibrium, kinetics or admission
 is inferred. Isotope labels are preserved syntactically, not validated against a nuclide-mass database.
 `SpeciesId` labels used in a matrix are not physical specimen identifiers. Formula equality states equal
 composition and charge, not equal molecule or sample. Full upstream source admission, claim/gate registry and

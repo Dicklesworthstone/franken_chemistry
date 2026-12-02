@@ -5,6 +5,9 @@
 
 use std::process::ExitCode;
 
+#[path = "formula/mass.rs"]
+mod mass;
+
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_formula::conservation::{ConservationCertificate, MAX_REACTION_TERMS, verify_reaction};
 use fchem_formula::{Formula, MAX_FORMULA_BYTES, MAX_GROUP_DEPTH};
@@ -70,6 +73,7 @@ fn evaluate(args: &[String]) -> Result<String> {
     match first.as_str() {
         "--help" | "-h" if args.len() == 1 => Ok(help_json()),
         "--help" | "-h" => Err(invalid("--help must be requested by itself")),
+        "--mass" => mass::evaluate(&args[1..]),
         "--reaction" => {
             let pairs = &args[1..];
             if pairs.is_empty() || !pairs.len().is_multiple_of(2) {
@@ -172,7 +176,7 @@ fn reaction_json(certificate: &ConservationCertificate) -> String {
 
 fn help_json() -> String {
     format!(
-        "{{\"schema\":\"fchem.formula.help.v1\",\"ok\":true,\"usage\":[\"formula FORMULA\",\"formula --reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]\",\"formula --help\"],\"examples\":[\"formula 'CuSO4·5H2O'\",\"formula 'SO4-2'\",\"formula --reaction -2 H2 -1 O2 2 H2O\"],\"rules\":[\"Counts are positive integers. Charge is sign-first: SO4-2 has four oxygens and charge minus two.\",\"Reaction coefficients are exact integers, decimals or fractions. Negative means reactant; positive means product.\",\"No physical or scientific authority is granted. This example is an arithmetic interface, not the planned fchem application.\"],\"limits\":{{\"formula_bytes\":{},\"group_depth\":{},\"reaction_terms\":{},\"argument_bytes_total\":{}}},\"exit_codes\":{{\"0\":\"result or help\",\"2\":\"typed refusal\"}}}}",
+        "{{\"schema\":\"fchem.formula.help.v1\",\"ok\":true,\"usage\":[\"formula FORMULA\",\"formula --mass FORMULA normal-terrestrial|explicit-only [--standard PATH] [--nuclides PATH]\",\"formula --reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]\",\"formula --help\"],\"examples\":[\"formula 'CuSO4·5H2O'\",\"formula 'SO4-2'\",\"formula --reaction -2 H2 -1 O2 2 H2O\"],\"rules\":[\"Counts are positive integers. Charge is sign-first: SO4-2 has four oxygens and charge minus two.\",\"Reaction coefficients are exact integers, decimals or fractions. Negative means reactant; positive means product.\",\"No physical or scientific authority is granted. This example is an arithmetic interface, not the planned fchem application.\"],\"limits\":{{\"formula_bytes\":{},\"group_depth\":{},\"reaction_terms\":{},\"argument_bytes_total\":{}}},\"exit_codes\":{{\"0\":\"result or help\",\"2\":\"typed refusal\"}}}}",
         MAX_FORMULA_BYTES, MAX_GROUP_DEPTH, MAX_REACTION_TERMS, MAX_TOTAL_ARGUMENT_BYTES,
     )
 }

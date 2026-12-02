@@ -272,3 +272,35 @@ fn help_and_input_bounds_have_defined_outcomes() {
     }
     assert_refusal(&too_many, "FCHEM-ID-FORMULA-SYNTAX");
 }
+
+#[test]
+fn mass_command_reports_the_input_table_and_exact_bounds() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/test-masses.tsv"
+    );
+    let output = cli::execute(&args(&[
+        "--mass",
+        "H2",
+        "normal-terrestrial",
+        "--standard",
+        path,
+    ]));
+    assert_eq!(output.exit_code, 0, "{}", output.output);
+    for field in [
+        r#""lo":"2","hi":"11/5""#,
+        r#""version":"test-v1""#,
+        r#""nuclide_table":null"#,
+        r#""authority":"unadmitted""#,
+    ] {
+        assert!(output.output.contains(field), "{}", output.output);
+    }
+    let wrong_kind = cli::execute(&args(&[
+        "--mass",
+        "[2]H",
+        "explicit-only",
+        "--nuclides",
+        path,
+    ]));
+    assert_eq!(wrong_kind.exit_code, 2);
+}

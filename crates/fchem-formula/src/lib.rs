@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod conservation;
+pub mod mass;
 
 use fchem_elements::{Element, Refusal, RefusalCode, Result};
 use std::collections::BTreeMap;

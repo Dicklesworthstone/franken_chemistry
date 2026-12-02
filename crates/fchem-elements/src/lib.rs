@@ -10,6 +10,7 @@ mod refusal;
 
 pub mod codec;
 pub mod enclosure;
+pub mod mass_table;
 
 pub use exact::{Rational, RationalInterval};
 pub use refusal::{Refusal, RefusalCode, Result};

@@ -4,14 +4,33 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 ## Available foundation
 
-- `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, bounded canonical encoding/decoding, full-width typed BLAKE3 identities, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
+- `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, bounded canonical encoding/decoding, full-width typed BLAKE3 identities, and typed refusals with repair actions. The formula mass command accepts versioned neutral-atom molar-mass tables supplied by the caller.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
 - `fchem-molgraph`: bounded fixed-bond molecular constitutions, including aliphatic rings, open repeat-unit graphs and plain SMILES/PSMILES round trips. Graph identity retains bond orders, isotopes, charges and attachment positions; existing acyclic IDs remain unchanged.
-- `fchem-polymer`: linear homopolymer specifications with a two-port repeat, explicit end-group knowledge and source-labelled number- and weight-average molar masses.
+- `fchem-polymer`: linear homopolymer specifications with a two-port repeat, explicit end-group knowledge and source-labelled molar-mass moments or discrete number- and weight-fraction distributions.
 - `fchem-formulation`: versioned ingredient references and exact commanded recipes with independent route/candidate identities, explicit mass/fraction/pphp basis derivations, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
 Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
+
+## Conditional formula molar mass (BD-551)
+
+Run the formula example with a neutral formula, a declared isotope convention and the relevant table files.
+
+```bash
+cargo run --locked -p fchem-formula --example formula -- --mass '[2]H2O' normal-terrestrial --standard normal.tsv --nuclides isotopes.tsv
+```
+
+Each UTF-8 table starts with five tab-separated fields. These are `fchem.mass-table.v1`, kind (`normal-terrestrial`
+or `nuclides`), `g/mol`, version, and source reference. Each following row contains the element symbol, `-` for
+an ordinary element or a positive mass number for a nuclide, and exact lower and upper molar-mass endpoints,
+separated by tabs. Each file is limited to 1 MiB. The caller supplies the tables in the stated units.
+
+In this example oxygen uses the normal terrestrial table and deuterium uses its own nuclide row. Use
+`explicit-only` for a fully labelled composition. An unlabelled site under that convention, a missing nuclide,
+or an ionic formula produces a typed refusal. The JSON result records the canonical formula, convention, exact
+enclosure in g/mol and the source, version and full content fingerprint of each table used. The result describes
+the encoded formula under the supplied assumptions. Batch measurement and admission require separate evidence.
 
 ## Build and source identity
 

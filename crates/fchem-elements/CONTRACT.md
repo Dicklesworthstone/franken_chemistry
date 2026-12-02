@@ -17,6 +17,8 @@ These values mint no colour, physical observation, empirical validation or opera
 decoded `Value`, and typed `Id<K>` backed by the pinned upstream `fs-blake3`. An identity names encoded content;
 it does not establish chemical equivalence, provenance, source availability or physical specimen identity.
 
+`mass_table::MassTable::parse` reads one bounded versioned neutral-atom molar-mass table in g/mol, retaining supplied rational intervals. It rejects ambiguous rows, unknown symbols, nonpositive masses and incompatible kinds. The full domain-separated BLAKE3 fingerprint binds the exact input bytes. Source and version are caller declarations.
+
 ## Invariants
 
 Every element value refers to one of the 118 symbols. Symbol and atomic number round-trip bijectively.
