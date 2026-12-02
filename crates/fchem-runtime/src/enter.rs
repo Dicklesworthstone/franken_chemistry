@@ -12,7 +12,9 @@ use asupersync::types::{CancelKind, CancelReason, PanicPayload};
 use asupersync::{Budget, Cx, Outcome};
 
 use crate::budget::duration_nanos;
+use crate::budget::kernel::BudgetedCheckpoint;
 use crate::checkpoint::{CancelCause, Checkpoint, CxCheckpoint};
+use crate::envelope::threads::{RAYON_NUM_THREADS, verify_thread_env};
 use crate::envelope::{Envelope, KernelBudget, LineageId, RULE_1_1};
 use crate::error::{FchemError, Refusal, RefusalCode};
 use crate::profile::{ProfileAttestation, RuntimeProfile};
@@ -69,6 +71,18 @@ pub fn enter_attested<T>(
             attestation: None,
         };
     };
+    // §46.3 row 3 (BD-030.04): entry only verifies the thread bound, before the runtime starts any thread, and
+    // refuses an unset or over-grant value; it never re-executes, so a `cargo test` harness never replaces itself
+    // (`ensure_thread_env` is the standalone binaries' path).
+    if let Err(e) = verify_thread_env(
+        std::env::var_os(RAYON_NUM_THREADS).as_deref(),
+        profile.envelope.meet(RULE_1_1).cores,
+    ) {
+        return Attested {
+            value: Outcome::Err(e.into()),
+            attestation: None,
+        };
+    }
     let (runtime, attestation) = match profile.build() {
         Ok(built) => built,
         Err(refusal) => {
@@ -151,10 +165,19 @@ pub fn run_bounded<T>(
     if let Some(cancelled) = cp.poll_cancel() {
         return Outcome::Cancelled(cancel_reason(cx, cancelled.cause));
     }
-    let result = catch_unwind(AssertUnwindSafe(|| f(&mut cp, kb)));
+    // BD-030.02: the kernel sees a checkpoint that enforces `KernelBudget { wall, steps, bytes }` at every call, on
+    // the runtime's clock (virtual under the lab), around the region-cancel and deadline checkpoint.
+    let start = cx.now();
+    let elapsed = move || {
+        std::time::Duration::from_nanos(cx.now().as_nanos().saturating_sub(start.as_nanos()))
+    };
+    let mut budgeted = BudgetedCheckpoint::new(&mut cp, kb, Box::new(elapsed));
+    let result = catch_unwind(AssertUnwindSafe(|| f(&mut budgeted, kb)));
+    let budget_stop = budgeted.observed();
+    drop(budgeted);
     match result {
         Err(payload) => Outcome::Panicked(PanicPayload::new(panic_message(payload.as_ref()))),
-        Ok(value) => match cp.observed() {
+        Ok(value) => match budget_stop.or_else(|| cp.observed()) {
             Some(cancelled) => Outcome::Cancelled(cancel_reason(cx, cancelled.cause)),
             None => {
                 let _ = cp.calls();
@@ -173,6 +196,7 @@ fn cancel_reason(cx: &Cx, cause: CancelCause) -> CancelReason {
             CancelCause::ParentCancelled => CancelKind::ParentCancelled,
             CancelCause::FailFast => CancelKind::FailFast,
             CancelCause::Shutdown => CancelKind::Shutdown,
+            CancelCause::MemoryBudget => CancelKind::ResourceUnavailable,
             CancelCause::User | CancelCause::Other => CancelKind::User,
         };
         CancelReason::new(kind)

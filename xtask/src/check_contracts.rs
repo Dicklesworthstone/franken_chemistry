@@ -1,7 +1,8 @@
 //! `xtask check-contracts`: verbatim `CONTRACT_SECTIONS` heading validation, INV-SUB-13
 //! dependency-target enforcement, journey-step / non-empty no-claim checks, and CGR-07
 //! non-shrink (file-level and per-section, reproducing FrankenSim `contract_layout.rs`)
-//! (BD-022.01–BD-022.03; plan §44.5, §45.5, §48.10).
+//! (BD-022.01–BD-022.03; plan §44.5, §45.5, §48.10). The per-operation `## Determinism class` table is read by
+//! [`properties`] (BD-604.03).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
@@ -11,6 +12,8 @@ use std::process::Command;
 use crate::check_schedule::WorkspaceMetadata;
 use crate::json::format_json_string as jstr;
 use crate::{opt_jstr, read_text};
+
+pub mod properties;
 
 pub const FRANKENSIM_PIN_REV: &str = "dca8bbb841e4f1303660983800cd6b8f6343fa16";
 pub const FRANKENSIM_CONTRACT_SPAN: &str = "xtask/src/main.rs:212-223";
@@ -44,6 +47,12 @@ const RULE_CODES: &[&str] = &[
     "CGR-07/contract-file-shrink",
     "CGR-07/contract-section-shrink",
     "CGR-07/contract-parts-mismatch",
+    "ADR-107/crate-level-single-class",
+    "ADR-107/missing-property-column",
+    "ADR-107/unknown-property-value",
+    "PD-483/interval-declared-exact-value",
+    "ADR-107/bound-without-provenance",
+    "G-VV-103/enclosure-without-sound-bound",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -56,6 +65,18 @@ pub enum ContractRuleKind {
     FileShrink,
     SectionShrink,
     PartsLinkMismatch,
+    /// BD-604.03 (§45.5, ADR-107): no per-operation table, a crate-wide Operation, or a one-class prose line.
+    DetCrateLevelClass,
+    /// BD-604.03: a per-operation header lacking one of the five property columns.
+    DetMissingPropertyColumn,
+    /// BD-604.03: a property cell whose leading token is no §45.5 value.
+    DetUnknownPropertyValue,
+    /// BD-604.03 (§45.5 rule 3, PD-483): `ExactValue` with `VerifiedInterval` provenance.
+    DetIntervalExactValue,
+    /// BD-604.03: `CertifiedEnclosure` or `BoundedApproximation` with no stated provenance.
+    DetBoundWithoutProvenance,
+    /// BD-604.03 (§45.5 rule 5, G-VV-103): `CertifiedEnclosure` whose weakest step is not a sound provenance.
+    DetEnclosureUnproven,
 }
 
 impl ContractRuleKind {
@@ -224,6 +245,7 @@ pub fn check_contract_text(k: &str, file: &str, text: &str) -> Vec<ContractFindi
             msg,
         ));
     }
+    out.extend(properties::check_determinism_section(k, file, text));
     out
 }
 
@@ -802,6 +824,10 @@ mod tests {
                     out.push_str("L0 sample crate.\nJourney step served: J0-network stoichiometry stage.\n\n");
                 }
                 "## No-claim boundaries" => out.push_str("none\n\n"),
+                // BD-604.03: the per-operation table, empty until the crate's first public operation.
+                "## Determinism class" => out.push_str(
+                    "| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |\n|---|---|---|---|---|---|\n\n",
+                ),
                 _ => {
                     out.push_str("Documented detail line for ");
                     out.push_str(h);
@@ -950,6 +976,10 @@ mod tests {
                     format!("{heading}\n\nL1 crate.\nJourney step served: none (test).\n\n")
                 }
                 "## No-claim boundaries" => format!("{heading}\n\nnone\n\n"),
+                // BD-604.03: the per-operation table, empty until the crate's first public operation.
+                "## Determinism class" => format!(
+                    "{heading}\n\n| Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |\n|---|---|---|---|---|---|\n\n"
+                ),
                 _ => format!("{heading}\n\nBody for {heading}.\n\n"),
             }
         };

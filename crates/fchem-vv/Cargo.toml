@@ -43,6 +43,9 @@ fs-crosswalk = { git = "https://github.com/Dicklesworthstone/frankensim", rev = 
 fs-mms = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 fs-casebook = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 fs-detaudit = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+# BD-604.06: the G-VV-103 and CG5-01 map arms type rows with the §45.5 reader and call the bound rule it owns. A
+# dev-dependency only: the six normal fchem-* dependencies are unchanged (§44.2 row 26, check-layers).
+fchem-elements.workspace = true
 
 [[bin]]
 name = "fchem-liveness"
@@ -170,6 +173,11 @@ required-features = ["gauntlet"]
 # BD-066.07: the coating refusal journey end to end and its checked-in transcript.
 [[test]]
 name = "journey_durability_refusal"
+required-features = ["gauntlet"]
+
+# BD-604.06: G-VV-103 and the CG5-01 map's crate-level-class and PD-483 arms, planted and honest.
+[[test]]
+name = "g_vv_103"
 required-features = ["gauntlet"]
 
 [lints]

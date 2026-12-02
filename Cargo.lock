@@ -582,6 +582,7 @@ version = "0.1.0"
 dependencies = [
  "fchem-admit",
  "fchem-claim",
+ "fchem-elements",
  "fchem-formulation",
  "fchem-packs",
  "fchem-runtime",

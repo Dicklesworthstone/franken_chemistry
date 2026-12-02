@@ -10,6 +10,8 @@
 //! `mem_bytes` and `cores` have no `Budget` field; they stay in the [`Envelope`] and are enforced outside
 //! asupersync (§46.3, BD-030). asupersync budgets are advisory: a task that never checkpoints is not stopped.
 
+pub mod kernel;
+
 use std::time::Duration;
 
 use asupersync::Budget;

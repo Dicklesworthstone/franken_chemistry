@@ -3,6 +3,9 @@
 //! are not `xtask check-substrate`, `check-runtime-identity` or `check-contracts` and are never cited as them.
 #![allow(dead_code)]
 
+pub mod intervals;
+pub mod journey;
+
 use std::fmt::{Display, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -96,34 +99,21 @@ fn run_id() -> &'static str {
     })
 }
 
-/// The git revision under test: `FCHEM_GIT_REV` when set, else `.git/HEAD` resolved, else "unknown".
+/// The git revision under test, by the workspace convention: `FCHEM_GIT_REV` when it is 40 lowercase hex, else
+/// `unrecorded`. A test never calls git (the runner exports `FCHEM_GIT_REV=$(git rev-parse HEAD)` and lists it in
+/// `RCH_ENV_ALLOWLIST`).
 pub fn git_rev() -> &'static str {
     static REV: OnceLock<String> = OnceLock::new();
-    REV.get_or_init(|| {
-        if let Ok(rev) = std::env::var("FCHEM_GIT_REV") {
-            return rev;
+    REV.get_or_init(|| match std::env::var("FCHEM_GIT_REV") {
+        Ok(rev)
+            if rev.len() == 40
+                && rev
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) =>
+        {
+            rev
         }
-        let git = workspace_root().join(".git");
-        let Ok(head) = std::fs::read_to_string(git.join("HEAD")) else {
-            return "unknown".to_string();
-        };
-        let head = head.trim();
-        let Some(reference) = head.strip_prefix("ref: ") else {
-            return head.to_string();
-        };
-        if let Ok(rev) = std::fs::read_to_string(git.join(reference)) {
-            return rev.trim().to_string();
-        }
-        std::fs::read_to_string(git.join("packed-refs"))
-            .ok()
-            .and_then(|packed| {
-                packed
-                    .lines()
-                    .find(|l| l.ends_with(reference))
-                    .and_then(|l| l.split(' ').next())
-                    .map(str::to_string)
-            })
-            .unwrap_or_else(|| "unknown".to_string())
+        _ => "unrecorded".to_string(),
     })
 }
 
@@ -154,6 +144,7 @@ pub struct Case {
     policy: Option<String>,
     wall_s: f64,
     cores: u16,
+    extra: Vec<(String, String)>,
     started: Instant,
 }
 
@@ -181,6 +172,7 @@ impl Case {
             policy: None,
             wall_s: 3600.0,
             cores: 8,
+            extra: Vec::new(),
             started: Instant::now(),
         }
     }
@@ -218,6 +210,14 @@ impl Case {
     pub fn grant(mut self, wall: Duration, cores: u16) -> Self {
         self.wall_s = wall.as_secs_f64();
         self.cores = cores;
+        self
+    }
+
+    /// Adds a domain payload field (LOG_SCHEMA allows extra fields beside the 15): `json` must be a JSON value.
+    /// Setting a field again replaces it.
+    pub fn field(&mut self, name: &str, json: impl Into<String>) -> &mut Self {
+        self.extra.retain(|(k, _)| k != name);
+        self.extra.push((name.to_string(), json.into()));
         self
     }
 
@@ -265,10 +265,17 @@ impl Case {
         }
         let _ = write!(
             s,
-            ",\"cores\":{}}},\"elapsed_ms\":{}}}",
+            ",\"cores\":{}}},\"elapsed_ms\":{}",
             self.cores,
             self.started.elapsed().as_millis()
         );
+        for (k, v) in &self.extra {
+            s.push(',');
+            json_str(&mut s, k);
+            s.push(':');
+            s.push_str(v);
+        }
+        s.push('}');
         println!("{s}");
         LINES
             .lock()

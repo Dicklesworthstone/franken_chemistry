@@ -9,6 +9,7 @@ pub mod check_oracles;
 pub mod check_schedule;
 pub mod check_scope;
 pub mod check_slots;
+pub mod ci;
 pub mod det_lints;
 pub mod journey;
 pub mod json;
@@ -53,6 +54,7 @@ Subcommands:
   check-closures   Closure evidence for closed beads and defect dispositions; KILL-VV-05 counts (G-VV-CGR-08)
   check-oracles    Dev-only oracles: a note per external dev-dependency, no oracle on its runtime path (G-VV-CGO-01)
   check-det-lints  CG5-03 libm and `powi` doctrine over cross-ISA and would-be cross-ISA crates (G-VV-CG5-03)
+  check-cargo-env  .cargo/config.toml sets [env] RAYON_NUM_THREADS within RULE 1.1's 8 cores (BD-030.05)
   help             Show this subcommand list and exit 0
 ";
 
@@ -95,6 +97,7 @@ where
         "check-closures" => ratchet::cli::run_check_closures(&items[1..], stdout, stderr),
         "check-oracles" => check_oracles::run_cli(&items[1..], stdout, stderr),
         "check-det-lints" => det_lints::run_cli(&items[1..], stdout, stderr),
+        "check-cargo-env" => ci::cargo_env::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

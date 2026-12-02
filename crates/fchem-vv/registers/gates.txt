@@ -53,7 +53,7 @@ G-VV-CG4-01
 G-VV-CG4-02
 G-VV-CG4-03
 G-VV-CG4-04
-G-VV-CG4-05
+G-VV-CG4-05 DeterministicInvariant
 G-VV-CG5-01 DeterministicInvariant
 G-VV-CG5-02 DeterministicInvariant
 G-VV-CG5-03 DeterministicInvariant
@@ -100,7 +100,7 @@ G-SUB-04
 G-SUB-05
 G-SUB-06
 G-SUB-07
-G-SUB-08
+G-SUB-08 DeterministicInvariant
 G-SUB-09
 G-SUB-10
 G-WK-04
@@ -108,8 +108,8 @@ G-WK-05
 G-WK-06
 G-WK-07
 G-SUB-100
-G-SUB-101
-G-SUB-102
+G-SUB-101 DeterministicInvariant
+G-SUB-102 DeterministicInvariant
 G-SUB-103
 G-SUB-104
 G-SUB-105
@@ -259,7 +259,7 @@ G-RUNG-495
 G-VV-100
 G-VV-101
 G-VV-102
-G-VV-103
+G-VV-103 DeterministicInvariant
 G-WEDGE-00 DeterministicInvariant
 G-WEDGE-01
 G-WEDGE-02

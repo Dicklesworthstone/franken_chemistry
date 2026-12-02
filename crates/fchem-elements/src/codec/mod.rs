@@ -9,7 +9,9 @@
 //! finite source literals, exact frame lengths, no trailing bytes), so decode followed by encode is the identity.
 //! A malformed encoding refuses `FCHEM-ID-COMPOSITION-UNCLOSED`, this crate's code for malformed exact encodings.
 
+pub mod bound;
 mod id;
+pub mod properties;
 
 pub use id::{Id, IdKind, is_valid_kind};
 

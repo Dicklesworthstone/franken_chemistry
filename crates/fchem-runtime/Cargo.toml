@@ -15,5 +15,14 @@ asupersync = { workspace = true, features = ["full-runtime", "runtime-core", "na
 # this reuse of FrankenSim's hash type instead of a local copy is recorded as a deviation (IMPL brief: reuse).
 fs-blake3.workspace = true
 
+# The dedicated subprocess fixture for `ensure_thread_env` (BD-030.04): it must be a separate binary, because the
+# re-exec replaces the calling image and a test harness must never replace itself. Tests reach it through
+# `CARGO_BIN_EXE_fchem-runtime-thread-env-fixture`; nothing ships it.
+[[bin]]
+name = "fchem-runtime-thread-env-fixture"
+path = "tests/bin/thread_env_fixture.rs"
+test = false
+doc = false
+
 [lints]
 workspace = true

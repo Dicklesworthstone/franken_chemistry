@@ -59,7 +59,8 @@ fn resolve(root: &Path, name: &str) -> Result<(), String> {
     }
 }
 
-const GATES: &[&str] = &["G-VV-CG3-04", "CGX-04"];
+// G-VV-103 (BD-604.07): the soundness and replay tests of BD-604.04 and BD-604.05.
+const GATES: &[&str] = &["G-VV-CG3-04", "CGX-04", "G-VV-103"];
 
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))

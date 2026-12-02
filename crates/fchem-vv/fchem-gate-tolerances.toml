@@ -272,3 +272,59 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-059.10", evidence = "xtask/tests/cgr_02.rs" },
 ]
+
+[gate."G-VV-CG4-05"]                    # budget exhaustion: an uncharged retry (PD-38) fails, charged retries pass (§48.6)
+semantics = "exact"
+quantity  = "uncharged_attempts_accepted_or_charged_lineages_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-030.08", evidence = "crates/fchem-runtime/tests/cg4_05.rs" },
+]
+
+[gate."G-SUB-08"]                       # envelope liveness, in-process half only; the process half is M1 (BD-183, BD-606)
+semantics = "exact"
+quantity  = "in_process_plants_not_stopped_or_honest_runs_stopped"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-030.08", evidence = "crates/fchem-runtime/tests/g_sub_08_in_process.rs" },
+]
+
+[gate."G-SUB-101"]                      # one definition of each currency: mutants, threads, host capacity (§46.7)
+semantics = "exact"
+quantity  = "surviving_mutants_or_admitted_plants_or_refused_honest_controls"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-602.07", evidence = "crates/fchem-runtime/tests/g_sub_101.rs" },
+]
+
+[gate."G-SUB-102"]                      # attempts and campaigns, pre-ruling arm only (§46.8; OPEN-OWN-02)
+semantics = "exact"
+quantity  = "campaigns_executed_before_the_ruling_or_dry_runs_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-602.07", evidence = "crates/fchem-runtime/tests/g_sub_102.rs" },
+]
+
+[gate."G-VV-103"]                       # enclosure soundness and replay run separately; no unproven bound mints Verified (§50.3)
+semantics = "exact"
+quantity  = "unsound_bounds_accepted_or_references_outside_enclosures"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-604.06", evidence = "crates/fchem-vv/tests/g_vv_103.rs" },
+]
+
+[gate."G-VV-CG5-01".arm."crate-level-class"]          # the CG5-01 map refuses one class for a whole crate (§45.5)
+semantics = "exact"
+quantity  = "crate_level_single_classes_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-604.06", evidence = "crates/fchem-vv/tests/g_vv_103.rs" },
+]
+
+[gate."G-VV-CG5-01".arm."pd483-interval-exact-value"] # PD-483: an fs-ivl interval operation declared ExactValue
+semantics = "exact"
+quantity  = "interval_operations_declared_exact_value_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-604.06", evidence = "crates/fchem-vv/tests/g_vv_103.rs" },
+]

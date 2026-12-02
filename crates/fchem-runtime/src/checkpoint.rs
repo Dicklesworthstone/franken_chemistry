@@ -21,6 +21,9 @@ pub enum CancelCause {
     FailFast,
     /// The runtime is shutting down.
     Shutdown,
+    /// The kernel's arena refused an allocation past `KernelBudget.bytes` (BD-030.02; asupersync
+    /// `CancelKind::ResourceUnavailable`).
+    MemoryBudget,
     /// Any other asupersync cancel kind.
     Other,
 }
@@ -35,6 +38,7 @@ impl CancelCause {
             CancelKind::ParentCancelled => Self::ParentCancelled,
             CancelKind::FailFast => Self::FailFast,
             CancelKind::Shutdown => Self::Shutdown,
+            CancelKind::ResourceUnavailable => Self::MemoryBudget,
             _ => Self::Other,
         }
     }
@@ -54,6 +58,12 @@ pub trait Checkpoint {
     /// # Errors
     /// [`Cancelled`] when the owning region was cancelled or the run's budget deadline passed.
     fn checkpoint(&mut self) -> Result<(), Cancelled>;
+
+    /// The kernel's byte arena, bounded by `KernelBudget.bytes` (BD-030.02). `run_bounded`'s checkpoint returns
+    /// one; a checkpoint without a budget returns `None`.
+    fn arena(&self) -> Option<&crate::budget::kernel::KernelArena> {
+        None
+    }
 }
 
 /// Adapts `Cx::checkpoint()` and the run budget's deadline to [`Checkpoint`]. Only `run_bounded` builds one.

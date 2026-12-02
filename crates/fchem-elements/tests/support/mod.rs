@@ -2,6 +2,9 @@
 //! the schema; this emitter is not a schema validator).
 #![allow(dead_code)]
 
+pub mod dd;
+pub mod log56;
+
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};

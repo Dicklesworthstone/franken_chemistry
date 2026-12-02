@@ -49,6 +49,8 @@ const SPECIMEN: &str = "fchem-specimen";
 const CLAIM: &str = "fchem-claim";
 const ADMIT: &str = "fchem-admit";
 const PACKS: &str = "fchem-packs";
+/// The G-SUB-08 (in-process), G-SUB-101, G-SUB-102 and G-VV-CG4-05 arms (BD-602.07, BD-030.08).
+const RUNTIME: &str = "fchem-runtime";
 /// The G-VV-CGR-05/07/08 arms are `xtask` tests (BD-060.05-.07; §48.10 names `xtask` the owner).
 const XT: &str = crate::gauntlet::XTASK;
 
@@ -1206,5 +1208,218 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 "cgr_02_honest_pd53_holdout_at_a_quarter_passes",
             ),
         ),
+        // BD-602.07: G-SUB-101's three arms and G-SUB-102's pre-ruling arm (fchem-runtime `CONTRACT.md` entries).
+        pair(
+            G::G_SUB_101,
+            "accounting",
+            described(
+                "G-SUB-101's accounting mutants: zero, sum-of-walls, double-count, dropped-last, restart-gap",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_101.rs",
+                    "g_sub_101_planted_accounting_mutants_are_killed",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_101.rs",
+                "g_sub_101_honest_union_and_sum_match_the_tick_oracle",
+            ),
+        ),
+        pair(
+            G::G_SUB_101,
+            "threads",
+            described(
+                "9 runnable threads on an 8-core grant",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_101.rs",
+                    "g_sub_101_planted_nine_runnable_threads_on_an_8_core_grant_are_refused",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_101.rs",
+                "g_sub_101_honest_32_partitions_on_8_threads_and_nested_reservations_pass",
+            ),
+        ),
+        pair(
+            G::G_SUB_101,
+            "host-capacity",
+            described(
+                "two fragments of one lineage as independent jobs; the same pair without the expanded authority",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_101.rs",
+                    "g_sub_101_planted_fragments_of_one_lineage_and_the_unauthorized_pair_are_refused",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_101.rs",
+                "g_sub_101_honest_two_independent_eight_core_jobs_fit_a_sixteen_core_host",
+            ),
+        ),
+        pair(
+            G::G_SUB_102,
+            "pre-ruling",
+            described(
+                "executing a campaign before OPEN-OWN-02 rules (must refuse FCHEM-SUB-CAMPAIGN-UNAPPROVED)",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_102.rs",
+                    "g_sub_102_planted_executing_a_campaign_is_refused_unapproved",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_102.rs",
+                "g_sub_102_honest_the_dry_run_report_runs",
+            ),
+        ),
+        // BD-030.08: G-SUB-08's in-process half (the process half is M1, BD-183/BD-606) and G-VV-CG4-05 (PD-38).
+        pair(
+            G::G_SUB_08,
+            "in-process-threads",
+            described(
+                "a 9-thread pool on an 8-core grant",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_08_in_process.rs",
+                    "g_sub_08_planted_a_9_thread_pool_is_refused",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_08_in_process.rs",
+                "g_sub_08_honest_an_8_thread_pool_runs",
+            ),
+        ),
+        pair(
+            G::G_SUB_08,
+            "in-process-retry-storm",
+            described(
+                "a retry storm past 3600 s (scaled test clock)",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_08_in_process.rs",
+                    "g_sub_08_planted_a_retry_storm_past_3600_s_is_stopped_and_charged",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_08_in_process.rs",
+                "g_sub_08_honest_retries_inside_the_envelope_complete",
+            ),
+        ),
+        pair(
+            G::G_SUB_08,
+            "in-process-resumed-chain",
+            described(
+                "a resumed chain past the lineage's remaining envelope",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_08_in_process.rs",
+                    "g_sub_08_planted_a_resumed_chain_past_the_remaining_envelope_is_refused",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_08_in_process.rs",
+                "g_sub_08_honest_a_resume_within_the_envelope_runs",
+            ),
+        ),
+        pair(
+            G::G_SUB_08,
+            "in-process-thread-env",
+            described(
+                "an unset or too-large RAYON_NUM_THREADS",
+                t(
+                    RUNTIME,
+                    "tests/g_sub_08_in_process.rs",
+                    "g_sub_08_planted_a_bad_rayon_num_threads_execs_once_or_is_refused",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/g_sub_08_in_process.rs",
+                "g_sub_08_honest_a_correct_rayon_num_threads_runs_without_exec",
+            ),
+        ),
+        pair(
+            G::G_VV_CG4_05,
+            "pd38",
+            pd(
+                P::PD_38,
+                t(
+                    RUNTIME,
+                    "tests/cg4_05.rs",
+                    "cg4_05_planted_pd38_an_uncharged_retry_fails_the_gate",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/cg4_05.rs",
+                "cg4_05_honest_failed_and_retried_attempts_are_charged_cumulatively",
+            ),
+        ),
+        // BD-604.06: G-VV-103 (rule 5's bound arm) and the CG5-01 map's typed-front arms, each with its own tolerance.
+        pair(
+            G::G_VV_103,
+            "bound-unproven",
+            described(
+                "an operation with only an EmpiricalBenchmark ULP budget claiming an enclosure",
+                t(
+                    VV,
+                    "tests/g_vv_103.rs",
+                    "g_vv_103_planted_an_empirical_benchmark_enclosure_is_refused_bound_unproven",
+                ),
+            ),
+            t(
+                VV,
+                "tests/g_vv_103.rs",
+                "g_vv_103_honest_an_fs_ivl_operation_encloses_the_reference_and_passes_the_bound_rule",
+            ),
+        ),
+        LivenessPair {
+            tol: TolKey::arm(G::G_VV_CG5_01, "crate-level-class"),
+            ..pair(
+                G::G_VV_CG5_01,
+                "crate-level-class",
+                described(
+                    "a crate-level single class in place of per-operation rows",
+                    t(
+                        VV,
+                        "tests/g_vv_103.rs",
+                        "cg5_01_map_planted_a_crate_level_single_class_is_rejected",
+                    ),
+                ),
+                t(
+                    VV,
+                    "tests/g_vv_103.rs",
+                    "cg5_01_map_honest_per_operation_rows_pass",
+                ),
+            )
+        },
+        LivenessPair {
+            tol: TolKey::arm(G::G_VV_CG5_01, "pd483-interval-exact-value"),
+            ..pair(
+                G::G_VV_CG5_01,
+                "pd483-interval-exact-value",
+                pd(
+                    P::PD_483,
+                    t(
+                        VV,
+                        "tests/g_vv_103.rs",
+                        "cg5_01_map_planted_pd483_interval_operation_declared_exact_value_is_rejected",
+                    ),
+                ),
+                t(
+                    VV,
+                    "tests/g_vv_103.rs",
+                    "cg5_01_map_honest_the_same_operation_declared_certified_enclosure_passes",
+                ),
+            )
+        },
     ]
 }

@@ -20,6 +20,8 @@
 //! asupersync's admission bound counts queued jobs only (not running jobs or callers waiting to submit), which
 //! is why caller-waiting counts and retained bytes are this crate's reservation.
 
+pub mod reserve;
+
 use std::fmt::Write as _;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, PoisonError};

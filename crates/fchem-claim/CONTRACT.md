@@ -145,7 +145,7 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `EstimatedDeclaration::{new, colour, estimator, dispersion, encode, decode}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `ChemClaim::{computed, calibrated, accessors, rung, id, encode, decode}`, `IngestCapability::{measured_claim, decode_claim}`, `ClaimKey::new` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `compose`, `ChemClaim::as_input`, `CompositionInput` accessors (numerical kind, rung, form, origin, domain) | ExactValue (ordered lattices) | n/a (exact) | cross-isa | none | shown: rch worker ISA |
-| `compose`: the composite's Estimated dispersion | EmpiricalEstimate (fs-evidence's IEEE-754 sum of declared dispersions) | EmpiricalBenchmark (upstream's) | as fs-evidence declares | none | shown: rch worker ISA |
+| `compose`: the composite's Estimated dispersion | EmpiricalEstimate (fs-evidence's IEEE-754 sum of declared dispersions) | EmpiricalBenchmark (upstream's) | cross-isa (as fs-evidence declares: Deterministic; fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 | `ClaimValue` for `f64` (exact bits) and `Rational`; `refs::*::{from_full_bytes, display}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `SlotId::parse`, `SlotSemantics::{to_text, parse_text}` and the record constructors, `AdmissionVerdict`, `VerdictHistory` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `SlotRegistry::{load_str, load_default, shared, to_text, digest, supersedes}` (order-independent canonical text) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |

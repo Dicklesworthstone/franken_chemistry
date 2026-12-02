@@ -3,6 +3,8 @@
 //! These are plain data types. Charging retries and resumes to a [`LineageId`] and enforcing an [`Envelope`]
 //! against a running process are BD-030's; this module only fixes the shapes and the `meet` that nesting uses.
 
+pub mod threads;
+
 use std::time::Duration;
 
 /// Resource caps for one lineage (a run and its retries and resumes). Cooperative here; a hard limit exists only

@@ -82,7 +82,7 @@ and the clauses not checked; a PASS is still not G-VV-CGR-01 green.
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `check-oracles`, `check-det-lints`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
+`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
 `registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
 `json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);
 `json::parse_json_strict` refuses a repeated key.
@@ -115,6 +115,13 @@ outside `[dev-dependencies]`, a library oracle linked at runtime by its consumer
 crate it verifies (PD-60; INV-VV-03), a frankensympy oracle (OPEN-VV-02) and missing evidence; it prints every note
 and exits 0 on pass, 1 on findings, 2 on a usage error. A note whose dev-dependency is removed is retired in place,
 never deleted.
+
+`check_contracts::properties` (BD-604.03; §44.5, §45.5; ADR-107) reads each contract's per-operation table under
+`## Determinism class` (one column per §45.5 property plus the operation name) and is called by `check-contracts`.
+
+`check-cargo-env` (BD-030.05; §44.1, §46.3) reads `.cargo/config.toml` (or `--config PATH`; `--workspace-root PATH`)
+with `registry_toml::parse_toml` and fails unless `[env] RAYON_NUM_THREADS` is present (a string or `{ value = … }`)
+and is an integer in 1..=8; exit 0 pass, 1 finding, 2 usage.
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).
@@ -159,6 +166,13 @@ and no operation grant (§6.0).
 - Exit `1`: gate failure naming each finding's canonical rule (`G-SUB-05/*`, `KILL-PORT-02`, `G-SUB-07/*`,
   `KILL-SUB-04`, `INV-SUB-13/*`, `CGR-07/*`, `check-layers/*`, or `INV-WEDGE-01/*`), offending crate/file/edge, and
   remediation context.
+- `check-contracts` reads each contract's per-operation `## Determinism class` table (BD-604.03). A section with no
+  per-operation header, a crate-wide Operation cell or a one-class prose line is `ADR-107/crate-level-single-class`;
+  a header without all five property columns is `ADR-107/missing-property-column`; a cell that names no §45.5 value
+  is `ADR-107/unknown-property-value`; an `ExactValue` row with `VerifiedInterval` provenance is
+  `PD-483/interval-declared-exact-value`; a bounded semantics with no provenance is `ADR-107/bound-without-provenance`;
+  a `CertifiedEnclosure` whose weakest named provenance is not `Proof`, `ExhaustiveDomain` or `VerifiedInterval` is
+  `G-VV-103/enclosure-without-sound-bound`.
 - Exit `2`: unknown subcommand, invalid CLI flag, malformed `schedule.toml` / `loc_budget.toml` (with line or field
   context), invalid UTC evaluation date, or unreadable/truncated workspace metadata.
 
@@ -182,6 +196,8 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `check_layers::evaluate_layers` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic edge/cycle traversal; shown on rch worker ISA |
 | `ratchet::binomial::upper_tail`, `recompute`, `ratchet::gate_tolerances::check_tolerances`, `ratchet::non_deletion::check_non_deletion`, `ratchet::closures::check_closures` | `ExactValue` | n/a (exact) | `cross-isa` | none | exact integer and decimal arithmetic over injected texts; shown on rch worker ISA |
 | `journey::schema::parse_and_validate_journey`, `journey::lint::lint_crate_paths`, `journey::lint::lint_workspace`, `journey::log::validate_jsonl` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic TOML/JSON/token scans; shown on rch worker ISA |
+| `check_contracts::properties::read_table`, `check_determinism_section`, `log_line` (BD-604.03) | `ExactValue` | n/a (exact) | `cross-isa` | none | exact token matching; shown on rch worker ISA |
+| `ci::cargo_env::check_config_text`, `check_config_file`, `run_cli` (BD-030.05) | `ExactValue` | n/a (exact) | `same-isa` | none | exact TOML/integer parsing; shown on rch worker ISA |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
 
 ## Cancellation behavior
@@ -239,13 +255,19 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   (qualified and generic entry points included), the matching logic on hand-built lists, the planted orphan-output,
   unresolved-consumer and unmarked-boundary arms, the honest toy workspace, the empty-workspace control, the
   add/remove-`SlotSpec` metamorphic arm and the e2e run over this workspace's registry.
+- Determinism-table reader (BD-604.03): unit tests in `xtask/src/check_contracts/properties.rs`; the 256-case seeded
+  row-permutation property and the workspace run (one §56.0 line per crate) in
+  `xtask/tests/check_contracts_determinism.rs`; string-mirror parity with the typed sets in
+  `crates/fchem-elements/tests/property_mirror_parity.rs`.
+- `check-cargo-env` (BD-030.05): `xtask/tests/cargo_env.rs`, planted missing, zero, over-grant and non-integer values
+  fail; the workspace's `.cargo/config.toml` passes.
 
 ## No-claim boundaries
 
 Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
 `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
-`check-det-lints`). They do **not** run or replace
+`check-det-lints`, `check-cargo-env`). They do **not** run or replace
 `check-stack-lock` (BD-020), `check-substrate` (BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06
 (BD-068), `check-licenses` (BD-026), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
@@ -259,3 +281,7 @@ Since BD-060, `check-non-deletion` runs the CGR-07 gate-id non-deletion (PD-58).
 exists or supports its closure, does not rerun the gate liveness of the registered arms (BD-058.04, BD-058.08), does
 not check a live stochastic gate's OC (no `statistical` entry exists at M0; CGR-80 is BD-505's), does not decide
 KILL-VV-05 (BD-137), and does not wire CI triggers (BD-003); a run without `--base` checks the static rules only.
+
+A green `check-contracts` run reads each declared row; it does not check that a crate's table covers every public
+operation (an empty table, the template's state, passes). A green `check-cargo-env` run does not prove that processes
+started outside Cargo carry `RAYON_NUM_THREADS`, nor that non-Rayon pools honour it.

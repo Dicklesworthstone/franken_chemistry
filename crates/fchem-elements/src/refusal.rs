@@ -15,6 +15,9 @@ pub enum RefusalCode {
     UnstatedUncertainty,
     MissingAxis,
     NoAdmission,
+    /// §45.5 rule 5 (BD-604.02): a `Verified` numerical enclosure without a sound bound over its declared domain. §29.6
+    /// lists `fchem-vv` with `fchem-admit` as the raisers; the rule they call lives with the property types here.
+    BoundUnproven,
 }
 
 impl RefusalCode {
@@ -28,6 +31,7 @@ impl RefusalCode {
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
+            Self::BoundUnproven => "FCHEM-CLM-BOUND-UNPROVEN",
         }
     }
 }

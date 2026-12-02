@@ -7,21 +7,28 @@
 #![forbid(unsafe_code)]
 
 pub mod budget;
+pub mod campaign;
 pub mod checkpoint;
+pub mod currency;
 pub mod enter;
 pub mod envelope;
 pub mod error;
+pub mod host;
 pub mod lab;
+pub mod lineage;
 pub mod profile;
 pub mod region;
 
 pub use budget::{RunBudgetInputs, VerbClass, map_run_budget, meet};
 pub use checkpoint::{CancelCause, Cancelled, Checkpoint};
+pub use currency::allocator::{Allocator, Share};
+pub use currency::{Charge, Charges, ClockPrecision, Currency, ResourceContract};
 pub use enter::{Attested, RuntimeConfig, enter, enter_attested, run_bounded};
+pub use envelope::threads::{RAYON_NUM_THREADS, ThreadEnv, ensure_thread_env};
 pub use envelope::{
     ContentHash, Envelope, KernelBudget, LineageId, RULE_1_1, RunId, SessionId, StudyId,
 };
-pub use error::{FchemError, Lifecycle, Refusal, RefusalCode};
+pub use error::{FchemError, Lifecycle, Refusal, RefusalCode, ResourceError};
 pub use lab::{LabReport, LabRun};
 pub use profile::{ProfileAttestation, RuntimeProfile};
 pub use region::{

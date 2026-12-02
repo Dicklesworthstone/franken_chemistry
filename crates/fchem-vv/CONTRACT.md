@@ -167,6 +167,7 @@ its repair: fix the register, tolerance file or locator it cites. `fchem-livenes
 | `det::isa_branch::IsaMatrix::parse`, `branch`, `obligations`, `record`, `check_records`, `check_declarations`, `record_entry` (BD-062.02) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `det::cg5_01::Ceilings::parse`, `check_row`, `check_crate` (BD-062.01) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `det::cg5_02::suite`, `compute`, `Couplings::parse`, `check_registry`, `check_change`, `check_run` (BD-062.03) | ExactValue (exact rationals, BLAKE3 digests) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102); the goldens are frozen per ISA and build mode | none | shown: rch x86_64 Linux workers (debug and release) |
+| `det::map::read`, `map` (BD-604.06; the §45.5 typer is injected) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
 
@@ -263,6 +264,9 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-450, a service-life refusal row (`FCHEM-DUR-SERVICE-LIFE`) typed `exact-long-chaotic-trajectory` | `cgr_01::cgr_01_planted_pd450_service_life_refusal_typed_chaotic_fails` | `cgr_01::cgr_01_honest_pd450_service_life_refusal_twin_typed_none_passes` |
 | G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-253, a JSON `true` in a flag field | `cgr_01::cgr_01_planted_pd253_boolean_flag_is_refused` | `cgr_01::cgr_01_honest_pd253_string_enums_pass` |
 | G-VV-CGR-02 (BD-059.10, in `xtask`) | PD-53, a property family below 25 % hold-out | `cgr_02::cgr_02_planted_pd53_holdout_below_a_quarter_fails` | `cgr_02::cgr_02_honest_pd53_holdout_at_a_quarter_passes` |
+| G-VV-103 (BD-604.06; `bound-unproven`; no PD id in the plan, registered by name) | an operation with only an `EmpiricalBenchmark` ULP budget (`fs_math::det`) claiming an enclosure: `Verified` refused `FCHEM-CLM-BOUND-UNPROVEN` | `g_vv_103::g_vv_103_planted_an_empirical_benchmark_enclosure_is_refused_bound_unproven` | `g_vv_103::g_vv_103_honest_an_fs_ivl_operation_encloses_the_reference_and_passes_the_bound_rule` |
+| G-VV-CG5-01 map (BD-604.06; `crate-level-class`, registered by name) | a crate-level single class in place of per-operation rows | `g_vv_103::cg5_01_map_planted_a_crate_level_single_class_is_rejected` | `g_vv_103::cg5_01_map_honest_per_operation_rows_pass` |
+| G-VV-CG5-01 map (BD-604.06; `pd483-interval-exact-value`) | PD-483, the fs-ivl molar-mass row declared `ExactValue` because its replay class is `Exact` | `g_vv_103::cg5_01_map_planted_pd483_interval_operation_declared_exact_value_is_rejected` | `g_vv_103::cg5_01_map_honest_the_same_operation_declared_certified_enclosure_passes` |
 
 The G-VV-CGR-05, -07 and -08 rows are registered in `src/planted/entries.rs` with `xtask` locators:
 `FixtureRef::validate` admits the one non-`fchem-` crate `xtask` (`gauntlet::XTASK`), and `FixtureRef::crate_dir`

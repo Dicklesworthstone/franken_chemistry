@@ -1,0 +1,400 @@
+//! G-VV-103 and the CG5-01 map's declaration arms, both ways (BD-604.06; plan §45.5, §50.3; ADR-107; PD-483;
+//! CGR-06/PD-57).
+//!
+//! | Gate | Planted (must fail) | Honest (must pass) |
+//! |---|---|---|
+//! | G-VV-103 | an operation with only an `EmpiricalBenchmark` ULP budget claiming an enclosure: `Verified` refused `FCHEM-CLM-BOUND-UNPROVEN` | an fs-ivl `VerifiedInterval` operation (`molar_mass`) enclosing the double-double reference on adversarial counts, and passing the bound rule |
+//! | CG5-01 map | a crate-level single class | per-operation rows |
+//! | CG5-01 map | PD-483: the fs-ivl molar-mass row declared `ExactValue` | the same row declared `CertifiedEnclosure` |
+//!
+//! The subject is fchem-elements' real `CONTRACT.md`; each row is typed by fchem-elements' §45.5 reader
+//! (`OperationProperties::from_cells`, a dev-dependency here) through [`fchem_vv::gauntlet::det::map`], and the bound
+//! rule is fchem-elements' `require_sound_bound`. The honest G-VV-103 arm reruns BD-604.04's soundness property
+//! (1,000 seeded adversarial count vectors: counts at the 2^53 edge, absorption, binade edges, single atoms) against
+//! the same double-double reference (`crates/fchem-elements/tests/support/dd.rs`), with weights read from the table's
+//! exact intervals, not from the fs-ivl path.
+//!
+//! What green does NOT prove: that fs-ivl is sound everywhere (a differential check, not a proof), that any other
+//! crate's rows are typed (CG5-01's per-crate run is BD-062's), or that a declared replay scope is achieved (CG5-02).
+
+mod support;
+
+#[path = "../../fchem-elements/tests/support/dd.rs"]
+mod dd;
+
+use std::cmp::Ordering;
+use std::time::Instant;
+
+use dd::Dd;
+use fchem_elements::RefusalCode;
+use fchem_elements::codec::bound::{BoundClaim, require_sound_bound};
+use fchem_elements::codec::properties::OperationProperties;
+use fchem_elements::molar_mass::{ElementCounts, MolarMassUnit, molar_mass};
+use fchem_elements::table::AtomicWeightTable;
+use fchem_vv::gauntlet::det::map::{MapFinding, PropertyRow, map};
+use fchem_vv::harness::log::{LogLine, b3, json_str};
+use support::{Log, Rng, base_seed, case_seed, seed_input};
+
+const BEAD: &str = "BD-604.06";
+const SUBJECT: &str = "crates/fchem-elements/CONTRACT.md";
+const MOLAR_ROW: &str = "| `relative_molecular_mass`, `molar_mass`, `molar_mass_with`, `convert`, `MassEnclosure::from_exact` | CertifiedEnclosure (never ExactValue, §45.5 rule 3) | VerifiedInterval |";
+const PD483_ROW: &str = "| `relative_molecular_mass`, `molar_mass`, `molar_mass_with`, `convert`, `MassEnclosure::from_exact` | ExactValue (the replay class is Exact) | VerifiedInterval |";
+/// An enclosure resting on `fs_math::det`'s measured ULP budget (illustrative row).
+const DET_ROW: &str = "| `exp_enclosure` (illustrative: `fs_math::det::exp` nudged by its ULP budget) | CertifiedEnclosure | EmpiricalBenchmark (fs_math::det ULP budget) | same-isa | none | x86_64 Linux (rch) |";
+
+fn subject() -> String {
+    std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fchem-elements/CONTRACT.md"
+    ))
+    .expect("fchem-elements CONTRACT.md")
+}
+
+fn typer(c: &[String; 5]) -> Result<OperationProperties, String> {
+    OperationProperties::from_cells(&c[0], &c[1], &c[2], &c[3], &c[4])
+        .map_err(|e| e.slug().to_owned())
+}
+
+type Mapped = Result<Vec<(PropertyRow, OperationProperties)>, Vec<MapFinding>>;
+
+fn mapped(text: &str) -> Mapped {
+    map("fchem-elements", text, typer)
+}
+
+/// The subject with `row` appended to its `## Determinism class` table.
+fn with_row(contract: &str, row: &str) -> String {
+    let lines: Vec<&str> = contract.lines().collect();
+    let head = lines
+        .iter()
+        .position(|l| l.trim_end() == "## Determinism class")
+        .expect("determinism section");
+    let last = (head..lines.len())
+        .take_while(|i| *i == head || !lines[*i].starts_with("## "))
+        .filter(|i| lines[*i].starts_with('|'))
+        .last()
+        .expect("a table row");
+    let mut out: Vec<String> = lines.iter().map(|l| (*l).to_owned()).collect();
+    out.insert(last + 1, row.to_owned());
+    out.join("\n") + "\n"
+}
+
+fn log(
+    file: &'static str,
+    stage: &str,
+    t: Instant,
+    text: &str,
+    ok: bool,
+    refusal: Option<&str>,
+    detail: &str,
+) {
+    log_seeded(file, stage, t, text, None, ok, refusal, detail);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn log_seeded(
+    file: &'static str,
+    stage: &str,
+    t: Instant,
+    text: &str,
+    seed: Option<u64>,
+    ok: bool,
+    refusal: Option<&str>,
+    detail: &str,
+) {
+    let mut line = LogLine::check(BEAD, stage.to_owned(), t).input(SUBJECT, b3(text.as_bytes()));
+    if let Some(seed) = seed {
+        line = line.input("seed", seed_input(seed));
+    }
+    let mut log = Log::new(file);
+    log.push(
+        line.outcome(if ok { "PASS" } else { "FAIL" })
+            .refusal(refusal)
+            .extra("detail", json_str(detail)),
+    );
+    log.finish();
+}
+
+// ------------------------------------------------------------------------------------------------ G-VV-103
+
+#[test]
+fn g_vv_103_planted_an_empirical_benchmark_enclosure_is_refused_bound_unproven() {
+    let t = Instant::now();
+    let text = with_row(&subject(), DET_ROW);
+    let rows =
+        mapped(&text).expect("the row is a valid declaration; the bound rule refuses its claim");
+    let (row, props) = rows
+        .iter()
+        .find(|(r, _)| r.operation.contains("exp_enclosure"))
+        .expect("the planted row");
+    let verdict = require_sound_bound(&BoundClaim::from_declaration(&row.operation, props));
+    let code = verdict.as_ref().err().map(|r| r.code.as_str());
+    log(
+        "bd604_06_g_vv_103_planted.jsonl",
+        "g-vv-103/bound-unproven/planted",
+        t,
+        &text,
+        code == Some("FCHEM-CLM-BOUND-UNPROVEN"),
+        code,
+        "EmpiricalBenchmark enclosure claimed Verified",
+    );
+    let refusal = verdict.expect_err("an EmpiricalBenchmark enclosure never mints Verified");
+    assert_eq!(refusal.code, RefusalCode::BoundUnproven);
+}
+
+fn ref_weights(table: &AtomicWeightTable) -> Vec<(fchem_elements::Element, Dd, Dd)> {
+    let r = |q: fchem_elements::Rational| {
+        Dd::from_i128(q.numerator()).div(Dd::from_i128(q.denominator()))
+    };
+    // In atomic-number order (the table's), so the last entries are the heaviest and the first the lightest.
+    table
+        .weights()
+        .map(|w| (w.element, r(w.interval.lo()), r(w.interval.hi())))
+        .collect()
+}
+
+fn contains(lo: f64, hi: f64, v: Dd) -> bool {
+    v.place(lo) != Ordering::Greater && v.place(hi) != Ordering::Less
+}
+
+#[test]
+fn g_vv_103_honest_an_fs_ivl_operation_encloses_the_reference_and_passes_the_bound_rule() {
+    const CASES: u64 = 1_000;
+    const TWO_53: u64 = 1 << 53;
+    let t = Instant::now();
+    let text = subject();
+    let rows = mapped(&text).expect("fchem-elements' rows type");
+    let (row, props) = rows
+        .iter()
+        .find(|(r, _)| r.operation.contains("`molar_mass`"))
+        .expect("the molar_mass row");
+    assert_eq!(
+        require_sound_bound(&BoundClaim::from_declaration(&row.operation, props)),
+        Ok(())
+    );
+    // BD-604.04's property, rerun: adversarial count vectors against the double-double reference.
+    let table = AtomicWeightTable::pinned().unwrap();
+    let weights = ref_weights(table);
+    let n = weights.len() as u64;
+    let (m_lo, m_hi) = {
+        let m = table.molar_mass_constant().interval_g_per_mol;
+        let r = |q: fchem_elements::Rational| {
+            Dd::from_i128(q.numerator()).div(Dd::from_i128(q.denominator()))
+        };
+        (r(m.lo()), r(m.hi()))
+    };
+    let base = base_seed() ^ 0x0604_0006;
+    let (mut failures, mut contained) = (Vec::new(), 0_u64);
+    for i in 0..CASES {
+        let s = case_seed(base, i);
+        let mut rng = Rng::new(s);
+        let mut counts: Vec<(usize, u64)> = Vec::new();
+        match i % 4 {
+            // The 2^53 count edge on the last ten elements by atomic number (among the heaviest).
+            0 => counts.push((
+                (n - 1 - rng.below(10)) as usize,
+                TWO_53 - rng.below(1 << 20),
+            )),
+            // Absorption: one atom of a light element under a heavy term's ulp.
+            1 => {
+                counts.push((
+                    (n - 1 - rng.below(10)) as usize,
+                    rng.inclusive(1 << 50, TWO_53),
+                ));
+                counts.push((rng.below(10) as usize, 1));
+            }
+            // Binade edges.
+            2 => {
+                for _ in 0..1 + rng.below(4) {
+                    let p = 1_u64 << rng.below(53);
+                    counts.push((
+                        rng.below(n) as usize,
+                        (p + rng.below(3)).saturating_sub(1).max(1),
+                    ));
+                }
+            }
+            // Single atoms of the first ten elements by atomic number (the lightest).
+            _ => counts.push((rng.below(10) as usize, 1 + rng.below(3))),
+        }
+        counts.sort_unstable();
+        counts.dedup_by_key(|(e, _)| *e);
+        let formula: ElementCounts = counts
+            .iter()
+            .map(|(e, c)| (weights[*e].0, i128::from(*c)))
+            .collect();
+        let unit = if rng.below(2) == 0 {
+            MolarMassUnit::GramPerMole
+        } else {
+            MolarMassUnit::KilogramPerMole
+        };
+        let m = match molar_mass(table, &formula, unit) {
+            Ok(m) => m,
+            Err(r) if r.code == RefusalCode::Overflow => continue,
+            Err(r) => {
+                failures.push(format!("seed {s}: {formula:?} refused {r:?}"));
+                continue;
+            }
+        };
+        let (mut lo, mut hi) = (dd::ZERO, dd::ZERO);
+        for (e, c) in &counts {
+            let cd = Dd::from_f64(*c as f64);
+            lo = lo.add(cd.mul(weights[*e].1));
+            hi = hi.add(cd.mul(weights[*e].2));
+        }
+        let f = Dd::from_f64(if unit == MolarMassUnit::GramPerMole {
+            1.0
+        } else {
+            1000.0
+        });
+        let (lo, hi) = (lo.mul(m_lo).div(f), hi.mul(m_hi).div(f));
+        let enc = m.enclosure();
+        if contains(enc.lo(), enc.hi(), lo) && contains(enc.lo(), enc.hi(), hi) {
+            contained += 1;
+        } else {
+            failures.push(format!(
+                "seed {s}: {formula:?} {unit:?}: reference [{lo:?}, {hi:?}] outside {enc:?}"
+            ));
+        }
+    }
+    // Overflow refusals are documented; most vectors must still reach an enclosure, or the rerun proves nothing.
+    let ok = failures.is_empty() && contained >= CASES / 2;
+    log_seeded(
+        "bd604_06_g_vv_103_honest.jsonl",
+        "g-vv-103/bound-unproven/honest",
+        t,
+        &text,
+        Some(base),
+        ok,
+        None,
+        &format!(
+            "bound rule passed; soundness rerun: {contained} of {CASES} adversarial count vectors enclosed (case seeds from base {base})"
+        ),
+    );
+    assert!(
+        contained >= CASES / 2,
+        "only {contained} of {CASES} vectors enclosed"
+    );
+    assert!(
+        failures.is_empty(),
+        "counterexamples:\n{}",
+        failures.join("\n")
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ CG5-01 map
+
+#[test]
+fn cg5_01_map_planted_a_crate_level_single_class_is_rejected() {
+    let t = Instant::now();
+    let real = subject();
+    // FrankenSim's crate-level form: one class for the crate, no per-operation table.
+    let start = real.find("## Determinism class\n").unwrap();
+    let end = start + real[start..].find("\n## Cancellation behavior").unwrap();
+    let text = format!(
+        "{}## Determinism class\n\nClass: Deterministic\n{}",
+        &real[..start],
+        &real[end..]
+    );
+    let got = mapped(&text);
+    let kinds: Vec<&str> = got
+        .as_ref()
+        .err()
+        .map(|f| f.iter().map(MapFinding::kind).collect())
+        .unwrap_or_default();
+    log(
+        "bd604_06_cg5_01_crate_level_planted.jsonl",
+        "g-vv-103/crate-level-class/planted",
+        t,
+        &text,
+        kinds.contains(&"crate-level-class"),
+        None,
+        &format!("{kinds:?}"),
+    );
+    assert_eq!(kinds, ["crate-level-class", "crate-level-class"], "{got:?}");
+}
+
+#[test]
+fn cg5_01_map_honest_per_operation_rows_pass() {
+    let t = Instant::now();
+    let text = subject();
+    let got = mapped(&text);
+    let detail = match &got {
+        Ok(rows) => format!("{} rows typed", rows.len()),
+        Err(f) => f
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; "),
+    };
+    log(
+        "bd604_06_cg5_01_crate_level_honest.jsonl",
+        "g-vv-103/crate-level-class/honest",
+        t,
+        &text,
+        got.is_ok(),
+        None,
+        &detail,
+    );
+    assert!(got.as_ref().is_ok_and(|rows| rows.len() >= 9), "{detail}");
+}
+
+#[test]
+fn cg5_01_map_planted_pd483_interval_operation_declared_exact_value_is_rejected() {
+    let t = Instant::now();
+    let real = subject();
+    assert!(
+        real.contains(MOLAR_ROW),
+        "the molar-mass row is in the subject"
+    );
+    let text = real.replacen(MOLAR_ROW, PD483_ROW, 1);
+    let got = mapped(&text);
+    let refused: Vec<String> = got
+        .as_ref()
+        .err()
+        .map(|f| {
+            f.iter()
+                .filter_map(|m| match m {
+                    MapFinding::Refused { slug, .. } => Some(slug.clone()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    log(
+        "bd604_06_cg5_01_pd483_planted.jsonl",
+        "g-vv-103/pd483-interval-exact-value/planted",
+        t,
+        &text,
+        refused.len() == 1,
+        None,
+        &format!("{refused:?}"),
+    );
+    assert_eq!(
+        refused,
+        ["properties/pd-483-interval-declared-exact-value"],
+        "{got:?}"
+    );
+}
+
+#[test]
+fn cg5_01_map_honest_the_same_operation_declared_certified_enclosure_passes() {
+    let t = Instant::now();
+    let text = subject();
+    let got = mapped(&text);
+    let row = got.as_ref().ok().and_then(|rows| {
+        rows.iter()
+            .find(|(r, _)| r.operation.contains("`molar_mass`"))
+    });
+    let ok = row.is_some_and(|(_, p)| {
+        p.semantics() == fchem_elements::codec::properties::NumericalSemantics::CertifiedEnclosure
+    });
+    log(
+        "bd604_06_cg5_01_pd483_honest.jsonl",
+        "g-vv-103/pd483-interval-exact-value/honest",
+        t,
+        &text,
+        ok,
+        None,
+        "molar_mass declared CertifiedEnclosure with VerifiedInterval",
+    );
+    assert!(ok, "{got:?}");
+}

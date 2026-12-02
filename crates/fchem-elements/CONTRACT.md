@@ -33,6 +33,21 @@ Journey step served: J0-network stoichiometry stage (J-B-01, `stoichiometry`).
   with its domain tag as key-derivation context. `Id::of`, `display()` (`fchem:<kind>:<hex64>`), `pack_safe()`
   (`fchem.<kind>.<hex64>`), `short()` (display only), `from_display`, `from_pack_safe`, `from_full_bytes([u8; 32])`.
   There is no `From<[u8; 8]>` and no constructor from fewer than 32 bytes.
+- `codec::properties` (BD-604.01; §45.5; ADR-107; OPEN-SUB-07 default owner): the five property types
+  `NumericalSemantics` (`ExactValue` | `CertifiedEnclosure` | `BoundedApproximation` | `EmpiricalEstimate`),
+  `BoundProvenance` (`Proof` | `ExhaustiveDomain` | `VerifiedInterval` | `DifferentialHighPrecision` |
+  `EmpiricalBenchmark`), `ReplayScope` (`none` < `one-host` < `same-isa` < `cross-isa`, the only ordered one),
+  `StochasticEstimand` (`None` | `Declared{estimand, convergence, uncertainty}`) and `Portability` (ISA and host-class
+  sets); each composes by its own rule (weakest input, with an enclosure kept only through fs-ivl or exact arithmetic;
+  weakest step; weakest owner; declared per operation; intersection). `OperationProperties` is one row: `new` refuses a
+  bounded semantics without provenance and `ExactValue` with `VerifiedInterval` (PD-483); `from_cells` reads a
+  `## Determinism class` row by leading tokens; `compose`, `to_json`, and one canonical encoding (kind
+  `operation-properties`, version 1). `DeterminismClass` keeps the §45.1 names at the adapter boundary and maps each to
+  a replay scope only; `Statistical` needs a declared estimand and its seeds' scope.
+- `codec::bound` (BD-604.02; §45.5 rules 1-5): `BoundClaim` (operation, semantics, provenance chain over declared
+  `DomainId`s) and `require_sound_bound`, which refuses `FCHEM-CLM-BOUND-UNPROVEN` unless every step's provenance is
+  `Proof`, `ExhaustiveDomain` or `VerifiedInterval` over the claim's declared domain; replay scope never enters it
+  (rule 1). `compare_replay_scopes` refuses mixed scopes (rule 4) until §45.6 lands.
 
 None of these values mints a colour, an observation, a validation or an operation grant. A molar-mass enclosure
 becomes `Verified{lo, hi}` only through `fchem-admit` (BD-050), and then only under the table's applicability
@@ -59,6 +74,7 @@ never enters the measured corpus (NL-01, NL-05).
 | `FCHEM-NUM-OVERFLOW` | checked arithmetic exceeds `i128`; a count above 2^53; a value with no exact `f64` | reduce or split the input; never round |
 | `FCHEM-NUM-NONFINITE` | a non-finite `f64` literal | record a finite literal |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | malformed exact encoding: zero denominator, malformed canonical bytes, malformed id text, truncated id; an empty or negative count vector | supply the encoder's bytes or a full id; supply non-negative counts |
+| `FCHEM-CLM-BOUND-UNPROVEN` | `codec::bound::require_sound_bound`: a `Verified` claim whose weakest provenance step is `DifferentialHighPrecision` or `EmpiricalBenchmark`, whose step covers another domain or none, whose bounded semantics has no step, or whose semantics is `EmpiricalEstimate` (§45.5 rule 5; §29.6 lists fchem-vv and fchem-admit as raisers, which call this rule) | prove the bound (`Proof`, `ExhaustiveDomain` or `VerifiedInterval` over the declared domain) or claim no more than `Estimated` |
 
 Every refusal carries a repair; input is never repaired. The plan's catalogue has no code for a malformed pinned
 pack or for malformed canonical bytes; the codes above are this crate's choices until it does.
@@ -81,6 +97,14 @@ BD-604's, so these rows are text.
 | `outward`, `f64_at_or_below`, `f64_at_or_above` | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `codec::encode`, `encode_fields`, `decode`, `domain_tag`, `Encoder`, `Decoder`, `Field` impls | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `Id::of`, `display`, `pack_safe`, `short`, `from_display`, `from_pack_safe`, `from_full_bytes` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `codec::properties::OperationProperties::new`, `from_cells`, `compose`, `to_json`, the property types' `token`, `parse_token`, `weakest`, `intersect`, `DeterminismClass::declare`, `ArithmeticPath::compose`, `portability_from_cell`, their `Field` and `Canonical` encodings | ExactValue | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |
+| `codec::bound::require_sound_bound`, `check_declaration`, `compare_replay_scopes`, `BoundClaim::from_declaration`, `DomainId` | ExactValue | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |
+
+BD-604 reads this table: `OperationProperties::from_cells` types each row, `cargo xtask check-contracts` refuses a
+crate-level class, a missing property column, an unknown value and PD-483 (BD-604.03), and
+`tests/e2e_j0_network_properties.rs` logs each row as a five-property object (BD-604.07). Replay is
+`tests/replay_scope.rs` (one host per run; BD-604.05) and soundness `tests/enclosure_soundness.rs` (BD-604.04), run
+separately; neither pass is read as the other's.
 
 ## Cancellation behavior
 
@@ -105,6 +129,7 @@ that does not exist (§48.2).
 |---|---|---|---|
 | G-VV-CG3-04 | g/mol vs kg/mol unit-conversion mislabel on the atomic-weight data path (PD-29's kcal/kJ arm is fchem-packs', BD-052) | `cg3_04::cg3_04_planted_gram_kilogram_mislabel_is_detected`, `table::planted_pack_defects_refuse_the_whole_pack` | `cg3_04::cg3_04_honest_si_and_gram_inputs_agree_through_runtime_paths` |
 | CGX-04 | PD-47: an 8-byte prefix key on `Id<K>` | `src/codec/id.rs` (compile_fail doctest: no From<[u8; 8]>), `codec::full_32_byte_ids_round_trip_and_cgx_04_short_prefix_cannot_be_a_key` | `codec::full_32_byte_ids_round_trip_and_cgx_04_short_prefix_cannot_be_a_key`, `codec::id_forms_match_their_patterns_and_refuse_truncation` |
+| G-VV-103 | an enclosure rounded to nearest without the outward step; an operation whose bytes depend on its thread; PD-483 (an fs-ivl operation declared `ExactValue`); an `EmpiricalBenchmark` enclosure claimed `Verified` | `enclosure_soundness::the_checker_catches_a_rounded_but_not_outward_enclosure`, `replay_scope::a_thread_dependent_operation_is_caught`, `bound_rule::rule_3_pd_483_an_interval_operation_declared_exact_value_is_refused`, `bound_rule::rule_5_refuses_every_unsound_provenance_and_passes_verified_interval_over_its_domain` | `enclosure_soundness::fs_ivl_operations_enclose_the_double_double_reference_in_every_domain_class`, `enclosure_soundness::element_operations_enclose_the_double_double_reference_in_every_domain_class`, `replay_scope::every_operation_repeats_its_bytes_across_runs_and_thread_counts_on_this_host` |
 
 The midpoint plant (a point molar mass in place of the interval) has no gate or PD id, so it has no row; it is
 `molar_mass::planted_midpoint_molar_mass_is_caught_by_the_enclosure_property`.
@@ -115,3 +140,9 @@ Isotope-specific masses, the nuclide-mass table and `FCHEM-ID-ISOTOPE-CONVENTION
 BD-050's. Licence tiers and the corpus seal are BD-052's. The §45.5 property types are BD-604's. The wire-carried
 concrete id kinds (specimen, exposure, checkpoint, protocol, run, seal, SlotClaimRef) are their owner beads'; this
 crate provides only the generic `Id<K>` machinery.
+
+BD-604's soundness test is a differential check against a double-double reference over sampled inputs, not a proof:
+it leaves fs-ivl's `VerifiedInterval` provenance resting on fs-ivl's own argument and never makes it
+`ExhaustiveDomain`. Its replay test shows one host per run; no row here becomes `cross-isa` (OPEN-SUB-102). fs-ivl's
+elementary functions (`exp`, `ln`, ...) rest on fs-math's empirical ULP budgets, `EmpiricalBenchmark` by rule 5; this
+crate calls none of them. `require_sound_bound` is the rule; BD-050's mint and fchem-vv's G-VV-103 arms are its callers.

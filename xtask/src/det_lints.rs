@@ -138,7 +138,9 @@ pub fn is_branch_paragraph(text: &str) -> bool {
         .all(|k| text.contains(k))
 }
 
-fn split_cells(line: &str) -> Vec<String> {
+/// Split a Markdown table line into trimmed cells (a `|` inside backticks is not a separator). Shared with
+/// `check-contracts`' per-operation reader (BD-604.03).
+pub fn split_cells(line: &str) -> Vec<String> {
     let inner = line.trim().trim_start_matches('|');
     let inner = inner.strip_suffix('|').unwrap_or(inner);
     let (mut cells, mut cur, mut tick) = (Vec::new(), String::new(), false);
@@ -156,8 +158,9 @@ fn split_cells(line: &str) -> Vec<String> {
     cells
 }
 
-/// The `## Determinism class` section of a contract: `(first body line, body lines)`.
-fn det_section(contract: &str) -> Option<(usize, Vec<&str>)> {
+/// The `## Determinism class` section of a contract: `(first body line, body lines)`. Shared with `check-contracts`'
+/// per-operation reader (BD-604.03).
+pub fn det_section(contract: &str) -> Option<(usize, Vec<&str>)> {
     let lines: Vec<&str> = contract.lines().collect();
     let start = lines
         .iter()
