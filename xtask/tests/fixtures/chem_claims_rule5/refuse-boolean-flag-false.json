@@ -1,0 +1,50 @@
+{
+  "schema": "franken-chemistry-claims-v1",
+  "owner": "fchem-vv",
+  "restrictions": {
+    "string-enum-flags": "FrankenSim b46da54755 (2026-09-01) gave its xtask JsonParser Bool(bool) (test json_parser_preserves_boolean_values); at the pins FrankenSim keeps string enums by choice (instrument_claims.rs:24-28). Flags here are the string enums \"yes\"/\"no\"; a JSON boolean in a flag field is refused, never coerced (§49.3 rule 5, PD-253). A later schema version may admit booleans once every pinned consumer passes the rule-5 conformance test."
+  },
+  "rows": [
+    {
+      "subject_family": "elements",
+      "numerical_image": "sr0-ciaaw-pack",
+      "qoi": "standard-atomic-weight-interval",
+      "owner_crates": [
+        "fchem-elements"
+      ],
+      "rung": "SR0",
+      "proposition_kind": "interval-source-fact",
+      "provider_scope": null,
+      "claim_class": "none",
+      "claim_form": "Absolute",
+      "exactness": [
+        "X-Exact"
+      ],
+      "numerical_kind": "Enclosure",
+      "declared_color": "verified-enclosure",
+      "er_rung": "ER-E0",
+      "dur_rung": null,
+      "permitted_uses": [
+        "Rank"
+      ],
+      "null_arms": [],
+      "implementation_status": "unimplemented",
+      "gate": "ungated",
+      "live_default": false,
+      "determinism": "same-isa",
+      "stochastic_estimand": null,
+      "gate_battery": [
+        "G-VV-CG3-04",
+        "G-VV-CG5-01",
+        "G-VV-CGO-03"
+      ],
+      "gate_evidence": {},
+      "evidence": [],
+      "budget_row": null,
+      "corpus_refs": [],
+      "journeys": [],
+      "superseded_by": null,
+      "notes": "Seed row typed by the proposition it asserts; owners, rung, form, uses, null arms and replay scope the plan leaves open are defaults pending the row's own bead."
+    }
+  ]
+}

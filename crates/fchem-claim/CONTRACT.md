@@ -50,6 +50,14 @@ BD-048 layer edges: `fchem-specimen` (§44.2 row 9; `StateCheckpointRef`, BD-045
   axes; `ChemClaim::as_input` is the only producer of an input.
 - `evidence_bridge::ClaimValue` (for `f64` and `Rational`): the payload's one canonical encoding.
 - `refusal::{Refusal, RefusalCode}`; `refs`: opaque content-addressed references.
+- BD-066 (`refusal::*`, §7.6, §39.8, §39.10): `value::RefusalValue` (`{code, what, fix}` plus consumed denials; private
+  fields; built only by `RefusalBuilder::build`), `value::DurCode` (`FCHEM-DUR-SERVICE-LIFE`, `FCHEM-DUR-BELOW-TESTED-T`),
+  `value::ConsumedDenial`, `value::RefusalDefect`; `plan::EvidenceActionPlan::Actions { steps, contingencies,
+  discrimination, cost, residual }` (the M0 form; `PlannedAction::Measure` only, `DiscriminationEstimate::NotEstimated`
+  the honest value, `ProtocolId` syntax `PROT-<FAMILY>-<NN>`); `requirement::Requirement` (an S-expression requirement
+  file: task, mode, verbatim source, horizon, optional use and tested temperatures in K, owner inputs with OPEN ids,
+  requirement atoms; unknown clauses refused); `mr47::{screen, decide, refused_claim}`; `plan_assembly::{assemble,
+  residual, PlanDeclaration}`; `resolvable::{check, ProtocolRegister, PlanDefect}` (a tab-separated register list).
 - `slot` (BD-048; §12.2, §6.3): `SlotId` (`<consumer-crate>::<law>::<parameter>`; the law may hold module
   segments, as §12.2's ids do); `SlotSemantics` = `Mechanical(MechanicalMeasure)` | `Diffusion(DiffusionSpec)` |
   `Source(SourceSpec)` | `Tensor(TensorSpec)` | `Scalar`, with one canonical text form that is also its encoding;
@@ -90,6 +98,10 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   refuses every deletion and `SlotRegistry::supersedes` names a lost one. `Admitted` is not constructible before
   BD-450 (compile_fail doctest, E0599, `src/slot/verdict.rs`); no `SlotSpec` literal compiles (E0451,
   `src/slot/mod.rs`).
+- INV-CLM-12 (BD-066): a `RefusalValue` has a code, a non-blank `what` and a fix with at least one step, or it does not
+  construct (`RefusalDefect`). A refusal value carries no colour and no grant; a consumed denial never changes its
+  code or fix. MR47: a requirement with a field-time horizon always refuses `FCHEM-DUR-SERVICE-LIFE` (no
+  `ConditionalPrognosis` exists before BD-504); the screen reads the horizon clause, never the source text.
 
 ## Error model
 
@@ -102,10 +114,16 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-ID-STATE-REQUIRED` | a state-sensitive slot's subject, claim or cache key lacks a `StateCheckpointRef`; a §8.6 class registered `state_sensitive = false`; a state-independent slot without its reason (`FCHEM-RUNG-STATE-REQUIRED` parses to this code) | evaluate at a realized checkpoint; register the slot state-sensitive |
 | `FCHEM-RUNG-SLOT-SEMANTICS` | a slot fill whose semantics or quantity kind differ from the slot's; a tensor component that is a tensor; a diffusivity whose dependence lacks T, c or state | fill with equal semantics, or through a registered §12.3 conversion (BD-350) |
 | `FCHEM-CLM-NO-ADMISSION` | an `admitted` slot verdict in registry data before BD-450 | record `pending` or `seed-prior-only` |
+| `FCHEM-DUR-SERVICE-LIFE` [402] | `mr47::screen`: a requirement asking a service-life or field-time statement (horizon over time, never, time to event, years, months); returned as a `RefusalValue`, not a `Refusal` (BD-066.03) | the measurement plan in the value's `fix`; a duty bound only through DUR4 (§9.6) |
+| `FCHEM-DUR-BELOW-TESTED-T` | `mr47::screen`: no field-time horizon, but a use temperature below the lowest tested temperature (C042; OPEN-OWN-12) | measurements at that temperature |
 
 Slot data that is malformed (a bad `SlotId`, registry syntax, an unknown key or table, a duplicate `SlotId` or
 provider, an unresolved consumer, a claim subject that is not the slot subject) refuses with the codec's
 `FCHEM-ID-COMPOSITION-UNCLOSED`; no §29.6 code names it.
+
+BD-066 construction defects are not catalogue codes: a refusal value without its `what` or `fix` is a
+`RefusalDefect` (INV-CLM-12), a malformed requirement file a `RequirementError`, a malformed register list a
+`RegisterError`, and an unresolvable plan a list of `PlanDefect`s.
 
 Not raised yet (owners): the rest of the §29.6 CLM authority row (`-NO-ADMISSION` beyond the BD-048 slot-verdict
 case above, `-SELECTION-NOT-COVERED` at `grant()`, ...: BD-050, BD-450) and CLM use row (`-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`: BD-450;
@@ -132,6 +150,11 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `SlotId::parse`, `SlotSemantics::{to_text, parse_text}` and the record constructors, `AdmissionVerdict`, `VerdictHistory` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `SlotRegistry::{load_str, load_default, shared, to_text, digest, supersedes}` (order-independent canonical text) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `SlotClaim::{new, id}`, `SlotCacheKey::new`, `SlotValue` (`ClaimValue`: kind name and exact bits) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::requirement::Requirement::{parse, render}` and accessors, `ProtocolId::parse` (exact rationals, no float) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::mr47::{screen, decide}`, `RefusalBuilder::build`, `RefusalValue::{render, consume_denial}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::mr47::refused_claim` (BLAKE3 identities of canonical text; `NoClaim` numerics) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::plan_assembly::{assemble, residual}` (exact rational cost sums), `EvidenceActionPlan::{render, cited}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::resolvable::{check, ProtocolRegister::parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -170,6 +193,9 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | INV-RUNG-02 cache key | a formulation-level key for a state-sensitive slot | `src/slot/properties.rs::state_sensitive_cache_keys_never_collide_across_checkpoints` | `src/slot/claim.rs::cache_key_binds_the_checkpoint_only_where_state_matters` |
 | Slot registry | a §8.6 slot registered state-independent; a duplicate `SlotId`; an unresolved consumer; a file-order digest | `src/slot/registry.rs::section_8_6_classes_default_state_sensitive_and_refuse_false`, `src/slot/registry.rs::malformed_registries_refuse_with_their_codes`, `src/slot/mod.rs` | `src/slot/registry.rs::default_registry_loads_resolves_and_round_trips`, `src/slot/properties.rs::registry_digest_is_order_independent_and_state_sensitivity_defaults_true` |
 | Verdict tombstones | a deleted tombstone; `Admitted` before BD-450 | `src/slot/verdict.rs::removing_a_tombstone_is_refused_and_supersession_keeps_it`, `src/slot/registry.rs::supersession_keeps_every_earlier_history_and_tombstone`, `src/slot/verdict.rs` | `src/slot/properties.rs::verdict_histories_are_append_only_and_keep_tombstones`, `src/slot/verdict.rs::each_constructible_variant_round_trips_and_admitted_refuses` |
+| MR47 refusal | §39.11's variant not refused; a refusal value without its `what` or `fix` (INV-CLM-12) | `tests/mr47_refusal.rs::a_value_without_what_or_fix_is_rejected_at_construction`, `src/refusal/value.rs::a_value_without_what_or_fix_or_with_an_empty_fix_does_not_construct` | `tests/mr47_refusal.rs::the_section_39_11_variant_refuses_service_life`, `tests/mr47_refusal.rs::the_product_question_refuses_service_life_with_a_typed_value`, `tests/mr47_refusal.rs::random_field_time_requirements_always_refuse_never_a_number` |
+| Resolvable fix | a plan citing an unregistered id, a step without a cost range, no contingencies or residual, a missing control arm, a plan claiming "resolves" | `tests/evidence_action_plan.rs::the_check_rejects_each_malformed_plan_and_accepts_the_assembled_one`, `tests/evidence_action_plan.rs::random_registered_subsets_pass_and_an_unregistered_id_always_fails` | `tests/evidence_action_plan.rs::the_product_questions_plan_cites_the_ids_in_order_and_names_the_owner_inputs` |
+| MR47 rephrasing | a rephrasing that drops the field-time horizon or changes the code | `tests/mr47_rephrasing.rs::a_rephrasing_that_drops_the_field_time_horizon_fails_the_relation` | `tests/mr47_rephrasing.rs::every_rephrasing_refuses_with_the_same_code_and_protocol_set` |
 
 Arms not live here: G-CLM-02's PD-54 positive-literal lint (`xtask check-color`, BD-023, unbuilt); G-CLM-03's grant
 arms (BD-450) and NL-70 (BD-459, M2). Registry `gate_evidence` for `fchem-claims.json` (BD-059/BD-063/BD-075) is not
@@ -199,3 +225,10 @@ verdict is `Pending`, `SeedPriorOnly` or a tombstone), and a `SlotClaim` proves 
 nor that its value is right. The consumer catalogue is declared data checked against the pinned FrankenSim source by
 review, not by reading it. A checkpoint is not yet checked to belong to a specimen of the subject's design
 (fchem-specimen has no such accessor).
+
+BD-066's refusal says nothing about service life: it records that a question was refused with a typed code and a
+plan whose form checks against a register list. The screen reads the requirement's horizon clause, never its source
+text, so a file written with the wrong horizon is screened as written. The register list is a transcription of
+§23.3 (BD-086.07's `protocol.check` supersedes it at M1), the plan's costs are illustrative (C091 gives no model), and
+`discrimination` is never estimated before BD-502 (M1) and the observability report (M2). This crate cannot ask
+`fchem-admit` (which depends on it); the journey adapter asks and records the denial (fchem-vv, BD-066.07).

@@ -70,6 +70,14 @@ rules decidable at M0 over `fchem-claims.json` (`--claims`), with rule 1 against
 reported absent) and corpus refs resolved against `--corpus` (default `data/vv-corpus/chem/chem-v1.tsv`, §48.5).
 Every report lists the rules and clauses it does not check; a PASS is not G-VV-CGR-01 green.
 
+In BD-059.03–.10, `check-chem-claims` adds `check_chem_claims::{structural, receipts, floor, manifest}`: rules 2
+(receipts by `receipt:<path>` or `ledger:b3:<hex>` in `--receipt-store DIR`, fresh at `--candidate-rev REV` or by the
+versioned execution-input digest over `registries/gate_inputs.toml`), 4, 6 (`registries/obligation_floor.toml`, the
+§48.12 map as data; an absent map fails), 7, 8, 9, 11, 12, 14, the §49.5 notes and proxy rows, the month-6 freeze
+(`registries/row_freeze.toml`), INV-CLM-08, and G-VV-CGR-02 manifest parity over `--corpus`. Every report adds one
+keyed tally per row (`tallies` in `--json`), the undecided rows, the clauses failing closed until their input exists,
+and the clauses not checked; a PASS is still not G-VV-CGR-01 green.
+
 ## Public types and semantics
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,

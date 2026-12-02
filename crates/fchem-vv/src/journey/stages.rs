@@ -50,6 +50,23 @@ pub fn library() -> Library {
         "stoichiometry",
         Box::new(super::stoichiometry::StoichiometryStage),
     );
+    // BD-066: a durability question answered by refusal (§39.11 stages 1, 2 and 4): the requirement, the MR47 screen
+    // with fchem-admit's deny-all denials consumed into it, and the refusal's measurement plan.
+    lib.register(
+        "fchem-claim",
+        "requirement_parse",
+        Box::new(super::durability_refusal::RequirementParse),
+    );
+    lib.register(
+        "fchem-claim",
+        "mr47_refusal",
+        Box::new(super::durability_refusal::Mr47Refusal),
+    );
+    lib.register(
+        "fchem-claim",
+        "measurement_plan",
+        Box::new(super::durability_refusal::MeasurementPlan),
+    );
     lib
 }
 

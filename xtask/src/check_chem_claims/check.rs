@@ -1,45 +1,53 @@
-//! `xtask check-chem-claims` (G-VV-CGR-01; §49.3): the registry rules that are decidable at M0 without the execution
-//! receipts, liveness registry or §48.12 floor map later children build (BD-059.03–.07).
+//! `xtask check-chem-claims` (G-VV-CGR-01 and G-VV-CGR-02; §49.3, §48.10): every rule of §49.3 over `fchem-claims.json`
+//! plus the vv-manifest parity over `chem-v1.tsv` (BD-059.01–.07).
 //!
-//! Checked here: rule 1 (rows and battery ids never deleted against a base registry), rule 2 fail-closed (no receipt
-//! verifier exists yet, so a `green` row is refused, and `green` also needs `implemented` and a `gate_evidence` entry
-//! per battery id), rule 3, rule 5 (in the reader), rule 8's `AbsoluteThreshold` refusals, rule 9's class-on-a-refusal
-//! clauses, rule 10, rule 11 fail-closed (`ER-V` refused while Validated is deny-all, D-005), rule 12, rule 13's
-//! `null_arms` clauses, rule 14 fail-closed (`DUR4` and service-life or lifetime qois refused: no CR-07 receipt reader
-//! or `ConditionalPrognosis` model exists yet), rule 15, rule 16, and §49.1's owner rule (an `implemented` row's owners
-//! exist as workspace crates).
+//! Checked here: rule 1 (rows and battery ids never deleted against a base registry), rule 2 (`gate` derived from
+//! candidate-bound receipts, [`super::receipts`]; a stored value that differs fails), rule 3, rule 4 (replay scope by
+//! the weakest existing owner, [`super::structural`]), rule 5 (in the reader), rule 6 (the §48.12 map,
+//! [`super::floor`], with INV-CLM-08's grep arm), rule 7 (liveness for a `green` row's battery), rule 8
+//! (`AbsoluteThreshold` refusals, the raw `tg-md-descriptor` ban, OPEN-VV-10's ceiling), rule 9 (including the
+//! chaotic-trajectory code), rule 10, rule 11 fail-closed (`ER-V` refused while Validated is deny-all, D-005), rule 12
+//! (against the committed allow-list), rule 13's `null_arms` clauses, rule 14 (durability rows carry `dur_rung`;
+//! `DUR4` and service-life or lifetime qois refused fail-closed), rules 15 and 16, §49.1's owner rule, §49.5's notes and
+//! proxy-row checks, the month-6 freeze, and CGR-02 ([`super::manifest`]).
 //!
-//! NOT checked, and listed as such in every report: rule 4 (replay scope by the weakest owner needs the owners' CG5-01
-//! ceilings), rule 6 (the §48.12 floor map, BD-059.05), rule 7 (CGR-06 liveness and CGR-80 envelopes, BD-059.06),
-//! rule 2's receipt derivation and publish-and-recheck (BD-059.04), CGR-02 manifest parity (BD-059.07), and the
-//! clauses of checked rules that need inputs this check lacks: rule 8's composed-row `NL-07` uses, ordering and
-//! OPEN-VV-10 ceiling (BD-059.06), rule 9's "only on a row refusing a specific chaotic MD trajectory" (no field names
-//! what a refusal row refuses), rule 14's "durability rows carry `dur_rung`" and the §49.5 notes and proxy-row checks
-//! (BD-059.03). A PASS here is therefore not G-VV-CGR-01 green.
+//! Listed in every report: the clauses decided fail-closed until their input exists ([`FAIL_CLOSED`]), the clauses no
+//! input can decide yet ([`NOT_CHECKED`]), and each row or family left undecided (rule 4 owners that do not exist yet;
+//! a hold-out fraction with no value-bearing rows). A PASS is therefore not G-VV-CGR-01 green on its own.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
 use std::path::{Path, PathBuf};
 
+use super::floor::{self, FloorMap};
+use super::manifest::{self, Manifest};
 use super::model::{
-    ClaimClass, ClaimForm, DeclaredColor, DurRung, ErRung, Exactness, GateState, ImplStatus,
-    NumericalKind, PropositionKind, Registry, Row, Rung, UseKind,
+    ClaimClass, ClaimForm, DeclaredColor, DurRung, ErRung, EvidenceKind, Exactness, GateState,
+    ImplStatus, NumericalKind, PropositionKind, Registry, Row, Rung, UseKind,
 };
+use super::receipts::{self, ReceiptEnv};
+use super::structural::{self, FreezeRecord, OwnerDet, Rule4};
 use crate::json::format_json_string as jstr;
 
 /// Numerical images on rule 12's model-free allow-list (atomic-weight intervals, exact simplex ratios).
 pub const MODEL_FREE_IMAGES: [&str; 2] = ["sr0-ciaaw-pack", "sr0-exact-simplex"];
-/// Rules this check does not decide yet, with the bead that adds each.
-pub const NOT_CHECKED: [(&str, &str); 9] = [
-    ("rule-2-receipts", "BD-059.04"),
-    ("rule-4", "BD-059.03"),
-    ("rule-6", "BD-059.05"),
-    ("rule-7", "BD-059.06"),
-    ("cgr-02", "BD-059.07"),
-    ("rule-8-composed-uses", "BD-059.06"),
-    ("rule-9-trajectory-rows", "BD-059.03"),
-    ("rule-14-durability-dur-rung", "BD-059.03"),
-    ("notes-and-proxy-rows", "BD-059.03"),
+/// Clauses no input can decide yet, with the bead that supplies the input. Never counted a pass.
+pub const NOT_CHECKED: [(&str, &str); 2] = [
+    // §49.3 rule 8: a composed row lists only uses every load-bearing input supports; no field names a row's inputs.
+    ("rule-8-composed-nl07", "BD-450.07"),
+    // §49.3 rule 13: coating-screen rows scored only on rule-undecidable pairs, NULL-R under DR-X2-08.
+    ("rule-13-null-r-dr-x2-08", "BD-154.04"),
+];
+/// Clauses decided fail-closed (the row is refused or held `ungated`) until their input exists, with its bead.
+pub const FAIL_CLOSED: [(&str, &str); 7] = [
+    ("rule-7-cgr80-envelope", "BD-505"),
+    ("rule-8-endpoint-validation", "BD-459"),
+    ("rule-8-kver-threshold-grant", "BD-450"),
+    ("rule-11-er-v-admission", "BD-049"),
+    ("rule-14-dur4-cr07", "BD-147.03"),
+    ("rule-14-conditional-prognosis", "BD-504"),
+    // No bead supplies a provider method-card applicability reader yet: every provider-conditioned gate joins the floor.
+    ("rule-6-provider-applicability", "unowned"),
 ];
 /// RULE 1.1 caps for rule 3.
 pub const RULE_1_1: (u64, u64, u64) = (16, 8, 3600);
@@ -65,6 +73,20 @@ impl fmt::Display for ClaimFinding {
 /// What the check reads besides the registry.
 #[derive(Debug, Clone, Default)]
 pub struct Context {
+    /// The §48.12 map ([`floor::MAP_PATH`]); `None` when it is absent or unreadable (rule 6 then fails closed).
+    pub floor: Option<FloorMap>,
+    /// Owner crates' composed determinism (rule 4), by crate name.
+    pub owners: BTreeMap<String, OwnerDet>,
+    /// The parsed corpus manifest for CGR-02; `None` when the file does not exist.
+    pub manifest: Option<Manifest>,
+    /// Receipts, declared gate inputs and kinds (rules 2 and 7).
+    pub receipts: ReceiptEnv,
+    /// Month-6 freeze records ([`structural::FREEZE_PATH`]).
+    pub freeze: Vec<FreezeRecord>,
+    /// INV-CLM-08 grep hits `(path, line, text)` over first-party sources.
+    pub claim_class_hits: Vec<(String, usize, String)>,
+    /// Inputs that exist but do not read, as `(rule, detail)`; each is a finding (fail-closed).
+    pub input_errors: Vec<(&'static str, String)>,
     /// The base registry for rule 1, when one exists.
     pub base: Option<Registry>,
     /// Journey ids and aliases from `data/journeys/INDEX.toml`.
@@ -78,6 +100,14 @@ pub struct Context {
     pub crates: BTreeSet<String>,
 }
 
+/// One keyed tally (KILL-VV-01's measurement, §51.1; consumer BD-138.02): a row key with its derived and stored gate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tally {
+    pub key: String,
+    pub derived: GateState,
+    pub stored: GateState,
+}
+
 /// The verdict.
 #[derive(Debug, Clone)]
 pub struct ClaimsVerdict {
@@ -85,6 +115,10 @@ pub struct ClaimsVerdict {
     pub digest: String,
     pub base_checked: bool,
     pub findings: Vec<ClaimFinding>,
+    /// Keyed tallies, in key order.
+    pub tallies: Vec<Tally>,
+    /// `(rule, subject, detail)` left undecided: never a pass and never a finding.
+    pub undecided: Vec<(&'static str, String, String)>,
 }
 
 impl ClaimsVerdict {
@@ -123,17 +157,47 @@ impl ClaimsVerdict {
                 )
             })
             .collect();
-        let not: Vec<String> = NOT_CHECKED
+        let pairs = |v: &[(&str, &str)]| -> Vec<String> {
+            v.iter()
+                .map(|(r, b)| format!("{{\"rule\":{},\"bead\":{}}}", jstr(r), jstr(b)))
+                .collect()
+        };
+        let not = pairs(&NOT_CHECKED);
+        let closed = pairs(&FAIL_CLOSED);
+        let tallies: Vec<String> = self
+            .tallies
             .iter()
-            .map(|(r, b)| format!("{{\"rule\":{},\"bead\":{}}}", jstr(r), jstr(b)))
+            .map(|t| {
+                format!(
+                    "{{\"key\":{},\"derived\":{},\"stored\":{}}}",
+                    jstr(&t.key),
+                    jstr(t.derived.as_str()),
+                    jstr(t.stored.as_str())
+                )
+            })
+            .collect();
+        let undecided: Vec<String> = self
+            .undecided
+            .iter()
+            .map(|(r, s, d)| {
+                format!(
+                    "{{\"rule\":{},\"subject\":{},\"detail\":{}}}",
+                    jstr(r),
+                    jstr(s),
+                    jstr(d)
+                )
+            })
             .collect();
         format!(
-            "{{\"ok\":{},\"registry\":{},\"rows\":[{}],\"base_checked\":{},\"not_checked\":[{}],\"findings\":[{}]}}",
+            "{{\"ok\":{},\"registry\":{},\"rows\":[{}],\"base_checked\":{},\"not_checked\":[{}],\"fail_closed\":[{}],\"undecided\":[{}],\"tallies\":[{}],\"findings\":[{}]}}",
             self.is_ok(),
             jstr(&self.digest),
             rows.join(","),
             self.base_checked,
             not.join(","),
+            closed.join(","),
+            undecided.join(","),
+            tallies.join(","),
             findings.join(",")
         )
     }
@@ -157,14 +221,31 @@ impl fmt::Display for ClaimsVerdict {
         for (k, p) in &self.rows {
             writeln!(f, "  row {k} ({p})")?;
         }
-        let not: Vec<String> = NOT_CHECKED
-            .iter()
-            .map(|(r, b)| format!("{r} ({b})"))
-            .collect();
+        for t in &self.tallies {
+            writeln!(
+                f,
+                "  tally {} derived={} stored={}",
+                t.key, t.derived, t.stored
+            )?;
+        }
+        for (r, s, d) in &self.undecided {
+            writeln!(f, "  undecided [{r}] {s}: {d}")?;
+        }
+        let list = |v: &[(&str, &str)]| -> String {
+            v.iter()
+                .map(|(r, b)| format!("{r} ({b})"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        writeln!(
+            f,
+            "  fail-closed until their input exists: {}",
+            list(&FAIL_CLOSED)
+        )?;
         writeln!(
             f,
             "  NOT checked: {}; a PASS is not G-VV-CGR-01 green",
-            not.join(", ")
+            list(&NOT_CHECKED)
         )?;
         for x in &self.findings {
             writeln!(f, "  - {x}")?;
@@ -181,10 +262,12 @@ fn model_free_enclosure(r: &Row) -> bool {
         )
 }
 
-/// Apply the M0-decidable rules to `reg`.
+/// Apply every rule to `reg`.
 #[must_use]
 pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
     let mut out = Vec::new();
+    let mut tallies = Vec::new();
+    let mut undecided: Vec<(&'static str, String, String)> = Vec::new();
     let mut push = |rule: &'static str, row: &Row, detail: String| {
         out.push(ClaimFinding {
             rule,
@@ -194,9 +277,94 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
     };
     let keys: BTreeSet<String> = reg.keys().into_iter().collect();
     for r in &reg.rows {
-        // Rule 2 (fail-closed until BD-059.04's receipt verifier exists).
+        // Rule 2: `gate` is derived from candidate-bound receipts; a stored value that differs fails.
+        let derived = receipts::derive(r, &ctx.receipts);
+        if derived.state != r.gate {
+            let why: Vec<&str> = derived.reasons.iter().take(4).map(String::as_str).collect();
+            push(
+                "rule-2",
+                r,
+                format!(
+                    "stored `gate` {} differs from {}, the state derived from candidate-bound receipts{}",
+                    r.gate,
+                    derived.state,
+                    if why.is_empty() {
+                        String::new()
+                    } else {
+                        format!(
+                            " ({}{})",
+                            why.join("; "),
+                            if derived.reasons.len() > 4 {
+                                "; …"
+                            } else {
+                                ""
+                            }
+                        )
+                    }
+                ),
+            );
+        }
+        tallies.push(Tally {
+            key: r.key.to_string(),
+            derived: derived.state,
+            stored: r.gate,
+        });
+        // Rule 7: a `green` row's battery is live (CGR-06 pairs, declared GateKind; SOC gates need CGR-80 envelopes).
         if r.gate == GateState::Green {
-            push("rule-2", r, "`green` is derived only from candidate-bound execution receipts; no receipt verifier exists yet (BD-059.04), so the row is refused".into());
+            for l in &derived.liveness {
+                push("rule-7", r, l.clone());
+            }
+        }
+        // §49.5 proxy rows, classified from the gate records' provenance.
+        for m in structural::proxy_failures(r, &derived.records) {
+            push("proxy-rows", r, m);
+        }
+        // §49.5 notes: every number in `notes` is carried by a field of the row.
+        let loose = structural::notes_numbers_not_in_fields(r);
+        if !loose.is_empty() {
+            push(
+                "notes",
+                r,
+                format!(
+                    "notes state {} that no field of the row carries; notes never carry a claim (§49.5)",
+                    loose.join(", ")
+                ),
+            );
+        }
+        // Rule 4.
+        match structural::rule4(r, &ctx.owners) {
+            Rule4::Pass => {}
+            Rule4::Fail(m) => push("rule-4", r, m),
+            Rule4::Undecided(absent) => {
+                let d = format!(
+                    "owner crate(s) {} do not exist yet, so determinism {} composes over an incomplete owner set",
+                    absent.join(", "),
+                    r.determinism
+                );
+                if r.implementation_status == ImplStatus::Implemented || r.gate == GateState::Green
+                {
+                    push(
+                        "rule-4",
+                        r,
+                        format!("{d}; an implemented or green row needs every owner"),
+                    );
+                } else {
+                    undecided.push(("rule-4", r.key.to_string(), d));
+                }
+            }
+        }
+        // Rule 6 (and rule 8's OPEN-VV-10 ceiling, computed from the same map).
+        if let Some(map) = &ctx.floor {
+            for f in map.check_row(r) {
+                let rule = if f.class == "uses-ceiling" {
+                    "rule-8"
+                } else {
+                    "rule-6"
+                };
+                push(rule, r, format!("{}: {}", f.class, f.detail));
+            }
+        }
+        if r.gate == GateState::Green {
             if r.implementation_status != ImplStatus::Implemented {
                 push("rule-2", r, "`green` needs `implemented`".into());
             }
@@ -264,6 +432,17 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
             if r.rung == Rung::Sr3 && r.key.qoi.split('-').any(|p| p == "tg") {
                 push("rule-8", r, "`AbsoluteThreshold` on an SR3 Tg row needs an EndpointValidation receipt; none is readable yet".into());
             }
+            if [&r.key.subject_family, &r.key.numerical_image, &r.key.qoi]
+                .iter()
+                .any(|p| p.contains("tg-md-descriptor"))
+            {
+                push(
+                    "rule-8",
+                    r,
+                    "the raw `tg-md-descriptor` never carries `AbsoluteThreshold` (absolute Tg is always NoClaim, B2)"
+                        .into(),
+                );
+            }
         }
         // Rule 9.
         if r.claim_class == ClaimClass::ExactLongChaoticTrajectory
@@ -291,6 +470,35 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
                 ),
             );
         }
+        // Rule 9: the chaotic-trajectory class only on the row refusing a specific chaotic MD trajectory, and every
+        // refusal row names the §29.6 code it refuses (`refusal-<area>-<code>`).
+        if r.proposition_kind == PropositionKind::Refusal {
+            let code = floor::refusal_code(r);
+            if code.is_none() {
+                push(
+                    "rule-9",
+                    r,
+                    format!(
+                        "a refusal row names the §29.6 code it refuses as its numerical_image, `refusal-<area>-<code>`; \
+                         `{}` names none",
+                        r.key.numerical_image
+                    ),
+                );
+            }
+            if r.claim_class == ClaimClass::ExactLongChaoticTrajectory
+                && code.as_deref() != Some("FCHEM-GYM-CHAOTIC-TARGET")
+            {
+                push(
+                    "rule-9",
+                    r,
+                    format!(
+                        "`exact-long-chaotic-trajectory` is only for the row refusing a specific chaotic MD trajectory \
+                         (FCHEM-GYM-CHAOTIC-TARGET); this row refuses {}",
+                        code.as_deref().unwrap_or("no stated code")
+                    ),
+                );
+            }
+        }
         // Rule 10.
         for c in &r.corpus_refs {
             let ok = c.starts_with("vvreg:chem-")
@@ -316,6 +524,22 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
         if r.declared_color == DeclaredColor::VerifiedEnclosure && !model_free_enclosure(r) {
             push("rule-12", r, "`verified-enclosure` only for model-free allow-listed images with Exact or Enclosure".into());
         }
+        if r.declared_color == DeclaredColor::VerifiedEnclosure
+            && !ctx
+                .floor
+                .as_ref()
+                .is_some_and(|m| m.model_free_images.contains(&r.key.numerical_image))
+        {
+            push(
+                "rule-12",
+                r,
+                format!(
+                    "`verified-enclosure` needs {} on the committed allow-list ({})",
+                    r.key.numerical_image,
+                    floor::MAP_PATH
+                ),
+            );
+        }
         // Rule 13.
         if r.null_arms.is_empty() && !model_free_enclosure(r) {
             push(
@@ -340,6 +564,13 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
         let q = &r.key.qoi;
         if q.contains("service-life") || q.split('-').any(|p| p == "lifetime") {
             push("rule-14", r, "a qoi naming service life or lifetime is refused (MR47); ConditionalPrognosis rows are not modelled yet".into());
+        }
+        if structural::is_durability_row(r) && r.dur_rung.is_none() {
+            push(
+                "rule-14",
+                r,
+                "a durability row carries `dur_rung` (§49.1; a ConditionalPrognosis is not modelled yet, BD-504)".into(),
+            );
         }
         // Rule 15.
         for j in r.journeys.iter().filter(|j| !ctx.journeys.contains(*j)) {
@@ -386,6 +617,115 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
             push("rule-1", r, format!("superseded_by {s} names no row"));
         }
     }
+    // Inputs that exist but do not read.
+    for (rule, d) in &ctx.input_errors {
+        out.push(ClaimFinding {
+            rule,
+            row: "registry".into(),
+            detail: d.clone(),
+        });
+    }
+    // Rule 6 fails closed without its map; rule 12's allow-list must equal the compiled one.
+    match &ctx.floor {
+        None => out.push(ClaimFinding {
+            rule: "rule-6",
+            row: "registry".into(),
+            detail: format!(
+                "the §48.12 map {} is absent, so no row's floor is decided (fail-closed)",
+                floor::MAP_PATH
+            ),
+        }),
+        Some(m) => {
+            let compiled: BTreeSet<String> =
+                MODEL_FREE_IMAGES.iter().map(|s| (*s).to_owned()).collect();
+            if m.model_free_images != compiled {
+                out.push(ClaimFinding {
+                    rule: "rule-12",
+                    row: "registry".into(),
+                    detail: format!(
+                        "the committed allow-list {{{}}} is not the checker's {{{}}}",
+                        m.model_free_images
+                            .iter()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        MODEL_FREE_IMAGES.join(", ")
+                    ),
+                });
+            }
+        }
+    }
+    // INV-CLM-08: ClaimClass is never extended.
+    for (path, line, text) in &ctx.claim_class_hits {
+        out.push(ClaimFinding {
+            rule: "inv-clm-08",
+            row: format!("{path}:{line}"),
+            detail: format!("`{text}` declares or extends a ClaimClass; rows map onto fs-evidence's eight classes"),
+        });
+    }
+    if let Some(m) = floor::mirror_mismatch() {
+        out.push(ClaimFinding {
+            rule: "inv-clm-08",
+            row: "registry".into(),
+            detail: m,
+        });
+    }
+    // Month-6 freeze.
+    for (row, detail) in structural::freeze_failures(reg, ctx.base.as_ref(), &ctx.freeze) {
+        out.push(ClaimFinding {
+            rule: "month-6-freeze",
+            row,
+            detail,
+        });
+    }
+    // CGR-02: vv-manifest parity, and every `vvreg:chem-*` evidence ref resolves (corpus_refs are rule 10's).
+    match &ctx.manifest {
+        None => out.push(ClaimFinding {
+            rule: "cgr-02",
+            row: "chem-v1.tsv".into(),
+            detail: format!("the corpus manifest {CORPUS_PATH} is absent (fail-closed)"),
+        }),
+        Some(m) => {
+            for f in &m.findings {
+                out.push(ClaimFinding {
+                    rule: "cgr-02",
+                    row: f.subject.clone(),
+                    detail: format!("{}: {}", f.check, f.detail),
+                });
+            }
+            if !m.fraction_decided() {
+                undecided.push((
+                    "cgr-02",
+                    "chem-v1.tsv".into(),
+                    "no value-bearing rows, so the >= 25 % hold-out fraction per family is undecided (corpus rows: BD-166)"
+                        .into(),
+                ));
+            }
+            for (fam, f) in &m.families {
+                if f.value_bearing == 0 {
+                    undecided.push((
+                        "cgr-02",
+                        fam.clone(),
+                        "family has no value-bearing rows; its hold-out fraction is undecided, never a pass".into(),
+                    ));
+                }
+            }
+        }
+    }
+    for r in &reg.rows {
+        let refs = r
+            .evidence
+            .iter()
+            .filter(|e| e.kind == EvidenceKind::Vvreg)
+            .map(|e| e.reference.as_str());
+        for u in manifest::unresolved(refs, ctx.manifest.as_ref()) {
+            out.push(ClaimFinding {
+                rule: "cgr-02",
+                row: r.key.to_string(),
+                detail: format!("evidence ref {u} does not resolve to a chem-v1.tsv case id"),
+            });
+        }
+    }
     // Rule 1 against the base.
     if let Some(base) = &ctx.base {
         for b in &base.rows {
@@ -416,6 +756,11 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
         digest: digest.to_owned(),
         base_checked: ctx.base.is_some(),
         findings: out,
+        tallies: {
+            tallies.sort_by(|a, b| a.key.cmp(&b.key));
+            tallies
+        },
+        undecided,
     }
 }
 
@@ -451,15 +796,27 @@ pub fn read_journey_ids(index_toml: &str) -> BTreeSet<String> {
     out
 }
 
-/// `vvreg:` ids in a `chem-v1.tsv` (first column of each non-header line).
+/// `vvreg:` ids in a `chem-v1.tsv`: a first column that is itself a `vvreg:` id, and, for a kitchen-format row
+/// (`schema_version` 1 with a `chem-*` case id in the second column, [`manifest::KITCHEN_HEADER`]), `vvreg:<case_id>`.
 #[must_use]
 pub fn read_corpus(tsv: &str) -> BTreeSet<String> {
-    tsv.lines()
-        .filter(|l| !l.starts_with('#'))
-        .filter_map(|l| l.split('\t').next())
-        .filter(|c| c.starts_with("vvreg:"))
-        .map(str::to_owned)
-        .collect()
+    tsv.lines().filter_map(corpus_row_id).collect()
+}
+
+/// The `vvreg:` id one `chem-v1.tsv` line carries, if any ([`read_corpus`]; CGR-07's `tsv-first-column` extractor reads
+/// the same ids row by row).
+#[must_use]
+pub fn corpus_row_id(line: &str) -> Option<String> {
+    if line.starts_with('#') {
+        return None;
+    }
+    let mut cols = line.split('\t');
+    let first = cols.next().unwrap_or("");
+    if first.starts_with("vvreg:") {
+        return Some(first.to_owned());
+    }
+    let id = cols.next().map(str::trim)?;
+    (first.trim() == "1" && id.starts_with("chem-")).then(|| format!("vvreg:{id}"))
 }
 
 /// Build the context from a workspace: the gate register, the journey index, the corpus manifest (`corpus`, or
@@ -472,11 +829,55 @@ pub fn context(
     let gates = crate::read_text(&root.join("crates/fchem-vv/registers/gates.txt"))?;
     let index = crate::read_text(&root.join("data/journeys/INDEX.toml"))?;
     let corpus_path = corpus.map_or_else(|| root.join(CORPUS_PATH), Path::to_path_buf);
-    let corpus = corpus_path
+    let corpus_text = corpus_path
         .is_file()
         .then(|| crate::read_text(&corpus_path))
-        .transpose()?
-        .map(|t| read_corpus(&t));
+        .transpose()?;
+    let manifest = corpus_text.as_deref().map(manifest::check_manifest);
+    let corpus = corpus_text.map(|t| read_corpus(&t));
+    let mut input_errors = Vec::new();
+    let floor = if root.join(floor::MAP_PATH).is_file() {
+        match FloorMap::load(root) {
+            Ok(m) => Some(m),
+            Err(e) => {
+                input_errors.push(("rule-6", e));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let mut declarations = BTreeMap::new();
+    let decl_path = root.join(receipts::GATE_INPUTS_PATH);
+    if decl_path.is_file() {
+        match receipts::parse_gate_inputs(&crate::read_text(&decl_path)?) {
+            Ok(d) => declarations = d,
+            Err(e) => input_errors.push(("rule-2", e)),
+        }
+    }
+    let mut freeze = Vec::new();
+    let freeze_path = root.join(structural::FREEZE_PATH);
+    if freeze_path.is_file() {
+        match structural::parse_freeze(&crate::read_text(&freeze_path)?) {
+            Ok(f) => freeze = f,
+            Err(e) => input_errors.push(("month-6-freeze", e)),
+        }
+    }
+    let claim_class_hits = match floor::first_party_sources(root) {
+        Ok(files) => floor::grep_claim_class(&files),
+        Err(e) => {
+            input_errors.push((
+                "inv-clm-08",
+                format!("the first-party sources do not read: {e}"),
+            ));
+            Vec::new()
+        }
+    };
+    let candidate_rev = std::env::var("FCHEM_GIT_REV").ok().filter(|v| {
+        v.len() == 40
+            && v.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    });
     let mut crates = BTreeSet::new();
     if let Ok(entries) = std::fs::read_dir(root.join("crates")) {
         for e in entries.flatten() {
@@ -491,8 +892,22 @@ pub fn context(
         base,
         journeys: read_journey_ids(&index),
         gates: read_gates(&gates),
+        receipts: ReceiptEnv {
+            root: root.to_path_buf(),
+            store: None,
+            candidate_rev,
+            declarations,
+            kinds: receipts::read_kinds(&gates),
+            corpus: corpus.clone(),
+        },
         corpus,
         crates,
+        floor,
+        owners: structural::owner_dets(root),
+        manifest,
+        freeze,
+        claim_class_hits,
+        input_errors,
     })
 }
 
@@ -549,7 +964,7 @@ pub fn base_from_git(root: &Path, rev: &str) -> Result<Option<Registry>, String>
         .map_err(|e| format!("base registry at {rev}: {e}"))
 }
 
-pub const CLAIMS_USE: &str = "Usage: cargo xtask check-chem-claims [--claims PATH] [--workspace-root PATH] [--base REV | --base-file PATH | --no-base] [--corpus PATH] [--json] [-h|--help]\n";
+pub const CLAIMS_USE: &str = "Usage: cargo xtask check-chem-claims [--claims PATH] [--workspace-root PATH] [--base REV | --base-file PATH | --no-base] [--corpus PATH] [--receipt-store DIR] [--candidate-rev REV] [--json] [-h|--help]\n";
 
 /// CLI.
 pub fn run_cli(
@@ -567,6 +982,7 @@ pub fn run_cli(
         false,
         0,
     );
+    let (mut store, mut cand) = (None::<PathBuf>, None::<String>);
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
@@ -585,6 +1001,10 @@ pub fn run_cli(
             "--workspace-root" => root = crate::next_path(args, &mut i, "--workspace-root")?,
             "--base-file" => base_file = crate::next_path(args, &mut i, "--base-file")?,
             "--corpus" => corpus = crate::next_path(args, &mut i, "--corpus")?,
+            "--receipt-store" => store = crate::next_path(args, &mut i, "--receipt-store")?,
+            "--candidate-rev" => {
+                cand = Some(crate::next_arg(args, &mut i, "--candidate-rev")?.to_owned());
+            }
             "--base" => base_rev = Some(crate::next_arg(args, &mut i, "--base")?.to_owned()),
             f => {
                 return Err(format!(
@@ -613,7 +1033,19 @@ pub fn run_cli(
         // The default base outside a git checkout (an exported tree): rule 1 is reported `absent (vacuous)`.
         None
     };
-    let ctx = context(&root, base, corpus.as_deref())?;
+    let mut ctx = context(&root, base, corpus.as_deref())?;
+    ctx.receipts.store = store;
+    ctx.receipts.candidate_rev = match cand {
+        Some(c)
+            if c.len() == 40
+                && c.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) =>
+        {
+            Some(c)
+        }
+        Some(c) => return Err(format!("--candidate-rev `{c}` is not a 40-hex commit id")),
+        None => receipts::candidate_rev(&root),
+    };
     let v = check(&reg, &crate::journey::b3::digest(text.as_bytes()), &ctx);
     let mut text_out = String::new();
     let _ = write!(text_out, "{v}");

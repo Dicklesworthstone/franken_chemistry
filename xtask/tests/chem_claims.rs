@@ -582,13 +582,44 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
         out.status.success(),
         "check-chem-claims failed on the committed registry"
     );
+    // BD-059.03–.07 decide the clauses this report once listed as not checked (rule-2-receipts, rule-4, rule-6,
+    // rule-7, cgr-02, rule-8-composed-uses' ceiling, rule-9-trajectory-rows, rule-14-durability-dur-rung,
+    // notes-and-proxy-rows); the report now lists the clauses no input decides yet, the fail-closed ones, and one keyed
+    // tally per row. None of the decided clauses may still be listed as not checked.
+    let not_line = stdout
+        .lines()
+        .find(|l| l.trim_start().starts_with("NOT checked:"))
+        .unwrap_or("");
     assert!(
         stdout.contains("rows=14")
-            && stdout.contains("NOT checked: rule-2-receipts (BD-059.04)")
-            && stdout.contains("rule-9-trajectory-rows (BD-059.03)")
-            && stdout.contains("notes-and-proxy-rows (BD-059.03)"),
+            && not_line.contains("rule-8-composed-nl07 (BD-450.07)")
+            && not_line.contains("rule-13-null-r-dr-x2-08 (BD-154.04)")
+            && not_line.contains("a PASS is not G-VV-CGR-01 green")
+            && stdout
+                .contains("fail-closed until their input exists: rule-7-cgr80-envelope (BD-505)")
+            && stdout
+                .lines()
+                .filter(|l| l.trim_start().starts_with("tally "))
+                .count()
+                == 14,
         "{stdout}"
     );
+    for decided in [
+        "rule-2-receipts",
+        "rule-4 (",
+        "rule-6 (",
+        "rule-7 (",
+        "cgr-02 (",
+        "rule-8-composed-uses",
+        "rule-9-trajectory-rows",
+        "rule-14-durability-dur-rung",
+        "notes-and-proxy-rows",
+    ] {
+        assert!(
+            !not_line.contains(decided),
+            "{decided} is decided now and is not listed as not checked: {not_line}"
+        );
+    }
     let planted = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("claims-pd253-{}.json", std::process::id()));
     let text = std::fs::read_to_string(root().join("fchem-claims.json")).expect("file");

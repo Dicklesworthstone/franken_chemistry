@@ -18,6 +18,10 @@ const GATES: &[&str] = &[
     "INV-RUNG-02 cache key",
     "Slot registry",
     "Verdict tombstones",
+    // BD-066: the refusal rows.
+    "MR47 refusal",
+    "Resolvable fix",
+    "MR47 rephrasing",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

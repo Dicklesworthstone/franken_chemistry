@@ -1,0 +1,43 @@
+# The §23.3 virtual instrument library's protocol id set (BD-066.02 [U default]), the list a J-B-02 measurement plan's
+# cited ids are checked against at M0. One row per PROT id in the §23.3 table (36 ids): its instrument row, the
+# row's phase and the control arm the row makes mandatory ("-" for none). Ids only: no card content, no binding.
+# PROT-COMF-60 is cited elsewhere in the plan but has no §23.3 row, so it is not registered here.
+# ProtocolCard hashing and protocol.check are BD-086's (M1); BD-086.07's protocol.check over BD-088.01's production
+# cards supersedes this list at M1. Tab-separated; read by fchem_claim::refusal::resolvable::ProtocolRegister.
+id	instrument	phase	mandatory_control
+PROT-DSC-01	DSC	M1	-
+PROT-DSC-02	DSC	M1	-
+PROT-DSC-03	DSC	M1	-
+PROT-DSC-04	DSC	M2 (measured ingest)	-
+PROT-DSC-60	DSC	M1	-
+PROT-TGA-01	TGA	M2 (measured); virtual later	-
+PROT-DMA-01	DMA	M1	-
+PROT-DMA-02	DMA	M1	-
+PROT-RHEO-01	Rheometer	M2–M3	-
+PROT-TACK-01	Probe tack	M1 (record format + refusal); M2 ingest	-
+PROT-TACK-60	Probe tack panel	M3 (measured)	-
+PROT-TOUCH-01	Contact temperature / effusivity	M1	-
+PROT-TOUCH-02	Contact temperature / effusivity	M1	-
+PROT-CS-01	Compression set, ISO 815-1 family	M1 (physical, flagged)	-
+PROT-CS-02	Compression set, ISO 7214 family	M1	-
+PROT-CS-04	Compression set, flexible PU foam (ISO 1856 / ASTM D3574 Test D families)	M1 (physical)	-
+PROT-CS-03	Compression-set recovery series	M2	-
+PROT-CFD-01	Firmness (CFD)	M2	-
+PROT-AGE-01	Humidity / thermal aging chamber	M2	-
+PROT-AGE-02	Humidity / thermal aging chamber	M2	-
+PROT-AGE-03	Humidity / thermal aging chamber	M2	-
+PROT-AGE-04	Humidity / thermal aging chamber	M2	-
+PROT-AGE-05	Humidity / thermal aging chamber	M2	dry-control arm
+PROT-AGE-06	Light exposure	M2 (measured)	dark-control arm at matched specimen T and RH
+PROT-AGE-07	Cleaner wipe / rub	M2 (measured)	-
+PROT-SORP-01	Sorption	M2	-
+PROT-SORP-02	Sorption	M2	-
+PROT-HSP-01	Solubility / Hansen	M1 (sol fraction, Prior); M2	-
+PROT-SOL-01	Solubility / Hansen	M1 (sol fraction, Prior); M2	-
+PROT-MIG-01	Migration / extractables	M2	-
+PROT-PERM-01	Permeation / cell gas	M3	-
+PROT-CAL-01	Calorimetry [M]	≥ M3	-
+PROT-SPEC-01	Spectroscopy [M]	Measured ingest M2; virtual ≥ M4 [M]	-
+PROT-SURF-01	Surface state [measured; no kernel]	Measured ingest M2	-
+PROT-SURF-60	Surface transition panel	M2 (measured)	-
+PROT-AGE-60	Thermal erasure and retest	M2 (measured)	-

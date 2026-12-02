@@ -162,5 +162,15 @@ required-features = ["gauntlet"]
 name = "cg5_02"
 required-features = ["gauntlet"]
 
+# BD-066.06: the coating refusal journey's MR47, plan-id and resolvable-fix arms, planted and honest.
+[[test]]
+name = "journey_refusal_arms"
+required-features = ["gauntlet"]
+
+# BD-066.07: the coating refusal journey end to end and its checked-in transcript.
+[[test]]
+name = "journey_durability_refusal"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true

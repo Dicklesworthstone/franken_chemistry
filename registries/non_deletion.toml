@@ -138,3 +138,18 @@ rows = ["owner:name"]
 path = "registries/fchem-golden-couplings.json"
 extractor = "json-keys"
 rows = ["goldens", "never_frozen"]
+
+[[registry]]
+# G-VV-CGR-01 rule 6 (BD-059.05): the §48.12 obligation map. One identity per kind branch, class, exactness, keyed
+# floor and refusal gate, plus the OPEN-VV-10 ceiling and the rule-12 allow-list; a floor gate may be added, a row never
+# dropped.
+path = "registries/obligation_floor.toml"
+extractor = "toml-rows"
+rows = ["branch:id", "class:id", "exactness:id", "keyed:id", "refusal:code", "none_uses_ceiling[]", "definitional_kinds[]", "model_free_images[]"]
+producer = "xtask/src/check_chem_claims/floor.rs"
+
+[[registry]]
+# BD-066.02: the §23.3 protocol id list a refusal journey's measurement plan is checked against at M0 (one identity per
+# id, plus the header). BD-086.07's protocol.check supersedes it at M1; an id is never dropped from it.
+path = "data/journeys/j-b-02-coating-refusal/expected/protocol_register.tsv"
+extractor = "id-lines"

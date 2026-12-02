@@ -293,14 +293,13 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
             }
         }
         Extractor::TsvFirstColumn => {
-            // `check-chem-claims`' corpus reader (`read_corpus`), row by row.
+            // `check-chem-claims`' corpus reader (`read_corpus`), row by row: a first-column `vvreg:` id, or a
+            // kitchen-format row's `vvreg:<case_id>` (BD-059.07).
             for id in text
                 .lines()
-                .filter(|l| !l.starts_with('#'))
-                .filter_map(|l| l.split('\t').next())
-                .filter(|c| c.starts_with("vvreg:"))
+                .filter_map(crate::check_chem_claims::check::corpus_row_id)
             {
-                counted.insert(&mut out.ids, id.to_owned());
+                counted.insert(&mut out.ids, id);
             }
         }
         Extractor::TsvKeys(specs) => {

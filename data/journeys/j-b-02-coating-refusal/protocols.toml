@@ -1,14 +1,124 @@
-# Protocols cited in the J-B-02 MR47 measurement plan (§39.8, §39.11).
-schema_version = "fchem.journey-protocols.v1"
+# Protocols cited in the J-B-02 MR47 measurement plan (§39.8, §39.11), and the plan's declared steps.
+# BD-066.02: the nine ids the plan cites, by id only (no card content, no binding, no ExecutionBinding: measured-only
+# cards have none), each with its §23.3 instrument row and phase; a control arm the §23.3 row makes mandatory is
+# recorded on its entry (PROT-AGE-05's dry control, PROT-AGE-06's dark control at matched specimen T and RH). Every id
+# must be in expected/protocol_register.tsv (the §23.3 id list; BD-086.07's protocol.check with BD-088.01's production
+# cards supersedes it at M1).
+# BD-066.04: the [[step]] tables are §39.8's measurement plan in its order (cheapest first under the declared cost
+# model, C091). C091's cost model is declared but not given [U], so every cost is illustrative, in relative units: an
+# expected value and a range per step, labelled illustrative; a step without a range is malformed. Rationals are
+# written as strings ("3/2") so they stay exact. The [[contingency]] tables follow §39.8.
+schema_version = "fchem.journey-protocols.v2"
 journey_id = "J-B-02"
-protocols = [
-  "PROT-AGE-01",
-  "PROT-AGE-03",
-  "PROT-AGE-05",
-  "PROT-AGE-06",
-  "PROT-AGE-07",
-  "PROT-DMA-01",
-  "PROT-SOL-01",
-  "PROT-SURF-01",
-  "PROT-TACK-01",
-]
+register = "expected/protocol_register.tsv"
+cost_unit = "relative cost units"
+cost_basis = "illustrative"
+
+[[protocol]]
+id = "PROT-AGE-05"
+instrument = "Humidity / thermal aging chamber"
+phase = "M2"
+control = "dry-control arm"
+
+[[protocol]]
+id = "PROT-DMA-01"
+instrument = "DMA"
+phase = "M1"
+
+[[protocol]]
+id = "PROT-AGE-01"
+instrument = "Humidity / thermal aging chamber"
+phase = "M2"
+
+[[protocol]]
+id = "PROT-AGE-03"
+instrument = "Humidity / thermal aging chamber"
+phase = "M2"
+
+[[protocol]]
+id = "PROT-AGE-06"
+instrument = "Light exposure"
+phase = "M2 (measured)"
+control = "dark-control arm at matched specimen T and RH"
+
+[[protocol]]
+id = "PROT-SURF-01"
+instrument = "Surface state [measured; no kernel]"
+phase = "Measured ingest M2"
+
+[[protocol]]
+id = "PROT-AGE-07"
+instrument = "Cleaner wipe / rub"
+phase = "M2 (measured)"
+
+[[protocol]]
+id = "PROT-SOL-01"
+instrument = "Solubility / Hansen"
+phase = "M1 (sol fraction, Prior); M2"
+
+[[protocol]]
+id = "PROT-TACK-01"
+instrument = "Probe tack"
+phase = "M1 (record format + refusal); M2 ingest"
+
+[[step]]
+label = "dry-and-retest reversibility, with a dry-control arm"
+protocols = ["PROT-AGE-05", "PROT-DMA-01"]
+cost_expected = "1"
+cost_lo = "1/2"
+cost_hi = "2"
+
+[[step]]
+label = "humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH)"
+protocols = ["PROT-AGE-01", "PROT-AGE-03", "PROT-AGE-06"]
+cost_expected = "2"
+cost_lo = "1"
+cost_hi = "4"
+
+[[step]]
+label = "surface state before and after a cleaner-wipe program"
+protocols = ["PROT-SURF-01", "PROT-AGE-07"]
+cost_expected = "3"
+cost_lo = "2"
+cost_hi = "5"
+
+[[step]]
+label = "extraction, with GPC/IR of the extract"
+protocols = ["PROT-SOL-01"]
+cost_expected = "4"
+cost_lo = "3"
+cost_hi = "6"
+
+[[step]]
+label = "DMA near 1 Hz at 32-37 °C"
+protocols = ["PROT-DMA-01"]
+cost_expected = "5"
+cost_lo = "4"
+cost_hi = "7"
+
+[[step]]
+label = "probe tack with every mandatory axis, before and after each arm"
+protocols = ["PROT-TACK-01"]
+cost_expected = "6"
+cost_lo = "5"
+cost_hi = "8"
+
+[[contingency]]
+after = "dry-and-retest reversibility, with a dry-control arm"
+if_observed = "drying reverses the tack (the dry control does not change)"
+then = "run the humidity-only arm of the factorial first: the water-uptake channel leads"
+
+[[contingency]]
+after = "dry-and-retest reversibility, with a dry-control arm"
+if_observed = "the tack persists after drying"
+then = "run the migrant-only and light-only arms and the extraction first: an irreversible channel (scission or migrant) leads"
+
+[[contingency]]
+after = "humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH)"
+if_observed = "the light arm changes tack and its dark control does not"
+then = "add PROT-SPEC-01 carbonyl and formate markers before attributing the change to photo-oxidation"
+
+[[contingency]]
+after = "surface state before and after a cleaner-wipe program"
+if_observed = "the wipe changes the surface readouts but not the bulk DMA"
+then = "treat the tack as a surface-state effect and keep the bulk G' rank screen out of the verdict"

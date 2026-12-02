@@ -1,6 +1,16 @@
 ; TASK-J-B-02-01 — no tack after exposure E (plan §39.7, §39.8, §39.11; MR47 service-life refusal)
-; Stage content populated by BD-066 / BD-064.
+; BD-066.01 [U default]: M0 has no arena and no free-text parsing, so the product question is written here as a
+; structured requirement that carries the question verbatim as its source. The parse stage reads this file, never the
+; source text: what the requirement asks of time is its horizon clause ("over time": a field-time horizon).
+; Owner inputs the question depends on are unset, each with its OPEN item (§39.8 "Owner inputs missing"; §53:
+; OPEN-OWN-11 covers thresholds and duty distributions, OPEN-OWN-10 the polyol and crosslinker class).
+; The endpoint's use conditions (W_max, exposure E) are unset under OPEN-OWN-11 (bounds-only mode).
 (task TASK-J-B-02-01
   (mode bounds-only)
+  (source "Won't turn sticky over time")
+  (horizon over-time)
+  (owner-input thresholds unset OPEN-OWN-11)
+  (owner-input duty unset OPEN-OWN-11)
+  (owner-input polyol-class unset OPEN-OWN-10)
   (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max)))
   (counter-requirement soft-feel-window))

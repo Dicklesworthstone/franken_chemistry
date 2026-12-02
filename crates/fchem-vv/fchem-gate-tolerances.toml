@@ -256,3 +256,19 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-062.07", evidence = "xtask/tests/cg5_03.rs" },
 ]
+
+[gate."G-VV-CGR-01"]                    # check-chem-claims both ways: every §49.3 rule (§48.10)
+semantics = "exact"
+quantity  = "planted_claims_rows_accepted_or_honest_rows_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-059.09", evidence = "xtask/tests/cgr_01.rs" },
+]
+
+[gate."G-VV-CGR-02"]                    # vv-manifest parity, hold-out >= 25 % per family (§48.10)
+semantics = "exact"
+quantity  = "manifest_parity_or_holdout_fraction_violations_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-059.10", evidence = "xtask/tests/cgr_02.rs" },
+]

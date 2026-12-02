@@ -4,6 +4,15 @@
 //! same shape (code, reason, ranked repairs), as `fchem-molgraph` does for its IO codes. Malformed canonical bytes keep
 //! the shared codec's own code ([`RefusalCode::Codec`]), so no code outside §29.6 is minted here.
 
+// BD-066.03 / .04: the typed refusal value `{code, what, fix}`, its M0 `EvidenceActionPlan` fix, the requirement it
+// answers, the MR47 screen, plan assembly and the resolvable-fix check (§7.6, §39.8, §39.10).
+pub mod mr47;
+pub mod plan;
+pub mod plan_assembly;
+pub mod requirement;
+pub mod resolvable;
+pub mod value;
+
 use std::fmt;
 
 /// The codes this crate raises.

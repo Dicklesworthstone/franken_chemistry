@@ -1,4 +1,8 @@
 # Foil set for J-B-02 (coating refusal journey) (IW-04, §28, §39.7; INV-WEDGE-06).
+# BD-066.01: at M0 no stage reads these foils; BD-131 (J-B-02 on the gym harness, M1) is the first phase that
+# runs them. The entries are kept rather than emptied (BD-066.01's [U] default was "no entries"): the schema check
+# requires journey.toml to name non-empty nulls and foils for a journey with a non-Indeterminate allowed outcome
+# (INV-WEDGE-06), and this file defines the arms it names.
 schema_version = "fchem.journey-foils.v1"
 journey_id = "J-B-02"
 

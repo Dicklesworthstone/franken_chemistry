@@ -312,3 +312,185 @@ impl CheckLine {
         line
     }
 }
+
+/// One journey stage line (BD-066: `journey` J-B-02, crate `fchem-claim`, RULE 1.1 budget) in the LOG_SCHEMA format:
+/// `outcome` is a §37.2 `StageOutcome` label, a `Refused` line names its canonical code, and `inputs` are `b3:`
+/// digests or a `seed:` entry. `extra` holds already-rendered JSON values.
+pub struct JourneyLine {
+    pub bead: &'static str,
+    pub journey: &'static str,
+    pub stage: &'static str,
+    pub inputs: Vec<(String, String)>,
+    pub outcome: &'static str,
+    pub refusal: Option<String>,
+    pub extra: Vec<(String, String)>,
+    pub started: Instant,
+}
+
+impl JourneyLine {
+    /// Render, asserting the LOG_SCHEMA rules this line could break.
+    pub fn render(&self) -> String {
+        assert!(
+            ["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"].contains(&self.outcome),
+            "outcome {:?} is not a StageOutcome",
+            self.outcome
+        );
+        assert_eq!(
+            self.outcome == "Refused",
+            self.refusal.is_some(),
+            "a Refused line names its code, and only a Refused line does"
+        );
+        if let Some(code) = &self.refusal {
+            assert!(
+                code.starts_with("FCHEM-DUR-"),
+                "refusal {code} is not a DUR code"
+            );
+        }
+        assert!(
+            !self.inputs.is_empty(),
+            "inputs must name what the case read"
+        );
+        for (name, value) in &self.inputs {
+            let ok = value
+                .strip_prefix("b3:")
+                .is_some_and(|h| is_lower_hex(h, 64))
+                || (name == "seed"
+                    && value
+                        .strip_prefix("seed:")
+                        .is_some_and(|s| s.parse::<u64>().is_ok()));
+            assert!(
+                ok,
+                "input {name} = {value:?} is neither b3:<hex64> nor a seed"
+            );
+        }
+        let inputs: Vec<String> = self
+            .inputs
+            .iter()
+            .map(|(n, v)| format!("{}:{}", json_str(n), json_str(v)))
+            .collect();
+        let run = std::env::var("FCHEM_RUN_ID").unwrap_or_else(|_| {
+            format!(
+                "fchem-claim-{}-{}",
+                std::process::id(),
+                self.started.elapsed().as_nanos()
+            )
+        });
+        let mut line = format!(
+            "{{\"ts\":{},\"run\":{},\"bead\":{},\"journey\":{},\"stage\":{},\"crate\":\"fchem-claim\",\"git_rev\":{},\
+             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":null,\"grants\":[],\"policy\":null,\
+             \"budget\":{{\"wall_s\":3600,\"rss_mib\":16384,\"cores\":8}},\"elapsed_ms\":{}",
+            json_str(&rfc3339_now()),
+            json_str(&run),
+            json_str(self.bead),
+            json_str(self.journey),
+            json_str(self.stage),
+            json_str(&git_rev()),
+            inputs.join(","),
+            json_str(self.outcome),
+            self.refusal.as_deref().map_or("null".to_owned(), json_str),
+            self.started.elapsed().as_millis(),
+        );
+        for (name, json) in &self.extra {
+            let _ = write!(line, ",{}:{json}", json_str(name));
+        }
+        line.push('}');
+        line
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// BD-066: the refusal journey's checked-in data, read by this crate's own readers, and a Rust mirror of the §39.8
+// measurement plan. The plan file (`protocols.toml`) is TOML, which this crate does not read (fchem-vv's adapter
+// does); the mirror below transcribes the same steps, controls and illustrative costs, and fchem-vv's journey tests
+// assemble the plan from the file itself.
+
+pub const REFUSAL_JOURNEY: &str = "J-B-02";
+
+/// The product question's requirement file.
+pub const PRODUCT_QUESTION: &str =
+    include_str!("../../../../data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req");
+
+/// The §23.3 register list.
+pub const REGISTER: &str =
+    include_str!("../../../../data/journeys/j-b-02-coating-refusal/expected/protocol_register.tsv");
+
+pub const DARK_CONTROL: &str = "dark-control arm at matched specimen T and RH";
+pub const DRY_CONTROL: &str = "dry-control arm";
+
+/// §39.8's plan, in its order (cheapest first, C091), with illustrative relative costs.
+pub fn section_39_8_plan() -> fchem_claim::refusal::plan_assembly::PlanDeclaration {
+    use fchem_claim::refusal::plan::{
+        Contingency, CostBasis, CostEstimate, MeasureAction, ProtocolCitation, ProtocolId,
+    };
+    let cite = |id: &str| ProtocolCitation {
+        id: ProtocolId::parse(id).expect("a protocol id"),
+        control: match id {
+            "PROT-AGE-05" => Some(DRY_CONTROL.to_owned()),
+            "PROT-AGE-06" => Some(DARK_CONTROL.to_owned()),
+            _ => None,
+        },
+    };
+    let q = |t: &str| t.parse::<fchem_elements::Rational>().expect("a rational");
+    let step = |label: &str, ids: &[&str], e: &str, lo: &str, hi: &str| MeasureAction {
+        label: label.to_owned(),
+        protocols: ids.iter().map(|i| cite(i)).collect(),
+        cost: CostEstimate {
+            unit: "relative cost units".to_owned(),
+            expected: q(e),
+            range: Some((q(lo), q(hi))),
+            basis: CostBasis::Illustrative,
+        },
+    };
+    let dry = "dry-and-retest reversibility, with a dry-control arm";
+    fchem_claim::refusal::plan_assembly::PlanDeclaration {
+        steps: vec![
+            step(dry, &["PROT-AGE-05", "PROT-DMA-01"], "1", "1/2", "2"),
+            step(
+                "humidity-only / migrant-only / light-only factorial",
+                &["PROT-AGE-01", "PROT-AGE-03", "PROT-AGE-06"],
+                "2",
+                "1",
+                "4",
+            ),
+            step(
+                "surface state before and after a cleaner-wipe program",
+                &["PROT-SURF-01", "PROT-AGE-07"],
+                "3",
+                "2",
+                "5",
+            ),
+            step(
+                "extraction, with GPC/IR of the extract",
+                &["PROT-SOL-01"],
+                "4",
+                "3",
+                "6",
+            ),
+            step("DMA near 1 Hz at 32-37 °C", &["PROT-DMA-01"], "5", "4", "7"),
+            step(
+                "probe tack with every mandatory axis, before and after each arm",
+                &["PROT-TACK-01"],
+                "6",
+                "5",
+                "8",
+            ),
+        ],
+        contingencies: vec![Contingency {
+            after: dry.to_owned(),
+            if_observed: "drying reverses the tack".to_owned(),
+            then: "run the humidity-only arm first".to_owned(),
+        }],
+    }
+}
+
+/// A requirement file with the product question's clauses but `source` and `horizon` (and optional extra clauses).
+pub fn requirement_text(source: &str, horizon: &str, extra: &str) -> String {
+    let escaped = source.replace('\\', "\\\\").replace('"', "\\\"");
+    format!(
+        "(task TASK-J-B-02-01\n  (mode bounds-only)\n  (source \"{escaped}\")\n  (horizon {horizon})\n  {extra}\n  \
+         (owner-input thresholds unset OPEN-OWN-11)\n  (owner-input duty unset OPEN-OWN-11)\n  \
+         (owner-input polyol-class unset OPEN-OWN-10)\n  \
+         (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max)))\n  \
+         (counter-requirement soft-feel-window))\n"
+    )
+}

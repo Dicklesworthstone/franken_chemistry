@@ -99,6 +99,15 @@ A verdict is a gate outcome, not a claim: nothing here mints `Verified` or `Vali
 `fchem_claim::claim::compose`) is declared `Estimated`; a `Verified` stage output is reported only from an
 `fchem-admit` K-VER admission, with its policy fingerprint.
 
+`journey::durability_refusal` (BD-066): the `requirement_parse`, `mr47_refusal` and `measurement_plan` stage adapters
+over `fchem_claim::refusal` (a requirement file read by `Requirement::parse`; the MR47 screen's typed `{code, what,
+fix}` value; plan assembly and the resolvable-fix check against a register list), and `plan_declaration`, the reader
+of a journey's plan file (schema `fchem.journey-protocols.v2`). The `mr47_refusal` stage asks `fchem-admit`'s K-OBS
+and K-PROMO decisions (deny-all at M0) to admit the claim the refusal is about and consumes each typed denial into the
+refusal's provenance (ADR-118); it reports no colour and a null `policy` (§56.0 carries a policy only beside an
+admitted colour), and produces the fingerprint the denials were decided under as `denial_policy`. An admission would
+fail the stage.
+
 ## Invariants
 
 - INV-VV-01: a gate is live only while every registered planted arm fails it and every honest arm passes it; a red
@@ -222,6 +231,9 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-WEDGE-00, no-stub by value (BD-065.05; INV-WEDGE-02; `network-no-stub-by-value`) | a stoichiometry stage that echoes the target index | `journey_pu_stoichiometry_arms::arm_no_stub_planted_echoed_index_is_refused` | `journey_pu_stoichiometry_arms::arm_no_stub_honest_index_from_the_cards_is_admitted` |
 | G-WEDGE-00, colour (BD-065.05; `network-colour`) | the isocyanate index coloured `Verified` without a K-VER admission | `journey_pu_stoichiometry_arms::arm_colour_planted_index_verified_without_kver_is_red` | `journey_pu_stoichiometry_arms::arm_colour_honest_kver_minted_index_passes` |
 | G-WEDGE-00, `Absent` (BD-065.05; `network-absent`) | a network stage reported green at M0 | `journey_pu_stoichiometry_arms::arm_absent_planted_green_network_stage_at_m0_fails` | `journey_pu_stoichiometry_arms::arm_absent_honest_network_stages_are_absent` |
+| G-WEDGE-00, MR47 refusal (BD-066.06; §39.11; no PD id in the plan, registered by name `refusal-mr47`; a pass is Sev-0, KILL-VV-02 review) | §39.11's variant (time to tack onset at 25 °C from 85 °C/85% RH data) answered instead of refused: an MR47 stage that estimates, and the variant written without its field-time horizon | `journey_refusal_arms::arm_mr47_planted_variant_not_refused_is_red` | `journey_refusal_arms::arm_mr47_honest_variant_is_refused` |
+| G-WEDGE-00, plan ids (BD-066.06; `refusal-plan-ids`) | a measurement plan citing `PROT-TACK-02`, absent from the §23.3 register list | `journey_refusal_arms::arm_plan_ids_planted_unregistered_id_is_red` | `journey_refusal_arms::arm_plan_ids_honest_cited_ids_are_registered` |
+| G-WEDGE-00, fix resolvable (BD-066.06; `refusal-fix-resolvable`) | a fix that is not a well-formed `EvidenceActionPlan::Actions`: the light arm without its dark control, a step without a cost range, no contingencies | `journey_refusal_arms::arm_fix_resolvable_planted_malformed_plan_is_red` | `journey_refusal_arms::arm_fix_resolvable_honest_actions_plan_passes` |
 | G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-56, a loosened bound with no history row | `cgr_05::cgr_05_planted_pd56_loosened_bound_without_history_row_fails` | `cgr_05::cgr_05_honest_pd56_loosening_with_history_row_and_margin_passes` |
 | G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-451, K ≤ 11 tightened to K ≤ 5 over 500 seeds at rate 0.01 (honest false rejection 0.0052 → 0.384) | `cgr_05::cgr_05_planted_pd451_binomial_tightening_fails_requalification` | `cgr_05::cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes` |
 | G-VV-CGR-05 (BD-060.05, in `xtask`) | PD-451, a threshold change with no power analysis | `cgr_05::cgr_05_planted_pd451_threshold_change_without_power_analysis_fails` | `cgr_05::cgr_05_honest_pd451_thousand_seeds_k18_on_recomputed_record_passes` |
@@ -239,6 +251,18 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-VV-CG5-03 (BD-062.07, in `xtask`; `libm-transcendental`) | a platform-libm `ln` in a would-be cross-ISA path | `cg5_03::cg5_03_planted_platform_ln_in_cross_isa_path_fails` | `cg5_03::cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes` |
 | G-VV-CG5-03 (BD-062.07, in `xtask`; `det-ok-outside-oracle`) | a `// det-ok:` escape outside an oracle comparison | `cg5_03::cg5_03_planted_det_ok_outside_oracle_fails` | `cg5_03::cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes` |
 | G-VV-CG5-02 cross-ISA arm (BD-062.02) | deferred capability, not registered: owner, date and acquisition in `docs/delivery/SINGLE_ISA_BRANCH.md`; never `PASS`, never counted live | none | none |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-52, a changed implementation under unchanged test names | `cgr_01::cgr_01_planted_pd52_changed_implementation_fails` | `cgr_01::cgr_01_honest_pd52_changed_implementation_row_ungated_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-52, a changed fixture the gate reads | `cgr_01::cgr_01_planted_pd52_changed_fixture_fails` | `cgr_01::cgr_01_honest_pd52_changed_fixture_row_ungated_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-52, a `green` row with `provider_scope: null` | `cgr_01::cgr_01_planted_pd52_null_provider_green_fails` | `cgr_01::cgr_01_honest_pd52_null_provider_row_ungated_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`; `publish-and-recheck`) | a gate that read an undeclared input offered for digest reuse | `cgr_01::cgr_01_planted_publish_and_recheck_undeclared_read_is_refused_reuse` | `cgr_01::cgr_01_honest_publish_and_recheck_both_receipts_stay_fresh_across_the_receipt_only_commit` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`; `rule6-map`) | rows the §48.12 map marks unsupported, has no row for, or mismatches | `cgr_01::cgr_01_planted_rule6_map_refusals_fail` | `cgr_01::cgr_01_honest_rule6_seed_rows_pass_their_floor` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-450, a canonical-graph row with a `DiscreteBalanceCertificate` | `cgr_01::cgr_01_planted_pd450_graph_row_with_balance_certificate_fails` | `cgr_01::cgr_01_honest_pd450_graph_balance_gibson_ashby_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-450, a Prony row offering its exact evaluation as the law's physical grant | `cgr_01::cgr_01_planted_pd450_prony_exact_evaluation_as_physical_grant_fails` | `cgr_01::cgr_01_honest_pd450_prony_rank_only_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-450, a Gibson–Ashby row typed `long-horizon-mean-load` | `cgr_01::cgr_01_planted_pd450_gibson_ashby_typed_long_horizon_mean_load_fails` | `cgr_01::cgr_01_honest_pd450_gibson_ashby_without_ewald_or_ensemble_gate_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-450, an MD density row without CG2-61 and CG3-60 | `cgr_01::cgr_01_planted_pd450_md_density_without_cg2_61_cg3_60_fails` | `cgr_01::cgr_01_honest_pd450_md_density_with_its_sampler_gates_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-450, a service-life refusal row (`FCHEM-DUR-SERVICE-LIFE`) typed `exact-long-chaotic-trajectory` | `cgr_01::cgr_01_planted_pd450_service_life_refusal_typed_chaotic_fails` | `cgr_01::cgr_01_honest_pd450_service_life_refusal_twin_typed_none_passes` |
+| G-VV-CGR-01 (BD-059.09, in `xtask`) | PD-253, a JSON `true` in a flag field | `cgr_01::cgr_01_planted_pd253_boolean_flag_is_refused` | `cgr_01::cgr_01_honest_pd253_string_enums_pass` |
+| G-VV-CGR-02 (BD-059.10, in `xtask`) | PD-53, a property family below 25 % hold-out | `cgr_02::cgr_02_planted_pd53_holdout_below_a_quarter_fails` | `cgr_02::cgr_02_honest_pd53_holdout_at_a_quarter_passes` |
 
 The G-VV-CGR-05, -07 and -08 rows are registered in `src/planted/entries.rs` with `xtask` locators:
 `FixtureRef::validate` admits the one non-`fchem-` crate `xtask` (`gauntlet::XTASK`), and `FixtureRef::crate_dir`
@@ -295,6 +319,12 @@ frozen, registry, change and parse checks, the registry reproduced at the run's 
 `--release`), and the arms `tests/cg5_01.rs` (BD-062.05) and `tests/cg5_02.rs` (BD-062.06). CG5-03 is
 `cargo xtask check-det-lints` (`xtask/tests/det_lints.rs`, BD-062.04; `xtask/tests/cg5_03.rs`, BD-062.07).
 
+Durability refusal (BD-066; `--features gauntlet`): `tests/journey_durability_refusal.rs` (BD-066.07: the journey end
+to end, parse `Evaluated`, MR47 `Refused(FCHEM-DUR-SERVICE-LIFE)` with both denials consumed, plan `Evaluated` and
+equal to the refusal's fix, DUR0 and passport `Absent`, no colour or grant, `fchem-claim` and `fchem-admit` exercised,
+the plan file read and its refusals, the transcript) and the arms `tests/journey_refusal_arms.rs` (BD-066.06). The
+refusal value, plan form, MR47 screen and resolvable check are `fchem-claim`'s and tested there (BD-066.03-.05).
+
 ## No-claim boundaries
 
 - The gauntlet tests claims; it never grants them. `fchem-vv` mints no colour and no grant: `Color::Verified` and
@@ -312,3 +342,6 @@ frozen, registry, change and parse checks, the registry reproduced at the run's 
 - A journey receipt reports what the stages it ran produced on the bundle it was sent; the fixture stage adapters
   exercise real public operations so the runner is tested end to end, and model no product path. Reachability
   trusts each adapter's declared consumption; a green journey is not a passed exit (INV-WEDGE-04 is the exit beads').
+- A green refusal journey (BD-066) says nothing about service life: it says the question was refused with the
+  expected code and a plan whose form checks and whose ids are in the register list. The register list is a
+  transcription of §23.3 (BD-086.07's `protocol.check` supersedes it at M1), and the plan's costs are illustrative.

@@ -1,5 +1,12 @@
 # Journey specification for J-B-02 (coating refusal journey) — plan §37.2, §37.4, §39.11; BD-018.02.
-# Stage implementation is owned by BD-066 (MR47 service-life refusal and measurement plan).
+# BD-066.01: the five §39.11 stages. The question "Won't turn sticky over time" is the requirement file in tasks/
+# (structured data carrying the question verbatim; no arena and no free-text parsing at M0). Its honest M0 answer is
+# a typed refusal: Refused(FCHEM-DUR-SERVICE-LIFE) [402] (MR47) with a measurement plan citing registered PROT ids.
+# The parse stage's owner is fchem-claim, since fchem-arena does not exist at M0 (§39.11). The refusal comes from
+# fchem-claim (the MR47 screen) with fchem-admit's K-OBS and K-PROMO deny-all denials consumed into it (ADR-118); no
+# stage carries a colour or a policy. DUR0 (fchem-durability, BD-146) carries first_phase = M2 [U default], so at M0 it is Absent,
+# neither green nor red (BD-064). The passport is fchem-gym's (BD-100, M1) [U default]: Absent until M1; the runner
+# writes the receipt regardless. J-B-02 on the gym harness is BD-131's (M1).
 schema_version = "fchem.journey.v1"
 id = "J-B-02"
 aliases = []
@@ -20,26 +27,47 @@ journey_total_rss_mib = 2048
 journey_total_cores = 2
 retries_charged = true
 
+# §39.11 stage 1: parse to requirement (fchem-arena, or fchem-claim before the arena exists).
 [[stages]]
 name = "requirement_parse"
 owner_crate = "fchem-claim"
 first_phase = "M0"
 inputs = ["tasks/TASK-J-B-02-01.req"]
-produces = ["parsed_service_life_query"]
+produces = ["parsed_requirement", "requirement_horizon"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 
+# §39.11 stage 2: the MR47 refusal, a typed {code, what, fix} value whose fix is the assembled plan.
 [[stages]]
 name = "mr47_refusal"
-owner_crate = "fchem-admit"
-first_phase = "M0"
-inputs = ["parsed_service_life_query", "protocols.toml"]
-produces = ["typed_refusal_record", "evidence_action_plan_head"]
-allowed = { M0 = ["Refused(FCHEM-DUR-SERVICE-LIFE)"], M1 = ["Refused(FCHEM-DUR-SERVICE-LIFE)"] }
-
-[[stages]]
-name = "passport"
 owner_crate = "fchem-claim"
 first_phase = "M0"
-inputs = ["typed_refusal_record", "nulls.toml", "foils.toml"]
-produces = ["claim_passport_digest"]
-allowed = { M0 = ["Evaluated", "Indeterminate"], M1 = ["Evaluated", "Indeterminate"] }
+inputs = ["parsed_requirement", "protocols.toml"]
+produces = ["refusal_value_digest", "refusal_fix_digest", "admission_denial", "denial_policy"]
+allowed = { M0 = ["Refused(FCHEM-DUR-SERVICE-LIFE)"], M1 = ["Refused(FCHEM-DUR-SERVICE-LIFE)"] }
+
+# §39.11 stage 3: the DUR0 structure screen (fchem-durability, BD-146, M2).
+[[stages]]
+name = "dur0_screen"
+owner_crate = "fchem-durability"
+first_phase = "M2"
+inputs = ["parsed_requirement", "ingredients.toml"]
+produces = ["dur0_structure_screen"]
+allowed = { M2 = ["Evaluated"] }
+
+# §39.11 stage 4: measurement-plan assembly and the resolvable-fix check against the §23.3 register list.
+[[stages]]
+name = "measurement_plan"
+owner_crate = "fchem-claim"
+first_phase = "M0"
+inputs = ["parsed_requirement", "refusal_fix_digest", "protocols.toml", "expected/protocol_register.tsv"]
+produces = ["evidence_action_plan_digest", "cited_protocols", "plan_residual"]
+allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
+
+# §39.11 stage 5: passport (fchem-gym, BD-100, M1); the receipt is the runner's.
+[[stages]]
+name = "passport"
+owner_crate = "fchem-gym"
+first_phase = "M1"
+inputs = ["refusal_value_digest", "evidence_action_plan_digest", "nulls.toml", "foils.toml"]
+produces = ["claim_passport"]
+allowed = { M1 = ["Evaluated"] }

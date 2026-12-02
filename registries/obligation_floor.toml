@@ -1,0 +1,324 @@
+# The §48.12 obligation map (BD-059.05; plan §48.12, §49.3 rule 6, INV-CLM-08, OPEN-VV-10), read by
+# `cargo xtask check-chem-claims`. Transcribed by hand from §48.12's three tables and checked row by row in review;
+# never generated from an upstream enum (KILL-VV-06 catches a wrong table).
+#
+# The map is total and fail-closed: a proposition kind with no `[[branch]]`, a class marked `supported = false`, an
+# upstream class on a kind no branch matches it to, a kind or class marked `keyed = true` with no `[[keyed]]` row for
+# the row's key or rung, and an exactness marked unsupported are each refused.
+#
+# `floor` gates are fixed by the row's own kind, class, exactness, rung and key, so they bind while `provider_scope` is
+# `null`. `provider` gates are conditioned on a fact only the provider's receipt states (CG2-03 on Ewald or PME, CGO-02
+# on an external-code counterpart, the provider's balance and order gates); they join the floor once `provider_scope`
+# is non-null. The checker cannot yet resolve provider refs against a method card, so every `provider` gate joins
+# (fail-closed) until that reader exists. `one_of_prefix` asks for at least one battery gate with that prefix.
+# A row's battery may add gates, never drop one (rule 6).
+
+schema = "fchem-obligation-floor-v1"
+
+# OPEN-VV-10: a `claim_class: none` row's permitted uses stay within this ceiling until G-CLM-01 passes; a definitional
+# quantity's K-VER `ThresholdGrant` (GR-7) is the only exception, and it needs a current K-VER admission.
+none_uses_ceiling = ["SeedPrior", "Rank"]
+definitional_kinds = ["interval-source-fact", "algebraic-identity"]
+# The gate that fires a refusal row's code when no `[[refusal]]` row names one: G-GYM-03's refusal battery.
+default_refusal_gate = "G-GYM-03"
+# Rule 12's model-free allow-list (§49.1 `declared_color`): the only numerical images that may declare
+# `verified-enclosure`, and only with `Exact` or `Enclosure` (BD-059.06; committed beside the map).
+model_free_images = ["sr0-ciaaw-pack", "sr0-exact-simplex"]
+
+# Proposition kinds (§48.12 first table). One branch per upstream class the kind may adopt ("none" included).
+[[branch]]
+id = "interval-source-fact/none"
+kind = "interval-source-fact"
+class = "none"
+certificate = "the pinned source table and its digest, the transcription checked by a second agent and an independent numerical check (CGO-03), outward-rounded arithmetic"
+floor = ["G-VV-CGO-03", "G-VV-CG3-04", "G-VV-CG5-01"]
+provider = []
+
+[[branch]]
+id = "algebraic-identity/none"
+kind = "algebraic-identity"
+class = "none"
+certificate = "an exact rational or closed-form evaluation of the identity, with its CG0 construction-liveness test"
+floor = ["G-VV-CG5-01"]
+provider = ["G-VV-CG3-11"]
+keyed = true
+
+[[branch]]
+id = "graph-equivalence/none"
+kind = "graph-equivalence"
+class = "none"
+certificate = "a sound canonicalization and equivalence witness, checked against the exhaustive-permutation oracle (n <= 9)"
+floor = ["G-VV-CG3-01", "G-VV-CG3-02", "G-VV-CGX-04", "G-VV-CG5-01"]
+provider = []
+
+[[branch]]
+id = "constitutive-evaluation/none"
+kind = "constitutive-evaluation"
+class = "none"
+certificate = "a checked evaluation of the declared law on its declared domain; physical adequacy is a separate empirical permission"
+floor = ["G-VV-CG2-01", "G-VV-CG5-01"]
+provider = []
+keyed = true
+
+[[branch]]
+id = "conservation-law/conserved-quantity"
+kind = "conservation-law"
+class = "conserved-quantity"
+certificate = "DiscreteBalanceCertificate over the declared discrete operator and boundary"
+floor = []
+provider = []
+
+[[branch]]
+id = "root-enclosure/root-or-event-time"
+kind = "root-enclosure"
+class = "root-or-event-time"
+certificate = "IntervalRootOrTaylorEnclosure"
+floor = []
+provider = []
+
+[[branch]]
+id = "local-stability/local-stability"
+kind = "local-stability"
+class = "local-stability"
+certificate = "SpectralOrLyapunovCertificate"
+floor = []
+provider = []
+
+[[branch]]
+id = "dynamical-observable/long-horizon-mean-load"
+kind = "dynamical-observable"
+class = "long-horizon-mean-load"
+certificate = "StatisticalObservableWithModelEvidence (a statistical observable of a sampled trajectory ensemble)"
+floor = []
+provider = []
+
+[[branch]]
+id = "dynamical-observable/none"
+kind = "dynamical-observable"
+class = "none"
+certificate = "a convergent-approximation order record"
+floor = ["G-VV-CG5-01"]
+provider = ["G-VV-CG1-01", "G-VV-CG1-03", "G-VV-CG0-02", "G-VV-CG0-03", "G-VV-CG2-02"]
+
+[[branch]]
+id = "predictive-population-statement/duty-cycle-reliability"
+kind = "predictive-population-statement"
+class = "duty-cycle-reliability"
+certificate = "SequentialRareEventStatistics over a declared duty-cycle population"
+floor = []
+provider = []
+
+[[branch]]
+id = "predictive-population-statement/none"
+kind = "predictive-population-statement"
+class = "none"
+certificate = "the registered §10.5 design under a PredictiveGuarantee"
+floor = ["G-CLM-05"]
+provider = []
+
+[[branch]]
+id = "domain-enclosure/none"
+kind = "domain-enclosure"
+class = "none"
+certificate = "a sound outward-rounded bound on a declared function over a declared box, with its premises and the §31.8 certificates where composition enters"
+floor = ["G-VV-103", "G-VV-CG5-01"]
+provider = ["G-DATA-90", "G-GYM-50", "G-GYM-41"]
+
+[[branch]]
+id = "refusal/exact-long-chaotic-trajectory"
+kind = "refusal"
+class = "exact-long-chaotic-trajectory"
+certificate = "NoUsefulBound"
+floor = []
+provider = []
+
+[[branch]]
+id = "refusal/none"
+kind = "refusal"
+class = "none"
+certificate = "the typed refusal: its §29.6 code with its EvidenceActionPlan or NoKnownIdentifyingAction (§7.6; rule 15)"
+floor = ["G-CLM-06", "G-VV-CG5-01"]
+provider = []
+
+# Upstream class floors (§48.12 second table). `none` adds nothing: the kind's local floor applies.
+[[class]]
+id = "conserved-quantity"
+regime = "DiscreteBalanceCertificate"
+supported = true
+floor = ["G-VV-CG5-01"]
+provider = ["G-VV-CG0-03", "G-VV-CG0-04", "G-VV-CG0-09"]
+keyed = true
+
+[[class]]
+id = "root-or-event-time"
+regime = "IntervalRootOrTaylorEnclosure"
+supported = true
+floor = ["G-VV-CG2-01"]
+provider = []
+
+[[class]]
+id = "short-horizon-reachability"
+regime = "ValidatedReachabilityTube"
+supported = false
+floor = []
+provider = []
+
+[[class]]
+id = "broadband-spectrum"
+regime = "DistributionalSpectralValidation"
+supported = false
+floor = []
+provider = []
+
+[[class]]
+id = "local-stability"
+regime = "SpectralOrLyapunovCertificate"
+supported = true
+floor = ["G-VV-CG0-07"]
+provider = []
+
+[[class]]
+id = "long-horizon-mean-load"
+regime = "StatisticalObservableWithModelEvidence"
+supported = true
+floor = []
+provider = []
+keyed = true
+
+[[class]]
+id = "duty-cycle-reliability"
+regime = "SequentialRareEventStatistics"
+supported = true
+floor = ["G-DUR-04"]
+provider = []
+
+[[class]]
+id = "exact-long-chaotic-trajectory"
+regime = "NoUsefulBound"
+supported = true
+floor = ["G-GYM-03"]
+provider = []
+codes = ["FCHEM-GYM-CHAOTIC-TARGET"]
+
+[[class]]
+id = "none"
+regime = "the kind's local certificate"
+supported = true
+floor = []
+provider = []
+
+# Exactness obligations (§48.12 third table).
+[[exactness]]
+id = "X-Exact"
+supported = true
+floor = []
+provider = []
+
+[[exactness]]
+id = "X-Consist"
+supported = true
+floor = ["G-VV-CG1-02"]
+provider = []
+
+[[exactness]]
+id = "X-Struct"
+supported = false
+floor = []
+provider = []
+note = "the structure-preservation certificate has no registered gate id yet"
+
+[[exactness]]
+id = "X-Est"
+supported = true
+floor = []
+provider = ["G-VV-CGO-02"]
+one_of_prefix = "G-VV-CG3-"
+
+# Gates fixed by the row's own key or rung (§48.12's typical-row column): the identity a CG0 gate states, a law's
+# domain relation and admissibility gate, the quantity a balance certifies, the gel point, the MD sampler.
+[[keyed]]
+id = "algebraic-identity/sr0-exact-simplex"
+kind = "algebraic-identity"
+image = "sr0-exact-simplex"
+floor = ["G-VV-CG0-04"]
+provider = []
+
+[[keyed]]
+id = "algebraic-identity/nasa9-bridge"
+kind = "algebraic-identity"
+image = "nasa9-bridge"
+floor = ["G-VV-CG0-09"]
+provider = []
+
+[[keyed]]
+id = "algebraic-identity/gibbs-derived-reverse"
+kind = "algebraic-identity"
+image = "gibbs-derived-reverse"
+floor = ["G-VV-CG0-05"]
+provider = []
+
+[[keyed]]
+id = "constitutive-evaluation/prony-wlf"
+kind = "constitutive-evaluation"
+image = "prony-wlf"
+floor = ["G-VV-CG3-05", "G-VV-CG0-80"]
+provider = []
+
+[[keyed]]
+id = "constitutive-evaluation/sr1b-macosko-miller-ideal"
+kind = "constitutive-evaluation"
+image = "sr1b-macosko-miller-ideal"
+floor = ["G-VV-CG3-07", "G-VV-CG0-11"]
+provider = []
+
+[[keyed]]
+id = "constitutive-evaluation/sr1b-affine-network"
+kind = "constitutive-evaluation"
+image = "sr1b-affine-network"
+floor = ["G-VV-CG3-07", "G-VV-CG0-11"]
+provider = []
+
+[[keyed]]
+id = "constitutive-evaluation/sr1b-phantom-network"
+kind = "constitutive-evaluation"
+image = "sr1b-phantom-network"
+floor = ["G-VV-CG3-07", "G-VV-CG0-11"]
+provider = []
+
+[[keyed]]
+id = "constitutive-evaluation/sr2-gibson-ashby"
+kind = "constitutive-evaluation"
+image = "sr2-gibson-ashby"
+floor = ["G-VV-CG3-08"]
+provider = []
+
+[[keyed]]
+id = "conserved-quantity/dsc-integrated-enthalpy"
+class = "conserved-quantity"
+qoi = "dsc-integrated-enthalpy"
+floor = ["G-VV-CG2-02"]
+provider = []
+
+[[keyed]]
+id = "root-or-event-time/gel-point"
+class = "root-or-event-time"
+qoi = "gel-point"
+floor = ["G-VV-CG0-11"]
+provider = []
+
+[[keyed]]
+id = "long-horizon-mean-load/SR3"
+class = "long-horizon-mean-load"
+rung = "SR3"
+floor = ["G-VV-CG1-05", "G-VV-CG2-61", "G-VV-CG3-60", "G-VV-CG2-04", "G-VV-CG2-05", "G-VV-CG3-03", "G-VV-CG3-09", "G-VV-CG4-02", "G-VV-CG5-05", "G-VV-CGX-03"]
+provider = ["G-VV-CG2-03"]
+
+# The gate that fires a refusal row's code (§48.12 refusal row: G-DUR-01 for tack acceptance; otherwise G-GYM-03's
+# refusal battery, the `default_refusal_gate` above).
+[[refusal]]
+code = "FCHEM-GYM-TACK-BY-MODULUS"
+gate = "G-DUR-01"
+
+[[refusal]]
+code = "FCHEM-GYM-CHAOTIC-TARGET"
+gate = "G-GYM-03"
