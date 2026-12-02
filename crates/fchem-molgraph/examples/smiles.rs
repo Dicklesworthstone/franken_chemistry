@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! One JSON-line response for the bounded acyclic connectivity identity slice.
+//! One JSON-line response for the bounded fixed-bond connectivity identity slice.
 
 use fchem_elements::{Refusal, RefusalCode, Result};
 use fchem_molgraph::{MAX_ATOMS, smiles};
@@ -44,7 +44,7 @@ fn run() -> Result<String> {
     }
     if !repeat && (input == "--help" || input == "-h") {
         return Ok(format!(
-            r#"{{"schema":"fchem.smiles.help.v1","ok":true,"usage":"smiles SMILES | smiles --repeat-unit PSMILES","scope":"acyclic, aliphatic closed-shell H/C/N/O/F/Cl/Br/I subset with unspecified stereochemistry","input_bytes_max":{},"input_atoms_max":{MAX_ATOMS}}}"#,
+            r#"{{"schema":"fchem.smiles.help.v1","ok":true,"usage":"smiles SMILES | smiles --repeat-unit PSMILES","scope":"aliphatic closed-shell H/C/N/O/F/Cl/Br/I subset with bounded rings, unperceived aromaticity and unspecified stereochemistry","input_bytes_max":{},"input_atoms_max":{MAX_ATOMS}}}"#,
             smiles::MAX_SMILES_BYTES
         ));
     }
@@ -95,7 +95,7 @@ fn run() -> Result<String> {
         .collect::<Vec<_>>()
         .join(",");
     Ok(format!(
-        r#"{{"schema":"fchem.smiles.v1","ok":true,"molecule_id":"{id}","plain_smiles":"{plain_smiles}","atoms":[{atoms}],"bonds":[{bonds}],"scope":"acyclic connectivity identity","stereochemistry":"unassigned","authority":"unadmitted","colour":null,"grants":[]}}"#,
+        r#"{{"schema":"fchem.smiles.v1","ok":true,"molecule_id":"{id}","plain_smiles":"{plain_smiles}","atoms":[{atoms}],"bonds":[{bonds}],"scope":"fixed-bond connectivity identity","stereochemistry":"unassigned","authority":"unadmitted","colour":null,"grants":[]}}"#,
     ))
 }
 

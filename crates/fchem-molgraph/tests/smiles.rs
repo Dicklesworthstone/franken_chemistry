@@ -93,7 +93,6 @@ fn refuses_invalid_grammar_and_unrepresented_identity_fields() {
     }
     for s in [
         "c1ccccc1",
-        "C1CCCCC1",
         "F/C=C/F",
         "C[C@H](O)F",
         "*CC*",

@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, acyclic molecular graphs, linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau calculations and mesoscale conductivity, cellular stiffness and sensible-heat contact models are executable, Estimated and unadmitted.
+> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, bounded fixed-bond molecular graphs (including rings), linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau/scission calculations and mesoscale conductivity, cellular stiffness and sensible-heat contact models are executable, Estimated and unadmitted.
 > See [SR0 implementation status](docs/implementation/SR0.md), the [network contract](crates/fchem-rung-network/CONTRACT.md) and the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for usage and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -95,6 +95,7 @@ compile a commanded recipe. The simulations and scientific admission gates below
 ```bash
 cargo test --locked --workspace --all-targets
 cargo run --locked -p fchem-molgraph --example smiles -- 'OCCNCCO'
+cargo run --locked -p fchem-molgraph --example smiles -- 'O=C=NC1CCCCC1'
 cargo run --locked -p fchem-molgraph --example smiles -- --repeat-unit '*CCO*'
 cargo run --locked -p fchem-formulation --example design -- \
   --basis mass --polymer-slot resin 20 polyol A wet '*CCO*' 1000 1500 number fixture illustrative unknown \
@@ -111,6 +112,10 @@ reaction coefficients. The PU example emits exact dose bounds, units, input prov
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
 typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. The examples
 provide `--help` as JSON and label successful arithmetic as unadmitted.
+Ring-containing molecules and polymer repeats use the same recipe interfaces: for example,
+`--molecule-slot iso 20 isocyanate A feed 'O=C=NC1CCCCC1'`. Equivalent atom orders and ring labels retain
+identity; different ring connectivity does not. Existing acyclic identities remain unchanged. Aromaticity
+perception and assigned stereochemistry remain outside this fixed-bond subset and are never inferred.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 

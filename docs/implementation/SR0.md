@@ -6,7 +6,7 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 - `fchem-elements`: 118 element-symbol identities, checked exact `Rational` and `RationalInterval` arithmetic, bounded canonical encoding/decoding, full-width typed BLAKE3 identities, and typed refusals with repair actions. No sourced atomic-weight or nuclide-mass table is supplied.
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
-- `fchem-molgraph`: bounded acyclic molecular constitutions, open repeat-unit graphs and plain SMILES/PSMILES round trips. Graph identity retains bond orders, isotopes, charges and attachment positions.
+- `fchem-molgraph`: bounded fixed-bond molecular constitutions, including aliphatic rings, open repeat-unit graphs and plain SMILES/PSMILES round trips. Graph identity retains bond orders, isotopes, charges and attachment positions; existing acyclic IDs remain unchanged.
 - `fchem-polymer`: linear homopolymer specifications with a two-port repeat, explicit end-group knowledge and source-labelled number- and weight-average molar masses.
 - `fchem-formulation`: versioned ingredient references and exact commanded recipes with independent route/candidate identities, explicit mass/fraction/pphp basis derivations, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
@@ -119,7 +119,10 @@ cargo run --locked -p fchem-formulation --example design -- \
 `CCO` and `OCC` identify the same ethanol constitution and give the same candidate. Substituting dimethyl
 ether (`COC`) preserves the elemental formula `H6C2O` but changes both the ingredient and candidate IDs.
 A molecular slot preserves isotope labels, formal charges and disconnected components. The graph has
-unassigned stereochemistry. Explicit stereo, aromaticity and rings currently return typed refusals.
+unassigned stereochemistry. Aliphatic ring closures, including fused, bridged and spiro constitutions, are supported.
+Explicit stereo and aromatic notation still return typed refusals; entered integer bond orders are retained without
+aromaticity perception. Rings may use single-digit or `%nn` closure labels. The cyclic identity search has a
+deterministic work bound and refuses if it cannot complete, rather than issuing an approximate identity.
 The molecular formula is accessible as a typed `fchem_formula::Formula` for exact downstream bookkeeping.
 Functional-site participation, lot purity and physical properties still require their own declarations or evidence.
 
@@ -267,4 +270,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. General polymer architectures and jointly realized post-reaction composition remain open. Atomic-weight source admission, general cyclic and stereospecified molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: BD-032's element/numeric/canonical identity foundation, BD-034's parser and conservation adapter, BD-036's bounded graph/SMILES identity path, and BD-041's ingredient references, recipe/route/candidate identities and equivalent-conversion kernel. General polymer architectures and jointly realized post-reaction composition remain open. Atomic-weight source admission, aromaticity and stereospecified molecular graphs, the full claim and admission stack, runtime/runner qualification and journey receipts remain open. New feature code is intended to plug into those owners, rather than create a parallel evidence system.

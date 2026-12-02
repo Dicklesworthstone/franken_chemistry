@@ -1,4 +1,4 @@
-//! Bounded OpenSMILES subset for acyclic, aliphatic closed-shell graphs.
+//! Bounded OpenSMILES subset for aliphatic closed-shell, fixed-bond graphs.
 //!
 //! Bare organic atoms acquire their normal valence hydrogens after all bonds
 //! have been read. Bracket atoms acquire exactly their declared H count (zero
@@ -24,7 +24,7 @@ fn syntax(at: usize, message: &str) -> Refusal {
 fn unsupported(at: usize, feature: &str) -> Refusal {
     Refusal::new(
         RefusalCode::SmilesUnsupported,
-        format!("SMILES byte {at}: {feature} is outside the supported acyclic aliphatic subset"),
+        format!("SMILES byte {at}: {feature} is outside the supported fixed-bond aliphatic subset"),
         "Retain the original structure and use a reader supporting this feature.",
     )
 }
@@ -53,6 +53,9 @@ struct ParsedGraph {
     sites: Vec<AttachmentSite>,
 }
 
+type EnteredBond = (BondOrder, u16);
+type OpenRing = (usize, Option<EnteredBond>);
+
 fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
     if input.len() > MAX_SMILES_BYTES {
         return Err(syntax(0, "input exceeds the 16 KiB byte limit"));
@@ -66,6 +69,8 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
     let mut previous = None;
     let mut pending_order = None;
     let mut after_atom = false;
+    let mut ring_allowed = false;
+    let mut rings: [Option<OpenRing>; 100] = [None; 100];
     while let Some(token) = reader.peek() {
         let at = reader.at;
         match token {
@@ -75,6 +80,7 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
                 }
                 branches.push(previous);
                 after_atom = false;
+                ring_allowed = false;
                 reader.at += 1;
             }
             b')' => {
@@ -84,6 +90,7 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
                 previous = branches
                     .pop()
                     .ok_or_else(|| syntax(at, "unmatched closing branch"))?;
+                ring_allowed = true;
                 reader.at += 1;
             }
             b'.' => {
@@ -95,6 +102,7 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
                 }
                 previous = None;
                 after_atom = false;
+                ring_allowed = false;
                 reader.at += 1;
             }
             b'-' | b'=' | b'#' => {
@@ -109,7 +117,33 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
                 after_atom = false;
                 reader.at += 1;
             }
-            b'0'..=b'9' | b'%' => return Err(unsupported(at, "ring closures")),
+            b'0'..=b'9' | b'%' => {
+                let atom = previous.ok_or_else(|| syntax(at, "ring label requires an atom"))?;
+                if !ring_allowed || (!after_atom && pending_order.is_none()) {
+                    return Err(syntax(at, "misplaced ring label"));
+                }
+                let label = reader.ring_label()?;
+                let declared = pending_order.take();
+                if let Some((other, opened)) = rings[label].take() {
+                    if atom == other {
+                        return Err(syntax(at, "ring closure cannot connect an atom to itself"));
+                    }
+                    if opened.is_some() && declared.is_some() && opened != declared {
+                        return Err(syntax(at, "ring closure bond orders disagree"));
+                    }
+                    let (order, value) = declared.or(opened).unwrap_or((BondOrder::Single, 1));
+                    bonds.push(Bond {
+                        a: other,
+                        b: atom,
+                        order,
+                    });
+                    bond_sums[other] += value;
+                    bond_sums[atom] += value;
+                } else {
+                    rings[label] = Some((atom, declared));
+                }
+                after_atom = true;
+            }
             b'/' | b'\\' | b'@' => return Err(unsupported(at, "stereochemical notation")),
             b'*' if !allow_sites => return Err(unsupported(at, "attachment sites")),
             b':' | b'b' | b'c' | b'n' | b'o' | b'p' | b's' => {
@@ -145,6 +179,7 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
                 infer_h.push(implicit);
                 previous = Some(next);
                 after_atom = true;
+                ring_allowed = true;
             }
         }
     }
@@ -153,6 +188,9 @@ fn read_graph(input: &[u8], allow_sites: bool) -> Result<ParsedGraph> {
             reader.at,
             "missing atom, trailing bond or unclosed branch",
         ));
+    }
+    if rings.iter().any(Option::is_some) {
+        return Err(syntax(reader.at, "unclosed ring label"));
     }
     let mut atoms = Vec::with_capacity(vertices.len());
     let mut real_indices = Vec::with_capacity(vertices.len());
@@ -208,6 +246,23 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    fn ring_label(&mut self) -> Result<usize> {
+        let at = self.at;
+        if self.consume(b'%') {
+            let digits = self
+                .input
+                .get(self.at..self.at + 2)
+                .filter(|digits| digits.iter().all(u8::is_ascii_digit))
+                .ok_or_else(|| syntax(at, "a percent ring label requires exactly two digits"))?;
+            self.at += 2;
+            Ok(usize::from(digits[0] - b'0') * 10 + usize::from(digits[1] - b'0'))
+        } else {
+            let value = self.input[self.at] - b'0';
+            self.at += 1;
+            Ok(usize::from(value))
+        }
+    }
+
     fn peek(&self) -> Option<u8> {
         self.input.get(self.at).copied()
     }

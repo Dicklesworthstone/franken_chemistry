@@ -1,4 +1,4 @@
-//! Terminal anonymous polymer attachment sites in acyclic repeat-unit records.
+//! Terminal anonymous polymer attachment sites in fixed-bond repeat-unit records.
 
 use super::*;
 
@@ -74,13 +74,25 @@ impl Eq for RepeatUnit {}
 
 impl Canonical for RepeatUnit {
     fn encode(&self, encoder: &mut Encoder) -> Result<()> {
-        encoder.record("molecule.repeat-unit.forest.v1", |e| {
-            e.text("attachment.anonymous-terminal-single.v1")?;
-            e.text("hydrogen.attached-unlabelled-count.v1")?;
-            e.text("stereo.unassigned.v1")?;
-            e.text("aromaticity.none.acyclic.v1")?;
-            e.text("tautomer.as-entered.v1")?;
-            e.bytes(&self.code)
-        })
+        let cyclic = self.code[0] == 255;
+        encoder.record(
+            if cyclic {
+                "molecule.repeat-unit.fixed-bonds.v2"
+            } else {
+                "molecule.repeat-unit.forest.v1"
+            },
+            |e| {
+                e.text("attachment.anonymous-terminal-single.v1")?;
+                e.text("hydrogen.attached-unlabelled-count.v1")?;
+                e.text("stereo.unassigned.v1")?;
+                e.text(if cyclic {
+                    "aromaticity.unperceived.fixed-bonds.v1"
+                } else {
+                    "aromaticity.none.acyclic.v1"
+                })?;
+                e.text("tautomer.as-entered.v1")?;
+                e.bytes(&self.code)
+            },
+        )
     }
 }

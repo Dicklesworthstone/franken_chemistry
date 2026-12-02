@@ -1,4 +1,4 @@
-//! Canonical identities for bounded, closed-shell, acyclic molecular graphs.
+//! Canonical identities for bounded, closed-shell, fixed-bond molecular graphs.
 //! All stereochemistry is unassigned. A caller with specified stereo must use
 //! a representation that retains it. Bond orders and isotope labels are exact.
 
@@ -7,6 +7,8 @@
 pub mod smiles;
 
 mod composition;
+mod cyclic;
+pub use cyclic::MAX_CANONICAL_WORK;
 
 mod repeat;
 pub use repeat::{AttachmentSite, RepeatUnit};
@@ -17,6 +19,8 @@ use std::collections::{BTreeSet, VecDeque};
 
 /// Bound all submitted vertices, including separately submitted hydrogen atoms.
 pub const MAX_ATOMS: usize = 200;
+/// Maximum bonds under the supported four-valent closed-shell rules.
+pub const MAX_BONDS: usize = 2 * MAX_ATOMS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Atom {
@@ -70,7 +74,7 @@ pub type MoleculeId = Id<MoleculeKind>;
 pub struct Molecule {
     atoms: Vec<Atom>,
     bonds: Vec<Bond>,
-    // Sorted, self-delimiting canonical tree codes, one per component.
+    // Sorted, self-delimiting canonical graph codes, one per component.
     components: Vec<Vec<u8>>,
 }
 
@@ -108,18 +112,30 @@ impl Eq for Molecule {}
 
 impl Canonical for Molecule {
     fn encode(&self, encoder: &mut Encoder) -> Result<()> {
-        encoder.record("molecule.forest.v1", |e| {
-            e.text("hydrogen.attached-unlabelled-count.v1")?;
-            e.text("stereo.unassigned.v1")?;
-            e.text("aromaticity.none.acyclic.v1")?;
-            e.text("tautomer.as-entered.v1")?;
-            e.sequence(|e| {
-                for component in &self.components {
-                    e.bytes(component)?;
-                }
-                Ok(())
-            })
-        })
+        let cyclic = self.components.iter().any(|code| code[0] == 255);
+        encoder.record(
+            if cyclic {
+                "molecule.fixed-bonds.v2"
+            } else {
+                "molecule.forest.v1"
+            },
+            |e| {
+                e.text("hydrogen.attached-unlabelled-count.v1")?;
+                e.text("stereo.unassigned.v1")?;
+                e.text(if cyclic {
+                    "aromaticity.unperceived.fixed-bonds.v1"
+                } else {
+                    "aromaticity.none.acyclic.v1"
+                })?;
+                e.text("tautomer.as-entered.v1")?;
+                e.sequence(|e| {
+                    for component in &self.components {
+                        e.bytes(component)?;
+                    }
+                    Ok(())
+                })
+            },
+        )
     }
 }
 
@@ -134,8 +150,8 @@ fn validate_graph(atoms: &[Atom], bonds: &[Bond], sites: &[AttachmentSite]) -> R
             "Use a graph representation supporting this size; do not omit atoms.",
         ));
     }
-    if bonds.len() >= MAX_ATOMS {
-        return Err(unsupported("the bounded forest supports at most 199 bonds"));
+    if bonds.len() > MAX_BONDS {
+        return Err(unsupported("the bounded graph supports at most 400 bonds"));
     }
     let mut order_sums = vec![0u16; atoms.len()];
     let mut edges = BTreeSet::new();
@@ -256,6 +272,7 @@ fn canonical_components(
     let mut visited = vec![false; atoms.len()];
     let mut degrees: Vec<_> = neighbours.iter().map(Vec::len).collect();
     let mut codes = Vec::new();
+    let mut work = MAX_CANONICAL_WORK;
     for start in 0..atoms.len() {
         if visited[start] {
             continue;
@@ -264,8 +281,10 @@ fn canonical_components(
         let mut count = 0;
         let mut degree_sum = 0;
         let mut pending = vec![start];
+        let mut component = Vec::new();
         visited[start] = true;
         while let Some(i) = pending.pop() {
+            component.push(i);
             count += 1;
             degree_sum += degrees[i];
             if degrees[i] <= 1 {
@@ -279,9 +298,23 @@ fn canonical_components(
             }
         }
         if degree_sum != 2 * (count - 1) {
-            return Err(unsupported(
-                "ring-containing components require cyclic graph canonicalization",
-            ));
+            // 0..99 are the ring labels in the supported OpenSMILES grammar.
+            // Bounding the cycle rank guarantees the infallible writer has a
+            // distinct label for every non-tree edge of one component.
+            if degree_sum / 2 + 1 - count > 100 {
+                return Err(unsupported(
+                    "a component exceeds the 100 ring-closure limit",
+                ));
+            }
+            codes.push(cyclic::canonical_code(
+                &component,
+                atoms,
+                &neighbours,
+                ports,
+                degree_sum == 2 * count,
+                &mut work,
+            )?);
+            continue;
         }
         // Removing full layers of leaves identifies the unique centre or
         // adjacent pair of centres, independently of input numbering.

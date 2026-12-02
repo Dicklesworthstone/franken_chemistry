@@ -1,4 +1,4 @@
-//! Plain SMILES for the validated acyclic subset. Traversal follows the
+//! Plain SMILES for the validated fixed-bond subset. Traversal follows the
 //! stored atom and bond order; only MoleculeId is a canonical identity.
 
 use crate::{Atom, AttachmentSite, Bond, BondOrder, Molecule, RepeatUnit};
@@ -20,42 +20,83 @@ fn write_graph(atoms: &[Atom], bonds: &[Bond], sites: &[AttachmentSite]) -> Stri
         ports[site.atom] += 1;
     }
     let mut adjacent = vec![Vec::new(); atoms.len()];
-    for bond in bonds {
-        adjacent[bond.a].push((bond.b, bond.order));
-        adjacent[bond.b].push((bond.a, bond.order));
+    for (index, bond) in bonds.iter().enumerate() {
+        adjacent[bond.a].push((bond.b, bond.order, index));
+        adjacent[bond.b].push((bond.a, bond.order, index));
     }
     let mut visited = vec![false; adjacent.len()];
-    let mut output = String::new();
+    let mut tree_edges = vec![false; bonds.len()];
+    let mut children = vec![Vec::new(); atoms.len()];
+    let mut components = vec![0; atoms.len()];
+    let mut roots = Vec::new();
     for root in 0..adjacent.len() {
         if !visited[root] {
-            if !output.is_empty() {
-                output.push('.');
-            }
-            emit_tree(
+            roots.push(root);
+            spanning_tree(
                 root,
-                None,
-                atoms,
-                &ports,
+                root,
                 &adjacent,
                 &mut visited,
-                &mut output,
+                &mut tree_edges,
+                &mut children,
+                &mut components,
             );
         }
+    }
+    let mut labels = vec![0usize; atoms.len()];
+    let mut rings = vec![Vec::new(); atoms.len()];
+    for (index, bond) in bonds.iter().enumerate() {
+        if !tree_edges[index] {
+            let component = components[bond.a];
+            let label = labels[component];
+            labels[component] += 1;
+            // Construction bounds every component's cycle rank to 100.
+            debug_assert!(label < 100);
+            rings[bond.a].push((label, bond.order));
+            rings[bond.b].push((label, bond.order));
+        }
+    }
+    let mut output = String::new();
+    for root in roots {
+        if !output.is_empty() {
+            output.push('.');
+        }
+        emit_tree(root, atoms, &ports, &children, &rings, &mut output);
     }
     output
 }
 
-// The graph constructor guarantees a forest of at most MAX_ATOMS vertices.
-fn emit_tree(
+fn spanning_tree(
     node: usize,
-    parent: Option<usize>,
-    atoms: &[Atom],
-    ports: &[u8],
-    adjacent: &[Vec<(usize, BondOrder)>],
+    component: usize,
+    adjacent: &[Vec<(usize, BondOrder, usize)>],
     visited: &mut [bool],
-    output: &mut String,
+    tree_edges: &mut [bool],
+    children: &mut [Vec<(usize, BondOrder)>],
+    components: &mut [usize],
 ) {
     visited[node] = true;
+    components[node] = component;
+    for &(next, order, edge) in &adjacent[node] {
+        if !visited[next] {
+            tree_edges[edge] = true;
+            children[node].push((next, order));
+            spanning_tree(
+                next, component, adjacent, visited, tree_edges, children, components,
+            );
+        }
+    }
+}
+
+// The spanning tree has at most MAX_ATOMS vertices.
+fn emit_tree(
+    node: usize,
+    atoms: &[Atom],
+    ports: &[u8],
+    children: &[Vec<(usize, BondOrder)>],
+    rings: &[Vec<(usize, BondOrder)>],
+    output: &mut String,
+) {
     let atom = atoms[node];
     output.push('[');
     if let Some(mass) = atom.isotope {
@@ -76,27 +117,36 @@ fn emit_tree(
         }
     }
     output.push(']');
+    for &(label, order) in &rings[node] {
+        emit_order(order, output);
+        if label < 10 {
+            output.push(char::from(b'0' + label as u8));
+        } else {
+            output.push('%');
+            output.push_str(&label.to_string());
+        }
+    }
     for _ in 0..ports[node] {
         output.push_str("(*)");
     }
-    let mut children = adjacent[node]
-        .iter()
-        .copied()
-        .filter(|(child, _)| Some(*child) != parent)
-        .peekable();
-    while let Some((child, order)) = children.next() {
-        let branch = children.peek().is_some();
+    let mut branches = children[node].iter().copied().peekable();
+    while let Some((child, order)) = branches.next() {
+        let branch = branches.peek().is_some();
         if branch {
             output.push('(');
         }
-        match order {
-            BondOrder::Single => {}
-            BondOrder::Double => output.push('='),
-            BondOrder::Triple => output.push('#'),
-        }
-        emit_tree(child, Some(node), atoms, ports, adjacent, visited, output);
+        emit_order(order, output);
+        emit_tree(child, atoms, ports, children, rings, output);
         if branch {
             output.push(')');
         }
+    }
+}
+
+fn emit_order(order: BondOrder, output: &mut String) {
+    match order {
+        BondOrder::Single => {}
+        BondOrder::Double => output.push('='),
+        BondOrder::Triple => output.push('#'),
     }
 }

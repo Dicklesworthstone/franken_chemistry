@@ -151,8 +151,8 @@ fn invalid_domains_refuse_before_an_identity_exists() {
         vec![atom("C", 2), atom("C", 2), atom("C", 2), atom("C", 4)],
         vec![bond(0, 1), bond(1, 2), bond(2, 0)],
     )
-    .unwrap_err();
-    assert_eq!(mixed_ring.code, RefusalCode::SmilesUnsupported);
+    .unwrap();
+    assert_eq!(mixed_ring.atoms().len(), 4);
     assert_eq!(
         Molecule::new(
             vec![Atom {
