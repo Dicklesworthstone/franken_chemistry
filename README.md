@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, bounded fixed-bond molecular graphs (including rings), linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau/scission calculations and mesoscale conductivity, cellular stiffness and sensible-heat contact models are executable, Estimated and unadmitted.
+> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, bounded fixed-bond molecular graphs (including rings), linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau/scission calculations and mesoscale conductivity, cellular stiffness, sensible-heat contact and PCM population recharge models are executable, Estimated and unadmitted.
 > See [SR0 implementation status](docs/implementation/SR0.md), the [network contract](crates/fchem-rung-network/CONTRACT.md) and the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for usage and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -156,6 +156,29 @@ The direct `network` command requires `--scission LOW HIGH KIND SOURCE` and
 fraction does not supply an elapsed time, a degradation mechanism, measured extractables or a service-life
 prediction. Post-scission mechanics requires its own state and plateau premise. See the
 [network contract](crates/fchem-rung-network/CONTRACT.md) for the model and its analytic controls.
+
+### Resolve PCM recharge across capsule populations
+
+```bash
+python3 crates/fchem-rung-meso/examples/j0_recharge.py --time 600
+python3 crates/fchem-rung-meso/examples/j0_recharge.py --time 600 --surface
+python3 crates/fchem-rung-meso/examples/j0_recharge.py --time 600 --growth-seconds 30
+cargo run --locked -p fchem-rung-meso --example recharge -- --help
+```
+
+The recharge kernel follows up to 256 capsule classes through one declared isothermal hold after a complete
+remelt. Classes retain their exact latent-capacity shares, sourced size ranges and state labels. Volume,
+surface and nucleant contributions determine the nucleation hazard; instantaneous or finite linear growth
+then determines the crystallized fraction. Survival and the uncrystallized tail are reported separately, so
+slow small capsules remain visible instead of being treated as lost latent capacity.
+
+The illustrative two-size control recovers about 0.5384 of its latent capacity after 600 seconds under volume
+scaling, versus 0.6648 under surface scaling. These are synthetic model outputs, not measured material data.
+Optional latent-energy bookkeeping preserves released and unrecovered capacity separately. Temperature,
+radius, hold, latent-feedback and thermal-relaxation supports must all fit their declared domains and limits.
+Those caller declarations do not establish physical applicability: shell integrity, retained core and the
+physical recharge claim remain unknown. Changing-temperature histories and coupled recalescence require
+further physics. See the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for the equations and limits.
 
 ## TL;DR
 

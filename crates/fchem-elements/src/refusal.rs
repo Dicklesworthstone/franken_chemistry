@@ -27,6 +27,8 @@ pub enum RefusalCode {
     RungSlotSemantics,
     ScaleSeparation,
     CellularEndpoint,
+    CapsuleIntegrity,
+    ScalarReductionUnadmitted,
     NoAdmission,
 }
 
@@ -53,6 +55,8 @@ impl RefusalCode {
             Self::RungSlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
             Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
             Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
+            Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",
+            Self::ScalarReductionUnadmitted => "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED",
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
         }
     }

@@ -145,3 +145,81 @@ Tests cover stale formulation and property declarations, mismatched selected poi
 source retention, positive/negative heat direction, original DSC-budget preservation,
 temperature and time support, and exclusion of cumulative heat from late-starting
 observed windows.
+
+## Isothermal capsule-population recharge
+
+`pcm_population` implements a conditional slice of §16.8 and BD-400.03–.06. A
+population has at most 256 named spherical classes with exact, positive shares
+of the **latent-capacity** budget that sum to one. The shares are not number
+fractions. When different cores have different transition enthalpies, core mass
+fractions must first be converted to capacity shares by the caller. Every class
+retains its sourced radius support, core/shell/nucleant state and remelt history.
+The command additionally records the declared cycle index in that history.
+
+Each class's sourced hazard card specifies three nonnegative rates at an explicit
+reference radius: volume, surface and nucleant contributions. At radius R these
+scale as (R/Rref)^3, (R/Rref)^2 and one, respectively. This is equivalent to
+Jv V + Js A + λn, and does not infer that decomposition from a bulk DSC curve.
+The card declares both temperature and radius domains. Full query supports must
+fit inside them; a midpoint inside the domain is insufficient.
+
+The population starts fully remelted at t=0. Survival is exp(-λt). Recovered
+fraction is the convolution of nucleation with either instantaneous growth or
+linear growth over a sourced, positive duration with its own temperature domain.
+For linear growth duration τ, the exact expressions are
+`[t - (1-exp(-λt))/λ]/τ` for t≤τ and
+`1 - exp(-λ(t-τ)) (1-exp(-λτ))/(λτ)` for t>τ. Rate, radius, time and duration
+uncertainty remain intervals. Monotonicity gives the correct coordinate extrema:
+fraction increases with λ and t and decreases with τ. The survival tail and
+growth lag are never hidden by reducing the initial latent capacity.
+
+`ThermalReduction` requires the actual driving-temperature location, temperature
+and hold domains, sourced bounds on latent feedback and thermal relaxation, and
+explicit tolerance limits with a source. Feedback is ΔTad/θ, with
+ΔTad=w_core L/cp and θ=|d ln λ/dT|^-1. Relaxation is the conservative maximum
+of the relevant core/shell/matrix thermal times over induction, growth and
+forcing times at the operating boundary. Those dimensionless bounds and their
+derivations are caller declarations; the kernel retains them and requires their
+**entire supports** to meet the declared tolerances. Missing inputs, self-heating
+outside tolerance, slow thermal relaxation and extrapolation refuse
+`FCHEM-RUNG-OUT-OF-DOMAIN`. The declaration is no substitute for measured ratios,
+registry policy or independent scientific admission. Every physical recharge
+claim remains Indeterminate and every numerical output Estimated/unadmitted.
+
+Results retain the four-state distinction. Per-class crystallization and
+conditional recoverable latent heat are reported. Both weightings of intact-shell
+fraction stay the unidentified set [0,1]; retained-core reservoirs stay unknown.
+Neither rates nor DSC ratios establish them. `require_integrity` refuses
+`FCHEM-PROT-CAPSULE-INTEGRITY`. `require_scalar_reduction` refuses
+`FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED`; no scalar or spatial admission is
+manufactured by the diagnostic. Quenched and annealed one-cycle means are both
+reported; cycle correlation is unidentified, and no repeated-cycle forecast is
+implemented. A declared initial capacity optionally produces released and
+unrecovered latent-energy ledgers with a closure residual. This is conditional
+bookkeeping, not DSC agreement, total heat, sensible heat or a thermal solver.
+
+Run the illustrative two-size control with
+`python3 crates/fchem-rung-meso/examples/j0_recharge.py`. Options `--time 25200`,
+`--surface` and `--growth-seconds 30` expose the slow tail and distinguish
+surface/volume scaling and finite growth. `recharge --help` returns the complete
+JSON schema. The CLI shares one card across its classes; the library supports a
+different hazard and growth card per class. The full BD-400 research, arbitrary
+temperature-history integration, orthogonal-evidence, registry, and measured
+admission gates remain open.
+
+## Determinism class
+
+| Operation | Numerical semantics and bound provenance | Replay scope |
+|---|---|---|
+| `HazardCard::hazard_per_s` | Checked exact rational interval extrema of nonnegative radius and rate supports | Exact, cross-ISA |
+| `isothermal_recharge` | Outward binary64 intervals; upstream `fs_ivl::decay::exp_neg` bounded-series remainder; analytic convolution with an alternating-series remainder near λt=0; no model-discrepancy bound | Same-ISA replay tested; cross-ISA not qualified here |
+| `PopulationRecharge::latent_ledger` | Outward interval products and residual over the conditional population capacity; no observed exotherm comparison | Same-ISA replay tested |
+
+The small-argument convolution uses the alternating series
+`x/2 - x²/6 + x³/24 - ...` through degree 12 for 0≤x<1/4. Its next positive
+term bounds the remainder. Elementary attenuation is consumed from the pinned
+upstream implementation; no local exponential implementation or libm error
+assumption is used. Tests cover GF-60 volume and surface results, independent
+convolution quadrature, interval corners, 256 seeded monotonicity/split cases,
+wrong hazard-scaling direction, finite-growth time scaling, zero-rate tails,
+held-out scalar failures, state ambiguity, stale domains and thermal refusals.
