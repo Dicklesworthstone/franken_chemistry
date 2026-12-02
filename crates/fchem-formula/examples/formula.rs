@@ -5,10 +5,13 @@
 
 use std::process::ExitCode;
 
+#[path = "formula/balance.rs"]
+mod balance;
 #[path = "formula/mass.rs"]
 mod mass;
 
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
+use fchem_formula::balance::{MAX_BALANCE_OPERATIONS, MAX_BALANCE_SPECIES};
 use fchem_formula::conservation::{ConservationCertificate, MAX_REACTION_TERMS, verify_reaction};
 use fchem_formula::{Formula, MAX_FORMULA_BYTES, MAX_GROUP_DEPTH};
 
@@ -67,13 +70,14 @@ fn evaluate(args: &[String]) -> Result<String> {
     }
     let Some(first) = args.first() else {
         return Err(invalid(
-            "supply one formula, --reaction with coefficient/formula pairs, or --help",
+            "supply one formula, --mass, --balance, --reaction with coefficient/formula pairs, or --help",
         ));
     };
     match first.as_str() {
         "--help" | "-h" if args.len() == 1 => Ok(help_json()),
         "--help" | "-h" => Err(invalid("--help must be requested by itself")),
         "--mass" => mass::evaluate(&args[1..]),
+        "--balance" => balance::evaluate(&args[1..]),
         "--reaction" => {
             let pairs = &args[1..];
             if pairs.is_empty() || !pairs.len().is_multiple_of(2) {
@@ -120,7 +124,7 @@ fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::FormulaSyntax,
         reason,
-        "Use --help; quote each formula as one argument and provide exact signed coefficients before every reaction formula.",
+        "Use --help; quote each formula as one argument. Use --balance REACTANT ... --to PRODUCT ... to solve, or provide exact signed coefficients before every --reaction formula.",
     )
 }
 
@@ -176,8 +180,13 @@ fn reaction_json(certificate: &ConservationCertificate) -> String {
 
 fn help_json() -> String {
     format!(
-        "{{\"schema\":\"fchem.formula.help.v1\",\"ok\":true,\"usage\":[\"formula FORMULA\",\"formula --mass FORMULA normal-terrestrial|explicit-only [--standard PATH] [--nuclides PATH]\",\"formula --reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]\",\"formula --help\"],\"examples\":[\"formula 'CuSO4·5H2O'\",\"formula 'SO4-2'\",\"formula --reaction -2 H2 -1 O2 2 H2O\"],\"rules\":[\"Counts are positive integers. Charge is sign-first: SO4-2 has four oxygens and charge minus two.\",\"Reaction coefficients are exact integers, decimals or fractions. Negative means reactant; positive means product.\",\"No physical or scientific authority is granted. This example is an arithmetic interface, not the planned fchem application.\"],\"limits\":{{\"formula_bytes\":{},\"group_depth\":{},\"reaction_terms\":{},\"argument_bytes_total\":{}}},\"exit_codes\":{{\"0\":\"result or help\",\"2\":\"typed refusal\"}}}}",
-        MAX_FORMULA_BYTES, MAX_GROUP_DEPTH, MAX_REACTION_TERMS, MAX_TOTAL_ARGUMENT_BYTES,
+        "{{\"schema\":\"fchem.formula.help.v1\",\"ok\":true,\"usage\":[\"formula FORMULA\",\"formula --mass FORMULA normal-terrestrial|explicit-only [--standard PATH] [--nuclides PATH]\",\"formula --reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]\",\"formula --balance REACTANT [REACTANT ...] --to PRODUCT [PRODUCT ...]\",\"formula --help\"],\"examples\":[\"formula 'CuSO4·5H2O'\",\"formula 'SO4-2'\",\"formula --reaction -2 H2 -1 O2 2 H2O\",\"formula --balance C2H6 O2 --to CO2 H2O\"],\"rules\":[\"Counts are positive integers. Charge is sign-first: SO4-2 has four oxygens and charge minus two.\",\"Reaction coefficients are exact integers, decimals or fractions. Negative means reactant; positive means product.\",\"Automatic balancing requires a unique strictly positive primitive integer solution for every declared species; ambiguous, duplicate and unused species are refused.\",\"No physical or scientific authority is granted. This example is an arithmetic interface, not the planned fchem application.\"],\"limits\":{{\"formula_bytes\":{},\"group_depth\":{},\"reaction_terms\":{},\"balance_species\":{},\"balance_operations\":{},\"argument_bytes_total\":{}}},\"exit_codes\":{{\"0\":\"result or help\",\"2\":\"typed refusal\"}}}}",
+        MAX_FORMULA_BYTES,
+        MAX_GROUP_DEPTH,
+        MAX_REACTION_TERMS,
+        MAX_BALANCE_SPECIES,
+        MAX_BALANCE_OPERATIONS,
+        MAX_TOTAL_ARGUMENT_BYTES,
     )
 }
 

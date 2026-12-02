@@ -1,7 +1,8 @@
 //! Exact reaction bookkeeping through FrankenSim's conservation verifier.
 //!
 //! This module prepares the canonical matrices; it does not reimplement their
-//! proof, solve for coefficients, or grant scientific authority. A successful
+//! proof or grant scientific authority. The separate `balance` module constructs
+//! coefficient candidates and always returns them here for verification. A successful
 //! certificate proves element and charge conservation only.
 
 use crate::Formula;

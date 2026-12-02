@@ -10,6 +10,7 @@ This is a partial implementation of the M0 identity and formulation foundations,
 - `fchem-polymer`: linear homopolymer specifications with a two-port repeat, explicit end-group knowledge and source-labelled molar-mass moments or discrete number- and weight-fraction distributions.
 - `fchem-formulation`: versioned ingredient references and exact commanded recipes with independent route/candidate identities, explicit mass/fraction/pphp basis derivations, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
+- `fchem_formula::balance::balance_reaction`: solves a unique positive stoichiometric balance over up to 64 declared species using checked exact rational elimination, then passes the primitive integer coefficients through the same upstream conservation verifier.
 
 Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
 
@@ -186,10 +187,17 @@ Formula mode emits `fchem.formula.v1` with canonical composition, exact integer 
 labels and charge. The hydrate above becomes `H10O9SCu`: 10 H, 9 O, 1 S and 1 Cu. Canonical order is atomic number,
 with isotope identity preserved; it is a composition identity, not a molecular-structure identity.
 
-Reaction mode takes signed exact `COEFFICIENT FORMULA` pairs: negative reactants, positive products. It returns
+The `--reaction` mode takes signed exact `COEFFICIENT FORMULA` pairs: negative reactants, positive products. It returns
 `fchem.conservation.v1` with the full BLAKE3 certificate for element and charge conservation. Reordering terms,
-rescaling rational coefficients and adding cancelling spectators preserve that certificate. Coefficients are
-supplied by the caller; the command does not balance an equation automatically.
+rescaling rational coefficients and adding cancelling spectators preserve that certificate.
+
+The `--balance C2H6 O2 --to CO2 H2O` mode derives coefficients automatically and returns `fchem.balance.v1` with
+the primitive positive integers `2, 7` and `4, 6`, in the entered side orders, plus the upstream certificate. Charge
+participates in the same exact equations. The solver requires a one-dimensional conservation nullspace and a
+positive coefficient for every declared species; it refuses ambiguous equations, wrong-side or unused species,
+duplicate compositions and isotope-bearing reactions. Canonical column ordering makes both successful coefficient
+maps and checked-arithmetic refusals independent of input permutations. Overflow and bounded-work exhaustion refuse
+without approximate coefficients or partial output. This determines stoichiometry, not chemical feasibility.
 
 An unbalanced input such as `--reaction -1 H2 -1 O2 1 H2O` emits `fchem.refusal.v1` with
 `FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. Isotope-bearing reactions also refuse, because the

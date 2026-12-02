@@ -304,3 +304,124 @@ fn mass_command_reports_the_input_table_and_exact_bounds() {
     ]));
     assert_eq!(wrong_kind.exit_code, 2);
 }
+
+#[test]
+fn automatic_balance_emits_positive_primitive_coefficients_and_the_upstream_certificate() {
+    let output = cli::execute(&args(&["--balance", "C2H6", "O2", "--to", "CO2", "H2O"]));
+    assert_eq!(output.exit_code, 0, "{}", output.output);
+    assert_one_object(&output);
+    for expected in [
+        r#""schema":"fchem.balance.v1""#,
+        r#""reactants":[{"formula":"H6C2","coefficient":"2"},{"formula":"O2","coefficient":"7"}]"#,
+        r#""products":[{"formula":"CO2","coefficient":"4"},{"formula":"H2O","coefficient":"6"}]"#,
+        r#""coefficient_basis":"strictly positive primitive integers""#,
+        r#""scope":"element and charge conservation only""#,
+        r#""authority":"unadmitted","colour":null,"grants":[]"#,
+        "does not establish reaction feasibility",
+    ] {
+        assert!(output.output.contains(expected), "{}", output.output);
+    }
+    let terms = [("C2H6", -2), ("O2", -7), ("CO2", 4), ("H2O", 6)]
+        .into_iter()
+        .map(|(formula, coefficient)| {
+            (
+                fchem_formula::Formula::parse(formula).unwrap(),
+                fchem_elements::Rational::integer(coefficient),
+            )
+        })
+        .collect::<Vec<_>>();
+    let certificate = fchem_formula::conservation::verify_reaction(&terms).unwrap();
+    assert!(
+        output
+            .output
+            .contains(&format!(r#""hash":"{}""#, certificate.identity().to_hex()))
+    );
+}
+
+#[test]
+fn automatic_balance_preserves_declared_order_hydrates_and_sign_first_charge() {
+    let hydrate = cli::execute(&args(&["--balance", "CuSO4·5H2O", "--to", "H2O", "CuSO4"]));
+    assert_eq!(hydrate.exit_code, 0, "{}", hydrate.output);
+    assert_one_object(&hydrate);
+    assert!(
+        hydrate
+            .output
+            .contains(r#""reactants":[{"formula":"H10O9SCu","coefficient":"1"}]"#)
+    );
+    assert!(hydrate.output.contains(
+        r#""products":[{"formula":"H2O","coefficient":"5"},{"formula":"O4SCu","coefficient":"1"}]"#
+    ));
+
+    let redox = cli::execute(&args(&[
+        "--balance",
+        "Fe+2",
+        "H+",
+        "MnO4-",
+        "--to",
+        "H2O",
+        "Fe+3",
+        "Mn+2",
+    ]));
+    assert_eq!(redox.exit_code, 0, "{}", redox.output);
+    assert_one_object(&redox);
+    assert!(redox.output.contains(r#""reactants":[{"formula":"Fe+2","coefficient":"5"},{"formula":"H+","coefficient":"8"},{"formula":"O4Mn-","coefficient":"1"}]"#));
+    assert!(redox.output.contains(r#""products":[{"formula":"H2O","coefficient":"4"},{"formula":"Fe+3","coefficient":"5"},{"formula":"Mn+2","coefficient":"1"}]"#));
+}
+
+#[test]
+fn automatic_balance_never_emits_partial_coefficients_for_ambiguous_or_invalid_inputs() {
+    for input in [
+        args(&["--balance"]),
+        args(&["--balance", "H2", "O2", "H2O"]),
+        args(&["--balance", "--to", "H2O"]),
+        args(&["--balance", "H2", "--to"]),
+        args(&["--balance", "H2", "--to", "H2O", "--to", "O2"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O", "--mass"]),
+        args(&["--balance", "2", "H2", "O2", "--to", "H2O"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O)"]),
+    ] {
+        assert_refusal(&input, "FCHEM-ID-FORMULA-SYNTAX");
+    }
+    for input in [
+        args(&["--balance", "C", "O2", "--to", "CO", "CO2"]),
+        args(&["--balance", "H2", "--to", "O2"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O", "CO2"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O", "OH2"]),
+        args(&["--balance", "[2]H2", "O2", "--to", "[2]H2O"]),
+    ] {
+        let output = assert_refusal(&input, "FCHEM-ID-COMPOSITION-UNCLOSED");
+        assert!(!output.output.contains(r#""products":["#));
+    }
+    let enormous_carbon = format!("C{}", i128::MAX);
+    let enormous_hydrogen = format!("H{}", i128::MAX - 1);
+    assert_refusal(
+        &args(&[
+            "--balance",
+            &enormous_carbon,
+            &enormous_hydrogen,
+            "--to",
+            "CH",
+        ]),
+        "FCHEM-NUM-OVERFLOW",
+    );
+}
+
+#[test]
+fn automatic_balance_help_and_species_cap_keep_existing_modes_available() {
+    let help = cli::execute(&args(&["--help"]));
+    assert_eq!(help.exit_code, 0);
+    for expected in [
+        "formula --balance REACTANT [REACTANT ...] --to PRODUCT [PRODUCT ...]",
+        "formula --mass FORMULA",
+        "formula --reaction COEFFICIENT FORMULA",
+        r#""balance_species":64"#,
+        r#""balance_operations":1000000"#,
+    ] {
+        assert!(help.output.contains(expected));
+    }
+    let mut too_many = args(&["--balance"]);
+    too_many
+        .extend((1..=fchem_formula::balance::MAX_BALANCE_SPECIES).map(|count| format!("H{count}")));
+    too_many.extend(args(&["--to", "H2O"]));
+    assert_refusal(&too_many, "FCHEM-ID-FORMULA-SYNTAX");
+}

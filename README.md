@@ -102,13 +102,17 @@ cargo run --locked -p fchem-formulation --example design -- \
   --whole-feed --mix feed 60 100
 cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
 cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance C2H6 O2 --to CO2 H2O
 cargo run --locked -p fchem-formulation --example pu -- \
   --polyol diol 70 108 116 --polyol triol 10 320 340 \
   --water 0.06 --nco 21.5 22.1 --index 105
 ```
 
-The formula example emits canonical composition or an exact element/charge conservation certificate for supplied
-reaction coefficients. The PU example emits exact dose bounds, units, input provenance and conversion receipts.
+The formula example emits canonical composition, verifies supplied reaction coefficients, or solves a uniquely
+determined reaction balance. The combustion example returns primitive coefficients `2, 7 → 4, 6` and the upstream
+element/charge conservation certificate. Charged redox and hydrate equations use the same exact solver; ambiguous
+reactions, unused species and unsupported isotope bookkeeping refuse without selecting arbitrary coefficients.
+The PU example emits exact dose bounds, units, input provenance and conversion receipts.
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
 typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. The examples
 provide `--help` as JSON and label successful arithmetic as unadmitted.
