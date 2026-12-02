@@ -170,7 +170,7 @@ fn ambiguous_impossible_wrong_side_and_unused_species_are_distinct_refusals() {
 }
 
 #[test]
-fn duplicates_identity_spectators_and_isotope_labels_are_never_silently_removed() {
+fn duplicates_identity_and_spectators_are_never_silently_removed() {
     for (reactants, products) in [
         (vec!["H2", "O2"], vec!["H2O", "OH2"]),
         (vec!["H2O"], vec!["OH2"]),
@@ -180,9 +180,6 @@ fn duplicates_identity_spectators_and_isotope_labels_are_never_silently_removed(
         assert_eq!(error.code, RefusalCode::CompositionUnclosed);
         assert!(error.reason.contains("duplicate composition"));
     }
-    let error = balance_reaction(&formulas(&["[2]H2", "O2"]), &formulas(&["[2]H2O"])).unwrap_err();
-    assert_eq!(error.code, RefusalCode::CompositionUnclosed);
-    assert!(error.reason.contains("nuclide"));
 }
 
 #[test]
@@ -257,4 +254,36 @@ fn side_and_species_bounds_refuse_before_unbounded_work() {
     let over_limit = balance_reaction(&too_many, &products).unwrap_err();
     assert_eq!(over_limit.code, RefusalCode::CompositionUnclosed);
     assert!(over_limit.reason.contains("at most 64"));
+}
+
+#[test]
+fn explicit_and_unlabelled_sites_independently_constrain_the_positive_balance() {
+    let exchange = check(&["H2", "[2]H2"], &["H[2]H"], &[1, 1], &[2]);
+    assert_eq!(exchange.distinct_isotope_labels(), 1);
+    let reordered = check(&["[2]H2", "H2"], &["[2]HH"], &[1, 1], &[2]);
+    assert_eq!(exchange.certificate(), reordered.certificate());
+    check(&["[2]H2", "O2"], &["[2]H2O"], &[2, 1], &[2]);
+    for (left, right) in [
+        ("[2]H2", "H2"),
+        ("[13]C[15]N", "[15]C[13]N"),
+        ("[2]H+", "[2]H"),
+    ] {
+        let refusal = balance_reaction(&formulas(&[left]), &formulas(&[right])).unwrap_err();
+        assert_eq!(refusal.code, RefusalCode::CompositionUnclosed);
+        assert!(refusal.reason.contains("no nonzero"), "{refusal}");
+    }
+}
+
+#[test]
+fn isotope_axis_and_dense_cell_budgets_refuse_before_elimination() {
+    let labels = |n: usize| (1..=n).map(|mass| format!("[{mass}]H")).collect::<String>();
+    let many = labels(fchem_formula::conservation::MAX_REACTION_ISOTOPE_LABELS + 1);
+    let err = balance_reaction(&formulas(&[&many]), &formulas(&["O"])).unwrap_err();
+    assert!(err.reason.contains("budget"));
+    let mut inputs: Vec<_> = (1..MAX_BALANCE_SPECIES - 1)
+        .map(|n| Formula::parse(&format!("C{n}")).unwrap())
+        .collect();
+    inputs.push(Formula::parse(&labels(260)).unwrap());
+    let err = balance_reaction(&inputs, &formulas(&["O"])).unwrap_err();
+    assert!(err.reason.contains("budget"));
 }

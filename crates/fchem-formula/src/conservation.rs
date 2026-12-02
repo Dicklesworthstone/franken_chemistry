@@ -1,9 +1,8 @@
 //! Exact reaction bookkeeping through FrankenSim's conservation verifier.
 //!
-//! This module prepares the canonical matrices; it does not reimplement their
-//! proof or grant scientific authority. The separate `balance` module constructs
-//! coefficient candidates and always returns them here for verification. A successful
-//! certificate proves element and charge conservation only.
+//! FrankenSim proves the elemental and charge matrices. For labelled net reactions
+//! this adapter also checks the exact balance of each declared nuclide label.
+//! The separate balance module returns calculated coefficient candidates here for verification.
 
 use crate::Formula;
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
@@ -18,6 +17,9 @@ pub use fs_qty::chemistry::ConservationCertificate;
 
 /// Intake bound keeps matrix preparation bounded even for untrusted requests.
 pub const MAX_REACTION_TERMS: usize = 512;
+/// Sparse label rows are in addition to the ordinary periodic-table rows.
+pub const MAX_REACTION_ISOTOPE_LABELS: usize = 1024;
+const MAX_ELEMENT_CELLS: usize = 118 * MAX_REACTION_TERMS;
 
 /// Verify supplied signed stoichiometric coefficients exactly.
 ///
@@ -30,14 +32,23 @@ pub const MAX_REACTION_TERMS: usize = 512;
 ///
 /// Formula identity is composition identity, not molecular identity: two
 /// isomers with the same formula are the same bookkeeping species here.
-/// Isotope-bearing terms refuse because this adapter has no nuclide-balance
-/// proof. It never erases an isotope label to claim that it was conserved.
+/// Each explicit (element, mass number) label must also balance. Unlabelled
+/// sites are distinct from every declared mass number. Isotope existence,
+/// nuclear transformations and atom-to-atom mappings are outside this proof.
 ///
 /// # Errors
-/// Returns a typed refusal for unsupported isotope bookkeeping, a vacuous
+/// Returns a typed refusal for over-budget bookkeeping, a vacuous
 /// reaction, overflow, or the original verifier's element/charge mismatch.
 /// The certificate conveys no kinetics, physical feasibility, or colour.
 pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCertificate> {
+    Ok(verify_reaction_with_label_count(terms)?.0)
+}
+
+/// Also return the number of distinct explicit labels checked on net species.
+/// A zero count preserves the original FrankenSim certificate domain exactly.
+pub fn verify_reaction_with_label_count(
+    terms: &[(Formula, Rational)],
+) -> Result<(ConservationCertificate, usize)> {
     if terms.is_empty() || terms.len() > MAX_REACTION_TERMS {
         return Err(unclosed(
             "a reaction must contain between 1 and 512 supplied terms",
@@ -47,12 +58,6 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
 
     let mut grouped: BTreeMap<String, (&Formula, Vec<Rational>)> = BTreeMap::new();
     for (formula, coefficient) in terms {
-        if formula.atoms().keys().any(|atom| atom.isotope.is_some()) {
-            return Err(unclosed(
-                "isotope-bearing reactions require a nuclide-conservation adapter; element balance alone cannot certify isotope closure",
-                "Retain the isotope labels and supply an isotope-aware conservation proof; do not replace labelled atoms with natural-abundance elements.",
-            ));
-        }
         grouped
             .entry(formula.canonical())
             .or_insert_with(|| (formula, Vec::new()))
@@ -131,25 +136,55 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
             SpeciesId::new(format!("formula-{}", digest.to_hex())).map_err(from_upstream)
         })
         .collect::<Result<Vec<_>>>()?;
-    let rows = symbols
-        .iter()
-        .map(|symbol| {
-            effective
-                .iter()
-                .map(|(_, formula, _)| {
-                    formula
-                        .atoms()
-                        .iter()
-                        .find(|(atom, _)| atom.element.symbol() == *symbol)
-                        .map_or(0, |(_, count)| *count)
-                })
-                .collect()
-        })
-        .collect();
+    // Upstream ElementId has an element-symbol grammar. Coalesce all isotopes
+    // into real element rows and check explicit label residuals separately.
+    let columns = effective.len();
+    if symbols.len().saturating_mul(columns) > MAX_ELEMENT_CELLS {
+        return Err(unclosed(
+            "element matrix exceeds the reaction cell budget",
+            "Split the verification into bounded reaction steps.",
+        ));
+    }
+    let row_by_symbol: BTreeMap<_, _> = symbols.iter().enumerate().map(|(i, &s)| (s, i)).collect();
+    let mut rows = vec![vec![0_i128; columns]; symbols.len()];
+    let mut labels = BTreeMap::new();
+    for (column, (_, formula, _)) in effective.iter().enumerate() {
+        for (atom, &count) in formula.atoms() {
+            let cell = &mut rows[row_by_symbol[atom.element.symbol()]][column];
+            *cell = cell.checked_add(count).ok_or_else(overflow)?;
+            if let Some(mass) = atom.isotope {
+                let key = (atom.element, mass);
+                if labels.len() == MAX_REACTION_ISOTOPE_LABELS && !labels.contains_key(&key) {
+                    return Err(unclosed(
+                        "too many distinct nuclide labels in the net reaction",
+                        "Verify separate reaction steps within the explicit-label budget.",
+                    ));
+                }
+                let residual = labels.entry(key).or_insert(0_i128);
+                let signed = count.checked_mul(integers[column]).ok_or_else(overflow)?;
+                *residual = residual.checked_add(signed).ok_or_else(overflow)?;
+            }
+        }
+    }
+    for (&(element, mass), &residual) in &labels {
+        if residual != 0 {
+            return Err(unclosed(
+                format!("nuclide label [{mass}]{element} has net residual {residual}"),
+                "Check the declared isotope labels and signed coefficients on both sides.",
+            ));
+        }
+    }
+    // Species identifiers commit to the full labelled formula. The reaction
+    // identifier additionally commits to which verifier conventions applied.
+    let reaction = if labels.is_empty() {
+        "reaction"
+    } else {
+        "reaction-declared-isotopes-v1"
+    };
     let elemental = ElementalMatrix::new(elements, species.clone(), rows).map_err(from_upstream)?;
     let stoichiometric = StoichiometricMatrix::new(
         species.clone(),
-        vec![ReactionId::new("reaction").map_err(from_upstream)?],
+        vec![ReactionId::new(reaction).map_err(from_upstream)?],
         integers.into_iter().map(|value| vec![value]).collect(),
     )
     .map_err(from_upstream)?;
@@ -162,8 +197,9 @@ pub fn verify_reaction(terms: &[(Formula, Rational)]) -> Result<ConservationCert
     )
     .map_err(from_upstream)?;
 
-    fs_qty::chemistry::verify_conservation(&elemental, &stoichiometric, &charge)
-        .map_err(from_upstream)
+    let certificate = fs_qty::chemistry::verify_conservation(&elemental, &stoichiometric, &charge)
+        .map_err(from_upstream)?;
+    Ok((certificate, labels.len()))
 }
 
 fn gcd(mut left: u128, mut right: u128) -> u128 {
@@ -180,7 +216,7 @@ fn unclosed(reason: impl Into<String>, next_action: impl Into<String>) -> Refusa
 fn overflow() -> Refusal {
     Refusal::new(
         RefusalCode::Overflow,
-        "exact stoichiometric coefficient scaling exceeds i128",
+        "exact stoichiometric coefficient, atom count or balance exceeds i128",
         "Supply equivalent reduced coefficients that fit the bounded exact representation; do not replace the proof with floating-point tolerances.",
     )
 }
@@ -276,6 +312,20 @@ mod tests {
                 RefusalCode::CompositionUnclosed
             );
         }
+    }
+
+    #[test]
+    fn too_many_distinct_labels_and_aggregate_count_overflow_refuse() {
+        let many: String = (1..=MAX_REACTION_ISOTOPE_LABELS + 1)
+            .map(|mass| format!("[{mass}]H"))
+            .collect();
+        let equation = terms(&[(&many, -1, 1), ("H", 1, 1)]);
+        let err = verify_reaction(&equation).unwrap_err();
+        assert_eq!(err.code, RefusalCode::CompositionUnclosed);
+        assert!(err.reason.contains("too many distinct nuclide labels"));
+        let large = format!("H{}[2]H", i128::MAX);
+        let err = verify_reaction(&terms(&[(&large, -1, 1), ("H", 1, 1)])).unwrap_err();
+        assert_eq!(err.code, RefusalCode::Overflow);
     }
 
     #[test]

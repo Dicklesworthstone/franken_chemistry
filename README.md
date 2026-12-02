@@ -111,7 +111,7 @@ cargo run --locked -p fchem-formulation --example pu -- \
 The formula example emits canonical composition, verifies supplied reaction coefficients, or solves a uniquely
 determined reaction balance. The combustion example returns primitive coefficients `2, 7 → 4, 6` and the upstream
 element/charge conservation certificate. Charged redox and hydrate equations use the same exact solver; ambiguous
-reactions, unused species and unsupported isotope bookkeeping refuse without selecting arbitrary coefficients.
+reactions, unused species and isotope imbalances refuse without selecting arbitrary coefficients.
 The PU example emits exact dose bounds, units, input provenance and conversion receipts.
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
 typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. The examples

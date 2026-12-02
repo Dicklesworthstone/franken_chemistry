@@ -58,8 +58,14 @@ fn terms(values: &[BalancedTerm]) -> String {
 }
 
 fn render(balance: &BalancedReaction) -> String {
+    let label_count = balance.distinct_isotope_labels();
+    let scope = if label_count == 0 {
+        "element and charge conservation only"
+    } else {
+        "element, declared isotope-label and charge conservation only"
+    };
     format!(
-        "{{\"schema\":\"fchem.balance.v1\",\"ok\":true,\"reactants\":[{}],\"products\":[{}],\"coefficient_basis\":\"strictly positive primitive integers\",\"certificate\":{{\"algorithm\":\"BLAKE3\",\"hash\":{}}},\"scope\":\"element and charge conservation only\",\"authority\":\"unadmitted\",\"colour\":null,\"grants\":[],\"limitations\":[\"Conservation does not establish reaction feasibility, thermodynamics, kinetics or molecular identity.\",\"Each side is returned in input order with canonical composition strings; isomers are indistinguishable and isotope-bearing reactions are refused.\"]}}",
+        "{{\"schema\":\"fchem.balance.v1\",\"ok\":true,\"reactants\":[{}],\"products\":[{}],\"coefficient_basis\":\"strictly positive primitive integers\",\"certificate\":{{\"algorithm\":\"BLAKE3\",\"hash\":{}}},\"scope\":\"{scope}\",\"distinct_net_isotope_labels\":{label_count},\"authority\":\"unadmitted\",\"colour\":null,\"grants\":[],\"limitations\":[\"Conservation does not establish reaction feasibility, thermodynamics, kinetics or molecular identity.\",\"Each side is returned in input order with canonical composition strings; isomers are indistinguishable by composition.\"]}}",
         terms(balance.reactants()),
         terms(balance.products()),
         json_string(&balance.certificate().identity().to_hex()),

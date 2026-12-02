@@ -5,7 +5,7 @@
 //! reaction feasibility, thermodynamics, kinetics, or scientific admission.
 
 use crate::Formula;
-use crate::conservation::{ConservationCertificate, verify_reaction};
+use crate::conservation::{ConservationCertificate, MAX_REACTION_ISOTOPE_LABELS, verify_reaction};
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use std::collections::BTreeSet;
 
@@ -13,6 +13,9 @@ use std::collections::BTreeSet;
 pub const MAX_BALANCE_SPECIES: usize = 64;
 /// Maximum checked rational operations during elimination of one request.
 pub const MAX_BALANCE_OPERATIONS: usize = 1_000_000;
+/// Dense rational cells including charge. All 118 unlabelled elements at the
+/// full species cap fit, while isotope-rich requests stay bounded.
+pub const MAX_BALANCE_CELLS: usize = 16_384;
 
 /// A declared composition and its strictly positive primitive integer coefficient.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +44,7 @@ pub struct BalancedReaction {
     reactants: Vec<BalancedTerm>,
     products: Vec<BalancedTerm>,
     certificate: ConservationCertificate,
+    distinct_isotope_labels: usize,
 }
 
 impl BalancedReaction {
@@ -50,6 +54,11 @@ impl BalancedReaction {
 
     pub fn products(&self) -> &[BalancedTerm] {
         &self.products
+    }
+
+    /// Distinct declared nuclide labels whose counts enter the balance.
+    pub const fn distinct_isotope_labels(&self) -> usize {
+        self.distinct_isotope_labels
     }
 
     pub const fn certificate(&self) -> &ConservationCertificate {
@@ -66,19 +75,19 @@ struct Column<'a> {
 
 /// Find the unique strictly positive primitive integer balance on declared sides.
 ///
-/// Element and charge rows are reduced with checked exact `Rational` arithmetic.
+/// Separate rows for each (element, optional mass number) and charge are reduced with checked exact `Rational` arithmetic.
 /// Formula columns are sorted before elimination, so input permutations preserve
 /// both the coefficient mapping and any arithmetic refusal. No floating tolerance,
 /// free-parameter choice, species omission, or automatic side change is allowed.
 ///
 /// A one-dimensional nullspace is required. Formula identity is composition and
 /// charge identity: duplicate compositions, even alternate spellings or spectators
-/// across both sides, refuse. Isotope-bearing formulas require a nuclide-aware
-/// proof and refuse rather than silently losing their isotope labels.
+/// across both sides, refuse. Each explicit isotope and the unlabelled population
+/// of its element have independent balance equations.
 ///
 /// # Errors
 /// Refuses empty sides, more than [`MAX_BALANCE_SPECIES`] total species, duplicates,
-/// unsupported isotope bookkeeping, ambiguous or nonpositive balances, work-limit
+/// excessive distinct labels or matrix cells, ambiguous or nonpositive balances, work-limit
 /// exhaustion, or checked `i128` overflow. Every candidate is passed to
 /// [`verify_reaction`]; its refusal is propagated and no partial balance escapes.
 pub fn balance_reaction(reactants: &[Formula], products: &[Formula]) -> Result<BalancedReaction> {
@@ -112,18 +121,6 @@ pub fn balance_reaction(reactants: &[Formula], products: &[Formula]) -> Result<B
         .collect();
     columns.sort_by(|left, right| left.canonical.cmp(&right.canonical));
 
-    if columns.iter().any(|column| {
-        column
-            .formula
-            .atoms()
-            .keys()
-            .any(|atom| atom.isotope.is_some())
-    }) {
-        return Err(unclosed(
-            "isotope-bearing reactions require a nuclide-conservation adapter; element balance alone cannot certify isotope closure",
-            "Retain the isotope labels and supply an isotope-aware conservation proof; do not replace labelled atoms with natural-abundance elements.",
-        ));
-    }
     if let Some(pair) = columns
         .windows(2)
         .find(|pair| pair[0].canonical == pair[1].canonical)
@@ -137,10 +134,27 @@ pub fn balance_reaction(reactants: &[Formula], products: &[Formula]) -> Result<B
         ));
     }
 
-    let atoms: BTreeSet<_> = columns
+    let mut atoms = BTreeSet::new();
+    let mut distinct_isotope_labels = 0;
+    // Reserve the final row for charge before allocating the dense matrix.
+    let max_atom_rows = MAX_BALANCE_CELLS / columns.len() - 1;
+    for atom in columns
         .iter()
-        .flat_map(|column| column.formula.atoms().keys().copied())
-        .collect();
+        .flat_map(|column| column.formula.atoms().keys())
+    {
+        if atoms.insert(*atom) {
+            if atom.isotope.is_some() {
+                distinct_isotope_labels += 1;
+            }
+            if atoms.len() > max_atom_rows || distinct_isotope_labels > MAX_REACTION_ISOTOPE_LABELS
+            {
+                return Err(unclosed(
+                    "declared atom classes exceed the balance matrix or nuclide-label budget",
+                    "Supply a smaller independently specified step while retaining every isotope label.",
+                ));
+            }
+        }
+    }
     let mut matrix = Vec::with_capacity(atoms.len() + 1);
     for atom in atoms {
         matrix.push(
@@ -166,7 +180,7 @@ pub fn balance_reaction(reactants: &[Formula], products: &[Formula]) -> Result<B
     let nullity = columns.len() - pivots.len();
     if nullity == 0 {
         return Err(unclosed(
-            "the declared element and charge equations admit no nonzero stoichiometric balance",
+            "the declared atom-count and charge equations admit no nonzero stoichiometric balance",
             "Check the species formulas, charges, and reaction products against the intended reaction; balancing cannot supply omitted chemistry.",
         ));
     }
@@ -250,6 +264,7 @@ pub fn balance_reaction(reactants: &[Formula], products: &[Formula]) -> Result<B
         reactants: terms(reactants, reactant_coefficients),
         products: terms(products, product_coefficients),
         certificate,
+        distinct_isotope_labels,
     })
 }
 

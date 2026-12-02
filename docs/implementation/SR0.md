@@ -12,7 +12,7 @@ This is a partial implementation of the M0 identity and formulation foundations,
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 - `fchem_formula::balance::balance_reaction`: solves a unique positive stoichiometric balance over up to 64 declared species using checked exact rational elimination, then passes the primitive integer coefficients through the same upstream conservation verifier.
 
-Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
+Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Reaction bookkeeping retains each explicit isotope label and checks its signed count across the net equation.
 
 ## Conditional formula molar mass (BD-551)
 
@@ -181,6 +181,7 @@ The formula example exposes the parser and the upstream conservation adapter dir
 cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
 cargo run --locked -p fchem-formula --example formula -- 'SO4-2'
 cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance H2 '[2]H2' --to 'H[2]H'
 ```
 
 Formula mode emits `fchem.formula.v1` with canonical composition, exact integer count strings, retained isotope
@@ -195,13 +196,12 @@ The `--balance C2H6 O2 --to CO2 H2O` mode derives coefficients automatically and
 the primitive positive integers `2, 7` and `4, 6`, in the entered side orders, plus the upstream certificate. Charge
 participates in the same exact equations. The solver requires a one-dimensional conservation nullspace and a
 positive coefficient for every declared species; it refuses ambiguous equations, wrong-side or unused species,
-duplicate compositions and isotope-bearing reactions. Canonical column ordering makes both successful coefficient
+duplicate compositions and isotope imbalances. Canonical column ordering makes both successful coefficient
 maps and checked-arithmetic refusals independent of input permutations. Overflow and bounded-work exhaustion refuse
 without approximate coefficients or partial output. This determines stoichiometry, not chemical feasibility.
 
 An unbalanced input such as `--reaction -1 H2 -1 O2 1 H2O` emits `fchem.refusal.v1` with
-`FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. Isotope-bearing reactions also refuse, because the
-current upstream proof is not a nuclide-conservation proof. Success and `--help` exit 0. All paths produce one JSON
+`FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. An equation that loses a declared isotope also refuses. Success and `--help` exit 0. All paths produce one JSON
 line; argument count, individual formula size, nesting and total input bytes are bounded. Successful outputs remain
 unadmitted and do not assert kinetics, thermodynamics or physical feasibility.
 

@@ -12,7 +12,9 @@ mod mass;
 
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_formula::balance::{MAX_BALANCE_OPERATIONS, MAX_BALANCE_SPECIES};
-use fchem_formula::conservation::{ConservationCertificate, MAX_REACTION_TERMS, verify_reaction};
+use fchem_formula::conservation::{
+    ConservationCertificate, MAX_REACTION_TERMS, verify_reaction_with_label_count,
+};
 use fchem_formula::{Formula, MAX_FORMULA_BYTES, MAX_GROUP_DEPTH};
 
 const MAX_ARGUMENTS: usize = 1 + 2 * MAX_REACTION_TERMS;
@@ -96,8 +98,8 @@ fn evaluate(args: &[String]) -> Result<String> {
                 let formula = Formula::parse(&pair[1])?;
                 terms.push((formula, coefficient));
             }
-            let certificate = verify_reaction(&terms)?;
-            Ok(reaction_json(&certificate))
+            let (certificate, label_count) = verify_reaction_with_label_count(&terms)?;
+            Ok(reaction_json(&certificate, label_count))
         }
         flag if flag.starts_with('-') => Err(invalid(format!("unknown option {flag:?}"))),
         _ if args.len() != 1 => Err(invalid(
@@ -171,9 +173,14 @@ fn formula_json(formula: &Formula) -> String {
     )
 }
 
-fn reaction_json(certificate: &ConservationCertificate) -> String {
+fn reaction_json(certificate: &ConservationCertificate, label_count: usize) -> String {
+    let scope = if label_count == 0 {
+        "element and charge conservation only"
+    } else {
+        "element, declared isotope-label and charge conservation only"
+    };
     format!(
-        "{{\"schema\":\"fchem.conservation.v1\",\"ok\":true,\"certificate\":{{\"algorithm\":\"BLAKE3\",\"hash\":{}}},\"scope\":\"element and charge conservation only\",\"authority\":\"unadmitted\",\"colour\":null,\"grants\":[],\"limitations\":[\"A bookkeeping certificate does not establish kinetics, thermodynamics, physical feasibility or molecular identity.\",\"Isomers are indistinguishable by composition in this calculation; isotope-bearing reactions are refused.\"]}}",
+        "{{\"schema\":\"fchem.conservation.v1\",\"ok\":true,\"certificate\":{{\"algorithm\":\"BLAKE3\",\"hash\":{}}},\"scope\":\"{scope}\",\"distinct_net_isotope_labels\":{label_count},\"authority\":\"unadmitted\",\"colour\":null,\"grants\":[],\"limitations\":[\"A bookkeeping certificate does not establish kinetics, thermodynamics, physical feasibility or molecular identity.\",\"Isomers are indistinguishable by composition. Label balance counts declared nuclides and does not establish an atom mapping.\"]}}",
         json_string(&certificate.identity().to_hex()),
     )
 }

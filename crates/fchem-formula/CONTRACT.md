@@ -3,7 +3,7 @@
 ## Purpose and layer
 
 L1: parse the plan's §13.2 formula grammar into exact composition and charge for the SR0 `J0-network`
-stoichiometry stage. Construction belongs here; conservation proofs use FrankenSim's checker unchanged (BD-034).
+stoichiometry stage. Construction belongs here; element and charge proofs use FrankenSim's checker unchanged (BD-034).
 
 ## Public types and semantics
 
@@ -18,6 +18,19 @@ Identity and algebraic bookkeeping mint no colour, physical observation, empiric
 
 `mass::molar_mass` computes the exact sum of input table intervals times positive atom counts for neutral formulas. Its receipt binds the canonical formula, isotope convention, version and raw-byte fingerprint of each used table. Labelled and unlabelled sites have distinct lookup rules. Checked arithmetic refuses on overflow.
 
+For a net reaction, `conservation::verify_reaction` checks each explicit (element, mass number)
+residual in checked `i128` arithmetic using the primitive signed coefficients. It also sums all isotope
+classes of each real element into FrankenSim's elemental matrix and checks net charge. Together these
+checks conserve the remaining unlabelled population of every element. No isotope abundance, nuclide existence
+or atom mapping is inferred. `verify_reaction_with_label_count` additionally reports how many distinct
+labels occurred after duplicate and spectator cancellation.
+
+The certificate binds the isotope-sensitive species IDs, coefficients, total elemental matrix and charge.
+Labelled reactions carry the reaction identifier `reaction-declared-isotopes-v1` to identify the adapter's
+extra check. The underlying FrankenSim verifier checks the element and charge projections. A net reaction
+with no explicit labels retains the original `reaction` identifier and certificate bytes. At most 512 terms,
+118 × 512 dense element cells and 1,024 distinct sparse label residuals are admitted.
+
 `balance::balance_reaction(reactants, products)` constructs the unique strictly positive primitive integer
 coefficient vector for the caller's declared formulas and sides. It requires a one-dimensional conservation
 nullspace, including charge, and uses checked exact `Rational` elimination. Formula columns are sorted by their
@@ -29,8 +42,7 @@ arithmetic refusals. No formula is dropped or moved between sides to make a bala
 
 Composition identity includes charge. Duplicate compositions, alternate spellings of the same composition,
 cross-side spectators and identity equations refuse in automatic mode. The supplied-coefficient verifier retains
-its existing duplicate-combination semantics. Isotope-labelled reactions still require a nuclide-conservation
-adapter; the existence of a molar-mass table does not supply that proof.
+its existing duplicate-combination semantics. The solver assigns a separate row to each declared element and mass-number pair. It checks the 1,024-label cap and a 16,384-cell matrix budget, including the charge row, before allocation. Molar masses are unnecessary for this count-based calculation.
 
 ## Runnable interface
 
@@ -64,7 +76,7 @@ Input and canonical output are at most 16 KiB; nesting is at most 64 group level
 | `FCHEM-ID-UNKNOWN-ELEMENT` | Unknown element symbol or missing mass-table row for the specified element or nuclide. |
 | `FCHEM-ID-ISOTOPE-CONVENTION` | Supply an applicable table and isotope declaration for a neutral formula. |
 | `FCHEM-NUM-OVERFLOW` | Integer arithmetic/encoding or isotope label exceeds its representable range; provide a representable exact composition, never rounded counts. |
-| `FCHEM-ID-COMPOSITION-UNCLOSED` | Supplied stoichiometry fails closure, or automatic balancing finds ambiguity, no strictly positive solution, an unused species, duplicate composition, unsupported isotope bookkeeping or an exceeded solver bound. Correct the declared reaction or supply independently justified coefficients; no arbitrary solution is chosen. |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | Element, declared isotope or charge imbalance, a resource limit, duplicate composition, or absence of a unique positive solution. Inspect the named imbalance or supply independently justified coefficients. |
 
 `SO4-2` has four oxygens and charge minus two. `SO42-` has forty-two oxygens and charge minus one.
 `[Cu(NH3)4]+2` is a singly counted complex; `[Cu(NH3)4]2+` doubles its atoms and has charge plus one.

@@ -178,7 +178,7 @@ fn element_and_charge_defects_return_repairable_refusals() {
 }
 
 #[test]
-fn zero_identity_one_sided_and_isotope_reactions_do_not_gain_certificates() {
+fn vacuous_and_label_losing_reactions_do_not_gain_certificates() {
     for input in [
         args(&["--reaction", "0", "H2", "0", "O2", "0", "H2O"]),
         args(&["--reaction", "-1", "H2", "1", "H2"]),
@@ -306,6 +306,76 @@ fn mass_command_reports_the_input_table_and_exact_bounds() {
 }
 
 #[test]
+fn isotope_exchange_certificate_binds_labels_and_ignores_common_scale_and_order() {
+    let exchange = |mass: u16| {
+        args(&[
+            "--reaction",
+            "-1",
+            "H2",
+            "-1",
+            &format!("[{mass}]H2"),
+            "2",
+            &format!("H[{mass}]H"),
+        ])
+    };
+    let balanced = cli::execute(&exchange(2));
+    assert_eq!(balanced.exit_code, 0, "{}", balanced.output);
+    assert!(
+        balanced
+            .output
+            .contains("\"distinct_net_isotope_labels\":1")
+    );
+    assert!(
+        balanced
+            .output
+            .contains("declared isotope-label and charge")
+    );
+    let scaled = cli::execute(&args(&[
+        "--reaction",
+        "1",
+        "[2]HH",
+        "-1/2",
+        "[2]H2",
+        "-1/2",
+        "H2",
+    ]));
+    assert_eq!(scaled.output, balanced.output);
+    let different_label = cli::execute(&exchange(3));
+    assert_eq!(different_label.exit_code, 0);
+    assert_ne!(different_label.output, balanced.output);
+    // Equal element counts and equal mass-number multisets still fail when swapped across elements.
+    let swapped = assert_refusal(
+        &args(&["--reaction", "-1", "[13]C[15]N", "1", "[15]C[13]N"]),
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+    );
+    assert!(swapped.output.contains("nuclide label"));
+    let charge = assert_refusal(
+        &args(&["--reaction", "-1", "[2]H+", "1", "[2]H"]),
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+    );
+    assert!(charge.output.contains("charge"));
+    // Label balance alone cannot mask a missing unlabelled atom in the same element row.
+    let missing = assert_refusal(
+        &args(&["--reaction", "-1", "H[2]H", "1", "[2]H"]),
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+    );
+    assert!(missing.output.contains("H"));
+}
+
+#[test]
+fn natural_certificate_identity_survives_labelled_spectators() {
+    let expected = cli::execute(&reaction());
+    assert!(
+        expected
+            .output
+            .contains("9f7084e986a254bab1382f3ec918a420f9d56b3152176f11f9a62c3df495c284")
+    );
+    let mut terms = reaction();
+    terms.extend(args(&["-1", "[18]O", "1", "[18]O"]));
+    assert_eq!(cli::execute(&terms).output, expected.output);
+}
+
+#[test]
 fn automatic_balance_emits_positive_primitive_coefficients_and_the_upstream_certificate() {
     let output = cli::execute(&args(&["--balance", "C2H6", "O2", "--to", "CO2", "H2O"]));
     assert_eq!(output.exit_code, 0, "{}", output.output);
@@ -387,7 +457,7 @@ fn automatic_balance_never_emits_partial_coefficients_for_ambiguous_or_invalid_i
         args(&["--balance", "H2", "--to", "O2"]),
         args(&["--balance", "H2", "O2", "--to", "H2O", "CO2"]),
         args(&["--balance", "H2", "O2", "--to", "H2O", "OH2"]),
-        args(&["--balance", "[2]H2", "O2", "--to", "[2]H2O"]),
+        args(&["--balance", "[2]H2", "O2", "--to", "H2O"]),
     ] {
         let output = assert_refusal(&input, "FCHEM-ID-COMPOSITION-UNCLOSED");
         assert!(!output.output.contains(r#""products":["#));
@@ -424,4 +494,13 @@ fn automatic_balance_help_and_species_cap_keep_existing_modes_available() {
         .extend((1..=fchem_formula::balance::MAX_BALANCE_SPECIES).map(|count| format!("H{count}")));
     too_many.extend(args(&["--to", "H2O"]));
     assert_refusal(&too_many, "FCHEM-ID-FORMULA-SYNTAX");
+}
+
+
+#[test]
+fn automatic_isotope_exchange_returns_the_verified_primitive_balance() {
+    let output = cli::execute(&args(&["--balance", "H2", "[2]H2", "--to", "H[2]H"]));
+    assert_eq!(output.exit_code, 0, "{}", output.output);
+    assert!(output.output.contains(r#""formula":"H[2]H","coefficient":"2""#));
+    assert!(output.output.contains(r#""distinct_net_isotope_labels":1"#));
 }
