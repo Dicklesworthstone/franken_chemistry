@@ -1,0 +1,19 @@
+{
+  "schema": "fchem.capability-maturity/1",
+  "note": "Planted: an entry citing no evidence.",
+  "levels": {
+    "L1": "Experimental component",
+    "L2": "Numerically verified",
+    "L3": "Integrated workflow",
+    "L4": "Experimentally validated",
+    "L5": "Supported product"
+  },
+  "capabilities": [
+    {
+      "id": "fixture.beta",
+      "level": "L2",
+      "evidence": [],
+      "owner_crate": "fixture-b"
+    }
+  ]
+}

@@ -395,6 +395,26 @@ pub struct StageRecord {
     pub admission_policy: Option<String>,
 }
 
+/// One stage's evaluation context (BD-068.07; INV-WEDGE-03): `b3:<hex64>` over the stage's input identities, scope,
+/// evidence lineage, admission state and the provider contracts it reads ([`super::ratchet::contexts`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContextEntry {
+    /// The stage.
+    pub stage: String,
+    /// Its context digest, `b3:<hex64>`.
+    pub context: String,
+}
+
+/// Evaluation coverage (INV-WEDGE-03; never a statistical interval coverage): of the stages scheduled at the run's
+/// phase (every stage not `Absent`), how many evaluated. Derived from the stage records; reported, never red.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EvaluationCoverage {
+    /// Scheduled evaluations: stages not `Absent`.
+    pub scheduled: u64,
+    /// Of those, the stages whose outcome is `Evaluated`.
+    pub evaluated: u64,
+}
+
 /// Budget charged over the run, cumulative over retries and resumes (§37.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BudgetUsed {
@@ -443,8 +463,9 @@ pub struct JourneyReceipt {
     pub null_margins: Vec<String>,
     /// Passport (M1; none).
     pub passport: Option<String>,
-    /// Context ids.
-    pub contexts: Vec<String>,
+    /// Each stage's evaluation context (filled by the outcome ratchet, [`super::ratchet::apply`]; empty when the
+    /// ratchet was not applied).
+    pub contexts: Vec<ContextEntry>,
     /// Invalidation events applied.
     pub invalidations: Vec<Invalidation>,
     /// Integrity.
@@ -562,6 +583,25 @@ impl JourneyReceipt {
         super::journey_verdict(&stages, &self.integrity, &self.run_outcome)
     }
 
+    /// Evaluation coverage over the stage records (INV-WEDGE-03).
+    #[must_use]
+    pub fn evaluation_coverage(&self) -> EvaluationCoverage {
+        let scheduled = self
+            .stages
+            .iter()
+            .filter(|s| !matches!(s.outcome, StageOutcome::Absent { .. }))
+            .count();
+        let evaluated = self
+            .stages
+            .iter()
+            .filter(|s| s.outcome == StageOutcome::Evaluated)
+            .count();
+        EvaluationCoverage {
+            scheduled: u64::try_from(scheduled).unwrap_or(u64::MAX),
+            evaluated: u64::try_from(evaluated).unwrap_or(u64::MAX),
+        }
+    }
+
     /// `ledger/journeys/<id>/<spec_hash>.<rev12>.json`, or `<spec_hash>.<profile>.<rev12>.json` for a profile run.
     #[must_use]
     pub fn relative_path(&self) -> String {
@@ -632,6 +672,7 @@ impl JourneyReceipt {
             RunOutcome::Cancelled(why) => ("cancelled", Some(why.as_str())),
         };
         let verdict = self.verdict();
+        let evaluation = self.evaluation_coverage();
         obj(vec![
             ("schema", Json::Str(RECEIPT_SCHEMA.into())),
             ("journey", Json::Str(self.journey.clone())),
@@ -672,7 +713,20 @@ impl JourneyReceipt {
             ("verdicts", strs(self.verdicts.iter().cloned())),
             ("null_margins", strs(self.null_margins.iter().cloned())),
             ("passport", opt(self.passport.as_deref())),
-            ("contexts", strs(self.contexts.iter().cloned())),
+            (
+                "contexts",
+                Json::Arr(
+                    self.contexts
+                        .iter()
+                        .map(|c| {
+                            obj(vec![
+                                ("stage", Json::Str(c.stage.clone())),
+                                ("context", Json::Str(c.context.clone())),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
             (
                 "invalidations",
                 Json::Arr(
@@ -683,6 +737,7 @@ impl JourneyReceipt {
                                 ("stage", Json::Str(i.stage.clone())),
                                 ("event", Json::Str(i.event.clone())),
                                 ("derives", Json::Str(i.derives.to_string())),
+                                ("downgrade", opt(i.downgrade.as_deref())),
                             ])
                         })
                         .collect(),
@@ -700,6 +755,8 @@ impl JourneyReceipt {
                 obj(vec![
                     ("status", Json::Str(coverage.into())),
                     ("absent", strs(absent)),
+                    ("scheduled", Json::Int(evaluation.scheduled)),
+                    ("evaluated", Json::Int(evaluation.evaluated)),
                 ]),
             ),
             (
@@ -802,6 +859,7 @@ impl JourneyReceipt {
                 event: i.str_at("event")?,
                 derives: AllowedOutcome::parse(&derives)
                     .ok_or_else(|| format!("bad derived outcome `{derives}`"))?,
+                downgrade: i.opt_str_at("downgrade")?,
             });
         }
         let ig = j.get("integrity")?;
@@ -839,13 +897,32 @@ impl JourneyReceipt {
             verdicts: j.strs_at("verdicts")?,
             null_margins: j.strs_at("null_margins")?,
             passport: j.opt_str_at("passport")?,
-            contexts: j.strs_at("contexts")?,
+            contexts: j
+                .arr_at("contexts")?
+                .iter()
+                .map(|c| {
+                    Ok(ContextEntry {
+                        stage: c.str_at("stage")?,
+                        context: c.str_at("context")?,
+                    })
+                })
+                .collect::<Result<_, String>>()?,
             invalidations,
             integrity,
             coverage,
             replay: j.get("replay")?.strs_at("entries")?,
             run_outcome,
         };
+        let stored_evaluation = EvaluationCoverage {
+            scheduled: cv.int_at("scheduled")?,
+            evaluated: cv.int_at("evaluated")?,
+        };
+        if stored_evaluation != receipt.evaluation_coverage() {
+            return Err(format!(
+                "stored evaluation coverage {stored_evaluation:?} disagrees with the recomputed {:?}",
+                receipt.evaluation_coverage()
+            ));
+        }
         let stored = j.get("verdict")?.str_at("colour")?;
         if stored != receipt.verdict().label() {
             return Err(format!(

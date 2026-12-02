@@ -1,0 +1,66 @@
+{
+  "schema": "fchem.capability-maturity/1",
+  "note": "Planted: one capability entered twice.",
+  "levels": {
+    "L1": "Experimental component",
+    "L2": "Numerically verified",
+    "L3": "Integrated workflow",
+    "L4": "Experimentally validated",
+    "L5": "Supported product"
+  },
+  "capabilities": [
+    {
+      "id": "fixture.alpha",
+      "level": "L1",
+      "level_name": "Experimental component",
+      "evidence": [
+        "contract:crates/fixture-a/CONTRACT.md"
+      ],
+      "owner_crate": "fixture-a"
+    },
+    {
+      "id": "fixture.beta",
+      "level": "L2",
+      "evidence": [
+        "gate:G-VV-CG0-01"
+      ],
+      "owner_crate": "fixture-b"
+    },
+    {
+      "id": "fixture.gamma",
+      "level": "L3",
+      "level_name": "Integrated workflow",
+      "evidence": [
+        "receipt:b3:0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "owner_crate": "fixture-c"
+    },
+    {
+      "id": "fixture.delta",
+      "level": "L4",
+      "level_name": "Experimentally validated",
+      "evidence": [
+        "gate:G-VV-CG0-09",
+        "receipt:fixture"
+      ],
+      "owner_crate": "fixture-d"
+    },
+    {
+      "id": "fixture.epsilon",
+      "level": "L5",
+      "evidence": [
+        "doc:fixture-support-policy"
+      ],
+      "owner_crate": "fixture-e"
+    },
+    {
+      "id": "fixture.alpha",
+      "level": "L1",
+      "level_name": "Experimental component",
+      "evidence": [
+        "contract:crates/fixture-a/CONTRACT.md"
+      ],
+      "owner_crate": "fixture-a"
+    }
+  ]
+}

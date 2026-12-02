@@ -1,0 +1,4 @@
+# Fixture register: a phase column and a due column.
+id	phase	due
+a	M2	month 7
+b	M1	week 9

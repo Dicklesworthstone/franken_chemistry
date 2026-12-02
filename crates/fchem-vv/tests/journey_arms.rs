@@ -89,6 +89,7 @@ fn run_one(
         max_attempts: 1,
         claims_rows: BTreeSet::new(),
         invalidations: Vec::new(),
+        events: fchem_vv::journey::invalidation::EventRegister::new(),
         git_rev: "unrecorded".into(),
         toolchain: "unrecorded".into(),
         crates_linked: linked.iter().map(|s| (*s).to_owned()).collect(),

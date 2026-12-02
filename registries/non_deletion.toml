@@ -169,3 +169,28 @@ path = "registries/authority_types.toml"
 extractor = "toml-rows"
 rows = ["authority_crate:crate", "authority_type:id", "numerical_package:package", "numerical_only.layers[]"]
 producer = "xtask/src/check_color/no_promotion.rs"
+
+[[registry]]
+# BD-025.01: the INV-SUB-06 enumeration ratchet. One identity per ratcheted enum; `current` and `ceiling` change (the
+# latter only by ADR, checked by check-ratchet), a row is never dropped (dropping one would unbound its enum).
+path = "registries/fchem-enumeration-ratchet.json"
+extractor = "json-keys"
+rows = ["enums"]
+producer = "xtask/src/ratchet/enumeration.rs"
+
+[[registry]]
+# BD-024.01: capability maturity. One identity per FrankenSim level in the verbatim `levels` table; a level is never
+# dropped. Capability entries form an array, which json-keys cannot key: check-maturity refuses duplicate ids, and a
+# dropped entry is not caught here (OPEN, BD-060's extractor set).
+path = "registries/capability-maturity.json"
+extractor = "json-keys"
+rows = ["levels"]
+producer = "xtask/src/check_maturity/level.rs"
+
+[[registry]]
+# BD-024.01: the JSON Schema document of capability-maturity.json. One identity per top-level property and per $defs
+# entry; none is dropped (check-maturity also checks the document against its validator).
+path = "registries/capability-maturity.schema.json"
+extractor = "json-keys"
+rows = ["properties", "$defs"]
+producer = "xtask/src/check_maturity/level.rs"

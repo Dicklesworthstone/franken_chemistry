@@ -241,6 +241,28 @@ pub fn run_profile_with(
     bead: Option<&str>,
     library: &fchem_vv::journey::runner::Library,
 ) -> fchem_vv::journey::entry::Executed {
+    run_profile_under(
+        files,
+        profile,
+        corpus,
+        bead,
+        library,
+        Vec::new(),
+        fchem_vv::journey::invalidation::EventRegister::new(),
+    )
+}
+
+/// [`run_profile_with`] under registered invalidation events and the invalidations they derive (BD-068.07/.08/.09).
+#[must_use]
+pub fn run_profile_under(
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+    profile: Option<&str>,
+    corpus: Option<std::path::PathBuf>,
+    bead: Option<&str>,
+    library: &fchem_vv::journey::runner::Library,
+    invalidations: Vec<fchem_vv::journey::Invalidation>,
+    events: fchem_vv::journey::invalidation::EventRegister,
+) -> fchem_vv::journey::entry::Executed {
     use fchem_vv::journey::entry::{self, Request};
     use fchem_vv::journey::runner::RunConfig;
     let request = Request {
@@ -251,7 +273,8 @@ pub fn run_profile_with(
             host: entry::local_host(),
             max_attempts: 1,
             claims_rows: claims_rows(),
-            invalidations: Vec::new(),
+            invalidations,
+            events,
             git_rev: fchem_vv::harness::log::git_rev(),
             toolchain: "unrecorded".into(),
             crates_linked: [

@@ -82,8 +82,8 @@ and the clauses not checked; a PASS is still not G-VV-CGR-01 green.
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `help`, no-subcommand
-usage). `registry_toml::parse_toml` parses the TOML subset used by
+`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`, `help`,
+no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
 `registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
 `json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);
 `json::parse_json_strict` refuses a repeated key.
@@ -146,6 +146,25 @@ source rules (`forbid` on crate roots, `unsafe`, `allow(unsafe_code)`, shared-tr
 (BD-019.05) compares each present workspace's asupersync ids with its approved row and scans interface crates'
 rustdoc JSON for a `Cx`. Both: exit 0 pass, 1 finding, 2 usage; `--log` writes §56.0 lines (absent workspaces
 PENDING).
+
+`check-ratchet` (BD-025; `ratchet::enumeration`; INV-SUB-06; §23.2, §26.2, §43.2) reads
+`registries/fchem-enumeration-ratchet.json` (`fchem.enumeration-ratchet/1`; per enum: crate, type, `ceiling`,
+`current`, `ceiling_adr`, `ceiling_source`, `planned`) and counts each enum's variants from its crate's rustdoc JSON.
+It fails when the count differs from `current` (`inv-sub-06/count`) or `current` exceeds `ceiling`
+(`inv-sub-06/ceiling`). An absent crate counts 0. A present crate whose type is missing, ambiguous, not an enum or
+stripped, or that lies outside the main workspace, fails (`inv-sub-06/unreadable`). A ceiling that differs from the
+base revision (default HEAD; `--base-file`; `--no-base` records the rule not run) must cite an Appendix J ADR other
+than the base row's (`inv-sub-06/ceiling-change`), and a base row is never dropped (`inv-sub-06/row-removed`).
+
+`check-maturity` (BD-024; `check_maturity`; DR-X2-10; ADR-014; ADR-017) validates
+`registries/capability-maturity.json` (`fchem.capability-maturity/1`; entries id, level, evidence, owner_crate,
+optional level_name) and its schema document `registries/capability-maturity.schema.json` against FrankenSim's L1-L5
+names verbatim (`docs/MATURITY_LEVELS.md` at the pinned rev): "L3-RANK" and "L4-COUPON" fail as
+`maturity/rank-level`, any other level as `maturity/level`. The notation rule reads only the declared time fields
+(keys or columns named date, due, deadline, month, week) of `registries/*.toml`, `capability-maturity.json`,
+`data/journeys/**` and `docs/delivery/*.md`: an `M<n>` token that states no month or week fails
+(`notation/m-phase-as-time`), as does one beside a month outside its ADR-017 range (`notation/phase-month-mismatch`);
+an unreadable in-scope file fails. `--rules level,notation` selects the rules.
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).
@@ -222,7 +241,7 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `journey::schema::parse_and_validate_journey`, `journey::lint::lint_crate_paths`, `journey::lint::lint_workspace`, `journey::log::validate_jsonl` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic TOML/JSON/token scans; shown on rch worker ISA |
 | `check_contracts::properties::read_table`, `check_determinism_section`, `log_line` (BD-604.03) | `ExactValue` | n/a (exact) | `cross-isa` | none | exact token matching; shown on rch worker ISA |
 | `ci::cargo_env::check_config_text`, `check_config_file`, `run_cli` (BD-030.05) | `ExactValue` | n/a (exact) | `same-isa` | none | exact TOML/integer parsing; shown on rch worker ISA |
-| `check_color`, `check_substrate` and `check_runtime_identity` rule evaluators over parsed metadata, sources and rustdoc JSON (BD-023, BD-019, BD-006) | `ExactValue` | n/a (exact) | `same-isa` | none | sorted deterministic over their inputs; the `cargo metadata`, `cargo rustdoc` and `cargo tree` reads are host I/O (next row); shown on rch worker ISA |
+| `check_color`, `check_substrate`, `check_runtime_identity`, `ratchet::enumeration` and `check_maturity` rule evaluators over parsed metadata, sources, registries and rustdoc JSON (BD-023, BD-019, BD-006, BD-025, BD-024) | `ExactValue` | n/a (exact) | `same-isa` | none | sorted deterministic over their inputs; the `cargo metadata`, `cargo rustdoc` and `cargo tree` reads are host I/O (next row); shown on rch worker ISA |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
 
 ## Cancellation behavior
@@ -295,14 +314,19 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   `check_runtime_identity.rs`; `xtask/tests/g_sub_02.rs` and `g_sub_04.rs` (every plant fails with its rule named,
   through the library and the CLI; honest fixtures pass); `runtime_identity.rs` (the 16-subset presence-only
   property).
+- `check-ratchet` (BD-025): the INV-SUB-06 arms in `xtask/tests/enum_ratchet_arms.rs` (growth without a ratchet
+  edit and `current` past `ceiling` fail; controls pass; the real workspace passes at the M0 values) and the count,
+  ceiling, absence, ceiling-change, parse, round-trip and rustdoc-counting tests in `xtask/tests/enum_ratchet.rs`. `check-maturity` (BD-024): `xtask/tests/maturity_level.rs`, `maturity_notation.rs` and
+  `maturity_arms.rs` (level and notation plants fail, L1-L5 and "month n"/"week n" pass; the real-repository run's
+  OPEN list is empty).
 
 ## No-claim boundaries
 
 Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
 `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
-`check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`). They do **not** run
-or replace `check-stack-lock` (BD-020), `check-journey-coverage` / G-SUB-06
+`check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`). They do **not**
+run or replace `check-stack-lock` (BD-020), `check-journey-coverage` / G-SUB-06
 (BD-068), `check-licenses` (BD-026), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
 
@@ -329,3 +353,8 @@ protocol-kernel modules (no `fchem-protocol` yet). A green `check-substrate` or 
 prove what a binary links at run time (G-SUB-106's dynamic arms, BD-081, BD-168), does not see macro-generated or
 `include!`d code, and does not check confinement, lock rows or licences (BD-020, BD-026); a missing
 `franken-stack.lock`, registry row or rustdoc JSON is a finding, never a pass.
+
+A green `check-ratchet` run judges each closed enum's size, never whether a variant is right; its three ceilings
+cite plan sections, not an Appendix J ADR (none states them), and the ceiling-change rule needs git (not run on rch
+workers). A green `check-maturity` run never judges a level earned and never reads prose outside the declared time
+fields.

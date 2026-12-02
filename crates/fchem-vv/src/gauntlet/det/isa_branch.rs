@@ -200,7 +200,7 @@ pub struct DeferredCapability {
 /// names, and the BD-063 decision point). `docs/delivery/SINGLE_ISA_BRANCH.md` records the same three values.
 pub const CG5_02_CROSS_ISA: DeferredCapability = DeferredCapability {
     owner: "operator (OPEN-SUB-102); the owner if a second-ISA host is bought",
-    date: "M0 exit, at the BD-063 decision point",
+    date: "month 2 (M0 exit; ADR-017: M0 = months 0–2), at the BD-063 decision point",
     acquisition: "an aarch64 rch lane recorded in BD-027's ISA matrix (docs/delivery/CI.md), with the CG5-02 goldens \
                   run debug and release on it",
 };
@@ -212,7 +212,7 @@ pub const fn lane_capability(isa: Isa) -> DeferredCapability {
         Isa::Aarch64 => CG5_02_CROSS_ISA,
         Isa::X86_64 => DeferredCapability {
             owner: "operator (BD-027)",
-            date: "M0 exit, at the BD-063 decision point",
+            date: "month 2 (M0 exit; ADR-017: M0 = months 0–2), at the BD-063 decision point",
             acquisition: "an x86-64 rch lane recorded in BD-027's ISA matrix (docs/delivery/CI.md)",
         },
     }

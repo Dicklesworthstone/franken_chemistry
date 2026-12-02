@@ -106,6 +106,7 @@ pub fn request_from_env() -> Result<Option<Request>, String> {
             max_attempts,
             claims_rows,
             invalidations: Vec::new(),
+            events: super::invalidation::EventRegister::new(),
             git_rev: git_rev(),
             toolchain: var("FCHEM_JOURNEY_TOOLCHAIN").unwrap_or_else(|| "unrecorded".into()),
             crates_linked,

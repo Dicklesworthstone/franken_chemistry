@@ -6,6 +6,7 @@ pub mod check_color;
 pub mod check_contracts;
 pub mod check_corpus_licenses;
 pub mod check_layers;
+pub mod check_maturity;
 pub mod check_oracles;
 pub mod check_runtime_identity;
 pub mod check_schedule;
@@ -61,6 +62,8 @@ Subcommands:
   check-substrate  Cx, package, source and one-asupersync rules over every present workspace (G-SUB-04, G-SUB-02)
   check-runtime-identity  One approved asupersync id per present workspace; no Cx across workspaces (G-SUB-02, G-SUB-106 static)
   check-color      No positive Color literal outside fchem-admit; handle-only authority; numerical APIs return none (G-VV-CGR-03, -04)
+  check-ratchet    Enumeration ratchet: each closed enum's variant count equals `current` <= `ceiling`; ceiling changes cite an ADR (INV-SUB-06)
+  check-maturity   capability-maturity.json levels L1-L5 verbatim (DR-X2-10) and the M-phase notation lint in time fields (ADR-014, ADR-017)
   help             Show this subcommand list and exit 0
 ";
 
@@ -107,6 +110,8 @@ where
         "check-substrate" => check_substrate::run_cli(&items[1..], stdout, stderr),
         "check-runtime-identity" => check_runtime_identity::run_cli(&items[1..], stdout, stderr),
         "check-color" => check_color::run_cli(&items[1..], stdout, stderr),
+        "check-ratchet" => ratchet::enumeration::run_cli(&items[1..], stdout, stderr),
+        "check-maturity" => check_maturity::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

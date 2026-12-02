@@ -58,6 +58,13 @@ BD-048 layer edges: `fchem-specimen` (§44.2 row 9; `StateCheckpointRef`, BD-045
   file: task, mode, verbatim source, horizon, optional use and tested temperatures in K, owner inputs with OPEN ids,
   requirement atoms; unknown clauses refused); `mr47::{screen, decide, refused_claim}`; `plan_assembly::{assemble,
   residual, PlanDeclaration}`; `resolvable::{check, ProtocolRegister, PlanDefect}` (a tab-separated register list).
+- BD-068.06 (`refusal::proxy_transfer`, INV-WEDGE-05, §29.6, §51.1 KILL-WEDGE-14): `FormulationClaim { journey, design, key,
+  evidence, provenance }`, `ClaimJourney { journey, flagship }` (the flagship tag is journey data from
+  `data/journeys/INDEX.toml`, never a constant here; INV-WEDGE-01), `Citation` = `Gate(GateCitation)` |
+  `Claim(MeasuredCitation)` (`MeasuredCitation::of` reads a real `ChemClaim`'s origin, subject, key and form),
+  `check -> Decision { outcome: Result<Published, Refusal>, kill: Option<KillStatus> }`, and `KillStatus` (three
+  separate fields: `TestDisposition`, `ScientificConclusion`, `PortfolioAction`, plus the §51.1 fallback;
+  `encode`/`parse` as `fchem.kill-status.v1` tab-separated lines; a merged `status` field is rejected).
 - `slot` (BD-048; §12.2, §6.3): `SlotId` (`<consumer-crate>::<law>::<parameter>`; the law may hold module
   segments, as §12.2's ids do); `SlotSemantics` = `Mechanical(MechanicalMeasure)` | `Diffusion(DiffusionSpec)` |
   `Source(SourceSpec)` | `Tensor(TensorSpec)` | `Scalar`, with one canonical text form that is also its encoding;
@@ -102,6 +109,11 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   construct (`RefusalDefect`). A refusal value carries no colour and no grant; a consumed denial never changes its
   code or fix. MR47: a requirement with a field-time horizon always refuses `FCHEM-DUR-SERVICE-LIFE` (no
   `ConditionalPrognosis` exists before BD-504); the screen reads the horizon clause, never the source text.
+- INV-WEDGE-05 (BD-068.06): `refusal::proxy_transfer::check` publishes a formulation claim only when every citation in its
+  evidence chain is an eligible formulation-level measured pair (origin `Measured`, subject the claimed design, key the
+  claimed property, not a refusal form). Eligibility is read from the cited claim, never from a gate's label; gate
+  results on the `provenance` side are never read as evidence. KILL-WEDGE-14 is measured only on a journey whose data
+  declares a flagship; this crate holds no journey or flagship identifier (INV-WEDGE-01).
 
 ## Error model
 
@@ -116,6 +128,8 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-CLM-NO-ADMISSION` | an `admitted` slot verdict in registry data before BD-450 | record `pending` or `seed-prior-only` |
 | `FCHEM-DUR-SERVICE-LIFE` [402] | `mr47::screen`: a requirement asking a service-life or field-time statement (horizon over time, never, time to event, years, months); returned as a `RefusalValue`, not a `Refusal` (BD-066.03) | the measurement plan in the value's `fix`; a duty bound only through DUR4 (§9.6) |
 | `FCHEM-DUR-BELOW-TESTED-T` | `mr47::screen`: no field-time horizon, but a use temperature below the lowest tested temperature (C042; OPEN-OWN-12) | measurements at that temperature |
+| `FCHEM-CLM-PROXY-TRANSFER` | `refusal::proxy_transfer::check`: a formulation claim whose evidence chain holds no independently eligible formulation-level measured pair (only gate results of any class or label, model outputs, other formulations' or properties' measurements; an empty chain), or that cites such a claim beside an eligible pair (INV-WEDGE-05); on a journey declaring a flagship, KILL-WEDGE-14 fires with the §51.1 fallback | cite a `Measured` claim of this design and key; keep gate results in gate/provenance records |
+| `FCHEM-CLM-GATE-AS-EVIDENCE` | `refusal::proxy_transfer::check`: a formulation output citing a gate result as evidence beside an eligible measured pair (§29.6); no kill event | cite only the measured pair; move the gate result to `provenance` |
 
 Slot data that is malformed (a bad `SlotId`, registry syntax, an unknown key or table, a duplicate `SlotId` or
 provider, an unresolved consumer, a claim subject that is not the slot subject) refuses with the codec's
@@ -155,6 +169,7 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `refusal::mr47::refused_claim` (BLAKE3 identities of canonical text; `NoClaim` numerics) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::plan_assembly::{assemble, residual}` (exact rational cost sums), `EvidenceActionPlan::{render, cited}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::resolvable::{check, ProtocolRegister::parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `refusal::proxy_transfer::{check, MeasuredCitation::of, FormulationClaim::canonical_text}`, `KillStatus::{measured, of_run, encode, json, parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -196,6 +211,8 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | MR47 refusal | §39.11's variant not refused; a refusal value without its `what` or `fix` (INV-CLM-12) | `tests/mr47_refusal.rs::a_value_without_what_or_fix_is_rejected_at_construction`, `src/refusal/value.rs::a_value_without_what_or_fix_or_with_an_empty_fix_does_not_construct` | `tests/mr47_refusal.rs::the_section_39_11_variant_refuses_service_life`, `tests/mr47_refusal.rs::the_product_question_refuses_service_life_with_a_typed_value`, `tests/mr47_refusal.rs::random_field_time_requirements_always_refuse_never_a_number` |
 | Resolvable fix | a plan citing an unregistered id, a step without a cost range, no contingencies or residual, a missing control arm, a plan claiming "resolves" | `tests/evidence_action_plan.rs::the_check_rejects_each_malformed_plan_and_accepts_the_assembled_one`, `tests/evidence_action_plan.rs::random_registered_subsets_pass_and_an_unregistered_id_always_fails` | `tests/evidence_action_plan.rs::the_product_questions_plan_cites_the_ids_in_order_and_names_the_owner_inputs` |
 | MR47 rephrasing | a rephrasing that drops the field-time horizon or changes the code | `tests/mr47_rephrasing.rs::a_rephrasing_that_drops_the_field_time_horizon_fails_the_relation` | `tests/mr47_rephrasing.rs::every_rephrasing_refuses_with_the_same_code_and_protocol_set` |
+| INV-WEDGE-05 / KILL-WEDGE-14 | a flagship formulation claim citing only proxies (each named class, unlabelled, an unknown class, a gate labelled as a measured pair, non-formulation claims, an empty chain); a non-flagship control | `src/refusal/proxy_transfer.rs::kill_wedge_14_planted_flagship_proxy_only_claims_refuse_and_fire`, `src/refusal/proxy_transfer.rs::kill_wedge_14_non_flagship_proxy_only_control_refuses_without_kill` | `src/refusal/proxy_transfer.rs::kill_wedge_14_honest_measured_pair_only_claim_passes`, `src/refusal/proxy_transfer.rs::kill_status_records_three_fields_and_rejects_a_merged_status`, `src/refusal/proxy_transfer.rs::gate_citation_properties_over_seeded_claims` |
+| FCHEM-CLM-GATE-AS-EVIDENCE | a gate result cited as formulation evidence beside an eligible measured pair | `src/refusal/proxy_transfer.rs::gate_as_evidence_planted_mixed_output_refuses_without_kill` | `src/refusal/proxy_transfer.rs::kill_wedge_14_honest_measured_pair_only_claim_passes`, `src/refusal/proxy_transfer.rs::gate_citation_properties_over_seeded_claims` |
 
 Arms not live here: G-CLM-02's PD-54 positive-literal lint (`xtask check-color`, BD-023, unbuilt); G-CLM-03's grant
 arms (BD-450) and NL-70 (BD-459, M2). Registry `gate_evidence` for `fchem-claims.json` (BD-059/BD-063/BD-075) is not
@@ -232,3 +249,9 @@ text, so a file written with the wrong horizon is screened as written. The regis
 §23.3 (BD-086.07's `protocol.check` supersedes it at M1), the plan's costs are illustrative (C091 gives no model), and
 `discrimination` is never estimated before BD-502 (M1) and the observability report (M2). This crate cannot ask
 `fchem-admit` (which depends on it); the journey adapter asks and records the denial (fchem-vv, BD-066.07).
+
+BD-068.06's proxy-transfer check is refusal machinery: it says nothing about any formulation's performance, and a
+publishable claim's measured pair is not shown to be right. A `Specimen`-subject measurement is not traced to its
+design here (no fchem-specimen accessor), so it is refused as not formulation-level. A fired KILL-WEDGE-14 is the
+refusal plus the `KillStatus` record a caller logs: the kill register, the ledger and `gate_evidence` need BD-063, and
+the G-GYM-15 passport audit over receipts is BD-100's (M1).

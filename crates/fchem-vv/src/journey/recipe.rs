@@ -10,12 +10,17 @@
 //! receipt colours the output `Verified`; the log line carries that admission's policy fingerprint. A recipe refusal
 //! (`FCHEM-NUM-OVERFLOW` for `i128` overflow, never rounded) or a K-VER refusal is the stage's typed `Refused`.
 //!
+//! BD-068.08: when a registered invalidation event revokes the K-VER receipt the admission stored ([`admit_under`]),
+//! the adapter revokes that receipt in its admitter and re-resolves the handle (§7.3); the admitter refuses
+//! `FCHEM-CLM-NO-ADMISSION` (`revoked`), and the stage refuses with that code, naming the event, instead of colouring
+//! its output `Verified`.
+//!
 //! Green does NOT prove: anything about the composite's physics (an exact command, not a measurement), or that the
 //! cited `fchem-claims.json` row is the right one for a single component's fraction (`recipe.toml` names it; the
 //! report lists it OPEN).
 
 use fchem_admit::enclosure::Definition;
-use fchem_admit::{Admitter, KVerRequest};
+use fchem_admit::{Admitter, KVerRequest, Query};
 use fchem_claim::claim::{ClaimSubject, MaturityLevel, QuantityKind, SubjectRef};
 use fchem_claim::form::ClaimForm;
 use fchem_claim::origin::ModelSource;
@@ -29,6 +34,7 @@ use fs_evidence::{
 
 use super::StageOutcome;
 use super::identity::{self, NotIdentified};
+use super::invalidation::EventRegister;
 use super::reach::{Consumed, Destination};
 use super::runner::{Attempt, Execution, StageContext, StageImpl, StageReport, Value};
 
@@ -214,6 +220,21 @@ pub fn admit(
     claim: &ChemClaim<Rational>,
     definition: &Definition,
 ) -> Result<Admitted, NotIdentified> {
+    admit_under(claim, definition, &EventRegister::new())
+}
+
+/// [`admit`] under the registered invalidation events (BD-068.08; §7.3): when a registered revocation targets the
+/// K-VER receipt the admission stored, the receipt is revoked and the handle re-resolved, which refuses
+/// `FCHEM-CLM-NO-ADMISSION`; the refusal names the event, its kind, what it superseded and its recorded attribution
+/// (never an authenticated signature, OPEN-OWN-100).
+///
+/// # Errors
+/// [`admit`]'s, and the revocation's `FCHEM-CLM-NO-ADMISSION` refusal.
+pub fn admit_under(
+    claim: &ChemClaim<Rational>,
+    definition: &Definition,
+    events: &EventRegister,
+) -> Result<Admitted, NotIdentified> {
     let semantics = definition
         .recompute()
         .map_err(|e| NotIdentified::Refused {
@@ -251,6 +272,37 @@ pub fn admit(
             "K-VER returned an admission with no stored receipt".into(),
         ));
     }
+    let receipt_id = receipt.display();
+    if let Some((event_id, event)) = events.revoking(&receipt_id).next() {
+        if !admitter.revoke(receipt) {
+            return Err(NotIdentified::Failed(format!(
+                "K-VER receipt {receipt_id} was not active when event {event_id} revoked it"
+            )));
+        }
+        let query = Query::matching(admission.handle().scope());
+        return match admitter.resolve(admission.handle(), claim, &query) {
+            Err(refusal) => {
+                let who = event.attribution();
+                Err(NotIdentified::Refused {
+                    by: "fchem-admit",
+                    code: refusal.code.as_str().to_owned(),
+                    decides: format!(
+                        "registered invalidation event {event_id} ({}, version {}) revokes K-VER receipt                          {receipt_id}; superseded {}; {}: author {}, reviewer {}, rationale {:?}; {refusal}",
+                        event.kind.as_str(),
+                        event.version,
+                        event.superseded.as_deref().unwrap_or("nothing named"),
+                        who.reading(),
+                        who.author,
+                        who.reviewer,
+                        who.rationale
+                    ),
+                })
+            }
+            Ok(_) => Err(NotIdentified::Failed(format!(
+                "receipt {receipt_id} still resolves after event {event_id} revoked it"
+            ))),
+        };
+    }
     Ok(Admitted {
         colour: "Verified",
         policy: admitter.policy().b3(),
@@ -260,6 +312,9 @@ pub fn admit(
         semantics,
     })
 }
+
+/// `FCHEM-CLM-NO-ADMISSION`: the code a re-resolved, revoked K-VER receipt refuses with (§7.3).
+pub const NO_ADMISSION: &str = "FCHEM-CLM-NO-ADMISSION";
 
 /// The stage adapter.
 pub struct Recipe;
@@ -292,7 +347,7 @@ impl Recipe {
         };
         let run = fs_blake3::hash_bytes(ctx.file(&index.recipe).unwrap_or_default()).0;
         let claim = claim(&definition, f.w, id.content_hash().0, run)?;
-        let admitted = admit(&claim, &definition)?;
+        let admitted = admit_under(&claim, &definition, ctx.events)?;
         Ok((f, admitted, row))
     }
 }
@@ -353,7 +408,9 @@ impl StageImpl for Recipe {
                 produced: Vec::new(),
                 consumed: vec![Consumed {
                     krate: by.into(),
-                    operation: if by == "fchem-admit" {
+                    operation: if by == "fchem-admit" && code == NO_ADMISSION {
+                        "fchem_admit::Admitter::resolve (revoked receipt, BD-068.08)".into()
+                    } else if by == "fchem-admit" {
                         "fchem_admit::Admitter::admit_kver".into()
                     } else {
                         "fchem_formulation::RecipeDecl::compile".into()

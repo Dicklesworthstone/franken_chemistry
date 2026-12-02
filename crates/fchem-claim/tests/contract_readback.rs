@@ -22,6 +22,9 @@ const GATES: &[&str] = &[
     "MR47 refusal",
     "Resolvable fix",
     "MR47 rephrasing",
+    // BD-068.06: the proxy-transfer rows.
+    "INV-WEDGE-05 / KILL-WEDGE-14",
+    "FCHEM-CLM-GATE-AS-EVIDENCE",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

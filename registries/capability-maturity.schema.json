@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fchem.capability-maturity/1",
+  "title": "registries/capability-maturity.json (BD-024.01; plan §6.6, §44.1)",
+  "description": "Capability maturity in FrankenSim's five levels, verbatim from docs/MATURITY_LEVELS.md at the pinned fs-* rev dca8bbb841e4f1303660983800cd6b8f6343fa16 (lines 33, 44, 55, 64, 77). Maturity labels capabilities, never claims, and a level is never evidence for a claim; 'validated' appears in user-facing prose only at L4. 'L3-RANK' and 'L4-COUPON' are not levels: rank skill is a claim attribute (DR-X2-10; §37.5). `cargo xtask check-maturity` enforces this document and what JSON Schema cannot state: unique capability ids, and refusal of a repeated JSON key.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "levels", "capabilities"],
+  "properties": {
+    "schema": {
+      "const": "fchem.capability-maturity/1"
+    },
+    "note": {
+      "type": "string"
+    },
+    "levels": {
+      "description": "FrankenSim's levels with their verbatim names; no other key.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["L1", "L2", "L3", "L4", "L5"],
+      "properties": {
+        "L1": { "const": "Experimental component" },
+        "L2": { "const": "Numerically verified" },
+        "L3": { "const": "Integrated workflow" },
+        "L4": { "const": "Experimentally validated" },
+        "L5": { "const": "Supported product" }
+      }
+    },
+    "capabilities": {
+      "description": "One entry per capability, added by that capability's bead; empty at M0.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/capability" }
+    }
+  },
+  "$defs": {
+    "level": {
+      "description": "A FrankenSim maturity level: exactly L1, L2, L3, L4 or L5 (case-sensitive).",
+      "enum": ["L1", "L2", "L3", "L4", "L5"]
+    },
+    "capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "level", "evidence", "owner_crate"],
+      "properties": {
+        "id": {
+          "description": "The capability's id, unique in the file: a product-meaningful unit of work, not a crate.",
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "level_name": {
+          "description": "Optional. When stored, FrankenSim's verbatim name of `level`.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "The receipt or gate refs the level rests on (recorded; resolving receipts needs the ledger).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "owner_crate": {
+          "description": "The crate that owns the capability.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "level": { "const": "L1" } }, "required": ["level"] },
+          "then": { "properties": { "level_name": { "const": "Experimental component" } } }
+        },
+        {
+          "if": { "properties": { "level": { "const": "L2" } }, "required": ["level"] },
+          "then": { "properties": { "level_name": { "const": "Numerically verified" } } }
+        },
+        {
+          "if": { "properties": { "level": { "const": "L3" } }, "required": ["level"] },
+          "then": { "properties": { "level_name": { "const": "Integrated workflow" } } }
+        },
+        {
+          "if": { "properties": { "level": { "const": "L4" } }, "required": ["level"] },
+          "then": { "properties": { "level_name": { "const": "Experimentally validated" } } }
+        },
+        {
+          "if": { "properties": { "level": { "const": "L5" } }, "required": ["level"] },
+          "then": { "properties": { "level_name": { "const": "Supported product" } } }
+        }
+      ]
+    }
+  }
+}

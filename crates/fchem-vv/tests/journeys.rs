@@ -25,6 +25,7 @@ fn fixture_request() -> Request {
             max_attempts: 2,
             claims_rows: Default::default(),
             invalidations: Vec::new(),
+            events: fchem_vv::journey::invalidation::EventRegister::new(),
             git_rev: fchem_vv::harness::log::git_rev(),
             toolchain: "unrecorded".into(),
             crates_linked: [

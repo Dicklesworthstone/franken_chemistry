@@ -1,0 +1,12 @@
+# BD-024.04 honest control: phases written as phases, times as months or weeks. A comment due at M2 is prose.
+[[row]]
+id = "M2"
+phase = "M2"
+latest_close_month = 12
+deadline = "month 12 (M2 exit)"
+
+[[row]]
+id = "M0"
+phase = "M0"
+due = "week 1"
+note = "work starts at M0"

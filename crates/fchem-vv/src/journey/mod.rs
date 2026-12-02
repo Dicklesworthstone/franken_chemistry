@@ -20,8 +20,10 @@ pub mod ceiling;
 pub mod durability_refusal;
 pub mod entry;
 pub mod identity;
+pub mod invalidation;
 pub mod latent;
 pub mod no_stub;
+pub mod ratchet;
 pub mod reach;
 pub mod receipt;
 pub mod recipe;
@@ -254,6 +256,9 @@ pub struct Invalidation {
     pub event: String,
     /// The outcome it derives.
     pub derives: AllowedOutcome,
+    /// For a derived downgrade (BD-068.07): the colour the stage's output is lowered to while it still evaluates
+    /// (`derives` is then `Evaluated`); `None` for a derived refusal or outcome.
+    pub downgrade: Option<String>,
 }
 
 /// A stage's colour.

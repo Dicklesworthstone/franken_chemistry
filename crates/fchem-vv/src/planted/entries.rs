@@ -1508,5 +1508,57 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 "cgr_04_honest_rung_returning_plain_numbers_passes",
             ),
         ),
+        // BD-068.09: INV-WEDGE-03's PD-453 arms (the outcome ratchet), planted and honest.
+        pair(
+            G::G_WEDGE_00,
+            "ratchet-stale-grant",
+            pd(
+                P::PD_453,
+                t(
+                    VV,
+                    "tests/ratchet_pd453.rs",
+                    "pd_453_planted_runner_emitting_the_former_verified_grant_fails_integrity",
+                ),
+            ),
+            t(
+                VV,
+                "tests/ratchet_pd453.rs",
+                "pd_453_honest_registered_revocation_passes",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "ratchet-unchanged-context",
+            pd(
+                P::PD_453,
+                t(
+                    VV,
+                    "tests/ratchet_pd453.rs",
+                    "pd_453_planted_runner_refusing_with_an_unchanged_context_fails_as_a_regression",
+                ),
+            ),
+            t(
+                VV,
+                "tests/ratchet_pd453.rs",
+                "pd_453_honest_registered_revocation_passes",
+            ),
+        ),
+        pair(
+            G::G_WEDGE_00,
+            "ratchet-free-text",
+            pd(
+                P::PD_453,
+                t(
+                    VV,
+                    "tests/ratchet_pd453.rs",
+                    "pd_453_planted_free_text_evidence_changed_label_leaves_the_ratchet_in_force",
+                ),
+            ),
+            t(
+                VV,
+                "tests/ratchet_pd453.rs",
+                "pd_453_honest_registered_revocation_passes",
+            ),
+        ),
     ]
 }

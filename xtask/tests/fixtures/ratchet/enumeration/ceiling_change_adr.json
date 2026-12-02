@@ -1,0 +1,24 @@
+{
+  "schema": "fchem.enumeration-ratchet/1",
+  "note": "Honest (BD-025.02): ceiling 7 -> 8 citing a registered ADR.",
+  "enums": {
+    "protocol_kernels": {
+      "crate": "fchem-protocol",
+      "type": "Kernel",
+      "ceiling": 8,
+      "current": 4,
+      "ceiling_adr": "ADR-120",
+      "ceiling_source": "fixture: plan §23.2 DESIGN (INV-SUB-06)",
+      "planned": "fixture"
+    },
+    "fchem_ir_opcodes": {
+      "crate": "fchem-ir",
+      "type": "Opcode",
+      "ceiling": 8,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "fixture: plan §26.2 (TARGET 8)",
+      "planned": "fixture"
+    }
+  }
+}

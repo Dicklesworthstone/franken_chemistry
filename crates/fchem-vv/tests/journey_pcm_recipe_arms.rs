@@ -359,6 +359,7 @@ fn run_direct(
         max_attempts: 1,
         claims_rows: support::claims_rows(),
         invalidations: Vec::new(),
+        events: fchem_vv::journey::invalidation::EventRegister::new(),
         git_rev: "unrecorded".into(),
         toolchain: "unrecorded".into(),
         crates_linked: std::collections::BTreeSet::new(),

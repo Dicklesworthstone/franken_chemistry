@@ -108,6 +108,26 @@ refusal's provenance (ADR-118); it reports no colour and a null `policy` (§56.0
 admitted colour), and produces the fingerprint the denials were decided under as `denial_policy`. An admission would
 fail the stage.
 
+`journey::invalidation` and `journey::ratchet` (BD-068.07; §37.2 INV-WEDGE-03; §47.3): `InvalidationEvent` (schema
+`fchem.invalidation-event.v1`: version, `EventKind` revocation, supersession, source-defect, scope-change or
+checked-scope-delta, target digest, optional superseded digest, author, reviewer, rationale and the `Derivation`
+`Refused(<code>)` or `Downgrade(Estimated)`; canonical tab-separated text; id `fchem:invalidation:<blake3 hex>`),
+`EventRegister` (`offer`, `get`, `contains`, `revoking`, `load_dir` over `<hex64>.event` files [U: default
+`ledger/invalidations/`]; it only grows), `EventRejection` (free text, a missing or blank author, reviewer or rationale,
+a self-review, a `signature` field, an unknown or repeated field, a non-canonical record, a misnamed file) and
+`Attribution` (a recorded attribution; `AUTHENTICATED` is `false`, OPEN-OWN-100). `ratchet::StageGraph` and `closure`,
+`derive` (an event's roots: the stages that produced its target value or read a journey file whose digest is its
+target), `invalidations`, `contexts` (BLAKE3 over scope, input file digests, producer lineage, the `fchem-admit` policy,
+the owner's `CONTRACT.md` digest in `ContextBasis`, and the registered events whose closure holds the stage), `judge`
+and `apply` (fills `contexts` and `invalidations`, drops an invalidation no registered event derives, marks a
+regression red, adds integrity failures; it never greens a stage) and `RatchetReport`. `JourneyReceipt::contexts` holds
+`ContextEntry { stage, context }`; `evaluation_coverage` (`EvaluationCoverage { scheduled, evaluated }`) is rendered in
+the receipt's `coverage` object and checked on read; `Invalidation::downgrade` records a derived downgrade. The runner
+hands each stage the register (`RunConfig::events`, `StageContext::events`); `recipe::admit_under` revokes a K-VER
+receipt a registered revocation targets and re-resolves it, refusing `FCHEM-CLM-NO-ADMISSION` (fchem-admit's code)
+naming the event; a stage whose missing input was withheld by a producer refused under a registered event's
+invalidation refuses with the same code, naming the event, the input and the producer (§7.3).
+
 ## Invariants
 
 - INV-VV-01: a gate is live only while every registered planted arm fails it and every honest arm passes it; a red
@@ -128,6 +148,12 @@ fail the stage.
 - ADR-118: `crates_exercised` counts a crate only when a consumed public-operation output reaches a declared, produced
   key or the recorded refusal; trace spans and links (`crates_linked`) never count.
 - INV-WEDGE-01: the runner and target carry no flagship identifier; journey specifics are data.
+- INV-WEDGE-03 (BD-068.07): under an unchanged evaluation context a stage that evaluated keeps evaluating; a stage
+  that does not, with no registered event behind it, is a regression and red. A registered event derives the refusal
+  or downgrade of every stage in its dependency closure; integrity passes only when every scheduled stage in it
+  withdraws or downgrades as derived and fails while any still emits the former grant; evaluation coverage falls and is
+  reported, never red; a required withdrawal is never a regression. A free-text label or an unattributed record is
+  rejected and derives nothing; no record is accepted as an authenticated signature (§47.3; OPEN-OWN-100).
 
 ## Error model
 
@@ -146,6 +172,12 @@ errors (`build.rs` fails on a malformed, duplicate or kind-less register line), 
 rule broken), `RegistryError` (`vv-registry/unknown-gate`, `-kind-missing`, `-tol-gate-mismatch`,
 `-tolerance-missing`, `-duplicate-pair`, `-malformed`), `LadderError`, `FitterConfigError` and `LogError`. Each names
 its repair: fix the register, tolerance file or locator it cites. `fchem-liveness` exits 2 on any of them.
+
+BD-068.07/.08 mint no code: a journey stage withdrawn by a registered revocation carries `fchem-admit`'s
+`FCHEM-CLM-NO-ADMISSION` (cause `revoked`, §7.3) naming the event, and a stage withdrawn with its load-bearing input
+carries the producer's code. An `EventRejection` (free text, an unattributed or self-reviewed record, a `signature`
+field, a malformed or misnamed record) and a ratchet finding (a regression, an integrity failure) are results with
+stable messages and no `FCHEM-` code (§29.6 has none for them); the repair is a registered, attributed event record.
 
 ## Determinism class
 
@@ -168,6 +200,7 @@ its repair: fix the register, tolerance file or locator it cites. `fchem-livenes
 | `det::cg5_01::Ceilings::parse`, `check_row`, `check_crate` (BD-062.01) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `det::cg5_02::suite`, `compute`, `Couplings::parse`, `check_registry`, `check_change`, `check_run` (BD-062.03) | ExactValue (exact rationals, BLAKE3 digests) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102); the goldens are frozen per ISA and build mode | none | shown: rch x86_64 Linux workers (debug and release) |
 | `det::map::read`, `map` (BD-604.06; the §45.5 typer is injected) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `journey::invalidation::InvalidationEvent::{parse, encode, id, attribution}`, `EventRegister::{offer, get, contains, revoking, load_dir, file_name}`; `journey::ratchet::{StageGraph::closure, derive, invalidations, contexts, judge, apply}`; `JourneyReceipt::evaluation_coverage`; `recipe::admit_under` (BD-068.07/.08) | ExactValue (text, set and BLAKE3 operations) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
 
@@ -267,6 +300,9 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-VV-103 (BD-604.06; `bound-unproven`; no PD id in the plan, registered by name) | an operation with only an `EmpiricalBenchmark` ULP budget (`fs_math::det`) claiming an enclosure: `Verified` refused `FCHEM-CLM-BOUND-UNPROVEN` | `g_vv_103::g_vv_103_planted_an_empirical_benchmark_enclosure_is_refused_bound_unproven` | `g_vv_103::g_vv_103_honest_an_fs_ivl_operation_encloses_the_reference_and_passes_the_bound_rule` |
 | G-VV-CG5-01 map (BD-604.06; `crate-level-class`, registered by name) | a crate-level single class in place of per-operation rows | `g_vv_103::cg5_01_map_planted_a_crate_level_single_class_is_rejected` | `g_vv_103::cg5_01_map_honest_per_operation_rows_pass` |
 | G-VV-CG5-01 map (BD-604.06; `pd483-interval-exact-value`) | PD-483, the fs-ivl molar-mass row declared `ExactValue` because its replay class is `Exact` | `g_vv_103::cg5_01_map_planted_pd483_interval_operation_declared_exact_value_is_rejected` | `g_vv_103::cg5_01_map_honest_the_same_operation_declared_certified_enclosure_passes` |
+| G-WEDGE-00, INV-WEDGE-03 (BD-068.09; PD-453; `ratchet-stale-grant`) | PD-453: a runner that still emits the former `Verified` grant after the registered revocation (integrity fails) | `ratchet_pd453::pd_453_planted_runner_emitting_the_former_verified_grant_fails_integrity` | `ratchet_pd453::pd_453_honest_registered_revocation_passes` |
+| G-WEDGE-00, INV-WEDGE-03 (BD-068.09; PD-453; `ratchet-unchanged-context`) | PD-453: a runner that refuses with the context digest unchanged and no event (a regression) | `ratchet_pd453::pd_453_planted_runner_refusing_with_an_unchanged_context_fails_as_a_regression` | `ratchet_pd453::pd_453_honest_registered_revocation_passes` |
+| G-WEDGE-00, INV-WEDGE-03 (BD-068.09; PD-453; `ratchet-free-text`) | PD-453: a free-text "evidence changed" label offered as the event (rejected; the ratchet stays in force and the journey red) | `ratchet_pd453::pd_453_planted_free_text_evidence_changed_label_leaves_the_ratchet_in_force` | `ratchet_pd453::pd_453_honest_registered_revocation_passes` |
 
 The G-VV-CGR-05, -07 and -08 rows are registered in `src/planted/entries.rs` with `xtask` locators:
 `FixtureRef::validate` admits the one non-`fchem-` crate `xtask` (`gauntlet::XTASK`), and `FixtureRef::crate_dir`
@@ -301,6 +337,11 @@ stoichiometry stage through K-VER with `ExactValue` nominals and `CertifiedEnclo
 and NCO content bound to its card's row (planted moved, narrowed, unstated and missing rows refused at stage 1), 256
 rescalings and 256 reorderings, the transcript) and
 `tests/journey_pu_stoichiometry_arms.rs` (BD-065.05). The
+outcome ratchet's unit and property tests are `src/journey/ratchet/tests.rs` (BD-068.07: regression under an
+unchanged context, closure derivation and integrity both ways with a sample receipt, free-text and unattributed records
+rejected with the ratchet in force, attribution only, a derived downgrade both ways, 1,000 seeded stage graphs against
+a transitive-closure oracle); `tests/ratchet_revocation.rs` is BD-068.08's J0-touch revocation fixture and
+`tests/ratchet_pd453.rs` BD-068.09's PD-453 arms (with their `CONTRACT.md` and registry entries checked). The
 journey stage adapters (`src/journey/identity.rs`, `recipe.rs`, `latent.rs`, the card reader `cards.rs`) and the
 receipt ceiling check (`ceiling.rs`; the runner applies its colour rules to every stage) are BD-067's; the
 stoichiometry adapter (`stoichiometry.rs`) is BD-065's. The e2e
@@ -349,3 +390,9 @@ refusal value, plan form, MR47 screen and resolvable check are `fchem-claim`'s a
 - A green refusal journey (BD-066) says nothing about service life: it says the question was refused with the
   expected code and a plan whose form checks and whose ids are in the register list. The register list is a
   transcription of §23.3 (BD-086.07's `protocol.check` supersedes it at M1), and the plan's costs are illustrative.
+- The outcome ratchet (BD-068.07-.09) is refusal and integrity machinery: it says nothing about any formulation's
+  performance. An event's author, reviewer and rationale are a recorded attribution, never an authenticated signature
+  (no signing keys exist; OPEN-OWN-100). A context digest covers a stage's declared inputs, its producers' contexts,
+  the admission policy, its owner's `CONTRACT.md` and the registered events, not every byte a stage reads. The
+  ratchet runs where a caller applies it: `cargo xtask ci` (BD-068.01, BD-027) and `xtask journey run` do not load a
+  register yet.

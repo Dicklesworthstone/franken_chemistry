@@ -1,0 +1,24 @@
+{
+  "schema": "fchem.enumeration-ratchet/1",
+  "note": "Planted (ceiling arm): current 8 raised past ceiling 7 (the enum has 8).",
+  "enums": {
+    "protocol_kernels": {
+      "crate": "fchem-protocol",
+      "type": "Kernel",
+      "ceiling": 7,
+      "current": 8,
+      "ceiling_adr": null,
+      "ceiling_source": "fixture: plan §23.2 DESIGN (INV-SUB-06)",
+      "planned": "fixture"
+    },
+    "fchem_ir_opcodes": {
+      "crate": "fchem-ir",
+      "type": "Opcode",
+      "ceiling": 8,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "fixture: plan §26.2 (TARGET 8)",
+      "planned": "fixture"
+    }
+  }
+}

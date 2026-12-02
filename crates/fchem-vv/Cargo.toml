@@ -180,5 +180,15 @@ required-features = ["gauntlet"]
 name = "g_vv_103"
 required-features = ["gauntlet"]
 
+# BD-068.08: the J0-touch revocation fixture (the outcome ratchet over w_pcm's K-VER receipt).
+[[test]]
+name = "ratchet_revocation"
+required-features = ["gauntlet"]
+
+# BD-068.09: the PD-453 arms of INV-WEDGE-03, planted and honest.
+[[test]]
+name = "ratchet_pd453"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true

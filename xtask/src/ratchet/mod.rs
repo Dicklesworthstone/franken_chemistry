@@ -7,11 +7,15 @@
 //! Every check is a function over injected texts; only the CLI asks git for a base revision, so the checks and their
 //! tests run on an rch worker (no `.git`) and the base-revision arms of the CLI run locally. xtask mints no colour,
 //! grant or refusal code: a finding is a CI gate verdict, not a §29.6 refusal.
+//!
+//! [`enumeration`] is INV-SUB-06's enumeration ratchet (BD-025.02), `cargo xtask check-ratchet`, with its own rule
+//! slugs (`inv-sub-06/…`) and finding type.
 
 pub mod bignum;
 pub mod binomial;
 pub mod cli;
 pub mod closures;
+pub mod enumeration;
 pub mod gate_tolerances;
 pub mod non_deletion;
 pub mod tol_file;

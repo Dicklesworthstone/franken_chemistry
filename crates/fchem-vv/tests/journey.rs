@@ -89,6 +89,7 @@ fn config(host: HostClass) -> RunConfig {
         max_attempts: 3,
         claims_rows: BTreeSet::new(),
         invalidations: Vec::new(),
+        events: fchem_vv::journey::invalidation::EventRegister::new(),
         git_rev: "unrecorded".into(),
         toolchain: "unrecorded".into(),
         crates_linked: BTreeSet::new(),
@@ -241,6 +242,7 @@ fn bd064_01_each_outcome_maps_to_green_red_or_neither() {
         stage: "s".into(),
         event: "INV-EVT-1".into(),
         derives: AllowedOutcome::Indeterminate,
+        downgrade: None,
     };
     let derived = outcomes()[3].clone();
     assert_eq!(

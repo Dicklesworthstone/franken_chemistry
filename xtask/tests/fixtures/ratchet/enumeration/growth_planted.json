@@ -1,0 +1,24 @@
+{
+  "schema": "fchem.enumeration-ratchet/1",
+  "note": "Planted (growth arm): the enum grew to 5 variants and current stays 4.",
+  "enums": {
+    "protocol_kernels": {
+      "crate": "fchem-protocol",
+      "type": "Kernel",
+      "ceiling": 7,
+      "current": 4,
+      "ceiling_adr": null,
+      "ceiling_source": "fixture: plan §23.2 DESIGN (INV-SUB-06)",
+      "planned": "fixture"
+    },
+    "fchem_ir_opcodes": {
+      "crate": "fchem-ir",
+      "type": "Opcode",
+      "ceiling": 8,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "fixture: plan §26.2 (TARGET 8)",
+      "planned": "fixture"
+    }
+  }
+}

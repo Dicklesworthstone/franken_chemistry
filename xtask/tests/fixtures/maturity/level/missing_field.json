@@ -1,0 +1,20 @@
+{
+  "schema": "fchem.capability-maturity/1",
+  "note": "Planted: an entry without owner_crate.",
+  "levels": {
+    "L1": "Experimental component",
+    "L2": "Numerically verified",
+    "L3": "Integrated workflow",
+    "L4": "Experimentally validated",
+    "L5": "Supported product"
+  },
+  "capabilities": [
+    {
+      "id": "fixture.beta",
+      "level": "L2",
+      "evidence": [
+        "gate:G-VV-CG0-01"
+      ]
+    }
+  ]
+}

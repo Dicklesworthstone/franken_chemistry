@@ -38,7 +38,7 @@ such a run `PENDING` and never `PASS`.
 | gate | G-VV-CG5-02 |
 | arm | cross-isa |
 | owner | operator (OPEN-SUB-102); the owner if a second-ISA host is bought |
-| date | M0 exit, at the BD-063 decision point |
+| date | month 2 (M0 exit; ADR-017: M0 = months 0–2), at the BD-063 decision point |
 | acquisition | an aarch64 rch lane recorded in BD-027's ISA matrix (docs/delivery/CI.md), with the CG5-02 goldens run debug and release on it |
 | disposition | NotApplicable: never CriterionMet, never counted live (G-VV-100; §56.0 rule 4) |
 

@@ -1,0 +1,15 @@
+{
+  "schema": "fchem.enumeration-ratchet/1",
+  "note": "Planted (BD-025.02): the protocol_kernels row is gone.",
+  "enums": {
+    "fchem_ir_opcodes": {
+      "crate": "fchem-ir",
+      "type": "Opcode",
+      "ceiling": 8,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "fixture: plan §26.2 (TARGET 8)",
+      "planned": "fixture"
+    }
+  }
+}

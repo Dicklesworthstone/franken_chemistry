@@ -1,0 +1,12 @@
+{
+  "schema": "fchem.capability-maturity/1",
+  "note": "Capability maturity (plan §6.6; BD-024.01). Levels label capabilities, never claims, and are never evidence for a claim. The level names are FrankenSim's, verbatim (docs/MATURITY_LEVELS.md at the pinned fs-* rev, lines 33, 44, 55, 64, 77); 'L3-RANK' and 'L4-COUPON' are not levels (DR-X2-10). Layout: capability-maturity.schema.json. Each capability's bead adds its entry; the file starts empty. Checked by `cargo xtask check-maturity`.",
+  "levels": {
+    "L1": "Experimental component",
+    "L2": "Numerically verified",
+    "L3": "Integrated workflow",
+    "L4": "Experimentally validated",
+    "L5": "Supported product"
+  },
+  "capabilities": []
+}

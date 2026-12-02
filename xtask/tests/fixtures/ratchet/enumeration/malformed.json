@@ -1,0 +1,4 @@
+{
+  "schema": "fchem.enumeration-ratchet/1",
+  "enums": {
+    "protocol_kernels": {"crate": "fchem-protocol", "ceiling": 7,

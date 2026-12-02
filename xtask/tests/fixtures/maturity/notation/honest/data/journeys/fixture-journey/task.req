@@ -1,0 +1,2 @@
+; not scanned: an s-expression task with no keyed time fields
+(task TASK-FIXTURE (mode bounds-only))

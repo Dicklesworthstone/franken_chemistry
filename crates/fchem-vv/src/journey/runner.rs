@@ -16,7 +16,11 @@
 //! - reachability ([`super::reach`]) and the no-stub check ([`super::no_stub`]) are applied to every run stage, and a
 //!   produced key the journey file does not declare fails integrity;
 //! - a stage's claimed colour is checked ([`super::ceiling`]): one outside §56.0's set, a `Verified` or `Validated…`
-//!   without an admission policy and an `fchem-admit` consumption, or any `Validated…` at M0 turns the stage red.
+//!   without an admission policy and an `fchem-admit` consumption, or any `Validated…` at M0 turns the stage red;
+//! - (BD-068.07) a stage sees the registered invalidation events ([`RunConfig::events`]); a stage whose input is
+//!   missing because its producer refused under an invalidation derived from a registered event refuses with the same
+//!   code, naming the event, the input and the producer (§7.3: a revocation withdraws every dependent grant). Without
+//!   such an event a missing input still fails the stage. The outcome ratchet itself is [`super::ratchet::apply`].
 //!
 //! The envelope is cooperative here: `run_bounded` stops a stage at a checkpoint after the deadline, and memory and
 //! cores are not enforced (BD-030's). Green does NOT prove a stage stayed inside 16 GiB or 8 cores.
@@ -30,6 +34,7 @@ use fchem_runtime::{
 };
 
 use super::bundle::{Bundle, hex};
+use super::invalidation::EventRegister;
 use super::no_stub;
 use super::reach::{self, Consumed, StageTrace};
 use super::receipt::{BudgetUsed, JourneyReceipt, Produced, StageRecord};
@@ -164,6 +169,8 @@ pub struct StageContext<'a> {
     pub profile: Option<&'a str>,
     /// The sealed corpus partition, if the run names one.
     pub corpus: Option<&'a Path>,
+    /// The registered invalidation events (BD-068.07): a stage that mints a grant checks it against them.
+    pub events: &'a EventRegister,
 }
 
 impl StageContext<'_> {
@@ -204,6 +211,7 @@ struct CtxParts<'a> {
     values: &'a BTreeMap<String, Value>,
     profile: Option<&'a str>,
     corpus: Option<&'a Path>,
+    events: &'a EventRegister,
 }
 
 /// One attempt's result.
@@ -256,8 +264,10 @@ pub struct RunConfig {
     pub max_attempts: u32,
     /// `fchem-claims.json` row keys a number may cite.
     pub claims_rows: BTreeSet<String>,
-    /// Registered invalidation events.
+    /// The outcomes registered invalidation events derive, per stage (see [`super::ratchet::invalidations`]).
     pub invalidations: Vec<Invalidation>,
+    /// The registered invalidation event register (BD-068.07); empty when none is registered.
+    pub events: EventRegister,
     /// The candidate revision.
     pub git_rev: String,
     /// The toolchain id.
@@ -304,6 +314,7 @@ fn attempt_stage(
         values,
         profile,
         corpus,
+        events,
     } = *ctx_parts;
     let mut charged = Duration::ZERO;
     let mut attempts = 0u64;
@@ -343,6 +354,7 @@ fn attempt_stage(
                         checkpoint: cp,
                         profile,
                         corpus,
+                        events,
                     };
                     imp.run(&mut ctx)
                 })
@@ -407,6 +419,54 @@ fn failed(error: &str) -> StageReport {
     }
 }
 
+/// A stage whose missing inputs were all withheld by producers that refused under an invalidation derived from a
+/// registered event refuses with that code, naming the event, the input and the producer (§7.3; INV-WEDGE-03).
+/// `None` when any missing input has another cause, or when the producer's refusal is not event-derived.
+fn withdrawn_with_producer(
+    missing: &[&String],
+    producer_of: &BTreeMap<&str, &str>,
+    outcomes: &BTreeMap<String, StageOutcome>,
+    cfg: &RunConfig,
+) -> Option<StageReport> {
+    let mut code: Option<&str> = None;
+    let mut named = Vec::new();
+    for key in missing {
+        let producer = producer_of.get(key.as_str())?;
+        let StageOutcome::Refused { code: c, .. } = outcomes.get(*producer)? else {
+            return None;
+        };
+        let event = cfg.invalidations.iter().find(|i| {
+            i.stage == *producer
+                && i.downgrade.is_none()
+                && i.derives == super::AllowedOutcome::Refused(c.clone())
+                && cfg.events.contains(&i.event)
+        })?;
+        if code.is_some_and(|prev| prev != c.as_str()) {
+            return None;
+        }
+        code = Some(c.as_str());
+        named.push(format!(
+            "input `{key}` from stage `{producer}`, refused {c} under registered invalidation event {}",
+            event.event
+        ));
+    }
+    let code = code?;
+    Some(StageReport {
+        outcome: StageOutcome::Refused {
+            code: code.to_owned(),
+            decides: format!(
+                "withdrawn with its load-bearing input (§7.3; INV-WEDGE-03): {}",
+                named.join("; ")
+            ),
+        },
+        produced: Vec::new(),
+        consumed: Vec::new(),
+        spans: Vec::new(),
+        colour: None,
+        policy: None,
+    })
+}
+
 /// Run `spec` from `bundle` with `library` under `cfg`; returns the receipt and per-stage timing.
 #[must_use]
 pub fn run(
@@ -425,6 +485,9 @@ pub fn run(
     let mut absent = Vec::new();
     let mut properties = BTreeMap::new();
     let mut run_outcome = RunOutcome::Completed;
+    // Producer stage of each produced key, and each run stage's outcome, for event-derived propagation.
+    let mut producer_of: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut outcomes: BTreeMap<String, StageOutcome> = BTreeMap::new();
     for stage in &spec.stages {
         let mut execution = Execution::InProcess;
         let mut envelope = spec.budget.per_run.meet(RULE_1_1);
@@ -452,7 +515,8 @@ pub fn run(
                 .filter(|k| !values.contains_key(*k) && bundle.file(k).is_none())
                 .collect();
             if !missing.is_empty() {
-                failed(&format!("inputs not available: {missing:?}"))
+                withdrawn_with_producer(&missing, &producer_of, &outcomes, cfg)
+                    .unwrap_or_else(|| failed(&format!("inputs not available: {missing:?}")))
             } else if !cfg.host.admits(execution) {
                 StageReport {
                     outcome: StageOutcome::Refused {
@@ -480,6 +544,7 @@ pub fn run(
                         values: &values,
                         profile: cfg.profile.as_deref(),
                         corpus: cfg.corpus.as_deref(),
+                        events: &cfg.events,
                     },
                     cfg.max_attempts,
                     charged,
@@ -566,6 +631,12 @@ pub fn run(
             }
             verdict = StageVerdict::Red(reasons.join("; "));
         }
+        for key in &stage.produces {
+            producer_of
+                .entry(key.as_str())
+                .or_insert(stage.name.as_str());
+        }
+        outcomes.insert(stage.name.clone(), report.outcome.clone());
         traces.push(StageTrace {
             stage: stage.name.clone(),
             declared: stage.produces.clone(),

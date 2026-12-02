@@ -1,0 +1,36 @@
+{
+  "schema": "fchem.enumeration-ratchet/1",
+  "note": "INV-SUB-06 (R1 §1.4; plan §47.5 ratchet row): closed, ratcheted counts (BD-025.01). `current` changes only in the bead that adds the variant, in the same change as the variant; `ceiling` changes only by an ADR registered in the plan's Appendix J and cited in `ceiling_adr`. `planned` is the plan's path for `current`, never written into `current` ahead of its bead. An enum whose crate does not exist counts 0 variants. Checked by `cargo xtask check-ratchet` (BD-025.02).",
+  "enums": {
+    "protocol_kernels": {
+      "crate": "fchem-protocol",
+      "type": "Kernel",
+      "ceiling": 7,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "plan §23.2 DESIGN (INV-SUB-06): the kernel count is closed at 7; an eighth kernel needs an ADR, a consumer and a journey step. No Appendix J row states the number.",
+      "planned": "0 at M0; 4 after BD-087; 6 after BD-152; 7 at M3",
+      "note": "Type from §23.1 (`pub driver: Kernel`) and BD-087.02. G-PROT-02 (BD-087) also ratchets the kernel registry and dispatch table."
+    },
+    "fchem_ir_opcodes": {
+      "crate": "fchem-ir",
+      "type": "Opcode",
+      "ceiling": 8,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "plan §26.2 opcode table (closed set, ratcheted, INV-SUB-06; TARGET count 8). No Appendix J row states the number.",
+      "planned": "0 at M0 and at BD-092's M1 row; raised to the v1 opcode count by BD-093 (beads R1, Phase C)",
+      "note": "8 is a TARGET (§26.2). The plan does not name the type [U: default `Opcode`; BD-093.02's opcode module]; BD-093.02 sets `type` in the change that adds the enum."
+    },
+    "worker_request_kinds": {
+      "crate": "fchem-wire",
+      "type": "WorkerRequestKind",
+      "ceiling": 12,
+      "current": 0,
+      "ceiling_adr": null,
+      "ceiling_source": "plan §43.2: request kinds (INV-SUB-06: at most 12, ratcheted); v1 uses 7 and reserves 5. No Appendix J row states the number.",
+      "planned": "7 after BD-077",
+      "note": "Type from §22.4 (`Vec<WorkerRequestKind>`, at most 12 kinds); crate fchem-wire (ADR-007). BD-077.03 sets `type` if its enum is named otherwise."
+    }
+  }
+}
