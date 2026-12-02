@@ -1,7 +1,10 @@
 //! `fchem-pack`: the Stockroom command line (plan §32.5, §32.8; §44.2 row 11).
 //!
 //! ```text
-//! fchem-pack seal [--root <workspace>] [--write]      lint, then verify (default) or rewrite every partition's SEAL
+//! fchem-pack seal [--root <workspace>] [--write [--receipt <file>]]
+//!                                                     lint, then verify (default) or rewrite every partition's SEAL
+//!                                                     and data/chemreg/SEAL; with --receipt, the write first requires
+//!                                                     a PASS check-corpus-licenses receipt bound to these inputs
 //! fchem-pack lint [--root <workspace>] [--rules NL-01,…] [<pack-dir>…]
 //!                                                     the no-laundering lint over the named pack directories, or
 //!                                                     over every pack under data/chemdb (all partitions) and
@@ -12,6 +15,16 @@
 //! fchem-pack tracked                                  read `git ls-files` on stdin; list tracked cache/evidence/quarantine paths
 //! fchem-pack parity [--root <workspace>]              read the OPEN-DATA-10 seed packs; report parity and G-DATA-05
 //! fchem-pack import-upstream --lock <f> --xtask <bin> --manifest <abs> --cache <abs> <pack_id>
+//! fchem-pack upstream-lock [--root <workspace>] [--print|--write]
+//!                                                     re-import every pack upstream.lock names (OPEN-DATA-10 default)
+//!                                                     with the NL-03 tree guard and the INV-DATA-05 chemdb walk, or
+//!                                                     print/write the lock for the pinned rev
+//! fchem-pack census [--root <workspace>] [--print|--write]
+//!                                                     recount the corpus census and refusal baseline (BD-056.03) and
+//!                                                     compare with the committed tables, or print/write them
+//! fchem-pack seal-record [--root <workspace>] [--print|--write --date <YYYY-MM-DD>]
+//!                                                     check the BD-056 seal record's digests against the tree, or
+//!                                                     print/write it from the seal (git rev from FCHEM_GIT_REV)
 //! ```
 //!
 //! Exit codes: 0 success, 1 a refusal or a finding (an unknown rule id is a refusal), 2 a usage error: an unknown
@@ -20,18 +33,20 @@
 
 #![forbid(unsafe_code)]
 
+use fchem_packs::import::census::{self, CENSUS_FILE};
+use fchem_packs::import::lock::{self, LOCK_FILE, Lockfile};
 use fchem_packs::import::{self, Parity, UpstreamLock};
 use fchem_packs::licence::map::LicenceMap;
 use fchem_packs::lint::{LintReport, Registry, Subject};
 use fchem_packs::quarantine;
-use fchem_packs::seal::{Partition, SealedCorpus};
+use fchem_packs::seal::{Partition, SealedCorpus, receipt, record};
 use fchem_packs::{Refusal, Result};
+use fchem_registry::ChemregSeal;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str =
-    "usage: fchem-pack <seal|lint|resolve|licence|tracked|parity|import-upstream> [options]";
+const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|tracked|parity|import-upstream|upstream-lock|census|seal-record> [options]";
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("fchem-pack: {why}\n{USAGE}");
@@ -54,7 +69,9 @@ struct Spec {
 fn spec(cmd: &str) -> Option<Spec> {
     let (valued, boolean, positional): (&'static [&'static str], &'static [&'static str], bool) =
         match cmd {
-            "seal" => (&["root"], &["write"], false),
+            "seal" => (&["root", "receipt"], &["write"], false),
+            "upstream-lock" | "census" => (&["root"], &["print", "write"], false),
+            "seal-record" => (&["root", "date"], &["print", "write"], false),
             "lint" => (&["root", "rules"], &[], true),
             "resolve" | "licence" => (&["root"], &[], true),
             "tracked" => (&[], &[], false),
@@ -268,9 +285,44 @@ fn lint(args: &Args) -> Result<bool> {
     Ok(findings == 0)
 }
 
+fn chemreg_refusal(e: &fchem_registry::Error) -> Refusal {
+    Refusal::new(
+        fchem_packs::Rule::CorpusLayout,
+        format!("data/chemreg: {e}"),
+        "fix the registry, then reseal with `fchem-pack seal --write` after the licence check",
+    )
+}
+
 fn seal(args: &Args) -> Result<()> {
     let root = args.root()?;
     let registry = registry(&root)?;
+    if args.has("receipt") && !args.has("write") {
+        return Err(Refusal::new(
+            fchem_packs::Rule::Io,
+            "--receipt guards a seal write; it needs --write",
+            USAGE,
+        ));
+    }
+    // §33.6: a failing licence check writes no seal. The receipt is verified before anything is written, so a FAIL,
+    // malformed or stale receipt leaves every committed SEAL as it was.
+    if let Some(path) = args.value("receipt") {
+        let text = std::fs::read_to_string(path).map_err(|e| {
+            Refusal::new(
+                fchem_packs::Rule::LicenceReceipt,
+                format!("--receipt {path}: {e}"),
+                USAGE,
+            )
+        })?;
+        let r = receipt::verify(&text, &root)?;
+        println!(
+            "licence receipt: {} corpus b3:{} findings {} not live [{}]",
+            r.verdict,
+            fs_blake3::ContentHash(r.corpus).to_hex(),
+            r.findings,
+            r.not_live.join(",")
+        );
+    }
+    let mut corpora = Vec::new();
     for partition in [Partition::Root, Partition::Models, Partition::ShareAlike] {
         let corpus = SealedCorpus::scan(&root.join(partition.relative_dir()), partition)?;
         // The no-laundering lint blocks the seal (BD-053.01): any finding refuses before SEAL is written or accepted.
@@ -280,6 +332,16 @@ fn seal(args: &Args) -> Result<()> {
                 report.into_result()?;
             }
         }
+        corpora.push((partition, corpus));
+    }
+    // data/chemreg has its own seal (§32.4; BD-056.04), scanned before any write so a refused registry writes nothing.
+    let chemreg_dir = root.join("data/chemreg");
+    let chemreg = if present(&chemreg_dir)? {
+        Some(ChemregSeal::scan(&chemreg_dir).map_err(|e| chemreg_refusal(&e))?)
+    } else {
+        None
+    };
+    for (partition, corpus) in &corpora {
         if args.has("write") {
             if corpus.packs.is_empty() && !corpus.root.exists() {
                 println!("{}: empty, no SEAL written", partition.relative_dir());
@@ -292,6 +354,10 @@ fn seal(args: &Args) -> Result<()> {
                 corpus.packs.len(),
                 path.display()
             );
+        } else if corpus.packs.is_empty() && !corpus.root.exists() {
+            // An absent partition (scanned as absent only when nothing is there) has no SEAL to agree with; saying
+            // "SEAL agrees" would claim a check that did not run (BD-056.04).
+            println!("{}: absent, no SEAL to check", partition.relative_dir());
         } else {
             corpus.check_seal_file()?;
             println!(
@@ -301,6 +367,191 @@ fn seal(args: &Args) -> Result<()> {
             );
         }
     }
+    match &chemreg {
+        None => println!("data/chemreg: absent, no registry seal"),
+        Some(c) if args.has("write") => {
+            let path = c.write_seal_file().map_err(|e| chemreg_refusal(&e))?;
+            println!(
+                "data/chemreg: {} records, {} files, wrote {} ({})",
+                c.records,
+                c.files.len(),
+                path.display(),
+                c.seal_b3()
+            );
+        }
+        Some(c) => {
+            c.check_seal_file().map_err(|e| chemreg_refusal(&e))?;
+            println!(
+                "data/chemreg: {} records, {} files, SEAL agrees ({})",
+                c.records,
+                c.files.len(),
+                c.seal_b3()
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The pinned FrankenSim checkout (`FCHEM_FRANKENSIM_ROOT`, `.deps/frankensim`, or the cargo git checkout).
+fn frankensim(root: &Path) -> Result<PathBuf> {
+    let home = std::env::var_os("CARGO_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cargo")));
+    let explicit = std::env::var_os("FCHEM_FRANKENSIM_ROOT").map(PathBuf::from);
+    import::locate_frankensim(root, explicit, home).ok_or_else(|| {
+        Refusal::new(
+            fchem_packs::Rule::Io,
+            "no pinned FrankenSim checkout with data/matdb/seed-v1 found",
+            "set FCHEM_FRANKENSIM_ROOT, or fetch the pinned rev (cargo fetch) so its git checkout exists",
+        )
+    })
+}
+
+fn io_refusal(e: &std::io::Error) -> Refusal {
+    Refusal::new(fchem_packs::Rule::Io, e.to_string(), USAGE)
+}
+
+/// `--print` the text, or `--write` it to `<root>/<rel>`; `Ok(false)` when neither was asked for.
+fn print_or_write(args: &Args, root: &Path, rel: &str, text: &str) -> Result<bool> {
+    if args.has("print") && args.has("write") {
+        return Err(Refusal::new(
+            fchem_packs::Rule::Io,
+            "--print and --write are exclusive",
+            USAGE,
+        ));
+    }
+    if args.has("print") {
+        print!("{text}");
+        return Ok(true);
+    }
+    if args.has("write") {
+        let path = root.join(rel);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| io_refusal(&e))?;
+        }
+        std::fs::write(&path, text).map_err(|e| io_refusal(&e))?;
+        println!(
+            "wrote {rel} (b3:{})",
+            fs_blake3::hash_bytes(text.as_bytes()).to_hex()
+        );
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn committed(root: &Path, rel: &str) -> Result<String> {
+    std::fs::read_to_string(root.join(rel)).map_err(|e| {
+        Refusal::new(
+            fchem_packs::Rule::Io,
+            format!("{rel}: {e}"),
+            "write it first with --write",
+        )
+    })
+}
+
+fn stale(rel: &str, what: &str) -> Refusal {
+    Refusal::new(
+        fchem_packs::Rule::UpstreamHash,
+        format!("{rel} differs from {what} recomputed at the pinned rev"),
+        "review the difference, then rerun with --write; a rev bump re-imports every pack and diffs content hashes",
+    )
+}
+
+/// `fchem-pack upstream-lock`: re-import against the committed lock (default), or print/write the lock.
+fn upstream_lock(args: &Args) -> Result<()> {
+    let root = args.root()?;
+    let fs = frankensim(&root)?;
+    let tree = lock::matdb_tree(&fs);
+    let notes = lock::DEFAULT_NOTES
+        .iter()
+        .map(|n| (*n).to_owned())
+        .collect();
+    let (fresh, before) = lock::guarded(&tree, || lock::default_lock(&fs, notes))?;
+    if print_or_write(args, &root, LOCK_FILE, &fresh.encode())? {
+        return Ok(());
+    }
+    let locked = Lockfile::load(&root.join(LOCK_FILE))?;
+    let (imported, after) = lock::guarded(&tree, || lock::import_default(&locked, &fs))?;
+    for r in &imported {
+        println!(
+            "pack\t{}\tlocked b3:{}\timported b3:{}\t{}",
+            r.pack_id,
+            fs_blake3::ContentHash(r.locked).to_hex(),
+            fs_blake3::ContentHash(r.imported).to_hex(),
+            r.parity.as_str()
+        );
+    }
+    let files = lock::check_no_upstream_copy(&root.join("data/chemdb"), &locked, &imported)?;
+    let records = fchem_registry::record::rekey::load_dir(&root.join("data/chemreg/rekey"))
+        .map_err(|e| chemreg_refusal(&e))?;
+    lock::check_record_refs(&locked, &records)?;
+    println!(
+        "nl-03\tdata/matdb\tfiles={}\tb3:{}\tunchanged by the import",
+        after.files,
+        fs_blake3::ContentHash(after.digest).to_hex()
+    );
+    println!("inv-data-05\tdata/chemdb\tfiles={files}\tno upstream pack copied");
+    println!("records\t{}\tname locked UpstreamPackRefs", records.len());
+    let changes = lock::diff(&locked, &fresh);
+    for c in &changes {
+        println!("change\t{c:?}");
+    }
+    if !changes.is_empty() || before != after {
+        return Err(stale(LOCK_FILE, "the lock"));
+    }
+    Ok(())
+}
+
+/// `fchem-pack census`: recount and compare with the committed tables (default), or print/write them.
+fn census_cmd(args: &Args) -> Result<()> {
+    let root = args.root()?;
+    let fs = frankensim(&root)?;
+    let locked = Lockfile::load(&root.join(LOCK_FILE))?;
+    let (c, _) = lock::guarded(&lock::matdb_tree(&fs), || {
+        census::census(&fs, &locked, &root.join("data/chemreg/rekey"))
+    })?;
+    let text = c.to_toml();
+    if print_or_write(args, &root, CENSUS_FILE, &text)? {
+        return Ok(());
+    }
+    for (name, value, plan, diff) in c.differences() {
+        println!("count\t{name}\t{value}\tplan {plan}\tdifference {diff}");
+    }
+    for e in &c.endpoints {
+        println!("endpoint\t{}\trefused {}/{}", e.key, e.refused, e.asked);
+    }
+    if committed(&root, CENSUS_FILE)? != text {
+        return Err(stale(CENSUS_FILE, "the census"));
+    }
+    println!("census\t{CENSUS_FILE}\tagrees");
+    Ok(())
+}
+
+/// `fchem-pack seal-record`: check the committed record's digests (default), or print/write it from the seal.
+fn seal_record(args: &Args) -> Result<()> {
+    let root = args.root()?;
+    if args.has("print") || args.has("write") {
+        let date = args.value("date").ok_or_else(|| {
+            Refusal::new(
+                fchem_packs::Rule::Io,
+                "--date is required to print or write the record",
+                USAGE,
+            )
+        })?;
+        let meta = record::RecordMeta {
+            date: date.to_owned(),
+            git_rev: std::env::var("FCHEM_GIT_REV").unwrap_or_else(|_| "unrecorded".to_owned()),
+        };
+        let text = record::build(&root, CENSUS_FILE, &meta)?;
+        print_or_write(args, &root, record::RECORD_FILE, &text)?;
+        return Ok(());
+    }
+    let text = committed(&root, record::RECORD_FILE)?;
+    let n = record::check(&text, &root, CENSUS_FILE)?;
+    println!(
+        "seal-record\t{}\tdigests={n}\tagree with the tree",
+        record::RECORD_FILE
+    );
     Ok(())
 }
 
@@ -430,6 +681,9 @@ fn main() -> ExitCode {
             Ok(id) => import_upstream(&args, &id),
             Err(code) => return code,
         },
+        "upstream-lock" => upstream_lock(&args),
+        "census" => census_cmd(&args),
+        "seal-record" => seal_record(&args),
         other => return usage(&format!("unknown command {other:?}")),
     };
     match outcome {

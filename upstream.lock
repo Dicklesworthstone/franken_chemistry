@@ -1,0 +1,21 @@
+# upstream.lock (BD-056.01; plan §32.5, §32.10; ADR-012, ADR-019). Provisional v2 format: BD-181 owns the final one.
+# OPEN-DATA-10 default: no pinned xtask binary exists yet (BD-181), so the four seed-v1 Tg packs are read directly
+# through NormalizedPack::new, parity-unverified; G-DATA-05 stays red; nothing is staged upstream (OPEN-DATA-06).
+# pack lines: (pack_id, compiled content hash, parity); source lines: the BLAKE3 of each file the pack was read from.
+# Consumed by reference only (UpstreamPackRef); nothing is copied into data/chemdb (INV-DATA-05).
+# Written by `fchem-pack upstream-lock --write`; `fchem-pack upstream-lock` re-imports and refuses any mismatch.
+fchem.upstream-lock.v2
+frankensim_rev	dca8bbb841e4f1303660983800cd6b8f6343fa16
+xtask_binary	unbuilt	BD-181
+pack	glass-borosilicate-duran-ntrs-19860021558	b3:277257a9dea0e970b20a779c5618c3f925518281f1128e36033c3cb528ced81b	parity-unverified
+source	glass-borosilicate-duran-ntrs-19860021558	manifest.tsv	b3:e3c5f9cd96122c71130dd58f27e73dfec63447dc9dded15598b65b26f4269189
+source	glass-borosilicate-duran-ntrs-19860021558	properties.tsv	b3:1f8de5118fe9972470ebe1726ee73345cd3bb24aee17be5ed3ad195965ceebbe
+pack	henkel-loctite-ea9466-seven-day-film-2025	b3:e8d345717aae505f7a3a3c3c8137944b6a0a01ef8cde933698ef7dabaab32a01	parity-unverified
+source	henkel-loctite-ea9466-seven-day-film-2025	manifest.tsv	b3:b60f64228f2755c17c13588c556b710d9cf208e98524e8dd63a6653ad7e8b343
+source	henkel-loctite-ea9466-seven-day-film-2025	properties.tsv	b3:266160df018121deacde192d95b14fd4cfdaed170acdfdc64366b4e3c77a70ef
+pack	rosin-glass-transition-woodhouse-euphonics-9-6	b3:0e5a0658a6a8223582c4ca2771df8a46d062adf6008bb02f98415bebe02d3033	parity-unverified
+source	rosin-glass-transition-woodhouse-euphonics-9-6	manifest.tsv	b3:3c1535de7747245f0ee412ea383c0c1b3c6d4cef2360fd5693ac945b8c2bb249
+source	rosin-glass-transition-woodhouse-euphonics-9-6	properties.tsv	b3:2e9b74ab1e9e2edd2fdefe7a4afa178b4e57dc483e5f678e5d5034ca5dc3eb53
+pack	rosin-violin-glass-transition-woodhouse-galluzzo-2025	b3:5b0ec797b46158593571c722475a47f143b74cc0ecc9cae1906afe640b7b4939	parity-unverified
+source	rosin-violin-glass-transition-woodhouse-galluzzo-2025	manifest.tsv	b3:9dc9d60a02038897741d0c4bdbe10f99ded5e6db6b41ad3b206ff218fe126bf2
+source	rosin-violin-glass-transition-woodhouse-galluzzo-2025	properties.tsv	b3:51771a6741c6d6a43b3e1d85df3850dc1addbd814837b50b4ca635a55c83ae48

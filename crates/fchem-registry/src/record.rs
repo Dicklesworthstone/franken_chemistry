@@ -13,6 +13,7 @@
 //! legacy key with their mandatory axes, and [`rekey`] the `rekey.v1` mapping record of the lossless `seed-v1` re-key
 //! (BD-055.02).
 
+pub mod chemreg;
 pub mod keys;
 pub mod rekey;
 

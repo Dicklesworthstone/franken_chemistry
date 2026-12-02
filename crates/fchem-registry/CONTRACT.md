@@ -70,6 +70,12 @@ polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. 
   source label, `anchor_eligible`. `Rekey::{new, validate, id, file_name, to_text, parse_text, to_fields}`, its codec,
   and `load_dir` (each file named by its record's address). The five `seed-v1` records live in `data/chemreg/rekey/`
   (BD-055.03).
+- `record::chemreg::ChemregSeal` (BD-056.04): the `data/chemreg` seal, `fchem.chemreg-seal.v1` in `data/chemreg/SEAL`.
+  BLAKE3 (`org.franken-chemistry.chemreg-seal.v1`) over the store seal of every record its reader admits (`rekey/`
+  through `load_dir` and `validate`), the key-registry digest (`key_registry_digest`) and every registry file but
+  `SEAL` as (path, BLAKE3) in path order. `scan`, `scan_with`, `seal_text`, `check_seal_file`, `write_seal_file`.
+  A hidden entry, a symlink, a non-UTF-8 name or a file in a record directory no reader admits refuses (rejected, no
+  §29.6 code); `.DS_Store` and `._*` are skipped.
 
 Nothing here emits a number about a material, so nothing here carries an epistemic colour; model outputs elsewhere
 are `Estimated`, and nothing in this crate mints `Verified` or `Validated` (§6.0).
@@ -182,6 +188,7 @@ names a test that does not exist (§48.2). Rows marked "not yet" are owned gates
 | Tg key family (BD-055.01) | An omitted, `heating_rate_known [0,0]`, zero, negative or NaN heating rate; a prefixed, non-snake_case or duplicate key; a legacy entry under one spelling; a compiled spelling bound twice or naming another registered key | `tg_keys::tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it`, `tg_keys::tg_keys_unit_legacy_key_records_both_spellings`, `tg_keys::tg_keys_unit_historical_records_keep_unknown_context_as_known_00` | `tg_keys::tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules`, `tg_keys::tg_keys_property_mandatory_axis_check_matches_the_oracle` |
 | rekey.v1 record type (BD-055.02) | A missing field; an unregistered target key; a sixth `method_family` in text and in canonical bytes; misspelled axes; an anchor on the legacy key; an anchor on a DSC midpoint that adds `heating_rate_known [0,0]`; a source label `-` (the text form's "no label") | `rekey_record::rekey_unit_missing_field_is_refused_and_the_address_is_stable`, `rekey_record::rekey_unit_unregistered_target_key_is_refused`, `rekey_record::rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused`, `rekey_record::rekey_unit_source_label_dash_is_refused_so_the_text_form_is_one_to_one`, `rekey_record::rekey_unit_anchor_on_a_midpoint_needs_a_stated_heating_rate` | `rekey_record::rekey_property_encode_decode_encode_is_byte_identical` |
 | rekey.v1 seed-v1 records (BD-055.03) | Row 2 promoted to `tg_dma_storage_onset` (OPEN-ID-05); `anchor_eligible = true` on any row; a record without either spelling; a misnamed record file | `rekey_records::rekey_records_unit_planted_promotion_anchor_and_misnamed_file_are_caught` | `rekey_records::rekey_records_unit_five_records_canonical_axes_both_spellings_zero_anchors` |
+| data/chemreg seal (BD-056.04) | A hidden entry, a symlink, a stray file in `rekey/`, a record under another name; a registry-file byte, a new file or a key-registry change left with the old SEAL | `chemreg_seal::chemreg_changes_move_the_seal_and_planted_layouts_refuse` | `chemreg_seal::committed_chemreg_seal_agrees_with_the_registry` |
 
 Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `src/record.rs`; key spellings),
 `structure_ref`, `chemreg_vocabulary`, `material_state`, and `e2e_identity` (`J0-network`/identity and

@@ -7,6 +7,12 @@
 //! changed byte in any part (a re-tiered `rights_ext`, a changed uncertainty extension) changes the seal.
 //!
 //! Each partition has its own seal: `data/chemdb/SEAL`, `data/chemdb/models/SEAL`, `data/chemdb/sharealike/SEAL`.
+//!
+//! [`receipt`] is the `check-corpus-licenses` receipt guard on the seal write (§33.6; BD-056.04); [`record`] the BD-056
+//! seal record and its digest check (BD-056.05).
+
+pub mod receipt;
+pub mod record;
 
 use crate::emit::COMPILED_FILE;
 use crate::licence::{FactsCap, LicenseTier, check_co_pack};

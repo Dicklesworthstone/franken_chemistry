@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-/// The M0 gates, then the BD-055 rows (BD-055.01–.03).
+/// The M0 gates, then the BD-055 rows (BD-055.01–.03) and the BD-056.04 registry seal.
 const GATES: &[&str] = &[
     "G-ID-05",
     "G-WEDGE-00 row 3",
@@ -13,6 +13,7 @@ const GATES: &[&str] = &[
     "Tg key family",
     "rekey.v1 record type",
     "rekey.v1 seed-v1 records",
+    "data/chemreg seal",
 ];
 
 /// Check `contract` (the CONTRACT.md text) against the crate at `root`. Returns the first problem.

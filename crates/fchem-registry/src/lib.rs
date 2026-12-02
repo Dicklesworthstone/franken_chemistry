@@ -26,6 +26,7 @@ pub mod state;
 pub mod structure;
 
 pub use material::{Chemistry, MaterialState, MaterialStateKind, XTASK_REVISION};
+pub use record::chemreg::ChemregSeal;
 pub use record::keys::{
     AnchorRole, AxisState, KeyEntry, KeyQuery, KeyRegistry, LEGACY_TG, LEGACY_TG_COMPILED,
     MethodFamily,

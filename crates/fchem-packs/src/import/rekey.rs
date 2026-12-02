@@ -72,6 +72,15 @@ impl UpstreamPackRef {
         }
     }
 
+    /// The triple as `upstream.lock` records it (BD-056.01).
+    pub fn new(frankensim_rev: &str, pack_id: &str, compiled_content_hash: [u8; 32]) -> Self {
+        Self {
+            frankensim_rev: frankensim_rev.to_owned(),
+            pack_id: pack_id.to_owned(),
+            compiled_content_hash,
+        }
+    }
+
     /// The triple a `rekey.v1` record carries.
     pub fn from_record(pack: &PackRef) -> Self {
         Self {

@@ -13,7 +13,11 @@
 //!   reader agrees with FrankenSim's compiler, so G-DATA-05 stays red.
 //!
 //! [`rekey`] re-keys the five `seed-v1` Tg rows on read through their `data/chemreg` `rekey.v1` records (BD-055.04).
+//! [`lock`] is `upstream.lock` v2 and the import without a fork (BD-056.01, BD-056.02); [`census`] the corpus census
+//! and per-endpoint refusal baseline at the pinned rev (BD-056.03).
 
+pub mod census;
+pub mod lock;
 pub mod rekey;
 
 use crate::emit::material_tsv::{self, MANIFEST_FILE, MaterialPack, SOURCE_FILE, TsvFiles};

@@ -29,6 +29,11 @@ const LIVE: &[&str] = &[
     "G-DATA-01 (BD-053.06)",
     "G-DATA-02 (BD-053.07)",
     "G-VV-CG0-09 lint (BD-053.08)",
+    "Upstream lock (BD-056.01)",
+    "NL-03 at the seal (BD-056.02)",
+    "Census and refusal baseline (BD-056.03)",
+    "Seal (BD-056.04)",
+    "Seal record (BD-056.05)",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.

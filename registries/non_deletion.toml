@@ -106,5 +106,13 @@ extractor = "toml-rows"
 rows = ["search:observable", "none_found:observable"]
 
 [[registry]]
+# The BD-056.04 seal over data/chemreg: each sealed file is one identity (a reseal may change the digests and counts,
+# never drop a file); the scalar lines are keyed by their kind, so their values may change.
+path = "data/chemreg/SEAL"
+extractor = "tsv-keys"
+rows = ["fchem.chemreg-seal.v1:0", "root:0", "records:0", "store_seal:0", "key_registry:0", "files:0", "file:1", "seal:0"]
+producer = "crates/fchem-registry/src/record/chemreg.rs"
+
+[[registry]]
 path = "data/chemreg/rekey/fchem.rekey.*.tsv"
 extractor = "id-lines"

@@ -85,6 +85,14 @@ Module families: [emit, import, licence, lint, manifest, pack, quarantine, refus
   `rekey_gated` (`RekeyOutcome::{Applied, Blocked}`), `KILL_ID_01_FALLBACK`; `SealedRekeys::{seal, open, resolve}`.
   `import::read_seed_files` returns a seed read with its pinned files.
 - `fchem-pack seal | resolve | licence | tracked | parity | import-upstream`.
+- BD-056: `import::lock` (`Lockfile`, `fchem.upstream-lock.v2`, provisional until BD-181: FrankenSim rev, xtask
+  binary `unbuilt BD-181` or its BLAKE3, `(pack_id, compiled content hash, parity)` and each source file's BLAKE3;
+  `default_lock`, `import_default`, `import_pinned`, `guarded` with `tree_digest` of FrankenSim's `data/matdb/`,
+  `check_no_upstream_copy`, `check_record_refs`, `diff`); `import::census` (`census`, `Census::to_toml`,
+  `fchem.census.v1`); `seal::receipt` (`verify`, `corpus_digest`, the xtask's corpus digest mirrored); `seal::record`
+  (`build`, `check`, `digests`, `fchem.seal-record.v1`); `UpstreamPackRef::new`.
+- `fchem-pack seal --write --receipt <file>`, `upstream-lock`, `census`, `seal-record` (BD-056); `seal` also checks
+  or writes `data/chemreg/SEAL` (`fchem_registry::ChemregSeal`) when the root has a `data/chemreg`.
 
 Nothing here computes a property value, so nothing here emits an epistemic colour or mints `Verified` or `Validated`
 (§6.0); model outputs stay `Estimated` claims elsewhere and never enter a chemdb observation pack.
@@ -146,6 +154,11 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
   with no rate convention fails. Fail closed: a residual whose term magnitudes overflow binary64 is
   NaN (a failure), a range states either one `nasa9` line or the four explicit sets, and a reaction order whose
   conversion exponent does not fit an i32 refuses the conversion.
+- BD-056: every consumed upstream pack's compiled content hash and source digests equal `upstream.lock`; an import
+  leaves FrankenSim's `data/matdb/` tree digest unchanged (NL-03); no `data/chemdb` partition holds a directory named
+  for a locked pack or a file whose bytes are a locked source file or an imported compiled pack (INV-DATA-05); a seal
+  write given `--receipt` writes nothing unless the receipt is PASS and bound to the inputs about to be sealed
+  (§33.6); the seal record's digests equal the committed seals and the files they bind.
 
 ## Error model
 
@@ -176,6 +189,10 @@ finding, and adds uncatalogued rules for the rest: `Rule::LintRule` (unknown or 
 `Rule::RunProvenance` (NL-01, no run receipt), `Rule::LicenceAllowList` (NL-04 tier), `Rule::Sidecar` and
 `Rule::ComputedUse` (NL-08), `Rule::CardLint` (G-VV-CG0-09). NL-02, NL-03 and hard rejects keep `Rule::PackId`,
 `Rule::FrankensimTree` and `Rule::HardReject`.
+BD-056 adds two uncatalogued rules: `Rule::LicenceReceipt` (a FAIL, malformed or stale `check-corpus-licenses`
+receipt on a seal write) and `Rule::SealRecord` (a seal-record digest that disagrees with the tree). A lock or census
+mismatch keeps `Rule::UpstreamHash`, an unpinned compile `Rule::UpstreamBinary`, an import that changes FrankenSim's
+tree `Rule::FrankensimTree`, and an upstream copy in `data/chemdb` `Rule::ChemdbCopy`.
 
 ## Determinism class
 
@@ -245,6 +262,11 @@ Live rows (BD-052):
 | G-DATA-01 (BD-053.06) | Every NL-01…NL-05 and NL-08 planted fixture (all six NL checks), a rung output as a `material-tsv-v1` scalar included, each caught by its own defect class | `tests/g_data_01.rs::g_data_01_every_planted_fixture_is_blocked_by_its_rule` | `tests/g_data_01.rs::g_data_01_every_honest_pack_passes`, `tests/g_data_01.rs::g_data_01_property_computed_claims_never_acquire_observations` |
 | G-DATA-02 (BD-053.07) | M0 arms: run-, virtual-specimen- and Shadow-rooted chemdb chains, each also under a renamed provenance string; forward-prediction and latent-state steps (M1 arms: BD-557) | `tests/g_data_02.rs::g_data_02_planted_chains_are_refused_on_every_path_into_chemdb` | `tests/g_data_02.rs::g_data_02_honest_lab_root_with_run_or_fit_receipt_passes`, `tests/g_data_02.rs::g_data_02_properties_rerun_inside_the_gate` |
 | G-VV-CG0-09 lint (BD-053.08) | PD-18 (h-coefficients inconsistent with c_p); PD-412 in mol/m³ (residual ln 1000) and mol/L (coincides with the honest pair) | `tests/cg0_09_lint.rs::cg0_09_pd18_h_coefficients_inconsistent_with_cp_fails`, `tests/cg0_09_lint.rs::cg0_09_pd412_fails_in_mol_m3_and_coincides_with_the_honest_pair_in_mol_l` | `tests/cg0_09_lint.rs::cg0_09_honest_nasa9_card_passes`, `tests/cg0_09_lint.rs::cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_verdict` |
+| Upstream lock (BD-056.01) | A content hash or source digest that differs from the import (256 seeded flips); another rev; an unpinned compile; a non-canonical lock; an upstream pack copied into `data/chemdb` by name, source bytes or compiled bytes; a record naming an unlocked pack | `tests/upstream_lock.rs::planted_lock_mismatches_refuse`, `tests/upstream_lock.rs::inv_data_05_an_upstream_pack_copied_into_chemdb_refuses` | `tests/upstream_lock.rs::upstream_lock_matches_the_import_and_a_rerun_gives_identical_hashes` |
+| NL-03 at the seal (BD-056.02) | An import that writes into a FrankenSim `data/matdb/` tree; an emitter target inside FrankenSim's tree | `tests/upstream_lock.rs::nl03_import_leaves_matdb_unchanged_and_a_frankensim_target_refuses` | `tests/upstream_lock.rs::nl03_import_leaves_matdb_unchanged_and_a_frankensim_target_refuses` |
+| Census and refusal baseline (BD-056.03) | A lock at another rev; a record naming a pack the lock does not lock | `tests/census.rs::census_refuses_another_rev_and_an_unlocked_record` | `tests/census.rs::census_recount_at_the_pinned_rev_matches_the_committed_tables` |
+| Seal (BD-056.04) | A FAIL, stale or malformed licence receipt on a seal write; a one-byte tamper, re-tier, extension change or registry-file tamper left with the old SEAL | `tests/sealed_corpus.rs::planted_licence_check_failure_writes_no_seal`, `tests/sealed_corpus.rs::sealed_corpus_seal_properties_hold` | `tests/sealed_corpus.rs::committed_seals_recompute_from_the_tree` |
+| Seal record (BD-056.05) | A record with one digest altered | `tests/sealed_corpus.rs::seal_record_digests_match_the_tree_and_a_planted_digest_is_rejected` | `tests/sealed_corpus.rs::seal_record_digests_match_the_tree_and_a_planted_digest_is_rejected` |
 
 Benchmark (BD-052.05, record not gate): `tests/seal_bench.rs::seal_recompute_record` against the ≤ 1 s TARGET (§46.4).
 Read-back of this section: `tests/contract_readback.rs`.
@@ -292,3 +314,9 @@ Owned gates (BD-051.02 list; owners, planted defects, live beads):
   sum of term magnitudes, the kinetics check 1e-12 absolute in ln K, both literals in `lint::card` rather than rows
   of `fchem-gate-tolerances.toml` (INV-VV-02; reported to the lead). The NL-08
   worker-side re-import guard is `fchem-wire`'s (§43); BD-081.16 runs a real worker trace through this check.
+- BD-056: the M0 `data/chemdb` is the empty sealed partition (no pack is two-key curated, licence-cleared and
+  consumer-bearing at M0, and no FrankenSim pack may be copied in). OPEN (BD-181): no owned clone or pinned xtask
+  binary, so `upstream.lock` records `xtask_binary unbuilt BD-181` and the NL-03 guard hashes the pinned cargo
+  checkout's `data/matdb/`, not the clone's tracked files. OPEN (BD-019): `check-substrate` is unavailable at HEAD.
+  `fchem-pack seal --write` without `--receipt` still writes (the xtask `--seal` wrapper does not pass one yet;
+  reported to the lead). The census is a text count of FrankenSim's files, not its compiler's reading.

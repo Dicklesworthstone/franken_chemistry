@@ -71,6 +71,12 @@ pub enum Rule {
     ComputedUse,
     /// G-VV-CG0-09, §48.3: a species-thermo or kinetics card that fails the card lint (uncatalogued).
     CardLint,
+    /// §33.6, BD-056.04: a seal write whose `check-corpus-licenses` receipt is not PASS, is malformed, or is bound to
+    /// other corpus inputs than the ones about to be sealed (uncatalogued).
+    LicenceReceipt,
+    /// BD-056.05: a seal record whose digests disagree with the committed seals and the files they bind
+    /// (uncatalogued).
+    SealRecord,
 }
 
 impl Rule {
@@ -118,6 +124,8 @@ impl Rule {
             Self::Sidecar => "NL-08 sidecar",
             Self::ComputedUse => "NL-08 computed use",
             Self::CardLint => "G-VV-CG0-09 card lint",
+            Self::LicenceReceipt => "§33.6 licence receipt",
+            Self::SealRecord => "BD-056.05 seal record",
         }
     }
 }

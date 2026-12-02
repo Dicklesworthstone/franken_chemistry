@@ -145,8 +145,13 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         return Ok(1);
     }
     if o.seal {
-        // The wrapper: only a green run reaches `fchem-pack seal`, and the seal entry point is expected to re-check
-        // the receipt itself (BD-052.04; not wired at M0, see ci.rs).
+        // The wrapper: only a green run reaches `fchem-pack seal`, and it passes the receipt it just wrote, which
+        // `fchem-pack seal --write --receipt` re-verifies against the corpus before writing anything (BD-056.04).
+        // `fchem-pack seal --write` run directly without `--receipt` is not guarded (BD-052.04).
+        let receipt = o
+            .receipt
+            .as_ref()
+            .ok_or_else(|| format!("`--seal` needs `--receipt PATH`\n{USAGE}"))?;
         let status = std::process::Command::new("cargo")
             .args([
                 "run",
@@ -162,6 +167,8 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
                 "--root",
             ])
             .arg(&o.root)
+            .arg("--receipt")
+            .arg(receipt)
             .status()
             .map_err(|e| format!("spawn `cargo run -p fchem-packs --bin fchem-pack`: {e}"))?;
         if !status.success() {
