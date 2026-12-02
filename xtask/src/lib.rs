@@ -5,9 +5,11 @@ pub mod check_chem_claims;
 pub mod check_contracts;
 pub mod check_corpus_licenses;
 pub mod check_layers;
+pub mod check_oracles;
 pub mod check_schedule;
 pub mod check_scope;
 pub mod check_slots;
+pub mod det_lints;
 pub mod journey;
 pub mod json;
 pub mod loc;
@@ -49,6 +51,8 @@ Subcommands:
   check-tolerances Tolerance ratchet over fchem-gate-tolerances.toml against a base revision (G-VV-CGR-05)
   check-non-deletion  Rows and gate ids never deleted; CONTRACT.md never cut below 80 % unless moved (G-VV-CGR-07)
   check-closures   Closure evidence for closed beads and defect dispositions; KILL-VV-05 counts (G-VV-CGR-08)
+  check-oracles    Dev-only oracles: a note per external dev-dependency, no oracle on its runtime path (G-VV-CGO-01)
+  check-det-lints  CG5-03 libm and `powi` doctrine over cross-ISA and would-be cross-ISA crates (G-VV-CG5-03)
   help             Show this subcommand list and exit 0
 ";
 
@@ -89,6 +93,8 @@ where
         "check-tolerances" => ratchet::cli::run_check_tolerances(&items[1..], stdout, stderr),
         "check-non-deletion" => ratchet::cli::run_check_non_deletion(&items[1..], stdout, stderr),
         "check-closures" => ratchet::cli::run_check_closures(&items[1..], stdout, stderr),
+        "check-oracles" => check_oracles::run_cli(&items[1..], stdout, stderr),
+        "check-det-lints" => det_lints::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

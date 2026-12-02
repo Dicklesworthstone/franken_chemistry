@@ -9,9 +9,9 @@ CI: std-only workspace checks invoked via `cargo xtask` (`[alias] xtask = "run -
 Journey step served: none (CI gate crate; exempt from the 14-day journey freeze under CGR-06).
 
 Module families: [check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_journey_coverage,
-check_layers, check_licenses, check_maturity, check_runtime_identity, check_schedule, check_scope, check_slots,
-check_stack_lock, check_substrate, ci, dsr, journey, json, loc, plan, ratchet, registry_toml, schedule, scorecards,
-upstream_audit].
+check_layers, check_licenses, check_maturity, check_oracles, check_runtime_identity, check_schedule, check_scope,
+check_slots, check_stack_lock, check_substrate, ci, det_lints, dsr, journey, json, loc, plan, ratchet, registry_toml,
+schedule, scorecards, upstream_audit].
 
 In BD-017, `xtask` delivers the subcommand dispatcher, a reusable std-only minimal TOML reader (`registry_toml`),
 a strict std-only RFC 8259 JSON reader (`json`), the typed parser and canonical serializer for
@@ -74,7 +74,7 @@ Every report lists the rules and clauses it does not check; a PASS is not G-VV-C
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
+`check-closures`, `check-oracles`, `check-det-lints`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
 `registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
 `json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);
 `json::parse_json_strict` refuses a repeated key.
@@ -100,6 +100,13 @@ into exact `ratchet::bignum::Dec` values; `OcRecord` is the M0 OC record ([U]; s
 recomputed OC, findings); `ratchet::non_deletion::check_non_deletion` returns an `NdVerdict` over two `Tree`s;
 `ratchet::closures::check_closures` returns a `ClosureVerdict` with per-family `FamilyCount`s. Every finding is a
 `ratchet::Finding` with a `cgr-05/…`, `cgr-07/…` or `cgr-08/…` rule slug.
+
+`check-oracles` (G-VV-CGO-01, BD-061.02) reads `cargo metadata --format-version 1 --no-deps --locked` (or
+`--manifests`) and `registries/oracles.toml`; it fails an unnoted or stale external dev-dependency note, an FD-15 crate
+outside `[dev-dependencies]`, a library oracle linked at runtime by its consumer or in the normal/build closure of the
+crate it verifies (PD-60; INV-VV-03), a frankensympy oracle (OPEN-VV-02) and missing evidence; it prints every note
+and exits 0 on pass, 1 on findings, 2 on a usage error. A note whose dev-dependency is removed is retired in place,
+never deleted.
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).
@@ -150,6 +157,10 @@ and no operation grant (§6.0).
 ## Determinism class
 
 Per-operation numerical and replay properties (§44.5, §45.5; ADR-107).
+
+Single-ISA branch (BD-062.02; §45.4; ADR-113; OPEN-SUB-102): every `cross-isa` in this table is a would-be
+`cross-isa` claim that fails closed to `same-isa` (`DeterministicPerIsa`), with single-ISA portability (the x86-64
+rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (`docs/delivery/SINGLE_ISA_BRANCH.md`).
 
 | Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
 |---|---|---|---|---|---|
@@ -225,7 +236,8 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
 
 Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
-`check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`). They do **not** run or replace
+`check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
+`check-det-lints`). They do **not** run or replace
 `check-stack-lock` (BD-020), `check-substrate` (BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06
 (BD-068), `check-licenses` (BD-026), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.

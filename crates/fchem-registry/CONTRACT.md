@@ -132,6 +132,10 @@ unregistered key.
 
 ## Determinism class
 
+Single-ISA branch (BD-062.02; §45.4; ADR-113; OPEN-SUB-102): every `cross-isa` in this table is a would-be
+`cross-isa` claim that fails closed to `same-isa` (`DeterministicPerIsa`), with single-ISA portability (the x86-64
+rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (`docs/delivery/SINGLE_ISA_BRANCH.md`).
+
 Rows follow §45.5 (CG5-01); one row per public operation. Portability is where the tests were shown: the rch Linux
 x86_64 workers. Every operation is integer and byte work with no floating-point arithmetic (`f64` source literals are
 carried as bits), so cross-isa is the declared scope; other ISAs are not yet shown. The two BD-055 rows

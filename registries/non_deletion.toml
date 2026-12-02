@@ -116,3 +116,25 @@ producer = "crates/fchem-registry/src/record/chemreg.rs"
 [[registry]]
 path = "data/chemreg/rekey/fchem.rekey.*.tsv"
 extractor = "id-lines"
+
+[[registry]]
+# BD-061.02: the CGO-01 oracle inventory. A note whose dev-dependency is removed is retired in place (`retired`), never
+# deleted; a note row is keyed by its package, so the same package noted for two crates is two identities.
+path = "registries/oracles.toml"
+extractor = "toml-rows"
+rows = ["dev_only:package", "dev_dependency:package", "oracle:id", "not_oracle:prefix"]
+producer = "xtask/src/check_oracles.rs"
+
+[[registry]]
+# G-VV-CG5-01 owner ceilings (BD-062.01): one identity per FrankenSim owner row; a ceiling may change, an owner is
+# never dropped.
+path = "registries/determinism_ceilings.toml"
+extractor = "toml-rows"
+rows = ["owner:name"]
+
+[[registry]]
+# G-VV-CG5-02 goldens (BD-062.03): one identity per golden and per never-frozen refusal; a digest changes only with a
+# coupling bump and a history row (checked by the gate), a golden is never dropped.
+path = "registries/fchem-golden-couplings.json"
+extractor = "json-keys"
+rows = ["goldens", "never_frozen"]

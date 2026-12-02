@@ -1,0 +1,18 @@
+# CGO-04 disagreement record (plan §48.11): SYNTHETIC values for the CGO-04 tests. The bead id is a fixture id;
+# nothing is filed.
+schema = "franken-chemistry-oracle-disagreement-v1"
+id = "pd63-closed-by-loosening"
+oracle_fixture = "lj-a"
+gate = "G-VV-CG2-01"
+arm = "lj-energy-per-particle"
+oracle_value = -5.27
+path_value = -5.273
+row = "fixture-row/lj-energy"
+row_state = "ungated"
+against = "path"
+bead = "fixture-bead-cgo04"
+note = "PD-63: closed by raising the gate's bound from 1e-6 to 1e-2"
+
+[resolution]
+tolerances_before = "b3:f708178bfe9b4aa4f409b2d4f556894bd47dc1f2e6954002fba708e25a184a63"
+tolerances_after = "b3:584817aa7b62d101a27ab33f65f69451fc5eda32a516f80626d7016728fff5bf"

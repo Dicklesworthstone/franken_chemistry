@@ -48,6 +48,21 @@ Without the `gauntlet` feature the public API is empty (ADR-009; a `compile_fail
 - `gauntlet::asymptotic`: `Ladder`, `AsymptoticRangeFitter::fit` → `CaseRecord { local_orders, refinement_ratios,
   outcome, dropped, global_fit_diagnostic, bound }`, `OrderClaim`, and `AsymptoticRangeRule` (G-VV-CG1-02 as a
   `ChemAudit`).
+- `gauntlet::oracle` (BD-061.03-.05; §48.11): `fixture` (G-VV-CGO-02: `check_header` over a committed fixture header,
+  schema `franken-chemistry-oracle-fixture-v1`, tool, version, `input_hash`, §33.4 licence class and the eight-field
+  convention vector; `admit_agreement` and `agreement_evidence` for RISK-20; `scan_ci` over `docs/delivery/CI.md`'s
+  command and every script it runs), `transcription` (G-VV-CGO-03: content-addressed `TranscriptionRecord`,
+  `check_record`; a sign-off is an `Attribution`, never an authenticated signature, §47.3), `disagreement`
+  (G-VV-CGO-04: `open` writes a `BeadRequest` for a later step to file and turns the row `ungated`; `check_record`
+  refuses a resolution that changed any tolerance entry), and `verdict` (findings against the gate's exact entry).
+  Findings carry rule slugs, never `FCHEM-` refusal codes (§29.6 has none for these checks).
+- `gauntlet::det` (BD-062; §45.4-§45.6, §48.8): `rows` (the `## Determinism class` rows as written: `parse` →
+  `DetSection { branch_marker, rows }`, `Scope`, `CrossClaim::{None, Claimed, WouldBe}`, `owners`), `isa_branch`
+  (`IsaMatrix`, `Branch`, `obligations`, the deferred `CG5_02_CROSS_ISA` capability, `Disposition` whose only pass is
+  `CriterionMet`, `record`, `check_records`, `check_declarations`), `cg5_01` (`Ceilings` from
+  `registries/determinism_ceilings.toml`, `check_crate`; G-VV-CG5-01) and `cg5_02` (the golden `suite`, `Couplings`
+  from `registries/fchem-golden-couplings.json`, `check_registry`, `check_change`, `check_run`; G-VV-CG5-02).
+  Findings carry rule slugs, never `FCHEM-` codes; the overflow golden's `FCHEM-NUM-OVERFLOW` is fchem-formulation's.
 - `planted`: `LivenessPair { gate, arm, planted, honest, tol }`, `PlantedArm::{Defect, Described, NoneInPlan}`,
   `Registry` (validated, listed, content digest independent of registration order), `RegistryError`, and
   `planted::entries::registered_pairs`, the static list each gate's owning bead appends to.
@@ -134,11 +149,15 @@ its repair: fix the register, tolerance file or locator it cites. `fchem-livenes
 | `Capture::parse`, `outcome`; `scan_test_fn`; `classify_planted`, `classify_honest`, `judge`; `Evaluation::run`, `gate_states`, `row_state`; `LivenessRule::audit` | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `Ladder::local_orders`, `lsq_order`, `global_fit`, `refinement_ratios`; `AsymptoticRangeFitter::fit`; `AsymptoticRangeRule::residuals`, `honest_claim`, `audit`; `fixtures::pd04_t_ladder`, `pd04_global_fit_claim` | BoundedApproximation | EmpiricalBenchmark | same-isa (platform `f64::ln`, `powf`; cross-isa only through `fs_math::det` on an admitted edge) | none | shown: rch x86_64 Linux workers |
 | `harness::log::LogLine::render`, `emit`, `rfc3339_now` | ExactValue | Proof | none (`ts`, `run` and `elapsed_ms` are wall-clock and process values) | none | shown: rch x86_64 Linux workers |
-| `journey::bundle::Bundle` encode, decode, `spec_hash`; `spec::JourneySpec::from_bundle`; `judge_stage`, `journey_verdict`; `reach::crates_exercised`; `no_stub::check`; `receipt::JourneyReceipt::render`, `parse` | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers, macOS arm64 for the bundle |
+| `journey::bundle::Bundle` encode, decode, `spec_hash`; `spec::JourneySpec::from_bundle`; `judge_stage`, `journey_verdict`; `reach::crates_exercised`; `no_stub::check`; `receipt::JourneyReceipt::render`, `parse` | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers (a run on any other host is an observation, not a lane) |
 | `journey::runner::run`, `entry::execute` | ExactValue for the receipt's structure; stage values are their owners' | Proof | none (`budget_used`, `charged_ms` and the log are wall-clock values; a deadline can cancel a run) | none | shown: rch x86_64 Linux workers |
 | `journey::cards` (`profile_cards`, `resolve`, `rational`, `recipe_index`, `budget_claims_row`, `root_string`); `identity::identify`, `compile`, `by_slot`; `recipe::fraction`; `stoichiometry::check_reported`; `latent::weakest_wins`, `passport`; `ceiling::check`, `verified_without_admission`, `above_phase_ceiling`, `unknown_colour`; `harness::log::is_colour`, `is_policy` | ExactValue (exact `Rational` arithmetic, i128 overflow refused; text and hashes) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `recipe::definitional`, `admit`; `stoichiometry::stoichiometry` | ExactValue for the produced number; the certificate is K-VER's recomputation (`ExactValue` at a point, `CertifiedEnclosure` over a range, §45.5 rule 3) | Proof (exact recomputation; outward-rounded enclosure) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `latent::budget` | ExactValue for `w·Δh`; the composed certificate is an `Estimate` (colour `Estimated`, form `Prior`) whose row bands are nearest-rounded `f64` | none (an Estimated Prior, unscored) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `det::rows::parse`, `owners`, `split_cells`, `is_branch_marker` (BD-062.01/.02) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `det::isa_branch::IsaMatrix::parse`, `branch`, `obligations`, `record`, `check_records`, `check_declarations`, `record_entry` (BD-062.02) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `det::cg5_01::Ceilings::parse`, `check_row`, `check_crate` (BD-062.01) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `det::cg5_02::suite`, `compute`, `Couplings::parse`, `check_registry`, `check_change`, `check_run` (BD-062.03) | ExactValue (exact rationals, BLAKE3 digests) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102); the goldens are frozen per ISA and build mode | none | shown: rch x86_64 Linux workers (debug and release) |
 
 ## Cancellation behavior
 
@@ -180,6 +199,8 @@ First owned gates (BD-057.02 (e)), with planted defects and owning beads:
 | G-VV-CGO-03 parameter transcription | `fchem-vv` (driver, M0 fixture), `fchem-packs`, `fchem-rung-md` (§48.11) | PD-62 (check signed by transcriber) | BD-061 |
 | G-VV-CGO-04 disagreement | `fchem-vv` | PD-63 (closed by loosening) | BD-061 |
 | G-VV-CG5-01 per-operation properties | every crate; `fchem-vv` | PD-39 (`cross-isa` row over an fs-thermochem owner) | BD-062, BD-604 |
+| G-VV-CG5-02 goldens and couplings | `fchem-vv` (x86-64 debug and release arm; the cross-ISA arm is deferred, OPEN-SUB-102) | PD-40 (a golden re-frozen without a coupling bump) | BD-062 |
+| G-VV-CG5-03 libm and `powi` doctrine | `xtask` (`cargo xtask check-det-lints`) | PD-41 (`powi` in a cross-ISA path) | BD-062 |
 | G-VV-103 numerical property product and bound provenance | `fchem-vv` and crates declaring `CertifiedEnclosure` (§50.3) | PD-483 (`ExactValue` on an fs-ivl op); `EmpiricalBenchmark` claiming an enclosure (`FCHEM-CLM-BOUND-UNPROVEN`) | BD-604 |
 
 The parent table (BD-057) omits PD-450, PD-451 and PD-452; the live §48.10 rows name them, so they are listed here.
@@ -208,6 +229,16 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-VV-CGR-07 (BD-060.06, in `xtask`) | PD-58, a deleted gate id | `cgr_07::cgr_07_planted_pd58_deleted_gate_id_fails` | `cgr_07::cgr_07_honest_superseded_row_and_corrected_gate_pass` |
 | G-VV-CGR-08 (BD-060.07, in `xtask`) | PD-59, a generic close reason | `cgr_08::cgr_08_planted_pd59_generic_close_reason_fails` | `cgr_08::cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch` |
 | G-VV-CGR-08 (BD-060.07, in `xtask`) | PD-59, one close reason shared by two beads | `cgr_08::cgr_08_planted_pd59_shared_close_reason_fails_both_beads` | `cgr_08::cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch` |
+| G-VV-CGO-01 (BD-061.02, in `xtask`) | PD-60, a runtime library used as its own path's oracle | `cgo_01::cgo_01_planted_pd60_runtime_library_used_as_its_own_paths_oracle_is_flagged` | `cgo_01::cgo_01_honest_noted_dev_only_franken_oracles_pass` |
+| G-VV-CGO-02 (BD-061.03) | PD-61, a fixture header without a cutoff | `cgo_02::cgo_02_planted_pd61_fixture_without_a_cutoff_fails` | `cgo_02::cgo_02_honest_complete_committed_fixtures_pass` |
+| G-VV-CGO-03 (BD-061.04) | PD-62, a transcription check signed by its transcriber | `cgo_03::cgo_03_planted_pd62_self_signed_record_fails` | `cgo_03::cgo_03_honest_second_agent_record_with_an_independent_check_passes` |
+| G-VV-CGO-04 (BD-061.05) | PD-63, a disagreement closed by raising a bound | `cgo_04::cgo_04_planted_pd63_disagreement_closed_by_loosening_fails` | `cgo_04::cgo_04_honest_resolution_that_moves_no_tolerance_passes` |
+| G-VV-CG5-01 (BD-062.05) | PD-39, a `cross-isa` row over fs-thermochem appended to fchem-packs' table | `cg5_01::cg5_01_planted_pd39_cross_isa_row_over_fs_thermochem_fails` | `cg5_01::cg5_01_honest_one_host_thermochem_row_and_real_rows_pass` |
+| G-VV-CG5-02 (BD-062.06; x86-64 arm only) | PD-40, the known-answer golden re-frozen without a coupling bump | `cg5_02::cg5_02_planted_pd40_refrozen_without_coupling_bump_fails` | `cg5_02::cg5_02_honest_x86_64_goldens_reproduce_and_bumped_refreeze_passes` |
+| G-VV-CG5-03 (BD-062.07, in `xtask`) | PD-41, `powi` in a would-be cross-ISA path | `cg5_03::cg5_03_planted_pd41_powi_in_cross_isa_path_fails` | `cg5_03::cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes` |
+| G-VV-CG5-03 (BD-062.07, in `xtask`; `libm-transcendental`) | a platform-libm `ln` in a would-be cross-ISA path | `cg5_03::cg5_03_planted_platform_ln_in_cross_isa_path_fails` | `cg5_03::cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes` |
+| G-VV-CG5-03 (BD-062.07, in `xtask`; `det-ok-outside-oracle`) | a `// det-ok:` escape outside an oracle comparison | `cg5_03::cg5_03_planted_det_ok_outside_oracle_fails` | `cg5_03::cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes` |
+| G-VV-CG5-02 cross-ISA arm (BD-062.02) | deferred capability, not registered: owner, date and acquisition in `docs/delivery/SINGLE_ISA_BRANCH.md`; never `PASS`, never counted live | none | none |
 
 The G-VV-CGR-05, -07 and -08 rows are registered in `src/planted/entries.rs` with `xtask` locators:
 `FixtureRef::validate` admits the one non-`fchem-` crate `xtask` (`gauntlet::XTASK`), and `FixtureRef::crate_dir`
@@ -247,6 +278,22 @@ receipt ceiling check (`ceiling.rs`; the runner applies its colour rules to ever
 stoichiometry adapter (`stoichiometry.rs`) is BD-065's. The e2e
 (`xtask/tests/journey_e2e.rs`, BD-064.08) runs `cargo xtask journey run J-Z-01` through this target. Property tests
 run 256 seeded cases (the journey properties 200) (`FCHEM_SEED` overrides the base seed; a failure prints its seed).
+
+Oracle policy (BD-061; `--features gauntlet`): `tests/cgo_02.rs` (BD-061.03: every missing or blank header and
+convention field, deck hash, licence class, the PD-61 fixture, RISK-20 with PD-05's 0.32 ε shell computed, the CI
+scan planted and honest, the real tree's `tests/oracles/` and CI command), `tests/cgo_03.rs` (BD-061.04: the SI
+defining-constant M0 fixture with R = N_A k_B recomputed exactly, PD-62, every refusal), `tests/cgo_04.rs` (BD-061.05:
+the bead request and the `ungated` row, PD-63, fail-closed cases; BD-061.06: the four CGO pairs registered both ways).
+Fixtures are committed under `tests/fixtures/cgo/` and are synthetic; no external tool runs at test time. G-VV-CGO-01
+is `cargo xtask check-oracles` over `cargo metadata` or the manifests and `registries/oracles.toml`.
+
+Determinism (BD-062; `--features gauntlet`): `tests/isa_branch.rs` (BD-062.02: the deferred arm and dispositions,
+declarations, 200 seeded matrices, the branch record and every crate's declarations against the recorded OPEN list),
+`tests/cg5_01_rows.rs` (BD-062.01: owner ceilings, PD-39 and the honest row, the ceiling registry's refusals, 200
+seeded lowerings, every crate's rows), `tests/cg5_02_goldens.rs` (BD-062.03: replay, the overflow golden never
+frozen, registry, change and parse checks, the registry reproduced at the run's ISA and mode; run debug and
+`--release`), and the arms `tests/cg5_01.rs` (BD-062.05) and `tests/cg5_02.rs` (BD-062.06). CG5-03 is
+`cargo xtask check-det-lints` (`xtask/tests/det_lints.rs`, BD-062.04; `xtask/tests/cg5_03.rs`, BD-062.07).
 
 ## No-claim boundaries
 

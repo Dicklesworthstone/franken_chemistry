@@ -1,0 +1,20 @@
+# CGO-02 fixture header (plan §48.11, §33.4, §47.4). SYNTHETIC: written for the CGO-02 check's own tests; no
+# external tool was run and no oracle output is committed. Real oracle fixture headers live under tests/oracles/
+# (BD-026's confinement), generated offline, never in CI.
+schema = "franken-chemistry-oracle-fixture-v1"
+id = "pd61-no-cutoff"
+tool = "example-md-engine-a"
+version = "0.0.0-fixture"
+input_hash = "b3:d2f2209fcced178cf8a32ff13180d4919ab5c44b2fc743b3e2cd5b11dba45c03"
+input_deck = "lj-fluid.deck"
+licence_class = "gpl"
+note = "PD-61: the convention vector omits the cutoff (an agreement under it certifies the convention, not the physics)"
+
+[convention]
+tail = "none"
+switching = "none"
+thermostat = "not-applicable: single-configuration energy"
+barostat = "not-applicable: NVT, one configuration"
+constraint_tolerance = "not-applicable: no constraints"
+ewald_precision = "not-applicable: no long-range electrostatics"
+units = "lj reduced (epsilon, sigma)"

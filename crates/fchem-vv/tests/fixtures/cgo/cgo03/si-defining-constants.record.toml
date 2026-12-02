@@ -1,0 +1,27 @@
+# CGO-03 transcription record (plan §48.11, §47.3): content-addressed by record_digest. The sign-off is a recorded
+# attribution, never an authenticated signature (OPEN-OWN-100).
+schema = "franken-chemistry-transcription-record-v1"
+id = "si-defining-constants"
+fixture = "si-defining-constants.tsv"
+fixture_digest = "b3:17caf8154951316c62fe7ef4f971134a5fb1ed098247b7e6da6684a1289fef8f"
+transcriber = "role:transcriber-a"
+checker = "role:checker-b"
+rationale = "Values copied from the SI Brochure's defining-constant table and cross-read against CODATA 2018; R recomputed as N_A k_B by exact integer arithmetic (the independent check below)."
+note = "M0 fixture of the CGO-03 driver: transcriber and checker are role labels, not agents; a real second-agent check is recorded when a parameter pack is transcribed."
+record_digest = "b3:2a7453ae1f8363ad248adc8516fdb3c7f51acc4bb1dcf45ca0788220c6f2eaeb"
+
+[[source]]
+citation = "BIPM, The International System of Units (SI Brochure), 9th edition (2019)"
+locator = "section 2.2, Table 1: the defining constants h, e, k and N_A"
+
+[[source]]
+citation = "E. Tiesinga, P. J. Mohr, D. B. Newell, B. N. Taylor, CODATA recommended values of the fundamental physical constants: 2018, Rev. Mod. Phys. 93, 025010 (2021)"
+locator = "the exact constants h, e, k, N_A and the exact molar gas constant R = N_A k"
+
+[independent_check]
+kind = "recomputed-known-value"
+quantity = "R = N_A k_B"
+method = "exact integer product of the decimal mantissas: 602214076 x 1380649 = 831446261815324, scaled by 10^-14 (15 - 29)"
+expected = "8.31446261815324"
+observed = "8.31446261815324"
+result = "agree"

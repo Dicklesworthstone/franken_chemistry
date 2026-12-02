@@ -1,0 +1,15 @@
+# Synthetic tolerance file for the CGO-04 tests (not the committed fchem-gate-tolerances.toml).
+schema = "franken-chemistry-gate-tolerances-v1"
+
+# The disagreement was resolved by fixing the path; no tolerance entry changed.
+[gate."G-VV-CG2-01"]
+semantics        = "numerical"
+quantity         = "abs_energy_per_particle_minus_oracle"
+bound            = 1e-6
+error_enclosure  = 1e-12
+honest_residual  = 1e-9
+planted_residual = 1e-1
+margin_class     = "wide"
+history = [
+  { change = "initial", phase = "M0", bead = "BD-061.05", evidence = "crates/fchem-vv/tests/cgo_04.rs" },
+]

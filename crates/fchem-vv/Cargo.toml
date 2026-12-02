@@ -128,5 +128,39 @@ required-features = ["gauntlet"]
 name = "journey_pu_stoichiometry_arms"
 required-features = ["gauntlet"]
 
+# BD-061.03-.06: the oracle-policy gates G-VV-CGO-02..04 (§48.11), planted (PD-61..63) and honest, over committed
+# fixtures under tests/fixtures/cgo/; G-VV-CGO-01 is xtask's `check-oracles` (xtask/tests/cgo_01.rs).
+[[test]]
+name = "cgo_02"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cgo_03"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cgo_04"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "isa_branch"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cg5_01_rows"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cg5_01"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cg5_02_goldens"
+required-features = ["gauntlet"]
+
+[[test]]
+name = "cg5_02"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true

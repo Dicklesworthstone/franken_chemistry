@@ -1,0 +1,7 @@
+# SI defining constants (exact since 2019-05-20) and the molar gas constant R = N_A k_B (exact).
+# M0 transcription fixture of the CGO-03 driver (BD-061.04): symbol, quantity, value, unit; tab-separated.
+N_A	Avogadro constant	6.02214076e23	mol^-1
+k_B	Boltzmann constant	1.380649e-23	J K^-1
+e	elementary charge	1.602176634e-19	C
+h	Planck constant	6.62607015e-34	J s
+R	molar gas constant	8.31446261815324	J mol^-1 K^-1

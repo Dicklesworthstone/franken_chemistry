@@ -1,0 +1,63 @@
+{
+  "schema": "fchem-golden-couplings-v1",
+  "policy": "G-VV-CG5-02 (BD-062.03; plan §45.4, §48.8; FrankenSim GOLDEN_POLICY lines 13-25). A digest per <arch>-<os>/<debug|release>, frozen only on a recorded lane (docs/delivery/SINGLE_ISA_BRANCH.md: x86_64 only). A changed digest bumps coupling_version in the same change and appends a history row (PD-40); history rows are never rewritten; a replay_scope promotion re-freezes every golden of its owner; no golden claims cross-isa until the cross-ISA arm runs. A golden whose computation refuses is listed under never_frozen.",
+  "goldens": {
+    "journey-bundle-spec-hash": {
+      "computation": "crates/fchem-vv/src/gauntlet/det/cg5_02.rs",
+      "coupling_version": 1,
+      "digests": {
+        "x86_64-linux/debug": "b3:bb4be02b4a5a334782251af23f9c6f554b026252abff872f5600e1a567ccba51",
+        "x86_64-linux/release": "b3:bb4be02b4a5a334782251af23f9c6f554b026252abff872f5600e1a567ccba51"
+      },
+      "history": [
+        {
+          "version": 1,
+          "bead": "BD-062.03",
+          "change": "initial freeze from rch x86_64-linux runs of tests/cg5_02_goldens.rs, debug and release"
+        }
+      ],
+      "owner": "fchem-vv",
+      "replay_scope": "same-isa"
+    },
+    "pcm-known-answer-spec": {
+      "computation": "crates/fchem-vv/src/gauntlet/det/cg5_02.rs",
+      "coupling_version": 1,
+      "digests": {
+        "x86_64-linux/debug": "b3:c98c20719d440d7dcf4cf686a694b4a7eb8993aceb224a247ec4ef3c39342332",
+        "x86_64-linux/release": "b3:c98c20719d440d7dcf4cf686a694b4a7eb8993aceb224a247ec4ef3c39342332"
+      },
+      "history": [
+        {
+          "version": 1,
+          "bead": "BD-062.03",
+          "change": "initial freeze from rch x86_64-linux runs of tests/cg5_02_goldens.rs, debug and release"
+        }
+      ],
+      "owner": "fchem-formulation",
+      "replay_scope": "same-isa"
+    },
+    "pu-network-spec": {
+      "computation": "crates/fchem-vv/src/gauntlet/det/cg5_02.rs",
+      "coupling_version": 1,
+      "digests": {
+        "x86_64-linux/debug": "b3:aa13593c8cf05656aa76717dc4289f3c43017e7a94152ae16fb582220c5849a7",
+        "x86_64-linux/release": "b3:aa13593c8cf05656aa76717dc4289f3c43017e7a94152ae16fb582220c5849a7"
+      },
+      "history": [
+        {
+          "version": 1,
+          "bead": "BD-062.03",
+          "change": "initial freeze from rch x86_64-linux runs of tests/cg5_02_goldens.rs, debug and release"
+        }
+      ],
+      "owner": "fchem-formulation",
+      "replay_scope": "same-isa"
+    }
+  },
+  "never_frozen": {
+    "pcm-overflow-spec": {
+      "note": "the exact sum overflows i128; fchem-formulation refuses (OPEN-SUB-06 decides on bigints)",
+      "refusal": "FCHEM-NUM-OVERFLOW"
+    }
+  }
+}

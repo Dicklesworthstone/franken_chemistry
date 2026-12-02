@@ -60,10 +60,10 @@ kernel's partial value is discarded.
 | Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
 |---|---|---|---|---|---|
 | `enter` | `ExactValue` (profile check, attestation; the closure's value keeps its own row) | n/a (exact) | `none` (production scheduler, wall clock) | None | n/a |
-| `run_bounded` | `ExactValue` (`KernelBudget` integer derivation; the kernel's value keeps its own row) | n/a (exact) | `none` for where cancellation lands (wall-clock deadline); `cross-isa` for the derivation | None | derivation shown on x86_64 Linux (rch) only |
+| `run_bounded` | `ExactValue` (`KernelBudget` integer derivation; the kernel's value keeps its own row) | n/a (exact) | `none` for where cancellation lands (wall-clock deadline); `cross-isa` for the derivation (fails closed to same-isa until OPEN-SUB-102) | None | derivation shown on x86_64 Linux (rch) only |
 | `lab::run` | `ExactValue` (report integers and hashes) | n/a (exact) | `one-host` per seed (same seed, same report; shown within one process) | None | x86_64 Linux (rch) only; `cross-isa` not shown |
-| `map_run_budget`, `meet`, `nest`, `Envelope::meet` | `ExactValue` (integer nanoseconds) | n/a (exact) | `cross-isa` (integer only; §45.1 Exact) | None | shown on x86_64 Linux (rch) only; CG5-02 goldens not run |
-| `RuntimeProfile` validation and `CaptureReservations` | `ExactValue` | n/a (exact) | `cross-isa` | None | shown on x86_64 Linux (rch) only |
+| `map_run_budget`, `meet`, `nest`, `Envelope::meet` | `ExactValue` (integer nanoseconds) | n/a (exact) | `cross-isa` (integer only; §45.1 Exact; fails closed to same-isa until OPEN-SUB-102) | None | shown on x86_64 Linux (rch) only; CG5-02 goldens not run |
+| `RuntimeProfile` validation and `CaptureReservations` | `ExactValue` | n/a (exact) | `cross-isa` (fails closed to same-isa until OPEN-SUB-102) | None | shown on x86_64 Linux (rch) only |
 
 ## Cancellation behavior
 

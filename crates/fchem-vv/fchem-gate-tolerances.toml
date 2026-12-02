@@ -200,3 +200,59 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-053.07", evidence = "crates/fchem-packs/tests/g_data_02.rs" },
 ]
+
+[gate."G-VV-CGO-01"]                    # dev-only oracles: no oracle on its runtime path, a note per external dev-dependency (§48.11)
+semantics = "exact"
+quantity  = "oracles_on_their_runtime_path_or_unnoted_dev_dependencies_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-061.06", evidence = "xtask/tests/cgo_01.rs" },
+]
+
+[gate."G-VV-CGO-02"]                    # offline external fixtures: full header and convention vector, never generated in CI (§48.11)
+semantics = "exact"
+quantity  = "incomplete_or_ci_generated_oracle_fixtures_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-061.06", evidence = "crates/fchem-vv/tests/cgo_02.rs" },
+]
+
+[gate."G-VV-CGO-03"]                    # parameter transcription: second-agent check, two sources, independent check (§48.11)
+semantics = "exact"
+quantity  = "transcription_records_failing_the_driver_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-061.06", evidence = "crates/fchem-vv/tests/cgo_03.rs" },
+]
+
+[gate."G-VV-CGO-04"]                    # oracle disagreement: a bead, the row ungated, no tolerance moved (§48.11)
+semantics = "exact"
+quantity  = "disagreements_without_bead_or_ungated_row_or_closed_by_a_tolerance_change_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-061.06", evidence = "crates/fchem-vv/tests/cgo_04.rs" },
+]
+
+[gate."G-VV-CG5-01"]                    # replay scope at most the weakest owner's ceiling; fs-thermochem one-host (§48.8)
+semantics = "exact"
+quantity  = "rows_above_their_weakest_owner_ceiling_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-062.05", evidence = "crates/fchem-vv/tests/cg5_01.rs" },
+]
+
+[gate."G-VV-CG5-02"]                    # goldens reproduce per ISA and mode; a re-freeze bumps its coupling (§48.8)
+semantics = "exact"
+quantity  = "golden_mismatches_or_unbumped_refreezes_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-062.06", evidence = "crates/fchem-vv/tests/cg5_02.rs" },
+]
+
+[gate."G-VV-CG5-03"]                    # cross-ISA paths: fs_math::det transcendentals only, no powi (§48.8)
+semantics = "exact"
+quantity  = "powi_or_platform_libm_uses_in_cross_isa_paths_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-062.07", evidence = "xtask/tests/cg5_03.rs" },
+]

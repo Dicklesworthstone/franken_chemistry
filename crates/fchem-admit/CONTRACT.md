@@ -93,6 +93,10 @@ Not raised at M0, because deny-all subsumes them: `FCHEM-CLM-OUT-OF-REGIME`, `-N
 
 ## Determinism class
 
+Single-ISA branch (BD-062.02; §45.4; ADR-113; OPEN-SUB-102): every `cross-isa` in this table is a would-be
+`cross-isa` claim that fails closed to `same-isa` (`DeterministicPerIsa`), with single-ISA portability (the x86-64
+rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (`docs/delivery/SINGLE_ISA_BRANCH.md`).
+
 Per operation (§45.5). "cross-isa" fails closed to `same-isa` / `DeterministicPerIsa` on the §45.4 `OPEN-SUB-102`
 single-ISA branch.
 

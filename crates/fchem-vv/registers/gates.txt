@@ -54,9 +54,9 @@ G-VV-CG4-02
 G-VV-CG4-03
 G-VV-CG4-04
 G-VV-CG4-05
-G-VV-CG5-01
-G-VV-CG5-02
-G-VV-CG5-03
+G-VV-CG5-01 DeterministicInvariant
+G-VV-CG5-02 DeterministicInvariant
+G-VV-CG5-03 DeterministicInvariant
 G-VV-CG5-04
 G-VV-CG5-05
 G-VV-CGX-01
@@ -76,10 +76,10 @@ G-VV-CGR-06 DeterministicInvariant
 G-VV-CGR-07 DeterministicInvariant
 G-VV-CGR-08 DeterministicInvariant
 G-VV-CGR-80
-G-VV-CGO-01
-G-VV-CGO-02
-G-VV-CGO-03
-G-VV-CGO-04
+G-VV-CGO-01 DeterministicInvariant
+G-VV-CGO-02 DeterministicInvariant
+G-VV-CGO-03 DeterministicInvariant
+G-VV-CGO-04 DeterministicInvariant
 G-SUB-01
 G-SUB-02
 G-SUB-03

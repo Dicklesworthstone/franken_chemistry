@@ -1,0 +1,66 @@
+# Per-owner determinism ceilings for G-VV-CG5-01 (BD-062.01; plan §45.1, §45.5, §48.8 CG5-01; INV-SUB-12).
+#
+# An fchem operation row's replay scope may not exceed the weakest ceiling of the FrankenSim crates it names. Each
+# entry is FrankenSim's own declaration at the pinned revision (the workspace's frankensim `rev`); §45.1 maps
+# `Exact`/`Deterministic` to `cross-isa`, `DeterministicPerIsa` to `same-isa`, `OneHost` to `one-host`.
+# An owner this file does not record has ceiling `none` (fail-closed): add it here, with its source, before a row
+# names it. fs-thermochem is capped at `one-host` (plan FACT); the reader refuses a higher value for it.
+# Scope tokens: none < one-host < same-isa < cross-isa. One `[[owner]]` row per crate, keyed by `name` (CGR-07 rows).
+
+schema = "fchem-determinism-ceilings-v1"
+frankensim_pin = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+
+[[owner]]
+name = "fs-airflow"
+ceiling = "one-host"
+source = "FrankenSim xtask/src/kitchen_claims.rs:74-80 DETERMINISM_CEILINGS"
+
+[[owner]]
+name = "fs-blake3"
+ceiling = "cross-isa"
+source = "FrankenSim crates/fs-blake3/CONTRACT.md Determinism class: pure functions of canonical bytes, bit-stable across ISAs, no floating point"
+
+[[owner]]
+name = "fs-em"
+ceiling = "one-host"
+source = "FrankenSim xtask/src/kitchen_claims.rs:74-80 DETERMINISM_CEILINGS"
+
+[[owner]]
+name = "fs-evidence"
+ceiling = "cross-isa"
+source = "FrankenSim crates/fs-evidence/CONTRACT.md Determinism class: Deterministic (§45.1: cross-isa); no two-ISA golden recorded"
+
+[[owner]]
+name = "fs-ivl"
+ceiling = "cross-isa"
+source = "FrankenSim crates/fs-ivl/CONTRACT.md Determinism class: bit-deterministic cross-ISA, golden on aarch64-apple and x86-64"
+
+[[owner]]
+name = "fs-lbm"
+ceiling = "one-host"
+source = "FrankenSim xtask/src/kitchen_claims.rs:74-80 DETERMINISM_CEILINGS"
+
+[[owner]]
+name = "fs-math"
+ceiling = "cross-isa"
+source = "FrankenSim crates/fs-math/CONTRACT.md Determinism class: deterministic cross-ISA, trust-root determinism matrix (aarch64-apple-darwin, x86_64-linux; debug, release)"
+
+[[owner]]
+name = "fs-matdb"
+ceiling = "cross-isa"
+source = "FrankenSim crates/fs-matdb/CONTRACT.md Determinism class: fully deterministic (§45.1: cross-isa); no two-ISA golden recorded"
+
+[[owner]]
+name = "fs-qty"
+ceiling = "cross-isa"
+source = "FrankenSim crates/fs-qty/CONTRACT.md Determinism class: Deterministic, no platform elementary math (§45.1: cross-isa)"
+
+[[owner]]
+name = "fs-thermochem"
+ceiling = "one-host"
+source = "FrankenSim xtask/src/kitchen_claims.rs:74-80 DETERMINISM_CEILINGS (plan §45.5 FACT)"
+
+[[owner]]
+name = "fs-tribo"
+ceiling = "one-host"
+source = "FrankenSim xtask/src/kitchen_claims.rs:74-80 DETERMINISM_CEILINGS"

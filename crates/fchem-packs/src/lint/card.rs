@@ -839,7 +839,8 @@ impl KineticsCard {
                     format!("reaction {id}: order {order} is out of range for a unit conversion"),
                 )
             })?;
-            Ok(f.powi(exponent))
+            // fs-math's pinned multiply order, not the platform `powi` (CG5-03, PD-41).
+            Ok(fs_math::det::powi(f, exponent))
         };
         let reactions = self
             .reactions

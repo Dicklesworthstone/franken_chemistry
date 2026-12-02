@@ -9,7 +9,9 @@
 //! Nothing here mints a colour or a grant: a verdict is a gate outcome, not a claim (CGR-03).
 
 pub mod asymptotic;
+pub mod det;
 pub mod lint;
+pub mod oracle;
 pub mod register;
 pub mod tolerances;
 pub mod toml;

@@ -77,6 +77,10 @@ indeterminacy flag, some stereo placements; see No-claim boundaries); the §29.6
 
 ## Determinism class
 
+Single-ISA branch (BD-062.02; §45.4; ADR-113; OPEN-SUB-102): every `cross-isa` in this table is a would-be
+`cross-isa` claim that fails closed to `same-isa` (`DeterministicPerIsa`), with single-ISA portability (the x86-64
+rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (`docs/delivery/SINGLE_ISA_BRANCH.md`).
+
 Rows follow §45.5 (CG5-01). Portability is the ISA set the tests were shown on; the typed `DeterminismClass` is
 BD-604's, so these rows are text.
 

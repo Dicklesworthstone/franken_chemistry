@@ -21,6 +21,9 @@ fs-blake3.workspace = true
 fs-qty.workspace = true
 fs-matdb = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+# fs-math's `det::powi`: the pinned-order integer power for the kinetics unit conversion (CG5-03, PD-41: no platform
+# `powi` on a deterministic path). Already in the lockfile through fs-matdb.
+fs-math = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 
 [dev-dependencies]
 # Tests need `Measured` origins (G-DATA-01 honest arms). There is no production ingest issuer until BD-151; this is the

@@ -531,6 +531,7 @@ dependencies = [
  "fs-blake3",
  "fs-evidence",
  "fs-matdb",
+ "fs-math",
  "fs-qty",
 ]
 

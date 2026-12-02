@@ -1,0 +1,165 @@
+# The oracle inventory and the external dev-dependency notes (BD-061.01, BD-061.02; plan §48.11 CGO-01, §48.2
+# INV-VV-03, §41.4 FD-15, §53.1 OPEN-VV-02 and OPEN-VV-11). Read by `cargo xtask check-oracles` (G-VV-CGO-01), which
+# reads the real dependency data (`cargo metadata --no-deps`, or the manifests) and fails:
+#   - an external dev-dependency (a member's [dev-dependencies] entry that is not itself a member) with no
+#     [[dev_dependency]] note here, and a note whose dev-dependency is gone; each note is printed on every run, so
+#     every use of the dev-dependency escape hatch stays visible (FrankenSim xtask/src/main.rs:471-474 at dca8bbb8);
+#   - a [[dev_only]] package declared as a normal or build dependency of any member;
+#   - an [[oracle]] whose package is on the runtime path it verifies (PD-60; INV-VV-03) or in its consumer's normal
+#     or build dependencies; a [[not_oracle]] package used as an oracle; a non-`planned` row whose crate is not a
+#     member or does not declare the package as a dev-dependency; a missing `evidence` file.
+#
+# Rows are never deleted (CGR-07; registries/non_deletion.toml keys every table array here). A note whose
+# dev-dependency is removed is retired in place with `retired = "<why>"`; an oracle row is corrected, never removed.
+#
+# The notes live here rather than in `registries/trusted-boundary.toml` (BD-061.01's [U] default): that file is
+# BD-026.04's (§44.5 trusted boundary) and does not exist yet. Licence verdicts over these dev-dependencies are
+# `check-licenses`' (BD-026), also not yet built: no licence claim is made here.
+
+schema = "franken-chemistry-oracles-v1"
+
+# --- FD-15 (§41.4): FrankenSim dev harnesses, consumed as dev-dependencies of fchem-vv after G-SUB-01 under
+# OPEN-VV-11's default, at the pinned rev dca8bbb841e4f1303660983800cd6b8f6343fa16. Closure by manifest read at that
+# rev: fs-mms -> fs-math; fs-casebook and fs-detaudit have empty [dependencies].
+
+[[dev_only]]
+package = "fs-mms"
+fd = "FD-15"
+
+[[dev_only]]
+package = "fs-casebook"
+fd = "FD-15"
+
+[[dev_only]]
+package = "fs-detaudit"
+fd = "FD-15"
+
+[[dev_dependency]]
+crate = "fchem-vv"
+package = "fs-mms"
+fd = "FD-15"
+note = "oracle: fs-mms's RefinementLadder and OrderGate are the independent global-fit oracle for fchem-vv's asymptotic-range fitter (tests/asymptotic.rs, tests/cg1_02.rs) and the source of ORDER_GATE_TOLERANCE; dev-only, never on the fitter's runtime path (INV-VV-03; OPEN-VV-11 default)"
+
+[[dev_dependency]]
+crate = "fchem-vv"
+package = "fs-casebook"
+fd = "FD-15"
+note = "harness: fs-casebook ToleranceSpec (B6 §2.1); declared for the gauntlet's case books, not yet used by a test; dev-only (OPEN-VV-11 default)"
+
+[[dev_dependency]]
+crate = "fchem-vv"
+package = "fs-detaudit"
+fd = "FD-15"
+note = "harness: fs-detaudit worker-matrix and cross-ISA audits (B6 §2.1); declared for the determinism gates, not yet used by a test; dev-only (OPEN-VV-11 default)"
+
+# --- Other external dev-dependencies of members: test utilities, not oracles. Noted so the escape hatch stays visible.
+
+[[dev_dependency]]
+crate = "fchem-admit"
+package = "fs-blake3"
+fd = "FD-01"
+note = "test utility: BLAKE3 digests for the §56.0 log inputs in tests/support; not an oracle"
+
+[[dev_dependency]]
+crate = "fchem-polymer"
+package = "fs-blake3"
+fd = "FD-01"
+note = "test utility: BLAKE3 digests for the §56.0 log inputs in tests/support; not an oracle"
+
+[[dev_dependency]]
+crate = "fchem-registry"
+package = "fs-qty"
+fd = "FD-01"
+note = "test utility: fs-qty Dims for the fs-matdb pack round-trip test (tests/matdb_pack_round_trip.rs); not an oracle"
+
+[[dev_dependency]]
+crate = "fchem-registry"
+package = "fs-evidence"
+fd = "FD-02"
+note = "test utility: fs-evidence ValidityDomain for the fs-matdb pack round-trip test (tests/matdb_pack_round_trip.rs); not an oracle"
+
+# --- The §48.11 oracle inventory. All dev-only. `verifies` names the operation the oracle checks, by the crate that
+# owns it; the check fails the row when that crate links the oracle on its runtime path. `planned` rows name crates
+# that are not in the workspace yet (FD-19 frankenscipy joins at M2/M3); the runtime-path rule still applies the day
+# such a crate appears.
+
+[[oracle]]
+id = "fs-mms-asymptotic-range"
+oracle = "fs-mms"
+kind = "library"
+consumer = "fchem-vv"
+verifies = "fchem-vv::gauntlet::asymptotic::AsymptoticRangeRule"
+evidence = "crates/fchem-vv/tests/asymptotic.rs"
+note = "§48.4 (FD-15): fs-mms's whole-ladder fit is the independent diagnostic the local-order fitter is compared with; the naive fs-mms OrderGate accepting PD-04 is the escape CG1-02 closes"
+
+[[oracle]]
+id = "fsci-integrate-stiff-kinetics"
+oracle = "fsci-integrate"
+kind = "library"
+consumer = "fchem-process"
+verifies = "fchem-process::stiff_integrator"
+planned = true
+note = "§48.11, FD-19, ADR-040, PD-143: stiff kinetics (LSODA bit-identical to SciPy 1.17.1 on its diff lane, frankenscipy README.md:426); BDF and Radau are the dev-only oracle for fchem-process's local stiff integrator, never its runtime path"
+
+[[oracle]]
+id = "fsci-special"
+oracle = "fsci-special"
+kind = "library"
+consumer = "fchem-vv"
+verifies = "unassigned"
+planned = true
+note = "§48.11, FD-19: special functions behind J-B's cure and network rungs and J-A's thermal stack; the plan names no consuming crate yet, so the path stays unassigned (a state, never a pass)"
+
+[[oracle]]
+id = "fsci-opt-cg2-07"
+oracle = "fsci-opt"
+kind = "library"
+consumer = "fchem-thermo-bridge"
+verifies = "fchem-thermo-bridge::gibbs_minimisation"
+planned = true
+note = "§48.5 CG2-07, §48.11, FD-19 (M2): fs-thermochem Gibbs minimisation equals an fsci-opt dev-oracle minimisation to 1e-10 relative in mole fractions"
+
+[[oracle]]
+id = "fsci-constants-elements-pack"
+oracle = "fsci-constants"
+kind = "library"
+consumer = "fchem-elements"
+verifies = "fchem-elements::table::AtomicWeightTable"
+planned = true
+note = "§48.11, FD-19, App. E: checked against the fchem-elements pack; fsci-constants stores R = 8.314_462_618 (1.8e-11 relative low of the exact 8.31446261815324), so the comparison allows that difference and never substitutes the stored value for the constant of record. Not yet a dev-dependency (FD-19 is not admitted at M0)"
+
+[[oracle]]
+id = "exhaustive-permutation-graph-identity"
+oracle = "exhaustive-permutation"
+kind = "in-crate"
+consumer = "fchem-molgraph"
+verifies = "fchem-molgraph::canonical_identity"
+evidence = "crates/fchem-molgraph/tests/support/oracle.rs"
+note = "§48.11, §48.6 CG3-02: exhaustive isomorphism for graphs of n <= 9 vertices; plain Rust in the test tree, because a crate that links franken_networkx at runtime cannot use it as that path's oracle (FD-20 is not linked at M0)"
+
+[[oracle]]
+id = "exact-rationals-simplex-stoichiometry"
+oracle = "exact-rationals"
+kind = "in-crate"
+consumer = "fchem-formulation"
+verifies = "fchem-formulation::simplex"
+note = "§48.11: exact rationals for simplex and stoichiometry. At M0 the runtime paths of fchem-formula and fchem-formulation are themselves exact rational (X-Exact), so no float path exists yet for this slow path to verify; the row binds when one lands"
+
+[[oracle]]
+id = "direct-ewald-pme"
+oracle = "direct-ewald"
+kind = "in-crate"
+consumer = "fchem-rung-md"
+verifies = "fchem-rung-md::pme"
+planned = true
+note = "§48.11: direct Ewald summation is the slow path for PME (M3); fsci-fft must never be PME's oracle while PME links it (§48.16 convention capture)"
+
+# --- Never oracles here.
+
+[[not_oracle]]
+prefix = "fsym-"
+reason = "OPEN-VV-02: frankensympy derivative programs are pre-certification (§48.4); hand-derived MMS forcing with a discrete-residual self-check instead"
+
+[[not_oracle]]
+prefix = "frankensympy"
+reason = "OPEN-VV-02: frankensympy derivative programs are pre-certification (§48.4)"

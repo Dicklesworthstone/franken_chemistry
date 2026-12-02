@@ -97,6 +97,10 @@ negative strain or irradiance, zero cycles; repair: state the commanded value). 
 
 ## Determinism class
 
+Single-ISA branch (BD-062.02; §45.4; ADR-113; OPEN-SUB-102): every `cross-isa` in this table is a would-be
+`cross-isa` claim that fails closed to `same-isa` (`DeterministicPerIsa`), with single-ISA portability (the x86-64
+rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (`docs/delivery/SINGLE_ISA_BRANCH.md`).
+
 | Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
 |---|---|---|---|---|---|
 | `SpecimenRef::measured`, `virtual_specimen`, `VirtualSpecimen` builder and `build`, `cut`, accessors, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
