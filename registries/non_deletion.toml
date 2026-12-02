@@ -153,3 +153,19 @@ producer = "xtask/src/check_chem_claims/floor.rs"
 # id, plus the header). BD-086.07's protocol.check supersedes it at M1; an id is never dropped from it.
 path = "data/journeys/j-b-02-coating-refusal/expected/protocol_register.tsv"
 extractor = "id-lines"
+
+[[registry]]
+# BD-006.02, BD-019.05: one approved asupersync id per workspace (ADR-110). A workspace's row is added by its bead and
+# never dropped.
+path = "registries/runtime-identity.toml"
+extractor = "toml-rows"
+rows = ["workspace:name"]
+producer = "xtask/src/check_runtime_identity.rs"
+
+[[registry]]
+# BD-023.03: CGR-04's authority-bearing types and numerical-only scope (§48.10). A type, crate, package or layer may be
+# added; none is ever dropped (dropping one would narrow the no-promotion lint).
+path = "registries/authority_types.toml"
+extractor = "toml-rows"
+rows = ["authority_crate:crate", "authority_type:id", "numerical_package:package", "numerical_only.layers[]"]
+producer = "xtask/src/check_color/no_promotion.rs"

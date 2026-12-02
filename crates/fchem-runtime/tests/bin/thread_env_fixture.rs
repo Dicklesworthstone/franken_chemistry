@@ -5,6 +5,7 @@
 //! `ok pid=<pid> execs=<n> value=<v>` or `err pid=<pid> <error>`. `fchem-runtime-thread-env-fixture enter` calls
 //! `enter` with the M0 profile and prints `admitted` or `refused <error>`. It is a test fixture: no other binary
 //! runs it.
+#![forbid(unsafe_code)]
 
 use std::io::Write as _;
 

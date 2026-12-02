@@ -1,0 +1,29 @@
+# registries/runtime-identity.toml: one approved asupersync package id per workspace (plan §42.7, ADR-110; R3X review,
+# AR14; G-SUB-02, G-SUB-106). Read by `cargo xtask check-runtime-identity` (the id) and `cargo xtask check-substrate`
+# (the singleton mode and the closure query), BD-019.05 and BD-019.01. Rows are added by each workspace's bead and never
+# removed (registries/non_deletion.toml covers this file).
+#
+# Row keys (the plan fixes none [U]; fail-closed default): name, path (that workspace's fixed path), mode (exactly-one;
+# at-most-one only for main before BD-029), version (a Cargo version requirement), source (git+<url>?rev=<40-hex>,
+# path:<repo-relative dir> or registry+<index url>), asupersync_free (members whose resolved closure must hold no
+# asupersync), basis and open (prose). A present workspace without a row fails; an absent one is not checked.
+schema = "franken-chemistry-runtime-identity-v1"
+
+[[workspace]]
+name = "harness"
+path = "tests/admission-smoke"
+mode = "exactly-one"
+version = "0.7.0"
+source = "git+https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd"
+asupersync_free = ["tier-a-smoke"]
+basis = "BD-006.02's row: 0.7.0 through runtime-smoke, the same FD-16 rev through the root patch the harness repeats (§42.7, §44.1); tier-a-smoke's closure holds no asupersync (FD-20)."
+open = "BD-005 has not created tests/admission-smoke/, so this row is the plan's approved id, not yet compared with the harness's lock and patch (BD-006.02's record check); the harness is absent and not checked until it exists."
+
+[[workspace]]
+name = "main"
+path = "."
+mode = "exactly-one"
+version = "0.7.0"
+source = "git+https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd"
+asupersync_free = []
+basis = "Recorded from the committed root Cargo.lock: asupersync 0.7.0 from the FD-16 git rev through the one root [patch.crates-io] (§42.7). fchem-runtime declares asupersync directly (BD-029), so the mode is exactly-one. franken-stack.lock does not exist yet (BD-004): this rev is the root patch's, the revision §42.1 cites as FACT, not yet the lock's FD-16 row."

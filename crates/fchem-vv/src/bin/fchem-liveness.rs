@@ -13,6 +13,7 @@
 //!
 //! Exit: 0 every arm that can be live is live; 1 a gate is red; 3 nothing red but something did not run (PENDING);
 //! 2 usage, input or configuration error.
+#![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

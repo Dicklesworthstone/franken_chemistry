@@ -2,13 +2,16 @@
 //! Std-only workspace CI checks invoked via `cargo xtask` (BD-017, BD-021, BD-022; plan §44.1, §47.5).
 
 pub mod check_chem_claims;
+pub mod check_color;
 pub mod check_contracts;
 pub mod check_corpus_licenses;
 pub mod check_layers;
 pub mod check_oracles;
+pub mod check_runtime_identity;
 pub mod check_schedule;
 pub mod check_scope;
 pub mod check_slots;
+pub mod check_substrate;
 pub mod ci;
 pub mod det_lints;
 pub mod journey;
@@ -55,6 +58,9 @@ Subcommands:
   check-oracles    Dev-only oracles: a note per external dev-dependency, no oracle on its runtime path (G-VV-CGO-01)
   check-det-lints  CG5-03 libm and `powi` doctrine over cross-ISA and would-be cross-ISA crates (G-VV-CG5-03)
   check-cargo-env  .cargo/config.toml sets [env] RAYON_NUM_THREADS within RULE 1.1's 8 cores (BD-030.05)
+  check-substrate  Cx, package, source and one-asupersync rules over every present workspace (G-SUB-04, G-SUB-02)
+  check-runtime-identity  One approved asupersync id per present workspace; no Cx across workspaces (G-SUB-02, G-SUB-106 static)
+  check-color      No positive Color literal outside fchem-admit; handle-only authority; numerical APIs return none (G-VV-CGR-03, -04)
   help             Show this subcommand list and exit 0
 ";
 
@@ -98,6 +104,9 @@ where
         "check-oracles" => check_oracles::run_cli(&items[1..], stdout, stderr),
         "check-det-lints" => det_lints::run_cli(&items[1..], stdout, stderr),
         "check-cargo-env" => ci::cargo_env::run_cli(&items[1..], stdout, stderr),
+        "check-substrate" => check_substrate::run_cli(&items[1..], stdout, stderr),
+        "check-runtime-identity" => check_runtime_identity::run_cli(&items[1..], stdout, stderr),
+        "check-color" => check_color::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

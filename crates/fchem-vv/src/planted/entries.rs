@@ -1421,5 +1421,92 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 ),
             )
         },
+        // G-VV-CGR-03 and G-VV-CGR-04 (BD-023.04): `check-color` both ways; `xtask` owns the gates (§48.10). Every
+        // planted fixture is the honest one with one line changed.
+        pair(
+            G::G_VV_CGR_03,
+            "pd54-validated-literal",
+            pd(
+                P::PD_54,
+                t(
+                    XT,
+                    "tests/cgr_03.rs",
+                    "cgr_03_planted_pd54_validated_literal_in_rung_crate_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_03.rs",
+                "cgr_03_honest_tests_admit_handle_and_declaration_pass",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_03,
+            "handle-public-admitted-colour",
+            described(
+                "a public bare AdmittedColor field in a public type outside fchem-admit",
+                t(
+                    XT,
+                    "tests/cgr_03.rs",
+                    "cgr_03_planted_public_admitted_colour_field_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_03.rs",
+                "cgr_03_honest_tests_admit_handle_and_declaration_pass",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_03,
+            "handle-private-admitted-colour",
+            described(
+                "a private bare AdmittedColor field in a public type outside fchem-admit",
+                t(
+                    XT,
+                    "tests/cgr_03.rs",
+                    "cgr_03_planted_private_admitted_colour_field_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_03.rs",
+                "cgr_03_honest_tests_admit_handle_and_declaration_pass",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_03,
+            "raw-colour-field",
+            described(
+                "a public raw fs_evidence::Color field in a public fchem-* type (INV-CLM-01)",
+                t(
+                    XT,
+                    "tests/cgr_03.rs",
+                    "cgr_03_planted_public_raw_colour_field_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_03.rs",
+                "cgr_03_honest_tests_admit_handle_and_declaration_pass",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_04,
+            "pd55-rung-returns-authority",
+            pd(
+                P::PD_55,
+                t(
+                    XT,
+                    "tests/cgr_04.rs",
+                    "cgr_04_planted_pd55_rung_api_returning_authority_type_fails",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_04.rs",
+                "cgr_04_honest_rung_returning_plain_numbers_passes",
+            ),
+        ),
     ]
 }

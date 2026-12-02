@@ -328,3 +328,19 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-604.06", evidence = "crates/fchem-vv/tests/g_vv_103.rs" },
 ]
+
+[gate."G-VV-CGR-03"]                    # check-color: positive literal, bare AdmittedColor, public raw Color (§48.10)
+semantics = "exact"
+quantity  = "planted_colour_authority_leaks_accepted_or_honest_fixtures_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-023.04", evidence = "xtask/tests/cgr_03.rs" },
+]
+
+[gate."G-VV-CGR-04"]                    # no promotion: numerical-only public APIs return no authority (§48.10)
+semantics = "exact"
+quantity  = "planted_authority_returns_accepted_or_honest_numerical_apis_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-023.04", evidence = "xtask/tests/cgr_04.rs" },
+]

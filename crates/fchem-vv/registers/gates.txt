@@ -69,8 +69,8 @@ G-VV-CGX-07
 G-VV-CGX-08
 G-VV-CGR-01 DeterministicInvariant
 G-VV-CGR-02 DeterministicInvariant
-G-VV-CGR-03
-G-VV-CGR-04
+G-VV-CGR-03 DeterministicInvariant
+G-VV-CGR-04 DeterministicInvariant
 G-VV-CGR-05 DeterministicInvariant
 G-VV-CGR-06 DeterministicInvariant
 G-VV-CGR-07 DeterministicInvariant

@@ -82,7 +82,8 @@ and the clauses not checked; a PASS is still not G-VV-CGR-01 green.
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `help`, no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
+`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `help`, no-subcommand
+usage). `registry_toml::parse_toml` parses the TOML subset used by
 `registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
 `json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);
 `json::parse_json_strict` refuses a repeated key.
@@ -122,6 +123,29 @@ never deleted.
 `check-cargo-env` (BD-030.05; §44.1, §46.3) reads `.cargo/config.toml` (or `--config PATH`; `--workspace-root PATH`)
 with `registry_toml::parse_toml` and fails unless `[env] RAYON_NUM_THREADS` is present (a string or `{ value = … }`)
 and is an integer in 1..=8; exit 0 pass, 1 finding, 2 usage.
+
+`check-color` (G-VV-CGR-03, G-VV-CGR-04; BD-023.01-.03; §47.5, §48.10, §7.3, INV-CLM-01) checks every `fchem-*` member
+of `cargo metadata --no-deps --locked` (or `--metadata`), keyed on the package name. Literal rule: a fail-closed
+tokeniser reads `src/**/*.rs`; a positive `Color::Verified`/`Color::Validated` construction (aliases and imports
+followed) outside `fchem-admit` and test code (`#[cfg(test)]` items, test-only modules) fails, a pattern read passes,
+an untokenisable file refuses. Handle rule, from rustdoc JSON with private items (`cargo rustdoc --locked`,
+format_version 61): a bare `AdmittedColor` field of either visibility in a public type outside `fchem-admit` fails,
+and so does a public raw `fs_evidence::Color` field in a public `fchem-*` type. No promotion: a public function or
+associated type of a numerical-only package (the `registries/schedule.toml` layers named in
+`registries/authority_types.toml`) whose return type reaches an authority-bearing type (that registry's rows, every
+`fchem-admit` type and re-export) fails; an empty set passes with one PENDING NotApplicable line. A missing or partial
+rustdoc document is a refusal. Exit 0 pass, 1 finding or refusal, 2 usage; one §56.0 line per package and rule.
+
+`check-substrate` (BD-019, BD-006; §42, §42.7, §41.5, §44.5, §47.1) reads `cargo metadata --format-version 1 --locked`
+for each present workspace (harness, main, worker, mcp at their fixed paths), first-party sources (lexed by
+`det_lints`), rustdoc JSON for every crate outside the `Cx` naming set, `franken-stack.lock` and
+`registries/runtime-identity.toml`. It applies the singleton rules (the asupersync count under the row's mode, an
+`asupersync_free` closure, each fs-\* name once, `Cargo.lock` unchanged), the `Cx` rules, the package rules (the
+forbidden closure on the production platforms, `cargo tree -i` parity, Franken-only direct dependencies) and the
+source rules (`forbid` on crate roots, `unsafe`, `allow(unsafe_code)`, shared-tree paths). `check-runtime-identity`
+(BD-019.05) compares each present workspace's asupersync ids with its approved row and scans interface crates'
+rustdoc JSON for a `Cx`. Both: exit 0 pass, 1 finding, 2 usage; `--log` writes §56.0 lines (absent workspaces
+PENDING).
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).
@@ -198,6 +222,7 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `journey::schema::parse_and_validate_journey`, `journey::lint::lint_crate_paths`, `journey::lint::lint_workspace`, `journey::log::validate_jsonl` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic TOML/JSON/token scans; shown on rch worker ISA |
 | `check_contracts::properties::read_table`, `check_determinism_section`, `log_line` (BD-604.03) | `ExactValue` | n/a (exact) | `cross-isa` | none | exact token matching; shown on rch worker ISA |
 | `ci::cargo_env::check_config_text`, `check_config_file`, `run_cli` (BD-030.05) | `ExactValue` | n/a (exact) | `same-isa` | none | exact TOML/integer parsing; shown on rch worker ISA |
+| `check_color`, `check_substrate` and `check_runtime_identity` rule evaluators over parsed metadata, sources and rustdoc JSON (BD-023, BD-019, BD-006) | `ExactValue` | n/a (exact) | `same-isa` | none | sorted deterministic over their inputs; the `cargo metadata`, `cargo rustdoc` and `cargo tree` reads are host I/O (next row); shown on rch worker ISA |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
 
 ## Cancellation behavior
@@ -261,14 +286,23 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   `crates/fchem-elements/tests/property_mirror_parity.rs`.
 - `check-cargo-env` (BD-030.05): `xtask/tests/cargo_env.rs`, planted missing, zero, over-grant and non-integer values
   fail; the workspace's `.cargo/config.toml` passes.
+- `check-color` (BD-023.01-.04): unit tests in `xtask/src/check_color/{lex,source,literal,rustdoc}.rs`;
+  `xtask/tests/check_color_literal.rs`, `check_color_handle.rs`, `check_color_no_promotion.rs`; G-VV-CGR-03 arms in
+  `xtask/tests/cgr_03.rs` (PD-54, public and private bare `AdmittedColor`, public raw `Color` fail; honest passes) and
+  G-VV-CGR-04 arms in `xtask/tests/cgr_04.rs` (PD-55 fails; honest passes); the real-workspace run and its OPEN list
+  in `xtask/tests/check_color_real.rs`.
+- `check-substrate` and `check-runtime-identity` (BD-006, BD-019): unit tests in `xtask/src/check_substrate/` and
+  `check_runtime_identity.rs`; `xtask/tests/g_sub_02.rs` and `g_sub_04.rs` (every plant fails with its rule named,
+  through the library and the CLI; honest fixtures pass); `runtime_identity.rs` (the 16-subset presence-only
+  property).
 
 ## No-claim boundaries
 
 Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
 `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
-`check-det-lints`, `check-cargo-env`). They do **not** run or replace
-`check-stack-lock` (BD-020), `check-substrate` (BD-019), `check-color` (BD-023), `check-journey-coverage` / G-SUB-06
+`check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`). They do **not** run
+or replace `check-stack-lock` (BD-020), `check-journey-coverage` / G-SUB-06
 (BD-068), `check-licenses` (BD-026), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
 
@@ -285,3 +319,13 @@ KILL-VV-05 (BD-137), and does not wire CI triggers (BD-003); a run without `--ba
 A green `check-contracts` run reads each declared row; it does not check that a crate's table covers every public
 operation (an empty table, the template's state, passes). A green `check-cargo-env` run does not prove that processes
 started outside Cargo carry `RAYON_NUM_THREADS`, nor that non-Rayon pools honour it.
+
+`check-color` and `check-substrate` exit 1 on this repository at their introduction: fchem-admit's two public
+`proposed: Option<&Color>` request fields (BD-050.01, BD-050.03; pinned as the OPEN list of
+`xtask/tests/check_color_real.rs`) and the absent `franken-stack.lock` (BD-004; the forbidden-package rule fails
+closed). A green `check-color` run does not see colour minted by macro expansion, `include!`, build scripts or
+generated code, deserialised authority, items behind a disabled `cfg`, authority held inside a returned struct, or
+protocol-kernel modules (no `fchem-protocol` yet). A green `check-substrate` or `check-runtime-identity` run does not
+prove what a binary links at run time (G-SUB-106's dynamic arms, BD-081, BD-168), does not see macro-generated or
+`include!`d code, and does not check confinement, lock rows or licences (BD-020, BD-026); a missing
+`franken-stack.lock`, registry row or rustdoc JSON is a finding, never a pass.

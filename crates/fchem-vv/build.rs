@@ -1,5 +1,6 @@
 //! Generates the closed `GateId` and `PlantedDefectId` enums from the committed registers (BD-058.01 step 3). A
 //! malformed or duplicate id, or an undeclarable kind, fails the build with the register line named.
+#![forbid(unsafe_code)]
 
 #[allow(dead_code)]
 #[path = "src/gauntlet/register.rs"]

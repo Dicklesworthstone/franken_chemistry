@@ -1,0 +1,31 @@
+# CGR-04 authority-bearing types and the numerical-only scope (plan §48.10 CGR-04, §47.5 `check-color`, §7.3;
+# BD-023.03). Read by `cargo xtask check-color`. The plan does not enumerate the authority-bearing types [U]; the
+# bead's default is AdmittedColor, ClaimAdmissionHandle and every type fchem-admit exports. A bead that adds a new
+# authority-bearing type adds its row here; rows are never removed (CGR-07, registries/non_deletion.toml).
+schema = "fchem.authority-types.v1"
+
+# Packages on these schedule.toml layers are numerical-only: every rung crate (L2, L3) and the L3 Cx-free numerical
+# crates. The protocol kernels sit inside fchem-protocol (L4, not yet created); their module-scoped row is OPEN until
+# that crate exists. Further whole packages may be listed as [[numerical_package]] rows.
+[numerical_only]
+layers = ["L2", "L3"]
+
+# Every type this crate defines is authority-bearing, and so is every foreign type it re-exports.
+[[authority_crate]]
+crate = "fchem-admit"
+reason = "the only AdmissionVerifier (ADR-004); every type it exports carries or describes an admission"
+added_by = "BD-023.03"
+
+[[authority_type]]
+id = "fs-evidence::AdmittedColor"
+crate = "fs-evidence"
+name = "AdmittedColor"
+reason = "upstream capability-gated positive colour (fs-evidence admitted.rs); outside fchem-admit only as a handle"
+added_by = "BD-023.03"
+
+[[authority_type]]
+id = "fchem-admit::ClaimAdmissionHandle"
+crate = "fchem-admit"
+name = "ClaimAdmissionHandle"
+reason = "the private claim-bound admission handle (§7.3); also covered by the fchem-admit crate row"
+added_by = "BD-023.03"
