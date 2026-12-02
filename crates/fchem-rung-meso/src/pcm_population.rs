@@ -16,7 +16,7 @@ use crate::{domain, positive_range};
 
 pub const MAX_CLASSES: usize = 256;
 
-fn label(value: &str, name: &str) -> Result<()> {
+pub(crate) fn label(value: &str, name: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 512 {
         return Err(domain(
             format!("{name} needs a nonblank label of at most 512 bytes"),
@@ -36,7 +36,7 @@ fn nonnegative(value: RationalInterval, name: &str) -> Result<()> {
     Ok(())
 }
 
-fn sourced(value: &QuantityInput, name: &str) -> Result<()> {
+pub(crate) fn sourced(value: &QuantityInput, name: &str) -> Result<()> {
     if value.kind() == InputKind::Command {
         return Err(domain(
             format!("{name} requires a sourced declaration"),
@@ -332,7 +332,11 @@ impl CapsuleClass {
     }
 }
 
-fn contains(domain_: RationalInterval, query: RationalInterval, name: &str) -> Result<()> {
+pub(crate) fn contains(
+    domain_: RationalInterval,
+    query: RationalInterval,
+    name: &str,
+) -> Result<()> {
     if query.lo() < domain_.lo() || query.hi() > domain_.hi() {
         return Err(domain(
             format!("the entire {name} support must lie within its declared domain"),
@@ -484,7 +488,7 @@ pub struct LatentLedger {
     pub closure_residual_j: Interval,
 }
 
-fn finite(value: Interval) -> Result<Interval> {
+pub(crate) fn finite(value: Interval) -> Result<Interval> {
     if !value.lo().is_finite() || !value.hi().is_finite() {
         return Err(domain(
             "the recharge calculation exceeded finite numerical support",
@@ -494,7 +498,7 @@ fn finite(value: Interval) -> Result<Interval> {
     Ok(value)
 }
 
-fn probability(value: Interval) -> Result<Interval> {
+pub(crate) fn probability(value: Interval) -> Result<Interval> {
     finite(value)?
         .intersect(Interval::new(0.0, 1.0))
         .ok_or_else(|| {
@@ -505,11 +509,11 @@ fn probability(value: Interval) -> Result<Interval> {
         })
 }
 
-fn complement(value: Interval) -> Result<Interval> {
+pub(crate) fn complement(value: Interval) -> Result<Interval> {
     probability(Interval::point(1.0) - value)
 }
 
-fn attenuation(depth: Interval) -> Result<Interval> {
+pub(crate) fn attenuation(depth: Interval) -> Result<Interval> {
     // Every caller constructs this from nonnegative physical factors. Remove
     // only the outward subnormal below mathematical zero, never an input value.
     let depth = finite(depth)?;
@@ -527,7 +531,7 @@ fn attenuation(depth: Interval) -> Result<Interval> {
 // 1 - (1-exp(-x))/x near x=0. The analytic branch is used away from zero,
 // where interval dependency is mild. All exponentials use the upstream
 // bounded-series decay primitive, not an assumed libm ULP budget.
-fn linear_early(rate: Interval, time: Interval, duration: Interval) -> Result<Interval> {
+pub(crate) fn linear_early(rate: Interval, time: Interval, duration: Interval) -> Result<Interval> {
     let x = finite(rate * time)?;
     if x.hi() < 0.25 {
         // 1 - (1-e^-x)/x = x/2 - x²/6 + x³/24 - ... . Alternating
@@ -551,7 +555,11 @@ fn linear_early(rate: Interval, time: Interval, duration: Interval) -> Result<In
     )
 }
 
-fn fraction_at(rate: Rational, time: Rational, growth: Option<Rational>) -> Result<Interval> {
+pub(crate) fn fraction_at(
+    rate: Rational,
+    time: Rational,
+    growth: Option<Rational>,
+) -> Result<Interval> {
     if rate.is_zero() || time.is_zero() {
         return Ok(Interval::point(0.0));
     }

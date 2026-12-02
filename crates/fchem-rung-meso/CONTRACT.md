@@ -233,3 +233,77 @@ assumption is used. Tests cover GF-60 volume and surface results, independent
 convolution quadrature, interval corners, 256 seeded monotonicity/split cases,
 wrong hazard-scaling direction, finite-growth time scaling, zero-rate tails,
 held-out scalar failures, state ambiguity, stale domains and thermal refusals.
+
+## Prescribed multi-stage recharge
+
+`pcm_history::prescribed_recharge` extends the §16.8 / BD-400.03–.06 diagnostic
+to a bounded chronological sequence of piecewise-isothermal holds. It carries
+both surviving capsules and all previously nucleated growth cohorts across
+stage boundaries. Only the initial condition is fully remelted; a later stage
+is never treated as a fresh cycle. The population, every per-stage source card,
+temperature, duration, thermal declaration and class state remain in the result.
+Each stage end reports exact cumulative integrated hazard, per-class survival,
+crystallization and uncrystallized tail, and capacity-weighted population means.
+Optional latent ledgers use the original population capacity at every stage.
+
+For a class, the cumulative hazard is the checked exact rational sum
+`H(t) = Σ λ_j Δt_j`; survival is `exp(-H(t))`, evaluated with the same upstream
+bounded-series attenuation as the isothermal kernel. A fixed linear growth
+duration τ is integrated analytically over every earlier segment. Each segment
+is split at `t-τ`: mature nucleation contributes its full survival loss, while
+recent nucleation contributes the stable early-growth integral plus the growth
+accumulated since that segment ended. Thus earlier nuclei continue growing even
+when a later segment's nucleation hazard is zero. Histories with identical final
+cumulative hazard can have different recovered fractions when their nucleation
+order differs. Increasing every hazard advances first nucleation stochastically;
+all lower rates with the largest τ and all upper rates with the smallest τ give
+full-support crystallization extrema. Shared radius and growth uncertainty are
+preserved conservatively, with no independent resampling at stage boundaries.
+
+Every segment has exactly the population's named class cards, its own full
+temperature/radius validity domains, and a sourced thermal-reduction declaration
+for the same driving-temperature location as the population. Both population
+and segment hold domains cover the entire cumulative elapsed interval of that
+segment. Thermal ratio bounds must satisfy their declared tolerances, including
+the prescribed boundary transitions; these remain caller declarations without
+an empirical admission grant. No temperature interpolation, temperature feedback,
+remelting, leakage, phase-path inference or local enthalpy solver is introduced.
+One fixed growth law, including its duration support, source and temperature
+domain, must be retained for each class throughout the history. Changing growth
+memory is outside this subset and refuses instead of resetting the clock.
+
+Durations are positive sourced point values. Uncertain durations are refused
+because they need a joint boundary-uncertainty treatment. There are at most 64
+stages and 4096 class-stage cells; the latter also bounds the quadratic carried
+cohort work. Missing/extra/duplicate class cards, repeated stage labels, growth
+changes, unsupported thermal locations, unsupported full-domain queries and
+resource excess return typed refusals. Checked rational overflow returns
+`FCHEM-NUM-OVERFLOW`. Evaluation is all-or-nothing: no successful partial trace
+is returned after a later unsupported stage.
+
+Run the native, memory-safe illustrative history journey with
+`cargo run --locked -p fchem-rung-meso --example recharge_history --`.
+Its default is a 60 s warm stage followed by a 60 s cool stage, with different
+declared hazards and a fixed 90 s growth duration. Repeated
+`--stage LABEL EXACT_SECONDS TEMP_LO_K TEMP_HI_K RATE_LO_PER_S RATE_HI_PER_S SOURCE`
+options replace those defaults in chronological order. `--instantaneous`,
+`--surface`, `--growth-seconds LO HI SOURCE` and
+`--latent-capacity-j LO HI SOURCE` expose the assumptions explicitly. The journey
+uses the same two synthetic size classes as the single-hold control. Every
+parameter stays illustrative; the typed library supports other sourced class
+populations and individual stage cards. Success, help and typed refusals each
+produce one bounded JSON line, with per-stage cards and traces retained.
+
+The integration uses outward binary64 intervals with analytic segment splitting
+and the existing near-zero alternating-series remainder; it has no numerical
+time-step error or assumed libm exponential error budget. Same-ISA replay is
+tested; cross-ISA qualification and model-discrepancy bounds remain open. Tests
+cover one-stage agreement, constant-stage splitting invariance, cumulative
+survival without reset, order-dependent growth, zero-rate growth continuation,
+independent piecewise convolution quadrature, rate/radius/shared-growth corners,
+hazard scaling on the same history, source and latent-budget preservation,
+unsupported histories and bounded CLI dispatch. Numerical results remain
+Estimated/unadmitted; physical recharge claims remain Indeterminate. Integrity,
+retained-core reservoirs, cycle correlations and scalar/spatial admission are
+not identified. Full BD-400 acceptance gates and general coupled thermal/history
+integration remain open.

@@ -182,8 +182,30 @@ scaling, versus 0.6648 under surface scaling. These are synthetic model outputs,
 Optional latent-energy bookkeeping preserves released and unrecovered capacity separately. Temperature,
 radius, hold, latent-feedback and thermal-relaxation supports must all fit their declared domains and limits.
 Those caller declarations do not establish physical applicability: shell integrity, retained core and the
-physical recharge claim remain unknown. Changing-temperature histories and coupled recalescence require
+physical recharge claim remain unknown. Coupled recalescence and changing growth laws require
 further physics. See the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for the equations and limits.
+
+### Carry PCM recharge through successive thermal holds
+
+```bash
+cargo run --locked -p fchem-rung-meso --example recharge_history --
+cargo run --locked -p fchem-rung-meso --example recharge_history -- \
+  --stage warm 60 296 296 1/120 1/120 'synthetic warm hold' \
+  --stage cool 60 294 294 1/30 1/30 'synthetic cool hold' \
+  --growth-seconds 90 90 'synthetic fixed growth duration'
+```
+
+The history kernel carries cumulative nucleation survival and every earlier crystal-growth cohort across
+chronological holds. A boundary never restarts the population; nuclei from an earlier stage continue growing
+even when a later stage has zero nucleation hazard. The default two-stage control recovers about 0.07169 at
+60 seconds and 0.30222 at 120 seconds under its illustrative finite-growth law.
+
+Each stage retains its own sourced rates, temperature, duration and thermal-reduction declaration, with a
+complete trace of class survival, crystallization, remaining tails and optional latent-energy bookkeeping.
+The bounded model accepts up to 64 stages and 4096 class-stage cells, requires exact stage durations and one
+unchanged sourced growth law per class, and checks complete cumulative-time and calibration domains. It assumes
+one complete remelt before the first stage; reheating through a remelt and thermal feedback need another model.
+All results remain conditional, Estimated and unadmitted.
 
 ### Estimate glass transition as a function of cure conversion
 
