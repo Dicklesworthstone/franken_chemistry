@@ -318,15 +318,16 @@ infer a joint support or an uncertainty distribution from marginal data.
 
 ## Running the PCM-loaded foam example
 
-From the repository root, run the synthetic §31.6 recipe with Python 3 and the repository's Rust toolchain.
-Each invocation runs the `design` example to obtain the formulation ID, binds the PU properties to that
-recipe, and prints one complete `fchem.foam.v1` JSON record. These commands keep the exact same index-90
+From the repository root, run the synthetic §31.6 recipe with the repository's Rust toolchain.
+The native `visco_pcm_b` example builds a typed recipe, obtains its formulation ID directly, binds the
+PU properties in process, and prints one complete `fchem.foam.v1` JSON record. The shared Rust fixture
+uses checked rational arithmetic for the commanded dose and batch mass. These commands keep the same index-90
 pMDI dose and 100 g polyol reference. The first uses nominal OH and NCO values and allows all generated
 CO₂ to escape. The second uses the specified grade ranges and retains all generated gas.
 
 ```sh
-python3 crates/fchem-formulation/examples/visco_pcm_b.py --point 4 0.85 > nominal.json
-python3 crates/fchem-formulation/examples/visco_pcm_b.py --specs ranged --retained-co2 1 > ranged.json
+cargo run --quiet --locked -p fchem-formulation --example visco_pcm_b -- --point 4 0.85 > nominal.json
+cargo run --quiet --locked -p fchem-formulation --example visco_pcm_b -- --specs ranged --retained-co2 1 > ranged.json
 ```
 
 Use `--retained-co2 1/4 3/4` for bounded fractional retention. Read `gas.escaped_co2` for the gram
@@ -334,6 +335,9 @@ bounds, `composition.marginals` for final mass and loading on the final-after-CO
 for the selected joint realization when supplied. The record retains the grade declarations and
 stoichiometric receipts under `bound_pu`. Every material reference and route condition in this
 example is illustrative. The calculation supplies mass fractions without assigning any DSC enthalpy.
+Use `--help` for the wrapper's JSON flag schema. Invalid options, duplicate declarations and infeasible
+selected compositions return a typed JSON refusal with exit status 2. The runner invokes no subprocess
+and derives neither identity nor composition by parsing its own JSON output.
 
 ### Binding a full-transition DSC budget
 

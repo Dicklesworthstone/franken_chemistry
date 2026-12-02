@@ -121,11 +121,12 @@ source-pin fallback used in verification and the remaining admission boundaries.
 
 ### Run the connected network and thermal models
 
-The two workflows below build the actual recipe identity and carry it through the model inputs and JSON output:
+The two native Rust workflows below build the actual recipe identity and carry it through the model inputs and JSON output.
+They execute in one process, using checked Rust arithmetic and typed identities throughout:
 
 ```bash
-python3 crates/fchem-rung-network/examples/j0_network.py
-python3 crates/fchem-rung-meso/examples/j0_thermal.py
+cargo run --locked -p fchem-rung-network --example j0_network --
+cargo run --locked -p fchem-rung-meso --example j0_thermal --
 cargo run --locked -p fchem-rung-meso --example thermal -- --help
 cargo run --locked -p fchem-rung-meso --example foam_thermal -- --help
 ```
@@ -143,7 +144,7 @@ The [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) gives the formulas,
 ### Explore network loss under declared bond scission
 
 ```bash
-python3 crates/fchem-rung-network/examples/j0_network.py --conversion 1 --scission 0.10 0.20
+cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.10 0.20
 ```
 
 The optional scission calculation applies uniform, independent deletion to the initially formed A–B bonds.
@@ -160,9 +161,9 @@ prediction. Post-scission mechanics requires its own state and plateau premise. 
 ### Resolve PCM recharge across capsule populations
 
 ```bash
-python3 crates/fchem-rung-meso/examples/j0_recharge.py --time 600
-python3 crates/fchem-rung-meso/examples/j0_recharge.py --time 600 --surface
-python3 crates/fchem-rung-meso/examples/j0_recharge.py --time 600 --growth-seconds 30
+cargo run --locked -p fchem-rung-meso --example j0_recharge -- --time 600
+cargo run --locked -p fchem-rung-meso --example j0_recharge -- --time 600 --surface
+cargo run --locked -p fchem-rung-meso --example j0_recharge -- --time 600 --growth-seconds 30
 cargo run --locked -p fchem-rung-meso --example recharge -- --help
 ```
 

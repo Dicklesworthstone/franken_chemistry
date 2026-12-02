@@ -131,15 +131,21 @@ queried time is strictly positive, including when the observed window begins at 
 Run the complete illustrative §31.6 recipe-to-foam-to-contact workflow with:
 
 ```sh
-python3 crates/fchem-rung-meso/examples/j0_thermal.py
+cargo run --quiet --locked -p fchem-rung-meso --example j0_thermal
 ```
 
-The wrapper obtains the actual design identity, verifies the selected point against
-the Rust composition support, and checks that the nested foam record matches the
-standalone result exactly. All default properties and temperatures are illustrative.
+The native Rust runner shares the exact recipe fixture with `visco_pcm_b`, obtains
+the identity from its typed recipe and uses the existing thermal binding in process
+to verify the selected point against the joint foam composition support. The full
+foam record is preserved by that same compiler, without subprocesses or JSON reparsing.
+All default properties and temperatures are illustrative.
 It invents neither a measured window nor a core DSC record, so the default observed
-result refuses while the ideal diagnostic succeeds. Use `foam_thermal --help` for
-the complete JSON flag schema and explicit source declarations.
+result refuses while the ideal diagnostic succeeds. The native runner preserves
+nominal/ranged specifications, retained-gas intervals, article selection, bulk
+properties, temperatures, time, specimen labels and optional observed windows.
+Use `j0_thermal --help` for its JSON flag schema or `foam_thermal --help` for the
+complete lower-level schema and explicit source declarations. Partial observed
+declarations and invalid wrapper inputs produce typed JSON refusals with exit status 2.
 
 Tests cover stale formulation and property declarations, mismatched selected points,
 source retention, positive/negative heat direction, original DSC-budget preservation,
@@ -199,10 +205,14 @@ unrecovered latent-energy ledgers with a closure residual. This is conditional
 bookkeeping, not DSC agreement, total heat, sensible heat or a thermal solver.
 
 Run the illustrative two-size control with
-`python3 crates/fchem-rung-meso/examples/j0_recharge.py`. Options `--time 25200`,
-`--surface` and `--growth-seconds 30` expose the slow tail and distinguish
-surface/volume scaling and finite growth. `recharge --help` returns the complete
-JSON schema. The CLI shares one card across its classes; the library supports a
+`cargo run --locked -p fchem-rung-meso --example j0_recharge --`.
+This memory-safe Rust journey invokes the recharge evaluator in the same process.
+Options `--time 25200`, `--surface` and `--growth-seconds 30` expose the slow tail
+and distinguish surface/volume scaling and finite growth. Input is bounded by the
+same argument envelope as the underlying command, and success, help and typed
+refusals each produce one JSON line. `j0_recharge --help` describes the journey
+options; `recharge --help` returns the complete input schema.
+The CLI shares one card across its classes; the library supports a
 different hazard and growth card per class. The full BD-400 research, arbitrary
 temperature-history integration, orthogonal-evidence, registry, and measured
 admission gates remain open.

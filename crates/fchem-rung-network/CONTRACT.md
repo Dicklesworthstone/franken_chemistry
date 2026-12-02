@@ -124,16 +124,17 @@ with unadmitted authority and no grants.
 
 ## Running the illustrative J0-network recipe
 
-The Python 3 example runs the Rust design command to obtain the actual formulation ID,
-then binds the nominal PU properties and functionality declarations to the Rust network
-command. It prints the complete fchem.network.v1 JSON record. The default active-H
+The native Rust example compiles the recipe to a typed formulation identity and binds the
+nominal PU properties and functionality declarations to the network command in the same
+process. Fixture arithmetic uses checked rationals; preparation needs no external interpreter,
+child command or JSON parsing. It prints the complete fchem.network.v1 JSON record. The default active-H
 conversion is 0.95. The input recipe contains 70 g diol, 10 g triol, 0.06 g water, and a
 synthetic isocyanate grade with equivalent weight 111.1 g/eq at index 105. Solvent and catalyst
 remain visible as excluded feed. The sol fraction uses the participating precursor inventory.
 
-    python3 crates/fchem-rung-network/examples/j0_network.py
-    python3 crates/fchem-rung-network/examples/j0_network.py --conversion 0.95 1 --point 1
-    python3 crates/fchem-rung-network/examples/j0_network.py --conversion 0.85 0.95
+    cargo run --locked -p fchem-rung-network --example j0_network
+    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.95 1 --point 1
+    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.85 0.95
 
 The first gives an ideal gel threshold near 0.90338 and chemical sol fraction near 0.30590.
 At full conversion the chemical sol fraction is near 0.028017. The third support crosses the
@@ -146,6 +147,11 @@ gives the 0.638786 threshold control. Every material reference and property in t
 is illustrative. Mechanical outputs remain absent until the required reference volume and
 method-keyed thermal measurements are supplied. Dry density and strand molar mass also
 require the separately sourced retained participating mass described above.
+
+`tests/j0_network_cli.rs` checks the typed recipe/PU binding, independently reduced exact
+fixture masses, functionality selection, conversion and point supports, scission wiring,
+bounded options and typed JSON refusal/help paths. The native entrypoint preserves the
+illustrative sources and carries no scientific admission authority.
 
 ## Declared random bond scission
 
@@ -185,9 +191,9 @@ The existing `network` command accepts both of these options before `--bound-pu`
 
 They add a separate `scission` object to the JSON record while retaining the original
 `network`, `binding`, `densities`, and `plateau`. The explicit model is required; unsupported
-selective cleavage or incomplete declarations refuse. The illustrative script provides:
+selective cleavage or incomplete declarations refuse. The native illustrative command provides:
 
-    python3 crates/fchem-rung-network/examples/j0_network.py --conversion 1 --scission 0.05 0.1
+    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.05 0.1
 
 `tests/scission.rs` checks the independent A3+B3 closed forms, exact and irrational reverse
 thresholds, original source preservation, complete and zero bond loss, supports crossing
