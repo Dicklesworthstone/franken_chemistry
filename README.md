@@ -135,6 +135,23 @@ The standalone `thermal` command also exposes two-phase Wiener/Hashin–Shtrikma
 open/closed-cell stiffness scaling, including optional scaling of supplied Young storage and loss moduli.
 The [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) gives the formulas, assumptions and executable controls.
 
+### Explore network loss under declared bond scission
+
+```bash
+python3 crates/fchem-rung-network/examples/j0_network.py --conversion 1 --scission 0.10 0.20
+```
+
+The optional scission calculation applies uniform, independent deletion to the initially formed A–B bonds.
+It retains the original cure conversion and its source, then reports the surviving gel regime, species-resolved
+sol fractions, effective strands and junctions, and the reverse-gel threshold. Both conversion uncertainty and
+scission uncertainty propagate through the calculation; the participating precursor mass stays conserved.
+
+The direct `network` command requires `--scission LOW HIGH KIND SOURCE` and
+`--scission-model uniform-independent-ab` together. These are conditional topology diagnostics. A scission
+fraction does not supply an elapsed time, a degradation mechanism, measured extractables or a service-life
+prediction. Post-scission mechanics requires its own state and plateau premise. See the
+[network contract](crates/fchem-rung-network/CONTRACT.md) for the model and its analytic controls.
+
 ## TL;DR
 
 **The problem.** Every hard sub-problem in virtual chemistry has good tools. The habit that joins them is the

@@ -63,6 +63,8 @@ to exact rationals before the squared-root containment check.
 |---|---|
 | Population counts, functionality moments, squared threshold | C0, reduced checked rationals and canonical name order |
 | Root enclosure | Pinned fs-ivl outward binary64 arithmetic and its documented strict-math requirements |
+| Uniform A–B bond scission: occupied-bond support | C0, checked exact rational products of retained source supports |
+| Scission topology and reverse-gel threshold | Existing interval recursion and outward fs-ivl root arithmetic; conditional model enclosures |
 
 The full BD-116 gates, model admission, benchmark qualification, and cross-host determinism
 receipts remain separate work. This contract records the implemented numerical scope.
@@ -143,3 +145,52 @@ gives the 0.638786 threshold control. Every material reference and property in t
 is illustrative. Mechanical outputs remain absent until the required reference volume and
 method-keyed thermal measurements are supplied. Dry density and strand molar mass also
 require the separately sourced retained participating mass described above.
+
+## Declared random bond scission
+
+`RandomBondScission::uniform_independent_ab` and `solve_scission` implement the narrow
+random-bond scission extension described in plan §15.2 and §15.4. BD-116.03 explicitly
+leaves that extension to the later full-network scope; this addition does not close its
+full gates or the kinetic-MC and fragment-distribution work of BD-153/BD-353.
+
+The loss fraction is the fraction of **initially formed A–B bonds** deleted, with the same
+independent survival probability for every such bond. Its source and bounded support are
+required. A process command does not establish achieved scission. The original conversion
+declaration remains unchanged. The occupied-bond probabilities are derived exactly as
+`p_A,occupied = p_A,initial (1 − s)` and `p_B,occupied = r p_A,occupied`; the existing
+interval branching recursion then supplies the surviving strand and junction amounts,
+dangling fraction, total sol and species sol shares. The two uncertain inputs are evaluated
+over their full Cartesian support, which encloses dependent supports without asserting a
+joint probability law or statistical independence of the input uncertainties.
+
+`ReverseGelPoint` reports the conditional critical bond-loss fraction
+`s* = 1 − p_A,c / p_A,initial`, with an exact rational value when available and an outward
+enclosure otherwise. A fully unbranched initial support returns `NoInitialNetwork`.
+A support spanning the initial gel threshold explicitly records the already ungelled
+realizations, and its threshold range starts at zero. At the threshold the ideal infinite
+network is absent. These are topology results; no elapsed-time law is inferred.
+
+Sol remains on the participating precursor mass basis. Cleavage of the connecting bonds
+does not delete precursor mass or establish measured extractables, fragment sizes,
+diffusivities, material escape, or a chemical aging mechanism. Selective bond classes,
+cleavage within a precursor, loops, further cure and bond formation require another model.
+Original mechanical results remain original-state results. The CLI reports post-scission
+mechanics as absent because that state needs its own reference-state and plateau premise.
+
+The existing `network` command accepts both of these options before `--bound-pu`:
+
+    --scission 0.05 0.1 illustrative "declared fraction of formed A-B bonds cleaved"
+    --scission-model uniform-independent-ab
+
+They add a separate `scission` object to the JSON record while retaining the original
+`network`, `binding`, `densities`, and `plateau`. The explicit model is required; unsupported
+selective cleavage or incomplete declarations refuse. The illustrative script provides:
+
+    python3 crates/fchem-rung-network/examples/j0_network.py --conversion 1 --scission 0.05 0.1
+
+`tests/scission.rs` checks the independent A3+B3 closed forms, exact and irrational reverse
+thresholds, original source preservation, complete and zero bond loss, supports crossing
+gel, interior support realizations and monotonicity across 21 declared loss fractions.
+`tests/network_cli.rs` drives the same public command path and checks complete declarations,
+source visibility, original/post-scission separation and typed refusal paths. All results
+remain conditional `Estimated` outputs with unadmitted authority and no grants.

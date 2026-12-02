@@ -7,6 +7,8 @@
 pub(crate) mod bound_pu;
 #[path = "network/mechanics.rs"]
 mod mechanics;
+#[path = "network/scission.rs"]
+mod scission;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -51,6 +53,7 @@ struct Options<'a> {
     binding: NetworkBinding,
     point: Option<Rational>,
     mechanics: mechanics::MechanicsOptions,
+    scission: scission::ScissionOptions,
     pu_args: &'a [String],
 }
 
@@ -71,6 +74,7 @@ impl<'a> Options<'a> {
         let mut selected_equivalents = BTreeMap::new();
         let mut moisture = BTreeMap::new();
         let mut mechanics = mechanics::MechanicsOptions::default();
+        let mut scission = scission::ScissionOptions::default();
         let pu_args = loop {
             let flag = arguments.get(cursor).ok_or_else(|| missing("--bound-pu"))?;
             cursor += 1;
@@ -151,6 +155,7 @@ impl<'a> Options<'a> {
                     )?;
                 }
                 _ if mechanics.parse(flag, arguments, &mut cursor)? => {}
+                _ if scission.parse(flag, arguments, &mut cursor)? => {}
                 _ => return Err(invalid(format!("unknown network option {flag:?}"))),
             }
         };
@@ -164,6 +169,7 @@ impl<'a> Options<'a> {
             },
             point,
             mechanics,
+            scission,
             pu_args,
         })
     }
@@ -185,11 +191,12 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         .map(|p| solve_at(bound.input(), p))
         .transpose()?;
     let (densities, plateau) = options.mechanics.output(&solution)?;
+    let scission = options.scission.output(bound.input())?;
     Ok(format!(
         concat!(
             r#"{{"schema":"fchem.network.v1","ok":true,"authority":"unadmitted","model_status":"Estimated","grants":[],"#,
             r#""model":{{"name":"ideal A-B step-growth","conversion":"declared input","assumptions":["equal reactivity within each family","independent branches","no intramolecular cycles","single A or B family per precursor","precursor masses conserved for sol inventory","homogeneous whole-network mechanics"]}},"#,
-            r#""bound_pu":{},"binding":{},"gel_point":{},"network":{},"densities":{},"plateau":{},"point":{}}}"#
+            r#""bound_pu":{},"binding":{},"gel_point":{},"network":{},"densities":{},"plateau":{},"point":{},"scission":{}}}"#
         ),
         bound_pu::balance_json(&pu, design::design_json(design_args, &recipe, &route)?),
         binding_json(&bound),
@@ -198,6 +205,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         densities,
         plateau,
         point.as_ref().map_or_else(|| "null".into(), point_json),
+        scission,
     ))
 }
 
@@ -407,7 +415,12 @@ fn help_json() -> String {
     ];
     format!(
         r#"{{"schema":"fchem.network.help.v1","flags":{},"bound_pu":{}}}"#,
-        design::strings(flags.into_iter().chain(mechanics::HELP.iter().copied())),
+        design::strings(
+            flags
+                .into_iter()
+                .chain(mechanics::HELP.iter().copied())
+                .chain(scission::HELP.iter().copied())
+        ),
         bound_pu::help_json(),
     )
 }

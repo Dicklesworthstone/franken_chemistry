@@ -343,3 +343,89 @@ fn mixture_number_and_mass_fractions_remain_distinct_and_duplicate_options_refus
             .contains("--dry-volume-m3")
     );
 }
+
+#[test]
+fn declared_scission_reports_surviving_network_without_replacing_initial_conversion() {
+    let output = success(&add_options(
+        command(false),
+        &[
+            "--scission",
+            "1/4",
+            "1/4",
+            "illustrative",
+            "synthetic bond-loss support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+    ));
+    assert!(output.contains(r#""initial_conversion_a":{"quantity":{"lo":"1","hi":"1""#));
+    assert!(output.contains(r#""occupied_bond_probability_a":{"lo":"3/4","hi":"3/4","unit":"1"}"#));
+    assert!(output.contains(r#""fraction_cleaved":{"quantity":{"lo":"1/4","hi":"1/4""#));
+    assert!(output.contains(r#""source":"synthetic bond-loss support""#));
+    assert!(output.contains(r#""exact_fraction":"1/2""#));
+    assert!(output.contains(r#""surviving_network":{"regime":"gel-throughout""#));
+    assert!(output.contains(r#""service_time":null"#));
+    assert!(output.contains("post-scission mechanics needs its own reference state"));
+    assert!(output.contains(r#""bond_population":"all initially formed A-B bonds""#));
+
+    let complete = success(&add_options(
+        command(false),
+        &[
+            "--scission",
+            "1",
+            "1",
+            "illustrative",
+            "complete deletion",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+    ));
+    assert!(complete.contains(r#""surviving_network":{"regime":"no-gel""#));
+    assert!(complete.contains(r#""effective_strand_mol":{"lo":0,"hi":0,"unit":"mol"}"#));
+}
+
+#[test]
+fn incomplete_selective_duplicate_or_invalid_scission_declarations_refuse() {
+    let cases: &[&[&str]] = &[
+        &[
+            "--scission",
+            "0",
+            "0.2",
+            "illustrative",
+            "missing assumption",
+        ],
+        &["--scission-model", "uniform-independent-ab"],
+        &["--scission-model", "selective-urethane"],
+        &[
+            "--scission",
+            "-0.1",
+            "0.2",
+            "illustrative",
+            "invalid support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+        &[
+            "--scission",
+            "0",
+            "1.1",
+            "illustrative",
+            "invalid support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+        &[
+            "--scission-model",
+            "uniform-independent-ab",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+    ];
+    for options in cases {
+        let result = cli::execute(&add_options(command(false), options));
+        assert_eq!(result.exit_code, 2, "{options:?}: {}", result.output);
+        assert!(result.output.contains(r#""schema":"fchem.refusal.v1""#));
+    }
+    let help = success(&words(&["--help"]));
+    assert!(help.contains("--scission-model uniform-independent-ab"));
+}

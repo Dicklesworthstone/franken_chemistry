@@ -42,7 +42,7 @@ def design_arguments(functionality):
     return args + ["--whole-feed", "--mix", "feed", "60", "300"]
 
 
-def network_arguments(formulation_id, recipe, conversion, point, functionality):
+def network_arguments(formulation_id, recipe, conversion, point, functionality, scission=None):
     args = [
         "--conversion", conversion[0], conversion[-1], "illustrative",
         "declared active-H conversion in the ideal J0-network control",
@@ -54,6 +54,12 @@ def network_arguments(formulation_id, recipe, conversion, point, functionality):
     ]
     if point is not None:
         args += ["--point-conversion", point]
+    if scission is not None:
+        args += [
+            "--scission", scission[0], scission[-1], "illustrative",
+            "declared fraction of initially formed A-B bonds cleaved",
+            "--scission-model", "uniform-independent-ab",
+        ]
     args += [
         "--bound-pu", "--expect-formulation", formulation_id,
         "--batch-g", str(BATCH_G), "--index", "105", "--acid-convention", "exclude",
@@ -101,14 +107,20 @@ def main():
         "--isocyanate-functionality", type=int, choices=(2, 3), default=2,
         help="hypothetical B functionality at fixed EW111.1 and group count",
     )
+    parser.add_argument(
+        "--scission", nargs="+", metavar="FRACTION",
+        help="one bond-loss fraction or its bounds; assumes uniform independent loss of formed A-B bonds",
+    )
     options = parser.parse_args()
     if len(options.conversion) not in (1, 2):
         parser.error("--conversion takes one value or two interval endpoints")
+    if options.scission is not None and len(options.scission) not in (1, 2):
+        parser.error("--scission takes one value or two interval endpoints")
     recipe = design_arguments(options.isocyanate_functionality)
     design = json.loads(run_example("fchem-formulation", "design", recipe))
     arguments = network_arguments(
         design["recipe"]["id"], recipe, options.conversion,
-        options.point, options.isocyanate_functionality,
+        options.point, options.isocyanate_functionality, options.scission,
     )
     sys.stdout.write(run_example("fchem-rung-network", "network", arguments))
 
