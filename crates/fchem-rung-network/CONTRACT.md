@@ -65,6 +65,7 @@ to exact rationals before the squared-root containment check.
 | Root enclosure | Pinned fs-ivl outward binary64 arithmetic and its documented strict-math requirements |
 | Uniform A–B bond scission: occupied-bond support | C0, checked exact rational products of retained source supports |
 | Scission topology and reverse-gel threshold | Existing interval recursion and outward fs-ivl root arithmetic; conditional model enclosures |
+| DiBenedetto Tg(p) | C0, checked exact rational model envelope over all declared parameter/conversion supports; Derived output |
 
 The full BD-116 gates, model admission, benchmark qualification, and cross-host determinism
 receipts remain separate work. This contract records the implemented numerical scope.
@@ -194,3 +195,56 @@ gel, interior support realizations and monotonicity across 21 declared loss frac
 `tests/network_cli.rs` drives the same public command path and checks complete declarations,
 source visibility, original/post-scission separation and typed refusal paths. All results
 remain conditional `Estimated` outputs with unadmitted authority and no grants.
+
+## Sourced DiBenedetto Tg during cure
+
+`TgParameter`, `DiBenedettoValidity`, `DiBenedettoModel` and `TgPrediction` implement the
+SR1b Tg(p) model of plan §15.2 and Appendix E.4. BD-302.06 names this model as the upstream
+slot for later vitrification/cure-stall events; those events, time integration, admission
+and cure kinetics remain outside this implementation.
+
+Both endpoint parameters retain their source kind, source label, positive-kelvin support,
+Tg method, and family/phase label. The model refuses unlike endpoint methods or scopes.
+Lambda must have its entire sourced support in (0,1]. The caller explicitly declares a
+single-phase thermoset during cure and a conversion-validity interval within [0,1], with
+the basis for that applicability declaration. Every query must lie wholly inside that
+interval and use the same reacted-group conversion definition as the parameter source.
+These labels record assertions; they do not authenticate evidence or issue an admission.
+
+For `u = lambda p / ((1-p) + lambda p)`, the implementation evaluates `u` exactly at the
+monotone endpoint corners and then encloses `Tg = (1-u) Tg0 + u Tg_infinity`. The endpoint
+temperature weights are nonnegative. Taking the extrema over both ends of the `u`
+support handles overlapping endpoint bands without assuming a temperature ordering.
+Equal endpoints give a constant Tg without dividing by their difference. The full
+Cartesian support encloses possible dependent parameter supports; no joint probability
+law or physical model-error bound is inferred. Overflow refuses through the existing
+checked-rational error path.
+
+Every result retains all parameter records, validity, and conversion. `temperature_k()`
+returns `QuantityInput::derived`, including at p=0 and p=1, so the prediction cannot pass
+`MeasuredTg::new` or supply the measured Tg premise required for a plateau calculation.
+Exact arithmetic does not turn the conditional model into a verified material property.
+Bond occupancy after scission is not substituted for the initial chemical conversion.
+
+The `cure_tg` example is usable independently of the recipe compiler. This is an
+illustrative calculation with synthetic parameters and no empirical authority:
+
+```bash
+cargo run --locked -p fchem-rung-network --example cure_tg -- \
+  --uncured-tg-k 250 250 illustrative "synthetic uncured Tg" "DSC midpoint" "synthetic phase" \
+  --fully-cured-tg-k 350 350 illustrative "synthetic cured Tg" "DSC midpoint" "synthetic phase" \
+  --lambda 1/2 1/2 illustrative "synthetic lambda" \
+  --validity single-phase-thermoset 0 1 "synthetic applicability" \
+  --conversion 1/2 1/2 illustrative "declared reacted-group conversion"
+```
+
+The result has schema `fchem.cure-tg.v1`, normalized shift 1/3, and predicted Tg 850/3 K.
+Its `authority` is unadmitted, `model_status` is Estimated, and `grants` is empty.
+Success and help exit 0; a typed JSON refusal exits 2. `--help` lists the complete schema.
+No curve value outside the declared conversion domain is silently extrapolated.
+
+`tests/tg.rs` covers analytic endpoints and the nonlinear midpoint, eleven exact linear
+controls, an 81-case interior parameter grid, tight uncertainty limits, overlapping and
+equal endpoint bands, source preservation, invalid supports, method/scope mismatches,
+and rejection of every predicted Tg by the measured plateau premise. `tests/cure_tg_cli.rs`
+exercises the command, exact JSON values, provenance, bounded intake and refusal paths.

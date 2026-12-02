@@ -34,7 +34,10 @@ fn main() -> ExitCode {
 
 pub fn execute(arguments: &[String]) -> CliOutcome {
     match evaluate(arguments) {
-        Ok(output) => CliOutcome { output, exit_code: 0 },
+        Ok(output) => CliOutcome {
+            output,
+            exit_code: 0,
+        },
         Err(error) => design::refused(error),
     }
 }
@@ -71,13 +74,23 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         match flag.as_str() {
             "--class" => {
                 let v = take(arguments, &mut cursor, 8, flag)?;
-                classes.push((v[0].clone(), v[1].parse::<Rational>()?, sourced(&v[2..6])?, v[6].clone(), v[7].parse::<u32>().map_err(|_| invalid("--class cycle index must be a u32"))?));
+                classes.push((
+                    v[0].clone(),
+                    v[1].parse::<Rational>()?,
+                    sourced(&v[2..6])?,
+                    v[6].clone(),
+                    v[7].parse::<u32>()
+                        .map_err(|_| invalid("--class cycle index must be a u32"))?,
+                ));
             }
             "--reference-radius-m" => {
                 let v = take(arguments, &mut cursor, 1, flag)?;
                 set_once(&mut reference_radius, v[0].parse::<Rational>()?, flag)?;
             }
-            "--rate-temperature-domain" | "--rate-radius-domain" | "--thermal-temperature-domain" | "--thermal-hold-domain" => {
+            "--rate-temperature-domain"
+            | "--rate-radius-domain"
+            | "--thermal-temperature-domain"
+            | "--thermal-hold-domain" => {
                 let target = match flag.as_str() {
                     "--rate-temperature-domain" => &mut rate_temperature,
                     "--rate-radius-domain" => &mut rate_radius,
@@ -86,7 +99,14 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                 };
                 set_once(target, range(take(arguments, &mut cursor, 2, flag)?)?, flag)?;
             }
-            "--volume-rate" | "--surface-rate" | "--nucleant-rate" | "--feedback-ratio" | "--relaxation-ratio" | "--temperature-k" | "--time-s" | "--latent-capacity-j" => {
+            "--volume-rate"
+            | "--surface-rate"
+            | "--nucleant-rate"
+            | "--feedback-ratio"
+            | "--relaxation-ratio"
+            | "--temperature-k"
+            | "--time-s"
+            | "--latent-capacity-j" => {
                 let target = match flag.as_str() {
                     "--volume-rate" => &mut volume,
                     "--surface-rate" => &mut surface,
@@ -97,7 +117,11 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     "--time-s" => &mut time,
                     _ => &mut capacity,
                 };
-                set_once(target, sourced(take(arguments, &mut cursor, 4, flag)?)?, flag)?;
+                set_once(
+                    target,
+                    sourced(take(arguments, &mut cursor, 4, flag)?)?,
+                    flag,
+                )?;
             }
             "--driving-temperature" => {
                 let v = take(arguments, &mut cursor, 1, flag)?;
@@ -107,13 +131,25 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     "matrix" => DrivingTemperature::Matrix,
                     "shell" => DrivingTemperature::Shell,
                     "core" => DrivingTemperature::Core,
-                    _ => return Err(invalid("driving temperature must be furnace, pan, matrix, shell or core")),
+                    _ => {
+                        return Err(invalid(
+                            "driving temperature must be furnace, pan, matrix, shell or core",
+                        ));
+                    }
                 };
                 set_once(&mut driving, value, flag)?;
             }
             "--thermal-limits" => {
                 let v = take(arguments, &mut cursor, 3, flag)?;
-                set_once(&mut limits, (v[0].parse::<Rational>()?, v[1].parse::<Rational>()?, v[2].clone()), flag)?;
+                set_once(
+                    &mut limits,
+                    (
+                        v[0].parse::<Rational>()?,
+                        v[1].parse::<Rational>()?,
+                        v[2].clone(),
+                    ),
+                    flag,
+                )?;
             }
             "--growth" => {
                 let kind = &take(arguments, &mut cursor, 1, flag)?[0];
@@ -121,16 +157,24 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     "instantaneous" => GrowthLaw::Instantaneous,
                     "linear" => {
                         let v = take(arguments, &mut cursor, 6, "--growth linear")?;
-                        GrowthLaw::Linear { duration_s: sourced(&v[..4])?, valid_temperature_k: range(&v[4..])? }
+                        GrowthLaw::Linear {
+                            duration_s: sourced(&v[..4])?,
+                            valid_temperature_k: range(&v[4..])?,
+                        }
                     }
-                    _ => return Err(invalid("growth must be instantaneous or linear LO HI ORIGIN SOURCE T_LO T_HI")),
+                    _ => {
+                        return Err(invalid(
+                            "growth must be instantaneous or linear LO HI ORIGIN SOURCE T_LO T_HI",
+                        ));
+                    }
                 };
                 set_once(&mut growth, value, flag)?;
             }
             _ => return Err(invalid(format!("unknown recharge option {flag:?}"))),
         }
     }
-    let (max_feedback, max_relaxation, declaration) = limits.ok_or_else(|| missing("--thermal-limits"))?;
+    let (max_feedback, max_relaxation, declaration) =
+        limits.ok_or_else(|| missing("--thermal-limits"))?;
     let thermal = ThermalReduction::new(
         driving.ok_or_else(|| missing("--driving-temperature"))?,
         thermal_temperature.ok_or_else(|| missing("--thermal-temperature-domain"))?,
@@ -153,7 +197,12 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let mut population_classes = Vec::new();
     for (name, share, radius, state, cycle) in classes {
         population_classes.push(CapsuleClass::new(
-            name, share, radius, format!("{state}; cycle_index={cycle}; initially fully remelted"), hazard.clone(), growth.clone(),
+            name,
+            share,
+            radius,
+            format!("{state}; cycle_index={cycle}; initially fully remelted"),
+            hazard.clone(),
+            growth.clone(),
         )?);
     }
     let population = CapsulePopulation::new(population_classes, thermal)?;
@@ -184,29 +233,57 @@ fn output_json(result: &PopulationRecharge, capacity: Option<QuantityInput>) -> 
     }).collect();
     let ledger = if let Some(capacity) = capacity {
         let ledger = result.latent_ledger(capacity)?;
-        format!(r#"{{"initial_capacity":{},"released":{},"unrecovered":{},"closure_residual":{},"scope":"conditional latent bookkeeping; no sensible heat or DSC-observation residual"}}"#,
-            sourced_json(&ledger.initial_capacity_j, "J"), interval_json(ledger.released_j, "J"), interval_json(ledger.unrecovered_j, "J"), interval_json(ledger.closure_residual_j, "J"))
-    } else { "null".to_owned() };
-    let assumptions = strings([
-        "isothermal prescribed driving temperature; full remelt at t=0",
-        "fixed spherical classes; no shell rupture, leakage, remelting or phase-path inference",
-        "rate bounds cover the complete queried temperature support",
-        "latent-capacity shares are exact and sum to one; no discarded slow tail",
-        "source declarations and thermal tolerances are not authenticated admission evidence",
-        "one-cycle conditional means do not identify quenched versus annealed heterogeneity",
-    ].into_iter());
-    Ok(format!(concat!(
-        r#"{{"schema":"fchem.recharge.v1","ok":true,"authority":"unadmitted","model_status":"Estimated","grants":[],"admitted":false,"#,
-        r#""scope":"conditional isothermal population diagnostic","physical_recharge_claim":"Indeterminate","model":{{"assumptions":{},"numerical_method":"outward intervals; bounded-series exponential attenuation; analytic nucleation-growth convolution"}},"#,
-        r#""inputs":{{"temperature":{},"hold":{},"thermal_reduction":{{"driving_temperature":{},"temperature_domain":{},"hold_domain":{},"feedback_ratio":{},"relaxation_ratio":{},"max_feedback_ratio":{},"max_relaxation_ratio":{},"declaration":{}}}}},"#,
-        r#""classes":[{}],"recovered_latent_fraction":{},"uncrystallized_latent_fraction":{},"never_nucleated_latent_fraction":{},"#,
-        r#""heterogeneity":{{"quenched_mean":{},"annealed_mean":{},"cycle_correlation":"unidentified"}},"#,
-        r#""capsule_state":{{"intact_shell_number_fraction":{},"intact_shell_core_mass_fraction":{},"retained_core_reservoirs":null,"crystallization":"per-class conditional fractions above","recoverable_latent":"conditional recovered_latent_fraction above","integrity_status":"unidentified"}},"latent_ledger":{}}}"#
-    ), assumptions, sourced_json(result.temperature_k(), "K"), sourced_json(result.hold_s(), "s"), string(thermal.driving_temperature().as_str()),
-    quantity(thermal.temperature_k(), "K"), quantity(thermal.hold_s(), "s"), sourced_json(thermal.feedback_ratio(), "1"), sourced_json(thermal.relaxation_ratio(), "1"),
-    string(&thermal.max_feedback_ratio().to_string()), string(&thermal.max_relaxation_ratio().to_string()), string(thermal.declaration()),
-    rows.join(","), interval_json(result.recovered_fraction(), "1"), interval_json(result.uncrystallized_fraction(), "1"), interval_json(result.never_nucleated_fraction(), "1"),
-    interval_json(result.recovered_fraction(), "1"), interval_json(result.recovered_fraction(), "1"), quantity(result.intact_shell_identified_set(), "1"), quantity(result.intact_shell_identified_set(), "1"), ledger))
+        format!(
+            r#"{{"initial_capacity":{},"released":{},"unrecovered":{},"closure_residual":{},"scope":"conditional latent bookkeeping; no sensible heat or DSC-observation residual"}}"#,
+            sourced_json(&ledger.initial_capacity_j, "J"),
+            interval_json(ledger.released_j, "J"),
+            interval_json(ledger.unrecovered_j, "J"),
+            interval_json(ledger.closure_residual_j, "J")
+        )
+    } else {
+        "null".to_owned()
+    };
+    let assumptions = strings(
+        [
+            "isothermal prescribed driving temperature; full remelt at t=0",
+            "fixed spherical classes; no shell rupture, leakage, remelting or phase-path inference",
+            "rate bounds cover the complete queried temperature support",
+            "latent-capacity shares are exact and sum to one; no discarded slow tail",
+            "source declarations and thermal tolerances are not authenticated admission evidence",
+            "one-cycle conditional means do not identify quenched versus annealed heterogeneity",
+        ]
+        .into_iter(),
+    );
+    Ok(format!(
+        concat!(
+            r#"{{"schema":"fchem.recharge.v1","ok":true,"authority":"unadmitted","model_status":"Estimated","grants":[],"admitted":false,"#,
+            r#""scope":"conditional isothermal population diagnostic","physical_recharge_claim":"Indeterminate","model":{{"assumptions":{},"numerical_method":"outward intervals; bounded-series exponential attenuation; analytic nucleation-growth convolution"}},"#,
+            r#""inputs":{{"temperature":{},"hold":{},"thermal_reduction":{{"driving_temperature":{},"temperature_domain":{},"hold_domain":{},"feedback_ratio":{},"relaxation_ratio":{},"max_feedback_ratio":{},"max_relaxation_ratio":{},"declaration":{}}}}},"#,
+            r#""classes":[{}],"recovered_latent_fraction":{},"uncrystallized_latent_fraction":{},"never_nucleated_latent_fraction":{},"#,
+            r#""heterogeneity":{{"quenched_mean":{},"annealed_mean":{},"cycle_correlation":"unidentified"}},"#,
+            r#""capsule_state":{{"intact_shell_number_fraction":{},"intact_shell_core_mass_fraction":{},"retained_core_reservoirs":null,"crystallization":"per-class conditional fractions above","recoverable_latent":"conditional recovered_latent_fraction above","integrity_status":"unidentified"}},"latent_ledger":{}}}"#
+        ),
+        assumptions,
+        sourced_json(result.temperature_k(), "K"),
+        sourced_json(result.hold_s(), "s"),
+        string(thermal.driving_temperature().as_str()),
+        quantity(thermal.temperature_k(), "K"),
+        quantity(thermal.hold_s(), "s"),
+        sourced_json(thermal.feedback_ratio(), "1"),
+        sourced_json(thermal.relaxation_ratio(), "1"),
+        string(&thermal.max_feedback_ratio().to_string()),
+        string(&thermal.max_relaxation_ratio().to_string()),
+        string(thermal.declaration()),
+        rows.join(","),
+        interval_json(result.recovered_fraction(), "1"),
+        interval_json(result.uncrystallized_fraction(), "1"),
+        interval_json(result.never_nucleated_fraction(), "1"),
+        interval_json(result.recovered_fraction(), "1"),
+        interval_json(result.recovered_fraction(), "1"),
+        quantity(result.intact_shell_identified_set(), "1"),
+        quantity(result.intact_shell_identified_set(), "1"),
+        ledger
+    ))
 }
 
 fn help_json() -> String {
@@ -229,5 +306,8 @@ fn help_json() -> String {
         "--time-s LO HI ORIGIN SOURCE",
         "--latent-capacity-j LO HI ORIGIN SOURCE (optional; declared population capacity)",
     ].into_iter());
-    format!(r#"{{"schema":"fchem.recharge.help.v1","ok":true,"flags":{},"origins":["measurement","specification","illustrative"],"numbers":"exact integers, decimals or rationals","scope":"one shared rate/growth card across bounded classes; library API supports distinct cards","authority":"unadmitted"}}"#, flags)
+    format!(
+        r#"{{"schema":"fchem.recharge.help.v1","ok":true,"flags":{},"origins":["measurement","specification","illustrative"],"numbers":"exact integers, decimals or rationals","scope":"one shared rate/growth card across bounded classes; library API supports distinct cards","authority":"unadmitted"}}"#,
+        flags
+    )
 }

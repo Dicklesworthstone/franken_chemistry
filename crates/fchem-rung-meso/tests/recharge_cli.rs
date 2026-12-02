@@ -10,25 +10,91 @@ fn quantity(args: &mut Vec<String>, flag: &str, low: &str, high: &str, source: &
 }
 fn fixture() -> Vec<String> {
     let mut args = words(&[
-        "--class", "large", "1/2", "0.000005", "0.000005", "illustrative", "synthetic large class", "core A shell B nucleant C", "0",
-        "--class", "small", "1/2", "0.000001", "0.000001", "illustrative", "synthetic small class", "core A shell B nucleant C", "0",
-        "--reference-radius-m", "0.000005",
-        "--rate-temperature-domain", "290", "300",
-        "--rate-radius-domain", "0.000001", "0.000005",
-        "--growth", "instantaneous",
-        "--driving-temperature", "core",
-        "--thermal-temperature-domain", "290", "300",
-        "--thermal-hold-domain", "0", "30000",
-        "--thermal-limits", "0.01", "0.01", "illustrative thermal regime",
+        "--class",
+        "large",
+        "1/2",
+        "0.000005",
+        "0.000005",
+        "illustrative",
+        "synthetic large class",
+        "core A shell B nucleant C",
+        "0",
+        "--class",
+        "small",
+        "1/2",
+        "0.000001",
+        "0.000001",
+        "illustrative",
+        "synthetic small class",
+        "core A shell B nucleant C",
+        "0",
+        "--reference-radius-m",
+        "0.000005",
+        "--rate-temperature-domain",
+        "290",
+        "300",
+        "--rate-radius-domain",
+        "0.000001",
+        "0.000005",
+        "--growth",
+        "instantaneous",
+        "--driving-temperature",
+        "core",
+        "--thermal-temperature-domain",
+        "290",
+        "300",
+        "--thermal-hold-domain",
+        "0",
+        "30000",
+        "--thermal-limits",
+        "0.01",
+        "0.01",
+        "illustrative thermal regime",
     ]);
-    quantity(&mut args, "--volume-rate", "1/60", "1/60", "volume-rate source");
+    quantity(
+        &mut args,
+        "--volume-rate",
+        "1/60",
+        "1/60",
+        "volume-rate source",
+    );
     quantity(&mut args, "--surface-rate", "0", "0", "surface-rate source");
-    quantity(&mut args, "--nucleant-rate", "0", "0", "nucleant-rate source");
-    quantity(&mut args, "--feedback-ratio", "0.001", "0.002", "feedback derivation");
-    quantity(&mut args, "--relaxation-ratio", "0.001", "0.002", "relaxation derivation");
-    quantity(&mut args, "--temperature-k", "295", "295", "hold temperature");
+    quantity(
+        &mut args,
+        "--nucleant-rate",
+        "0",
+        "0",
+        "nucleant-rate source",
+    );
+    quantity(
+        &mut args,
+        "--feedback-ratio",
+        "0.001",
+        "0.002",
+        "feedback derivation",
+    );
+    quantity(
+        &mut args,
+        "--relaxation-ratio",
+        "0.001",
+        "0.002",
+        "relaxation derivation",
+    );
+    quantity(
+        &mut args,
+        "--temperature-k",
+        "295",
+        "295",
+        "hold temperature",
+    );
     quantity(&mut args, "--time-s", "600", "600", "selected hold");
-    quantity(&mut args, "--latent-capacity-j", "1000", "1000", "initial latent capacity");
+    quantity(
+        &mut args,
+        "--latent-capacity-j",
+        "1000",
+        "1000",
+        "initial latent capacity",
+    );
     args
 }
 fn replace(args: &mut [String], flag: &str, low: &str, high: &str) {
@@ -41,7 +107,11 @@ fn success(args: &[String]) -> String {
     assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
     assert!(!outcome.output.contains('\n'));
     assert!(outcome.output.contains(r#""authority":"unadmitted""#));
-    assert!(outcome.output.contains(r#""model_status":"Estimated","grants":[]"#));
+    assert!(
+        outcome
+            .output
+            .contains(r#""model_status":"Estimated","grants":[]"#)
+    );
     outcome.output
 }
 fn interval(output: &str, name: &str) -> (f64, f64) {
@@ -60,10 +130,28 @@ fn recharge_command_reports_population_sources_tail_and_latent_ledger() {
     let expected = 0.5 * (1.0 - (-10.0_f64).exp()) + 0.5 * (1.0 - (-0.08_f64).exp());
     assert!(lo <= expected && hi >= expected);
     assert!(hi - lo < 1e-10);
-    for source in ["synthetic large class", "synthetic small class", "volume-rate source", "surface-rate source", "nucleant-rate source", "feedback derivation", "relaxation derivation", "initial latent capacity"] {
+    for source in [
+        "synthetic large class",
+        "synthetic small class",
+        "volume-rate source",
+        "surface-rate source",
+        "nucleant-rate source",
+        "feedback derivation",
+        "relaxation derivation",
+        "initial latent capacity",
+    ] {
         assert!(output.contains(source), "missing source {source}");
     }
-    for key in ["survival", "crystallized_fraction", "uncrystallized_fraction", "released", "unrecovered", "closure_residual", "quenched_mean", "annealed_mean"] {
+    for key in [
+        "survival",
+        "crystallized_fraction",
+        "uncrystallized_fraction",
+        "released",
+        "unrecovered",
+        "closure_residual",
+        "quenched_mean",
+        "annealed_mean",
+    ] {
         assert!(output.contains(&format!("\"{key}\":")));
     }
     assert!(output.contains(r#""retained_core_reservoirs":null"#));
@@ -75,7 +163,18 @@ fn recharge_command_reports_population_sources_tail_and_latent_ledger() {
 fn finite_growth_is_applied_after_nucleation_and_keeps_its_domain() {
     let mut args = fixture();
     let index = args.iter().position(|v| v == "--growth").unwrap();
-    args.splice(index + 1..index + 2, words(&["linear", "30", "30", "illustrative", "growth source", "290", "300"]));
+    args.splice(
+        index + 1..index + 2,
+        words(&[
+            "linear",
+            "30",
+            "30",
+            "illustrative",
+            "growth source",
+            "290",
+            "300",
+        ]),
+    );
     replace(&mut args, "--time-s", "60", "60");
     let output = success(&args);
     assert!(output.contains("growth source"));
@@ -121,7 +220,10 @@ fn help_is_json_and_missing_duplicate_or_unsupported_arguments_refuse() {
     args.extend(words(&["--driving-temperature", "matrix"]));
     assert_eq!(cli::execute(&args).exit_code, 2);
     let mut args = fixture();
-    let index = args.iter().position(|v| v == "--driving-temperature").unwrap();
+    let index = args
+        .iter()
+        .position(|v| v == "--driving-temperature")
+        .unwrap();
     args[index + 1] = "ambient".into();
     assert_eq!(cli::execute(&args).exit_code, 2);
 }
@@ -146,7 +248,13 @@ fn nonclosed_or_duplicate_classes_refuse_without_renormalizing() {
     assert_eq!(result.exit_code, 2);
     assert!(result.output.contains("sum exactly to one"));
     let mut args = fixture();
-    let second = args.iter().enumerate().filter(|(_, v)| v.as_str() == "--class").nth(1).unwrap().0;
+    let second = args
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| v.as_str() == "--class")
+        .nth(1)
+        .unwrap()
+        .0;
     args[second + 1] = "large".into();
     assert_eq!(cli::execute(&args).exit_code, 2);
 }

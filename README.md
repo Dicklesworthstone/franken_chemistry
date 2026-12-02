@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, bounded fixed-bond molecular graphs (including rings), linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau/scission calculations and mesoscale conductivity, cellular stiffness, sensible-heat contact and PCM population recharge models are executable, Estimated and unadmitted.
+> **Status: partial SR0 implementation and conditional SR1/SR2 kernels.** The workspace handles exact formulas, bounded fixed-bond molecular graphs (including rings), linear homopolymer specifications, commanded recipes and recipe-bound polyurethane/foam balances. Network gel/sol/plateau/scission and cure-dependent glass-transition calculations and mesoscale conductivity, cellular stiffness, sensible-heat contact and PCM population recharge models are executable, Estimated and unadmitted.
 > See [SR0 implementation status](docs/implementation/SR0.md), the [network contract](crates/fchem-rung-network/CONTRACT.md) and the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for usage and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -179,6 +179,25 @@ radius, hold, latent-feedback and thermal-relaxation supports must all fit their
 Those caller declarations do not establish physical applicability: shell integrity, retained core and the
 physical recharge claim remain unknown. Changing-temperature histories and coupled recalescence require
 further physics. See the [mesoscale contract](crates/fchem-rung-meso/CONTRACT.md) for the equations and limits.
+
+### Estimate glass transition as a function of cure conversion
+
+```bash
+cargo run --locked -p fchem-rung-network --example cure_tg -- \
+  --uncured-tg-k 250 250 illustrative 'synthetic uncured endpoint' DSC-midpoint demo-resin \
+  --fully-cured-tg-k 350 350 illustrative 'synthetic fully cured endpoint' DSC-midpoint demo-resin \
+  --lambda 1/2 1/2 illustrative 'synthetic DiBenedetto parameter' \
+  --validity single-phase-thermoset 0 1 'illustrative full conversion domain' \
+  --conversion 1/2 1/2 illustrative 'declared reacted-group conversion'
+```
+
+The DiBenedetto model propagates the full endpoint-Tg, lambda and conversion ranges using exact rational
+arithmetic. This synthetic point control returns `850/3 K`. Endpoint bands must share the same declared
+material/phase and Tg method, and the entire conversion support must fit the supplied validity domain.
+All original sources are retained. The returned Tg is always a derived, Estimated model quantity, including
+at zero and full conversion, and cannot substitute for the measured Tg required by the plateau model.
+This is a single-phase thermoset model during cure; it supplies no cure-time law or vitrification event.
+See the [network contract](crates/fchem-rung-network/CONTRACT.md) for the API and refusal conditions.
 
 ## TL;DR
 

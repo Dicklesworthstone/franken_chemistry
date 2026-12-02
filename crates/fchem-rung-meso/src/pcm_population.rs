@@ -107,7 +107,11 @@ impl ThermalReduction {
         label(&declaration, "thermal reduction declaration")?;
         for (name, value, maximum) in [
             ("latent-feedback", &feedback_ratio, max_feedback_ratio),
-            ("thermal-relaxation", &relaxation_ratio, max_relaxation_ratio),
+            (
+                "thermal-relaxation",
+                &relaxation_ratio,
+                max_relaxation_ratio,
+            ),
         ] {
             if maximum < Rational::ZERO || maximum > Rational::ONE {
                 return Err(domain(
@@ -184,7 +188,10 @@ impl HazardCard {
         valid_temperature_k: RationalInterval,
         valid_radius_m: RationalInterval,
     ) -> Result<Self> {
-        positive_range(RationalInterval::point(reference_radius_m), "reference radius")?;
+        positive_range(
+            RationalInterval::point(reference_radius_m),
+            "reference radius",
+        )?;
         positive_range(valid_temperature_k, "hazard temperature domain")?;
         positive_range(valid_radius_m, "hazard radius domain")?;
         sourced(&volume_at_reference_per_s, "volume hazard contribution")?;
@@ -232,7 +239,11 @@ impl HazardCard {
         self.volume_at_reference_per_s
             .bounds()
             .checked_mul(square.checked_mul(ratio)?)?
-            .checked_add(self.surface_at_reference_per_s.bounds().checked_mul(square)?)?
+            .checked_add(
+                self.surface_at_reference_per_s
+                    .bounds()
+                    .checked_mul(square)?,
+            )?
             .checked_add(self.nucleant_per_s.bounds())
     }
 }
@@ -283,7 +294,11 @@ impl CapsuleClass {
         sourced(&radius_m, "capsule radius")?;
         positive_range(radius_m.bounds(), "capsule radius")?;
         hazard.hazard_per_s(radius_m.bounds())?;
-        if let GrowthLaw::Linear { duration_s, valid_temperature_k } = &growth {
+        if let GrowthLaw::Linear {
+            duration_s,
+            valid_temperature_k,
+        } = &growth
+        {
             sourced(duration_s, "linear growth duration")?;
             positive_range(duration_s.bounds(), "linear growth duration")?;
             positive_range(*valid_temperature_k, "linear growth temperature domain")?;
@@ -482,7 +497,12 @@ fn finite(value: Interval) -> Result<Interval> {
 fn probability(value: Interval) -> Result<Interval> {
     finite(value)?
         .intersect(Interval::new(0.0, 1.0))
-        .ok_or_else(|| domain("probability enclosure missed [0, 1]", "Check rate and time scales."))
+        .ok_or_else(|| {
+            domain(
+                "probability enclosure missed [0, 1]",
+                "Check rate and time scales.",
+            )
+        })
 }
 
 fn complement(value: Interval) -> Result<Interval> {
@@ -493,8 +513,14 @@ fn attenuation(depth: Interval) -> Result<Interval> {
     // Every caller constructs this from nonnegative physical factors. Remove
     // only the outward subnormal below mathematical zero, never an input value.
     let depth = finite(depth)?;
-    fs_ivl::decay::exp_neg(Interval::new(depth.lo().max(0.0), depth.hi().max(0.0)))
-        .ok_or_else(|| domain("negative integrated hazard", "Supply nonnegative rates and times."))
+    fs_ivl::decay::exp_neg(Interval::new(depth.lo().max(0.0), depth.hi().max(0.0))).ok_or_else(
+        || {
+            domain(
+                "negative integrated hazard",
+                "Supply nonnegative rates and times.",
+            )
+        },
+    )
 }
 
 // An alternating series avoids catastrophic cancellation in
@@ -555,18 +581,33 @@ pub fn isothermal_recharge(
 ) -> Result<PopulationRecharge> {
     positive_range(temperature_k.bounds(), "hold temperature")?;
     nonnegative(hold_s.bounds(), "hold duration")?;
-    contains(population.thermal.temperature_k, temperature_k.bounds(), "temperature")?;
+    contains(
+        population.thermal.temperature_k,
+        temperature_k.bounds(),
+        "temperature",
+    )?;
     contains(population.thermal.hold_s, hold_s.bounds(), "hold duration")?;
     let mut classes = Vec::with_capacity(population.classes.len());
     let mut recovered = Interval::point(0.0);
     let mut survival_total = Interval::point(0.0);
     for class in &population.classes {
-        contains(class.hazard.valid_temperature_k, temperature_k.bounds(), "rate-card temperature")?;
+        contains(
+            class.hazard.valid_temperature_k,
+            temperature_k.bounds(),
+            "rate-card temperature",
+        )?;
         let rate = class.hazard.hazard_per_s(class.radius_m.bounds())?;
         let growth = match &class.growth {
             GrowthLaw::Instantaneous => None,
-            GrowthLaw::Linear { duration_s, valid_temperature_k } => {
-                contains(*valid_temperature_k, temperature_k.bounds(), "growth-card temperature")?;
+            GrowthLaw::Linear {
+                duration_s,
+                valid_temperature_k,
+            } => {
+                contains(
+                    *valid_temperature_k,
+                    temperature_k.bounds(),
+                    "growth-card temperature",
+                )?;
                 Some(duration_s.bounds())
             }
         };
@@ -578,7 +619,9 @@ pub fn isothermal_recharge(
         let survival = if rate.hi().is_zero() || hold_s.bounds().hi().is_zero() {
             Interval::point(1.0)
         } else {
-            probability(attenuation(interval_enclosure(rate) * interval_enclosure(hold_s.bounds()))?)?
+            probability(attenuation(
+                interval_enclosure(rate) * interval_enclosure(hold_s.bounds()),
+            )?)?
         };
         let weight = rational_enclosure(class.latent_share);
         recovered = recovered + weight * fraction;

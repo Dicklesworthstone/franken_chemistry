@@ -11,10 +11,12 @@ pub mod input;
 pub mod plateau;
 pub mod recursion;
 pub mod scission;
+pub mod tg;
 
 pub use gel::{GelPoint, gel_point, rational_enclosure};
 pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
 pub use scission::{RandomBondScission, ReverseGelPoint, ScissionSolution, solve_scission};
+pub use tg::{DiBenedettoModel, DiBenedettoValidity, TgParameter, TgPrediction};
 
 pub use recursion::{
     GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, RootReceipt, SpeciesSol, solve,
