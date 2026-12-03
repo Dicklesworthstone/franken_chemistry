@@ -1,0 +1,47 @@
+{
+  "schema": "fchem.bench-record.v1",
+  "bead": "BD-036.15",
+  "benchmark": "canonical_identity",
+  "kernel": "fchem_molgraph::perceive+MoleculeId",
+  "target_ms": 1.0,
+  "target_status": "TARGET (section 46.4), calibrated at M1; bead stays open until M1 xtask bench and <= 8-core host-class receipt exist",
+  "reps_per_graph": 1000,
+  "graphs_per_size": 5,
+  "seed": 198194709,
+  "sizes": {
+    "50": {
+      "heavy_atoms": [42, 43, 44, 41, 43],
+      "graphs_blake3": "1065d44750c9547905a948ad332cb513a807465dcc168863696056bb802e4255",
+      "p50_ms": 0.05335,
+      "target_met": true
+    },
+    "100": {
+      "heavy_atoms": [92, 92, 99, 91, 91],
+      "graphs_blake3": "d6b94331bd444a624969cb1bef2df8924ee662e797acade48c518d5f42be0ee8",
+      "p50_ms": 0.305982,
+      "target_met": true
+    },
+    "150": {
+      "heavy_atoms": [141, 143, 143, 146, 142],
+      "graphs_blake3": "c53f4900d154f1799885030d8fac8c13fbff6bac2cd6e785c52f249cf2fc53e9",
+      "p50_ms": 0.39772,
+      "target_met": true
+    },
+    "200": {
+      "heavy_atoms": [191, 192, 194, 191, 191],
+      "graphs_blake3": "4744045c9108d2e9a324ff936febdddab4749f91c3dee35b72faf7ec417f998c",
+      "p50_ms": 0.838756,
+      "target_met": true
+    }
+  },
+  "machine": "x86_64-linux-16cpu",
+  "host": "an rch worker (hz2)",
+  "host_class": "unrecorded",
+  "harness": "std-only bench target (xtask bench absent)",
+  "artefact": "crates/fchem-molgraph/benches/canonical_identity.rs",
+  "artefact_blake3": "6abf80e39816ce7aa875c1a500aba80074860d07eb9e8f60cee8b7b0260d0964",
+  "git_rev": "2a00ed2ce73ef774f7aaf68ebf127a8412a08dcd",
+  "git_rev_note": "measured in --release on the committed tree at git_rev (improved from 9.09 ms initial baseline at 299281e and 6.172 ms pre-optimization on the same worker hz2); also measured 0.7589 ms at 200 heavy atoms on rch worker vmi1149989 (x86_64-linux-10cpu); artefact_blake3 pins the unchanged bench source",
+  "date_utc": "2026-12-03T22:10:09Z",
+  "log": "one section 56.0 line per size class, stage bench-canonical-identity-<size>, bead BD-036.15; bench log blake3 062d72d3ea81249d6ce9d9181e57d1b52ba0518602aab12828e0dec8107be3d6"
+}

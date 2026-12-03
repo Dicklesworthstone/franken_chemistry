@@ -147,9 +147,14 @@ stereo-pair fixtures; insert-time collision checks are fchem-registry's.
   `xtask bench` do not exist at this revision; `xtask check-contracts` checks the headings, not the conformance rows
   (`tests/contract.rs` reads those back).
 - Performance: the ≤ 1 ms p50 at 200 heavy atoms is a TARGET calibrated at M1 (§46.4); `benches/canonical_identity.rs`
-  records the measured value and does not enforce it. Measured 2026-11-30 (1000 reps per graph, release, rch worker
-  (name withheld), x86_64-linux 64 CPUs, host class unrecorded; rev 299281e plus the uncommitted crate): p50 0.199, 1.91, 2.76
-  and 9.09 ms at 50, 100, 150 and 200 (191-194 heavy atoms): the 200-atom TARGET is missed, about 9x. Canonicalization starts from vertex attributes plus BFS distance
-  profiles and prunes by automorphisms (at most 256 stored); it has no best-certificate pruning and no search budget,
-  so its time stays exponential in the worst case on graphs whose ties neither colour refinement nor the profiles
-  separate (strongly regular graphs, for example). No refusal code exists for a search budget; none is raised.
+  records the measured value and does not enforce it. Initial baseline 2026-11-30 (1000 reps per graph, release, rch
+  worker, x86_64-linux 64 CPUs, host class unrecorded; rev 299281e plus the uncommitted crate): p50 0.199, 1.91, 2.76
+  and 9.09 ms at 50, 100, 150 and 200 (191-194 heavy atoms; missed by ~9x). After caching the stereo-free equitable
+  partition across stereo classification and final canonicalization, O(1) witness checks, CSR adjacency, and pooled
+  search buffers (2026-12-03, rev `2a00ed2`, 1000 reps per graph, release, rch worker `hz2`, `x86_64-linux-16cpu`, host
+  class unrecorded; `docs/delivery/bench/BD-036_15_canonical_identity.json`): p50 0.0534, 0.306, 0.398 and 0.839 ms at
+  50, 100, 150 and 200 (191-194 heavy atoms), meeting the ≤ 1 ms TARGET (7.4x faster than 6.17 ms pre-optimization on
+  the same worker). Canonicalization starts from vertex attributes plus BFS distance profiles and prunes by
+  automorphisms (at most 256 stored); it has no best-certificate pruning beyond vertex-header screening and no search
+  budget, so its time stays exponential in the worst case on graphs whose ties neither colour refinement nor the
+  profiles separate (strongly regular graphs, for example). No refusal code exists for a search budget; none is raised.
