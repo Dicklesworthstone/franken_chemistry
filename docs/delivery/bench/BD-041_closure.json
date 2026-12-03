@@ -11,29 +11,29 @@
   "kernels": {
     "closure": {
       "what": "FormulationSpec::from_amounts: slot checks, identity merging, feed ExactSimplex and its BasisStep receipt",
-      "p50_us": 39.274,
-      "p10_us": 39.123,
-      "p90_us": 39.464,
-      "p99_us": 47.198,
-      "target_met": false
+      "p50_us": 10.710,
+      "p10_us": 10.640,
+      "p90_us": 10.800,
+      "p99_us": 18.554,
+      "target_met": true
     },
     "index": {
       "what": "index ratio r: 31 eq_oh conversions (each with its ConversionReceipt) summed, then achieved_index",
-      "p50_us": 354.503,
-      "p10_us": 354.053,
-      "p90_us": 361.977,
-      "p99_us": 365.754,
-      "target_met": false
+      "p50_us": 5.952,
+      "p10_us": 5.861,
+      "p90_us": 6.092,
+      "p99_us": 9.418,
+      "target_met": true
     }
   },
-  "machine": "x86_64-linux-64cpu",
-  "host": "an rch worker",
-  "host_topology_blake3": "0447139575497bf5f6d0ae702b5501e32a58e117663c61e223885d007da74c1b",
+  "machine": "x86_64-linux-16cpu",
+  "host": "an rch worker (ovh-a)",
+  "host_topology_blake3": "c2da526da5cfcda9bdec8f153d5b6b98a60d89934934779bf371c0a8178d7c3a",
   "harness": "std-only cargo bench target (xtask bench, section 46.4, does not exist at this revision)",
   "artefact": "crates/fchem-formulation/benches/closure.rs",
   "artefact_blake3": "92782b7302054d10df2757a30f60ba5e1571eab956c97886ee81b69c7560196f",
-  "git_rev": "8e44593e9da48a7ff32eca1319b13ad99c2922c5",
-  "git_rev_note": "the bench source and fchem-formulation sources were uncommitted working-tree files at git_rev; artefact_blake3 pins the bench source that ran",
-  "date_utc": "2026-12-01T02:22:11Z",
-  "log": "one section 56.0 line per kernel, stage formulation/bench/closure, bead BD-041.10; cargo xtask check-log PASS (2 lines)"
+  "git_rev": "80bb9a1ec099680dbe56b874b79d5e18d1439c72",
+  "git_rev_note": "measured in --release on the committed tree at git_rev (improved from 39.274 us / 354.503 us baseline at 8e44593e); artefact_blake3 pins the unchanged bench source",
+  "date_utc": "2026-12-03T21:05:09Z",
+  "log": "one section 56.0 line per kernel, stage formulation/bench/closure, bead BD-041.10; bench log blake3 122ab75985ef6c25d36422c48eda1874669a0c2bcf70d71afb085b54c155b379"
 }
