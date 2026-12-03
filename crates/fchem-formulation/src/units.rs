@@ -6,6 +6,7 @@
 //! (§31.2; R3X review, D01, D12).
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use std::borrow::Cow;
 
 pub(crate) const MAX_LABEL_BYTES: usize = 512;
 
@@ -56,7 +57,7 @@ pub enum InputKind {
 pub struct QuantityInput {
     bounds: RationalInterval,
     kind: InputKind,
-    source: String,
+    source: Cow<'static, str>,
     nominal: Option<Rational>,
 }
 impl QuantityInput {
@@ -64,7 +65,7 @@ impl QuantityInput {
         Self {
             bounds: RationalInterval::point(value),
             kind: InputKind::Command,
-            source: "commanded value, not a measurement".into(),
+            source: Cow::Borrowed("commanded value, not a measurement"),
             nominal: None,
         }
     }
@@ -89,7 +90,7 @@ impl QuantityInput {
         Ok(Self {
             bounds,
             kind,
-            source,
+            source: Cow::Owned(source),
             nominal: None,
         })
     }

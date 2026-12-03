@@ -71,11 +71,43 @@ fn normalize(
     for name in &members {
         fractions.insert(name.clone(), amounts[name].checked_div(total)?);
     }
-    let simplex = ExactSimplex::new(fractions)?;
+    let simplex = ExactSimplex::from_validated_amounts(fractions)?;
     Ok((
         simplex,
         BasisStep {
             basis,
+            members,
+            total,
+            relation,
+        },
+    ))
+}
+
+fn normalize_feed(
+    amounts: &BTreeMap<SlotName, Rational>,
+    relation: &'static str,
+) -> FormulationResult<(ExactSimplex, BasisStep)> {
+    let mut total = Rational::ZERO;
+    for amount in amounts.values() {
+        total = total.checked_add(*amount)?;
+    }
+    if total.is_zero() {
+        return Err(unclosed(
+            format!("basis {FEED} has total zero, so it has no fractions"),
+            "Give the basis at least one slot with a positive amount, or do not declare it.",
+        ));
+    }
+    let mut fractions = BTreeMap::new();
+    let mut members = BTreeSet::new();
+    for (name, amount) in amounts {
+        fractions.insert(name.clone(), amount.checked_div(total)?);
+        members.insert(name.clone());
+    }
+    let simplex = ExactSimplex::from_validated_amounts(fractions)?;
+    Ok((
+        simplex,
+        BasisStep {
+            basis: FEED.into(),
             members,
             total,
             relation,
@@ -90,16 +122,12 @@ pub(crate) fn derive_bases(
     entry: &BasisDecl,
 ) -> FormulationResult<(BTreeMap<BasisName, ExactSimplex>, Vec<BasisStep>)> {
     validate_amounts(amounts)?;
-    let all: BTreeSet<SlotName> = slots.keys().cloned().collect();
     let mut derived = BTreeMap::new();
     let mut steps = Vec::new();
     let (feed, step) = match entry {
-        BasisDecl::MassGrams => normalize(
-            FEED.into(),
-            all.clone(),
-            amounts,
-            "feed_i = mass_i / sum(mass) (entry mass_g)",
-        )?,
+        BasisDecl::MassGrams => {
+            normalize_feed(amounts, "feed_i = mass_i / sum(mass) (entry mass_g)")?
+        }
         BasisDecl::Pphp { reference } => {
             for name in reference {
                 match slots.get(name) {
@@ -118,13 +146,14 @@ pub(crate) fn derive_bases(
                     }
                 }
             }
+            let all: BTreeSet<SlotName> = slots.keys().cloned().collect();
             // Refuses unless the reference parts total exactly 100 (pphp is a ratio basis, never a simplex).
             let derivation = ExactSimplex::from_pphp(amounts.clone(), reference.clone())?;
             (
                 derivation.feed,
                 BasisStep {
                     basis: FEED.into(),
-                    members: all.clone(),
+                    members: all,
                     total: derivation.total,
                     relation: "feed_i = parts_i / sum(parts) (entry pphp; reference parts total exactly 100)",
                 },
@@ -143,9 +172,7 @@ pub(crate) fn derive_bases(
                     "Correct the fractions so they sum to exactly 1, or enter the recipe in mass_g.",
                 ));
             }
-            normalize(
-                FEED.into(),
-                all.clone(),
+            normalize_feed(
                 amounts,
                 "feed_i = fraction_i (entry mass_fraction, sum exactly 1)",
             )?

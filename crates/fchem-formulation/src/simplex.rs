@@ -16,6 +16,10 @@ pub struct ExactSimplex(BTreeMap<String, Rational>);
 impl ExactSimplex {
     pub fn new(fractions: BTreeMap<String, Rational>) -> Result<Self> {
         validate_amounts(&fractions)?;
+        Self::from_validated_amounts(fractions)
+    }
+
+    pub(crate) fn from_validated_amounts(fractions: BTreeMap<String, Rational>) -> Result<Self> {
         let sum = fractions
             .values()
             .try_fold(Rational::ZERO, |a, b| a.checked_add(*b))?;

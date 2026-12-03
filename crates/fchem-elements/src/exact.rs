@@ -30,11 +30,54 @@ fn invalid(reason: &str) -> Refusal {
     )
 }
 
-fn gcd(mut a: u128, mut b: u128) -> u128 {
-    while b != 0 {
-        (a, b) = (b, a % b);
+#[inline]
+fn gcd_u64(mut u: u64, mut v: u64) -> u64 {
+    if u == 0 {
+        return v;
     }
-    a
+    if v == 0 {
+        return u;
+    }
+    let shift = (u | v).trailing_zeros();
+    u >>= u.trailing_zeros();
+    loop {
+        v >>= v.trailing_zeros();
+        if u > v {
+            std::mem::swap(&mut u, &mut v);
+        }
+        v -= u;
+        if v == 0 {
+            return u << shift;
+        }
+    }
+}
+
+#[inline]
+fn gcd(mut u: u128, mut v: u128) -> u128 {
+    if (u | v) <= u64::MAX as u128 {
+        return u128::from(gcd_u64(u as u64, v as u64));
+    }
+    if u == 0 {
+        return v;
+    }
+    if v == 0 {
+        return u;
+    }
+    let shift = (u | v).trailing_zeros();
+    u >>= u.trailing_zeros();
+    loop {
+        v >>= v.trailing_zeros();
+        if u > v {
+            std::mem::swap(&mut u, &mut v);
+        }
+        v -= u;
+        if v == 0 {
+            return u << shift;
+        }
+        if (u | v) <= u64::MAX as u128 {
+            return u128::from(gcd_u64(u as u64, v as u64)) << shift;
+        }
+    }
 }
 
 impl Rational {
@@ -67,8 +110,19 @@ impl Rational {
             return Ok(Self::ZERO);
         }
         let common = gcd(n, d);
-        let n = n / common;
-        let d = i128::try_from(d / common).map_err(|_| overflow())?;
+        Self::from_magnitudes_coprime(n / common, d / common, negative)
+    }
+
+    #[inline]
+    fn from_magnitudes_coprime(n: u128, d: u128, negative: bool) -> Result<Self> {
+        if d == 0 {
+            return Err(invalid("division by zero"));
+        }
+        if n == 0 {
+            return Ok(Self::ZERO);
+        }
+        debug_assert_eq!(gcd(n, d), 1);
+        let d = i128::try_from(d).map_err(|_| overflow())?;
         let n = if negative {
             if n == (1u128 << 127) {
                 i128::MIN
@@ -112,29 +166,46 @@ impl Rational {
         self.add_signed(rhs, true)
     }
 
+    #[inline]
     fn add_signed(self, rhs: Self, subtract: bool) -> Result<Self> {
+        if self.denominator == rhs.denominator {
+            let sum = if subtract {
+                self.numerator.checked_sub(rhs.numerator)
+            } else {
+                self.numerator.checked_add(rhs.numerator)
+            }
+            .ok_or_else(overflow)?;
+            if sum == 0 {
+                return Ok(Self::ZERO);
+            }
+            let sum_abs = sum.unsigned_abs();
+            let d = self.denominator as u128;
+            let reduction = gcd(sum_abs, d);
+            return Self::from_magnitudes_coprime(sum_abs / reduction, d / reduction, sum < 0);
+        }
         let common = gcd(self.denominator as u128, rhs.denominator as u128) as i128;
-        let left = self
-            .numerator
-            .checked_mul(rhs.denominator / common)
-            .ok_or_else(overflow)?;
-        let right = rhs
-            .numerator
-            .checked_mul(self.denominator / common)
-            .ok_or_else(overflow)?;
+        let a = self.denominator / common;
+        let b = rhs.denominator / common;
+        let left = self.numerator.checked_mul(b).ok_or_else(overflow)?;
+        let right = rhs.numerator.checked_mul(a).ok_or_else(overflow)?;
         let sum = if subtract {
             left.checked_sub(right)
         } else {
             left.checked_add(right)
         }
         .ok_or_else(overflow)?;
+        if sum == 0 {
+            return Ok(Self::ZERO);
+        }
         // Reduce the numerator before forming the denominator. This handles, for
-        // example, 1/MAX + (MAX-1)/MAX without a needless denominator overflow.
-        let reduction = gcd(sum.unsigned_abs(), common as u128) as i128;
-        let denominator = (self.denominator / common)
-            .checked_mul(rhs.denominator / reduction)
+        // example, 1/MAX + (MAX-1)/MAX without a needless denominator overflow,
+        // and leaves (sum / reduction, a * (rhs.denominator / reduction)) coprime.
+        let sum_abs = sum.unsigned_abs();
+        let reduction = gcd(sum_abs, common as u128);
+        let denominator = (a as u128)
+            .checked_mul((rhs.denominator as u128) / reduction)
             .ok_or_else(overflow)?;
-        Self::new(sum / reduction, denominator)
+        Self::from_magnitudes_coprime(sum_abs / reduction, denominator, sum < 0)
     }
 
     pub fn checked_mul(self, rhs: Self) -> Result<Self> {
@@ -145,9 +216,9 @@ impl Rational {
         let b = rhs.numerator.unsigned_abs();
         let c = self.denominator as u128;
         let d = rhs.denominator as u128;
-        let g1 = gcd(a, d);
-        let g2 = gcd(b, c);
-        Self::from_magnitudes(
+        let g1 = if d == 1 { 1 } else { gcd(a, d) };
+        let g2 = if c == 1 { 1 } else { gcd(b, c) };
+        Self::from_magnitudes_coprime(
             (a / g1).checked_mul(b / g2).ok_or_else(overflow)?,
             (c / g2).checked_mul(d / g1).ok_or_else(overflow)?,
             self.is_negative() != rhs.is_negative(),
@@ -211,7 +282,7 @@ impl Rational {
         let d = rhs.denominator as u128;
         let g1 = gcd(a, b);
         let g2 = gcd(c, d);
-        Self::from_magnitudes(
+        Self::from_magnitudes_coprime(
             (a / g1).checked_mul(d / g2).ok_or_else(overflow)?,
             (c / g2).checked_mul(b / g1).ok_or_else(overflow)?,
             self.is_negative() != rhs.is_negative(),
@@ -293,7 +364,14 @@ impl fmt::Display for Rational {
 
 /// Compare positive fractions using continued fractions, with no potentially
 /// overflowing cross products or lossy float conversions.
+#[inline]
 fn compare_unsigned(mut a: u128, mut b: u128, mut c: u128, mut d: u128) -> Ordering {
+    if b == d {
+        return a.cmp(&c);
+    }
+    if (a | b | c | d) <= u64::MAX as u128 {
+        return (a * d).cmp(&(c * b));
+    }
     let mut reversed = false;
     loop {
         let order = (a / b).cmp(&(c / d));
@@ -374,15 +452,34 @@ impl RationalInterval {
         self.contains(Rational::ZERO)
     }
 
+    #[inline]
     pub fn checked_add(self, rhs: Self) -> Result<Self> {
+        if self.lo == self.hi && rhs.lo == rhs.hi {
+            return Ok(Self::point(self.lo.checked_add(rhs.lo)?));
+        }
         Self::new(self.lo.checked_add(rhs.lo)?, self.hi.checked_add(rhs.hi)?)
     }
 
+    #[inline]
     pub fn checked_sub(self, rhs: Self) -> Result<Self> {
+        if self.lo == self.hi && rhs.lo == rhs.hi {
+            return Ok(Self::point(self.lo.checked_sub(rhs.lo)?));
+        }
         Self::new(self.lo.checked_sub(rhs.hi)?, self.hi.checked_sub(rhs.lo)?)
     }
 
+    #[inline]
     pub fn checked_mul(self, rhs: Self) -> Result<Self> {
+        if self.lo == self.hi {
+            if rhs.lo == rhs.hi {
+                return Ok(Self::point(self.lo.checked_mul(rhs.lo)?));
+            }
+            if !self.lo.is_negative() {
+                return Self::new(self.lo.checked_mul(rhs.lo)?, self.lo.checked_mul(rhs.hi)?);
+            }
+        } else if rhs.lo == rhs.hi && !rhs.lo.is_negative() {
+            return Self::new(self.lo.checked_mul(rhs.lo)?, self.hi.checked_mul(rhs.lo)?);
+        }
         let corners = [
             self.lo.checked_mul(rhs.lo)?,
             self.lo.checked_mul(rhs.hi)?,
@@ -398,9 +495,18 @@ impl RationalInterval {
         Self::new(lo, hi)
     }
 
+    #[inline]
     pub fn checked_div(self, rhs: Self) -> Result<Self> {
         if rhs.contains_zero() {
             return Err(invalid("interval divisor contains zero"));
+        }
+        if rhs.lo == rhs.hi {
+            if self.lo == self.hi {
+                return Ok(Self::point(self.lo.checked_div(rhs.lo)?));
+            }
+            if !rhs.lo.is_negative() {
+                return Self::new(self.lo.checked_div(rhs.lo)?, self.hi.checked_div(rhs.lo)?);
+            }
         }
         // Direct division preserves scalar cross-cancellation even when an
         // intermediate reciprocal (for example 1 / i128::MIN) cannot fit.
@@ -564,5 +670,63 @@ mod tests {
                 .unwrap(),
             RationalInterval::point(Rational::ZERO)
         );
+        // Fast paths (equal/point endpoints) must agree with full 4-corner interval bounds
+        // across positive, zero, and negative values (including point * interval and interval / point).
+        let samples = [r("-3"), r("-1/2"), r("0"), r("1/3"), r("2")];
+        let mut intervals = Vec::new();
+        for &lo in &samples {
+            for &hi in &samples {
+                if lo <= hi {
+                    intervals.push(RationalInterval::new(lo, hi).unwrap());
+                }
+            }
+        }
+        let naive_bounds = |corners: [Rational; 4]| {
+            RationalInterval::new(
+                *corners.iter().min().unwrap(),
+                *corners.iter().max().unwrap(),
+            )
+            .unwrap()
+        };
+        for &x in &intervals {
+            for &y in &intervals {
+                assert_eq!(
+                    x.checked_add(y).unwrap(),
+                    RationalInterval::new(
+                        x.lo().checked_add(y.lo()).unwrap(),
+                        x.hi().checked_add(y.hi()).unwrap(),
+                    )
+                    .unwrap()
+                );
+                assert_eq!(
+                    x.checked_sub(y).unwrap(),
+                    RationalInterval::new(
+                        x.lo().checked_sub(y.hi()).unwrap(),
+                        x.hi().checked_sub(y.lo()).unwrap(),
+                    )
+                    .unwrap()
+                );
+                assert_eq!(
+                    x.checked_mul(y).unwrap(),
+                    naive_bounds([
+                        x.lo().checked_mul(y.lo()).unwrap(),
+                        x.lo().checked_mul(y.hi()).unwrap(),
+                        x.hi().checked_mul(y.lo()).unwrap(),
+                        x.hi().checked_mul(y.hi()).unwrap(),
+                    ])
+                );
+                if !y.contains_zero() {
+                    assert_eq!(
+                        x.checked_div(y).unwrap(),
+                        naive_bounds([
+                            x.lo().checked_div(y.lo()).unwrap(),
+                            x.lo().checked_div(y.hi()).unwrap(),
+                            x.hi().checked_div(y.lo()).unwrap(),
+                            x.hi().checked_div(y.hi()).unwrap(),
+                        ])
+                    );
+                }
+            }
+        }
     }
 }

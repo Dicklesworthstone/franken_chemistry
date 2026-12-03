@@ -55,6 +55,10 @@ fn weight(symbol: &str) -> Result<Rational> {
 
 /// Derive the `PU-CONV-1` constants from the conventional atomic weights (§31.2 DERIVATION).
 pub fn pu_constants() -> Result<PuConstants> {
+    static CACHE: std::sync::OnceLock<PuConstants> = std::sync::OnceLock::new();
+    if let Some(&c) = CACHE.get() {
+        return Ok(c);
+    }
     let (h, c, n, o, k) = (
         weight("H")?,
         weight("C")?,
@@ -67,13 +71,15 @@ pub fn pu_constants() -> Result<PuConstants> {
     let m_h2o = h.checked_mul(Rational::integer(2))?.checked_add(o)?;
     let m_co2 = c.checked_add(o.checked_mul(Rational::integer(2))?)?;
     let ew_water = m_h2o.checked_div(Rational::integer(2))?;
-    Ok(PuConstants {
+    let derived = PuConstants {
         m_koh,
         m_nco,
         m_h2o,
         m_co2,
         ew_water,
-    })
+    };
+    let _ = CACHE.set(derived);
+    Ok(derived)
 }
 
 /// One conventional weight compared with the pinned CIAAW pack's standard atomic weight interval.
@@ -119,10 +125,15 @@ pub struct ConventionReceipt {
     pub applicability_predicate: &'static str,
 }
 pub fn pu_convention() -> ConventionReceipt {
+    static DIGEST_HEX: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let content_blake3 = DIGEST_HEX
+        .get_or_init(|| {
+            fs_blake3::hash_domain("fchem.pu-convention.v1", CONVENTION.as_bytes()).to_hex()
+        })
+        .clone();
     ConventionReceipt {
         id: "PU-CONV-1",
-        content_blake3: fs_blake3::hash_domain("fchem.pu-convention.v1", CONVENTION.as_bytes())
-            .to_hex(),
+        content_blake3,
         source: "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §31.2",
         applicability: "normal terrestrial materials under the declared conventional weights",
         status: "illustrative conventional constants; not re-verified against CIAAW; no physical admission",
@@ -188,9 +199,13 @@ fn convert(
     }
 }
 fn koh_mg() -> Result<RationalInterval> {
-    Ok(point(
-        pu_constants()?.m_koh.checked_mul(Rational::integer(1000))?,
-    ))
+    static CACHE: std::sync::OnceLock<Rational> = std::sync::OnceLock::new();
+    if let Some(&v) = CACHE.get() {
+        return Ok(point(v));
+    }
+    let v = pu_constants()?.m_koh.checked_mul(Rational::integer(1000))?;
+    let _ = CACHE.set(v);
+    Ok(point(v))
 }
 fn mass_input(name: &str, mass_g: Rational) -> Result<NamedInput> {
     nonnegative(mass_g, name)?;

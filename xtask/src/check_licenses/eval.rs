@@ -400,20 +400,100 @@ fn is_oracle_path(rel: &str) -> bool {
     rel.contains("/tests/oracles/") || rel.starts_with("tests/oracles/")
 }
 
-/// Strip single-line `//` and block `/* ... */` comments conservatively (respecting raw strings & escapes).
+fn is_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// If `src` at byte `i` starts a Rust raw string (`r"..."`, `r#"..."#`, `br#"..."#`), returns `(next_i, content_range)`.
+fn match_raw_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
+    let b = src.as_bytes();
+    if b.get(i) != Some(&b'r') {
+        return None;
+    }
+    if i > 0 && is_ident_byte(b[i - 1]) {
+        let is_br = b[i - 1] == b'b' && (i < 2 || !is_ident_byte(b[i - 2]));
+        if !is_br {
+            return None;
+        }
+    }
+    let mut j = i + 1;
+    while b.get(j) == Some(&b'#') {
+        j += 1;
+    }
+    if b.get(j) != Some(&b'"') {
+        return None;
+    }
+    let hashes = j - (i + 1);
+    let content_start = j + 1;
+    let mut k = content_start;
+    while k < b.len() {
+        if b[k] == b'"' && k + hashes < b.len() && b[k + 1..=k + hashes].iter().all(|&c| c == b'#')
+        {
+            return Some((k + hashes + 1, content_start..k));
+        }
+        k += 1;
+    }
+    Some((b.len(), content_start..b.len()))
+}
+
+/// If `src` at byte `i` starts a regular `"..."` string (note: caller already checks `'...'` / `r#""#`), returns `(next_i, content_range)`.
+fn match_quoted_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
+    let b = src.as_bytes();
+    if b.get(i) != Some(&b'"') {
+        return None;
+    }
+    let content_start = i + 1;
+    let mut j = content_start;
+    while j < b.len() {
+        if b[j] == b'\\' && j + 1 < b.len() {
+            j += 2;
+            continue;
+        }
+        if b[j] == b'"' {
+            return Some((j + 1, content_start..j));
+        }
+        j += 1;
+    }
+    Some((b.len(), content_start..b.len()))
+}
+
+/// If `src` at byte `i` starts a character literal (`'x'`, `'\"'`, `'\''`, `'\u{..}'`), returns `next_i`.
+fn match_char_literal(src: &str, i: usize) -> Option<usize> {
+    let rest = src.get(i..)?;
+    let inner = rest.strip_prefix('\'')?;
+    if let Some(after_slash) = inner.strip_prefix('\\') {
+        let mut chars = after_slash.char_indices();
+        let (_, first) = chars.next()?;
+        if first == '\n' {
+            return None;
+        }
+        let after_first = &after_slash[first.len_utf8()..];
+        let close = after_first.find(['\'', '\n'])?;
+        if after_first.as_bytes()[close] == b'\'' {
+            return Some(i + 2 + first.len_utf8() + close + 1);
+        }
+        return None;
+    }
+    let ch = inner.chars().next()?;
+    if ch != '\'' && ch != '\n' && inner.as_bytes().get(ch.len_utf8()) == Some(&b'\'') {
+        return Some(i + 1 + ch.len_utf8() + 1);
+    }
+    None
+}
+
+/// Strip single-line `//` and block `/* ... */` comments conservatively (respecting raw strings, strings & char literals).
 #[must_use]
 pub fn strip_comments(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let b = src.as_bytes();
     let mut i = 0;
     let mut depth = 0usize;
-    let mut in_str = false;
     while i < b.len() {
         if depth > 0 {
-            if i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'*' {
+            if b[i..].starts_with(b"/*") {
                 depth += 1;
                 i += 2;
-            } else if i + 1 < b.len() && b[i] == b'*' && b[i + 1] == b'/' {
+            } else if b[i..].starts_with(b"*/") {
                 depth -= 1;
                 i += 2;
             } else {
@@ -424,163 +504,135 @@ pub fn strip_comments(src: &str) -> String {
             }
             continue;
         }
-        if in_str {
-            if b[i] == b'\\' && i + 1 < b.len() {
-                out.push(b[i] as char);
-                out.push(b[i + 1] as char);
-                i += 2;
-                continue;
-            }
-            if b[i] == b'"' {
-                in_str = false;
-            }
-            out.push(b[i] as char);
-            i += 1;
+        if let Some((next_i, _)) = match_raw_string(src, i) {
+            out.push_str(&src[i..next_i]);
+            i = next_i;
             continue;
         }
-        // Skip raw string literals (`r"..."`, `r#"..."#`, etc.) without misreading `//` inside them.
-        if b[i] == b'r' {
-            let mut j = i + 1;
-            while j < b.len() && b[j] == b'#' {
-                j += 1;
-            }
-            if j < b.len() && b[j] == b'"' {
-                let hashes = j - (i + 1);
-                for &ch in &b[i..=j] {
-                    out.push(ch as char);
-                }
-                i = j + 1;
-                while i < b.len() {
-                    out.push(b[i] as char);
-                    if b[i] == b'"'
-                        && i + hashes < b.len()
-                        && b[i + 1..=i + hashes].iter().all(|&c| c == b'#')
-                    {
-                        for _ in 0..hashes {
-                            i += 1;
-                            out.push('#');
-                        }
-                        i += 1;
-                        break;
-                    }
-                    i += 1;
-                }
-                continue;
-            }
+        if let Some((next_i, _)) = match_quoted_string(src, i) {
+            out.push_str(&src[i..next_i]);
+            i = next_i;
+            continue;
         }
-        if i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'/' {
+        if let Some(next_i) = match_char_literal(src, i) {
+            out.push_str(&src[i..next_i]);
+            i = next_i;
+            continue;
+        }
+        if b[i..].starts_with(b"//") {
             while i < b.len() && b[i] != b'\n' {
                 i += 1;
             }
             continue;
         }
-        if i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'*' {
+        if b[i..].starts_with(b"/*") {
             depth += 1;
             i += 2;
             continue;
         }
-        if b[i] == b'"' {
-            in_str = true;
-        }
-        out.push(b[i] as char);
-        i += 1;
+        let ch = src[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
     }
     out
 }
 
-fn has_unquoted_ffi(line: &str) -> bool {
-    let b = line.as_bytes();
+fn find_unquoted_ffi_lines(clean: &str) -> Vec<usize> {
+    let mut lines = Vec::new();
+    let b = clean.as_bytes();
     let mut i = 0;
-    let mut in_str = false;
+    let mut lineno = 1usize;
+    let mut last_recorded = 0usize;
     while i < b.len() {
-        if in_str {
-            if b[i] == b'\\' && i + 1 < b.len() {
-                i += 2;
-                continue;
-            }
-            if b[i] == b'"' {
-                in_str = false;
-            }
-            i += 1;
+        if let Some((next_i, _)) = match_raw_string(clean, i) {
+            lineno += clean[i..next_i].matches('\n').count();
+            i = next_i;
             continue;
         }
-        if b[i..].starts_with(b"#[link(") || b[i..].starts_with(b"# [link(") {
-            return true;
+        if let Some((next_i, _)) = match_quoted_string(clean, i) {
+            lineno += clean[i..next_i].matches('\n').count();
+            i = next_i;
+            continue;
         }
-        if b[i..].starts_with(b"extern") {
-            let mut j = i + "extern".len();
-            let mut ws = 0usize;
-            while j < b.len() && b[j].is_ascii_whitespace() {
-                ws += 1;
-                j += 1;
-            }
-            if ws > 0
-                && (b[j..].starts_with(b"\"C\"")
-                    || b[j..].starts_with(b"\"C-unwind\"")
-                    || b[j..].starts_with(b"\"system\""))
-            {
-                return true;
-            }
+        if let Some(next_i) = match_char_literal(clean, i) {
+            i = next_i;
+            continue;
         }
-        if b[i] == b'"' {
-            in_str = true;
+        let ffi_here = b[i..].starts_with(b"#[link(")
+            || b[i..].starts_with(b"# [link(")
+            || (b[i..].starts_with(b"extern") && (i == 0 || !is_ident_byte(b[i - 1])) && {
+                let mut j = i + "extern".len();
+                let mut ws = 0usize;
+                while j < b.len() && b[j].is_ascii_whitespace() {
+                    ws += 1;
+                    j += 1;
+                }
+                ws > 0
+                    && (b[j..].starts_with(b"\"C\"")
+                        || b[j..].starts_with(b"\"C-unwind\"")
+                        || b[j..].starts_with(b"\"system\""))
+            });
+        if ffi_here && last_recorded != lineno {
+            lines.push(lineno);
+            last_recorded = lineno;
+        }
+        if b[i] == b'\n' {
+            lineno += 1;
         }
         i += 1;
     }
-    false
+    lines
+}
+
+fn extract_tool_literal(clean: &str, i: usize) -> Option<&str> {
+    if let Some((_, range)) = match_raw_string(clean, i) {
+        return Some(&clean[range]);
+    }
+    if let Some((_, range)) = match_quoted_string(clean, i) {
+        return Some(&clean[range]);
+    }
+    None
 }
 
 fn find_command_new_tools(clean: &str) -> Vec<(usize, String)> {
     let mut found = Vec::new();
-    let bytes = clean.as_bytes();
+    let b = clean.as_bytes();
     let mut i = 0;
     let mut lineno = 1usize;
-    let mut in_str = false;
-    while i < bytes.len() {
-        if bytes[i] == b'\n' {
-            lineno += 1;
-        }
-        if in_str {
-            if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                if bytes[i + 1] == b'\n' {
-                    lineno += 1;
-                }
-                i += 2;
-                continue;
-            }
-            if bytes[i] == b'"' {
-                in_str = false;
-            }
-            i += 1;
+    while i < b.len() {
+        if let Some((next_i, _)) = match_raw_string(clean, i) {
+            lineno += clean[i..next_i].matches('\n').count();
+            i = next_i;
             continue;
         }
-        if bytes[i..].starts_with(b"Command::new") {
+        if let Some((next_i, _)) = match_quoted_string(clean, i) {
+            lineno += clean[i..next_i].matches('\n').count();
+            i = next_i;
+            continue;
+        }
+        if let Some(next_i) = match_char_literal(clean, i) {
+            i = next_i;
+            continue;
+        }
+        if b[i..].starts_with(b"Command::new") && (i == 0 || !is_ident_byte(b[i - 1])) {
             let call_line = lineno;
             let mut j = i + "Command::new".len();
-            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+            while j < b.len() && b[j].is_ascii_whitespace() {
                 j += 1;
             }
-            if j < bytes.len() && bytes[j] == b'(' {
+            if j < b.len() && b[j] == b'(' {
                 j += 1;
-                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                while j < b.len() && b[j].is_ascii_whitespace() {
                     j += 1;
                 }
-                if j < bytes.len() && bytes[j] == b'"' {
-                    j += 1;
-                    let start = j;
-                    while j < bytes.len() && bytes[j] != b'"' {
-                        j += 1;
-                    }
-                    if j < bytes.len() {
-                        let raw_tool = &clean[start..j];
-                        let tool = raw_tool.rsplit('/').next().unwrap_or(raw_tool);
-                        found.push((call_line, tool.to_owned()));
-                    }
+                if let Some(raw_tool) = extract_tool_literal(clean, j) {
+                    let tool = raw_tool.rsplit('/').next().unwrap_or(raw_tool);
+                    found.push((call_line, tool.to_owned()));
                 }
             }
         }
-        if bytes[i] == b'"' {
-            in_str = true;
+        if b[i] == b'\n' {
+            lineno += 1;
         }
         i += 1;
     }
@@ -592,9 +644,8 @@ fn scan_source(rel: &str, text: &str, tb: &TrustedBoundary, out: &mut Vec<Findin
         return;
     }
     let clean = strip_comments(text);
-    for (idx, line) in clean.lines().enumerate() {
-        let lineno = idx + 1;
-        if !tb.allow_ffi && has_unquoted_ffi(line) {
+    if !tb.allow_ffi {
+        for lineno in find_unquoted_ffi_lines(&clean) {
             push(
                 out,
                 Rule::FfiOutsideOracle,
