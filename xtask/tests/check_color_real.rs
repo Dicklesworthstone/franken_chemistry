@@ -1,7 +1,11 @@
 //! `cargo xtask check-color` over this repository, every rule (BD-023.04: "run both lints over the real
-//! workspace"). The findings must be exactly the recorded OPEN list, each against its owning bead: a new finding
-//! fails here, and so does fixing a listed one until its row is removed. The literal rule and the no-promotion lint
-//! (empty set at M0) find nothing; the handle rule reads every `fchem-*` package's rustdoc JSON with private items.
+//! workspace"; BD-050.04: INV-CLM-02's one-verifier rule and "check-color green on the workspace"). The findings must
+//! be exactly the recorded OPEN list, each against its owning bead: a new finding fails here, and so does fixing a
+//! listed one until its row is removed. The list is empty since BD-050.04 made `KVerRequest.proposed` and
+//! `EvidenceRequest.proposed` private, so any finding fails and the CLI must exit 0. The literal rule and the
+//! no-promotion lint (empty set at M0) find nothing; the handle and one-verifier rules read every `fchem-*` package's
+//! rustdoc JSON with private items, and the one-verifier rule finds exactly one `impl AdmissionVerifier`, in
+//! `fchem-admit`.
 //!
 //! Lines: the CLI's (`check-color/literal/*`, `check-color/handle/*`, `no-promotion/scope`) plus one summary line
 //! (`bead` BD-023.04, `stage` `check-color/real-workspace`). What green does NOT prove: that a listed finding is
@@ -17,17 +21,10 @@ use color_support::{cli, finding_lines, keep_log, log_lines, repo_root};
 use xtask::journey::b3::digest;
 use xtask::journey::run_log::RunLine;
 
-/// Findings on the real tree at this revision, each OPEN against its owning bead: `(finding prefix, owner)`.
-const OPEN_FINDINGS: &[(&str, &str)] = &[
-    (
-        "[cgr-03/raw-colour] fchem-admit: `fchem_admit::verifier::KVerRequest` field `proposed` (public)",
-        "BD-050.03 (K-VER request)",
-    ),
-    (
-        "[cgr-03/raw-colour] fchem-admit: `fchem_admit::verifier::evidence::EvidenceRequest` field `proposed` (public)",
-        "BD-050.01 (K-OBS / K-PROMO request)",
-    ),
-];
+/// Findings on the real tree at this revision, each OPEN against its owning bead: `(finding prefix, owner)`. Empty:
+/// the two INV-CLM-01 raw-colour fields (`KVerRequest.proposed`, BD-050.03; `EvidenceRequest.proposed`, BD-050.01)
+/// were made private by BD-050.04.
+const OPEN_FINDINGS: &[(&str, &str)] = &[];
 
 #[test]
 fn real_workspace_findings_are_exactly_the_recorded_open_list() {
@@ -102,6 +99,33 @@ fn real_workspace_findings_are_exactly_the_recorded_open_list() {
         packages.contains("fchem-admit")
             && packages.contains("fchem-claim")
             && packages.contains("fchem-vv")
+    );
+    // INV-CLM-02 on the real tree: one line per package, and the summary names exactly one impl, in fchem-admit.
+    let verifier_packages: BTreeSet<&str> = lines
+        .iter()
+        .filter_map(|l| {
+            l.split("\"stage\":\"check-color/inv-clm-02/")
+                .nth(1)?
+                .split('"')
+                .next()
+        })
+        .collect();
+    assert_eq!(
+        verifier_packages, packages,
+        "the one-verifier rule logs every package the handle rule reads"
+    );
+    let summary = lines
+        .iter()
+        .find(|l| l.contains("\"stage\":\"check-color/inv-clm-02\""))
+        .expect("the INV-CLM-02 summary line");
+    assert!(
+        summary.contains("\"outcome\":\"PASS\"")
+            && summary.contains("\"impls\":[\"impl fs_evidence::admitted::AdmissionVerifier for fchem_admit::verifier::Gate (private) at crates/fchem-admit/src/verifier/mod.rs:"),
+        "exactly one private impl, in fchem-admit: {summary}"
+    );
+    assert!(
+        out.contains("PASS one-verifier (INV-CLM-02): 1 impl(s) of fs_evidence::AdmissionVerifier [fchem-admit: "),
+        "{out}"
     );
     lines.push(
         RunLine::check("BD-023.04", "check-color/real-workspace", started)

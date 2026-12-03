@@ -33,12 +33,7 @@ fn admit(
     def: &Definition,
 ) -> fchem_admit::Admission {
     admitter
-        .admit_kver(&KVerRequest {
-            claim,
-            definition: def,
-            policy: admitter.policy(),
-            proposed: None,
-        })
+        .admit_kver(&KVerRequest::new(claim, def, admitter.policy()))
         .unwrap_or_else(|r| panic!("honest K-VER admission refused: {r}"))
 }
 
@@ -256,18 +251,8 @@ fn readmission_after_round_trip_matches_and_frames_never_admit() {
             .then(|| Mutation::ALL[rng.index(Mutation::ALL.len())]);
         let claim = claim_for(&def, mutation);
         let decoded = ChemClaim::<f64>::decode(&claim.encode()).expect("round trip");
-        let first = admitter.admit_kver(&KVerRequest {
-            claim: &claim,
-            definition: &def,
-            policy: admitter.policy(),
-            proposed: None,
-        });
-        let second = admitter.admit_kver(&KVerRequest {
-            claim: &decoded,
-            definition: &def,
-            policy: admitter.policy(),
-            proposed: None,
-        });
+        let first = admitter.admit_kver(&KVerRequest::new(&claim, &def, admitter.policy()));
+        let second = admitter.admit_kver(&KVerRequest::new(&decoded, &def, admitter.policy()));
         match (&first, &second) {
             (Ok(a), Ok(b)) => {
                 assert_eq!(

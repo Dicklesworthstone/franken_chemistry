@@ -142,6 +142,7 @@ fn contract_names_existing_tests_codes_and_gates() {
         RefusalCode::RunDerivedAnchor,
         RefusalCode::MissingAnchor,
         RefusalCode::PooledMethod,
+        RefusalCode::BoundUnproven,
         RefusalCode::Claim(fchem_claim::RefusalCode::RawColor),
         RefusalCode::Claim(fchem_claim::RefusalCode::UnstatedUncertainty),
     ]

@@ -137,12 +137,7 @@ fn request<'a>(
     claim: &'a ChemClaim<f64>,
     def: &'a Definition,
 ) -> KVerRequest<'a, f64> {
-    KVerRequest {
-        claim,
-        definition: def,
-        policy: admitter.policy(),
-        proposed: None,
-    }
+    KVerRequest::new(claim, def, admitter.policy())
 }
 
 /// Unit: an honest claim in every family admits with exactly the recomputed `Verified{lo,hi}`, and the receipt

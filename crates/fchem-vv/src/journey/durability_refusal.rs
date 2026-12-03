@@ -366,22 +366,19 @@ impl StageImpl for Mr47Refusal {
         let admitter = Admitter::new();
         let mut denials = Vec::new();
         for kind in [DecisionKind::KObs, DecisionKind::KPromo] {
-            let request = EvidenceRequest {
+            let mut request = EvidenceRequest::new(
                 kind,
-                policy: admitter.policy(),
-                proposed: None,
-                claim: &claim,
-                purpose: ObservationUse::Reference,
-                chain: ProvenanceChain {
+                admitter.policy(),
+                &claim,
+                ObservationUse::Reference,
+                ProvenanceChain {
                     root: ChainRoot::RunReceipt,
                     steps: vec![ChainStep::ForwardPrediction],
                 },
-                grade: DatasetGrade::Unknown,
-                regime: "use conditions of the requirement".into(),
-                dataset: "none".into(),
-                pooled_with: Vec::new(),
-                cites: None,
-            };
+            );
+            request.grade = DatasetGrade::Unknown;
+            request.regime = "use conditions of the requirement".into();
+            request.dataset = "none".into();
             match admitter.admit_evidence(&request) {
                 Ok(_) => {
                     return failed(format!(

@@ -23,6 +23,7 @@ use fchem_claim::evidence_bridge::ClaimValue;
 use fchem_claim::form::ClaimForm;
 use fchem_claim::origin::{ClaimOrigin, ModelSource};
 use fchem_elements::codec::Encoder;
+use fchem_elements::codec::bound::require_sound_bound;
 use fchem_elements::{Rational, RationalInterval};
 use fs_evidence::{
     AdmissionDecision, AdmissionReceipt, AdmissionVerifier, AdmittedColor, COLOR_ALGEBRA_VERSION,
@@ -52,6 +53,9 @@ impl KverValue for Rational {
 }
 
 /// A K-VER request: the claim, the definition it states, and the policy the requester decides under.
+///
+/// A colour the requester proposes is a private field (INV-CLM-01: no `fchem-*` public type exposes a raw
+/// `fs_evidence::Color` field); [`KVerRequest::new`] proposes none and [`KVerRequest::proposing`] attaches one.
 #[derive(Clone, Copy, Debug)]
 pub struct KVerRequest<'a, T> {
     pub claim: &'a ChemClaim<T>,
@@ -59,7 +63,31 @@ pub struct KVerRequest<'a, T> {
     pub policy: PolicyFingerprint,
     /// A colour the requester proposes. K-VER mints only from its own recomputation, so a positive one refuses
     /// `FCHEM-CLM-RAW-COLOR`; `None` or an `Estimated` proposal is ignored.
-    pub proposed: Option<&'a Color>,
+    proposed: Option<&'a Color>,
+}
+
+impl<'a, T> KVerRequest<'a, T> {
+    /// A request that proposes no colour.
+    pub fn new(
+        claim: &'a ChemClaim<T>,
+        definition: &'a Definition,
+        policy: PolicyFingerprint,
+    ) -> Self {
+        Self {
+            claim,
+            definition,
+            policy,
+            proposed: None,
+        }
+    }
+
+    /// The same request with a colour the requester proposes. It is never authority: a positive proposal refuses
+    /// `FCHEM-CLM-RAW-COLOR` (A-2, L6) and an `Estimated` one is ignored.
+    #[must_use]
+    pub fn proposing(mut self, colour: &'a Color) -> Self {
+        self.proposed = Some(colour);
+        self
+    }
 }
 
 /// A successful admission: the upstream admitted colour and the claim-bound handle.
@@ -187,6 +215,19 @@ impl Admitter {
         Self::kver_eligible(claim)?;
         let recomputed = request.definition.recompute()?;
         Self::kver_matches(claim, &recomputed)?;
+        self.mint(claim, recomputed)
+    }
+
+    /// The minting step of K-VER. §45.5 rule 5 runs first: `Verified` only when the recomputation's bound provenance
+    /// is `Proof`, `ExhaustiveDomain` or `VerifiedInterval` over its declared domain (`fchem-elements`'
+    /// `require_sound_bound`), else `FCHEM-CLM-BOUND-UNPROVEN` and nothing is stored or issued. Only then is the
+    /// receipt recorded and the upstream `AdmittedColor` built through the one verifier.
+    fn mint<T: ClaimValue>(
+        &mut self,
+        claim: &ChemClaim<T>,
+        recomputed: Recomputed,
+    ) -> Result<Admission> {
+        require_sound_bound(&recomputed.bound).map_err(Refusal::bound_unproven)?;
         let certificate = if recomputed.lo.to_bits() == recomputed.hi.to_bits() {
             NumericalCertificate::exact(recomputed.lo)
         } else {

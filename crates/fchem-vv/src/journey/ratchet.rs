@@ -23,8 +23,9 @@
 //!   unrecorded context, and does not now, with no event behind it) red, and adds the derivation's integrity
 //!   failures. It never greens a stage the runner judged red.
 //!
-//! Out of scope (BD-068.07): the §29.7 dependency closure for claims, grants and decisions beyond journey stages, and
-//! the CI wiring (`cargo xtask ci` runs nothing of this until BD-068.01; `xtask journey run` does not load a register).
+//! Out of scope (BD-068.07): the §29.7 dependency closure for claims, grants and decisions beyond journey stages. The
+//! CI wiring is [`super::ledger`] (BD-068.01): `xtask journey run` loads the register and the baseline receipt, and
+//! `cargo xtask ci` runs every `EveryMerge` journey that way.
 //! Green does NOT prove an event's attribution (a recorded attribution, never an authenticated signature;
 //! OPEN-OWN-100), that a context digest covers every input a stage actually reads (it covers the declared inputs and
 //! the owner contract only), or anything about a formulation's performance.

@@ -34,12 +34,11 @@ fn a1_late_ingested_pre_seal_measurement_is_refused() {
     let digest_before = ClaimDigest::of(&observation);
     let mut lines = Vec::new();
     for kind in [DecisionKind::KObs, DecisionKind::KPromo] {
-        let request = EvidenceRequest {
+        let mut request = EvidenceRequest::new(
             kind,
-            policy: admitter.policy(),
-            proposed: None,
-            claim: &observation,
-            purpose: ObservationUse::Scoring(Scoring {
+            admitter.policy(),
+            &observation,
+            ObservationUse::Scoring(Scoring {
                 seal,
                 ingested_at: 140,
                 ledger_seq: 17,
@@ -50,16 +49,14 @@ fn a1_late_ingested_pre_seal_measurement_is_refused() {
                 }),
                 commitment: None,
             }),
-            chain: ProvenanceChain {
+            ProvenanceChain {
                 root: ChainRoot::AuthenticatedAcquisition,
                 steps: vec![ChainStep::Acquisition, ChainStep::ObservableExtraction],
             },
-            grade: DatasetGrade::OriginalRaw,
-            regime: "T in [290, 310] K".into(),
-            dataset: "a-1-fixture".into(),
-            pooled_with: Vec::new(),
-            cites: None,
-        };
+        );
+        request.grade = DatasetGrade::OriginalRaw;
+        request.regime = "T in [290, 310] K".into();
+        request.dataset = "a-1-fixture".into();
         let refusal = admitter
             .admit_evidence(&request)
             .expect_err("A-1 must refuse");
@@ -94,12 +91,7 @@ fn a1_late_ingested_pre_seal_measurement_is_refused() {
     };
     let claim = honest("molar-mass.h2o", &water);
     admitter
-        .admit_kver(&KVerRequest {
-            claim: &claim,
-            definition: &water,
-            policy: admitter.policy(),
-            proposed: None,
-        })
+        .admit_kver(&KVerRequest::new(&claim, &water, admitter.policy()))
         .expect("K-VER honest control admits");
     lines.push(
         Line::check(BEAD, "a-1/honest-controls", started)

@@ -46,19 +46,17 @@ fn request<'a>(
     claim: &'a fchem_claim::ChemClaim<f64>,
     policy: PolicyFingerprint,
 ) -> EvidenceRequest<'a, f64> {
-    EvidenceRequest {
+    let mut request = EvidenceRequest::new(
         kind,
         policy,
-        proposed: None,
         claim,
-        purpose: ObservationUse::Reference,
-        chain: clean_chain(),
-        grade: DatasetGrade::OriginalRaw,
-        regime: "T in [290, 310] K".into(),
-        dataset: "fixture-dataset".into(),
-        pooled_with: Vec::new(),
-        cites: None,
-    }
+        ObservationUse::Reference,
+        clean_chain(),
+    );
+    request.grade = DatasetGrade::OriginalRaw;
+    request.regime = "T in [290, 310] K".into();
+    request.dataset = "fixture-dataset".into();
+    request
 }
 
 fn other_policy() -> PolicyFingerprint {
@@ -101,12 +99,7 @@ fn fingerprint_mismatch_refuses_and_honest_fingerprint_passes() {
     let mut admitter = Admitter::new();
     let claim = honest("molar-mass.h2o", &water());
     let definition = water();
-    let mut kver = KVerRequest {
-        claim: &claim,
-        definition: &definition,
-        policy: other_policy(),
-        proposed: None,
-    };
+    let mut kver = KVerRequest::new(&claim, &definition, other_policy());
     let refusal = admitter.admit_kver(&kver).expect_err("foreign policy");
     assert_eq!(refusal.code, RefusalCode::PolicyMismatch, "{refusal}");
     let observation = measured("tg.dsc", 320.0, 1);
@@ -192,12 +185,7 @@ fn every_kobs_and_kpromo_request_is_denied() {
     let anchor = honest("molar-mass.h2o", &water());
     let definition = water();
     let cited = admitter
-        .admit_kver(&KVerRequest {
-            claim: &anchor,
-            definition: &definition,
-            policy: admitter.policy(),
-            proposed: None,
-        })
+        .admit_kver(&KVerRequest::new(&anchor, &definition, admitter.policy()))
         .expect("K-VER admits")
         .handle()
         .receipt();
@@ -293,17 +281,17 @@ fn every_kobs_and_kpromo_request_is_denied() {
         } else {
             DecisionKind::KPromo
         };
-        let req = EvidenceRequest {
+        // Draw order as before the private `proposed` field: policy, chain root and steps, grade, pooling, citation.
+        let mut req = EvidenceRequest::new(
             kind,
-            policy: if rng.chance(80) {
+            if rng.chance(80) {
                 admitter.policy()
             } else {
                 other_policy()
             },
-            proposed: proposed.as_ref(),
-            claim: &claim,
+            &claim,
             purpose,
-            chain: ProvenanceChain {
+            ProvenanceChain {
                 root: if rng.chance(70) {
                     roots[0]
                 } else {
@@ -319,20 +307,23 @@ fn every_kobs_and_kpromo_request_is_denied() {
                     })
                     .collect(),
             },
-            grade: if rng.chance(70) {
-                grades[0]
-            } else {
-                grades[rng.index(grades.len())]
-            },
-            regime: "fixture".into(),
-            dataset: "fixture".into(),
-            pooled_with: if rng.chance(30) {
-                vec![key("tg.dma")]
-            } else {
-                Vec::new()
-            },
-            cites: rng.chance(50).then_some(cited),
+        );
+        if let Some(colour) = proposed.as_ref() {
+            req = req.proposing(colour);
+        }
+        req.grade = if rng.chance(70) {
+            grades[0]
+        } else {
+            grades[rng.index(grades.len())]
         };
+        req.regime = "fixture".into();
+        req.dataset = "fixture".into();
+        req.pooled_with = if rng.chance(30) {
+            vec![key("tg.dma")]
+        } else {
+            Vec::new()
+        };
+        req.cites = rng.chance(50).then_some(cited);
         match admitter.admit_evidence(&req) {
             Ok(_) => panic!("seed {seed}: {kind:?} admitted at M0: {req:?}"),
             Err(refusal) => {

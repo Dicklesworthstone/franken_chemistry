@@ -81,7 +81,7 @@ G-VV-CGO-02 DeterministicInvariant
 G-VV-CGO-03 DeterministicInvariant
 G-VV-CGO-04 DeterministicInvariant
 G-SUB-01
-G-SUB-02
+G-SUB-02 DeterministicInvariant
 G-SUB-03
 G-SUB-11
 G-WK-00
@@ -96,7 +96,7 @@ G-DATA-18
 G-ID-01 DeterministicInvariant
 G-ID-07
 G-ID-08
-G-SUB-04
+G-SUB-04 DeterministicInvariant
 G-SUB-05
 G-SUB-06
 G-SUB-07

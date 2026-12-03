@@ -190,5 +190,10 @@ required-features = ["gauntlet"]
 name = "ratchet_pd453"
 required-features = ["gauntlet"]
 
+# BD-068.01: the ledger path of a requested journey run (registered events, the baseline, the ratchet before the receipt).
+[[test]]
+name = "journey_ledger"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true

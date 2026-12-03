@@ -17,6 +17,17 @@
 //! no row is withheld and its stage red inside the target (§37.3). A missing or unreadable `fchem-claims.json` fails
 //! the run (exit 2), never an empty row set by default.
 //!
+//! The ledger (BD-068.01): every `*.event` file of `<out-root>/ledger/invalidations/` travels, bytes and names
+//! unchanged, in `FCHEM_JOURNEY_EVENTS`, and the journey's baseline (its last clean receipt for this profile,
+//! `<out-root>/ledger/journeys/<id>/baseline[.<profile>].json`) in `FCHEM_JOURNEY_BASELINE`. The target loads the events
+//! through `EventRegister::load_dir` (a rejected record is reported and derives nothing), hands the register and the
+//! invalidations `ratchet::derive` yields against the baseline to the runner, and applies `ratchet::apply` before it
+//! prints the receipt (`fchem_vv::journey::ledger`). The runner requires the target's one `fchem-journey-ratchet` line
+//! and a context per stage in the receipt (the ratchet ran), reports what the ratchet loaded, rejected and found, and
+//! makes a receipt the baseline only when it is clean: not red, integrity `pass`, run completed and no invalidation
+//! ([U] default: a receipt with derived invalidations never becomes the baseline, so an event's target stays
+//! derivable).
+//!
 //! What green does NOT prove: that the child build was offloaded (the rch shim decides), that a stage stayed inside its
 //! memory or core caps (cooperative at M0), or anything about journeys other than the one run.
 
@@ -42,7 +53,7 @@ Runs one journey through the fchem-vv `journeys` test target and writes its rece
 
 Options:
   --journeys-dir PATH    Journeys tree (default: <workspace-root>/data/journeys)
-  --out-root PATH        Where ledger/journeys/ is written (default: <workspace-root>)
+  --out-root PATH        Where ledger/ is read (invalidations/, the baseline) and written (default: <workspace-root>)
   --workspace-root PATH  Workspace the target is built in (default: the current directory)
   --schedule PATH        registries/schedule.toml (default: <workspace-root>/registries/schedule.toml)
   --claims PATH          fchem-claims.json (default: <workspace-root>/fchem-claims.json)
@@ -62,8 +73,12 @@ pub const RECEIPT_PREFIX: &str = "fchem-journey-receipt ";
 pub const TARGET_TEST: &str = "journeys";
 /// The bundle travels as hex in one environment string; Linux caps one at 128 KiB (`MAX_ARG_STRLEN`).
 pub const MAX_BUNDLE_HEX: usize = 120 * 1024;
+/// The ledger directory of registered invalidation events, under the out root (`fchem_vv` `EventRegister::load_dir`).
+pub const EVENTS_DIR: &str = "ledger/invalidations";
+/// The target's ratchet summary line prefix (`fchem_vv::journey::ledger::RATCHET_PREFIX`).
+pub const RATCHET_PREFIX: &str = "fchem-journey-ratchet ";
 /// Environment the target reads, forwarded to an rch worker through `RCH_ENV_ALLOWLIST`.
-pub const FORWARDED_ENV: [&str; 9] = [
+pub const FORWARDED_ENV: [&str; 11] = [
     "FCHEM_JOURNEY_BUNDLE",
     "FCHEM_JOURNEY_PROFILE",
     "FCHEM_JOURNEY_BEAD",
@@ -73,6 +88,8 @@ pub const FORWARDED_ENV: [&str; 9] = [
     "FCHEM_JOURNEY_LINKED",
     "FCHEM_JOURNEY_MAX_ATTEMPTS",
     "FCHEM_GIT_REV",
+    "FCHEM_JOURNEY_EVENTS",
+    "FCHEM_JOURNEY_BASELINE",
 ];
 
 /// A run request.
@@ -104,6 +121,12 @@ pub struct RunResult {
     pub lines: Vec<String>,
     pub colour: String,
     pub reasons: Vec<String>,
+    /// The target's ratchet summary (JSON).
+    pub ratchet: String,
+    /// The event files sent.
+    pub events_sent: Vec<String>,
+    /// Whether the receipt became the baseline.
+    pub baseline_updated: bool,
 }
 
 /// The regular files under `dir` keyed by `/`-joined relative path; names starting with `.` are skipped, a symbolic
@@ -261,6 +284,115 @@ pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
         linked: linked_crates(&req.workspace_root)?,
         profile: req.profile.clone(),
     })
+}
+
+/// The `FCHEM_JOURNEY_EVENTS` value for `<out_root>/ledger/invalidations/` (`<hex name>:<hex bytes>` per `*.event`
+/// file, sorted, joined by `,`) and the file names. A missing directory sends none.
+///
+/// # Errors
+/// An unreadable directory or file, or a `*.event` entry that is not a regular file (fail closed).
+pub fn ledger_events(out_root: &Path) -> Result<(String, Vec<String>), String> {
+    let dir = out_root.join(EVENTS_DIR);
+    if !dir.is_dir() {
+        return Ok((String::new(), Vec::new()));
+    }
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("list `{}`: {e}", dir.display()))?
+        .map(|e| {
+            e.map(|e| e.file_name().to_string_lossy().into_owned())
+                .map_err(|e| format!("list `{}`: {e}", dir.display()))
+        })
+        .collect::<Result<_, _>>()?;
+    names.retain(|n| n.ends_with(".event"));
+    names.sort();
+    let mut parts = Vec::new();
+    for name in &names {
+        let path = dir.join(name);
+        if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) {
+            return Err(format!("`{}` is not a regular file", path.display()));
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("read `{}`: {e}", path.display()))?;
+        parts.push(format!("{}:{}", b3::hex(name.as_bytes()), b3::hex(&bytes)));
+    }
+    Ok((parts.join(","), names))
+}
+
+/// Where the journey's baseline receipt for `profile` is kept.
+#[must_use]
+pub fn baseline_path(out_root: &Path, id: &str, profile: Option<&str>) -> PathBuf {
+    let name = match profile {
+        Some(p) => format!("baseline.{p}.json"),
+        None => "baseline.json".to_owned(),
+    };
+    out_root.join("ledger/journeys").join(id).join(name)
+}
+
+/// The baseline receipt's text, when one is kept; it must name `id` and `profile`.
+///
+/// # Errors
+/// An unreadable baseline, or one for another journey or profile.
+pub fn read_baseline(
+    out_root: &Path,
+    id: &str,
+    profile: Option<&str>,
+) -> Result<Option<String>, String> {
+    let path = baseline_path(out_root, id, profile);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let text = read_text(&path)?;
+    let json = parse_json_strict(&text)
+        .map_err(|e| format!("baseline `{}` is not JSON: {e}", path.display()))?;
+    let o = json.as_object();
+    let journey = o.and_then(|o| o.get("journey")).and_then(JsonValue::as_str);
+    let prof = o.and_then(|o| o.get("profile")).and_then(JsonValue::as_str);
+    if journey != Some(id) || prof != profile {
+        return Err(format!(
+            "baseline `{}` is journey {journey:?} profile {prof:?}, not `{id}` profile {profile:?}",
+            path.display()
+        ));
+    }
+    Ok(Some(text))
+}
+
+/// Whether a receipt may become the baseline: not red, integrity `pass`, run completed, no invalidation.
+#[must_use]
+pub fn clean_receipt(receipt: &JsonValue) -> bool {
+    let o = receipt.as_object();
+    let at = |a: &str, b: &str| {
+        o.and_then(|o| o.get(a))
+            .and_then(JsonValue::as_object)
+            .and_then(|x| x.get(b))
+            .and_then(JsonValue::as_str)
+    };
+    let no_invalidations = o
+        .and_then(|o| o.get("invalidations"))
+        .and_then(JsonValue::as_array)
+        .is_some_and(<[JsonValue]>::is_empty);
+    at("verdict", "colour").is_some_and(|c| c != "red")
+        && at("integrity", "status") == Some("pass")
+        && at("run_outcome", "status") == Some("completed")
+        && no_invalidations
+}
+
+/// The target's one ratchet line, from either stream (libtest may prefix it).
+///
+/// # Errors
+/// None or more than one.
+pub fn ratchet_line(stdout: &str, stderr: &str) -> Result<String, String> {
+    let found: Vec<&str> = stdout
+        .lines()
+        .chain(stderr.lines())
+        .filter_map(|l| {
+            l.find(RATCHET_PREFIX)
+                .map(|at| &l[at + RATCHET_PREFIX.len()..])
+        })
+        .collect();
+    match found.as_slice() {
+        [one] => Ok((*one).to_owned()),
+        [] => Err("the target printed no ratchet line: the outcome ratchet was not applied".into()),
+        _ => Err("the target printed more than one ratchet line".into()),
+    }
 }
 
 /// The `RCH_ENV_ALLOWLIST` value: the caller's list plus [`FORWARDED_ENV`].
@@ -424,6 +556,22 @@ pub fn verify(
 /// Run the journey end to end and write its receipt and log.
 pub fn run(req: &RunRequest) -> Result<RunResult, String> {
     let prep = prepare(req)?;
+    let (events, events_sent) = ledger_events(&req.out_root)?;
+    let baseline = read_baseline(&req.out_root, &prep.id, prep.profile.as_deref())?
+        .map(|t| b3::hex(t.as_bytes()))
+        .unwrap_or_default();
+    for (name, value) in [
+        ("FCHEM_JOURNEY_EVENTS", &events),
+        ("FCHEM_JOURNEY_BASELINE", &baseline),
+    ] {
+        if value.len() > MAX_BUNDLE_HEX {
+            return Err(format!(
+                "{name} carries {} hex characters; the environment transport carries at most {MAX_BUNDLE_HEX} \
+                 (OPEN: a file transport)",
+                value.len()
+            ));
+        }
+    }
     let existing = std::env::var("RCH_ENV_ALLOWLIST").ok();
     let mut cmd = Command::new("cargo");
     cmd.current_dir(&req.workspace_root)
@@ -455,6 +603,8 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
             req.profile.as_deref().unwrap_or(""),
         )
         .env("FCHEM_JOURNEY_BEAD", req.bead.as_deref().unwrap_or(""))
+        .env("FCHEM_JOURNEY_EVENTS", &events)
+        .env("FCHEM_JOURNEY_BASELINE", &baseline)
         .env("RCH_ENV_ALLOWLIST", allowlist(existing.as_deref()));
     let out = cmd
         .output()
@@ -477,6 +627,23 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
         )
     })?;
     let receipt = verify(&prep, &lines, &rel, &receipt_text)?;
+    let ratchet = ratchet_line(&stdout, &stderr)?;
+    crate::json::parse_json(&ratchet)
+        .map_err(|e| format!("the target's ratchet line is not JSON: {e}"))?;
+    let count = |k: &str| {
+        receipt
+            .as_object()
+            .and_then(|o| o.get(k))
+            .and_then(JsonValue::as_array)
+            .map_or(0, <[JsonValue]>::len)
+    };
+    if count("contexts") != count("stages") {
+        return Err(format!(
+            "the receipt records {} contexts for {} stages: the outcome ratchet did not run over every stage",
+            count("contexts"),
+            count("stages")
+        ));
+    }
     let receipt_path = req.out_root.join(&rel);
     let log_path = receipt_path.with_extension("jsonl");
     if let Some(dir) = receipt_path.parent() {
@@ -491,6 +658,12 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
     }
     std::fs::write(&log_path, log.as_bytes())
         .map_err(|e| format!("write `{}`: {e}", log_path.display()))?;
+    let baseline_updated = clean_receipt(&receipt);
+    if baseline_updated {
+        let path = baseline_path(&req.out_root, &prep.id, prep.profile.as_deref());
+        std::fs::write(&path, receipt_text.as_bytes())
+            .map_err(|e| format!("write `{}`: {e}", path.display()))?;
+    }
     let verdict = receipt
         .as_object()
         .and_then(|o| o.get("verdict"))
@@ -519,6 +692,9 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
         lines,
         colour,
         reasons,
+        ratchet,
+        events_sent,
+        baseline_updated,
     })
 }
 
@@ -596,7 +772,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         let reasons: Vec<String> = r.reasons.iter().map(|s| jstr(s)).collect();
         let _ = writeln!(
             out,
-            "{{\"ok\":{},\"journey\":{},\"profile\":{},\"colour\":{},\"reasons\":[{}],\"spec_hash\":{},\"receipt\":{},\"log\":{},\"lines\":{}}}",
+            "{{\"ok\":{},\"journey\":{},\"profile\":{},\"colour\":{},\"reasons\":[{}],\"spec_hash\":{},\"receipt\":{},\"log\":{},\"lines\":{},\"events_sent\":{},\"baseline_updated\":{},\"ratchet\":{}}}",
             !red,
             jstr(&r.id),
             req.profile
@@ -607,7 +783,10 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             jstr(&r.spec_hash),
             jstr(&r.receipt_path.to_string_lossy()),
             jstr(&r.log_path.to_string_lossy()),
-            r.lines.len()
+            r.lines.len(),
+            r.events_sent.len(),
+            r.baseline_updated,
+            r.ratchet
         );
     } else {
         let mut text = String::new();
@@ -629,6 +808,17 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         for reason in &r.reasons {
             let _ = writeln!(text, "  - {reason}");
         }
+        let _ = writeln!(
+            text,
+            "  ratchet: {} event file(s) sent; baseline {}; {}",
+            r.events_sent.len(),
+            if r.baseline_updated {
+                "updated to this receipt"
+            } else {
+                "unchanged"
+            },
+            r.ratchet
+        );
         let _ = if red {
             write!(err, "{text}")
         } else {
@@ -641,6 +831,63 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ledger_events_send_every_event_file_and_a_missing_ledger_sends_none() {
+        let root = std::env::temp_dir().join(format!("xtask-ledger-events-{}", std::process::id()));
+        assert_eq!(ledger_events(&root), Ok((String::new(), Vec::new())));
+        let dir = root.join(EVENTS_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("b.event"), "evidence changed").unwrap();
+        std::fs::write(dir.join("a.event"), "x").unwrap();
+        std::fs::write(dir.join("README"), "not an event").unwrap();
+        let (value, names) = ledger_events(&root).unwrap();
+        assert_eq!(names, ["a.event", "b.event"]);
+        assert_eq!(
+            value,
+            format!(
+                "{}:{},{}:{}",
+                b3::hex(b"a.event"),
+                b3::hex(b"x"),
+                b3::hex(b"b.event"),
+                b3::hex(b"evidence changed")
+            )
+        );
+        std::fs::create_dir_all(dir.join("c.event")).unwrap();
+        assert!(
+            ledger_events(&root).is_err(),
+            "a directory named *.event fails closed"
+        );
+    }
+
+    #[test]
+    fn only_a_clean_receipt_becomes_the_baseline_and_one_ratchet_line_is_required() {
+        let receipt = |colour: &str, integrity: &str, invalidations: &str| {
+            crate::json::parse_json(&format!(
+                "{{\"verdict\":{{\"colour\":\"{colour}\"}},\"integrity\":{{\"status\":\"{integrity}\"}},\
+                 \"run_outcome\":{{\"status\":\"completed\"}},\"invalidations\":[{invalidations}]}}"
+            ))
+            .unwrap()
+        };
+        assert!(clean_receipt(&receipt("green", "pass", "")));
+        assert!(clean_receipt(&receipt("neither", "pass", "")));
+        assert!(!clean_receipt(&receipt("red", "pass", "")));
+        assert!(!clean_receipt(&receipt("green", "fail", "")));
+        assert!(!clean_receipt(&receipt(
+            "green",
+            "pass",
+            "{\"stage\":\"s\"}"
+        )));
+        assert_eq!(
+            ratchet_line(
+                "test journey_target ... fchem-journey-ratchet {\"events\":[]}\n",
+                ""
+            ),
+            Ok("{\"events\":[]}".to_owned())
+        );
+        assert!(ratchet_line("no line\n", "").is_err());
+        assert!(ratchet_line("fchem-journey-ratchet {}\n", "fchem-journey-ratchet {}\n").is_err());
+    }
 
     #[test]
     fn allowlist_keeps_the_callers_names_and_adds_ours_once() {

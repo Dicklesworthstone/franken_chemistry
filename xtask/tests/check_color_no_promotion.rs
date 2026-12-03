@@ -96,6 +96,8 @@ fn fixture() -> &'static Report {
         let mut opts = Options::all(&repo_root());
         opts.literal = false;
         opts.handle = false;
+        // INV-CLM-02's one-verifier rule has its own fixtures (`check_color_verifier.rs`).
+        opts.verifier = false;
         opts.target_dir = root.join("target");
         let report = run(&root, &workspace_packages(&meta), &opts).expect("no-promotion");
         print!("{}", report.text);

@@ -163,6 +163,17 @@ fn started_before(charged: std::time::Duration) -> Instant {
 
 /// Run `request` with `library` and build its log lines.
 pub fn execute(request: &Request, library: &Library) -> Result<Executed, String> {
+    execute_with(request, library, |_| {})
+}
+
+/// [`execute`], with `ratchet` applied to the receipt after the run and before any log line is built, so the lines
+/// (stage verdicts, the receipt digest) describe the receipt as finally written (BD-068.01: the outcome ratchet,
+/// [`super::ledger::execute`]).
+pub fn execute_with(
+    request: &Request,
+    library: &Library,
+    ratchet: impl FnOnce(&mut JourneyReceipt),
+) -> Result<Executed, String> {
     let t0 = Instant::now();
     let spec = JourneySpec::from_bundle(&request.bundle).map_err(|e| e.to_string())?;
     match (&request.config.profile, spec.profiles.is_empty()) {
@@ -197,6 +208,7 @@ pub fn execute(request: &Request, library: &Library) -> Result<Executed, String>
             }
         };
     }
+    ratchet(&mut receipt);
     let spec_input = format!("b3:{}", receipt.spec_hash);
     let mut lines = Vec::new();
     let mut push = |line: LogLine| -> Result<(), String> {

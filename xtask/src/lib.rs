@@ -61,9 +61,10 @@ Subcommands:
   check-cargo-env  .cargo/config.toml sets [env] RAYON_NUM_THREADS within RULE 1.1's 8 cores (BD-030.05)
   check-substrate  Cx, package, source and one-asupersync rules over every present workspace (G-SUB-04, G-SUB-02)
   check-runtime-identity  One approved asupersync id per present workspace; no Cx across workspaces (G-SUB-02, G-SUB-106 static)
-  check-color      No positive Color literal outside fchem-admit; handle-only authority; numerical APIs return none (G-VV-CGR-03, -04)
+  check-color      No positive Color literal outside fchem-admit; handle-only authority; numerical APIs return none (G-VV-CGR-03, -04); one AdmissionVerifier (INV-CLM-02)
   check-ratchet    Enumeration ratchet: each closed enum's variant count equals `current` <= `ceiling`; ceiling changes cite an ADR (INV-SUB-06)
   check-maturity   capability-maturity.json levels L1-L5 verbatim (DR-X2-10) and the M-phase notation lint in time fields (ADR-014, ADR-017)
+  ci               The one CI command: every registered check of a lane (--lane merge|nightly|weekly), its arms and the journeys (BD-027, BD-068.01)
   help             Show this subcommand list and exit 0
 ";
 
@@ -112,6 +113,7 @@ where
         "check-color" => check_color::run_cli(&items[1..], stdout, stderr),
         "check-ratchet" => ratchet::enumeration::run_cli(&items[1..], stdout, stderr),
         "check-maturity" => check_maturity::run_cli(&items[1..], stdout, stderr),
+        "ci" => ci::cli::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),
     };
     match res {

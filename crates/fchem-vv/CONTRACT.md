@@ -128,6 +128,19 @@ receipt a registered revocation targets and re-resolves it, refusing `FCHEM-CLM-
 naming the event; a stage whose missing input was withheld by a producer refused under a registered event's
 invalidation refuses with the same code, naming the event, the input and the producer (§7.3).
 
+`journey::ledger` (BD-068.01; §37.0, §37.2 INV-WEDGE-03): the ledger inputs `xtask journey run` sends a requested run.
+`inputs_from_env` reads `FCHEM_JOURNEY_EVENTS` (every `*.event` file of `<out-root>/ledger/invalidations/`, names and
+bytes as `<hex>:<hex>` joined by `,`; `decode_events`, `unhex`) and `FCHEM_JOURNEY_BASELINE` (hex of the journey's last
+clean receipt for the profile), writes the event files unchanged into a fresh scratch directory and loads them with
+`EventRegister::load_dir` (`load_events`, `inputs_from`), so a rejected record is reported and derives nothing.
+`ledger::execute` derives the invalidations the register yields against the baseline's stage records, hands the
+register and those invalidations to the runner, and applies `ratchet::apply` (contract digests from `contracts`) before
+any log line is built, through `entry::execute_with` (`entry::execute` is `execute_with` with no ratchet: unchanged);
+it refuses a baseline of another journey or profile. `ledger::print` prints what `entry::print` prints, then one
+`fchem-journey-ratchet <JSON>` line (`summary_json`: events, rejected files, baseline, derived events with roots and
+closures, dropped invalidations, regressions, integrity failures, withdrawn and lost stages, evaluation coverage before
+and after). The `journeys` target's request mode runs through it.
+
 ## Invariants
 
 - INV-VV-01: a gate is live only while every registered planted arm fails it and every honest arm passes it; a red
@@ -201,6 +214,8 @@ stable messages and no `FCHEM-` code (§29.6 has none for them); the repair is a
 | `det::cg5_02::suite`, `compute`, `Couplings::parse`, `check_registry`, `check_change`, `check_run` (BD-062.03) | ExactValue (exact rationals, BLAKE3 digests) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102); the goldens are frozen per ISA and build mode | none | shown: rch x86_64 Linux workers (debug and release) |
 | `det::map::read`, `map` (BD-604.06; the §45.5 typer is injected) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
 | `journey::invalidation::InvalidationEvent::{parse, encode, id, attribution}`, `EventRegister::{offer, get, contains, revoking, load_dir, file_name}`; `journey::ratchet::{StageGraph::closure, derive, invalidations, contexts, judge, apply}`; `JourneyReceipt::evaluation_coverage`; `recipe::admit_under` (BD-068.07/.08) | ExactValue (text, set and BLAKE3 operations) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `journey::ledger::{unhex, decode_events, load_events, inputs_from, inputs_from_env, contracts, summary_json}` (BD-068.01) | ExactValue (hex, text and BLAKE3 operations) | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch x86_64 Linux workers |
+| `journey::entry::execute_with`; `journey::ledger::{execute, print}` (BD-068.01) | ExactValue for the receipt's structure; stage values are their owners' | Proof | none (`budget_used`, `charged_ms` and the log are wall-clock values; a deadline can cancel a run) | none | shown: rch x86_64 Linux workers |
 
 ## Cancellation behavior
 
@@ -303,6 +318,21 @@ Live arms owned here (§48.2 conformance entries; kinds are the register's, neve
 | G-WEDGE-00, INV-WEDGE-03 (BD-068.09; PD-453; `ratchet-stale-grant`) | PD-453: a runner that still emits the former `Verified` grant after the registered revocation (integrity fails) | `ratchet_pd453::pd_453_planted_runner_emitting_the_former_verified_grant_fails_integrity` | `ratchet_pd453::pd_453_honest_registered_revocation_passes` |
 | G-WEDGE-00, INV-WEDGE-03 (BD-068.09; PD-453; `ratchet-unchanged-context`) | PD-453: a runner that refuses with the context digest unchanged and no event (a regression) | `ratchet_pd453::pd_453_planted_runner_refusing_with_an_unchanged_context_fails_as_a_regression` | `ratchet_pd453::pd_453_honest_registered_revocation_passes` |
 | G-WEDGE-00, INV-WEDGE-03 (BD-068.09; PD-453; `ratchet-free-text`) | PD-453: a free-text "evidence changed" label offered as the event (rejected; the ratchet stays in force and the journey red) | `ratchet_pd453::pd_453_planted_free_text_evidence_changed_label_leaves_the_ratchet_in_force` | `ratchet_pd453::pd_453_honest_registered_revocation_passes` |
+| G-SUB-04 (BD-019.06, in `xtask`; `rung-cx-import`; no PD id in the plan, registered by name) | the plan's named plant: `use asupersync::Cx` in `fchem-rung-network` | `g_sub_liveness::g_sub_04_planted_cx_import_in_fchem_rung_network_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `cx-construction`) | an asupersync runtime constructed outside `fchem-runtime` | `g_sub_liveness::g_sub_04_planted_runtime_construction_outside_fchem_runtime_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `test-helper-construction`) | a test helper minting `Cx::for_testing()` outside the runtime crate | `g_sub_liveness::g_sub_04_planted_test_helper_minting_cx_outside_runtime_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `franken-kernel-cx`) | a `franken_kernel::Cx` path | `g_sub_liveness::g_sub_04_planted_franken_kernel_cx_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `fs-exec-cx-in-main`) | an `fs_exec::Cx` path in a main-workspace crate (INV-WK-01) | `g_sub_liveness::g_sub_04_planted_fs_exec_cx_in_the_main_workspace_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `tokio-edge`) | a tokio edge in a production closure | `g_sub_liveness::g_sub_04_planted_tokio_edge_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `unsafe-block`) | an `unsafe` block in a first-party crate | `g_sub_liveness::g_sub_04_planted_unsafe_block_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `shared-tree-path`) | a path source on FrankenSim's shared checkout | `g_sub_liveness::g_sub_04_planted_shared_tree_path_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-04 (BD-019.06, in `xtask`; `non-franken-direct-dep`) | a non-Franken direct dependency | `g_sub_liveness::g_sub_04_planted_non_franken_direct_dependency_fails` | `g_sub_liveness::g_sub_04_honest_fixtures_pass_check_substrate` |
+| G-SUB-02 (BD-006.03, in `xtask`; `caret-0-6`; no PD id in the plan, registered by name) | a `^0.6` requirement in the admission harness resolving a second asupersync id | `g_sub_02::planted_caret_0_6_requirement_holds_a_second_id_and_fails_the_singleton_and_the_identity` | `g_sub_liveness::g_sub_02_honest_workspaces_hold_one_approved_asupersync_id` |
+| G-SUB-02 (BD-006.04, in `xtask`; `tier-a-closure`) | asupersync in `tier-a-smoke`'s closure (transitive, direct, dev-only) | `g_sub_02::planted_asupersync_in_the_tier_a_smoke_closure_fails_and_names_the_fd20_fallback` | `g_sub_liveness::g_sub_02_honest_workspaces_hold_one_approved_asupersync_id` |
+| G-SUB-02 (BD-006.05, in `xtask`; `fs-split`) | an fs-\* name twice (git vs path; two versions from one source) | `g_sub_02::planted_git_vs_path_fs_split_fails_and_one_source_per_name_passes` | `g_sub_liveness::g_sub_02_honest_workspaces_hold_one_approved_asupersync_id` |
+| G-SUB-02 (BD-006.03, in `xtask`; `second-asupersync`) | a second asupersync id in the main workspace | `g_sub_liveness::g_sub_02_planted_second_asupersync_in_main_fails` | `g_sub_liveness::g_sub_02_honest_workspaces_hold_one_approved_asupersync_id` |
+| G-SUB-02 (BD-019.05, in `xtask`; `identity-differs`) | the main workspace's single asupersync id not the approved FD-16 git id | `g_sub_liveness::g_sub_02_planted_unapproved_asupersync_id_in_main_fails` | `g_sub_liveness::g_sub_02_honest_workspaces_hold_one_approved_asupersync_id` |
+| G-SUB-02 (BD-019.05, in `xtask`; `mcp-unapproved-version`) | the mcp workspace on an asupersync version its row does not approve | `g_sub_liveness::g_sub_02_planted_mcp_on_an_unapproved_version_fails` | `g_sub_liveness::g_sub_02_honest_workspaces_hold_one_approved_asupersync_id` |
 
 The G-VV-CGR-05, -07 and -08 rows are registered in `src/planted/entries.rs` with `xtask` locators:
 `FixtureRef::validate` admits the one non-`fchem-` crate `xtask` (`gauntlet::XTASK`), and `FixtureRef::crate_dir`
@@ -396,3 +426,9 @@ refusal value, plan form, MR47 screen and resolvable check are `fchem-claim`'s a
   the admission policy, its owner's `CONTRACT.md` and the registered events, not every byte a stage reads. The
   ratchet runs where a caller applies it: `cargo xtask ci` (BD-068.01, BD-027) and `xtask journey run` do not load a
   register yet.
+- BD-068.01 supersedes the last sentence of the bullet above: `xtask journey run` now loads the register of
+  `<out-root>/ledger/invalidations/` and the journey's baseline receipt and applies the ratchet before writing the
+  receipt (`journey::ledger`), and `cargo xtask ci` runs every `EveryMerge` journey that way. The baseline is the
+  journey's last clean receipt as xtask kept it ([U] default: not red, integrity `pass`, no invalidation); nothing here
+  proves it is the receipt an auditor would pick, and with no baseline an event whose target is a value a stage produced
+  derives nothing before the run.

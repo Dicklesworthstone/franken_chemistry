@@ -138,6 +138,8 @@ fn fixture() -> &'static Fixture {
         let mut opts = Options::all(&root);
         opts.literal = false;
         opts.promotion = false;
+        // INV-CLM-02's one-verifier rule has its own fixtures (`check_color_verifier.rs`).
+        opts.verifier = false;
         opts.target_dir = root.join("target");
         let report = run(&root, &packages, &opts).expect("check-color handle");
         print!("{}", report.text);

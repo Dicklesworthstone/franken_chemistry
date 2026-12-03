@@ -495,6 +495,57 @@ fn a_second_constructor_fails_the_scan() {
     );
 }
 
+/// The scans read code, not string literals (BD-029.02): a planted-defect description naming the runtime crate inside
+/// a string is not a violation, and code beside, after or around a string literal on the same line still is.
+/// Green does NOT prove the scan sees a token split across lines or assembled by a macro (`xtask check-substrate`'s
+/// lexer, G-SUB-04, is the authority for the workspace rule).
+#[test]
+fn string_literals_are_blanked_and_code_beside_them_is_still_scanned() {
+    common::bounded(
+        "string_literals_are_blanked_and_code_beside_them_is_still_scanned",
+        common::TEST_LIMIT,
+        || {
+            let case = Case::new(
+                "BD-029.02",
+                "runtime/enter/workspace_substrate/string_literals",
+            );
+            let quiet = [
+                "    \"a `use asupersync::Cx` import in fchem-rung-network\",\n",
+                "    \"a test helper minting `Cx::for_testing()` outside the runtime crate\",\n",
+                "    let s = r#\"franken_kernel::Cx \"quoted\" asupersync\"#;\n",
+                "    let s = b\"asupersync\";\n",
+                "    let s = \"escaped \\\" quote then asupersync\";\n",
+            ];
+            for text in quiet {
+                let v = other_crate_violations("fchem-vv", "planted/entries.rs", text);
+                case.check(
+                    v.is_empty(),
+                    format!("string only: {text:?}"),
+                    format!("{v:?}"),
+                    None,
+                );
+            }
+            let loud = [
+                "let s = \"x\"; use asupersync::Cx;\n",
+                "let c = '\"'; use franken_kernel::Cx;\n",
+                "let c = '\\''; let cx = Cx::for_testing();\n",
+                "fn f<'a>(cx: &'a asupersync::Cx) -> &'a str { \"\" }\n",
+                "let s = r\"raw\"; let rt = RuntimeBuilder::new();\n",
+            ];
+            for text in loud {
+                let v = other_crate_violations("fchem-elements", "lib.rs", text);
+                case.check(
+                    !v.is_empty(),
+                    format!("code flagged: {text:?}"),
+                    "not flagged",
+                    None,
+                );
+            }
+            case.pass(None);
+        },
+    );
+}
+
 #[test]
 fn no_other_workspace_crate_constructs_or_names_a_cx() {
     common::bounded(

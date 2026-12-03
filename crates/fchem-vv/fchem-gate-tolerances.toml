@@ -344,3 +344,19 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-023.04", evidence = "xtask/tests/cgr_04.rs" },
 ]
+
+[gate."G-SUB-02"]                       # ONE-CX: one approved asupersync id per workspace, none in tier-a-smoke, no fs-* twice (§50.1)
+semantics = "exact"
+quantity  = "planted_second_or_unapproved_runtime_ids_accepted_or_honest_workspaces_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-019.06", evidence = "xtask/tests/g_sub_liveness.rs" },
+]
+
+[gate."G-SUB-04"]                       # check-substrate: Cx construction and naming, forbidden packages, unsafe, sources (§42.2)
+semantics = "exact"
+quantity  = "planted_substrate_breaches_accepted_or_honest_fixtures_refused"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-019.06", evidence = "xtask/tests/g_sub_liveness.rs" },
+]

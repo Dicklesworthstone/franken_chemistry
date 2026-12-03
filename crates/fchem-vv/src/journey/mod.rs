@@ -22,6 +22,7 @@ pub mod entry;
 pub mod identity;
 pub mod invalidation;
 pub mod latent;
+pub mod ledger;
 pub mod no_stub;
 pub mod ratchet;
 pub mod reach;

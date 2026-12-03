@@ -5,11 +5,14 @@
 //!
 //! In request mode the test passes when the journey ran and printed a receipt, whatever its colour: judging the colour
 //! is the runner's (`xtask journey run` exits non-zero on red). Green does NOT prove a maintained journey is green.
+//! A requested run also loads the ledger inputs `xtask journey run` sends (registered invalidation events and the
+//! baseline receipt) and applies the outcome ratchet before printing (BD-068.01; `fchem_vv::journey::ledger`).
 
 use std::path::Path;
 
 use fchem_vv::journey::bundle::Bundle;
 use fchem_vv::journey::entry::{self, Request};
+use fchem_vv::journey::ledger;
 use fchem_vv::journey::runner::{HostClass, RunConfig};
 use fchem_vv::journey::{Coverage, JourneyVerdict, Phase, StageOutcome, stages};
 
@@ -53,12 +56,19 @@ fn journey_target() {
         Ok(None) => (fixture_request(), false),
         Err(e) => panic!("journey request refused: {e}"),
     };
+    if requested {
+        // BD-068.01: a requested run loads the ledger's registered events and baseline and applies the outcome
+        // ratchet before its receipt is printed (`fchem_vv::journey::ledger`).
+        let inputs = ledger::inputs_from_env()
+            .unwrap_or_else(|e| panic!("journey ledger inputs refused: {e}"));
+        let ratcheted = ledger::execute(&request, &stages::library(), &inputs)
+            .unwrap_or_else(|e| panic!("journey did not run: {e}"));
+        ledger::print(&ratcheted).expect("print the journey lines, receipt and ratchet summary");
+        return;
+    }
     let executed = entry::execute(&request, &stages::library())
         .unwrap_or_else(|e| panic!("journey did not run: {e}"));
     entry::print(&executed).expect("print the journey lines and receipt");
-    if requested {
-        return;
-    }
     let r = &executed.receipt;
     let kinds: Vec<&str> = r.stages.iter().map(|s| s.outcome.label()).collect();
     assert_eq!(kinds, ["Evaluated", "Refused", "Absent"], "{r:?}");

@@ -245,12 +245,7 @@ pub fn admit_under(
         .semantics
         .as_str();
     let mut admitter = Admitter::new();
-    let request = KVerRequest {
-        claim,
-        definition,
-        policy: admitter.policy(),
-        proposed: None,
-    };
+    let request = KVerRequest::new(claim, definition, admitter.policy());
     let admission = admitter
         .admit_kver(&request)
         .map_err(|e| NotIdentified::Refused {

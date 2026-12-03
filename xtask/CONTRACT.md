@@ -82,7 +82,7 @@ and the clauses not checked; a PASS is still not G-VV-CGR-01 green.
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`, `help`,
+`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`, `ci`, `help`,
 no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
 `registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
 `json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);
@@ -124,7 +124,7 @@ never deleted.
 with `registry_toml::parse_toml` and fails unless `[env] RAYON_NUM_THREADS` is present (a string or `{ value = … }`)
 and is an integer in 1..=8; exit 0 pass, 1 finding, 2 usage.
 
-`check-color` (G-VV-CGR-03, G-VV-CGR-04; BD-023.01-.03; §47.5, §48.10, §7.3, INV-CLM-01) checks every `fchem-*` member
+`check-color` (G-VV-CGR-03, G-VV-CGR-04; BD-023.01-.03, BD-050.04; §47.5, §48.10, §7.3, INV-CLM-01, INV-CLM-02) checks every `fchem-*` member
 of `cargo metadata --no-deps --locked` (or `--metadata`), keyed on the package name. Literal rule: a fail-closed
 tokeniser reads `src/**/*.rs`; a positive `Color::Verified`/`Color::Validated` construction (aliases and imports
 followed) outside `fchem-admit` and test code (`#[cfg(test)]` items, test-only modules) fails, a pattern read passes,
@@ -134,7 +134,12 @@ and so does a public raw `fs_evidence::Color` field in a public `fchem-*` type. 
 associated type of a numerical-only package (the `registries/schedule.toml` layers named in
 `registries/authority_types.toml`) whose return type reaches an authority-bearing type (that registry's rows, every
 `fchem-admit` type and re-export) fails; an empty set passes with one PENDING NotApplicable line. A missing or partial
-rustdoc document is a refusal. Exit 0 pass, 1 finding or refusal, 2 usage; one §56.0 line per package and rule.
+rustdoc document is a refusal. One verifier (INV-CLM-02, ADR-004): from the same rustdoc JSON, exactly one impl whose
+trait resolves to `fs_evidence::AdmissionVerifier` (aliases, re-exports and macro-generated impls counted; blanket
+and synthetic copies skipped), in `fchem-admit`, on a non-public type; no `ClaimAdmissionHandle` type outside
+`fchem-admit`, and in it private fields, no public by-value constructor and no trait impl beyond the non-constructing
+derives; a token scan of every other package's production `src/` finds no `from_receipt` identifier. Exit 0 pass, 1
+finding or refusal, 2 usage; one §56.0 line per package and rule.
 
 `check-substrate` (BD-019, BD-006; §42, §42.7, §41.5, §44.5, §47.1) reads `cargo metadata --format-version 1 --locked`
 for each present workspace (harness, main, worker, mcp at their fixed paths), first-party sources (lexed by
@@ -165,6 +170,22 @@ names verbatim (`docs/MATURITY_LEVELS.md` at the pinned rev): "L3-RANK" and "L4-
 `data/journeys/**` and `docs/delivery/*.md`: an `M<n>` token that states no month or week fails
 (`notation/m-phase-as-time`), as does one beside a month outside its ADR-017 range (`notation/phase-month-mismatch`);
 an unreadable in-scope file fails. `--rules level,notation` selects the rules.
+
+`ci` (BD-027.01-.06, BD-068.01): `cargo xtask ci [--lane merge|nightly|weekly]`, the one CI command
+(`docs/delivery/CI.md`). `ci::aggregate` runs `CheckSpec`s (an xtask subcommand as a child of the same binary, a
+program, an in-process check, or `Missing { owner }`) on at most 8 threads under each check's timeout and a lane
+`Deadline`, killing a timed-out child's process group; `Outcome` is `Pass`, `Fail`, `Panicked`, `TimedOut` (naming the
+limit), `CannotStart`, `Missing` or `Unavailable` (an rch refusal: blocked, never failed, never green); `exit_code` is
+1 on any failure, 3 when only `Unavailable`, else 0. `ci::registry::REGISTRY` lists every §47.5 check with lane, kind,
+owning bead, ids, timeout and planted/honest arms; checks that do not exist yet are `Kind::Missing` with their owner
+(check-stack-lock BD-020, check-licenses BD-026, check-journey-coverage BD-068.02, upstream-audit and the stack-lock
+integrity arm BD-605, the nightly batteries BD-183/BD-606/BD-084); `self_check` and `check_arm_sources` fail a missing
+registration, a duplicate, a check without a planted or honest arm, and an arm that is not a live `#[test]`.
+`ci::lanes` (`Lane`, `lane_timeout` 1..=3600, `child_env`, `check_config_text`, `preflight` = `sbh check --need 20G`),
+`ci::log` (`libtest_results`, `judge_arms`, `arm_lines`), `ci::journeys` (`every_merge`, `classify`, `run_one`, `step`),
+`ci::workflows::check` (no entry under `.github/workflows/`), `ci::run::run_lane` and `ci::cli::run_cli`. `journey run`
+now sends the ledger (`ledger_events`, `read_baseline`, `baseline_path`), requires the target's one ratchet line and a
+context per stage (`ratchet_line`), and keeps a clean receipt as the baseline (`clean_receipt`).
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).
@@ -242,6 +263,8 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `check_contracts::properties::read_table`, `check_determinism_section`, `log_line` (BD-604.03) | `ExactValue` | n/a (exact) | `cross-isa` | none | exact token matching; shown on rch worker ISA |
 | `ci::cargo_env::check_config_text`, `check_config_file`, `run_cli` (BD-030.05) | `ExactValue` | n/a (exact) | `same-isa` | none | exact TOML/integer parsing; shown on rch worker ISA |
 | `check_color`, `check_substrate`, `check_runtime_identity`, `ratchet::enumeration` and `check_maturity` rule evaluators over parsed metadata, sources, registries and rustdoc JSON (BD-023, BD-019, BD-006, BD-025, BD-024) | `ExactValue` | n/a (exact) | `same-isa` | none | sorted deterministic over their inputs; the `cargo metadata`, `cargo rustdoc` and `cargo tree` reads are host I/O (next row); shown on rch worker ISA |
+| `ci::registry::self_check`, `check_arm_sources`, `scan_test`; `ci::log::libtest_results`, `judge_arms`, `arm_lines`; `ci::journeys::classify`, `every_merge`; `ci::lanes::check_config_text`, `lane_timeout`, `child_env`; `ci::workflows::workflow_files`; `journey::run::clean_receipt`, `ratchet_line` (BD-027, BD-068.01) | `ExactValue` | n/a (exact) | `same-isa` | none | exact text and JSON matching over injected texts; shown on rch worker ISA |
+| `ci::aggregate::run_checks`, `run_check`, `run_process`; `ci::run::run_lane`; `ci::journeys::run_one`, `step`; `ci::lanes::preflight`; `ci::cli::run_cli`; `journey::run::ledger_events`, `read_baseline` (BD-027, BD-068.01) | `ExactValue` (outcomes of child processes; host I/O inputs) | n/a (host I/O) | `none` | none | wall-clock deadlines and child processes; the outcome set is independent of registration order and jobs (`xtask/tests/ci_aggregate.rs`) |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
 
 ## Cancellation behavior
@@ -308,8 +331,10 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
 - `check-color` (BD-023.01-.04): unit tests in `xtask/src/check_color/{lex,source,literal,rustdoc}.rs`;
   `xtask/tests/check_color_literal.rs`, `check_color_handle.rs`, `check_color_no_promotion.rs`; G-VV-CGR-03 arms in
   `xtask/tests/cgr_03.rs` (PD-54, public and private bare `AdmittedColor`, public raw `Color` fail; honest passes) and
-  G-VV-CGR-04 arms in `xtask/tests/cgr_04.rs` (PD-55 fails; honest passes); the real-workspace run and its OPEN list
-  in `xtask/tests/check_color_real.rs`.
+  G-VV-CGR-04 arms in `xtask/tests/cgr_04.rs` (PD-55 fails; honest passes); the real-workspace run in
+  `xtask/tests/check_color_real.rs` (its OPEN list is empty: any finding fails it). INV-CLM-02 (BD-050.04):
+  `xtask/tests/check_color_verifier.rs` (a second impl, direct, aliased, re-exported or macro-generated, fails; the
+  honest CLI exits 0). G-SUB-02/G-SUB-04's registered liveness arms: `xtask/tests/g_sub_liveness.rs`.
 - `check-substrate` and `check-runtime-identity` (BD-006, BD-019): unit tests in `xtask/src/check_substrate/` and
   `check_runtime_identity.rs`; `xtask/tests/g_sub_02.rs` and `g_sub_04.rs` (every plant fails with its rule named,
   through the library and the CLI; honest fixtures pass); `runtime_identity.rs` (the 16-subset presence-only
@@ -319,6 +344,14 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   ceiling, absence, ceiling-change, parse, round-trip and rustdoc-counting tests in `xtask/tests/enum_ratchet.rs`. `check-maturity` (BD-024): `xtask/tests/maturity_level.rs`, `maturity_notation.rs` and
   `maturity_arms.rs` (level and notation plants fail, L1-L5 and "month n"/"week n" pass; the real-repository run's
   OPEN list is empty).
+- `ci` (BD-027.01-.06, BD-068.01): unit tests in `xtask/src/ci/{aggregate,registry,lanes,log}.rs` and
+  `journey/run.rs`; `xtask/tests/ci_aggregate.rs` (failures named; cannot-start, panic, timeout and MISSING fail;
+  an rch refusal is `Unavailable`, exit 3; 1000-case order and jobs independence), `ci_registry.rs` (self-check, every
+  arm live, MISSING owners), `ci_lanes.rs` (lane selection, 3600 s cap, lane deadline named, config caps, sbh preflight
+  both ways), `ci_gate.rs` (a failing check named and exit 1, cannot-start fails, a missed plant or an ignored arm
+  fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`), `ci_journeys.rs`
+  (red receipts red; an allowed or derived refusal with its event and integrity `pass` not red; a red journey fails the
+  lane naming the journey and stage).
 
 ## No-claim boundaries
 
@@ -344,12 +377,12 @@ A green `check-contracts` run reads each declared row; it does not check that a 
 operation (an empty table, the template's state, passes). A green `check-cargo-env` run does not prove that processes
 started outside Cargo carry `RAYON_NUM_THREADS`, nor that non-Rayon pools honour it.
 
-`check-color` and `check-substrate` exit 1 on this repository at their introduction: fchem-admit's two public
-`proposed: Option<&Color>` request fields (BD-050.01, BD-050.03; pinned as the OPEN list of
-`xtask/tests/check_color_real.rs`) and the absent `franken-stack.lock` (BD-004; the forbidden-package rule fails
+`check-color` exited 1 at its introduction on fchem-admit's two public `proposed: Option<&Color>` request fields;
+since BD-050.04 made them private (`KVerRequest::new(..).proposing(..)`, `EvidenceRequest::new(..).proposing(..)`) it
+exits 0. `check-substrate` exits 1 on the absent `franken-stack.lock` (BD-004; the forbidden-package rule fails
 closed). A green `check-color` run does not see colour minted by macro expansion, `include!`, build scripts or
-generated code, deserialised authority, items behind a disabled `cfg`, authority held inside a returned struct, or
-protocol-kernel modules (no `fchem-protocol` yet). A green `check-substrate` or `check-runtime-identity` run does not
+generated code, deserialised authority, items behind a disabled `cfg`, authority held inside a returned struct,
+protocol-kernel modules (no `fchem-protocol` yet), impls on function-local types or identifiers a macro assembles. A green `check-substrate` or `check-runtime-identity` run does not
 prove what a binary links at run time (G-SUB-106's dynamic arms, BD-081, BD-168), does not see macro-generated or
 `include!`d code, and does not check confinement, lock rows or licences (BD-020, BD-026); a missing
 `franken-stack.lock`, registry row or rustdoc JSON is a finding, never a pass.
@@ -358,3 +391,8 @@ A green `check-ratchet` run judges each closed enum's size, never whether a vari
 cite plan sections, not an Appendix J ADR (none states them), and the ceiling-change rule needs git (not run on rch
 workers). A green `check-maturity` run never judges a level earned and never reads prose outside the declared time
 fields.
+
+`cargo xtask ci` running a check proves only that the check ran on this candidate and passed, with its registered
+arms caught and passed in the same run; it says nothing about what the check cannot see, and a local run is not the
+rch ISA matrix. A MISSING check fails every run until its bead builds it. The journeys step's baseline is the last
+clean receipt xtask kept ([U] default), not an audited choice.

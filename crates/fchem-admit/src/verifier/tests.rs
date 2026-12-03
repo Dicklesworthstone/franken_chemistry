@@ -9,6 +9,8 @@
 
 use super::*;
 use crate::test_support::*;
+use fchem_elements::codec::bound::{BoundStep, DomainId};
+use fchem_elements::codec::properties::{BoundProvenance, NumericalSemantics};
 use fchem_elements::molar_mass::MolarMassUnit;
 use fs_evidence::{AdmissionRejection, ValidityDomain};
 use std::time::Instant;
@@ -21,12 +23,7 @@ fn admitted() -> (Admitter, Admission) {
     };
     let claim = honest("molar-mass.ch4", &def);
     let admission = admitter
-        .admit_kver(&KVerRequest {
-            claim: &claim,
-            definition: &def,
-            policy: admitter.policy(),
-            proposed: None,
-        })
+        .admit_kver(&KVerRequest::new(&claim, &def, admitter.policy()))
         .expect("honest K-VER admission");
     (admitter, admission)
 }
@@ -145,4 +142,142 @@ fn positive_colour_scan_reads_string_and_tagged_frames() {
         None
     );
     assert_eq!(positive_colour_in("{\"verified\":true}"), None);
+}
+
+/// §45.5 rule 5 on K-VER's minting path (BD-050.03's mint; BD-604.02's rule). Planted, each must refuse
+/// `FCHEM-CLM-BOUND-UNPROVEN` at the mint with nothing stored or issued: the honest CH4 recomputation re-declared with
+/// only an `EmpiricalBenchmark` bound step (an `fs_math::det`-style measured ULP budget claiming an enclosure), with a
+/// `DifferentialHighPrecision` step, with an empirical step after its `VerifiedInterval` one, with its bound shown over
+/// another domain, and as an `EmpiricalEstimate`. Honest: the recomputation as `Definition::recompute` declares it
+/// (`CertifiedEnclosure` / `VerifiedInterval` over its own input domain) mints `Verified`.
+///
+/// What green does NOT prove: that a declared provenance is true (the rule judges the declaration, not the proof), or
+/// that a future family declares its own arithmetic honestly; every family today recomputes with exact rationals
+/// (`Proof`) or fs-ivl (`VerifiedInterval`), so these plants reach the mint only through this private step.
+#[test]
+fn mint_refuses_an_unsound_bound_and_mints_the_declared_one() {
+    let started = Instant::now();
+    let def = Definition::MolarMass {
+        formula: "CH4".into(),
+        unit: MolarMassUnit::GramPerMole,
+    };
+    let claim = honest("molar-mass.ch4", &def);
+    let honest_rec = def.recompute().expect("CH4 recomputes");
+    let own = honest_rec.bound.domain.clone();
+    assert_eq!(
+        honest_rec.bound.chain,
+        vec![BoundStep {
+            provenance: BoundProvenance::VerifiedInterval,
+            domain: own.clone(),
+        }],
+        "molar mass declares one fs-ivl step over its own input domain"
+    );
+    let step = |provenance, domain: &DomainId| BoundStep {
+        provenance,
+        domain: domain.clone(),
+    };
+    let with = |chain: Vec<BoundStep>, semantics: NumericalSemantics| {
+        let mut r = honest_rec.clone();
+        r.bound.chain = chain;
+        r.bound.semantics = semantics;
+        r
+    };
+    let enclosure = NumericalSemantics::CertifiedEnclosure;
+    let plants = vec![
+        (
+            "empirical-benchmark-only",
+            with(
+                vec![step(BoundProvenance::EmpiricalBenchmark, &own)],
+                enclosure,
+            ),
+        ),
+        (
+            "differential-high-precision",
+            with(
+                vec![step(BoundProvenance::DifferentialHighPrecision, &own)],
+                enclosure,
+            ),
+        ),
+        (
+            "empirical-step-in-chain",
+            with(
+                vec![
+                    step(BoundProvenance::VerifiedInterval, &own),
+                    step(BoundProvenance::EmpiricalBenchmark, &own),
+                ],
+                enclosure,
+            ),
+        ),
+        (
+            "other-domain",
+            with(
+                vec![step(
+                    BoundProvenance::VerifiedInterval,
+                    &DomainId::new("kver-input:another-definition"),
+                )],
+                enclosure,
+            ),
+        ),
+        (
+            "empirical-estimate",
+            with(
+                vec![step(BoundProvenance::VerifiedInterval, &own)],
+                NumericalSemantics::EmpiricalEstimate,
+            ),
+        ),
+    ];
+    let mut lines = Vec::new();
+    for (name, planted) in plants {
+        let mut admitter = Admitter::new();
+        let refusal = admitter
+            .mint(&claim, planted)
+            .expect_err("an unsound bound never mints Verified");
+        assert_eq!(
+            refusal.code,
+            RefusalCode::BoundUnproven,
+            "{name}: {refusal}"
+        );
+        assert_eq!(refusal.code.as_str(), "FCHEM-CLM-BOUND-UNPROVEN");
+        assert!(!refusal.next_actions.is_empty(), "{name}: a repair action");
+        assert!(
+            admitter.store.is_empty() && admitter.issued == 0,
+            "{name}: nothing stored or issued"
+        );
+        lines.push(
+            Line::check(
+                "BD-050.03",
+                format!("kver/bound-rule/{name}/planted"),
+                started,
+            )
+            .input("claim", b3(&claim.encode()))
+            .refused(&refusal)
+            .colour("Estimated")
+            .policy(admitter.policy())
+            .render(),
+        );
+    }
+    let mut admitter = Admitter::new();
+    let admission = admitter
+        .mint(&claim, honest_rec.clone())
+        .expect("the declared VerifiedInterval bound mints");
+    assert_eq!(
+        admission.colour().admitted_color(),
+        &Color::Verified {
+            lo: honest_rec.lo,
+            hi: honest_rec.hi
+        }
+    );
+    assert_eq!(admitter.store.len(), 1);
+    lines.push(
+        Line::check(
+            "BD-050.03",
+            "kver/bound-rule/verified-interval/honest",
+            started,
+        )
+        .input("claim", b3(&claim.encode()))
+        .colour("Verified")
+        .policy(admitter.policy())
+        .render(),
+    );
+    emit("bd050_03_bound_rule.jsonl", &lines);
 }

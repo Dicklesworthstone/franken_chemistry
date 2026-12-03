@@ -59,6 +59,11 @@ pub enum RefusalCode {
     MissingAnchor,
     /// `FCHEM-ID-POOLED-METHOD` (INV-ID-04, -06).
     PooledMethod,
+    /// `FCHEM-CLM-BOUND-UNPROVEN` (§45.5 rule 5; §29.6 CLM authority row, raised by `fchem-vv` with `fchem-admit`):
+    /// K-VER's minting step refuses a recomputation whose bound provenance is not `Proof`, `ExhaustiveDomain` or
+    /// `VerifiedInterval` over its declared domain. The rule and the spelling are `fchem-elements`'
+    /// (`codec::bound::require_sound_bound`), reused here, never re-minted.
+    BoundUnproven,
     /// A code owned by `fchem-claim`.
     Claim(fchem_claim::RefusalCode),
     /// The recomputing crate's code for a K-VER definition that cannot be recomputed.
@@ -80,6 +85,7 @@ impl RefusalCode {
             Self::RunDerivedAnchor => "FCHEM-CLM-RUN-DERIVED-ANCHOR",
             Self::MissingAnchor => "FCHEM-CLM-MISSING-ANCHOR",
             Self::PooledMethod => "FCHEM-ID-POOLED-METHOD",
+            Self::BoundUnproven => fchem_elements::RefusalCode::BoundUnproven.as_str(),
             Self::Claim(code) => code.as_str(),
             Self::Input(code) => code.as_str(),
         }
@@ -137,6 +143,21 @@ impl Refusal {
             "Submit the claim itself (K-VER for a model-free definitional enclosure); never present a colour as \
              authority.",
         )
+    }
+}
+
+impl Refusal {
+    /// K-VER's minting step refused by §45.5 rule 5: `fchem-elements`' reason and repair, under this crate's
+    /// `BoundUnproven` code.
+    pub(crate) fn bound_unproven(refusal: fchem_elements::Refusal) -> Self {
+        Self {
+            code: RefusalCode::BoundUnproven,
+            reason: format!(
+                "K-VER does not mint Verified without a sound bound (§45.5 rule 5): {}",
+                refusal.reason
+            ),
+            next_actions: refusal.next_actions,
+        }
     }
 }
 

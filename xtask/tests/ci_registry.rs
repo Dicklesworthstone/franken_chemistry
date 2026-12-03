@@ -1,0 +1,175 @@
+//! BD-027.02 and .05: the registered checks of `cargo xtask ci` (plan §47.5, §48.10 CGR-06).
+//!
+//! Every check that exists today is registered in the merge lane with its owning bead; every §47.5 check that does not
+//! exist yet is registered MISSING with its owner (a named failure on every run, never a skip); the registry passes its
+//! self-check; and every registered arm is a live `#[test]` (not `#[ignore]`d) in this repository. Planted: a registry
+//! without a listed check, a name registered twice and a check with no honest arm each fail the self-check; an arm
+//! that names no test, or an ignored one, fails the source scan.
+//!
+//! Green does NOT prove that the registered arms are every arm a check needs.
+
+mod ci_support;
+
+use ci_support::{repo_root, scratch};
+use xtask::ci::lanes::Lane;
+use xtask::ci::registry::{
+    self, Arm, Dirs, EXPECTED, Entry, Kind, REGISTRY, check_arm_sources, self_check,
+};
+
+#[test]
+fn the_registry_passes_its_self_check_and_every_arm_is_a_live_test() {
+    assert_eq!(self_check(REGISTRY, EXPECTED), Vec::<String>::new());
+    assert_eq!(
+        check_arm_sources(&repo_root(), REGISTRY),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn every_check_that_exists_today_is_registered_with_its_invocation() {
+    let merge = registry::lane_entries(REGISTRY, Lane::Merge);
+    let args = |name: &str| match merge.iter().find(|e| e.name == name).map(|e| e.kind) {
+        Some(Kind::Xtask(a)) => a.to_vec(),
+        other => panic!("`{name}` is not an xtask check in the merge lane: {other:?}"),
+    };
+    for name in [
+        "check-schedule",
+        "check-scope",
+        "check-layers",
+        "check-contracts",
+        "check-chem-claims",
+        "check-slots",
+        "check-corpus-licenses",
+        "check-non-deletion",
+        "check-oracles",
+        "check-det-lints",
+        "check-cargo-env",
+        "check-color",
+        "check-substrate",
+        "check-runtime-identity",
+        "check-ratchet",
+        "check-maturity",
+        "check-closures",
+    ] {
+        assert_eq!(args(name), [name], "`{name}` runs as `xtask {name}`");
+    }
+    assert_eq!(
+        args("check-tolerances"),
+        ["check-tolerances", "--base", "HEAD"]
+    );
+    assert_eq!(
+        args("journey-schema-lint"),
+        ["journey", "--check-schema", "--lint"]
+    );
+    assert_eq!(args("loc"), ["loc", "--no-git-churn"]);
+    // Every registered xtask subcommand is a dispatch arm of `xtask::run_cli` (a typo would fail every run, exit 2).
+    let dispatcher = include_str!("../src/lib.rs");
+    for e in REGISTRY {
+        if let Kind::Xtask(a) = e.kind {
+            assert!(
+                dispatcher.contains(&format!("\"{}\" =>", a[0])),
+                "{}: `{}` is not dispatched",
+                e.name,
+                a[0]
+            );
+        }
+    }
+}
+
+#[test]
+fn checks_that_do_not_exist_yet_are_missing_with_their_owners() {
+    let owner = |name: &str| match REGISTRY
+        .iter()
+        .find(|e| e.name == name)
+        .map(|e| (e.lane, e.kind))
+    {
+        Some((lane, Kind::Missing { owner })) => (lane, owner),
+        other => panic!("`{name}` is not MISSING: {other:?}"),
+    };
+    assert_eq!(owner("check-stack-lock"), (Lane::Merge, "BD-020"));
+    assert_eq!(owner("check-licenses"), (Lane::Merge, "BD-026"));
+    assert_eq!(owner("check-journey-coverage"), (Lane::Merge, "BD-068.02"));
+    assert_eq!(owner("upstream-audit"), (Lane::Weekly, "BD-605"));
+    assert_eq!(
+        owner("check-stack-lock-integrity"),
+        (Lane::Weekly, "BD-605")
+    );
+}
+
+#[test]
+fn a_planted_registry_fails_its_self_check() {
+    let without: Vec<Entry> = REGISTRY
+        .iter()
+        .copied()
+        .filter(|e| e.name != "check-stack-lock")
+        .collect();
+    let f = self_check(&without, EXPECTED);
+    assert_eq!(
+        f,
+        ["registry: `check-stack-lock` is not registered in the merge lane (§47.5; BD-027.02)"]
+    );
+    let mut twice = REGISTRY.to_vec();
+    twice.push(REGISTRY[0]);
+    assert!(
+        self_check(&twice, EXPECTED)
+            .iter()
+            .any(|f| f.contains("registered twice"))
+    );
+    let planted_only: &'static [Arm] = &[Arm {
+        package: "xtask",
+        target: "ci_registry",
+        test: "a_planted_registry_fails_its_self_check",
+        dirs: Dirs::Planted,
+    }];
+    let mut no_honest = REGISTRY.to_vec();
+    no_honest[0].arms = planted_only;
+    let f = self_check(&no_honest, EXPECTED);
+    assert_eq!(
+        f,
+        [format!(
+            "registry: `{}` has no honest arm (CGR-06)",
+            REGISTRY[0].name
+        )]
+    );
+}
+
+#[test]
+fn an_arm_that_names_no_test_or_an_ignored_one_fails_the_source_scan() {
+    let root = scratch("registry-arms");
+    std::fs::create_dir_all(root.join("xtask/tests")).unwrap();
+    std::fs::write(
+        root.join("xtask/tests/arms.rs"),
+        "#[test]\n#[ignore = \"slow\"]\nfn ignored_arm() {}\n\nfn helper_not_a_test() {}\n",
+    )
+    .unwrap();
+    let arms: &'static [Arm] = &[
+        Arm {
+            package: "xtask",
+            target: "arms",
+            test: "ignored_arm",
+            dirs: Dirs::Planted,
+        },
+        Arm {
+            package: "xtask",
+            target: "arms",
+            test: "helper_not_a_test",
+            dirs: Dirs::Honest,
+        },
+        Arm {
+            package: "xtask",
+            target: "absent",
+            test: "x",
+            dirs: Dirs::Both,
+        },
+    ];
+    let mut entry = REGISTRY[0];
+    entry.arms = arms;
+    let f = check_arm_sources(&root, &[entry]);
+    assert_eq!(f.len(), 3, "{f:?}");
+    assert!(
+        f[0].contains("is #[ignore]d")
+            && f[1].contains("is not a #[test]")
+            && f[2].contains("unreadable"),
+        "{f:?}"
+    );
+}

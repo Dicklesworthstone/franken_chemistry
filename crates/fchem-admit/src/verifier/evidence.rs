@@ -116,12 +116,16 @@ pub enum ObservationUse {
 
 /// A K-OBS or K-PROMO request: the claim (the observation, or for K-PROMO the prediction whose reference it is), the
 /// use, and the reference observation's provenance.
+///
+/// A colour the requester proposes is a private field (INV-CLM-01: no `fchem-*` public type exposes a raw
+/// `fs_evidence::Color` field); [`EvidenceRequest::new`] proposes none and [`EvidenceRequest::proposing`] attaches
+/// one.
 #[derive(Clone, Debug)]
 pub struct EvidenceRequest<'a, T> {
     pub kind: DecisionKind,
     pub policy: PolicyFingerprint,
     /// A colour the requester proposes; a positive one refuses `FCHEM-CLM-RAW-COLOR` (L6, A-2).
-    pub proposed: Option<&'a Color>,
+    proposed: Option<&'a Color>,
     pub claim: &'a ChemClaim<T>,
     pub purpose: ObservationUse,
     pub chain: ProvenanceChain,
@@ -132,6 +136,41 @@ pub struct EvidenceRequest<'a, T> {
     pub pooled_with: Vec<ClaimKey>,
     /// A receipt the requester cites; at M0 no K-OBS or K-PROMO receipt exists, so a citation is never authority.
     pub cites: Option<AdmissionReceiptId>,
+}
+
+impl<'a, T> EvidenceRequest<'a, T> {
+    /// A request that proposes no colour, with the fail-closed defaults for what it does not state: dataset grade
+    /// `Unknown` (A4 refuses it until the requester states `OriginalRaw`), regime and dataset unstated (empty), no
+    /// pooled method keys and no cited receipt. Set the public fields to state them.
+    pub fn new(
+        kind: DecisionKind,
+        policy: PolicyFingerprint,
+        claim: &'a ChemClaim<T>,
+        purpose: ObservationUse,
+        chain: ProvenanceChain,
+    ) -> Self {
+        Self {
+            kind,
+            policy,
+            proposed: None,
+            claim,
+            purpose,
+            chain,
+            grade: DatasetGrade::Unknown,
+            regime: String::new(),
+            dataset: String::new(),
+            pooled_with: Vec::new(),
+            cites: None,
+        }
+    }
+
+    /// The same request with a colour the requester proposes. It is never authority: a positive proposal refuses
+    /// `FCHEM-CLM-RAW-COLOR` (A-2, L6).
+    #[must_use]
+    pub fn proposing(mut self, colour: &'a Color) -> Self {
+        self.proposed = Some(colour);
+        self
+    }
 }
 
 fn refuse(code: RefusalCode, reason: impl Into<String>, fix: impl Into<String>) -> Refusal {

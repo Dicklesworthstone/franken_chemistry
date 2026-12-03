@@ -1,0 +1,231 @@
+//! BD-027.03: the lanes of `cargo xtask ci` under RULE 1.1 (plan §46.5, §47.5; RULE 1.1).
+//!
+//! What each lane selects (merge: every per-merge check and the journeys; nightly: the batteries; weekly: the upstream
+//! audit), the 3600 s cap (a longer lane is refused: split it), the shared lane deadline that stops a check and names
+//! the lane, the `.cargo/config.toml` thread caps a lane requires, and the heavy-lane disk preflight
+//! (`sbh check --need 20G`): a failing preflight starts nothing and fails every check of the lane. Planted processes
+//! are `/bin/sh` stand-ins.
+//!
+//! Green does NOT prove that a check stays inside 16 GiB (memory is the rch worker's), or that a real nightly lane
+//! fits in 3600 s.
+
+mod ci_support;
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use ci_support::{fake_cargo, lane, repo_root, scratch, script};
+use xtask::ci::aggregate::Outcome;
+use xtask::ci::lanes::{self, Lane};
+use xtask::ci::registry::{self, Arm, Dirs, Entry, Kind, REGISTRY};
+use xtask::ci::run::run_lane;
+
+const P: Arm = Arm {
+    package: "xtask",
+    target: "fixture_arms",
+    test: "planted_defect_is_caught",
+    dirs: Dirs::Planted,
+};
+const H: Arm = Arm {
+    package: "xtask",
+    target: "fixture_arms",
+    test: "honest_control_passes",
+    dirs: Dirs::Honest,
+};
+
+fn battery(lane: Lane, name: &'static str) -> Entry {
+    Entry {
+        name,
+        lane,
+        kind: Kind::Battery {
+            package: "xtask",
+            tests: &["fixture_arms"],
+        },
+        bead: "BD-027.03",
+        ids: "fixture",
+        timeout_s: 600,
+        arms: &[P, H],
+    }
+}
+
+fn workspace(name: &str) -> PathBuf {
+    let root = scratch(name);
+    std::fs::create_dir_all(root.join(".cargo")).unwrap();
+    std::fs::copy(
+        repo_root().join(".cargo/config.toml"),
+        root.join(".cargo/config.toml"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("xtask/tests")).unwrap();
+    std::fs::write(
+        root.join("xtask/tests/fixture_arms.rs"),
+        "#[test]\nfn planted_defect_is_caught() {}\n\n#[test]\nfn honest_control_passes() {}\n",
+    )
+    .unwrap();
+    root
+}
+
+#[test]
+fn each_lane_selects_its_checks() {
+    let names = |lane| {
+        registry::lane_entries(REGISTRY, lane)
+            .iter()
+            .map(|e| e.name)
+            .collect::<Vec<_>>()
+    };
+    let merge = names(Lane::Merge);
+    for n in [
+        "check-schedule",
+        "check-substrate",
+        "check-color",
+        "journeys",
+        "no-github-actions",
+        "check-stack-lock",
+    ] {
+        assert!(merge.contains(&n), "merge lane lacks {n}");
+    }
+    assert!(!merge.contains(&"envelope-battery") && !merge.contains(&"upstream-audit"));
+    let nightly = names(Lane::Nightly);
+    assert!(
+        nightly.contains(&"envelope-battery") && nightly.contains(&"lab-battery"),
+        "{nightly:?}"
+    );
+    assert!(!nightly.contains(&"check-color"));
+    assert_eq!(
+        names(Lane::Weekly),
+        ["upstream-audit", "check-stack-lock-integrity"]
+    );
+    assert!(!Lane::Merge.heavy() && Lane::Nightly.heavy() && Lane::Weekly.heavy());
+}
+
+#[test]
+fn a_lane_longer_than_3600_s_is_refused() {
+    assert_eq!(lanes::lane_timeout(3600), Ok(Duration::from_secs(3600)));
+    assert!(
+        lanes::lane_timeout(3601)
+            .unwrap_err()
+            .contains("split the lane")
+    );
+    assert!(lanes::lane_timeout(0).is_err());
+}
+
+#[test]
+fn children_run_under_the_thread_caps_and_the_candidate_rev() {
+    let env = lanes::child_env(Some("0123456789abcdef"));
+    let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+    assert_eq!(get("RUST_TEST_THREADS"), Some("8"));
+    assert_eq!(get("RAYON_NUM_THREADS"), Some("8"));
+    assert_eq!(get("FCHEM_GIT_REV"), Some("0123456789abcdef"));
+    assert!(get("RCH_ENV_ALLOWLIST").is_some_and(|v| v.split(',').any(|n| n == "FCHEM_GIT_REV")));
+}
+
+#[test]
+fn the_config_check_requires_jobs_8_and_both_thread_caps() {
+    let real = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
+    assert_eq!(lanes::check_config_text(&real), Vec::<String>::new());
+    let planted = real.replace("jobs = 8", "jobs = 16");
+    assert!(
+        !lanes::check_config_text(&planted).is_empty(),
+        "jobs = 16 must fail"
+    );
+    let planted: String = real
+        .lines()
+        .filter(|l| !l.contains("RUST_TEST_THREADS"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(
+        !lanes::check_config_text(&planted).is_empty(),
+        "a missing RUST_TEST_THREADS must fail"
+    );
+}
+
+#[test]
+fn the_lane_deadline_stops_a_check_and_names_the_lane() {
+    let root = workspace("lane-deadline");
+    let sleeper = script(&root, "cargo", "sleep 60");
+    let mut cfg = lane(
+        Lane::Merge,
+        &root,
+        &root,
+        &[battery(Lane::Merge, "planted-slow")],
+        &root.join("x"),
+        &sleeper,
+        &root.join("sbh"),
+    );
+    cfg.lane_timeout = Duration::from_secs(2);
+    let t = Instant::now();
+    let report = run_lane(&cfg);
+    assert!(
+        t.elapsed() < Duration::from_secs(30),
+        "the lane outlived its deadline: {:?}",
+        t.elapsed()
+    );
+    assert_eq!(report.exit, 1);
+    assert_eq!(
+        report.judged[0].outcome,
+        Outcome::TimedOut("lane `merge` timeout 2 s".into())
+    );
+    assert!(report.log_errors.is_empty(), "{:?}", report.log_errors);
+}
+
+#[test]
+fn a_failing_disk_preflight_starts_nothing_on_a_heavy_lane() {
+    let root = workspace("sbh-fail");
+    let cargo = fake_cargo(&root, "cargo", &[(P.test, "ok"), (H.test, "ok")], 0);
+    let sbh = script(
+        &root,
+        "sbh",
+        &format!("echo \"$@\" > {}\nexit 1", root.join("sbh.args").display()),
+    );
+    let report = run_lane(&lane(
+        Lane::Nightly,
+        &root,
+        &root,
+        &[battery(Lane::Nightly, "planted-battery")],
+        &root.join("x"),
+        &cargo,
+        &sbh,
+    ));
+    assert_eq!(report.exit, 1);
+    let args = std::fs::read_to_string(root.join("sbh.args")).unwrap();
+    assert_eq!(args.trim(), format!("check --need 20G {}", root.display()));
+    assert!(report.failed().contains("sbh-preflight"));
+    assert!(
+        matches!(&report.judged[0].outcome, Outcome::CannotStart(w) if w.contains("did not start"))
+    );
+}
+
+#[test]
+fn a_passing_disk_preflight_runs_the_heavy_lane() {
+    let root = workspace("sbh-pass");
+    let cargo = fake_cargo(&root, "cargo", &[(P.test, "ok"), (H.test, "ok")], 0);
+    let sbh = script(&root, "sbh", "exit 0");
+    let report = run_lane(&lane(
+        Lane::Nightly,
+        &root,
+        &root,
+        &[battery(Lane::Nightly, "planted-battery")],
+        &root.join("x"),
+        &cargo,
+        &sbh,
+    ));
+    assert_eq!(
+        report.exit, 0,
+        "{:?} {:?} {:?}",
+        report.steps, report.judged, report.log_errors
+    );
+    // A battery's own run carries its arms.
+    assert_eq!(report.judged[0].arms.counts(), (1, 1, 1, 1));
+    // The merge lane needs no preflight.
+    let merge = run_lane(&lane(
+        Lane::Merge,
+        &root,
+        &root,
+        &[battery(Lane::Merge, "planted-battery")],
+        &root.join("x"),
+        &cargo,
+        &root.join("no-sbh"),
+    ));
+    assert_eq!(merge.exit, 0);
+    assert!(merge.steps.iter().all(|s| s.name != "sbh-preflight"));
+}

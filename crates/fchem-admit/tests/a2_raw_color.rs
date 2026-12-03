@@ -39,30 +39,24 @@ fn a2_caller_minted_validated_is_rejected_at_every_boundary() {
     let observation = measured("tg.dsc", 320.0, 1);
     let mut decisions = Vec::new();
 
-    let kver = admitter.admit_kver(&KVerRequest {
-        claim: &claim,
-        definition: &water,
-        policy: admitter.policy(),
-        proposed: Some(&minted),
-    });
+    let kver = admitter
+        .admit_kver(&KVerRequest::new(&claim, &water, admitter.policy()).proposing(&minted));
     decisions.push(("k-ver", kver.map(|_| ())));
     for kind in [DecisionKind::KObs, DecisionKind::KPromo] {
-        let request = EvidenceRequest {
+        let mut request = EvidenceRequest::new(
             kind,
-            policy: admitter.policy(),
-            proposed: Some(&minted),
-            claim: &observation,
-            purpose: ObservationUse::Reference,
-            chain: ProvenanceChain {
+            admitter.policy(),
+            &observation,
+            ObservationUse::Reference,
+            ProvenanceChain {
                 root: ChainRoot::AuthenticatedAcquisition,
                 steps: vec![ChainStep::Acquisition],
             },
-            grade: DatasetGrade::OriginalRaw,
-            regime: "fixture".into(),
-            dataset: "fixture".into(),
-            pooled_with: Vec::new(),
-            cites: None,
-        };
+        )
+        .proposing(&minted);
+        request.grade = DatasetGrade::OriginalRaw;
+        request.regime = "fixture".into();
+        request.dataset = "fixture".into();
         decisions.push((
             if kind == DecisionKind::KObs {
                 "k-obs"
@@ -112,12 +106,7 @@ fn a2_caller_minted_validated_is_rejected_at_every_boundary() {
     let proposal = estimated("fchem:caller", 0.1);
     let before = claim.encode();
     let admission = admitter
-        .admit_kver(&KVerRequest {
-            claim: &claim,
-            definition: &water,
-            policy: admitter.policy(),
-            proposed: Some(&proposal),
-        })
+        .admit_kver(&KVerRequest::new(&claim, &water, admitter.policy()).proposing(&proposal))
         .expect("an Estimated proposal crosses");
     assert!(matches!(
         admission.colour().admitted_color(),

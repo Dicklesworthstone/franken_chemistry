@@ -183,12 +183,7 @@ fn run_once(text: &str) -> (Vec<String>, Vec<String>) {
                 &format!("j-b-01.{}", name.replace('/', ".").replace('_', "-")),
                 &def,
             );
-            let request = KVerRequest {
-                claim: &claim,
-                definition: &def,
-                policy: admitter.policy(),
-                proposed: None,
-            };
+            let request = KVerRequest::new(&claim, &def, admitter.policy());
             let admission = admitter.admit_kver(&request).unwrap_or_else(|e| {
                 panic!("{variant} {name}: inputs {def:?}, recomputed {recomputed:?}: {e}")
             });

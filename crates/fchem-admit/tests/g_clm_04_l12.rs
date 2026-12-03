@@ -180,12 +180,7 @@ fn admit(
     def: &Definition,
 ) -> ClaimAdmissionHandle {
     admitter
-        .admit_kver(&KVerRequest {
-            claim,
-            definition: def,
-            policy: admitter.policy(),
-            proposed: None,
-        })
+        .admit_kver(&KVerRequest::new(claim, def, admitter.policy()))
         .expect("honest K-VER admission")
         .handle()
         .clone()

@@ -271,10 +271,13 @@ pub fn log_lines(file: &str, lines: &[String]) {
     assert_log_valid(&Path::new(env!("CARGO_TARGET_TMPDIR")).join(file), file);
 }
 
-/// The `[rule] …` finding lines of a CLI run's stdout.
+/// The `[rule] …` finding lines of a CLI run's stdout (`cgr-*`, `check-color/*` and INV-CLM-02's `inv-clm-02/*`).
 pub fn finding_lines(out: &str) -> Vec<String> {
     out.lines()
-        .filter(|l| l.trim_start().starts_with("[c"))
+        .filter(|l| {
+            let l = l.trim_start();
+            l.starts_with("[c") || l.starts_with("[inv-clm-02/")
+        })
         .map(|l| l.trim().to_owned())
         .collect()
 }

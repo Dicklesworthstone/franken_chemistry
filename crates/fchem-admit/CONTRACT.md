@@ -31,6 +31,15 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
   - `recompute()` gives the exact `RationalInterval`, the `f64` interval of the family's runtime path (fs-ivl outward
     rounding for molar mass and mass conversion), the §45.5 semantics, and the conditional `Proposition`: family,
     definition id, table version (`None` when no table is used), predicate and input claims.
+  - `Recomputed::bound` is the §45.5 rule-5 claim a mint makes (`Semantics::bound_claim`): one bound step, `Proof`
+    for exact rational arithmetic or `VerifiedInterval` for fs-ivl, over the definition's own input domain. K-VER's
+    minting step checks it with `fchem-elements`' `require_sound_bound` before it records a receipt or builds an
+    `AdmittedColor`; an unsound or foreign-domain bound refuses `FCHEM-CLM-BOUND-UNPROVEN` (BD-604.02's rule on
+    BD-050's mint).
+- `KVerRequest::new(claim, definition, policy)` and `EvidenceRequest::new(kind, policy, claim, purpose, chain)` build
+  requests. A proposed colour is a private field, set only by `proposing(&Color)` (INV-CLM-01: no `fchem-*` public
+  type exposes a raw `Color` field). `EvidenceRequest::new` gives what the requester has not stated its fail-closed
+  default: dataset grade `Unknown` (A4 refuses it), empty regime and dataset, no pooled keys, no cited receipt.
 - `admit::ClaimDigest` is the canonical claim digest, with nine per-field sub-digests: subject and state checkpoint;
   key (property and method); origin (model source and version, run); value and QoI; uncertainty (numerical and
   statistical certificates, sensitivities, declared `Estimated` colour); model evidence; provenance; form; quantity
@@ -54,7 +63,10 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
   a `ClaimAdmissionHandle`.
   - Checked by `tests/inv_clm_02.rs`: an alias- and re-export-aware scan of every member's non-test `src/`, with
     planted second impls.
-  - The xtask resolved-path and type check BD-050.04 names is unmet: xtask is frozen at its LOC ceiling.
+  - Checked also by `cargo xtask check-color`'s `one-verifier` rule (BD-050.04), over every `fchem-*` package's rustdoc
+    JSON with private items (non-test builds, re-exports and aliases resolved by rustdoc): exactly one impl, in this
+    crate, on a non-public type; no `ClaimAdmissionHandle` type elsewhere, no public handle field, constructor or
+    constructing trait impl here; and, by token scan, no `from_receipt` call outside this crate.
 - ADR-004 (amended): `Verified` for model-free enclosures from M0. `Validated` is deny-all until a `ReceiptStore` and
   an independent acquisition commitment exist (OPEN-CLM-01).
 - K-VER never trusts a caller's interval or colour. A widened, narrowed or shifted interval refuses. Every proposition
@@ -82,14 +94,15 @@ refusal carries a reason and a ranked repair.
 | `FCHEM-CLM-SYNTHETIC-PROVENANCE` | a reference whose origin is not Measured, whose chain is rooted in a run receipt, virtual specimen or Shadow Lab world, or carries a fit, inference or prediction step (A8; L7) | reference an authenticated acquisition with an observational chain |
 | `FCHEM-CLM-VVREG-CAP` | a dataset graded other than OriginalRaw (A4; L4) | retain and grade the original raw data through fs-vvreg |
 | `FCHEM-ID-POOLED-METHOD` | observations pooled across method keys without a registered transfer model (L5) | keep method keys apart, or register a transfer model |
+| `FCHEM-CLM-BOUND-UNPROVEN` | K-VER's minting step: the recomputation's bound claim has a weakest step other than `Proof`, `ExhaustiveDomain` or `VerifiedInterval`, a step over another domain, or `EmpiricalEstimate` semantics (§45.5 rule 5; rule and spelling from `fchem-elements`' `require_sound_bound`) | recompute with exact rationals or fs-ivl over the definition's own inputs; otherwise keep the value `Estimated` |
 | `FCHEM-CLM-SEAL-AFTER-ACQUISITION` | a scoring request whose acquisition record predates the prediction seal (A1; L3) | seal before acquisition |
 | `FCHEM-CLM-NONCE-PRESEAL` | a specimen nonce not derived from the sealed prediction body after the seal (A2; L3) | derive nonces from the sealed body after sealing |
 | `FCHEM-CLM-NO-ACQUISITION-COMMITMENT` | any scoring request that passes A1 and A2: ledger order and checksums never bind acquisition time, and no commitment mechanism is approved at M0 (A3; A-1; L3) | wait for OPEN-CLM-01's approved commitment |
 | recomputing crate's `FCHEM-ID-*` / `FCHEM-NUM-*` | a K-VER definition that cannot be recomputed (charged or isotope-labelled formula, unbalanced reaction, malformed recipe) | correct the definition |
 
 Not raised at M0, because deny-all subsumes them: `FCHEM-CLM-OUT-OF-REGIME`, `-NO-RAW`, `-INSUFFICIENT-CLUSTERS`,
-`-MATURITY`, `-SELECTION-NOT-COVERED`, `-OBSERVATION-USE`, `-EXPOSED-BENCHMARK`, and `FCHEM-CLM-BOUND-UNPROVEN` (with
-`fchem-vv`). `FCHEM-CLM-UNSTATED-UNCERTAINTY` is raised by `fchem-claim`.
+`-MATURITY`, `-SELECTION-NOT-COVERED`, `-OBSERVATION-USE` and `-EXPOSED-BENCHMARK`. `FCHEM-CLM-BOUND-UNPROVEN` is
+raised (above) since K-VER's mint calls the bound rule. `FCHEM-CLM-UNSTATED-UNCERTAINTY` is raised by `fchem-claim`.
 
 ## Determinism class
 
@@ -108,6 +121,7 @@ single-ISA branch.
 | `Definition::recompute`, `Admitter::admit_kver` for `MolarMass` and interval `MassUnitConversion` (fs-ivl outward rounding), and `PuStoichiometry` over input ranges (an exact rational interval; §45.5 rule 3, PD-483) | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `Admitter::{resolve, revoke, record, reimport}`, `AdmittedScope::admits`, `Query`, `ClaimAdmissionHandle::{receipt, claim, scope, to_json}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Admitter::admit_evidence` (K-OBS, K-PROMO: always a typed refusal at M0) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `KVerRequest::{new, proposing}`, `EvidenceRequest::{new, proposing}`, `Semantics::{numerical, provenance, bound_claim}` (structural; no arithmetic) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -137,6 +151,7 @@ build enables it, and it disables no check.
 | G-CLM-02 (A-2, fchem-admit arm) | caller-minted `Color::Validated` at K-VER, K-OBS, K-PROMO, re-import and the verifier gate: `FCHEM-CLM-RAW-COLOR` | `tests/a2_raw_color.rs::a2_caller_minted_validated_is_rejected_at_every_boundary`, `src/verifier/tests.rs::gate_accepts_only_its_own_active_kver_receipt` | same tests, honest controls |
 | INV-CLM-02 | a second impl, directly, through a re-export, through an alias, in a test-named crate; an outside `from_receipt`; an outside handle literal | `tests/inv_clm_02.rs::exactly_one_verifier_in_the_workspace_and_planted_ones_fail` | same test, workspace and controls |
 | K-VER (D-005) | widened, narrowed or shifted interval; model Enclosure; measured, calibrated, fitter, empirical, non-Absolute claims: `FCHEM-CLM-VERIFIER-DENY` | `tests/kver.rs::caller_intervals_models_and_measurements_are_refused`, `tests/kver.rs::only_the_recomputed_interval_admits` | `tests/kver.rs::honest_claims_in_all_four_families_admit` |
+| §45.5 rule 5 on the K-VER mint (BD-050.03; BD-604.02's rule) | the CH4 recomputation re-declared with only an `EmpiricalBenchmark` bound step, a `DifferentialHighPrecision` step, an empirical step after its `VerifiedInterval` one, a step over another domain, or `EmpiricalEstimate` semantics: `FCHEM-CLM-BOUND-UNPROVEN`, nothing stored or issued | `src/verifier/tests.rs::mint_refuses_an_unsound_bound_and_mints_the_declared_one` | same test (the declared `VerifiedInterval` bound mints); `tests/kver.rs::honest_claims_in_all_four_families_admit`; `tests/e2e_stoichiometry.rs::j0_network_stoichiometry_is_admitted_verified_through_kver` |
 | A10; K-OBS and K-PROMO deny-all | another fingerprint: `FCHEM-CLM-POLICY-MISMATCH`; any K-OBS or K-PROMO request | `tests/verifier.rs::fingerprint_mismatch_refuses_and_honest_fingerprint_passes`, `tests/verifier.rs::every_kobs_and_kpromo_request_is_denied`, `tests/verifier.rs::kobs_and_kpromo_deny_every_request` | `tests/verifier.rs::fingerprint_hashes_the_checked_in_policy_text` |
 | §7.3 claim binding | any covered-field mutation, revocation, out-of-scope query, serialized handle | `tests/handle.rs::handle_admits_only_its_bound_claim`, `tests/handle.rs::revocation_and_scope_refuse_with_their_cause`, `tests/handle.rs::readmission_after_round_trip_matches_and_frames_never_admit` | `tests/handle.rs::digest_covers_the_named_fields_only` |
 | J-B-01 stoichiometry (e2e) | a colour other than `Verified`, or a receipt missing table version, predicate or inputs | `tests/e2e_stoichiometry.rs::j0_network_stoichiometry_is_admitted_verified_through_kver` | same test |
@@ -167,3 +182,5 @@ and is not ignored, every code above is one the crate spells, and the owned-gate
   mints `Validated` and composition reads declared colours only. It is recorded by
   `tests/g_clm_04_l12.rs::admission_never_enters_composition_and_the_cross_axis_case_is_recorded` for BD-151.
 - No physical validity, regime coverage or predictive guarantee is claimed: K-OBS and K-PROMO are deny-all.
+- The bound rule on the K-VER mint judges the declared bound provenance of the recomputation's arithmetic, not whether
+  a proof is correct; every family today recomputes with exact rationals (`Proof`) or fs-ivl (`VerifiedInterval`).

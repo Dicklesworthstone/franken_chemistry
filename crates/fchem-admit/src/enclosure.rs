@@ -5,6 +5,8 @@
 
 use crate::admit::digest::hash_as;
 use crate::refusal::{Refusal, Result};
+use fchem_elements::codec::bound::{BoundClaim, BoundStep, DomainId};
+use fchem_elements::codec::properties::{BoundProvenance, NumericalSemantics};
 use fchem_elements::codec::{Encoder, Id, IdKind};
 use fchem_elements::molar_mass::{self, MassEnclosure, MolarMassUnit};
 use fchem_elements::table::AtomicWeightTable;
@@ -54,9 +56,40 @@ impl Semantics {
     }
 
     pub const fn bound_provenance(self) -> &'static str {
+        self.provenance().token()
+    }
+
+    /// The §45.5 numerical semantics in `fchem-elements`' property vocabulary.
+    pub const fn numerical(self) -> NumericalSemantics {
         match self {
-            Self::ExactValue => "Proof",
-            Self::CertifiedEnclosure => "VerifiedInterval",
+            Self::ExactValue => NumericalSemantics::ExactValue,
+            Self::CertifiedEnclosure => NumericalSemantics::CertifiedEnclosure,
+        }
+    }
+
+    /// The provenance of the bound the recomputation's own arithmetic establishes: exact rational arithmetic is a
+    /// `Proof`; an fs-ivl outward-rounded interval is a `VerifiedInterval` (§45.5).
+    pub const fn provenance(self) -> BoundProvenance {
+        match self {
+            Self::ExactValue => BoundProvenance::Proof,
+            Self::CertifiedEnclosure => BoundProvenance::VerifiedInterval,
+        }
+    }
+
+    /// The §45.5 rule-5 claim a `Verified` mint of this recomputation makes: the family as the operation, this
+    /// semantics, one bound step (the provenance above) over the definition's own input domain (its identity hash: the
+    /// recomputation is at exactly these inputs), and that same domain claimed. K-VER checks it with `fchem-elements`'
+    /// `require_sound_bound` before it mints. It judges declared provenance, not whether a proof is correct.
+    pub fn bound_claim(self, family: Family, definition: &DefinitionId) -> BoundClaim {
+        let domain = DomainId::new(&format!("kver-input:{}", definition.display()));
+        BoundClaim {
+            operation: format!("K-VER {}", family.as_str()),
+            semantics: self.numerical(),
+            chain: vec![BoundStep {
+                provenance: self.provenance(),
+                domain: domain.clone(),
+            }],
+            domain,
         }
     }
 }
@@ -392,11 +425,13 @@ impl Definition {
                 )
             }
         };
+        let bound = semantics.bound_claim(self.family(), &id);
         Ok(Recomputed {
             exact,
             lo: f64_pair.0,
             hi: f64_pair.1,
             semantics,
+            bound,
             proposition: Proposition {
                 family: self.family(),
                 definition: id,
@@ -498,5 +533,7 @@ pub struct Recomputed {
     pub lo: f64,
     pub hi: f64,
     pub semantics: Semantics,
+    /// The §45.5 rule-5 bound claim K-VER checks before it mints `Verified` ([`Semantics::bound_claim`]).
+    pub bound: BoundClaim,
     pub proposition: Proposition,
 }

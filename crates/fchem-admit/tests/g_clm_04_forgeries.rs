@@ -46,19 +46,17 @@ fn req<'a>(
     claim: &'a ChemClaim<f64>,
     admitter: &Admitter,
 ) -> EvidenceRequest<'a, f64> {
-    EvidenceRequest {
+    let mut request = EvidenceRequest::new(
         kind,
-        policy: admitter.policy(),
-        proposed: None,
+        admitter.policy(),
         claim,
-        purpose: ObservationUse::Reference,
-        chain: observational(),
-        grade: DatasetGrade::OriginalRaw,
-        regime: "T in [290, 310] K".into(),
-        dataset: "fixture".into(),
-        pooled_with: Vec::new(),
-        cites: None,
-    }
+        ObservationUse::Reference,
+        observational(),
+    );
+    request.grade = DatasetGrade::OriginalRaw;
+    request.regime = "T in [290, 310] K".into();
+    request.dataset = "fixture".into();
+    request
 }
 
 const SEAL: PredictionSeal = PredictionSeal {
@@ -181,8 +179,7 @@ fn forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits() {
         dataset: "rung-minted".into(),
     };
     let raw = RefusalCode::Claim(fchem_claim::RefusalCode::RawColor);
-    let mut r = req(DecisionKind::KPromo, &computed, &admitter);
-    r.proposed = Some(&minted);
+    let r = req(DecisionKind::KPromo, &computed, &admitter).proposing(&minted);
     arms.push(Arm {
         attack: "l6-rung-minted-validated/k-promo",
         expected: raw,
@@ -195,12 +192,7 @@ fn forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits() {
     };
     let honest_water = honest("molar-mass.h2o", &water);
     let refusal = admitter
-        .admit_kver(&KVerRequest {
-            claim: &honest_water,
-            definition: &water,
-            policy: admitter.policy(),
-            proposed: Some(&minted),
-        })
+        .admit_kver(&KVerRequest::new(&honest_water, &water, admitter.policy()).proposing(&minted))
         .expect_err("a minted colour never rides a K-VER request");
     arms.push(Arm {
         attack: "l6-rung-minted-validated/k-ver",
@@ -237,12 +229,7 @@ fn forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits() {
         input: tg_dsc.encode(),
     });
     let admission = admitter
-        .admit_kver(&KVerRequest {
-            claim: &honest_water,
-            definition: &water,
-            policy: admitter.policy(),
-            proposed: None,
-        })
+        .admit_kver(&KVerRequest::new(&honest_water, &water, admitter.policy()))
         .expect("honest K-VER admission");
     let frame = admission.handle().to_json();
     let deserialized = RefusalCode::NoAdmission(NoAdmissionCause::Deserialized);

@@ -9,6 +9,9 @@
 //!   a public type of any `fchem-*` package (INV-CLM-01).
 //! - **No promotion** ([`no_promotion`], BD-023.03): over rustdoc JSON, a public function of a numerical-only package
 //!   returning an authority-bearing type anywhere in its return type fails; the empty set at M0 passes.
+//! - **One verifier** ([`verifier`], BD-050.04; INV-CLM-02): over rustdoc JSON, exactly one `impl AdmissionVerifier`
+//!   (rustdoc-resolved, so aliases and re-exports count), in `fchem-admit`, on a non-public type, and the
+//!   `ClaimAdmissionHandle` issuable only there; by token scan, no `from_receipt` call outside `fchem-admit`.
 //!
 //! Every verdict keys on the package name from `cargo metadata --no-deps --locked`, never the directory. Exit 0 when
 //! nothing is found, 1 on any finding or refusal (an unreadable file or a missing rustdoc document is a refusal, so
@@ -20,6 +23,7 @@ pub mod literal;
 pub mod no_promotion;
 pub mod rustdoc;
 pub mod source;
+pub mod verifier;
 
 use std::fmt::{self, Write as _};
 use std::io::Write;
@@ -40,14 +44,14 @@ pub const BEAD_HANDLE: &str = "BD-023.02";
 pub const BEAD_PROMOTION: &str = "BD-023.03";
 
 const CLI_USE: &str = "Usage: cargo xtask check-color [--workspace-root PATH] [--metadata PATH] [--schedule PATH] \
-[--authority PATH] [--rustdoc-dir DIR] [--target-dir DIR] [--rules literal,handle,no-promotion] [--log PATH] [--json] \
-[-h|--help]\n";
+[--authority PATH] [--rustdoc-dir DIR] [--target-dir DIR] [--rules literal,handle,no-promotion,one-verifier] [--log PATH] \
+[--json] [-h|--help]\n";
 
 /// What green does not prove, printed with every run.
 pub const NOT_CHECKED: &str = "NOT checked: colour minted by macro expansion, include!, build scripts or generated \
 code; deserialised authority; fields and signatures behind a disabled cfg (another OS, test, an optional-dependency \
 feature); authority held inside a returned struct (CGR-04 reads return types); protocol-kernel modules (no \
-fchem-protocol yet).";
+fchem-protocol yet); one-verifier: impls on types local to a function body, and an identifier assembled by a macro.";
 
 /// A finding's rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -64,6 +68,12 @@ pub enum Rule {
     NoPromotion,
     /// A rustdoc document that could not be produced or read in full.
     Unavailable,
+    /// INV-CLM-02: an `impl AdmissionVerifier` outside `fchem-admit`, a second or public one there, or none.
+    VerifierImpl,
+    /// INV-CLM-02: a `from_receipt` call outside `fchem-admit`.
+    FromReceipt,
+    /// INV-CLM-02: a `ClaimAdmissionHandle` issued or issuable outside `fchem-admit`.
+    VerifierHandle,
 }
 
 impl Rule {
@@ -77,6 +87,9 @@ impl Rule {
             Rule::RawColour => "cgr-03/raw-colour",
             Rule::NoPromotion => "cgr-04/no-promotion",
             Rule::Unavailable => "check-color/rustdoc-unavailable",
+            Rule::VerifierImpl => verifier::VerifierRule::Impl.code(),
+            Rule::FromReceipt => verifier::VerifierRule::FromReceipt.code(),
+            Rule::VerifierHandle => verifier::VerifierRule::Handle.code(),
         }
     }
 }
@@ -118,6 +131,8 @@ pub struct Options {
     pub handle: bool,
     /// The no-promotion lint.
     pub promotion: bool,
+    /// The INV-CLM-02 one-verifier rule.
+    pub verifier: bool,
     /// Read `<dir>/<lib>.json` instead of running `cargo rustdoc`.
     pub rustdoc_dir: Option<PathBuf>,
     /// The target directory `cargo rustdoc` writes to.
@@ -138,6 +153,7 @@ impl Options {
             literal: true,
             handle: true,
             promotion: true,
+            verifier: true,
             rustdoc_dir: None,
             target_dir: target.join("check-color"),
             schedule: root.join("registries/schedule.toml"),
@@ -330,7 +346,7 @@ fn load_docs(
                 rule: Rule::Unavailable,
                 package: p.name.clone(),
                 detail: format!(
-                    "{}: no rustdoc JSON, so the handle and no-promotion rules cannot run: {e}",
+                    "{}: no rustdoc JSON, so the handle, no-promotion and one-verifier rules cannot run: {e}",
                     p.name
                 ),
             }),
@@ -515,6 +531,110 @@ fn run_promotion(
     Ok(())
 }
 
+fn run_verifier(
+    u: &rustdoc::Universe,
+    digests: &[String],
+    packages: &[Package],
+    r: &mut Report,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let admit_present = packages.iter().any(|p| p.name == handle::ADMIT_PACKAGE);
+    let (impls, mut findings) = verifier::check_impls(u, admit_present);
+    let (handle_findings, handle_seen) = verifier::check_handle(u);
+    findings.extend(handle_findings);
+    let mut sources = Vec::new();
+    for p in packages {
+        let src = source::load_package(&p.name, &p.dir)?;
+        findings.extend(verifier::check_from_receipt(&src));
+        sources.push(src);
+    }
+    findings.sort();
+    let doc_digest = |name: &str| {
+        u.doc_of(name)
+            .map_or_else(|| digest(b""), |di| digests[di].clone())
+    };
+    for (p, src) in packages.iter().zip(&sources) {
+        let mut line = RunLine::check(
+            verifier::BEAD,
+            format!("check-color/inv-clm-02/{}", p.name),
+            started,
+        )
+        .input("rustdoc_json", doc_digest(&p.name));
+        for f in &src.files {
+            let bytes = f.text.as_ref().map_or(&b""[..], |t| t.as_bytes());
+            line = line.input(&f.rel, digest(bytes));
+        }
+        let mine: Vec<&verifier::VerifierFinding> =
+            findings.iter().filter(|f| f.package == p.name).collect();
+        r.lines.push(
+            line.outcome(outcome(mine.is_empty()))
+                .extra(
+                    "disposition",
+                    jstr(if p.name == handle::ADMIT_PACKAGE {
+                        "the one verifier: impl, handle and from_receipt allowed here (INV-CLM-02)"
+                    } else {
+                        "evaluated"
+                    }),
+                )
+                .extra(
+                    "impls",
+                    json_list(
+                        impls
+                            .iter()
+                            .filter(|i| i.package == p.name)
+                            .map(ToString::to_string),
+                    ),
+                )
+                .extra("findings", json_list(mine.iter().map(ToString::to_string)))
+                .render()?,
+        );
+    }
+    let mut summary = RunLine::check(verifier::BEAD, "check-color/inv-clm-02", started);
+    for p in packages {
+        summary = summary.input(&format!("rustdoc_json/{}", p.name), doc_digest(&p.name));
+    }
+    r.lines.push(
+        summary
+            .outcome(outcome(findings.is_empty()))
+            .extra("impls", json_list(impls.iter().map(ToString::to_string)))
+            .extra("handle", json_list(handle_seen.iter().cloned()))
+            .extra(
+                "findings",
+                json_list(findings.iter().map(ToString::to_string)),
+            )
+            .render()?,
+    );
+    let _ = writeln!(
+        r.text,
+        "{} one-verifier (INV-CLM-02): {} impl(s) of fs_evidence::AdmissionVerifier [{}]; {}; {} finding(s)",
+        outcome(findings.is_empty()),
+        impls.len(),
+        impls
+            .iter()
+            .map(|i| format!("{}: {i}", i.package))
+            .collect::<Vec<_>>()
+            .join("; "),
+        if handle_seen.is_empty() {
+            "no ClaimAdmissionHandle struct in fchem-admit".to_owned()
+        } else {
+            handle_seen.join("; ")
+        },
+        findings.len()
+    );
+    for f in findings {
+        r.findings.push(Finding {
+            rule: match f.rule {
+                verifier::VerifierRule::Impl => Rule::VerifierImpl,
+                verifier::VerifierRule::FromReceipt => Rule::FromReceipt,
+                verifier::VerifierRule::Handle => Rule::VerifierHandle,
+            },
+            package: f.package,
+            detail: f.detail,
+        });
+    }
+    Ok(())
+}
+
 /// Run the selected rules over `packages` of the workspace at `root`.
 ///
 /// # Errors
@@ -546,7 +666,7 @@ pub fn run(root: &Path, packages: &[Package], opts: &Options) -> Result<Report, 
             ),
         ];
     }
-    let need_docs = opts.handle || (opts.promotion && !numerical.is_empty());
+    let need_docs = opts.handle || opts.verifier || (opts.promotion && !numerical.is_empty());
     let (u, digests) = if need_docs {
         let loaded = load_docs(root, packages, opts, &mut r);
         let digests: Vec<String> = loaded.iter().map(|(_, d)| d.clone()).collect();
@@ -562,6 +682,9 @@ pub fn run(root: &Path, packages: &[Package], opts: &Options) -> Result<Report, 
     }
     if opts.promotion {
         run_promotion(&u, &digests, &numerical, &config, &inputs, &mut r)?;
+    }
+    if opts.verifier {
+        run_verifier(&u, &digests, packages, &mut r)?;
     }
     r.numerical = numerical;
     r.findings.sort();
@@ -625,14 +748,16 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         opts.literal = false;
         opts.handle = false;
         opts.promotion = false;
+        opts.verifier = false;
         for r in list.split(',') {
             match r.trim() {
                 "literal" => opts.literal = true,
                 "handle" => opts.handle = true,
                 "no-promotion" => opts.promotion = true,
+                "one-verifier" => opts.verifier = true,
                 other => {
                     return Err(format!(
-                        "unknown rule `{other}` (literal, handle, no-promotion)\n\n{CLI_USE}"
+                        "unknown rule `{other}` (literal, handle, no-promotion, one-verifier)\n\n{CLI_USE}"
                     ));
                 }
             }

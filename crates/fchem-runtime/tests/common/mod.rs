@@ -419,11 +419,104 @@ pub const CX_NAMING_CRATES: [&str; 5] = [
     "fchem-cli",
 ];
 
-fn code_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    text.lines().enumerate().filter(|(_, l)| {
-        let t = l.trim_start();
-        !(t.starts_with("//") || t.starts_with("///") || t.starts_with("//!"))
-    })
+fn code_lines(text: &str) -> impl Iterator<Item = (usize, String)> + '_ {
+    text.lines()
+        .enumerate()
+        .filter(|(_, l)| {
+            let t = l.trim_start();
+            !(t.starts_with("//") || t.starts_with("///") || t.starts_with("//!"))
+        })
+        .map(|(n, l)| (n, blank_string_literals(l)))
+}
+
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// `line` with the contents of every string literal blanked: `"…"` and `b"…"` (with `\` escapes) and `r"…"`,
+/// `r#"…"#`, `br#"…"#` raw strings. A char literal such as `'"'` never opens a string, and a lifetime is code. A string
+/// still open at the end of the line is blanked to the end; the later lines of a multi-line literal are read as code,
+/// which can only add findings. The scans judge code: a word inside a string literal neither imports, names nor
+/// constructs anything, and `xtask check-substrate`'s lexer (G-SUB-04) reads strings the same way (BD-029.02).
+pub fn blank_string_literals(line: &str) -> String {
+    let b: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        let prev_is_ident = i > 0
+            && is_ident_char(b[i - 1])
+            && !(b[i - 1] == 'b' && (i < 2 || !is_ident_char(b[i - 2])));
+        if c == 'r' && !prev_is_ident {
+            let mut j = i + 1;
+            let mut hashes = 0;
+            while j < b.len() && b[j] == '#' {
+                hashes += 1;
+                j += 1;
+            }
+            if j < b.len() && b[j] == '"' {
+                out.push('r');
+                out.extend(std::iter::repeat_n('#', hashes));
+                out.push('"');
+                let mut k = j + 1;
+                while k < b.len() {
+                    if b[k] == '"' && (1..=hashes).all(|h| b.get(k + h) == Some(&'#')) {
+                        out.push('"');
+                        out.extend(std::iter::repeat_n('#', hashes));
+                        k += 1 + hashes;
+                        break;
+                    }
+                    out.push(' ');
+                    k += 1;
+                }
+                i = k;
+                continue;
+            }
+        }
+        if c == '\'' {
+            let close = if b.get(i + 1) == Some(&'\\') {
+                (i + 3..b.len()).find(|&k| b[k] == '\'')
+            } else if b.get(i + 2) == Some(&'\'') {
+                Some(i + 2)
+            } else {
+                None
+            };
+            if let Some(k) = close {
+                out.extend(std::iter::repeat_n(' ', k - i + 1));
+                i = k + 1;
+                continue;
+            }
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        if c == '"' {
+            out.push('"');
+            let mut k = i + 1;
+            while k < b.len() {
+                if b[k] == '\\' {
+                    out.push(' ');
+                    if k + 1 < b.len() {
+                        out.push(' ');
+                    }
+                    k += 2;
+                    continue;
+                }
+                if b[k] == '"' {
+                    out.push('"');
+                    k += 1;
+                    break;
+                }
+                out.push(' ');
+                k += 1;
+            }
+            i = k;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
 }
 
 /// Violations in one `fchem-runtime` source file: constructor tokens outside the three entry files, an owned
