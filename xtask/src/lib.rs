@@ -5,13 +5,16 @@ pub mod check_chem_claims;
 pub mod check_color;
 pub mod check_contracts;
 pub mod check_corpus_licenses;
+pub mod check_journey_coverage;
 pub mod check_layers;
+pub mod check_licenses;
 pub mod check_maturity;
 pub mod check_oracles;
 pub mod check_runtime_identity;
 pub mod check_schedule;
 pub mod check_scope;
 pub mod check_slots;
+pub mod check_stack_lock;
 pub mod check_substrate;
 pub mod ci;
 pub mod det_lints;
@@ -49,6 +52,7 @@ Subcommands:
   check-contracts  Verify CONTRACT.md verbatim headings, INV-SUB-13 dependency targets and CGR-07 non-shrink
   check-layers     Verify §44.2 layer direction (L0-L6, UTIL, CI) and INV-WEDGE-01 core isolation
   journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint); `journey run <ID>` runs one
+  check-journey-coverage  Enforce 14-day crates_exercised freeze and KILL-WEDGE-10 public-API lock (G-SUB-06)
   check-chem-claims  Check fchem-claims.json against the §49.3 rules decidable at M0 (G-VV-CGR-01, partial)
   check-slots      Verify every rung output type maps to a SlotSpec and every consumer id resolves (G-RUNG-09)
   check-corpus-licenses  Licence firewall over data/chemdb, quarantine/ and the tracked tree: checks (1)-(8) live, (9)-(10) hooks (G-DATA-06)
@@ -60,9 +64,11 @@ Subcommands:
   check-det-lints  CG5-03 libm and `powi` doctrine over cross-ISA and would-be cross-ISA crates (G-VV-CG5-03)
   check-cargo-env  .cargo/config.toml sets [env] RAYON_NUM_THREADS within RULE 1.1's 8 cores (BD-030.05)
   check-substrate  Cx, package, source and one-asupersync rules over every present workspace (G-SUB-04, G-SUB-02)
+  check-stack-lock Lock <-> Cargo.lock <-> upstream.lock <-> .deps/ heads and direct FD confinement (G-SUB-03, G-SUB-10)
   check-runtime-identity  One approved asupersync id per present workspace; no Cx across workspaces (G-SUB-02, G-SUB-106 static)
   check-color      No positive Color literal outside fchem-admit; handle-only authority; numerical APIs return none (G-VV-CGR-03, -04); one AdmissionVerifier (INV-CLM-02)
   check-ratchet    Enumeration ratchet: each closed enum's variant count equals `current` <= `ceiling`; ceiling changes cite an ADR (INV-SUB-06)
+  check-licenses   Code-dependency licences across normal/build/dev closures and trusted-boundary/clean-room scan (G-SUB-10, G-SUB-11)
   check-maturity   capability-maturity.json levels L1-L5 verbatim (DR-X2-10) and the M-phase notation lint in time fields (ADR-014, ADR-017)
   ci               The one CI command: every registered check of a lane (--lane merge|nightly|weekly), its arms and the journeys (BD-027, BD-068.01)
   help             Show this subcommand list and exit 0
@@ -98,6 +104,7 @@ where
         "check-contracts" => run_check_contracts(&items[1..], stdout, stderr),
         "check-layers" => run_check_layers(&items[1..], stdout, stderr),
         "journey" => journey::run_journey_cli(&items[1..], stdout, stderr),
+        "check-journey-coverage" => check_journey_coverage::run_cli(&items[1..], stdout, stderr),
         "check-log" | "log" => journey::run_check_log_cli(&items[1..], stdout, stderr),
         "check-chem-claims" => check_chem_claims::check::run_cli(&items[1..], stdout, stderr),
         "check-slots" => check_slots::run_cli(&items[1..], stdout, stderr),
@@ -109,9 +116,11 @@ where
         "check-det-lints" => det_lints::run_cli(&items[1..], stdout, stderr),
         "check-cargo-env" => ci::cargo_env::run_cli(&items[1..], stdout, stderr),
         "check-substrate" => check_substrate::run_cli(&items[1..], stdout, stderr),
+        "check-stack-lock" => check_stack_lock::run_cli(&items[1..], stdout, stderr),
         "check-runtime-identity" => check_runtime_identity::run_cli(&items[1..], stdout, stderr),
         "check-color" => check_color::run_cli(&items[1..], stdout, stderr),
         "check-ratchet" => ratchet::enumeration::run_cli(&items[1..], stdout, stderr),
+        "check-licenses" => check_licenses::run_cli(&items[1..], stdout, stderr),
         "check-maturity" => check_maturity::run_cli(&items[1..], stdout, stderr),
         "ci" => ci::cli::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),

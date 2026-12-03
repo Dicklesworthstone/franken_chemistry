@@ -51,6 +51,62 @@ impl Molecule {
     pub fn kekule_graph(&self) -> Result<MolGraph, Refusal> {
         kekulize(&self.graph)
     }
+
+    /// Exact elemental, isotope, and formal-charge composition projected from the perceived graph
+    /// (harmonized from `origin/main` `composition.rs`). Refuses graphs carrying open attachment sites (`*`).
+    pub fn formula(&self) -> fchem_formula::FormulaResult<fchem_formula::Formula> {
+        let hydrogen = fchem_formula::Atom {
+            element: fchem_formula::Element::from_atomic_number(1)?,
+            isotope: None,
+        };
+        let mut counts = std::collections::BTreeMap::new();
+        let mut charge = 0_i128;
+        for (idx, vertex) in self.graph.vertices().iter().enumerate() {
+            let Some(atom_spec) = vertex.atom() else {
+                return Err(fchem_formula::FormulaRefusal::new(
+                    fchem_formula::FormulaRefusalCode::CompositionUnclosed,
+                    format!(
+                        "vertex {idx} is an open repeat-unit attachment site (*), which has no stoichiometric formula"
+                    ),
+                    "Cap attachment sites or supply a closed molecular graph before projecting a stoichiometric formula.",
+                ));
+            };
+            let atom = fchem_formula::Atom {
+                element: atom_spec.nuclide.element,
+                isotope: atom_spec.nuclide.isotope,
+            };
+            let entry = counts.entry(atom).or_insert(0_i128);
+            *entry = entry.checked_add(1).ok_or_else(|| {
+                fchem_formula::FormulaRefusal::new(
+                    fchem_formula::FormulaRefusalCode::Overflow,
+                    "atom count overflow projecting graph formula",
+                    "Use a smaller closed molecular graph.",
+                )
+            })?;
+            if atom_spec.hydrogens > 0 {
+                let h_entry = counts.entry(hydrogen).or_insert(0_i128);
+                *h_entry = h_entry
+                    .checked_add(i128::from(atom_spec.hydrogens))
+                    .ok_or_else(|| {
+                        fchem_formula::FormulaRefusal::new(
+                            fchem_formula::FormulaRefusalCode::Overflow,
+                            "hydrogen count overflow projecting graph formula",
+                            "Use a smaller closed molecular graph.",
+                        )
+                    })?;
+            }
+            charge = charge
+                .checked_add(i128::from(atom_spec.charge))
+                .ok_or_else(|| {
+                    fchem_formula::FormulaRefusal::new(
+                        fchem_formula::FormulaRefusalCode::Overflow,
+                        "formal charge overflow projecting graph formula",
+                        "Use a smaller closed molecular graph.",
+                    )
+                })?;
+        }
+        fchem_formula::Formula::from_counts(counts, charge)
+    }
 }
 
 /// `resonance = false` is used only by an in-crate planted test (PD-541); the public path

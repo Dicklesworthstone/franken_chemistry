@@ -23,6 +23,14 @@ pub mod route;
 pub mod simplex;
 pub mod units;
 
+pub use basis::coupled::{
+    CoupledMassFraction, EnclosureMethod, EnclosureStatus, FractionEnclosure, MassState,
+};
+pub use basis::foam::{FoamGasPoint, FoamGasSupport, WaterReaction};
+pub use basis::pcm_budget::{
+    CoreDscCard, DscBranch, DscMassBasis, DscScan, LatentEnclosure, LatentPoint, PcmLatentBudget,
+};
+pub use basis::realized::{FoamComposition, FoamEnclosure, FoamRealization};
 pub use basis::{BasisStep, FinalAfterCo2Rows};
 pub use design::{CandidateDesign, FormulationId, ProcessRouteId};
 pub use equivalents::{
@@ -35,8 +43,10 @@ pub use formulation::{
     IngredientCard, IngredientId, IngredientRef, LicenseTier, LotReceipt, OpaqueGrade, Role,
     SpecRevisionRef, Supplier,
 };
+pub use pu::bound::{BoundPuBalance, PuBinding, compile_bound_pu};
 pub use pu::{
     AcidConvention, AcidInput, EquivalentInput, PolyolInput, PuBalance, PuRecipe, compile_pu,
+    compile_pu_with_slots,
 };
 pub use recipe::{
     AmountDecl, BasisDecl, CompiledRecipe, ExactRecipe, FormulationSpec, RecipeDecl, Slot,

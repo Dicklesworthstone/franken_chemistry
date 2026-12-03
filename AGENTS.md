@@ -55,7 +55,11 @@ Default: binding, no chains.
 3. **Safer alternatives first:** `git status`, `git diff`, copies to a backup location.
 4. **Record it.** When an approved destructive command runs, record the authorizing text, the exact command and the
    time in the session notes. Without that record, the operation did not happen.
-5. **Commit only when asked.** End commit messages with the attribution line the harness supplies.
+5. **Canonical Branch & No Worktrees (Owner Override):** Always work directly on `main` (never on feature branches),
+   keep local `main` and `origin/main` synchronized, and mirror `main` to both local `master` and `origin/master`.
+   **NEVER create or use git worktrees for any reason.**
+6. **Commit only when asked** (or when following an explicit owner directive to commit and push to `main`/`master`). End
+   commit messages with the attribution line the harness supplies.
 
 ---
 

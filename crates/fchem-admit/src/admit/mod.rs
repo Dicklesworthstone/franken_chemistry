@@ -16,6 +16,7 @@
 //! ```
 
 pub mod digest;
+pub mod render;
 
 pub use digest::{ClaimDigest, DigestField};
 

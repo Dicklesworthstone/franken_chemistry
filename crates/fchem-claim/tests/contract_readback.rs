@@ -25,6 +25,15 @@ const GATES: &[&str] = &[
     // BD-068.06: the proxy-transfer rows.
     "INV-WEDGE-05 / KILL-WEDGE-14",
     "FCHEM-CLM-GATE-AS-EVIDENCE",
+    // BD-450: G-CLM-70's five arms, G-CLM-03's grant arms and the NL-07 metamorphic, G-VV-CGX-06's PD-49 arm 2.
+    "G-CLM-70 order",
+    "G-CLM-70 common bias",
+    "G-CLM-70 threshold move",
+    "G-CLM-70 enclosures",
+    "G-CLM-70 compile-fail",
+    "G-CLM-03 grant arms",
+    "G-CLM-03 NL-07 metamorphic",
+    "G-VV-CGX-06 PD-49 arm 2",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

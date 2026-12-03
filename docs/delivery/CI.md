@@ -57,10 +57,9 @@ Each lane runs under RULE 1.1: `timeout 3600` (a lane that does not fit is split
 Registered checks of the merge lane: check-schedule, check-scope, loc, check-contracts, check-layers,
 `journey --check-schema --lint`, check-chem-claims, check-slots, check-corpus-licenses, check-non-deletion,
 `check-tolerances --base HEAD`, check-closures, check-oracles, check-det-lints, check-cargo-env, check-color,
-check-substrate, check-runtime-identity, check-ratchet, check-maturity, no-github-actions and the journeys. A §47.5
-check that does not exist yet is registered MISSING with its owning bead and fails every run until it exists:
-check-stack-lock (BD-020; BD-605's integrity arm and shared-rev rule), check-licenses and the clean-room lint (BD-026),
-check-journey-coverage (BD-068.02). A check created later joins the registry in its own bead.
+check-substrate, check-runtime-identity, check-stack-lock, check-licenses, check-journey-coverage, check-ratchet,
+check-maturity, no-github-actions and the journeys. A §47.5 check that does not exist yet is registered MISSING
+with its owning bead and fails every run until it exists. A check created later joins the registry in its own bead.
 
 - `check-corpus-licenses` runs on every change under `data/` and on every merge (both through the merge lane), and before every `fchem-pack seal` (a seal proceeds only on the green receipt the check writes; §33.6, G-DATA-06).
 

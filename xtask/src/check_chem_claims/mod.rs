@@ -6,5 +6,7 @@ pub mod check;
 pub mod floor;
 pub mod manifest;
 pub mod model;
+// BD-450.07: INV-CLM-70's lint arm (no ordering over `UsePermission`), run beside INV-CLM-08's grep.
+pub mod permission_lint;
 pub mod receipts;
 pub mod structural;

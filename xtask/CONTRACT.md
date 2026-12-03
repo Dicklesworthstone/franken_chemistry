@@ -78,6 +78,12 @@ versioned execution-input digest over `registries/gate_inputs.toml`), 4, 6 (`reg
 keyed tally per row (`tallies` in `--json`), the undecided rows, the clauses failing closed until their input exists,
 and the clauses not checked; a PASS is still not G-VV-CGR-01 green.
 
+In BD-450.07, `check-chem-claims` also runs INV-CLM-70's lint arm (`check_chem_claims::permission_lint`) over
+first-party sources: a code line naming `UsePermission` with an ordering (min/max/cmp/partial_cmp/clamp/sort, an
+ordered collection, a comparison or an integer cast) or an Ord/PartialOrd derive or impl on it is an `inv-clm-70`
+finding (tests/chem_claims_rule8_grants.rs). Rule 8's composed-row NL-07 clause stays unchecked: no
+`fchem-claims.json` field names a row's inputs.
+
 ## Public types and semantics
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
@@ -178,9 +184,17 @@ program, an in-process check, or `Missing { owner }`) on at most 8 threads under
 limit), `CannotStart`, `Missing` or `Unavailable` (an rch refusal: blocked, never failed, never green); `exit_code` is
 1 on any failure, 3 when only `Unavailable`, else 0. `ci::registry::REGISTRY` lists every §47.5 check with lane, kind,
 owning bead, ids, timeout and planted/honest arms; checks that do not exist yet are `Kind::Missing` with their owner
-(check-stack-lock BD-020, check-licenses BD-026, check-journey-coverage BD-068.02, upstream-audit and the stack-lock
-integrity arm BD-605, the nightly batteries BD-183/BD-606/BD-084); `self_check` and `check_arm_sources` fail a missing
-registration, a duplicate, a check without a planted or honest arm, and an arm that is not a live `#[test]`.
+(upstream-audit and the stack-lock integrity arm BD-605, the nightly batteries BD-183/BD-606/BD-084); `self_check`
+and `check_arm_sources` fail a missing registration, a duplicate, a check without a planted or honest arm, and an arm
+that is not a live `#[test]`.
+`check-stack-lock` (BD-020; §41.4-§41.6; G-SUB-03, G-SUB-10, G-SUB-105) aligns `franken-stack.lock`, active
+workspace `Cargo.lock`s, `upstream.lock`, optional `.deps/` heads, direct `fchem-*` FD confinement (`dep_kinds`),
+and `--locked` lock byte-identity.
+`check-licenses` (BD-026; §44.5, §47.2; G-SUB-10, G-SUB-11) checks normal/build/workspace-dev closures against
+`registries/licences.toml` (SPDX boolean expressions, `LicenseRef-*`, `license_file` BLAKE3, FD-19 rider override)
+and scans sources outside `tests/oracles/` against `registries/trusted-boundary.toml`.
+`check-journey-coverage` (BD-068.02; §37.3, §44.4; G-SUB-06, KILL-WEDGE-10) enforces the 14-day `crates_exercised`
+freeze on non-exempt crates (ignoring `crates_linked`-only and no-op span stages) with §54.0 rule 7 verdicts.
 `ci::lanes` (`Lane`, `lane_timeout` 1..=3600, `child_env`, `check_config_text`, `preflight` = `sbh check --need 20G`),
 `ci::log` (`libtest_results`, `judge_arms`, `arm_lines`), `ci::journeys` (`every_merge`, `classify`, `run_one`, `step`),
 `ci::workflows::check` (no entry under `.github/workflows/`), `ci::run::run_lane` and `ci::cli::run_cli`. `journey run`
@@ -262,7 +276,7 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `journey::schema::parse_and_validate_journey`, `journey::lint::lint_crate_paths`, `journey::lint::lint_workspace`, `journey::log::validate_jsonl` | `ExactValue` | n/a (exact) | `cross-isa` | none | deterministic TOML/JSON/token scans; shown on rch worker ISA |
 | `check_contracts::properties::read_table`, `check_determinism_section`, `log_line` (BD-604.03) | `ExactValue` | n/a (exact) | `cross-isa` | none | exact token matching; shown on rch worker ISA |
 | `ci::cargo_env::check_config_text`, `check_config_file`, `run_cli` (BD-030.05) | `ExactValue` | n/a (exact) | `same-isa` | none | exact TOML/integer parsing; shown on rch worker ISA |
-| `check_color`, `check_substrate`, `check_runtime_identity`, `ratchet::enumeration` and `check_maturity` rule evaluators over parsed metadata, sources, registries and rustdoc JSON (BD-023, BD-019, BD-006, BD-025, BD-024) | `ExactValue` | n/a (exact) | `same-isa` | none | sorted deterministic over their inputs; the `cargo metadata`, `cargo rustdoc` and `cargo tree` reads are host I/O (next row); shown on rch worker ISA |
+| `check_color`, `check_substrate`, `check_runtime_identity`, `check_stack_lock`, `check_licenses`, `check_journey_coverage`, `ratchet::enumeration` and `check_maturity` rule evaluators over parsed metadata, sources, registries, locks, receipts and rustdoc JSON (BD-020, BD-023, BD-019, BD-006, BD-025, BD-024, BD-026, BD-068.02) | `ExactValue` | n/a (exact) | `same-isa` | none | sorted deterministic over their inputs; the `cargo metadata`, `cargo rustdoc` and `cargo tree` reads are host I/O (next row); shown on rch worker ISA |
 | `ci::registry::self_check`, `check_arm_sources`, `scan_test`; `ci::log::libtest_results`, `judge_arms`, `arm_lines`; `ci::journeys::classify`, `every_merge`; `ci::lanes::check_config_text`, `lane_timeout`, `child_env`; `ci::workflows::workflow_files`; `journey::run::clean_receipt`, `ratchet_line` (BD-027, BD-068.01) | `ExactValue` | n/a (exact) | `same-isa` | none | exact text and JSON matching over injected texts; shown on rch worker ISA |
 | `ci::aggregate::run_checks`, `run_check`, `run_process`; `ci::run::run_lane`; `ci::journeys::run_one`, `step`; `ci::lanes::preflight`; `ci::cli::run_cli`; `journey::run::ledger_events`, `read_baseline` (BD-027, BD-068.01) | `ExactValue` (outcomes of child processes; host I/O inputs) | n/a (host I/O) | `none` | none | wall-clock deadlines and child processes; the outcome set is independent of registration order and jobs (`xtask/tests/ci_aggregate.rs`) |
 | `WorkspaceMetadata::load_live`, git churn/base readers, filesystem scans | `ExactValue` (parsed outputs; host I/O inputs) | n/a (host I/O) | `none` | none | depends on local working tree, `cargo`, and `git` |
@@ -352,15 +366,16 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`), `ci_journeys.rs`
   (red receipts red; an allowed or derived refusal with its event and integrity `pass` not red; a red journey fails the
   lane naming the journey and stage).
+- `check-stack-lock` (BD-020), `check-licenses` (BD-026), and `check-journey-coverage` (BD-068.02): `xtask/tests/g_sub_03_stack_lock.rs`, `xtask/tests/g_sub_10_licenses.rs`, and `xtask/tests/g_sub_06_journey_coverage.rs` (planted defects and honest workspace/synthetic controls).
 
 ## No-claim boundaries
 
-Green `xtask` runs verify only the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
+Green `xtask` runs verify the checks currently implemented (`check-schedule`, `loc`, `check-scope`,
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
 `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
-`check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`). They do **not**
-run or replace `check-stack-lock` (BD-020), `check-journey-coverage` / G-SUB-06
-(BD-068), `check-licenses` (BD-026), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
+`check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`,
+`check-stack-lock`, `check-licenses`, `check-journey-coverage`, `check-ratchet`, `check-maturity`). They do **not**
+run or replace `upstream-audit` (BD-605), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
 
 A green `check-corpus-licenses` run does not pass checks (9) or (10) (BD-550), does not wire its CI triggers (BD-003,

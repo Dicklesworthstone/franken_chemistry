@@ -85,6 +85,9 @@ pub struct Context {
     pub freeze: Vec<FreezeRecord>,
     /// INV-CLM-08 grep hits `(path, line, text)` over first-party sources.
     pub claim_class_hits: Vec<(String, usize, String)>,
+    /// INV-CLM-70 lint hits `(path, line, "pattern: code")` over the same sources (BD-450.07,
+    /// [`super::permission_lint`]).
+    pub permission_order_hits: Vec<(String, usize, String)>,
     /// Inputs that exist but do not read, as `(rule, detail)`; each is a finding (fail-closed).
     pub input_errors: Vec<(&'static str, String)>,
     /// The base registry for rule 1, when one exists.
@@ -670,6 +673,16 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
             detail: m,
         });
     }
+    // INV-CLM-70 (BD-450.07): no first-party code compares, minimizes or maximizes over permissions.
+    for (path, line, text) in &ctx.permission_order_hits {
+        out.push(ClaimFinding {
+            rule: "inv-clm-70",
+            row: format!("{path}:{line}"),
+            detail: format!(
+                "`{text}` orders UsePermission; permissions are unordered operation kinds (§6.3, INV-CLM-70)"
+            ),
+        });
+    }
     // Month-6 freeze.
     for (row, detail) in structural::freeze_failures(reg, ctx.base.as_ref(), &ctx.freeze) {
         out.push(ClaimFinding {
@@ -863,14 +876,21 @@ pub fn context(
             Err(e) => input_errors.push(("month-6-freeze", e)),
         }
     }
-    let claim_class_hits = match floor::first_party_sources(root) {
-        Ok(files) => floor::grep_claim_class(&files),
+    let (claim_class_hits, permission_order_hits) = match floor::first_party_sources(root) {
+        Ok(files) => (
+            floor::grep_claim_class(&files),
+            super::permission_lint::lint_sources(&files),
+        ),
         Err(e) => {
             input_errors.push((
                 "inv-clm-08",
                 format!("the first-party sources do not read: {e}"),
             ));
-            Vec::new()
+            input_errors.push((
+                "inv-clm-70",
+                format!("the first-party sources do not read: {e}"),
+            ));
+            (Vec::new(), Vec::new())
         }
     };
     let candidate_rev = std::env::var("FCHEM_GIT_REV").ok().filter(|v| {
@@ -907,6 +927,7 @@ pub fn context(
         manifest,
         freeze,
         claim_class_hits,
+        permission_order_hits,
         input_errors,
     })
 }

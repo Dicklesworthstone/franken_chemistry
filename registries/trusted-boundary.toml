@@ -1,0 +1,50 @@
+# Trusted computing boundary (§44.5, BD-026, G-SUB-10, G-SUB-11).
+# Declares every external tool / companion binary / dependency family allowed outside `tests/oracles/`.
+schema_version = 1
+
+[rust]
+std = true
+allow_ffi = false
+
+[external_tools]
+# §44.5 (R5 and R6 reviews): no `systemd-run` until BD-606; no `prlimit` until OPEN-SUB-170.
+allowed = [
+    "git",
+    "cargo",
+    "dsr",
+    "rch",
+    "sbh",
+    "br",
+    "kill",
+    "ps",
+    "timeout",
+]
+
+# Chemistry / oracle binaries forbidden outside `tests/oracles/` (G-SUB-11).
+forbidden_outside_oracles = [
+    "obabel",
+    "openbabel",
+    "rdkit",
+    "gaussian",
+    "g16",
+    "orca",
+    "gromacs",
+    "gmx",
+    "lammps",
+    "lmp",
+    "cp2k",
+    "nwchem",
+    "gamess",
+    "mopac",
+    "xtb",
+    "psi4",
+    "amber",
+    "sander",
+    "charmm",
+]
+
+[crates]
+# Workspace first-party + Franken suite + locked registry transitive closure checked via `registries/licences.toml`.
+first_party_prefix = "fchem-"
+franken_prefixes = ["asupersync", "fs-", "fsci-", "fnx-", "fsqlite"]
+registry_source = "registry+https://github.com/rust-lang/crates.io-index"

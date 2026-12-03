@@ -151,6 +151,7 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `equivalents` conversions (each input occurs once, so the interval is the exact range) | `ExactValue` (interval endpoints exact) | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::from_toml`, `FormulationSpec::from_amounts`, `basis`, `ingredient_fractions`, `id`, `ProcessRoute`, `CandidateDesign` ids | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 
 ## Cancellation behavior
 

@@ -88,7 +88,7 @@ BD-604's, so these rows are text.
 |---|---|---|---|---|---|
 | `GraphBuilder`, `MolGraph` accessors, `relabeled`, `components` | ExactValue | none | cross-isa | none | shown: rch worker ISA (see run log) |
 | `check_valence`, `ValenceTable::parse`, `valence_table` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
-| `Molecule::perceive`, `kekule_graph`, `stereo_elements`, `perceive_rings` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `Molecule::perceive`, `kekule_graph`, `stereo_elements`, `perceive_rings`, `formula` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `MoleculeId::of`, `Molecule::id`, `display`, `pack_safe`, `FromStr` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `read_smiles`, `parse_smiles` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `write_smiles` (BD-036.08) | ExactValue | none | cross-isa | none | shown: rch worker ISA |

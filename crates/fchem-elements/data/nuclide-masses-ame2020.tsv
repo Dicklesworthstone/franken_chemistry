@@ -1,0 +1,56 @@
+# fchem.nuclide-mass-pack.v1 (BD-551.02; plan §13.1, §13.2, OPEN-DATA-13): the pinned, sourced nuclide-mass table.
+# Tab-separated records. Lines starting with '#' are comments; the loader ignores them.
+#   meta        key, value
+#   source      id, title, url, retrieved
+#   nuclide     Z, symbol, A, atomic mass in micro-u as AME2020 prints it (the space after the integer part removed),
+#               standard uncertainty in micro-u as printed
+#   provenance  symbol, A, source id, locator (one row per nuclide row; a nuclide without one refuses at load)
+#   check       symbol, A, mass in u, uncertainty in u, source id, locator: an independent second publication of the
+#               same value, which must equal the nuclide row exactly (the loader refuses any difference)
+# Values are transcribed from the fetched source files below, never typed from memory. A value with its standard
+# uncertainty u becomes the interval value +/- k*u with the coverage factor k below; 12C is exactly 12 by the
+# definition of the dalton. No rounded or abridged value is used. A nuclide's atomic mass in daltons is numerically its
+# relative atomic mass; molar mass multiplies by the atomic-weight pack's M_u. Only the nuclides the M0 tests and
+# journeys need are rowed, with each rowed element's stable set (BD-551.02 [U] default): H, C, N, O. Every other
+# nuclide refuses FCHEM-ID-UNKNOWN-ELEMENT (OPEN-DATA-13 default, extended to isotopes).
+meta	schema	fchem.nuclide-mass-pack.v1
+meta	edition	AME2020 atomic mass evaluation (mass_1.mas20)
+meta	edition_basis	W.J. Huang, M. Wang, F.G. Kondev, G. Audi and S. Naimi, Chinese Physics C 45, 030002 (2021); M. Wang, W.J. Huang, F.G. Kondev, G. Audi and S. Naimi, Chinese Physics C 45, 030003 (2021)
+meta	unit	micro-u
+meta	coverage_k	6
+meta	coverage_basis	ciaaw-am-page: "Rather, all uncertainty estimates are expanded by a factor of k = 6 in order to conform to the conservative reporting practices of the CIAAW."
+meta	scope	stable nuclides of H, C, N and O only (the M0 tests' and journeys' elements with their stable sets; [2]H for G-ID-92)
+meta	source_tier	evaluated-reference: IUPAP Atomic Mass Data Center evaluation, republished by IUPAC CIAAW; attributed numerical facts only, no source text or layout
+meta	licence_tier	unassigned: Stockroom decision (plan §33) and BD-052; licence record OPEN-DATA-13
+meta	transcribed_by	BD-551.02 implementer (a Claude session), by script from the source files fetched 2026-12-02 (AME2020 fixed-width ATOMIC MASS columns)
+meta	checked_by	the same script against the fetched CIAAW CSV (every value and uncertainty equal exactly), and the loader's check rows at every load
+source	ame2020-mas	AME2020 atomic mass table, file mass_1.mas20 (unrounded atomic masses in micro-u; dated 3 Mar 2021)	https://www-nds.iaea.org/amdc/ame2020/mass_1.mas20.txt	2026-12-02
+source	ciaaw-am-2021	CIAAW Atomic Masses: AME-recommended nuclide masses 1983-2020, data file IUPAC-atomic-masses.csv (17 Mar 2021, Juris Meija)	https://www.ciaaw.org/data/IUPAC-atomic-masses.csv	2026-12-02
+source	ciaaw-am-page	CIAAW Atomic Masses page (the coverage factor statement; last updated 17 March 2021)	https://www.ciaaw.org/atomic-masses.htm	2026-12-02
+nuclide	1	H	1	1007825.031898	0.000014
+nuclide	1	H	2	2014101.777844	0.000015
+nuclide	6	C	12	12000000.0	0.0
+nuclide	6	C	13	13003354.83534	0.00025
+nuclide	7	N	14	14003074.00425	0.00024
+nuclide	7	N	15	15000108.89827	0.00062
+nuclide	8	O	16	15994914.61926	0.00032
+nuclide	8	O	17	16999131.75595	0.00069
+nuclide	8	O	18	17999159.61214	0.00069
+provenance	H	1	ame2020-mas	mass_1.mas20.txt data row N=0 Z=1 A=1 EL=H, ATOMIC MASS columns (micro-u)
+provenance	H	2	ame2020-mas	mass_1.mas20.txt data row N=1 Z=1 A=2 EL=H, ATOMIC MASS columns (micro-u)
+provenance	C	12	ame2020-mas	mass_1.mas20.txt data row N=6 Z=6 A=12 EL=C, ATOMIC MASS columns (micro-u)
+provenance	C	13	ame2020-mas	mass_1.mas20.txt data row N=7 Z=6 A=13 EL=C, ATOMIC MASS columns (micro-u)
+provenance	N	14	ame2020-mas	mass_1.mas20.txt data row N=7 Z=7 A=14 EL=N, ATOMIC MASS columns (micro-u)
+provenance	N	15	ame2020-mas	mass_1.mas20.txt data row N=8 Z=7 A=15 EL=N, ATOMIC MASS columns (micro-u)
+provenance	O	16	ame2020-mas	mass_1.mas20.txt data row N=8 Z=8 A=16 EL=O, ATOMIC MASS columns (micro-u)
+provenance	O	17	ame2020-mas	mass_1.mas20.txt data row N=9 Z=8 A=17 EL=O, ATOMIC MASS columns (micro-u)
+provenance	O	18	ame2020-mas	mass_1.mas20.txt data row N=10 Z=8 A=18 EL=O, ATOMIC MASS columns (micro-u)
+check	H	1	1.007825031898	0.000000000014	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=1H, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	H	2	2.014101777844	0.000000000015	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=2H, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	C	12	12.0000000	0.0000000	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=12C, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	C	13	13.00335483534	0.00000000025	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=13C, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	N	14	14.00307400425	0.00000000024	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=14N, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	N	15	15.00010889827	0.00000000062	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=15N, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	O	16	15.99491461926	0.00000000032	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=16O, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	O	17	16.99913175595	0.00000000069	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=17O, year 2020 (doi 10.1088/1674-1137/abddaf)
+check	O	18	17.99915961214	0.00000000069	ciaaw-am-2021	IUPAC-atomic-masses.csv row nuclide=18O, year 2020 (doi 10.1088/1674-1137/abddaf)

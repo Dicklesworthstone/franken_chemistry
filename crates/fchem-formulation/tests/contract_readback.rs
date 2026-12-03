@@ -225,5 +225,6 @@ fn contract_lists_the_ten_template_headings_and_the_module_families() {
         .filter(|m| m != "lib")
         .collect();
     modules.sort();
+    modules.dedup();
     assert_eq!(families, format!("[{}]", modules.join(", ")));
 }

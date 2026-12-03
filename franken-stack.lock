@@ -1,0 +1,305 @@
+# franken-stack.lock — FrankenChemistry foundation pins (§41.4, §41.5; BD-004, BD-020).
+# A bump of one pin is a bump of every workspace that links it (§41.6).
+schema_version = 1
+taken_on = "2026-12-03"
+toolchain = "nightly-2026-08-31"
+
+[[foundation]]
+id = "FD-01"
+name = "frankensim"
+crates = ["fs-qty", "fs-blake3", "fs-obs", "fs-ivl", "fs-math"]
+posture = "consume"
+tier = "A"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = [
+    "fchem-elements",
+    "fchem-formula",
+    "fchem-molgraph",
+    "fchem-polymer",
+    "fchem-formulation",
+    "fchem-registry",
+    "fchem-specimen",
+    "fchem-claim",
+    "fchem-admit",
+    "fchem-packs",
+    "fchem-runtime",
+    "fchem-vv",
+    "fchem-rung-network",
+    "fchem-wire",
+    "fchem-process",
+]
+crate_confinement = { "fs-qty" = ["fchem-elements", "fchem-formula", "fchem-molgraph", "fchem-polymer", "fchem-formulation", "fchem-registry", "fchem-specimen", "fchem-claim", "fchem-packs", "fchem-rung-network", "fchem-wire", "fchem-process"] }
+admission_gate = "G-SUB-01, G-SUB-03"
+fallback = "KILL-SUB-01"
+
+[[foundation]]
+id = "FD-02"
+name = "frankensim"
+crates = ["fs-evidence"]
+posture = "consume"
+tier = "A"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = [
+    "fchem-elements",
+    "fchem-polymer",
+    "fchem-registry",
+    "fchem-claim",
+    "fchem-admit",
+    "fchem-packs",
+    "fchem-vv",
+    "fchem-rung-network",
+    "fchem-rung-meso",
+    "fchem-rung-md",
+    "fchem-durability",
+    "fchem-process",
+    "fchem-protocol",
+    "fchem-arena",
+    "fchem-wire",
+]
+admission_gate = "G-SUB-01, G-SUB-03"
+fallback = "KILL-SUB-01"
+
+[[foundation]]
+id = "FD-03"
+name = "frankensim"
+crates = ["fs-matdb"]
+posture = "consume"
+tier = "A"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = [
+    "fchem-registry",
+    "fchem-specimen",
+    "fchem-claim",
+    "fchem-packs",
+    "fchem-wire",
+]
+admission_gate = "G-SUB-01, G-SUB-03"
+fallback = "KILL-SUB-01"
+
+[[foundation]]
+id = "FD-04"
+name = "frankensim"
+crates = ["fs-thermochem"]
+posture = "consume"
+tier = "A-volatile"
+workspaces = []
+confined_to = ["fchem-thermo-bridge"]
+admission_gate = "G-SUB-03, CG0-05, CG0-07"
+fallback = "No local rate-law algebra (X-R1-1)"
+
+[[foundation]]
+id = "FD-05"
+name = "frankensim"
+crates = ["fs-vvreg"]
+posture = "consume"
+tier = "A"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = ["fchem-gym", "fchem-vv"]
+admission_gate = "G-SUB-01, G-SUB-03"
+fallback = "KILL-SUB-01"
+
+[[foundation]]
+id = "FD-06"
+name = "frankensim"
+crates = ["fs-voi"]
+posture = "consume"
+tier = "A*"
+workspaces = []
+confined_to = ["fchem-gym"]
+admission_gate = "G-GYM-08"
+fallback = "Consuming feature stays off (ADR-016.11)"
+
+[[foundation]]
+id = "FD-07"
+name = "frankensim"
+crates = ["fs-surrogate"]
+posture = "consume"
+tier = "A*"
+workspaces = []
+confined_to = []
+admission_gate = "Consumer-gated"
+fallback = "Consuming feature stays off (ADR-016.11)"
+
+[[foundation]]
+id = "FD-08"
+name = "frankensim"
+crates = ["fs-eproc"]
+posture = "consume"
+tier = "A*"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = ["fchem-vv", "fchem-gym", "fchem-durability"]
+admission_gate = "X-R1-8, G-SUB-03"
+fallback = "OPEN-OWN-04 / ADR-016.11"
+
+[[foundation]]
+id = "FD-09"
+name = "frankensim"
+crates = ["fs-package", "fs-checker", "fs-crosswalk"]
+posture = "consume"
+tier = "A*"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = ["fchem-vv"]
+admission_gate = "X-R1-8, G-SUB-03"
+fallback = "OPEN-OWN-04 / ADR-016.11"
+
+[[foundation]]
+id = "FD-10"
+name = "frankensim"
+crates = ["fs-govern"]
+posture = "consume"
+tier = "A*"
+workspaces = []
+confined_to = ["fchem-durability"]
+admission_gate = "X-R1-8, G-SUB-03"
+fallback = "Consuming feature stays off (ADR-016.11)"
+
+[[foundation]]
+id = "FD-11"
+name = "frankensim"
+crates = ["fs-material", "fs-thermal", "fs-system"]
+posture = "consume"
+tier = "B"
+workspaces = ["worker"]
+confined_to = []
+worker_confined_to = ["fchem-fsim-worker"]
+admission_gate = "G-WK-00, G-WK-01"
+fallback = "KILL-WK-03"
+
+[[foundation]]
+id = "FD-12"
+name = "frankensim"
+crates = ["fs-porous", "fs-conduction", "fs-gas", "fs-bo", "fs-uq"]
+posture = "consume"
+tier = "B"
+workspaces = ["worker"]
+confined_to = []
+worker_confined_to = ["fchem-fsim-worker"]
+admission_gate = "G-WK-00, G-WK-01"
+fallback = "KILL-WK-03"
+
+[[foundation]]
+id = "FD-13"
+name = "frankensim"
+crates = ["fs-matdb-store", "fs-ledger"]
+posture = "pattern"
+tier = "B"
+workspaces = []
+confined_to = []
+admission_gate = "Not consumed"
+fallback = "Own receipt log"
+
+[[foundation]]
+id = "FD-14"
+name = "frankensim"
+crates = ["fs-ir", "fs-session"]
+posture = "pattern"
+tier = "B"
+workspaces = []
+confined_to = []
+admission_gate = "Not consumed"
+fallback = "Own identity/errors"
+
+[[foundation]]
+id = "FD-15"
+name = "frankensim"
+crates = ["fs-mms", "fs-casebook", "fs-detaudit"]
+posture = "oracle"
+tier = "dev"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+confined_to = ["fchem-vv"]
+dev_only = true
+admission_gate = "G-SUB-01"
+fallback = "Local fixtures"
+
+[[foundation]]
+id = "FD-16"
+name = "asupersync"
+crates = ["asupersync"]
+posture = "consume"
+tier = "runtime"
+source = "git+https://github.com/Dicklesworthstone/asupersync"
+worker_source = "path:.deps/asupersync"
+rev = "9c64d5d890577de8d5ae414adf8250c14bc196bd"
+version = "0.7.0"
+workspaces = ["main", "worker"]
+confined_to = ["fchem-runtime", "fchem-fsim-client", "fchem-ledger", "fchem-gym", "fchem-cli"]
+worker_confined_to = ["fchem-fsim-worker", "fchem-laws"]
+admission_gate = "G-SUB-01, G-SUB-02"
+fallback = "Hold the previous pin; KILL-SUB-02"
+
+[[foundation]]
+id = "FD-17"
+name = "frankensqlite"
+crates = ["fsqlite"]
+posture = "consume"
+tier = "suite"
+workspaces = []
+confined_to = ["fchem-ledger"]
+admission_gate = "G-SUB-02, G-SUB-10"
+fallback = "The receipt log stays canonical"
+
+[[foundation]]
+id = "FD-18"
+name = "frankensim"
+crates = ["fs-rand"]
+posture = "consume"
+tier = "A*"
+workspaces = []
+confined_to = ["fchem-rung-network", "fchem-rung-md", "fchem-gym"]
+admission_gate = "X-R1-8, G-SUB-03"
+fallback = "Consuming feature stays off (ADR-016.11)"
+
+[[foundation]]
+id = "FD-19"
+name = "frankenscipy"
+crates = ["fsci-integrate", "fsci-special", "fsci-opt", "fsci-constants"]
+posture = "consume"
+tier = "suite"
+workspaces = []
+confined_to = ["fchem-rung-md", "fchem-process"]
+dev_confined_to = { "fsci-integrate" = ["fchem-process"] }
+admission_gate = "G-SUB-01"
+fallback = "In-house kernels on fs_math::det"
+
+[[foundation]]
+id = "FD-20"
+name = "franken_networkx"
+crates = ["fnx-algorithms"]
+posture = "consume"
+tier = "suite"
+workspaces = []
+confined_to = ["fchem-molgraph"]
+admission_gate = "G-SUB-01, G-SUB-02"
+fallback = "In-house ring perception; permutation oracle n <= 9"
+
+[production_gate]
+required_singletons = ["asupersync"]
+at_most_one_per_name = ["fs-*"]
+forbidden_packages = [
+    "tokio",
+    "asupersync-tokio-compat",
+    "async-std",
+    "smol",
+    "rusqlite",
+    "sqlx",
+    "fs-matdb-store",
+    "fs-ledger",
+    "fs-ir",
+    "fs-session",
+    "fs-exec@main",
+]
+feature_ceilings = { "fnx-runtime" = ["default"] }

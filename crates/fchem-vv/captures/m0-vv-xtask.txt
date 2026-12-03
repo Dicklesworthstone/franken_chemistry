@@ -1,0 +1,236 @@
+     Running unittests src/lib.rs (target/debug/deps/fchem_vv-6b2f03fd42efbc71)
+     Running unittests src/bin/fchem-liveness.rs (target/debug/deps/fchem_liveness-2d5934c864d88340)
+     Running tests/asymptotic.rs (target/debug/deps/asymptotic-579ffa4bf53e80f5)
+     Running tests/cg1_02.rs (target/debug/deps/cg1_02-4a8f665237fc9e1d)
+running 7 tests
+test gauntlet::toml::tests::floats_render_to_the_same_bits ... ok
+test gauntlet::toml::tests::numbers_follow_the_toml_grammar ... ok
+test gauntlet::tests::unknown_ids_are_registry_errors ... ok
+test gauntlet::toml::tests::documents_parse_and_refuse ... ok
+test harness::source::tests::classifies_present_ignored_not_a_test_and_missing ... ok
+test harness::source::tests::doc_comments_and_other_attributes_between_test_and_fn_are_tolerated ... ok
+test gauntlet::tests::generated_registers_are_complete_and_round_trip ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 6 tests
+test ladder_admission_refuses_bad_shapes ... ok
+test disagreeing_or_short_ladders_are_not_qualified_and_never_pass ... ok
+test local_orders_use_each_pairs_actual_ratio ... ok
+test dropped_levels_are_written_to_the_case_record ... ok
+test the_global_fit_diagnostic_agrees_with_the_fs_mms_oracle ... ok
+test prepended_pre_asymptotic_levels_never_change_the_qualified_order ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 4 tests
+test cg1_02_bound_is_the_fs_mms_order_gate_tolerance ... ok
+test cg1_02_honest_local_orders_qualify ... ok
+test cg1_02_planted_pd04_global_fit_is_rejected ... ok
+test cg1_02_property_rerun_on_pd04_shaped_ladders ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 3 tests
+test cgr_06_honest_live_gate_stays_live ... ok
+test cgr_06_planted_pd57_passing_planted_arm_turns_the_gate_red ... ok
+test cgr_06_planted_pd57_ignored_planted_test_turns_the_gate_red ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 7 tests
+test not_applicable_is_never_a_pass_in_any_fold ... ok
+test chem_audit_is_one_trait_and_a_foreign_state_is_not_applicable ... ok
+test a_gate_without_a_kind_cannot_register ... ok
+test the_stochastic_kind_carries_its_operating_characteristic_fields ... ok
+test without_the_gauntlet_feature_the_library_exposes_nothing ... ok
+test unknown_or_malformed_gate_ids_fail_generation ... ok
+test verdict_fold_passes_only_when_every_element_passes ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 9 tests
+test bd064_01_adding_an_allowed_outcome_never_turns_a_green_stage_red ... ok
+test bd064_05_a_stage_that_returns_only_its_inputs_fails ... ok
+test bd064_01_each_outcome_maps_to_green_red_or_neither ... ok
+test bd064_02_a_one_byte_edit_changes_spec_hash_and_the_encoding_is_strict ... ok
+test bd064_04_only_consumed_public_operation_outputs_count ... ok
+test bd064_04_spans_and_links_never_change_crates_exercised ... ok
+test bd064_02_receipts_round_trip_byte_identical_under_ledger_journeys ... ok
+     Running tests/cgr_06.rs (target/debug/deps/cgr_06-feede18a071cd8b1)
+     Running tests/gate_model.rs (target/debug/deps/gate_model-4e7b01e7b3f433b6)
+     Running tests/journey.rs (target/debug/deps/journey-c796b9469436e57c)
+test bd064_02_permuting_the_listing_never_changes_spec_hash ... ok
+test bd064_06_runner_rules_host_budget_cancel_and_claims_rows ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+running 6 tests
+test arm_absent_planted_judges_that_count_absent_fail_the_check ... ok
+test arm_absent_honest_absent_is_neither ... ok
+test arm_reach_planted_span_and_link_only_crates_are_not_exercised ... ok
+test arm_no_stub_honest_new_quantity_stays_green ... ok
+test arm_reach_honest_consumed_output_counts ... ok
+test arm_no_stub_planted_stub_stage_turns_the_journey_red ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+running 1 test
+test journey_target ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 6 tests
+test risk_18_ignoring_deleting_or_fixing_a_planted_arm_ungates_its_row ... ok
+test the_capture_reader_attributes_sections_and_merges_outcomes ... ok
+test the_source_scan_and_log_conventions_fail_closed ... ok
+test the_six_synthetic_cases_give_live_red_red_red_red_and_not_a_pass ... ok
+     Running tests/journey_arms.rs (target/debug/deps/journey_arms-9ebe764cfa3b2c5c)
+     Running tests/journeys.rs (target/debug/deps/journeys-8405b182b7fc3c3b)
+     Running tests/liveness.rs (target/debug/deps/liveness-bd0cfc271087ace1)
+test a_desk_check_is_pending_never_pass ... ok
+test inv_vv_01_a_gate_is_live_exactly_when_planted_fails_and_honest_passes ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+running 1 test
+test every_registered_arm_is_a_live_test_in_source ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 6 tests
+test an_unknown_gate_is_a_registry_error ... ok
+test an_arm_with_no_planted_defect_in_the_plan_is_listed_and_never_live ... ok
+test a_duplicate_pair_is_refused ... ok
+test tolerance_keys_and_locators_are_checked ... ok
+test the_committed_registry_validates_and_lists_every_pair_with_its_digest ... ok
+     Running tests/registered_arms.rs (target/debug/deps/registered_arms-41e48a0fa3e87574)
+     Running tests/registry.rs (target/debug/deps/registry-d5c0c60862924380)
+test registration_order_never_changes_the_content_digest ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+running 6 tests
+test per_arm_entries_load ... ok
+test a_gate_test_with_a_literal_bound_is_flagged ... ok
+test every_missing_or_contradictory_field_is_refused ... ok
+test cg1_02_entry_loads_with_every_numerical_field ... ok
+test fchem_vv_gate_tests_hold_no_literal_bound ... ok
+     Running tests/tolerances.rs (target/debug/deps/tolerances-0cc7d26a9ec1e2e3)
+     Running unittests src/lib.rs (target/debug/deps/xtask-56629ac27044b0f2)
+test a_rendered_file_reads_back_equal ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+running 64 tests
+test check_contracts::tests::dependency_target_without_contract_fails_inv_sub_13_and_passes_with_contract ... ok
+test check_contracts::tests::template_holds_all_ten_contract_sections_byte_for_byte_and_five_45_5_columns ... ok
+test check_contracts::tests::journey_step_and_no_claim_boundaries_enforced ... ok
+test check_contracts::tests::shrink_rule_section_and_whole_file_preamble_81_79_and_moved ... ok
+test check_contracts::tests::heading_parser_exact_match_and_whitespace_case_and_rename_failures ... ok
+test check_layers::tests::downward_and_same_layer_acyclic_pass_while_upward_fails ... ok
+test check_layers::tests::inv_wedge_01_core_on_gym_or_data_journeys_fails_while_cli_on_gym_passes ... ok
+test check_schedule::tests::refuses_truncated_workspace_metadata_json ... ok
+test check_layers::tests::util_ci_rules_and_missing_layer_fail_closed ... ok
+test check_schedule::tests::rule_honest_skeleton_passes ... ok
+test check_schedule::tests::rule_kill_port_02_fires_when_more_crates_than_closed_count ... ok
+test check_scope::tests::disagreeing_contract_and_missing_charter_both_fail_and_adr_118_extraction_passes ... ok
+test check_schedule::tests::rule_off_row_crate_fails_and_emits_distinct_kill_port_02 ... ok
+test check_schedule::tests::rule_third_live_probe_fails_and_two_live_probes_pass ... ok
+test check_schedule::tests::rule_probe_and_harness_dependencies_fail_and_clean_passes ... ok
+test check_schedule::tests::rule_adr_118_extraction_record_admits_fchem_core_without_breadth_count ... ok
+test check_scope::tests::extracts_non_test_top_level_mods_only ... ok
+test check_scope::tests::in_charter_passes_and_smuggled_family_fails ... ok
+test check_schedule::tests::rule_edge_to_unopened_and_later_row_fails_while_downward_open_edge_passes ... ok
+test journey::lint::tests::constant_and_branch_lint_catches_task_id_and_passes_foam_morphology ... ok
+test journey::lint::tests::exhaustive_identifier_property_over_four_positions ... ok
+test journey::log::tests::sample_journey_and_non_journey_lines_validate ... ok
+test journey::log::tests::exhaustive_removing_any_required_field_fails_both_samples ... ok
+test journey::run::tests::allowlist_keeps_the_callers_names_and_adds_ours_once ... ok
+test journey::run::tests::the_encoding_is_framed_and_ordered ... ok
+test journey::run_log::tests::rendered_lines_pass_the_check_log_reader_and_bad_ones_are_refused ... ok
+test journey::run_log::tests::timestamps_are_rfc3339_utc ... ok
+test journey::schema::tests::canonical_refusal_code_rejects_aliases_and_bad_areas ... ok
+test journey::run::tests::collect_takes_json_lines_and_exactly_one_receipt ... ok
+test check_contracts::tests::property_section_reordering_200_seeded_fisher_yates_shuffles ... ok
+test journey::schema::tests::valid_journey_passes_and_invariants_reject_defects ... ok
+test journey::lint::tests::scientific_names_pass_and_flagship_identifiers_fail ... ok
+test check_schedule::tests::property_order_independence_64_seeded_permutations_per_fixture ... ok
+test json::tests::parses_nested_json_and_escapes ... ok
+test journey::log::tests::outcome_vocabulary_and_policy_rules_enforced ... ok
+test loc::count::tests::whole_file_inner_cfg_test_counts_zero ... ok
+test json::tests::rejects_truncated_json ... ok
+test loc::count::tests::counts_code_skips_comments_blanks_and_cfg_test_modules ... ok
+test loc::count::tests::metamorphic_adding_cfg_test_or_comments_never_changes_loc ... ok
+test journey::b3::tests::matches_the_published_vectors ... ok
+test journey::b3::tests::a_one_bit_flip_changes_the_hash_at_every_tree_shape ... ok
+test loc::records::tests::rejects_duplicate_family_id_due_beyond_30_closed_without_closure_and_unapproved_amendment ... ok
+test loc::records::tests::rejects_missing_field_on_parse ... ok
+test loc::records::tests::utc_date_round_trip_and_leap_years ... ok
+test loc::thresholds::tests::kill_sub_04_three_fields_and_correctness_fix_still_merges ... ok
+test loc::thresholds::tests::merge_classes_at_ceiling_and_100_percent ... ok
+test loc::thresholds::tests::threshold_arithmetic_at_five_points ... ok
+test registry_toml::tests::rejects_malformed_syntax_with_line_number ... ok
+test registry_toml::tests::rejects_duplicate_keys_and_tables ... ok
+test loc::tests::committed_loc_budget_matches_section_44_2_and_schedule_rows ... ok
+test registry_toml::tests::parses_tables_arrays_and_inline_tables ... ok
+test schedule::tests::rejects_alias_name_placed_on_a_row ... ok
+test schedule::tests::rejects_malformed_toml_naming_line ... ok
+test schedule::tests::rejects_unknown_row_id ... ok
+test schedule::tests::rejects_missing_harness_record ... ok
+test tests::dispatcher_unknown_subcommand_prints_usage_and_exits_nonzero ... ok
+test tests::dispatcher_no_subcommand_prints_usage_and_exits_zero ... ok
+test tests::static_manifest_forbid_unsafe_and_alias_checks ... ok
+test schedule::tests::rejects_crate_on_two_rows ... ok
+test schedule::tests::verifies_open_id_06_and_open_vv_01_records_on_committed_schedule ... ok
+test loc::tests::missing_timing_is_reported_unavailable_never_zero ... ok
+test loc::thresholds::tests::property_date_monotonicity_1000_seeded_cases ... ok
+test schedule::tests::committed_schedule_round_trips_every_row ... ok
+test loc::tests::rejects_fchem_viz_before_open_sub_40_and_unknown_slice_row ... ok
+test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 5 tests
+test bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state ... ok
+test bd059_01_reader_refuses_booleans_duplicates_unknown_values_and_prose_keys ... ok
+test check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_not_check ... ok
+test check_chem_claims_rules_fail_planted_rows_and_pass_the_seed_rows ... ok
+     Running unittests src/main.rs (target/debug/deps/xtask-ef1e413932084a52)
+     Running tests/chem_claims.rs (target/debug/deps/chem_claims-1021d8fda205e08c)
+     Running tests/g_contracts_layers.rs (target/debug/deps/g_contracts_layers-4e696e8201f5e900)
+test bd059_01_read_write_read_is_the_identity_over_seeded_rows ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+running 6 tests
+test bd_022_01_template_span_check_matches_pinned_contract_sections_verbatim ... ok
+test inv_sub_13_arm1_missing_heading_fails_and_filled_template_passes ... ok
+test inv_sub_13_arm2_renamed_determinism_heading_fails_and_exact_strings_pass ... ok
+test inv_wedge_01_arm4_layers_upward_gym_and_journeys_fail_while_downward_passes ... ok
+test cgr_07_arm3_real_git_shrink_unmoved_fails_and_moved_cut_passes ... ok
+     Running tests/g_inv_wedge_01_journeys.rs (target/debug/deps/g_inv_wedge_01_journeys-0bf99ce766f5ea4d)
+test live_workspace_checks_and_contract_audit ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.21s
+running 9 tests
+test bd_018_01_data_journeys_layout_and_index_match_spec ... ok
+test bd_018_05_pd_455_arm1_constant_branch_planted_fails_and_foam_morphology_passes ... ok
+test bd_018_05_pd_455_arm4_malformed_journey_fails_cli_check_schema ... ok
+test bd_018_05_pd_455_arm2_cfg_softtouch_fails_and_scientific_names_pass ... ok
+test bd_018_03_missing_or_unreadable_schedule_refuses_nonzero ... ok
+test bd_018_03_check_schema_accepts_real_tree_and_honest_metadata ... ok
+test bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule ... ok
+test bd_018_06_check_log_cli_validates_samples_and_rejects_planted_bad_lines ... ok
+     Running tests/g_sub_05_schedule.rs (target/debug/deps/g_sub_05_schedule-6dd7ed45a75a43d7)
+     Running tests/g_sub_07_loc.rs (target/debug/deps/g_sub_07_loc-682d0bacf743da67)
+     Running tests/journey_e2e.rs (target/debug/deps/journey_e2e-55606320c1b4fe79)
+test bd_018_04_workspace_inv_wedge_01_lint_passes_real_repo ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+running 10 tests
+test discover_probes_on_disk_handles_missing_and_present_cargo_dirs ... ok
+test cli_no_subcommand_prints_usage_and_exits_zero ... ok
+test cli_unknown_subcommand_exits_nonzero_with_usage ... ok
+test g_sub_05_arm1_off_row_crate_planted_fails_and_honest_skeleton_passes ... ok
+test cli_json_output_is_valid_json_for_both_pass_and_fail ... ok
+test g_sub_05_arm4_third_live_probe_fails_and_two_live_probes_pass ... ok
+test g_sub_05_arm2_unopened_edge_planted_fails_and_downward_open_edge_passes ... ok
+test cli_refuses_malformed_schedule_naming_line_and_refuses_truncated_metadata ... ok
+test g_sub_05_arm3_probe_and_harness_deps_fail_and_clean_passes ... ok
+test g_sub_05_arm5_alias_names_adr_001_002_fail_and_canonical_names_pass ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 5 tests
+test g_sub_07_arm3_pd_252_correctness_fix_at_ceiling_with_overdue_debt ... ok
+test g_sub_07_arm2_pd_252_debt_due_date_passes_on_due_date_and_fails_day_after ... ok
+test g_sub_07_arm1_ceiling_feature_overrun_fails_and_net_negative_refactor_passes ... ok
+test g_sub_07_arm4_scope_smuggled_module_family_fails_and_in_charter_passes ... ok
+test cli_loc_runs_on_real_workspace_and_writes_dated_receipt ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 1 test
+test journey_run_writes_the_fixture_receipt_and_leaves_the_maintained_tree_untouched ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+running 1 test
+test journey_target_exactly_six_passes_and_a_seventh_or_missing_dependency_fails ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/journey_target.rs (target/debug/deps/journey_target-1d0c808fc9c53105)
+   Doc-tests fchem_vv
+running 1 test
+test crates/fchem-vv/src/lib.rs - (line 17) ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests xtask
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

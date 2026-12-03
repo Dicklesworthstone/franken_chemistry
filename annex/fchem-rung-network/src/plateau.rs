@@ -1,0 +1,373 @@
+//! Ideal permanent-network shear responses on a declared reference volume.
+//!
+//! The affine and phantom members use the same recursion and describe two
+//! model assumptions. Their difference gives no physical error bound. A
+//! method-keyed measured glass-transition band and explicit temperature margin
+//! are required before either modulus is emitted.
+//!
+//! Strand and junction densities need only the volume. Mass density and M_c
+//! additionally require a sourced retained dry mass for the same participating
+//! population. The precursor inventory is not assumed to survive cure intact.
+
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_formulation::{InputKind, QuantityInput};
+use fs_ivl::Interval;
+
+use crate::NetworkInput;
+use crate::gel::rational_enclosure;
+use crate::recursion::NetworkSolution;
+
+/// Exact 2019-SI molar gas constant, J mol⁻¹ K⁻¹ (plan Appendix E).
+pub const GAS_CONSTANT_J_PER_MOL_K: &str = "8.31446261815324";
+
+fn invalid(reason: impl Into<String>, repair: &str) -> Refusal {
+    Refusal::new(RefusalCode::RungSlotSemantics, reason, repair)
+}
+
+fn premise(reason: impl Into<String>) -> Refusal {
+    Refusal::new(
+        RefusalCode::PlateauPremise,
+        reason,
+        "Supply a measured Tg band with its method and matching family/phase, a positive declared margin, and a use-temperature band strictly above Tg plus that margin.",
+    )
+}
+
+fn positive(value: RationalInterval, name: &str) -> Result<()> {
+    if value.lo() <= Rational::ZERO {
+        return Err(invalid(
+            format!("{name} must have strictly positive bounds"),
+            "Provide a positive interval in the named SI units.",
+        ));
+    }
+    Ok(())
+}
+
+fn text(value: &str, name: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > 512 {
+        return Err(premise(format!(
+            "{name} must be a nonblank label of at most 512 bytes"
+        )));
+    }
+    Ok(())
+}
+
+fn numeric(value: RationalInterval) -> Interval {
+    Interval::new(
+        rational_enclosure(value.lo()).lo(),
+        rational_enclosure(value.hi()).hi(),
+    )
+}
+
+fn nonnegative(value: Interval) -> Result<Interval> {
+    if !value.lo().is_finite() || !value.hi().is_finite() || value.hi() < 0.0 {
+        return Err(invalid(
+            "network mechanics exceeded the finite numerical enclosure",
+            "Rescale the declared volume or check the input masses, conversion and temperature.",
+        ));
+    }
+    Ok(Interval::new(value.lo().max(0.0), value.hi()))
+}
+
+fn quotient(value: Interval, divisor: Interval) -> Result<Interval> {
+    if value.hi() == 0.0 {
+        return Ok(Interval::point(0.0));
+    }
+    nonnegative(value / divisor)
+}
+
+/// M_c = declared retained dry mass / effective strand amount.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum StrandMolarMass {
+    Finite(Interval),
+    NoNetwork,
+    /// The precursor inventory does not establish a retained dry mass.
+    MissingReferenceMass,
+    /// The enclosure includes zero strand amount. It cannot establish a finite
+    /// upper molar mass; every finite value obeys the returned lower bound.
+    IncludesNoNetwork {
+        lower_bound_kg_per_mol: f64,
+    },
+}
+
+/// Densities on one declared reference volume, retaining input provenance.
+///
+/// An optional dry mass must refer to the same participating population and
+/// reference state as the volume. It does not change the recursion's original
+/// precursor-mass sol fractions or infer a reaction-specific mass loss.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NetworkDensity {
+    input: NetworkInput,
+    reference_volume_m3: QuantityInput,
+    reference_mass_g: Option<QuantityInput>,
+    strand_mol_m3: Interval,
+    junction_mol_m3: Interval,
+    phantom_strand_mol_m3: Interval,
+    mass_density_kg_m3: Option<Interval>,
+    strand_molar_mass: StrandMolarMass,
+}
+
+impl NetworkDensity {
+    /// Compute molar densities without assuming that precursor mass is retained.
+    pub fn from_solution(
+        solution: &NetworkSolution,
+        reference_volume_m3: QuantityInput,
+    ) -> Result<Self> {
+        Self::build(solution, reference_volume_m3, None)
+    }
+
+    /// Add a sourced retained dry mass in grams for the same modeled population.
+    /// No uptake model is implemented, so the mass support must be positive and
+    /// cannot exceed the original participating precursor inventory.
+    pub fn from_solution_with_mass(
+        solution: &NetworkSolution,
+        reference_volume_m3: QuantityInput,
+        reference_mass_g: QuantityInput,
+    ) -> Result<Self> {
+        positive(reference_mass_g.bounds(), "retained dry mass in grams")?;
+        if reference_mass_g.bounds().hi() > solution.input().total_mass_g() {
+            return Err(invalid(
+                "retained dry mass exceeds the participating precursor inventory",
+                "Supply a retained dry-mass interval for the same modeled population, no greater than its precursor mass; mass uptake requires another model.",
+            ));
+        }
+        Self::build(solution, reference_volume_m3, Some(reference_mass_g))
+    }
+
+    fn build(
+        solution: &NetworkSolution,
+        reference_volume_m3: QuantityInput,
+        reference_mass_g: Option<QuantityInput>,
+    ) -> Result<Self> {
+        positive(
+            reference_volume_m3.bounds(),
+            "declared reference volume in m³",
+        )?;
+        let volume = numeric(reference_volume_m3.bounds());
+        let strands = solution.strand_mol();
+        let mass = reference_mass_g
+            .as_ref()
+            .map(|value| numeric(value.bounds()) / Interval::point(1000.0));
+        // M_c cancels the common reference volume. Dividing two marginal
+        // densities would add an artificial volume dependence to this ratio.
+        let strand_molar_mass = if strands.hi() == 0.0 {
+            StrandMolarMass::NoNetwork
+        } else if let Some(mass) = mass {
+            if strands.lo() <= 0.0 {
+                StrandMolarMass::IncludesNoNetwork {
+                    lower_bound_kg_per_mol: quotient(mass, Interval::point(strands.hi()))?.lo(),
+                }
+            } else {
+                StrandMolarMass::Finite(quotient(mass, strands)?)
+            }
+        } else {
+            StrandMolarMass::MissingReferenceMass
+        };
+        Ok(Self {
+            input: solution.input().clone(),
+            reference_volume_m3,
+            reference_mass_g,
+            strand_mol_m3: quotient(strands, volume)?,
+            junction_mol_m3: quotient(solution.junction_mol(), volume)?,
+            phantom_strand_mol_m3: quotient(solution.phantom_strand_mol(), volume)?,
+            mass_density_kg_m3: mass.map(|mass| quotient(mass, volume)).transpose()?,
+            strand_molar_mass,
+        })
+    }
+
+    pub fn input(&self) -> &NetworkInput {
+        &self.input
+    }
+    pub fn reference_volume_m3(&self) -> &QuantityInput {
+        &self.reference_volume_m3
+    }
+    pub fn reference_mass_g(&self) -> Option<&QuantityInput> {
+        self.reference_mass_g.as_ref()
+    }
+    pub fn strand_mol_m3(&self) -> Interval {
+        self.strand_mol_m3
+    }
+    pub fn junction_mol_m3(&self) -> Interval {
+        self.junction_mol_m3
+    }
+    pub fn phantom_strand_mol_m3(&self) -> Interval {
+        self.phantom_strand_mol_m3
+    }
+    pub fn mass_density_kg_m3(&self) -> Option<Interval> {
+        self.mass_density_kg_m3
+    }
+    pub fn strand_molar_mass(&self) -> StrandMolarMass {
+        self.strand_molar_mass
+    }
+}
+
+/// A caller-declared measurement keyed to its method and material family/phase.
+/// Its source label retains the record identity and supplies no admission grant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeasuredTg {
+    scope: String,
+    method: String,
+    temperature_k: QuantityInput,
+}
+
+impl MeasuredTg {
+    pub fn new(
+        scope: impl Into<String>,
+        method: impl Into<String>,
+        temperature_k: QuantityInput,
+    ) -> Result<Self> {
+        let scope = scope.into();
+        let method = method.into();
+        text(&scope, "Tg family/phase")?;
+        text(&method, "Tg method")?;
+        if temperature_k.kind() != InputKind::Measurement {
+            return Err(premise(
+                "the Tg band must be a sourced measurement for its stated method",
+            ));
+        }
+        if temperature_k.bounds().lo() <= Rational::ZERO {
+            return Err(premise(
+                "the measured Tg band must be in positive absolute kelvin",
+            ));
+        }
+        Ok(Self {
+            scope,
+            method,
+            temperature_k,
+        })
+    }
+
+    pub fn scope(&self) -> &str {
+        &self.scope
+    }
+    pub fn method(&self) -> &str {
+        &self.method
+    }
+    pub fn temperature_k(&self) -> &QuantityInput {
+        &self.temperature_k
+    }
+}
+
+/// Caller-declared conditions meeting the model's plateau premise. Scope labels
+/// do not authenticate a phase association. A multiphase film needs a separate
+/// query for each modeled phase and an appropriate composite law.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlateauQuery {
+    scope: String,
+    use_temperature_k: QuantityInput,
+    frequency_hz: RationalInterval,
+    tg: MeasuredTg,
+    margin_k: Rational,
+}
+
+impl PlateauQuery {
+    pub fn new(
+        scope: impl Into<String>,
+        use_temperature_k: QuantityInput,
+        frequency_hz: RationalInterval,
+        tg: Option<MeasuredTg>,
+        margin_k: Option<Rational>,
+    ) -> Result<Self> {
+        let scope = scope.into();
+        text(&scope, "plateau family/phase")?;
+        let tg = tg.ok_or_else(|| {
+            premise(format!(
+                "the plateau query for {scope:?} has no method-keyed measured Tg band"
+            ))
+        })?;
+        let margin_k = margin_k.ok_or_else(|| {
+            premise(format!(
+                "the plateau query for {scope:?} has no declared temperature margin"
+            ))
+        })?;
+        if margin_k <= Rational::ZERO {
+            return Err(premise("the declared temperature margin must be positive"));
+        }
+        if tg.scope != scope {
+            return Err(premise(format!(
+                "Tg scope {:?} differs from the queried family/phase {scope:?}",
+                tg.scope
+            )));
+        }
+        positive(use_temperature_k.bounds(), "use temperature in kelvin")?;
+        positive(frequency_hz, "frequency band in Hz")?;
+        let threshold = tg.temperature_k.bounds().hi().checked_add(margin_k)?;
+        if use_temperature_k.bounds().lo() <= threshold {
+            return Err(premise(format!(
+                "Tg for {scope:?} by {:?} reaches {} K; the {} K margin requires a use-temperature lower bound strictly above {threshold} K",
+                tg.method,
+                tg.temperature_k.bounds().hi(),
+                margin_k
+            )));
+        }
+        Ok(Self {
+            scope,
+            use_temperature_k,
+            frequency_hz,
+            tg,
+            margin_k,
+        })
+    }
+
+    pub fn scope(&self) -> &str {
+        &self.scope
+    }
+    pub fn use_temperature_k(&self) -> &QuantityInput {
+        &self.use_temperature_k
+    }
+    pub fn frequency_hz(&self) -> RationalInterval {
+        self.frequency_hz
+    }
+    pub fn tg(&self) -> &MeasuredTg {
+        &self.tg
+    }
+    pub fn margin_k(&self) -> Rational {
+        self.margin_k
+    }
+}
+
+/// Two chemical-network shear model members, each per declared reference volume.
+/// Their permanent parts vanish at every conversion below the gel point.
+/// Trapped and relaxing entanglement contributions need additional models.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlateauResponse {
+    density: NetworkDensity,
+    query: PlateauQuery,
+    affine_permanent_shear_pa: Interval,
+    phantom_permanent_shear_pa: Interval,
+}
+
+impl PlateauResponse {
+    pub fn from_density(density: NetworkDensity, query: PlateauQuery) -> Result<Self> {
+        let rt = rational_enclosure(GAS_CONSTANT_J_PER_MOL_K.parse()?)
+            * numeric(query.use_temperature_k.bounds());
+        let member = |amount: Interval| {
+            if amount.hi() == 0.0 {
+                Ok(Interval::point(0.0))
+            } else {
+                nonnegative(amount * rt)
+            }
+        };
+        Ok(Self {
+            affine_permanent_shear_pa: member(density.strand_mol_m3)?,
+            phantom_permanent_shear_pa: member(density.phantom_strand_mol_m3)?,
+            density,
+            query,
+        })
+    }
+
+    pub fn density(&self) -> &NetworkDensity {
+        &self.density
+    }
+    pub fn query(&self) -> &PlateauQuery {
+        &self.query
+    }
+    pub fn affine_permanent_shear_pa(&self) -> Interval {
+        self.affine_permanent_shear_pa
+    }
+    pub fn phantom_permanent_shear_pa(&self) -> Interval {
+        self.phantom_permanent_shear_pa
+    }
+    pub const fn admitted(&self) -> bool {
+        false
+    }
+}

@@ -176,3 +176,31 @@ opaque_ref!(
     RankValidityKind,
     "rank-validity"
 );
+// BD-450 (§6.3, §6.4): the scope references of operation grants. None is built from a record here; each names one.
+opaque_ref!(
+    /// A target population or applicability predicate a threshold grant is scoped to (`TargetFrameRef`, §6.3; for a
+    /// K-VER enclosure, the applicability predicate its receipt names, §13.1).
+    TargetFrameRef,
+    TargetFrameKind,
+    "target-frame"
+);
+opaque_ref!(
+    /// A pinned convention a `Verified` enclosure is computed under (an atomic-weight table version, an exact
+    /// simplex convention; §13.1, GR-7). Two enclosures order under IR-2 only under one convention.
+    ConventionRef,
+    ConventionKind,
+    "convention"
+);
+opaque_ref!(
+    /// A `PredictiveGuarantee` (§6.3; BD-451). Every grant entry carries this slot; it is empty at M0 (OPEN-CLM-70).
+    PredictiveGuaranteeRef,
+    PredictiveGuaranteeKind,
+    "predictive-guarantee"
+);
+opaque_ref!(
+    /// One joint guarantee two absolute predictive intervals are admitted under (IR-2, §6.4). K-PROMO issues it;
+    /// deny-all at M0 (D-005).
+    JointGuaranteeRef,
+    JointGuaranteeKind,
+    "joint-guarantee"
+);

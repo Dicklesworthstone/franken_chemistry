@@ -20,8 +20,11 @@ pub const PACK_TEXT: &str = include_str!("../data/ciaaw-2024.tsv");
 pub const PACK_FILE: &str = "ciaaw-2024.tsv";
 /// BLAKE3 of the pack file, pinned when the pack was transcribed (b3sum, 2026-11-30). [`AtomicWeightTable::pinned`]
 /// recomputes it and refuses a mismatch.
+///
+/// Re-pinned 2026-12-02 (BD-551.01) after the applicability predicate's four meta keys and its source row were added;
+/// no weight, isotope, provenance or constant row changed.
 pub const PACK_BLAKE3_HEX: &str =
-    "c6adc9c19bba3918e34123addd2e2bd7e5e7c712b1b35f6947710f6ab960a323";
+    "b5852eded9755af6466f137101421d1526134eada14a194f8402db9f45a39100";
 /// The pack schema this loader reads.
 pub const PACK_SCHEMA: &str = "fchem.atomic-weight-pack.v1";
 
@@ -82,6 +85,59 @@ pub struct IsotopeLabel {
     pub mass_number: u16,
 }
 
+/// The enumerated applicability predicates a pack can carry (BD-551.01 [U] default: one kind, plus the source's
+/// wording hashed with the pack).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Applicability {
+    /// Normal terrestrial material as CIAAW defines "normal material" (§13.1).
+    NormalTerrestrial,
+}
+
+impl Applicability {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NormalTerrestrial => "NormalTerrestrial",
+        }
+    }
+
+    /// The kind a pack's `predicate` meta value names, or `None`.
+    pub fn parse(text: &str) -> Option<Self> {
+        (text == "NormalTerrestrial").then_some(Self::NormalTerrestrial)
+    }
+}
+
+/// The pack's applicability predicate (INV-ID-92): the enumerated kind, the source's definition quoted, and where it
+/// is quoted from. A standard atomic weight, and so every molar mass over one, holds only for material inside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApplicabilityPredicate {
+    pub kind: Applicability,
+    /// The source's wording, verbatim with runs of whitespace collapsed to one space.
+    pub text: String,
+    pub provenance: Provenance,
+}
+
+/// A pinned table's version and canonical content hash (BLAKE3 of the pack text).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TableStamp {
+    pub version: String,
+    pub digest: ContentHash,
+}
+
+impl TableStamp {
+    /// `version@<hex64>`.
+    pub fn display(&self) -> String {
+        format!("{}@{}", self.version, self.digest.to_hex())
+    }
+}
+
+/// What every molar mass over the pack is conditional on (INV-ID-92; BD-551.01): the table version, its content hash
+/// and its applicability predicate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackMetadata {
+    pub table: TableStamp,
+    pub predicate: ApplicabilityPredicate,
+}
+
 /// The CODATA molar mass constant `M_u` in g/mol, as an exact interval `value ± k·u` with the pack's coverage `k`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MolarMassConstant {
@@ -100,6 +156,7 @@ pub struct AtomicWeightTable {
     absent: BTreeSet<Element>,
     isotopes: BTreeMap<Element, (Vec<u16>, IsotopeListing)>,
     molar_mass_constant: MolarMassConstant,
+    predicate: ApplicabilityPredicate,
     digest: ContentHash,
 }
 
@@ -114,8 +171,14 @@ impl AtomicWeightTable {
             .map_err(Clone::clone)
     }
 
-    /// Parse a pack text and refuse it unless its BLAKE3 digest is `expected_hex`.
+    /// Parse a pack text and refuse it unless its BLAKE3 digest is `expected_hex`. A pin that is not 64 lowercase hex
+    /// digits is a pack without a hash and refuses before the text is read (BD-551.01).
     pub fn parse_with_digest(text: &str, expected_hex: &str) -> Result<Self> {
+        if !is_digest_hex(expected_hex) {
+            return Err(pack_refusal(&format!(
+                "the pack has no pinned content hash ({expected_hex:?} is not 64 lowercase hex digits)"
+            )));
+        }
         let table = Self::parse(text)?;
         let digest = table.digest.to_hex();
         if digest != expected_hex {
@@ -272,6 +335,10 @@ impl AtomicWeightTable {
         for key in [
             "edition",
             "applicability",
+            "predicate",
+            "predicate_text",
+            "predicate_source",
+            "predicate_locator",
             "source_tier",
             "licence_tier",
             "m_u_coverage_k",
@@ -344,6 +411,7 @@ impl AtomicWeightTable {
         }
         let coverage_k: Rational = meta["m_u_coverage_k"].parse()?;
         let molar_mass_constant = molar_mass_constant(&unit, &value, &uncertainty, coverage_k)?;
+        let predicate = applicability_predicate(&meta, &sources)?;
 
         Ok(Self {
             meta,
@@ -352,6 +420,7 @@ impl AtomicWeightTable {
             absent,
             isotopes,
             molar_mass_constant,
+            predicate,
             digest: hash_bytes(text.as_bytes()),
         })
     }
@@ -441,6 +510,62 @@ impl AtomicWeightTable {
     pub fn digest(&self) -> ContentHash {
         self.digest
     }
+
+    /// The applicability predicate the pack carries (INV-ID-92): kind, the source's wording and its locator.
+    pub fn predicate(&self) -> &ApplicabilityPredicate {
+        &self.predicate
+    }
+
+    /// The table version (edition) and content hash.
+    pub fn stamp(&self) -> TableStamp {
+        TableStamp {
+            version: self.edition().to_owned(),
+            digest: self.digest,
+        }
+    }
+
+    /// Version, hash and predicate together: what every molar mass over this pack is conditional on (BD-551.01).
+    pub fn metadata(&self) -> PackMetadata {
+        PackMetadata {
+            table: self.stamp(),
+            predicate: self.predicate.clone(),
+        }
+    }
+}
+
+/// Whether `text` is a BLAKE3 pin: 64 lowercase hex digits.
+pub(crate) fn is_digest_hex(text: &str) -> bool {
+    text.len() == 64
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// The predicate's four meta keys, each present (checked by the caller), the kind known and the source listed.
+fn applicability_predicate(
+    meta: &BTreeMap<String, String>,
+    sources: &BTreeMap<String, Source>,
+) -> Result<ApplicabilityPredicate> {
+    let kind = Applicability::parse(&meta["predicate"]).ok_or_else(|| {
+        pack_refusal(&format!(
+            "unknown applicability predicate {:?}",
+            meta["predicate"]
+        ))
+    })?;
+    let source_id = meta["predicate_source"].clone();
+    if !sources.contains_key(&source_id) {
+        return Err(pack_refusal(&format!(
+            "the applicability predicate names unknown source {source_id:?}"
+        )));
+    }
+    Ok(ApplicabilityPredicate {
+        kind,
+        text: meta["predicate_text"].clone(),
+        provenance: Provenance {
+            source_id,
+            locator: meta["predicate_locator"].clone(),
+        },
+    })
 }
 
 fn element_at(line: usize, z: &str, symbol: &str) -> Result<Element> {

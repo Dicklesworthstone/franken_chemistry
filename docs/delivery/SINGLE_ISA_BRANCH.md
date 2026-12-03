@@ -49,12 +49,5 @@ fchem-admit, fchem-claim, fchem-elements, fchem-formula, fchem-molgraph, fchem-p
 and fchem-specimen. fchem-vv declares the branch in each cell ("cross-isa (fails closed to same-isa until
 OPEN-SUB-102)"). fchem-formulation declares no `cross-isa`.
 
-Open items. Each is listed in the test's `OPEN_DECLARATIONS` and refused until resolved:
-- fchem-runtime: three rows claim `cross-isa` outright (`map_run_budget`, `run_bounded`'s derivation, and
-  `RuntimeProfile`). The crate's contract test refuses any prose in the section, so the marker cannot go there.
-  Two fixes are possible: the cells take the in-cell "fails closed to same-isa" form, or the contract test admits the
-  marker.
-- fchem-vv `journey::bundle::Bundle`: the portability cell names macOS arm64 for the bundle. On the branch,
-  portability is single-ISA, so the arm64 showing is an observation until the lane is recorded.
-- xtask: its rows claim `cross-isa` outright and `xtask/CONTRACT.md` has no marker yet. That contract is the lead's
-  to edit.
+All previously open declaration items (`fchem-runtime`, `fchem-vv`, and `xtask`) have been resolved in their
+respective `CONTRACT.md` tables (`OPEN_DECLARATIONS = &[]` in `crates/fchem-vv/tests/isa_branch.rs`).

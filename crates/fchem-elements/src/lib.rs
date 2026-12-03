@@ -3,14 +3,17 @@
 //!
 //! An [`Element`] recognizes a conventional element symbol. [`table::AtomicWeightTable`] is the pinned, sourced
 //! standard-atomic-weight pack; [`molar_mass`] computes enclosures from it; [`codec`] is the canonical encoding and
-//! [`codec::Id`] the content identity every FrankenChemistry identity is built on. Nothing here mints a colour,
-//! an observation, a validation or a grant.
+//! [`codec::Id`] the content identity every FrankenChemistry identity is built on. [`nuclide`] is the pinned
+//! nuclide-mass table and [`isotope`] the isotope-conditional molar-mass claim with its predicate check (BD-551).
+//! Nothing here mints a colour, an observation, a validation or a grant.
 
 #![forbid(unsafe_code)]
 
 pub mod codec;
 mod exact;
+pub mod isotope;
 pub mod molar_mass;
+pub mod nuclide;
 mod refusal;
 pub mod table;
 

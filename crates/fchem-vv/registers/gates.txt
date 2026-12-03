@@ -64,7 +64,7 @@ G-VV-CGX-02
 G-VV-CGX-03
 G-VV-CGX-04 DeterministicInvariant
 G-VV-CGX-05
-G-VV-CGX-06
+G-VV-CGX-06 DeterministicInvariant
 G-VV-CGX-07
 G-VV-CGX-08
 G-VV-CGR-01 DeterministicInvariant
@@ -142,7 +142,7 @@ G-DATA-98
 G-DATA-99
 G-ID-90
 G-ID-91
-G-ID-92
+G-ID-92 DeterministicInvariant
 G-ID-02
 G-ID-03
 G-ID-04
@@ -179,7 +179,7 @@ G-CLM-05
 G-CLM-06
 G-CLM-80
 G-CLM-07
-G-CLM-70
+G-CLM-70 DeterministicInvariant
 G-CLM-71
 G-CLM-72
 G-CLM-73

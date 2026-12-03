@@ -57,6 +57,7 @@ use crate::codec::{self, ClaimCodec, DecodeCtx, Nested, bad_tag, tag};
 use crate::evidence_bridge::{ClaimValue, decode_evidence, encode_domain, encode_evidence};
 use crate::form::ClaimForm;
 use crate::origin::{ClaimOrigin, IngestCapability, ModelSource, OriginClass};
+use crate::permission::GrantSet;
 use crate::refs::{CalibrationSplitRef, ObservationRef, RunReceiptRef};
 use crate::refusal::{Refusal, Result};
 use fchem_elements::codec::{Decoder, Encoder, Id, IdKind};
@@ -127,6 +128,10 @@ pub struct ChemClaim<T> {
     quantity: QuantityKind,
     provider_level: MaturityLevel,
     rung: Option<EvidenceRung>,
+    /// BD-450: the claim's grants, derived by `permission::grant()` and attached only through
+    /// [`ChemClaim::with_grants`]; `None` (no grant) at construction and after decode. Not part of the canonical
+    /// encoding or the id: grants are re-derived per context and re-intersected at each endpoint (§6.4).
+    grants: Option<GrantSet>,
 }
 
 /// The colour axis of a claim with no declaration and no admitted authority: Estimated with no spread claim, the
@@ -192,6 +197,7 @@ impl<T: ClaimValue> ChemClaim<T> {
             quantity: parts.quantity,
             provider_level: parts.provider_level,
             rung: None,
+            grants: None,
         };
         claim.rung = match rung {
             Some(bounded) => Some(bounded),
@@ -251,6 +257,29 @@ impl<T: ClaimValue> ChemClaim<T> {
     /// The derived evidence rung; `None` only for a definitional quantity (§6.3, §6.8 #1).
     pub fn rung(&self) -> Option<&EvidenceRung> {
         self.rung.as_ref()
+    }
+
+    /// The grants attached by [`ChemClaim::with_grants`]; `None` means no grant (BD-450).
+    pub fn grants(&self) -> Option<&GrantSet> {
+        self.grants.as_ref()
+    }
+
+    /// Attach the `GrantSet` `permission::grant()` (or `compose_grants`) computed for this claim. A set computed for
+    /// another claim refuses `FCHEM-CLM-PERMISSION-EXCEEDED`: grants never move between claims (§7.3).
+    pub fn with_grants(mut self, grants: GrantSet) -> Result<Self> {
+        if grants.claim() != self.id {
+            return Err(Refusal::new(
+                crate::refusal::RefusalCode::PermissionExceeded,
+                format!(
+                    "a GrantSet computed for {} cannot attach to {} (§7.3: copying moves no authority)",
+                    grants.claim().display(),
+                    self.id.display()
+                ),
+                "Run permission::grant() for this claim.",
+            ));
+        }
+        self.grants = Some(grants);
+        Ok(self)
     }
 
     pub fn numerical_kind(&self) -> NumericalKind {

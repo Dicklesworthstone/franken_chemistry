@@ -1,0 +1,241 @@
+# Permission policy v1 (plan §6.0 rule 4; INV-CLM-71; ADR-071; BD-450.02, BD-450.03). Read by
+# `fchem_claim::permission::GrantContext` (compiled in) and by `grant()`, which keeps every grant of a method family
+# inside its scope's row. Its fingerprint is BLAKE3 over this file's bytes, pinned as `V1_FINGERPRINT` in
+# crates/fchem-claim/src/permission/policy.rs: any edit, comments included, is an amendment, which needs a new
+# fingerprint registered with an owner-approved ADR (§7.2) plus an independent admission route; until then every
+# grant refuses `FCHEM-CLM-PERMISSION-EXCEEDED`.
+#
+# One [[ceiling]] row per ceiling the plan states in §14.4, §17.7, §18.3, §39.8, §48.12 and every "Ceiling" or
+# "Claim ceiling" column of §12 and §14-§17, transcribed with its citation; no ceiling is invented. `uses` is an
+# unordered set of operation kinds (SeedPrior, Rank, AnchoredDelta, AbsoluteThreshold); any non-empty row also allows
+# SeedPrior (IR-1: any grant implies PriorUse). A row whose `uses` is empty states its evidential `basis`: no row
+# excludes a method family by name alone. `reading` says how a quote that names a colour or a view, not an operation,
+# reads into `uses`. Rows are keyed by `id` (unique) and bound by `scope` (unique): file order never changes a verdict.
+# The [[output_policy]] row is §39.8's output-kind ceiling; grant() does not read it (the passport and output beads do).
+schema = "fchem.permission-policy.v1"
+version = "1"
+status = "v1"
+amendment_route = "A new fingerprint with an owner-approved ADR (§7.2, P-FCHEM-ADMIT) plus an independent admission route (§6.0 rule 4; INV-CLM-71); nothing promotes itself"
+
+# §12.2 work slots (column "Ceiling (policy v1)"); §17.7 leaves them unchanged under every owner ruling.
+
+[[ceiling]]
+id = "md-w1-density-ced"
+scope = "md.w1"
+uses = ["Rank", "SeedPrior"]
+quote = "Rank / SeedPrior"
+citation = "§12.2 work-slot table, row W1, column Ceiling (policy v1); §17.7 (Authority is unchanged: G-RUNG-06 still decides each slot)"
+reading = "Rank per slot only after its risk contract passes (G-RUNG-06, GR-2)"
+
+[[ceiling]]
+id = "md-w2-tg-stepwise"
+scope = "md.w2"
+uses = ["AnchoredDelta"]
+quote = "AnchoredDelta pilot, advisory"
+citation = "§12.2 work-slot table, row W2, column Ceiling (policy v1)"
+reading = "an advisory AnchoredDelta pilot on at most 2 matched pairs; absolute Tg from the raw descriptor is NoClaim (INV-RUNG-14)"
+
+[[ceiling]]
+id = "md-w3-self-diffusion"
+scope = "md.w3"
+uses = ["Rank", "SeedPrior"]
+quote = "Rank; SeedPrior for extrapolation"
+citation = "§12.2 work-slot table, row W3, column Ceiling (policy v1); §17.7"
+
+[[ceiling]]
+id = "md-w4-modulus-1hz"
+scope = "md.w4"
+uses = []
+quote = "refused"
+citation = "§12.2 work-slot table, row W4, column Ceiling (policy v1); §17.7 (W4-W6 stay refused under any ruling: the gap is physical, not a policy)"
+basis = "physical timescale gap: one radian at 1 Hz is 8.5-9.5 decades beyond one D-001 run, not a policy ceiling (§17 Never row)"
+
+[[ceiling]]
+id = "md-w5-compression-set"
+scope = "md.w5"
+uses = []
+quote = "refused"
+citation = "§12.2 work-slot table, row W5, column Ceiling (policy v1); §17.7"
+basis = "physical timescale gap: 22 h at 70 °C is short by 2.57e11 even at 44 ns/day for a week (ADJ_cod1)"
+
+[[ceiling]]
+id = "md-w6-tack-two-years"
+scope = "md.w6"
+uses = []
+quote = "refused"
+citation = "§12.2 work-slot table, row W6, column Ceiling (policy v1); §17.7"
+basis = "physical timescale gap: tack after 2 years is short by 2.05e14 (ADJ_cod1)"
+
+[[ceiling]]
+id = "md-w7-alkane-timing"
+scope = "md.w7"
+uses = []
+quote = "receipt"
+citation = "§12.2 work-slot table, row W7, column Ceiling (policy v1); §17.7 (W7 is the only scheduled MD production run)"
+basis = "verification only: a W7 run yields a verification and timing receipt, never a claim permission (D-001; C114)"
+
+# §14 SR1a group contribution and QSPR (column "Claim ceiling (policy v1, §6.0 rule 4)") and §14.4.
+
+[[ceiling]]
+id = "sr1a-gc-methods"
+scope = "sr1a.gc"
+uses = ["SeedPrior", "Rank"]
+quote = "SeedPrior; Rank after G-RUNG-06"
+citation = "§14 table, row Methods, column Claim ceiling (policy v1, §6.0 rule 4); §14.4 (Rank within a named family after G-RUNG-06; no AbsoluteThreshold through composition: a ThresholdGrant only as a frozen pipeline's EndpointValidation under a policy amendment)"
+
+[[ceiling]]
+id = "sr1a-qspr-competitor"
+scope = "sr1a.qspr"
+uses = ["SeedPrior", "Rank"]
+quote = "same"
+citation = "§14 table, row Competitor, column Claim ceiling (policy v1, §6.0 rule 4); §14.4"
+reading = "the Methods row's ceiling: SeedPrior; Rank after G-RUNG-06"
+
+[[ceiling]]
+id = "sr1a-card-verification"
+scope = "sr1a.card-verification"
+uses = []
+quote = "L2 only"
+citation = "§14 table, row Verification, column Claim ceiling (policy v1, §6.0 rule 4)"
+basis = "a card reproducing its source's worked examples earns maturity L2 for the capability (G-VV-CG2-06), never a use of a claim (§6.6)"
+
+# §15 SR1b network statistics.
+
+[[ceiling]]
+id = "sr1b-network"
+scope = "sr1b.network"
+uses = ["Rank"]
+quote = "Rank (beside R∅ and Null-R)"
+citation = "§15 table, row Ceiling (policy v1); §6.0 rule 4"
+
+# §16 SR2 mesoscale, cellular and composite (column "Ceiling (policy v1)").
+
+[[ceiling]]
+id = "sr2-cellular-solid"
+scope = "sr2.cellular"
+uses = ["SeedPrior", "AnchoredDelta"]
+quote = "SeedPrior; AnchoredDelta in family"
+citation = "§16 table, row (a) Cellular solid, column Ceiling (policy v1)"
+
+[[ceiling]]
+id = "sr2-composite-conductivity"
+scope = "sr2.composite-k"
+uses = ["SeedPrior"]
+quote = "`Estimated` bounds"
+citation = "§16 table, row (b) Composite k, effusivity, column Ceiling (policy v1)"
+reading = "the column names a colour, not an operation: Estimated outputs seed priors and decide nothing"
+
+[[ceiling]]
+id = "sr2-pcm-calorics"
+scope = "sr2.pcm-calorics"
+uses = ["SeedPrior"]
+quote = "`Estimated`"
+citation = "§16 table, row (c) PCM calorics handoff, column Ceiling (policy v1)"
+reading = "the column names a colour, not an operation: SeedPrior only"
+
+[[ceiling]]
+id = "sr2-film-migration"
+scope = "sr2.film-migration"
+uses = ["Rank", "SeedPrior"]
+quote = "Rank / SeedPrior; surface-tack verdict Indeterminate"
+citation = "§16 table, row (d) Film migration, column Ceiling (policy v1)"
+
+[[ceiling]]
+id = "sr2-network-swelling"
+scope = "sr2.network-swelling"
+uses = ["SeedPrior", "Rank"]
+quote = "SeedPrior; Rank in family"
+citation = "§16 table, row (g) Network swelling, column Ceiling (policy v1)"
+
+[[ceiling]]
+id = "sr2-tack-screen"
+scope = "sr2.tack-screen"
+uses = ["SeedPrior"]
+quote = "covariate; \"Rank screen, unvalidated\" view"
+citation = "§16 table, row (e) Tack screen, column Ceiling (policy v1); §16.5 (INV-RUNG-13; D-006)"
+reading = "a covariate shown in a view labelled Rank screen, unvalidated: it never removes or accepts a candidate, so no RankGrant"
+
+[[ceiling]]
+id = "sr2-conduction-3d"
+scope = "sr2.conduction-3d"
+uses = ["SeedPrior"]
+quote = "`Estimated`"
+citation = "§16 table, row (f) 3-D conduction fallback, column Ceiling (policy v1)"
+reading = "the column names a colour, not an operation: SeedPrior only"
+
+[[ceiling]]
+id = "sr2-pcm-capsule-population"
+scope = "sr2.pcm-population"
+uses = ["SeedPrior"]
+quote = "`Estimated`; recharge claims Indeterminate outside measured hold conditions"
+citation = "§16 table, row (h) PCM capsule population, column Ceiling (policy v1)"
+reading = "the column names a colour, not an operation: SeedPrior only"
+
+[[ceiling]]
+id = "sr2-normal-adhesion-debond"
+scope = "sr2.debond"
+uses = ["SeedPrior"]
+quote = "`Estimated`; never acceptance unless admitted per slot"
+citation = "§16 table, row (i) Normal adhesion and debonding, column Ceiling (policy v1)"
+reading = "the column names a colour, not an operation: SeedPrior only until admitted per slot"
+
+# §16.7 swelling terms (column "Ceiling until admitted (policy v1)").
+
+[[ceiling]]
+id = "sr2-swelling-psi-mix"
+scope = "sr2.swelling.psi-mix"
+uses = ["SeedPrior"]
+quote = "SeedPrior"
+citation = "§16.7 term table, row ψ_mix, column Ceiling until admitted (policy v1)"
+
+[[ceiling]]
+id = "sr2-swelling-psi-network"
+scope = "sr2.swelling.psi-network"
+uses = ["SeedPrior", "Rank"]
+quote = "SeedPrior; Rank in family"
+citation = "§16.7 term table, row ψ_network, column Ceiling until admitted (policy v1)"
+
+[[ceiling]]
+id = "sr2-swelling-psi-interface"
+scope = "sr2.swelling.psi-interface"
+uses = []
+quote = "declared"
+citation = "§16.7 term table, row ψ_interface, column Ceiling until admitted (policy v1)"
+basis = "a declared term (substrate constraint, surface terms declared zero in the first slice), not a provider output"
+
+# §18.3 SRM-MLIP.
+
+[[ceiling]]
+id = "srm-mlip"
+scope = "srm.mlip"
+uses = []
+quote = "Under permission policy v1 it opens no new slot, and as an imitator it holds only the grants its source supports (NL-07)"
+citation = "§18.3 Purpose; §18.3 Bans (emulators of own SR1-SR3 outputs, by composition, hold only grants their source supports)"
+basis = "an imitator of SRM-QM or SR3 outputs: it holds what its source supports, through composition; a new observable needs its own consuming-law contract and admission (G-RUNG-06; GR-8)"
+via = "composition-from-source"
+
+# §48.12 obligation selection.
+
+[[ceiling]]
+id = "sr0-model-free-enclosure"
+scope = "sr0.model-free-enclosure"
+uses = ["SeedPrior", "AbsoluteThreshold"]
+quote = "A local certificate confers no colour, grant or authority of its own: there is no miscellaneous `Verified` form, and `verified-enclosure` stays §49.3 rule 12's model-free allow-list"
+citation = "§48.12 (proposition kinds interval-source-fact and algebraic-identity: standard atomic-weight intervals, exact simplex closure); §6.4 GR-7; §6.8 #1"
+reading = "AbsoluteThreshold only through GR-7: a current K-VER admission of the Verified enclosure, for that quantity inside its predicate"
+
+[[ceiling]]
+id = "constitutive-evaluation-certificate"
+scope = "certificate.constitutive-evaluation"
+uses = []
+quote = "Exact evaluation of an empirical law certifies that evaluation, not the law's physical adequacy; adequacy is an empirical permission, granted only through §6.4 and §7."
+citation = "§48.12 (proposition kind constitutive-evaluation)"
+basis = "a checked evaluation certifies arithmetic, not physical adequacy: a use needs an empirical grant through §6.4 and §7"
+
+# §39.8 output kinds.
+
+[[output_policy]]
+id = "output-kinds-v1"
+kinds = ["durability-forecast", "comparison", "mechanism-discrimination", "typed-refusal-with-plan"]
+quote = "Under output policy v1 (a row of the versioned permission policy, INV-CLM-71), four decision-facing output kinds exist, and a fifth is added only by a policy amendment with its own admission route"
+citation = "§39.8 DESIGN"

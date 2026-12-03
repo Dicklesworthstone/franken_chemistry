@@ -11,6 +11,11 @@
 //! realizations and G-DATA-90 belong to BD-554 (§31.8). [`FinalAfterCo2Rows`] reproduces only the §31.6 derivation
 //! table rows at the labelled nominals, with the plan's stated assumption, and is marked derivation-only.
 
+pub mod coupled;
+pub mod foam;
+pub mod pcm_budget;
+pub mod realized;
+
 use crate::equivalents::{ConversionReceipt, pu_constants, receipt};
 use crate::formulation::Role;
 use crate::recipe::{BasisDecl, BasisName, CompiledRecipe, Slot, SlotName};

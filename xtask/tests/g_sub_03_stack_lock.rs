@@ -1,0 +1,402 @@
+//! BD-020 (G-SUB-03, G-SUB-10, G-SUB-105): `xtask check-stack-lock` planted and honest arms.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use xtask::check_stack_lock::eval::{Rule, evaluate};
+use xtask::check_stack_lock::{StackLockInput, WorkspaceLockInput};
+use xtask::check_substrate::meta::SubMeta;
+
+const STACK_TOML: &str = r#"
+schema_version = 1
+taken_on = "2026-12-03"
+toolchain = "nightly-2026-08-31"
+
+[[foundation]]
+id = "FD-01"
+name = "frankensim"
+crates = ["fs-qty", "fs-blake3"]
+posture = "consume"
+tier = "A"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "aaaa1111"
+confined_to = ["fchem-elements", "fchem-formula", "fchem-admit"]
+crate_confinement = { "fs-qty" = ["fchem-elements", "fchem-formula"] }
+
+[[foundation]]
+id = "FD-04"
+name = "frankensim"
+crates = ["fs-thermochem"]
+posture = "consume"
+tier = "A-volatile"
+workspaces = []
+confined_to = ["fchem-thermo-bridge"]
+
+[[foundation]]
+id = "FD-15"
+name = "frankensim"
+crates = ["fs-mms"]
+posture = "oracle"
+tier = "dev"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "aaaa1111"
+confined_to = ["fchem-vv"]
+dev_only = true
+
+[[foundation]]
+id = "FD-16"
+name = "asupersync"
+crates = ["asupersync"]
+posture = "consume"
+tier = "runtime"
+workspaces = ["main", "worker"]
+source = "git+https://github.com/Dicklesworthstone/asupersync"
+worker_source = "path:.deps/asupersync"
+rev = "bbbb2222"
+confined_to = ["fchem-runtime"]
+worker_confined_to = ["fchem-fsim-worker"]
+
+[[foundation]]
+id = "FD-19"
+name = "frankenscipy"
+crates = ["fsci-integrate"]
+posture = "consume"
+tier = "suite"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/frankenscipy"
+rev = "cccc3333"
+confined_to = ["fchem-rung-md"]
+dev_confined_to = { "fchem-process" = ["fsci-integrate"] }
+
+[[foundation]]
+id = "FD-20"
+name = "franken_networkx"
+crates = ["fnx-algorithms"]
+posture = "consume"
+tier = "suite"
+workspaces = ["main"]
+source = "git+https://github.com/Dicklesworthstone/franken_networkx"
+rev = "dddd4444"
+confined_to = ["fchem-molgraph"]
+
+[production_gate]
+forbidden_packages = ["tokio"]
+"#;
+
+fn mk_pkg(id: &str, name: &str, src: Option<&str>) -> String {
+    let src_json = match src {
+        Some(s) => format!("\"{s}\""),
+        None => "null".to_owned(),
+    };
+    format!(
+        r#"{{"id":"{id}","name":"{name}","version":"0.1.0","source":{src_json},"manifest_path":"/repo/{name}/Cargo.toml","dependencies":[],"targets":[{{"name":"{name}","kind":["lib"],"src_path":"/repo/{name}/src/lib.rs"}}]}}"#
+    )
+}
+
+fn mk_edge(name: &str, pkg_id: &str, kinds: &[Option<&str>]) -> String {
+    let ks: Vec<String> = kinds
+        .iter()
+        .map(|k| match k {
+            Some(s) => format!(r#"{{"kind":"{s}","target":null}}"#),
+            None => r#"{"kind":null,"target":null}"#.to_owned(),
+        })
+        .collect();
+    format!(
+        r#"{{"name":"{name}","pkg":"{pkg_id}","dep_kinds":[{}]}}"#,
+        ks.join(",")
+    )
+}
+
+fn mk_meta(members: &[&str], pkgs: &[String], nodes: &[(&str, Vec<String>)]) -> SubMeta {
+    let ms: Vec<String> = members.iter().map(|m| format!("\"{m}\"")).collect();
+    let ns: Vec<String> = nodes
+        .iter()
+        .map(|(id, es)| format!(r#"{{"id":"{id}","deps":[{}]}}"#, es.join(",")))
+        .collect();
+    let json = format!(
+        r#"{{"workspace_root":"/repo","target_directory":"/repo/target","workspace_members":[{}],"packages":[{}],"resolve":{{"nodes":[{}]}}"#,
+        ms.join(","),
+        pkgs.join(","),
+        ns.join(",")
+    );
+    let full = format!("{json}}}");
+    SubMeta::parse(&full).expect("valid synthetic SubMeta")
+}
+
+#[test]
+fn g_sub_03_honest_transitive_chains_and_live_repo_pass() {
+    let lock = r#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"
+[[package]]
+name = "fs-mms"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+source = "git+https://github.com/Dicklesworthstone/asupersync?rev=bbbb2222#bbbb2222"
+[[package]]
+name = "fsci-integrate"
+version = "0.5.2"
+source = "git+https://github.com/Dicklesworthstone/frankenscipy?rev=cccc3333#cccc3333"
+[[package]]
+name = "fnx-algorithms"
+version = "0.4.1"
+source = "git+https://github.com/Dicklesworthstone/franken_networkx?rev=dddd4444#dddd4444"
+"#;
+    let worker_lock = r#"
+version = 4
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+"#;
+    // Transitive chains:
+    // - fchem-polymer -> fchem-molgraph -> fnx-algorithms
+    // - fchem-vv -> fchem-runtime -> asupersync
+    // - fchem-vv -> fs-mms (dev), fchem-process -> fsci-integrate (dev)
+    let pkgs = vec![
+        mk_pkg("p-poly", "fchem-polymer", None),
+        mk_pkg("p-mol", "fchem-molgraph", None),
+        mk_pkg("p-vv", "fchem-vv", None),
+        mk_pkg("p-rt", "fchem-runtime", None),
+        mk_pkg("p-proc", "fchem-process", None),
+        mk_pkg("p-form", "fchem-formula", None),
+        mk_pkg(
+            "p-qty",
+            "fs-qty",
+            Some("git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"),
+        ),
+        mk_pkg(
+            "p-mms",
+            "fs-mms",
+            Some("git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"),
+        ),
+        mk_pkg(
+            "p-asu",
+            "asupersync",
+            Some("git+https://github.com/Dicklesworthstone/asupersync?rev=bbbb2222#bbbb2222"),
+        ),
+        mk_pkg(
+            "p-fsci",
+            "fsci-integrate",
+            Some("git+https://github.com/Dicklesworthstone/frankenscipy?rev=cccc3333#cccc3333"),
+        ),
+        mk_pkg(
+            "p-fnx",
+            "fnx-algorithms",
+            Some("git+https://github.com/Dicklesworthstone/franken_networkx?rev=dddd4444#dddd4444"),
+        ),
+    ];
+    let nodes = vec![
+        ("p-poly", vec![mk_edge("fchem_molgraph", "p-mol", &[None])]),
+        ("p-mol", vec![mk_edge("fnx_algorithms", "p-fnx", &[None])]),
+        (
+            "p-vv",
+            vec![
+                mk_edge("fchem_runtime", "p-rt", &[None]),
+                mk_edge("fs_mms", "p-mms", &[Some("dev")]),
+            ],
+        ),
+        ("p-rt", vec![mk_edge("asupersync", "p-asu", &[None])]),
+        (
+            "p-proc",
+            vec![mk_edge("fsci_integrate", "p-fsci", &[Some("dev")])],
+        ),
+        ("p-form", vec![mk_edge("fs_qty", "p-qty", &[None])]),
+        ("p-qty", vec![]),
+        ("p-mms", vec![]),
+        ("p-asu", vec![]),
+        ("p-fsci", vec![]),
+        ("p-fnx", vec![]),
+    ];
+    let main_meta = mk_meta(
+        &["p-poly", "p-mol", "p-vv", "p-rt", "p-proc", "p-form"],
+        &pkgs,
+        &nodes,
+    );
+    let worker_meta = mk_meta(
+        &["p-w"],
+        &[
+            mk_pkg("p-w", "fchem-fsim-worker", None),
+            mk_pkg("p-wa", "asupersync", None),
+        ],
+        &[
+            ("p-w", vec![mk_edge("asupersync", "p-wa", &[None])]),
+            ("p-wa", vec![]),
+        ],
+    );
+    let mut deps_heads = BTreeMap::new();
+    deps_heads.insert("frankensim".to_owned(), "aaaa1111".to_owned());
+
+    let input = StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: Some(STACK_TOML.to_owned()),
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+        workspaces: vec![
+            WorkspaceLockInput {
+                name: "main".to_owned(),
+                meta: Ok(main_meta),
+                lock_before: Some(lock.as_bytes().to_vec()),
+                lock_after: Some(lock.as_bytes().to_vec()),
+                base_lock: Some(lock.as_bytes().to_vec()),
+                deps_heads: deps_heads.clone(),
+            },
+            WorkspaceLockInput {
+                name: "worker".to_owned(),
+                meta: Ok(worker_meta),
+                lock_before: Some(worker_lock.as_bytes().to_vec()),
+                lock_after: Some(worker_lock.as_bytes().to_vec()),
+                base_lock: Some(worker_lock.as_bytes().to_vec()),
+                deps_heads,
+            },
+        ],
+    };
+    let v = evaluate(&input);
+    assert!(v.is_ok(), "unexpected findings: {:?}", v.findings);
+
+    // Also verify committed root franken-stack.lock + upstream.lock + Cargo.lock parse cleanly.
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let live_stack = std::fs::read_to_string(root.join("franken-stack.lock")).unwrap();
+    let live_lock = std::fs::read(root.join("Cargo.lock")).unwrap();
+    let live_up = std::fs::read_to_string(root.join("upstream.lock")).unwrap();
+    let live_meta = xtask::check_stack_lock::parse_stack_manifest(&live_stack).unwrap();
+    assert!(!live_meta.rows.is_empty());
+    let live_v = evaluate(&StackLockInput {
+        stack_text: Ok(live_stack),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some(live_up),
+        workspaces: vec![WorkspaceLockInput {
+            name: "main".to_owned(),
+            meta: Ok(mk_meta(&[], &[], &[])),
+            lock_before: Some(live_lock.clone()),
+            lock_after: Some(live_lock),
+            base_lock: None,
+            deps_heads: BTreeMap::new(),
+        }],
+    });
+    assert!(live_v.is_ok(), "live files failed: {:?}", live_v.findings);
+}
+
+#[test]
+fn g_sub_03_planted_rev_mismatch_confinement_and_revless_fail() {
+    // 1. Planted confinement breach: fchem-admit directly naming fs-qty, plus PD-143 (normal fsci-integrate in fchem-process),
+    // plus FD-15 normal dependency, plus rev-less FD-04 source, plus worker git-sourced asupersync,
+    // plus shared-rev drift & upstream.lock & .deps head mismatch & --locked rewrite & unpinned lock drift.
+    let bad_lock = r#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=deadbeef#deadbeef"
+[[package]]
+name = "fs-thermochem"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"
+"#;
+    let bad_worker_lock = r#"
+version = 4
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+source = "git+https://github.com/Dicklesworthstone/asupersync?rev=99999999#99999999"
+"#;
+    let main_meta = mk_meta(
+        &["p-adm", "p-proc", "p-vv"],
+        &[
+            mk_pkg("p-adm", "fchem-admit", None),
+            mk_pkg("p-proc", "fchem-process", None),
+            mk_pkg("p-vv", "fchem-vv", None),
+            mk_pkg(
+                "p-qty",
+                "fs-qty",
+                Some("git+https://github.com/Dicklesworthstone/frankensim?rev=deadbeef#deadbeef"),
+            ),
+            mk_pkg(
+                "p-fsci",
+                "fsci-integrate",
+                Some("git+https://github.com/Dicklesworthstone/frankenscipy?rev=cccc3333#cccc3333"),
+            ),
+            mk_pkg(
+                "p-mms",
+                "fs-mms",
+                Some("git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"),
+            ),
+        ],
+        &[
+            ("p-adm", vec![mk_edge("fs_qty", "p-qty", &[None])]),
+            ("p-proc", vec![mk_edge("fsci_integrate", "p-fsci", &[None])]),
+            ("p-vv", vec![mk_edge("fs_mms", "p-mms", &[None])]),
+            ("p-qty", vec![]),
+            ("p-fsci", vec![]),
+            ("p-mms", vec![]),
+        ],
+    );
+    let mut deps_heads = BTreeMap::new();
+    deps_heads.insert("frankensim".to_owned(), "badhead".to_owned());
+    let base_lock = r#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"
+"#;
+    let v = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: Some(STACK_TOML.to_owned()),
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\twrongrev\n".to_owned()),
+        workspaces: vec![
+            WorkspaceLockInput {
+                name: "main".to_owned(),
+                meta: Ok(main_meta),
+                lock_before: Some(bad_lock.as_bytes().to_vec()),
+                lock_after: Some(bad_lock.as_bytes().to_vec()),
+                base_lock: Some(base_lock.as_bytes().to_vec()),
+                deps_heads,
+            },
+            WorkspaceLockInput {
+                name: "worker".to_owned(),
+                meta: Ok(mk_meta(&[], &[], &[])),
+                lock_before: Some(bad_worker_lock.as_bytes().to_vec()),
+                lock_after: Some(bad_worker_lock.as_bytes().to_vec()),
+                base_lock: None,
+                deps_heads: BTreeMap::new(),
+            },
+            WorkspaceLockInput {
+                name: "harness".to_owned(),
+                meta: Ok(mk_meta(&[], &[], &[])),
+                lock_before: Some(b"a".to_vec()),
+                lock_after: Some(b"b".to_vec()),
+                base_lock: None,
+                deps_heads: BTreeMap::new(),
+            },
+        ],
+    });
+    for expected_rule in [
+        Rule::LockRevMismatch,
+        Rule::RevLessSource,
+        Rule::SharedRevDrift,
+        Rule::Confinement,
+        Rule::LockDrift,
+        Rule::LockChanged,
+        Rule::UpstreamLock,
+        Rule::DepsHead,
+    ] {
+        assert!(
+            v.findings.iter().any(|f| f.rule == expected_rule),
+            "missing planted rule {expected_rule:?} in {:?}",
+            v.findings
+        );
+    }
+}

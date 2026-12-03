@@ -7,6 +7,9 @@
 #   provenance  symbol, source id, locator (one row per weight row; an element without one refuses at load)
 #   isotopes    Z, symbol, mass numbers listed by the source, listing kind (natural | longest-lived), source id
 #   constant    name, unit, value, standard uncertainty, source id
+# The applicability predicate (BD-551.01; INV-ID-92) is four meta keys: predicate (the enumerated kind), predicate_text
+# (the source's definition, quoted verbatim with runs of whitespace collapsed to one space), predicate_source (a source
+# id) and predicate_locator. A pack without any of them is refused.
 # Values are numerical facts transcribed from the sources below. Intervals stay intervals; a single value with its
 # uncertainty in the last digits is the interval value +/- uncertainty. No conventional or abridged value is used.
 meta	schema	fchem.atomic-weight-pack.v1
@@ -14,6 +17,10 @@ meta	edition	CIAAW Standard Atomic Weights 2024
 meta	edition_basis	CIAAW Atomic Weights 2021 report; Gd, Lu and Zr revised by CIAAW in 2024 (as the source page states)
 meta	isotope_edition	CIAAW Isotopic Compositions of the Elements 2024
 meta	applicability	normal terrestrial materials as CIAAW defines them (plan §13.1); not artificially isotopically modified, extraterrestrial or anomalous material
+meta	predicate	NormalTerrestrial
+meta	predicate_text	Normal materials include all substances, except (1) those subjected to substantial deliberate, undisclosed, or inadvertent artificial isotopic modification, (2) extraterrestrial materials, and (3) isotopically anomalous specimens, such as natural nuclear reactor products from Oklo (Gabon) or other unique occurrences.
+meta	predicate_source	ciaaw-nm-2018
+meta	predicate_locator	CIAAW Normal Materials page, the "Definition" caption paragraph (a short attributed quotation of the definition, which plan §13.1 also quotes)
 meta	source_tier	evaluated-reference: IUPAC CIAAW evaluated standard atomic weights; attributed numerical facts only, no source text or layout
 meta	licence_tier	unassigned: Stockroom decision (plan §33) and BD-052; licence record OPEN-DATA-13
 meta	m_u_coverage_k	5
@@ -22,6 +29,7 @@ meta	checked_by	pane 2 Claude session, 2026-11-30: every weight row compared aga
 source	ciaaw-saw-2024	CIAAW Standard Atomic Weights 2024	https://www.ciaaw.org/atomic-weights.htm	2026-11-30
 source	ciaaw-ic-2024	CIAAW Isotopic Compositions of the Elements 2024	https://www.ciaaw.org/isotopic-abundances.htm	2026-11-30
 source	codata-2022	CODATA 2022 molar mass constant M_u = 1.000 000 001 05(31) x 10-3 kg mol-1	https://physics.nist.gov/cgi-bin/cuu/Value?mu	2026-11-30
+source	ciaaw-nm-2018	CIAAW Normal Materials: definition of "normal material" as revised by CIAAW in 2017 (T.B. Coplen, N.E. Holden, M.E. Wieser and J.K. Böhlke, Pure Appl. Chem. 90, 1221-1224, 2018)	https://www.ciaaw.org/normal-materials.htm	2026-12-02
 constant	M_u	g/mol	1.00000000105	0.00000000031	codata-2022
 weight	1	H	[1.00784, 1.00811]	m
 weight	2	He	4.002602(2)	g r

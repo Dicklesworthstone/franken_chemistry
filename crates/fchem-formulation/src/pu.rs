@@ -3,6 +3,8 @@
 //! Outputs are conditional arithmetic, not measurements or admission grants. Supplied ranges and provenance survive
 //! conversions. Conventional constants are the illustrative PU-CONV-1 values in plan section 31.2.
 
+pub mod bound;
+
 use crate::MAX_SLOTS;
 use crate::equivalents::{ConversionReceipt, receipt};
 use crate::units::{
@@ -10,7 +12,7 @@ use crate::units::{
     invalid, label, named, nonnegative, positive_bounds,
 };
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolyolInput {
@@ -89,6 +91,14 @@ fn validate_names<'a>(rows: impl Iterator<Item = (&'a str, Rational)>) -> Result
 /// Propagation encloses all combinations of the declared inputs. It assigns no
 /// probability distribution and does not claim the bounds are independent.
 pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
+    compile_pu_with_slots(recipe).map(|(balance, _)| balance)
+}
+
+/// Compile exact interval equivalents, dose, and per-slot active-H demand intervals.
+pub fn compile_pu_with_slots(
+    recipe: &PuRecipe,
+) -> Result<(PuBalance, BTreeMap<String, RationalInterval>)> {
+    let mut by_slot: BTreeMap<String, RationalInterval> = BTreeMap::new();
     if recipe
         .polyols
         .len()
@@ -131,6 +141,7 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
             .checked_mul(row.oh_number.input().bounds())?
             .checked_div(koh)?;
         hydroxyl = hydroxyl.checked_add(eq)?;
+        by_slot.insert(row.name.clone(), eq);
         receipts.push(receipt(
             "eq_oh = mass_g * oh_number / 56105",
             vec![
@@ -167,6 +178,7 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
         let eq = RationalInterval::point(row.mass_g)
             .checked_div(row.equivalent_weight.input().bounds())?;
         additional = additional.checked_add(eq)?;
+        by_slot.insert(row.name.clone(), eq);
         receipts.push(receipt(
             "eq_active_h = mass_g / equivalent_weight",
             vec![
@@ -193,6 +205,11 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
             .checked_mul(row.acid_number.input().bounds())?
             .checked_div(koh)?;
         acid = acid.checked_add(eq)?;
+        if recipe.acid_convention == AcidConvention::CountActiveHydrogen {
+            by_slot.insert(row.name.clone(), eq);
+        } else {
+            by_slot.insert(row.name.clone(), zero);
+        }
         receipts.push(receipt(
             "eq_cooh = mass_g * acid_number / 56105",
             vec![
@@ -248,16 +265,19 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
         AcidConvention::CountActiveHydrogen => "dose = (OH + water + additional_H + COOH) * index / 100 * ew_nco",
         AcidConvention::ExcludeDeclared => "dose = (OH + water + additional_H) * index / 100 * ew_nco; COOH explicitly excluded",
     }, all_inputs, dose, Unit::Grams));
-    Ok(PuBalance {
-        hydroxyl_equivalents: hydroxyl,
-        water_equivalents: water_eq,
-        additional_equivalents: additional,
-        acid_equivalents: acid,
-        acid_convention: recipe.acid_convention,
-        total_active_h_equivalents: total,
-        required_nco_equivalents: required_nco,
-        nco_equivalent_weight: nco_ew,
-        required_isocyanate_mass_g: dose,
-        receipts,
-    })
+    Ok((
+        PuBalance {
+            hydroxyl_equivalents: hydroxyl,
+            water_equivalents: water_eq,
+            additional_equivalents: additional,
+            acid_equivalents: acid,
+            acid_convention: recipe.acid_convention,
+            total_active_h_equivalents: total,
+            required_nco_equivalents: required_nco,
+            nco_equivalent_weight: nco_ew,
+            required_isocyanate_mass_g: dose,
+            receipts,
+        },
+        by_slot,
+    ))
 }

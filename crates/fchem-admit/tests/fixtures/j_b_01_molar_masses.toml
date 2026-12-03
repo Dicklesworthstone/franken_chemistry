@@ -1,0 +1,29 @@
+# Bead-owned molar-mass fixture for J-B-01 (J0-network) / stoichiometry, owned by BD-551.06 (§56.0 rule 3), in the
+# schema of data/journeys/j-b-01-network/fixtures/ (journey, stage, owner bead; one table row per quantity). It sits
+# beside its test, not in the journey directory: a new file there moves J-B-01's spec_hash and so the checked-in
+# transcript, which only the lead re-records (BD-551.06 [U] default path; move it when the transcript is re-recorded).
+# The index half of the stage reads BD-050.08's fixtures/kver_stoichiometry.toml (shared, as the bead allows).
+# Formulas: the triol and the HDI trimer are the stand-in structures fixtures/identity.toml gives as SMILES
+# (CCC(CO)(CO)CO is C6H14O3; the HDI isocyanurate trimer is C24H36N6O6); 1,4-butanediol and its [2]H-labelled form are
+# the G-ID-92 pair. `declared` is the material's isotopic declaration (Undeclared | NormalTerrestrial | Modified:H,...).
+# ALL VALUES ILLUSTRATIVE STRUCTURES, NOT A REAL LOT.
+schema_version = "fchem.kver-molar-mass-fixture.v1"
+journey_id = "J-B-01"
+stage = "stoichiometry"
+owner_bead = "BD-551.06"
+
+[molar_mass.illustrative-triol]
+formula = "C6H14O3"
+declared = "Undeclared"
+
+[molar_mass.illustrative-hdi-trimer]
+formula = "C24H36N6O6"
+declared = "NormalTerrestrial"
+
+[molar_mass.chain-extender-butanediol]
+formula = "C4H10O2"
+declared = "NormalTerrestrial"
+
+[molar_mass.chain-extender-butanediol-d2]
+formula = "C4[1]H8[2]H2O2"
+declared = "Modified:H"

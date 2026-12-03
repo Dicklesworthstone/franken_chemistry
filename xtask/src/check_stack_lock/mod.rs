@@ -1,0 +1,540 @@
+//! `xtask check-stack-lock` (BD-020; §41.4–§41.6; G-SUB-03, G-SUB-10, G-SUB-105).
+//!
+//! Keeps `franken-stack.lock`, active workspace `Cargo.lock`s, `upstream.lock`, optional `.deps/`
+//! clones, and direct `fchem-*` dependency confinement (`resolve.nodes[].deps` with `dep_kinds`)
+//! aligned, and ensures `--locked` commands never mutate `Cargo.lock`.
+
+pub mod eval;
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+use crate::check_runtime_identity::{KNOWN_WORKSPACES, known_path};
+use crate::check_substrate::meta::{self, SubMeta};
+use crate::check_substrate::packages::StackLock;
+use crate::journey::b3::digest;
+use crate::journey::run_log::RunLine;
+use crate::json::format_json_string as jstr;
+use crate::registry_toml::{TomlValue, parse_toml};
+
+pub const STACK_LOCK: &str = "franken-stack.lock";
+pub const UPSTREAM_LOCK: &str = "upstream.lock";
+pub const BEAD: &str = "BD-020";
+
+/// One `[[foundation]]` row in `franken-stack.lock`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FdRow {
+    pub id: String,
+    pub name: String,
+    pub crates: Vec<String>,
+    pub posture: String,
+    pub tier: Option<String>,
+    pub workspaces: Vec<String>,
+    pub source: Option<String>,
+    pub worker_source: Option<String>,
+    pub rev: Option<String>,
+    pub confined_to: Vec<String>,
+    pub worker_confined_to: Vec<String>,
+    pub crate_confinement: BTreeMap<String, Vec<String>>,
+    pub dev_confined_to: BTreeMap<String, Vec<String>>,
+    pub dev_only: bool,
+}
+
+impl FdRow {
+    /// Whether `pkg_name` is governed by this row.
+    #[must_use]
+    pub fn owns_crate(&self, pkg_name: &str) -> bool {
+        if self.crates.is_empty() {
+            self.name == pkg_name
+        } else {
+            self.crates.iter().any(|c| c == pkg_name)
+        }
+    }
+}
+
+/// Parsed `franken-stack.lock`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StackManifest {
+    pub toolchain: String,
+    pub rows: Vec<FdRow>,
+    pub gate: StackLock,
+}
+
+/// One `[[package]]` entry in a `Cargo.lock`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CargoLockPkg {
+    pub name: String,
+    pub version: String,
+    pub source: Option<String>,
+    pub checksum: Option<String>,
+}
+
+/// Per-workspace inputs to `evaluate`.
+#[derive(Debug, Clone)]
+pub struct WorkspaceLockInput {
+    pub name: String,
+    pub meta: Result<SubMeta, String>,
+    pub lock_before: Option<Vec<u8>>,
+    pub lock_after: Option<Vec<u8>>,
+    pub base_lock: Option<Vec<u8>>,
+    pub deps_heads: BTreeMap<String, String>,
+}
+
+/// Full input to `evaluate`.
+#[derive(Debug, Clone)]
+pub struct StackLockInput {
+    pub stack_text: Result<String, String>,
+    pub base_stack_text: Option<String>,
+    pub bump_pr: bool,
+    pub upstream_lock: Option<String>,
+    pub workspaces: Vec<WorkspaceLockInput>,
+}
+
+fn str_field(t: &BTreeMap<String, TomlValue>, key: &str) -> Result<String, String> {
+    t.get(key)
+        .and_then(TomlValue::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("franken-stack.lock: missing/empty string `{key}`"))
+}
+
+fn opt_str_field(t: &BTreeMap<String, TomlValue>, key: &str) -> Result<Option<String>, String> {
+    match t.get(key) {
+        None => Ok(None),
+        Some(TomlValue::String(s)) if !s.is_empty() => Ok(Some(s.clone())),
+        Some(TomlValue::String(_)) => Err(format!("franken-stack.lock: `{key}` cannot be empty")),
+        Some(_) => Err(format!("franken-stack.lock: `{key}` must be a string")),
+    }
+}
+
+fn str_list(t: &BTreeMap<String, TomlValue>, key: &str) -> Result<Vec<String>, String> {
+    let Some(v) = t.get(key) else {
+        return Ok(Vec::new());
+    };
+    let arr = v
+        .as_array()
+        .ok_or_else(|| format!("franken-stack.lock: `{key}` must be an array"))?;
+    arr.iter()
+        .map(|item| {
+            item.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("franken-stack.lock: `{key}` elements must be strings"))
+        })
+        .collect()
+}
+
+fn str_map_list(
+    t: &BTreeMap<String, TomlValue>,
+    key: &str,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let Some(v) = t.get(key) else {
+        return Ok(BTreeMap::new());
+    };
+    let tbl = v
+        .as_table()
+        .ok_or_else(|| format!("franken-stack.lock: `{key}` must be a table"))?;
+    let mut out = BTreeMap::new();
+    for (k, val) in tbl {
+        let arr = val
+            .as_array()
+            .ok_or_else(|| format!("franken-stack.lock: `{key}.{k}` must be an array"))?;
+        let mut items = Vec::new();
+        for x in arr {
+            items.push(
+                x.as_str()
+                    .ok_or_else(|| format!("franken-stack.lock: `{key}.{k}` must hold strings"))?
+                    .to_owned(),
+            );
+        }
+        out.insert(k.clone(), items);
+    }
+    Ok(out)
+}
+
+/// Parse `franken-stack.lock` including every `[[foundation]]` row and `[production_gate]`.
+///
+/// # Errors
+/// Malformed TOML, duplicate FD IDs, empty foundation rows, or invalid `[production_gate]`.
+pub fn parse_stack_manifest(text: &str) -> Result<StackManifest, String> {
+    let gate = StackLock::parse(text)?;
+    let root = parse_toml(text).map_err(|e| format!("franken-stack.lock is malformed: {e}"))?;
+    let toolchain = str_field(&root, "toolchain")?;
+    let fd_arr = root
+        .get("foundation")
+        .and_then(TomlValue::as_array)
+        .ok_or("franken-stack.lock: missing `[[foundation]]` rows")?;
+    if fd_arr.is_empty() {
+        return Err("franken-stack.lock: `[[foundation]]` cannot be empty".to_owned());
+    }
+    let mut rows = Vec::with_capacity(fd_arr.len());
+    let mut seen_ids = BTreeMap::new();
+    for (idx, val) in fd_arr.iter().enumerate() {
+        let t = val
+            .as_table()
+            .ok_or_else(|| format!("franken-stack.lock: foundation[{idx}] must be a table"))?;
+        let id = str_field(t, "id")?;
+        if seen_ids.insert(id.clone(), ()).is_some() {
+            return Err(format!(
+                "franken-stack.lock: duplicate foundation id `{id}`"
+            ));
+        }
+        rows.push(FdRow {
+            id,
+            name: str_field(t, "name")?,
+            crates: str_list(t, "crates")?,
+            posture: str_field(t, "posture")?,
+            tier: opt_str_field(t, "tier")?,
+            workspaces: str_list(t, "workspaces")?,
+            source: opt_str_field(t, "source")?,
+            worker_source: opt_str_field(t, "worker_source")?,
+            rev: opt_str_field(t, "rev")?,
+            confined_to: str_list(t, "confined_to")?,
+            worker_confined_to: str_list(t, "worker_confined_to")?,
+            crate_confinement: str_map_list(t, "crate_confinement")?,
+            dev_confined_to: str_map_list(t, "dev_confined_to")?,
+            dev_only: matches!(t.get("dev_only"), Some(TomlValue::Bool(true))),
+        });
+    }
+    Ok(StackManifest {
+        toolchain,
+        rows,
+        gate,
+    })
+}
+
+/// Parse `Cargo.lock` `[[package]]` entries.
+///
+/// # Errors
+/// Malformed TOML or invalid package entry.
+pub fn parse_cargo_lock(text: &str) -> Result<Vec<CargoLockPkg>, String> {
+    let root = parse_toml(text).map_err(|e| format!("Cargo.lock is malformed: {e}"))?;
+    let Some(pkgs) = root.get("package").and_then(TomlValue::as_array) else {
+        return Err("Cargo.lock: missing `[[package]]` array".to_owned());
+    };
+    let mut out = Vec::with_capacity(pkgs.len());
+    for (idx, v) in pkgs.iter().enumerate() {
+        let t = v
+            .as_table()
+            .ok_or_else(|| format!("Cargo.lock: package[{idx}] must be a table"))?;
+        out.push(CargoLockPkg {
+            name: str_field(t, "name")?,
+            version: str_field(t, "version")?,
+            source: opt_str_field(t, "source")?,
+            checksum: opt_str_field(t, "checksum")?,
+        });
+    }
+    Ok(out)
+}
+
+/// Parse `frankensim_rev\t<rev>` from `upstream.lock`.
+#[must_use]
+pub fn parse_upstream_frankensim_rev(text: &str) -> Option<String> {
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("frankensim_rev\t") {
+            return Some(rest.trim().to_owned());
+        }
+    }
+    None
+}
+
+fn read_git_rev(repo: &Path) -> Option<String> {
+    let out = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(repo)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+fn read_git_blob(root: &Path, rev: &str, rel_path: &str) -> Option<Vec<u8>> {
+    let spec = format!("{rev}:{rel_path}");
+    let out = Command::new("git")
+        .args(["show", &spec])
+        .current_dir(root)
+        .output()
+        .ok()?;
+    out.status.success().then_some(out.stdout)
+}
+
+fn find_active_smoke_locks(root: &Path) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let candidate = root.join("tests/admission-smoke/a-star-check");
+    if candidate.join("Cargo.toml").is_file() {
+        out.push(("smoke:a-star-check".to_owned(), candidate));
+    }
+    let probes = root.join("probes");
+    if let Ok(rd) = std::fs::read_dir(&probes) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.join("Cargo.toml").is_file() {
+                let name = format!("probe:{}", entry.file_name().to_string_lossy());
+                out.push((name, p));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// CLI options for `cargo xtask check-stack-lock`.
+#[derive(Debug, Clone)]
+pub struct Opts {
+    pub repo_root: PathBuf,
+    pub stack_lock: Option<PathBuf>,
+    pub upstream_lock: Option<PathBuf>,
+    pub metadata: BTreeMap<String, PathBuf>,
+    pub locks: BTreeMap<String, PathBuf>,
+    pub base: Option<String>,
+    pub bump_pr: bool,
+    pub log: Option<PathBuf>,
+    pub json: bool,
+}
+
+const CLI_USE: &str = "Usage: cargo xtask check-stack-lock [--repo-root PATH] [--stack-lock PATH] \
+[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV] [--bump-pr] [--log PATH] [--json] [-h|--help]\n";
+
+fn split_eq(s: &str, flag: &str) -> Result<(String, PathBuf), String> {
+    let (ws, p) = s
+        .split_once('=')
+        .ok_or_else(|| format!("`{flag}` wants `WS=PATH`, got `{s}`"))?;
+    if known_path(ws).is_none() && !ws.starts_with("probe:") && !ws.starts_with("smoke:") {
+        return Err(format!("`{flag}`: unknown workspace `{ws}`"));
+    }
+    Ok((ws.to_owned(), PathBuf::from(p)))
+}
+
+fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Opts>, String> {
+    let mut opts = Opts {
+        repo_root: PathBuf::from("."),
+        stack_lock: None,
+        upstream_lock: None,
+        metadata: BTreeMap::new(),
+        locks: BTreeMap::new(),
+        base: None,
+        bump_pr: false,
+        log: None,
+        json: false,
+    };
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-h" | "--help" => {
+                let _ = write!(out, "{CLI_USE}");
+                return Ok(None);
+            }
+            "--json" => {
+                opts.json = true;
+                i += 1;
+            }
+            "--bump-pr" => {
+                opts.bump_pr = true;
+                i += 1;
+            }
+            "--repo-root" => {
+                opts.repo_root = PathBuf::from(crate::next_arg(args, &mut i, "--repo-root")?);
+            }
+            "--stack-lock" => {
+                opts.stack_lock = crate::next_path(args, &mut i, "--stack-lock")?;
+            }
+            "--upstream-lock" => {
+                opts.upstream_lock = crate::next_path(args, &mut i, "--upstream-lock")?;
+            }
+            "--metadata" => {
+                let (k, v) = split_eq(crate::next_arg(args, &mut i, "--metadata")?, "--metadata")?;
+                opts.metadata.insert(k, v);
+            }
+            "--lock" => {
+                let (k, v) = split_eq(crate::next_arg(args, &mut i, "--lock")?, "--lock")?;
+                opts.locks.insert(k, v);
+            }
+            "--base" => {
+                opts.base = Some(crate::next_arg(args, &mut i, "--base")?.to_owned());
+            }
+            "--log" => {
+                opts.log = crate::next_path(args, &mut i, "--log")?;
+            }
+            f => {
+                return Err(format!(
+                    "unknown option `{f}` for `check-stack-lock`\n\n{CLI_USE}"
+                ));
+            }
+        }
+    }
+    Ok(Some(opts))
+}
+
+/// Load workspace inputs from disk/live `cargo metadata`.
+///
+/// # Errors
+/// I/O error reading explicit paths.
+pub fn load_live(opts: &Opts) -> Result<StackLockInput, String> {
+    let root = &opts.repo_root;
+    let stack_path = opts
+        .stack_lock
+        .clone()
+        .unwrap_or_else(|| root.join(STACK_LOCK));
+    let stack_text = std::fs::read_to_string(&stack_path)
+        .map_err(|e| format!("`{}` unreadable ({e})", stack_path.display()));
+    let base_stack_text = opts
+        .base
+        .as_deref()
+        .and_then(|rev| read_git_blob(root, rev, STACK_LOCK))
+        .and_then(|b| String::from_utf8(b).ok());
+    let up_path = opts
+        .upstream_lock
+        .clone()
+        .unwrap_or_else(|| root.join(UPSTREAM_LOCK));
+    let upstream_lock = std::fs::read_to_string(&up_path).ok();
+
+    let mut deps_heads = BTreeMap::new();
+    let deps_dir = root.join(".deps");
+    if let Ok(rd) = std::fs::read_dir(&deps_dir) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if p.is_dir()
+                && let Some(rev) = read_git_rev(&p)
+            {
+                deps_heads.insert(entry.file_name().to_string_lossy().into_owned(), rev);
+            }
+        }
+    }
+
+    let mut targets: Vec<(String, PathBuf)> = Vec::new();
+    for (name, rel) in KNOWN_WORKSPACES {
+        let dir = if rel == "." {
+            root.clone()
+        } else {
+            root.join(rel)
+        };
+        if dir.join("Cargo.toml").is_file() {
+            targets.push(((*name).to_owned(), dir));
+        }
+    }
+    targets.extend(find_active_smoke_locks(root));
+
+    let mut workspaces = Vec::new();
+    for (name, dir) in targets {
+        let lock_path = opts
+            .locks
+            .get(&name)
+            .cloned()
+            .unwrap_or_else(|| dir.join("Cargo.lock"));
+        let lock_before = std::fs::read(&lock_path).ok();
+        let meta = match opts.metadata.get(&name) {
+            Some(mp) => std::fs::read_to_string(mp)
+                .map_err(|e| format!("`{}`: {e}", mp.display()))
+                .and_then(|raw| SubMeta::parse(&raw)),
+            None => meta::run_cargo_metadata(&dir).and_then(|raw| SubMeta::parse(&raw)),
+        };
+        let lock_after = std::fs::read(&lock_path).ok();
+        let rel_lock = if dir == *root {
+            "Cargo.lock".to_owned()
+        } else {
+            format!(
+                "{}/Cargo.lock",
+                dir.strip_prefix(root).unwrap_or(&dir).display()
+            )
+        };
+        let base_lock = opts
+            .base
+            .as_deref()
+            .and_then(|rev| read_git_blob(root, rev, &rel_lock));
+        workspaces.push(WorkspaceLockInput {
+            name,
+            meta,
+            lock_before,
+            lock_after,
+            base_lock,
+            deps_heads: deps_heads.clone(),
+        });
+    }
+
+    Ok(StackLockInput {
+        stack_text,
+        base_stack_text,
+        bump_pr: opts.bump_pr,
+        upstream_lock,
+        workspaces,
+    })
+}
+
+/// Render human-readable verdict text.
+#[must_use]
+pub fn render(v: &eval::Verdict) -> String {
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "{} check-stack-lock: {} workspace(s), {} row(s), {} finding(s)",
+        if v.is_ok() { "PASS" } else { "FAIL" },
+        v.workspaces_checked,
+        v.rows_checked,
+        v.findings.len()
+    );
+    for f in &v.findings {
+        let _ = writeln!(s, "  {f}");
+    }
+    s
+}
+
+/// `cargo xtask check-stack-lock`.
+///
+/// # Errors
+/// Usage or I/O error.
+pub fn run_cli(
+    args: &[String],
+    out: &mut dyn std::io::Write,
+    err: &mut dyn std::io::Write,
+) -> Result<i32, String> {
+    let Some(opts) = parse_opts(args, out)? else {
+        return Ok(0);
+    };
+    let started = Instant::now();
+    let input = load_live(&opts)?;
+    let v = eval::evaluate(&input);
+    if let Some(p) = &opts.log {
+        let mut lines = Vec::new();
+        let in_hash = input
+            .stack_text
+            .as_ref()
+            .map_or_else(|_| digest(b"missing"), |t| digest(t.as_bytes()));
+        lines.push(
+            RunLine::check(BEAD, "check-stack-lock", started)
+                .input("franken-stack.lock", in_hash)
+                .outcome(if v.is_ok() { "PASS" } else { "FAIL" })
+                .extra(
+                    "findings",
+                    format!(
+                        "[{}]",
+                        v.findings
+                            .iter()
+                            .map(|f| jstr(&f.to_string()))
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    ),
+                )
+                .render()?,
+        );
+        crate::check_substrate::write_lines(p, &lines)?;
+    }
+    let ok = v.is_ok();
+    let json = format!(
+        "{{\"check\":\"check-stack-lock\",\"ok\":{ok},\"workspaces\":{},\"rows\":{},\"findings\":[{}]}}",
+        v.workspaces_checked,
+        v.rows_checked,
+        v.findings
+            .iter()
+            .map(|f| jstr(&f.to_string()))
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    Ok(crate::emit(ok, &render(&v), &json, opts.json, out, err))
+}

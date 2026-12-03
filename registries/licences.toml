@@ -1,0 +1,36 @@
+# Approved code dependency licences (§47.2, BD-026, G-SUB-10).
+# Every transitive dependency across normal, build, and workspace-member dev closures
+# must map either to allowed SPDX terms or to a registered full-text BLAKE3 digest here.
+schema_version = 1
+
+allowed_spdx = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSD-1-Clause",
+    "ISC",
+    "Unlicense",
+    "CC0-1.0",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "0BSD",
+]
+
+# SPDX LicenseRef-* identifiers mapped to registered text entries below.
+license_refs = { "LicenseRef-MIT-OpenAI-Anthropic-Rider" = "mit-openai-anthropic-rider" }
+
+# Upstreams whose Cargo.toml declares plain `MIT` while root LICENSE carries the rider (§41.4 FD-19, R4 review):
+# `check-licenses` maps them by their root LICENSE BLAKE3 to `mit-openai-anthropic-rider`, never plain `MIT`.
+[[source_override]]
+source_prefix = "git+https://github.com/Dicklesworthstone/frankenscipy"
+manifest_license = "MIT"
+license_file = "LICENSE"
+text_id = "mit-openai-anthropic-rider"
+
+[[text]]
+id = "mit-openai-anthropic-rider"
+title = "MIT License (with OpenAI/Anthropic Rider)"
+blake3 = "b3:1a54e7681c481b4eeeb3f5c324ff4229036e9480b6822ed3b3f310602ece6d7d"

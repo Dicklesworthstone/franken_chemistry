@@ -46,8 +46,11 @@ fn every_check_that_exists_today_is_registered_with_its_invocation() {
         "check-cargo-env",
         "check-color",
         "check-substrate",
+        "check-stack-lock",
         "check-runtime-identity",
         "check-ratchet",
+        "check-licenses",
+        "check-journey-coverage",
         "check-maturity",
         "check-closures",
     ] {
@@ -86,9 +89,6 @@ fn checks_that_do_not_exist_yet_are_missing_with_their_owners() {
         Some((lane, Kind::Missing { owner })) => (lane, owner),
         other => panic!("`{name}` is not MISSING: {other:?}"),
     };
-    assert_eq!(owner("check-stack-lock"), (Lane::Merge, "BD-020"));
-    assert_eq!(owner("check-licenses"), (Lane::Merge, "BD-026"));
-    assert_eq!(owner("check-journey-coverage"), (Lane::Merge, "BD-068.02"));
     assert_eq!(owner("upstream-audit"), (Lane::Weekly, "BD-605"));
     assert_eq!(
         owner("check-stack-lock-integrity"),

@@ -8,9 +8,18 @@
 
 pub mod conservation;
 pub mod matrix;
+pub mod stoichiometry;
+
+pub use fchem_elements::{
+    Element, Refusal as FormulaRefusal, RefusalCode as FormulaRefusalCode, Result as FormulaResult,
+};
+pub use stoichiometry::{
+    BalancedReaction, BalancedTerm, MAX_BALANCE_CELLS, MAX_BALANCE_OPERATIONS, MAX_BALANCE_SPECIES,
+    balance_reaction,
+};
 
 use fchem_elements::molar_mass::ElementCounts;
-use fchem_elements::{Element, Refusal, RefusalCode, Result};
+use fchem_elements::{Refusal, RefusalCode, Result};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
@@ -87,6 +96,27 @@ impl Formula {
         let input = std::str::from_utf8(input)
             .map_err(|error| syntax(error.valid_up_to(), "formula is not valid UTF-8"))?;
         Self::parse(input)
+    }
+
+    /// Build a composition from validated positive atom counts and net charge.
+    pub fn from_counts(atoms: BTreeMap<Atom, i128>, charge: i128) -> Result<Self> {
+        if atoms.is_empty() || atoms.values().any(|count| *count <= 0) {
+            return Err(syntax(
+                0,
+                "formula composition must have at least one atom and strictly positive counts",
+            ));
+        }
+        if atoms.keys().any(|atom| atom.isotope == Some(0)) {
+            return Err(syntax(0, "isotope mass numbers must be positive integers"));
+        }
+        let result = Self { atoms, charge };
+        if result.canonical().len() > MAX_FORMULA_BYTES {
+            return Err(syntax(
+                0,
+                "expanded canonical formula exceeds the 16 KiB limit",
+            ));
+        }
+        Ok(result)
     }
 
     pub fn atoms(&self) -> &BTreeMap<Atom, i128> {

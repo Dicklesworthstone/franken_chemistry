@@ -55,6 +55,23 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
 - Model outputs stay `Estimated`: a model `Enclosure` (e.g. a Flory–Stockmayer interval root) is never `Verified`
   (`color_of`). A measurement is never `Verified`. Only this crate mints `Verified`, and nothing mints `Validated` at
   M0 (§6.0).
+- Isotope-conditional molar mass (BD-551.04): `Definition::MolarMass` over an isotope-labelled formula (`[2]H`,
+  §13.2) recomputes through `fchem_elements::isotope::molar_mass_claim` (labelled atoms from the pinned nuclide-mass
+  table, unlabelled atoms from the standard intervals); `Definition::MaterialMolarMass { formula, unit, declared }`
+  adds the material's `IsotopicDeclaration`, records it as an input claim (`declaration`) and refuses
+  `FCHEM-ID-ISOTOPE-CONVENTION` where `fchem-elements`' predicate check does. Every molar-mass `Proposition` carries
+  the table version and hash (`table`), the predicate text (`predicate`) and the structured predicate
+  (`applicability`: kind, CIAAW wording, locator); an isotope-specific one carries `nuclide_table`, which also enters
+  the admitted scope a query must state. An unlabelled `MolarMass` recomputes exactly as before.
+- `admit::render` (BD-551.04, BD-551.05): `render(&AdmissionRecord)` is the only rendering of an admitted value and
+  always carries `conditional_clause` (table version, predicate, nuclide table when present, input claims with kind,
+  source and value) and `SCOPE_NOTE`; no record, admission or proposition type implements `Display` (a
+  `compile_fail` doctest in `src/admit/render.rs`). G-ID-92's checks: `check_no_batch_value(Surface, &str)` (a
+  `BATCH_LABELS` label anywhere fails; a receipt or journey-output rendering naming `Verified` needs the clause's three
+  markers, and a JSON line with colour `Verified` needs string `table` and `predicate` fields and an `input_claims`
+  array), `check_distinct_claims` (ordinary vs isotope-labelled recomputation) and `check_isotope_convention` (the
+  outcome must be what the predicate decides, re-derived from the declaration and formula). Each returns a
+  `G92Finding`.
 
 ## Invariants
 
@@ -77,6 +94,9 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
   - A handle never transfers to another claim, including a composite: composition folds declared `Estimated` colours
     only (fchem-claim).
 - P-FCHEM-ADMIT-1 is fixed per id. A revision gets a new id; tightening re-checks, loosening never re-admits silently.
+- INV-ID-92 on the receipt (BD-551.04): every K-VER molar-mass receipt records the pinned atomic-weight table's
+  version, hash and predicate, and an isotope-specific one the nuclide table; a K-VER index or ratio receipt lists its
+  OH/NCO input claims with their own kind and source; an Unstated input refuses (no receipt is stored: no claim).
 
 ## Error model
 
@@ -98,7 +118,9 @@ refusal carries a reason and a ranked repair.
 | `FCHEM-CLM-SEAL-AFTER-ACQUISITION` | a scoring request whose acquisition record predates the prediction seal (A1; L3) | seal before acquisition |
 | `FCHEM-CLM-NONCE-PRESEAL` | a specimen nonce not derived from the sealed prediction body after the seal (A2; L3) | derive nonces from the sealed body after sealing |
 | `FCHEM-CLM-NO-ACQUISITION-COMMITMENT` | any scoring request that passes A1 and A2: ledger order and checksums never bind acquisition time, and no commitment mechanism is approved at M0 (A3; A-1; L3) | wait for OPEN-CLM-01's approved commitment |
-| recomputing crate's `FCHEM-ID-*` / `FCHEM-NUM-*` | a K-VER definition that cannot be recomputed (charged or isotope-labelled formula, unbalanced reaction, malformed recipe) | correct the definition |
+| recomputing crate's `FCHEM-ID-*` / `FCHEM-NUM-*` | a K-VER definition that cannot be recomputed (charged formula, isotope-bearing reaction, isotope label without a nuclide-table row, unbalanced reaction, malformed recipe) | correct the definition |
+| `FCHEM-ID-ISOTOPE-CONVENTION` | `MaterialMolarMass` for a material declared outside the predicate without isotope data (an unlabelled atom of a modified element, or no element named), or declared normal over a labelled formula (BD-551.03/.04; raised through `fchem-elements`' predicate check, §29.6 owners `fchem-elements` with `fchem-admit`) | label every atom of each modified element, or declare the material normal if it is |
+| `FCHEM-ID-UNKNOWN-ELEMENT` | a molar-mass definition over an element without a standard atomic weight, or an isotope label without a row in the pinned nuclide-mass table (BD-551.02; OPEN-DATA-13) | use a weighted element or a rowed nuclide |
 
 Not raised at M0, because deny-all subsumes them: `FCHEM-CLM-OUT-OF-REGIME`, `-NO-RAW`, `-INSUFFICIENT-CLUSTERS`,
 `-MATURITY`, `-SELECTION-NOT-COVERED`, `-OBSERVATION-USE` and `-EXPOSED-BENCHMARK`. `FCHEM-CLM-BOUND-UNPROVEN` is
@@ -122,6 +144,8 @@ single-ISA branch.
 | `Admitter::{resolve, revoke, record, reimport}`, `AdmittedScope::admits`, `Query`, `ClaimAdmissionHandle::{receipt, claim, scope, to_json}` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Admitter::admit_evidence` (K-OBS, K-PROMO: always a typed refusal at M0) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `KVerRequest::{new, proposing}`, `EvidenceRequest::{new, proposing}`, `Semantics::{numerical, provenance, bound_claim}` (structural; no arithmetic) | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Definition::recompute`, `Admitter::admit_kver` for `MaterialMolarMass` and isotope-labelled `MolarMass` (fs-ivl outward rounding over standard and nuclide-mass intervals; BD-551.04) | CertifiedEnclosure | VerifiedInterval | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
+| `admit::render::{render, conditional_clause, check_no_batch_value, check_distinct_claims, check_isotope_convention}`, `Surface::as_str` (BD-551.04/.05; text and structure, no arithmetic) | ExactValue | Proof | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -155,6 +179,11 @@ build enables it, and it disables no check.
 | A10; K-OBS and K-PROMO deny-all | another fingerprint: `FCHEM-CLM-POLICY-MISMATCH`; any K-OBS or K-PROMO request | `tests/verifier.rs::fingerprint_mismatch_refuses_and_honest_fingerprint_passes`, `tests/verifier.rs::every_kobs_and_kpromo_request_is_denied`, `tests/verifier.rs::kobs_and_kpromo_deny_every_request` | `tests/verifier.rs::fingerprint_hashes_the_checked_in_policy_text` |
 | §7.3 claim binding | any covered-field mutation, revocation, out-of-scope query, serialized handle | `tests/handle.rs::handle_admits_only_its_bound_claim`, `tests/handle.rs::revocation_and_scope_refuse_with_their_cause`, `tests/handle.rs::readmission_after_round_trip_matches_and_frames_never_admit` | `tests/handle.rs::digest_covers_the_named_fields_only` |
 | J-B-01 stoichiometry (e2e) | a colour other than `Verified`, or a receipt missing table version, predicate or inputs | `tests/e2e_stoichiometry.rs::j0_network_stoichiometry_is_admitted_verified_through_kver` | same test |
+| G-ID-92 isotope convention (BD-551.05) | an enriched lot (declared modified in H) without isotope data given a standard molar mass by a path that drops the declaration; a refusal under another code | `tests/g_id_92.rs::g_id_92_isotope_convention_planted_standard_mass_for_an_enriched_lot_fails` | `tests/g_id_92.rs::g_id_92_isotope_convention_honest_enriched_lot_is_refused` (asserts `FCHEM-ID-ISOTOPE-CONVENTION`) |
+| G-ID-92 distinct claims (BD-551.05) | ordinary and `[2]H` 1,4-butanediol sharing one claim (labels dropped before pricing); a labelled claim without its nuclide table or predicate | `tests/g_id_92.rs::g_id_92_distinct_claims_planted_shared_claim_fails` | `tests/g_id_92.rs::g_id_92_distinct_claims_honest_labelled_butanediol_is_distinct` |
+| G-ID-92 no batch value (BD-551.05; the `fchem.passport.v1` arm is re-checked in BD-100, M1) | a K-VER index over measured OH numbers rendered as a verified batch value, or without its conditional clause, as a receipt, a JSON-lines event or journey output (the J-B-01 stage's pre-BD-551 wording among them) | `tests/g_id_92.rs::g_id_92_no_batch_value_planted_renderings_fail` | `tests/g_id_92.rs::g_id_92_no_batch_value_honest_conditional_renderings_pass` |
+| BD-551.04 receipts | a receipt without table version, hash or predicate; an index without its OH/NCO input claims; an Unstated input admitted | `tests/kver_receipt.rs::a_kver_index_receipt_keeps_its_oh_nco_input_claims_and_an_unstated_input_gives_no_claim` | `tests/kver_receipt.rs::a_kver_molar_mass_receipt_names_table_version_hash_and_predicate`, `tests/kver_receipt.rs::the_rendering_helper_conditions_every_kver_value`, `tests/kver_receipt.rs::every_kver_receipt_names_the_loaded_pack_for_random_formulas` |
+| J-B-01 stoichiometry, isotope-conditional (e2e, BD-551.06) | a printed K-VER value without table version or predicate (a line stripped of its table) | `tests/e2e_stoichiometry_isotope.rs::j0_network_stoichiometry_prints_table_version_and_predicate_for_every_kver_value` | same test |
 
 Read back by `tests/contract_readback.rs::contract_names_existing_tests_codes_and_gates`: every test named above exists
 and is not ignored, every code above is one the crate spells, and the owned-gate rows below match BD-049's table.
@@ -184,3 +213,7 @@ and is not ignored, every code above is one the crate spells, and the owned-gate
 - No physical validity, regime coverage or predictive guarantee is claimed: K-OBS and K-PROMO are deny-all.
 - The bound rule on the K-VER mint judges the declared bound provenance of the recomputation's arithmetic, not whether
   a proof is correct; every family today recomputes with exact rationals (`Proof`) or fs-ivl (`VerifiedInterval`).
+- BD-551: a molar-mass K-VER value holds under the pinned atomic-weight table (version, hash), its normal-material
+  predicate and, for labelled atoms, the pinned nuclide table; an index holds given its stated inputs. G-ID-92's checks
+  police labels on the renderings handed to them; they do not scan surfaces nobody passes them, and the `gate_evidence`
+  record needs the ledger (BD-063). No grant is issued from these receipts (BD-450).

@@ -861,3 +861,62 @@ fn the_transcript_matches_a_fresh_run() {
     }
     assert_eq!(recorded.len(), fresh.len());
 }
+
+/// BD-551.05/.06 (G-ID-92's journey-output surface): from a full run of the checked-in journey, stage 2's produced
+/// `stoichiometry_admission` text names, for every K-VER value it reports, the PU-CONV-1 table version, the predicate
+/// and the input claims, and `fchem-admit`'s no-batch-value check passes it; the same text with those clauses cut (the
+/// stage's pre-BD-551 wording) fails. Green does NOT prove any batch value: each is conditional on the illustrative cards.
+#[test]
+fn stage_two_journey_output_is_conditional_and_passes_g_id_92() {
+    use fchem_admit::admit::render::{Surface, check_no_batch_value};
+    let files = journey_files(DIR);
+    let id = journey_id(&files);
+    let t = Instant::now();
+    let executed = run(&files, "BD-551.06");
+    let record = stage(&executed.receipt, "stoichiometry");
+    let text = record
+        .produced
+        .iter()
+        .find(|p| p.key == "stoichiometry_admission")
+        .and_then(|p| p.value.clone())
+        .expect("stage 2 prints its admission text");
+    for part in [
+        "index at the nominals: conditional on table PU-CONV-1@",
+        "index over the ranges: conditional on table PU-CONV-1@",
+        "balance at the nominals: conditional on table PU-CONV-1@",
+        "; predicate ",
+        ".oh_number (",
+        "not a lot's purity, identity or isotopic composition",
+    ] {
+        assert!(text.contains(part), "stage 2 output lacks {part:?}: {text}");
+    }
+    assert_eq!(
+        check_no_batch_value(Surface::JourneyOutput, &text),
+        Ok(()),
+        "{text}"
+    );
+    let cut = text
+        .split("; index at the nominals")
+        .next()
+        .expect("the receipts part")
+        .to_owned();
+    assert!(
+        check_no_batch_value(Surface::JourneyOutput, &cut).is_err(),
+        "the unconditioned wording passed: {cut}"
+    );
+    let mut log = Log::new("bd551_06_journey_output.jsonl");
+    log.push(
+        line(
+            "BD-551.06",
+            "stoichiometry",
+            "fchem-formulation",
+            &id,
+            "Evaluated",
+            t,
+        )
+        .input(RECIPE, b3(&files[RECIPE]))
+        .input("stoichiometry_admission", b3(text.as_bytes()))
+        .extra("g_id_92", json_str("journey-output conditional")),
+    );
+    log.finish();
+}

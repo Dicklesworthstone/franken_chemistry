@@ -9,8 +9,12 @@
 use crate::Formula;
 use crate::matrix::{CompositionMatrix, FormulaId, upstream};
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
-use fs_qty::chemistry::{ChemistryError, ReactionId, StoichiometricMatrix};
-use std::collections::BTreeMap;
+use fs_blake3::hash_domain;
+use fs_qty::chemistry::{
+    ChargeVector, ChemistryError, ElementId, ElementalMatrix, ReactionId, SpeciesId,
+    StoichiometricMatrix,
+};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use fs_qty::chemistry::ConservationCertificate;
 
@@ -18,6 +22,9 @@ pub use fs_qty::chemistry::ConservationCertificate;
 pub const MAX_REACTION_TERMS: usize = 512;
 /// Bound on the reactions in one set.
 pub const MAX_REACTIONS: usize = 512;
+/// Sparse label rows are in addition to the ordinary periodic-table rows.
+pub const MAX_REACTION_ISOTOPE_LABELS: usize = 1024;
+const MAX_ELEMENT_CELLS: usize = 118 * MAX_REACTION_TERMS;
 
 /// Verify supplied signed stoichiometric coefficients exactly.
 ///
@@ -177,6 +184,155 @@ fn primitive_column(terms: &[(Formula, Rational)]) -> Result<BTreeMap<FormulaId,
         .zip(integers)
         .map(|((id, formula, _), integer)| (id, (formula.clone(), integer)))
         .collect())
+}
+
+/// Verify a reaction while preserving and checking explicit isotope labels separately alongside
+/// FrankenSim element and charge conservation (harmonized from `2f66c09`).
+///
+/// Each explicit `(element, mass_number)` label must balance independently; unlabelled sites
+/// never merge with labelled ones. Returns `(certificate, distinct_label_count)`.
+pub fn verify_reaction_with_label_count(
+    terms: &[(Formula, Rational)],
+) -> Result<(ConservationCertificate, usize)> {
+    if terms.is_empty() || terms.len() > MAX_REACTION_TERMS {
+        return Err(unclosed(
+            "a reaction must contain between 1 and 512 supplied terms",
+            "Supply a bounded reaction with signed exact coefficients, or verify separate reaction steps.",
+        ));
+    }
+    let mut grouped: BTreeMap<String, (&Formula, Vec<Rational>)> = BTreeMap::new();
+    for (formula, coefficient) in terms {
+        grouped
+            .entry(formula.canonical())
+            .or_insert_with(|| (formula, Vec::new()))
+            .1
+            .push(*coefficient);
+    }
+    let mut effective = Vec::new();
+    for (canonical, (formula, mut coefficients)) in grouped {
+        coefficients
+            .sort_by_key(|coefficient| (coefficient.denominator(), coefficient.numerator()));
+        let mut coefficient = coefficients[0];
+        for next in coefficients.into_iter().skip(1) {
+            coefficient = coefficient.checked_add(next)?;
+        }
+        if coefficient.numerator() != 0 {
+            effective.push((canonical, formula, coefficient));
+        }
+    }
+    if !effective
+        .iter()
+        .any(|(_, _, coefficient)| coefficient.numerator() < 0)
+        || !effective
+            .iter()
+            .any(|(_, _, coefficient)| coefficient.numerator() > 0)
+    {
+        return Err(unclosed(
+            "the net reaction must contain both a nonzero reactant and a nonzero product",
+            "Supply negative reactant and positive product coefficients; an identity or all-zero equation is not a reaction certificate.",
+        ));
+    }
+    let mut denominator = 1_i128;
+    for (_, _, coefficient) in &effective {
+        let divisor = coefficient.denominator();
+        let common =
+            i128::try_from(gcd(denominator as u128, divisor as u128)).map_err(|_| overflow())?;
+        denominator = (denominator / common)
+            .checked_mul(divisor)
+            .ok_or_else(overflow)?;
+    }
+    let mut integers = effective
+        .iter()
+        .map(|(_, _, coefficient)| {
+            coefficient
+                .numerator()
+                .checked_mul(denominator / coefficient.denominator())
+                .ok_or_else(overflow)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let common = integers
+        .iter()
+        .fold(0, |common, value| gcd(common, value.unsigned_abs()));
+    let common = i128::try_from(common).map_err(|_| overflow())?;
+    for coefficient in &mut integers {
+        *coefficient /= common;
+    }
+
+    let symbols: BTreeSet<_> = effective
+        .iter()
+        .flat_map(|(_, formula, _)| formula.atoms().keys().map(|atom| atom.element.symbol()))
+        .collect();
+    let elements = symbols
+        .iter()
+        .map(|symbol| ElementId::new(*symbol).map_err(from_verifier))
+        .collect::<Result<Vec<_>>>()?;
+    let species = effective
+        .iter()
+        .map(|(canonical, _, _)| {
+            let digest = hash_domain("fchem.formula.bookkeeping-species.v1", canonical.as_bytes());
+            SpeciesId::new(format!("formula-{}", digest.to_hex())).map_err(from_verifier)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let columns = effective.len();
+    if symbols.len().saturating_mul(columns) > MAX_ELEMENT_CELLS {
+        return Err(unclosed(
+            "element matrix exceeds the reaction cell budget",
+            "Split the verification into bounded reaction steps.",
+        ));
+    }
+    let row_by_symbol: BTreeMap<_, _> = symbols.iter().enumerate().map(|(i, &s)| (s, i)).collect();
+    let mut rows = vec![vec![0_i128; columns]; symbols.len()];
+    let mut labels = BTreeMap::new();
+    for (column, (_, formula, _)) in effective.iter().enumerate() {
+        for (atom, &count) in formula.atoms() {
+            let cell = &mut rows[row_by_symbol[atom.element.symbol()]][column];
+            *cell = cell.checked_add(count).ok_or_else(overflow)?;
+            if let Some(mass) = atom.isotope {
+                let key = (atom.element, mass);
+                if labels.len() == MAX_REACTION_ISOTOPE_LABELS && !labels.contains_key(&key) {
+                    return Err(unclosed(
+                        "too many distinct nuclide labels in the net reaction",
+                        "Verify separate reaction steps within the explicit-label budget.",
+                    ));
+                }
+                let residual = labels.entry(key).or_insert(0_i128);
+                let signed = count.checked_mul(integers[column]).ok_or_else(overflow)?;
+                *residual = residual.checked_add(signed).ok_or_else(overflow)?;
+            }
+        }
+    }
+    for (&(element, mass), &residual) in &labels {
+        if residual != 0 {
+            return Err(unclosed(
+                format!("nuclide label [{mass}]{element} has net residual {residual}"),
+                "Check the declared isotope labels and signed coefficients on both sides.",
+            ));
+        }
+    }
+    let reaction = if labels.is_empty() {
+        "reaction"
+    } else {
+        "reaction-declared-isotopes-v1"
+    };
+    let elemental = ElementalMatrix::new(elements, species.clone(), rows).map_err(from_verifier)?;
+    let stoichiometric = StoichiometricMatrix::new(
+        species.clone(),
+        vec![ReactionId::new(reaction).map_err(from_verifier)?],
+        integers.into_iter().map(|value| vec![value]).collect(),
+    )
+    .map_err(from_verifier)?;
+    let charge = ChargeVector::new(
+        species,
+        effective
+            .iter()
+            .map(|(_, formula, _)| formula.charge())
+            .collect(),
+    )
+    .map_err(from_verifier)?;
+
+    let certificate = fs_qty::chemistry::verify_conservation(&elemental, &stoichiometric, &charge)
+        .map_err(from_verifier)?;
+    Ok((certificate, labels.len()))
 }
 
 fn gcd(mut left: u128, mut right: u128) -> u128 {

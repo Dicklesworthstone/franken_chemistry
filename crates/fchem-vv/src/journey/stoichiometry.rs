@@ -13,9 +13,15 @@
 //! `equivalents_claims_row`); with none, the runner withholds them and the stage is red (§37.3; BD-065.06's
 //! fail-closed default).
 //!
+//! Every K-VER value the stage renders carries its conditional clause (BD-551.04/.06; G-ID-92): the produced
+//! `stoichiometry_admission` text names, for each admitted quantity, the PU-CONV-1 table version and digest, its
+//! predicate and its input claims (`fchem_admit::admit::render::conditional_clause`), so no journey output presents a
+//! K-VER index as a verified batch value.
+//!
 //! Green does NOT prove: any real batch's OH number or NCO content (the cards are illustrative), the cure, or anything
 //! downstream (stages 3–6 are M1).
 
+use fchem_admit::admit::render::{SCOPE_NOTE, conditional_clause};
 use fchem_admit::enclosure::{Definition, PuQuantity};
 use fchem_formulation::{CompiledRecipe, PuRecipe, Rational, RationalInterval, Role};
 
@@ -36,6 +42,10 @@ pub struct Quantity {
     pub admitted_nominal: Admitted,
     /// The range claim's admission.
     pub admitted_range: Admitted,
+    /// What the nominal value is conditional on: table version, predicate and input claims (BD-551.04; G-ID-92).
+    pub conditional_nominal: String,
+    /// What the range value is conditional on.
+    pub conditional_range: String,
 }
 
 /// The stage's result.
@@ -87,6 +97,23 @@ fn admitted(
     };
     let claim = definitional(&definition, value, &rule, subject, run)?;
     admit(&claim, &definition)
+}
+
+/// The conditional clause of the K-VER recomputation of `quantity` over `pu` (BD-551.04): what an admitted value of it
+/// is conditional on.
+fn conditions(pu: &PuRecipe, quantity: PuQuantity) -> Result<String, NotIdentified> {
+    let definition = Definition::PuStoichiometry {
+        recipe: Box::new(pu.clone()),
+        quantity,
+    };
+    definition
+        .recompute()
+        .map(|r| conditional_clause(&r.proposition))
+        .map_err(|e| NotIdentified::Refused {
+            by: "fchem-admit",
+            code: e.code.as_str().to_owned(),
+            decides: e.to_string(),
+        })
 }
 
 /// The exact balance and index of `compiled`, each admitted through K-VER, for design `subject` and run `run`.
@@ -158,6 +185,8 @@ pub fn stoichiometry(
                 subject,
                 run,
             )?,
+            conditional_nominal: conditions(pu_n, PuQuantity::ActiveHEquivalents)?,
+            conditional_range: conditions(pu_r, PuQuantity::ActiveHEquivalents)?,
         },
         index: Quantity {
             nominal: index_n,
@@ -178,6 +207,8 @@ pub fn stoichiometry(
                 subject,
                 run,
             )?,
+            conditional_nominal: conditions(pu_n, index_q())?,
+            conditional_range: conditions(pu_r, index_q())?,
         },
     })
 }
@@ -295,14 +326,19 @@ impl StageImpl for StoichiometryStage {
                         Value::Text(format!(
                             "index and active-H balance of the commanded `{}` dose, at the nominals ({}) and over \
                              the datasheet ranges ({}), each Verified through K-VER under PU-CONV-1; receipts \
-                             {}, {}, {}, {}",
+                             {}, {}, {}, {}; index at the nominals: {}; index over the ranges: {}; balance at the \
+                             nominals: {}; balance over the ranges: {}; {SCOPE_NOTE}",
                             s.isocyanate.0,
                             s.index.admitted_nominal.semantics,
                             s.index.admitted_range.semantics,
                             s.index.admitted_nominal.receipt,
                             s.index.admitted_range.receipt,
                             s.equivalents.admitted_nominal.receipt,
-                            s.equivalents.admitted_range.receipt
+                            s.equivalents.admitted_range.receipt,
+                            s.index.conditional_nominal,
+                            s.index.conditional_range,
+                            s.equivalents.conditional_nominal,
+                            s.equivalents.conditional_range
                         )),
                     ),
                 ],

@@ -360,3 +360,75 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-019.06", evidence = "xtask/tests/g_sub_liveness.rs" },
 ]
+
+[gate."G-ID-92"]                        # isotope-conditional molar mass, three arms (§13.5, §50.1; BD-551.05)
+semantics = "exact"
+quantity  = "enriched_lots_priced_shared_isotope_claims_or_kver_batch_value_renderings_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-551.05", evidence = "crates/fchem-admit/tests/g_id_92.rs" },
+]
+
+[gate."G-CLM-70".arm."order"]                   # PD-171 arm: IR-2 (§6.4, §6.9)
+semantics = "exact"
+quantity  = "orders_read_off_overlapping_simultaneous_intervals_or_honest_disjoint_pairs_unordered"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.08", evidence = "crates/fchem-claim/src/permission/g_clm_70.rs" },
+]
+
+[gate."G-CLM-70".arm."common-bias"]             # common-bias arm (EP-02)
+semantics = "exact"
+quantity  = "threshold_grants_held_by_common_bias_models_or_honest_contrast_grants_missing"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.08", evidence = "crates/fchem-claim/src/permission/g_clm_70.rs" },
+]
+
+[gate."G-CLM-70".arm."threshold-move"]          # IR-4 arm
+semantics = "exact"
+quantity  = "decisions_kept_after_a_threshold_moved_inside_the_margin"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.08", evidence = "crates/fchem-claim/src/permission/g_clm_70.rs" },
+]
+
+[gate."G-CLM-70".arm."enclosures"]              # IR-2 over GR-7 enclosures
+semantics = "exact"
+quantity  = "overlapping_verified_enclosures_ordered_or_disjoint_ones_unordered"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.08", evidence = "crates/fchem-claim/src/permission/g_clm_70.rs" },
+]
+
+[gate."G-CLM-70".arm."compile-fail"]            # INV-CLM-70 compile-fail arm
+semantics = "exact"
+quantity  = "orderings_on_use_permission_that_compile"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.08", evidence = "crates/fchem-claim/src/permission/g_clm_70.rs" },
+]
+
+[gate."G-CLM-03".arm."grant-built-by-grant"]    # grant arms: INV-CLM-03, NL-07 over 1e5 DAGs
+semantics = "exact"
+quantity  = "grants_not_reproduced_by_grant_or_composites_holding_unsupported_grants"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.09", evidence = "crates/fchem-claim/src/permission/properties.rs" },
+]
+
+[gate."G-CLM-03".arm."grant-nl07-metamorphic"]  # NL-07 metamorphic, moved from BD-047
+semantics = "exact"
+quantity  = "composites_gaining_a_grant_when_an_input_loses_one"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.09", evidence = "crates/fchem-claim/src/permission/properties.rs" },
+]
+
+[gate."G-VV-CGX-06".arm."pd49-arm-2"]           # PD-49 arm 2 (§48.9)
+semantics = "exact"
+quantity  = "composite_grants_no_load_bearing_input_supports"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-450.09", evidence = "crates/fchem-claim/src/permission/properties.rs" },
+]

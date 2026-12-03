@@ -1,0 +1,429 @@
+//! Recipe-bound ideal network controls using the plan's illustrative coating.
+use std::collections::BTreeMap;
+
+use fchem_elements::{Rational as R, RationalInterval as I};
+use fchem_formulation::bound_pu::{BoundPuBalance, PuBinding, compile_bound_pu};
+use fchem_formulation::recipe::{
+    FormulationSpec, IngredientRef, RecipeBasis, Role, Slot, SourceTier, SpecRevisionRef,
+};
+use fchem_formulation::{AcidConvention, IsocyanateIndex, NcoContent, OhNumber, QuantityInput};
+use fchem_rung_network::bound::{
+    FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
+    compile_bound_network,
+};
+use fchem_rung_network::{gel_point, solve};
+
+fn q(s: &str) -> R {
+    s.parse().unwrap()
+}
+fn support(lo: R, hi: R) -> QuantityInput {
+    QuantityInput::illustrative(I::new(lo, hi).unwrap(), "synthetic §31.5 input").unwrap()
+}
+fn a_equivalents() -> R {
+    q("70")
+        .checked_mul(q("112"))
+        .unwrap()
+        .checked_div(q("56105"))
+        .unwrap()
+        .checked_add(
+            q("10")
+                .checked_mul(q("330"))
+                .unwrap()
+                .checked_div(q("56105"))
+                .unwrap(),
+        )
+        .unwrap()
+        .checked_add(q("0.06").checked_div(q("9.0075")).unwrap())
+        .unwrap()
+}
+fn fixture(ranged: bool, residual: I) -> (BoundPuBalance, NetworkBinding) {
+    let nco_eq = a_equivalents().checked_mul(q("1.05")).unwrap();
+    let iso_mass = nco_eq.checked_mul(q("111.1")).unwrap();
+    let mut slots = BTreeMap::new();
+    let mut amounts = BTreeMap::new();
+    let rows = [
+        ("diol", Role::Polyol, q("70")),
+        ("triol", Role::Crosslinker, q("10")),
+        ("solvent", Role::Solvent, q("40")),
+        ("catalyst", Role::Catalyst, q("0.05")),
+        ("water", Role::Water, q("0.06")),
+        ("iso", Role::Isocyanate, iso_mass),
+    ];
+    for (name, role, mass) in rows {
+        let reference = SpecRevisionRef::new(
+            "ab".repeat(32),
+            "synthetic-v1",
+            SourceTier::QuarantinedNoRedistribute,
+        )
+        .unwrap();
+        let ingredient = IngredientRef::opaque_grade("fixture", name, reference).unwrap();
+        slots.insert(
+            name.into(),
+            Slot::new(ingredient, role, "feed", "mix").unwrap(),
+        );
+        amounts.insert(name.into(), mass);
+    }
+    let recipe = FormulationSpec::new(slots, amounts, RecipeBasis::MassGrams).unwrap();
+    let total = recipe
+        .amounts()
+        .values()
+        .try_fold(R::ZERO, |a, b| a.checked_add(*b))
+        .unwrap();
+    let nco_pct = q("4201.7").checked_div(q("111.1")).unwrap();
+    let property = |v: R| {
+        if ranged {
+            support(
+                v.checked_mul(q("0.99")).unwrap(),
+                v.checked_mul(q("1.01")).unwrap(),
+            )
+        } else {
+            support(v, v)
+        }
+    };
+    let binding = PuBinding {
+        expected_formulation: recipe.id().unwrap(),
+        isocyanate_slot: "iso".into(),
+        nco_content: NcoContent::new(property(nco_pct)).unwrap(),
+        target_index: IsocyanateIndex::new(q("105")).unwrap(),
+        hydroxyl: [
+            ("diol".into(), OhNumber::new(property(q("112"))).unwrap()),
+            ("triol".into(), OhNumber::new(property(q("330"))).unwrap()),
+        ]
+        .into(),
+        active_h: BTreeMap::new(),
+        acids: BTreeMap::new(),
+        acid_convention: AcidConvention::ExcludeDeclared,
+        inactive: [
+            (
+                "solvent".into(),
+                "excluded from reactive network precursor".into(),
+            ),
+            ("catalyst".into(), "no sites in fixture".into()),
+        ]
+        .into(),
+        residual_water_g: Some(
+            QuantityInput::illustrative(residual, "attributed moisture fixture").unwrap(),
+        ),
+    };
+    let pu = compile_bound_pu(&recipe, total, &binding).unwrap();
+    let network = NetworkBinding {
+        functionality: [
+            (
+                "diol".into(),
+                FunctionalityProfile::uniform(2, "diol fixture").unwrap(),
+            ),
+            (
+                "triol".into(),
+                FunctionalityProfile::uniform(3, "triol fixture").unwrap(),
+            ),
+            (
+                "iso".into(),
+                FunctionalityProfile::uniform(2, "diisocyanate fixture").unwrap(),
+            ),
+        ]
+        .into(),
+        selected_equivalents: BTreeMap::new(),
+        residual_water_by_slot_g: BTreeMap::new(),
+        water_model: Some(WaterNetworkModel::BifunctionalLinker),
+        conversion_a: support(q("0.95"), R::ONE),
+    };
+    (pu, network)
+}
+
+#[test]
+fn nominal_recipe_reaches_the_plan_gel_and_sol_oracles() {
+    let (pu, binding) = fixture(false, I::point(R::ZERO));
+    let compiled = compile_bound_network(&pu, &binding).unwrap();
+    let input = compiled.input();
+    assert_eq!(input.side_a().group_mol(), a_equivalents());
+    assert_eq!(
+        input.side_b().group_mol(),
+        a_equivalents().checked_mul(q("1.05")).unwrap()
+    );
+    assert_eq!(input.ratio_a_to_b(), q("20/21"));
+    assert_eq!(compiled.water_mass_g(), q("0.06"));
+    assert_eq!(compiled.excluded_mass_g()["solvent"], q("40"));
+    assert_eq!(compiled.excluded_mass_g()["catalyst"], q("0.05"));
+    assert_eq!(
+        input.total_mass_g(),
+        pu.batch_mass_g().checked_sub(q("40.05")).unwrap()
+    );
+    assert!(
+        gel_point(input)
+            .unwrap()
+            .root
+            .unwrap()
+            .contains(0.9033799003807143)
+    );
+    let solved = solve(input).unwrap();
+    assert!(
+        solved
+            .high_conversion()
+            .sol_fraction()
+            .contains(0.028017151559009613)
+    );
+    assert!(
+        solved
+            .low_conversion()
+            .sol_fraction()
+            .contains(0.3058997351210543)
+    );
+    assert_eq!(compiled.pu().formulation_id(), pu.formulation_id());
+    assert_eq!(compiled.binding(), &binding);
+}
+
+#[test]
+fn property_ranges_require_explicit_points_and_preserve_the_original_support() {
+    let (pu, mut binding) = fixture(true, I::point(R::ZERO));
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("explicit equivalent-count selection")
+    );
+    binding.selected_equivalents.insert(
+        "diol".into(),
+        q("70")
+            .checked_mul(q("112"))
+            .unwrap()
+            .checked_div(q("56105"))
+            .unwrap(),
+    );
+    binding.selected_equivalents.insert(
+        "triol".into(),
+        q("10")
+            .checked_mul(q("330"))
+            .unwrap()
+            .checked_div(q("56105"))
+            .unwrap(),
+    );
+    binding.selected_equivalents.insert(
+        "iso".into(),
+        a_equivalents().checked_mul(q("1.05")).unwrap(),
+    );
+    let chosen = compile_bound_network(&pu, &binding).unwrap();
+    assert_eq!(chosen.input().ratio_a_to_b(), q("20/21"));
+    assert_eq!(chosen.pu().binding().nco_content, pu.binding().nco_content);
+    binding
+        .selected_equivalents
+        .insert("solvent".into(), R::ZERO);
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("no matching PU property")
+    );
+    binding.selected_equivalents.remove("solvent");
+    binding.selected_equivalents.insert("diol".into(), q("100"));
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("outside the bound property support")
+    );
+}
+
+#[test]
+fn residual_water_changes_the_carrier_mass_once_and_closes_the_full_batch() {
+    let (pu, mut binding) = fixture(false, I::new(R::ZERO, q("0.3")).unwrap());
+    binding.conversion_a = support(R::ZERO, q("0.5"));
+    binding.residual_water_by_slot_g =
+        [("diol".into(), q("0.1")), ("solvent".into(), q("0.2"))].into();
+    let compiled = compile_bound_network(&pu, &binding).unwrap();
+    assert_eq!(compiled.water_mass_g(), q("0.36"));
+    assert_eq!(compiled.excluded_mass_g()["solvent"], q("39.8"));
+    let diol = compiled
+        .input()
+        .a()
+        .iter()
+        .find(|s| {
+            compiled
+                .species_slots()
+                .get(s.name())
+                .is_some_and(|name| name == "diol")
+        })
+        .unwrap();
+    assert_eq!(diol.mass_g(), q("69.9"));
+    let excluded = compiled
+        .excluded_mass_g()
+        .values()
+        .try_fold(R::ZERO, |a, b| a.checked_add(*b))
+        .unwrap();
+    assert_eq!(
+        compiled
+            .input()
+            .total_mass_g()
+            .checked_add(excluded)
+            .unwrap(),
+        pu.batch_mass_g()
+    );
+    binding
+        .residual_water_by_slot_g
+        .insert("solvent".into(), q("0.21"));
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("outside the bound PU water support")
+    );
+}
+
+#[test]
+fn water_connectivity_and_functionality_assignment_are_explicit() {
+    let (pu, mut binding) = fixture(false, I::point(R::ZERO));
+    binding.water_model = None;
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("connectivity model")
+    );
+    binding.water_model = Some(WaterNetworkModel::BifunctionalLinker);
+    binding.functionality.remove("triol");
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("no functionality distribution")
+    );
+    binding.functionality.insert(
+        "triol".into(),
+        FunctionalityProfile::uniform(3, "source").unwrap(),
+    );
+    binding.functionality.insert(
+        "water".into(),
+        FunctionalityProfile::uniform(2, "source").unwrap(),
+    );
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("participating positive-capacity slot")
+    );
+    binding.functionality.remove("water");
+    binding
+        .residual_water_by_slot_g
+        .insert("water".into(), R::ZERO);
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("non-water ingredient")
+    );
+}
+
+#[test]
+fn each_isocyanate_bin_must_hold_the_mass_of_its_own_nco_groups() {
+    let (pu, mut binding) = fixture(false, I::point(R::ZERO));
+    let mixed_profile = |b3_mass_fraction| {
+        FunctionalityProfile::new(
+            vec![
+                FunctionalityBin {
+                    functionality: 2,
+                    number_fraction: q("1/2"),
+                    mass_fraction: R::ONE.checked_sub(b3_mass_fraction).unwrap(),
+                },
+                FunctionalityBin {
+                    functionality: 3,
+                    number_fraction: q("1/2"),
+                    mass_fraction: b3_mass_fraction,
+                },
+            ],
+            "synthetic mixed isocyanate population",
+        )
+        .unwrap()
+    };
+    // The aggregate NCO assay fits the slot, but this allocation puts 60% of
+    // its NCO groups in one millionth of its precursor mass.
+    binding
+        .functionality
+        .insert("iso".into(), mixed_profile(q("1/1000000")));
+    let error = compile_bound_network(&pu, &binding).unwrap_err();
+    assert!(error.reason.contains("isocyanate functionality bin 3"));
+
+    // Number weights stay fixed; a feasible mass allocation restores the
+    // model without changing the total NCO assay or inventing molecular mass.
+    binding
+        .functionality
+        .insert("iso".into(), mixed_profile(q("3/5")));
+    let compiled = compile_bound_network(&pu, &binding).unwrap();
+    assert_eq!(compiled.input().b().len(), 2);
+    assert_eq!(
+        compiled.input().side_b().group_mol(),
+        a_equivalents().checked_mul(q("1.05")).unwrap()
+    );
+}
+
+#[test]
+fn mixed_functionalities_separate_number_weighting_from_mass_weighting() {
+    let (pu, mut binding) = fixture(false, I::point(R::ZERO));
+    binding.functionality.insert(
+        "diol".into(),
+        FunctionalityProfile::new(
+            vec![
+                FunctionalityBin {
+                    functionality: 2,
+                    number_fraction: q("1/2"),
+                    mass_fraction: q("1/5"),
+                },
+                FunctionalityBin {
+                    functionality: 3,
+                    number_fraction: q("1/2"),
+                    mass_fraction: q("4/5"),
+                },
+            ],
+            "synthetic joint population distribution",
+        )
+        .unwrap(),
+    );
+    let compiled = compile_bound_network(&pu, &binding).unwrap();
+    let parts: Vec<_> = compiled
+        .input()
+        .a()
+        .iter()
+        .filter(|s| {
+            compiled
+                .species_slots()
+                .get(s.name())
+                .is_some_and(|name| name == "diol")
+        })
+        .collect();
+    assert_eq!(parts.len(), 2);
+    assert_eq!(parts[0].amount_mol(), parts[1].amount_mol());
+    assert_eq!(parts[0].mass_g(), q("14"));
+    assert_eq!(parts[1].mass_g(), q("56"));
+    let eq = parts
+        .iter()
+        .try_fold(R::ZERO, |sum, s| {
+            sum.checked_add(
+                s.amount_mol()
+                    .checked_mul(R::integer(s.functionality().into()))?,
+            )
+        })
+        .unwrap();
+    assert_eq!(eq, compiled.selected_equivalents()["diol"]);
+    assert_eq!(compiled.input().side_a().group_mol(), a_equivalents());
+}
+
+#[test]
+fn selected_nco_groups_fit_inside_the_isocyanate_moisture_carrier() {
+    let nco_eq = a_equivalents().checked_mul(q("1.05")).unwrap();
+    let iso_mass = nco_eq.checked_mul(q("111.1")).unwrap();
+    let groups = nco_eq.checked_mul(q("42.017")).unwrap();
+    let available = iso_mass.checked_sub(groups).unwrap();
+    let (pu, mut binding) = fixture(
+        false,
+        I::new(R::ZERO, available.checked_add(q("0.001")).unwrap()).unwrap(),
+    );
+    binding.conversion_a = support(R::ZERO, R::ZERO);
+    binding
+        .residual_water_by_slot_g
+        .insert("iso".into(), available);
+    let allowed = compile_bound_network(&pu, &binding).unwrap();
+    assert_eq!(allowed.input().b()[0].mass_g(), groups);
+    binding
+        .residual_water_by_slot_g
+        .insert("iso".into(), available.checked_add(q("0.001")).unwrap());
+    let refused = compile_bound_network(&pu, &binding).unwrap_err();
+    assert!(refused.reason.contains("NCO"), "{}", refused.reason);
+}

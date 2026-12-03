@@ -1,0 +1,175 @@
+#[allow(dead_code)]
+#[path = "../examples/cure_tg.rs"]
+mod cli;
+
+fn words(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+fn command() -> Vec<String> {
+    words(&[
+        "--uncured-tg-k",
+        "250",
+        "250",
+        "measurement",
+        "synthetic uncured observation",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "350",
+        "350",
+        "measurement",
+        "synthetic cured observation",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "specification",
+        "synthetic family parameter",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "declared synthetic applicability",
+        "--conversion",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "declared conversion support",
+    ])
+}
+
+fn replace(arguments: &mut [String], flag: &str, offset: usize, value: &str) {
+    let index = arguments
+        .iter()
+        .position(|argument| argument == flag)
+        .unwrap();
+    arguments[index + offset] = value.to_owned();
+}
+
+#[test]
+fn command_reports_exact_model_value_and_complete_input_provenance() {
+    let result = cli::execute(&command());
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    assert!(!result.output.contains('\n'));
+    assert!(
+        result
+            .output
+            .contains(r#""schema":"fchem.cure-tg.v1","ok":true"#)
+    );
+    assert!(
+        result
+            .output
+            .contains(r#""model_status":"Estimated","grants":[]"#)
+    );
+    assert!(
+        result
+            .output
+            .contains(r#""normalized_shift":{"lo":"1/3","hi":"1/3","unit":"1"}"#)
+    );
+    assert!(result.output.contains(r#""predicted_tg":{"quantity":{"lo":"850/3","hi":"850/3","unit":"K"},"origin":"derived calculation""#));
+    for source in [
+        "synthetic uncured observation",
+        "synthetic cured observation",
+        "synthetic family parameter",
+        "declared synthetic applicability",
+        "declared conversion support",
+    ] {
+        assert!(result.output.contains(source));
+    }
+    assert!(
+        result
+            .output
+            .contains(r#""scope":"synthetic phase","method":"DSC midpoint""#)
+    );
+    assert!(
+        result
+            .output
+            .contains(r#""cure_time":null,"vitrification_event":null"#)
+    );
+    assert!(
+        result
+            .output
+            .contains("cannot substitute for a method-keyed measured Tg band")
+    );
+}
+
+#[test]
+fn source_labels_are_consumed_as_values_and_json_escaped() {
+    let mut args = command();
+    replace(&mut args, "--uncured-tg-k", 4, "--validity");
+    replace(&mut args, "--fully-cured-tg-k", 4, "record\n\"α\"\\file");
+    let result = cli::execute(&args);
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    assert!(result.output.contains(r#""source":"--validity""#));
+    assert!(result.output.contains(r#""source":"record\n\"α\"\\file""#));
+    assert!(!result.output.contains('\n'));
+}
+
+#[test]
+fn unlike_methods_invalid_domains_and_unsupported_phases_refuse() {
+    for (flag, offset, value, expected_code) in [
+        (
+            "--fully-cured-tg-k",
+            5,
+            "DMA peak",
+            "FCHEM-RUNG-SLOT-SEMANTICS",
+        ),
+        (
+            "--fully-cured-tg-k",
+            6,
+            "another phase",
+            "FCHEM-RUNG-SLOT-SEMANTICS",
+        ),
+        ("--lambda", 1, "0", "FCHEM-RUNG-OUT-OF-DOMAIN"),
+        ("--lambda", 2, "1.1", "FCHEM-RUNG-OUT-OF-DOMAIN"),
+        ("--validity", 3, "0.4", "FCHEM-RUNG-OUT-OF-DOMAIN"),
+        ("--uncured-tg-k", 1, "0", "FCHEM-RUNG-OUT-OF-DOMAIN"),
+        (
+            "--validity",
+            1,
+            "two-phase-film",
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+        ),
+    ] {
+        let mut args = command();
+        replace(&mut args, flag, offset, value);
+        let result = cli::execute(&args);
+        assert_eq!(result.exit_code, 2, "{flag} {value}: {}", result.output);
+        assert!(result.output.contains(expected_code), "{}", result.output);
+        assert!(result.output.contains(r#""next_actions":["#));
+    }
+}
+
+#[test]
+fn incomplete_duplicate_and_oversized_commands_refuse_and_help_describes_all_inputs() {
+    let mut missing = command();
+    let index = missing.iter().position(|arg| arg == "--validity").unwrap();
+    missing.drain(index..index + 5);
+    assert_eq!(cli::execute(&missing).exit_code, 2);
+    let mut duplicate = command();
+    duplicate.extend(words(&[
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "duplicate",
+    ]));
+    assert_eq!(cli::execute(&duplicate).exit_code, 2);
+    let mut oversized = command();
+    replace(&mut oversized, "--uncured-tg-k", 4, &"x".repeat(513));
+    assert_eq!(cli::execute(&oversized).exit_code, 2);
+    let help = cli::execute(&words(&["--help"]));
+    assert_eq!(help.exit_code, 0);
+    assert!(help.output.contains("fchem.cure-tg.help.v1"));
+    for flag in [
+        "--uncured-tg-k",
+        "--fully-cured-tg-k",
+        "--lambda",
+        "--validity",
+        "--conversion",
+    ] {
+        assert!(help.output.contains(flag));
+    }
+}

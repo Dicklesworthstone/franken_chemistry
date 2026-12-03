@@ -1817,5 +1817,216 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 "g_sub_02_honest_workspaces_hold_one_approved_asupersync_id",
             ),
         ),
+        // BD-551.05: G-ID-92's three arms (§13.5, §50.1), fchem-admit's tests/g_id_92.rs.
+        pair(
+            G::G_ID_92,
+            "isotope-convention",
+            described(
+                "an enriched lot without isotope data given a standard molar mass",
+                t(
+                    ADMIT,
+                    "tests/g_id_92.rs",
+                    "g_id_92_isotope_convention_planted_standard_mass_for_an_enriched_lot_fails",
+                ),
+            ),
+            t(
+                ADMIT,
+                "tests/g_id_92.rs",
+                "g_id_92_isotope_convention_honest_enriched_lot_is_refused",
+            ),
+        ),
+        pair(
+            G::G_ID_92,
+            "distinct-claims",
+            described(
+                "ordinary and [2]H 1,4-butanediol sharing one mass claim",
+                t(
+                    ADMIT,
+                    "tests/g_id_92.rs",
+                    "g_id_92_distinct_claims_planted_shared_claim_fails",
+                ),
+            ),
+            t(
+                ADMIT,
+                "tests/g_id_92.rs",
+                "g_id_92_distinct_claims_honest_labelled_butanediol_is_distinct",
+            ),
+        ),
+        pair(
+            G::G_ID_92,
+            "no-batch-value",
+            described(
+                "a K-VER index over measured OH numbers rendered as a verified batch value (receipt, JSON-lines event, journey output)",
+                t(
+                    ADMIT,
+                    "tests/g_id_92.rs",
+                    "g_id_92_no_batch_value_planted_renderings_fail",
+                ),
+            ),
+            t(
+                ADMIT,
+                "tests/g_id_92.rs",
+                "g_id_92_no_batch_value_honest_conditional_renderings_pass",
+            ),
+        ),
+        // BD-450.08 / BD-450.09 (fchem-claim, in-crate: the K-VER and K-PROMO stand-ins are crate-internal fixtures).
+        // G-CLM-70's five arms (§6.9), G-CLM-03's grant arms with the NL-07 metamorphic relation, and G-VV-CGX-06's
+        // PD-49 arm 2; each per-arm tolerance entry is exact (bound 0).
+        claim_arm(
+            G::G_CLM_70,
+            "order",
+            pd(
+                P::PD_171,
+                t(
+                    CLAIM,
+                    G70,
+                    "permission::g_clm_70::g_clm_70_order_planted_pd171_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G70,
+                "permission::g_clm_70::g_clm_70_order_honest_disjoint_pair_passes",
+            ),
+        ),
+        claim_arm(
+            G::G_CLM_70,
+            "common-bias",
+            described(
+                "a +100 K common-bias model given a ThresholdGrant on its passed contrast record",
+                t(
+                    CLAIM,
+                    G70,
+                    "permission::g_clm_70::g_clm_70_common_bias_planted_threshold_grant_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G70,
+                "permission::g_clm_70::g_clm_70_common_bias_honest_contrast_without_threshold_passes",
+            ),
+        ),
+        claim_arm(
+            G::G_CLM_70,
+            "threshold-move",
+            described(
+                "a threshold decision kept after its threshold moved inside the margin (IR-4)",
+                t(
+                    CLAIM,
+                    G70,
+                    "permission::g_clm_70::g_clm_70_threshold_move_planted_kept_decision_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G70,
+                "permission::g_clm_70::g_clm_70_threshold_move_honest_decision_invalidated",
+            ),
+        ),
+        claim_arm(
+            G::G_CLM_70,
+            "enclosures",
+            described(
+                "two overlapping Verified enclosures ordered",
+                t(
+                    CLAIM,
+                    G70,
+                    "permission::g_clm_70::g_clm_70_enclosures_planted_overlap_ordered_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G70,
+                "permission::g_clm_70::g_clm_70_enclosures_honest_disjoint_ordered_overlapping_not",
+            ),
+        ),
+        claim_arm(
+            G::G_CLM_70,
+            "compile-fail",
+            described(
+                "Ord or PartialOrd on UsePermission (the compile_fail doctests in src/permission/mod.rs)",
+                t(
+                    CLAIM,
+                    G70,
+                    "permission::g_clm_70::g_clm_70_compile_fail_planted_ord_doctests_exist",
+                ),
+            ),
+            t(
+                CLAIM,
+                G70,
+                "permission::g_clm_70::g_clm_70_compile_fail_guard_applied_and_no_ordering_derived",
+            ),
+        ),
+        claim_arm(
+            G::G_CLM_03,
+            "grant-built-by-grant",
+            described(
+                "a grant not built by grant() (INV-CLM-03)",
+                t(
+                    CLAIM,
+                    G03,
+                    "permission::properties::g_clm_03_planted_grant_not_built_by_grant_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G03,
+                "permission::properties::g_clm_03_grant_arms_honest_over_1e5_dags",
+            ),
+        ),
+        claim_arm(
+            G::G_CLM_03,
+            "grant-nl07-metamorphic",
+            described(
+                "a composite gaining a grant when a load-bearing input loses one (NL-07)",
+                t(
+                    CLAIM,
+                    G03,
+                    "permission::properties::g_clm_03_planted_composite_gains_a_grant_when_an_input_loses_one_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G03,
+                "permission::properties::g_clm_03_grant_arms_honest_over_1e5_dags",
+            ),
+        ),
+        claim_arm(
+            G::G_VV_CGX_06,
+            "pd49-arm-2",
+            pd(
+                P::PD_49,
+                t(
+                    CLAIM,
+                    G03,
+                    "permission::properties::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails",
+                ),
+            ),
+            t(
+                CLAIM,
+                G03,
+                "permission::properties::g_clm_03_grant_arms_honest_over_1e5_dags",
+            ),
+        ),
     ]
+}
+
+/// BD-450's fchem-claim gate files.
+const G70: &str = "src/permission/g_clm_70.rs";
+const G03: &str = "src/permission/properties.rs";
+
+/// A pair whose tolerance is its own per-arm entry (BD-450: every arm's bound is exact, 0).
+const fn claim_arm(
+    gate: GateId,
+    arm: &'static str,
+    planted: PlantedArm,
+    honest: FixtureRef,
+) -> LivenessPair {
+    LivenessPair {
+        gate,
+        arm,
+        planted,
+        honest,
+        tol: TolKey::arm(gate, arm),
+    }
 }

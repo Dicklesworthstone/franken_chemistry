@@ -1,0 +1,238 @@
+//! Sourced DiBenedetto glass-transition estimates during thermoset cure.
+//!
+//! Plan §15.2 and Appendix E.4 define the single-phase model and lambda in
+//! (0, 1]. Its conversion input is declared; this module predicts no cure rate,
+//! elapsed time, vitrification event, phase separation or degradation history.
+//! Exact rational evaluation encloses this model, not physical model error.
+
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_formulation::{InputKind, QuantityInput};
+
+use crate::domain;
+
+fn label(value: &str, name: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > 512 {
+        return Err(domain(
+            format!("{name} must be a nonblank label of at most 512 bytes"),
+            "Supply explicit, bounded family/phase, Tg-method and validity-source labels.",
+        ));
+    }
+    Ok(())
+}
+
+fn sourced(value: &QuantityInput, name: &str) -> Result<()> {
+    if value.kind() == InputKind::Command {
+        return Err(domain(
+            format!("{name} requires a sourced property or state declaration"),
+            "Supply a measured, specified, illustrative or traced derived support; a process command does not establish a material property or achieved conversion.",
+        ));
+    }
+    Ok(())
+}
+
+/// A source-labelled Tg parameter under one declared method and family/phase.
+/// Its origin is retained; a measured parameter does not make model predictions
+/// measurements. Labels declare an association without authenticating it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TgParameter {
+    scope: String,
+    method: String,
+    temperature_k: QuantityInput,
+}
+
+impl TgParameter {
+    pub fn new(
+        scope: impl Into<String>,
+        method: impl Into<String>,
+        temperature_k: QuantityInput,
+    ) -> Result<Self> {
+        let scope = scope.into();
+        let method = method.into();
+        label(&scope, "Tg family/phase")?;
+        label(&method, "Tg method")?;
+        sourced(&temperature_k, "Tg parameter")?;
+        if temperature_k.bounds().lo() <= Rational::ZERO {
+            return Err(domain(
+                "Tg parameter bounds must be positive absolute kelvin",
+                "Supply the uncured and fully cured Tg bands in kelvin, retaining their methods and uncertainty.",
+            ));
+        }
+        Ok(Self {
+            scope,
+            method,
+            temperature_k,
+        })
+    }
+
+    pub fn scope(&self) -> &str {
+        &self.scope
+    }
+    pub fn method(&self) -> &str {
+        &self.method
+    }
+    pub fn temperature_k(&self) -> &QuantityInput {
+        &self.temperature_k
+    }
+}
+
+/// Explicitly declared applicability for a single-phase thermoset during cure.
+/// This support is an input assertion, not an empirical validation or grant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiBenedettoValidity {
+    conversion: RationalInterval,
+    source: String,
+}
+
+impl DiBenedettoValidity {
+    pub fn single_phase_thermoset_cure(
+        conversion: RationalInterval,
+        source: impl Into<String>,
+    ) -> Result<Self> {
+        let source = source.into();
+        label(&source, "model validity source")?;
+        if conversion.lo() < Rational::ZERO || conversion.hi() > Rational::ONE {
+            return Err(domain(
+                "the declared DiBenedetto conversion domain must lie in [0, 1]",
+                "Declare the supported reacted-group conversion interval for the same single-phase thermoset and Tg method as the parameters.",
+            ));
+        }
+        Ok(Self { conversion, source })
+    }
+
+    pub fn conversion(&self) -> RationalInterval {
+        self.conversion
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+}
+
+/// The three sourced parameters of Tg = (1-u) Tg0 + u Tg_infinity,
+/// u = lambda p / ((1-p) + lambda p).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiBenedettoModel {
+    uncured: TgParameter,
+    fully_cured: TgParameter,
+    lambda: QuantityInput,
+    validity: DiBenedettoValidity,
+}
+
+impl DiBenedettoModel {
+    pub fn new(
+        uncured: TgParameter,
+        fully_cured: TgParameter,
+        lambda: QuantityInput,
+        validity: DiBenedettoValidity,
+    ) -> Result<Self> {
+        if uncured.scope != fully_cured.scope || uncured.method != fully_cured.method {
+            return Err(Refusal::new(
+                RefusalCode::RungSlotSemantics,
+                "uncured and fully cured Tg parameters have different family/phase or method labels",
+                "Supply both endpoint bands for the same family/phase and Tg measurement method; unlike methods require a separate justified transfer model.",
+            ));
+        }
+        sourced(&lambda, "DiBenedetto lambda")?;
+        if lambda.bounds().lo() <= Rational::ZERO || lambda.bounds().hi() > Rational::ONE {
+            return Err(domain(
+                "DiBenedetto lambda must have its full support in (0, 1]",
+                "Supply a positive, source-labelled lambda band no greater than one for the declared thermoset family.",
+            ));
+        }
+        Ok(Self {
+            uncured,
+            fully_cured,
+            lambda,
+            validity,
+        })
+    }
+
+    pub fn uncured(&self) -> &TgParameter {
+        &self.uncured
+    }
+    pub fn fully_cured(&self) -> &TgParameter {
+        &self.fully_cured
+    }
+    pub fn lambda(&self) -> &QuantityInput {
+        &self.lambda
+    }
+    pub fn validity(&self) -> &DiBenedettoValidity {
+        &self.validity
+    }
+
+    /// Enclose all parameter/conversion combinations inside their supplied
+    /// supports. The conversion must use the same reacted-group definition as
+    /// the source calibration; bond occupancy after scission is not conversion.
+    /// No independence probability law or endpoint ordering is assumed.
+    pub fn predict(&self, conversion: QuantityInput) -> Result<TgPrediction> {
+        sourced(&conversion, "conversion")?;
+        let p = conversion.bounds();
+        if p.lo() < self.validity.conversion.lo() || p.hi() > self.validity.conversion.hi() {
+            return Err(domain(
+                "conversion support extends outside the declared DiBenedetto validity domain",
+                "Use a conversion support wholly inside the declared domain, or supply a newly supported parameter/validity record; no extrapolation is performed.",
+            ));
+        }
+        // For 0<lambda<=1 and 0<=p<=1, u is nondecreasing in each argument.
+        let u = RationalInterval::new(
+            normalized_shift(p.lo(), self.lambda.bounds().lo())?,
+            normalized_shift(p.hi(), self.lambda.bounds().hi())?,
+        )?;
+        let t0 = self.uncured.temperature_k.bounds();
+        let tf = self.fully_cured.temperature_k.bounds();
+        // Both endpoint coefficients are nonnegative. At their lower (upper)
+        // corners, temperature is affine in u, so its extrema are at u's ends.
+        // This also handles overlapping or equal endpoint bands without
+        // asserting Tg_infinity > Tg0 or dividing by their difference.
+        let low =
+            interpolate(t0.lo(), tf.lo(), u.lo())?.min(interpolate(t0.lo(), tf.lo(), u.hi())?);
+        let high =
+            interpolate(t0.hi(), tf.hi(), u.lo())?.max(interpolate(t0.hi(), tf.hi(), u.hi())?);
+        Ok(TgPrediction {
+            model: self.clone(),
+            conversion,
+            normalized_shift: u,
+            temperature_k: QuantityInput::derived(
+                RationalInterval::new(low, high)?,
+                "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction",
+            )?,
+        })
+    }
+}
+
+fn normalized_shift(p: Rational, lambda: Rational) -> Result<Rational> {
+    let numerator = lambda.checked_mul(p)?;
+    let denominator = Rational::ONE.checked_sub(p)?.checked_add(numerator)?;
+    numerator.checked_div(denominator)
+}
+
+fn interpolate(t0: Rational, tf: Rational, u: Rational) -> Result<Rational> {
+    Rational::ONE
+        .checked_sub(u)?
+        .checked_mul(t0)?
+        .checked_add(u.checked_mul(tf)?)
+}
+
+/// Conditional model envelope with the complete input records retained.
+/// Even at p=0 or p=1, the returned quantity is Derived, never Measurement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TgPrediction {
+    model: DiBenedettoModel,
+    conversion: QuantityInput,
+    normalized_shift: RationalInterval,
+    temperature_k: QuantityInput,
+}
+
+impl TgPrediction {
+    pub fn model(&self) -> &DiBenedettoModel {
+        &self.model
+    }
+    pub fn conversion(&self) -> &QuantityInput {
+        &self.conversion
+    }
+    pub fn normalized_shift(&self) -> RationalInterval {
+        self.normalized_shift
+    }
+    pub fn temperature_k(&self) -> &QuantityInput {
+        &self.temperature_k
+    }
+}

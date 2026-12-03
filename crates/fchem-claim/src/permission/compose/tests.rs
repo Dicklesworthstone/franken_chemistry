@@ -1,0 +1,365 @@
+//! BD-450.06: grant composition (NL-07) unit tests: intersection, the declared monotone map, the missing-map refusal,
+//! the planted non-monotone map, absorbing refusals and the consuming law's own grant. One §56.0 line per case, with
+//! the grants before (inputs, in `inputs`) and after (`grants`).
+//!
+//! Green does NOT prove: that a declared map's monotonicity holds between grid points (it is sampled, the parent's
+//! default), or that the slot registry declares the maps (BD-048's `SlotSpec.monotone_maps`, wired at BD-136).
+
+use super::super::fixture::{self, ClaimSpec, NETWORK_SCOPE};
+use super::super::test_log::{GrantLine, b3_of};
+use super::super::{
+    DeclaredMonotoneMap, EndpointRequirement, GrantContext, GrantInput, GrantInputLink,
+    GrantRequest, GrantSet, GrantStep, UsePermission, UseRequest, compose_grants, grant,
+};
+use crate::claim::MaturityLevel;
+use crate::refs::MonotoneMapRef;
+use crate::refusal::RefusalCode;
+use std::time::Instant;
+
+const QOI: &str = "crosslink_density_effective.sr1b-network";
+
+fn rank_set(seed: u8) -> GrantSet {
+    let claim = ClaimSpec {
+        seed,
+        ..ClaimSpec::network()
+    }
+    .computed();
+    let registration = fixture::registration(QOI);
+    let record = fixture::rank_record(QOI, 24, 0, 0.0);
+    grant(
+        &claim,
+        &GrantRequest {
+            scope: NETWORK_SCOPE,
+            family: Some(&registration),
+            rank_record: Some(&record),
+            ..GrantRequest::default()
+        },
+        &GrantContext::v1(),
+    )
+    .unwrap()
+}
+
+fn prior_set(seed: u8) -> GrantSet {
+    let claim = ClaimSpec {
+        seed,
+        ..ClaimSpec::network()
+    }
+    .computed();
+    grant(
+        &claim,
+        &GrantRequest {
+            scope: NETWORK_SCOPE,
+            ..GrantRequest::default()
+        },
+        &GrantContext::v1(),
+    )
+    .unwrap()
+}
+
+fn empty_set() -> GrantSet {
+    let claim = ClaimSpec {
+        level: MaturityLevel::L1,
+        seed: 60,
+        ..ClaimSpec::network()
+    }
+    .computed();
+    grant(
+        &claim,
+        &GrantRequest {
+            scope: NETWORK_SCOPE,
+            ..GrantRequest::default()
+        },
+        &GrantContext::v1(),
+    )
+    .unwrap()
+}
+
+fn lb(set: &GrantSet) -> GrantInputLink<'_> {
+    GrantInputLink {
+        input: GrantInput::Granted(set),
+        load_bearing: true,
+    }
+}
+
+const ALL: [UsePermission; 4] = UsePermission::KINDS;
+
+fn increasing(x: f64) -> f64 {
+    2.0 * x + 1.0
+}
+
+fn folded(x: f64) -> f64 {
+    (x - 0.5) * (x - 0.5)
+}
+
+fn map(eval: &dyn Fn(f64) -> f64) -> DeclaredMonotoneMap<'_> {
+    DeclaredMonotoneMap {
+        id: MonotoneMapRef::from_full_bytes([4; 32]),
+        increasing: true,
+        domain: (0.0, 1.0),
+        grid: 101,
+        eval,
+    }
+}
+
+fn step<'a>(
+    map: Option<DeclaredMonotoneMap<'a>>,
+    crosses: bool,
+    law: &'a [UsePermission],
+) -> GrantStep<'a> {
+    GrantStep {
+        composite: fixture::claim_id(0xc0),
+        map,
+        crosses_scale: crosses,
+        others_fixed_or_bounded: true,
+        law_accepts: law,
+        endpoint_validation: None,
+    }
+}
+
+fn line(
+    stage: &str,
+    inputs: &[&GrantSet],
+    out: Option<&GrantSet>,
+    refusal: Option<RefusalCode>,
+) -> String {
+    let before: Vec<String> = inputs.iter().map(|s| s.summary_json()).collect();
+    let mut l = GrantLine::new(
+        "BD-450.06",
+        format!("grant-compose/{stage}"),
+        Instant::now(),
+    )
+    .input("inputs", b3_of(&before.join("|")))
+    .refusal(refusal.map(|c| c.as_str()))
+    .extra("grants_before", format!("[{}]", before.join(",")));
+    if let Some(out) = out {
+        l = l.granted(out);
+    }
+    l.render()
+}
+
+fn rank_refusal(set: &GrantSet) -> RefusalCode {
+    set.authorize(
+        set.claim(),
+        &UseRequest::Rank {
+            family: fixture::family(),
+            separation: 5.0,
+        },
+        &EndpointRequirement::accepting(&ALL),
+    )
+    .unwrap_err()
+    .code
+}
+
+#[test]
+fn intersection_and_the_declared_monotone_map_keep_only_supported_grants() {
+    let mut lines = Vec::new();
+    let (r1, r2, p) = (rank_set(1), rank_set(2), prior_set(3));
+    // Both inputs hold Rank, a declared monotone map: the composite keeps Rank (through the map) and PriorUse (IR-1).
+    let f = increasing;
+    let both = compose_grants(&[lb(&r1), lb(&r2)], &step(Some(map(&f)), true, &ALL)).unwrap();
+    assert_eq!(
+        both.kinds(),
+        [UsePermission::SeedPrior, UsePermission::Rank]
+    );
+    let rank = both.of_kind(UsePermission::Rank).next().unwrap();
+    assert_eq!(rank.basis().as_str(), "monotone-map");
+    assert_eq!(both.claim(), fixture::claim_id(0xc0));
+    lines.push(line(
+        "monotone-map-keeps-rank",
+        &[&r1, &r2],
+        Some(&both),
+        None,
+    ));
+    // One input holds only PriorUse: Rank is dropped (intersection), PriorUse kept.
+    let mixed = compose_grants(&[lb(&r1), lb(&p)], &step(Some(map(&f)), true, &ALL)).unwrap();
+    assert_eq!(mixed.kinds(), [UsePermission::SeedPrior]);
+    assert_eq!(rank_refusal(&mixed), RefusalCode::NoImplication);
+    lines.push(line(
+        "intersection-drops-rank",
+        &[&r1, &p],
+        Some(&mixed),
+        Some(RefusalCode::NoImplication),
+    ));
+    // A load-bearing input with no grant: the composite holds nothing.
+    let e = empty_set();
+    let none = compose_grants(&[lb(&r1), lb(&e)], &step(Some(map(&f)), true, &ALL)).unwrap();
+    assert!(none.is_empty());
+    lines.push(line(
+        "empty-input-empties",
+        &[&r1, &e],
+        Some(&none),
+        Some(RefusalCode::NoImplication),
+    ));
+    // A non-load-bearing input does not narrow the composite.
+    let side = GrantInputLink {
+        input: GrantInput::Granted(&e),
+        load_bearing: false,
+    };
+    let kept = compose_grants(&[lb(&r1), side], &step(Some(map(&f)), true, &ALL)).unwrap();
+    assert_eq!(
+        kept.kinds(),
+        [UsePermission::SeedPrior, UsePermission::Rank]
+    );
+    // The consuming law's own grant: a law accepting only SeedPrior drops Rank with PERMISSION-EXCEEDED.
+    let law = [UsePermission::SeedPrior];
+    let narrowed = compose_grants(&[lb(&r1)], &step(Some(map(&f)), true, &law)).unwrap();
+    assert_eq!(narrowed.kinds(), [UsePermission::SeedPrior]);
+    assert_eq!(rank_refusal(&narrowed), RefusalCode::PermissionExceeded);
+    lines.push(line(
+        "consuming-law-intersection",
+        &[&r1],
+        Some(&narrowed),
+        Some(RefusalCode::PermissionExceeded),
+    ));
+    crate::test_support::emit("bd450_06_intersection.jsonl", &lines);
+}
+
+#[test]
+fn a_missing_map_refuses_no_monotone_map_and_drops_to_prior() {
+    let mut lines = Vec::new();
+    let (r1, r2) = (rank_set(1), rank_set(2));
+    let across = compose_grants(&[lb(&r1), lb(&r2)], &step(None, true, &ALL)).unwrap();
+    assert_eq!(across.kinds(), [UsePermission::SeedPrior], "drops to Prior");
+    assert_eq!(rank_refusal(&across), RefusalCode::NoMonotoneMap);
+    lines.push(line(
+        "missing-map-across-scales",
+        &[&r1, &r2],
+        Some(&across),
+        Some(RefusalCode::NoMonotoneMap),
+    ));
+    let same = compose_grants(&[lb(&r1), lb(&r2)], &step(None, false, &ALL)).unwrap();
+    assert_eq!(same.kinds(), [UsePermission::SeedPrior]);
+    assert_eq!(rank_refusal(&same), RefusalCode::NoImplication);
+    lines.push(line(
+        "missing-map-same-scale",
+        &[&r1, &r2],
+        Some(&same),
+        Some(RefusalCode::NoImplication),
+    ));
+    // A multi-input map with the other inputs free drops to Prior even with a declared map.
+    let f = increasing;
+    let free = GrantStep {
+        others_fixed_or_bounded: false,
+        ..step(Some(map(&f)), true, &ALL)
+    };
+    let multi = compose_grants(&[lb(&r1), lb(&r2)], &free).unwrap();
+    assert_eq!(multi.kinds(), [UsePermission::SeedPrior]);
+    assert_eq!(rank_refusal(&multi), RefusalCode::NoMonotoneMap);
+    lines.push(line(
+        "multi-input-free",
+        &[&r1, &r2],
+        Some(&multi),
+        Some(RefusalCode::NoMonotoneMap),
+    ));
+    crate::test_support::emit("bd450_06_missing_map.jsonl", &lines);
+}
+
+#[test]
+fn planted_non_monotone_map_drops_to_prior_and_a_refusal_absorbs() {
+    let mut lines = Vec::new();
+    let r1 = rank_set(1);
+    // Planted: a map declared monotone that folds back on its domain (minimum at 0.5).
+    let g = folded;
+    let planted = compose_grants(&[lb(&r1)], &step(Some(map(&g)), true, &ALL)).unwrap();
+    assert_eq!(
+        planted.kinds(),
+        [UsePermission::SeedPrior],
+        "the planted map is caught"
+    );
+    let refusal = planted
+        .withheld()
+        .iter()
+        .find(|w| w.kind() == UsePermission::Rank)
+        .unwrap()
+        .refusal()
+        .clone();
+    assert_eq!(refusal.code, RefusalCode::NoMonotoneMap);
+    assert!(
+        refusal.reason.contains("not monotone on its domain"),
+        "{}",
+        refusal.reason
+    );
+    lines.push(line(
+        "planted-non-monotone-map",
+        &[&r1],
+        Some(&planted),
+        Some(refusal.code),
+    ));
+    // A constant map ties everywhere: not strictly monotone, also dropped.
+    let flat = |_x: f64| 1.0;
+    let tied = compose_grants(&[lb(&r1)], &step(Some(map(&flat)), true, &ALL)).unwrap();
+    assert!(!tied.holds(UsePermission::Rank));
+    // Refusals absorb (INV-CLM-07): a refused load-bearing input refuses the composite with its own code.
+    let gr0 = grant(
+        &ClaimSpec {
+            in_domain: false,
+            ..ClaimSpec::network()
+        }
+        .computed(),
+        &GrantRequest {
+            scope: NETWORK_SCOPE,
+            ..GrantRequest::default()
+        },
+        &GrantContext::v1(),
+    )
+    .unwrap_err();
+    let f = increasing;
+    let absorbed = compose_grants(
+        &[
+            lb(&r1),
+            GrantInputLink {
+                input: GrantInput::Refused(&gr0),
+                load_bearing: true,
+            },
+        ],
+        &step(Some(map(&f)), true, &ALL),
+    )
+    .unwrap_err();
+    assert_eq!(absorbed.code, RefusalCode::OutOfRegime);
+    lines.push(line("refusal-absorbs", &[&r1], None, Some(absorbed.code)));
+    // A refused input that is not load-bearing does not absorb.
+    let side = GrantInputLink {
+        input: GrantInput::Refused(&gr0),
+        load_bearing: false,
+    };
+    assert!(compose_grants(&[lb(&r1), side], &step(Some(map(&f)), true, &ALL)).is_ok());
+    crate::test_support::emit("bd450_06_planted_map.jsonl", &lines);
+}
+
+#[test]
+fn contrast_and_threshold_never_survive_composition_and_policies_must_agree() {
+    // A GR-5 contrast set and a GR-7-style set compose to no contrast and no threshold.
+    let measured = ClaimSpec::network().measured(Some(0.2));
+    let contrast = grant(&measured, &GrantRequest::default(), &GrantContext::v1()).unwrap();
+    let f = increasing;
+    let composite = compose_grants(&[lb(&contrast)], &step(Some(map(&f)), true, &ALL)).unwrap();
+    assert!(
+        !composite.holds(UsePermission::AnchoredDelta)
+            && !composite.holds(UsePermission::AbsoluteThreshold)
+    );
+    assert_eq!(composite.kinds(), [UsePermission::SeedPrior]);
+    // Inputs granted under different policies refuse.
+    let claim = ClaimSpec {
+        seed: 70,
+        ..ClaimSpec::network()
+    }
+    .computed();
+    let test_policy = grant(
+        &claim,
+        &GrantRequest {
+            scope: NETWORK_SCOPE,
+            ..GrantRequest::default()
+        },
+        &GrantContext::test_only(),
+    )
+    .unwrap();
+    let v1 = prior_set(71);
+    let refused = compose_grants(
+        &[lb(&v1), lb(&test_policy)],
+        &step(Some(map(&f)), true, &ALL),
+    )
+    .unwrap_err();
+    assert_eq!(refused.code, RefusalCode::PermissionExceeded);
+    // No load-bearing input at all.
+    assert!(compose_grants(&[], &step(None, false, &ALL)).is_err());
+}

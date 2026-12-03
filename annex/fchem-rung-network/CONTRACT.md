@@ -1,0 +1,256 @@
+# Ideal step-growth network calculations
+
+This crate implements the first network statistics in plan §15 and BD-116.
+Inputs describe two distinct families of reactive groups on molecular populations.
+Each population has a unique name, an integer functionality, a declared amount in moles
+of molecules, and a precursor mass in grams. These counts and masses share a batch scale.
+The chemical model assumes equal independent reactivity within each family, random A–B
+bonding, and a tree-like infinite-system network with intramolecular loops excluded.
+
+The calculated outputs describe that model under the supplied inputs. They carry
+Estimated meaning with unadmitted authority. Neither exact arithmetic nor numerical
+enclosure establishes empirical agreement or issues a scientific grant.
+
+## Counted input basis
+
+NetworkInput::new takes the A populations, B populations, and a sourced conversion interval
+for family A. The group ratio is r = N_A/N_B, and family B conversion is r p_A.
+The full support must keep both conversions in [0, 1]. The definition of family A stays
+fixed when A is in excess. Conversion is a declared input and has no cure-time interpretation.
+
+The number fraction on functionality f is N_f / Σ N_f. The group fraction is
+f N_f / Σ f N_f. The number average is f_n = Σ f N_f / Σ N_f, and the group average is
+f_w = Σ f² N_f / Σ f N_f. Gram masses enter the species sol inventory. Both distributions
+are derived from the same counts, so callers cannot substitute mass fractions into branching
+statistics. Populations are sorted by name before accumulation, with duplicate names refused.
+Counts and masses must vanish together. Zero-functionality populations contribute precursor
+mass while carrying no reactive groups.
+
+The supported envelope is 128 populations across both families and functionality at most 64.
+All rational arithmetic is checked and can return FCHEM-NUM-OVERFLOW.
+Invalid supports and unsupported input domains return FCHEM-RUNG-OUT-OF-DOMAIN.
+
+## Gel threshold
+
+gel_point returns the exact squared threshold
+
+p_A,c² = 1 / [r (f_w − 1)(g_w − 1)].
+
+The square root is enclosed with the pinned FrankenSim fs-ivl. Integer-to-floating-point
+conversion brackets both integer casts before interval division. When numerator and
+denominator are integer squares, the exact rational root is also retained. No branching
+gives an absent threshold. A threshold above the maximum attainable A conversion remains
+visible with reachable = false. Exactly reaching the threshold does not establish a
+positive gel fraction.
+
+The plan's §31.5 control includes 0.06 g water as a declared ideal bifunctional linker, with
+its two equivalents per molecule from PU-CONV-1. On that control the diol, triol, and water
+give group-weighted f_w ≈ 2.28661453. At index 105 the ideal gel thresholds are approximately
+0.638786 for a trifunctional B population and 0.903380 for a difunctional B population.
+The network mass basis is the declared precursor inventory.
+
+## Verification
+
+tests/inputs.rs checks group and number weighting, mass shares, canonical population order,
+excess-A conversion limits, zero and inert populations, and malformed inputs.
+tests/gel.rs covers rational and irrational roots, the §31.5 controls, inaccessible thresholds,
+and 1,000 seeded rational cases whose floating-point enclosure endpoints are converted back
+to exact rationals before the squared-root containment check.
+
+## Determinism class
+
+| Calculation | Class and basis |
+|---|---|
+| Population counts, functionality moments, squared threshold | C0, reduced checked rationals and canonical name order |
+| Root enclosure | Pinned fs-ivl outward binary64 arithmetic and its documented strict-math requirements |
+| Uniform A–B bond scission: occupied-bond support | C0, checked exact rational products of retained source supports |
+| Scission topology and reverse-gel threshold | Existing interval recursion and outward fs-ivl root arithmetic; conditional model enclosures |
+| DiBenedetto Tg(p) | C0, checked exact rational model envelope over all declared parameter/conversion supports; Derived output |
+
+The full BD-116 gates, model admission, benchmark qualification, and cross-host determinism
+receipts remain separate work. This contract records the implemented numerical scope.
+
+## Finite-component recursion and network amounts
+
+The branching recursion encloses the physical finite-component probabilities for each
+family. A no-gel input has finite-component probability one. Above the ideal threshold,
+the solver brackets the nontrivial root, checks its enclosure and residual, and refuses
+when the declared numerical support cannot be established. A numerical enclosure describes
+this ideal model; it does not account for missing loops, unequal reactivity or phase effects.
+
+Species sol shares use their own precursor mass fractions and functionality powers. Their
+sum gives the chemical sol fraction on the participating precursor basis. The output also
+contains effective strand and junction amounts, the phantom-network strand amount, and a
+dangling fraction. For a conversion support, monotonicity supplies the sol and effective
+amount ranges from the endpoint solutions. The dangling fraction uses a separately marked
+conservative enclosure because its maximum need not occur at a conversion endpoint.
+An optional point solution must lie within the original declared conversion support.
+
+## Binding the PU recipe
+
+The bound adapter keeps the actual formulation identity, original sourced PU property
+supports and excluded feed visible. A non-point equivalent-count support requires an
+explicit selected scalar within that support; the adapter does not select its midpoint.
+That selection defines a conditional property realization, not a new measurement.
+
+Each participating nonwater slot needs a sourced functionality declaration. A mixture
+declares fractions by molecule number and by precursor mass separately. Molecule counts
+derive from the selected group count and number-average functionality; group weighting
+then drives branching, while the separate mass allocation drives the sol inventory.
+Each isocyanate population must contain enough mass for its own declared NCO groups.
+
+Residual water is attributed to the ingredient slots that carry it, with exact closure to
+the selected participating water amount. Its mass is removed from those carrier populations
+before network masses are formed. Positive participating water requires the explicit
+ideal bifunctional-linker assumption. This A2 representation preserves precursor mass;
+it models neither CO2 release nor a measured cured mass. Solvent, catalyst and other
+explicitly excluded feed remain outside the participating precursor basis.
+
+## Reference volume and conditional plateau
+
+A separately sourced reference volume converts strand and junction amounts to densities.
+Actual dry density and strand molar mass require a further sourced retained participating
+mass, accepted by the CLI as --dry-mass-g. The adapter does not substitute the original
+precursor inventory for that retained mass and applies no automatic CO2 correction.
+
+The affine and phantom plateau calculations use the corresponding effective strand
+density in nu RT. They require a caller-declared homogeneous scope, a measured Tg record
+with the same declared scope and a named measurement method, and a positive temperature
+margin. The entire use-temperature support must satisfy the thermal premise. Scope
+matching checks the caller's declarations; it does not authenticate a phase association
+against the recipe. A failed plateau premise leaves valid network results available and
+reports the mechanical refusal separately. These remain conditional Estimated outputs
+with unadmitted authority and no grants.
+
+## Running the illustrative J0-network recipe
+
+The native Rust example compiles the recipe to a typed formulation identity and binds the
+nominal PU properties and functionality declarations to the network command in the same
+process. Fixture arithmetic uses checked rationals; preparation needs no external interpreter,
+child command or JSON parsing. It prints the complete fchem.network.v1 JSON record. The default active-H
+conversion is 0.95. The input recipe contains 70 g diol, 10 g triol, 0.06 g water, and a
+synthetic isocyanate grade with equivalent weight 111.1 g/eq at index 105. Solvent and catalyst
+remain visible as excluded feed. The sol fraction uses the participating precursor inventory.
+
+    cargo run --locked -p fchem-rung-network --example j0_network
+    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.95 1 --point 1
+    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.85 0.95
+
+The first gives an ideal gel threshold near 0.90338 and chemical sol fraction near 0.30590.
+At full conversion the chemical sol fraction is near 0.028017. The third support crosses the
+ideal threshold. Read gel_point, network.sol_fraction, network.species_sol and network.regime
+for these results. The point field contains the optional selected conversion.
+
+The option --isocyanate-functionality 3 changes the declared ideal functionality while
+retaining the synthetic 111.1 g/eq grade assumption and its index-105 group count. This
+gives the 0.638786 threshold control. Every material reference and property in this example
+is illustrative. Mechanical outputs remain absent until the required reference volume and
+method-keyed thermal measurements are supplied. Dry density and strand molar mass also
+require the separately sourced retained participating mass described above.
+
+`tests/j0_network_cli.rs` checks the typed recipe/PU binding, independently reduced exact
+fixture masses, functionality selection, conversion and point supports, scission wiring,
+bounded options and typed JSON refusal/help paths. The native entrypoint preserves the
+illustrative sources and carries no scientific admission authority.
+
+## Declared random bond scission
+
+`RandomBondScission::uniform_independent_ab` and `solve_scission` implement the narrow
+random-bond scission extension described in plan §15.2 and §15.4. BD-116.03 explicitly
+leaves that extension to the later full-network scope; this addition does not close its
+full gates or the kinetic-MC and fragment-distribution work of BD-153/BD-353.
+
+The loss fraction is the fraction of **initially formed A–B bonds** deleted, with the same
+independent survival probability for every such bond. Its source and bounded support are
+required. A process command does not establish achieved scission. The original conversion
+declaration remains unchanged. The occupied-bond probabilities are derived exactly as
+`p_A,occupied = p_A,initial (1 − s)` and `p_B,occupied = r p_A,occupied`; the existing
+interval branching recursion then supplies the surviving strand and junction amounts,
+dangling fraction, total sol and species sol shares. The two uncertain inputs are evaluated
+over their full Cartesian support, which encloses dependent supports without asserting a
+joint probability law or statistical independence of the input uncertainties.
+
+`ReverseGelPoint` reports the conditional critical bond-loss fraction
+`s* = 1 − p_A,c / p_A,initial`, with an exact rational value when available and an outward
+enclosure otherwise. A fully unbranched initial support returns `NoInitialNetwork`.
+A support spanning the initial gel threshold explicitly records the already ungelled
+realizations, and its threshold range starts at zero. At the threshold the ideal infinite
+network is absent. These are topology results; no elapsed-time law is inferred.
+
+Sol remains on the participating precursor mass basis. Cleavage of the connecting bonds
+does not delete precursor mass or establish measured extractables, fragment sizes,
+diffusivities, material escape, or a chemical aging mechanism. Selective bond classes,
+cleavage within a precursor, loops, further cure and bond formation require another model.
+Original mechanical results remain original-state results. The CLI reports post-scission
+mechanics as absent because that state needs its own reference-state and plateau premise.
+
+The existing `network` command accepts both of these options before `--bound-pu`:
+
+    --scission 0.05 0.1 illustrative "declared fraction of formed A-B bonds cleaved"
+    --scission-model uniform-independent-ab
+
+They add a separate `scission` object to the JSON record while retaining the original
+`network`, `binding`, `densities`, and `plateau`. The explicit model is required; unsupported
+selective cleavage or incomplete declarations refuse. The native illustrative command provides:
+
+    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.05 0.1
+
+`tests/scission.rs` checks the independent A3+B3 closed forms, exact and irrational reverse
+thresholds, original source preservation, complete and zero bond loss, supports crossing
+gel, interior support realizations and monotonicity across 21 declared loss fractions.
+`tests/network_cli.rs` drives the same public command path and checks complete declarations,
+source visibility, original/post-scission separation and typed refusal paths. All results
+remain conditional `Estimated` outputs with unadmitted authority and no grants.
+
+## Sourced DiBenedetto Tg during cure
+
+`TgParameter`, `DiBenedettoValidity`, `DiBenedettoModel` and `TgPrediction` implement the
+SR1b Tg(p) model of plan §15.2 and Appendix E.4. BD-302.06 names this model as the upstream
+slot for later vitrification/cure-stall events; those events, time integration, admission
+and cure kinetics remain outside this implementation.
+
+Both endpoint parameters retain their source kind, source label, positive-kelvin support,
+Tg method, and family/phase label. The model refuses unlike endpoint methods or scopes.
+Lambda must have its entire sourced support in (0,1]. The caller explicitly declares a
+single-phase thermoset during cure and a conversion-validity interval within [0,1], with
+the basis for that applicability declaration. Every query must lie wholly inside that
+interval and use the same reacted-group conversion definition as the parameter source.
+These labels record assertions; they do not authenticate evidence or issue an admission.
+
+For `u = lambda p / ((1-p) + lambda p)`, the implementation evaluates `u` exactly at the
+monotone endpoint corners and then encloses `Tg = (1-u) Tg0 + u Tg_infinity`. The endpoint
+temperature weights are nonnegative. Taking the extrema over both ends of the `u`
+support handles overlapping endpoint bands without assuming a temperature ordering.
+Equal endpoints give a constant Tg without dividing by their difference. The full
+Cartesian support encloses possible dependent parameter supports; no joint probability
+law or physical model-error bound is inferred. Overflow refuses through the existing
+checked-rational error path.
+
+Every result retains all parameter records, validity, and conversion. `temperature_k()`
+returns `QuantityInput::derived`, including at p=0 and p=1, so the prediction cannot pass
+`MeasuredTg::new` or supply the measured Tg premise required for a plateau calculation.
+Exact arithmetic does not turn the conditional model into a verified material property.
+Bond occupancy after scission is not substituted for the initial chemical conversion.
+
+The `cure_tg` example is usable independently of the recipe compiler. This is an
+illustrative calculation with synthetic parameters and no empirical authority:
+
+```bash
+cargo run --locked -p fchem-rung-network --example cure_tg -- \
+  --uncured-tg-k 250 250 illustrative "synthetic uncured Tg" "DSC midpoint" "synthetic phase" \
+  --fully-cured-tg-k 350 350 illustrative "synthetic cured Tg" "DSC midpoint" "synthetic phase" \
+  --lambda 1/2 1/2 illustrative "synthetic lambda" \
+  --validity single-phase-thermoset 0 1 "synthetic applicability" \
+  --conversion 1/2 1/2 illustrative "declared reacted-group conversion"
+```
+
+The result has schema `fchem.cure-tg.v1`, normalized shift 1/3, and predicted Tg 850/3 K.
+Its `authority` is unadmitted, `model_status` is Estimated, and `grants` is empty.
+Success and help exit 0; a typed JSON refusal exits 2. `--help` lists the complete schema.
+No curve value outside the declared conversion domain is silently extrapolated.
+
+`tests/tg.rs` covers analytic endpoints and the nonlinear midpoint, eleven exact linear
+controls, an 81-case interior parameter grid, tight uncertainty limits, overlapping and
+equal endpoint bands, source preservation, invalid supports, method/scope mismatches,
+and rejection of every predicted Tg by the measured plateau premise. `tests/cure_tg_cli.rs`
+exercises the command, exact JSON values, provenance, bounded intake and refusal paths.

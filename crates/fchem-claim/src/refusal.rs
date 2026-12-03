@@ -45,6 +45,20 @@ pub enum RefusalCode {
     /// `FCHEM-CLM-GATE-AS-EVIDENCE`: a formulation output citing a gate result as evidence, even beside an eligible
     /// formulation-level measured pair (§29.6, INV-WEDGE-05; BD-068.06).
     GateAsEvidence,
+    /// `FCHEM-CLM-PERMISSION-EXCEEDED`: a use of a held grant kind outside that grant's scope (separation, edit
+    /// class, threshold, margin, population), a use outside its permission-policy row, or a policy that does not load
+    /// (§6.4, INV-CLM-71; BD-450).
+    PermissionExceeded,
+    /// `FCHEM-CLM-NO-IMPLICATION`: one grant kind requested on another's strength, or a request no held grant
+    /// supports, without an implication rule IR-1…IR-4 (§6.4; BD-450).
+    NoImplication,
+    /// `FCHEM-CLM-NO-MONOTONE-MAP`: `Rank` across scales without a declared monotone map, or through a map declared
+    /// monotone that is not monotone on its domain (INV-CLM-06; BD-450.06).
+    NoMonotoneMap,
+    /// `FCHEM-CLM-NO-USEFUL-BOUND`: a `NoUsefulBound` claim offered for a grant (GR-0, §6.4).
+    NoUsefulBound,
+    /// `FCHEM-CLM-OUT-OF-REGIME`: an out-of-domain claim offered for a grant (GR-0, §6.4).
+    OutOfRegime,
     /// A malformed canonical encoding, with the shared codec's code (`FCHEM-ID-COMPOSITION-UNCLOSED`).
     Codec(fchem_elements::RefusalCode),
 }
@@ -61,6 +75,11 @@ impl RefusalCode {
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
             Self::ProxyTransfer => "FCHEM-CLM-PROXY-TRANSFER",
             Self::GateAsEvidence => "FCHEM-CLM-GATE-AS-EVIDENCE",
+            Self::PermissionExceeded => "FCHEM-CLM-PERMISSION-EXCEEDED",
+            Self::NoImplication => "FCHEM-CLM-NO-IMPLICATION",
+            Self::NoMonotoneMap => "FCHEM-CLM-NO-MONOTONE-MAP",
+            Self::NoUsefulBound => "FCHEM-CLM-NO-USEFUL-BOUND",
+            Self::OutOfRegime => "FCHEM-CLM-OUT-OF-REGIME",
             Self::Codec(code) => code.as_str(),
         }
     }
@@ -69,7 +88,7 @@ impl RefusalCode {
     /// `FCHEM-RUNG-STATE-REQUIRED`, which resolves to the one `FCHEM-ID-STATE-REQUIRED` refusal. [`Self::as_str`]
     /// always writes the canonical spelling, so an alias never reaches a response or a log.
     pub fn parse(text: &str) -> Option<Self> {
-        const CODES: [RefusalCode; 9] = [
+        const CODES: [RefusalCode; 14] = [
             RefusalCode::RawColor,
             RefusalCode::FlipUncalibrated,
             RefusalCode::UnstatedUncertainty,
@@ -78,6 +97,11 @@ impl RefusalCode {
             RefusalCode::NoAdmission,
             RefusalCode::ProxyTransfer,
             RefusalCode::GateAsEvidence,
+            RefusalCode::PermissionExceeded,
+            RefusalCode::NoImplication,
+            RefusalCode::NoMonotoneMap,
+            RefusalCode::NoUsefulBound,
+            RefusalCode::OutOfRegime,
             RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed),
         ];
         if text == "FCHEM-RUNG-STATE-REQUIRED" {

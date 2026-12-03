@@ -653,23 +653,62 @@ pub const REGISTRY: &[Entry] = &[
             ),
         ],
     },
-    missing(
+    xtask(
         "check-stack-lock",
-        Lane::Merge,
+        &["check-stack-lock"],
         "BD-020",
-        "G-SUB-03; G-SUB-10; BD-605 integrity arm and shared-rev rule",
+        "G-SUB-03; G-SUB-10; G-SUB-105",
+        180,
+        &[
+            x(
+                "g_sub_03_stack_lock",
+                "g_sub_03_planted_rev_mismatch_confinement_and_revless_fail",
+                Planted,
+            ),
+            x(
+                "g_sub_03_stack_lock",
+                "g_sub_03_honest_transitive_chains_and_live_repo_pass",
+                Honest,
+            ),
+        ],
     ),
-    missing(
+    xtask(
         "check-licenses",
-        Lane::Merge,
+        &["check-licenses"],
         "BD-026",
-        "G-SUB-10; trusted boundary; clean-room lint",
+        "G-SUB-10; G-SUB-11; trusted boundary; clean-room lint",
+        180,
+        &[
+            x(
+                "g_sub_10_licenses",
+                "g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail",
+                Planted,
+            ),
+            x(
+                "g_sub_10_licenses",
+                "g_sub_10_honest_closure_fd19_rider_and_live_repo_pass",
+                Honest,
+            ),
+        ],
     ),
-    missing(
+    xtask(
         "check-journey-coverage",
-        Lane::Merge,
+        &["check-journey-coverage"],
         "BD-068.02",
         "G-SUB-06; KILL-WEDGE-10",
+        180,
+        &[
+            x(
+                "g_sub_06_journey_coverage",
+                "g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7",
+                Planted,
+            ),
+            x(
+                "g_sub_06_journey_coverage",
+                "g_sub_06_honest_exercised_and_13d_and_exempt_pass",
+                Honest,
+            ),
+        ],
     ),
     Entry {
         name: "envelope-battery",

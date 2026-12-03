@@ -8,8 +8,10 @@ use crate::refusal::{Refusal, Result};
 use fchem_elements::codec::bound::{BoundClaim, BoundStep, DomainId};
 use fchem_elements::codec::properties::{BoundProvenance, NumericalSemantics};
 use fchem_elements::codec::{Encoder, Id, IdKind};
+use fchem_elements::isotope::{AtomKey, IsotopicDeclaration, LabelledCounts, MassBasis};
 use fchem_elements::molar_mass::{self, MassEnclosure, MolarMassUnit};
-use fchem_elements::table::AtomicWeightTable;
+use fchem_elements::nuclide::{self, NuclideMassTable};
+use fchem_elements::table::{ApplicabilityPredicate, AtomicWeightTable};
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formula::Formula;
 use fchem_formulation::{AcidConvention, ExactSimplex, InputKind, PuRecipe, QuantityInput};
@@ -110,10 +112,19 @@ pub enum PuQuantity {
 /// A definitional quantity K-VER can recompute.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Definition {
-    /// Molar mass of a neutral, unlabelled formula over the pinned atomic-weight table.
+    /// Molar mass of a neutral formula, its material's isotopic composition undeclared. An unlabelled formula takes
+    /// the pinned atomic-weight table; an isotope-labelled one (`[2]H`, §13.2) takes its labelled atoms' masses from
+    /// the pinned nuclide-mass table and is a separate, isotope-specific claim (BD-551.02).
     MolarMass {
         formula: String,
         unit: MolarMassUnit,
+    },
+    /// Molar mass of a neutral formula for a material whose isotopic composition the requester declares (BD-551.03):
+    /// declared outside the predicate without isotope data, it refuses `FCHEM-ID-ISOTOPE-CONVENTION`.
+    MaterialMolarMass {
+        formula: String,
+        unit: MolarMassUnit,
+        declared: IsotopicDeclaration,
     },
     /// One slot's fraction of the exact simplex derived from commanded masses.
     SimplexFraction {
@@ -202,7 +213,7 @@ fn encode_recipe(e: &mut Encoder, recipe: &PuRecipe) {
 impl Definition {
     pub fn family(&self) -> Family {
         match self {
-            Self::MolarMass { .. } => Family::MolarMass,
+            Self::MolarMass { .. } | Self::MaterialMolarMass { .. } => Family::MolarMass,
             Self::SimplexFraction { .. } | Self::PuStoichiometry { .. } => Family::ExactRatio,
             Self::ReactionBalance { .. } => Family::Balance,
             Self::MassUnitConversion { .. } => Family::UnitConversion,
@@ -217,6 +228,16 @@ impl Definition {
                 e.field(&0u8);
                 e.str_field(formula);
                 e.field(&unit_tag(*unit));
+            }
+            Self::MaterialMolarMass {
+                formula,
+                unit,
+                declared,
+            } => {
+                e.field(&5u8);
+                e.str_field(formula);
+                e.field(&unit_tag(*unit));
+                e.str_field(&declared.label());
             }
             Self::SimplexFraction { masses, slot } => {
                 e.field(&1u8);
@@ -258,25 +279,62 @@ impl Definition {
     /// Recompute the definition from its identity and the pinned input.
     pub fn recompute(&self) -> Result<Recomputed> {
         let id = self.id();
+        let mut applicability = None;
+        let mut nuclide_table = None;
         let (exact, f64_pair, semantics, table, predicate, inputs) = match self {
             Self::MolarMass { formula, unit } => {
                 let table = AtomicWeightTable::pinned()?;
                 let parsed = Formula::parse(formula)?;
-                let counts = parsed.neutral_element_counts()?;
-                let mass = molar_mass::molar_mass(table, &counts, *unit)?;
-                let inputs = vec![InputClaim::new(
-                    "formula",
-                    "identity",
-                    parsed.canonical(),
-                    format!("{} in {}", parsed.canonical(), unit.symbol()),
-                )];
+                applicability = Some(table.predicate().clone());
+                if parsed.atoms().keys().all(|atom| atom.isotope.is_none()) {
+                    // The BD-050 path, unchanged: an unlabelled formula over the standard intervals.
+                    let counts = parsed.neutral_element_counts()?;
+                    let mass = molar_mass::molar_mass(table, &counts, *unit)?;
+                    let inputs = vec![InputClaim::new(
+                        "formula",
+                        "identity",
+                        parsed.canonical(),
+                        format!("{} in {}", parsed.canonical(), unit.symbol()),
+                    )];
+                    (
+                        mass.exact(),
+                        enclosure_pair(&mass),
+                        Semantics::CertifiedEnclosure,
+                        Some(TableVersion::atomic_weights(table)),
+                        table.applicability().to_owned(),
+                        inputs,
+                    )
+                } else {
+                    let claim =
+                        material_claim(&parsed, *unit, &IsotopicDeclaration::Undeclared, false)?;
+                    nuclide_table = claim.nuclides;
+                    (
+                        claim.exact,
+                        claim.pair,
+                        Semantics::CertifiedEnclosure,
+                        Some(TableVersion::atomic_weights(table)),
+                        claim.predicate,
+                        claim.inputs,
+                    )
+                }
+            }
+            Self::MaterialMolarMass {
+                formula,
+                unit,
+                declared,
+            } => {
+                let table = AtomicWeightTable::pinned()?;
+                let parsed = Formula::parse(formula)?;
+                applicability = Some(table.predicate().clone());
+                let claim = material_claim(&parsed, *unit, declared, true)?;
+                nuclide_table = claim.nuclides;
                 (
-                    mass.exact(),
-                    enclosure_pair(&mass),
+                    claim.exact,
+                    claim.pair,
                     Semantics::CertifiedEnclosure,
                     Some(TableVersion::atomic_weights(table)),
-                    table.applicability().to_owned(),
-                    inputs,
+                    claim.predicate,
+                    claim.inputs,
                 )
             }
             Self::SimplexFraction { masses, slot } => {
@@ -438,9 +496,99 @@ impl Definition {
                 table,
                 predicate,
                 inputs,
+                applicability,
+                nuclide_table,
             },
         })
     }
+}
+
+/// The parts of a molar-mass recomputation through `fchem-elements`' isotope-conditional claim (BD-551.02/.03).
+struct MaterialParts {
+    exact: RationalInterval,
+    pair: (f64, f64),
+    predicate: String,
+    inputs: Vec<InputClaim>,
+    nuclides: Option<TableVersion>,
+}
+
+/// Recompute a molar mass under `declared` through `fchem_elements::isotope::molar_mass_claim`: the predicate check,
+/// then standard intervals for unlabelled atoms and nuclide masses for labelled ones. A charged formula refuses as on
+/// the unlabelled path (the electron-mass term is not carried). `record_declaration` adds the declaration to the input
+/// claims.
+fn material_claim(
+    parsed: &Formula,
+    unit: MolarMassUnit,
+    declared: &IsotopicDeclaration,
+    record_declaration: bool,
+) -> Result<MaterialParts> {
+    if parsed.charge() != 0 {
+        // `neutral_element_counts` refuses a charged formula with fchem-formula's own code and repair.
+        parsed.neutral_element_counts()?;
+    }
+    let table = AtomicWeightTable::pinned()?;
+    let nuclides = NuclideMassTable::pinned()?;
+    let counts: LabelledCounts = parsed
+        .atoms()
+        .iter()
+        .map(|(atom, n)| {
+            (
+                AtomKey {
+                    element: atom.element,
+                    mass_number: atom.isotope,
+                },
+                *n,
+            )
+        })
+        .collect();
+    let claim =
+        fchem_elements::isotope::molar_mass_claim(table, nuclides, &counts, declared, unit)?;
+    let canonical = parsed.canonical();
+    let mut inputs = vec![InputClaim::new(
+        "formula",
+        "identity",
+        canonical.clone(),
+        format!("{canonical} in {}", unit.symbol()),
+    )];
+    if record_declaration {
+        inputs.push(InputClaim::new(
+            "isotopic_composition",
+            "declaration",
+            "the requester's declaration, not a measurement",
+            declared.label(),
+        ));
+    }
+    let (predicate, nuclides) = match &claim.basis {
+        MassBasis::StandardAtomicWeights => (table.applicability().to_owned(), None),
+        MassBasis::IsotopeSpecific {
+            nuclides: stamp,
+            labels,
+        } => {
+            let atoms: Vec<String> = labels
+                .iter()
+                .map(|(label, n)| format!("{} x{n}", nuclide::display(*label)))
+                .collect();
+            (
+                format!(
+                    "isotope-specified: {} at their atomic masses in {}; every unlabelled atom under {}",
+                    atoms.join(", "),
+                    stamp.version,
+                    table.applicability()
+                ),
+                Some(TableVersion {
+                    id: stamp.version.clone(),
+                    digest: stamp.digest.to_hex(),
+                }),
+            )
+        }
+    };
+    Ok(MaterialParts {
+        exact: claim.enclosure.exact(),
+        pair: enclosure_pair(&claim.enclosure),
+        predicate,
+        inputs,
+        nuclides,
+    })
 }
 
 fn enclosure_pair(mass: &MassEnclosure) -> (f64, f64) {
@@ -507,6 +655,11 @@ pub struct Proposition {
     pub table: Option<TableVersion>,
     pub predicate: String,
     pub inputs: Vec<InputClaim>,
+    /// The atomic-weight pack's applicability predicate (kind, the source's wording, its locator) for a molar mass
+    /// (INV-ID-92; BD-551.01/.04); `None` for families without one.
+    pub applicability: Option<ApplicabilityPredicate>,
+    /// The nuclide-mass table an isotope-specific molar mass is conditional on (BD-551.02); `None` otherwise.
+    pub nuclide_table: Option<TableVersion>,
 }
 
 impl Proposition {
@@ -520,6 +673,9 @@ impl Proposition {
                 .as_ref()
                 .map_or_else(|| "none".to_owned(), TableVersion::display),
         );
+        if let Some(nuclides) = &self.nuclide_table {
+            scope.insert("nuclide_table".to_owned(), nuclides.display());
+        }
         scope
     }
 }

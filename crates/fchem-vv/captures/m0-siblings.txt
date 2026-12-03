@@ -1,0 +1,607 @@
+running 2 tests
+test verifier::tests::gate_accepts_only_its_own_active_kver_receipt ... ok
+test verifier::tests::positive_colour_scan_reads_string_and_tagged_frames ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 1 test
+     Running unittests src/lib.rs (target/debug/deps/fchem_admit-dd6d4357f1f9f9d8)
+     Running tests/a1_late_ingest.rs (target/debug/deps/a1_late_ingest-d45b4d2877e9a0a9)
+test a1_late_ingested_pre_seal_measurement_is_refused ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 1 test
+     Running tests/a2_raw_color.rs (target/debug/deps/a2_raw_color-8bad74062ea1b723)
+test a2_caller_minted_validated_is_rejected_at_every_boundary ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+running 1 test
+test contract_names_existing_tests_codes_and_gates ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 1 test
+test j0_network_stoichiometry_is_admitted_verified_through_kver ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-def058331398cd91)
+     Running tests/e2e_stoichiometry.rs (target/debug/deps/e2e_stoichiometry-7d648e7467a8a0a7)
+     Running tests/g_clm_04_forgeries.rs (target/debug/deps/g_clm_04_forgeries-f95c825a0b136c91)
+running 1 test
+     Running tests/g_clm_04_l12.rs (target/debug/deps/g_clm_04_l12-4dcd72b10ab83b62)
+test forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+running 3 tests
+test admission_never_enters_composition_and_the_cross_axis_case_is_recorded ... ok
+test l12_transfer_and_revocation_refuse_at_every_boundary ... ok
+     Running tests/handle.rs (target/debug/deps/handle-3caa3ba1d805bbfd)
+test no_mutation_or_revocation_admits_at_any_boundary ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.94s
+running 4 tests
+test revocation_and_scope_refuse_with_their_cause ... ok
+test digest_covers_the_named_fields_only ... ok
+test handle_admits_only_its_bound_claim ... ok
+test readmission_after_round_trip_matches_and_frames_never_admit ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+running 1 test
+     Running tests/inv_clm_02.rs (target/debug/deps/inv_clm_02-70cd2f25779e1de1)
+test exactly_one_verifier_in_the_workspace_and_planted_ones_fail ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.07s
+running 3 tests
+     Running tests/kver.rs (target/debug/deps/kver-dec1faae39653525)
+test caller_intervals_models_and_measurements_are_refused ... ok
+test honest_claims_in_all_four_families_admit ... ok
+test only_the_recomputed_interval_admits ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s
+running 4 tests
+test kobs_and_kpromo_deny_every_request ... ok
+test fingerprint_hashes_the_checked_in_policy_text ... ok
+test fingerprint_mismatch_refuses_and_honest_fingerprint_passes ... ok
+     Running tests/verifier.rs (target/debug/deps/verifier-71edcbb15be63c03)
+     Running unittests src/lib.rs (target/debug/deps/fchem_claim-c5619ac4e0fcb388)
+test every_kobs_and_kpromo_request_is_denied ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+running 24 tests
+test claim::compose::tests::form_rows_monotone_nonmonotone_multi_input_link_edit_class_and_no_useful_bound ... ok
+test claim::declaration::tests::new_admits_exactly_estimated_and_refuses_verified_and_validated ... ok
+test claim::declaration::tests::declaration_round_trips_and_a_composite_is_never_positive ... ok
+test claim::properties::g_clm_03_planted_strongest_input_and_computed_to_measured_fail ... ok
+test claim::compose::tests::compose_builds_a_computed_estimated_composite_that_never_outranks_its_inputs ... ok
+test claim::compose::tests::ordered_axis_rows_on_hand_built_pairs ... ok
+test claim::rung::tests::m0_derivation_reaches_none_n_and_e0_only ... ok
+test claim::tests::decode_refuses_undeclared_records_asserted_rungs_and_raw_colours ... ok
+test claim::properties::metamorphic_planted_strengthening_rule_is_caught ... ok
+test claim::rung::tests::weakest_takes_the_lowest_level_and_respects_the_cap ... ok
+test claim::tests::claim_id_is_fchem_claim_hex64_and_equal_claims_share_it ... ok
+test claim::tests::rung_is_derived_none_n_e0_and_copying_fields_moves_no_authority ... ok
+test form::tests::edit_class_vocabulary_is_closed ... ok
+test form::tests::every_form_variant_round_trips_and_no_useful_bound_names_its_cause ... ok
+test form::tests::ordinal_constructor_inv_clm_05_both_arms ... ok
+test origin::tests::every_origin_and_model_source_variant_round_trips_byte_identically ... ok
+test origin::tests::measured_bytes_refuse_without_the_ingest_capability ... ok
+test claim::properties::inv_clm_05_property_over_1e5_ordinals_and_planted_class_blind_receipt_check ... ok
+test claim::tests::g_clm_02_capability_boundaries_refuse_raw_colour ... ok
+test origin::property::random_origins_round_trip_byte_identically ... ok
+test claim::properties::metamorphic_weakening_one_input_never_strengthens_its_axis ... ok
+test claim::tests::random_claims_round_trip_byte_identically_with_stable_ids ... ok
+test claim::properties::g_clm_03_core_lattice_arm_over_1e5_dags ... ok
+test claim::properties::g_clm_03_claim_dag_arm_over_1e5_dags ... ok
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 504.25s
+running 2 tests
+test planted_manifests_are_caught_and_honest_ones_pass ... ok
+     Running tests/admission_door_guard.rs (target/debug/deps/admission_door_guard-765ba8e3101ae22e)
+test admission_fixtures_is_enabled_only_through_dev_dependencies ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+running 2 tests
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-434d06894c281495)
+     Running tests/e2e_latent_budget.rs (target/debug/deps/e2e_latent_budget-0b2705927c540750)
+     Running tests/g_clm_02.rs (target/debug/deps/g_clm_02-f458a9d4beaa8ecc)
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+running 1 test
+test j0_touch_latent_budget_is_a_computed_prior_estimated_claim_of_60 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 2 tests
+test boundary_list_matches_the_public_operations ... ok
+test g_clm_02_every_boundary_refuses_raw_colour_and_estimated_crosses_unchanged ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+running 7 tests
+test exact::tests::exact_decimal_and_ratio_encoding ... ok
+test exact::tests::boundary_arithmetic_cancels_before_multiplication ... ok
+test exact::tests::interval_bounds_are_exact_for_all_signs ... ok
+test tests::all_symbols_are_unique_and_round_trip ... ok
+test exact::tests::comparison_is_exact_at_i128_limits ... ok
+test tests::names_cannot_silently_be_repaired_or_used_as_elements ... ok
+     Running unittests src/lib.rs (target/debug/deps/fchem_elements-f9b469479ea56317)
+test exact::tests::small_arithmetic_matches_integer_reference ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+running 2 tests
+test cg3_04_honest_si_and_gram_inputs_agree_through_runtime_paths ... ok
+test cg3_04_planted_gram_kilogram_mislabel_is_detected ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 6 tests
+test strict_decoding_refuses_non_canonical_bytes ... ok
+test id_forms_match_their_patterns_and_refuse_truncation ... ok
+test full_32_byte_ids_round_trip_and_cgx_04_short_prefix_cannot_be_a_key ... ok
+test framing_rules_hold_byte_for_byte ... ok
+     Running tests/cg3_04.rs (target/debug/deps/cg3_04-07bb0a86ddd2f392)
+     Running tests/codec.rs (target/debug/deps/codec-13976e0eb5abab86)
+test arbitrary_bytes_never_panic_the_decoder ... ok
+test property_round_trip_order_independence_and_field_sensitivity ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.40s
+running 2 tests
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 1 test
+test j0_network_stoichiometry_logs_each_ingredient_molar_mass_interval ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 6 tests
+test fixed_count_vectors_match_hand_sums ... ok
+test molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant ... ok
+test water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds ... ok
+test refusals_are_typed ... ok
+test planted_midpoint_molar_mass_is_caught_by_the_enclosure_property ... ok
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-3521d3d8ce9d7002)
+     Running tests/e2e_j0_network_stoichiometry.rs (target/debug/deps/e2e_j0_network_stoichiometry-963366fa457eb9bc)
+     Running tests/molar_mass.rs (target/debug/deps/molar_mass-278cc553113e0bff)
+test property_interval_molar_mass_encloses_every_point_value ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+running 9 tests
+test an_element_without_a_standard_atomic_weight_refuses_unknown_element ... ok
+test published_intervals_stay_intervals_and_uncertainty_values_become_their_interval ... ok
+test planted_unprovenanced_element_refuses_the_pack_naming_the_element ... ok
+test source_tier_digest_and_edition_are_readable_from_the_pack_metadata ... ok
+test every_weighted_element_loads_with_its_interval_and_provenance_row ... ok
+test abridged_values_agree_with_every_checked_interval_within_their_rounding ... ok
+test isotope_labels_in_the_pack_resolve_and_absent_ones_refuse_unknown_element ... ok
+test planted_value_change_under_the_pinned_digest_refuses ... ok
+test planted_pack_defects_refuse_the_whole_pack ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 7 tests
+test conservation::tests::charge_is_checked_even_when_elements_balance ... ok
+test conservation::tests::isotope_labels_are_never_erased_to_certify_conservation ... ok
+test conservation::tests::duplicate_splitting_spectators_and_zero_terms_are_inert ... ok
+test conservation::tests::rational_scale_and_permutation_preserve_the_certificate ... ok
+test conservation::tests::vacuous_and_one_sided_reactions_refuse ... ok
+test conservation::tests::denominator_and_proof_overflow_are_typed ... ok
+test conservation::tests::balanced_urethane_step_passes_and_missing_hydrogen_refuses ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 4 tests
+test charge_balance_is_checked_alongside_element_balance ... ok
+test rational_coefficients_certify_as_their_lcm_scaled_primitive_integers ... ok
+test reaction_sets_share_one_basis_and_name_the_failing_reaction ... ok
+test balanced_steps_certify_and_an_unbalanced_one_names_its_element ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 2 tests
+test cg0_01_planted_pd13_missing_hydrogen_refuses_naming_h ... ok
+test cg0_01_honest_balanced_urethane_step_certifies ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 2 tests
+test cg3_01_planted_pd540_order_dependent_builder_is_detected ... ok
+     Running tests/table.rs (target/debug/deps/table-5b5f64fa53b28bcd)
+     Running unittests src/lib.rs (target/debug/deps/fchem_formula-726ba2d4ee9b100c)
+     Running tests/balance.rs (target/debug/deps/balance-0f30eb70a620ab07)
+     Running tests/cg0_01.rs (target/debug/deps/cg0_01-6940f448e945a14f)
+     Running tests/cg3_01.rs (target/debug/deps/cg3_01-bacbfe1240f907b9)
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-8d248fe095e86faf)
+     Running tests/e2e_j0_network_balance.rs (target/debug/deps/e2e_j0_network_balance-01b96df05e6cb13c)
+     Running tests/formula_cli.rs (target/debug/deps/formula_cli-69a52d8e2a5d02a7)
+test cg3_01_honest_outputs_are_bitwise_identical_over_1000_permutations ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 594.89s
+running 2 tests
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 1 test
+test j0_network_stoichiometry_parses_ingredients_and_logs_the_urethane_balance ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 11 tests
+test all_input_is_parsed_before_any_success_is_returned ... ok
+test refusal_text_cannot_inject_html_json_fields_or_output_lines ... ok
+test reordering_fractional_scale_duplicates_and_spectators_preserve_the_certificate ... ok
+test zero_identity_one_sided_and_isotope_reactions_do_not_gain_certificates ... ok
+test help_and_input_bounds_have_defined_outcomes ... ok
+test hydrate_cli_emits_canonical_composition_with_exact_count_strings ... ok
+test isotope_labels_and_literal_sign_first_charges_survive_the_cli ... ok
+test missing_extra_and_unknown_arguments_are_typed_refusals ... ok
+test numeric_overflow_is_distinct_from_syntax_failure ... ok
+test reaction_cli_emits_a_full_certificate_without_authority ... ok
+test element_and_charge_defects_return_repairable_refusals ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+     Running tests/formulas.rs (target/debug/deps/formulas-6c78890969f6ddcc)
+running 11 tests
+test adduct_multiplicity_scales_atoms_and_charge ... ok
+test cancelling_large_adduct_charges_are_order_independent ... ok
+test every_checked_integer_path_refuses_overflow ... ok
+test plain_and_nested_formulas_have_exact_compositions ... ok
+test sign_first_charges_are_not_guessed_from_atom_counts ... ok
+test term_group_and_adduct_permutations_are_identical ... ok
+test malformed_inputs_refuse_without_partial_results ... ok
+test bounded_arbitrary_bytes_never_panic ... ok
+test isotope_identity_is_preserved_without_a_mass_claim ... ok
+test generated_compositions_roundtrip_without_loss ... ok
+test parser_enforces_bounded_nesting_and_encoding ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+running 2 tests
+test every_listed_defect_refuses_with_its_code_and_no_value ... ok
+test every_grammar_construct_parses_to_its_exact_counts_and_charge ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 6 tests
+test axes_are_canonical_and_the_fs_qty_views_agree_value_for_value ... ok
+test hydrate_parts_sum_into_one_column ... ok
+test ids_and_labels_have_their_documented_forms ... ok
+test isotope_labelled_species_refuse_rather_than_lose_the_label ... ok
+test labels_exist_only_for_parser_valid_formulas ... ok
+test spellings_of_one_composition_are_one_bitwise_identical_column ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 2 tests
+     Running tests/grammar.rs (target/debug/deps/grammar-029d3638c383606c)
+     Running tests/matrix.rs (target/debug/deps/matrix-d810302cd8a00c23)
+     Running tests/properties.rs (target/debug/deps/properties-62de4f07274f0d92)
+test property_arbitrary_bytes_yield_a_matrix_or_a_typed_refusal ... ok
+     Running unittests src/lib.rs (target/debug/deps/fchem_molgraph-1975bdafe773f982)
+test property_generated_formulas_round_trip_through_counts_and_canonical_forms ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+running 13 tests
+test matching::tests::odd_cycle_with_tail_needs_a_blossom ... ok
+test matching::tests::azulene_skeleton_has_a_perfect_matching ... ok
+test encoding::tests::framing_separates_field_boundaries ... ok
+test encoding::tests::framing_is_length_prefixed_and_key_ordered ... ok
+test perceive::tests::cg3_11_planted_pd541_unperceived_aromaticity_fails ... ok
+test valence::tests::no_row_lists_consecutive_valences ... ok
+test valence::tests::planted_row_without_source_fails_to_parse ... ok
+test id::tests::h_convention_and_aromaticity_model_version_are_hashed ... ok
+test canon::tests::planted_colour_refinement_only_mixes_the_ring_kinds ... ok
+test valence::tests::builtin_table_parses_with_a_source_on_every_row ... ok
+test smiles::tests::aromatic_and_aliphatic_implicit_hydrogens ... ok
+test smiles::tests::mark_sides_follow_the_opensmiles_rule ... ok
+test canon::tests::distance_profiles_keep_wl_tied_ring_components_to_one_leaf_class ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 5 tests
+test resonance_needs_an_alternating_cycle_not_a_ring_size ... ok
+test kekule_and_aromatic_spellings_perceive_to_one_graph ... ok
+test aromatic_input_without_an_assignment_refuses ... ok
+test model_id_and_version_are_exposed_and_documented ... ok
+     Running tests/aromaticity.rs (target/debug/deps/aromaticity-8845642af1bb82be)
+     Running tests/cg3_01_permutation.rs (target/debug/deps/cg3_01_permutation-8fb40aeafe94097d)
+test kekule_and_aromatic_forms_agree_and_perception_is_idempotent ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+running 2 tests
+test cg3_01_planted_pd27_input_order_tie_break_fails ... ok
+     Running tests/cg3_02_completeness.rs (target/debug/deps/cg3_02_completeness-aea870f467fd98b7)
+test cg3_01_honest_one_thousand_permutations_give_one_id ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 165.98s
+running 3 tests
+test oracle_on_known_pairs ... ok
+test cg3_02_planted_pd27_breaks_the_equivalence ... ok
+     Running tests/cg3_11_paths.rs (target/debug/deps/cg3_11_paths-1a18bc1eb9d6e188)
+test cg3_02_honest_id_equality_matches_the_oracle ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+running 1 test
+test cg3_11_honest_every_path_gives_one_id ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.24s
+     Running tests/cgx_04_full_width.rs (target/debug/deps/cgx_04_full_width-cb36b9931c952abd)
+running 4 tests
+test cgx_04_honest_last_byte_difference_stays_distinct ... ok
+test cgx_04_planted_pd47_short_prefix_alias_is_reported ... ok
+test cgx_04_public_api_has_no_sub_32_byte_key ... ok
+     Running tests/contract.rs (target/debug/deps/contract-d7d84619f05c2407)
+     Running tests/e2e_j0_network_identity.rs (target/debug/deps/e2e_j0_network_identity-448e057a513be023)
+test cgx_04_honest_shared_prefix_pairs_stay_distinct_on_every_key_path ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+running 2 tests
+test planted_contract_defects_fail_the_read_back ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 1 test
+     Running tests/g_rung_01_round_trip.rs (target/debug/deps/g_rung_01_round_trip-4c467752536e4986)
+test j0_network_identity_parses_hashes_writes_and_rereads_each_ingredient ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+running 4 tests
+test planted_writers_change_known_fixtures ... ok
+test g_rung_01_planted_isotope_dropping_writer_is_caught ... ok
+test g_rung_01_planted_kekulizing_writer_is_caught ... ok
+     Running tests/generator.rs (target/debug/deps/generator-416f7223db1610cc)
+test g_rung_01_honest_round_trip_preserves_id_with_full_coverage ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.64s
+running 4 tests
+test each_class_can_be_forced_alone_and_appears ... ok
+test equal_seeds_replay_and_different_seeds_differ ... ok
+test every_graph_is_valid_and_sized_by_mode ... ok
+     Running tests/graph.rs (target/debug/deps/graph-3c59549d3c06dc02)
+test coverage_over_ten_thousand_graphs ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.84s
+     Running tests/identity.rs (target/debug/deps/identity-fcaeea9727d14137)
+running 5 tests
+test components_are_never_merged_or_dropped ... ok
+test each_content_kind_reads_back_exactly ... ok
+test two_insertion_orders_give_graphs_equal_up_to_relabelling ... ok
+test heavy_atom_count_excludes_hydrogens_and_sites ... ok
+test malformed_construction_returns_an_error_and_no_graph ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+running 6 tests
+test id_is_32_bytes_with_display_and_pack_safe_forms ... ok
+test truncated_ids_do_not_parse ... ok
+test every_hashed_field_changes_the_id ... ok
+test spellings_agree_and_isomers_differ ... ok
+test size_cap_refuses_201_without_hashing_and_evaluates_200 ... ok
+test quick_permutation_invariance ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+running 5 tests
+test planted_schema_breaks_are_reported ... ok
+test rfc3339_timestamps_match_known_dates ... ok
+test honest_lines_conform_and_render_every_required_field ... ok
+test log_helpers_refuse_a_planted_bad_line - should panic ... ok
+test log_helpers_emit_conformant_lines ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/log_schema.rs (target/debug/deps/log_schema-72cb1a5f6231209d)
+     Running tests/rings.rs (target/debug/deps/rings-fec56140afbb79e2)
+running 4 tests
+test rayon_thread_cap_is_set_for_the_test_binary ... ok
+test hand_derived_ring_fixtures ... ok
+test crate_source_never_sets_environment_variables ... ok
+     Running tests/smiles_read.rs (target/debug/deps/smiles_read-3a003ea4c50308de)
+test basis_size_and_membership_over_seeded_random_graphs ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+running 7 tests
+test marks_across_a_small_ring_double_bond_set_no_configuration ... ok
+test stereo_states_and_aromatic_spellings_read_as_documented ... ok
+test valence_violation_refuses_and_nothing_is_altered ... ok
+test grammar_failures_refuse_syntax ... ok
+test accepted_inputs_yield_the_documented_graphs ... ok
+test conflicting_or_unreadable_stereo_refuses_stereo_ambig ... ok
+     Running tests/smiles_write.rs (target/debug/deps/smiles_write-a39984e9f9863db7)
+test never_panics_never_repairs_and_is_deterministic ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.05s
+running 6 tests
+test a_flag_smiles_cannot_carry_is_refused_not_dropped ... ok
+test benzene_stays_aromatic ... ok
+test a_configuration_on_a_small_ring_double_bond_is_refused_not_dropped ... ok
+test each_hashed_field_survives_one_write_and_reread ... ok
+test kekule_form_with_specified_vinyls_on_adjacent_ring_atoms_round_trips ... ok
+test every_reader_fixture_writes_and_reads_back_equal ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+     Running tests/stereo.rs (target/debug/deps/stereo-2e719177aa259a95)
+running 6 tests
+test tautomer_flag_is_in_the_encoding ... ok
+test r_s_and_unspecified_give_three_ids ... ok
+test e_z_and_unspecified_give_three_ids ... ok
+test not_stereogenic_and_possible_cases ... ok
+test unspecified_stereo_survives_every_operation ... ok
+     Running tests/valence.rs (target/debug/deps/valence-29b37fa5999acd28)
+test states_are_permutation_invariant_and_every_state_change_changes_the_id ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.10s
+running 5 tests
+test every_allowed_valence_passes_and_the_next_refuses ... ok
+test pentavalent_carbon_refuses_and_nothing_is_repaired ... ok
+test an_element_or_charge_without_a_row_refuses ... ok
+test every_row_carries_a_source_and_a_row_without_one_fails ... ok
+test never_repaired_over_seeded_random_graphs ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+running 3 tests
+test perception_folds_only_plain_hydrogens_and_keeps_order ... ok
+test hydrogens_that_carry_information_stay_vertices_in_order ... ok
+test parse_numbers_vertices_in_text_order ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/vertex_order.rs (target/debug/deps/vertex_order-3f7b4a7a8e65a0b9)
+     Running unittests src/lib.rs (target/debug/deps/fchem_polymer-f8516bcb967fceca)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 5 tests
+test descriptors_map_to_sites_in_text_order_around_explicit_hydrogens ... ok
+test malformed_and_mismatched_descriptors_refuse_desc ... ok
+test equivalent_strings_name_the_same_spec ... ok
+test valid_objects_parse ... ok
+     Running tests/bigsmiles.rs (target/debug/deps/bigsmiles-4ad7874d8c77c4c7)
+     Running tests/bigsmiles_suite.rs (target/debug/deps/bigsmiles_suite-5b4ce5c3e12775f0)
+test arbitrary_input_never_panics ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+running 2 tests
+test suite_is_well_formed_and_covers_both_directions ... ok
+test grammar_suite_passes_in_both_directions ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests/cg0_01_polymer.rs (target/debug/deps/cg0_01_polymer-a9d5555f4d406a35)
+running 2 tests
+test cg0_01_honest_rational_and_interval_mn_accepted ... ok
+test cg0_01_planted_pd14_integer_mn_is_a_live_compile_fail_doctest ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 2 tests
+test cg0_12_planted_pd21_dispersity_below_one_refuses ... ok
+test cg0_12_honest_valid_mwd_artefact_passes ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/cg0_12.rs (target/debug/deps/cg0_12-cfd20e7276abf513)
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-28397ed2d8424b9f)
+running 3 tests
+test contract_has_a_determinism_row_per_public_operation ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 2 tests
+     Running tests/e2e_j0_network_identity.rs (target/debug/deps/e2e_j0_network_identity-1d9d6655aeafb5c9)
+test the_triol_trace_moments_are_exact ... ok
+test j0_network_identity_builds_validates_and_logs_each_polyol_spec ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+running 7 tests
+     Running tests/identity.rs (target/debug/deps/identity-7c60cb8a49790a79)
+test two_spellings_of_one_unit_give_one_key ... ok
+test equal_moments_from_different_distributions_never_collapse ... ok
+test each_hashed_field_changes_the_id ... ok
+test swapping_every_lt_and_gt_names_the_same_polymer ... ok
+test decode_refuses_unsorted_unit_keys ... ok
+test content_round_trips_through_the_codec_and_decode_refuses_tampering ... ok
+test id_is_invariant_under_atom_permutation_and_listing_order ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.04s
+running 5 tests
+test a_parametric_family_is_always_a_named_assumption ... ok
+test records_build_the_same_artefact_as_the_typed_api ... ok
+test trace_overflow_refuses_with_the_exact_arithmetic_code ... ok
+test valid_artefacts_are_accepted_with_exact_moments ... ok
+test invalid_artefacts_refuse_mwd_invalid ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+     Running tests/mwd.rs (target/debug/deps/mwd-684718b6917c0f8d)
+     Running tests/network.rs (target/debug/deps/network-8ea8274a28834406)
+running 5 tests
+test no_design_input_names_a_network_model ... ok
+test record_round_trips_and_the_decoder_refuses_what_new_refuses ... ok
+test support_is_a_set ... ok
+test malformed_records_are_refused ... ok
+test each_hashed_field_changes_the_network_id ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+running 3 tests
+test repeat_unit_keys_depend_on_site_types_and_graph ... ok
+test malformed_specs_are_refused ... ok
+     Running tests/spec.rs (target/debug/deps/spec-af3b37aac5f9de55)
+     Running unittests src/lib.rs (target/debug/deps/fchem_registry-a41fbc7d3929dae2)
+test every_architecture_builds_with_typed_sites ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+running 2 tests
+test record::tests::insert_over_distinct_bytes_under_one_id_is_a_sev0_collision ... ok
+test record::tests::get_of_bytes_that_do_not_rehash_to_their_id_is_a_sev0_collision ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/chemreg_vocabulary.rs (target/debug/deps/chemreg_vocabulary-4893e519b8146539)
+running 2 tests
+test chemreg_vocabulary_record_check_passes_on_the_committed_file ... ok
+test chemreg_vocabulary_planted_defects_fail_and_a_reviewed_extension_passes ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-95d21f0cdfd3b211)
+     Running tests/e2e_identity.rs (target/debug/deps/e2e_identity-c981a6cfa86740e1)
+running 3 tests
+test contract_lists_the_ten_template_headings_and_the_module_families ... ok
+test contract_planted_missing_row_and_missing_test_fail_the_read_back ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 4 tests
+test e2e_log_git_rev_is_the_env_value_or_the_unrecorded_sentinel ... ok
+test e2e_j0_touch_identity_refuses_an_opaque_grade_row_it_cannot_fill ... ok
+test e2e_j0_network_identity_resolves_every_ingredient_ref ... ok
+test e2e_j0_touch_identity_hashes_opaque_grades_and_refuses_only_their_structure ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests/g_id_05.rs (target/debug/deps/g_id_05-1069c8fec17f4eb5)
+running 3 tests
+test g_id_05_ast_grep_rule_reads_back ... ok
+test g_id_05_planted_arm_provenance_prefix_join_cache_and_seal_fail ... ok
+test g_id_05_honest_arm_full_width_join_lookup_and_seal ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 2 tests
+test ingredient_ref_ids_round_trip_and_every_field_enters_the_identity ... ok
+test ingredient_ref_planted_blank_fields_and_malformed_bytes_refuse ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 2 tests
+     Running tests/ingredient_ref.rs (target/debug/deps/ingredient_ref-9847fdd3ceadd614)
+     Running tests/matdb_pack_round_trip.rs (target/debug/deps/matdb_pack_round_trip-c9f9658e2ce7dea5)
+test matdb_pack_round_trip_planted_reordered_map_is_caught ... ok
+     Running tests/material_state.rs (target/debug/deps/material_state-7d11fa3cd217f51b)
+test matdb_pack_round_trip_honest_arm_replays_bit_identically ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.67s
+running 3 tests
+test material_state_unit_distinct_recipes_and_routes_give_distinct_states ... ok
+test material_state_unit_fields_revision_and_refusals ... ok
+     Running tests/record.rs (target/debug/deps/record-896a44c12a372127)
+test material_state_metamorphic_route_order_recipe_swap_and_attachments ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+running 3 tests
+test record_unit_ids_are_32_bytes_and_short_forms_are_refused_as_keys ... ok
+test record_unit_both_spellings_of_a_reused_key_resolve_to_one_record ... ok
+test record_property_encode_decode_encode_and_field_sensitivity_over_every_kind ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+running 3 tests
+test structure_ref_unit_equal_hashes_under_different_kinds_are_distinct ... ok
+test structure_ref_unit_one_per_kind_from_its_source_identity ... ok
+     Running tests/structure_ref.rs (target/debug/deps/structure_ref-9a4c9be563f1da4b)
+test structure_ref_property_encode_decode_encode_for_every_kind ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running unittests src/lib.rs (target/debug/deps/fchem_specimen-c615b56e38b7ffd9)
+     Running tests/checkpoint.rs (target/debug/deps/checkpoint-c9e134aa8b5d4b9f)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+running 3 tests
+test checkpoint_unit_history_mismatch_refusals ... ok
+test checkpoint_unit_fields_parent_binding_and_81_byte_pack_safe_form ... ok
+     Running tests/contract_readback.rs (target/debug/deps/contract_readback-eb06aa631caec3b3)
+test checkpoint_property_chains_diverge_exactly_at_the_first_divergent_segment ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.69s
+running 2 tests
+test contract_reads_back_headings_journey_families_codes_and_gate_rows ... ok
+     Running tests/e2e_requirement_subject.rs (target/debug/deps/e2e_requirement_subject-8bed86c1df1ee8c7)
+test contract_planted_drift_fails_the_read_back ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+running 2 tests
+test e2e_j_b_02_planted_ambient_rh_as_specimen_moisture_is_refused ... ok
+test e2e_j_b_02_requirement_subject_parts_are_built_and_logged ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/exposure_history.rs (target/debug/deps/exposure_history-ee93d937d22c2261)
+running 3 tests
+test exposure_unit_segment_refusals ... ok
+test exposure_unit_fields_forms_and_the_b4_pair ... ok
+test exposure_metamorphic_reorder_changes_the_cache_key ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.32s
+running 2 tests
+     Running tests/g_id_01_order.rs (target/debug/deps/g_id_01_order-55268d6fdcd94c8d)
+test g_id_01_planted_arm_additive_dose_identity_fails ... ok
+test g_id_01_honest_arm_order_reversal_gives_distinct_bindings_and_cache_keys ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.63s
+     Running tests/g_id_06_state.rs (target/debug/deps/g_id_06_state-dd3a05b4a19a3834)
+running 2 tests
+test g_id_06_planted_arm_specimen_cut_in_material_state_fails ... ok
+     Running tests/observation.rs (target/debug/deps/observation-2a2ea37c9e4f1037)
+test g_id_06_honest_arm_specimen_cut_and_exposure_never_enter_material_state ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.10s
+running 3 tests
+test observation_unit_nl05_and_missing_field_refusals ... ok
+test observation_unit_wraps_the_matdb_id_and_every_field_moves_the_id ... ok
+test observation_property_round_trip_over_random_observations ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+running 4 tests
+     Running tests/specimen.rs (target/debug/deps/specimen-db5bd95a61c87d49)
+test specimen_unit_virtual_refusals_name_the_missing_input ... ok
+test specimen_conditioning_is_ordered_and_bound ... ok
+test specimen_unit_hashed_fields_forms_and_synthetic_mark ... ok
+test specimen_property_round_trip_c1_replay_and_sibling_seeds ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s
+   Doc-tests fchem_admit
+running 1 test
+test crates/fchem-admit/src/admit/mod.rs - admit (line 11) - compile fail ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+   Doc-tests fchem_claim
+running 1 test
+test crates/fchem-claim/src/origin.rs - origin (line 10) ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 10 tests
+test crates/fchem-claim/src/claim/mod.rs - claim (line 13) - compile fail ... ok
+test crates/fchem-claim/src/origin.rs - origin (line 34) - compile fail ... ok
+test crates/fchem-claim/src/origin.rs - origin (line 43) - compile fail ... ok
+test crates/fchem-claim/src/form.rs - form (line 9) - compile fail ... ok
+test crates/fchem-claim/src/claim/mod.rs - claim (line 41) - compile fail ... ok
+test crates/fchem-claim/src/form.rs - form (line 20) - compile fail ... ok
+test crates/fchem-claim/src/claim/declaration.rs - claim::declaration (line 8) - compile fail ... ok
+test crates/fchem-claim/src/origin.rs - origin (line 23) - compile fail ... ok
+test crates/fchem-claim/src/claim/declaration.rs - claim::declaration (line 15) - compile fail ... ok
+test crates/fchem-claim/src/claim/mod.rs - claim (line 25) - compile fail ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s
+   Doc-tests fchem_elements
+running 1 test
+test crates/fchem-elements/src/codec/id.rs - codec::id (line 9) ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 1 test
+   Doc-tests fchem_formula
+test crates/fchem-elements/src/codec/id.rs - codec::id (line 19) - compile fail ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+   Doc-tests fchem_molgraph
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 1 test
+test crates/fchem-molgraph/src/id.rs - id::MoleculeId (line 38) - compile fail ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
+   Doc-tests fchem_polymer
+running 1 test
+test crates/fchem-polymer/src/mwd.rs - mwd (line 23) ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 3 tests
+   Doc-tests fchem_registry
+test crates/fchem-polymer/src/network.rs - network (line 11) - compile fail ... ok
+test crates/fchem-polymer/src/mwd.rs - mwd (line 16) - compile fail ... ok
+test crates/fchem-polymer/src/mwd.rs - mwd (line 32) - compile fail ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s
+running 2 tests
+   Doc-tests fchem_specimen
+test crates/fchem-registry/src/registry.rs - registry (line 17) - compile fail ... ok
+test crates/fchem-registry/src/structure.rs - structure (line 15) - compile fail ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+running 1 test
+test crates/fchem-specimen/src/specimen.rs - specimen (line 10) - compile fail ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s

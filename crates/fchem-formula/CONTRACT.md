@@ -32,6 +32,10 @@ Groups and adduct parts are flattened because this identity represents compositi
   counts are integers by type, so Mn or DPn is never rounded into a count.
 - `Formula::neutral_element_counts()`: the bridge to fchem-elements interval molar mass. It refuses labelled atoms and
   charged formulas rather than drop the label or the electron-mass term.
+- `Formula::from_counts`: builds a validated composition directly from positive `Atom` counts and net charge.
+- `stoichiometry::balance_reaction`: exact checked-`Rational` Gaussian elimination solver returning unique primitive
+  positive reactant and product coefficients verified through `conservation::verify_reaction_with_label_count`
+  (including explicit nuclide label preservation).
 
 Identity and algebraic bookkeeping mint no colour, physical observation, empirical validation or operation grant. A
 certificate is an exact algebraic fact; it becomes `Verified` only through `fchem-admit` (BD-050).
@@ -74,7 +78,8 @@ Rows follow §45.5 (CG5-01); integer only. Portability is the ISA set the tests 
 | `Formula::id`, `species_id`, `Canonical` encode/decode | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `Formula::neutral_element_counts` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `CompositionMatrix::build`, accessors, `elemental_matrix`, `charge_vector`, `species_ids`, `id`, `Canonical` encode/decode | ExactValue | none | cross-isa | none | shown: rch worker ISA |
-| `verify_reaction`, `verify_reaction_set` (the balance verdict) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `verify_reaction`, `verify_reaction_set`, `verify_reaction_with_label_count` (the balance verdict) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `stoichiometry::balance_reaction` (the exact rational solver) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 

@@ -20,6 +20,8 @@ mod codec;
 pub mod evidence_bridge;
 pub mod form;
 pub mod origin;
+// BD-450: operation-scoped grants, IR-1…IR-4 and permission policy v1 (§6.3, §6.4, §6.0 rule 4).
+pub mod permission;
 pub mod refs;
 pub mod refusal;
 pub mod slot;

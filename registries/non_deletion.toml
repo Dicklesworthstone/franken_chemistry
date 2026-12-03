@@ -194,3 +194,35 @@ path = "registries/capability-maturity.schema.json"
 extractor = "json-keys"
 rows = ["properties", "$defs"]
 producer = "xtask/src/check_maturity/level.rs"
+
+[[registry]]
+# BD-551.02: the pinned AME2020 nuclide-mass table (OPEN-DATA-13). One identity per meta key and source id, and per
+# nuclide, provenance and check row keyed by mass number (counted, so a dropped row of any element is caught).
+path = "crates/fchem-elements/data/nuclide-masses-ame2020.tsv"
+extractor = "tsv-keys"
+rows = ["meta:1", "source:1", "nuclide:3", "provenance:2", "check:2"]
+producer = "crates/fchem-elements/src/nuclide.rs"
+
+[[registry]]
+# BD-450.02, BD-450.03: permission policy v1 (§6.0 rule 4; INV-CLM-71). One identity per ceiling row and per output-kind
+# row; a row is amended only by a new fingerprint with an owner-approved ADR, never dropped.
+path = "registries/permission_policy.toml"
+extractor = "toml-rows"
+rows = ["ceiling:id", "output_policy:id"]
+producer = "crates/fchem-claim/src/permission/policy.rs"
+
+[[registry]]
+# BD-026: approved code dependency licences (§47.2, G-SUB-10). Approved SPDX tokens, source overrides, and
+# registered full-text hashes may grow and are never quietly dropped.
+path = "registries/licences.toml"
+extractor = "toml-rows"
+rows = ["allowed_spdx[]", "source_override:source_prefix", "text:id"]
+producer = "xtask/src/check_licenses/mod.rs"
+
+[[registry]]
+# BD-026: trusted computing boundary (§44.5, G-SUB-10, G-SUB-11). Allowed tools, forbidden oracle binaries outside
+# tests/oracles/, and Franken prefixes may tighten/grow without silent deletion.
+path = "registries/trusted-boundary.toml"
+extractor = "toml-rows"
+rows = ["external_tools.allowed[]", "external_tools.forbidden_outside_oracles[]", "crates.franken_prefixes[]"]
+producer = "xtask/src/check_licenses/mod.rs"

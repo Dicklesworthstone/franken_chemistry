@@ -49,6 +49,16 @@ pub struct MassEnclosure {
     enclosure: Interval,
 }
 
+/// Two enclosures are equal when their exact intervals are equal and their `f64` bounds are bit-identical (BD-551.02:
+/// claims compare by value).
+impl PartialEq for MassEnclosure {
+    fn eq(&self, other: &Self) -> bool {
+        self.exact == other.exact
+            && self.enclosure.lo().to_bits() == other.enclosure.lo().to_bits()
+            && self.enclosure.hi().to_bits() == other.enclosure.hi().to_bits()
+    }
+}
+
 impl MassEnclosure {
     /// Wrap an exact interval with its tightest `f64` enclosure. This makes no molar-mass claim; it exists so a caller
     /// can state a comparison value (and so tests can plant a defective one).
@@ -87,7 +97,20 @@ pub fn relative_molecular_mass(
     table: &AtomicWeightTable,
     counts: &ElementCounts,
 ) -> Result<MassEnclosure> {
-    if counts.values().all(|count| *count == 0) {
+    let terms: Vec<(Element, i128)> = counts.iter().map(|(e, n)| (*e, *n)).collect();
+    enclosure_sum(&terms, |element| {
+        Ok(table.standard_atomic_weight(element)?.interval)
+    })
+}
+
+/// `Σ count_i × w_i` over `terms`, exact and with fs-ivl outward rounding, taking each weight from `weight` (the
+/// standard interval of an element, or a nuclide's mass interval for an isotope-labelled atom; BD-551.02). Refuses as
+/// [`relative_molecular_mass`] does; a weight is read only for a positive count.
+pub(crate) fn enclosure_sum<K: Copy + std::fmt::Display>(
+    terms: &[(K, i128)],
+    weight: impl Fn(K) -> Result<RationalInterval>,
+) -> Result<MassEnclosure> {
+    if terms.iter().all(|(_, count)| *count == 0) {
         return Err(Refusal::new(
             RefusalCode::CompositionUnclosed,
             "a molar mass needs at least one atom",
@@ -96,7 +119,7 @@ pub fn relative_molecular_mass(
     }
     let mut exact = RationalInterval::point(Rational::ZERO);
     let mut enclosure = Interval::point(0.0);
-    for (element, count) in counts {
+    for (element, count) in terms {
         if *count < 0 {
             return Err(Refusal::new(
                 RefusalCode::CompositionUnclosed,
@@ -114,7 +137,7 @@ pub fn relative_molecular_mass(
                 "Split the composition or state it per repeat unit; never round a count.",
             ));
         }
-        let weight = table.standard_atomic_weight(*element)?.interval;
+        let weight = weight(*element)?;
         exact = exact
             .checked_add(RationalInterval::point(Rational::integer(*count)).checked_mul(weight)?)?;
         enclosure = enclosure + Interval::point(*count as f64) * outward(weight)?;
@@ -156,6 +179,16 @@ pub fn molar_mass_with(
     unit: MolarMassUnit,
 ) -> Result<MassEnclosure> {
     let mr = relative_molecular_mass(table, counts)?;
+    scale_by_molar_mass_constant(mr, m_u, unit)
+}
+
+/// `Mr × M_u` in `unit`: the constant converted to g/mol, multiplied, and the product converted to `unit` (the one path
+/// every molar mass takes, ordinary or isotope-specific).
+pub(crate) fn scale_by_molar_mass_constant(
+    mr: MassEnclosure,
+    m_u: UnitInterval,
+    unit: MolarMassUnit,
+) -> Result<MassEnclosure> {
     let m_u = convert(
         MassEnclosure {
             exact: m_u.value,

@@ -1,0 +1,431 @@
+//! Actual network command entrypoint with synthetic ingredient/property records.
+
+#[allow(dead_code)]
+#[path = "../examples/network.rs"]
+mod cli;
+
+use cli::bound_pu::design;
+
+fn words(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+fn recipe(water: bool) -> Vec<String> {
+    let mut args = words(&["--basis", "mass"]);
+    for (name, mass, role) in [
+        ("poly", "56.105", "polyol"),
+        ("iso", "42.017", "isocyanate"),
+    ] {
+        args.extend(words(&[
+            "--slot",
+            name,
+            mass,
+            role,
+            "batch",
+            "feed",
+            "synthetic",
+            name,
+            "fixture-v1",
+            &"ab".repeat(32),
+            "T-QUARANTINE",
+        ]));
+    }
+    if water {
+        args.extend(words(&[
+            "--molecule-slot",
+            "water",
+            "1",
+            "water",
+            "batch",
+            "feed",
+            "O",
+        ]));
+    }
+    args.extend(words(&["--whole-feed", "--mix", "feed", "60", "300"]));
+    args
+}
+
+fn command(water: bool) -> Vec<String> {
+    let recipe = recipe(water);
+    let id = design::parse(&recipe).unwrap().0.id().unwrap().display();
+    let mut args = words(&[
+        "--conversion",
+        if water { "0.8" } else { "1" },
+        if water { "0.8" } else { "1" },
+        "illustrative",
+        "synthetic conversion",
+        "--functionality",
+        "poly",
+        "3",
+        "synthetic triol distribution",
+        "--functionality",
+        "iso",
+        "3",
+        "synthetic isocyanate distribution",
+        "--bound-pu",
+        "--expect-formulation",
+        &id,
+        "--batch-g",
+        if water { "99.122" } else { "98.122" },
+        "--index",
+        "100",
+        "--acid-convention",
+        "exclude",
+        "--oh",
+        "poly",
+        "1000",
+        "1000",
+        "illustrative",
+        "synthetic OH number",
+        "--nco",
+        "iso",
+        "100",
+        "100",
+        "illustrative",
+        "synthetic NCO fraction",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "dry synthetic precursors",
+        "--design",
+    ]);
+    args.extend(recipe);
+    args
+}
+
+fn add_options(mut command: Vec<String>, options: &[&str]) -> Vec<String> {
+    let mut args = words(options);
+    args.append(&mut command);
+    args
+}
+
+fn success(args: &[String]) -> String {
+    let output = cli::execute(args);
+    assert_eq!(output.exit_code, 0, "{}", output.output);
+    assert!(!output.output.contains('\n'));
+    output.output
+}
+
+fn plateau_args() -> Vec<&'static str> {
+    vec![
+        "--plateau-scope",
+        "synthetic uniform network",
+        "--temperature-k",
+        "300",
+        "300",
+        "illustrative",
+        "declared use temperature",
+        "--frequency-hz",
+        "1",
+        "100",
+        "--tg-k",
+        "230",
+        "240",
+        "synthetic DSC record",
+        "DSC midpoint",
+        "synthetic uniform network",
+        "--plateau-margin-k",
+        "40",
+    ]
+}
+
+#[test]
+fn recipe_bound_network_and_permanent_shear_are_reported_with_sources_and_units() {
+    let base = command(false);
+    let network = success(&base);
+    assert!(network.contains(r#""schema":"fchem.network.v1","ok":true"#));
+    assert!(network.contains(r#""model_status":"Estimated","grants":[]"#));
+    assert!(network.contains(r#""regime":"gel-throughout","r":"1""#));
+    assert!(network.contains(r#""number_average":"3","group_average":"3""#));
+    assert!(network.contains(r#""densities":{"status":"absent""#));
+    assert!(network.contains(r#""plateau":{"status":"absent""#));
+
+    let mut conditions = vec![
+        "--dry-volume-m3",
+        "0.001",
+        "0.001",
+        "illustrative",
+        "synthetic dry volume",
+    ];
+    conditions.extend(plateau_args());
+    let output = success(&add_options(base, &conditions));
+    assert!(output.contains(r#""crosslink_density_effective":{"lo":"#));
+    assert!(output.contains(r#""unit":"mol/m^3""#));
+    assert!(output.contains(r#""volume_basis":"declared-reference""#));
+    assert!(output.contains(r#""mass_density":{"status":"absent""#));
+    assert!(output.contains(r#""strand_molar_mass":{"status":"absent""#));
+    assert!(output.contains(r#""source":"synthetic DSC record""#));
+    assert!(output.contains(r#""method":"DSC midpoint""#));
+    assert!(output.contains(r#""affine_permanent_shear":{"lo":"#));
+    assert!(output.contains(r#""phantom_permanent_shear":{"lo":"#));
+    assert!(output.contains(r#""temporary_entanglement":{"status":"absent""#));
+    assert!(output.contains(r#""trapped_entanglement":{"status":"absent""#));
+}
+
+#[test]
+fn retained_dry_mass_is_separate_from_precursor_inventory_in_a_water_recipe() {
+    let base = add_options(
+        command(true),
+        &[
+            "--water-network",
+            "bifunctional-linker",
+            "--dry-volume-m3",
+            "0.001",
+            "0.001",
+            "illustrative",
+            "synthetic retained specimen volume",
+        ],
+    );
+    let no_mass = success(&base);
+    assert!(no_mass.contains(r#""densities":{"status":"estimated""#));
+    assert!(no_mass.contains(r#""crosslink_density_effective":{"lo":"#));
+    assert!(no_mass.contains(r#""mass_density":{"status":"absent""#));
+    assert!(no_mass.contains(r#""strand_molar_mass":{"status":"absent""#));
+    let retained = success(&add_options(
+        base.clone(),
+        &[
+            "--dry-mass-g",
+            "97",
+            "98",
+            "measurement",
+            "synthetic retained dry mass",
+        ],
+    ));
+    assert!(retained.contains(r#""source":"synthetic retained dry mass""#));
+    assert!(retained.contains(r#""mass_basis":"independently-supplied-retained-dry-mass""#));
+    assert!(retained.contains(r#""mass_density":{"lo":"#));
+    assert!(retained.contains(r#""strand_molar_mass":{"status":"estimated""#));
+
+    let unsupported = success(&add_options(
+        base,
+        &[
+            "--dry-mass-g",
+            "100",
+            "100",
+            "illustrative",
+            "unsupported mass uptake",
+        ],
+    ));
+    assert!(unsupported.contains(r#""densities":{"status":"refused""#));
+    assert!(unsupported.contains("retained dry mass exceeds"));
+    assert!(unsupported.contains(r#""sol_fraction":{"lo":"#));
+    let missing_volume = success(&add_options(
+        command(false),
+        &[
+            "--dry-mass-g",
+            "97",
+            "97",
+            "illustrative",
+            "mass without volume",
+        ],
+    ));
+    assert!(missing_volume.contains("FCHEM-ID-MISSING-AXIS"));
+    assert!(missing_volume.contains("--dry-volume-m3"));
+}
+
+#[test]
+fn optional_plateau_refusals_preserve_the_network_and_valid_density_outputs() {
+    let base = add_options(
+        command(false),
+        &[
+            "--dry-volume-m3",
+            "0.001",
+            "0.001",
+            "illustrative",
+            "synthetic volume",
+        ],
+    );
+    let mut missing_margin = plateau_args();
+    missing_margin.truncate(missing_margin.len() - 2);
+    let mut wrong_scope = plateau_args();
+    wrong_scope[15] = "other phase";
+    let mut inside_margin = plateau_args();
+    inside_margin[3] = "280";
+    inside_margin[4] = "280";
+    for args in [missing_margin, wrong_scope, inside_margin] {
+        let output = success(&add_options(base.clone(), &args));
+        assert!(output.contains(r#""plateau":{"status":"refused""#));
+        assert!(output.contains("FCHEM-RUNG-PLATEAU-PREMISE"));
+        assert!(output.contains(r#""densities":{"status":"estimated""#));
+        assert!(output.contains(r#""regime":"gel-throughout""#));
+    }
+    let missing_volume = success(&add_options(command(false), &plateau_args()));
+    assert!(missing_volume.contains("FCHEM-ID-MISSING-AXIS"));
+    assert!(missing_volume.contains("--dry-volume-m3"));
+    assert!(missing_volume.contains(r#""sol_fraction":{"lo":"#));
+}
+
+#[test]
+fn water_connectivity_and_functionality_are_required_declarations() {
+    let no_water_model = cli::execute(&command(true));
+    assert_eq!(no_water_model.exit_code, 2);
+    assert!(no_water_model.output.contains("water"));
+
+    let with_water = success(&add_options(
+        command(true),
+        &["--water-network", "bifunctional-linker"],
+    ));
+    assert!(with_water.contains(r#""water_model":"bifunctional-linker""#));
+    assert!(with_water.contains(r#""participating_water_mass_g":"1""#));
+
+    let mut absent_profile = command(false);
+    let i = absent_profile
+        .iter()
+        .position(|arg| arg == "--functionality")
+        .unwrap();
+    absent_profile.drain(i..i + 4);
+    assert_eq!(cli::execute(&absent_profile).exit_code, 2);
+    let mut invalid_conversion = command(false);
+    invalid_conversion[1] = "1.01".into();
+    invalid_conversion[2] = "1.01".into();
+    assert_eq!(cli::execute(&invalid_conversion).exit_code, 2);
+}
+
+#[test]
+fn a_ranged_property_needs_a_point_selection_that_is_preserved_in_the_output() {
+    let mut args = command(false);
+    let oh = args.iter().position(|arg| arg == "--oh").unwrap();
+    args[oh + 2] = "900".into();
+    let unselected = cli::execute(&args);
+    assert_eq!(unselected.exit_code, 2);
+    assert!(
+        unselected
+            .output
+            .contains("explicit equivalent-count selection")
+    );
+
+    let chosen = success(&add_options(
+        args.clone(),
+        &["--select-equivalents", "poly", "9/10"],
+    ));
+    assert!(chosen.contains(r#""selected_equivalents":{"iso":"1","poly":"9/10"}"#));
+    assert!(chosen.contains(r#""r":"9/10""#));
+    assert!(chosen.contains(r#""source":"synthetic OH number""#));
+    let invalid = add_options(args, &["--select-equivalents", "poly", "11/10"]);
+    assert_eq!(cli::execute(&invalid).exit_code, 2);
+}
+
+#[test]
+fn mixture_number_and_mass_fractions_remain_distinct_and_duplicate_options_refuse() {
+    let mut args = command(false);
+    let i = args
+        .iter()
+        .position(|arg| arg == "--functionality")
+        .unwrap();
+    args.drain(i..i + 4);
+    let output = success(&add_options(
+        args,
+        &[
+            "--functionality-mixture",
+            "poly",
+            "2",
+            "synthetic mixture",
+            "1",
+            "1/2",
+            "1/4",
+            "3",
+            "1/2",
+            "3/4",
+        ],
+    ));
+    assert!(output.contains(r#""number_average":"2","group_average":"5/2""#));
+    assert!(output.contains(r#""number_fraction":"1/2","mass_fraction":"1/4""#));
+
+    let duplicate = add_options(
+        command(false),
+        &["--conversion", "1", "1", "illustrative", "duplicate"],
+    );
+    assert_eq!(cli::execute(&duplicate).exit_code, 2);
+    assert!(
+        cli::execute(&words(&["--help"]))
+            .output
+            .contains("--dry-volume-m3")
+    );
+}
+
+#[test]
+fn declared_scission_reports_surviving_network_without_replacing_initial_conversion() {
+    let output = success(&add_options(
+        command(false),
+        &[
+            "--scission",
+            "1/4",
+            "1/4",
+            "illustrative",
+            "synthetic bond-loss support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+    ));
+    assert!(output.contains(r#""initial_conversion_a":{"quantity":{"lo":"1","hi":"1""#));
+    assert!(output.contains(r#""occupied_bond_probability_a":{"lo":"3/4","hi":"3/4","unit":"1"}"#));
+    assert!(output.contains(r#""fraction_cleaved":{"quantity":{"lo":"1/4","hi":"1/4""#));
+    assert!(output.contains(r#""source":"synthetic bond-loss support""#));
+    assert!(output.contains(r#""exact_fraction":"1/2""#));
+    assert!(output.contains(r#""surviving_network":{"regime":"gel-throughout""#));
+    assert!(output.contains(r#""service_time":null"#));
+    assert!(output.contains("post-scission mechanics needs its own reference state"));
+    assert!(output.contains(r#""bond_population":"all initially formed A-B bonds""#));
+
+    let complete = success(&add_options(
+        command(false),
+        &[
+            "--scission",
+            "1",
+            "1",
+            "illustrative",
+            "complete deletion",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+    ));
+    assert!(complete.contains(r#""surviving_network":{"regime":"no-gel""#));
+    assert!(complete.contains(r#""effective_strand_mol":{"lo":0,"hi":0,"unit":"mol"}"#));
+}
+
+#[test]
+fn incomplete_selective_duplicate_or_invalid_scission_declarations_refuse() {
+    let cases: &[&[&str]] = &[
+        &[
+            "--scission",
+            "0",
+            "0.2",
+            "illustrative",
+            "missing assumption",
+        ],
+        &["--scission-model", "uniform-independent-ab"],
+        &["--scission-model", "selective-urethane"],
+        &[
+            "--scission",
+            "-0.1",
+            "0.2",
+            "illustrative",
+            "invalid support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+        &[
+            "--scission",
+            "0",
+            "1.1",
+            "illustrative",
+            "invalid support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+        &[
+            "--scission-model",
+            "uniform-independent-ab",
+            "--scission-model",
+            "uniform-independent-ab",
+        ],
+    ];
+    for options in cases {
+        let result = cli::execute(&add_options(command(false), options));
+        assert_eq!(result.exit_code, 2, "{options:?}: {}", result.output);
+        assert!(result.output.contains(r#""schema":"fchem.refusal.v1""#));
+    }
+    let help = success(&words(&["--help"]));
+    assert!(help.contains("--scission-model uniform-independent-ab"));
+}

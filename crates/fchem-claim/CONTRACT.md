@@ -28,6 +28,12 @@ BD-048 layer edges: `fchem-specimen` (§44.2 row 9; `StateCheckpointRef`, BD-045
 (`CandidateDesign`, BD-041; inside row 9's closure through `fchem-registry`, row 7), for `SlotClaim.subject`.
 `fchem-registry` stays absent; `ClaimSubject` keeps its opaque refs, bound to the slot subject by full 32-byte id.
 
+BD-450 writes the `permission` family (`src/permission/`; §6.3, §6.4, §6.0 rule 4): operation-scoped grants, the
+implication rules IR-1…IR-4 and permission policy v1. Decision record: **ADR-070** (permissions are operation-scoped
+grants in a private `GrantSet`; `UsePermission` is an unordered kind label with no `Ord`; one grant implies another only
+by IR-1…IR-4), with ADR-071 for the versioned policy and its amendment route. Grants confer no colour: `Validated`
+comes only through `fchem-admit` (CGR-03). It reads `registries/permission_policy.toml` (compiled in).
+
 ## Public types and semantics
 
 - `origin::ClaimOrigin` = `Computed{by, run}` | `Calibrated{by, run, calibration_set}` | `Measured{observation,
@@ -78,6 +84,24 @@ BD-048 layer edges: `fchem-specimen` (§44.2 row 9; `StateCheckpointRef`, BD-045
   `SlotRegistry::load_default` / `shared`; its digest is BLAKE3 under `org.franken-chemistry.slot-registry.v1` over
   the sorted canonical text, so file order never changes it. `xtask check-slots` (G-RUNG-09) reads the same file.
 
+- `permission` (BD-450; §6.3, §6.4): `UsePermission` = `SeedPrior` | `Rank` | `AnchoredDelta` | `AbsoluteThreshold`
+  (`Clone, Copy, PartialEq, Eq, Hash`, never `Ord`/`PartialOrd`; `assert_unordered!` breaks the build if one is
+  added). `OperationGrant` = `PriorUse(PriorUse)` | `RankGrant(RankGrant{family, separation, loss, risk})` |
+  `ContrastGrant(ContrastGrant{edit_class, anchor, delta_domain, band, purpose})` |
+  `ThresholdGrant(ThresholdGrant{endpoint, threshold, margin, population, risk, interval})`: private fields and no public
+  constructor. `GrantSet` (private fields; bound to one claim id and one policy fingerprint) holds `GrantEntry {grant,
+  basis: GrantBasis (GR-1…GR-8, IR-1…IR-4, monotone map), guarantee: Option<PredictiveGuaranteeRef>}` (the slot is
+  `None` at M0: OPEN-CLM-70, BD-451) and the `Withheld` kinds with the refusal a request for each gets.
+  `grant(claim, GrantRequest, GrantContext) -> Result<GrantSet>` applies GR-0…GR-8; `GrantSet::authorize(claim,
+  UseRequest, EndpointRequirement)` re-applies them at a consuming endpoint, intersected with its requirement
+  (DR-X3-05). `compose_grants(&[GrantInputLink], GrantStep)` is NL-07. `order_pair` (IR-2),
+  `ContrastGrant::order_anchor_and_edit` (IR-3), `ThresholdGrant::decide` and `ThresholdDecision::revalidate` (IR-4).
+  `GrantContext::{v1, from_path}` loads permission policy v1 (`PermissionPolicy`, `CeilingRow`, `OutputPolicyRow`),
+  accepted only at `V1_FINGERPRINT`. Records: `RankAgreementRecord`, `ContrastRecord`, `FamilyRegistration`,
+  `MeasuredAnchor`, `ArmContract`, `MagnitudeContract`, `ContrastContract`. `KverAdmission` and `AdmittedPrediction`
+  have no public constructor (crate-internal fixtures stand in at M0); `ClaimBoundAdmission` (GR-4) and
+  `EndpointValidation` (GR-8) are uninhabited. `ChemClaim::{grants, with_grants}`: the private `grants` field.
+
 Model outputs are `Estimated`. Nothing in this crate mints `Verified` or `Validated`: only `fchem-admit` does (§6.0),
 and a composite's colour always folds in its step's own `Estimated` declaration.
 
@@ -115,6 +139,19 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   results on the `provenance` side are never read as evidence. KILL-WEDGE-14 is measured only on a journey whose data
   declares a flagship; this crate holds no journey or flagship identifier (INV-WEDGE-01).
 
+- INV-CLM-70 (BD-450): `UsePermission` has no ordering (compile-time guard and `compile_fail` doctests in
+  `src/permission/mod.rs`; `xtask check-chem-claims`'s `inv-clm-70` lint); every derived use cites its rule
+  (`Authorization::basis`, `GrantEntry::basis`).
+- INV-CLM-03: every `OperationGrant` is built by `grant()` or `compose_grants`, never declared (private fields; G-CLM-03's
+  grant arms re-run `grant()` on each leaf). `authority`, `grants`, `rung` and `dur` are never `pub` wherever declared
+  (`permission::tests::authority_fields_are_never_pub_wherever_declared`).
+- INV-CLM-71: every grant of a Computed or Calibrated claim stays inside its provider scope's row of permission policy
+  v1; a kind outside the row refuses `FCHEM-CLM-PERMISSION-EXCEEDED`; the policy loads only at its pinned fingerprint,
+  and a row excluding a method family by name alone is refused at load.
+- NL-07 / INV-CLM-06 / INV-CLM-07: a composite holds only grants every load-bearing input supports (IR-1, or a declared
+  monotone map that is monotone on its grid); a missing map across scales refuses `FCHEM-CLM-NO-MONOTONE-MAP` and drops
+  the composite to `Prior`; a refused load-bearing input absorbs.
+
 ## Error model
 
 | Canonical code | Raised when | Repair |
@@ -130,6 +167,11 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-DUR-BELOW-TESTED-T` | `mr47::screen`: no field-time horizon, but a use temperature below the lowest tested temperature (C042; OPEN-OWN-12) | measurements at that temperature |
 | `FCHEM-CLM-PROXY-TRANSFER` | `refusal::proxy_transfer::check`: a formulation claim whose evidence chain holds no independently eligible formulation-level measured pair (only gate results of any class or label, model outputs, other formulations' or properties' measurements; an empty chain), or that cites such a claim beside an eligible pair (INV-WEDGE-05); on a journey declaring a flagship, KILL-WEDGE-14 fires with the §51.1 fallback | cite a `Measured` claim of this design and key; keep gate results in gate/provenance records |
 | `FCHEM-CLM-GATE-AS-EVIDENCE` | `refusal::proxy_transfer::check`: a formulation output citing a gate result as evidence beside an eligible measured pair (§29.6); no kill event | cite only the measured pair; move the gate result to `provenance` |
+| `FCHEM-CLM-PERMISSION-EXCEEDED` | `GrantSet::authorize`: a held kind used outside its scope (family, separation, edit class, anchor, delta domain, threshold inside the margin, population) or outside the endpoint's requirement; `grant()`: a kind outside the scope's policy row, a scope with no row, a policy that did not load or is not v1 (INV-CLM-71); `compose_grants`: a kind outside the consuming law's grant, inputs under different policies | use the grant inside its scope; a policy amendment needs a new fingerprint, an owner-approved ADR and an independent admission route |
+| `FCHEM-CLM-NO-IMPLICATION` | a request for a kind no held grant supports and no IR rule derives (§6.4), including every unmet GR condition | supply the record the GR rule checks, or request a supported kind |
+| `FCHEM-CLM-NO-MONOTONE-MAP` | `Rank` composed across scales without a declared monotone map, through a map not monotone on its grid, or a multi-input map with other inputs free | declare a monotone map for the step, with other inputs fixed or bounded |
+| `FCHEM-CLM-NO-USEFUL-BOUND` | GR-0: a `NoUsefulBound` claim offered to `grant()` | reformulate as the bound's cause suggests |
+| `FCHEM-CLM-OUT-OF-REGIME` | GR-0: an out-of-domain claim offered to `grant()` | query inside the provider's domain |
 
 Slot data that is malformed (a bad `SlotId`, registry syntax, an unknown key or table, a duplicate `SlotId` or
 provider, an unresolved consumer, a claim subject that is not the slot subject) refuses with the codec's
@@ -143,6 +185,9 @@ Not raised yet (owners): the rest of the §29.6 CLM authority row (`-NO-ADMISSIO
 case above, `-SELECTION-NOT-COVERED` at `grant()`, ...: BD-050, BD-450) and CLM use row (`-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`: BD-450;
 `-UNIT-SENSITIVITY`: BD-452; `-AMBIGUITY-UNDECLARED` with `fchem-arena`; `-NO-MONOTONE-MAP` at rank use).
 A form that cannot survive composition becomes `Prior` (§6.7), not a refusal.
+BD-450 now raises `-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`, `-NO-MONOTONE-MAP`, `-NO-USEFUL-BOUND` and
+`-OUT-OF-REGIME` (rows above), and GR-0's NoClaim case as `-UNSTATED-UNCERTAINTY`; `-SELECTION-NOT-COVERED` stays
+BD-451's.
 
 ## Determinism class
 
@@ -170,6 +215,9 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `refusal::plan_assembly::{assemble, residual}` (exact rational cost sums), `EvidenceActionPlan::{render, cited}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::resolvable::{check, ProtocolRegister::parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `refusal::proxy_transfer::{check, MeasuredCitation::of, FormulationClaim::canonical_text}`, `KillStatus::{measured, of_run, encode, json, parse}` | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
+| `permission::{UsePermission::{as_str, parse}, grant (GR-0, GR-1, GR-5, GR-6, GR-7, policy rows), GrantSet accessors and authorize, compose_grants, order_pair (enclosures), ContrastGrant::order_anchor_and_edit, ThresholdGrant::decide, ThresholdDecision::revalidate, ChemClaim::{grants, with_grants}}` | ExactValue (comparisons of declared f64 values; no arithmetic) | n/a (exact) | same-isa | none | shown: rch worker ISA |
+| `permission::GrantContext::{v1, from_path}`, `PermissionPolicy` accessors (fs-blake3 fingerprint of the file bytes) | ExactValue | n/a (exact) | same-isa | none | shown: rch worker ISA |
+| `permission::grant` GR-2 and GR-3 (`ArmContract::passes` over `permission::stats`: exact one-sided binomial tail in binary64 log space with platform-libm `ln`/`exp`), `order_pair` on predictive intervals (z·σ, outward-widened), `DeclaredMonotoneMap::check` (grid evaluation) | EmpiricalEstimate (binary64) | n/a (a tail within rounding of α may fall either side on another ISA) | same-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -213,6 +261,14 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | MR47 rephrasing | a rephrasing that drops the field-time horizon or changes the code | `tests/mr47_rephrasing.rs::a_rephrasing_that_drops_the_field_time_horizon_fails_the_relation` | `tests/mr47_rephrasing.rs::every_rephrasing_refuses_with_the_same_code_and_protocol_set` |
 | INV-WEDGE-05 / KILL-WEDGE-14 | a flagship formulation claim citing only proxies (each named class, unlabelled, an unknown class, a gate labelled as a measured pair, non-formulation claims, an empty chain); a non-flagship control | `src/refusal/proxy_transfer.rs::kill_wedge_14_planted_flagship_proxy_only_claims_refuse_and_fire`, `src/refusal/proxy_transfer.rs::kill_wedge_14_non_flagship_proxy_only_control_refuses_without_kill` | `src/refusal/proxy_transfer.rs::kill_wedge_14_honest_measured_pair_only_claim_passes`, `src/refusal/proxy_transfer.rs::kill_status_records_three_fields_and_rejects_a_merged_status`, `src/refusal/proxy_transfer.rs::gate_citation_properties_over_seeded_claims` |
 | FCHEM-CLM-GATE-AS-EVIDENCE | a gate result cited as formulation evidence beside an eligible measured pair | `src/refusal/proxy_transfer.rs::gate_as_evidence_planted_mixed_output_refuses_without_kill` | `src/refusal/proxy_transfer.rs::kill_wedge_14_honest_measured_pair_only_claim_passes`, `src/refusal/proxy_transfer.rs::gate_citation_properties_over_seeded_claims` |
+| G-CLM-70 order | PD-171: an order read off overlapping ±1 K (95 %) absolute intervals 0.1 K apart | `src/permission/g_clm_70.rs::g_clm_70_order_planted_pd171_fails` | `src/permission/g_clm_70.rs::g_clm_70_order_honest_disjoint_pair_passes` |
+| G-CLM-70 common bias | a +100 K common-bias model given a ThresholdGrant on its passed contrast record | `src/permission/g_clm_70.rs::g_clm_70_common_bias_planted_threshold_grant_fails` | `src/permission/g_clm_70.rs::g_clm_70_common_bias_honest_contrast_without_threshold_passes` |
+| G-CLM-70 threshold move | a decision kept after its threshold moved inside the margin (IR-4) | `src/permission/g_clm_70.rs::g_clm_70_threshold_move_planted_kept_decision_fails` | `src/permission/g_clm_70.rs::g_clm_70_threshold_move_honest_decision_invalidated` |
+| G-CLM-70 enclosures | two overlapping Verified enclosures ordered | `src/permission/g_clm_70.rs::g_clm_70_enclosures_planted_overlap_ordered_fails` | `src/permission/g_clm_70.rs::g_clm_70_enclosures_honest_disjoint_ordered_overlapping_not` |
+| G-CLM-70 compile-fail | Ord or PartialOrd on UsePermission (INV-CLM-70) | `src/permission/mod.rs`, `src/permission/g_clm_70.rs::g_clm_70_compile_fail_planted_ord_doctests_exist` | `src/permission/g_clm_70.rs::g_clm_70_compile_fail_guard_applied_and_no_ordering_derived` |
+| G-CLM-03 grant arms | a grant not built by grant() (INV-CLM-03); a composite grant an input does not support (NL-07) | `src/permission/properties.rs::g_clm_03_planted_grant_not_built_by_grant_fails`, `src/permission/properties.rs::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
+| G-CLM-03 NL-07 metamorphic | a composite gaining a grant when a load-bearing input loses one | `src/permission/properties.rs::g_clm_03_planted_composite_gains_a_grant_when_an_input_loses_one_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
+| G-VV-CGX-06 PD-49 arm 2 | PD-49 arm 2: a grant no input supports | `src/permission/properties.rs::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
 
 Arms not live here: G-CLM-02's PD-54 positive-literal lint (`xtask check-color`, BD-023, unbuilt); G-CLM-03's grant
 arms (BD-450) and NL-70 (BD-459, M2). Registry `gate_evidence` for `fchem-claims.json` (BD-059/BD-063/BD-075) is not
@@ -226,6 +282,11 @@ written: no such registry exists yet. Gates owned here, live later:
 | G-CLM-06 truthful fixes; G-CLM-73 joint uncertainty | PD-187; PD-173, PD-174 | M1 (BD-502; BD-452) |
 | G-CLM-71; G-CLM-72; G-CLM-80 | PD-170, PD-121; PD-172; PD-182 | M1 (BD-451)/M4; M2 (BD-459)/M4; M2 (BD-500) |
 | G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | M0, every crate |
+
+BD-450 (live above): G-CLM-70's five arms, G-CLM-03's grant arms with the NL-07 metamorphic relation, and G-VV-CGX-06's
+PD-49 arm 2, each registered as a liveness pair in `fchem-vv`'s planted registry. G-CLM-03's NL-70 arm (adding an
+endpoint receipt never changes a component's grants) stays deferred, owner BD-459 (M2), never PASS. Their
+`gate_evidence` records need the ledger (BD-063) and are not written.
 
 ## No-claim boundaries
 
@@ -255,3 +316,12 @@ publishable claim's measured pair is not shown to be right. A `Specimen`-subject
 design here (no fchem-specimen accessor), so it is refused as not formulation-level. A fired KILL-WEDGE-14 is the
 refusal plus the `KillStatus` record a caller logs: the kill register, the ledger and `gate_evidence` need BD-063, and
 the G-GYM-15 passport audit over receipts is BD-100's (M1).
+
+BD-450's grants say which uses the evidence licenses under permission policy v1; they say nothing about whether the
+evidence is right. A rank-agreement or contrast record's pairs, a family's registered contract and a provider's policy
+scope are the caller's statements at M0 (no ledger, BD-063; no per-slot admission registry, BD-117; no method-card
+registry); `grant()` recomputes the statistics from the pairs but cannot show they were measured. No grant is issued
+from a live K-VER, K-OBS or K-PROMO handle until BD-075 and BD-136: GR-4 and GR-8 grant nothing at M0, and GR-7 and
+IR-2 run only against crate-internal fixtures. The `PredictiveGuaranteeRef` slot is empty (OPEN-CLM-70, BD-451), so no
+grant covers an optimizer-selected query. The policy rows transcribe the plan's ceilings; they were not reviewed by a
+second agent here.
