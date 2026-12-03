@@ -280,8 +280,8 @@ impl Rational {
         let b = rhs.numerator.unsigned_abs();
         let c = self.denominator as u128;
         let d = rhs.denominator as u128;
-        let g1 = gcd(a, b);
-        let g2 = gcd(c, d);
+        let g1 = if b == 1 { 1 } else { gcd(a, b) };
+        let g2 = if c == 1 { 1 } else { gcd(c, d) };
         Self::from_magnitudes_coprime(
             (a / g1).checked_mul(d / g2).ok_or_else(overflow)?,
             (c / g2).checked_mul(b / g1).ok_or_else(overflow)?,

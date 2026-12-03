@@ -172,10 +172,16 @@ pub(crate) fn derive_bases(
                     "Correct the fractions so they sum to exactly 1, or enter the recipe in mass_g.",
                 ));
             }
-            normalize_feed(
-                amounts,
-                "feed_i = fraction_i (entry mass_fraction, sum exactly 1)",
-            )?
+            let members: BTreeSet<SlotName> = amounts.keys().cloned().collect();
+            (
+                ExactSimplex::from_validated_unit_sum(amounts.clone()),
+                BasisStep {
+                    basis: FEED.into(),
+                    members,
+                    total: Rational::ONE,
+                    relation: "feed_i = fraction_i (entry mass_fraction, sum exactly 1)",
+                },
+            )
         }
     };
     derived.insert(FEED.to_owned(), feed);

@@ -404,15 +404,16 @@ fn is_ident_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// If `src` at byte `i` starts a Rust raw string (`r"..."`, `r#"..."#`, `br#"..."#`), returns `(next_i, content_range)`.
+/// If `src` at byte `i` starts a Rust raw string (`r"..."`, `br#"..."#`, `cr#"..."#`), returns `(next_i, content_range)`.
 fn match_raw_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
     let b = src.as_bytes();
     if b.get(i) != Some(&b'r') {
         return None;
     }
     if i > 0 && is_ident_byte(b[i - 1]) {
-        let is_br = b[i - 1] == b'b' && (i < 2 || !is_ident_byte(b[i - 2]));
-        if !is_br {
+        let is_prefixed_raw =
+            matches!(b[i - 1], b'b' | b'c') && (i < 2 || !is_ident_byte(b[i - 2]));
+        if !is_prefixed_raw {
             return None;
         }
     }
@@ -537,51 +538,41 @@ pub fn strip_comments(src: &str) -> String {
     out
 }
 
-fn find_unquoted_ffi_lines(clean: &str) -> Vec<usize> {
-    let mut lines = Vec::new();
+fn is_ffi_declaration(clean: &str, i: usize) -> bool {
     let b = clean.as_bytes();
-    let mut i = 0;
-    let mut lineno = 1usize;
-    let mut last_recorded = 0usize;
-    while i < b.len() {
-        if let Some((next_i, _)) = match_raw_string(clean, i) {
-            lineno += clean[i..next_i].matches('\n').count();
-            i = next_i;
-            continue;
+    if b[i] == b'#' {
+        let mut j = i + 1;
+        while j < b.len() && b[j].is_ascii_whitespace() {
+            j += 1;
         }
-        if let Some((next_i, _)) = match_quoted_string(clean, i) {
-            lineno += clean[i..next_i].matches('\n').count();
-            i = next_i;
-            continue;
+        if b.get(j) != Some(&b'[') {
+            return false;
         }
-        if let Some(next_i) = match_char_literal(clean, i) {
-            i = next_i;
-            continue;
+        j += 1;
+        while j < b.len() && b[j].is_ascii_whitespace() {
+            j += 1;
         }
-        let ffi_here = b[i..].starts_with(b"#[link(")
-            || b[i..].starts_with(b"# [link(")
-            || (b[i..].starts_with(b"extern") && (i == 0 || !is_ident_byte(b[i - 1])) && {
-                let mut j = i + "extern".len();
-                let mut ws = 0usize;
-                while j < b.len() && b[j].is_ascii_whitespace() {
-                    ws += 1;
-                    j += 1;
-                }
-                ws > 0
-                    && (b[j..].starts_with(b"\"C\"")
-                        || b[j..].starts_with(b"\"C-unwind\"")
-                        || b[j..].starts_with(b"\"system\""))
-            });
-        if ffi_here && last_recorded != lineno {
-            lines.push(lineno);
-            last_recorded = lineno;
+        if !b[j..].starts_with(b"link") {
+            return false;
         }
-        if b[i] == b'\n' {
-            lineno += 1;
+        j += "link".len();
+        while j < b.len() && b[j].is_ascii_whitespace() {
+            j += 1;
         }
-        i += 1;
+        return b.get(j) == Some(&b'(');
     }
-    lines
+    b[i..].starts_with(b"extern") && (i == 0 || !is_ident_byte(b[i - 1])) && {
+        let mut j = i + "extern".len();
+        let mut ws = 0usize;
+        while j < b.len() && b[j].is_ascii_whitespace() {
+            ws += 1;
+            j += 1;
+        }
+        ws > 0
+            && (b[j..].starts_with(b"\"C\"")
+                || b[j..].starts_with(b"\"C-unwind\"")
+                || b[j..].starts_with(b"\"system\""))
+    }
 }
 
 fn extract_tool_literal(clean: &str, i: usize) -> Option<&str> {
@@ -594,11 +585,11 @@ fn extract_tool_literal(clean: &str, i: usize) -> Option<&str> {
     None
 }
 
-fn find_command_new_tools(clean: &str) -> Vec<(usize, String)> {
-    let mut found = Vec::new();
+fn scan_code(rel: &str, clean: &str, tb: &TrustedBoundary, out: &mut Vec<Finding>) {
     let b = clean.as_bytes();
     let mut i = 0;
     let mut lineno = 1usize;
+    let mut last_ffi_line = 0usize;
     while i < b.len() {
         if let Some((next_i, _)) = match_raw_string(clean, i) {
             lineno += clean[i..next_i].matches('\n').count();
@@ -614,8 +605,16 @@ fn find_command_new_tools(clean: &str) -> Vec<(usize, String)> {
             i = next_i;
             continue;
         }
+        if !tb.allow_ffi && last_ffi_line != lineno && is_ffi_declaration(clean, i) {
+            last_ffi_line = lineno;
+            push(
+                out,
+                Rule::FfiOutsideOracle,
+                format!("{rel}:{lineno}"),
+                "FFI declaration outside `tests/oracles/`",
+            );
+        }
         if b[i..].starts_with(b"Command::new") && (i == 0 || !is_ident_byte(b[i - 1])) {
-            let call_line = lineno;
             let mut j = i + "Command::new".len();
             while j < b.len() && b[j].is_ascii_whitespace() {
                 j += 1;
@@ -627,16 +626,33 @@ fn find_command_new_tools(clean: &str) -> Vec<(usize, String)> {
                 }
                 if let Some(raw_tool) = extract_tool_literal(clean, j) {
                     let tool = raw_tool.rsplit('/').next().unwrap_or(raw_tool);
-                    found.push((call_line, tool.to_owned()));
+                    if tb.forbidden_outside_oracles.iter().any(|f| f == tool) {
+                        push(
+                            out,
+                            Rule::ForbiddenOracleTool,
+                            format!("{rel}:{lineno}"),
+                            format!(
+                                "process call to external chemistry/oracle tool `{tool}` outside `tests/oracles/`"
+                            ),
+                        );
+                    } else if !tb.allowed_tools.iter().any(|a| a == tool) {
+                        push(
+                            out,
+                            Rule::UndeclaredExternalTool,
+                            format!("{rel}:{lineno}"),
+                            format!(
+                                "process call to undeclared tool `{tool}` outside `registries/trusted-boundary.toml`"
+                            ),
+                        );
+                    }
                 }
             }
         }
         if b[i] == b'\n' {
             lineno += 1;
         }
-        i += 1;
+        i += clean[i..].chars().next().map_or(1, char::len_utf8);
     }
-    found
 }
 
 fn scan_source(rel: &str, text: &str, tb: &TrustedBoundary, out: &mut Vec<Finding>) {
@@ -644,37 +660,7 @@ fn scan_source(rel: &str, text: &str, tb: &TrustedBoundary, out: &mut Vec<Findin
         return;
     }
     let clean = strip_comments(text);
-    if !tb.allow_ffi {
-        for lineno in find_unquoted_ffi_lines(&clean) {
-            push(
-                out,
-                Rule::FfiOutsideOracle,
-                format!("{rel}:{lineno}"),
-                "FFI declaration outside `tests/oracles/`",
-            );
-        }
-    }
-    for (lineno, tool) in find_command_new_tools(&clean) {
-        if tb.forbidden_outside_oracles.iter().any(|f| f == &tool) {
-            push(
-                out,
-                Rule::ForbiddenOracleTool,
-                format!("{rel}:{lineno}"),
-                format!(
-                    "process call to external chemistry/oracle tool `{tool}` outside `tests/oracles/`"
-                ),
-            );
-        } else if !tb.allowed_tools.iter().any(|a| a == &tool) {
-            push(
-                out,
-                Rule::UndeclaredExternalTool,
-                format!("{rel}:{lineno}"),
-                format!(
-                    "process call to undeclared tool `{tool}` outside `registries/trusted-boundary.toml`"
-                ),
-            );
-        }
-    }
+    scan_code(rel, &clean, tb, out);
 }
 
 /// Evaluate all `BD-026` license + trusted-boundary rules.

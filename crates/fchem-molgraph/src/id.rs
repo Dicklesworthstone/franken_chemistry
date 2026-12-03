@@ -2,6 +2,7 @@
 //! §30.2; BD-036.05, BD-036.07, INV-ID-09).
 
 use crate::aromaticity::AROMATICITY_MODEL;
+#[cfg(test)]
 use crate::canon::canonicalize;
 use crate::encoding::frame_fields;
 use crate::graph::{Convention, Determination, H_CONVENTION, MolGraph};
@@ -63,12 +64,11 @@ impl MoleculeId {
         let graph = molecule.graph();
         check_size_cap(graph)?;
         let classified = classify(graph);
-        let canonical = canonicalize(&classified.colored, &classified.settings);
         Ok(Self(hash_domain(
             MOLECULE_DOMAIN,
             &preimage(
                 graph,
-                canonical.certificate,
+                classified.canonical.certificate,
                 H_CONVENTION,
                 AROMATICITY_MODEL,
             ),

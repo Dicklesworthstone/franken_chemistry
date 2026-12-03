@@ -31,6 +31,9 @@ impl ExactSimplex {
         }
         Ok(Self(fractions))
     }
+    pub(crate) fn from_validated_unit_sum(fractions: BTreeMap<String, Rational>) -> Self {
+        Self(fractions)
+    }
     pub fn fractions(&self) -> &BTreeMap<String, Rational> {
         &self.0
     }
@@ -129,6 +132,6 @@ pub(crate) fn derive_simplex(
         source_basis: basis,
         source_amounts: amounts,
         total,
-        feed: ExactSimplex::new(fractions?)?,
+        feed: ExactSimplex::from_validated_amounts(fractions?)?,
     })
 }

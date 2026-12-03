@@ -17,6 +17,7 @@
 
 use crate::graph::{Chirality, DoubleBondConfig, Ligand, sort_parity_is_odd};
 use std::cell::Cell;
+use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 thread_local! {
@@ -35,31 +36,57 @@ pub fn canonicalization_entries() -> u64 {
 const WEIGHT: [u128; 6] = [0, 1, 1 << 25, 1 << 50, 1 << 75, 1 << 100];
 const MAX_STORED_AUTOMORPHISMS: usize = 256;
 
-/// The graph as canonicalization sees it.
+/// The graph as canonicalization sees it, using packed CSR adjacency for fast traversal.
 pub(crate) struct ColoredGraph {
     pub(crate) n: usize,
     /// kind, Z, isotope (u16 LE), charge, hydrogens.
     pub(crate) attrs: Vec<[u8; 6]>,
-    pub(crate) adj: Vec<Vec<(u32, u8)>>,
+    adj_head: Vec<u32>,
+    adj_edges: Vec<(u32, u8)>,
     pub(crate) bonds: Vec<(u32, u32, u8)>,
     /// Initial cell rank per vertex (`initial_classes` with the distance profile).
     pub(crate) class: Vec<u32>,
 }
 
 impl ColoredGraph {
-    pub(crate) fn new(
-        attrs: Vec<[u8; 6]>,
-        adj: Vec<Vec<(u32, u8)>>,
-        bonds: Vec<(u32, u32, u8)>,
-    ) -> Self {
-        let class = initial_classes(&attrs, &adj, true);
+    pub(crate) fn new(attrs: Vec<[u8; 6]>, bonds: Vec<(u32, u32, u8)>) -> Self {
+        Self::with_profile(attrs, bonds, true)
+    }
+
+    fn with_profile(attrs: Vec<[u8; 6]>, bonds: Vec<(u32, u32, u8)>, profile: bool) -> Self {
+        let n = attrs.len();
+        let mut adj_head = vec![0u32; n + 1];
+        for &(a, b, _) in &bonds {
+            adj_head[a as usize + 1] += 1;
+            adj_head[b as usize + 1] += 1;
+        }
+        for i in 1..=n {
+            adj_head[i] += adj_head[i - 1];
+        }
+        let mut write = adj_head[..n].to_vec();
+        let mut adj_edges = vec![(0u32, 0u8); adj_head[n] as usize];
+        for &(a, b, code) in &bonds {
+            let pa = write[a as usize] as usize;
+            adj_edges[pa] = (b, code);
+            write[a as usize] += 1;
+            let pb = write[b as usize] as usize;
+            adj_edges[pb] = (a, code);
+            write[b as usize] += 1;
+        }
+        let class = initial_classes(&attrs, &adj_head, &adj_edges, profile);
         Self {
-            n: attrs.len(),
+            n,
             attrs,
-            adj,
+            adj_head,
+            adj_edges,
             bonds,
             class,
         }
+    }
+
+    #[inline]
+    fn neighbors(&self, u: usize) -> &[(u32, u8)] {
+        &self.adj_edges[self.adj_head[u] as usize..self.adj_head[u + 1] as usize]
     }
 }
 
@@ -68,45 +95,71 @@ impl ColoredGraph {
 /// Both are isomorphism invariants, so equal ranks never separate an orbit and the canonical
 /// form stays independent of input order; the profile only starts apart vertices that colour
 /// refinement would leave tied. O(n (n + m)), once per graph.
-fn initial_classes(attrs: &[[u8; 6]], adj: &[Vec<(u32, u8)>], profile: bool) -> Vec<u32> {
+fn initial_classes(
+    attrs: &[[u8; 6]],
+    adj_head: &[u32],
+    adj_edges: &[(u32, u8)],
+    profile: bool,
+) -> Vec<u32> {
     let n = attrs.len();
-    let mut dist = vec![u32::MAX; n];
-    let mut queue = VecDeque::new();
-    let keys: Vec<([u8; 6], Vec<u32>)> = (0..n)
-        .map(|v| {
-            let mut counts = vec![0u32];
-            if profile {
-                dist.fill(u32::MAX);
-                dist[v] = 0;
-                queue.push_back(v);
-                let mut reached = 1usize;
-                while let Some(x) = queue.pop_front() {
-                    for &(y, _) in &adj[x] {
-                        let y = y as usize;
-                        if dist[y] == u32::MAX {
-                            dist[y] = dist[x] + 1;
-                            let d = dist[y] as usize;
-                            if counts.len() <= d {
-                                counts.resize(d + 1, 0);
-                            }
-                            counts[d] += 1;
-                            reached += 1;
-                            queue.push_back(y);
+    let mut seen = vec![0u32; n];
+    let mut dist = vec![0u32; n];
+    let mut queue = Vec::with_capacity(n);
+    let mut counts_buf = Vec::with_capacity(n * if profile { 8 } else { 1 });
+    let mut spans = Vec::with_capacity(n);
+    for v in 0..n {
+        let start = counts_buf.len();
+        counts_buf.push(0);
+        if profile {
+            let epoch = (v + 1) as u32;
+            seen[v] = epoch;
+            dist[v] = 0;
+            queue.clear();
+            queue.push(v as u32);
+            let mut head = 0usize;
+            let mut reached = 1usize;
+            while head < queue.len() {
+                let x = queue[head] as usize;
+                head += 1;
+                let nd = dist[x] + 1;
+                let edges = &adj_edges[adj_head[x] as usize..adj_head[x + 1] as usize];
+                for &(y, _) in edges {
+                    let yi = y as usize;
+                    if seen[yi] != epoch {
+                        seen[yi] = epoch;
+                        dist[yi] = nd;
+                        let target = start + nd as usize;
+                        if counts_buf.len() <= target {
+                            counts_buf.resize(target + 1, 0);
                         }
+                        counts_buf[target] += 1;
+                        reached += 1;
+                        queue.push(y);
                     }
                 }
-                counts[0] = (n - reached) as u32;
             }
-            (attrs[v], counts)
-        })
-        .collect();
+            counts_buf[start] = (n - reached) as u32;
+        }
+        spans.push((start, counts_buf.len()));
+    }
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&a, &b| keys[a].cmp(&keys[b]));
+    order.sort_unstable_by(|&a, &b| {
+        let (sa, ea) = spans[a];
+        let (sb, eb) = spans[b];
+        attrs[a]
+            .cmp(&attrs[b])
+            .then_with(|| counts_buf[sa..ea].cmp(&counts_buf[sb..eb]))
+    });
     let mut class = vec![0u32; n];
     let mut rank = 0u32;
     for (i, &v) in order.iter().enumerate() {
-        if i > 0 && keys[v] != keys[order[i - 1]] {
-            rank += 1;
+        if i > 0 {
+            let prev = order[i - 1];
+            let (sv, ev) = spans[v];
+            let (sp, ep) = spans[prev];
+            if attrs[v] != attrs[prev] || counts_buf[sv..ev] != counts_buf[sp..ep] {
+                rank += 1;
+            }
         }
         class[v] = rank;
     }
@@ -163,6 +216,34 @@ struct Partition {
     cell_of: Vec<u32>,
     cell_len: Vec<u32>,
     cells: usize,
+}
+
+impl Partition {
+    fn copy_from(&mut self, other: &Self) {
+        self.lab.copy_from_slice(&other.lab);
+        self.pos.copy_from_slice(&other.pos);
+        self.cell_of.copy_from_slice(&other.cell_of);
+        self.cell_len.copy_from_slice(&other.cell_len);
+        self.cells = other.cells;
+    }
+}
+
+/// Stereo-free equitable partition cached so repeated stereo flip checks share root refinement.
+pub(crate) struct Prepared<'a> {
+    pub(crate) g: &'a ColoredGraph,
+    root: Partition,
+}
+
+impl<'a> Prepared<'a> {
+    pub(crate) fn cells(&self) -> &[u32] {
+        &self.root.cell_of
+    }
+}
+
+pub(crate) fn prepare(g: &ColoredGraph) -> Prepared<'_> {
+    let mut refiner = Refiner::new(g.n);
+    let root = refiner.initial(g);
+    Prepared { g, root }
 }
 
 struct Refiner {
@@ -224,12 +305,15 @@ impl Refiner {
         while let Some(w) = self.queue.pop_front() {
             self.in_queue[w as usize] = false;
             if p.cells == g.n {
-                continue;
+                while let Some(rem) = self.queue.pop_front() {
+                    self.in_queue[rem as usize] = false;
+                }
+                break;
             }
             let w = w as usize;
             let len = p.cell_len[w] as usize;
             for &u in &p.lab[w..w + len] {
-                for &(v, code) in &g.adj[u as usize] {
+                for &(v, code) in g.neighbors(u as usize) {
                     let v = v as usize;
                     if self.key[v] == 0 {
                         self.touched.push(v as u32);
@@ -245,6 +329,9 @@ impl Refiner {
             self.affected.dedup();
             let affected = std::mem::take(&mut self.affected);
             for &c in &affected {
+                if p.cells == g.n {
+                    break;
+                }
                 self.split(p, c as usize);
             }
             self.affected = affected;
@@ -261,6 +348,27 @@ impl Refiner {
             return;
         }
         let key = &self.key;
+        if len == 2 {
+            let v0 = p.lab[c];
+            let v1 = p.lab[c + 1];
+            let (k0, k1) = (key[v0 as usize], key[v1 as usize]);
+            if k0 == k1 {
+                return;
+            }
+            if k0 > k1 {
+                p.lab.swap(c, c + 1);
+                p.pos[p.lab[c] as usize] = c as u32;
+                p.pos[p.lab[c + 1] as usize] = (c + 1) as u32;
+            }
+            p.cell_len[c] = 1;
+            p.cell_len[c + 1] = 1;
+            p.cell_of[p.lab[c] as usize] = c as u32;
+            p.cell_of[p.lab[c + 1] as usize] = (c + 1) as u32;
+            p.cells += 1;
+            self.push(c as u32);
+            self.push((c + 1) as u32);
+            return;
+        }
         let first = key[p.lab[c] as usize];
         if p.lab[c..c + len].iter().all(|v| key[*v as usize] == first) {
             return;
@@ -303,9 +411,9 @@ impl Refiner {
 }
 
 /// Cell id per vertex of the equitable refinement of the stereo-free colouring.
+#[cfg(test)]
 pub(crate) fn equitable_cells(g: &ColoredGraph) -> Vec<u32> {
-    let mut refiner = Refiner::new(g.n);
-    refiner.initial(g).cell_of
+    prepare(g).root.cell_of
 }
 
 struct Leaf {
@@ -314,13 +422,23 @@ struct Leaf {
     path: Vec<u32>,
 }
 
+struct Automorphism {
+    perm: Vec<u32>,
+    moved: Vec<u32>,
+}
+
 struct Search<'a> {
     g: &'a ColoredGraph,
     settings: &'a Settings,
     refiner: Refiner,
     first: Option<Leaf>,
     best: Option<Leaf>,
-    automorphisms: Vec<Vec<u32>>,
+    automorphisms: Vec<Automorphism>,
+    free_partitions: Vec<Partition>,
+    free_members: Vec<Vec<u32>>,
+    uf_parent: Vec<u32>,
+    scratch_cert: Vec<u8>,
+    scratch_edges: Vec<u64>,
     #[cfg(test)]
     stats: SearchStats,
 }
@@ -334,34 +452,61 @@ struct SearchStats {
     unlike_first: usize,
 }
 
-/// Canonicalize; the result is independent of input vertex order.
-pub(crate) fn canonicalize(g: &ColoredGraph, settings: &Settings) -> Canonical {
+/// Canonicalize using a precomputed stereo-free root partition.
+pub(crate) fn canonicalize_prepared(prepared: &Prepared<'_>, settings: &Settings) -> Canonical {
     ENTRIES.with(|count| count.set(count.get() + 1));
-    match run(g, settings).best {
+    match run_prepared(prepared.g, prepared.root.clone(), settings).best {
         Some(best) => Canonical {
             certificate: best.certificate,
             lab: best.lab,
         },
         None => Canonical {
-            certificate: certificate(g, settings, &[], &[]),
+            certificate: certificate(prepared.g, settings, &[], &[]),
             lab: Vec::new(),
         },
     }
 }
 
+/// Canonicalize; the result is independent of input vertex order.
+#[cfg(test)]
+pub(crate) fn canonicalize(g: &ColoredGraph, settings: &Settings) -> Canonical {
+    canonicalize_prepared(&prepare(g), settings)
+}
+
 /// The whole search; `best` holds the canonical leaf.
+#[cfg(test)]
 fn run<'a>(g: &'a ColoredGraph, settings: &'a Settings) -> Search<'a> {
+    let mut refiner = Refiner::new(g.n);
+    let root = refiner.initial(g);
+    run_with_refiner(g, root, refiner, settings)
+}
+
+fn run_prepared<'a>(g: &'a ColoredGraph, root: Partition, settings: &'a Settings) -> Search<'a> {
+    run_with_refiner(g, root, Refiner::new(g.n), settings)
+}
+
+fn run_with_refiner<'a>(
+    g: &'a ColoredGraph,
+    root: Partition,
+    refiner: Refiner,
+    settings: &'a Settings,
+) -> Search<'a> {
+    let cert_cap = 8 + g.n * 7 + g.bonds.len() * 10;
     let mut search = Search {
         g,
         settings,
-        refiner: Refiner::new(g.n),
+        refiner,
         first: None,
         best: None,
         automorphisms: Vec::new(),
+        free_partitions: Vec::new(),
+        free_members: Vec::new(),
+        uf_parent: vec![0; g.n],
+        scratch_cert: Vec::with_capacity(cert_cap),
+        scratch_edges: Vec::with_capacity(g.bonds.len()),
         #[cfg(test)]
         stats: SearchStats::default(),
     };
-    let root = search.refiner.initial(g);
     let mut prefix = Vec::new();
     search.explore(root, &mut prefix);
     search
@@ -372,25 +517,40 @@ fn common_prefix(a: &[u32], b: &[u32]) -> usize {
 }
 
 impl Search<'_> {
+    fn clone_partition(&mut self, template: &Partition) -> Partition {
+        if let Some(mut recycled) = self.free_partitions.pop() {
+            recycled.copy_from(template);
+            recycled
+        } else {
+            template.clone()
+        }
+    }
+
     /// Explore the subtree under `p`. `Some(level)` asks the caller chain to resume at the
     /// node of that depth: the rest of this subtree is the image of an explored one under a
     /// just-found automorphism.
     fn explore(&mut self, p: Partition, prefix: &mut Vec<u32>) -> Option<usize> {
         if p.cells == self.g.n {
-            return self.leaf(&p, prefix);
+            let res = self.leaf(&p, prefix);
+            self.free_partitions.push(p);
+            return res;
         }
         let mut target = 0usize;
         while p.cell_len[target] == 1 {
             target += 1;
         }
         let len = p.cell_len[target] as usize;
-        let members: Vec<u32> = p.lab[target..target + len].to_vec();
-        let mut explored: Vec<u32> = Vec::new();
+        let mut members = self.free_members.pop().unwrap_or_default();
+        members.clear();
+        members.extend_from_slice(&p.lab[target..target + len]);
+        let mut explored = self.free_members.pop().unwrap_or_default();
+        explored.clear();
+        let mut result = None;
         for &v in &members {
             if !explored.is_empty() && self.pruned(v, &explored, prefix) {
                 continue;
             }
-            let mut child = p.clone();
+            let mut child = self.clone_partition(&p);
             self.refiner.individualize(&mut child, v);
             self.refiner.refine(&mut child, self.g);
             prefix.push(v);
@@ -400,22 +560,33 @@ impl Search<'_> {
             if let Some(level) = jump
                 && level < prefix.len()
             {
-                return Some(level);
+                result = Some(level);
+                break;
             }
         }
-        None
+        self.free_members.push(explored);
+        self.free_members.push(members);
+        self.free_partitions.push(p);
+        result
     }
 
-    fn pruned(&self, v: u32, explored: &[u32], prefix: &[u32]) -> bool {
-        let generators: Vec<&Vec<u32>> = self
-            .automorphisms
-            .iter()
-            .filter(|gamma| prefix.iter().all(|&x| gamma[x as usize] == x))
-            .collect();
-        if generators.is_empty() {
+    fn pruned(&mut self, v: u32, explored: &[u32], prefix: &[u32]) -> bool {
+        if explored.is_empty() || self.automorphisms.is_empty() {
             return false;
         }
-        let mut parent: Vec<u32> = (0..self.g.n as u32).collect();
+        let mut has_stabilizer = false;
+        for auto in &self.automorphisms {
+            if prefix.iter().all(|&x| auto.perm[x as usize] == x) {
+                has_stabilizer = true;
+                break;
+            }
+        }
+        if !has_stabilizer {
+            return false;
+        }
+        for (i, slot) in self.uf_parent.iter_mut().enumerate() {
+            *slot = i as u32;
+        }
         fn find(parent: &mut [u32], mut x: u32) -> u32 {
             while parent[x as usize] != x {
                 let next = parent[parent[x as usize] as usize];
@@ -424,44 +595,86 @@ impl Search<'_> {
             }
             x
         }
-        for gamma in generators {
-            for (x, &y) in gamma.iter().enumerate() {
-                let (a, b) = (find(&mut parent, x as u32), find(&mut parent, y));
+        for auto in &self.automorphisms {
+            if !prefix.iter().all(|&x| auto.perm[x as usize] == x) {
+                continue;
+            }
+            for &x in &auto.moved {
+                let y = auto.perm[x as usize];
+                let (a, b) = (find(&mut self.uf_parent, x), find(&mut self.uf_parent, y));
                 if a != b {
-                    parent[a.max(b) as usize] = a.min(b);
+                    self.uf_parent[a.max(b) as usize] = a.min(b);
                 }
             }
         }
-        let root = find(&mut parent, v);
-        explored.iter().any(|&u| find(&mut parent, u) == root)
+        let root = find(&mut self.uf_parent, v);
+        explored
+            .iter()
+            .any(|&u| find(&mut self.uf_parent, u) == root)
     }
 
     fn record_automorphism(&mut self, from: &[u32], to: &[u32]) {
         if self.automorphisms.len() < MAX_STORED_AUTOMORPHISMS {
-            let mut gamma = vec![0u32; self.g.n];
+            let mut perm = vec![0u32; self.g.n];
             for (i, &x) in from.iter().enumerate() {
-                gamma[x as usize] = to[i];
+                perm[x as usize] = to[i];
             }
-            self.automorphisms.push(gamma);
+            let moved: Vec<u32> = (0..self.g.n as u32)
+                .filter(|&x| perm[x as usize] != x)
+                .collect();
+            self.automorphisms.push(Automorphism { perm, moved });
         }
     }
 
     fn leaf(&mut self, p: &Partition, prefix: &[u32]) -> Option<usize> {
-        let cert = certificate(self.g, self.settings, &p.lab, &p.pos);
+        let vertex_end = 4 + self.g.n * 7;
+        write_vertex_certificate(
+            self.g,
+            self.settings,
+            &p.lab,
+            &p.pos,
+            &mut self.scratch_cert,
+        );
+        let fast_skip = if let (Some(first), Some(best)) = (&self.first, &self.best) {
+            let v_bytes = &self.scratch_cert[..vertex_end];
+            v_bytes != &first.certificate[..vertex_end]
+                && v_bytes.cmp(&best.certificate[..vertex_end]) == Ordering::Greater
+        } else {
+            false
+        };
+        if fast_skip {
+            #[cfg(test)]
+            {
+                self.stats.leaves += 1;
+                self.stats.unlike_first += 1;
+            }
+            return None;
+        }
+        write_edge_certificate(
+            self.g,
+            self.settings,
+            &p.pos,
+            &mut self.scratch_edges,
+            &mut self.scratch_cert,
+        );
         #[cfg(test)]
         {
             self.stats.leaves += 1;
-            if self.first.as_ref().is_some_and(|f| f.certificate != cert) {
+            if self
+                .first
+                .as_ref()
+                .is_some_and(|f| f.certificate != self.scratch_cert)
+            {
                 self.stats.unlike_first += 1;
             }
         }
         let Some(first) = &self.first else {
-            let leaf = Leaf {
+            let cert = self.scratch_cert.clone();
+            self.first = Some(Leaf {
                 lab: p.lab.clone(),
                 certificate: cert.clone(),
                 path: prefix.to_vec(),
-            };
-            self.first = Some(leaf);
+            });
             self.best = Some(Leaf {
                 lab: p.lab.clone(),
                 certificate: cert,
@@ -469,21 +682,21 @@ impl Search<'_> {
             });
             return None;
         };
-        if cert == first.certificate {
+        if self.scratch_cert == first.certificate {
             let (from, level) = (first.lab.clone(), common_prefix(prefix, &first.path));
             self.record_automorphism(&from, &p.lab);
             return Some(level);
         }
         let best = self.best.as_ref().expect("best is set with first");
-        if cert == best.certificate {
+        if self.scratch_cert == best.certificate {
             let (from, level) = (best.lab.clone(), common_prefix(prefix, &best.path));
             self.record_automorphism(&from, &p.lab);
             return Some(level);
         }
-        if cert < best.certificate {
+        if self.scratch_cert < best.certificate {
             self.best = Some(Leaf {
                 lab: p.lab.clone(),
-                certificate: cert,
+                certificate: self.scratch_cert.clone(),
                 path: prefix.to_vec(),
             });
         }
@@ -498,7 +711,7 @@ fn ligand_rank(ligand: Ligand, pos: &[u32]) -> u64 {
     }
 }
 
-fn setting_byte(setting: &Setting, pos: &[u32]) -> u8 {
+pub(crate) fn setting_byte(setting: &Setting, pos: &[u32]) -> u8 {
     match *setting {
         Setting::State(state) => state,
         Setting::Tetra { ligands, chirality } => {
@@ -539,6 +752,52 @@ fn setting_byte(setting: &Setting, pos: &[u32]) -> u8 {
     }
 }
 
+fn write_vertex_certificate(
+    g: &ColoredGraph,
+    settings: &Settings,
+    lab: &[u32],
+    pos: &[u32],
+    out: &mut Vec<u8>,
+) {
+    out.clear();
+    out.extend_from_slice(&(g.n as u32).to_le_bytes());
+    for &v in lab {
+        out.extend_from_slice(&g.attrs[v as usize]);
+        out.push(setting_byte(&settings.tetra[v as usize], pos));
+    }
+}
+
+fn write_edge_certificate(
+    g: &ColoredGraph,
+    settings: &Settings,
+    pos: &[u32],
+    edges: &mut Vec<u64>,
+    out: &mut Vec<u8>,
+) {
+    assert!(g.n <= (1 << 24), "vertex count exceeds 24-bit edge packing");
+    edges.clear();
+    for (i, &(a, b, code)) in g.bonds.iter().enumerate() {
+        let (pa, pb) = (pos[a as usize], pos[b as usize]);
+        let packed = (u64::from(pa.min(pb)) << 40)
+            | (u64::from(pa.max(pb)) << 16)
+            | (u64::from(code) << 8)
+            | u64::from(setting_byte(&settings.double[i], pos));
+        edges.push(packed);
+    }
+    edges.sort_unstable();
+    out.extend_from_slice(&(edges.len() as u32).to_le_bytes());
+    for &packed in edges.iter() {
+        let a = (packed >> 40) as u32;
+        let b = ((packed >> 16) & 0x00ff_ffff) as u32;
+        let code = (packed >> 8) as u8;
+        let state = packed as u8;
+        out.extend_from_slice(&a.to_le_bytes());
+        out.extend_from_slice(&b.to_le_bytes());
+        out.push(code);
+        out.push(state);
+    }
+}
+
 /// The graph relabelled by `lab` (position -> vertex), with stereo relative to that order.
 pub(crate) fn certificate(
     g: &ColoredGraph,
@@ -547,33 +806,9 @@ pub(crate) fn certificate(
     pos: &[u32],
 ) -> Vec<u8> {
     let mut out = Vec::with_capacity(8 + g.n * 7 + g.bonds.len() * 10);
-    out.extend_from_slice(&(g.n as u32).to_le_bytes());
-    for &v in lab {
-        out.extend_from_slice(&g.attrs[v as usize]);
-        out.push(setting_byte(&settings.tetra[v as usize], pos));
-    }
-    let mut edges: Vec<(u32, u32, u8, u8)> = g
-        .bonds
-        .iter()
-        .enumerate()
-        .map(|(i, &(a, b, code))| {
-            let (pa, pb) = (pos[a as usize], pos[b as usize]);
-            (
-                pa.min(pb),
-                pa.max(pb),
-                code,
-                setting_byte(&settings.double[i], pos),
-            )
-        })
-        .collect();
-    edges.sort_unstable();
-    out.extend_from_slice(&(edges.len() as u32).to_le_bytes());
-    for (a, b, code, state) in edges {
-        out.extend_from_slice(&a.to_le_bytes());
-        out.extend_from_slice(&b.to_le_bytes());
-        out.push(code);
-        out.push(state);
-    }
+    let mut edges = Vec::with_capacity(g.bonds.len());
+    write_vertex_certificate(g, settings, lab, pos, &mut out);
+    write_edge_certificate(g, settings, pos, &mut edges, &mut out);
     out
 }
 
@@ -591,30 +826,21 @@ mod tests {
 
     fn rings(k: usize, profile: bool) -> ColoredGraph {
         let single = BondOrder::Single.code();
-        let mut adj: Vec<Vec<(u32, u8)>> = Vec::new();
+        let mut n = 0usize;
         let mut bonds = Vec::new();
         for copy in 0..2 * k {
             // Alternate the two kinds, so input order does not group them.
             let size = if copy % 2 == 0 { 3 } else { 6 };
-            let base = adj.len();
-            adj.extend((0..size).map(|_| Vec::new()));
+            let base = n;
+            n += size;
             for i in 0..size {
                 let (a, b) = (base + i, base + (i + 1) % size);
-                adj[a].push((b as u32, single));
-                adj[b].push((a as u32, single));
                 bonds.push((a as u32, b as u32, single));
             }
         }
         // Every vertex a CH2 carbon.
-        let attrs = vec![[0, 6, 0, 0, 0, 2]; adj.len()];
-        let class = initial_classes(&attrs, &adj, profile);
-        ColoredGraph {
-            n: attrs.len(),
-            attrs,
-            adj,
-            bonds,
-            class,
-        }
+        let attrs = vec![[0, 6, 0, 0, 0, 2]; n];
+        ColoredGraph::with_profile(attrs, bonds, profile)
     }
 
     fn stats(g: &ColoredGraph) -> SearchStats {

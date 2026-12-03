@@ -286,11 +286,11 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
     let sources = vec![
         SourceFile {
             rel_path: "crates/fchem-molgraph/src/bad.rs".into(),
-            text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"python3\"); let _ = Command::new(r#\"rdkit-cli\"#); }".into(),
+            text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"python3\"); let _ = Command::new(r#\"rdkit-cli\"#); }\n#[ link(name = \"foo\") ] extern \"C-unwind\" { fn g(); }".into(),
         },
         SourceFile {
             rel_path: "crates/fchem-molgraph/src/clean_literals.rs".into(),
-            text: "fn ok() {\n    let quote = '\"';\n    let raw_multi = r#\"\nextern \"C\" { fn inside_raw_string(); }\nCommand::new(\"obabel\")\n\"#;\n    let ident_prefix = FooCommand::new(\"python3\");\n    // Command::new(\"obabel\") after a '\"' char literal!\n    let _ = (quote, raw_multi, ident_prefix);\n}\n".into(),
+            text: "fn ok() {\n    let quote = '\"';\n    let raw_multi = r#\"\nextern \"C\" { fn inside_raw_string(); }\nCommand::new(\"obabel\")\n\"#;\n    let c_raw = cr#\"extern \"C\" { fn c_str(); } Command::new(\"python3\")\"#;\n    let ident_prefix = FooCommand::new(\"python3\");\n    // Command::new(\"obabel\") after a '\"' char literal!\n    let _µ = (quote, raw_multi, c_raw, ident_prefix);\n}\n".into(),
         },
     ];
 

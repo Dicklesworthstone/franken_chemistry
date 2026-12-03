@@ -33,8 +33,8 @@
 //! declared in CONTRACT.md.
 
 use crate::canon::{
-    ColoredGraph, NOT_STEREOGENIC, POSSIBLE, Setting, Settings, canonicalize, certificate,
-    equitable_cells,
+    Canonical, ColoredGraph, NOT_STEREOGENIC, POSSIBLE, Prepared, Setting, Settings,
+    canonicalize_prepared, prepare, setting_byte,
 };
 use crate::graph::{BondOrder, Chirality, DoubleBondConfig, Ligand, MolGraph, Vertex};
 use crate::id::check_size_cap;
@@ -84,21 +84,12 @@ pub(crate) fn colored_graph(graph: &MolGraph) -> ColoredGraph {
             Vertex::AttachmentSite => [1, 0, 0, 0, 0, 0],
         })
         .collect();
-    let adj = (0..graph.vertex_count())
-        .map(|v| {
-            graph
-                .neighbors(v)
-                .iter()
-                .map(|&(w, bond)| (w as u32, graph.bonds()[bond].order.code()))
-                .collect()
-        })
-        .collect();
     let bonds = graph
         .bonds()
         .iter()
         .map(|bond| (bond.a as u32, bond.b as u32, bond.order.code()))
         .collect();
-    ColoredGraph::new(attrs, adj, bonds)
+    ColoredGraph::new(attrs, bonds)
 }
 
 #[derive(Clone, Debug)]
@@ -112,10 +103,13 @@ struct Candidate {
     component: usize,
 }
 
-/// Classification result: final settings for the identity certificate and the report.
+/// Classification result: canonical labelling, assignments, and (for tests) colored graph/settings.
 pub(crate) struct Classified {
+    #[cfg(test)]
     pub(crate) colored: ColoredGraph,
+    #[cfg(test)]
     pub(crate) settings: Settings,
+    pub(crate) canonical: Canonical,
     pub(crate) assignments: Vec<StereoAssignment>,
 }
 
@@ -252,8 +246,9 @@ fn distinct_cells(candidate: &Candidate, cells: &[u32]) -> bool {
     };
     match candidate.element {
         StereoElement::Tetrahedral { .. } => {
-            let set: BTreeSet<u32> = candidate.ligands.iter().map(cell).collect();
-            set.len() == candidate.ligands.len()
+            let l = &candidate.ligands;
+            let (a, b, c, d) = (cell(&l[0]), cell(&l[1]), cell(&l[2]), cell(&l[3]));
+            a != b && a != c && a != d && b != c && b != d && c != d
         }
         StereoElement::DoubleBond { .. } => {
             let (begin, end) = candidate.ligands.split_at(candidate.begin_count);
@@ -264,20 +259,9 @@ fn distinct_cells(candidate: &Candidate, cells: &[u32]) -> bool {
     }
 }
 
-struct Tester<'a> {
-    colored: &'a ColoredGraph,
-    n: usize,
-    m: usize,
-}
-
-type Chosen = BTreeMap<usize, (StereoElement, Setting)>;
-
-/// The leaf orders of two canonicalizations with equal certificates. Mapping
-/// `base_lab[i]` to `flip_lab[i]` is an isomorphism between the two configured graphs.
+/// Canonical inverse permutations of two equal-certificate configurations.
 struct Witness {
-    base_lab: Vec<u32>,
     base_pos: Vec<u32>,
-    flip_lab: Vec<u32>,
     flip_pos: Vec<u32>,
 }
 
@@ -289,73 +273,81 @@ fn positions(lab: &[u32]) -> Vec<u32> {
     pos
 }
 
-fn with_flipped(chosen: &Chosen, target: usize) -> Chosen {
-    let mut other = chosen.clone();
-    if let Some(entry) = other.get_mut(&target) {
-        entry.1 = flipped(entry.1);
+#[inline]
+fn set_slot(settings: &mut Settings, candidate: &Candidate, setting: Setting) {
+    match candidate.element {
+        StereoElement::Tetrahedral { .. } => settings.tetra[candidate.slot] = setting,
+        StereoElement::DoubleBond { .. } => settings.double[candidate.slot] = setting,
     }
-    other
 }
 
-impl Tester<'_> {
-    fn settings(&self, chosen: &Chosen, all: &[Candidate]) -> Settings {
-        let mut settings = Settings::empty(self.n, self.m);
-        for (index, (_, setting)) in chosen {
-            let candidate = &all[*index];
-            match candidate.element {
-                StereoElement::Tetrahedral { .. } => settings.tetra[candidate.slot] = *setting,
-                StereoElement::DoubleBond { .. } => settings.double[candidate.slot] = *setting,
-            }
+/// Flip candidate `target` against `base_cert` (already canonicalized for `work`): `None`
+/// when flipping changes the canonical certificate, otherwise the equal-certificate witness.
+fn flip_against_base(
+    prepared: &Prepared<'_>,
+    work: &mut Settings,
+    base_lab: &[u32],
+    base_cert: &[u8],
+    candidate: &Candidate,
+    setting: Setting,
+) -> Option<Witness> {
+    set_slot(work, candidate, flipped(setting));
+    let flip = canonicalize_prepared(prepared, work);
+    set_slot(work, candidate, setting);
+    (base_cert == flip.certificate).then(|| Witness {
+        base_pos: positions(base_lab),
+        flip_pos: positions(&flip.lab),
+    })
+}
+
+fn flip_test(
+    prepared: &Prepared<'_>,
+    work: &mut Settings,
+    candidate: &Candidate,
+    setting: Setting,
+) -> Option<Witness> {
+    set_slot(work, candidate, setting);
+    let base = canonicalize_prepared(prepared, work);
+    let witness = flip_against_base(
+        prepared,
+        work,
+        &base.lab,
+        &base.certificate,
+        candidate,
+        setting,
+    );
+    set_slot(work, candidate, Setting::State(0));
+    witness
+}
+
+/// Exact O(1) certificate invariance check when `witness` already equates `(trial)` and
+/// `(with_flipped(trial, target))`, and `pair_trial` adds only `other` (which was `State(0)`).
+///
+/// Since `base.certificate == flip.certificate` prior to adding `other`, every byte outside
+/// `other`'s single canonical vertex or bond slot matches; adding a non-zero `Setting` (`3`
+/// or `4`) to `other` preserves equality iff `other` occupies the identical canonical slot
+/// with the identical relative parity byte under both canonical orderings.
+fn witnessed_unchanged(witness: &Witness, other: &Candidate, other_setting: Setting) -> bool {
+    let b1 = setting_byte(&other_setting, &witness.base_pos);
+    let b2 = setting_byte(&other_setting, &witness.flip_pos);
+    if b1 != b2 {
+        return false;
+    }
+    match other.element {
+        StereoElement::Tetrahedral { center } => {
+            witness.base_pos[center] == witness.flip_pos[center]
         }
-        settings
-    }
-
-    /// Flip candidate `target` (configured in `chosen`): `None` when the flip changes the
-    /// molecule, otherwise the isomorphism that shows it does not.
-    fn flip_test(&self, chosen: &Chosen, all: &[Candidate], target: usize) -> Option<Witness> {
-        let base = canonicalize(self.colored, &self.settings(chosen, all));
-        let other = with_flipped(chosen, target);
-        let flip = canonicalize(self.colored, &self.settings(&other, all));
-        (base.certificate == flip.certificate).then(|| Witness {
-            base_pos: positions(&base.lab),
-            base_lab: base.lab,
-            flip_pos: positions(&flip.lab),
-            flip_lab: flip.lab,
-        })
-    }
-
-    /// Does flipping candidate `target` (configured in `chosen`) change the molecule?
-    fn flip_matters(&self, chosen: &Chosen, all: &[Candidate], target: usize) -> bool {
-        self.flip_test(chosen, all, target).is_none()
-    }
-
-    /// True when the isomorphism in `witness` also carries `chosen` onto `chosen` with
-    /// `target` flipped. Equal certificates at any two leaves mean the two configured graphs
-    /// are isomorphic, so their canonical certificates are equal and `flip_matters` would
-    /// return false: this is an exact shortcut, not an approximation. False concludes
-    /// nothing, and the caller then canonicalizes.
-    fn witnessed_unchanged(
-        &self,
-        witness: &Witness,
-        chosen: &Chosen,
-        all: &[Candidate],
-        target: usize,
-    ) -> bool {
-        let base = certificate(
-            self.colored,
-            &self.settings(chosen, all),
-            &witness.base_lab,
-            &witness.base_pos,
-        );
-        let flip = certificate(
-            self.colored,
-            &self.settings(&with_flipped(chosen, target), all),
-            &witness.flip_lab,
-            &witness.flip_pos,
-        );
-        base == flip
+        StereoElement::DoubleBond { begin, end } => {
+            let b_lo = witness.base_pos[begin].min(witness.base_pos[end]);
+            let b_hi = witness.base_pos[begin].max(witness.base_pos[end]);
+            let f_lo = witness.flip_pos[begin].min(witness.flip_pos[end]);
+            let f_hi = witness.flip_pos[begin].max(witness.flip_pos[end]);
+            (b_lo, b_hi) == (f_lo, f_hi)
+        }
     }
 }
+
+type Chosen = BTreeMap<usize, (StereoElement, Setting)>;
 
 fn spec_settings(graph: &MolGraph, all: &[Candidate]) -> Chosen {
     let mut by_center = BTreeMap::new();
@@ -413,39 +405,51 @@ fn spec_settings(graph: &MolGraph, all: &[Candidate]) -> Chosen {
 /// Classify every stereo element of a perceived graph. Callers apply the size cap first.
 pub(crate) fn classify(graph: &MolGraph) -> Classified {
     let colored = colored_graph(graph);
+    let prepared = prepare(&colored);
+    let cells = prepared.cells();
     let all = candidates(graph);
     let n = graph.vertex_count();
     let m = graph.bonds().len();
-    let tester = Tester {
-        colored: &colored,
-        n,
-        m,
-    };
     let mut specified = spec_settings(graph, &all);
+    let mut work_settings = Settings::empty(n, m);
+    for (index, (_, setting)) in &specified {
+        set_slot(&mut work_settings, &all[*index], *setting);
+    }
     let mut states: BTreeMap<usize, StereoState> = BTreeMap::new();
-    let needs_cells = !all.is_empty();
-    let cells = if needs_cells {
-        equitable_cells(&colored)
-    } else {
-        Vec::new()
-    };
 
     // Specified elements: drop meaningless specifications in order-independent rounds.
     loop {
         let undecided: Vec<usize> = specified
             .keys()
             .copied()
-            .filter(|&i| !distinct_cells(&all[i], &cells))
+            .filter(|&i| !distinct_cells(&all[i], cells))
             .collect();
-        let drop: Vec<usize> = undecided
-            .into_iter()
-            .filter(|&i| !tester.flip_matters(&specified, &all, i))
-            .collect();
+        if undecided.is_empty() {
+            break;
+        }
+        let base = canonicalize_prepared(&prepared, &work_settings);
+        let mut drop = Vec::new();
+        for i in undecided {
+            let setting = specified[&i].1;
+            if flip_against_base(
+                &prepared,
+                &mut work_settings,
+                &base.lab,
+                &base.certificate,
+                &all[i],
+                setting,
+            )
+            .is_some()
+            {
+                drop.push(i);
+            }
+        }
         if drop.is_empty() {
             break;
         }
         for index in drop {
             specified.remove(&index);
+            set_slot(&mut work_settings, &all[index], Setting::State(0));
             states.insert(index, StereoState::NotStereogenic);
         }
     }
@@ -457,7 +461,7 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
     let unresolved: Vec<usize> = (0..all.len()).filter(|i| !states.contains_key(i)).collect();
     let mut hard = Vec::new();
     for &index in &unresolved {
-        if distinct_cells(&all[index], &cells) {
+        if distinct_cells(&all[index], cells) {
             states.insert(index, StereoState::UnspecifiedPossible);
         } else {
             hard.push(index);
@@ -465,31 +469,31 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
     }
     let mut decided = BTreeMap::new();
     for &index in &hard {
-        let mut trial = specified.clone();
-        trial.insert(index, (all[index].element, arbitrary(&all[index])));
-        let witness = tester.flip_test(&trial, &all, index);
+        let base_setting = arbitrary(&all[index]);
+        let witness = flip_test(&prepared, &mut work_settings, &all[index], base_setting);
         let mut possible = witness.is_none();
         if let Some(witness) = &witness {
             'pairs: for &other in unresolved.iter().filter(|&&o| o != index) {
                 if all[other].component != all[index].component {
                     continue;
                 }
+                let mut setting = arbitrary(&all[other]);
                 for orientation in [false, true] {
-                    let mut pair_trial = trial.clone();
-                    let setting = arbitrary(&all[other]);
-                    let setting = if orientation {
-                        flipped(setting)
-                    } else {
-                        setting
-                    };
-                    pair_trial.insert(other, (all[other].element, setting));
+                    if orientation {
+                        setting = flipped(setting);
+                    }
                     // Most pairs are settled by the isomorphism already found for the
                     // element alone (it fixes the other element's configuration); only the
                     // rest are canonicalized.
-                    if tester.witnessed_unchanged(witness, &pair_trial, &all, index) {
+                    if witnessed_unchanged(witness, &all[other], setting) {
                         continue;
                     }
-                    if tester.flip_matters(&pair_trial, &all, index) {
+                    set_slot(&mut work_settings, &all[other], setting);
+                    let changed =
+                        flip_test(&prepared, &mut work_settings, &all[index], base_setting)
+                            .is_none();
+                    set_slot(&mut work_settings, &all[other], Setting::State(0));
+                    if changed {
                         possible = true;
                         break 'pairs;
                     }
@@ -508,7 +512,6 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
     states.extend(decided);
 
     // Final settings: configurations for kept specifications, states for the rest.
-    let mut settings = tester.settings(&specified, &all);
     for (index, state) in &states {
         let candidate = &all[*index];
         let code = match state {
@@ -516,15 +519,9 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
             StereoState::UnspecifiedPossible => POSSIBLE,
             StereoState::NotStereogenic => NOT_STEREOGENIC,
         };
-        match candidate.element {
-            StereoElement::Tetrahedral { .. } => {
-                settings.tetra[candidate.slot] = Setting::State(code)
-            }
-            StereoElement::DoubleBond { .. } => {
-                settings.double[candidate.slot] = Setting::State(code)
-            }
-        }
+        set_slot(&mut work_settings, candidate, Setting::State(code));
     }
+    let canonical = canonicalize_prepared(&prepared, &work_settings);
 
     // Report: every candidate, plus specifications on non-candidates (not encoded).
     let mut assignments: Vec<StereoAssignment> = states
@@ -559,9 +556,13 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
         }
     }
     assignments.sort_by_key(|a| a.element);
+    drop(prepared);
     Classified {
+        #[cfg(test)]
         colored,
-        settings,
+        #[cfg(test)]
+        settings: work_settings,
+        canonical,
         assignments,
     }
 }
