@@ -106,6 +106,13 @@ fn git_repo_and_rev(source: &str) -> Option<(&str, &str)> {
     Some((repo, rev))
 }
 
+fn git_base_and_rev(source: &str) -> Option<(&str, &str)> {
+    let (before_frag, _) = source.split_once('#').unwrap_or((source, ""));
+    let (base, q) = before_frag.split_once('?')?;
+    let rev = q.split('&').find_map(|p| p.strip_prefix("rev="))?;
+    Some((base.strip_suffix(".git").unwrap_or(base), rev))
+}
+
 fn check_lock_bytes(
     ws: &str,
     before: Option<&[u8]>,
@@ -211,15 +218,17 @@ fn check_lock_packages(
                 continue;
             };
             let actual = pkg.source.as_deref().unwrap_or("path");
-            let prefix = format!("{expected_src}?rev={expected_rev}");
-            if !actual.starts_with(&prefix) {
+            let expected_base = expected_src.strip_suffix(".git").unwrap_or(expected_src);
+            let rev_ok = git_base_and_rev(actual)
+                .is_some_and(|(base, rev)| base == expected_base && rev == expected_rev);
+            if !rev_ok {
                 push(
                     out,
                     Rule::LockRevMismatch,
                     ws,
                     &pkg.name,
                     format!(
-                        "row `{}` pins `{prefix}` but Cargo.lock has `{actual}`",
+                        "row `{}` pins `{expected_src}?rev={expected_rev}` but Cargo.lock has `{actual}`",
                         row.id
                     ),
                 );
@@ -260,8 +269,8 @@ fn check_confinement(ws: &str, meta: &SubMeta, rows: &[FdRow], out: &mut Vec<Fin
                 }
                 let is_dev_only_here = row
                     .dev_confined_to
-                    .get(&member.name)
-                    .is_some_and(|cs| cs.iter().any(|c| c == &target.name));
+                    .get(&target.name)
+                    .is_some_and(|ms| ms.iter().any(|m| m == &member.name));
                 if is_dev_only_here || row.dev_only {
                     let allowed =
                         is_dev_only_here || row.confined_to.iter().any(|c| c == &member.name);

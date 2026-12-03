@@ -1,0 +1,14 @@
+# BD-139.03 cohort horizon fixture (H = 24 => deadline = month 12; makes no durability claim).
+horizon_months = 24
+
+[[entry]]
+id = "lot-a-m0"
+on_test_month = 0
+
+[[entry]]
+id = "lot-b-boundary-m12"
+on_test_month = 12
+
+[[entry]]
+id = "lot-c-late-m13"
+on_test_month = 13

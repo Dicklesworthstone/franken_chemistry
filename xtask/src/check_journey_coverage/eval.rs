@@ -22,6 +22,18 @@ impl Rule {
     }
 }
 
+/// §54.0 rule 7 three-field KILL-WEDGE-10 status emitted per non-exempt evaluated crate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrateRecord {
+    pub crate_name: String,
+    pub frozen: bool,
+    pub absent_days: i64,
+    pub test_disposition: String,
+    pub scientific_conclusion: String,
+    pub portfolio_action: String,
+    pub reentry_criterion: Option<String>,
+}
+
 /// Blocking coverage freeze violation with §54.0 rule 7 three-field disposition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
@@ -29,24 +41,26 @@ pub struct Finding {
     pub crate_name: String,
     pub absent_days: i64,
     pub added_pub_items: Vec<String>,
+    pub detail: String,
     pub test_disposition: String,
     pub scientific_conclusion: String,
     pub portfolio_action: String,
+    pub reentry_criterion: String,
 }
 
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{}: `{}` frozen ({}d without genuine journey exercise) added {} public item(s) [{}] | test_disposition=\"{}\" | scientific_conclusion=\"{}\" | portfolio_action=\"{}\"",
+            "{}: `{}` frozen ({}d without genuine journey exercise): {} | test_disposition=\"{}\" | scientific_conclusion=\"{}\" | portfolio_action=\"{}\" | reentry=\"{}\"",
             self.rule.as_str(),
             self.crate_name,
             self.absent_days,
-            self.added_pub_items.len(),
-            self.added_pub_items.join(", "),
+            self.detail,
             self.test_disposition,
             self.scientific_conclusion,
-            self.portfolio_action
+            self.portfolio_action,
+            self.reentry_criterion
         )
     }
 }
@@ -58,6 +72,7 @@ pub struct Verdict {
     pub exercised_crates: BTreeSet<String>,
     pub frozen_crates: BTreeSet<String>,
     pub linked_only_crates: BTreeSet<String>,
+    pub records: Vec<CrateRecord>,
     pub findings: Vec<Finding>,
 }
 
@@ -106,25 +121,67 @@ pub fn evaluate(input: &JourneyCoverageInput) -> Verdict {
             .copied()
             .unwrap_or(c.created_on);
         let absent_days = anchor.days_until(input.eval_date);
+        let reentry =
+            "re-enter a journey receipt's crates_exercised or obtain operator row ruling (BET-03)"
+                .to_owned();
         if absent_days < FREEZE_DAYS {
+            v.records.push(CrateRecord {
+                crate_name: c.name.clone(),
+                frozen: false,
+                absent_days,
+                test_disposition: "CriterionMet".to_owned(),
+                scientific_conclusion: "Inconclusive".to_owned(),
+                portfolio_action: "Continue".to_owned(),
+                reentry_criterion: None,
+            });
             continue;
         }
         v.frozen_crates.insert(c.name.clone());
+        v.records.push(CrateRecord {
+            crate_name: c.name.clone(),
+            frozen: true,
+            absent_days,
+            test_disposition: "CriterionNotMet".to_owned(),
+            scientific_conclusion: "Inconclusive".to_owned(),
+            portfolio_action: "Shelve".to_owned(),
+            reentry_criterion: Some(reentry.clone()),
+        });
 
         let added: Vec<String> = c
             .candidate_pub_items
             .difference(&c.base_pub_items)
             .cloned()
             .collect();
-        if !added.is_empty() && !c.has_recorded_debt_fix {
+        // §44.4 / ADR-118: neither `DEBT-nnn` nor anything else permits adding a public item to a frozen crate.
+        if !added.is_empty() {
             v.findings.push(Finding {
                 rule: Rule::KillWedge10,
                 crate_name: c.name.clone(),
                 absent_days,
+                detail: format!(
+                    "added {} public item(s) [{}]",
+                    added.len(),
+                    added.join(", ")
+                ),
                 added_pub_items: added,
-                test_disposition: format!("CriterionNotMet: {} frozen without genuine journey exercise for {absent_days} days; new public items rejected", c.name),
+                test_disposition: "CriterionNotMet".to_owned(),
                 scientific_conclusion: "Inconclusive".to_owned(),
-                portfolio_action: "Continue (defrost by exercising crate in a journey stage feeding a quantity/refusal) or Shelve/MergeRow (BET-03)".to_owned(),
+                portfolio_action: "Shelve".to_owned(),
+                reentry_criterion: reentry.clone(),
+            });
+        }
+        // Positive-LOC non-test edits on a frozen crate require a recorded DEBT-nnn (test fixes & net-LOC<=0 refactors need none).
+        if c.positive_loc_non_test_change && !c.has_recorded_debt_fix {
+            v.findings.push(Finding {
+                rule: Rule::KillWedge10,
+                crate_name: c.name.clone(),
+                absent_days,
+                added_pub_items: Vec::new(),
+                detail: "positive non-test LOC change on frozen crate without recorded DEBT-nnn (§44.4/ADR-118)".to_owned(),
+                test_disposition: "CriterionNotMet".to_owned(),
+                scientific_conclusion: "Inconclusive".to_owned(),
+                portfolio_action: "Shelve".to_owned(),
+                reentry_criterion: reentry,
             });
         }
     }

@@ -513,6 +513,9 @@ pub fn load_live(opts: &Opts) -> Result<LicensesInput, String> {
     if !opts.no_source_scan {
         collect_rs_sources(&root.join("crates"), root, &mut sources);
         collect_rs_sources(&root.join("xtask/src"), root, &mut sources);
+        collect_rs_sources(&root.join("workers"), root, &mut sources);
+        collect_rs_sources(&root.join("adapters"), root, &mut sources);
+        collect_rs_sources(&root.join("probes"), root, &mut sources);
     }
 
     Ok(LicensesInput {

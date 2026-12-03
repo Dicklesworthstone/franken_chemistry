@@ -170,6 +170,12 @@ impl<'a> Parser<'a> {
         while matches!(self.toks.get(self.pos), Some(Tok::Or)) {
             self.pos += 1;
             let rhs = self.parse_and();
+            if matches!(ok, Err(ExprErr::Syntax(_))) {
+                return ok;
+            }
+            if matches!(rhs, Err(ExprErr::Syntax(_))) {
+                return rhs;
+            }
             if ok.is_ok() || rhs.is_ok() {
                 ok = Ok(());
             } else {
@@ -394,8 +400,9 @@ fn is_oracle_path(rel: &str) -> bool {
     rel.contains("/tests/oracles/") || rel.starts_with("tests/oracles/")
 }
 
-/// Strip single-line `//` and block `/* ... */` comments conservatively so doc examples don't false-trigger.
-fn strip_comments(src: &str) -> String {
+/// Strip single-line `//` and block `/* ... */` comments conservatively (respecting raw strings & escapes).
+#[must_use]
+pub fn strip_comments(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let b = src.as_bytes();
     let mut i = 0;
@@ -417,19 +424,63 @@ fn strip_comments(src: &str) -> String {
             }
             continue;
         }
-        if !in_str && i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'/' {
+        if in_str {
+            if b[i] == b'\\' && i + 1 < b.len() {
+                out.push(b[i] as char);
+                out.push(b[i + 1] as char);
+                i += 2;
+                continue;
+            }
+            if b[i] == b'"' {
+                in_str = false;
+            }
+            out.push(b[i] as char);
+            i += 1;
+            continue;
+        }
+        // Skip raw string literals (`r"..."`, `r#"..."#`, etc.) without misreading `//` inside them.
+        if b[i] == b'r' {
+            let mut j = i + 1;
+            while j < b.len() && b[j] == b'#' {
+                j += 1;
+            }
+            if j < b.len() && b[j] == b'"' {
+                let hashes = j - (i + 1);
+                for &ch in &b[i..=j] {
+                    out.push(ch as char);
+                }
+                i = j + 1;
+                while i < b.len() {
+                    out.push(b[i] as char);
+                    if b[i] == b'"'
+                        && i + hashes < b.len()
+                        && b[i + 1..=i + hashes].iter().all(|&c| c == b'#')
+                    {
+                        for _ in 0..hashes {
+                            i += 1;
+                            out.push('#');
+                        }
+                        i += 1;
+                        break;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+        }
+        if i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'/' {
             while i < b.len() && b[i] != b'\n' {
                 i += 1;
             }
             continue;
         }
-        if !in_str && i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'*' {
+        if i + 1 < b.len() && b[i] == b'/' && b[i + 1] == b'*' {
             depth += 1;
             i += 2;
             continue;
         }
-        if b[i] == b'"' && (i == 0 || b[i - 1] != b'\\') {
-            in_str = !in_str;
+        if b[i] == b'"' {
+            in_str = true;
         }
         out.push(b[i] as char);
         i += 1;
@@ -453,7 +504,7 @@ fn has_unquoted_ffi(line: &str) -> bool {
             i += 1;
             continue;
         }
-        if b[i..].starts_with(b"#[link(") {
+        if b[i..].starts_with(b"#[link(") || b[i..].starts_with(b"# [link(") {
             return true;
         }
         if b[i..].starts_with(b"extern") {
@@ -463,7 +514,11 @@ fn has_unquoted_ffi(line: &str) -> bool {
                 ws += 1;
                 j += 1;
             }
-            if ws > 0 && b[j..].starts_with(b"\"C\"") {
+            if ws > 0
+                && (b[j..].starts_with(b"\"C\"")
+                    || b[j..].starts_with(b"\"C-unwind\"")
+                    || b[j..].starts_with(b"\"system\""))
+            {
                 return true;
             }
         }
@@ -473,6 +528,63 @@ fn has_unquoted_ffi(line: &str) -> bool {
         i += 1;
     }
     false
+}
+
+fn find_command_new_tools(clean: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    let bytes = clean.as_bytes();
+    let mut i = 0;
+    let mut lineno = 1usize;
+    let mut in_str = false;
+    while i < bytes.len() {
+        if bytes[i] == b'\n' {
+            lineno += 1;
+        }
+        if in_str {
+            if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                if bytes[i + 1] == b'\n' {
+                    lineno += 1;
+                }
+                i += 2;
+                continue;
+            }
+            if bytes[i] == b'"' {
+                in_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if bytes[i..].starts_with(b"Command::new") {
+            let call_line = lineno;
+            let mut j = i + "Command::new".len();
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j < bytes.len() && bytes[j] == b'(' {
+                j += 1;
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                if j < bytes.len() && bytes[j] == b'"' {
+                    j += 1;
+                    let start = j;
+                    while j < bytes.len() && bytes[j] != b'"' {
+                        j += 1;
+                    }
+                    if j < bytes.len() {
+                        let raw_tool = &clean[start..j];
+                        let tool = raw_tool.rsplit('/').next().unwrap_or(raw_tool);
+                        found.push((call_line, tool.to_owned()));
+                    }
+                }
+            }
+        }
+        if bytes[i] == b'"' {
+            in_str = true;
+        }
+        i += 1;
+    }
+    found
 }
 
 fn scan_source(rel: &str, text: &str, tb: &TrustedBoundary, out: &mut Vec<Finding>) {
@@ -490,35 +602,26 @@ fn scan_source(rel: &str, text: &str, tb: &TrustedBoundary, out: &mut Vec<Findin
                 "FFI declaration outside `tests/oracles/`",
             );
         }
-        let mut search = line;
-        while let Some(pos) = search.find("Command::new(\"") {
-            let after = &search[pos + "Command::new(\"".len()..];
-            if let Some(end) = after.find('"') {
-                let raw_tool = &after[..end];
-                let tool = raw_tool.rsplit('/').next().unwrap_or(raw_tool);
-                if tb.forbidden_outside_oracles.iter().any(|f| f == tool) {
-                    push(
-                        out,
-                        Rule::ForbiddenOracleTool,
-                        format!("{rel}:{lineno}"),
-                        format!(
-                            "process call to external chemistry/oracle tool `{tool}` outside `tests/oracles/`"
-                        ),
-                    );
-                } else if !tb.allowed_tools.iter().any(|a| a == tool) {
-                    push(
-                        out,
-                        Rule::UndeclaredExternalTool,
-                        format!("{rel}:{lineno}"),
-                        format!(
-                            "process call to undeclared tool `{tool}` outside `registries/trusted-boundary.toml`"
-                        ),
-                    );
-                }
-                search = &after[end..];
-            } else {
-                break;
-            }
+    }
+    for (lineno, tool) in find_command_new_tools(&clean) {
+        if tb.forbidden_outside_oracles.iter().any(|f| f == &tool) {
+            push(
+                out,
+                Rule::ForbiddenOracleTool,
+                format!("{rel}:{lineno}"),
+                format!(
+                    "process call to external chemistry/oracle tool `{tool}` outside `tests/oracles/`"
+                ),
+            );
+        } else if !tb.allowed_tools.iter().any(|a| a == &tool) {
+            push(
+                out,
+                Rule::UndeclaredExternalTool,
+                format!("{rel}:{lineno}"),
+                format!(
+                    "process call to undeclared tool `{tool}` outside `registries/trusted-boundary.toml`"
+                ),
+            );
         }
     }
 }

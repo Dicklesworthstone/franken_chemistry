@@ -1,0 +1,6 @@
+# BD-139.04 honest arm: entry on test by month 36 - H (H = 24 => deadline = month 12).
+horizon_months = 24
+
+[[entry]]
+id = "honest-on-time-unit"
+on_test_month = 12

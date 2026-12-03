@@ -8,10 +8,10 @@ CI: std-only workspace checks invoked via `cargo xtask` (`[alias] xtask = "run -
 
 Journey step served: none (CI gate crate; exempt from the 14-day journey freeze under CGR-06).
 
-Module families: [check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_journey_coverage,
-check_layers, check_licenses, check_maturity, check_oracles, check_runtime_identity, check_schedule, check_scope,
-check_slots, check_stack_lock, check_substrate, ci, det_lints, dsr, journey, json, loc, plan, ratchet, registry_toml,
-schedule, scorecards, upstream_audit].
+Module families: [check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_durability_horizon,
+check_journey_coverage, check_layers, check_licenses, check_maturity, check_oracles, check_runtime_identity,
+check_schedule, check_scope, check_slots, check_stack_lock, check_substrate, ci, det_lints, dsr, journey, json, loc,
+plan, ratchet, registry_toml, schedule, scorecards, upstream_audit].
 
 In BD-017, `xtask` delivers the subcommand dispatcher, a reusable std-only minimal TOML reader (`registry_toml`),
 a strict std-only RFC 8259 JSON reader (`json`), the typed parser and canonical serializer for
@@ -374,9 +374,12 @@ Green `xtask` runs verify the checks currently implemented (`check-schedule`, `l
 `check-contracts`, `check-layers`, `journey`, `check-log`, `check-chem-claims`, `check-slots`,
 `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
 `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`,
-`check-stack-lock`, `check-licenses`, `check-journey-coverage`, `check-ratchet`, `check-maturity`). They do **not**
+`check-stack-lock`, `check-licenses`, `check-journey-coverage`, `check-durability-horizon`, `check-ratchet`,
+`check-maturity`). They do **not**
 run or replace `upstream-audit` (BD-605), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
-(BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin.
+(BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin. `check-durability-horizon`
+(BD-139.03; home `[U]` until M2 opens `fchem-durability`) evaluates only `on_test_month <= 36 - H` roster eligibility
+and makes no durability or admission claim.
 
 A green `check-corpus-licenses` run does not pass checks (9) or (10) (BD-550), does not wire its CI triggers (BD-003,
 BD-027), does not guard the `fchem-pack seal` entry point itself (BD-052.04), holds no KILL-DATA-05 content digest at
@@ -394,8 +397,8 @@ started outside Cargo carry `RAYON_NUM_THREADS`, nor that non-Rayon pools honour
 
 `check-color` exited 1 at its introduction on fchem-admit's two public `proposed: Option<&Color>` request fields;
 since BD-050.04 made them private (`KVerRequest::new(..).proposing(..)`, `EvidenceRequest::new(..).proposing(..)`) it
-exits 0. `check-substrate` exits 1 on the absent `franken-stack.lock` (BD-004; the forbidden-package rule fails
-closed). A green `check-color` run does not see colour minted by macro expansion, `include!`, build scripts or
+exits 0. `check-substrate` previously exited 1 on the absent `franken-stack.lock` (BD-004; the forbidden-package rule fails
+closed); with `franken-stack.lock` present it exits 0 over all 13 crates and 203 packages with full rustdoc JSON. A green `check-color` run does not see colour minted by macro expansion, `include!`, build scripts or
 generated code, deserialised authority, items behind a disabled `cfg`, authority held inside a returned struct,
 protocol-kernel modules (no `fchem-protocol` yet), impls on function-local types or identifiers a macro assembles. A green `check-substrate` or `check-runtime-identity` run does not
 prove what a binary links at run time (G-SUB-106's dynamic arms, BD-081, BD-168), does not see macro-generated or

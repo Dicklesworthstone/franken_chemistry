@@ -67,8 +67,8 @@ tier = "suite"
 workspaces = ["main"]
 source = "git+https://github.com/Dicklesworthstone/frankenscipy"
 rev = "cccc3333"
-confined_to = ["fchem-rung-md"]
-dev_confined_to = { "fchem-process" = ["fsci-integrate"] }
+confined_to = ["fchem-rung-md", "fchem-process"]
+dev_confined_to = { "fsci-integrate" = ["fchem-process"] }
 
 [[foundation]]
 id = "FD-20"
@@ -272,7 +272,7 @@ version = "0.7.0"
     let live_meta = xtask::check_stack_lock::parse_stack_manifest(&live_stack).unwrap();
     assert!(!live_meta.rows.is_empty());
     let live_v = evaluate(&StackLockInput {
-        stack_text: Ok(live_stack),
+        stack_text: Ok(live_stack.clone()),
         base_stack_text: None,
         bump_pr: false,
         upstream_lock: Some(live_up),
@@ -286,6 +286,42 @@ version = "0.7.0"
         }],
     });
     assert!(live_v.is_ok(), "live files failed: {:?}", live_v.findings);
+
+    // Also confirm committed franken-stack.lock FD-19 dev_confined_to rejects normal fchem-process -> fsci-integrate.
+    let bad_fd19_meta = mk_meta(
+        &["p-proc"],
+        &[
+            mk_pkg("p-proc", "fchem-process", None),
+            mk_pkg("p-fsci", "fsci-integrate", None),
+        ],
+        &[
+            ("p-proc", vec![mk_edge("fsci_integrate", "p-fsci", &[None])]),
+            ("p-fsci", vec![]),
+        ],
+    );
+    let fd19_v = evaluate(&StackLockInput {
+        stack_text: Ok(live_stack),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: None,
+        workspaces: vec![WorkspaceLockInput {
+            name: "main".to_owned(),
+            meta: Ok(bad_fd19_meta),
+            lock_before: Some(
+                b"version = 4\n[[package]]\nname = \"root\"\nversion = \"0.1.0\"\n".to_vec(),
+            ),
+            lock_after: Some(
+                b"version = 4\n[[package]]\nname = \"root\"\nversion = \"0.1.0\"\n".to_vec(),
+            ),
+            base_lock: None,
+            deps_heads: BTreeMap::new(),
+        }],
+    });
+    assert!(
+        fd19_v.findings.iter().any(|f| f.rule == Rule::Confinement),
+        "FD-19 normal edge must fail confinement: {:?}",
+        fd19_v.findings
+    );
 }
 
 #[test]
@@ -298,7 +334,11 @@ version = 4
 [[package]]
 name = "fs-qty"
 version = "0.1.0"
-source = "git+https://github.com/Dicklesworthstone/frankensim?rev=deadbeef#deadbeef"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=deadbee#deadbee"
+[[package]]
+name = "fs-obs"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa11110#aaaa11110"
 [[package]]
 name = "fs-thermochem"
 version = "0.1.0"

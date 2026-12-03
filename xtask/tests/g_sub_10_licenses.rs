@@ -283,12 +283,41 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
     let mut bad_hashes = BTreeMap::new();
     bad_hashes.insert("/cargo/LICENSE".into(), "b3:00000000".into());
 
-    let sources = vec![
-        SourceFile {
-            rel_path: "crates/fchem-molgraph/src/bad.rs".into(),
-            text: "extern \"C\" { fn bad(); }\nfn f() { let _ = Command::new(\"obabel\"); let _ = Command::new(\"python3\"); }".into(),
-        },
-    ];
+    let sources = vec![SourceFile {
+        rel_path: "crates/fchem-molgraph/src/bad.rs".into(),
+        text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"python3\"); }".into(),
+    }];
+
+    // Confirm `(MIT OR )` syntax error in OR expression is never masked when LHS is allowed.
+    let mut bad_syn_pkgs = BTreeMap::new();
+    bad_syn_pkgs.insert(
+        "m1".into(),
+        mk_pkg(
+            "m1",
+            "bad-syn",
+            Some("registry+https://github.com/rust-lang/crates.io-index"),
+            Some("MIT OR )"),
+            None,
+            "/cargo/bad-syn/Cargo.toml",
+        ),
+    );
+    let syn_v = evaluate(&LicensesInput {
+        licences_toml: Ok(lic_toml.clone()),
+        boundary_toml: Ok(tb_toml.clone()),
+        workspace_members: vec!["m1".into()],
+        packages: bad_syn_pkgs,
+        edges: BTreeMap::new(),
+        file_hashes: BTreeMap::new(),
+        sources: Vec::new(),
+    });
+    assert!(
+        syn_v
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::DisallowedSpdx),
+        "malformed `(MIT OR )` must fail: {:?}",
+        syn_v.findings
+    );
 
     let v = evaluate(&LicensesInput {
         licences_toml: Ok(lic_toml),

@@ -200,7 +200,7 @@ exempt_14d_freeze = true
 reserved = false
 slice_by_row = { M0 = { low = 3000, high = 6000 } }
 charter = "Std-only §47.5 CI workspace checks invoked via cargo xtask (exempt from 14-day freeze)"
-families = ["check_chem_claims", "check_color", "check_contracts", "check_corpus_licenses", "check_journey_coverage", "check_layers", "check_licenses", "check_maturity", "check_oracles", "check_runtime_identity", "check_schedule", "check_scope", "check_slots", "check_stack_lock", "check_substrate", "ci", "det_lints", "dsr", "journey", "json", "loc", "plan", "ratchet", "registry_toml", "schedule", "scorecards", "upstream_audit"]
+families = ["check_chem_claims", "check_color", "check_contracts", "check_corpus_licenses", "check_durability_horizon", "check_journey_coverage", "check_layers", "check_licenses", "check_maturity", "check_oracles", "check_runtime_identity", "check_schedule", "check_scope", "check_slots", "check_stack_lock", "check_substrate", "ci", "det_lints", "dsr", "journey", "json", "loc", "plan", "ratchet", "registry_toml", "schedule", "scorecards", "upstream_audit"]
 
 # =============================================================================
 # M1 (10 main crates + Worker-1)

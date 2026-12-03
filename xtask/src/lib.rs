@@ -5,6 +5,7 @@ pub mod check_chem_claims;
 pub mod check_color;
 pub mod check_contracts;
 pub mod check_corpus_licenses;
+pub mod check_durability_horizon;
 pub mod check_journey_coverage;
 pub mod check_layers;
 pub mod check_licenses;
@@ -50,6 +51,7 @@ Subcommands:
   loc              Measure non-test Rust LOC, costs, thresholds, debts and amendments against registries/loc_budget.toml (G-SUB-07)
   check-scope      Verify each crate's top-level module families stay inside its declared charter (G-SUB-07, KILL-SUB-04)
   check-contracts  Verify CONTRACT.md verbatim headings, INV-SUB-13 dependency targets and CGR-07 non-shrink
+  check-durability-horizon  Check DUR4 roster entries against month 36 - H (BD-139.03; no durability claim)
   check-layers     Verify §44.2 layer direction (L0-L6, UTIL, CI) and INV-WEDGE-01 core isolation
   journey          Validate data/journeys/ schema (--check-schema) and INV-WEDGE-01 lints (--lint); `journey run <ID>` runs one
   check-journey-coverage  Enforce 14-day crates_exercised freeze and KILL-WEDGE-10 public-API lock (G-SUB-06)
@@ -102,6 +104,9 @@ where
         "loc" => run_loc(&items[1..], stdout, stderr),
         "check-scope" => run_check_scope(&items[1..], stdout, stderr),
         "check-contracts" => run_check_contracts(&items[1..], stdout, stderr),
+        "check-durability-horizon" => {
+            check_durability_horizon::run_cli(&items[1..], stdout, stderr)
+        }
         "check-layers" => run_check_layers(&items[1..], stdout, stderr),
         "journey" => journey::run_journey_cli(&items[1..], stdout, stderr),
         "check-journey-coverage" => check_journey_coverage::run_cli(&items[1..], stdout, stderr),

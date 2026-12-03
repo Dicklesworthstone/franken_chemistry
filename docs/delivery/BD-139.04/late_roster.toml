@@ -1,0 +1,6 @@
+# BD-139.04 planted arm: entry on test after month 36 - H (H = 24 => deadline = month 12).
+horizon_months = 24
+
+[[entry]]
+id = "planted-late-unit"
+on_test_month = 13

@@ -16,12 +16,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Instant, UNIX_EPOCH};
 
+use crate::check_licenses::eval::strip_comments;
 use crate::check_runtime_identity::KNOWN_WORKSPACES;
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
 use crate::json::{JsonValue, format_json_string as jstr, parse_json};
 use crate::loc::LocBudget;
-use crate::loc::records::UtcDate;
+use crate::loc::count::count_non_test_rust_loc;
+use crate::loc::records::{DebtStatus, UtcDate};
 
 pub const BUDGET_TOML: &str = "registries/loc_budget.toml";
 pub const RECEIPTS_DIR: &str = "ledger/journeys";
@@ -50,6 +52,7 @@ pub struct CrateCoverageInput {
     pub created_on: UtcDate,
     pub base_pub_items: PubApiSurface,
     pub candidate_pub_items: PubApiSurface,
+    pub positive_loc_non_test_change: bool,
     pub has_recorded_debt_fix: bool,
 }
 
@@ -149,19 +152,43 @@ pub fn parse_receipt(
     })
 }
 
-/// Extract deterministic public item signatures (`pub` items & `pub use` re-exports) from Rust source files.
+/// Extract deterministic public item signatures (`pub` items, `pub use` re-exports, & `#[macro_export]`).
 #[must_use]
 pub fn extract_pub_items_from_sources(files: &[(String, String)]) -> PubApiSurface {
     let mut items = BTreeSet::new();
-    for (rel, text) in files {
+    for (rel, raw_text) in files {
         let mod_stem = rel
             .strip_suffix(".rs")
             .unwrap_or(rel.as_str())
             .replace('/', "::");
-        for line in text.lines() {
+        let cleaned = strip_comments(raw_text);
+        let mut macro_export_pending = false;
+        for line in cleaned.lines() {
             let trimmed = line.trim();
-            if trimmed.starts_with("//") {
+            if trimmed.is_empty() {
                 continue;
+            }
+            if trimmed.contains("#[macro_export]") {
+                macro_export_pending = true;
+                continue;
+            }
+            if macro_export_pending {
+                if let Some(rest) = trimmed.strip_prefix("macro_rules!") {
+                    let name = rest
+                        .trim_start()
+                        .split(['{', '(', ' ', '\t'])
+                        .next()
+                        .unwrap_or("")
+                        .trim();
+                    if !name.is_empty() {
+                        items.insert(format!("macro_export::{name}"));
+                    }
+                    macro_export_pending = false;
+                    continue;
+                }
+                if !trimmed.starts_with('#') {
+                    macro_export_pending = false;
+                }
             }
             let is_plain_pub =
                 trimmed == "pub" || (trimmed.starts_with("pub ") && !trimmed.starts_with("pub("));
@@ -193,6 +220,13 @@ pub fn extract_pub_items_from_sources(files: &[(String, String)]) -> PubApiSurfa
         }
     }
     items
+}
+
+fn non_test_loc_sum(files: &[(String, String)]) -> u64 {
+    files
+        .iter()
+        .map(|(_, t)| count_non_test_rust_loc(t).non_test_lines)
+        .sum()
 }
 
 fn collect_crate_rs(dir: &Path, base: &Path, out: &mut Vec<(String, String)>) {
@@ -235,7 +269,11 @@ fn git_first_date(root: &Path, rel: &str) -> Option<UtcDate> {
     }
 }
 
-fn git_crate_pub_items(root: &Path, base_rev: &str, crate_dir_rel: &str) -> Option<PubApiSurface> {
+fn git_crate_pub_items(
+    root: &Path,
+    base_rev: &str,
+    crate_dir_rel: &str,
+) -> Option<(PubApiSurface, u64)> {
     let ls = Command::new("git")
         .args([
             "ls-tree",
@@ -270,7 +308,9 @@ fn git_crate_pub_items(root: &Path, base_rev: &str, crate_dir_rel: &str) -> Opti
             files.push((rel, text));
         }
     }
-    Some(extract_pub_items_from_sources(&files))
+    let pub_items = extract_pub_items_from_sources(&files);
+    let loc = non_test_loc_sum(&files);
+    Some((pub_items, loc))
 }
 
 fn find_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCoverage>) -> Result<(), String> {
@@ -421,18 +461,23 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
         let mut src_files = Vec::new();
         collect_crate_rs(&cdir.join("src"), &cdir.join("src"), &mut src_files);
         let cand_api = extract_pub_items_from_sources(&src_files);
-        let base_api = opts
+        let cand_loc = non_test_loc_sum(&src_files);
+        let (base_api, base_loc) = opts
             .base_rev
             .as_deref()
             .and_then(|rev| git_crate_pub_items(root, rev, &rel))
-            .unwrap_or_else(|| cand_api.clone());
+            .unwrap_or_else(|| (cand_api.clone(), cand_loc));
+        let has_recorded_debt_fix = budget.debts.iter().any(|d| {
+            d.crate_name == row.name && d.status == DebtStatus::Open && !d.is_overdue(eval_date)
+        });
         crates.push(CrateCoverageInput {
             name: row.name.clone(),
             exempt_14d_freeze: row.exempt_14d_freeze,
             created_on,
             base_pub_items: base_api,
             candidate_pub_items: cand_api,
-            has_recorded_debt_fix: false,
+            positive_loc_non_test_change: cand_loc > base_loc,
+            has_recorded_debt_fix,
         });
     }
 
@@ -508,8 +553,24 @@ pub fn run_cli(
         crate::check_substrate::write_lines(p, &lines)?;
     }
     let ok = v.is_ok();
+    let rec_json = v
+        .records
+        .iter()
+        .map(|r| {
+            format!(
+                "{{\"crate\":{},\"frozen\":{},\"absent_days\":{},\"test_disposition\":{},\"scientific_conclusion\":{},\"portfolio_action\":{}}}",
+                jstr(&r.crate_name),
+                r.frozen,
+                r.absent_days,
+                jstr(&r.test_disposition),
+                jstr(&r.scientific_conclusion),
+                jstr(&r.portfolio_action)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     let json = format!(
-        "{{\"check\":\"check-journey-coverage\",\"ok\":{ok},\"crates\":{},\"exercised\":[{}],\"frozen\":[{}],\"findings\":[{}]}}",
+        "{{\"check\":\"check-journey-coverage\",\"ok\":{ok},\"crates\":{},\"exercised\":[{}],\"frozen\":[{}],\"records\":[{rec_json}],\"findings\":[{}]}}",
         v.crates_checked,
         v.exercised_crates
             .iter()
