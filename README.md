@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core and its slot types, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers, liveness harness and determinism and oracle gates, and the runtime. Two journeys, J0-touch and J0-network, run through `cargo xtask journey run`; both receipts are red, because their later stages are not built and the claims registry withholds numbers it has no row for. `data/chemdb` is sealed and holds no packs. No crate bead is closed yet (gate evidence records are still to build), and no chemistry claim is admitted.
+> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core with its slot types and typed refusals, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers, liveness harness and determinism and oracle gates, and the runtime with its resource contract. Three journeys run through `cargo xtask journey run`, and `cargo xtask ci` runs every workspace check and every journey on a candidate. J-B-02, the coating refusal, has the only green receipt. It shows that the question "won't turn sticky over time" is refused with a well-formed measurement plan, and it says nothing about service life. J0-touch and J0-network are red, because their later stages are not built and the claims registry withholds numbers it has no row for. `data/chemdb` is sealed and holds no packs. No crate bead is closed yet (gate evidence records are still to build). The only admitted claims are K-VER's `Verified` model-free enclosures; no measured or validated chemistry claim is admitted.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,7 +78,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, 1072 passing tests, the journey runner with two journeys, the claims registry and an empty sealed `data/chemdb` | Gate evidence, green journeys, curated packs in `data/chemdb` and scientific admission |
+| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, 1475 passing tests, the journey runner with three journeys, `cargo xtask ci`, the claims registry and an empty sealed `data/chemdb` | Gate evidence, green journeys, curated packs in `data/chemdb` and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
@@ -108,6 +108,30 @@ typed refusals with repair actions and exit 2; explicit zero water is a declared
 provide `--help` as JSON and label successful arithmetic as unadmitted.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
+
+## What "implemented" means here
+
+A capability is *implemented* only when all seven items of plan §0.2 hold:
+
+1. code in the crate the crate map assigns;
+2. a `CONTRACT.md` with every section §44 fixes;
+3. tests against pinned oracles that are never regenerated from the candidate;
+4. every gate its claim rows obligate, live in both directions on the current commit;
+5. a green row in `fchem-claims.json` under `check-chem-claims`;
+6. a journey receipt no older than 14 days that yields a quantity that was not an input;
+7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
+   `robot-docs` example.
+
+Anything less is *partial*, and every capability in this repository is partial today. No claims-registry row is green,
+and gate evidence records are still to build. Status reads *implemented* or *partial* by these seven items, never by
+effort spent.
+
+"Implemented" says nothing about physical authority. An implemented capability may still emit only `Estimated` claims,
+and usually will. At M0, before `fchem-cli` exists (M1), item 7 is met by the `xtask journey` receipt schema
+([`crates/fchem-vv/src/journey/receipt.rs`](crates/fchem-vv/src/journey/receipt.rs)) and its executed example: the
+J-B-02 transcript ([`data/journeys/j-b-02-coating-refusal/transcript.jsonl`](data/journeys/j-b-02-coating-refusal/transcript.jsonl)),
+whose last line names its receipt hash. FrankenChemistry makes no regulatory, toxicological, REACH/RoHS or
+safety-certification claim (NONGOAL-02, §4.2). Maturity words follow FrankenSim's L1–L5 names verbatim.
 
 ## TL;DR
 
