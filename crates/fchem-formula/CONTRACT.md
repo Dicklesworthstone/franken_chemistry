@@ -35,7 +35,19 @@ Groups and adduct parts are flattened because this identity represents compositi
 - `Formula::from_counts`: builds a validated composition directly from positive `Atom` counts and net charge.
 - `stoichiometry::balance_reaction`: exact checked-`Rational` Gaussian elimination solver returning unique primitive
   positive reactant and product coefficients verified through `conservation::verify_reaction_with_label_count`
-  (including explicit nuclide label preservation).
+  (including explicit nuclide label preservation). Each side retains the caller's order. Duplicate compositions,
+  ambiguous coefficient ratios, zero coefficients and species on the wrong side refuse; no participant is dropped
+  or moved. Ordinary balances use exactly `verify_reaction`'s canonical certificate.
+- `conservation::verify_reaction_with_label_count`: the explicit isotope-aware entry point, checking every declared
+  label independently before the upstream element-and-charge proof. Labelled atoms do not merge with ordinary
+  atoms; nuclide existence and mass are not inferred. If labelled spectators cancel to an ordinary net reaction,
+  the ordinary canonical certificate is preserved. The ordinary `verify_reaction` and `verify_reaction_set` APIs
+  continue to refuse isotope-bearing input.
+
+The runnable `formula` example exposes parsing, manual signed-coefficient `--reaction` verification, and
+`--balance REACTANT [REACTANT ...] --to PRODUCT [PRODUCT ...]`. Balance mode emits `fchem.balance.v1` with
+positive primitive coefficient strings, canonical formulas on the original sides, the certificate and the count
+of preserved isotope labels. All outputs are unadmitted; success/help exit 0 and a typed refusal exits 2.
 
 Identity and algebraic bookkeeping mint no colour, physical observation, empirical validation or operation grant. A
 certificate is an exact algebraic fact; it becomes `Verified` only through `fchem-admit` (BD-050).
@@ -85,6 +97,9 @@ Rows follow §45.5 (CG5-01); integer only. Portability is the ISA set the tests 
 
 Synchronous, bounded-by-construction kernels. No runtime, tasks, I/O or detached work. Parsing is bounded by the
 input/output size and group-depth limits; matrices by 512 species; reaction sets by 512 reactions of 512 terms.
+Coefficient solving accepts at most 64 total species and 16,384 dense rational cells, and spends at most 1,000,000
+checked rational operations during elimination. The CLI additionally bounds total argument text to 1 MiB and
+refuses malformed or repeated side separators before attempting a balance.
 
 ## Unsafe boundary
 
@@ -107,7 +122,11 @@ Each row names its gate, planted defect and the planted and honest tests (`file:
 
 Also: hand-worked fixtures for every grammar construct and refusal (`grammar`, `formulas`), matrix order and views
 (`matrix`), LCM scaling and reaction sets (`balance`), fuzz and round-trip properties (`properties`), and the
-`J0-network` stoichiometry e2e (`e2e_j0_network_balance`).
+`J0-network` stoichiometry e2e (`e2e_j0_network_balance`). `stoichiometry_balance` checks independently derived
+combustion and ionic-redox coefficients against the older conservation verifier, side-permutation invariance,
+ordinary-certificate identity after labelled spectator cancellation, and multi-label preservation with an
+erasure defect. `formula_cli` exercises the actual runnable parser and renderer, including the solved coefficients,
+manual-certificate parity, isotope scope, ambiguity and wrong-side refusals, and bounded malformed inputs.
 
 ## No-claim boundaries
 

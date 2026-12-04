@@ -7,7 +7,10 @@ use std::process::ExitCode;
 
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 use fchem_formula::conservation::{ConservationCertificate, MAX_REACTION_TERMS, verify_reaction};
-use fchem_formula::{Formula, MAX_FORMULA_BYTES, MAX_GROUP_DEPTH};
+use fchem_formula::{
+    BalancedReaction, BalancedTerm, Formula, MAX_BALANCE_CELLS, MAX_BALANCE_OPERATIONS,
+    MAX_BALANCE_SPECIES, MAX_FORMULA_BYTES, MAX_GROUP_DEPTH, balance_reaction,
+};
 
 const MAX_ARGUMENTS: usize = 1 + 2 * MAX_REACTION_TERMS;
 const MAX_TOTAL_ARGUMENT_BYTES: usize = 1_048_576;
@@ -64,12 +67,13 @@ fn evaluate(args: &[String]) -> Result<String> {
     }
     let Some(first) = args.first() else {
         return Err(invalid(
-            "supply one formula, --reaction with coefficient/formula pairs, or --help",
+            "supply one formula, --reaction with coefficient/formula pairs, --balance with declared sides, or --help",
         ));
     };
     match first.as_str() {
         "--help" | "-h" if args.len() == 1 => Ok(help_json()),
         "--help" | "-h" => Err(invalid("--help must be requested by itself")),
+        "--balance" => Ok(balance_json(&parse_balance(&args[1..])?)),
         "--reaction" => {
             let pairs = &args[1..];
             if pairs.is_empty() || !pairs.len().is_multiple_of(2) {
@@ -99,6 +103,41 @@ fn evaluate(args: &[String]) -> Result<String> {
     }
 }
 
+fn parse_balance(args: &[String]) -> Result<BalancedReaction> {
+    let Some(separator) = args.iter().position(|argument| argument == "--to") else {
+        return Err(invalid(
+            "--balance requires reactant formulas followed by --to and product formulas",
+        ));
+    };
+    if separator == 0 || separator + 1 == args.len() {
+        return Err(invalid(
+            "--balance requires at least one formula on each side",
+        ));
+    }
+    if args.len() - 1 > MAX_BALANCE_SPECIES {
+        return Err(invalid(format!(
+            "--balance accepts at most {MAX_BALANCE_SPECIES} total reactant and product formulas"
+        )));
+    }
+    let reactants = &args[..separator];
+    let products = &args[separator + 1..];
+    if reactants
+        .iter()
+        .chain(products)
+        .any(|argument| argument.starts_with("--"))
+    {
+        return Err(invalid(
+            "--balance accepts exactly one --to separator and no options inside either side",
+        ));
+    }
+    let parse = |side: &[String]| {
+        side.iter()
+            .map(|text| Formula::parse(text))
+            .collect::<Result<Vec<_>>>()
+    };
+    balance_reaction(&parse(reactants)?, &parse(products)?)
+}
+
 fn check_argument(argument: &str, total_bytes: &mut usize) -> Result<()> {
     if argument.len() > MAX_FORMULA_BYTES {
         return Err(invalid("an argument exceeds the 16 KiB input limit"));
@@ -116,7 +155,7 @@ fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::FormulaSyntax,
         reason,
-        "Use --help; quote each formula as one argument and provide exact signed coefficients before every reaction formula.",
+        "Use --help; quote each formula as one argument. Supply signed coefficient/formula pairs for --reaction, or reactant formulas --to product formulas for --balance.",
     )
 }
 
@@ -170,10 +209,46 @@ fn reaction_json(certificate: &ConservationCertificate) -> String {
     )
 }
 
+fn balance_terms_json(terms: &[BalancedTerm]) -> String {
+    terms
+        .iter()
+        .map(|term| {
+            format!(
+                "{{\"canonical\":{},\"coefficient\":{}}}",
+                json_string(&term.formula().canonical()),
+                json_string(&term.coefficient().to_string()),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn balance_json(balance: &BalancedReaction) -> String {
+    let scope = if balance.distinct_isotope_labels() == 0 {
+        "element and charge conservation only"
+    } else {
+        "element, declared isotope-label and charge conservation only"
+    };
+    format!(
+        "{{\"schema\":\"fchem.balance.v1\",\"ok\":true,\"reactants\":[{}],\"products\":[{}],\"distinct_isotope_labels\":{},\"certificate\":{{\"algorithm\":\"BLAKE3\",\"hash\":{}}},\"scope\":{},\"authority\":\"unadmitted\",\"colour\":null,\"grants\":[],\"limitations\":[\"Coefficients are the unique strictly positive primitive integers on the declared sides; ambiguous reactions are refused.\",\"A bookkeeping certificate does not establish kinetics, thermodynamics, physical feasibility or molecular identity.\",\"Isotope labels are conserved as declared; no nuclide existence, isotope mass or physical isotope distribution is inferred.\"]}}",
+        balance_terms_json(balance.reactants()),
+        balance_terms_json(balance.products()),
+        balance.distinct_isotope_labels(),
+        json_string(&balance.certificate().identity().to_hex()),
+        json_string(scope),
+    )
+}
+
 fn help_json() -> String {
     format!(
-        "{{\"schema\":\"fchem.formula.help.v1\",\"ok\":true,\"usage\":[\"formula FORMULA\",\"formula --reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]\",\"formula --help\"],\"examples\":[\"formula 'CuSO4·5H2O'\",\"formula 'SO4-2'\",\"formula --reaction -2 H2 -1 O2 2 H2O\"],\"rules\":[\"Counts are positive integers. Charge is sign-first: SO4-2 has four oxygens and charge minus two.\",\"Reaction coefficients are exact integers, decimals or fractions. Negative means reactant; positive means product.\",\"No physical or scientific authority is granted. This example is an arithmetic interface, not the planned fchem application.\"],\"limits\":{{\"formula_bytes\":{},\"group_depth\":{},\"reaction_terms\":{},\"argument_bytes_total\":{}}},\"exit_codes\":{{\"0\":\"result or help\",\"2\":\"typed refusal\"}}}}",
-        MAX_FORMULA_BYTES, MAX_GROUP_DEPTH, MAX_REACTION_TERMS, MAX_TOTAL_ARGUMENT_BYTES,
+        "{{\"schema\":\"fchem.formula.help.v1\",\"ok\":true,\"usage\":[\"formula FORMULA\",\"formula --reaction COEFFICIENT FORMULA [COEFFICIENT FORMULA ...]\",\"formula --balance REACTANT [REACTANT ...] --to PRODUCT [PRODUCT ...]\",\"formula --help\"],\"examples\":[\"formula 'CuSO4·5H2O'\",\"formula 'SO4-2'\",\"formula --reaction -2 H2 -1 O2 2 H2O\",\"formula --balance H2 O2 --to H2O\",\"formula --balance '[2]H2' O2 --to '[2]H2O'\"],\"rules\":[\"Counts are positive integers. Charge is sign-first: SO4-2 has four oxygens and charge minus two.\",\"Reaction coefficients are exact integers, decimals or fractions. Negative means reactant; positive means product.\",\"Balance mode solves unique strictly positive primitive integer coefficients, preserving the submitted order and sides. It refuses duplicates, unused species and ambiguous balances.\",\"Balance mode preserves explicit isotope labels; manual --reaction retains its ordinary-element-only contract.\",\"No physical or scientific authority is granted. This example is an arithmetic interface, not the planned fchem application.\"],\"limits\":{{\"formula_bytes\":{},\"group_depth\":{},\"reaction_terms\":{},\"balance_species\":{},\"balance_cells\":{},\"balance_operations\":{},\"argument_bytes_total\":{}}},\"exit_codes\":{{\"0\":\"result or help\",\"2\":\"typed refusal\"}}}}",
+        MAX_FORMULA_BYTES,
+        MAX_GROUP_DEPTH,
+        MAX_REACTION_TERMS,
+        MAX_BALANCE_SPECIES,
+        MAX_BALANCE_CELLS,
+        MAX_BALANCE_OPERATIONS,
+        MAX_TOTAL_ARGUMENT_BYTES,
     )
 }
 

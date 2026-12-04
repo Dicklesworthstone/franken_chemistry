@@ -111,6 +111,8 @@ The formula example exposes the parser and the upstream conservation adapter dir
 cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
 cargo run --locked -p fchem-formula --example formula -- 'SO4-2'
 cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance C3H8 O2 --to CO2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance '[2]H2' O2 --to '[2]H2O'
 ```
 
 Formula mode emits `fchem.formula.v1` with canonical composition, exact integer count strings, retained isotope
@@ -120,7 +122,17 @@ with isotope identity preserved; it is a composition identity, not a molecular-s
 Reaction mode takes signed exact `COEFFICIENT FORMULA` pairs: negative reactants, positive products. It returns
 `fchem.conservation.v1` with the full BLAKE3 certificate for element and charge conservation. Reordering terms,
 rescaling rational coefficients and adding cancelling spectators preserve that certificate. Coefficients are
-supplied by the caller; the command does not balance an equation automatically.
+supplied by the caller in `--reaction` mode.
+
+`--balance REACTANTS --to PRODUCTS` solves the existing bounded exact nullspace problem and returns
+`fchem.balance.v1`: positive primitive integer coefficients as strings, canonical formulas in caller order and the
+full conservation certificate. An ordinary solved reaction now has the same certificate as the manual verifier;
+cancelled labelled spectators do not fork that identity. Balance mode explicitly conserves isotope labels, while
+the older `--reaction` mode retains its ordinary-element-only contract. Duplicate compositions, ambiguous balances,
+unused species and wrong-side solutions refuse rather than guessing a reaction. This is bookkeeping, not a
+prediction of chemical feasibility. The CLI and coefficient-solver regression suites passed 23 tests on the pinned
+nightly using the exact pinned FrankenSim Git sources through the isolated annex workspace; this is local kernel
+verification, not a qualified rch/DSR or scientific-admission receipt.
 
 An unbalanced input such as `--reaction -1 H2 -1 O2 1 H2O` emits `fchem.refusal.v1` with
 `FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. Isotope-bearing reactions also refuse, because the

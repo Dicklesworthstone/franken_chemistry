@@ -191,6 +191,9 @@ fn primitive_column(terms: &[(Formula, Rational)]) -> Result<BTreeMap<FormulaId,
 ///
 /// Each explicit `(element, mass_number)` label must balance independently; unlabelled sites
 /// never merge with labelled ones. Returns `(certificate, distinct_label_count)`.
+/// Ordinary reactions use [`verify_reaction`]'s canonical species basis and certificate, so
+/// solving coefficients and then verifying them does not create two identities for the same balance.
+/// Cancelling labelled spectators also leave an ordinary net reaction's certificate unchanged.
 pub fn verify_reaction_with_label_count(
     terms: &[(Formula, Rational)],
 ) -> Result<(ConservationCertificate, usize)> {
@@ -199,6 +202,12 @@ pub fn verify_reaction_with_label_count(
             "a reaction must contain between 1 and 512 supplied terms",
             "Supply a bounded reaction with signed exact coefficients, or verify separate reaction steps.",
         ));
+    }
+    if terms
+        .iter()
+        .all(|(formula, _)| formula.atoms().keys().all(|atom| atom.isotope.is_none()))
+    {
+        return verify_reaction(terms).map(|certificate| (certificate, 0));
     }
     let mut grouped: BTreeMap<String, (&Formula, Vec<Rational>)> = BTreeMap::new();
     for (formula, coefficient) in terms {
@@ -219,6 +228,16 @@ pub fn verify_reaction_with_label_count(
         if coefficient.numerator() != 0 {
             effective.push((canonical, formula, coefficient));
         }
+    }
+    if effective
+        .iter()
+        .all(|(_, formula, _)| formula.atoms().keys().all(|atom| atom.isotope.is_none()))
+    {
+        let ordinary = effective
+            .into_iter()
+            .map(|(_, formula, coefficient)| (formula.clone(), coefficient))
+            .collect::<Vec<_>>();
+        return verify_reaction(&ordinary).map(|certificate| (certificate, 0));
     }
     if !effective
         .iter()
