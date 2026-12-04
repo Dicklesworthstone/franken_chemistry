@@ -19,6 +19,10 @@ pub enum RefusalCode {
     UnknownComposition,
     /// `FCHEM-ID-SOURCE-AMBIGUOUS`: one upstream key spelling offered for two different key records (§30.7 rule 6).
     SourceAmbiguous,
+    /// `FCHEM-ID-EQUIVALENCE-TRANSPORT`: a relation does not preserve the requested scientific semantics.
+    EquivalenceTransport,
+    /// A normalization adapter preserves the molecular parser's typed refusal and repair actions.
+    Molecular(fchem_molgraph::IoCode),
     /// Malformed canonical bytes or an identity shorter than 32 bytes, with the shared codec's code
     /// (`FCHEM-ID-COMPOSITION-UNCLOSED`; INV-ID-09).
     Codec(fchem_elements::RefusalCode),
@@ -32,6 +36,8 @@ impl RefusalCode {
             Self::StateRequired => "FCHEM-ID-STATE-REQUIRED",
             Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
             Self::SourceAmbiguous => "FCHEM-ID-SOURCE-AMBIGUOUS",
+            Self::EquivalenceTransport => "FCHEM-ID-EQUIVALENCE-TRANSPORT",
+            Self::Molecular(code) => code.as_str(),
             Self::Codec(code) => code.as_str(),
         }
     }

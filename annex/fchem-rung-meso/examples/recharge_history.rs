@@ -4,7 +4,7 @@
 //! Real sourced populations and per-class stage cards use the library API.
 
 #[allow(dead_code)]
-#[path = "../../fchem-formulation/examples/bound_pu.rs"]
+#[path = "../../support/formulation/bound_pu.rs"]
 pub(crate) mod bound_pu;
 #[allow(dead_code)]
 #[path = "thermal/json.rs"]

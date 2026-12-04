@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod codec;
+pub mod enclosure;
 mod exact;
 pub mod isotope;
 pub mod molar_mass;

@@ -83,7 +83,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 2000, high = 4000 }, M1 = { low = 5000, high = 10000 } }
 charter = "PolymerSpec, MWD with basis, polymer architecture, network records and BigSMILES subset (D-009)"
-families = ["architecture", "bigsmiles", "mwd", "network", "polymer", "record", "refusal", "spec"]
+families = ["architecture", "bigsmiles", "microstructure", "mwd", "network", "polymer", "record", "refusal", "spec"]
 
 [[crate]]
 name = "fchem-formulation"
@@ -109,7 +109,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 2000, high = 4000 } }
 charter = "Content-addressed records, StructureRef and MaterialStateId mapping (separate from specimen and durability per ADR-006)"
-families = ["material", "record", "refusal", "registry", "state", "structure"]
+families = ["equivalence", "equivalence_mapping", "formulation_concept", "material", "record", "refusal", "registry", "state", "structure", "transport"]
 
 [[crate]]
 name = "fchem-specimen"
@@ -122,7 +122,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 1500, high = 3000 }, M1 = { low = 4000, high = 8000 } }
 charter = "SpecimenRef, ordered ExposureHistory hashing, StateCheckpoint and ObservationRef (A-4 order-reversal identity)"
-families = ["checkpoint", "exposure", "history", "observation", "refusal", "specimen"]
+families = ["checkpoint", "exposure", "history", "interpretation", "observation", "refusal", "specimen"]
 
 [[crate]]
 name = "fchem-claim"

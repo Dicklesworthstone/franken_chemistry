@@ -10,6 +10,8 @@
 //!   keys on; a chain that does not match its history refuses `FCHEM-ID-HISTORY-MISMATCH`.
 //! - [`observation`]: [`ObservationRef`] (kind `observation`) wrapping `fs_matdb::ObservationId`; a simulated trace is
 //!   never an observation root (NL-05).
+//! - [`interpretation`]: competing knowledge revisions of one unchanged specimen, citing stored observations without
+//!   re-ingestion (BD-552.04; INV-ID-90).
 //! - [`refusal`]: the typed refusals and errors.
 //!
 //! Specimen and exposure history never enter `MaterialStateId` (INV-ID-11): [`SpecimenRef::material_state`] reads only
@@ -21,6 +23,7 @@
 pub mod checkpoint;
 pub mod exposure;
 pub mod history;
+pub mod interpretation;
 pub mod observation;
 pub mod refusal;
 pub mod specimen;
@@ -30,6 +33,10 @@ pub use checkpoint::{
 };
 pub use exposure::{ExposureSegment, SegmentKind, SegmentSpec};
 pub use history::{ExposureHistory, ExposureHistoryId};
+pub use interpretation::{
+    EnsembleRef, InterpretationAssertion, InterpretationRevision, InterpretationRevisionId,
+    InterpretationStore, ObservationRefId,
+};
 pub use observation::{
     Censoring, ChainRoot, ObservationDraft, ObservationRef, OfferedRoot,
     PhysicalMeasurementEventId, RightsRecordId,

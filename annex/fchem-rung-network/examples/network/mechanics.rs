@@ -1,11 +1,17 @@
 //! Optional reference-volume mechanics with independently reportable refusals.
 
-use super::bound_pu::design::{missing, refused, string, take};
+use std::collections::BTreeMap;
+
+use super::bound_pu::design::{invalid, missing, refused, string, take};
 use super::bound_pu::pu::quantity;
 use super::bound_pu::{set_once, sourced};
 use super::{ivl, sourced_json};
-use fchem_elements::{Rational, RationalInterval, Refusal, Result};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
+use fchem_rung_network::bound::BoundNetwork;
+use fchem_rung_network::entanglement::{
+    EntangledPlateauResponse, EntanglementModel, EntanglementReference, LangleyLinearPrecursors,
+};
 use fchem_rung_network::plateau::{
     GAS_CONSTANT_J_PER_MOL_K, MeasuredTg, NetworkDensity, PlateauQuery, PlateauResponse,
     StrandMolarMass,
@@ -20,6 +26,11 @@ pub(super) const HELP: &[&str] = &[
     "--frequency-hz LOW HIGH (positive frequency band for the reported plateau members)",
     "--tg-k LOW HIGH SOURCE METHOD FAMILY_OR_PHASE (method-keyed measured Tg band in kelvin)",
     "--plateau-margin-k MARGIN (positive margin; use-temperature lower endpoint must exceed Tg upper endpoint plus margin)",
+    "--entanglement-plateau-pa LOW HIGH KIND SOURCE (precursor shear plateau already on the same dry network reference volume)",
+    "--entanglement-h LOW HIGH KIND SOURCE (junction constraint factor in [0,1]: affine 0, phantom 1)",
+    "--entanglement-reference FAMILY_OR_PHASE METHOD TEMP_LOW_K TEMP_HIGH_K FREQ_LOW_HZ FREQ_HIGH_HZ (source validity bands)",
+    "--entanglement-linear-slot SLOT CONTOUR_FRACTION (repeat for positive bifunctional populations; exact fractions sum to one)",
+    "--entanglement-topology-source SOURCE (declares linear two-ended contours and independent random entanglement partners)",
 ];
 
 #[derive(Default)]
@@ -31,6 +42,7 @@ pub(super) struct MechanicsOptions {
     frequency: Option<RationalInterval>,
     tg: Option<Result<MeasuredTg>>,
     margin: Option<Rational>,
+    entanglement: EntanglementOptions,
 }
 
 impl MechanicsOptions {
@@ -77,17 +89,23 @@ impl MechanicsOptions {
                 let margin = &take(arguments, cursor, 1, flag)?[0];
                 set_once(&mut self.margin, margin.parse()?, flag)?;
             }
-            _ => return Ok(false),
+            _ => return self.entanglement.parse(flag, arguments, cursor),
         }
         Ok(true)
     }
 
-    pub(super) fn output(self, solution: &NetworkSolution) -> Result<(String, String)> {
+    pub(super) fn output(
+        self,
+        solution: &NetworkSolution,
+        bound: &BoundNetwork,
+    ) -> Result<(String, String)> {
+        let entanglement = self.entanglement;
         let plateau_requested = self.scope.is_some()
             || self.temperature.is_some()
             || self.frequency.is_some()
             || self.tg.is_some()
-            || self.margin.is_some();
+            || self.margin.is_some()
+            || entanglement.requested();
         let density = match (self.volume, self.mass) {
             (Some(volume), Some(mass)) => Some(NetworkDensity::from_solution_with_mass(
                 solution, volume, mass,
@@ -126,7 +144,10 @@ impl MechanicsOptions {
             PlateauResponse::from_density(density, query)
         };
         let plateau_json = match response() {
-            Ok(value) => plateau_json(&value),
+            Ok(value) => {
+                let (trapped, temporary) = entanglement.output(solution, &value, bound);
+                plateau_json(&value, trapped, temporary)
+            }
             Err(error) => refused_json(error),
         };
         Ok((density_json, plateau_json))
@@ -188,7 +209,7 @@ fn density_json(value: &NetworkDensity) -> String {
     )
 }
 
-fn plateau_json(value: &PlateauResponse) -> String {
+fn plateau_json(value: &PlateauResponse, trapped: String, temporary: String) -> String {
     let query = value.query();
     let tg = query.tg();
     format!(
@@ -212,7 +233,193 @@ fn plateau_json(value: &PlateauResponse) -> String {
         GAS_CONSTANT_J_PER_MOL_K,
         ivl(value.affine_permanent_shear_pa(), "Pa"),
         ivl(value.phantom_permanent_shear_pa(), "Pa"),
-        absent("A relaxing-entanglement model and its parameters are required."),
-        absent("A trapping model, its factor and precursor entanglement data are required."),
+        temporary,
+        trapped,
+    )
+}
+
+#[derive(Default)]
+struct EntanglementOptions {
+    plateau: Option<QuantityInput>,
+    h: Option<QuantityInput>,
+    reference: Option<Result<EntanglementReference>>,
+    linear_slots: BTreeMap<String, Rational>,
+    topology_source: Option<String>,
+}
+
+impl EntanglementOptions {
+    fn requested(&self) -> bool {
+        self.plateau.is_some()
+            || self.h.is_some()
+            || self.reference.is_some()
+            || !self.linear_slots.is_empty()
+            || self.topology_source.is_some()
+    }
+
+    fn parse(&mut self, flag: &str, arguments: &[String], cursor: &mut usize) -> Result<bool> {
+        match flag {
+            "--entanglement-plateau-pa" => {
+                set_once(
+                    &mut self.plateau,
+                    sourced(take(arguments, cursor, 4, flag)?)?,
+                    flag,
+                )?;
+            }
+            "--entanglement-h" => {
+                set_once(
+                    &mut self.h,
+                    sourced(take(arguments, cursor, 4, flag)?)?,
+                    flag,
+                )?;
+            }
+            "--entanglement-reference" => {
+                let fields = take(arguments, cursor, 6, flag)?;
+                let reference = || {
+                    EntanglementReference::new(
+                        &fields[0],
+                        &fields[1],
+                        RationalInterval::new(fields[2].parse()?, fields[3].parse()?)?,
+                        RationalInterval::new(fields[4].parse()?, fields[5].parse()?)?,
+                    )
+                };
+                set_once(&mut self.reference, reference(), flag)?;
+            }
+            "--entanglement-linear-slot" => {
+                let fields = take(arguments, cursor, 2, flag)?;
+                if self
+                    .linear_slots
+                    .insert(fields[0].clone(), fields[1].parse()?)
+                    .is_some()
+                {
+                    return Err(invalid(format!(
+                        "duplicate entangling slot {:?}",
+                        fields[0]
+                    )));
+                }
+            }
+            "--entanglement-topology-source" => {
+                set_once(
+                    &mut self.topology_source,
+                    take(arguments, cursor, 1, flag)?[0].clone(),
+                    flag,
+                )?;
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    fn evaluate(
+        &self,
+        solution: &NetworkSolution,
+        chemical: &PlateauResponse,
+        bound: &BoundNetwork,
+    ) -> Result<EntangledPlateauResponse> {
+        if self.linear_slots.is_empty() {
+            return Err(missing("--entanglement-linear-slot"));
+        }
+        let mut fractions = BTreeMap::new();
+        for (slot, fraction) in &self.linear_slots {
+            let population = bound
+                .input()
+                .a()
+                .iter()
+                .chain(bound.input().b())
+                .find(|species| {
+                    species.functionality() == 2
+                        && species.amount_mol() > Rational::ZERO
+                        && bound.species_slots().get(species.name()) == Some(slot)
+                });
+            let Some(population) = population else {
+                return Err(Refusal::new(
+                    RefusalCode::RungSlotSemantics,
+                    format!("slot {slot:?} has no participating positive bifunctional population"),
+                    "Select a linear two-ended precursor population and declare its contour fraction; functionality alone does not establish a branched contour model.",
+                ));
+            };
+            fractions.insert(population.name().to_owned(), *fraction);
+        }
+        let topology = LangleyLinearPrecursors::new(
+            fractions,
+            self.topology_source
+                .clone()
+                .ok_or_else(|| missing("--entanglement-topology-source"))?,
+        )?;
+        let model = EntanglementModel::on_declared_dry_reference(
+            self.plateau
+                .clone()
+                .ok_or_else(|| missing("--entanglement-plateau-pa"))?,
+            self.h.clone().ok_or_else(|| missing("--entanglement-h"))?,
+            self.reference
+                .clone()
+                .ok_or_else(|| missing("--entanglement-reference"))??,
+            topology,
+        )?;
+        EntangledPlateauResponse::from_response(chemical.clone(), solution, model)
+    }
+
+    fn output(
+        self,
+        solution: &NetworkSolution,
+        chemical: &PlateauResponse,
+        bound: &BoundNetwork,
+    ) -> (String, String) {
+        if !self.requested() {
+            return (
+                absent(
+                    "Supply an explicit linear-precursor trapping model and sourced entanglement parameters.",
+                ),
+                absent(
+                    "Supply the precursor plateau and trapping declaration to separate its relaxing amplitude.",
+                ),
+            );
+        }
+        match self.evaluate(solution, chemical, bound) {
+            Ok(value) => {
+                let temporary = format!(
+                    r#"{{"status":"estimated","authority":"unadmitted","shear_amplitude":{},"interpretation":"Relaxing amplitude in the declared precursor-plateau band; relaxation spectrum unspecified, no equilibrium contribution."}}"#,
+                    ivl(value.temporary_shear_pa(), "Pa"),
+                );
+                (entanglement_json(&value, &self.linear_slots), temporary)
+            }
+            Err(error) => (refused_json(error.clone()), refused_json(error)),
+        }
+    }
+}
+
+fn entanglement_json(
+    value: &EntangledPlateauResponse,
+    linear_slots: &BTreeMap<String, Rational>,
+) -> String {
+    let model = value.model();
+    let reference = model.reference();
+    let entries = linear_slots
+        .iter()
+        .map(|(name, share)| format!("{}:{}", string(name), string(&share.to_string())))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        concat!(
+            r#"{{"status":"estimated","authority":"unadmitted","model":"Langley independent four-tail linear-precursor trapping","#,
+            r#""precursor_plateau":{},"h":{},"topology_source":{},"linear_slot_contour_fractions":{{{}}},"#,
+            r#""reference":{{"family_or_phase":{},"method":{},"temperature_band":{},"frequency_band":{},"volume_basis":"same-declared-dry-network-reference"}},"#,
+            r#""active_contour_fraction":{},"trapping_factor":{},"chemical_permanent_shear":{},"#,
+            r#""trapped_permanent_shear":{},"permanent_shear":{},"finite_frequency_shear":{},"#,
+            r#""interpretation":"Conditional third permanent model member, with the temporary amplitude reported separately; no physical error bound or empirical admission."}}"#,
+        ),
+        sourced_json(model.precursor_plateau_pa(), "Pa"),
+        sourced_json(model.h(), "1"),
+        string(model.topology().source()),
+        entries,
+        string(reference.scope()),
+        string(reference.method()),
+        quantity(reference.temperature_k(), "K"),
+        quantity(reference.frequency_hz(), "Hz"),
+        ivl(value.active_contour_fraction(), "1"),
+        ivl(value.trapping_factor(), "1"),
+        ivl(value.chemical_permanent_shear_pa(), "Pa"),
+        ivl(value.trapped_permanent_shear_pa(), "Pa"),
+        ivl(value.permanent_shear_pa(), "Pa"),
+        ivl(value.finite_frequency_shear_pa(), "Pa"),
     )
 }

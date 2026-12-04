@@ -6,8 +6,8 @@
 #[path = "../examples/formula.rs"]
 mod cli;
 
-use fchem_formula::MAX_FORMULA_BYTES;
 use fchem_formula::conservation::MAX_REACTION_TERMS;
+use fchem_formula::{MAX_BALANCE_SPECIES, MAX_FORMULA_BYTES};
 
 fn args(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
@@ -24,6 +24,17 @@ fn assert_one_object(outcome: &cli::CliOutcome) {
     assert!(!outcome.output.contains('\r'));
     assert!(!outcome.output.contains('\u{2028}'));
     assert!(!outcome.output.contains('\u{2029}'));
+}
+
+fn certificate_hash(outcome: &cli::CliOutcome) -> &str {
+    outcome
+        .output
+        .split_once("\"hash\":\"")
+        .unwrap()
+        .1
+        .split('"')
+        .next()
+        .unwrap()
 }
 
 fn assert_refusal(input: &[String], code: &str) -> cli::CliOutcome {
@@ -164,6 +175,128 @@ fn reordering_fractional_scale_duplicates_and_spectators_preserve_the_certificat
 }
 
 #[test]
+fn balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate() {
+    let solved = cli::execute(&args(&["--balance", "H2", "O2", "--to", "H2O"]));
+    assert_eq!(solved.exit_code, 0, "{}", solved.output);
+    assert_one_object(&solved);
+    assert!(solved.output.contains("\"schema\":\"fchem.balance.v1\""));
+    assert!(solved.output.contains("\"reactants\":[{\"canonical\":\"H2\",\"coefficient\":\"2\"},{\"canonical\":\"O2\",\"coefficient\":\"1\"}]"));
+    assert!(
+        solved
+            .output
+            .contains("\"products\":[{\"canonical\":\"H2O\",\"coefficient\":\"2\"}]")
+    );
+    assert!(solved.output.contains("\"distinct_isotope_labels\":0"));
+    assert!(solved.output.contains("\"authority\":\"unadmitted\""));
+    assert!(solved.output.contains("\"colour\":null,\"grants\":[]"));
+    assert!(solved.output.contains("does not establish kinetics"));
+    assert_eq!(
+        certificate_hash(&solved),
+        certificate_hash(&cli::execute(&reaction()))
+    );
+
+    let permuted = cli::execute(&args(&["--balance", "O2", "H2", "--to", "OH2"]));
+    assert_eq!(permuted.exit_code, 0);
+    assert!(permuted.output.contains("\"reactants\":[{\"canonical\":\"O2\",\"coefficient\":\"1\"},{\"canonical\":\"H2\",\"coefficient\":\"2\"}]"));
+    assert_eq!(certificate_hash(&solved), certificate_hash(&permuted));
+}
+
+#[test]
+fn balance_cli_handles_multiple_products_and_charge_without_guessing_chemistry() {
+    let solved = cli::execute(&args(&["--balance", "C3H8", "O2", "--to", "CO2", "H2O"]));
+    assert_eq!(solved.exit_code, 0, "{}", solved.output);
+    assert_one_object(&solved);
+    assert!(solved.output.contains("\"reactants\":[{\"canonical\":\"H8C3\",\"coefficient\":\"1\"},{\"canonical\":\"O2\",\"coefficient\":\"5\"}]"));
+    assert!(solved.output.contains("\"products\":[{\"canonical\":\"CO2\",\"coefficient\":\"3\"},{\"canonical\":\"H2O\",\"coefficient\":\"4\"}]"));
+
+    let ions = cli::execute(&args(&["--balance", "Ag+", "Cl-", "--to", "AgCl"]));
+    assert_eq!(ions.exit_code, 0, "{}", ions.output);
+    assert!(
+        ions.output
+            .contains("\"canonical\":\"Ag+\",\"coefficient\":\"1\"")
+    );
+    assert_refusal(
+        &args(&["--balance", "Na+", "--to", "Na"]),
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+    );
+}
+
+#[test]
+fn balance_cli_preserves_isotope_labels_without_changing_manual_reaction_scope() {
+    let solved = cli::execute(&args(&["--balance", "[2]H2", "O2", "--to", "[2]H2O"]));
+    assert_eq!(solved.exit_code, 0, "{}", solved.output);
+    assert_one_object(&solved);
+    assert!(
+        solved
+            .output
+            .contains("\"canonical\":\"[2]H2\",\"coefficient\":\"2\"")
+    );
+    assert!(
+        solved
+            .output
+            .contains("\"canonical\":\"[2]H2O\",\"coefficient\":\"2\"")
+    );
+    assert!(solved.output.contains("\"distinct_isotope_labels\":1"));
+    assert!(
+        solved
+            .output
+            .contains("\"scope\":\"element, declared isotope-label and charge conservation only\"")
+    );
+    assert!(solved.output.contains("no nuclide existence"));
+    assert_refusal(
+        &args(&["--balance", "[2]H2", "O2", "--to", "H2O"]),
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+    );
+    assert_refusal(
+        &args(&["--reaction", "-2", "[2]H2", "-1", "O2", "2", "[2]H2O"]),
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+    );
+}
+
+#[test]
+fn balance_cli_refuses_ambiguity_unused_species_duplicate_compositions_and_wrong_sides() {
+    for input in [
+        args(&["--balance", "CO", "H2", "O2", "--to", "CO2", "H2O"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O", "CO2"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O", "OH2"]),
+        args(&["--balance", "H2O", "H2", "--to", "O2"]),
+        args(&["--balance", "H2", "--to", "O2"]),
+    ] {
+        let refusal = assert_refusal(&input, "FCHEM-ID-COMPOSITION-UNCLOSED");
+        assert!(!refusal.output.contains("\"reactants\":"));
+        assert!(!refusal.output.contains("\"products\":"));
+    }
+}
+
+#[test]
+fn balance_cli_requires_one_separator_complete_sides_and_bounded_formula_inputs() {
+    for input in [
+        args(&["--balance"]),
+        args(&["--balance", "H2", "O2", "H2O"]),
+        args(&["--balance", "--to", "H2O"]),
+        args(&["--balance", "H2", "O2", "--to"]),
+        args(&["--balance", "H2", "--to", "O2", "--to", "H2O"]),
+        args(&["--balance", "H2", "--help", "--to", "H2O"]),
+        args(&["--balance", "H2", "O2", "--to", "H2O)"]),
+    ] {
+        assert_refusal(&input, "FCHEM-ID-FORMULA-SYNTAX");
+    }
+    let mut oversized = vec!["--balance".to_owned()];
+    oversized.extend(std::iter::repeat_n("H2".to_owned(), MAX_BALANCE_SPECIES));
+    oversized.extend(args(&["--to", "H2O"]));
+    assert_refusal(&oversized, "FCHEM-ID-FORMULA-SYNTAX");
+    assert_refusal(
+        &args(&["--balance", "H2", "Xx", "--to", "H2O"]),
+        "FCHEM-ID-UNKNOWN-ELEMENT",
+    );
+    let overflow = format!("H{}", i128::MAX as u128 + 1);
+    assert_refusal(
+        &args(&["--balance", &overflow, "O2", "--to", "H2O"]),
+        "FCHEM-NUM-OVERFLOW",
+    );
+}
+
+#[test]
 fn element_and_charge_defects_return_repairable_refusals() {
     let unbalanced = assert_refusal(
         &args(&["--reaction", "-1", "C2H3NO", "-1", "CH4O", "1", "C3H6NO2"]),
@@ -251,6 +384,8 @@ fn help_and_input_bounds_have_defined_outcomes() {
     assert_eq!(help.exit_code, 0);
     assert_one_object(&help);
     assert!(help.output.contains("COEFFICIENT FORMULA"));
+    assert!(help.output.contains("--balance REACTANT"));
+    assert!(help.output.contains("\"balance_species\":64"));
     assert!(help.output.contains("sign-first"));
     assert!(
         help.output

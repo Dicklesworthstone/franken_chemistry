@@ -8,7 +8,7 @@
 pub(crate) mod thermal_cli;
 use thermal_cli::foam;
 #[allow(dead_code)]
-#[path = "../../fchem-formulation/examples/visco_pcm_b/fixture.rs"]
+#[path = "../../support/formulation/visco_pcm_b/fixture.rs"]
 pub(crate) mod fixture;
 
 use std::collections::BTreeSet;
@@ -143,7 +143,7 @@ impl Options {
     pub(crate) fn thermal_arguments(&self, fixture: &fixture::Fixture) -> Result<Vec<String>> {
         let mut arguments = words(&[
             "--thermal-expect-formulation",
-            &fixture.recipe.id()?.display(),
+            &fixture.recipe.id().display(),
             "--article-point",
             &self.article_point.0.to_string(),
             &self.article_point.1.to_string(),

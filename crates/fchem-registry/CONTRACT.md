@@ -14,7 +14,7 @@ Journey step served: `J-B-01 / J0-network identity stage` (first receipt, §44.2
 `J-A-01 / J0-touch identity stage`. Crate created 2026-11-30; G-SUB-06 asks BD-065 to list it in
 `crates_exercised` within 14 days.
 
-Module families: [material, record, refusal, registry, state, structure].
+Module families: [equivalence, equivalence_mapping, formulation_concept, material, record, refusal, registry, state, structure, transport].
 
 The `fchem-*` edges of §44.2 row 7 are `fchem-molgraph`, `fchem-polymer` and `fchem-formulation`, all three declared:
 polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. The §30.1 codec and `Id<K>` come from
@@ -22,6 +22,31 @@ polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. 
 
 ## Public types and semantics
 
+- `equivalence` (BD-552.01): `NormalizationId` plus a positive version, the five `EquivalencePurpose` variants,
+  immutable `EquivalenceClass` (`equiv`) and separate `NormalizationReceipt` records. Class identity hashes only
+  normalization, version, purpose and normalized form. `NormalizationReceipt::from_smiles` recomputes the existing
+  full `MoleculeId` and retains the exact input spelling; different spellings have distinct receipts and one class.
+  A canonical receipt is recomputed on decoding. External retrieval/substitution/property-transfer declarations
+  retain their actual `IngredientRef` and preimage; they implement no new normalization or scientific model.
+- `transport` (BD-552.06): `GraphInvariantProof::verify` establishes only element-composition or formal-charge
+  preservation between checked canonical-graph receipts of closed molecules; open attachment sites refuse.
+  The private proof binds class, source, target and invariant.
+  `check_transport` returns a `TransportReport` on both success and refusal, retaining the query, purpose and applied
+  rule. All empirical-property requests and physical-evidence merges refuse at M0, including requests carrying a
+  `PropertyTransfer` purpose. No value or admission authority is returned.
+- `equivalence_mapping` (BD-552.02): immutable `EquivalenceMapping` records retain full old/new class preimages,
+  author, reviewer and rationale. `MappingVariant::{OneToOne, Split, Merge, Unresolved}` checks cardinality,
+  distinct sorted IDs, one normalization per side, a changed normalizer/version and an unchanged purpose.
+  Attribution is recorded text, not an authenticated signature or evidence of independent review. A split has no
+  authority-transfer operation. Unresolved mappings retain nonempty candidate sets without choosing a successor.
+- `formulation_concept` (BD-552.03): `FormulationConceptId` hashes the founding `FormulationId` alone;
+  each `FormulationReencoding` separately hashes its concept, prior recipe, successor and mapping. `FormulationLineage`
+  retains canonical records and full submitted recipe specifications, including batch metadata omitted from recipe
+  identity. `append` accepts a registered OneToOne CanonicalGraphIdentity mapping and checks every changed direct
+  molecule reference against its direction, preserving all amounts, bases, steps, receipts and slot metadata.
+  Failed appends are atomic. Historical recipes may branch; an already reached successor, including convergence
+  or reversion, refuses. `heads` returns every current branch. Nested, polymer and grade replacement adapters remain
+  outside this M0 slice. Lineage membership supplies no property, evidence or equivalence authority.
 - `record::RecordStore`: an in-memory content-addressed store. `insert` keeps a value's complete §30.1 encoding under
   `Id::of(value)`, the full 32-byte BLAKE3 domain hash (domain tag `org.franken-chemistry.<kind>.v<n>`, `u64` LE
   framing, `BTreeMap` key order, exact rationals, `f64` bits; the codec is `fchem-elements'`). `get`, `encoding`,
@@ -88,6 +113,12 @@ are `Estimated`, and nothing in this crate mints `Verified` or `Validated` (§6.
 - A stored encoding is never overwritten: a different encoding under a held id is a Sev-0 `Collision` and the store
   is unchanged; `get` re-hashes what it decodes.
 - One upstream key spelling names one record; a conflicting second binding refuses and changes nothing.
+- INV-ID-90: equivalence, ingredient, specimen and interpretation identities are distinct. A normalization version
+  or purpose change mints a new class without modifying historical records. Retrieval never changes ingredients,
+  drops counterions or hydration, merges observations, or supplies a property-preservation proof.
+- Migration records and formulation re-encoding links are append-only. Every historical recipe encoding remains
+  retrievable under its original ID, and adding links never changes the concept ID. Retained full prior specs prevent
+  substitution of unhashed batch metadata. Neither a migration nor a concept is a claim/evidence lookup alias.
 - `StructureRef` kinds never convert into one another (there is no such API; a `compile_fail` doctest in
   `src/structure.rs` shows a route id offered as a formulation id does not compile).
 - The phase vocabulary is closed: a tag is admitted only from the committed, record-checked file.
@@ -115,12 +146,20 @@ Typed `FCHEM-ID-*` refusals (§29.6 ID row) with ranked repairs, plus two integr
 | `FCHEM-ID-MISSING-AXIS` | An opaque grade's name, a named supplier or a spec revision label is blank (§31.1); a `Polymer` or `PcmSubassembly` reference is resolved to a structure (no §30.2 kind) | State the value as the datasheet prints it, or record that the spec names no supplier; resolve a capsule's core and shell, or a spec's repeat units, separately |
 | `FCHEM-ID-SOURCE-AMBIGUOUS` | At M0: one upstream key spelling offered for two key records, or a reused key's compiled spelling that is another registered key's name (`KeyRegistry::build`). Its card-selection use (several eligible cards, no registered selector) arrives with BD-454 at M1 | Name the manifest version; record one spelling pair |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes, a truncated identity, a non-identifier key spelling (the shared codec's code) | Supply encoder-produced bytes and full 64-hex ids |
-| `FCHEM-ID-EQUIVALENCE-TRANSPORT` | Not raised yet: arrives with BD-552 (G-ID-90) | — |
+| `FCHEM-ID-EQUIVALENCE-TRANSPORT` | A transport request lacks a matching canonical-graph invariant proof; every empirical-property request or physical-evidence merge at M0 | Preserve actual species and observations; recompute the graph invariant or obtain a registered property-, condition- and state-specific model |
 | `FCHEM-ID-ESTIMAND-MISMATCH`, `FCHEM-ID-JOINT-SUPPORT` | Not raised yet: arrive with BD-454 at M1 (G-ID-70; §8.1) | — |
 
 Integrity faults: `Error::Collision`, a hash collision on distinct content, is Sev-0 (§13 table) and is an incident,
 never a refusal to repair; `Error::RevisionNotZero` is a revision other than 0 on the xtask path (use
 `MaterialCard::supersede`).
+
+Normalization forwards the molecular parser's `FCHEM-IO-*` codes and repairs. Missing normalization declaration
+text uses `FCHEM-ID-MISSING-AXIS`; invalid record layouts use the shared codec refusal. Invalid normalization IDs,
+versions or payload limits are `Error::Rejected` (no new catalogue code is invented). Normalized forms and retained
+preimages are bounded to 1 MiB each; canonical graph forms contain all 32 bytes of `MoleculeId`.
+Mappings admit at most 1024 classes per side and 16 MiB of aggregate normalized forms. Malformed mapping layout or
+lineage ancestry, unsupported replacement kinds and recipe deltas use `Error::Rejected` with a concrete reason;
+the canonical decoder translates invalid imported records to the shared codec refusal.
 
 BD-055: `KeyRegistry::check_query` raises `FCHEM-ID-MISSING-AXIS` (above) for an omitted mandatory axis and for an
 omitted, unknown or non-positive `heating_rate` (OPEN-ID-01). `Error::Rejected` has no §29.6 code (catalogue gap,
@@ -145,6 +184,10 @@ on the §45.4 `OPEN-SUB-102` single-ISA branch.
 
 | Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
 |---|---|---|---|---|---|
+| `NormalizationId::new`, `Normalization::new`, `EquivalenceClass::{declared, canonical_graph, id}`, `NormalizationReceipt::{from_smiles, declared, id}`, accessors and codecs | ExactValue | Proof | cross-isa | none | declared; single-ISA policy above; local tests are not rch admission evidence |
+| `GraphInvariantProof::verify`, `check_transport` | ExactValue | Proof | cross-isa | none | declared; same single-ISA restriction |
+| `EquivalenceMapping::{new, id}`, accessors and codec; `FormulationConcept::{new, id}`, accessors and codec; `FormulationReencoding` accessors and codec | ExactValue | Proof | cross-isa | none | declared; same single-ISA restriction; attribution is not scientific proof |
+| `FormulationLineage::{new, register_mapping, append, recipe}`, accessors | ExactValue | Proof | cross-isa | none | declared; same single-ISA restriction; no claim transport |
 | `RecordStore::new`, `insert`, `get`, `encoding`, `contains`, `lookup_text`, `len`, `is_empty` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `RecordStore::seal`, `StoreSeal::as_bytes`, `to_hex` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `RecordStore::record_upstream_key`, `resolve_upstream_key`; `UpstreamKey::new`, `source`, `compiled`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
@@ -159,8 +202,9 @@ on the §45.4 `OPEN-SUB-102` single-ISA branch.
 
 ## Cancellation behavior
 
-Synchronous, bounded kernels: every operation is linear in its input bytes (the store seal in the stored bytes) and
-holds no lock, thread or async region, so there is nothing to cancel. Callers bound store size.
+Synchronous kernels hold no lock, thread or async region, so there is nothing to cancel. Mapping normalization sorts
+bounded class sets; lineage appends stage a copy of retained records for atomic insertion. Callers bound store and
+lineage size; record hashing and seals traverse the relevant encoded bytes.
 
 ## Unsafe boundary
 
@@ -186,7 +230,9 @@ names a test that does not exist (§48.2). Rows marked "not yet" are owned gates
 | G-WEDGE-00 row 3 fs-matdb pack round trip (BD-043.06) | [U] A record set re-encoded with a reordered map | `matdb_pack_round_trip::matdb_pack_round_trip_planted_reordered_map_is_caught` | `matdb_pack_round_trip::matdb_pack_round_trip_honest_arm_replays_bit_identically` |
 | G-VV-CGX-04 identity and cache poisoning (registry arm) | PD-47, a short-prefix alias | `record::record_unit_ids_are_32_bytes_and_short_forms_are_refused_as_keys` | `record::record_property_encode_decode_encode_and_field_sensitivity_over_every_kind` |
 | G-VV-CG3-02 canonicalisation completeness | PD-27, ties broken by input order | not yet: `fchem-molgraph`'s arm (BD-036.12); this crate keys on its ids | not yet |
-| G-ID-90 immutable versioned identities, purpose-typed equivalence | PD-444, PD-445 (`FCHEM-ID-EQUIVALENCE-TRANSPORT`) | not yet: BD-552 (M0) | not yet |
+| G-ID-90 immutable versioned identities, purpose-typed equivalence (partial BD-552.01/.06) | Version alias, forged normalization preimage, mismatched graph proof, PD-445 property/evidence transport across retrieval | `equivalence::decoder_rechecks_graph_receipt_and_rejects_forged_preimage`; `equivalence::graph_proof_is_scoped_to_invariant_subjects_and_version`; `equivalence::retrieval_of_salt_parent_never_drops_counterions_or_transfers_properties` | `equivalence::equivalent_spellings_share_class_but_keep_distinct_receipts_and_preimages`; `equivalence::seeded_serialization_and_version_properties_preserve_historical_bytes`; `equivalence::seeded_retrieval_queries_never_authorize_transport` |
+| G-ID-90 attributed normalizer migrations (BD-552.02 slice) | Missing review attribution, ambiguous context, noncanonical set order, inherited authority alias | `equivalence_mapping::decoder_rejects_noncanonical_sets_unknown_variant_and_missing_review_fields`; `equivalence_mapping::planted_omission_of_attribution_is_detectable`; `equivalence_mapping::missing_attribution_invalid_cardinality_and_mixed_contexts_refuse` | `equivalence_mapping::four_variants_round_trip_with_full_class_preimages_and_attribution`; `equivalence_mapping::seeded_splits_are_order_invariant_and_never_alias_old_authority` |
+| G-ID-90 founder-stable formulation lineage (BD-552.03 slice) | Chain-dependent concept hash, altered recipe fields, substituted prior batch metadata, split used as replacement authority | `formulation_concept::recipe_amounts_basis_and_every_slot_axis_are_preserved`; `formulation_concept::caller_cannot_substitute_unhashed_prior_batch_metadata`; `formulation_concept::split_merge_unresolved_and_retrieval_relations_never_authorize_recipe_reencoding` | `formulation_concept::concept_hash_has_only_the_founder_under_the_pinned_domain`; `formulation_concept::second_third_and_branched_reencodings_leave_every_old_identity_and_byte_unchanged`; `formulation_concept::thousand_seeded_lineages_keep_founder_hash_and_all_historical_bytes` |
 | G-ID-70 estimand comparability | PD-176 (a DSC midpoint relabelled as onset refuses `FCHEM-ID-ESTIMAND-MISMATCH`) | not yet: BD-454 (M1) | not yet |
 | G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | not yet: every crate's arm at M0 | not yet |
 | Tg key family (BD-055.01) | An omitted, `heating_rate_known [0,0]`, zero, negative or NaN heating rate; a prefixed, non-snake_case or duplicate key; a legacy entry under one spelling; a compiled spelling bound twice or naming another registered key | `tg_keys::tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it`, `tg_keys::tg_keys_unit_legacy_key_records_both_spellings`, `tg_keys::tg_keys_unit_historical_records_keep_unknown_context_as_known_00` | `tg_keys::tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules`, `tg_keys::tg_keys_property_mandatory_axis_check_matches_the_oracle` |
@@ -202,6 +248,12 @@ Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `s
 
 - Records are identity, not property claims: a digest proves which bytes were encoded, never that a material is
   completely specified (§30.7; INV-ID-90). A hash collision on distinct content is Sev-0 (§13 table).
+- Equivalence declarations assert no completeness or scientific transport authority. Parent and tautomer retrieval
+  normalizers and registered property-transfer models are not implemented by this slice. Graph proofs preserve two
+  exact encoded invariants only; they neither validate a measurement nor identify a physical measurement event.
+- An attributed normalizer migration is an assertion, not proof of scientific equivalence. No adapter in this slice
+  remints molecule IDs merely because a normalization label changes. Formulation re-encoding can preserve declared
+  historical lineage across explicit old/new digests; it cannot carry claims or observations to the new recipe.
 - No property value, uncertainty, colour or admission is produced or implied; the carrier claim in the pack round-trip
   test is a fixture, not a measurement.
 - A `FormulationId`, `ProcessRouteId`, `NetworkModelId` or `IngredientRef` here is the owner's id; this crate claims

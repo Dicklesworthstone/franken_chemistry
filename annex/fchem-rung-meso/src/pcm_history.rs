@@ -446,14 +446,26 @@ pub fn prescribed_recharge(
                 uncrystallized_fraction: complement(fraction)?,
             });
         }
-        let recovered = probability(recovered)?;
+        let recovered = if classes
+            .iter()
+            .all(|class| class.crystallized_fraction.hi() == 0.0)
+        {
+            Interval::point(0.0)
+        } else {
+            probability(recovered)?
+        };
+        let never_nucleated = if classes.iter().all(|class| class.survival.lo() == 1.0) {
+            Interval::point(1.0)
+        } else {
+            probability(never_nucleated)?
+        };
         traces.push(HistoryTrace {
             label: stage.label.clone(),
             elapsed_s: history.times[end],
             classes,
             recovered_fraction: recovered,
             uncrystallized_fraction: complement(recovered)?,
-            never_nucleated_fraction: probability(never_nucleated)?,
+            never_nucleated_fraction: never_nucleated,
         });
     }
     Ok(HistoryRecharge {

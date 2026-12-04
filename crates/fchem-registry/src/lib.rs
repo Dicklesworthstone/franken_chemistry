@@ -11,6 +11,10 @@
 //! - [`material`]: the `MaterialStateId` mapping to fs-matdb's four fields (§30.3; INV-ID-08, -11, -12).
 //! - [`registry`]: `fchem-formulation`'s ingredient references (opaque grades included), re-exported, and their
 //!   resolution to a `StructureRef` or a typed refusal.
+//! - [`equivalence`] and [`transport`]: immutable purpose-typed normalized classes, retained input receipts and
+//!   checked exact-graph invariant queries (§30.8; BD-552.01/.06).
+//! - [`equivalence_mapping`] and [`formulation_concept`]: attributed normalizer migrations and founder-stable,
+//!   append-only recipe lineage (§30.8; BD-552.02/.03), without property or evidence transfer.
 //! - [`refusal`]: the `FCHEM-ID-*` refusals this crate raises, and the Sev-0 collision fault.
 //!
 //! Records are identity, never property claims. Nothing here emits a number about a material, so nothing here carries
@@ -18,13 +22,28 @@
 
 #![forbid(unsafe_code)]
 
+pub mod equivalence;
+pub mod equivalence_mapping;
+pub mod formulation_concept;
 pub mod material;
 pub mod record;
 pub mod refusal;
 pub mod registry;
 pub mod state;
 pub mod structure;
+pub mod transport;
 
+pub use equivalence::{
+    EquivalenceClass, EquivalenceClassId, EquivalenceKind, EquivalencePurpose, Normalization,
+    NormalizationId, NormalizationReceipt, NormalizationReceiptId,
+};
+pub use equivalence_mapping::{
+    EquivalenceMapping, EquivalenceMappingId, EquivalenceMappingKind, MappingVariant,
+};
+pub use formulation_concept::{
+    FormulationConcept, FormulationConceptId, FormulationConceptKind, FormulationLineage,
+    FormulationReencoding, FormulationReencodingId, FormulationReencodingKind,
+};
 pub use material::{Chemistry, MaterialState, MaterialStateKind, XTASK_REVISION};
 pub use record::chemreg::ChemregSeal;
 pub use record::keys::{
@@ -41,4 +60,8 @@ pub use registry::{
 pub use state::{PhaseTag, PhaseVocabulary, UNSTATED};
 pub use structure::{
     FormulationId, NetworkModelId, ProcessRouteId, StructureKind, StructureRef, StructureTag,
+};
+pub use transport::{
+    ExactGraphInvariant, GraphInvariantProof, TransportQuery, TransportReport, TransportRequest,
+    check_transport,
 };

@@ -8,9 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, RationalInterval, Result};
-use fchem_formulation::bound_pu::BoundPuBalance;
-use fchem_formulation::recipe::Role;
-use fchem_formulation::{QuantityInput, nco_group_mass_g, water_equivalents};
+use fchem_formulation::Role;
+use fchem_formulation::pu::bound::BoundPuBalance;
+use fchem_formulation::{QuantityInput, pu_constants};
 
 use crate::input::MAX_FUNCTIONALITY;
 use crate::{NetworkInput, NetworkSpecies, domain};
@@ -275,7 +275,7 @@ pub fn compile_bound_network(
             }
             None => Rational::ZERO,
         };
-        if name == iso && nco_group_mass_g(eq)? > mass {
+        if name == iso && eq.checked_mul(pu_constants()?.m_nco)? > mass {
             return Err(domain(
                 "selected NCO groups exceed the isocyanate mass after attributed moisture",
                 "Reconcile the selected NCO assay and water in the supplied isocyanate before modeling its molecular population.",
@@ -296,7 +296,7 @@ pub fn compile_bound_network(
             let mass_g = mass.checked_mul(bin.mass_fraction)?;
             if name == iso {
                 let groups = amount_mol.checked_mul(Rational::integer(bin.functionality.into()))?;
-                if nco_group_mass_g(groups)? > mass_g {
+                if groups.checked_mul(pu_constants()?.m_nco)? > mass_g {
                     return Err(domain(
                         format!(
                             "NCO groups exceed the mass of isocyanate functionality bin {}",
@@ -327,7 +327,7 @@ pub fn compile_bound_network(
         ));
     }
     if !water_mass_g.is_zero() {
-        let water_eq = water_equivalents(RationalInterval::point(water_mass_g))?.lo();
+        let water_eq = water_mass_g.checked_div(pu_constants()?.ew_water)?;
         a.push(NetworkSpecies::new(
             "participating-water",
             2,

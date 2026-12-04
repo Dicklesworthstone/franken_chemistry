@@ -8,13 +8,14 @@
 //! site (every site is terminal, checked here), so the re-expression is injective, and atom order cannot change the
 //! key because `MoleculeId` is canonical (CG3-01).
 //!
-//! Sequence architecture, tacticity correlations and branch-length distributions are BD-552's fields: no field
-//! here holds one and no API infers one from the repeat-unit graph (§13.4; §30.8).
+//! Sequence architecture, tacticity correlations and branch-length distributions are explicit [`Microstructure`]
+//! declarations (BD-552.05). No API infers them from the repeat-unit graph (§13.4; §30.8).
 //!
 //! Mn and Mw are never integers: [`crate::Mwd`] holds exact rationals or intervals, and nothing here accepts an
 //! integer molar mass (PD-14; CG0-01).
 
 use crate::architecture::Architecture;
+use crate::microstructure::Microstructure;
 use crate::mwd::Mwd;
 use crate::polymer::{PolymerSpecContent, PolymerSpecId, canonical_content};
 use crate::refusal::{Refusal, SpecError};
@@ -293,6 +294,7 @@ pub struct PolymerSpec {
     architecture: Architecture,
     end_groups: EndGroups,
     mwd: Mwd,
+    microstructure: Microstructure,
     id: PolymerSpecId,
 }
 
@@ -331,12 +333,21 @@ impl PolymerSpec {
                 unit.sites().len()
             )));
         }
-        let id = canonical_content(&repeat_units, &architecture, &end_groups, &mwd).id();
+        let microstructure = Microstructure::default();
+        let id = canonical_content(
+            &repeat_units,
+            &architecture,
+            &end_groups,
+            &mwd,
+            &microstructure,
+        )
+        .id();
         Ok(Self {
             repeat_units,
             architecture,
             end_groups,
             mwd,
+            microstructure,
             id,
         })
     }
@@ -357,6 +368,25 @@ impl PolymerSpec {
         &self.mwd
     }
 
+    /// Declared partial knowledge; a legacy spec has three explicit unknowns.
+    pub fn microstructure(&self) -> &Microstructure {
+        &self.microstructure
+    }
+
+    /// Return this spec with the supplied declaration. Changes its identity whenever the declaration changes.
+    ///
+    /// A declaration with any stated field uses the v2 identity domain. Three unknowns retain the exact v1 bytes
+    /// and id; old records are never rewritten. Contradictions with an explicitly linear/branched topology refuse.
+    pub fn with_microstructure(
+        mut self,
+        microstructure: Microstructure,
+    ) -> Result<Self, SpecError> {
+        microstructure.validate(&self.architecture)?;
+        self.microstructure = microstructure;
+        self.id = self.content().id();
+        Ok(self)
+    }
+
     /// The `PolymerSpecId` (kind `polymer`). Identity, not a property claim: it carries no colour (§13.5).
     pub fn id(&self) -> PolymerSpecId {
         self.id
@@ -369,6 +399,7 @@ impl PolymerSpec {
             &self.architecture,
             &self.end_groups,
             &self.mwd,
+            &self.microstructure,
         )
     }
 }

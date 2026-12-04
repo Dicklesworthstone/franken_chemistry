@@ -66,6 +66,7 @@ to exact rationals before the squared-root containment check.
 | Uniform A–B bond scission: occupied-bond support | C0, checked exact rational products of retained source supports |
 | Scission topology and reverse-gel threshold | Existing interval recursion and outward fs-ivl root arithmetic; conditional model enclosures |
 | DiBenedetto Tg(p) | C0, checked exact rational model envelope over all declared parameter/conversion supports; Derived output |
+| Linear-precursor Langley trapping and plateau split | Existing enclosed finite-path roots, exact contour weights, and outward fs-ivl arithmetic; conditional model enclosures |
 
 The full BD-116 gates, model admission, benchmark qualification, and cross-host determinism
 receipts remain separate work. This contract records the implemented numerical scope.
@@ -122,6 +123,80 @@ against the recipe. A failed plateau premise leaves valid network results availa
 reports the mechanical refusal separately. These remain conditional Estimated outputs
 with unadmitted authority and no grants.
 
+## Trapped entanglements and relaxing response
+
+`entanglement` supplies the third permanent plateau member required by §15.2 and
+BD-116.05 for an explicitly declared subset: end-linked linear precursors with two
+reactive ends, independent branches, and random mixing of entanglement partners.
+The caller identifies the entangling species and their exact positive contour-length
+fractions. Those fractions must sum to one. Every selected species must be a positive
+bifunctional population in the same network solution. Functionality alone does not
+establish linear topology; the required source declaration states that assumption.
+Mass fractions, number fractions, gel fraction and all functionality-two molecules
+are never silently substituted for entangling contour.
+
+For selected species i on reactive family X, the probability of an active linear
+contour is `a_i = (1 - P(F_X_out))²`. With declared contour weights c_i, the model uses
+`a = sum(c_i a_i)` and the Langley four-tail criterion `T_e = a²`: both ends of both
+entangled chains must reach the infinite network. This criterion and the meaning of
+the active-strand probability follow Tsimouri et al., *Macromolecules* 57 (2024),
+Appendix eq. 14, [doi:10.1021/acs.macromol.3c02544](https://doi.org/10.1021/acs.macromol.3c02544).
+The explicit contour mixture is a conditional extension of that independent-pair
+criterion, not a general theory for branched, cyclic or selectively interacting chains.
+
+`EntanglementModel::on_declared_dry_reference` requires a sourced precursor plateau
+`G_N0 >= 0` in Pa, a sourced constraint factor `h` wholly in [0,1], and the same
+family/phase with an explicit method and temperature/frequency applicability bands.
+`G_N0` is already on the queried dry network reference volume with any dilution
+accounted for by its source. The complete query must lie inside its source bands;
+there is no automatic thermal shift, swelling or extraction correction. A process
+command cannot substitute for either material parameter. The existing measured Tg
+premise remains mandatory for every mechanical response.
+
+The response keeps four quantities separate:
+
+- chemical permanent shear: `(nu_e - h mu_e) R T`;
+- trapped permanent shear: `G_N0 T_e`;
+- the third permanent member: the sum of those two terms;
+- temporary precursor-plateau amplitude: `G_N0 (1 - T_e)`.
+
+The temporary amplitude can populate a relaxing response only; it is never an
+equilibrium modulus. No relaxation time or spectrum is inferred. The model's total
+in the declared precursor-plateau band is computed as chemical shear plus `G_N0`,
+retaining their common precursor amplitude rather than adding two uncertain marginal
+pieces. Below gel, the active-contour and trapping factors and all permanent terms
+are exactly zero, even with a nonzero precursor plateau. At complete conversion of
+a perfect selected linear network, `T_e = 1` and the temporary term vanishes. `h = 0`
+and `h = 1` reuse the existing affine and phantom chemical members exactly. An
+entanglement contribution can place the third member above the affine member; the
+spread is still not a physical error bound.
+
+The existing `network` command accepts these optional flags before `--bound-pu`:
+
+```text
+--entanglement-plateau-pa LOW HIGH KIND SOURCE
+--entanglement-h LOW HIGH KIND SOURCE
+--entanglement-reference FAMILY_OR_PHASE METHOD TEMP_LOW_K TEMP_HIGH_K FREQ_LOW_HZ FREQ_HIGH_HZ
+--entanglement-linear-slot SLOT CONTOUR_FRACTION
+--entanglement-topology-source SOURCE
+```
+
+Repeat `--entanglement-linear-slot` for each selected recipe slot. It selects that
+slot's positive bifunctional population; a mixed-functionality slot still requires
+an explicit contour fraction for that population. Topology and reference failures
+return `FCHEM-RUNG-SLOT-SEMANTICS` within the optional entanglement output while
+preserving valid network, density, affine and phantom results. The output retains
+the parameter sources, contour declarations and reference bands alongside permanent
+and temporary values. It stays `Estimated`, unadmitted, with no grants.
+
+`tests/entanglement.rs` checks perfect and below-gel limits, an exact A3+B2 four-tail
+control, the incorrect gel-fraction shortcut, interior uncertainty realizations,
+affine/phantom endpoints, mixed contour weights, mismatched solutions and unsupported
+parameters/reference states. `tests/network_cli.rs` exercises the same public command
+with sourced declarations, scoped refusals and preserved chemical outputs. This
+addition does not close the full BD-116 gates, add generalized chain topology, or
+establish empirical validity.
+
 ## Running the illustrative J0-network recipe
 
 The native Rust example compiles the recipe to a typed formulation identity and binds the
@@ -132,9 +207,9 @@ conversion is 0.95. The input recipe contains 70 g diol, 10 g triol, 0.06 g wate
 synthetic isocyanate grade with equivalent weight 111.1 g/eq at index 105. Solvent and catalyst
 remain visible as excluded feed. The sol fraction uses the participating precursor inventory.
 
-    cargo run --locked -p fchem-rung-network --example j0_network
-    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.95 1 --point 1
-    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.85 0.95
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network -- --conversion 0.95 1 --point 1
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network -- --conversion 0.85 0.95
 
 The first gives an ideal gel threshold near 0.90338 and chemical sol fraction near 0.30590.
 At full conversion the chemical sol fraction is near 0.028017. The third support crosses the
@@ -193,7 +268,7 @@ They add a separate `scission` object to the JSON record while retaining the ori
 `network`, `binding`, `densities`, and `plateau`. The explicit model is required; unsupported
 selective cleavage or incomplete declarations refuse. The native illustrative command provides:
 
-    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.05 0.1
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.05 0.1
 
 `tests/scission.rs` checks the independent A3+B3 closed forms, exact and irrational reverse
 thresholds, original source preservation, complete and zero bond loss, supports crossing
@@ -236,7 +311,7 @@ The `cure_tg` example is usable independently of the recipe compiler. This is an
 illustrative calculation with synthetic parameters and no empirical authority:
 
 ```bash
-cargo run --locked -p fchem-rung-network --example cure_tg -- \
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example cure_tg -- \
   --uncured-tg-k 250 250 illustrative "synthetic uncured Tg" "DSC midpoint" "synthetic phase" \
   --fully-cured-tg-k 350 350 illustrative "synthetic cured Tg" "DSC midpoint" "synthetic phase" \
   --lambda 1/2 1/2 illustrative "synthetic lambda" \

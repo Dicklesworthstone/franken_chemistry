@@ -1,8 +1,8 @@
 //! Synthetic declaration controls, not records of physical contact measurements.
 
 use fchem_elements::{Rational as R, RationalInterval as I, RefusalCode};
-use fchem_formulation::realized::FoamComposition;
-use fchem_formulation::recipe::FormulationId;
+use fchem_formulation::FormulationId;
+use fchem_formulation::basis::realized::FoamComposition;
 use fchem_formulation::{InputKind, QuantityInput};
 use fchem_rung_meso::contact::ThermalBody;
 use fchem_rung_meso::foam::{BoundFoamThermal, BulkFoamThermalCard, ObservedContactWindow};
@@ -20,7 +20,7 @@ fn point(value: &str) -> QuantityInput {
     QuantityInput::command(q(value))
 }
 fn identity(value: u8) -> FormulationId {
-    FormulationId::from_bytes([value; 32]).unwrap()
+    FormulationId::from_full_bytes([value; 32])
 }
 fn composition() -> FoamComposition {
     FoamComposition::new(

@@ -18,7 +18,7 @@ This is a partial implementation of the M0 identity and formulation foundations,
 - `fchem-runtime`: the sole asupersync `Cx` constructor, the region tree, budgets mapped to RULE 1.1 envelopes and the versioned `RuntimeProfile`, plus BD-602 and BD-030's `ResourceContract`: the eleven §46.7 currencies charged separately, one allocator, a `KernelBudget` checked at every checkpoint, every attempt, retry and resume charged to its lineage, and the §46.8 campaign objects (running a campaign refuses `FCHEM-SUB-CAMPAIGN-UNAPPROVED` until OPEN-OWN-02 is ruled). Its limits are cooperative, not OS enforcement.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
 
-Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing, but isotope-bearing reactions refuse until there is a nuclide-conservation adapter.
+Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing and the explicit isotope-aware balancing path; the older manual `--reaction` adapter remains ordinary-element-only.
 
 ## Build and source identity
 
@@ -111,6 +111,8 @@ The formula example exposes the parser and the upstream conservation adapter dir
 cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
 cargo run --locked -p fchem-formula --example formula -- 'SO4-2'
 cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance C3H8 O2 --to CO2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance '[2]H2' O2 --to '[2]H2O'
 ```
 
 Formula mode emits `fchem.formula.v1` with canonical composition, exact integer count strings, retained isotope
@@ -120,11 +122,22 @@ with isotope identity preserved; it is a composition identity, not a molecular-s
 Reaction mode takes signed exact `COEFFICIENT FORMULA` pairs: negative reactants, positive products. It returns
 `fchem.conservation.v1` with the full BLAKE3 certificate for element and charge conservation. Reordering terms,
 rescaling rational coefficients and adding cancelling spectators preserve that certificate. Coefficients are
-supplied by the caller; the command does not balance an equation automatically.
+supplied by the caller in `--reaction` mode.
+
+`--balance REACTANTS --to PRODUCTS` solves the existing bounded exact nullspace problem and returns
+`fchem.balance.v1`: positive primitive integer coefficients as strings, canonical formulas in caller order and the
+full conservation certificate. An ordinary solved reaction now has the same certificate as the manual verifier;
+cancelled labelled spectators do not fork that identity. Balance mode explicitly conserves isotope labels, while
+the older `--reaction` mode retains its ordinary-element-only contract. Duplicate compositions, ambiguous balances,
+unused species and wrong-side solutions refuse rather than guessing a reaction. This is bookkeeping, not a
+prediction of chemical feasibility. The CLI and coefficient-solver regression suites passed 23 tests on the pinned
+nightly using the exact pinned FrankenSim Git sources through the isolated annex workspace; this is local kernel
+verification, not a qualified rch/DSR or scientific-admission receipt.
 
 An unbalanced input such as `--reaction -1 H2 -1 O2 1 H2O` emits `fchem.refusal.v1` with
-`FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. Isotope-bearing reactions also refuse, because the
-current upstream proof is not a nuclide-conservation proof. Success and `--help` exit 0. All paths produce one JSON
+`FCHEM-ID-COMPOSITION-UNCLOSED`, repair actions and exit 2. Isotope-bearing manual `--reaction` requests also refuse,
+because that upstream proof is not a nuclide-conservation proof; use the explicit `--balance` path for labelled
+species. Success and `--help` exit 0. All paths produce one JSON
 line; argument count, individual formula size, nesting and total input bytes are bounded. Successful outputs remain
 unadmitted and do not assert kinetics, thermodynamics or physical feasibility.
 
@@ -199,10 +212,36 @@ falls by exactly those two stages.
 Adding the claims rows J-A-01 and J-B-01 lack (an owner decision) and curating the FSRI pack are open items, recorded
 on the tracker.
 
+## Staged network and thermal calculations
+
+`annex/Cargo.toml` makes the existing M1/M2 kernels independently runnable against the current core APIs and the
+exact root FrankenSim pin. This preserves the root workspace exclusion and the schedule gates. Shared adapters
+retain the full recipe, source labels and process transcript; core route/candidate identities are available only
+when the current core representation can encode the entire declaration faithfully.
+
+The network path now includes a conditional trapped-entanglement permanent member and a separately reported
+relaxing amplitude. It requires explicit linear-precursor contour fractions, a sourced precursor plateau and
+junction constraint factor, and matching dry-volume, phase, temperature and frequency references. An unsupported
+optional entanglement declaration leaves valid chemical-network outputs available with a scoped refusal.
+
+`pcm_inventory::BoundPcmRecharge` connects a complete formulation/capsule/DSC binding to isothermal or chronological
+recharge. It keeps the full melting inventory and reports available and unrecharged capacity in total J and J/g
+of final article. The `j0_foam_recharge` example is explicitly synthetic. Its output is conditional next-melt
+capacity under the reference protocol, not crystallization heat, contact cooling or an integrity measurement.
+Exact zero-hold and zero-hazard population endpoints remain zero rather than acquiring a positive subnormal
+capacity through outward accumulation.
+
+See [the annex usage guide](../../annex/README.md) for commands and model scope. The full annex workspace
+`--all-targets` run passed 292 test executions across 38 binaries, including shared adapter tests compiled into
+multiple entrypoints. Separate focused checks passed 23 formula tests and three exact-input enclosure tests.
+Six actual formula CLI processes and three actual recharge CLI processes additionally passed
+independent Python JSON checks. These checks used the pinned nightly and exact FrankenSim Git revision; they are
+local kernel verification, not qualified rch/DSR, a complete journey receipt or scientific admission.
+
 ## Boundaries
 
 Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), including harmonized M0 additions (`fchem_formula::stoichiometry::balance_reaction`, `Molecule::formula`, and `fchem-formulation` `bound_pu`/`foam`/`pcm_budget`/`realized` modules plus un-wired `annex/` R&D scaffolds), while their close-out items (gate evidence, ledger, DSR, full rustdoc `check-substrate`) remain open. BD-004, BD-006, BD-019, BD-020, BD-023 to BD-026, BD-027 (.01 to .03, .05, .06 and .04's `CI.md`), BD-030, BD-039, BD-048, BD-053 to BD-056, BD-059 to BD-062, BD-064 to BD-067, BD-602 and BD-604 have landed their functional items too, and BD-068 part of its own (.01, .02 and .06 to .09), with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; J-B-02's refusal receipt is the only green journey receipt. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), including harmonized M0 additions (`fchem_formula::stoichiometry::balance_reaction`, `Molecule::formula`, and `fchem-formulation` `pu::bound`/`basis::foam`/`basis::pcm_budget`/`basis::realized` modules plus the separately runnable staged `annex/` workspace), while their close-out items (gate evidence, ledger, DSR, full rustdoc `check-substrate`) remain open. BD-004, BD-006, BD-019, BD-020, BD-023 to BD-026, BD-027 (.01 to .03, .05, .06 and .04's `CI.md`), BD-030, BD-039, BD-048, BD-053 to BD-056, BD-059 to BD-062, BD-064 to BD-067, BD-602 and BD-604 have landed their functional items too, and BD-068 part of its own (.01, .02 and .06 to .09), with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; J-B-02's refusal receipt is the only green journey receipt. New feature code is intended to plug into those owners, rather than create a parallel evidence system.

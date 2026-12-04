@@ -96,18 +96,35 @@ the full simulation, claim-admission, runtime or journey system described below.
 cargo test --locked --workspace --all-targets
 cargo run --locked -p fchem-formula --example formula -- 'CuSO4·5H2O'
 cargo run --locked -p fchem-formula --example formula -- --reaction -2 H2 -1 O2 2 H2O
+cargo run --locked -p fchem-formula --example formula -- --balance C3H8 O2 --to CO2 H2O
 cargo run --locked -p fchem-formulation --example pu -- \
   --polyol diol 70 108 116 --polyol triol 10 320 340 \
   --water 0.06 --nco 21.5 22.1 --index 105
 ```
 
-The formula example emits canonical composition or an exact element/charge conservation certificate for supplied
-reaction coefficients. The PU example emits exact dose bounds, units, input provenance and conversion receipts.
+The formula example emits canonical composition, verifies supplied reaction coefficients, or solves a uniquely
+balanced reaction with `--balance REACTANTS --to PRODUCTS`. Coefficients are exact positive integer strings in
+the submitted order. Solved ordinary reactions share the manual verifier's conservation certificate; balance mode
+also preserves explicitly declared isotope labels and refuses ambiguous or incorrectly sided inputs.
+The PU example emits exact dose bounds, units, input provenance and conversion receipts.
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
 typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. Both examples
 provide `--help` as JSON and label successful arithmetic as unadmitted.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
+
+The staged network and mesoscale kernels also run through the independent
+[annex workspace](annex/README.md). It connects current recipes to network statistics,
+chemical and trapped-entanglement plateau members, foam thermal diagnostics, and
+recipe-bound PCM recharge capacity. For example:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example j0_foam_recharge -- --time 600
+```
+
+These are conditional `Estimated` calculations with explicit inputs and applicability
+limits. The staged workspace preserves the M0 schedule gates and grants no scientific admission.
 
 ## What "implemented" means here
 

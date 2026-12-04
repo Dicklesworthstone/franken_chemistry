@@ -8,7 +8,7 @@ mod cellular;
 mod json;
 
 #[allow(dead_code)]
-#[path = "../../fchem-formulation/examples/bound_pu.rs"]
+#[path = "../../support/formulation/bound_pu.rs"]
 pub(crate) mod bound_pu;
 
 use std::process::ExitCode;

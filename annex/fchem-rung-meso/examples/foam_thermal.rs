@@ -7,7 +7,7 @@
 pub(crate) mod thermal;
 
 #[allow(dead_code)]
-#[path = "../../fchem-formulation/examples/foam.rs"]
+#[path = "../../support/formulation/foam.rs"]
 pub(crate) mod foam;
 
 use std::process::ExitCode;
@@ -18,8 +18,8 @@ use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take
 use bound_pu::pu::quantity;
 use bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_formulation::FormulationId;
 use fchem_formulation::QuantityInput;
-use fchem_formulation::recipe::FormulationId;
 use fchem_rung_meso::contact::ThermalBody;
 use fchem_rung_meso::foam::{
     BoundFoamThermal, BulkFoamThermalCard, FoamContactResult, ObservedContactWindow,
@@ -215,7 +215,7 @@ impl<'a> Options<'a> {
                 "--foam" => break &arguments[cursor..],
                 "--thermal-expect-formulation" => {
                     let value = &take(arguments, &mut cursor, 1, flag)?[0];
-                    set_once(&mut expected, FormulationId::parse(value)?, flag)?;
+                    set_once(&mut expected, FormulationId::from_display(value)?, flag)?;
                 }
                 "--article-point" => {
                     let values = take(arguments, &mut cursor, 2, flag)?;

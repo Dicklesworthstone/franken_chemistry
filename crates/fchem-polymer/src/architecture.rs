@@ -1,6 +1,6 @@
 //! Polymer architecture (plan §13.4): linear, branched, star, or network precursor with a functionality
-//! distribution. Branch-length distributions, sequence architecture and tacticity are BD-552's fields; none is held
-//! or inferred here (§30.8).
+//! distribution. Branch-length distributions, sequence architecture and tacticity are separate explicit
+//! [`crate::Microstructure`] fields (BD-552.05); none is inferred from this topology (§30.8).
 
 use crate::refusal::SpecError;
 use fchem_elements::Rational;
@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 pub enum Architecture {
     /// Every repeat unit bifunctional (checked by [`crate::PolymerSpec::new`]).
     Linear,
-    /// Branched; branch-length distribution not stated here (BD-552).
+    /// Branched; branch-length distribution is a separate [`crate::Microstructure`] declaration.
     Branched,
     /// A star with a stated arm count.
     Star(StarArms),

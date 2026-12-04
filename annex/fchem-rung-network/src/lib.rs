@@ -6,6 +6,7 @@
 //! determine the branching statistics. Gram masses determine species sol shares.
 
 pub mod bound;
+pub mod entanglement;
 pub mod gel;
 pub mod input;
 pub mod plateau;
@@ -13,6 +14,9 @@ pub mod recursion;
 pub mod scission;
 pub mod tg;
 
+pub use entanglement::{
+    EntangledPlateauResponse, EntanglementModel, EntanglementReference, LangleyLinearPrecursors,
+};
 pub use gel::{GelPoint, gel_point, rational_enclosure};
 pub use input::{FunctionalityDistribution, NetworkInput, NetworkSpecies};
 pub use scission::{RandomBondScission, ReverseGelPoint, ScissionSolution, solve_scission};

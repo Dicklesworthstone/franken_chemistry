@@ -170,6 +170,7 @@ pub(crate) const fn input_kind(kind: InputKind) -> &'static str {
         InputKind::Specification => "specification",
         InputKind::Measurement => "measurement",
         InputKind::Illustrative => "illustrative",
+        InputKind::Derived => "derived",
     }
 }
 
@@ -628,7 +629,7 @@ impl TableVersion {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputClaim {
     pub name: String,
-    /// `identity`, `command`, `specification`, `measurement`, `illustrative` or `stated`.
+    /// `identity`, `command`, `specification`, `measurement`, `illustrative`, `derived` or `stated`.
     pub kind: String,
     pub source: String,
     pub value: String,
