@@ -122,7 +122,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 1500, high = 3000 }, M1 = { low = 4000, high = 8000 } }
 charter = "SpecimenRef, ordered ExposureHistory hashing, StateCheckpoint and ObservationRef (A-4 order-reversal identity)"
-families = ["checkpoint", "exposure", "history", "observation", "refusal", "specimen"]
+families = ["checkpoint", "exposure", "history", "interpretation", "observation", "refusal", "specimen"]
 
 [[crate]]
 name = "fchem-claim"

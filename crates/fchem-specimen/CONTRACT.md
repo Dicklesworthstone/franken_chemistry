@@ -17,7 +17,11 @@ Journey step served: the coating refusal journey `J-B-02` (first receipt; the st
 non-journey checks until BD-066 composes the journey. Crate created 2026-11-30; G-SUB-06 asks BD-066 to list it in
 `crates_exercised` within 14 days.
 
-Module families: [checkpoint, exposure, history, observation, refusal, specimen].
+Module families: [checkpoint, exposure, history, interpretation, observation, refusal, specimen].
+
+BD-552.04's competing interpretations live here beside their specimen and observation types, using the existing
+`fchem-registry::RecordStore`. This preserves the dependency direction: a registry-owned consumer of these types
+would introduce a registry → specimen → registry cycle. The identity records remain in the shared canonical store.
 
 The `fchem-*` edge of §44.2 row 8 is `fchem-registry` (its `MaterialState`, `FormulationId`, `ProcessRouteId` and
 `PhaseTag`). The §30.1 codec and `Id<K>` come from `fchem-elements` (L0; OPEN-SUB-07), the same direct edge
@@ -61,6 +65,16 @@ property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s,
   `OfferedRoot` may also be a `SimulatedTrace`, which `ObservationRef::new` refuses.
 - `refusal::Refusal` (code, reason, `next_actions`) and `refusal::Error` (`Refused`, `SimulatedRoot`,
   `OutOfDomain`) with `code()` and `repair()`.
+- `interpretation::InterpretationRevision` (kind `interp`, BD-552.04): unchanged `SpecimenId`, a
+  `StructureRef` or schema-qualified `EnsembleRef`, a canonical set of `ObservationRefId`s and an optional
+  `supersedes` predecessor. Its identity is a knowledge revision, never a specimen or an observation. `new` sorts
+  and de-duplicates evidence references; decoding refuses non-canonical ordering or duplicate references.
+  `InterpretationStore` registers specimens and observations explicitly, refusing imported observations whose
+  resolved specimen is synthetic. It then checks every revision's subject,
+  evidence and predecessor before insertion. References to missing records or another specimen are rejected
+  atomically. Several live alternatives may coexist; supersession retains the predecessor's original bytes, and
+  replaying a historical revision never makes it live again. The store holds one canonical copy per identity in
+  `RecordStore`, with typed indexes only. `live_revisions` returns content-ID order; counts are exact record counts.
 
 ## Invariants
 
@@ -75,6 +89,9 @@ property, mints no `Verified` or `Validated` authority (that is `fchem-admit`'s,
   the applied durations. A chain verifies only against the specimen and history it was built from.
 - NL-05: an observation is never of a synthetic specimen and never rooted in a simulated trace; it always carries a
   rights record id and a physical measurement event id.
+- INV-ID-90: adding an interpretation never creates a specimen or ingests observations. The original specimen,
+  observation bytes and M0 evidence-unit count remain unchanged. A predecessor and all supporting observations must
+  belong to the same specimen. `interp`, `specimen` and `observation` IDs are distinct types without conversions.
 - Ambient relative humidity lives on segments (environment); specimen moisture lives in checkpoint reservoirs
   (state). No constructor copies one into the other.
 - Ids are 32 bytes; decode accepts only bytes the encoder could write (unknown tags, trailing bytes, blank required
@@ -95,6 +112,11 @@ specimen or a simulated trace offered as an observation root; repair: measure a 
 `Error::OutOfDomain` (a segment value outside its domain: duration or temperature ≤ 0, ambient RH outside [0, 1],
 negative strain or irradiance, zero cycles; repair: state the commanded value). Both carry a repair action.
 
+Interpretation storage uses `fchem_registry::Error`: invalid ensemble schemas and missing or cross-specimen
+references return its typed `Rejected` variant with the required repair in the reason. The catalogue supplies no
+interpretation-specific code. Canonical decode errors retain `FCHEM-ID-COMPOSITION-UNCLOSED`; a content collision
+retains the registry's Sev-0 `Collision`. A failed insertion changes no stored record, index or live revision.
+
 ## Determinism class
 
 Single-ISA branch (BD-062.02; §45.4; ADR-113; OPEN-SUB-102): every `cross-isa` in this table is a would-be
@@ -110,12 +132,17 @@ rch workers); no `cross-isa` claim is minted until CG5-02's cross-ISA arm runs (
 | `StateCheckpointRef::root`, `advance`, `chain`, `verify_chain`, accessors, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `ReadoutBinding::new`, `protocol`, `checkpoint`, `cache_key` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `ObservationRef::new`, accessors, `matdb_id`, `id`, `display`, `pack_safe`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
+| `EnsembleRef::new`, accessors, `InterpretationAssertion` field codec | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
+| `InterpretationRevision::new`, accessors, `id`, its codec | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
+| `InterpretationStore::insert_specimen`, `insert_observation`, `insert_revision` | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
+| `InterpretationStore::specimen`, `observation`, `revision`, `live_revisions`, record counts, `seal` | ExactValue | n/a (exact) | same-isa | none | cross-ISA arm not measured |
 
 ## Cancellation behavior
 
-Synchronous and bounded: every operation is a pure function of its inputs, linear in the number of segments, solvers,
-reservoirs or chain links it is given. No async operation, no `Checkpoint` polling and no resource cap beyond the
-caller's input size.
+Synchronous and bounded by the supplied records: segment and history operations are linear in their inputs.
+Interpretation construction sorts evidence references in O(n log n); insertion checks them against ordered indexes,
+and live-revision queries and seals scan stored records. No async operation, no `Checkpoint` polling and no resource
+cap beyond the caller's input and store sizes.
 
 ## Unsafe boundary
 
@@ -154,8 +181,11 @@ replay), `tests/exposure_history.rs` (BD-045.02: fields, B4 pair, refusals, 1,00
 `tests/checkpoint.rs` (BD-045.03: parent binding, 81-byte pack-safe form, HISTORY-MISMATCH, 1,000-case divergence
 property), `tests/observation.rs` (BD-045.04: wrapped id, NL-05, missing fields, 1,000-case round trip),
 `tests/e2e_requirement_subject.rs` (BD-045.07: J-B-02 requirement subject and the planted ambient-RH-as-moisture
-case), `tests/contract_readback.rs` (BD-044.02: this file read back). G-ID-90, G-ID-04, G-DATA-97 and the CG5-01 /
-CGO-01 arms have no test here yet; their beads add them.
+case), `tests/contract_readback.rs` (BD-044.02: this file read back), and `tests/interpretation.rs` (BD-552.04:
+competing revisions share evidence, supersession preserves history even after citations are dropped, failed
+cross-specimen/missing references and synthetic observation imports are atomic, canonical bytes are strict, and
+1,000 added revisions leave the evidence count unchanged). G-ID-90's full
+registry/polymer/journey battery, G-ID-04, G-DATA-97 and the CG5-01 / CGO-01 arms remain separate work.
 
 ## No-claim boundaries
 
@@ -169,3 +199,6 @@ CGO-01 arms have no test here yet; their beads add them.
   commanded sequence, not a realised one, and reservoir values are whatever the caller supplies.
 - No `Verified` or `Validated` authority and no grading; observation references name records, they do not vouch
   for their content (rights and event records are `fchem-packs`', BD-555; provenance roles BD-557).
+- An interpretation records an assertion, not an admitted structure, property or equivalence relation. Ensemble
+  references require their owner's schema validation before use. M0 evidence counts distinct `ObservationRef`s;
+  they are not counts of independent physical events, which require BD-555's adjudication and grouping.
