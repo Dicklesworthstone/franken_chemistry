@@ -198,28 +198,44 @@ fn path_for_id(paths: Option<&BTreeMap<String, JsonValue>>, id: &str) -> Option<
         .filter(|s| !s.is_empty())
 }
 
+fn canonical_args_tag(args: Option<&JsonValue>) -> Option<String> {
+    let v = args?;
+    if matches!(v, JsonValue::Null) {
+        return None;
+    }
+    let mut buf = Vec::new();
+    canonical_json_bytes(v, &mut buf);
+    let hex = b3::hex(&b3::hash(&buf));
+    Some(hex[..8].to_owned())
+}
+
 fn resolve_type_prefix(
     ty: &JsonValue,
     paths: Option<&BTreeMap<String, JsonValue>>,
 ) -> Option<String> {
     let obj = ty.as_object()?;
     if let Some(rp) = obj.get("resolved_path").and_then(JsonValue::as_object) {
-        if let Some(tid) = rp.get("id").and_then(json_id_string)
-            && let Some(p) = path_for_id(paths, &tid)
-        {
-            return Some(p);
-        }
-        if let Some(p) = rp
-            .get("path")
-            .or_else(|| rp.get("name"))
-            .and_then(JsonValue::as_str)
-            && !p.is_empty()
-        {
-            return Some(p.to_owned());
-        }
+        let base = rp
+            .get("id")
+            .and_then(json_id_string)
+            .and_then(|tid| path_for_id(paths, &tid))
+            .or_else(|| {
+                rp.get("path")
+                    .or_else(|| rp.get("name"))
+                    .and_then(JsonValue::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+            })?;
+        return Some(match canonical_args_tag(rp.get("args")) {
+            Some(tag) => format!("{base}[{tag}]"),
+            None => base,
+        });
     }
     if let Some(prim) = obj.get("primitive").and_then(JsonValue::as_str) {
         return Some(prim.to_owned());
+    }
+    if let Some(generic_name) = obj.get("generic").and_then(JsonValue::as_str) {
+        return Some(generic_name.to_owned());
     }
     None
 }
@@ -252,7 +268,8 @@ fn build_parent_prefixes(
                 .get("trait")
                 .and_then(JsonValue::as_object)
                 .and_then(|tr| {
-                    tr.get("id")
+                    let base = tr
+                        .get("id")
                         .and_then(json_id_string)
                         .and_then(|tid| path_for_id(paths, &tid))
                         .or_else(|| {
@@ -260,7 +277,11 @@ fn build_parent_prefixes(
                                 .or_else(|| tr.get("name"))
                                 .and_then(JsonValue::as_str)
                                 .map(str::to_owned)
-                        })
+                        })?;
+                    Some(match canonical_args_tag(tr.get("args")) {
+                        Some(tag) => format!("{base}[{tag}]"),
+                        None => base,
+                    })
                 });
             let prefix = match trait_prefix {
                 Some(tr) => format!("<{for_prefix} as {tr}>"),
@@ -273,22 +294,36 @@ fn build_parent_prefixes(
             }
         }
 
-        // Struct fields (supports both newer `kind.plain.fields` and older `fields`).
+        // Struct fields (plain, tuple, and older `fields` format).
         if let Some(st) = inner.get("struct").and_then(JsonValue::as_object)
             && let Some(prefix) = &self_path
         {
-            let fields = st
-                .get("kind")
-                .and_then(JsonValue::as_object)
+            let kind_obj = st.get("kind").and_then(JsonValue::as_object);
+            let fields = kind_obj
                 .and_then(|k| k.get("plain"))
                 .and_then(JsonValue::as_object)
                 .and_then(|p| p.get("fields"))
                 .and_then(JsonValue::as_array)
+                .or_else(|| {
+                    kind_obj
+                        .and_then(|k| k.get("tuple"))
+                        .and_then(JsonValue::as_array)
+                })
                 .or_else(|| st.get("fields").and_then(JsonValue::as_array));
             if let Some(fields) = fields {
                 for fid in fields.iter().filter_map(json_id_string) {
                     parents.entry(fid).or_insert_with(|| prefix.clone());
                 }
+            }
+        }
+
+        // Union fields.
+        if let Some(un) = inner.get("union").and_then(JsonValue::as_object)
+            && let Some(prefix) = &self_path
+            && let Some(fields) = un.get("fields").and_then(JsonValue::as_array)
+        {
+            for fid in fields.iter().filter_map(json_id_string) {
+                parents.entry(fid).or_insert_with(|| prefix.clone());
             }
         }
 
@@ -312,6 +347,49 @@ fn build_parent_prefixes(
             }
         }
     }
+
+    // Second pass: qualify struct/tuple fields owned by enum variants (`Enum::Variant::field`).
+    let mut variant_children = Vec::new();
+    for (id, item_val) in index {
+        let Some(item) = item_val.as_object() else {
+            continue;
+        };
+        let Some(var) = item
+            .get("inner")
+            .and_then(JsonValue::as_object)
+            .and_then(|m| m.get("variant"))
+            .and_then(JsonValue::as_object)
+        else {
+            continue;
+        };
+        let Some(var_name) = item.get("name").and_then(JsonValue::as_str) else {
+            continue;
+        };
+        let var_prefix = match parents.get(id) {
+            Some(ep) => format!("{ep}::{var_name}"),
+            None => path_for_id(paths, id).unwrap_or_else(|| var_name.to_owned()),
+        };
+        let kind_obj = var.get("kind").and_then(JsonValue::as_object);
+        let fields = kind_obj
+            .and_then(|k| k.get("struct"))
+            .and_then(JsonValue::as_object)
+            .and_then(|s| s.get("fields"))
+            .and_then(JsonValue::as_array)
+            .or_else(|| {
+                kind_obj
+                    .and_then(|k| k.get("tuple"))
+                    .and_then(JsonValue::as_array)
+            });
+        if let Some(fields) = fields {
+            for fid in fields.iter().filter_map(json_id_string) {
+                variant_children.push((fid, var_prefix.clone()));
+            }
+        }
+    }
+    for (fid, prefix) in variant_children {
+        parents.entry(fid).or_insert(prefix);
+    }
+
     parents
 }
 
@@ -526,6 +604,62 @@ mod tests {
             filtered
                 .items
                 .contains_key(&("fs-qty".into(), "fs_qty::qty".into()))
+        );
+    }
+
+    #[test]
+    fn generic_trait_impls_tuple_structs_and_variant_fields_do_not_collide() {
+        let json = r#"{
+            "index": {
+                "1": {"name": "Qty", "visibility": "public", "inner": {"struct": {"kind": {"tuple": [2]}}}},
+                "2": {"name": "0", "visibility": "public", "inner": {"struct_field": {"primitive": "u64"}}},
+                "3": {"name": null, "visibility": "default", "inner": {"impl": {
+                    "for": {"resolved_path": {"id": 1, "name": "Qty"}},
+                    "trait": {"path": "core::convert::From", "args": {"angle_bracketed": {"args": [{"type": {"primitive": "u32"}}]}}},
+                    "items": [4]
+                }}},
+                "4": {"name": "from", "visibility": "public", "inner": {"function": {"sig": "from_u32"}}},
+                "5": {"name": null, "visibility": "default", "inner": {"impl": {
+                    "for": {"resolved_path": {"id": 1, "name": "Qty"}},
+                    "trait": {"path": "core::convert::From", "args": {"angle_bracketed": {"args": [{"type": {"primitive": "u64"}}]}}},
+                    "items": [6]
+                }}},
+                "6": {"name": "from", "visibility": "public", "inner": {"function": {"sig": "from_u64"}}},
+                "7": {"name": "Unit", "visibility": "public", "inner": {"enum": {"variants": [8]}}},
+                "8": {"name": "Scaled", "visibility": "public", "inner": {"variant": {"kind": {"struct": {"fields": [9]}}}}},
+                "9": {"name": "factor", "visibility": "public", "inner": {"struct_field": {"primitive": "f64"}}}
+            },
+            "paths": {
+                "1": {"path": ["fs_qty", "Qty"]},
+                "7": {"path": ["fs_qty", "Unit"]}
+            }
+        }"#;
+        let digests = extract_from_rustdoc_json("fs-qty", json).unwrap();
+        assert_eq!(
+            digests.items.len(),
+            7,
+            "Qty, tuple field 0, two distinct From impls, Unit, Scaled, and factor must all survive: {:?}",
+            digests.items.keys().collect::<Vec<_>>()
+        );
+        assert!(
+            digests
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::Qty::0".into()))
+        );
+        assert!(
+            digests
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::Unit::Scaled::factor".into()))
+        );
+        let from_methods: Vec<_> = digests
+            .items
+            .keys()
+            .filter(|(_, p)| p.ends_with("::from"))
+            .collect();
+        assert_eq!(
+            from_methods.len(),
+            2,
+            "From<u32> and From<u64> must not collide"
         );
     }
 }

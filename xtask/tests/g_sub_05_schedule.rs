@@ -457,6 +457,15 @@ fn cli_json_output_is_valid_json_for_both_pass_and_fail() {
             .unwrap_err()
             .contains("fired=true")
     );
+    let frozen_mismatch = xtask::json::parse_json(
+        r#"{"kill_id":"KILL-PORT-02","fired":true,"test_disposition":"CriterionNotMet","scientific_conclusion":"Inconclusive","portfolio_action":"Shelve","re_entry_criterion":"operator rules","new_crates_frozen":false}"#,
+    )
+    .unwrap();
+    assert!(
+        validate_kill_port_02_json(&frozen_mismatch)
+            .unwrap_err()
+            .contains("new_crates_frozen")
+    );
 }
 
 #[test]

@@ -71,6 +71,43 @@ fn enumerate_live_subcommands() -> Vec<String> {
     cmds
 }
 
+/// Parse primary subcommand arms from `match subcmd` in `xtask/src/lib.rs` (excluding aliases
+/// `help`, `-h`, `--help`, and `log`) so a dispatched subcommand omitted from `USAGE` cannot
+/// bypass `BD-074.03`.
+fn enumerate_dispatched_subcommands(lib_rs: &str) -> BTreeSet<String> {
+    let mut in_match = false;
+    let mut cmds = BTreeSet::new();
+    for line in lib_rs.lines() {
+        let trimmed = line.trim();
+        if trimmed == "let res = match subcmd {" {
+            in_match = true;
+            continue;
+        }
+        if !in_match {
+            continue;
+        }
+        if trimmed.starts_with("other =>") || trimmed == "};" {
+            break;
+        }
+        let Some((lhs, _)) = trimmed.split_once("=>") else {
+            continue;
+        };
+        for pat in lhs.split('|') {
+            let p = pat.trim();
+            if let Some(inner) = p.strip_prefix('"').and_then(|s| s.strip_suffix('"'))
+                && !matches!(inner, "help" | "-h" | "--help" | "log")
+            {
+                cmds.insert(inner.to_owned());
+            }
+        }
+    }
+    assert!(
+        !cmds.is_empty(),
+        "failed to parse dispatched subcommands from xtask/src/lib.rs"
+    );
+    cmds
+}
+
 /// Parse `### \`<subcommand>\`` sections and their `- **<Field>:** <value>` bullets from CHECKS.md.
 fn parse_checks_md(markdown: &str) -> Result<BTreeMap<String, CheckEntry>, Vec<String>> {
     let mut entries: BTreeMap<String, CheckEntry> = BTreeMap::new();
@@ -104,6 +141,9 @@ fn parse_checks_md(markdown: &str) -> Result<BTreeMap<String, CheckEntry>, Vec<S
                 }
                 current = Some(name.to_owned());
             } else {
+                errors.push(format!(
+                    "malformed subcommand heading `### {trimmed}` (must be backtick-wrapped)"
+                ));
                 current = None;
             }
             continue;
@@ -188,6 +228,14 @@ fn emit_56_0_log_line(cmd: &str, checks_digest: &str, ok: bool, started: Instant
 fn honest_all_live_xtask_subcommands_documented_with_five_fields_and_valid_56_0_log() {
     let start = Instant::now();
     let live_cmds = enumerate_live_subcommands();
+    let lib_rs = std::fs::read_to_string(repo_root().join("xtask/src/lib.rs"))
+        .expect("read xtask/src/lib.rs");
+    let dispatched = enumerate_dispatched_subcommands(&lib_rs);
+    let usage_set: BTreeSet<String> = live_cmds.iter().cloned().collect();
+    assert_eq!(
+        dispatched, usage_set,
+        "run_cli match arms and USAGE subcommands drifted out of sync"
+    );
     let checks_path = repo_root().join("docs/delivery/CHECKS.md");
     let raw = std::fs::read_to_string(&checks_path)
         .unwrap_or_else(|e| panic!("unreadable {}: {e}", checks_path.display()));
@@ -334,5 +382,16 @@ fn entry_missing_other_required_fields_and_stale_entry_fail() {
     assert!(
         dup_errs.iter().any(|e| e.contains("duplicate field")),
         "expected duplicate field error, got: {dup_errs:?}"
+    );
+
+    // Malformed non-backticked heading inside Live section must fail rather than being skipped.
+    let bad_hdr_md = raw.replacen("### `check-schedule`", "### check-schedule", 1);
+    let hdr_errs = verify_docs(&live_cmds, &bad_hdr_md)
+        .expect_err("plant not detected: malformed heading passed");
+    assert!(
+        hdr_errs
+            .iter()
+            .any(|e| e.contains("malformed subcommand heading")),
+        "expected malformed heading error, got: {hdr_errs:?}"
     );
 }

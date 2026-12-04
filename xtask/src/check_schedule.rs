@@ -397,6 +397,16 @@ pub fn validate_kill_port_02_json(val: &JsonValue) -> Result<(), String> {
                 "KILL-PORT-02 fired=false requires CriterionMet/Continue, got {disp}/{action}"
             ));
         }
+        if let Some(frozen_val) = obj.get("new_crates_frozen") {
+            let JsonValue::Bool(frozen) = frozen_val else {
+                return Err("KILL-PORT-02 `new_crates_frozen` must be a boolean".to_owned());
+            };
+            if *frozen != *fired {
+                return Err(format!(
+                    "KILL-PORT-02 `new_crates_frozen` ({frozen}) must equal `fired` ({fired})"
+                ));
+            }
+        }
     }
     if action == "Shelve"
         && obj
@@ -410,6 +420,12 @@ pub fn validate_kill_port_02_json(val: &JsonValue) -> Result<(), String> {
             "KILL-PORT-02 `Shelve` requires non-empty `re_entry_criterion` naming the operator ruling"
                 .to_owned(),
         );
+    }
+    if action == "Continue"
+        && let Some(re) = obj.get("re_entry_criterion")
+        && !matches!(re, JsonValue::Null)
+    {
+        return Err("KILL-PORT-02 `Continue` must leave `re_entry_criterion` null".to_owned());
     }
     Ok(())
 }
@@ -521,6 +537,15 @@ impl fmt::Display for ScheduleVerdict {
             )?;
             for finding in &self.findings {
                 writeln!(f, "  - {finding}")?;
+            }
+            if self.kill_port_02.fired {
+                writeln!(
+                    f,
+                    "  KILL-PORT-02 (§54.0 rule 7): test_disposition={} scientific_conclusion={} portfolio_action={}",
+                    self.kill_port_02.test_disposition.as_str(),
+                    self.kill_port_02.scientific_conclusion.as_str(),
+                    self.kill_port_02.portfolio_action.as_str()
+                )?;
             }
             Ok(())
         }

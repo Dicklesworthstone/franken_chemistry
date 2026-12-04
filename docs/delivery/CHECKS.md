@@ -220,6 +220,14 @@ subcommand is undocumented or omits any of the five required fields.
 - **Honest control:** verbatim `L1`–`L5` maturity levels and explicit month/week calendar fields (`xtask/tests/maturity_arms.rs`).
 - **Owning bead:** `BD-024`.
 
+### `build-time`
+
+- **Command & enforces:** `cargo xtask build-time` — measures incremental `cargo test --workspace --no-run --locked` wall time after one-line semantic edits (median of N runs per edit, max across edits, RAII revert) and classifies G-WEDGE-00 row 5 / `KILL-WEDGE-01` with three separate §54.0 rule 7 status fields (`<= 60 s` met, `60–90 s` miss, `> 90 s` kill, `Unavailable`/`Pending` never `PASS`).
+- **IDs:** `G-WEDGE-00`, `KILL-WEDGE-01`, `KILL-B5-01`, `ADR-012`, `DR-X2-01`, `RULE 1.1`
+- **Planted defect:** synthetic 91 s record fires `KILL-WEDGE-01` (`CriterionNotMet`/`Inconclusive`/`Stop` + verbatim amended §51.1 fallback), mutant classifier failing to fire at 91 s fails liveness, merged single `status` field rejected, and `Unavailable`/`Pending` coercing to `PASS` rejected (`xtask/tests/g_wedge_00_build_time.rs`).
+- **Honest control:** controls at `59 s`, `60 s` (`CriterionMet`/`Continue`) and `61 s`, `90 s` (`CriterionNotMet`/`Continue`) classify without firing `KILL-WEDGE-01`, 1,000-case seeded permutation property holds, and two-crate fixture `--dry-run` edits and reverts byte-for-byte with `Pending` (`xtask/tests/g_wedge_00_build_time.rs`).
+- **Owning bead:** `BD-069` (`BD-069.01`, `BD-069.02`).
+
 ### `ci`
 
 - **Command & enforces:** `cargo xtask ci --lane merge|nightly|weekly` — runs every registered check in the selected lane, verifies its planted/honest arms, rejects any file under `.github/workflows/`, and executes every `EveryMerge` journey.

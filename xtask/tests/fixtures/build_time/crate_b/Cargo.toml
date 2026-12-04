@@ -1,0 +1,8 @@
+[package]
+name = "fixture-crate-b"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+fixture-crate-a = { path = "../crate_a" }

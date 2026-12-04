@@ -5,6 +5,7 @@
 //! ([`workflows`]), a lane end to end ([`run`]) and the command ([`cli`]).
 
 pub mod aggregate;
+pub mod build_time;
 pub mod cargo_env;
 pub mod cli;
 pub mod journeys;
