@@ -8,7 +8,7 @@ mod cli;
 
 use base_foam::bound_pu::design;
 use cli::foam as base_foam;
-use fchem_formulation::recipe::FormulationId;
+use fchem_formulation::FormulationId;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
@@ -25,6 +25,18 @@ fn recipe() -> Vec<String> {
         ("cat", "0.3", "catalyst"),
         ("iso", "45.7285", "isocyanate"),
     ] {
+        if role == "water" {
+            args.extend(words(&[
+                "--molecule-slot",
+                name,
+                mass,
+                role,
+                "batch",
+                "feed",
+                "O",
+            ]));
+            continue;
+        }
         args.extend(words(&[
             "--slot",
             name,
@@ -71,7 +83,7 @@ fn recipe() -> Vec<String> {
 
 fn foam_command() -> (String, Vec<String>) {
     let recipe = recipe();
-    let id = design::parse(&recipe).unwrap().0.id().unwrap().display();
+    let id = design::parse(&recipe).unwrap().0.id().display();
     let mut args = words(&[
         "--core-dsc",
         "J/g-core",
@@ -296,7 +308,7 @@ fn preserves_the_full_bound_recipe_and_dsc_budget_beside_bulk_sensible_propertie
 fn stale_thermal_identity_and_a_different_original_foam_point_refuse() {
     let valid = command();
     success(&valid);
-    let stale_id = FormulationId::from_bytes([9; 32]).unwrap().display();
+    let stale_id = FormulationId::from_full_bytes([9; 32]).display();
     let mut stale = valid.clone();
     replace(&mut stale, "--thermal-expect-formulation", 1, &stale_id);
     let mut different_loss = valid.clone();

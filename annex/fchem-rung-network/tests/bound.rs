@@ -2,16 +2,18 @@
 use std::collections::BTreeMap;
 
 use fchem_elements::{Rational as R, RationalInterval as I};
-use fchem_formulation::bound_pu::{BoundPuBalance, PuBinding, compile_bound_pu};
-use fchem_formulation::recipe::{
-    FormulationSpec, IngredientRef, RecipeBasis, Role, Slot, SourceTier, SpecRevisionRef,
+use fchem_formulation::pu::bound::{BoundPuBalance, PuBinding, compile_bound_pu};
+use fchem_formulation::{
+    AcidConvention, BasisDecl, FormulationSpec, IngredientRef, IsocyanateIndex, LicenseTier,
+    NcoContent, OhNumber, OpaqueGrade, QuantityInput, Role, Slot, SpecRevisionRef, Supplier,
 };
-use fchem_formulation::{AcidConvention, IsocyanateIndex, NcoContent, OhNumber, QuantityInput};
+use fchem_molgraph::read_smiles;
 use fchem_rung_network::bound::{
     FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
     compile_bound_network,
 };
 use fchem_rung_network::{gel_point, solve};
+use fs_blake3::hash_bytes;
 
 fn q(s: &str) -> R {
     s.parse().unwrap()
@@ -50,20 +52,27 @@ fn fixture(ranged: bool, residual: I) -> (BoundPuBalance, NetworkBinding) {
         ("iso", Role::Isocyanate, iso_mass),
     ];
     for (name, role, mass) in rows {
-        let reference = SpecRevisionRef::new(
-            "ab".repeat(32),
-            "synthetic-v1",
-            SourceTier::QuarantinedNoRedistribute,
-        )
-        .unwrap();
-        let ingredient = IngredientRef::opaque_grade("fixture", name, reference).unwrap();
+        let ingredient = if role == Role::Water {
+            IngredientRef::Molecule(read_smiles("O").unwrap().id().unwrap())
+        } else {
+            let declaration = format!("synthetic §31.5 network fixture ingredient: {name}");
+            let reference = SpecRevisionRef::new(
+                hash_bytes(declaration.as_bytes()),
+                "synthetic-v1",
+                LicenseTier::OpenRedistributable,
+            )
+            .unwrap();
+            IngredientRef::OpaqueGrade(
+                OpaqueGrade::new(Supplier::NOT_NAMED_BY_SPEC, name, reference).unwrap(),
+            )
+        };
         slots.insert(
             name.into(),
-            Slot::new(ingredient, role, "feed", "mix").unwrap(),
+            Slot::new(ingredient, role, Some("feed".into()), Some("mix".into())).unwrap(),
         );
         amounts.insert(name.into(), mass);
     }
-    let recipe = FormulationSpec::new(slots, amounts, RecipeBasis::MassGrams).unwrap();
+    let recipe = FormulationSpec::from_amounts(slots, amounts, BasisDecl::MassGrams).unwrap();
     let total = recipe
         .amounts()
         .values()
@@ -81,7 +90,7 @@ fn fixture(ranged: bool, residual: I) -> (BoundPuBalance, NetworkBinding) {
         }
     };
     let binding = PuBinding {
-        expected_formulation: recipe.id().unwrap(),
+        expected_formulation: recipe.id(),
         isocyanate_slot: "iso".into(),
         nco_content: NcoContent::new(property(nco_pct)).unwrap(),
         target_index: IsocyanateIndex::new(q("105")).unwrap(),

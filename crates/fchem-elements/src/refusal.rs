@@ -14,6 +14,14 @@ pub enum RefusalCode {
     NonFinite,
     UnstatedUncertainty,
     MissingAxis,
+    /// A conditional rung's declared model domain or input support is violated.
+    NetworkDomain,
+    PlateauPremise,
+    RungSlotSemantics,
+    ScaleSeparation,
+    CellularEndpoint,
+    CapsuleIntegrity,
+    ScalarReductionUnadmitted,
     NoAdmission,
     /// §45.5 rule 5 (BD-604.02): a `Verified` numerical enclosure without a sound bound over its declared domain. §29.6
     /// lists `fchem-vv` with `fchem-admit` as the raisers; the rule they call lives with the property types here.
@@ -33,6 +41,13 @@ impl RefusalCode {
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
+            Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
+            Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",
+            Self::RungSlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
+            Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
+            Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
+            Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",
+            Self::ScalarReductionUnadmitted => "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED",
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
             Self::BoundUnproven => "FCHEM-CLM-BOUND-UNPROVEN",
             Self::IsotopeConvention => "FCHEM-ID-ISOTOPE-CONVENTION",

@@ -21,10 +21,7 @@ fn native_default_preserves_the_same_typed_foam_and_separates_observation() {
         ..FoamSettings::default()
     };
     let baseline = fixture.compile(&settings).unwrap();
-    assert_eq!(
-        baseline.composition.formulation_id(),
-        fixture.recipe.id().unwrap()
-    );
+    assert_eq!(baseline.composition.formulation_id(), fixture.recipe.id());
     let output = success(&[]);
     assert!(output.contains(&format!(r#""foam":{}"#, baseline.output)));
     assert!(output.contains(r#""schema":"fchem.foam-thermal.v1","ok":true"#));

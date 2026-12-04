@@ -47,7 +47,7 @@ fn recipe(water: bool) -> Vec<String> {
 
 fn command(water: bool) -> Vec<String> {
     let recipe = recipe(water);
-    let id = design::parse(&recipe).unwrap().0.id().unwrap().display();
+    let id = design::parse(&recipe).unwrap().0.id().display();
     let mut args = words(&[
         "--conversion",
         if water { "0.8" } else { "1" },
@@ -128,6 +128,111 @@ fn plateau_args() -> Vec<&'static str> {
         "--plateau-margin-k",
         "40",
     ]
+}
+
+fn entanglement_args() -> Vec<&'static str> {
+    vec![
+        "--entanglement-plateau-pa",
+        "10000",
+        "10000",
+        "illustrative",
+        "synthetic precursor plateau on the dry network reference",
+        "--entanglement-h",
+        "1",
+        "1",
+        "illustrative",
+        "synthetic phantom constraint",
+        "--entanglement-reference",
+        "synthetic uniform network",
+        "synthetic shear plateau",
+        "295",
+        "305",
+        "1",
+        "100",
+        "--entanglement-linear-slot",
+        "poly",
+        "1",
+        "--entanglement-topology-source",
+        "linear polyol contours with independent random partners",
+    ]
+}
+
+fn entanglement_command(conversion: &str) -> Vec<String> {
+    let mut base = command(false);
+    base[1] = conversion.to_owned();
+    base[2] = conversion.to_owned();
+    let poly = base
+        .windows(3)
+        .position(|row| row[0] == "--functionality" && row[1] == "poly")
+        .unwrap();
+    base[poly + 2] = "2".into();
+    let mut options = vec![
+        "--dry-volume-m3",
+        "0.001",
+        "0.001",
+        "illustrative",
+        "synthetic dry volume",
+    ];
+    options.extend(plateau_args());
+    options.extend(entanglement_args());
+    add_options(base, &options)
+}
+
+#[test]
+fn linear_precursor_entanglement_member_is_wired_into_the_recipe_command() {
+    let output = success(&entanglement_command("1"));
+    assert!(
+        output.contains(r#""trapped_entanglement":{"status":"estimated","authority":"unadmitted""#)
+    );
+    assert!(
+        output
+            .contains(r#""temporary_entanglement":{"status":"estimated","authority":"unadmitted""#)
+    );
+    assert!(output.contains(r#""linear_slot_contour_fractions":{"poly":"1"}"#));
+    assert!(output.contains(r#""trapping_factor":{"lo":1,"hi":1,"unit":"1"}"#));
+    assert!(output.contains(r#""shear_amplitude":{"lo":0,"hi":0,"unit":"Pa"}"#));
+    assert!(output.contains("synthetic precursor plateau on the dry network reference"));
+    assert!(output.contains("linear polyol contours with independent random partners"));
+    assert!(output.contains(r#""chemical_permanent_shear":{"lo":"#));
+    assert!(output.contains(r#""permanent_shear":{"lo":"#));
+    assert!(output.contains(r#""finite_frequency_shear":{"lo":"#));
+
+    let below = success(&entanglement_command("0.5"));
+    assert!(below.contains(r#""trapping_factor":{"lo":0,"hi":0,"unit":"1"}"#));
+    assert!(below.contains(r#""permanent_shear":{"lo":0,"hi":0,"unit":"Pa"}"#));
+}
+
+#[test]
+fn entanglement_parameter_refusals_preserve_the_two_chemical_members() {
+    for (flag, offset, replacement) in [
+        ("--entanglement-linear-slot", 1, "unknown"),
+        ("--entanglement-linear-slot", 2, "0.8"),
+        ("--entanglement-reference", 1, "other phase"),
+        ("--entanglement-reference", 3, "301"),
+        ("--entanglement-h", 2, "1.1"),
+    ] {
+        let mut args = entanglement_command("1");
+        let index = args.iter().position(|value| value == flag).unwrap();
+        args[index + offset] = replacement.into();
+        let output = success(&args);
+        assert!(
+            output.contains(r#""trapped_entanglement":{"status":"refused""#),
+            "{output}"
+        );
+        assert!(output.contains("FCHEM-RUNG-SLOT-SEMANTICS"), "{output}");
+        assert!(output.contains(r#""affine_permanent_shear":{"lo":"#));
+        assert!(output.contains(r#""phantom_permanent_shear":{"lo":"#));
+        assert!(output.contains(r#""network":{"#));
+    }
+    let mut args = entanglement_command("1");
+    let poly = args
+        .windows(3)
+        .position(|row| row[0] == "--functionality" && row[1] == "poly")
+        .unwrap();
+    args[poly + 2] = "3".into();
+    let output = success(&args);
+    assert!(output.contains("no participating positive bifunctional population"));
+    assert!(output.contains(r#""affine_permanent_shear":{"lo":"#));
 }
 
 #[test]

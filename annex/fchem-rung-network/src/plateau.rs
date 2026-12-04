@@ -20,7 +20,7 @@ use crate::recursion::NetworkSolution;
 /// Exact 2019-SI molar gas constant, J mol⁻¹ K⁻¹ (plan Appendix E).
 pub const GAS_CONSTANT_J_PER_MOL_K: &str = "8.31446261815324";
 
-fn invalid(reason: impl Into<String>, repair: &str) -> Refusal {
+pub(crate) fn invalid(reason: impl Into<String>, repair: &str) -> Refusal {
     Refusal::new(RefusalCode::RungSlotSemantics, reason, repair)
 }
 
@@ -51,14 +51,14 @@ fn text(value: &str, name: &str) -> Result<()> {
     Ok(())
 }
 
-fn numeric(value: RationalInterval) -> Interval {
+pub(crate) fn numeric(value: RationalInterval) -> Interval {
     Interval::new(
         rational_enclosure(value.lo()).lo(),
         rational_enclosure(value.hi()).hi(),
     )
 }
 
-fn nonnegative(value: Interval) -> Result<Interval> {
+pub(crate) fn nonnegative(value: Interval) -> Result<Interval> {
     if !value.lo().is_finite() || !value.hi().is_finite() || value.hi() < 0.0 {
         return Err(invalid(
             "network mechanics exceeded the finite numerical enclosure",
@@ -327,7 +327,8 @@ impl PlateauQuery {
 
 /// Two chemical-network shear model members, each per declared reference volume.
 /// Their permanent parts vanish at every conversion below the gel point.
-/// Trapped and relaxing entanglement contributions need additional models.
+/// The explicit linear-precursor model in [`crate::entanglement`] can add
+/// trapped and relaxing contributions without changing either chemical member.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlateauResponse {
     density: NetworkDensity,

@@ -15,5 +15,6 @@ fs-math.workspace = true
 workspace = true
 
 [dev-dependencies]
+fs-blake3.workspace = true
 fchem-molgraph.workspace = true
 fchem-polymer.workspace = true

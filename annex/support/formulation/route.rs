@@ -1,0 +1,588 @@
+//! Bounded annex declaration adapter. This is deliberately not a core route
+//! codec: fields absent from that codec remain in a separately hashed transcript.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use fchem_elements::{Rational, Result};
+use fchem_formulation::recipe::FormulationSpec;
+use fchem_formulation::route::{FilmState, MAX_OPS, Operation, ProcessRoute, Segment, Trajectory};
+use fs_blake3::hash_domain;
+
+use super::{count, formulation_error, invalid, missing, q, rational_map, string, strings, take};
+
+pub(crate) const MAX_OPERATIONS: usize = 256;
+const MAX_PROFILE_KNOTS: usize = 256;
+const MAX_STREAMS: usize = 256;
+const TRANSCRIPT_DOMAIN: &str = "org.franken-chemistry.annex-declared-route.v1";
+
+#[derive(Default)]
+pub(crate) struct Builder {
+    whole_feed: bool,
+    packages: BTreeSet<String>,
+    commands: Vec<(String, Vec<String>)>,
+    operations: Vec<Declaration>,
+}
+
+struct Declaration {
+    topology: Topology,
+    foam: bool,
+    json: String,
+    current: Option<Operation>,
+}
+
+enum Topology {
+    Stream(String),
+    Split {
+        input: String,
+        outputs: BTreeMap<String, Rational>,
+    },
+    Merge {
+        inputs: BTreeSet<String>,
+        output: String,
+    },
+}
+
+/// All declared route fields, with a core route only where representation is exact.
+pub struct DeclaredRoute {
+    whole_feed: bool,
+    initial: BTreeSet<String>,
+    final_streams: BTreeSet<String>,
+    commands: Vec<(String, Vec<String>)>,
+    operations: Vec<Declaration>,
+    current: Option<ProcessRoute>,
+    unavailable: String,
+}
+
+fn positive(text: &str, name: &str) -> Result<Rational> {
+    let value = q(text)?;
+    if value <= Rational::ZERO {
+        return Err(invalid(format!("{name} must be strictly positive")));
+    }
+    Ok(value)
+}
+
+fn label(value: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > 128 {
+        return Err(invalid(
+            "stream names must be nonblank and at most 128 bytes",
+        ));
+    }
+    Ok(())
+}
+
+fn humidity(text: &str) -> Result<Rational> {
+    let value = q(text)?;
+    if value < Rational::ZERO || value > Rational::ONE {
+        return Err(invalid("relative humidity must be a fraction in [0, 1]"));
+    }
+    Ok(value)
+}
+
+fn schedule(post: bool, temperature: Trajectory, humidity: Trajectory) -> Operation {
+    if post {
+        Operation::PostCure {
+            label: "post-cure".into(),
+            temperature,
+            humidity: Some(humidity),
+        }
+    } else {
+        Operation::Cure {
+            label: "cure".into(),
+            temperature,
+            humidity: Some(humidity),
+        }
+    }
+}
+
+fn profile_json(mode: &str, knots: &[(Rational, Rational, Rational)]) -> String {
+    let rows = knots.iter().map(|(time, temperature, rh)| format!(
+        r#"{{"time_s":"{time}","temperature_k":"{temperature}","relative_humidity":"{rh}"}}"#
+    )).collect::<Vec<_>>().join(",");
+    format!(
+        r#"{{"interpolation":{},"duration_s":"{}","knots":[{rows}]}}"#,
+        string(mode),
+        knots[knots.len() - 1].0
+    )
+}
+
+impl Builder {
+    pub(crate) fn parse_flag(
+        &mut self,
+        arguments: &[String],
+        cursor: &mut usize,
+        flag: &str,
+    ) -> Result<bool> {
+        let start = *cursor;
+        let declaration = match flag {
+            "--whole-feed" => {
+                if self.whole_feed || !self.packages.is_empty() {
+                    return Err(invalid(
+                        "--whole-feed must occur once and cannot be combined with --package",
+                    ));
+                }
+                self.whole_feed = true;
+                None
+            }
+            "--package" => {
+                if self.whole_feed {
+                    return Err(invalid("--package cannot be combined with --whole-feed"));
+                }
+                let value = &take(arguments, cursor, 1, flag)?[0];
+                label(value)?;
+                if !self.packages.insert(value.clone()) {
+                    return Err(invalid("duplicate route package"));
+                }
+                if self.packages.len() > 64 {
+                    return Err(invalid("more than 64 route packages"));
+                }
+                None
+            }
+            "--mix" | "--foam" => {
+                let v = take(arguments, cursor, 3, flag)?;
+                let duration = positive(&v[1], "duration in seconds")?;
+                let value = positive(
+                    &v[2],
+                    if flag == "--mix" {
+                        "mix speed in rpm"
+                    } else {
+                        "absolute pressure in pascals"
+                    },
+                )?;
+                let foam = flag == "--foam";
+                let kind = if foam { "foam" } else { "mix" };
+                let field = if foam { "pressure_pa" } else { "speed_rpm" };
+                Some(Declaration {
+                    topology: Topology::Stream(v[0].clone()),
+                    foam,
+                    current: None,
+                    json: format!(
+                        r#"{{"kind":"{kind}","stream":{},"duration_s":"{duration}","{field}":"{value}"}}"#,
+                        string(&v[0])
+                    ),
+                })
+            }
+            "--apply" => {
+                let v = take(arguments, cursor, 2, flag)?;
+                let thickness = positive(&v[1], "wet thickness in micrometres")?;
+                Some(Declaration {
+                    topology: Topology::Stream(v[0].clone()),
+                    foam: false,
+                    current: Some(Operation::Apply {
+                        label: "apply".into(),
+                        thickness_um: thickness,
+                        film: FilmState::Wet,
+                    }),
+                    json: format!(
+                        r#"{{"kind":"apply","stream":{},"wet_thickness_um":"{thickness}"}}"#,
+                        string(&v[0])
+                    ),
+                })
+            }
+            "--cut" => {
+                let v = take(arguments, cursor, 4, flag)?;
+                let dimensions = v[1..]
+                    .iter()
+                    .map(|text| {
+                        positive(text, "cut dimension in millimetres")
+                            .map(|value| value.to_string())
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                Some(Declaration {
+                    topology: Topology::Stream(v[0].clone()),
+                    foam: false,
+                    current: None,
+                    json: format!(
+                        r#"{{"kind":"cut","stream":{},"dimensions_mm":{}}}"#,
+                        string(&v[0]),
+                        strings(dimensions.iter().map(String::as_str))
+                    ),
+                })
+            }
+            "--cure" | "--post-cure" => {
+                let v = take(arguments, cursor, 4, flag)?;
+                let duration = positive(&v[1], "environment duration in seconds")?;
+                let temperature = positive(&v[2], "temperature in kelvin")?;
+                let rh = humidity(&v[3])?;
+                let post = flag == "--post-cure";
+                let current = schedule(
+                    post,
+                    Trajectory::hold(duration, temperature).map_err(formulation_error)?,
+                    Trajectory::hold(duration, rh).map_err(formulation_error)?,
+                );
+                let kind = if post { "post-cure" } else { "cure" };
+                let environment = profile_json(
+                    "previous",
+                    &[
+                        (Rational::ZERO, temperature, rh),
+                        (duration, temperature, rh),
+                    ],
+                );
+                Some(Declaration {
+                    topology: Topology::Stream(v[0].clone()),
+                    foam: false,
+                    current: Some(current),
+                    json: format!(
+                        r#"{{"kind":"{kind}","stream":{},"environment":{environment}}}"#,
+                        string(&v[0])
+                    ),
+                })
+            }
+            "--cure-profile" | "--post-cure-profile" => {
+                let v = take(arguments, cursor, 3, flag)?;
+                let mode = v[1].as_str();
+                if !matches!(mode, "linear" | "previous") {
+                    return Err(invalid("profile interpolation must be linear or previous"));
+                }
+                let n = count(&v[2], MAX_PROFILE_KNOTS, flag)?;
+                let points = take(arguments, cursor, n * 3, flag)?;
+                let mut knots = Vec::with_capacity(n);
+                for row in points.chunks_exact(3) {
+                    let time = q(&row[0])?;
+                    if knots.is_empty() && time != Rational::ZERO {
+                        return Err(invalid("an environment profile must begin at time zero"));
+                    }
+                    if knots
+                        .last()
+                        .is_some_and(|previous: &(Rational, Rational, Rational)| time <= previous.0)
+                    {
+                        return Err(invalid(
+                            "environment profile times must be strictly increasing",
+                        ));
+                    }
+                    knots.push((
+                        time,
+                        positive(&row[1], "temperature in kelvin")?,
+                        humidity(&row[2])?,
+                    ));
+                }
+                let post = flag == "--post-cure-profile";
+                let current = if mode == "linear" && n - 1 <= MAX_OPS {
+                    let mut temperatures = Vec::with_capacity(n - 1);
+                    let mut humidities = Vec::with_capacity(n - 1);
+                    for pair in knots.windows(2) {
+                        let duration_s = pair[1].0.checked_sub(pair[0].0)?;
+                        temperatures.push(Segment {
+                            duration_s,
+                            start: pair[0].1,
+                            end: pair[1].1,
+                        });
+                        humidities.push(Segment {
+                            duration_s,
+                            start: pair[0].2,
+                            end: pair[1].2,
+                        });
+                    }
+                    Some(schedule(
+                        post,
+                        Trajectory::new(temperatures).map_err(formulation_error)?,
+                        Trajectory::new(humidities).map_err(formulation_error)?,
+                    ))
+                } else {
+                    None
+                };
+                let kind = if post { "post-cure" } else { "cure" };
+                Some(Declaration {
+                    topology: Topology::Stream(v[0].clone()),
+                    foam: false,
+                    current,
+                    json: format!(
+                        r#"{{"kind":"{kind}","stream":{},"environment":{}}}"#,
+                        string(&v[0]),
+                        profile_json(mode, &knots)
+                    ),
+                })
+            }
+            "--split" => {
+                let v = take(arguments, cursor, 2, flag)?;
+                let n = count(&v[1], 64, flag)?;
+                let rows = take(arguments, cursor, n * 2, flag)?;
+                let mut outputs = BTreeMap::new();
+                let mut total = Rational::ZERO;
+                for pair in rows.chunks_exact(2) {
+                    let fraction = positive(&pair[1], "split fraction")?;
+                    total = total.checked_add(fraction)?;
+                    if outputs.insert(pair[0].clone(), fraction).is_some() {
+                        return Err(invalid("duplicate split output"));
+                    }
+                }
+                if total != Rational::ONE {
+                    return Err(invalid("split fractions must sum exactly to one"));
+                }
+                let json = format!(
+                    r#"{{"kind":"split","input":{},"output_mass_fractions":{}}}"#,
+                    string(&v[0]),
+                    rational_map(&outputs)
+                );
+                Some(Declaration {
+                    topology: Topology::Split {
+                        input: v[0].clone(),
+                        outputs,
+                    },
+                    foam: false,
+                    current: None,
+                    json,
+                })
+            }
+            "--merge" => {
+                let v = take(arguments, cursor, 2, flag)?;
+                let n = count(&v[1], 64, flag)?;
+                let inputs: BTreeSet<_> =
+                    take(arguments, cursor, n, flag)?.iter().cloned().collect();
+                if inputs.len() != n {
+                    return Err(invalid("a merge lists an input more than once"));
+                }
+                let json = format!(
+                    r#"{{"kind":"merge","inputs":{},"output":{}}}"#,
+                    strings(inputs.iter().map(String::as_str)),
+                    string(&v[0])
+                );
+                Some(Declaration {
+                    topology: Topology::Merge {
+                        inputs,
+                        output: v[0].clone(),
+                    },
+                    foam: false,
+                    current: None,
+                    json,
+                })
+            }
+            _ => return Ok(false),
+        };
+        self.commands
+            .push((flag.to_owned(), arguments[start..*cursor].to_vec()));
+        if let Some(declaration) = declaration {
+            self.operations.push(declaration);
+        }
+        if self.operations.len() > MAX_OPERATIONS {
+            return Err(invalid("more than 256 route operations"));
+        }
+        Ok(true)
+    }
+
+    pub(crate) fn finish(self, recipe: &FormulationSpec) -> Result<DeclaredRoute> {
+        if self.operations.is_empty() {
+            return Err(missing("at least one route operation"));
+        }
+        if !self.whole_feed && self.packages.is_empty() {
+            return Err(missing("--whole-feed or --package NAME"));
+        }
+        let initial = if self.whole_feed {
+            BTreeSet::from(["feed".to_owned()])
+        } else {
+            self.packages
+        };
+        validate_binding(self.whole_feed, &initial, recipe)?;
+        let mut active = initial.clone();
+        let mut seen = initial.clone();
+        for declaration in &self.operations {
+            match &declaration.topology {
+                Topology::Stream(stream) => require_stream(&active, stream)?,
+                Topology::Split { input, outputs } => {
+                    require_stream(&active, input)?;
+                    for output in outputs.keys() {
+                        fresh_stream(&seen, output)?;
+                    }
+                    active.remove(input);
+                    active.extend(outputs.keys().cloned());
+                    seen.extend(outputs.keys().cloned());
+                }
+                Topology::Merge { inputs, output } => {
+                    for input in inputs {
+                        require_stream(&active, input)?;
+                    }
+                    fresh_stream(&seen, output)?;
+                    for input in inputs {
+                        active.remove(input);
+                    }
+                    active.insert(output.clone());
+                    seen.insert(output.clone());
+                }
+            }
+            if seen.len() > MAX_STREAMS {
+                return Err(invalid("route exceeds 256 distinct streams"));
+            }
+        }
+        let unavailable = if !self.whole_feed { "the core route codec does not encode explicit package binding or stream topology" }
+            else if self.operations.len() > MAX_OPS { "the declared process exceeds the core route operation bound" }
+            else if self.operations.iter().any(|op| op.current.is_none()) { "the core route codec cannot encode every declared duration, speed, pressure, dimension, stream transition or interpolation field" }
+            else { "" }.to_owned();
+        let current = if unavailable.is_empty() {
+            let ops = self
+                .operations
+                .iter()
+                .filter_map(|op| op.current.clone())
+                .collect();
+            Some(ProcessRoute::new(ops).map_err(formulation_error)?)
+        } else {
+            None
+        };
+        Ok(DeclaredRoute {
+            whole_feed: self.whole_feed,
+            initial,
+            final_streams: active,
+            commands: self.commands,
+            operations: self.operations,
+            current,
+            unavailable,
+        })
+    }
+}
+
+fn require_stream(active: &BTreeSet<String>, stream: &str) -> Result<()> {
+    label(stream)?;
+    if !active.contains(stream) {
+        return Err(invalid(format!(
+            "process stream {stream:?} does not exist at this operation"
+        )));
+    }
+    Ok(())
+}
+
+fn fresh_stream(seen: &BTreeSet<String>, stream: &str) -> Result<()> {
+    label(stream)?;
+    if seen.contains(stream) {
+        return Err(invalid(format!(
+            "process stream name {stream:?} was already used"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_binding(
+    whole_feed: bool,
+    initial: &BTreeSet<String>,
+    recipe: &FormulationSpec,
+) -> Result<()> {
+    if !whole_feed {
+        let packages: BTreeSet<_> = recipe
+            .slots()
+            .values()
+            .filter_map(|slot| slot.package().map(str::to_owned))
+            .collect();
+        if recipe.slots().values().any(|slot| slot.package().is_none()) || initial != &packages {
+            return Err(invalid(
+                "route inputs do not match the complete recipe package set, including zero-only packages",
+            ));
+        }
+    }
+    Ok(())
+}
+
+impl DeclaredRoute {
+    pub(crate) fn current_route(&self) -> Option<&ProcessRoute> {
+        self.current.as_ref()
+    }
+    pub(crate) fn unavailable_reason(&self) -> &str {
+        &self.unavailable
+    }
+
+    /// Hashes the declaration tokens, including unsupported fields. This is not
+    /// a ProcessRouteId or evidence that a commanded state was achieved.
+    pub(crate) fn transcript_hash(&self) -> String {
+        fn frame(bytes: &mut Vec<u8>, value: &[u8]) {
+            bytes.extend_from_slice(&(value.len() as u64).to_le_bytes());
+            bytes.extend_from_slice(value);
+        }
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&(self.commands.len() as u64).to_le_bytes());
+        for (flag, args) in &self.commands {
+            frame(&mut bytes, flag.as_bytes());
+            bytes.extend_from_slice(&(args.len() as u64).to_le_bytes());
+            for argument in args {
+                frame(&mut bytes, argument.as_bytes());
+            }
+        }
+        hash_domain(TRANSCRIPT_DOMAIN, &bytes).to_hex()
+    }
+
+    pub(crate) fn json(&self) -> String {
+        let id = self
+            .current
+            .as_ref()
+            .map_or_else(|| "null".to_owned(), |route| string(&route.id().display()));
+        let reason = if self.current.is_some() {
+            "null".to_owned()
+        } else {
+            string(&self.unavailable)
+        };
+        let operations = self
+            .operations
+            .iter()
+            .map(|op| op.json.as_str())
+            .collect::<Vec<_>>()
+            .join(",");
+        let commands = self
+            .commands
+            .iter()
+            .map(|(flag, args)| {
+                format!(
+                    r#"{{"flag":{},"arguments":{}}}"#,
+                    string(flag),
+                    strings(args.iter().map(String::as_str))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            r#"{{"id":{id},"unavailable_reason":{reason},"input_binding":{},"initial_streams":{},"operations":[{operations}],"final_streams":{},"declaration_transcript":{{"schema":"fchem.annex-route-transcript.v1","authority":"unverified declaration","hash_domain":{},"blake3":"{}","commands":[{commands}]}}}}"#,
+            string(if self.whole_feed {
+                "whole-feed"
+            } else {
+                "packages"
+            }),
+            strings(self.initial.iter().map(String::as_str)),
+            strings(self.final_streams.iter().map(String::as_str)),
+            string(TRANSCRIPT_DOMAIN),
+            self.transcript_hash()
+        )
+    }
+
+    pub(crate) fn whole_batch_foam_step(&self, recipe: &FormulationSpec) -> Result<(usize, &str)> {
+        validate_binding(self.whole_feed, &self.initial, recipe)?;
+        let mut events = self.operations.iter().enumerate().filter(|(_, op)| op.foam);
+        let Some((index, foam)) = events.next() else {
+            return Err(missing("one foaming operation for the modeled batch"));
+        };
+        if events.next().is_some() {
+            return Err(invalid(
+                "a whole-batch balance requires a single foaming step",
+            ));
+        }
+        let Topology::Stream(stream) = &foam.topology else {
+            unreachable!("only a stream operation can be a foam declaration")
+        };
+        let mut occupied = if self.whole_feed {
+            self.initial.clone()
+        } else {
+            recipe
+                .slots()
+                .iter()
+                .filter(|(name, _)| recipe.amounts()[*name] > Rational::ZERO)
+                .filter_map(|(_, slot)| slot.package().map(str::to_owned))
+                .collect()
+        };
+        for operation in &self.operations[..index] {
+            match &operation.topology {
+                Topology::Split { input, outputs } if occupied.remove(input) => {
+                    occupied.extend(outputs.keys().cloned());
+                }
+                Topology::Merge { inputs, output } => {
+                    let mut carries_mass = false;
+                    for input in inputs {
+                        carries_mass |= occupied.remove(input);
+                    }
+                    if carries_mass {
+                        occupied.insert(output.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+        if occupied.len() != 1 || !occupied.contains(stream) {
+            return Err(invalid(
+                "the selected foaming operation does not receive the whole positive-mass batch; merge it before foaming or bind a separate recipe",
+            ));
+        }
+        Ok((index, stream))
+    }
+}

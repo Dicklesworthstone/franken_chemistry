@@ -3,7 +3,7 @@
 mod cli;
 
 use fchem_elements::Rational;
-use fchem_formulation::bound_pu::compile_bound_pu;
+use fchem_formulation::pu::bound::compile_bound_pu;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
@@ -21,9 +21,9 @@ fn native_fixture_uses_typed_recipe_identity_and_exact_water_aware_dose() {
     let (mass, binding, design_arguments) =
         cli::network::bound_pu::parse_binding(&prepared.network_arguments[start..]).unwrap();
     let (recipe, _) = cli::network::bound_pu::design::parse(design_arguments).unwrap();
-    assert_eq!(recipe.id().unwrap(), prepared.formulation_id);
+    assert_eq!(recipe.id(), prepared.formulation_id);
     let bound = compile_bound_pu(&recipe, mass, &binding).unwrap();
-    assert_eq!(bound.formulation().id().unwrap(), prepared.formulation_id);
+    assert_eq!(bound.formulation().id(), prepared.formulation_id);
     // Independent reduced fractions for the historical synthetic fixture.
     assert_eq!(
         bound.supplied_isocyanate_mass_g(),

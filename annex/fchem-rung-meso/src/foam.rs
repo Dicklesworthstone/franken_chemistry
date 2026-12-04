@@ -7,8 +7,8 @@
 //! authenticated record or an admission grant.
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
-use fchem_formulation::realized::{FoamComposition, FoamRealization};
-use fchem_formulation::recipe::FormulationId;
+use fchem_formulation::basis::realized::{FoamComposition, FoamRealization};
+use fchem_formulation::FormulationId;
 use fchem_formulation::{InputKind, QuantityInput};
 
 use crate::contact::{ContactResult, ThermalBody, ideal_contact};

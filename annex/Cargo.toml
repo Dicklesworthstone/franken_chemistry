@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["fchem-rung-network", "fchem-rung-meso"]
+
+# This workspace exercises the staged kernels without opening the root
+# workspace's M1/M2 schedule rows or granting scientific admission.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "../LICENSE"
+repository = "https://github.com/Dicklesworthstone/franken_chemistry"
+
+[workspace.dependencies]
+fchem-elements = { path = "../crates/fchem-elements" }
+fchem-formulation = { path = "../crates/fchem-formulation" }
+fchem-molgraph = { path = "../crates/fchem-molgraph" }
+fchem-polymer = { path = "../crates/fchem-polymer" }
+fs-blake3 = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-ivl = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-math = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+overflow-checks = true

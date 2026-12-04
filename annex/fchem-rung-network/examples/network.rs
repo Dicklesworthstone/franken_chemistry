@@ -3,7 +3,7 @@
 //! Recipe-bound ideal network statistics with explicit conversion and functionality.
 
 #[allow(dead_code)]
-#[path = "../../fchem-formulation/examples/bound_pu.rs"]
+#[path = "../../support/formulation/bound_pu.rs"]
 pub(crate) mod bound_pu;
 #[path = "network/mechanics.rs"]
 mod mechanics;
@@ -18,7 +18,7 @@ use bound_pu::pu::{origin, quantity};
 use bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, Result};
 use fchem_formulation::QuantityInput;
-use fchem_formulation::bound_pu::compile_bound_pu;
+use fchem_formulation::pu::bound::compile_bound_pu;
 use fchem_rung_network::bound::{
     BoundNetwork, FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
     compile_bound_network,
@@ -190,7 +190,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         .point
         .map(|p| solve_at(bound.input(), p))
         .transpose()?;
-    let (densities, plateau) = options.mechanics.output(&solution)?;
+    let (densities, plateau) = options.mechanics.output(&solution, &bound)?;
     let scission = options.scission.output(bound.input())?;
     Ok(format!(
         concat!(

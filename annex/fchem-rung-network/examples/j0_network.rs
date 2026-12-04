@@ -11,7 +11,7 @@ pub(crate) mod network;
 use std::process::ExitCode;
 
 use fchem_elements::{Rational, RationalInterval, Result};
-use fchem_formulation::recipe::FormulationId;
+use fchem_formulation::FormulationId;
 use network::bound_pu::design::{self, CliOutcome, invalid, take};
 use network::bound_pu::set_once;
 
@@ -146,6 +146,13 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedNetwork> {
         ("isocyanate", iso_mass.as_str(), "isocyanate"),
     ];
     for (index, (name, grams, role)) in rows.into_iter().enumerate() {
+        if role == "water" {
+            append(
+                &mut recipe,
+                &["--molecule-slot", name, grams, role, "feed", "mix", "O"],
+            );
+            continue;
+        }
         let grade = if name == "isocyanate" {
             format!("synthetic-B{}-EW111.1", options.functionality)
         } else {
@@ -171,7 +178,7 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedNetwork> {
     }
     append(&mut recipe, &["--whole-feed", "--mix", "feed", "60", "300"]);
     let (formulation, _) = design::parse(&recipe)?;
-    let formulation_id = formulation.id()?;
+    let formulation_id = formulation.id();
     let mut arguments = Vec::new();
     append(
         &mut arguments,

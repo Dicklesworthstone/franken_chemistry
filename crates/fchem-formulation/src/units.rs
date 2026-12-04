@@ -48,6 +48,9 @@ pub enum InputKind {
     Specification,
     Measurement,
     Illustrative,
+    /// A calculation handed to another conditional calculation. This never
+    /// represents an observation or grants authority to a model output.
+    Derived,
 }
 
 /// Declared bounds and an immutable source label, carrying no admission authority.
@@ -77,6 +80,11 @@ impl QuantityInput {
     }
     pub fn illustrative(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
         Self::sourced(bounds, InputKind::Illustrative, source.into())
+    }
+    /// Preserve the computed origin of an intermediate value. The owning
+    /// result must retain its inputs and model declaration; `source` names it.
+    pub fn derived(bounds: RationalInterval, source: impl Into<String>) -> Result<Self> {
+        Self::sourced(bounds, InputKind::Derived, source.into())
     }
     fn sourced(bounds: RationalInterval, kind: InputKind, source: String) -> Result<Self> {
         if source.trim().is_empty() {
