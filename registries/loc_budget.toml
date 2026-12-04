@@ -109,7 +109,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 2000, high = 4000 } }
 charter = "Content-addressed records, StructureRef and MaterialStateId mapping (separate from specimen and durability per ADR-006)"
-families = ["material", "record", "refusal", "registry", "state", "structure"]
+families = ["equivalence", "equivalence_mapping", "formulation_concept", "material", "record", "refusal", "registry", "state", "structure", "transport"]
 
 [[crate]]
 name = "fchem-specimen"

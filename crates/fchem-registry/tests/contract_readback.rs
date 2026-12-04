@@ -8,6 +8,7 @@ use std::path::Path;
 /// The M0 gates, then the BD-055 rows (BD-055.01–.03) and the BD-056.04 registry seal.
 const GATES: &[&str] = &[
     "G-ID-05",
+    "G-ID-90",
     "G-WEDGE-00 row 3",
     "G-VV-CGX-04",
     "Tg key family",
