@@ -563,15 +563,16 @@ fn is_ffi_declaration(clean: &str, i: usize) -> bool {
     }
     b[i..].starts_with(b"extern") && (i == 0 || !is_ident_byte(b[i - 1])) && {
         let mut j = i + "extern".len();
-        let mut ws = 0usize;
         while j < b.len() && b[j].is_ascii_whitespace() {
-            ws += 1;
             j += 1;
         }
-        ws > 0
-            && (b[j..].starts_with(b"\"C\"")
-                || b[j..].starts_with(b"\"C-unwind\"")
-                || b[j..].starts_with(b"\"system\""))
+        if b.get(j) == Some(&b'{') {
+            true
+        } else if let Some((_, range)) = match_quoted_string(clean, j) {
+            &clean[range] != "Rust"
+        } else {
+            false
+        }
     }
 }
 

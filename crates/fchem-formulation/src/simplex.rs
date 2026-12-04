@@ -32,6 +32,13 @@ impl ExactSimplex {
         Ok(Self(fractions))
     }
     pub(crate) fn from_validated_unit_sum(fractions: BTreeMap<String, Rational>) -> Self {
+        debug_assert_eq!(
+            fractions
+                .values()
+                .try_fold(Rational::ZERO, |a, b| a.checked_add(*b))
+                .ok(),
+            Some(Rational::ONE)
+        );
         Self(fractions)
     }
     pub fn fractions(&self) -> &BTreeMap<String, Rational> {

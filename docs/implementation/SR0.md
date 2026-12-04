@@ -90,11 +90,14 @@ work: `loc` is a diagnostic, its bands and ceilings gate nothing, and no `BUDGET
 On `main`, `franken-stack.lock` (BD-004) now exists covering all 20 §41.4 rows (`FD-01`..`FD-20`), `registries/licences.toml`
 and `registries/trusted-boundary.toml` are populated and covered by `registries/non_deletion.toml`, all three
 previously missing merge-lane checks are implemented and wired into `xtask` (`check-stack-lock` BD-020,
-`check-licenses` BD-026, `check-journey-coverage` BD-068.02), and full `check-substrate` (including `cargo tree` and
-rustdoc JSON across all 13 workspace crates and 203 packages) passes with 0 findings. `check-durability-horizon`
-(BD-139.03) is also wired in `xtask` under `[U]` with no durability claim. `cargo xtask ci --lane merge` still does
-not pass end-to-end because the red M0 journeys (`J-A-01`, `J-B-01`) fail intentionally on withheld claims rows and
-missing sealed packs. `check-closures` passes against the live tracker.
+`check-licenses` BD-026, `check-journey-coverage` BD-068.02), both weekly-lane `BD-605` checks are now live in
+`xtask` (`check-stack-lock --integrity` with §41.5 length-delimited BLAKE3 / canonical TOML and per-row
+workspace-scoped shared-rev rules across main/worker/admission/active probes, plus read-only `upstream-audit` with
+scratch-clone fetch, V0 rustdoc-JSON diff, fail-closed diff classifier, `br create`, and G-SUB-105 arms), and full
+`check-substrate` (including `cargo tree` and rustdoc JSON across all 13 workspace crates and 203 packages) passes
+with 0 findings. `check-durability-horizon` (BD-139.03) is also wired in `xtask` under `[U]` with no durability claim.
+`cargo xtask ci --lane merge` still does not pass end-to-end because the red M0 journeys (`J-A-01`, `J-B-01`) fail
+intentionally on withheld claims rows and missing sealed packs. `check-closures` passes against the live tracker.
 
 Builds and tests run under ADR-120's cooperative exception, not a qualified boundary
 (`docs/delivery/BUILD_PATH.md`). Its limits are cooperative: 8 jobs, 8 Rayon threads, 8 test threads and a

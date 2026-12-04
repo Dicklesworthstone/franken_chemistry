@@ -361,7 +361,15 @@ fn ci_cli_refuses_bad_lanes_jobs_timeouts_and_unknown_checks() {
     let (code, out, _) = cli(&["ci", "--lane", "weekly", "--list"]);
     assert_eq!(code, 0);
     assert!(
-        out.contains("upstream-audit") && out.contains("MISSING (owner BD-605)"),
+        out.contains("upstream-audit")
+            && out.contains("check-stack-lock-integrity")
+            && !out.contains("MISSING"),
+        "{out}"
+    );
+    let (code, out, _) = cli(&["ci", "--lane", "nightly", "--list"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("cancel-storm-and-worker-batteries") && out.contains("MISSING (owner BD-183)"),
         "{out}"
     );
     let (code, out, _) = cli(&["ci", "--list"]);

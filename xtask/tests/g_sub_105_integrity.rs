@@ -1,0 +1,612 @@
+//! BD-605.06 (G-SUB-105): pin integrity, shared-rev across workspaces/admission/probes,
+//! and read-only `xtask upstream-audit` planted and honest arms.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use xtask::check_stack_lock::eval::{Rule, evaluate, evaluate_with_integrity};
+use xtask::check_stack_lock::integrity::{
+    canonical_toml_payload, hash_deps_clone_dir, hash_normal_build_inputs, load_crate_build_inputs,
+};
+use xtask::check_stack_lock::shared_rev::{discover_admission_and_active_probes, is_probe_retired};
+use xtask::check_stack_lock::{StackLockInput, WorkspaceLockInput};
+use xtask::check_substrate::meta::SubMeta;
+use xtask::upstream_audit::bead::{CandidateChange, create_qualification_bead_with};
+use xtask::upstream_audit::classify::DiffClass;
+use xtask::upstream_audit::diff::{PublicItemDigest, V0Digests};
+use xtask::upstream_audit::fetch::{snapshot_locks, verify_locks_unchanged};
+use xtask::upstream_audit::{AuditOpts, run_audit};
+
+fn scratch_dir(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("fchem_gsub105_{label}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(["-C"])
+        .arg(dir)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "fchem-test")
+        .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "fchem-test")
+        .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+        .output()
+        .expect("git spawn");
+    assert!(
+        out.status.success(),
+        "git {:?} in {} failed: {}",
+        args,
+        dir.display(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+fn init_sample_repo(repo_dir: &Path, lib_body: &str) -> String {
+    std::fs::create_dir_all(repo_dir.join("crates/fs-qty/src")).unwrap();
+    std::fs::write(
+        repo_dir.join("crates/fs-qty/Cargo.toml"),
+        "[package]\nname = \"fs-qty\"\nversion = \"0.1.0\"\n\n[dependencies]\nserde = { version = \"1\", default-features = false }\n\n[features]\ndefault = [\"z\", \"a\"]\n",
+    )
+    .unwrap();
+    std::fs::write(repo_dir.join("crates/fs-qty/src/lib.rs"), lib_body).unwrap();
+    git(repo_dir, &["init", "--quiet"]);
+    git(repo_dir, &["add", "."]);
+    git(repo_dir, &["commit", "--quiet", "-m", "initial"]);
+    git(repo_dir, &["rev-parse", "HEAD"])
+}
+
+fn empty_meta(ws: &str) -> SubMeta {
+    let raw = format!(
+        r#"{{"workspace_root":"/repo","target_directory":"/repo/target","packages":[{{"id":"{ws}#0.1.0","name":"fchem-elements","version":"0.1.0","source":null,"manifest_path":"/repo/Cargo.toml","dependencies":[],"targets":[{{"name":"fchem-elements","kind":["lib"],"src_path":"/repo/src/lib.rs"}}]}}],"workspace_members":["{ws}#0.1.0"],"resolve":{{"nodes":[{{"id":"{ws}#0.1.0","deps":[]}}]}}}}"#
+    );
+    SubMeta::parse(&raw).unwrap()
+}
+
+fn lock_with_frankensim_and_asupersync(fsim_rev: &str, asu_rev: &str) -> Vec<u8> {
+    format!(
+        r#"version = 4
+
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev={fsim_rev}#{fsim_rev}"
+
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+source = "git+https://github.com/Dicklesworthstone/asupersync?rev={asu_rev}#{asu_rev}"
+"#
+    )
+    .into_bytes()
+}
+
+fn stack_toml_for(
+    fsim_rev: &str,
+    asu_rev: &str,
+    deps_b3: Option<&str>,
+    nb_b3: Option<&str>,
+) -> String {
+    let deps_line = deps_b3
+        .map(|h| format!("deps_clone_blake3 = \"{h}\"\n"))
+        .unwrap_or_default();
+    let nb_line = nb_b3
+        .map(|h| format!("normal_build_inputs_blake3 = \"{h}\"\n"))
+        .unwrap_or_default();
+    format!(
+        r#"schema_version = 1
+taken_on = "2026-12-03"
+toolchain = "nightly-2026-08-31"
+
+[[foundation]]
+id = "FD-01"
+name = "frankensim"
+crates = ["fs-qty"]
+posture = "consume"
+tier = "A"
+workspaces = ["main", "worker"]
+source = "git+https://github.com/Dicklesworthstone/frankensim"
+rev = "{fsim_rev}"
+{deps_line}{nb_line}confined_to = ["fchem-elements"]
+worker_confined_to = ["fchem-fsim-worker"]
+
+[[foundation]]
+id = "FD-16"
+name = "asupersync"
+crates = ["asupersync"]
+posture = "consume"
+tier = "runtime"
+workspaces = ["main", "worker"]
+source = "git+https://github.com/Dicklesworthstone/asupersync"
+rev = "{asu_rev}"
+confined_to = ["fchem-runtime"]
+worker_confined_to = ["fchem-fsim-worker"]
+
+[[foundation]]
+id = "FD-28"
+name = "asupersync"
+crates = ["asupersync"]
+posture = "consume"
+tier = "mcp"
+workspaces = ["mcp"]
+source = "git+https://github.com/Dicklesworthstone/asupersync"
+rev = "cccccccccccccccccccccccccccccccccccccccc"
+confined_to = ["fchem-mcp"]
+
+[production_gate]
+forbidden_packages = ["tokio"]
+"#
+    )
+}
+
+fn write_fake_br(dir: &Path, should_fail: bool) -> (PathBuf, PathBuf) {
+    let log_file = dir.join("br_calls.log");
+    let script = dir.join(if should_fail { "br-fail" } else { "br-ok" });
+    let body = if should_fail {
+        "#!/bin/sh\necho 'simulated tracker write refused' >&2\nexit 1\n".to_owned()
+    } else {
+        format!(
+            "#!/bin/sh\nprintf 'RUST_LOG=%s ARGS=%s\\n' \"$RUST_LOG\" \"$*\" >> \"{}\"\necho '{{\"id\":\"fc-qual-001\"}}'\n",
+            log_file.display()
+        )
+    };
+    std::fs::write(&script, body).unwrap();
+    let mut perms = std::fs::metadata(&script).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&script, perms).unwrap();
+    (script, log_file)
+}
+
+/// G-SUB-105(a) honest & planted: untouched `.deps/` clone passes; one-byte local edit or
+/// untracked file fails `Rule::Integrity`.
+#[test]
+fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
+    let root = scratch_dir("arm_a");
+    let clone_dir = root.join(".deps/frankensim");
+    let rev = init_sample_repo(&clone_dir, "pub fn qty() -> u64 { 1 }\n");
+    let asu_rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    let deps_b3 = hash_deps_clone_dir(&clone_dir).unwrap();
+    let ci = load_crate_build_inputs("fs-qty", &clone_dir.join("crates/fs-qty")).unwrap();
+    assert!(
+        !canonical_toml_payload(
+            &std::fs::read_to_string(clone_dir.join("crates/fs-qty/Cargo.toml")).unwrap(),
+            "fs-qty"
+        )
+        .unwrap()
+        .is_empty()
+    );
+    let nb_b3 = hash_normal_build_inputs(&[ci]);
+
+    let stack_text = stack_toml_for(&rev, asu_rev, Some(&deps_b3), Some(&nb_b3));
+    let lock = lock_with_frankensim_and_asupersync(&rev, asu_rev);
+    let mut deps_heads = BTreeMap::new();
+    deps_heads.insert("frankensim".into(), rev.clone());
+    let input = StackLockInput {
+        stack_text: Ok(stack_text),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some(format!(
+            "fchem.upstream-lock.v2\nfrankensim_rev\t{rev}\nclone\tfrankensim\tb3:{deps_b3}\n"
+        )),
+        workspaces: vec![WorkspaceLockInput {
+            name: "main".into(),
+            meta: Ok(empty_meta("main")),
+            lock_before: Some(lock.clone()),
+            lock_after: Some(lock),
+            base_lock: None,
+            deps_heads,
+        }],
+    };
+
+    // Honest control: untouched clone passes.
+    let honest = evaluate_with_integrity(&input, Some(&root));
+    assert!(
+        honest.is_ok(),
+        "untouched clone must pass: {:?}",
+        honest.findings
+    );
+
+    // Planted 1: one-byte edit in `.deps/frankensim/crates/fs-qty/src/lib.rs` fails.
+    std::fs::write(
+        clone_dir.join("crates/fs-qty/src/lib.rs"),
+        "pub fn qty() -> u64 { 2 }\n",
+    )
+    .unwrap();
+    let planted_edit = evaluate_with_integrity(&input, Some(&root));
+    assert!(
+        planted_edit
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::Integrity && f.detail.contains("deps_clone_blake3")),
+        "one-byte edit must trip deps_clone_blake3: {:?}",
+        planted_edit.findings
+    );
+    assert!(
+        planted_edit
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::Integrity && f.detail.contains("normal_build_inputs_blake3")),
+        "one-byte edit must trip normal_build_inputs_blake3: {:?}",
+        planted_edit.findings
+    );
+    assert!(
+        planted_edit
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::Integrity && f.detail.contains("dirty working tree")),
+        "one-byte edit must trip dirty working tree: {:?}",
+        planted_edit.findings
+    );
+
+    // Restore tracked file and plant an untracked file only.
+    std::fs::write(
+        clone_dir.join("crates/fs-qty/src/lib.rs"),
+        "pub fn qty() -> u64 { 1 }\n",
+    )
+    .unwrap();
+    std::fs::write(clone_dir.join("stray.txt"), "untracked\n").unwrap();
+    let planted_untracked = evaluate_with_integrity(&input, Some(&root));
+    assert!(
+        planted_untracked
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::Integrity && f.detail.contains("dirty working tree")),
+        "untracked file in .deps/ must fail: {:?}",
+        planted_untracked.findings
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// G-SUB-105(c) shared-rev & admission/probe locks: worker-only bump, stale `a-star-check`,
+/// and stale active `probes/r002-tierb` fail; all bumped together and isolated MCP FD-28 pass.
+#[test]
+fn g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks() {
+    let old_fsim = "1111111111111111111111111111111111111111";
+    let new_fsim = "2222222222222222222222222222222222222222";
+    let asu_main = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let asu_mcp = "cccccccccccccccccccccccccccccccccccccccc";
+
+    let stack_new = stack_toml_for(new_fsim, asu_main, None, None);
+    let ws = |name: &str, fsim: &str, asu: &str| WorkspaceLockInput {
+        name: name.into(),
+        meta: Ok(empty_meta(name)),
+        lock_before: Some(lock_with_frankensim_and_asupersync(fsim, asu)),
+        lock_after: Some(lock_with_frankensim_and_asupersync(fsim, asu)),
+        base_lock: None,
+        deps_heads: BTreeMap::new(),
+    };
+
+    // Honest: main, worker, smoke:a-star-check, probe:r002-tierb all bumped together; mcp uses FD-28.
+    let honest = evaluate(&StackLockInput {
+        stack_text: Ok(stack_new.clone()),
+        base_stack_text: None,
+        bump_pr: true,
+        upstream_lock: None,
+        workspaces: vec![
+            ws("main", new_fsim, asu_main),
+            ws("worker", new_fsim, asu_main),
+            ws("smoke:a-star-check", new_fsim, asu_main),
+            ws("probe:r002-tierb", new_fsim, asu_main),
+            WorkspaceLockInput {
+                name: "mcp".into(),
+                meta: Ok(empty_meta("mcp")),
+                lock_before: Some(
+                    format!(
+                        "version = 4\n[[package]]\nname = \"asupersync\"\nversion = \"0.6.2\"\nsource = \"git+https://github.com/Dicklesworthstone/asupersync?rev={asu_mcp}#{asu_mcp}\"\n"
+                    )
+                    .into_bytes(),
+                ),
+                lock_after: Some(
+                    format!(
+                        "version = 4\n[[package]]\nname = \"asupersync\"\nversion = \"0.6.2\"\nsource = \"git+https://github.com/Dicklesworthstone/asupersync?rev={asu_mcp}#{asu_mcp}\"\n"
+                    )
+                    .into_bytes(),
+                ),
+                base_lock: None,
+                deps_heads: BTreeMap::new(),
+            },
+        ],
+    });
+    assert!(
+        honest.is_ok(),
+        "aligned workspaces + FD-28 mcp must pass: {:?}",
+        honest.findings
+    );
+
+    // Planted 1: worker-only bump fails.
+    let worker_drift = evaluate(&StackLockInput {
+        stack_text: Ok(stack_new.clone()),
+        base_stack_text: None,
+        bump_pr: true,
+        upstream_lock: None,
+        workspaces: vec![
+            ws("main", new_fsim, asu_main),
+            ws("worker", old_fsim, asu_main),
+        ],
+    });
+    assert!(
+        worker_drift
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::SharedRevDrift),
+        "worker-only drift must fail: {:?}",
+        worker_drift.findings
+    );
+
+    // Planted 2: stale tests/admission-smoke/a-star-check/Cargo.lock fails.
+    let stale_smoke = evaluate(&StackLockInput {
+        stack_text: Ok(stack_new.clone()),
+        base_stack_text: None,
+        bump_pr: true,
+        upstream_lock: None,
+        workspaces: vec![
+            ws("main", new_fsim, asu_main),
+            ws("smoke:a-star-check", old_fsim, asu_main),
+        ],
+    });
+    assert!(
+        stale_smoke
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::SharedRevDrift || f.rule == Rule::LockRevMismatch),
+        "stale admission-smoke lock must fail: {:?}",
+        stale_smoke.findings
+    );
+
+    // Planted 3: stale active probes/r002-tierb/Cargo.lock fails.
+    let stale_probe = evaluate(&StackLockInput {
+        stack_text: Ok(stack_new),
+        base_stack_text: None,
+        bump_pr: true,
+        upstream_lock: None,
+        workspaces: vec![
+            ws("main", new_fsim, asu_main),
+            ws("probe:r002-tierb", old_fsim, asu_main),
+        ],
+    });
+    assert!(
+        stale_probe
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::SharedRevDrift || f.rule == Rule::LockRevMismatch),
+        "stale active probe lock must fail: {:?}",
+        stale_probe.findings
+    );
+
+    // Probe discovery respects retirement record and refuses Unavailable-only retirement.
+    let root = scratch_dir("probe_disc");
+    std::fs::create_dir_all(root.join("tests/admission-smoke/a-star-check")).unwrap();
+    std::fs::write(
+        root.join("tests/admission-smoke/Cargo.toml"),
+        "[package]\nname=\"s\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("tests/admission-smoke/a-star-check/Cargo.toml"),
+        "[package]\nname=\"a\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("probes/r002-tierb")).unwrap();
+    std::fs::write(
+        root.join("probes/r002-tierb/Cargo.toml"),
+        "[package]\nname=\"p\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("docs/delivery/probe-retirement")).unwrap();
+    std::fs::write(
+        root.join("docs/delivery/probe-retirement/r002-tierb.toml"),
+        "retired = true\nstatus = \"Unavailable\"\n",
+    )
+    .unwrap();
+    assert!(!is_probe_retired(&root, "r002-tierb"));
+    let active_names: Vec<String> = discover_admission_and_active_probes(&root)
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    assert_eq!(
+        active_names,
+        vec!["probe:r002-tierb", "smoke:a-star-check", "smoke:admission"]
+    );
+    std::fs::write(
+        root.join("docs/delivery/probe-retirement/r002-tierb.toml"),
+        "retired = true\nstatus = \"archived\"\n",
+    )
+    .unwrap();
+    assert!(is_probe_retired(&root, "r002-tierb"));
+    let retired_names: Vec<String> = discover_admission_and_active_probes(&root)
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    assert_eq!(retired_names, vec!["smoke:a-star-check", "smoke:admission"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// G-SUB-105(b) audit arms + 50-case seeded lock-immutability property:
+/// upstream V0 public-item change triggers `br create` in scratch tracker with every lock
+/// byte-identical; no change creates no bead; failing `br create` fails audit cleanly.
+#[test]
+fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immutable() {
+    let root = scratch_dir("arm_b");
+    let upstream = root.join("upstream-frankensim");
+    let pinned_rev = init_sample_repo(&upstream, "pub fn qty() -> u64 { 1 }\n");
+    let asu_rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    let candidate_root = root.join("workspace");
+    std::fs::create_dir_all(&candidate_root).unwrap();
+    std::fs::write(
+        candidate_root.join("franken-stack.lock"),
+        stack_toml_for(&pinned_rev, asu_rev, None, None),
+    )
+    .unwrap();
+    std::fs::write(
+        candidate_root.join("Cargo.lock"),
+        lock_with_frankensim_and_asupersync(&pinned_rev, asu_rev),
+    )
+    .unwrap();
+    std::fs::write(
+        candidate_root.join("upstream.lock"),
+        format!("fchem.upstream-lock.v2\nfrankensim_rev\t{pinned_rev}\n"),
+    )
+    .unwrap();
+
+    let mut base_digests = V0Digests::default();
+    base_digests.insert(PublicItemDigest {
+        crate_name: "fs-qty".into(),
+        item_path: "fs_qty::qty".into(),
+        kind: "function".into(),
+        signature_digest: "b3:1111".into(),
+    });
+    let base_tsv = root.join("v0_baseline.tsv");
+    std::fs::write(&base_tsv, base_digests.render_tsv()).unwrap();
+
+    let (br_ok, br_log) = write_fake_br(&root, false);
+    let scratch_clones = root.join("scratch-clones");
+    let tracker = root.join("scratch-tracker");
+    std::fs::create_dir_all(&tracker).unwrap();
+
+    // Honest control: no upstream change -> no bead created, all locks byte-identical.
+    let locks_before = snapshot_locks(&candidate_root);
+    let mut projects = BTreeMap::new();
+    projects.insert("frankensim".into(), upstream.to_string_lossy().into_owned());
+    let no_change = run_audit(&AuditOpts {
+        repo_root: candidate_root.clone(),
+        baseline_tsv: Some(base_tsv.clone()),
+        candidate_tsv: Some(base_tsv.clone()),
+        projects: projects.clone(),
+        scratch_root: Some(scratch_clones.clone()),
+        beads_dir: Some(tracker.clone()),
+        br_bin: Some(br_ok.clone()),
+        ..AuditOpts::default()
+    });
+    assert!(no_change.is_ok(), "honest audit failed: {no_change:?}");
+    assert_eq!(no_change.projects[0].created_beads.len(), 0);
+    assert!(!br_log.exists(), "no bead should be created when unchanged");
+    assert!(verify_locks_unchanged(&locks_before, &snapshot_locks(&candidate_root)).is_ok());
+
+    // Planted upstream commit: V0 public-item change opens one bead in scratch tracker,
+    // names crate/item/classes/both full 40-hex revs, and leaves all locks byte-identical.
+    std::fs::write(
+        upstream.join("crates/fs-qty/src/lib.rs"),
+        "pub fn qty() -> i128 { 2 }\n",
+    )
+    .unwrap();
+    git(&upstream, &["add", "."]);
+    git(
+        &upstream,
+        &["commit", "--quiet", "-m", "change public return type"],
+    );
+    let new_rev = git(&upstream, &["rev-parse", "HEAD"]);
+    assert_ne!(pinned_rev, new_rev);
+
+    let mut cand_digests = V0Digests::default();
+    cand_digests.insert(PublicItemDigest {
+        crate_name: "fs-qty".into(),
+        item_path: "fs_qty::qty".into(),
+        kind: "function".into(),
+        signature_digest: "b3:2222".into(),
+    });
+    let cand_tsv = root.join("v0_candidate.tsv");
+    std::fs::write(&cand_tsv, cand_digests.render_tsv()).unwrap();
+
+    let mut numerical = BTreeSet::new();
+    numerical.insert("fs-qty".to_owned());
+    let changed = run_audit(&AuditOpts {
+        repo_root: candidate_root.clone(),
+        baseline_tsv: Some(base_tsv.clone()),
+        candidate_tsv: Some(cand_tsv.clone()),
+        projects: projects.clone(),
+        scratch_root: Some(scratch_clones.clone()),
+        beads_dir: Some(tracker.clone()),
+        br_bin: Some(br_ok.clone()),
+        numerical_crates: numerical,
+        out_report: Some(root.join("report/audit.json")),
+        ..AuditOpts::default()
+    });
+    assert!(
+        changed.is_ok(),
+        "audit on upstream change failed: {changed:?}"
+    );
+    assert_eq!(changed.projects[0].created_beads.len(), 1);
+    assert!(changed.projects[0].classes.contains(&DiffClass::Api));
+    assert!(changed.projects[0].classes.contains(&DiffClass::Numerical));
+    let call_log = std::fs::read_to_string(&br_log).unwrap();
+    assert!(call_log.contains("RUST_LOG=error"));
+    assert!(call_log.contains("--lock-timeout 60000"));
+    assert!(call_log.contains("fs-qty"));
+    assert!(call_log.contains("fs_qty::qty"));
+    assert!(call_log.contains(&pinned_rev));
+    assert!(call_log.contains(&new_rev));
+    assert!(verify_locks_unchanged(&locks_before, &snapshot_locks(&candidate_root)).is_ok());
+
+    // Failing `br create` must fail the audit naming the change (never dropped silently).
+    let (br_fail, _) = write_fake_br(&root, true);
+    let fail_res = create_qualification_bead_with(
+        Some(&br_fail),
+        &tracker,
+        &CandidateChange {
+            crate_name: "fs-qty".into(),
+            item_path: "fs_qty::qty".into(),
+            change_kind: "changed function".into(),
+            classes: [DiffClass::Api].into_iter().collect(),
+            pinned_rev: pinned_rev.clone(),
+            observed_rev: new_rev.clone(),
+        },
+    );
+    let err = fail_res.unwrap_err();
+    assert!(
+        err.contains("fs-qty") && err.contains("fs_qty::qty"),
+        "failing br create must name the change: {err}"
+    );
+
+    // Seeded 50-case lock-immutability property (BD-605.03): mix of unchanged, changed,
+    // and unreachable remotes leaves every lock byte-identical across all 50 cases.
+    let mut seed: u64 = 0xBD60_5003;
+    for case in 0..50u64 {
+        seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mode = seed % 3;
+        let mut p_map = BTreeMap::new();
+        let cand_opt = match mode {
+            0 => {
+                p_map.insert("frankensim".into(), upstream.to_string_lossy().into_owned());
+                Some(base_tsv.clone())
+            }
+            1 => {
+                p_map.insert("frankensim".into(), upstream.to_string_lossy().into_owned());
+                Some(cand_tsv.clone())
+            }
+            _ => {
+                p_map.insert(
+                    "frankensim".into(),
+                    format!("file:///nonexistent/fchem_case_{case}.git"),
+                );
+                Some(base_tsv.clone())
+            }
+        };
+        let v = run_audit(&AuditOpts {
+            repo_root: candidate_root.clone(),
+            baseline_tsv: Some(base_tsv.clone()),
+            candidate_tsv: cand_opt,
+            projects: p_map,
+            scratch_root: Some(scratch_clones.clone()),
+            beads_dir: Some(tracker.clone()),
+            br_bin: Some(br_ok.clone()),
+            ..AuditOpts::default()
+        });
+        assert!(
+            v.lock_violations.is_empty(),
+            "case {case} seed {seed}: lock mutated: {:?}",
+            v.lock_violations
+        );
+        assert!(
+            verify_locks_unchanged(&locks_before, &snapshot_locks(&candidate_root)).is_ok(),
+            "case {case} seed {seed}: workspace locks changed"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

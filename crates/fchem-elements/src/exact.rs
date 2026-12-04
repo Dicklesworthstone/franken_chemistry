@@ -169,19 +169,38 @@ impl Rational {
     #[inline]
     fn add_signed(self, rhs: Self, subtract: bool) -> Result<Self> {
         if self.denominator == rhs.denominator {
-            let sum = if subtract {
-                self.numerator.checked_sub(rhs.numerator)
-            } else {
-                self.numerator.checked_add(rhs.numerator)
+            let d = self.denominator as u128;
+            if d == 1 {
+                let sum = if subtract {
+                    self.numerator.checked_sub(rhs.numerator)
+                } else {
+                    self.numerator.checked_add(rhs.numerator)
+                }
+                .ok_or_else(overflow)?;
+                return Ok(Self::integer(sum));
             }
-            .ok_or_else(overflow)?;
-            if sum == 0 {
+            let rhs_neg = if subtract {
+                !rhs.is_negative()
+            } else {
+                rhs.is_negative()
+            };
+            let lhs_abs = self.numerator.unsigned_abs();
+            let rhs_abs = rhs.numerator.unsigned_abs();
+            let (sum_abs, negative) = if self.is_negative() == rhs_neg {
+                (
+                    lhs_abs.checked_add(rhs_abs).ok_or_else(overflow)?,
+                    self.is_negative(),
+                )
+            } else if lhs_abs >= rhs_abs {
+                (lhs_abs - rhs_abs, self.is_negative())
+            } else {
+                (rhs_abs - lhs_abs, rhs_neg)
+            };
+            if sum_abs == 0 {
                 return Ok(Self::ZERO);
             }
-            let sum_abs = sum.unsigned_abs();
-            let d = self.denominator as u128;
             let reduction = gcd(sum_abs, d);
-            return Self::from_magnitudes_coprime(sum_abs / reduction, d / reduction, sum < 0);
+            return Self::from_magnitudes_coprime(sum_abs / reduction, d / reduction, negative);
         }
         let common = gcd(self.denominator as u128, rhs.denominator as u128) as i128;
         let a = self.denominator / common;
@@ -216,8 +235,8 @@ impl Rational {
         let b = rhs.numerator.unsigned_abs();
         let c = self.denominator as u128;
         let d = rhs.denominator as u128;
-        let g1 = if d == 1 { 1 } else { gcd(a, d) };
-        let g2 = if c == 1 { 1 } else { gcd(b, c) };
+        let g1 = if a == 1 || d == 1 { 1 } else { gcd(a, d) };
+        let g2 = if b == 1 || c == 1 { 1 } else { gcd(b, c) };
         Self::from_magnitudes_coprime(
             (a / g1).checked_mul(b / g2).ok_or_else(overflow)?,
             (c / g2).checked_mul(d / g1).ok_or_else(overflow)?,
@@ -280,8 +299,8 @@ impl Rational {
         let b = rhs.numerator.unsigned_abs();
         let c = self.denominator as u128;
         let d = rhs.denominator as u128;
-        let g1 = if b == 1 { 1 } else { gcd(a, b) };
-        let g2 = if c == 1 { 1 } else { gcd(c, d) };
+        let g1 = if a == 1 || b == 1 { 1 } else { gcd(a, b) };
+        let g2 = if c == 1 || d == 1 { 1 } else { gcd(c, d) };
         Self::from_magnitudes_coprime(
             (a / g1).checked_mul(d / g2).ok_or_else(overflow)?,
             (c / g2).checked_mul(b / g1).ok_or_else(overflow)?,
@@ -586,6 +605,20 @@ mod tests {
         assert_eq!(
             Rational::new(2, i128::MIN).unwrap(),
             Rational::new(-1, 1i128 << 126).unwrap()
+        );
+        assert_eq!(
+            Rational::new(max, 2)
+                .unwrap()
+                .checked_add(Rational::new(max, 2).unwrap())
+                .unwrap(),
+            Rational::integer(max)
+        );
+        assert_eq!(
+            Rational::new(max, 2)
+                .unwrap()
+                .checked_sub(Rational::new(-max, 2).unwrap())
+                .unwrap(),
+            Rational::integer(max)
         );
         assert!(Rational::ONE.checked_div(Rational::ZERO).is_err());
     }

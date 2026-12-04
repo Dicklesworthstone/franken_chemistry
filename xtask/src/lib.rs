@@ -25,6 +25,7 @@ pub mod loc;
 pub mod ratchet;
 pub mod registry_toml;
 pub mod schedule;
+pub mod upstream_audit;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -71,6 +72,7 @@ Subcommands:
   check-color      No positive Color literal outside fchem-admit; handle-only authority; numerical APIs return none (G-VV-CGR-03, -04); one AdmissionVerifier (INV-CLM-02)
   check-ratchet    Enumeration ratchet: each closed enum's variant count equals `current` <= `ceiling`; ceiling changes cite an ADR (INV-SUB-06)
   check-licenses   Code-dependency licences across normal/build/dev closures and trusted-boundary/clean-room scan (G-SUB-10, G-SUB-11)
+  upstream-audit   Read-only upstream candidate audit: scratch fetch, V0 rustdoc-JSON diff, classifier, and `br create` (G-SUB-105)
   check-maturity   capability-maturity.json levels L1-L5 verbatim (DR-X2-10) and the M-phase notation lint in time fields (ADR-014, ADR-017)
   ci               The one CI command: every registered check of a lane (--lane merge|nightly|weekly), its arms and the journeys (BD-027, BD-068.01)
   help             Show this subcommand list and exit 0
@@ -126,6 +128,7 @@ where
         "check-color" => check_color::run_cli(&items[1..], stdout, stderr),
         "check-ratchet" => ratchet::enumeration::run_cli(&items[1..], stdout, stderr),
         "check-licenses" => check_licenses::run_cli(&items[1..], stdout, stderr),
+        "upstream-audit" => upstream_audit::run_cli(&items[1..], stdout, stderr),
         "check-maturity" => check_maturity::run_cli(&items[1..], stdout, stderr),
         "ci" => ci::cli::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),

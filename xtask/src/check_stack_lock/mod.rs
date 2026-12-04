@@ -5,6 +5,8 @@
 //! aligned, and ensures `--locked` commands never mutate `Cargo.lock`.
 
 pub mod eval;
+pub mod integrity;
+pub mod shared_rev;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -36,6 +38,8 @@ pub struct FdRow {
     pub source: Option<String>,
     pub worker_source: Option<String>,
     pub rev: Option<String>,
+    pub deps_clone_blake3: Option<String>,
+    pub normal_build_inputs_blake3: Option<String>,
     pub confined_to: Vec<String>,
     pub worker_confined_to: Vec<String>,
     pub crate_confinement: BTreeMap<String, Vec<String>>,
@@ -191,6 +195,8 @@ pub fn parse_stack_manifest(text: &str) -> Result<StackManifest, String> {
             source: opt_str_field(t, "source")?,
             worker_source: opt_str_field(t, "worker_source")?,
             rev: opt_str_field(t, "rev")?,
+            deps_clone_blake3: opt_str_field(t, "deps_clone_blake3")?,
+            normal_build_inputs_blake3: opt_str_field(t, "normal_build_inputs_blake3")?,
             confined_to: str_list(t, "confined_to")?,
             worker_confined_to: str_list(t, "worker_confined_to")?,
             crate_confinement: str_map_list(t, "crate_confinement")?,
@@ -265,26 +271,6 @@ fn read_git_blob(root: &Path, rev: &str, rel_path: &str) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
-fn find_active_smoke_locks(root: &Path) -> Vec<(String, PathBuf)> {
-    let mut out = Vec::new();
-    let candidate = root.join("tests/admission-smoke/a-star-check");
-    if candidate.join("Cargo.toml").is_file() {
-        out.push(("smoke:a-star-check".to_owned(), candidate));
-    }
-    let probes = root.join("probes");
-    if let Ok(rd) = std::fs::read_dir(&probes) {
-        for entry in rd.flatten() {
-            let p = entry.path();
-            if p.join("Cargo.toml").is_file() {
-                let name = format!("probe:{}", entry.file_name().to_string_lossy());
-                out.push((name, p));
-            }
-        }
-    }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
-    out
-}
-
 /// CLI options for `cargo xtask check-stack-lock`.
 #[derive(Debug, Clone)]
 pub struct Opts {
@@ -295,12 +281,13 @@ pub struct Opts {
     pub locks: BTreeMap<String, PathBuf>,
     pub base: Option<String>,
     pub bump_pr: bool,
+    pub integrity: bool,
     pub log: Option<PathBuf>,
     pub json: bool,
 }
 
 const CLI_USE: &str = "Usage: cargo xtask check-stack-lock [--repo-root PATH] [--stack-lock PATH] \
-[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV] [--bump-pr] [--log PATH] [--json] [-h|--help]\n";
+[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV] [--bump-pr] [--integrity] [--log PATH] [--json] [-h|--help]\n";
 
 fn split_eq(s: &str, flag: &str) -> Result<(String, PathBuf), String> {
     let (ws, p) = s
@@ -321,6 +308,7 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
         locks: BTreeMap::new(),
         base: None,
         bump_pr: false,
+        integrity: false,
         log: None,
         json: false,
     };
@@ -337,6 +325,10 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
             }
             "--bump-pr" => {
                 opts.bump_pr = true;
+                i += 1;
+            }
+            "--integrity" => {
+                opts.integrity = true;
                 i += 1;
             }
             "--repo-root" => {
@@ -419,7 +411,7 @@ pub fn load_live(opts: &Opts) -> Result<StackLockInput, String> {
             targets.push(((*name).to_owned(), dir));
         }
     }
-    targets.extend(find_active_smoke_locks(root));
+    targets.extend(shared_rev::discover_admission_and_active_probes(root));
 
     let mut workspaces = Vec::new();
     for (name, dir) in targets {
@@ -499,7 +491,7 @@ pub fn run_cli(
     };
     let started = Instant::now();
     let input = load_live(&opts)?;
-    let v = eval::evaluate(&input);
+    let v = eval::evaluate_with_integrity(&input, Some(&opts.repo_root));
     if let Some(p) = &opts.log {
         let mut lines = Vec::new();
         let in_hash = input

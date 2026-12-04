@@ -89,10 +89,23 @@ fn checks_that_do_not_exist_yet_are_missing_with_their_owners() {
         Some((lane, Kind::Missing { owner })) => (lane, owner),
         other => panic!("`{name}` is not MISSING: {other:?}"),
     };
-    assert_eq!(owner("upstream-audit"), (Lane::Weekly, "BD-605"));
     assert_eq!(
-        owner("check-stack-lock-integrity"),
-        (Lane::Weekly, "BD-605")
+        owner("cancel-storm-and-worker-batteries"),
+        (Lane::Nightly, "BD-183")
+    );
+    assert_eq!(owner("boundary-battery"), (Lane::Nightly, "BD-606"));
+    assert_eq!(owner("durability-battery"), (Lane::Nightly, "BD-084"));
+
+    // Weekly BD-605 checks are now live xtask commands with G-SUB-105 arms.
+    let weekly = registry::lane_entries(REGISTRY, Lane::Weekly);
+    let w_args = |name: &str| match weekly.iter().find(|e| e.name == name).map(|e| e.kind) {
+        Some(Kind::Xtask(a)) => a.to_vec(),
+        other => panic!("`{name}` is not a live weekly xtask check: {other:?}"),
+    };
+    assert_eq!(w_args("upstream-audit"), ["upstream-audit"]);
+    assert_eq!(
+        w_args("check-stack-lock-integrity"),
+        ["check-stack-lock", "--integrity"]
     );
 }
 

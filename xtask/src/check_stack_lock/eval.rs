@@ -2,14 +2,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::path::Path;
 
 use crate::check_substrate::meta::SubMeta;
 use crate::check_substrate::packages::{FRANKEN_ORG, FRANKEN_REPOS};
 use crate::journey::b3::digest;
 
 use super::{
-    CargoLockPkg, FdRow, StackLockInput, parse_cargo_lock, parse_stack_manifest,
-    parse_upstream_frankensim_rev,
+    CargoLockPkg, FdRow, StackLockInput, integrity, parse_cargo_lock, parse_stack_manifest,
+    parse_upstream_frankensim_rev, shared_rev,
 };
 
 /// Canonical finding rule identifier.
@@ -24,6 +25,7 @@ pub enum Rule {
     LockDrift,
     UpstreamLock,
     DepsHead,
+    Integrity,
 }
 
 impl Rule {
@@ -39,6 +41,7 @@ impl Rule {
             Rule::LockDrift => "stack-lock/lock-drift",
             Rule::UpstreamLock => "stack-lock/upstream-lock",
             Rule::DepsHead => "stack-lock/deps-head",
+            Rule::Integrity => "stack-lock/integrity",
         }
     }
 }
@@ -173,8 +176,9 @@ fn check_lock_packages(
             && let Some((repo, rev)) = git_repo_and_rev(src)
             && FRANKEN_REPOS.contains(&repo)
         {
+            let scope = shared_rev::shared_rev_scope_key(ws, repo, &pkg.name, rows);
             shared_revs
-                .entry(repo.to_owned())
+                .entry(scope)
                 .or_default()
                 .insert((rev.to_owned(), format!("{ws}:{}", pkg.name)));
         }
@@ -211,7 +215,7 @@ fn check_lock_packages(
                 }
                 continue;
             }
-            if !row.workspaces.is_empty() && !row.workspaces.iter().any(|w| w == ws) {
+            if !shared_rev::workspace_in_row_scope(ws, row) {
                 continue;
             }
             let Some(expected_src) = row.source.as_deref() else {
@@ -535,25 +539,35 @@ pub fn evaluate(input: &StackLockInput) -> Verdict {
         }
     }
 
-    for (repo, revs_and_owners) in shared_revs {
-        let distinct: BTreeSet<&str> = revs_and_owners.iter().map(|(r, _)| r.as_str()).collect();
-        if distinct.len() > 1 {
-            let owners: Vec<String> = revs_and_owners
-                .iter()
-                .map(|(r, o)| format!("{o}@{r}"))
-                .collect();
-            push(
-                &mut v.findings,
-                Rule::SharedRevDrift,
-                "*",
-                repo,
-                format!(
-                    "multiple revisions across workspaces/packages: {}",
-                    owners.join(", ")
-                ),
-            );
-        }
+    for (repo, owners) in shared_rev::evaluate_shared_revs(&shared_revs) {
+        push(
+            &mut v.findings,
+            Rule::SharedRevDrift,
+            "*",
+            repo,
+            format!(
+                "multiple revisions across workspaces/packages: {}",
+                owners.join(", ")
+            ),
+        );
     }
 
+    v
+}
+
+/// Evaluate all `BD-020` rules plus `BD-605.01` pin-input and `.deps/` integrity rules.
+#[must_use]
+pub fn evaluate_with_integrity(input: &StackLockInput, repo_root: Option<&Path>) -> Verdict {
+    let mut v = evaluate(input);
+    let Some(root) = repo_root else {
+        return v;
+    };
+    if let Ok(raw) = &input.stack_text
+        && let Ok(manifest) = parse_stack_manifest(raw)
+    {
+        for f in integrity::evaluate_integrity(root, &manifest, input.upstream_lock.as_deref()) {
+            push(&mut v.findings, Rule::Integrity, "*", f.subject, f.detail);
+        }
+    }
     v
 }

@@ -847,18 +847,39 @@ pub const REGISTRY: &[Entry] = &[
         "BD-084",
         "G-SUB-104; G-GYM-100 (BD-607)",
     ),
-    missing(
-        "upstream-audit",
-        Lane::Weekly,
-        "BD-605",
-        "G-SUB-105: read-only candidate diff at the pin",
-    ),
-    missing(
-        "check-stack-lock-integrity",
-        Lane::Weekly,
-        "BD-605",
-        "G-SUB-105: immutable inputs at the pin; shared rev",
-    ),
+    Entry {
+        name: "upstream-audit",
+        lane: Lane::Weekly,
+        kind: Kind::Xtask(&["upstream-audit"]),
+        bead: "BD-605",
+        ids: "G-SUB-105: read-only candidate diff at the pin",
+        timeout_s: 900,
+        arms: &[x(
+            "g_sub_105_integrity",
+            "g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immutable",
+            Both,
+        )],
+    },
+    Entry {
+        name: "check-stack-lock-integrity",
+        lane: Lane::Weekly,
+        kind: Kind::Xtask(&["check-stack-lock", "--integrity"]),
+        bead: "BD-605",
+        ids: "G-SUB-105: immutable inputs at the pin; shared rev",
+        timeout_s: 300,
+        arms: &[
+            x(
+                "g_sub_105_integrity",
+                "g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes",
+                Both,
+            ),
+            x(
+                "g_sub_105_integrity",
+                "g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks",
+                Both,
+            ),
+        ],
+    },
 ];
 
 /// The checks the plan lists for each lane (§47.5; BD-027.02 step 1; BD-027.03): each must be registered.

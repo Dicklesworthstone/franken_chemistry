@@ -286,11 +286,11 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
     let sources = vec![
         SourceFile {
             rel_path: "crates/fchem-molgraph/src/bad.rs".into(),
-            text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"python3\"); let _ = Command::new(r#\"rdkit-cli\"#); }\n#[ link(name = \"foo\") ] extern \"C-unwind\" { fn g(); }".into(),
+            text: "extern \"C\" { fn bad(); }\nfn esc() { let _ = \"ok\\\\\"; }\nfn f() { let _ = Command::new(\n    \"obabel\"\n); let _ = Command::new(\"python3\"); let _ = Command::new(r#\"rdkit-cli\"#); }\n#[ link(name = \"foo\") ] extern \"C-unwind\" { fn g(); }\nextern\"C\" fn tight() {}\nextern { fn bare_c_block(); }\nextern \"system-unwind\" fn sys() {}".into(),
         },
         SourceFile {
             rel_path: "crates/fchem-molgraph/src/clean_literals.rs".into(),
-            text: "fn ok() {\n    let quote = '\"';\n    let raw_multi = r#\"\nextern \"C\" { fn inside_raw_string(); }\nCommand::new(\"obabel\")\n\"#;\n    let c_raw = cr#\"extern \"C\" { fn c_str(); } Command::new(\"python3\")\"#;\n    let ident_prefix = FooCommand::new(\"python3\");\n    // Command::new(\"obabel\") after a '\"' char literal!\n    let _µ = (quote, raw_multi, c_raw, ident_prefix);\n}\n".into(),
+            text: "extern crate core;\nextern \"Rust\" fn rust_abi() {}\nfn ok() {\n    let quote = '\"';\n    let raw_multi = r#\"\nextern \"C\" { fn inside_raw_string(); }\nCommand::new(\"obabel\")\n\"#;\n    let c_raw = cr#\"extern \"C\" { fn c_str(); } Command::new(\"python3\")\"#;\n    let ident_prefix = FooCommand::new(\"python3\");\n    // Command::new(\"obabel\") after a '\"' char literal!\n    let _µ = (quote, raw_multi, c_raw, ident_prefix);\n}\n".into(),
         },
     ];
 
@@ -349,6 +349,24 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
             v.findings
         );
     }
+    let ffi_lines: Vec<&str> = v
+        .findings
+        .iter()
+        .filter(|f| f.rule == Rule::FfiOutsideOracle)
+        .map(|f| f.subject.as_str())
+        .collect();
+    assert_eq!(
+        ffi_lines,
+        vec![
+            "crates/fchem-molgraph/src/bad.rs:1",
+            "crates/fchem-molgraph/src/bad.rs:6",
+            "crates/fchem-molgraph/src/bad.rs:7",
+            "crates/fchem-molgraph/src/bad.rs:8",
+            "crates/fchem-molgraph/src/bad.rs:9",
+        ],
+        "every FFI syntax form (extern \"C\", #[ link(...) ] extern \"C-unwind\", extern\"C\", bare extern {{}}, extern \"system-unwind\") must be caught: {:?}",
+        v.findings
+    );
     assert!(
         v.findings
             .iter()

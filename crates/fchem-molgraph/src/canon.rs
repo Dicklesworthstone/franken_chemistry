@@ -455,6 +455,12 @@ struct SearchStats {
 /// Canonicalize using a precomputed stereo-free root partition.
 pub(crate) fn canonicalize_prepared(prepared: &Prepared<'_>, settings: &Settings) -> Canonical {
     ENTRIES.with(|count| count.set(count.get() + 1));
+    if prepared.root.cells == prepared.g.n {
+        return Canonical {
+            certificate: certificate(prepared.g, settings, &prepared.root.lab, &prepared.root.pos),
+            lab: prepared.root.lab.clone(),
+        };
+    }
     match run_prepared(prepared.g, prepared.root.clone(), settings).best {
         Some(best) => Canonical {
             certificate: best.certificate,
@@ -574,16 +580,13 @@ impl Search<'_> {
         if explored.is_empty() || self.automorphisms.is_empty() {
             return false;
         }
-        let mut has_stabilizer = false;
-        for auto in &self.automorphisms {
-            if prefix.iter().all(|&x| auto.perm[x as usize] == x) {
-                has_stabilizer = true;
-                break;
-            }
-        }
-        if !has_stabilizer {
+        let Some(first_stab) = self
+            .automorphisms
+            .iter()
+            .position(|auto| prefix.iter().all(|&x| auto.perm[x as usize] == x))
+        else {
             return false;
-        }
+        };
         for (i, slot) in self.uf_parent.iter_mut().enumerate() {
             *slot = i as u32;
         }
@@ -595,7 +598,7 @@ impl Search<'_> {
             }
             x
         }
-        for auto in &self.automorphisms {
+        for auto in &self.automorphisms[first_stab..] {
             if !prefix.iter().all(|&x| auto.perm[x as usize] == x) {
                 continue;
             }

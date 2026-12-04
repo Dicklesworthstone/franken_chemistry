@@ -281,6 +281,20 @@ fn set_slot(settings: &mut Settings, candidate: &Candidate, setting: Setting) {
     }
 }
 
+/// True when flipping `candidate` leaves the canonical certificate unchanged against `base_cert`.
+fn flip_matches_base(
+    prepared: &Prepared<'_>,
+    work: &mut Settings,
+    base_cert: &[u8],
+    candidate: &Candidate,
+    setting: Setting,
+) -> bool {
+    set_slot(work, candidate, flipped(setting));
+    let flip = canonicalize_prepared(prepared, work);
+    set_slot(work, candidate, setting);
+    base_cert == flip.certificate
+}
+
 /// Flip candidate `target` against `base_cert` (already canonicalized for `work`): `None`
 /// when flipping changes the canonical certificate, otherwise the equal-certificate witness.
 fn flip_against_base(
@@ -431,16 +445,13 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
         let mut drop = Vec::new();
         for i in undecided {
             let setting = specified[&i].1;
-            if flip_against_base(
+            if flip_matches_base(
                 &prepared,
                 &mut work_settings,
-                &base.lab,
                 &base.certificate,
                 &all[i],
                 setting,
-            )
-            .is_some()
-            {
+            ) {
                 drop.push(i);
             }
         }

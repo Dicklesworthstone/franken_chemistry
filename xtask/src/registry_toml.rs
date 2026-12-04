@@ -332,6 +332,8 @@ impl<'a> Parser<'a> {
                     match esc {
                         b'"' => out.push('"'),
                         b'\\' => out.push('\\'),
+                        b'b' => out.push('\u{0008}'),
+                        b'f' => out.push('\u{000C}'),
                         b'n' => out.push('\n'),
                         b'r' => out.push('\r'),
                         b't' => out.push('\t'),
@@ -341,6 +343,16 @@ impl<'a> Parser<'a> {
                                 TomlError::new(
                                     start_line,
                                     format!("invalid unicode scalar `\\u{code:04X}`"),
+                                )
+                            })?;
+                            out.push(ch);
+                        }
+                        b'U' => {
+                            let code = self.parse_hex_u32(8, start_line)?;
+                            let ch = char::from_u32(code).ok_or_else(|| {
+                                TomlError::new(
+                                    start_line,
+                                    format!("invalid unicode scalar `\\U{code:08X}`"),
                                 )
                             })?;
                             out.push(ch);

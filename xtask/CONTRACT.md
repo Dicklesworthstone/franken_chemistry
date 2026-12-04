@@ -184,12 +184,16 @@ program, an in-process check, or `Missing { owner }`) on at most 8 threads under
 limit), `CannotStart`, `Missing` or `Unavailable` (an rch refusal: blocked, never failed, never green); `exit_code` is
 1 on any failure, 3 when only `Unavailable`, else 0. `ci::registry::REGISTRY` lists every §47.5 check with lane, kind,
 owning bead, ids, timeout and planted/honest arms; checks that do not exist yet are `Kind::Missing` with their owner
-(upstream-audit and the stack-lock integrity arm BD-605, the nightly batteries BD-183/BD-606/BD-084); `self_check`
+(the nightly batteries BD-183/BD-606/BD-084); `self_check`
 and `check_arm_sources` fail a missing registration, a duplicate, a check without a planted or honest arm, and an arm
 that is not a live `#[test]`.
-`check-stack-lock` (BD-020; §41.4-§41.6; G-SUB-03, G-SUB-10, G-SUB-105) aligns `franken-stack.lock`, active
-workspace `Cargo.lock`s, `upstream.lock`, optional `.deps/` heads, direct `fchem-*` FD confinement (`dep_kinds`),
-and `--locked` lock byte-identity.
+`check-stack-lock` (BD-020, BD-605.01-.02; §41.4-§41.6; G-SUB-03, G-SUB-10, G-SUB-105) aligns `franken-stack.lock`, active
+workspace `Cargo.lock`s, `upstream.lock`, optional `.deps/` heads and clean-tree/input hashes (`--integrity`, §41.5
+canonical TOML and length-delimited BLAKE3 streams), per-row workspace-scoped shared-rev rules (including admission
+harnesses and active probes), direct `fchem-*` FD confinement (`dep_kinds`), and `--locked` lock byte-identity.
+`upstream-audit` (BD-605.03-.05; §41.6 rule 3(b); G-SUB-105) runs read-only against scratch clones (never `.deps/` or
+locks), records full 40-hex commits and blob hashes, diffs V0 rustdoc-JSON digests, classifies diffs (API, schema,
+numerical, licence, performance; fail-closed on unmatched diffs), and opens qualification-candidate beads via `br create`.
 `check-licenses` (BD-026; §44.5, §47.2; G-SUB-10, G-SUB-11) checks normal/build/workspace-dev closures against
 `registries/licences.toml` (SPDX boolean expressions, `LicenseRef-*`, `license_file` BLAKE3, FD-19 rider override)
 and scans sources outside `tests/oracles/` against `registries/trusted-boundary.toml`.
@@ -366,7 +370,7 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`), `ci_journeys.rs`
   (red receipts red; an allowed or derived refusal with its event and integrity `pass` not red; a red journey fails the
   lane naming the journey and stage).
-- `check-stack-lock` (BD-020), `check-licenses` (BD-026), and `check-journey-coverage` (BD-068.02): `xtask/tests/g_sub_03_stack_lock.rs`, `xtask/tests/g_sub_10_licenses.rs`, and `xtask/tests/g_sub_06_journey_coverage.rs` (planted defects and honest workspace/synthetic controls).
+- `check-stack-lock` (BD-020), `check-licenses` (BD-026), `check-journey-coverage` (BD-068.02), and G-SUB-105 pin integrity / shared-rev / read-only `upstream-audit` (BD-605): `xtask/tests/g_sub_03_stack_lock.rs`, `xtask/tests/g_sub_10_licenses.rs`, `xtask/tests/g_sub_06_journey_coverage.rs`, and `xtask/tests/g_sub_105_integrity.rs` (planted defects, seeded properties, and honest workspace/synthetic controls).
 
 ## No-claim boundaries
 
@@ -375,8 +379,8 @@ Green `xtask` runs verify the checks currently implemented (`check-schedule`, `l
 `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`, `check-closures`, `check-oracles`,
 `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`,
 `check-stack-lock`, `check-licenses`, `check-journey-coverage`, `check-durability-horizon`, `check-ratchet`,
-`check-maturity`). They do **not**
-run or replace `upstream-audit` (BD-605), `fchem doctor`'s 80 % warning surface (BD-111), or DSR qualification
+`check-maturity`, `upstream-audit`). They do **not**
+run or replace `fchem doctor`'s 80 % warning surface (BD-111), live BD-010 rustdoc baseline generation on remote hosts, or DSR qualification
 (BD-603). `xtask` grants no scientific authority and certifies no upstream dependency pin. `check-durability-horizon`
 (BD-139.03; home `[U]` until M2 opens `fchem-durability`) evaluates only `on_test_month <= 36 - H` roster eligibility
 and makes no durability or admission claim.
