@@ -1,0 +1,172 @@
+# registries/capacity.toml — Capacity Layer for `cargo xtask plan schedule`
+# (BD-601; §54.16; ADR-116; G-PORT-102; OPEN-PORT-100).
+#
+# Read only through BD-600's compiled specification (`xtask plan check`).
+# While `open_port_100_resolved = false`, the base scenario takes stress inputs
+# (fail-closed, §54.16 "Default inputs").
+
+schema_version = 1
+open_port_100_resolved = false
+open_own_01_build_path = "approved-or-cooperative"
+open_own_02_campaigns_allowed = false
+calendars_and_observed_controls_present = false
+
+# =============================================================================
+# §54.16 Resource Classes (10 canonical classes)
+# =============================================================================
+
+[[resource_class]]
+id = "agent"
+label = "Coding agents under operator"
+scarce = false
+optimistic_slots = 8
+base_slots = 4
+stress_slots = 2
+calendar_hours_per_week = 40
+host_capacity_max_slots = 8
+
+[[resource_class]]
+id = "reviewer"
+label = "Independent reviewer"
+scarce = true
+optimistic_slots = 2
+base_slots = 1
+stress_slots = 1
+calendar_hours_per_week = 20
+host_capacity_max_slots = 2
+
+[[resource_class]]
+id = "owner"
+label = "Owner rulings and approvals"
+scarce = true
+optimistic_slots = 1
+base_slots = 1
+stress_slots = 1
+calendar_hours_per_week = 5
+host_capacity_max_slots = 1
+
+[[resource_class]]
+id = "operator"
+label = "Pins, workspaces, runners, gate records"
+scarce = true
+optimistic_slots = 2
+base_slots = 1
+stress_slots = 1
+calendar_hours_per_week = 30
+host_capacity_max_slots = 2
+
+[[resource_class]]
+id = "data_counsel"
+label = "Data and corpus leads; counsel"
+scarce = true
+optimistic_slots = 2
+base_slots = 1
+stress_slots = 1
+calendar_hours_per_week = 15
+host_capacity_max_slots = 2
+
+[[resource_class]]
+id = "fsim_maintainer"
+label = "FrankenSim maintainers (external)"
+scarce = true
+optimistic_slots = 1
+base_slots = 1
+stress_slots = 1
+calendar_hours_per_week = 4
+host_capacity_max_slots = 1
+
+[[resource_class]]
+id = "lab"
+label = "Wet-lab specimens and instrument time (zero by default, OPEN-OWN-06)"
+scarce = true
+optimistic_slots = 1
+base_slots = 0
+stress_slots = 0
+calendar_hours_per_week = 20
+host_capacity_max_slots = 1
+
+[[resource_class]]
+id = "qualified_linux_runner"
+label = "Qualified Linux runner (none qualified by default, OPEN-SUB-100/170)"
+scarce = true
+optimistic_slots = 2
+base_slots = 0
+stress_slots = 0
+calendar_hours_per_week = 40
+host_capacity_max_slots = 8
+
+[[resource_class]]
+id = "second_isa_host"
+label = "Second ISA host (absent by default, OPEN-SUB-102)"
+scarce = true
+optimistic_slots = 1
+base_slots = 0
+stress_slots = 0
+calendar_hours_per_week = 40
+host_capacity_max_slots = 4
+
+[[resource_class]]
+id = "macos_host"
+label = "Owner macOS host (shared local development and bounded stages)"
+scarce = false
+optimistic_slots = 4
+base_slots = 2
+stress_slots = 2
+calendar_hours_per_week = 40
+host_capacity_max_slots = 8
+
+# =============================================================================
+# Phase Deadlines (§54.0 latest close in calendar hours; ADR-017)
+# =============================================================================
+
+[[phase_deadline]]
+phase = "M0"
+latest_close_hours = 320
+
+[[phase_deadline]]
+phase = "M1"
+latest_close_hours = 960
+
+[[phase_deadline]]
+phase = "M2"
+latest_close_hours = 1920
+
+# =============================================================================
+# Default M0 Seed Bead Capacity Profiles (extended as plan/spec/ populates)
+# =============================================================================
+
+[[bead_capacity]]
+bead_id = "BD-017"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-017/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 4, base_hours = 8, max_hours = 16, calendar = "standard", preemption = "non_preemptive", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-017/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-600"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-600/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 8, base_hours = 16, max_hours = 32, calendar = "standard", preemption = "preemptive_resume", info_value = 95, uncertainty_pct = 25 },
+  { id = "BD-600/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "reviewer", preemption = "non_preemptive", info_value = 80, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-601"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-601/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 6, base_hours = 12, max_hours = 24, calendar = "standard", preemption = "preemptive_resume", info_value = 85, uncertainty_pct = 20 },
+  { id = "BD-601/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 2, base_hours = 3, max_hours = 6, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
