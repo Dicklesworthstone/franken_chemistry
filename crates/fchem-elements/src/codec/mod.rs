@@ -31,25 +31,47 @@ pub trait Canonical: Sized {
     type Kind: IdKind;
     /// The schema version `<n>` of the domain tag. Bump it whenever the field layout changes.
     const VERSION: u32;
+    /// The version of this value's encoding. Fixed-version records use [`Self::VERSION`].
+    ///
+    /// A record retaining historical schemas may override this together with [`Self::decode_version`]. Each
+    /// accepted value must re-encode under the same version it was read from; decoding never upgrades a record.
+    fn schema_version(&self) -> u32 {
+        Self::VERSION
+    }
     /// Write every field, in a fixed order.
     fn encode_fields(&self, encoder: &mut Encoder);
     /// Read every field, in the same order, refusing anything [`Canonical::encode_fields`] could not have written.
     fn decode_fields(decoder: &mut Decoder<'_>) -> Result<Self>;
+    /// Read fields under an explicitly supported schema. The default accepts only [`Self::VERSION`].
+    fn decode_version(version: u32, decoder: &mut Decoder<'_>) -> Result<Self> {
+        if version != Self::VERSION {
+            return Err(malformed(&format!(
+                "schema version {version} is not the expected {}",
+                Self::VERSION
+            )));
+        }
+        Self::decode_fields(decoder)
+    }
 }
 
 /// `org.franken-chemistry.<kind>.v<n>` for `T`.
 pub fn domain_tag<T: Canonical>() -> String {
-    format!(
-        "{DOMAIN_PREFIX}{}.v{}",
-        <T::Kind as IdKind>::KIND,
-        T::VERSION
-    )
+    versioned_domain_tag::<T>(T::VERSION)
+}
+
+/// The domain tag of this value, including its retained historical version when applicable.
+pub fn domain_tag_for<T: Canonical>(value: &T) -> String {
+    versioned_domain_tag::<T>(value.schema_version())
+}
+
+fn versioned_domain_tag<T: Canonical>(version: u32) -> String {
+    format!("{DOMAIN_PREFIX}{}.v{}", <T::Kind as IdKind>::KIND, version)
 }
 
 /// The complete canonical encoding: the framed domain tag, then the framed fields.
 pub fn encode<T: Canonical>(value: &T) -> Vec<u8> {
     let mut encoder = Encoder::new();
-    encoder.str_field(&domain_tag::<T>());
+    encoder.str_field(&domain_tag_for(value));
     value.encode_fields(&mut encoder);
     encoder.finish()
 }
@@ -65,14 +87,23 @@ pub fn encode_fields<T: Canonical>(value: &T) -> Vec<u8> {
 pub fn decode<T: Canonical>(bytes: &[u8]) -> Result<T> {
     let mut decoder = Decoder::new(bytes);
     let tag: String = decoder.field()?;
-    let expected = domain_tag::<T>();
-    if tag != expected {
-        return Err(malformed(&format!(
-            "domain tag {tag:?} is not the expected {expected:?}"
-        )));
-    }
-    let value = T::decode_fields(&mut decoder)?;
+    let prefix = format!("{DOMAIN_PREFIX}{}.v", <T::Kind as IdKind>::KIND);
+    let version = tag
+        .strip_prefix(&prefix)
+        .and_then(|text| text.parse::<u32>().ok())
+        .filter(|version| tag == versioned_domain_tag::<T>(*version))
+        .ok_or_else(|| {
+            malformed(&format!(
+                "domain tag {tag:?} has the wrong kind or a non-canonical version"
+            ))
+        })?;
+    let value = T::decode_version(version, &mut decoder)?;
     decoder.finish()?;
+    if value.schema_version() != version {
+        return Err(malformed(
+            "decoded record would re-encode under a different schema version",
+        ));
+    }
     Ok(value)
 }
 

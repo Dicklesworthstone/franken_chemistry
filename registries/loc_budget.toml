@@ -83,7 +83,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 2000, high = 4000 }, M1 = { low = 5000, high = 10000 } }
 charter = "PolymerSpec, MWD with basis, polymer architecture, network records and BigSMILES subset (D-009)"
-families = ["architecture", "bigsmiles", "mwd", "network", "polymer", "record", "refusal", "spec"]
+families = ["architecture", "bigsmiles", "microstructure", "mwd", "network", "polymer", "record", "refusal", "spec"]
 
 [[crate]]
 name = "fchem-formulation"

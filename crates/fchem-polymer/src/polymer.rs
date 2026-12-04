@@ -1,13 +1,15 @@
 //! `PolymerSpecId` (kind `polymer`; plan §30.1, §30.2; BD-038.03).
 //!
 //! The id is `Id<polymer>` over [`PolymerSpecContent`], the §30.2 hashed content: the typed repeat-unit keys, the
-//! architecture, the MWD artefact with its basis, and the end groups. Repeat units and end groups are sets (sorted by
+//! architecture, the MWD artefact with its basis, the end groups and declared microstructure. Repeat units and end
+//! groups are sets (sorted by
 //! key), so listing order does not matter; the typed keys are canonical `MoleculeId`s, so atom order does not matter.
 //! BigSMILES pairs `<` only with `>`, so swapping every `<` and `>` in a spec names the same polymer; the id is taken
 //! over whichever of the two typings encodes to the smaller bytes. Equal composition and equal Mn/Mw never collapse
 //! two specs that differ in a hashed field. Identity carries no colour (§13.5).
 
 use crate::architecture::{Architecture, FunctionalityDistribution, StarArms};
+use crate::microstructure::Microstructure;
 use crate::mwd::{
     CalibrationBasis, Dispersity, GpcTrace, MolarMass, Moments, Mwd, MwdBasis, MwdForm,
     ParametricFamily, Value,
@@ -48,6 +50,7 @@ pub struct PolymerSpecContent {
     architecture: Architecture,
     end_groups: Option<Vec<[u8; 32]>>,
     mwd: Mwd,
+    microstructure: Microstructure,
 }
 
 impl PolymerSpecContent {
@@ -69,6 +72,10 @@ impl PolymerSpecContent {
         &self.mwd
     }
 
+    pub fn microstructure(&self) -> &Microstructure {
+        &self.microstructure
+    }
+
     pub fn id(&self) -> PolymerSpecId {
         Id::of(self)
     }
@@ -81,6 +88,7 @@ pub(crate) fn canonical_content(
     architecture: &Architecture,
     end_groups: &EndGroups,
     mwd: &Mwd,
+    microstructure: &Microstructure,
 ) -> PolymerSpecContent {
     let content = |typing: usize| {
         let mut repeat_units: Vec<[u8; 32]> = units.iter().map(|u| u.keys()[typing]).collect();
@@ -98,6 +106,7 @@ pub(crate) fn canonical_content(
             architecture: architecture.clone(),
             end_groups,
             mwd: mwd.clone(),
+            microstructure: microstructure.clone(),
         }
     };
     let (stated, conjugate) = (content(0), content(1));
@@ -146,7 +155,15 @@ const MOLAR_MASS_UNIT: &str = "g/mol";
 
 impl Canonical for PolymerSpecContent {
     type Kind = PolymerKind;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+
+    fn schema_version(&self) -> u32 {
+        if self.microstructure.is_unknown() {
+            1
+        } else {
+            2
+        }
+    }
 
     fn encode_fields(&self, encoder: &mut Encoder) {
         let units: Vec<Bytes32> = self.repeat_units.iter().copied().map(Bytes32).collect();
@@ -189,9 +206,21 @@ impl Canonical for PolymerSpecContent {
                 encoder.field(&trace.amounts().to_vec());
             }
         }
+        if !self.microstructure.is_unknown() {
+            self.microstructure.encode_fields(encoder);
+        }
     }
 
     fn decode_fields(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
+        Self::decode_version(Self::VERSION, decoder)
+    }
+
+    fn decode_version(version: u32, decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
+        if version != 1 && version != 2 {
+            return Err(codec::malformed(&format!(
+                "polymer schema version {version} is unsupported"
+            )));
+        }
         let refused = |reason: String| codec::malformed(&reason);
         let sorted = |keys: &[[u8; 32]]| keys.windows(2).all(|w| w[0] < w[1]);
         let units: Vec<Bytes32> = decoder.field()?;
@@ -281,11 +310,26 @@ impl Canonical for PolymerSpecContent {
             tag => return Err(refused(format!("MWD form tag {tag} is unknown"))),
         };
         let mwd = Mwd::new(basis, form).map_err(|r| refused(r.to_string()))?;
+        let microstructure = if version == 1 {
+            Microstructure::default()
+        } else {
+            let declared = Microstructure::decode_fields(decoder)?;
+            if declared.is_unknown() {
+                return Err(codec::malformed(
+                    "three unknown microstructure fields use the legacy v1 encoding",
+                ));
+            }
+            declared
+                .validate(&architecture)
+                .map_err(|e| refused(e.to_string()))?;
+            declared
+        };
         Ok(Self {
             repeat_units,
             architecture,
             end_groups,
             mwd,
+            microstructure,
         })
     }
 }

@@ -33,7 +33,11 @@ Journey step served: J0-network stoichiometry stage (J-B-01, `stoichiometry`).
 - `codec`: `Canonical` (kind, version, fields), `Encoder`/`Decoder`, `Field` for primitives, `encode`/`decode`,
   `domain_tag`. Domain tag `org.franken-chemistry.<kind>.v<n>`; every field framed by a `u64` LE byte count; maps in
   `BTreeMap` order; rationals reduced; source literals (`SourceF64`) as exact `f64` bits; no locale, float formatting
-  or implicit unit. Std-only, in-house.
+  or implicit unit. Std-only, in-house. Fixed-version implementations are unchanged. A historical-schema owner may
+  override `Canonical::schema_version` and `decode_version`; `domain_tag_for(value)`, encoding and `Id::of` use that
+  value's original version, while `domain_tag::<T>()` retains its static-version meaning. Decoding rejects a wrong
+  kind, noncanonical version spelling, unsupported version, trailing bytes or a value that would re-encode under a
+  different version; it never silently upgrades historical records (`tests/codec_versions.rs`).
 - `codec::Id<K>`: `Id<K: IdKind>(ContentHash, PhantomData)`, the BLAKE3 domain hash of a value's framed fields
   with its domain tag as key-derivation context. `Id::of`, `display()` (`fchem:<kind>:<hex64>`), `pack_safe()`
   (`fchem.<kind>.<hex64>`), `short()` (display only), `from_display`, `from_pack_safe`, `from_full_bytes([u8; 32])`.
@@ -131,7 +135,7 @@ BD-604's, so these rows are text.
 | `relative_molecular_mass`, `molar_mass`, `molar_mass_with`, `convert`, `MassEnclosure::from_exact` | CertifiedEnclosure (never ExactValue, §45.5 rule 3) | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `outward`, `f64_at_or_below`, `f64_at_or_above` | CertifiedEnclosure | VerifiedInterval | cross-isa | none | shown: rch worker ISA |
 | `enclosure::rational_enclosure`, `enclosure::interval_enclosure` | CertifiedEnclosure | VerifiedInterval | one-host | none | x86_64 Linux local checks; no qualified cross-ISA receipt |
-| `codec::encode`, `encode_fields`, `decode`, `domain_tag`, `Encoder`, `Decoder`, `Field` impls | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `codec::encode`, `encode_fields`, `decode`, `domain_tag`, `domain_tag_for`, `Encoder`, `Decoder`, `Field` impls | ExactValue | none | cross-isa | none | shown: rch worker ISA; historical-schema extension requires its own test record |
 | `Id::of`, `display`, `pack_safe`, `short`, `from_display`, `from_pack_safe`, `from_full_bytes` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `codec::properties::OperationProperties::new`, `from_cells`, `compose`, `to_json`, the property types' `token`, `parse_token`, `weakest`, `intersect`, `DeterminismClass::declare`, `ArithmeticPath::compose`, `portability_from_cell`, their `Field` and `Canonical` encodings | ExactValue | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |
 | `codec::bound::require_sound_bound`, `check_declaration`, `compare_replay_scopes`, `BoundClaim::from_declaration`, `DomainId` | ExactValue | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | x86_64 Linux (rch) |

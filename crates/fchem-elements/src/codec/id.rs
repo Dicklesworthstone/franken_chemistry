@@ -23,7 +23,7 @@
 //! let prefix: Id<Probe> = Id::from([7u8; 8]);
 //! ```
 
-use super::{Canonical, domain_tag, encode_fields, malformed};
+use super::{Canonical, domain_tag_for, encode_fields, malformed};
 use crate::Result;
 use fs_blake3::{ContentHash, hash_domain};
 use std::cmp::Ordering;
@@ -69,7 +69,7 @@ impl<K: IdKind> Id<K> {
     pub fn of<T: Canonical<Kind = K>>(value: &T) -> Self {
         let () = Self::KIND_IS_VALID;
         Self(
-            hash_domain(&domain_tag::<T>(), &encode_fields(value)),
+            hash_domain(&domain_tag_for(value), &encode_fields(value)),
             PhantomData,
         )
     }
