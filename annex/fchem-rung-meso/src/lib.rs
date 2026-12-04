@@ -10,6 +10,7 @@ pub mod conductivity;
 pub mod contact;
 pub mod foam;
 pub mod pcm_history;
+pub mod pcm_inventory;
 pub mod pcm_population;
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};

@@ -510,6 +510,14 @@ pub(crate) fn probability(value: Interval) -> Result<Interval> {
 }
 
 pub(crate) fn complement(value: Interval) -> Result<Interval> {
+    // Preserve exact endpoints proved by the analytic kernel. Directed
+    // subtraction otherwise widens 1-1 and can invent a subnormal slow tail.
+    if value.lo() == 0.0 && value.hi() == 0.0 {
+        return Ok(Interval::point(1.0));
+    }
+    if value.lo() == 1.0 && value.hi() == 1.0 {
+        return Ok(Interval::point(0.0));
+    }
     probability(Interval::point(1.0) - value)
 }
 
@@ -642,7 +650,22 @@ pub fn isothermal_recharge(
             uncrystallized_fraction: complement(fraction)?,
         });
     }
-    let recovered_fraction = probability(recovered)?;
+    // Population construction proves exact normalization. Preserve the
+    // mathematical endpoints when every class proves them; multiplying and
+    // adding zero in outward arithmetic must not create available capacity.
+    let recovered_fraction = if classes
+        .iter()
+        .all(|class| class.crystallized_fraction.hi() == 0.0)
+    {
+        Interval::point(0.0)
+    } else {
+        probability(recovered)?
+    };
+    let never_nucleated_fraction = if classes.iter().all(|class| class.survival.lo() == 1.0) {
+        Interval::point(1.0)
+    } else {
+        probability(survival_total)?
+    };
     Ok(PopulationRecharge {
         population: population.clone(),
         temperature_k,
@@ -650,6 +673,6 @@ pub fn isothermal_recharge(
         classes,
         recovered_fraction,
         uncrystallized_fraction: complement(recovered_fraction)?,
-        never_nucleated_fraction: probability(survival_total)?,
+        never_nucleated_fraction,
     })
 }

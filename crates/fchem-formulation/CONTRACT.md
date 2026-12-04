@@ -20,10 +20,15 @@ Each family is a module of that name under `src/` (`recipe` is a directory: `mod
 
 ## Public types and semantics
 
-Public input types: `QuantityInput` (with `InputKind`: command, specified, measured, illustrative),
+Public input types: `QuantityInput` (with `InputKind`: command, specified, measured, illustrative, derived),
 `OhNumber`, `AcidNumber`, `NcoContent`, `EquivalentWeight`, `IsocyanateIndex`, `PolyolInput`, `EquivalentInput`,
 `AcidInput`, `AcidConvention`, `PuRecipe`, `AmountBasis`, `Unit`, `NamedInput`. Outputs: `ExactSimplex`,
 `SimplexDerivation`, the `compile_pu` result, and `ConventionReceipt` (from `pu_convention()`).
+
+`QuantityInput::derived` preserves the computed origin of an intermediate passed between conditional kernels.
+It requires a nonempty source label and carries no observation or admission authority. A derived value does not
+satisfy a measured DSC-card or measured Tg-anchor requirement; callers must retain the owning calculation and its
+inputs rather than relabel its output as a measurement.
 
 BD-041 types (§31.1–§31.6):
 

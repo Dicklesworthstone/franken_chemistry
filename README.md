@@ -113,6 +113,19 @@ provide `--help` as JSON and label successful arithmetic as unadmitted.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
+The staged network and mesoscale kernels also run through the independent
+[annex workspace](annex/README.md). It connects current recipes to network statistics,
+chemical and trapped-entanglement plateau members, foam thermal diagnostics, and
+recipe-bound PCM recharge capacity. For example:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example j0_foam_recharge -- --time 600
+```
+
+These are conditional `Estimated` calculations with explicit inputs and applicability
+limits. The staged workspace preserves the M0 schedule gates and grants no scientific admission.
+
 ## What "implemented" means here
 
 A capability is *implemented* only when all seven items of plan §0.2 hold:

@@ -30,7 +30,7 @@ For k1 = 1, k2 = 10, and phase-2 volume fraction 1/2, the HS bounds are exactly 
 and 80/17 W/(m K). A runnable illustrative control is:
 
 ```sh
-cargo run --locked -p fchem-rung-meso --example thermal -- conductivity \
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example thermal -- conductivity \
   --phase1-k 1 1 illustrative "phase 1 control" \
   --phase2-k 10 10 illustrative "phase 2 control" \
   --phase2-volume-fraction 0.5 0.5 illustrative "volume-fraction control"
@@ -89,7 +89,7 @@ This performs no shear-to-Young conversion or evaluation of a constitutive spect
 Results have PriorUse and unadmitted authority. An illustrative executable control is:
 
 ```sh
-cargo run --locked -p fchem-rung-meso --example thermal -- cellular \
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example thermal -- cellular \
   --topology closed --c1 1 1 illustrative "bending control" \
   --c-face 1 1 illustrative "face control" \
   --edge-solid-fraction 0.8 0.8 illustrative "edge fraction" \
@@ -131,7 +131,7 @@ queried time is strictly positive, including when the observed window begins at 
 Run the complete illustrative §31.6 recipe-to-foam-to-contact workflow with:
 
 ```sh
-cargo run --quiet --locked -p fchem-rung-meso --example j0_thermal
+cargo run --quiet --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example j0_thermal
 ```
 
 The native Rust runner shares the exact recipe fixture with `visco_pcm_b`, obtains
@@ -205,7 +205,7 @@ unrecovered latent-energy ledgers with a closure residual. This is conditional
 bookkeeping, not DSC agreement, total heat, sensible heat or a thermal solver.
 
 Run the illustrative two-size control with
-`cargo run --locked -p fchem-rung-meso --example j0_recharge --`.
+`cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example j0_recharge --`.
 This memory-safe Rust journey invokes the recharge evaluator in the same process.
 Options `--time 25200`, `--surface` and `--growth-seconds 30` expose the slow tail
 and distinguish surface/volume scaling and finite growth. Input is bounded by the
@@ -224,6 +224,8 @@ admission gates remain open.
 | `HazardCard::hazard_per_s` | Checked exact rational interval extrema of nonnegative radius and rate supports | Exact, cross-ISA |
 | `isothermal_recharge` | Outward binary64 intervals; upstream `fs_ivl::decay::exp_neg` bounded-series remainder; analytic convolution with an alternating-series remainder near λt=0; no model-discrepancy bound | Same-ISA replay tested; cross-ISA not qualified here |
 | `PopulationRecharge::latent_ledger` | Outward interval products and residual over the conditional population capacity; no observed exotherm comparison | Same-ISA replay tested |
+| `BoundPcmRecharge::from_budget` | Exact identity/scan binding and checked rational full-transition budget; no evidence authentication | Exact, cross-ISA |
+| `BoundPcmRecharge::{isothermal_recharge,prescribed_recharge}` | Existing population enclosures multiplied by the bound melting inventory; exact zero endpoints retained; no thermal-energy or discrepancy bound | Same-ISA numerical replay; cross-ISA not qualified here |
 
 The small-argument convolution uses the alternating series
 `x/2 - x²/6 + x³/24 - ...` through degree 12 for 0≤x<1/4. Its next positive
@@ -282,7 +284,7 @@ resource excess return typed refusals. Checked rational overflow returns
 is returned after a later unsupported stage.
 
 Run the native, memory-safe illustrative history journey with
-`cargo run --locked -p fchem-rung-meso --example recharge_history --`.
+`cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example recharge_history --`.
 Its default is a 60 s warm stage followed by a 60 s cool stage, with different
 declared hazards and a fixed 90 s growth duration. Repeated
 `--stage LABEL EXACT_SECONDS TEMP_LO_K TEMP_HI_K RATE_LO_PER_S RATE_HI_PER_S SOURCE`
@@ -307,3 +309,67 @@ Estimated/unadmitted; physical recharge claims remain Indeterminate. Integrity,
 retained-core reservoirs, cycle correlations and scalar/spatial admission are
 not identified. Full BD-400 acceptance gates and general coupled thermal/history
 integration remain open.
+
+## Recipe-bound PCM recharge inventory
+
+`pcm_inventory::BoundPcmRecharge` connects the conserved foam-core inventory in
+`fchem_formulation::PcmLatentBudget` to the isothermal and chronological population
+kernels. Its `PopulationMaterialBinding` names the exact formulation, capsule
+slot and complete capsule ingredient identity (ordered core, shell and core-share
+support), the reference DSC record/revision and all scan axes, the queried
+recharge cycle, specimen state and an explicit transfer assumption. A mismatch
+refuses before any result is emitted. The complete bound PU balance, gas support,
+joint composition, melting card, population and binding remain available through
+the returned object; no derived capacity is relabelled a measured input.
+
+The reference must be a **melting** DSC card. Multiplying its full-transition
+budget by the population's recovered fraction gives conditional available
+melting capacity in total joules and joules per gram of final article after CO2
+loss. These are capacities for a later complete melt under the reference protocol,
+not a heat-release trace, crystallization exotherm, cooling power or duration.
+The uncrystallized fraction is reported as unrecharged melting capacity, retaining
+the slow and zero-hazard tails. The capacity-balance residual is bookkeeping only:
+it is not sensible-plus-latent closure against observed DSC heat flow.
+
+Full-transition capacity retains exact rational endpoints. Applying the numerical
+recharge fractions uses the existing outward conversion and interval arithmetic.
+Zero recovered fraction gives exactly zero available capacity. Total capacity
+does not change when only escaped CO2 changes; the final-article normalization
+does. Uniform batch scaling changes total joules while preserving recipe identity
+and joules per final gram. Displays are projections of the original joint support,
+not independent parameters that may be selected and recombined arbitrarily.
+
+`prescribed_recharge` returns one capacity record for each chronological trace.
+Every record uses the same original core inventory and reference melting budget;
+stages do not reset survival, growth cohorts or capacity. Transfer across reference
+and recharge cycles remains an explicit assumption, not evidence of durability.
+No leakage, shell-integrity observation, scalar/spatial admission, new thermal
+feedback model or grant is inferred. Results are Estimated and unadmitted.
+
+Run the connected native synthetic control with:
+
+```sh
+cargo run --manifest-path annex/Cargo.toml --locked -p fchem-rung-meso \
+  --example j0_foam_recharge -- --time 600
+```
+
+The control builds a 100 g recipe, compiles its PU and CO2 support, binds 30 g of
+capsules with a core share of [0.7, 0.8], and applies a synthetic melting-card
+range of [180, 190] J/g core to the two-size population. The reference budget is
+exactly [3780, 4560] J before the recovered fraction is applied. `--batch-scale`,
+`--retained-co2`, `--enthalpy-j-g-core`, `--growth-seconds` and `--surface` expose
+the assumptions; `--help` describes their exact-value syntax. Temperature is an
+ideal prescribed 295 K control with temperature-independent hazard within the
+declared band, not a claim that a real high-loading foam has negligible feedback.
+Its DSC record explicitly identifies a synthetic API fixture, `measured_data`
+is false, and no physical acquisition is implied. One-line JSON retains all
+input sources, full identities, reference and queried cycles, per-class traces,
+mass bases and both available/unrecharged capacities. Refusals exit 2.
+
+Verification covers the independent mass-budget and exponential-population
+oracles, zero and long holds, finite growth, zero-hazard tails, class splitting,
+batch scaling, gas-loss normalization, history splitting without resets,
+material/record/scan mismatch refusals, crystallization-branch refusal, source
+preservation and bounded native CLI dispatch. The new operations inherit the
+population kernels' same-ISA numerical replay scope; neither cross-ISA qualification
+nor full BD-145, BD-169 or BD-400 scientific admission is asserted.

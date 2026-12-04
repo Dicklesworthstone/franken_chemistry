@@ -8,8 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, RationalInterval, Result};
-use fchem_formulation::pu::bound::BoundPuBalance;
 use fchem_formulation::Role;
+use fchem_formulation::pu::bound::BoundPuBalance;
 use fchem_formulation::{QuantityInput, pu_constants};
 
 use crate::input::MAX_FUNCTIONALITY;

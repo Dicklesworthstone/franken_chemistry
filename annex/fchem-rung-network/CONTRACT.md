@@ -207,9 +207,9 @@ conversion is 0.95. The input recipe contains 70 g diol, 10 g triol, 0.06 g wate
 synthetic isocyanate grade with equivalent weight 111.1 g/eq at index 105. Solvent and catalyst
 remain visible as excluded feed. The sol fraction uses the participating precursor inventory.
 
-    cargo run --locked -p fchem-rung-network --example j0_network
-    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.95 1 --point 1
-    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 0.85 0.95
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network -- --conversion 0.95 1 --point 1
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network -- --conversion 0.85 0.95
 
 The first gives an ideal gel threshold near 0.90338 and chemical sol fraction near 0.30590.
 At full conversion the chemical sol fraction is near 0.028017. The third support crosses the
@@ -268,7 +268,7 @@ They add a separate `scission` object to the JSON record while retaining the ori
 `network`, `binding`, `densities`, and `plateau`. The explicit model is required; unsupported
 selective cleavage or incomplete declarations refuse. The native illustrative command provides:
 
-    cargo run --locked -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.05 0.1
+    cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example j0_network -- --conversion 1 --scission 0.05 0.1
 
 `tests/scission.rs` checks the independent A3+B3 closed forms, exact and irrational reverse
 thresholds, original source preservation, complete and zero bond loss, supports crossing
@@ -311,7 +311,7 @@ The `cure_tg` example is usable independently of the recipe compiler. This is an
 illustrative calculation with synthetic parameters and no empirical authority:
 
 ```bash
-cargo run --locked -p fchem-rung-network --example cure_tg -- \
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example cure_tg -- \
   --uncured-tg-k 250 250 illustrative "synthetic uncured Tg" "DSC midpoint" "synthetic phase" \
   --fully-cured-tg-k 350 350 illustrative "synthetic cured Tg" "DSC midpoint" "synthetic phase" \
   --lambda 1/2 1/2 illustrative "synthetic lambda" \
