@@ -178,7 +178,7 @@ impl fmt::Display for LocFinding {
     }
 }
 
-pub(crate) const VALID_DISPOSITIONS: &[&str] = &[
+pub const VALID_DISPOSITIONS: &[&str] = &[
     "CriterionMet",
     "CriterionNotMet",
     "Pending",
@@ -189,15 +189,15 @@ pub(crate) const VALID_DISPOSITIONS: &[&str] = &[
     "OperationallyBlocked",
     "Superseded",
 ];
-pub(crate) const VALID_CONCLUSIONS: &[&str] = &[
+pub const VALID_CONCLUSIONS: &[&str] = &[
     "Inconclusive",
     "EvidenceOfNoMaterialBenefit",
     "CounterexampleFound",
     "Disproven",
 ];
-pub(crate) const VALID_ACTIONS: &[&str] = &["Continue", "Stop", "Shelve", "Reopen"];
+pub const VALID_ACTIONS: &[&str] = &["Continue", "Stop", "Shelve", "Reopen"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TestDisposition {
     CriterionMet,
     CriterionNotMet,
@@ -215,9 +215,31 @@ impl TestDisposition {
     pub const fn as_str(self) -> &'static str {
         VALID_DISPOSITIONS[self as usize]
     }
+
+    /// Parse a §54.0 rule 7 test disposition from its exact canonical string.
+    ///
+    /// # Errors
+    /// Fails for any value outside the closed 9-value §54.0 rule 7 vocabulary.
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw {
+            "CriterionMet" => Ok(Self::CriterionMet),
+            "CriterionNotMet" => Ok(Self::CriterionNotMet),
+            "Pending" => Ok(Self::Pending),
+            "NotApplicable" => Ok(Self::NotApplicable),
+            "Underpowered" => Ok(Self::Underpowered),
+            "Unavailable" => Ok(Self::Unavailable),
+            "AwaitingAcquisition" => Ok(Self::AwaitingAcquisition),
+            "OperationallyBlocked" => Ok(Self::OperationallyBlocked),
+            "Superseded" => Ok(Self::Superseded),
+            _ => Err(format!(
+                "invalid §54.0 rule 7 test_disposition `{raw}` (expected one of {})",
+                VALID_DISPOSITIONS.join(", ")
+            )),
+        }
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ScientificConclusion {
     Inconclusive,
     EvidenceOfNoMaterialBenefit,
@@ -230,9 +252,26 @@ impl ScientificConclusion {
     pub const fn as_str(self) -> &'static str {
         VALID_CONCLUSIONS[self as usize]
     }
+
+    /// Parse a §54.0 rule 7 scientific conclusion from its exact canonical string.
+    ///
+    /// # Errors
+    /// Fails for any value outside the closed 4-value §54.0 rule 7 vocabulary.
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw {
+            "Inconclusive" => Ok(Self::Inconclusive),
+            "EvidenceOfNoMaterialBenefit" => Ok(Self::EvidenceOfNoMaterialBenefit),
+            "CounterexampleFound" => Ok(Self::CounterexampleFound),
+            "Disproven" => Ok(Self::Disproven),
+            _ => Err(format!(
+                "invalid §54.0 rule 7 scientific_conclusion `{raw}` (expected one of {})",
+                VALID_CONCLUSIONS.join(", ")
+            )),
+        }
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PortfolioAction {
     Continue,
     Stop,
@@ -244,6 +283,23 @@ impl PortfolioAction {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         VALID_ACTIONS[self as usize]
+    }
+
+    /// Parse a §54.0 rule 7 portfolio action from its exact canonical string.
+    ///
+    /// # Errors
+    /// Fails for any value outside the closed 4-value §54.0 rule 7 vocabulary.
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw {
+            "Continue" => Ok(Self::Continue),
+            "Stop" => Ok(Self::Stop),
+            "Shelve" => Ok(Self::Shelve),
+            "Reopen" => Ok(Self::Reopen),
+            _ => Err(format!(
+                "invalid §54.0 rule 7 portfolio_action `{raw}` (expected one of {})",
+                VALID_ACTIONS.join(", ")
+            )),
+        }
     }
 }
 

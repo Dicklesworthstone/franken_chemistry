@@ -21,11 +21,38 @@ use xtask::upstream_audit::diff::{PublicItemDigest, V0Digests};
 use xtask::upstream_audit::fetch::{snapshot_locks, verify_locks_unchanged};
 use xtask::upstream_audit::{AuditOpts, run_audit};
 
-fn scratch_dir(label: &str) -> PathBuf {
+struct ScratchDir(PathBuf);
+
+impl ScratchDir {
+    fn as_path(&self) -> &Path {
+        self.0.as_path()
+    }
+}
+
+impl std::ops::Deref for ScratchDir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        self.0.as_path()
+    }
+}
+
+impl AsRef<Path> for ScratchDir {
+    fn as_ref(&self) -> &Path {
+        self.0.as_path()
+    }
+}
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch_dir(label: &str) -> ScratchDir {
     let dir = std::env::temp_dir().join(format!("fchem_gsub105_{label}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    dir
+    ScratchDir(dir)
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -207,7 +234,7 @@ fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
     };
 
     // Honest control: untouched clone passes.
-    let honest = evaluate_with_integrity(&input, Some(&root));
+    let honest = evaluate_with_integrity(&input, Some(root.as_path()));
     assert!(
         honest.is_ok(),
         "untouched clone must pass: {:?}",
@@ -220,7 +247,7 @@ fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
         "pub fn qty() -> u64 { 2 }\n",
     )
     .unwrap();
-    let planted_edit = evaluate_with_integrity(&input, Some(&root));
+    let planted_edit = evaluate_with_integrity(&input, Some(root.as_path()));
     assert!(
         planted_edit
             .findings
@@ -253,7 +280,7 @@ fn g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes() {
     )
     .unwrap();
     std::fs::write(clone_dir.join("stray.txt"), "untracked\n").unwrap();
-    let planted_untracked = evaluate_with_integrity(&input, Some(&root));
+    let planted_untracked = evaluate_with_integrity(&input, Some(root.as_path()));
     assert!(
         planted_untracked
             .findings
@@ -643,7 +670,7 @@ fn g_sub_105_hardening_regressions() {
                 deps_heads: BTreeMap::new(),
             }],
         },
-        Some(&root),
+        Some(root.as_path()),
     );
     assert!(
         non_git_verdict

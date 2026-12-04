@@ -228,6 +228,14 @@ subcommand is undocumented or omits any of the five required fields.
 - **Honest control:** controls at `59 s`, `60 s` (`CriterionMet`/`Continue`) and `61 s`, `90 s` (`CriterionNotMet`/`Continue`) classify without firing `KILL-WEDGE-01`, 1,000-case seeded permutation property holds, and two-crate fixture `--dry-run` edits and reverts byte-for-byte with `Pending` (`xtask/tests/g_wedge_00_build_time.rs`).
 - **Owning bead:** `BD-069` (`BD-069.01`, `BD-069.02`).
 
+### `plan`
+
+- **Command & enforces:** `cargo xtask plan check [--spec DIR] [--manifest PATH] [--rendered]` and `cargo xtask plan render [--spec DIR] [--out-dir DIR]` — std-only typed `plan/spec/` schema loader (18 normative kinds, outputs-never-inputs), single-vocabulary §54.0 rule 7 status validator, G-VV-102 plan compiler (8 checks + 3 §50.5 rules), G-VV-100 ADR-113 phase evaluator over host-coverage manifests, deterministic renderer for all 14 §56.7 item 6 registers, and `--rendered` byte-for-byte hand-edit detector.
+- **IDs:** `G-VV-100`, `G-VV-102`, `ADR-113`, `ADR-117`, `PD-456`, `INV-VV-02`, `§54.0 rule 7`, `§56.7 item 6`
+- **Planted defect:** unknown kind/field/missing-field/duplicate-id/malformed-value parse rejections, second outcome lattice & `UNMEASURED-KILLED` with `Pending`/`NotApplicable`/`Superseded`, AR05/AR14/AR17 contradictions, orphan obligations, conflicting resource units, duplicate gate definitions, PD-456's three summary/engineering drifts, §50.5 unmeasured-PASS/missing-owner/unrequalified-threshold plants, `Pending`/`NotApplicable` coerced to `PASS`, dead honest arm counted live, and hand-edited generated registers (`xtask/tests/plan_compiler.rs`).
+- **Honest control:** all 18 record kinds round-trip cleanly, honest single-ISA vs dual-ISA manifests evaluate with §50-over-§54 and engineering-complete/no-empirical-grant separation, 200-case seeded evaluator metamorphic property, 200-case seeded `parse ∘ render == id` and regeneration properties, and untouched rendered registers pass `--rendered` (`xtask/tests/plan_compiler.rs`).
+- **Owning bead:** `BD-600` (`BD-600.01`, `BD-600.02`, `BD-600.03`, `BD-600.06`, `BD-600.07`, `BD-600.08`, `BD-600.09`, `BD-600.11`).
+
 ### `ci`
 
 - **Command & enforces:** `cargo xtask ci --lane merge|nightly|weekly` — runs every registered check in the selected lane, verifies its planted/honest arms, rejects any file under `.github/workflows/`, and executes every `EveryMerge` journey.
@@ -250,6 +258,6 @@ planned M0 peer subcommands are listed here pending their owning beads; when eac
 - **`boundary-battery` (planned `BD-606`, `Unavailable` until host qualifies):** `G-SUB-100` OS hard execution boundary (nightly science arms `BD-606`).
 - **`bundle-check` (planned `BD-056`/`BD-071`):** verifies evidence/manifest bundle digests and provenance; planted corrupted digest fails vs intact bundle passes.
 - **`dsr-qualify` / `integrate` (planned `BD-603`):** `G-SUB-103` DSR qualification and CAS merge onto protected `main`; planted unqualified or stale CAS fails vs qualified CAS passes.
-- **`plan check` / `plan render` / `plan schedule` (planned `BD-600`):** plan-graph and schedule consistency checks; planted cycle or broken ID fails vs acyclic plan passes.
+- **`plan schedule` (planned `BD-601`):** `G-PORT-102` capacity-schedule feasibility over `plan/spec/` (§54.16; ADR-116).
 
 *Utility note:* `cargo xtask help` prints the subcommand table and exits `0`; it is not a governance check and is the sole utility entry excluded by `xtask/tests/docs_checks.rs`.

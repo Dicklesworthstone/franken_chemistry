@@ -18,6 +18,40 @@ use xtask::journey::run_log::{RunLine, UNRECORDED_REV};
 use xtask::json::{JsonValue, parse_json};
 use xtask::loc::thresholds::{PortfolioAction, ScientificConclusion, TestDisposition};
 
+struct ScratchDir(PathBuf);
+
+impl ScratchDir {
+    fn new(label: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("fchem_bd069_{label}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("mkdir scratch");
+        Self(dir)
+    }
+
+    fn as_path(&self) -> &Path {
+        self.0.as_path()
+    }
+}
+
+impl std::ops::Deref for ScratchDir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        self.0.as_path()
+    }
+}
+
+impl AsRef<Path> for ScratchDir {
+    fn as_ref(&self) -> &Path {
+        self.0.as_path()
+    }
+}
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 fn fixture_workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -241,6 +275,35 @@ fn bd_069_01_boundaries_rule7_fields_unmeasured_and_cgr06_liveness() {
             .unwrap_err()
             .contains("disagrees with measured 91000 ms")
     );
+
+    // Non-integer `value_ms`, mismatched `band`, and `outcome_log: "PASS"` on TARGET-MISS must fail.
+    let str_value = parse_json(
+        r#"{"value_ms":"91000","outcome_log":"FAIL","kill_wedge_01":{"kill_id":"KILL-WEDGE-01","fired":false,"test_disposition":"Pending","scientific_conclusion":"Inconclusive","portfolio_action":"Continue","fallback":null}}"#,
+    )
+    .unwrap();
+    assert!(
+        validate_kill_wedge_01_json(&str_value)
+            .unwrap_err()
+            .contains("non-negative integer")
+    );
+    let bad_band = parse_json(
+        r#"{"value_ms":65000,"outcome_log":"FAIL","kill_wedge_01":{"kill_id":"KILL-WEDGE-01","band":"TARGET-MET","fired":false,"test_disposition":"CriterionNotMet","scientific_conclusion":"Inconclusive","portfolio_action":"Continue","fallback":null}}"#,
+    )
+    .unwrap();
+    assert!(
+        validate_kill_wedge_01_json(&bad_band)
+            .unwrap_err()
+            .contains("disagrees with measured 65000 ms")
+    );
+    let bad_outcome_log = parse_json(
+        r#"{"value_ms":65000,"outcome_log":"PASS","kill_wedge_01":{"kill_id":"KILL-WEDGE-01","band":"TARGET-MISS","fired":false,"test_disposition":"CriterionNotMet","scientific_conclusion":"Inconclusive","portfolio_action":"Continue","fallback":null}}"#,
+    )
+    .unwrap();
+    assert!(
+        validate_kill_wedge_01_json(&bad_outcome_log)
+            .unwrap_err()
+            .contains("outcome_log")
+    );
 }
 
 /// BD-069.02 1,000-case seeded permutation-invariance property: reordering edits or runs never
@@ -330,9 +393,8 @@ fn bd_069_02_property_permutation_invariance_1000_seeded_cases() {
 /// revert (including on RAII drop), `Pending` classification (never `PASS`), and valid §56.0 log.
 #[test]
 fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
-    let tmp = std::env::temp_dir().join(format!("fchem_bd069_fixture_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    copy_dir(&fixture_workspace(), &tmp);
+    let tmp = ScratchDir::new("fixture");
+    copy_dir(&fixture_workspace(), tmp.as_path());
 
     let file_a = tmp.join("crate_a/src/lib.rs");
     let file_b = tmp.join("crate_b/src/lib.rs");
@@ -344,9 +406,17 @@ fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
         let _guard = EditGuard::apply_semantic_edit(&file_a, 777).unwrap();
         let mutated = std::fs::read(&file_a).unwrap();
         assert_ne!(mutated, orig_a, "semantic edit must mutate file");
+        let mutated_str = String::from_utf8_lossy(&mutated);
         assert!(
-            String::from_utf8_lossy(&mutated).contains("__fchem_build_time_probe"),
-            "semantic probe function missing"
+            mutated_str.contains("__fchem_build_time_probe")
+                && mutated_str.contains("core::hint::black_box"),
+            "semantic probe function missing or not no_std-safe"
+        );
+        // Second apply while probe is still present must refuse dirty prior residue.
+        assert!(
+            EditGuard::apply_semantic_edit(&file_a, 778)
+                .err()
+                .is_some_and(|e| e.contains("dirty prior run"))
         );
     }
     assert_eq!(
@@ -425,30 +495,37 @@ fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
     assert!(classify_seconds(91).fired);
 
     // Simulated measured run across both edits: median(edit_a)=59s, median(edit_b)=92s -> max=92s fires KILL-WEDGE-01.
+    // Crucially, `rch_sync_ms` and `rch_compile_ms` must report the worst edit (`crate_b`), not a pooled median across edits.
     let a_runs = [55_000u64, 62_000, 58_000, 60_000, 59_000];
     let b_runs = [95_000u64, 91_000, 92_000, 88_000, 93_000];
     let meas_opts = MeasureOpts {
-        workspace_root: tmp.clone(),
+        workspace_root: tmp.as_path().to_path_buf(),
         edits: vec!["crate_a/src/lib.rs".into(), "crate_b/src/lib.rs".into()],
         runs: 5,
         ..MeasureOpts::default()
     };
     let sim = run_measurement_with(&meas_opts, |_ws, edit, run_idx| {
-        let wall_ms = if edit.contains("crate_a") {
-            a_runs[run_idx]
+        let (wall_ms, out_line) = if edit.contains("crate_a") {
+            (
+                a_runs[run_idx],
+                "Remote build completed (sync 1.0s, build 58.0s, artifacts 0.1s)\n",
+            )
         } else {
-            b_runs[run_idx]
+            (
+                b_runs[run_idx],
+                "Remote build completed (sync 4.0s, build 88.0s, artifacts 0.1s)\n",
+            )
         };
         Ok(BuildRunOutput {
             exit_code: Some(0),
             wall_ms,
-            combined_output: "Total: 92.0s (sync 3.5s, build 88.5s, artifacts 0.1s)\n".into(),
+            combined_output: out_line.into(),
         })
     })
     .expect("simulated measurement succeeds");
     assert_eq!(sim.record.value_ms, Some(92_000));
-    assert_eq!(sim.record.rch_sync_ms, Some(3_500));
-    assert_eq!(sim.record.rch_compile_ms, Some(88_500));
+    assert_eq!(sim.record.rch_sync_ms, Some(4_000));
+    assert_eq!(sim.record.rch_compile_ms, Some(88_000));
     assert!(sim.record.outcome.fired);
     assert_eq!(sim.record.outcome.band, Band::KillFired);
     assert_eq!(sim.log_lines.len(), 10);
@@ -456,26 +533,33 @@ fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
     assert_eq!(std::fs::read(&file_a).unwrap(), orig_a);
     assert_eq!(std::fs::read(&file_b).unwrap(), orig_b);
 
-    // Simulated rch unreachable (exit 103) yields Unavailable (never PASS) and reverts edited file.
-    let unavail = run_measurement_with(&meas_opts, |_ws, _edit, _run| {
-        Ok(BuildRunOutput {
-            exit_code: Some(103),
-            wall_ms: 1_200,
-            combined_output: "[RCH] remote required; refusing local fallback (queue_timeout)"
-                .into(),
+    // Simulated rch unreachable (exit 103 and RCH-E330 exit 120) yields Unavailable (never PASS) and reverts edited file.
+    for (code, msg) in [
+        (
+            103,
+            "[RCH] remote required; refusing local fallback (queue_timeout)",
+        ),
+        (120, "RCH-E330: disk admission refused"),
+    ] {
+        let unavail = run_measurement_with(&meas_opts, |_ws, _edit, _run| {
+            Ok(BuildRunOutput {
+                exit_code: Some(code),
+                wall_ms: 1_200,
+                combined_output: msg.into(),
+            })
         })
-    })
-    .expect("rch unreachable returns Unavailable record");
-    assert_eq!(unavail.record.value_ms, None);
-    assert_eq!(unavail.record.outcome.band, Band::Unavailable);
-    assert_eq!(
-        unavail.record.outcome.test_disposition,
-        TestDisposition::Unavailable
-    );
-    assert_eq!(unavail.record.outcome.log_outcome(), "Unavailable");
-    assert!(!unavail.record.outcome.fired);
-    assert_eq!(std::fs::read(&file_a).unwrap(), orig_a);
-    validate_kill_wedge_01_json(&parse_json(&unavail.record.to_json()).unwrap()).unwrap();
+        .expect("rch unreachable returns Unavailable record");
+        assert_eq!(unavail.record.value_ms, None);
+        assert_eq!(unavail.record.outcome.band, Band::Unavailable);
+        assert_eq!(
+            unavail.record.outcome.test_disposition,
+            TestDisposition::Unavailable
+        );
+        assert_eq!(unavail.record.outcome.log_outcome(), "Unavailable");
+        assert!(!unavail.record.outcome.fired);
+        assert_eq!(std::fs::read(&file_a).unwrap(), orig_a);
+        validate_kill_wedge_01_json(&parse_json(&unavail.record.to_json()).unwrap()).unwrap();
+    }
 
     // Duplicate edit target or parent-dir path traversal is refused up front.
     let mut dup_opts = meas_opts.clone();
@@ -492,6 +576,4 @@ fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
             .unwrap_err()
             .contains("relative path inside workspace root")
     );
-
-    let _ = std::fs::remove_dir_all(&tmp);
 }

@@ -327,11 +327,21 @@ impl fmt::Display for BuildTimeRecord {
     }
 }
 
+const VALID_BANDS: &[&str] = &[
+    "TARGET-MET",
+    "TARGET-MISS",
+    "MEASURED-MISS",
+    "UNAVAILABLE",
+    "UNMEASURED-KILLED",
+    "PENDING",
+];
+
 /// Validate a rendered `KILL-WEDGE-01` JSON object (or full `BuildTimeRecord` JSON) against
 /// §54.0 rule 7 and BD-069.01.
 ///
-/// Rejects merged single-field `status`, invalid vocabularies, `Pending`/`Unavailable` claiming
-/// `CriterionMet`/`PASS`, missing verbatim amended fallback on fired kill, and threshold inversion.
+/// Rejects merged single-field `status`, invalid vocabularies, non-integer `value_ms`,
+/// `Pending`/`Unavailable` claiming `CriterionMet`/`PASS`, missing verbatim amended fallback on
+/// fired kill, band/outcome_log drift, and threshold inversion.
 ///
 /// # Errors
 /// Returns a descriptive violation string on any schema or epistemic defect.
@@ -345,22 +355,39 @@ pub fn validate_kill_wedge_01_json(val: &JsonValue) -> Result<(), String> {
                 .to_owned(),
         );
     }
-    let (obj, parent_value_ms, parent_log_outcome) =
-        if let Some(inner) = root.get("kill_wedge_01").and_then(JsonValue::as_object) {
-            if inner.contains_key("status") {
-                return Err(
+    let has_value_field = root.contains_key("value_ms");
+    let parent_value_ms = match root.get("value_ms") {
+        None | Some(JsonValue::Null) => None,
+        Some(v) => {
+            let ms = v.as_u64().ok_or_else(|| {
+                "KILL-WEDGE-01 `value_ms` must be null or a non-negative integer".to_owned()
+            })?;
+            Some(ms)
+        }
+    };
+    let parent_log_outcome = match root.get("outcome_log") {
+        None => None,
+        Some(v) => {
+            let s = v
+                .as_str()
+                .ok_or_else(|| "KILL-WEDGE-01 `outcome_log` must be a string".to_owned())?;
+            Some(s)
+        }
+    };
+    let obj = if let Some(inner) = root.get("kill_wedge_01") {
+        let map = inner
+            .as_object()
+            .ok_or_else(|| "KILL-WEDGE-01 `kill_wedge_01` must be a JSON object".to_owned())?;
+        if map.contains_key("status") {
+            return Err(
                 "KILL-WEDGE-01 violates §54.0 rule 7: nested object must not merge into `status`"
                     .to_owned(),
             );
-            }
-            (
-                inner,
-                root.get("value_ms").and_then(JsonValue::as_u64),
-                root.get("outcome_log").and_then(JsonValue::as_str),
-            )
-        } else {
-            (root, None, None)
-        };
+        }
+        map
+    } else {
+        root
+    };
 
     if obj.get("kill_id").and_then(JsonValue::as_str) != Some(KILL_ID) {
         return Err(format!(
@@ -380,8 +407,19 @@ pub fn validate_kill_wedge_01_json(val: &JsonValue) -> Result<(), String> {
     let disp = check("test_disposition", VALID_DISPOSITIONS)?;
     let _ = check("scientific_conclusion", VALID_CONCLUSIONS)?;
     let action = check("portfolio_action", VALID_ACTIONS)?;
+    let band = match obj.get("band") {
+        None => None,
+        Some(v) => {
+            let s = v
+                .as_str()
+                .ok_or_else(|| "KILL-WEDGE-01 `band` must be a string".to_owned())?;
+            if !VALID_BANDS.contains(&s) {
+                return Err(format!("KILL-WEDGE-01 invalid `band` `{s}`"));
+            }
+            Some(s)
+        }
+    };
 
-    let has_value_field = root.contains_key("value_ms");
     if has_value_field && parent_value_ms.is_none() && disp == "CriterionMet" {
         return Err(
             "KILL-WEDGE-01 `CriterionMet` requires a measured non-null `value_ms`".to_owned(),
@@ -392,11 +430,13 @@ pub fn validate_kill_wedge_01_json(val: &JsonValue) -> Result<(), String> {
             "KILL-WEDGE-01 `{disp}` must never coerce to `PASS`"
         ));
     }
-    if let Some(fired_val) = obj.get("fired") {
-        let JsonValue::Bool(fired) = fired_val else {
-            return Err("KILL-WEDGE-01 `fired` must be a boolean".to_owned());
-        };
-        if *fired {
+    let fired_opt = match obj.get("fired") {
+        None => None,
+        Some(JsonValue::Bool(b)) => Some(*b),
+        Some(_) => return Err("KILL-WEDGE-01 `fired` must be a boolean".to_owned()),
+    };
+    if let Some(fired) = fired_opt {
+        if fired {
             if action != "Stop" {
                 return Err(format!(
                     "KILL-WEDGE-01 fired=true requires portfolio_action=`Stop`, got `{action}`"
@@ -428,19 +468,29 @@ pub fn validate_kill_wedge_01_json(val: &JsonValue) -> Result<(), String> {
                 return Err("KILL-WEDGE-01 fired=false must leave `fallback` null".to_owned());
             }
         }
-        if let Some(ms) = parent_value_ms {
-            let expected = classify(&MeasurementState::MeasuredMs(ms));
-            if *fired != expected.fired
-                || disp != expected.test_disposition.as_str()
-                || action != expected.portfolio_action.as_str()
-            {
-                return Err(format!(
-                    "KILL-WEDGE-01 classification disagrees with measured {ms} ms (expected {}/{}/fired={})",
-                    expected.test_disposition.as_str(),
-                    expected.portfolio_action.as_str(),
-                    expected.fired
-                ));
-            }
+    }
+    if let Some(ms) = parent_value_ms {
+        let expected = classify(&MeasurementState::MeasuredMs(ms));
+        if disp != expected.test_disposition.as_str()
+            || action != expected.portfolio_action.as_str()
+            || fired_opt.is_some_and(|f| f != expected.fired)
+            || band.is_some_and(|b| b != expected.band.tag())
+        {
+            return Err(format!(
+                "KILL-WEDGE-01 classification disagrees with measured {ms} ms (expected {}/{}/{}/fired={})",
+                expected.band.tag(),
+                expected.test_disposition.as_str(),
+                expected.portfolio_action.as_str(),
+                expected.fired
+            ));
+        }
+        if let Some(lo) = parent_log_outcome
+            && lo != expected.log_outcome()
+        {
+            return Err(format!(
+                "KILL-WEDGE-01 `outcome_log` `{lo}` disagrees with measured {ms} ms (expected `{}`)",
+                expected.log_outcome()
+            ));
         }
     }
     Ok(())
@@ -524,12 +574,18 @@ impl EditGuard {
             .map_err(|e| format!("read edit target `{}` failed: {e}", path.display()))?;
         let mut text = String::from_utf8(original.clone())
             .map_err(|e| format!("edit target `{}` is not valid UTF-8: {e}", path.display()))?;
+        if text.contains("__fchem_build_time_probe") {
+            return Err(format!(
+                "edit target `{}` already contains `__fchem_build_time_probe` (dirty prior run)",
+                path.display()
+            ));
+        }
         if !text.ends_with('\n') {
             text.push('\n');
         }
         let _ = writeln!(
             text,
-            "#[allow(dead_code)] #[inline(never)] fn __fchem_build_time_probe() -> u64 {{ std::hint::black_box({nonce}u64).wrapping_add(1) }}"
+            "#[allow(dead_code)] #[inline(never)] fn __fchem_build_time_probe() -> u64 {{ core::hint::black_box({nonce}u64).wrapping_add(1) }}"
         );
         std::fs::write(path, text.as_bytes())
             .map_err(|e| format!("write semantic edit to `{}` failed: {e}", path.display()))?;
@@ -583,15 +639,18 @@ fn parse_seconds_token_ms(tok: &str) -> Option<u64> {
     }
 }
 
-fn find_word_token<'a>(line: &'a str, kw: &str) -> Option<&'a str> {
+fn find_word_seconds_ms(line: &str, kw: &str) -> Option<u64> {
     let bytes = line.as_bytes();
     let mut start = 0;
     while let Some(rel) = line[start..].find(kw) {
         let pos = start + rel;
         let boundary_ok =
-            pos == 0 || !bytes[pos - 1].is_ascii_alphanumeric() && bytes[pos - 1] != b'_';
-        if boundary_ok {
-            return line[pos + kw.len()..].split_whitespace().next();
+            pos == 0 || (!bytes[pos - 1].is_ascii_alphanumeric() && bytes[pos - 1] != b'_');
+        if boundary_ok
+            && let Some(tok) = line[pos + kw.len()..].split_whitespace().next()
+            && let Some(ms) = parse_seconds_token_ms(tok)
+        {
+            return Some(ms);
         }
         start = pos + 1;
     }
@@ -604,19 +663,13 @@ pub fn parse_rch_components(output: &str) -> (Option<u64>, Option<u64>) {
     let mut sync_ms = None;
     let mut compile_ms = None;
     for line in output.lines() {
-        if let Some(tok) = find_word_token(line, "sync ")
-            && let Some(ms) = parse_seconds_token_ms(tok)
-        {
+        if let Some(ms) = find_word_seconds_ms(line, "sync ") {
             sync_ms = Some(ms);
         }
-        if let Some(tok) = find_word_token(line, "build ")
-            && let Some(ms) = parse_seconds_token_ms(tok)
-        {
+        if let Some(ms) = find_word_seconds_ms(line, "build ") {
             compile_ms = Some(ms);
         }
-        if let Some(tok) = find_word_token(line, "Compile:")
-            && let Some(ms) = parse_seconds_token_ms(tok)
-        {
+        if let Some(ms) = find_word_seconds_ms(line, "Compile:") {
             compile_ms = Some(ms);
         }
     }
@@ -624,9 +677,15 @@ pub fn parse_rch_components(output: &str) -> (Option<u64>, Option<u64>) {
 }
 
 fn is_rch_unreachable(code: Option<i32>, combined_output: &str) -> bool {
-    code == Some(103)
+    matches!(code, Some(103 | 120))
         || combined_output.contains("[RCH] remote required")
         || combined_output.contains("RCH-I001")
+        || combined_output.contains("RCH-E310")
+        || combined_output.contains("RCH-E330")
+        || combined_output.contains("RCH-E504")
+        || combined_output.contains("daemon admission paused")
+        || combined_output.contains("Daemon socket not found")
+        || combined_output.contains("queue_timeout")
         || combined_output.contains("no admissible workers")
         || combined_output.contains("remote retries exhausted")
 }
@@ -802,12 +861,13 @@ where
     }
 
     let mut per_edit_runs: Vec<(String, Vec<u64>)> = Vec::with_capacity(edits.len());
-    let mut sync_samples = Vec::new();
-    let mut compile_samples = Vec::new();
+    let mut per_edit_rch: BTreeMap<String, (Vec<u64>, Vec<u64>)> = BTreeMap::new();
 
     for (e_idx, rel) in edits.iter().enumerate() {
         let full = opts.workspace_root.join(rel);
         let mut samples = Vec::with_capacity(opts.runs);
+        let mut edit_sync = Vec::new();
+        let mut edit_compile = Vec::new();
         for run_idx in 0..opts.runs {
             let started = Instant::now();
             let before = std::fs::read(&full)
@@ -896,10 +956,10 @@ where
                     }
                     let (s_ms, c_ms) = parse_rch_components(&out.combined_output);
                     if let Some(s) = s_ms {
-                        sync_samples.push(s);
+                        edit_sync.push(s);
                     }
                     if let Some(c) = c_ms {
-                        compile_samples.push(c);
+                        edit_compile.push(c);
                     }
                     samples.push(out.wall_ms);
                     let line = RunLine::check(
@@ -914,10 +974,16 @@ where
                 }
             }
         }
+        per_edit_rch.insert(rel.clone(), (edit_sync, edit_compile));
         per_edit_runs.push((rel.clone(), samples));
     }
 
     let agg = aggregate_edit_timings(&per_edit_runs)?;
+    let (worst_sync, worst_compile) = per_edit_rch
+        .get(&agg.worst_edit)
+        .map_or((None, None), |(s, c)| {
+            (median_ms(s).ok(), median_ms(c).ok())
+        });
     let outcome = classify(&MeasurementState::MeasuredMs(agg.max_median_ms));
     let record = BuildTimeRecord {
         gate_id: GATE_ID.to_owned(),
@@ -930,8 +996,8 @@ where
         toolchain: opts.toolchain.clone(),
         edit_set: edits,
         run_count: opts.runs,
-        rch_sync_ms: median_ms(&sync_samples).ok(),
-        rch_compile_ms: median_ms(&compile_samples).ok(),
+        rch_sync_ms: worst_sync,
+        rch_compile_ms: worst_compile,
         outcome,
     };
     Ok(MeasureResult { record, log_lines })
@@ -1038,12 +1104,19 @@ mod tests {
     fn parse_rch_components_extracts_sync_and_compile_ms() {
         let sample = "│ ⏱ Total: 125.9s (sync 5.0s, build 118.8s, artifacts 2.1s)\n";
         assert_eq!(parse_rch_components(sample), (Some(5_000), Some(118_800)));
+        let multi = "Remote build completed (sync 4.2s, build 88.5s, artifacts 0.1s)\n";
+        assert_eq!(parse_rch_components(multi), (Some(4_200), Some(88_500)));
         assert_eq!(
             parse_rch_components("asupersync 1s rebuild 2s"),
             (None, None)
         );
         assert_eq!(parse_rch_components("sync 5.s build 1.2xs"), (None, None));
         assert_eq!(parse_rch_components("no timing info"), (None, None));
+        assert!(is_rch_unreachable(Some(120), "RCH-E330 disk admission"));
+        assert!(is_rch_unreachable(Some(1), "queue_timeout"));
+        assert!(is_rch_unreachable(Some(1), "RCH-E504 daemon disconnected"));
+        assert!(is_rch_unreachable(Some(1), "daemon admission paused"));
+        assert!(!is_rch_unreachable(Some(101), "error[E0425]: cannot find"));
     }
 
     #[test]
