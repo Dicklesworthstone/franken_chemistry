@@ -44,7 +44,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 1000, high = 3000 } }
 charter = "Periodic table, atomic-weight intervals, isotopes; canonical-encoding module (OPEN-SUB-07) with Id<K>, wire-carried identity kinds and §45.5 property types (§43.1; BD-604)"
-families = ["codec", "exact", "molar_mass", "refusal", "table", "isotope", "nuclide", "determinism", "property"]
+families = ["codec", "determinism", "enclosure", "exact", "isotope", "molar_mass", "nuclide", "property", "refusal", "table"]
 
 [[crate]]
 name = "fchem-formula"
