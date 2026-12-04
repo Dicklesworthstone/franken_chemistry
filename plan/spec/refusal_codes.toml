@@ -1,1 +1,1563 @@
-# plan/spec/refusal_codes.toml — `[[refusal_code]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/refusal_codes.toml — All 254 canonical §29.6 FCHEM-* refusal codes + 38 aliases (BD-600.04).
+
+[[refusal_code]]
+id = "FCHEM-CLM-AMBIGUITY-UNDECLARED"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-ANOMALY-OPEN"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-BOUND-UNPROVEN"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-COMPILATION-CAP"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-ENDPOINT-SCOPE"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-ERROR-TARGET-MISMATCH"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-EXPOSED-BENCHMARK"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-FLIP-UNCALIBRATED"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-GATE-AS-EVIDENCE"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-INSUFFICIENT-CLUSTERS"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-MATURITY"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-MISSING-ANCHOR"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-MONITOR-UNREGISTERED"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-ACQUISITION-COMMITMENT"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-ADMISSION"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-IMPLICATION"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-MONOTONE-MAP"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-RAW"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-TIME-WITNESS"
+area = "CLM"
+summary = "An observable no admitted rung serves, naming the rung gap (a BD row or an upstream ask, never a crate; NS-01, NS-08, NS-09); FCHEM-PROT-NO-PHYSICS [101] stays the specimen-level code. A foil satisfies a requirement at task.audit (NS-07). ER-V asked without an independent time witness for the seal (C145; NS-06) (R1 review)"
+deciding_measurement = "Lower rung or lab.sheet; amend the task under a new TaskId; ER-E1 with the blocker named"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NO-USEFUL-BOUND"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-NONCE-PRESEAL"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-OBSERVATION-USE"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-OUT-OF-REGIME"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-PERCEPTION-UNQUALIFIED"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-PERMISSION-EXCEEDED"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-POLICY-MISMATCH"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-PROXY-TRANSFER"
+area = "CLM"
+summary = "Durability requests without their evidence (§36.7, §38.7, §39.10): chemical compression set; a hydrolysis rate with no owner (UA-07; D-007); mechanism ranking before marker evidence (D-008); fewer than three temperatures; a mechanism ranking above its measured range (below it, FCHEM-DUR-BELOW-TESTED-T). A formulation claim citing only proxy gates, or a family declared validated from another family's evidence or a pooled model (RISK-06; KILL-WEDGE-14; §28A.1 A09) (R2, R6 review)"
+deciding_measurement = "Dry against humid aging, recovery and FTIR; a maintainer answer or measured rates; matched clean and exposed markers; a third temperature; data in range; formulation-level measured pairs, or local §12.5 qualification on the target family"
+
+[[refusal_code]]
+id = "FCHEM-CLM-RAW-COLOR"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-RUN-DERIVED-ANCHOR"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-SEAL-AFTER-ACQUISITION"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-SELECTION-NOT-COVERED"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-SOURCE-DOUBLE-COUNT"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-SYNTHETIC-PROVENANCE"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-UNIT-SENSITIVITY"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-UNSTATED-UNCERTAINTY"
+area = "CLM"
+summary = "Refusal owned by fchem-claim; fchem-vv with fchem-claim (-ERROR-TARGET-MISMATCH, -MONITOR-UNREGISTERED, -ANOMALY-OPEN); fchem-arena with fchem-claim (-AMBIGUITY-UNDECLARED; beads R1) (§6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §6.7, §6.9, §7.6, §10.3, §10.5, §11.3, §11.4, §37.2"
+
+[[refusal_code]]
+id = "FCHEM-CLM-VERIFIER-DENY"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-CLM-VVREG-CAP"
+area = "CLM"
+summary = "Refusal owned by fchem-admit, fchem-claim; fchem-vv with fchem-admit (-BOUND-UNPROVEN) (§7.2 (clauses A1–A13), §7.3, §7.6, §45.5)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.2 (clauses A1–A13), §7.3, §7.6, §45.5"
+
+[[refusal_code]]
+id = "FCHEM-DATA-AXES-MISSING"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-CIRCULAR-TARGET"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-COMPOSITION-ENCLOSURE"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-EMIT-FAMILY-LIMIT"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-EMIT-GRAMMAR"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-EXTENSION-MISSING"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-LAB-PROVENANCE-INCOMPLETE"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-LINEAGE-AUDIT-MISSING"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-MARGINAL-COMPOSITION"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-POOLING-UNREGISTERED"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-RIGHTS-PURPOSE"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-ROLE-DESTINATION"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-SPLIT-CUTS-GROUP"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DATA-SPREAD-AS-UNCERTAINTY"
+area = "DATA"
+summary = "Refusal owned by fchem-packs; fchem-cli (-LAB-PROVENANCE-INCOMPLETE); fchem-formulation (-MARGINAL-COMPOSITION, -COMPOSITION-ENCLOSURE); fchem-vv (-SPLIT-CUTS-GROUP, -SPREAD-AS-UNCERTAINTY, -CIRCULAR-TARGET, -POOLING-UNREGISTERED) (§36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07))"
+deciding_measurement = "Supply the measurement, authority, or contract required by §36.6 (G-DATA-13); §31.8, §32.7, §32.11, §33.5, §33.6, §33.7, §34.7, §35.2 (R3X review, D01–D04, D11, D13, D14; R6X review, ED-01, ED-07)"
+
+[[refusal_code]]
+id = "FCHEM-DUR-AGING-UNSEPARATED"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-BELOW-TESTED-T"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-CHEMICAL-SET"
+area = "DUR"
+summary = "Durability requests without their evidence (§36.7, §38.7, §39.10): chemical compression set; a hydrolysis rate with no owner (UA-07; D-007); mechanism ranking before marker evidence (D-008); fewer than three temperatures; a mechanism ranking above its measured range (below it, FCHEM-DUR-BELOW-TESTED-T). A formulation claim citing only proxy gates, or a family declared validated from another family's evidence or a pooled model (RISK-06; KILL-WEDGE-14; §28A.1 A09) (R2, R6 review)"
+deciding_measurement = "Dry against humid aging, recovery and FTIR; a maintainer answer or measured rates; matched clean and exposed markers; a third temperature; data in range; formulation-level measured pairs, or local §12.5 qualification on the target family"
+
+[[refusal_code]]
+id = "FCHEM-DUR-EXTRAPOLATION"
+area = "DUR"
+summary = "Durability requests without their evidence (§36.7, §38.7, §39.10): chemical compression set; a hydrolysis rate with no owner (UA-07; D-007); mechanism ranking before marker evidence (D-008); fewer than three temperatures; a mechanism ranking above its measured range (below it, FCHEM-DUR-BELOW-TESTED-T). A formulation claim citing only proxy gates, or a family declared validated from another family's evidence or a pooled model (RISK-06; KILL-WEDGE-14; §28A.1 A09) (R2, R6 review)"
+deciding_measurement = "Dry against humid aging, recovery and FTIR; a maintainer answer or measured rates; matched clean and exposed markers; a third temperature; data in range; formulation-level measured pairs, or local §12.5 qualification on the target family"
+
+[[refusal_code]]
+id = "FCHEM-DUR-INSUFFICIENT-UNITS"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-KINETICS-OWNER"
+area = "DUR"
+summary = "Durability requests without their evidence (§36.7, §38.7, §39.10): chemical compression set; a hydrolysis rate with no owner (UA-07; D-007); mechanism ranking before marker evidence (D-008); fewer than three temperatures; a mechanism ranking above its measured range (below it, FCHEM-DUR-BELOW-TESTED-T). A formulation claim citing only proxy gates, or a family declared validated from another family's evidence or a pooled model (RISK-06; KILL-WEDGE-14; §28A.1 A09) (R2, R6 review)"
+deciding_measurement = "Dry against humid aging, recovery and FTIR; a maintainer answer or measured rates; matched clean and exposed markers; a third temperature; data in range; formulation-level measured pairs, or local §12.5 qualification on the target family"
+
+[[refusal_code]]
+id = "FCHEM-DUR-MECHANISM-CHANGE"
+area = "DUR"
+summary = "Virtual record offered as Validated; \"years\" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag"
+deciding_measurement = "predict.seal; \"after exposure X\"; one regime"
+aliases = ["FCHEM-REF-404"]
+
+[[refusal_code]]
+id = "FCHEM-DUR-MECHANISM-UNRANKED"
+area = "DUR"
+summary = "Durability requests without their evidence (§36.7, §38.7, §39.10): chemical compression set; a hydrolysis rate with no owner (UA-07; D-007); mechanism ranking before marker evidence (D-008); fewer than three temperatures; a mechanism ranking above its measured range (below it, FCHEM-DUR-BELOW-TESTED-T). A formulation claim citing only proxy gates, or a family declared validated from another family's evidence or a pooled model (RISK-06; KILL-WEDGE-14; §28A.1 A09) (R2, R6 review)"
+deciding_measurement = "Dry against humid aging, recovery and FTIR; a maintainer answer or measured rates; matched clean and exposed markers; a third temperature; data in range; formulation-level measured pairs, or local §12.5 qualification on the target family"
+
+[[refusal_code]]
+id = "FCHEM-DUR-NO-DARK-CONTROL"
+area = "DUR"
+summary = "A light-exposure (PROT-AGE-06) comparison or mechanism claim without its dark-control arm at matched specimen T and RH (R1 review)"
+deciding_measurement = "Add the dark arm; report the light arm as an uncontrolled observation"
+
+[[refusal_code]]
+id = "FCHEM-DUR-OUT-OF-HORIZON"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-PATH-LAW-UNDECLARED"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-POOLED-SEQUENCE"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-PROGNOSIS-NOT-QUALIFIED"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-SERVICE-LIFE"
+area = "DUR"
+summary = "Virtual record offered as Validated; \"years\" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag"
+deciding_measurement = "predict.seal; \"after exposure X\"; one regime"
+aliases = ["FCHEM-REF-402"]
+
+[[refusal_code]]
+id = "FCHEM-DUR-STRUCTURAL-STATE-UNKNOWN"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-SURFACE-MASS-UNCLOSED"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-TOO-FEW-T"
+area = "DUR"
+summary = "Durability requests without their evidence (§36.7, §38.7, §39.10): chemical compression set; a hydrolysis rate with no owner (UA-07; D-007); mechanism ranking before marker evidence (D-008); fewer than three temperatures; a mechanism ranking above its measured range (below it, FCHEM-DUR-BELOW-TESTED-T). A formulation claim citing only proxy gates, or a family declared validated from another family's evidence or a pooled model (RISK-06; KILL-WEDGE-14; §28A.1 A09) (R2, R6 review)"
+deciding_measurement = "Dry against humid aging, recovery and FTIR; a maintainer answer or measured rates; matched clean and exposed markers; a third temperature; data in range; formulation-level measured pairs, or local §12.5 qualification on the target family"
+
+[[refusal_code]]
+id = "FCHEM-DUR-TRANSITION-IN-WINDOW"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-TRANSITION-UNDECLARED"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-DUR-UNPOWERED-DETECTOR"
+area = "DUR"
+summary = "Refusal owned by fchem-claim, fchem-durability; fchem-specimen with fchem-durability (-STRUCTURAL-STATE-UNKNOWN, -AGING-UNSEPARATED, -SURFACE-MASS-UNCLOSED) (§7.6, §9, §9.3.1, §9.8, §39.2, §39.10)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §9, §9.3.1, §9.8, §39.2, §39.10"
+
+[[refusal_code]]
+id = "FCHEM-GYM-ACHIEVED-STATE-EDIT"
+area = "GYM"
+summary = "Mixture artefacts; editing crosslink density, M_c, MW or conversion"
+deciding_measurement = "Remove component; supply parameters; edit inputs"
+aliases = ["FCHEM-FORM-ACHIEVED-STATE-AS-ACTION"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-ACQUISITION-UNWITNESSED"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+
+[[refusal_code]]
+id = "FCHEM-GYM-ALPHA-EXHAUSTED"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-842"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-ATOM-UNSCALED"
+area = "GYM"
+summary = "Task edited in place; atom without scale; quantifier without a finite, non-empty, statically expanded grid; grid result stated as continuous"
+deciding_measurement = "New task; add scale or grid; fs-ivl enclosure"
+aliases = ["FCHEM-REF-505"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-BASELINE-INPUT-LEAK"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-C4-CITED"
+area = "GYM"
+summary = "Exact chaotic trajectory as a claim target; a C4 result cited; study-type and pairing errors"
+deciding_measurement = "Ensemble observable; re-run in C1–C3; one study type, a pre-analysis, a declared coupling contract over controlled classes (§45.1, §45.6)"
+aliases = ["FCHEM-REF-405"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-CAPABILITY"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-CENSORED-SCOPE"
+area = "GYM"
+summary = "A scoring rule not proper for the registered representation (CRPS on a quantile-only forecast; a probability score on a forecast that emitted none); a latent-property forecast scored directly against noisy observations without applying the registered measurement operator or error-corrected rule, or quantile-only convolution without a full distribution or bounds (§10.2; R6X review, ED-10); a population score or calibration claim from complete cases under outcome-dependent withdrawal, from capped IPCW without a valid bias bound, or from a cap applied to a zero-ascertainment subgroup (§10.2; fchem-vv scores, fchem-gym registry; R3X review, EP-12, EP-13; R6X review, ED-02)"
+deciding_measurement = "Weighted interval score on the grid, or register a full distribution; bind ScoringTarget observation law or error-corrected rule; partial-identification bounds, uncapped/restricted IPCW or capped IPCW with tilted target or valid bias bound, or \"conditional on ascertainment\""
+
+[[refusal_code]]
+id = "FCHEM-GYM-CHAOTIC-TARGET"
+area = "GYM"
+summary = "Exact chaotic trajectory as a claim target; a C4 result cited; study-type and pairing errors"
+deciding_measurement = "Ensemble observable; re-run in C1–C3; one study type, a pre-analysis, a declared coupling contract over controlled classes (§45.1, §45.6)"
+aliases = ["FCHEM-REF-304"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-CHUNKING"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-CLUSTER-REUSE"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-844"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-COST-AS-ACCEPTANCE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-COUPLING-UNDECLARED"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-DESIGN-INELIGIBLE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-DEVIATION-STRATEGY"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-ESTIMATE-REQUIRED"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-EVALUATOR-UNQUALIFIED"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-EXCEEDS-MACHINE-LAW"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-EXPLICIT-MISSING"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-EXTENSION-GAP"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-FEASIBILITY-UNWITNESSED"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-FOIL-AS-CANDIDATE"
+area = "GYM"
+summary = "Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms"
+deciding_measurement = "Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls"
+
+[[refusal_code]]
+id = "FCHEM-GYM-GRID-INFINITE"
+area = "GYM"
+summary = "Task edited in place; atom without scale; quantifier without a finite, non-empty, statically expanded grid; grid result stated as continuous"
+deciding_measurement = "New task; add scale or grid; fs-ivl enclosure"
+aliases = ["FCHEM-REF-506"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-GRID-SCOPE"
+area = "GYM"
+summary = "Task edited in place; atom without scale; quantifier without a finite, non-empty, statically expanded grid; grid result stated as continuous"
+deciding_measurement = "New task; add scale or grid; fs-ivl enclosure"
+
+[[refusal_code]]
+id = "FCHEM-GYM-HYPOTHETICAL-AS-ROUTE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-IDEMPOTENCY-CONFLICT"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-INTERACTION-PARAMS"
+area = "GYM"
+summary = "Mixture artefacts; editing crosslink density, M_c, MW or conversion"
+deciding_measurement = "Remove component; supply parameters; edit inputs"
+aliases = ["FCHEM-REF-205"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-JOINT-UNBUDGETED"
+area = "GYM"
+summary = "A joint confidence label on a quantified or multi-atom formula whose stochastic comparisons have no predeclared simultaneous construction or union-bound allocation (§25.3)"
+deciding_measurement = "Report pointwise verdicts; declare the joint family and budget; a deterministic enclosure"
+
+[[refusal_code]]
+id = "FCHEM-GYM-MIN-FRACTION"
+area = "GYM"
+summary = "Mixture artefacts; editing crosslink density, M_c, MW or conversion"
+deciding_measurement = "Remove component; supply parameters; edit inputs"
+aliases = ["FCHEM-REF-204"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-MODEL-CONDITIONAL"
+area = "GYM"
+summary = "Unstated anchor; flagged ranking promoted; tack accepted by G′"
+deciding_measurement = "Ordinal; resolve the variant; probe tack"
+aliases = ["FCHEM-REF-406"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-NO-ALLOCATION-PLAN"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-NO-PREANALYSIS"
+area = "GYM"
+summary = "Exact chaotic trajectory as a claim target; a C4 result cited; study-type and pairing errors"
+deciding_measurement = "Ensemble observable; re-run in C1–C3; one study type, a pre-analysis, a declared coupling contract over controlled classes (§45.1, §45.6)"
+aliases = ["FCHEM-REF-502"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-NULL-MISSING"
+area = "GYM"
+summary = "Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms"
+deciding_measurement = "Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls"
+
+[[refusal_code]]
+id = "FCHEM-GYM-OPCODE-UNKNOWN"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-PAIRING-DETERMINISM"
+area = "GYM"
+summary = "Exact chaotic trajectory as a claim target; a C4 result cited; study-type and pairing errors"
+deciding_measurement = "Ensemble observable; re-run in C1–C3; one study type, a pre-analysis, a declared coupling contract over controlled classes (§45.1, §45.6)"
+aliases = ["FCHEM-REF-503"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-PANEL-INCOMPLETE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-PRESEAL-INGEST"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-850"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-PSEUDOREPLICATION"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-REPLAY-INCOMPLETE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-SALVAGE-UNREGISTERED"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-SCORE-REPRESENTATION"
+area = "GYM"
+summary = "A scoring rule not proper for the registered representation (CRPS on a quantile-only forecast; a probability score on a forecast that emitted none); a latent-property forecast scored directly against noisy observations without applying the registered measurement operator or error-corrected rule, or quantile-only convolution without a full distribution or bounds (§10.2; R6X review, ED-10); a population score or calibration claim from complete cases under outcome-dependent withdrawal, from capped IPCW without a valid bias bound, or from a cap applied to a zero-ascertainment subgroup (§10.2; fchem-vv scores, fchem-gym registry; R3X review, EP-12, EP-13; R6X review, ED-02)"
+deciding_measurement = "Weighted interval score on the grid, or register a full distribution; bind ScoringTarget observation law or error-corrected rule; partial-identification bounds, uncapped/restricted IPCW or capped IPCW with tilted target or valid bias bound, or \"conditional on ascertainment\""
+
+[[refusal_code]]
+id = "FCHEM-GYM-SCORING-TARGET"
+area = "GYM"
+summary = "A scoring rule not proper for the registered representation (CRPS on a quantile-only forecast; a probability score on a forecast that emitted none); a latent-property forecast scored directly against noisy observations without applying the registered measurement operator or error-corrected rule, or quantile-only convolution without a full distribution or bounds (§10.2; R6X review, ED-10); a population score or calibration claim from complete cases under outcome-dependent withdrawal, from capped IPCW without a valid bias bound, or from a cap applied to a zero-ascertainment subgroup (§10.2; fchem-vv scores, fchem-gym registry; R3X review, EP-12, EP-13; R6X review, ED-02)"
+deciding_measurement = "Weighted interval score on the grid, or register a full distribution; bind ScoringTarget observation law or error-corrected rule; partial-identification bounds, uncapped/restricted IPCW or capped IPCW with tilted target or valid bias bound, or \"conditional on ascertainment\""
+
+[[refusal_code]]
+id = "FCHEM-GYM-SEALED-LINEAGE"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-843"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-SEALED-READ"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-840"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-SENSITIVITY-NOT-STATISTICAL"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-SOURCING-UNRESOLVED"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-SPEC-LOOPHOLE"
+area = "GYM"
+summary = "An observable no admitted rung serves, naming the rung gap (a BD row or an upstream ask, never a crate; NS-01, NS-08, NS-09); FCHEM-PROT-NO-PHYSICS [101] stays the specimen-level code. A foil satisfies a requirement at task.audit (NS-07). ER-V asked without an independent time witness for the seal (C145; NS-06) (R1 review)"
+deciding_measurement = "Lower rung or lab.sheet; amend the task under a new TaskId; ER-E1 with the blocker named"
+
+[[refusal_code]]
+id = "FCHEM-GYM-STUDY-MIXED"
+area = "GYM"
+summary = "Exact chaotic trajectory as a claim target; a C4 result cited; study-type and pairing errors"
+deciding_measurement = "Ensemble observable; re-run in C1–C3; one study type, a pre-analysis, a declared coupling contract over controlled classes (§45.1, §45.6)"
+aliases = ["FCHEM-REF-501"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-TACK-BY-FRICTION"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-TACK-BY-MODULUS"
+area = "GYM"
+summary = "Unstated anchor; flagged ranking promoted; tack accepted by G′"
+deciding_measurement = "Ordinal; resolve the variant; probe tack"
+
+[[refusal_code]]
+id = "FCHEM-GYM-TASK-MUTATED"
+area = "GYM"
+summary = "Task edited in place; atom without scale; quantifier without a finite, non-empty, statically expanded grid; grid result stated as continuous"
+deciding_measurement = "New task; add scale or grid; fs-ivl enclosure"
+
+[[refusal_code]]
+id = "FCHEM-GYM-TASK-UNSATISFIABLE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-THRESHOLD-UNSET"
+area = "GYM"
+summary = "Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms"
+deciding_measurement = "Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls"
+
+[[refusal_code]]
+id = "FCHEM-GYM-UNANCHORED"
+area = "GYM"
+summary = "Unstated anchor; flagged ranking promoted; tack accepted by G′"
+deciding_measurement = "Ordinal; resolve the variant; probe tack"
+aliases = ["FCHEM-REF-403"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-UNAUDITED-TASK"
+area = "GYM"
+summary = "Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms"
+deciding_measurement = "Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls"
+
+[[refusal_code]]
+id = "FCHEM-GYM-UNCOMMITTED-REQUEST"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-841"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-UNOBSERVABLE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-GYM-UNQUALIFIED-CITE"
+area = "GYM"
+summary = "Lane violations: sealed read, uncommitted request, α budget, sealed lineage, cluster reuse, citation without receipt; scoring a pre-seal ingest; a seal without an accepted acquisition commitment"
+deciding_measurement = "As robotics FROB-REF-840…845; a fresh seal; report as sealed-scored (unwitnessed)"
+aliases = ["FCHEM-REF-845"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-VIRTUAL-AS-VALIDATED"
+area = "GYM"
+summary = "Virtual record offered as Validated; \"years\" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag"
+deciding_measurement = "predict.seal; \"after exposure X\"; one regime"
+aliases = ["FCHEM-REF-401"]
+
+[[refusal_code]]
+id = "FCHEM-GYM-VOI-GATED"
+area = "GYM"
+summary = "Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key"
+deciding_measurement = "study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key"
+
+[[refusal_code]]
+id = "FCHEM-GYM-WITNESS-SCOPE"
+area = "GYM"
+summary = "Refusal owned by fchem-gym, fchem-arena, fchem-ir (-EXPLICIT-MISSING, -OPCODE-UNKNOWN); fchem-vv with fchem-gym (-COUPLING-UNDECLARED, -SALVAGE-UNREGISTERED, -EXTENSION-GAP, -REPLAY-INCOMPLETE, -SCORING-TARGET; beads R2); fchem-claim with fchem-gym (-TACK-BY-FRICTION) (beads R1); fchem-durability (-TACK-BY-FRICTION, at the surface-state endpoint boundary, BD-403; beads PRP) (§12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.5, §15.4, §20A.1, §20A.6, §23.5, §25.7, §27.2, §27.4, §28A, §29.3, §29.7, §31.4, §37.6, §38.5, §39.2, §42.8, §45.6, §54.15"
+
+[[refusal_code]]
+id = "FCHEM-ID-COMPOSITION-UNCLOSED"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+aliases = ["FCHEM-REF-203"]
+
+[[refusal_code]]
+id = "FCHEM-ID-EQUIVALENCE-TRANSPORT"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-ESTIMAND-MISMATCH"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-FORMULA-SYNTAX"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-HISTORY-MISMATCH"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-ISOTOPE-CONVENTION"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-JOINT-SUPPORT"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-MISSING-AXIS"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-POOLED-METHOD"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+aliases = ["FCHEM-PROT-METHOD-POOL"]
+
+[[refusal_code]]
+id = "FCHEM-ID-REFERENCE-SCOPE"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-SOURCE-AMBIGUOUS"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-STATE-REQUIRED"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+aliases = ["FCHEM-RUNG-STATE-REQUIRED"]
+
+[[refusal_code]]
+id = "FCHEM-ID-UNKNOWN-COMPOSITION"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-ID-UNKNOWN-ELEMENT"
+area = "ID"
+summary = "Refusal owned by fchem-formula, fchem-registry, fchem-specimen; fchem-formulation (-UNKNOWN-COMPOSITION; beads D1); fchem-elements (-UNKNOWN-ELEMENT; with fchem-admit for -ISOTOPE-CONVENTION) (§7.6, §8, §13.1, §13.2, §30.8, §31.1)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §7.6, §8, §13.1, §13.2, §30.8, §31.1"
+
+[[refusal_code]]
+id = "FCHEM-IO-ANALYTICAL-CONVENTION"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-BIGSMILES-DESC"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-CANTERA-UNSUPPORTED"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+aliases = ["FCHEM-THERMO-UNSUPPORTED"]
+
+[[refusal_code]]
+id = "FCHEM-IO-CIF-CELL-INVALID"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-CIF-DISORDER"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-CIF-MISSING-SYMOPS"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-FORMAT-SUBSET-UNSUPPORTED"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-GRAPH-SIZE-CAP"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-MWD-INVALID"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-OPTIMADE-DISORDER"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-OPTIMADE-LIC"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SDF-QUERY-FEATURE"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SDF-SGROUP-UNMAPPED"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SDF-V2000-OVERFLOW"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SMARTS-UNSUPPORTED"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SMILES-STEREO-AMBIG"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SMILES-SYNTAX"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-SMILES-VALENCE"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-VIEW-UNBOUND"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-XYZ-COLUMN-MISMATCH"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-XYZ-PBC-MISMATCH"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-IO-XYZ-UNIT-AMBIG"
+area = "IO"
+summary = "Refusal owned by fchem-molgraph, fchem-polymer, fchem-io, fchem-thermo-bridge; fchem-cli (-VIEW-UNBOUND); fchem-protocol (-ANALYTICAL-CONVENTION) (§13, §19, §28A, §35.5, §51.1, App. I.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §13, §19, §28A, §35.5, §51.1, App. I.3"
+
+[[refusal_code]]
+id = "FCHEM-NUM-NONFINITE"
+area = "NUM"
+summary = "Refusal owned by every crate on a claim path (check-substrate) (§45.2, §45.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §45.2, §45.3"
+
+[[refusal_code]]
+id = "FCHEM-NUM-OVERFLOW"
+area = "NUM"
+summary = "Refusal owned by every crate on a claim path (check-substrate) (§45.2, §45.3)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §45.2, §45.3"
+
+[[refusal_code]]
+id = "FCHEM-PROT-BASELINE-UNSTATED"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-CAPSULE-INTEGRITY"
+area = "PROT"
+summary = "Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review)"
+deciding_measurement = "The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series"
+
+[[refusal_code]]
+id = "FCHEM-PROT-CELLGAS"
+area = "PROT"
+summary = "Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review)"
+deciding_measurement = "The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series"
+
+[[refusal_code]]
+id = "FCHEM-PROT-CONFORMANCE-UNPINNED"
+area = "PROT"
+summary = "\"Conformant\" without a pinned licensed edition; card edited after first run; missing representation field or conditioning"
+deciding_measurement = "InspiredBy; new id; supply the field"
+aliases = ["FCHEM-REF-104"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-EXTRACT-UNDEFINED"
+area = "PROT"
+summary = "Condition outside the card's box; rule undefined on the trace"
+deciding_measurement = "Admitted condition; new card or task"
+aliases = ["FCHEM-REF-103"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-FH-NO-BRIDGE"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-FIT-SCOPE"
+area = "PROT"
+summary = "Fit replay outside its source mode (A-3); virtual probe tack; an eighth driver kernel (measured-only cards carry zero ExecutionBindings, §23.1; R6X review, ED-08); readout without a realised checkpoint"
+deciding_measurement = "Matching card; lab.sheet; measured ingest; bind the receipt"
+
+[[refusal_code]]
+id = "FCHEM-PROT-KERNEL-CLOSED"
+area = "PROT"
+summary = "Fit replay outside its source mode (A-3); virtual probe tack; an eighth driver kernel (measured-only cards carry zero ExecutionBindings, §23.1; R6X review, ED-08); readout without a realised checkpoint"
+deciding_measurement = "Matching card; lab.sheet; measured ingest; bind the receipt"
+
+[[refusal_code]]
+id = "FCHEM-PROT-KK-FAIL"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-MASS-MISSING"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-MOISTURE-SHIFT"
+area = "PROT"
+summary = "Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review)"
+deciding_measurement = "The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series"
+
+[[refusal_code]]
+id = "FCHEM-PROT-MUTATED"
+area = "PROT"
+summary = "\"Conformant\" without a pinned licensed edition; card edited after first run; missing representation field or conditioning"
+deciding_measurement = "InspiredBy; new id; supply the field"
+aliases = ["FCHEM-REF-105"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-NO-ADHESION-LAW"
+area = "PROT"
+summary = "Fit replay outside its source mode (A-3); virtual probe tack; an eighth driver kernel (measured-only cards carry zero ExecutionBindings, §23.1; R6X review, ED-08); readout without a realised checkpoint"
+deciding_measurement = "Matching card; lab.sheet; measured ingest; bind the receipt"
+
+[[refusal_code]]
+id = "FCHEM-PROT-NO-ADMITTED-RUNG"
+area = "PROT"
+summary = "An observable no admitted rung serves, naming the rung gap (a BD row or an upstream ask, never a crate; NS-01, NS-08, NS-09); FCHEM-PROT-NO-PHYSICS [101] stays the specimen-level code. A foil satisfies a requirement at task.audit (NS-07). ER-V asked without an independent time witness for the seal (C145; NS-06) (R1 review)"
+deciding_measurement = "Lower rung or lab.sheet; amend the task under a new TaskId; ER-E1 with the blocker named"
+
+[[refusal_code]]
+id = "FCHEM-PROT-NO-CONDITIONING"
+area = "PROT"
+summary = "\"Conformant\" without a pinned licensed edition; card edited after first run; missing representation field or conditioning"
+deciding_measurement = "InspiredBy; new id; supply the field"
+aliases = ["FCHEM-REF-202"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-NO-PHYSICS"
+area = "PROT"
+summary = "No admitted ExecutionBinding or provider for this specimen (§23.1; R6X review, ED-08)"
+deciding_measurement = "Lower rung, weaker form; lab.sheet"
+aliases = ["FCHEM-REF-101"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-NOT-EQUILIBRATED"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-OUT-OF-BAND"
+area = "PROT"
+summary = "Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review)"
+deciding_measurement = "The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series"
+
+[[refusal_code]]
+id = "FCHEM-PROT-OUT-OF-BOX"
+area = "PROT"
+summary = "Condition outside the card's box; rule undefined on the trace"
+deciding_measurement = "Admitted condition; new card or task"
+aliases = ["FCHEM-REF-102"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-OVERLAP"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-PARTITION-UNMEASURED"
+area = "PROT"
+summary = "Refusal owned by fchem-protocol; fchem-thermo-bridge (-PARTITION-UNMEASURED); fchem-rung-meso (-FH-NO-BRIDGE for a ψ_mix provider; beads PRP) (§19.3, §24.3, §36.4, §38.1, §38.7, §48.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §19.3, §24.3, §36.4, §38.1, §38.7, §48.6"
+
+[[refusal_code]]
+id = "FCHEM-PROT-PRONY-NEGATIVE"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-RATE-EXTRAPOLATION"
+area = "PROT"
+summary = "Rate beyond the shift law; T-sweep through Tg (UA-22)"
+deciding_measurement = "Shift card; native rate; one side of Tg"
+aliases = ["FCHEM-REF-303"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-SCALE-SEPARATION"
+area = "PROT"
+summary = "Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review)"
+deciding_measurement = "The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series"
+
+[[refusal_code]]
+id = "FCHEM-PROT-SCENARIO-AS-ENVELOPE"
+area = "PROT"
+summary = "Refusal owned by fchem-protocol; fchem-thermo-bridge (-PARTITION-UNMEASURED); fchem-rung-meso (-FH-NO-BRIDGE for a ψ_mix provider; beads PRP) (§19.3, §24.3, §36.4, §38.1, §38.7, §48.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §19.3, §24.3, §36.4, §38.1, §38.7, §48.6"
+
+[[refusal_code]]
+id = "FCHEM-PROT-SPECIMEN-FIELD"
+area = "PROT"
+summary = "\"Conformant\" without a pinned licensed edition; card edited after first run; missing representation field or conditioning"
+deciding_measurement = "InspiredBy; new id; supply the field"
+aliases = ["FCHEM-REF-201"]
+
+[[refusal_code]]
+id = "FCHEM-PROT-STATE-EFFECT"
+area = "PROT"
+summary = "Refusal owned by fchem-protocol; fchem-thermo-bridge (-PARTITION-UNMEASURED); fchem-rung-meso (-FH-NO-BRIDGE for a ψ_mix provider; beads PRP) (§19.3, §24.3, §36.4, §38.1, §38.7, §48.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §19.3, §24.3, §36.4, §38.1, §38.7, §48.6"
+
+[[refusal_code]]
+id = "FCHEM-PROT-STRAIN-DOMAIN"
+area = "PROT"
+summary = "Refusal owned by fchem-protocol; fchem-thermo-bridge (-PARTITION-UNMEASURED); fchem-rung-meso (-FH-NO-BRIDGE for a ψ_mix provider; beads PRP) (§19.3, §24.3, §36.4, §38.1, §38.7, §48.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §19.3, §24.3, §36.4, §38.1, §38.7, §48.6"
+
+[[refusal_code]]
+id = "FCHEM-PROT-SUPERCOOL-UNMODELLED"
+area = "PROT"
+summary = "Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review)"
+deciding_measurement = "The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series"
+
+[[refusal_code]]
+id = "FCHEM-PROT-TAIL-UNBOUNDED"
+area = "PROT"
+summary = "Refusal owned by fchem-protocol; fchem-thermo-bridge (-PARTITION-UNMEASURED); fchem-rung-meso (-FH-NO-BRIDGE for a ψ_mix provider; beads PRP) (§19.3, §24.3, §36.4, §38.1, §38.7, §48.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §19.3, §24.3, §36.4, §38.1, §38.7, §48.6"
+
+[[refusal_code]]
+id = "FCHEM-PROT-THROUGH-TG"
+area = "PROT"
+summary = "Rate beyond the shift law; T-sweep through Tg (UA-22)"
+deciding_measurement = "Shift card; native rate; one side of Tg"
+
+[[refusal_code]]
+id = "FCHEM-PROT-TTS-INVALID"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-TWO-TG"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-PROT-UNBOUND-READOUT"
+area = "PROT"
+summary = "Fit replay outside its source mode (A-3); virtual probe tack; an eighth driver kernel (measured-only cards carry zero ExecutionBindings, §23.1; R6X review, ED-08); readout without a realised checkpoint"
+deciding_measurement = "Matching card; lab.sheet; measured ingest; bind the receipt"
+
+[[refusal_code]]
+id = "FCHEM-PROT-WLF-POLE"
+area = "PROT"
+summary = "Analysis-workflow failures (§36): shifting thermorheologically complex data or across a first-order band; two Tg events; evaluation near the WLF pole; a negative Prony weight; a Kramers–Kronig failure; an undeclared DSC baseline, overlapping events without a deconvolution model, a trace without sample mass; a sorption point off equilibrium; a Flory–Huggins fit without fchem-thermo-bridge (R2 review)"
+deciding_measurement = "Single-temperature cards; a refit on the frozen grid; declare the baseline, deconvolution model or mass; hold to equilibrium; the bridge (UA-08)"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-BARRIER-STATE-MISMATCH"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-BUDGET"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-CELLULAR-OUT-OF-DOMAIN"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-CORRECTION-INCOMPLETE"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-COVERAGE-GAP"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+aliases = ["FCHEM-REF-302"]
+
+[[refusal_code]]
+id = "FCHEM-RUNG-DIFFUSION-KIND"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-ENDPOINT"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-ENSEMBLE-UNVERIFIED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-FF-VARIANT-UNADMITTED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-LICENCE"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-MLIP-OOD"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+aliases = ["FCHEM-MLIP-OOD"]
+
+[[refusal_code]]
+id = "FCHEM-RUNG-MULTIPHASE-OUT-OF-HULL"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-NON-FICKIAN"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-OFF-PLATEAU"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-OUT-OF-DOMAIN"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+aliases = ["FCHEM-REF-301"]
+
+[[refusal_code]]
+id = "FCHEM-RUNG-PLATEAU-PREMISE"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-PROCESS-LEDGER"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-PROCESS-RATE-FORM"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-PROCESS-SPATIAL"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-RATE-DYNAMICS-UNDECLARED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-SLOT-SEMANTICS"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-SOURCE-UNRESOLVED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-SPINODAL-UNREGULARIZED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-SWELLING-NO-NETWORK"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-TOPOLOGY-ALTERED"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-TRANSPORT-KINEMATICS"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-RUNG-UNKNOWN-GROUP"
+area = "RUNG"
+summary = "Refusal owned by fchem-rung-gc, -network, -meso, -md, -qm, -mlip; fchem-process (the three -PROCESS-* codes); fchem-claim (-SLOT-SEMANTICS); fchem-claim with fchem-durability (-BARRIER-STATE-MISMATCH); fchem-laws (-MULTIPHASE-OUT-OF-HULL) (§12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §12.2, §12.3, §12.7, §14–§18, §20.4, §20A, §37.6, §38.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-CAMPAIGN-BUDGET"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-CAMPAIGN-UNAPPROVED"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-CAPABILITY-STALE"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-CHECKPOINT-MISMATCH"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-HOST-UNQUALIFIED"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-PRINCIPAL-DENIED"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-RUNTIME-PROFILE"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-STORE-RESTORE-INCOMPLETE"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-SUB-STORE-UNQUALIFIED"
+area = "SUB"
+summary = "Refusal owned by fchem-runtime; fchem-cli and its daemon fchemd; fchem-ledger (-STORE-UNQUALIFIED, -STORE-RESTORE-INCOMPLETE; beads R1) (§29.7, §42.8, §46.6–§46.8, §47.7)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §29.7, §42.8, §46.6–§46.8, §47.7"
+
+[[refusal_code]]
+id = "FCHEM-WK-ATTESTATION"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-BUDGET"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-CRASH-REPEAT"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-DETERMINISM-UNMET"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-FRAME-LIMIT"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-FRAME-MALFORMED"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-NOT-ADMITTED"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+aliases = ["FCHEM-WK-UNAVAILABLE"]
+
+[[refusal_code]]
+id = "FCHEM-WK-SEAL-MISMATCH"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-SESSION-STALE"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-STACK-MISMATCH"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-UNSUPPORTED-ASSAY"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"
+
+[[refusal_code]]
+id = "FCHEM-WK-VERSION-MISMATCH"
+area = "WK"
+summary = "Refusal owned by fchem-wire (-FRAME-LIMIT, -FRAME-MALFORMED, -VERSION-MISMATCH), fchem-fsim-client, fchem-fsim-worker; fchem-claim and fchem-gym raise -NOT-ADMITTED for continuum-backed claims and verdicts (beads R1) (§38.7, §43.2–§43.4, §43.6)"
+deciding_measurement = "Supply the measurement, authority, or contract required by §38.7, §43.2–§43.4, §43.6"

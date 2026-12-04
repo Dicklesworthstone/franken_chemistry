@@ -1,1 +1,43 @@
-# plan/spec/allowed_claim_effects.toml — `[[allowed_claim_effect]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/allowed_claim_effects.toml — Separated empirical vs engineering claim effects (ADR-117; PD-456).
+
+[[allowed_claim_effect]]
+id = "CE-TOOLING-ONLY"
+label = "Tooling and engineering-integrity evidence only (no materials claim)"
+empirical = false
+requires_min_isas = 1
+requires_gates = ["G-WEDGE-00"]
+
+[[allowed_claim_effect]]
+id = "CE-VERIFIED-ENCLOSURE"
+label = "Verified model-free exact arithmetic or certified enclosure (K-VER)"
+empirical = false
+requires_min_isas = 1
+requires_gates = ["G-CLM-04", "G-VV-103"]
+
+[[allowed_claim_effect]]
+id = "CE-CROSS-ISA-REPLAY"
+label = "Cross-ISA bit-identical scientific digest replay claim"
+empirical = false
+requires_min_isas = 2
+requires_gates = ["G-VV-CG5-02"]
+
+[[allowed_claim_effect]]
+id = "CE-J-B-04-SCREEN"
+label = "ER-E1 within-family coating screen over rule-undecidable pairs"
+empirical = true
+requires_min_isas = 1
+requires_gates = ["G-RUNG-13", "G-GYM-12"]
+
+[[allowed_claim_effect]]
+id = "CE-DUR-FORECAST-SEALED"
+label = "Engineering completion: sealed and scored DUR2/DUR3 checkpoint forecasts"
+empirical = false
+requires_min_isas = 1
+requires_gates = ["G-WEDGE-05"]
+
+[[allowed_claim_effect]]
+id = "CE-DUR-ABOVE-DUR1"
+label = "Empirical DUR claim effect above DUR1 supported by forecast performance (OPEN-WEDGE-09)"
+empirical = true
+requires_min_isas = 1
+requires_gates = ["G-WEDGE-05"]

@@ -116,8 +116,12 @@ calendar_hours_per_week = 40
 host_capacity_max_slots = 8
 
 # =============================================================================
-# Phase Deadlines (§54.0 latest close in calendar hours; ADR-017)
+# Phase Deadlines (§54.0 latest close in working hours at 40h/wk; ADR-017)
 # =============================================================================
+
+[[phase_deadline]]
+phase = "W1"
+latest_close_hours = 80
 
 [[phase_deadline]]
 phase = "M0"
@@ -132,8 +136,209 @@ phase = "M2"
 latest_close_hours = 1920
 
 # =============================================================================
-# Default M0 Seed Bead Capacity Profiles (extended as plan/spec/ populates)
+# Full §56 Bead Capacity Profiles (all 258 beads; §54.16 item 3)
 # =============================================================================
+
+[[bead_capacity]]
+bead_id = "BD-001"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-001/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-002"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-002/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-003"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-003/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-003/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-004"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-004/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-004/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-005"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-005/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-005/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-006"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-006/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-006/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-007"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-007/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-007/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-008"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-008/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-008/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-009"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-009/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-009/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-010"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-010/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-010/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-011"
+primary_resource = "fsim_maintainer"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-011/filing", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 85, uncertainty_pct = 15 },
+  { id = "BD-011/upstream", kind = "external_wait", demand = { fsim_maintainer = 1 }, reserved_resources = ["fsim_maintainer"], min_hours = 2, base_hours = 4, max_hours = 8, calendar = "external", preemption = "non_preemptive", info_value = 80, uncertainty_pct = 35 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-012"
+primary_resource = "fsim_maintainer"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-012/filing", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 85, uncertainty_pct = 15 },
+  { id = "BD-012/upstream", kind = "external_wait", demand = { fsim_maintainer = 1 }, reserved_resources = ["fsim_maintainer"], min_hours = 2, base_hours = 4, max_hours = 8, calendar = "external", preemption = "non_preemptive", info_value = 80, uncertainty_pct = 35 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-013"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-013/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-013/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-014"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-014/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-014/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-015"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-015/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-015/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-181"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-181/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-181/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-016"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-016/record", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 98, uncertainty_pct = 10 }
+]
 
 [[bead_capacity]]
 bead_id = "BD-017"
@@ -143,8 +348,152 @@ requires_qualified_linux_runner = false
 requires_lab = false
 rework_rate_pct = 10
 operations = [
-  { id = "BD-017/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 4, base_hours = 8, max_hours = 16, calendar = "standard", preemption = "non_preemptive", info_value = 90, uncertainty_pct = 20 },
-  { id = "BD-017/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+  { id = "BD-017/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-017/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-018"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-018/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-018/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-019"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-019/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-019/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-553"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-553/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-553/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-020"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-020/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-020/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-021"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-021/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-021/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-022"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-022/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-022/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-023"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-023/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-023/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-024"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-024/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-024/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-025"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-025/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-025/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-026"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-026/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-026/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-605"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-605/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-605/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-027"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-027/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-027/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
 ]
 
 [[bead_capacity]]
@@ -153,10 +502,669 @@ primary_resource = "operator"
 build_dependent = true
 requires_qualified_linux_runner = false
 requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-600/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-600/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-603"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-603/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-603/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-028"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-028/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-029"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
 rework_rate_pct = 15
 operations = [
-  { id = "BD-600/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 8, base_hours = 16, max_hours = 32, calendar = "standard", preemption = "preemptive_resume", info_value = 95, uncertainty_pct = 25 },
-  { id = "BD-600/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "reviewer", preemption = "non_preemptive", info_value = 80, uncertainty_pct = 20 }
+  { id = "BD-029/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-029/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-602"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-602/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-602/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-030"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-030/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-030/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-031"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-031/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-032"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-032/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-032/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-033"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-033/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-034"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-034/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-034/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-035"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-035/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-036"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-036/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-036/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-037"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-037/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-038"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-038/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-038/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-039"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-039/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-039/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-040"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-040/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-041"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-041/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-041/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-042"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-042/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-043"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-043/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-043/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-044"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-044/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-045"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-045/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-045/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-552"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-552/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-552/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-046"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-046/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-047"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-047/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-047/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-048"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-048/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-048/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-049"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-049/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-050"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-050/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-050/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-551"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-551/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-551/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-051"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-051/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-052"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-052/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-052/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-053"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-053/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-053/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-054"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-054/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-054/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-550"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-550/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-550/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-561"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-561/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-561/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-055"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-055/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-055/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-056"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-056/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-056/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-057"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-057/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-058"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-058/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-058/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-059"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-059/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-059/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-450"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-450/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-450/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-060"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-060/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-060/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-061"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-061/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-061/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-604"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-604/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-604/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-062"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-062/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-062/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-063"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-063/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-063/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-064"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-064/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-064/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-065"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-065/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-065/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-066"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-066/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-066/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-067"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-067/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-067/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-068"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-068/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-068/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-069"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-069/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-069/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-070"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-070/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-071"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-071/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-071/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-072"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-072/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-072/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-073"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-073/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-073/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-074"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-074/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-074/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-192"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-192/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-192/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
 ]
 
 [[bead_capacity]]
@@ -167,6 +1175,2024 @@ requires_qualified_linux_runner = false
 requires_lab = false
 rework_rate_pct = 10
 operations = [
-  { id = "BD-601/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 6, base_hours = 12, max_hours = 24, calendar = "standard", preemption = "preemptive_resume", info_value = 85, uncertainty_pct = 20 },
-  { id = "BD-601/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 2, base_hours = 3, max_hours = 6, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+  { id = "BD-601/impl", kind = "active_implementation", demand = { agent = 1, operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 20 },
+  { id = "BD-601/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-075"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-075/record", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 98, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-076"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-076/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-077"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-077/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-077/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-078"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-078/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-078/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-079"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-079/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-079/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-080"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-080/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-183"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-183/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-183/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-606"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-606/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-606/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-081"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-081/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-081/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-082"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-082/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-082/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-083"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-083/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-084"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-084/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-084/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-675"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-675/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-675/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-085"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-085/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-086"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-086/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-086/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-087"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-087/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-087/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-088"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-088/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-088/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-089"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-089/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-089/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-090"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-090/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-091"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-091/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-091/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-092"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-092/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-093"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-093/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-093/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-113"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-113/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-115"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-115/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-094"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-094/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-095"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-095/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-095/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-607"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-607/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-607/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-609"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-609/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-609/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-096"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-096/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-096/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-097"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-097/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-097/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-098"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-098/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-098/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-502"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-502/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-502/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-099"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-099/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-099/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-100"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-100/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-100/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-505"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-505/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-505/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-101"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-101/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-101/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-102"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-102/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-102/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-103"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-103/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-103/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-104"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-104/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-104/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-105"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-105/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-105/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-106"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-106/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-106/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-107"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-107/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-108"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-108/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-108/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-109"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-109/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-109/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-608"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-608/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-608/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-110"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-110/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-110/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-111"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-111/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-111/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-112"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-112/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-112/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-182"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-182/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-182/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-401"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-401/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-401/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-114"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-114/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-114/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-350"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-350/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-350/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-116"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-116/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-116/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-117"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-117/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-117/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-118"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-118/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-118/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-119"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-119/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-119/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-402"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-402/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-402/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-120"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-120/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-120/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-451"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-451/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-451/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-452"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-452/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-452/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-121"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-121/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-121/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-554"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-554/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-554/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-555"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-555/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-555/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-122"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-122/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-122/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-610"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-610/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-610/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-123"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-123/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-124"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-124/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-124/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-126"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-126/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-126/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-453"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-453/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-453/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-559"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-559/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-559/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-560"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-560/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-560/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-125"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-125/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-125/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-557"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-557/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-557/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-127"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-127/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-127/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-556"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-556/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-556/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-128"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-128/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-128/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-454"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-454/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-454/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-129"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-129/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-129/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-130"
+primary_resource = "qualified_linux_runner"
+build_dependent = true
+requires_qualified_linux_runner = true
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-130/runner", kind = "instrument_or_runner_occupancy", demand = { qualified_linux_runner = 1, agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "runner", preemption = "non_preemptive", info_value = 92, uncertainty_pct = 25 },
+  { id = "BD-130/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-131"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-131/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-131/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-132"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-132/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-132/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-133"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-133/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-133/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-134"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-134/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-134/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-351"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-351/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-351/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-186"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-186/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-186/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-135"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-135/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-135/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-136"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-136/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-136/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-137"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-137/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-137/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-138"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-138/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-138/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-139"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-139/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-140"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-140/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-140/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-141"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-141/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-141/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-185"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-185/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-185/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-193"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-193/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-193/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-300"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-300/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-300/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-142"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-142/record", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 98, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-143"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-143/record", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 98, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-144"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-144/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-145"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-145/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-146"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-146/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-147"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-147/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-147/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-504"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-504/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-504/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-148"
+primary_resource = "qualified_linux_runner"
+build_dependent = true
+requires_qualified_linux_runner = true
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-148/runner", kind = "instrument_or_runner_occupancy", demand = { qualified_linux_runner = 1, agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "runner", preemption = "non_preemptive", info_value = 92, uncertainty_pct = 25 },
+  { id = "BD-148/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-149"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-149/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-149/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-150"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-150/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-150/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-558"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-558/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-558/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-562"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-562/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-562/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-151"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-151/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-151/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-455"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-455/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-455/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-152"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-152/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-152/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-153"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-153/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-153/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-154"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-154/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-154/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-501"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-501/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-501/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-460"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-460/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-460/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-155"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-155/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-155/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-156"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-156/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-156/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-157"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-157/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-157/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-458"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-458/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-458/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-459"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-459/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-459/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-158"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-158/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-158/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-500"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-500/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-500/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-456"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-456/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-456/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-159"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-159/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-159/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-160"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-160/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-160/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-161"
+primary_resource = "qualified_linux_runner"
+build_dependent = true
+requires_qualified_linux_runner = true
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-161/runner", kind = "instrument_or_runner_occupancy", demand = { qualified_linux_runner = 1, agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "runner", preemption = "non_preemptive", info_value = 92, uncertainty_pct = 25 },
+  { id = "BD-161/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-503"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-503/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-503/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-162"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-162/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-162/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-506"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-506/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-506/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-163"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-163/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-163/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-164"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-164/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-164/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-457"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-457/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-457/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-165"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-165/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-165/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-166"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-166/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-166/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-167"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-167/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-167/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-168"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-168/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-168/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-400"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-400/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-400/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-169"
+primary_resource = "qualified_linux_runner"
+build_dependent = true
+requires_qualified_linux_runner = true
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-169/runner", kind = "instrument_or_runner_occupancy", demand = { qualified_linux_runner = 1, agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "runner", preemption = "non_preemptive", info_value = 92, uncertainty_pct = 25 },
+  { id = "BD-169/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-170"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-170/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-170/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-171"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-171/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-171/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-353"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-353/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-353/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-190"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-190/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-190/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-191"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-191/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-191/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-352"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-352/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-352/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-354"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-354/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-354/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-403"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-403/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-403/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-404"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-404/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-404/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-172"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-172/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-172/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-173"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-173/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-173/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-188"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-188/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-188/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-189"
+primary_resource = "qualified_linux_runner"
+build_dependent = true
+requires_qualified_linux_runner = true
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-189/runner", kind = "instrument_or_runner_occupancy", demand = { qualified_linux_runner = 1, agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 8, calendar = "runner", preemption = "non_preemptive", info_value = 92, uncertainty_pct = 25 },
+  { id = "BD-189/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-174"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-174/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-174/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-175"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-175/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-175/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-176"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-176/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-176/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-187"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-187/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-187/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-184"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-184/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-184/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-177"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-177/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-177/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-178"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-178/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-178/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-179"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-179/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 2, max_hours = 4, calendar = "standard", preemption = "preemptive_resume", info_value = 75, uncertainty_pct = 15 },
+  { id = "BD-179/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 1, calendar = "reviewer", preemption = "non_preemptive", info_value = 65, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-301"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-301/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-306"
+primary_resource = "data_counsel"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-306/curation", kind = "active_implementation", demand = { data_counsel = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "data", preemption = "preemptive_resume", info_value = 90, uncertainty_pct = 25 },
+  { id = "BD-306/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 75, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-302"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-302/row", kind = "active_implementation", demand = { agent = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "standard", preemption = "preemptive_resume", info_value = 60, uncertainty_pct = 10 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-303"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-303/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-303/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-304"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-304/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-304/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-305"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-305/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-305/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-307"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-307/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-307/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-308"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-308/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-308/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-309"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-309/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-309/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-310"
+primary_resource = "owner"
+build_dependent = false
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 5
+operations = [
+  { id = "BD-310/ruling", kind = "authority_action", demand = { owner = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "owner", preemption = "non_preemptive", info_value = 95, uncertainty_pct = 20 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-311"
+primary_resource = "agent"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 15
+operations = [
+  { id = "BD-311/impl", kind = "active_implementation", demand = { agent = 1 }, min_hours = 2, base_hours = 4, max_hours = 6, calendar = "standard", preemption = "preemptive_resume", info_value = 80, uncertainty_pct = 20 },
+  { id = "BD-311/review", kind = "independent_review", demand = { reviewer = 1 }, min_hours = 1, base_hours = 1, max_hours = 2, calendar = "reviewer", preemption = "non_preemptive", info_value = 70, uncertainty_pct = 15 }
+]
+
+[[bead_capacity]]
+bead_id = "BD-180"
+primary_resource = "operator"
+build_dependent = true
+requires_qualified_linux_runner = false
+requires_lab = false
+rework_rate_pct = 10
+operations = [
+  { id = "BD-180/record", kind = "authority_action", demand = { operator = 1 }, min_hours = 1, base_hours = 2, max_hours = 3, calendar = "standard", preemption = "non_preemptive", info_value = 98, uncertainty_pct = 10 }
 ]

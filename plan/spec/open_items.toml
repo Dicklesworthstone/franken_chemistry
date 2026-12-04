@@ -1,1 +1,939 @@
-# plan/spec/open_items.toml — `[[open_item]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/open_items.toml — All 134 OPEN items (§53.1 + §53.2 owner packet; BD-600.04).
+
+[[open_item]]
+id = "OPEN-SUB-01"
+owner = "operator"
+deadline = "Week 1"
+fail_closed_default = "A FrankenChemistry-owned pinned clone (about 784 MiB sync); a normal-build hash preflight as an integrity check only (G-SUB-105 (a)); upstream change is the read-only audit's (G-SUB-105 (b))"
+resolution_path = "G-SUB-01 run with a git-rev dependency"
+
+[[open_item]]
+id = "OPEN-SUB-02"
+owner = "operator"
+deadline = "Week 1"
+fail_closed_default = "Worker on nightly-2026-08-31 if G-WK-00 passes on it; on observed toolchain incompatibility try -07-06 plus dual-toolchain CI for the wire closure: fchem-wire, fchem-elements and FD-01…03 (§43.1)"
+resolution_path = "Run R002 on -08-31 after source/build admission; unavailable input or runner is not a toolchain finding"
+
+[[open_item]]
+id = "OPEN-SUB-03"
+owner = "operator"
+deadline = "Week 1"
+fail_closed_default = "Admit each only after cargo metadata shows the in-repo set"
+resolution_path = "One cargo metadata against rev ="
+
+[[open_item]]
+id = "OPEN-SUB-11"
+owner = "operator"
+deadline = "M1"
+fail_closed_default = "fchem-wire per-observable codecs"
+resolution_path = "Maintainer answer"
+
+[[open_item]]
+id = "OPEN-SUB-12"
+owner = "operator"
+deadline = "Week 1 (BD-003)"
+fail_closed_default = "CI runs through DSR directly, never GitHub Actions, on the owner's host through rch until BD-603 fixes DSR's invocation (§47.6, ADR-103). main moves only by xtask integrate, a compare-and-swap after a verified candidate-bound qualification receipt. Hooks are conveniences, not enforcement: the earlier \"enforced by the checked-in pre-push hook\" could never fire on a local fast-forward (R3X review, AR04). The authority is the local protected bare repository; the existing GitHub origin is a push-only publication mirror updated from bare main after each CAS, never an authority or a fetch source for it, and never force-pushed (R7 review); each run's receipt and log hash in the merge log (docs/delivery/CI.md)"
+resolution_path = "Operator ruling recorded as an ADR"
+
+[[open_item]]
+id = "OPEN-SUB-100"
+owner = "operator"
+deadline = "M1, before BD-081's first worker spawn (BD-606); blocks every child-process kernel and the worker: the live arms listed in §54.3 and the timed pilot runs BD-120 and BD-189. The affected beads close on their worker-free forms (R3X review, AR01)"
+fail_closed_default = "None qualified: every job not bounded by construction (every child-process kernel and every worker session) refuses FCHEM-SUB-HOST-UNQUALIFIED, and KILL-SUB-03 is recorded for macos-dev. Only in-process, bounded-by-construction kernels and worker-free journey stages run, on macos-dev, under cooperative containment. Substantial builds through rch are Unavailable unless OPEN-OWN-01 grants §46.1's labelled bootstrap build exception (R7 review). The live-worker and hard-boundary arms in §46.1 are recorded Unavailable (no eligible host; §54.0 rule 7; §46.1), and §43.4's fail-closed rule governs claims"
+resolution_path = "Early build-path arm (BD-003) and separate science qualification (BD-606)"
+
+[[open_item]]
+id = "OPEN-SUB-101"
+owner = "operator"
+deadline = "M1 (BD-084); separate restore receipt from BD-675"
+fail_closed_default = "Only a filesystem that passes G-SUB-104's write/recovery arm on its host; any other refuses FCHEM-SUB-STORE-UNQUALIFIED"
+resolution_path = "G-SUB-104 write/recovery arm on APFS (owner's host) and on the rch workers' filesystem"
+
+[[open_item]]
+id = "OPEN-SUB-102"
+owner = "operator"
+deadline = "M0 (BD-063)"
+fail_closed_default = "The single-ISA branch: no cross-isa claim; the arm deferred with owner, date and acquisition (§54.0 rule 2)"
+resolution_path = "Inventory the ISAs the rch workers expose (BD-027's ISA matrix)"
+
+[[open_item]]
+id = "OPEN-SUB-103"
+owner = "operator"
+deadline = "M0 (BD-603)"
+fail_closed_default = "DSR hosts the adapter in an rch-eligible clean candidate worktree selected by --work-dir. The static check refuses a dirty checkout before calling the separately installed verifier. The separate worktree materializes the candidate's locked .deps/ checkouts. The out-of-tree run directory holds both receipts, bound by the full clean-candidate source snapshots and aggregate verification in §47.6 (R6 review). [U] until BD-603 runs it once; until then the adapter runs on the owner's host through rch, on the same command path. Never GitHub Actions (R3X review, AR04)"
+resolution_path = "One adapter run hosted by dsr quality on a build host"
+
+[[open_item]]
+id = "OPEN-SUB-170"
+owner = "operator"
+deadline = "M1, before BD-081's first worker spawn"
+fail_closed_default = "No: the worker and every child-process kernel wait for OPEN-SUB-100, and their gates stay Unavailable (§46.1)"
+resolution_path = "One G-SUB-100 run of the linux-rlimit battery on one rch worker, its fork and setsid escape arms included; a class that cannot detect an escape does not qualify"
+
+[[open_item]]
+id = "OPEN-WK-01"
+owner = "operator"
+deadline = "Month 6 onward"
+fail_closed_default = "The union of all three families' conditions (G-WK-02); 50 commits per 30 days as an unvalidated start"
+resolution_path = "G-WK-02 quarterly records"
+
+[[open_item]]
+id = "OPEN-DATA-01"
+owner = "data lead"
+deadline = "Month 1 (MVC-0 freeze)"
+fail_closed_default = "ThermoML bulk XML is T-QUARANTINE; commit locators, plus SHA-256 digests of bytes obtained under a granted Obtain; fetch-at-test and bounded T-FACTS (≤ 32 claims per source) only for a release whose §33.7 RightsRecord grants Obtain, Retain and Compute or carries a counsel-signed FactsOnly basis, otherwise denied under OPEN-DATA-90's default (R7 review)"
+resolution_path = "Written reading of the distribution terms"
+
+[[open_item]]
+id = "OPEN-DATA-02"
+owner = "data lead"
+deadline = "Month 2"
+fail_closed_default = "T-QUARANTINE; excluded from MVC-0"
+resolution_path = "Inspect upstream LICENSE and commit"
+
+[[open_item]]
+id = "OPEN-DATA-13"
+owner = "data lead"
+deadline = "M0"
+fail_closed_default = "Refuse any element without a provenance row"
+resolution_path = "Licence record for the CIAAW-derived pack [U]"
+
+[[open_item]]
+id = "OPEN-DATA-12"
+owner = "data lead"
+deadline = "Month 2; tripwire month 4"
+fail_closed_default = "F-E2 unscored; the thermal half of G-WEDGE-01 rests on synthetic oracles and seed-v1 anchors"
+resolution_path = "1–2-day DOI search (G-DATA-17)"
+
+[[open_item]]
+id = "OPEN-DATA-11"
+owner = "data lead"
+deadline = "Month 2; branch month 3"
+fail_closed_default = "Network rungs make no value claim; branch at month 3: series → build rungs with K1; lab → timed to the batch; neither → no new physics crate beyond the month-6 row whose scoped evidence depends on the series; a row with its own eligible data opens by BD-123's scoped record (§54.0 rule 7; G-VV-101)"
+resolution_path = "Two-engineer-day curation search (G-DATA-17)"
+
+[[open_item]]
+id = "OPEN-DATA-14"
+owner = "data lead"
+deadline = "M1"
+fail_closed_default = "PI1070 for ρ, c_p and k only, Computed-MD, pinned to a commit"
+resolution_path = "Pin permitted labels; count source/scaffold clusters"
+
+[[open_item]]
+id = "OPEN-DATA-15"
+owner = "data lead"
+deadline = "Before each pack ships"
+fail_closed_default = "Quarantine on doubt; dataset-level T-OPEN only after the lineage audit (R007)"
+resolution_path = "Lineage audit per dataset"
+
+[[open_item]]
+id = "OPEN-DATA-90"
+owner = "data lead"
+deadline = "Month 1; blocks any ungranted use of these sources"
+fail_closed_default = "Deny every purpose lacking a release-specific recorded basis or an explicit expiring ProvisionalGrant (scope, evidence, expiry, reviewers); NIST SRD/ThermoML releases with RightsBasis::Unknown stay denied for compute/validate/commercial/redistribution while metadata discovery and planning proceed where permitted; CC BY-NC-ND 4.0 packs keep only their documented non-commercial licence grants"
+resolution_path = "Counsel reads each release's terms and the two packs' licence; signed RightsRecords"
+
+[[open_item]]
+id = "OPEN-DATA-91"
+owner = "data lead"
+deadline = "KILL-SUB-05 (month 6)"
+fail_closed_default = "Each affected pack's export waits; local use, sealing and journeys proceed; legacy consumers get only a declared downgraded view"
+resolution_path = "UA-11 and UA-26 answers"
+
+[[open_item]]
+id = "OPEN-DATA-93"
+owner = "data lead"
+deadline = "Month 9, before MVC-2 acquisition"
+fail_closed_default = "Native record only; export mappings wait"
+resolution_path = "A mapping table with a loss report per element"
+
+[[open_item]]
+id = "OPEN-ID-06"
+owner = "operator"
+deadline = "M0; closed_by: ADR-006, confirmed at the atlas freeze (commit 86900f3: registries/schedule.toml keeps fchem-specimen (M0) and fchem-durability (M2) on rows separate from fchem-registry)"
+fail_closed_default = "Separate crates (ADR-006)"
+resolution_path = "Confirm at atlas freeze (BD-017's registries/schedule.toml commit; beads D1)"
+
+[[open_item]]
+id = "OPEN-RUNG-14"
+owner = "operator"
+deadline = "Month 9 (G-RUNG-13)"
+fail_closed_default = "No rung classified Rank or Absolute without matched evidence"
+resolution_path = "Sealed same-material or held-out family cohorts"
+
+[[open_item]]
+id = "OPEN-RUNG-02"
+owner = "operator"
+deadline = "Before W3 (≥ M3)"
+fail_closed_default = "Charged-FF slots Prior only, discrepancy +∞; SR3 starts with nonpolar united-atom systems"
+resolution_path = "Offline test of library charges, QEq and NAGL-style charges against RESP/AM1-BCC fixtures on 15 urethane/ester/plasticizer molecules, with MAE/RMSE thresholds on partial charges, molecular dipole and condensed-phase density sealed before evaluation (beads D1)"
+
+[[open_item]]
+id = "OPEN-RUNG-03"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "ν_e and w_sol as a ModelBracket (ideal, kinetic MC); Rank-only"
+resolution_path = "Measured series (OPEN-DATA-11)"
+
+[[open_item]]
+id = "OPEN-RUNG-04"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "Universal constants Prior only; transition-region E′(1 Hz) verdicts Indeterminate without an in-family master curve"
+resolution_path = "One in-family DMA master curve"
+
+[[open_item]]
+id = "OPEN-RUNG-05"
+owner = "operator"
+deadline = "Week 1–month 2"
+fail_closed_default = "Plan on the reference figures, labelled projected"
+resolution_path = "Re-run the X-B2-1 kernel at ≤ 8 cores under a 1 h timeout; keep the receipt"
+
+[[open_item]]
+id = "OPEN-RUNG-06"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "Excluded; low-airflow foams flagged outside the SR2 cellular rung's domain"
+resolution_path = "Airflow-dependent DMA on one foam"
+
+[[open_item]]
+id = "OPEN-RUNG-09"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "fchem-rung-meso local implementation, never an fs-material edit"
+resolution_path = "UA-23 answer"
+
+[[open_item]]
+id = "OPEN-RUNG-15"
+owner = "operator"
+deadline = "M1"
+fail_closed_default = "Enumerated primitives plus depth-bounded recursion; unknown tokens refused (FCHEM-IO-SMARTS-UNSUPPORTED)"
+resolution_path = "Enumerate tokens in the OpenFF Sage .offxml files [U]"
+
+[[open_item]]
+id = "OPEN-RUNG-16"
+owner = "operator"
+deadline = "≥ month 12"
+fail_closed_default = "fchem-rung-mlip dormant; MACE-OFF23 (ASL) weights banned"
+resolution_path = "Licence audit plus a finite-difference force-matching test"
+
+[[open_item]]
+id = "OPEN-RUNG-17"
+owner = "operator"
+deadline = "Month 2"
+fail_closed_default = "ADR-016.8 (§44.3): the off-graph probe probes/w7-md-pilot/, which nothing depends on and which expires at the month-12 K2 decision; until the operator confirms, only the timing half runs (the X-B2-1 kernel receipt): probe engine code and unit/liveness tests (BD-119, BD-402) may land inside probes/w7-md-pilot/, while production NVT/NPT density runs (BD-120) and any W7 descriptor are withheld until confirmation (beads R1); an item still unconfirmed at G-RUNG-07's month-6 end records KILL-RUNG-04 UNMEASURED-KILLED, status OperationallyBlocked (BD-120; beads R2)"
+resolution_path = "Operator ruling at atlas freeze (BD-017's registries/schedule.toml commit; beads D1)"
+
+[[open_item]]
+id = "OPEN-DUR-01"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "All three state variables (water uptake, irreversible scission, a migrant species inventory with a per-transition ledger; §39.2, R3X review, S05) from the first schema; build moisture first via MR46 machinery (engineering order only); no mechanism ranking before marker evidence"
+resolution_path = "Matched clean/exposed specimen markers (gravimetric uptake, FTIR ester band, extractables)"
+
+[[open_item]]
+id = "OPEN-ID-02"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "Separate keys per standard family (compression_set_iso815_1, _iso7214, _iso1856, _astm_d3574_d), each with a mandatory basis axis and basis_known [0,0]; basis conversion within one key only; never pooled"
+resolution_path = "Read the pinned standard texts (OPEN-GYM-01)"
+
+[[open_item]]
+id = "OPEN-CLM-01"
+owner = "operator / reviewer"
+deadline = "Before any ER-V attempt (M4)"
+fail_closed_default = "K-OBS and K-PROMO deny-all: no Validated and no L4 until one exists (§7.1)"
+resolution_path = "UA-16 answer, or a named external witness passing both G-GYM-09 arms"
+
+[[open_item]]
+id = "OPEN-GYM-01"
+owner = "operator"
+deadline = "M1"
+fail_closed_default = "standard_ref.relation = InspiredBy; nothing says \"conformant\" (FCHEM-PROT-CONFORMANCE-UNPINNED, alias FCHEM-REF-104)"
+resolution_path = "Licence quote per standard"
+
+[[open_item]]
+id = "OPEN-GYM-02"
+owner = "operator"
+deadline = "M1"
+fail_closed_default = "The owner only; neither verb over MCP"
+resolution_path = "Owner ruling"
+
+[[open_item]]
+id = "OPEN-GYM-03"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "Each medium a named card with a composition; no claim about real skin oil"
+resolution_path = "Medium cards from literature"
+
+[[open_item]]
+id = "OPEN-GYM-04"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "Physical observables only (G′, friction, contact temperature, heat flux); no psychophysical claim"
+resolution_path = "Owner ruling"
+
+[[open_item]]
+id = "OPEN-GYM-05"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "B4's representation edit types; no contrast across edit classes"
+resolution_path = "Vocabulary review"
+
+[[open_item]]
+id = "OPEN-GYM-06"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "25% of each requirement box's grid density as sealed interior points; one reserved model-form variant per law family; no model-robust label until one exists"
+resolution_path = "Pilot campaigns"
+
+[[open_item]]
+id = "OPEN-GYM-07"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "JSON over a local socket, one copy per call, charged to the receipt"
+resolution_path = "Benchmark"
+
+[[open_item]]
+id = "OPEN-GYM-08"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "Declared grid plus sealed points in confirmation; no continuous-box claim without an fs-ivl enclosure"
+resolution_path = "Pilot campaigns"
+
+[[open_item]]
+id = "OPEN-GYM-09"
+owner = "operator"
+deadline = "When data exist (BET-10)"
+fail_closed_default = "G′ is a covariate on every tack-relevant verdict and may appear in a view labelled \"Rank screen, unvalidated\"; it never removes a candidate and never accepts; acceptance needs probe tack (G-DUR-01)"
+resolution_path = "Paired DMA and probe tack on ≥ 8 oil-exposed films, powered per D-004, with a reserved hold-out"
+
+[[open_item]]
+id = "OPEN-VV-01"
+owner = "operator / reviewer"
+deadline = "M0; closed_by: ADR-001…014, at the atlas freeze (commit 86900f3: registries/schedule.toml encodes §44.2–§44.3's one crate map, and cargo xtask check-schedule (G-SUB-05) passes on it)"
+fail_closed_default = "Closed in substance by R1 (ADR-001…014); formally closes at atlas freeze (BD-017's registries/schedule.toml commit; beads D1)"
+resolution_path = "BD-017's committed registries/schedule.toml"
+
+[[open_item]]
+id = "OPEN-VV-02"
+owner = "operator / reviewer"
+deadline = "M1"
+fail_closed_default = "Hand-derived MMS forcing plus a discrete-residual self-check; no symbolic generation in CI"
+resolution_path = "frankensympy certification"
+
+[[open_item]]
+id = "OPEN-VV-03"
+owner = "operator / reviewer"
+deadline = "M1"
+fail_closed_default = "CG2 rows lint-only; no CitationReceipt minted"
+resolution_path = "UA-24 answer"
+
+[[open_item]]
+id = "OPEN-VV-04"
+owner = "operator / reviewer"
+deadline = "M3"
+fail_closed_default = "Registry one-host with the worker count stated; fast-mode for any claim needing worker invariance"
+resolution_path = "UA-24 answer"
+
+[[open_item]]
+id = "OPEN-VV-05"
+owner = "operator / reviewer"
+deadline = "Week 1"
+fail_closed_default = "fs-mms and the other dev-dependencies admitted only after G-SUB-01"
+resolution_path = "G-SUB-01"
+
+[[open_item]]
+id = "OPEN-VV-06"
+owner = "operator / reviewer"
+deadline = "M0"
+fail_closed_default = "chem-v1.tsv enforces ≥ 25% mechanically; stricter cohort rules apply on top"
+resolution_path = "—"
+
+[[open_item]]
+id = "OPEN-VV-07"
+owner = "operator / reviewer"
+deadline = "M1"
+fail_closed_default = "Protocol fixtures InspiredBy (as OPEN-GYM-01)"
+resolution_path = "OPEN-GYM-01"
+
+[[open_item]]
+id = "OPEN-VV-08"
+owner = "operator / reviewer"
+deadline = "M0"
+fail_closed_default = "Calibrated at M0 between honest and planted residuals, recorded in the ratchet"
+resolution_path = "M0 calibration run"
+
+[[open_item]]
+id = "OPEN-VV-09"
+owner = "operator / reviewer"
+deadline = "M1"
+fail_closed_default = "CG4 claims limited to the fed 12"
+resolution_path = "asupersync feeds the rest"
+
+[[open_item]]
+id = "OPEN-VV-10"
+owner = "operator / reviewer"
+deadline = "M1"
+fail_closed_default = "claim_class: \"none\" for ordinal and contrast rows and for the proposition kinds §48.12 matches to no class only (R6X review, R01); the kind's local floor, the exactness floor and declared scope gates; permitted_uses ⊆ {SeedPrior, Rank}, a definitional quantity's K-VER ThresholdGrant (GR-7) excepted"
+resolution_path = "UA-14 answer"
+
+[[open_item]]
+id = "OPEN-VV-11"
+owner = "operator / reviewer"
+deadline = "M0"
+fail_closed_default = "Consume as dev-dependencies after G-SUB-01; if disallowed, lift with provenance (about five small crates)"
+resolution_path = "Maintainer answer"
+
+[[open_item]]
+id = "OPEN-VV-12"
+owner = "operator / reviewer"
+deadline = "Week 1"
+fail_closed_default = "Every CI job within one envelope; 64 core-hours is a sum of independent jobs; no restart-chain relation runs"
+resolution_path = "OPEN-OWN-02 ruling"
+
+[[open_item]]
+id = "OPEN-PORT-01"
+owner = "operator"
+deadline = "Month 6"
+fail_closed_default = "≤ 3 active research lanes while G-WEDGE-02 is red (KILL-WEDGE-06); never count an upstream slot; a program-owned portfolio file modelled on FrankenSim's"
+resolution_path = "Operator ruling"
+
+[[open_item]]
+id = "OPEN-PORT-100"
+owner = "operator"
+deadline = "Week 2; recalibrated at each phase review"
+fail_closed_default = "The base scenario takes the stress scenario's inputs, so every reported date and §54.0 rule 8's feasibility test use them: high effort, every OPEN at its fail-closed default, no lab, no second ISA host, no qualified Linux runner (so the worker gates are Unavailable and M1 exits in its fail-closed worker form, §46.1; R4 review)"
+resolution_path = "The operator fills registries/capacity.toml for M0's beads (BD-601)"
+
+[[open_item]]
+id = "OPEN-WEDGE-08"
+owner = "operator"
+deadline = "Month 2"
+fail_closed_default = "The worker-free journey from month 1; J0-touch at the later of G-WEDGE-00 and G-WK-00 (ADR-016.10) and by month 6; the coating refusal journey on the same contract from the first claim crate"
+resolution_path = "G-WK-00 in week 1"
+
+[[open_item]]
+id = "OPEN-WEDGE-09"
+owner = "operator"
+deadline = "Month 24"
+fail_closed_default = "Forecast performance grants no DUR rung above DUR1; DUR2 exposure-bounded comparisons keep their own §9.2 evidence"
+resolution_path = "Defined at the M4 review"
+
+[[open_item]]
+id = "OPEN-SUB-04"
+owner = "operator"
+deadline = "Month 6 onward (G-WK-02)"
+fail_closed_default = "The D-011 union; 50 commits per 30 days as an unvalidated start"
+resolution_path = "G-WK-02 quarterly records"
+
+[[open_item]]
+id = "OPEN-SUB-05"
+owner = "operator"
+deadline = "§46.3 (KILL-SUB-03)"
+fail_closed_default = "Answered per host class by ADR-100 (§46.6): a cgroup v2 boundary on linux-cgroup2 (OPEN-SUB-100); on macos-dev, cooperative containment plus a sampled-RSS watchdog at TARGET 14 GiB, which is detection, never a hard cap, so every job not bounded by construction, the worker included, refuses there (§46.1; R3X review, AR01)"
+resolution_path = "G-SUB-08 and G-SUB-100 on each host class"
+
+[[open_item]]
+id = "OPEN-SUB-06"
+owner = "operator"
+deadline = "§45.2"
+fail_closed_default = "Refuse with FCHEM-NUM-OVERFLOW; no bigints"
+resolution_path = "§45.2"
+
+[[open_item]]
+id = "OPEN-SUB-07"
+owner = "operator"
+deadline = "§47.1"
+fail_closed_default = "A module in fchem-elements; a new crate only via OPEN-OWN-09"
+resolution_path = "§47.1"
+
+[[open_item]]
+id = "OPEN-SUB-08"
+owner = "operator"
+deadline = "§41.3"
+fail_closed_default = "Not admitted without a named consumer"
+resolution_path = "A named journey consumer"
+
+[[open_item]]
+id = "OPEN-SUB-09"
+owner = "operator"
+deadline = "§46"
+fail_closed_default = "No GPU until the owner says whether \"8 cores\" covers it"
+resolution_path = "Owner ruling"
+
+[[open_item]]
+id = "OPEN-SUB-10"
+owner = "operator"
+deadline = "Before distribution"
+fail_closed_default = "As OPEN-OWN-13"
+resolution_path = "Counsel answer"
+
+[[open_item]]
+id = "OPEN-DATA-03"
+owner = "data lead"
+deadline = "§10.6"
+fail_closed_default = "Registered dependence blocks per §10.4 (one primary-reference lineage is never split across blocks); design effect for planning only"
+resolution_path = "§10.6"
+
+[[open_item]]
+id = "OPEN-DATA-04"
+owner = "data lead"
+deadline = "§10.6; G-DATA-70"
+fail_closed_default = "Every assigned unit retained; early failures resolve at once; withdrawals reported and carried as partial-identification bounds; complete-case scores labelled \"conditional on ascertainment\"; IPCW only under a registered ascertainment model and positivity conditions with UncappedIpcw, CappedIpcw (tilted target or valid bias bound) and RestrictedPopulation kept separate (R3X review, EP-13; R6X review, ED-02)"
+resolution_path = "§10.6"
+
+[[open_item]]
+id = "OPEN-DATA-05"
+owner = "data lead"
+deadline = "MVC-0 freeze"
+fail_closed_default = "Pin 15210035 by md5; a newer record enters only as a new pin after a row diff"
+resolution_path = "Re-verify the record before the MVC-0 freeze"
+
+[[open_item]]
+id = "OPEN-DATA-06"
+owner = "data lead"
+deadline = "§32.10"
+fail_closed_default = "No staging PRs; eligibility computed only"
+resolution_path = "UA-28 answer"
+
+[[open_item]]
+id = "OPEN-DATA-07"
+owner = "data lead"
+deadline = "§33.6"
+fail_closed_default = "Keep the cap"
+resolution_path = "Counsel answer"
+
+[[open_item]]
+id = "OPEN-DATA-09"
+owner = "data lead"
+deadline = "KILL-CLM-02 (month 18)"
+fail_closed_default = "No ER-V score without one"
+resolution_path = "§35.2 (same question as OPEN-CLM-01)"
+
+[[open_item]]
+id = "OPEN-DATA-10"
+owner = "data lead"
+deadline = "Week 1; G-DATA-05, G-ID-02"
+fail_closed_default = "fchem-pack compiles alone, and reads the four seed-v1 Tg packs' declared properties.tsv subset directly into NormalizedPack::new so G-ID-02 can run; packs flagged parity-unverified; G-DATA-05 red; none staged upstream (R2 review)"
+resolution_path = "The week-1 xtask build in .deps/frankensim with its siblings"
+
+[[open_item]]
+id = "OPEN-ID-01"
+owner = "operator"
+deadline = "§8.7"
+fail_closed_default = "None; heating_rate is mandatory and a query without it refuses"
+resolution_path = "Read the pinned standard (OPEN-GYM-01)"
+
+[[open_item]]
+id = "OPEN-ID-03"
+owner = "operator"
+deadline = "§8.7"
+fail_closed_default = "Local method-named keys"
+resolution_path = "UA-03 answer"
+
+[[open_item]]
+id = "OPEN-ID-04"
+owner = "operator"
+deadline = "G-ID-04"
+fail_closed_default = "Same-lab scope only, through a complete same-lab MeasurementModel; cross-lab ER-V refuses until a between-lab component is identified; ER-E1 reports a declared bracket and its sensitivity (R3X review, EP-11)"
+resolution_path = "§8.7"
+
+[[open_item]]
+id = "OPEN-ID-05"
+owner = "operator"
+deadline = "§8.7"
+fail_closed_default = "Legacy DMA key, dma_convention_known [0,0]; candidate target tg_dma_storage_onset; never an anchor while unstated"
+resolution_path = "Read the TDS text and the pinned standard (OPEN-GYM-01)"
+
+[[open_item]]
+id = "OPEN-CLM-02"
+owner = "operator / reviewer"
+deadline = "G-CLM-05, G-CLM-80"
+fail_closed_default = "FWER by Bonferroni over CP tests (valid under any dependence); e-BH only for labelled exploratory FDR lists"
+resolution_path = "§6.9"
+
+[[open_item]]
+id = "OPEN-CLM-03"
+owner = "operator / reviewer"
+deadline = "M0"
+fail_closed_default = "D-005 with in-memory recomputation receipts; a strict ADR-004 reading defers K-VER to the M1 receipts-only fchem-ledger (ADR-016.5)"
+resolution_path = "ADR-004 as amended (§7.1)"
+
+[[open_item]]
+id = "OPEN-CLM-04"
+owner = "operator / reviewer"
+deadline = "§6.9"
+fail_closed_default = "ER-V regimes on untyped SI box axes plus exact categorical joins; L4 corpus refs resolve against fchem-vv's fs-vvreg datasets"
+resolution_path = "Upstream ask if insufficient"
+
+[[open_item]]
+id = "OPEN-CLM-05"
+owner = "operator / reviewer"
+deadline = "G-CLM-05"
+fail_closed_default = "0.8 (C132)"
+resolution_path = "§6.9"
+
+[[open_item]]
+id = "OPEN-CLM-06"
+owner = "operator / reviewer"
+deadline = "§0.3"
+fail_closed_default = "Use AN-### locally; §0.3 adds it"
+resolution_path = "Closed by the §0.3 prefix row"
+
+[[open_item]]
+id = "OPEN-CLM-70"
+owner = "operator / reviewer"
+deadline = "Month 18 (M3 exit); before the first K-PROMO attempt"
+fail_closed_default = "None registered; optimizer picks need prospective selected-candidate confirmation (§27.3) or print \"exploratory: selection not covered\""
+resolution_path = "A registered validity argument per bound family that passes G-CLM-71's selection arm"
+
+[[open_item]]
+id = "OPEN-CLM-80"
+owner = "operator / reviewer"
+deadline = "Month 12 (M2; BD-159)"
+fail_closed_default = "ε = the nominal miss rate; α_r = α/[r(r+1)] per fresh start or successive maturity cohort (R7 review); the betting variant"
+resolution_path = "G-CLM-07's boundary-stream OC envelope over the registered restarts"
+
+[[open_item]]
+id = "OPEN-DUR-80"
+owner = "operator"
+deadline = "Reviewed at the G-WEDGE-05 exit (month 30)"
+fail_closed_default = "No route: lifetime requests refuse as qualified claims and are expressible only as a ConditionalPrognosis"
+resolution_path = "A prospectively scored ConditionalPrognosis series (G-DUR-80) plus field anchors on reserved lots; §56.6 row"
+
+[[open_item]]
+id = "OPEN-GYM-80"
+owner = "operator"
+deadline = "Month 12 (M2 exit)"
+fail_closed_default = "Seeded PRNG with the seed's hash committed in the seal and revealed after acquisition; no external witness"
+resolution_path = "A commit-reveal or beacon design reviewed with OPEN-CLM-01's witness"
+
+[[open_item]]
+id = "OPEN-DUR-02"
+owner = "operator"
+deadline = "M2"
+fail_closed_default = "No local rate-law algebra"
+resolution_path = "§9.8"
+
+[[open_item]]
+id = "OPEN-DUR-03"
+owner = "operator"
+deadline = "§9.8"
+fail_closed_default = "Bounds only; Indeterminate"
+resolution_path = "Owner ruling"
+
+[[open_item]]
+id = "OPEN-DUR-04"
+owner = "operator"
+deadline = "§9.8"
+fail_closed_default = "They may add flags, never clear one"
+resolution_path = "§9.8"
+
+[[open_item]]
+id = "OPEN-DUR-05"
+owner = "operator"
+deadline = "§9.8"
+fail_closed_default = "A planted-defect fixture only, never a PU prior"
+resolution_path = "§9.8"
+
+[[open_item]]
+id = "OPEN-RUNG-01"
+owner = "operator"
+deadline = "Months 2–6 (G-RUNG-07)"
+fail_closed_default = "TraPPE dev-only fixtures; OpenFF Sage if shipping is needed"
+resolution_path = "§17.7"
+
+[[open_item]]
+id = "OPEN-RUNG-07"
+owner = "operator"
+deadline = "§19.3"
+fail_closed_default = "No local FH phase-equilibrium solve; χ from δ as a Rank screen only; partition coefficients from measurement or refused"
+resolution_path = "UA-08 answer"
+
+[[open_item]]
+id = "OPEN-RUNG-08"
+owner = "operator"
+deadline = "§17.7"
+fail_closed_default = "CPU only"
+resolution_path = "Owner ruling (as OPEN-SUB-09)"
+
+[[open_item]]
+id = "OPEN-RUNG-10"
+owner = "operator"
+deadline = "§15.4; month 12 for SRP"
+fail_closed_default = "Declared input with interval; no cure-kinetics prediction. From M2 SRP's route prediction competes for the slot, on measured cure trajectories (§20A; OPEN-OWN-40), and replaces the declared interval only after G-RUNG-40 and G-RUNG-06"
+resolution_path = "§15.4; G-RUNG-40"
+
+[[open_item]]
+id = "OPEN-RUNG-11"
+owner = "operator"
+deadline = "§14"
+fail_closed_default = "No scraped textbook table is bundled; users may load local packs; every transcription passes the two-source rule (G-VV-CGO-03); Joback table rights take the same default"
+resolution_path = "Counsel answer"
+
+[[open_item]]
+id = "OPEN-RUNG-12"
+owner = "operator"
+deadline = "§17.7"
+fail_closed_default = "Descriptor only"
+resolution_path = "§17.7"
+
+[[open_item]]
+id = "OPEN-RUNG-13"
+owner = "operator"
+deadline = "§18"
+fail_closed_default = "X3's ≤ 2 active lanes before month 24, the stricter value"
+resolution_path = "Operator ruling (see OPEN-PORT-01)"
+
+[[open_item]]
+id = "OPEN-RUNG-50"
+owner = "operator"
+deadline = "M2 exit, month 12 (BD-180); blocks absolute J-B uptake claims"
+fail_closed_default = "ψ_mix only through fchem-thermo-bridge (UA-08 extended) or a measured card; ψ_network and the scalar free/constrained equilibrium local in fchem-rung-meso; no coupled transport–deformation claim; no absolute swelling or uptake claim before G-RUNG-50"
+resolution_path = "UA-08 and UA-50 answers; G-RUNG-50 on a held-out crosslink-density series"
+
+[[open_item]]
+id = "OPEN-GYM-10"
+owner = "operator"
+deadline = "§26.2"
+fail_closed_default = "JSON only until it round-trips with identical semantics"
+resolution_path = "A round-trip test"
+
+[[open_item]]
+id = "OPEN-GYM-11"
+owner = "operator"
+deadline = "§25.5"
+fail_closed_default = "An unsourced rule is not admitted"
+resolution_path = "§25.5"
+
+[[open_item]]
+id = "OPEN-GYM-12"
+owner = "operator"
+deadline = "§27.3"
+fail_closed_default = "A Shadow world may not share a law card with the candidate chain"
+resolution_path = "§27.3"
+
+[[open_item]]
+id = "OPEN-GYM-13"
+owner = "operator"
+deadline = "§25.3"
+fail_closed_default = "forall-tol not evaluated; \"robust-satisfied\" never printed"
+resolution_path = "Owner or process values"
+
+[[open_item]]
+id = "OPEN-WEDGE-01"
+owner = "operator"
+deadline = "Month 2"
+fail_closed_default = "Network stages Absent until the crate's row; decided by ADR-016.3 (§44.3)"
+resolution_path = "Closed by ADR-016.3"
+
+[[open_item]]
+id = "OPEN-WEDGE-02"
+owner = "operator"
+deadline = "§38.9"
+fail_closed_default = "Authored semi-infinite analog declared on the card; outputs labelled \"skin-analog\"; no comfort or perception claim"
+resolution_path = "§38.9"
+
+[[open_item]]
+id = "OPEN-WEDGE-03"
+owner = "operator"
+deadline = "§38.9"
+fail_closed_default = "Report Q(t) and time to exhaustion over a declared flux grid, each flux capped where it would need the contact surface above the skin-analog temperature (conduction limit from the enthalpy solver at the declared initial temperature field, verified by GF-11 and GF-54; R3X review, S06); no verdict"
+resolution_path = "§38.9"
+
+[[open_item]]
+id = "OPEN-WEDGE-04"
+owner = "operator"
+deadline = "KILL-RUNG-08"
+fail_closed_default = "Only with a measured in-band DMA trace showing the plateau"
+resolution_path = "§39.13"
+
+[[open_item]]
+id = "OPEN-WEDGE-05"
+owner = "operator"
+deadline = "§39.13"
+fail_closed_default = "Every verdict labelled \"instrumental tack\"; a panel endpoint is a separate owner requirement"
+resolution_path = "§39.13"
+
+[[open_item]]
+id = "OPEN-WEDGE-06"
+owner = "operator"
+deadline = "§37.8"
+fail_closed_default = "None adopted; §37.6 stays illustrative"
+resolution_path = "Owner ruling"
+
+[[open_item]]
+id = "OPEN-WEDGE-07"
+owner = "operator"
+deadline = "§38.9 (PROT-CS-03)"
+fail_closed_default = "Humidity-dependent viscoelastic outputs refused; not built before dry-against-humid data exist"
+resolution_path = "Dry-against-humid data"
+
+[[open_item]]
+id = "OPEN-RUNG-40"
+owner = "operator"
+deadline = "Month 12; blocks the M3 1-D row"
+fail_closed_default = "0-D only: a foam route outside the adiabatic-core domain, or a film reduction outside its own balance criterion (INV-RUNG-491), refuses FCHEM-RUNG-PROCESS-SPATIAL"
+resolution_path = "An ADR naming the consumer (J-A slab or coupon rise), the journey step and the Describe manifest entry (operation id, schema version, units, domain; §43.6), with the control-verb count unchanged (INV-SUB-06)"
+
+[[open_item]]
+id = "OPEN-DATA-40"
+owner = "data lead"
+deadline = "Month 9; blocks G-RUNG-40"
+fail_closed_default = "G-RUNG-40 unscored; G-RUNG-140 and G-GYM-40 arm (r) unmeasured; SRP slots SeedPrior; KILL-RUNG-40 UNMEASURED-KILLED at its date"
+resolution_path = "Eligibility reports on the Part VII process leads (§34) and a route-varied search; a small funded route series if OPEN-OWN-06 funds a lab"
+
+[[open_item]]
+id = "OPEN-SUB-40"
+owner = "operator"
+deadline = "M3 entry (month 12)"
+fail_closed_default = "(a): no renderer and no Cargo edge"
+resolution_path = "A G-IO-40 replay of one exported view under (b)"
+
+[[open_item]]
+id = "OPEN-RUNG-60"
+owner = "operator"
+deadline = "M4 exit (month 24); blocks a single-variant recharge claim"
+fail_closed_default = "Carry both variants; every recharge claim takes their envelope"
+resolution_path = "Repeated-cycle DSC on a small population or single capsules (PROT-DSC-60 extension)"
+
+[[open_item]]
+id = "OPEN-DATA-750"
+owner = "data lead"
+deadline = "Month 6 (before MVC-0 seal)"
+fail_closed_default = "Any source with an unresolved two-key disagreement, or a resolved disagreement exceeding the quantity's stated measurement uncertainty, is dropped from evidence until registered in registries/curation-thresholds.toml"
+resolution_path = "Registered threshold table"
+
+[[open_item]]
+id = "OPEN-OWN-01"
+owner = "owner"
+deadline = "Week 1; closed_by: ADR-120"
+fail_closed_default = "Nothing builds; planning, data searches, the licence survey and upstream asks proceed"
+resolution_path = "Yes → the week-1 receipts run (G-SUB-01…03, G-WK-00, the X-R1-8 metadata check, the Apple-silicon timing receipt) through BD-003's qualified build path, or under the bootstrap exception labelled build-containment: cooperative-exception until that path qualifies; Yes without the exception and with no qualified path → only metadata and bounded-by-construction work runs and the build-dependent receipts are Unavailable (§46.1). No → the program is a plan and a data survey, and every month-2 gate reaches its date unmeasured and fires under E036"
+
+[[open_item]]
+id = "OPEN-OWN-02"
+owner = "owner"
+deadline = "Week 1; at the latest month 2"
+fail_closed_default = "Binding; a cap in fchem-runtime, hard only through a qualified host class's OS boundary (§46.6; ADR-100); retries and resumes charged cumulatively; no executed chained campaigns: campaigns are designed, refuse FCHEM-SUB-CAMPAIGN-UNAPPROVED and offer only a dry-run feasibility report (§46.8; ADR-102)"
+resolution_path = "See below"
+
+[[open_item]]
+id = "OPEN-OWN-03"
+owner = "owner"
+deadline = "Month 2 (G-WEDGE-00)"
+fail_closed_default = "A local sealed data/chemdb, a destination-agnostic emitter (ADR-019) and a replicated licence gate (C022); nothing under frankensim/data/matdb/ (NL-03)"
+resolution_path = "(a) → FrankenSim's xtask and maintainer coordination (C028), pack PRs via the owner. (b) → the default becomes permanent. (c) → the emitter runs xtask-equivalent checks and stages packs upstream"
+
+[[open_item]]
+id = "OPEN-OWN-04"
+owner = "owner"
+deadline = "Requested week 1; latest month 6"
+fail_closed_default = "ADR-018 (below)"
+resolution_path = "See below"
+
+[[open_item]]
+id = "OPEN-OWN-05"
+owner = "owner"
+deadline = "Month 6"
+fail_closed_default = "Score both, labelled separately; neither is called \"cooling\" (J0-touch)"
+resolution_path = "Sustained → the latent-capacity journey on existing modules (C079) becomes J-A's primary score. Initial touch → a measured contact transient precedes any use of the homogenised model (C112)"
+
+[[open_item]]
+id = "OPEN-OWN-06"
+owner = "owner"
+deadline = "Month 3"
+fail_closed_default = "Accept the ceiling; wet-lab spend zero; the highest honest rung is \"Estimated, benchmark-scored\" (C121)"
+resolution_path = "Source named → a raw-retained corpus (MVC-2) and an L4 attempt at G-WEDGE-03; the 6–10-coupon batch alone cannot pass G-CLM-05, so an ER-V attempt needs its own cohort, qualified before acquisition (§56.6; R2 review). Lab funded → network rungs built in time for the batch (D-003). Neither, and the searches return zero → the D-003 freeze branch"
+
+[[open_item]]
+id = "OPEN-OWN-07"
+owner = "owner"
+deadline = "Month 2"
+fail_closed_default = "The MOR weighting"
+resolution_path = "Ratified → it stands. Amended → R001–R013 are re-ranked and the build order re-checked"
+
+[[open_item]]
+id = "OPEN-OWN-08"
+owner = "owner"
+deadline = "Horizon by month 6, with OPEN-OWN-06; for the optional DUR4 scope, funding, design and enrollment by month 36 − H (month 0 for H = 36)"
+fail_closed_default = "No DUR4 claim within the plan"
+resolution_path = "36 → M5 and M6 run. DUR4 qualifies only with timely admissible enrollment and a passing bound; a later cohort supports only its own predeclared, shorter H. 24 → the plan ends at M4 with DUR2/DUR3 forecasts at most, plus a DUR4 claim only at a shorter predeclared H whose cohort was enrolled and fully ascertained in time (§9.6; R3X review, EP-19). Ordinary tooling never waits on enrollment"
+
+[[open_item]]
+id = "OPEN-OWN-09"
+owner = "owner"
+deadline = "Month 2, before any crate beyond the month-2 list"
+fail_closed_default = "ADR-016: separate crates, dependency-closed, with KILL-PORT-02 and the 14-day freeze (the meta default preferred merges; ADR-016 binds)"
+resolution_path = "Merges → the §44 schedule shrinks and gate owners are renamed; the gate set is unchanged. Separate → the default holds"
+
+[[open_item]]
+id = "OPEN-OWN-10"
+owner = "owner"
+deadline = "Month 6"
+fail_closed_default = "Ester, ether and polycarbonate as separate families (no cross-family pooling, §28A A09; beads R2); all PCM chains carried"
+resolution_path = "Ester → hydrolysis is a first-class chain (C064). Ether or carbonate → plasticization and organics uptake dominate (C065, C066). A PCM specification narrows J-A to its dominant chain"
+
+[[open_item]]
+id = "OPEN-OWN-11"
+owner = "owner"
+deadline = "Month 6 (the first J-A/J-B task files)"
+fail_closed_default = "Conditioned endpoints with bounds; verdicts Indeterminate; no conformance verdict"
+resolution_path = "Given → task files carry binary requirements, and verdicts turn binary where the evidence suffices"
+
+[[open_item]]
+id = "OPEN-OWN-12"
+owner = "owner"
+deadline = "Month 6"
+fail_closed_default = "No qualified claim or DurabilityForecast below the lowest tested temperature; regime-bounded comparisons and a conforming ConditionalPrognosis only (INV-DUR-02)"
+resolution_path = "Allowed → DurabilityForecast objects there carry Estimated with C142's detector-power reporting; \"service life\" is never a qualified claim and appears only in refusal text and a ConditionalPrognosis's conditional wording (INV-DUR-01; MR47)"
+
+[[open_item]]
+id = "OPEN-OWN-13"
+owner = "owner"
+deadline = "(c), (d), (e), (f) month 1 (MVC-0 freeze; (d) added, R1 review; (f) per OPEN-DATA-90, beads R2); (b) month 6, before any external sharing; (a) before the W7 parameters leave dev-only, and recorded at the month-12 K2 decision in any case"
+fail_closed_default = "TraPPE only as dev-only fixtures, never shipped; OpenFF Sage (CC-BY-4.0 per B7; its fit for n-alkane PCM liquids [U]) as the shippable alternative; internal use only under the rider, with open packs kept apart from rider-licensed code; T-FACTS tables quarantined; PI1070 for ρ, c_p and k only; PolyMetriX at dataset-level T-OPEN with the lineage audit; (f) deny every purpose lacking a release-specific recorded basis or an explicit expiring ProvisionalGrant (§33.7; NIST SRD/ThermoML with RightsBasis::Unknown stay denied for compute/validate while metadata planning proceeds where permitted; CC BY-NC-ND 4.0 keeps only its documented non-commercial licence grants)"
+resolution_path = "Each item moves named packs between T-OPEN, T-FACTS, T-QUARANTINE, shipped and dev-only; a TraPPE clearance moves the W7 pilot's parameters into a pack"
+
+[[open_item]]
+id = "OPEN-OWN-14"
+owner = "owner"
+deadline = "Filed week 1; answer by month 6, before the M2 coating-kinetics work"
+fail_closed_default = "No local rate-law algebra (ADR-010); mechanism claims only as MechanismDiscrimination or Ordinal from measured rates; time integration at L3 in the worker, except lumped process balances in fchem-process (ADR-040); fchem-laws adapters, with LawNode only where a ConstitutiveGraph consumer exists (ADR-011); local method keys that re-key losslessly; NL-01/05/08 in place of UA-01"
+resolution_path = "Accepted → upstream placement and graduation. UA-07/08 declined → the owner chooses between a graduation-labelled local evaluator and no coating kinetics (D-007). LawNode preferred → adopted only where a consumer exists"
+
+[[open_item]]
+id = "OPEN-OWN-40"
+owner = "owner"
+deadline = "Month 9"
+fail_closed_default = "(c): CureTrajectory cards inside their box; other forms refuse FCHEM-RUNG-PROCESS-RATE-FORM"
+resolution_path = "(a) → route edits for integer-order mechanisms from M2; (b) → common cure laws locally, labelled for graduation; (c) → the default"
+
+[[open_item]]
+id = "OPEN-OWN-41"
+owner = "owner"
+deadline = "Month 18"
+fail_closed_default = "No study; instrumental claims only (NONGOAL-07 as amended)"
+resolution_path = "Yes → G-CLM-40 design frozen in M4, study M5–M6; no → BET-46 recorded UNMEASURED-KILLED at M5"
+
+[[open_item]]
+id = "OPEN-OWN-42"
+owner = "owner"
+deadline = "Month 18"
+fail_closed_default = "None issued; route programs stay NoClaim records"
+resolution_path = "Yes → requests under the lab kit with unknowns stated; acceptance still needs the full evidence policy"
+
+[[open_item]]
+id = "OPEN-OWN-43"
+owner = "owner"
+deadline = "Month 18"
+fail_closed_default = "Cost reported as an unweighted axis; no economic objective"
+resolution_path = "Declared intervals → G-GYM-46 runs; partial → only the declared inputs enter"
+
+[[open_item]]
+id = "OPEN-OWN-100"
+owner = "owner"
+deadline = "Month 6, before any confirmation lane records a blinded result"
+fail_closed_default = "Cooperative agents: verb-level capability policy at fchemd, described as an accidental-misuse barrier; every confirmation record labelled custody: cooperative; no claim, gate or score asserts custody against the run principal"
+resolution_path = "Strong separation → BD-608 builds the separate principals, sockets and custodian, and G-CLM-100's OS-level arm runs. Cooperative → the default becomes permanent and the labels stay"

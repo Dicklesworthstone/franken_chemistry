@@ -1,1 +1,260 @@
-# plan/spec/crate_rows.toml — `[[crate_row]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/crate_rows.toml — All §44.2 crate schedule rows (main + xtask + worker + MCP + reserved; BD-600.04).
+
+[[crate_row]]
+id = "fchem-elements"
+layer = "L0"
+workspace = "main"
+phase = "M0"
+charter = "Periodic table, atomic-weight intervals, isotopes; canonical-encoding module (OPEN-SUB-07) with Id<K>, the wire-carried identity kinds and the §45.5 property types (§43.1; BD-604)"
+
+[[crate_row]]
+id = "fchem-formula"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "Formula grammar → ElementalMatrix; charge; hydrates; SpeciesId"
+
+[[crate_row]]
+id = "fchem-molgraph"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "Graph, canonical BLAKE3 identity, valence, rings, explicit stereo/tautomer indeterminacy, SMILES subset. M0 slice: graph, identity (CG3-01/-02), valence refusals, rings, the declared aromaticity model, OpenSMILES read with * attachment sites (PolyMetriX PSMILES), and a plain (non-canonical) SMILES writer, because G-RUNG-01's graph → SMILES → graph round trip is an M0 gate; the SMARTS subset and canonical SMILES output by M1 (BD-182; R1 review)"
+
+[[crate_row]]
+id = "fchem-io"
+layer = "L1"
+workspace = "main"
+phase = "M2, at a named consumer (D-009)"
+charter = "mol/SDF, CIF, XYZ/extXYZ, OPTIMADE; FCHEM-IO-* refusals (FCHEM-IO-* code constants shared with fchem-molgraph / fchem-polymer stay defined in their parser crates (§29.6's IO owners) and are re-exported by fchem-io so §44.2 stays acyclic; beads R1, Phase C)"
+
+[[crate_row]]
+id = "fchem-polymer"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "PolymerSpec, MWD with basis, architecture, network records; BigSMILES subset (D-009)"
+
+[[crate_row]]
+id = "fchem-formulation"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "Exact simplex FormulationSpec, ProcessRoute, CandidateDesign, formulator-native kinds"
+
+[[crate_row]]
+id = "fchem-registry"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "Content-addressed records; StructureRef; MaterialStateId mapping"
+
+[[crate_row]]
+id = "fchem-specimen"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "SpecimenRef, ExposureHistory, StateCheckpoint, ObservationRef"
+
+[[crate_row]]
+id = "fchem-claim"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "Origin × form × permission; SlotClaim; EstimatedDeclaration; IdentifiedResult (§26.6, from M1, BD-128; R7 review)"
+
+[[crate_row]]
+id = "fchem-admit"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "The only AdmissionVerifier: Verified for model-free enclosures from M0; deny-all for Validated until a ReceiptStore and an independent acquisition commitment exist (ADR-004 as amended, §7.1)"
+
+[[crate_row]]
+id = "fchem-packs"
+layer = "L1"
+workspace = "main"
+phase = "M0"
+charter = "Licence tiers, quarantine, NL lints, corpus seal, MVC manifests; bin fchem-pack. M0 slice: tiers and licence-map.toml, quarantine, the card lint (CG0-09), CorpusSeal, import-upstream, a material-tsv-v1 emit and round trip; interface-tsv-v1 and constitutive-v1 emitters and G-DATA-05 parity on every family by M1"
+
+[[crate_row]]
+id = "fchem-thermo-bridge"
+layer = "L1"
+workspace = "main"
+phase = "M2 (D-003)"
+charter = "The only importer of fs-thermochem"
+
+[[crate_row]]
+id = "fchem-rung-gc"
+layer = "L2"
+workspace = "main"
+phase = "M1"
+charter = "Group contribution and QSPR screens"
+
+[[crate_row]]
+id = "fchem-rung-network"
+layer = "L2"
+workspace = "main"
+phase = "M1"
+charter = "Flory–Stockmayer, Macosko–Miller, ν_e, M_c, w_sol, G = νRT; later Tg(p), kinetic MC"
+
+[[crate_row]]
+id = "fchem-rung-meso"
+layer = "L3"
+workspace = "main"
+phase = "M2 (D-003)"
+charter = "Cellular scaling, composite bounds, film-migration fallback, tack screen"
+
+[[crate_row]]
+id = "fchem-rung-md"
+layer = "L3"
+workspace = "main"
+phase = "M3, if BET-09 passed (united-atom scope; all-atom only if the month-12 K2 record grants entry)"
+charter = "Classical MD, FF typing, network builder; Cx-free"
+
+[[crate_row]]
+id = "fchem-durability"
+layer = "L3"
+workspace = "main"
+phase = "M2 (D-003)"
+charter = "Endpoint contracts, DUR adapters, forecast objects"
+
+[[crate_row]]
+id = "fchem-process"
+layer = "L3"
+workspace = "main"
+phase = "M2, after the bridge row, on its own data condition (ADR-040)"
+charter = "SRP ProcessModel family (§20A): 0-D cure, energy, gas, rheology, vitrification, cell-moment, solvent and capsule balances; local stiff integrator; process ledger; Cx-free. SR1b inputs arrive as SlotClaims, so no edge to rung-network (ADR-040; R3X review, S01)"
+
+[[crate_row]]
+id = "fchem-protocol"
+layer = "L4"
+workspace = "main"
+phase = "M1"
+charter = "ProtocolCard, stage algebra, observables, extraction, instruments, 7 kernels"
+
+[[crate_row]]
+id = "fchem-arena"
+layer = "L4"
+workspace = "main"
+phase = "M1"
+charter = "Tasks, requirements, tri-state verdicts, scorecards, NULL-0/1/2/R"
+
+[[crate_row]]
+id = "fchem-ir"
+layer = "L4"
+workspace = "main"
+phase = "M1"
+charter = "Canonical JSON AST + schema (StudyId); lowering to bounded worker opcodes"
+
+[[crate_row]]
+id = "fchem-wire"
+layer = "L1"
+workspace = "main"
+phase = "M1"
+charter = "FCHEMWK v1 frames and codecs; RunOutcome; identities are fchem-elements Id<K> newtypes (§43.1)"
+
+[[crate_row]]
+id = "fchem-fsim-client"
+layer = "L4"
+workspace = "main"
+phase = "M1"
+charter = "Main side of the worker protocol; cancel → drain → finalize"
+
+[[crate_row]]
+id = "fchem-ledger"
+layer = "L4"
+workspace = "main"
+phase = "M1"
+charter = "ReceiptStore; receipt log (M1); fsqlite study ledger and computed namespace (M2)"
+
+[[crate_row]]
+id = "fchem-runtime"
+layer = "L0"
+workspace = "main"
+phase = "M0"
+charter = "Sole Cx constructor; envelopes; lineage charging; replay; lab entry. A leaf (no fchem-* deps) at FrankenSim's executor layer (fs-exec is L0), so L4–L6 users point down. M0 slice: enter, lab::run (CG4-01), Envelope, KernelBudget/Checkpoint, lineage charging (CG4-05); by M1 the child-process watchdog (§46.3; its first child is the worker) and the G-SUB-09 battery over fsim-client and the ledger writer"
+
+[[crate_row]]
+id = "fchem-gym"
+layer = "L5"
+workspace = "main"
+phase = "M1"
+charter = "Study admission and execution; prediction registry; gap ladder → gated VOI; detectors; journey harness. Composition root for packs, rungs, durability, io and process"
+
+[[crate_row]]
+id = "fchem-vv"
+layer = "UTIL"
+workspace = "main"
+phase = "M0"
+charter = "Gauntlet drivers, planted fixtures, fchem-claims.json, fs-vvreg wrapper; M0 journey harness"
+
+[[crate_row]]
+id = "fchem-cli"
+layer = "L6"
+workspace = "main"
+phase = "M1"
+charter = "Bins fchem (JSON-lines robot CLI) and fchemd (daemon, single ledger writer); mains call fchem_runtime::ensure_thread_env, then fchem_runtime::enter (§46.3; R2 review)"
+
+[[crate_row]]
+id = "xtask"
+layer = "CI"
+workspace = "main"
+phase = "M0"
+charter = "§47.5 checks"
+
+[[crate_row]]
+id = "fchem-rung-cg"
+layer = "L3"
+workspace = "main (reserved [M])"
+phase = "≥ M3, gated"
+charter = "Moonshot lanes; names reserved, not created before their gate (KILL-PORT-01); no QM crate before month 12 (D-014)"
+
+[[crate_row]]
+id = "fchem-rung-qm"
+layer = "L3"
+workspace = "main (reserved [M])"
+phase = "≥ M3, gated"
+charter = "Moonshot lanes; names reserved, not created before their gate (KILL-PORT-01); no QM crate before month 12 (D-014)"
+
+[[crate_row]]
+id = "fchem-rung-mlip"
+layer = "L3"
+workspace = "main (reserved [M])"
+phase = "≥ M3, gated"
+charter = "Moonshot lanes; names reserved, not created before their gate (KILL-PORT-01); no QM crate before month 12 (D-014)"
+
+[[crate_row]]
+id = "fchem-rung-phasefield"
+layer = "L3"
+workspace = "main (reserved [M])"
+phase = "≥ M3, gated"
+charter = "Moonshot lanes; names reserved, not created before their gate (KILL-PORT-01); no QM crate before month 12 (D-014)"
+
+[[crate_row]]
+id = "fchem-fsim-worker"
+layer = "L4"
+workspace = "workers/fsim-worker"
+phase = "M1, after G-WK-00"
+charter = "Batched evaluation over the §43.1 law set"
+
+[[crate_row]]
+id = "fchem-laws"
+layer = "L3"
+workspace = "workers/fsim-worker"
+phase = "M2 (D-003)"
+charter = "Adapters on owners' traits for missing laws"
+
+[[crate_row]]
+id = "fchem-mcp"
+layer = "L6"
+workspace = "adapters/mcp"
+phase = "M2"
+charter = "MCP tools over fchemd's local socket; verb registry from catalog.query; no Cx-naming fchem-* dep"
+
+[[crate_row]]
+id = "fchem-viz"
+layer = "L6"
+workspace = "adapters/viz (reserved [V])"
+phase = "≥ M3, gated"
+charter = "Workbench adapter linking franken_manim in its own workspace, only if OPEN-SUB-40 takes option (b); the default is plain JSON and SVG views from fchem-cli, with no renderer and no crate, since the standalone fmn CLI reads no fchem-written file (FD-34; ADR-042; R3X review, A07)"

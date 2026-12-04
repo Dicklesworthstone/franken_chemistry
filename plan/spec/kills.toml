@@ -1,1 +1,857 @@
-# plan/spec/kills.toml — `[[kill]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/kills.toml — All 82 defining kill records (§51.1, incl. KILL-WEDGE-03 tombstone; BD-600.04).
+
+[[kill]]
+id = "KILL-SUB-01"
+family = "KILL-SUB"
+phase_or_date = "Week 1, then each pin"
+trigger = "G-SUB-01 fails at two consecutive clean pins, or fs-qty fails on every toolchain the suite uses"
+fallback = "Lift fs-qty with its macro fallback (one crate, about 9k lines, provenance header, guard test); keep fs-evidence and fs-matdb consumed. If those fail too: lift-only wholesale, recorded as a constellation defect"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-SUB-01 receipts)"
+scope = { hypothesis = "Normative criterion for KILL-SUB-01", operation = "G-SUB-01 receipts", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-SUB-05"
+family = "KILL-SUB"
+phase_or_date = "Month 6, two quarters after each ask's filing date"
+trigger = "The pack-family asks (UA-01, -05, -06, -09, -10, -11) not accepted (upstream merge or written maintainer acceptance in the UA ledger; silence is not accepted) within two quarters (any ask whose two-quarter checkpoint falls after month 6 is recorded Pending (<checkpoint date>) at M1 and re-evaluated on that date; beads R1)"
+fallback = "The §32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus the fchem.sidecar.v1 block, emitted under fchem-* pack ids, manifest-compatible, never presented as FrankenSim formats, never ingested into a FrankenSim store; fs-matdb never forked (R1 review)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (UA ledger (filing dates from BD-012))"
+scope = { hypothesis = "Normative criterion for KILL-SUB-05", operation = "UA ledger (filing dates from BD-012)", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M1-worker-and-first-gym", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WK-01"
+family = "KILL-WK"
+phase_or_date = "Months 2–6"
+trigger = "Measured worker overhead > 20% of gym wall time after batching"
+fallback = "G-WK-02 becomes urgent. Amended (ADR-112; R3X review, AR16): a cost miss, even one measured at admission, is no longer a G-WK-01 miss. It degrades the worker's performance status and triggers batching, vectorisation, caching, a protocol redesign or a restricted workload class. Every affected receipt carries a cost disclosure. Correct, domain-valid results stay usable within their authority while each job stayed inside its declared ResourceContract. KILL-WK-03's fail-closed rule governs only an identity, attestation, numerics, domain, unbounded-resource or availability failure (§43.4)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-WK-07 timing receipt)"
+scope = { hypothesis = "Normative criterion for KILL-WK-01", operation = "G-WK-07 timing receipt", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WK-02"
+family = "KILL-WK"
+phase_or_date = "Earliest month 15"
+trigger = "Four consecutive quarterly RECONV failures, each a measured record; a quarter with no admitted worker under KILL-WK-03 records no measurement and neither extends nor resets the streak (R2 review)"
+fallback = "The worker is permanent, stated as such. This is an acceptable steady state (meta §7)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-WK-02)"
+scope = { hypothesis = "Normative criterion for KILL-WK-02", operation = "G-WK-02", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DATA-05"
+family = "KILL-DATA"
+phase_or_date = "Continuous"
+trigger = "Any GPL translation, gaff2.dat, SGTE, PoLyInfo, COMPASS, ORCA or MACE-OFF23 (ASL) weight in the repo or CI"
+fallback = "Stop-ship; purge and regenerate cleanly"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DATA-06)"
+scope = { hypothesis = "Normative criterion for KILL-DATA-05", operation = "G-DATA-06", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-01"
+family = "KILL-RUNG"
+phase_or_date = "Month 9 (month 6 if no data or no feasible design)"
+trigger = "SR1b/SR2 show no material predictive edge over R∅ on the frozen paired test (G-RUNG-13; the §12.5 item 2b UtilityComparison), with NULL-R compared under §25.5; or month 6 has no eligible powered design whose outcomes are deliverable by month 9, including no eligible PU series, or the sealed month-9 analysis has no eligible measurement (UNMEASURED-KILLED in each case; §15.4; R2 review)"
+fallback = "Scope (ADR-114; R3X review, AR19): the tested scope is SR1b/SR2 on the crosslinked-PU network observables of G-RUNG-13. A measured miss records the disposition CriterionNotMet, the scientific conclusion Inconclusive unless the registered G-RUNG-13 design's upper-effect bound lies below its minimum useful effect (EvidenceOfNoMaterialBenefit), and the portfolio action Stop; otherwise the disposition is Unavailable or Underpowered (§54.0 rule 7; R6X review, ED-21). It propagates only to claims whose evidence depends on that scope. Within that scope, middle-out is abandoned as an investment in predictive value: no claim of predictive edge over R∅, no further rung investment for that family and observable, data-led design with physics-guided interpolation. A utility kill: it revokes no grant, and each rung output keeps only what its own GR records support (a Rank earned under GR-2 stands; §51.0; R3X review, EP-15). Other rungs, families and observables keep their own gates. Before any wider freeze, the record names the next discriminating experiment, an alternate model or an acquisition strategy. B2 freezes R3 planning; under ADR-015 that means SR3 keeps the envelope already scheduled for it in §54.9 (W7, the G-RUNG-15 timing case, the G-RUNG-05 battery and its G-RUNG-06 tests) and gets no budget beyond that until its own G-RUNG-06 passes, and the lane stays on the roadmap (R1 review)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-13; G-DATA-17 records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-13; G-DATA-17)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-01", operation = "G-RUNG-13; G-DATA-17", material_family = "crosslinked-pu-coating", observable = "mechanical-viscoelastic-response", domain = "M1-worker-and-first-gym", intended_use = "qualification-and-decision-gating" }
+evidence_deps = ["DS-PU-SERIES"]
+
+[[kill]]
+id = "KILL-RUNG-02"
+family = "KILL-RUNG"
+phase_or_date = "Month 12"
+trigger = "β3 fails as restated per one-hour 8-core run (D-001): at month 12 no eligible all-atom timing receipt (UNMEASURED-KILLED), a frozen 30k-atom all-atom workload below 0.10 ns per run (MEASURED-MISS), or 0.10 to < 0.21 ns with no recorded owner allocation (§17.7)"
+fallback = "MD frozen to united-atom PCM and alkyl tasks (W7, W1-UA); no all-atom polymer MD"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-15)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-02", operation = "G-RUNG-15", material_family = "pcm-viscoelastic-foam", observable = "plan-and-verification-compliance", domain = "M0-substrate-and-identity", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-07"
+family = "KILL-RUNG"
+phase_or_date = "When W3 is attempted (≥ M3)"
+trigger = "QM-free charges fail W3 diffusivity rank parity (τ ≤ SR1a/SR2) against offline OpenMM + AM1-BCC fixtures on ≥ 8 plasticizer/oligomer pairs"
+fallback = "Freeze polar all-atom MD until a clean-licence charge pack passes; restrict SR3 to nonpolar united-atom systems (subject to OPEN-OWN-13)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when OPEN-RUNG-02 test records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (OPEN-RUNG-02 test)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-07", operation = "OPEN-RUNG-02 test", material_family = "all-flagship-families", observable = "corpus-rights-and-lineage", domain = "M1-worker-and-first-gym", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-PORT-01"
+family = "KILL-PORT"
+phase_or_date = "Continuous"
+trigger = "Any [M] lane started before month 12, or without its own measured kill criterion"
+fallback = "Lane stopped. Each lane has a measured kill; under E036 an unmeasured one counts as killed. The program owns its portfolio; an upstream FrankenSim slot is never counted as local capacity (DR-X3-16)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Portfolio record; G-RUNG-11)"
+scope = { hypothesis = "Normative criterion for KILL-PORT-01", operation = "Portfolio record; G-RUNG-11", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M2-flagship-physics-and-gym", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-PORT-02"
+family = "KILL-PORT"
+phase_or_date = "Every merge"
+trigger = "A crate created ahead of its row in the §44 schedule (ADR-016), or a product crate absent from a journey receipt for 14 days"
+fallback = "Freeze the crate; merge it or delete the plan row (BET-03)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when xtask crate census; receipts records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (xtask crate census; receipts)"
+scope = { hypothesis = "Normative criterion for KILL-PORT-02", operation = "xtask crate census; receipts", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-PORT-03"
+family = "KILL-PORT"
+phase_or_date = "Each phase review"
+trigger = "fchem-io exceeds 25% of L1 LOC because of non-flagship CIF 2.0 or CTfile V3000 corner cases"
+fallback = "Freeze non-flagship extensions behind FCHEM-IO-FORMAT-SUBSET-UNSUPPORTED (beads D1) refusals"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when LOC census records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (LOC census)"
+scope = { hypothesis = "Normative criterion for KILL-PORT-03", operation = "LOC census", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-PORT-100"
+family = "KILL-PORT"
+phase_or_date = "Each product exit, from month 12"
+trigger = "A refusal engine: at a product exit (G-WEDGE-02 or later), the value scorecard shows zero answerable coverage, or no positive, independently scored decision task or experiment-selection gain, on every target user task"
+fallback = "The exit is recorded as a tooling exit with its value deficit (§54.0 rule 6). The next phase review must name, for each target task, the acquisition, the scoped model or the experimental-design study that would give it answerable coverage, and the portfolio budget it gets. Refusal-safety gates are unaffected. KILL-GYM-40 still governs the M3 and M4 arms of the coupled decision itself"
+fallback_action = "Stop"
+registered_policy = "§51.1 (BD-311's scorecards; G-PORT-100)"
+scope = { hypothesis = "Normative criterion for KILL-PORT-100", operation = "BD-311's scorecards; G-PORT-100", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M3-molecular-and-mechanisms", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-VV-01"
+family = "KILL-VV"
+phase_or_date = "Month 6"
+trigger = "Fewer than 50% of the rows G-WEDGE-01 needs are green with current live batteries, counted over the claim-row keys frozen with the wedge acceptance manifest (docs/delivery/wedge-1-manifest.json, frozen at M0 exit by BD-063 before M1 work opens; beads R1); a missing or empty denominator cannot qualify"
+fallback = "Freeze new rows and new crates; work only wedge rows until the ratio holds"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when check-chem-claims keyed tallies against the frozen keys records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (check-chem-claims keyed tallies against the frozen keys)"
+scope = { hypothesis = "Normative criterion for KILL-VV-01", operation = "check-chem-claims keyed tallies against the frozen keys", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M0-substrate-and-identity", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-VV-02"
+family = "KILL-VV"
+phase_or_date = "Continuous"
+trigger = "Any gate is shown to pass a defect it is declared to catch"
+fallback = "Sev-0. Every row whose battery holds the gate turns ungated until a planted defect reproducing the escape fails it"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when Any escape bead records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (Any escape bead)"
+scope = { hypothesis = "Normative criterion for KILL-VV-02", operation = "Any escape bead", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-VV-03"
+family = "KILL-VV"
+phase_or_date = "Month 6"
+trigger = "Nightly CG0–CG5 > 64 core-hours (BET-19), or any CI job exceeds a RULE 1.1 envelope"
+fallback = "Tier the battery (§48.15); CG0 and CGR never leave every-run"
+fallback_action = "Stop"
+registered_policy = "§51.1 (CI accounting)"
+scope = { hypothesis = "Normative criterion for KILL-VV-03", operation = "CI accounting", material_family = "all-flagship-families", observable = "deterministic-replay-digest", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-VV-04"
+family = "KILL-VV"
+phase_or_date = "Month 6, then quarterly"
+trigger = "An independent offline mutation audit, run by an agent other than the gate authors with a cargo-mutants-class tool [U], leaves > 20% of non-equivalent mutants alive in CG0-gated code (a mutant counts as non-equivalent unless the independent auditor records a written equivalence proof; the audit runs as independent ≤ 1-hour RULE 1.1 jobs; beads R1)"
+fallback = "Redesign the planted sets of the affected gate family; its rows turn ungated until a re-audit passes"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when Mutation audit records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (Mutation audit)"
+scope = { hypothesis = "Normative criterion for KILL-VV-04", operation = "Mutation audit", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-VV-05"
+family = "KILL-VV"
+phase_or_date = "Month 6; next phase review if no eligible defect"
+trigger = "Zero pre-fix CG catches among ≥ 1 eligible adjudicated defect in the frozen month-6 review scope. A defect is eligible when it falls in an already-required gate family and replays against its pre-fix revision. A missing audit at the deadline fires as UNMEASURED-KILLED; a completed audit with zero eligible defects is not field evidence and defers the measured arm to the next phase review"
+fallback = "B6's \"drop the registry layer and keep per-crate gates\", narrowed (R1 review): the registry stops counting as gate-effectiveness evidence for the affected families, whose rows turn ungated until the battery is repaired and requalified (a replayed pre-fix catch or a passing KILL-VV-04 re-audit); added claim scope is frozen; per-crate gates and the registry's admission, refusal, demotion and revocation checks stay active. The meta synthesis (BET-04) adds the KILL-VV-01 freeze. Both apply"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when CGR-08 reviewed list of eligible defects with pre-fix detection receipts; KILL-VV-04 mutation results reported separately records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (CGR-08 reviewed list of eligible defects with pre-fix detection receipts; KILL-VV-04 mutation results reported separately)"
+scope = { hypothesis = "Normative criterion for KILL-VV-05", operation = "CGR-08 reviewed list of eligible defects with pre-fix detection receipts; KILL-VV-04 mutation results reported separately", material_family = "all-flagship-families", observable = "deterministic-replay-digest", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-VV-06"
+family = "KILL-VV"
+phase_or_date = "Each phase exit"
+trigger = "For two consecutive phases, a real defect found by coupons or the gym traces to code that passed every obligated gate; or a row's obligations trace to a class or certificate whose semantics do not match its proposition kind (§48.12; R6X review, R01)"
+fallback = "Re-derive that kind's and class's battery floor (§48.12) from the proposition, numerical guarantee and provider scope; its rows turn ungated"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Defect root-cause beads; the CGR-01 audit of the seed and live rows)"
+scope = { hypothesis = "Normative criterion for KILL-VV-06", operation = "Defect root-cause beads; the CGR-01 audit of the seed and live rows", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-01"
+family = "KILL-WEDGE"
+phase_or_date = "Week 2, then monthly"
+trigger = "Consuming FrankenSim causes > 20% engineering-hour drag, incremental builds > 90 s, or asupersync/nightly conflicts unresolved for > 10 working days"
+fallback = "Amended (DR-X2-01, ADR-012): KILL-SUB-01's lift of fs-qty; L3 stays in the worker; never in-process consumption of Cx-bearing crates"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Hours and build logs)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-01", operation = "Hours and build logs", material_family = "all-flagship-families", observable = "network-gel-and-plateau-properties", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-02"
+family = "KILL-WEDGE"
+phase_or_date = "Month 6"
+trigger = "On MVC-0 sealed scaffold holdouts, a property family fails to beat NULL-0 by ≥ 20% MAE, or Spearman ρ < 0.70, at its terminal eligible look under §25.7's one-repair attempt policy (a repair is scored only on a separately presealed holdout; R2 review)"
+fallback = "Kill the bottom-up prediction-value claim for that family and its further investment; keep curated data, continuum physics and the test planner; tombstone in the ledger. A utility kill: grants earned under their own risk contracts stand (§51.0; R3X review, EP-15). Proxy families only (DR-X2-03)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Sealed holdout)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-02", operation = "Sealed holdout", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-03"
+family = "KILL-WEDGE"
+phase_or_date = "—"
+trigger = "Retired (DR-X2-05): the 0.2 ns/day arm cannot fire on a correct implementation"
+fallback = "superseded_by G-VV-CG2-05 (density as a correctness gate) and G-RUNG-07"
+fallback_action = "Stop"
+registered_policy = "§51.1"
+superseded_by = "G-VV-CG2-05, G-RUNG-07"
+status_id = "SR-KILL-WEDGE-03"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-03", operation = "—", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-04"
+family = "KILL-WEDGE"
+phase_or_date = "Continuous"
+trigger = "T-QUARANTINE data or unattributed data in git or a pack; T-FACTS > 32 claims per source"
+fallback = "Hard CI failure; quarantine or revert the pack; audit downstream closures"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DATA-06)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-04", operation = "G-DATA-06", material_family = "all-flagship-families", observable = "corpus-rights-and-lineage", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-05"
+family = "KILL-WEDGE"
+phase_or_date = "Continuous"
+trigger = "Any surface emits Validated without an admitted receipt, or emits a multi-year service-life forecast from one accelerated test or formula as a qualified claim, grant, DUR rung or service-duty decision, or renders one without its ConditionalPrognosis conditions or with a model set that omits a member of its sealed mechanism bank, resolved from the registry and never from the payload (INV-DUR-80); a conforming, unqualified ConditionalPrognosis (§9.7) does not trigger it (ADR-082; R3X review, EP-18; R5 review)"
+fallback = "Block release; demote the capability to L1"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-CLM-02, CGR-03, rule 14, G-DUR-80 (e))"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-05", operation = "G-CLM-02, CGR-03, rule 14, G-DUR-80 (e)", material_family = "soft-touch-coating", observable = "probe-tack-and-surface-state", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-06"
+family = "KILL-WEDGE"
+phase_or_date = "Months 6, 12"
+trigger = "Month 6: fewer than 3 virtual-experiment protocols run end to end with fresh receipts (under KILL-WK-03, counted on §37.5 G-WEDGE-01 row 8's tooling fallback, never on refused worker stages; R3 review). Month 12: research WIP > 3 lanes while G-WEDGE-02 is red"
+fallback = "Freeze new crates and all [M] lanes until the wedge gates pass with fresh receipts"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when Receipts; portfolio records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (Receipts; portfolio)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-06", operation = "Receipts; portfolio", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "M1-worker-and-first-gym", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-07"
+family = "KILL-WEDGE"
+phase_or_date = "Months 12–14"
+trigger = "frankentorch (or frankenjax in a separate off-graph evaluation workspace, since FD-23 keeps frankenjax unadmitted in the main workspace; benchmark dataset, target, split and tolerances sealed before run, reusing the expired W7 probe slot after month-12 K2; beads D1) fails gradient check, determinism or API stability on a 1,000-polymer regression benchmark"
+fallback = "ML surrogates and MLIPs stay off the critical path; native baselines only"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Benchmark)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-07", operation = "Benchmark", material_family = "polymer-library", observable = "deterministic-replay-digest", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-08"
+family = "KILL-WEDGE"
+phase_or_date = "Months 6, 12"
+trigger = "An adversarial agent reaches the top 5% of gym score by exploiting simulator artefacts that no typed refusal detects"
+fallback = "Freeze optimisation and inverse-design release; add the axis to the ValidityDomain refusal battery; re-run the red team"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when Red-team campaign records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (Red-team campaign)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-08", operation = "Red-team campaign", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-01"
+family = "KILL-GYM"
+phase_or_date = "Month 18 (M3 exit; B3's local M3 recomputed against this plan's phases, matching §22.5)"
+trigger = "In the predeclared, non-empty census of flagship candidate × requirement-atom cells whose thresholds are ruled, ≥ 90% have no binary verdict at any admitted reachable rung and each such cell's first applicable step on the deterministic gap ladder (§27.4) is lab.sheet or permanent Indeterminate. VOI is not consulted (it may be disabled by KILL-GYM-02). Cells unresolved only because thresholds are unset (OPEN-OWN-11) are reported separately and not counted"
+fallback = "The gym becomes a test planner for the affected atom and regime scopes: protocol cards, null arm, verdicts, lab.sheet, prediction registry; no virtual ranking for those atoms. With no usable census at the deadline the same cap applies as UNMEASURED-KILLED to the unresolved scopes"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Frozen task, candidate, arm and ladder manifests plus the full verdict census)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-01", operation = "Frozen task, candidate, arm and ladder manifests plus the full verdict census", material_family = "all-flagship-families", observable = "network-gel-and-plateau-properties", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-02"
+family = "KILL-GYM"
+phase_or_date = "Months 9–12"
+trigger = "G-GYM-08 fails for a CampaignObjective (decision: arms b, c and d; characterization: arms a, c and d; R3X review, EP-17)"
+fallback = "Fixed purchase ladders, pre-declared per requirement in the task file, for that objective"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-08)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-02", operation = "G-GYM-08", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-03"
+family = "KILL-GYM"
+phase_or_date = "Month 18"
+trigger = "G-CLM-01's validity arms fail at its terminal eligible look under §25.7's one-repair attempt policy (R2 review); a missed data-only margin alone is a utility result (§51.0; R4 review)"
+fallback = "Contrasts are advisory ordinal and cannot discard candidates"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-CLM-01)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-03", operation = "G-CLM-01", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-04"
+family = "KILL-GYM"
+phase_or_date = "Month 6"
+trigger = "BET-20 (B3 BET-G1, as amended in §23.1) falsified: no flagship observable gains agreement with independent raw traces at stated tolerance and cost (a changed verdict alone does not count; X4 §2 C), and no rate refusal fires on real traffic (PASS if either a flagship observable gains agreement at the predeclared tolerance and cost OR a rate refusal fires on real traffic; UNMEASURED-KILLED if MVC-0 holds no ≥ 2-scan-rate raw DSC traces and no rate refusal has fired on real traffic by the date; beads R1, Phase C)"
+fallback = "Ideal instrument only; protocol identity and extraction rules stay"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Protocol battery)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-04", operation = "Protocol battery", material_family = "all-flagship-families", observable = "thermal-latent-response", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-05"
+family = "KILL-GYM"
+phase_or_date = "When the annex runs"
+trigger = "No process-control task beats a scripted schedule plus BO over schedule parameters by ≥ 10% requirement margin at equal compute"
+fallback = "Annex reduced to the bandit adapter"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Annex benchmark)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-05", operation = "Annex benchmark", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-SUB-02"
+family = "KILL-SUB"
+phase_or_date = "Each pin bump"
+trigger = "The asupersync singleton cannot be proven: a sibling's requirement skew is structural"
+fallback = "Hold the previous pin; drop the sibling to Subprocess (§41.6)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-SUB-02)"
+scope = { hypothesis = "Normative criterion for KILL-SUB-02", operation = "G-SUB-02", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-SUB-03"
+family = "KILL-SUB"
+phase_or_date = "Continuous; recorded for macos-dev from the first run (ADR-100)"
+trigger = "A host class cannot enforce the memory cap reliably"
+fallback = "Every job not bounded by construction (§46.6 rule 5: every child-process kernel and every worker session) refuses FCHEM-SUB-HOST-UNQUALIFIED on that host class or routes to a qualified Linux runner (OPEN-SUB-100, OPEN-SUB-170). Only in-process, bounded-by-construction kernels and the worker-free journey stages still run there, under cooperative containment that the receipt states. Worker gates that no qualified host can run are recorded Unavailable (§54.0 rule 7; §46.1), never as a measured KILL-WK-03 miss (§46.6; R3X review, AR01)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-SUB-08; G-SUB-100)"
+scope = { hypothesis = "Normative criterion for KILL-SUB-03", operation = "G-SUB-08; G-SUB-100", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-SUB-04"
+family = "KILL-SUB"
+phase_or_date = "Continuous"
+trigger = "The program LOC total exceeds the summed per-crate ceilings"
+fallback = "An architecture review by the operator, and new frontier crates frozen until it reports. It never blocks a correctness, security or data-integrity fix, which merges with a DEBT-nnn record (ADR-118; R3X review, AR23)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-SUB-07; xtask check-scope records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-SUB-07; xtask check-scope)"
+scope = { hypothesis = "Normative criterion for KILL-SUB-04", operation = "G-SUB-07; xtask check-scope", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WK-03"
+family = "KILL-WK"
+phase_or_date = "Week 1; M1"
+trigger = "G-WK-00 or G-WK-01 fails its applicable qualification, or is Unavailable at its date because exact source or the required build/science runner is absent (UNMEASURED-KILLED; §46.1; R5 review). A cost miss alone is KILL-WK-01 (ADR-112)"
+fallback = "Fail-closed (R2 ruling): while the worker is unadmitted every continuum-backed claim or verdict refuses FCHEM-WK-NOT-ADMITTED; offline batch runs execute only as labelled diagnostics that mint no claim and feed no gate or score (§43.4); the thermal half of J0-touch rests on synthetic oracles and says so (BET-06); fchem-rung-meso bounds give Rank-only answers from M2"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-WK-00, G-WK-01)"
+scope = { hypothesis = "Normative criterion for KILL-WK-03", operation = "G-WK-00, G-WK-01", material_family = "pcm-viscoelastic-foam", observable = "thermal-latent-response", domain = "M2-flagship-physics-and-gym", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-CLM-01"
+family = "KILL-CLM"
+phase_or_date = "Continuous"
+trigger = "Any positive colour or authority without an active receipt-backed admission bound to that claim and query (BET-12; §7.3)"
+fallback = "Sev-0: withdraw rows, audit consumers, freeze K-OBS/K-PROMO until fixed and G-CLM-04 extended"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-CLM-04; G-VV-CGR-* records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-CLM-04; G-VV-CGR-*)"
+scope = { hypothesis = "Normative criterion for KILL-CLM-01", operation = "G-CLM-04; G-VV-CGR-*", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-CLM-02"
+family = "KILL-CLM"
+phase_or_date = "Month 18"
+trigger = "At the start of M4 no approved independent witness is enrolled with a current G-GYM-09 positive-arm receipt; a deny-all pass of the refusal arm does not count"
+fallback = "ER-V declared unreachable in-plan; all outputs cap at ER-E1; G-WEDGE-04's \"first ER-V attempts\" become ER-E1 scoring"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-09 (positive arm, live witness))"
+scope = { hypothesis = "Normative criterion for KILL-CLM-02", operation = "G-GYM-09 (positive arm, live witness)", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-ID-01"
+family = "KILL-ID"
+phase_or_date = "M0"
+trigger = "A re-key is not invertible, or creates an anchor from a method-unstated row"
+fallback = "Block the re-key; legacy rows only through glass_transition_temperature; push UA-03"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-ID-02)"
+scope = { hypothesis = "Normative criterion for KILL-ID-01", operation = "G-ID-02", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DUR-01"
+family = "KILL-DUR"
+phase_or_date = "Month 12"
+trigger = "No partner, owner lab or public dataset with multi-temperature replicated aging of a relevant coating chemistry (C143 reversal; E036)"
+fallback = "Coating durability is a declared no-claim above DUR1; outputs are a measurement plan and refusals"
+fallback_action = "Stop"
+registered_policy = "§51.1 (§9.8)"
+scope = { hypothesis = "Normative criterion for KILL-DUR-01", operation = "§9.8", material_family = "soft-touch-coating", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DUR-02"
+family = "KILL-DUR"
+phase_or_date = "First DUR3 qualification attempt, no later than the G-WEDGE-05 review (month 30; month 24 under a 24-month cap)"
+trigger = "No registered design reaches detector power ≥ TARGET 0.8 against the declared material alternatives inside the window, or the executed holdout fails §9.5's equivalence check"
+fallback = "No DUR3 AccelerationMapping for the affected endpoint and family; DUR2 only where admitted"
+fallback_action = "Stop"
+registered_policy = "§51.1 (§9.8 power analysis; registered power and holdout receipts)"
+scope = { hypothesis = "Normative criterion for KILL-DUR-02", operation = "§9.8 power analysis; registered power and holdout receipts", material_family = "soft-touch-coating", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DATA-01"
+family = "KILL-DATA"
+phase_or_date = "M1"
+trigger = "The lineage audit leaves fewer than 14 independent clusters in the declared regime"
+fallback = "The corpus backs no promotion target; ER-E1 labels print the cluster count; acquisition moves to MVC-2"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DATA-03)"
+scope = { hypothesis = "Normative criterion for KILL-DATA-01", operation = "G-DATA-03", material_family = "all-flagship-families", observable = "corpus-rights-and-lineage", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DATA-02"
+family = "KILL-DATA"
+phase_or_date = "Continuous"
+trigger = "A source's resolved two-key disagreement exceeds the OPEN-DATA-750 curation-disagreement threshold (beads R1)"
+fallback = "The source is dropped from evidence"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DATA-14)"
+scope = { hypothesis = "Normative criterion for KILL-DATA-02", operation = "G-DATA-14", material_family = "all-flagship-families", observable = "network-gel-and-plateau-properties", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DATA-03"
+family = "KILL-DATA"
+phase_or_date = "Month 4"
+trigger = "Fewer than 5 coupon benchmarks by month 4"
+fallback = "J-A's public journey runs on synthetic oracles only; the lab ask goes to the owner (same event as KILL-WEDGE-09)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (MVC-0 manifest (G-DATA-18))"
+scope = { hypothesis = "Normative criterion for KILL-DATA-03", operation = "MVC-0 manifest (G-DATA-18)", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M1-worker-and-first-gym", intended_use = "qualification-and-decision-gating" }
+evidence_deps = ["DS-PCM-DSC"]
+
+[[kill]]
+id = "KILL-DATA-04"
+family = "KILL-DATA"
+phase_or_date = "Month 6"
+trigger = "No admissible PU series and no lab by month 6"
+fallback = "Network value claims leave the roadmap; K1 recorded UNMEASURED-KILLED (E036)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DATA-17; OPEN-DATA-11)"
+scope = { hypothesis = "Normative criterion for KILL-DATA-04", operation = "G-DATA-17; OPEN-DATA-11", material_family = "crosslinked-pu-coating", observable = "mechanical-viscoelastic-response", domain = "M1-worker-and-first-gym", intended_use = "qualification-and-decision-gating" }
+evidence_deps = ["DS-PU-SERIES"]
+
+[[kill]]
+id = "KILL-DATA-90"
+family = "KILL-DATA"
+phase_or_date = "Continuous"
+trigger = "A rights breach: a restricted payload from evidence/ or T-QUARANTINE published in any artefact, log or bundle, or a use whose purpose its RightsRecord does not grant (checks 9–10 of §33.6)"
+fallback = "Sev-0: stop, revoke and purge the artefact, rotate the seal, notify the owner; the affected source's grants freeze to deny-all until counsel re-signs"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-DATA-93; xtask check-corpus-licenses records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-DATA-93; xtask check-corpus-licenses)"
+scope = { hypothesis = "Normative criterion for KILL-DATA-90", operation = "G-DATA-93; xtask check-corpus-licenses", material_family = "all-flagship-families", observable = "corpus-rights-and-lineage", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-03"
+family = "KILL-RUNG"
+phase_or_date = "Months 2–6"
+trigger = "BET-07 fails: QSPR does not beat GC, or GC does not beat R∅"
+fallback = "Stop QSPR investment; stop GC contrast and threshold investment in that family, with the miss reported beside R∅. A utility kill: it revokes no grant, GC's Rank follows GR-2's ranking-risk record (G-RUNG-06 arm (c)), and an unadmitted GC estimate stays SeedPrior (§51.0; R3X review, EP-15)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-14)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-03", operation = "G-RUNG-14", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-04"
+family = "KILL-RUNG"
+phase_or_date = "Months 2–6"
+trigger = "BET-09 fails (W7 pilot)"
+fallback = "SR3 stays a gated campaign lane with no slot admitted (ADR-015); no SR3 build beyond pilot scope at M3"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-07)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-04", operation = "G-RUNG-07", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M3-molecular-and-mechanisms", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-05"
+family = "KILL-RUNG"
+phase_or_date = "§18.1"
+trigger = "BET-11 fails"
+fallback = "The SRM-QM barrier slot stays closed; the lane stays designed, with no crate beyond its test harness (D-014; ADR-015)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-08)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-05", operation = "G-RUNG-08", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-06"
+family = "KILL-RUNG"
+phase_or_date = "M2"
+trigger = "No cellular card can be domained usefully for the J-A family (ρ_max below the product density range)"
+fallback = "Foam modulus from scaling is refused; J-A uses measured foam data only"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-04)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-06", operation = "G-RUNG-04", material_family = "pcm-viscoelastic-foam", observable = "mechanical-viscoelastic-response", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-08"
+family = "KILL-RUNG"
+phase_or_date = "When data exist"
+trigger = "Every J-B candidate family fails the plateau premise"
+fallback = "The SR1b G_N slot is withdrawn for J-B; only the Tg-shift path remains; w_sol and p_s* stay"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-03; OPEN-WEDGE-04)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-08", operation = "G-RUNG-03; OPEN-WEDGE-04", material_family = "polymer-library", observable = "network-gel-and-plateau-properties", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-06"
+family = "KILL-GYM"
+phase_or_date = "Month 12 (M2)"
+trigger = "In the month-12 flagship battery: no verdict differs between a protocol run with the ideal instrument and a direct intrinsic query at the same named conditions, and no FCHEM-PROT refusal fires on real agent traffic, and the first three cards took > 3 engineer-weeks"
+fallback = "Protocols collapse into matdb's \"observable at named conditions\" plus a typed method axis; verdicts, lanes, claim forms and the registry stay"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Flagship battery)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-06", operation = "Flagship battery", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-07"
+family = "KILL-GYM"
+phase_or_date = "Month 12 (M2)"
+trigger = "Foil-audit detection < 60 %, or findings on > 30 % of clean tasks, or campaign search finds the same loopholes at the same cost"
+fallback = "Only the in-campaign check on winning candidates remains"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-11)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-07", operation = "G-GYM-11", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-09"
+family = "KILL-WEDGE"
+phase_or_date = "Month 4"
+trigger = "Fewer than 5 rights-cleared PCM-composite benchmarks (DSC plus contact or effusivity) in MVC-0 (DR-X2-17; RISK-03)"
+fallback = "F-E2 unscored; G-WEDGE-01's thermal half is stated as synthetic oracles and seed-v1 anchors; J-A-01 is capped at tooling correctness"
+fallback_action = "Stop"
+registered_policy = "§51.1 (MVC-0 manifest (G-DATA-18))"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-09", operation = "MVC-0 manifest (G-DATA-18)", material_family = "pcm-viscoelastic-foam", observable = "thermal-latent-response", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+evidence_deps = ["DS-PCM-DSC"]
+
+[[kill]]
+id = "KILL-WEDGE-10"
+family = "KILL-WEDGE"
+phase_or_date = "Continuous"
+trigger = "A product crate absent from every journey receipt's crates_exercised for 14 consecutive days"
+fallback = "No new public items until it re-enters a receipt; the operator may merge or delete the plan row (BET-03)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-SUB-06 records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-SUB-06)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-10", operation = "G-SUB-06", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-11"
+family = "KILL-WEDGE"
+phase_or_date = "Months 4–6"
+trigger = "The worker's PcmComposite + fs-thermal miss the scored benchmarks beyond the declared band (F-E2 ±25 %; BET-06)"
+fallback = "No formulation claim from J-A thermal stages; diagnose model form before any repair; re-score only on fresh benchmarks"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when J-A-01 scoring records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (J-A-01 scoring)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-11", operation = "J-A-01 scoring", material_family = "pcm-viscoelastic-foam", observable = "thermal-latent-response", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-12"
+family = "KILL-WEDGE"
+phase_or_date = "Month 12"
+trigger = "Zero eligible rule-undecidable within-class pairs, or no powered, material predictive edge over the predictive baseline on that subset, with NULL-R compared under §25.5 (BET-08)"
+fallback = "Stop J-B-04 screen investment and report \"no decision gain over the predictive baseline\"; J-B questions that no standing grant answers get measurement plans and refusals. A utility kill: an ordering keeps the grants its own GR-2 record supports (§51.0; R3X review, EP-15)"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-12; MVC-1)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-12", operation = "G-GYM-12; MVC-1", material_family = "crosslinked-pu-coating", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+evidence_deps = ["DS-PU-SERIES"]
+
+[[kill]]
+id = "KILL-WEDGE-13"
+family = "KILL-WEDGE"
+phase_or_date = "When data exist"
+trigger = "A powered paired DMA + probe-tack test shows no ordering (BET-10)"
+fallback = "G′ stays a covariate only; the Rank screen view is withdrawn"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Paired DMA + PROT-TACK-01)"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-13", operation = "Paired DMA + PROT-TACK-01", material_family = "soft-touch-coating", observable = "probe-tack-and-surface-state", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-WEDGE-14"
+family = "KILL-WEDGE"
+phase_or_date = "Continuous"
+trigger = "A J-A or J-B formulation-level claim whose evidence chain cites only proxy gates (homopolymer Tg, pure PCM, synthetic oracles)"
+fallback = "Claim-integrity defect: withdraw the row, re-run the passport audit over its consumers"
+fallback_action = "Stop"
+registered_policy = "§51.1 (Passport audit (G-GYM-15))"
+scope = { hypothesis = "Normative criterion for KILL-WEDGE-14", operation = "Passport audit (G-GYM-15)", material_family = "pcm-viscoelastic-foam", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-40"
+family = "KILL-RUNG"
+phase_or_date = "Month 12; G-RUNG-140 at the M3 exit (month 18); the transfer arm at M5"
+trigger = "Per observable, G-RUNG-40 shows no powered edge over the formulation-only baseline; per product endpoint, G-RUNG-140's utility record shows none; or no eligible route-varied set exists at the analysis date (UNMEASURED-KILLED; BET-40; R3X review, S01, A03)"
+fallback = "A utility kill (§51.0; R5 review): investment in that SRP observable or product endpoint stops, and a grant earned under its own risk contract stands (§12.5 admission; G-RUNG-140's endpoint-risk record under GR-8). Without such a record, that SRP slot stays SeedPrior or hypothetical, route edits return Indeterminate for that observable, and route-edit product claims on that endpoint keep the compositional default (NL-07); ledger gates and the model stay as tooling; re-opened by a new route-varied set (OPEN-DATA-40)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-40 record (BD-307); G-RUNG-140 record (§56.6) records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-40 record (BD-307); G-RUNG-140 record (§56.6))"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-40", operation = "G-RUNG-40 record (BD-307); G-RUNG-140 record (§56.6)", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-41"
+family = "KILL-RUNG"
+phase_or_date = "Month 18 (M3)"
+trigger = "G-RUNG-42 finds no powered improvement of a layered or graded design at equal inventory, or the gain vanishes once interface resistance is measured (BET-41; S13)"
+fallback = "Architecture actions stay exploratory at NoClaim/Prior; the uniform coupon stays the scored design"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-42 record)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-41", operation = "G-RUNG-42 record", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-40"
+family = "KILL-GYM"
+phase_or_date = "Arm (r): month 18 (M3 exit); arm (p): month 24 (M4 exit)"
+trigger = "Per arm: G-GYM-40 fails at its frozen analysis, or no family with actual evidence is eligible at that arm's date (BET-49; Part VI.2)"
+fallback = "That arm's report states the engineering milestone only; the family is re-scoped through the evidence-dependency rule (R3X review, AR19), not renamed; the lanes keep their own gates"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-40 records (§56.6))"
+scope = { hypothesis = "Normative criterion for KILL-GYM-40", operation = "G-GYM-40 records (§56.6)", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-PORT-40"
+family = "KILL-PORT"
+phase_or_date = "Per lane"
+trigger = "A §28A lane's tranche ends without its acceptance-gate record (A01–A10)"
+fallback = "Shelved in exactly one §54.9 state with its re-open trigger; design, harness and kill record kept (ADR-015, ADR-041)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when The lane record (BD-310) at its tranche end records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (The lane record (BD-310) at its tranche end)"
+scope = { hypothesis = "Normative criterion for KILL-PORT-40", operation = "The lane record (BD-310) at its tranche end", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DUR-60"
+family = "KILL-DUR"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit no structural-relaxation card in a flagged family predicts a held-out aging time within tolerance on measured data, or no measured aging series exists (E036; R3X review, S10)"
+fallback = "The structural slot stays a measured state with no response coupling; erase-and-retest and its refusals stay"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DUR-60 record)"
+scope = { hypothesis = "Normative criterion for KILL-DUR-60", operation = "G-DUR-60 record", material_family = "soft-touch-coating", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DUR-61"
+family = "KILL-DUR"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit surface-transition cards calibrated on measured series fail held-out rub or wipe counts, or no measured series exists (E036; R3X review, S15)"
+fallback = "Surface slot measured-only; every virtual PROT-AGE-07 run refuses"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-DUR-61 arm (c))"
+scope = { hypothesis = "Normative criterion for KILL-DUR-61", operation = "G-DUR-61 arm (c)", material_family = "soft-touch-coating", observable = "probe-tack-and-surface-state", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-60"
+family = "KILL-RUNG"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit the debond kernel fails held-out transfer on measured PROT-TACK-60 data, or none exist (E036; R3X review, S14)"
+fallback = "Probe tack stays measured-only; the lane is shelved with its record (ADR-063); UA-60 stays filed"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-62 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-62 record)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-60", operation = "G-RUNG-62 record", material_family = "soft-touch-coating", observable = "probe-tack-and-surface-state", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-61"
+family = "KILL-RUNG"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit the capsule-population kernel fails a held-out size fraction or hold protocol on measured panels, or none exist (E036; R3X review, S12)"
+fallback = "Recharge claims measured per hold condition; FCHEM-PROT-SUPERCOOL-UNMODELLED for every unmeasured condition; a failed S17 thermal-coupling or S20 joint-fit arm shelves that extension, with refusal outside the admitted ratios and set-valued nucleation and phase outputs (R6X review, S17, S20)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-61 on PROT-DSC-60 data records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-61 on PROT-DSC-60 data)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-61", operation = "G-RUNG-61 on PROT-DSC-60 data", material_family = "pcm-viscoelastic-foam", observable = "thermal-latent-response", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+evidence_deps = ["DS-PCM-DSC"]
+
+[[kill]]
+id = "KILL-RUNG-62"
+family = "KILL-RUNG"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit the multiphase provider does not beat in-family single-temperature cards on held-out temperatures, or no multi-temperature film dataset exists (E036; R3X review, S11)"
+fallback = "Two-Tg films stay at single-temperature cards and FCHEM-PROT-TWO-TG; the provider stays as tooling with its gates"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-RUNG-60 on measured J-B family data)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-62", operation = "G-RUNG-60 on measured J-B family data", material_family = "polymer-library", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-150"
+family = "KILL-RUNG"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit SpatialCure fails G-VV-CG3-61 on known small networks, or fails G-RUNG-06 against the graph-first builder on held-out measured w_sol, ν_e or swelling data, or no such data exist, or fchem-rung-md never opened (KILL-RUNG-04), which records UNMEASURED-KILLED with status Unavailable (E036; §56.7 item 5; R3X review, S19)"
+fallback = "Network cells are graph-first only; SpatialCure is shelved with its harness and planted builders (ADR-063); FCHEM-RUNG-TOPOLOGY-ALTERED stays"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-VV-CG3-61; G-RUNG-06 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-VV-CG3-61; G-RUNG-06 record)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-150", operation = "G-VV-CG3-61; G-RUNG-06 record", material_family = "all-flagship-families", observable = "network-gel-and-plateau-properties", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-151"
+family = "KILL-RUNG"
+phase_or_date = "The second phase review after the host lane's admission; month 36 at the latest, or the last exit OPEN-OWN-08 sets"
+trigger = "A rare-event module fails G-RUNG-66, or its first G-RUNG-06 on activation_free_energy or a W3 hopping-rate slot misses measured in-family rates, or its host lane (SR3 or SRM-QM) is never admitted (E036; R3X review, S23)"
+fallback = "activation_free_energy stays filled by measured rates only; the module is shelved with its harness (ADR-063); a never-entered module records UNMEASURED-KILLED with status Unavailable (§56.7 item 5)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-66; G-RUNG-06 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-66; G-RUNG-06 record)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-151", operation = "G-RUNG-66; G-RUNG-06 record", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "program-wide-registered-box", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-150"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "At the M4 exit no measured PROT-COMF-60 series exists, or virtual R_et and R_ct miss held-out measured foams beyond the declared tolerance, or the fs-porous vapour path is not admitted (E036; R3X review, S23)"
+fallback = "Comfort observables stay measured-ingest only and TASK-J-A-60-01 is scored on measured values; the trade-off report against J0-touch stays; the virtual mode is shelved with its harness (ADR-063)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-GYM-60; PROT-COMF-60 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-GYM-60; PROT-COMF-60 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-150", operation = "G-GYM-60; PROT-COMF-60 record", material_family = "pcm-viscoelastic-foam", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-151"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-61 has not passed on its planted worlds, or no recorded J-A or J-B campaign decision cites an envelope cell or a robust-front flag (E036; R3X review, S23)"
+fallback = "Per-candidate verdicts only; no envelope or robust-front report; study.envelope is shelved with its harness (ADR-063)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-GYM-61; the §26.5 campaign decision records records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-GYM-61; the §26.5 campaign decision records)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-151", operation = "G-GYM-61; the §26.5 campaign decision records", material_family = "all-flagship-families", observable = "execution-resource-envelope", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-152"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-62 has not passed on its planted worlds, or no physical measurement chosen by study.identify has identified a parameter combination that the gap-ladder design left flat (E036; R3X review, S23)"
+fallback = "Experimental designs come from the gap ladder only (§27.4); study.identify is shelved with its harness (ADR-063)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-GYM-62; the campaign measurement records records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-GYM-62; the campaign measurement records)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-152", operation = "G-GYM-62; the campaign measurement records", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-510"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-510 misses utility-per-assay gain over candidate-only VOI at equal total cost or fails no-double-counting/firewall checks (E036; BET-510; R6X review, X02)"
+fallback = "Candidate-assay VOI plus manual calibration/control scheduling under the gap ladder; ED-04's diagnostic infeasible probe rule stays in G-GYM-08"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-510 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-510", operation = "G-GYM-510 record", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-511"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-511 fails functional coverage or shows no decision-regret-per-measurement gain over forced point-parameter fitting on the planted partial-identification battery (E036; BET-511; R6X review, X05)"
+fallback = "Keep IdentifiedResult as a diagnostic ambiguity report and fall back to declared ambiguity sets under G-CLM-74"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-511 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-511", operation = "G-GYM-511 record", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-530"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-530 fails mass closure, fresh-state refusal or DependenceGroupId inheritance (PD-448), or shows no specimen/assay cost-per-bit gain over fresh-only scheduling (E036; BET-530; R6X review, ED-23)"
+fallback = "Binary fresh-specimen planning (any destructive or slot-perturbing assay ends planning eligibility); retain descendant mass-balance lineage records for audit"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-530 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-530", operation = "G-GYM-530 record", material_family = "all-flagship-families", observable = "corpus-rights-and-lineage", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-531"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-531 fails the DSC lag-vs-kinetics VOI ordering or no-drift control (PD-449), double-counts calibration error, or shows no net gain over material-only VOI plus fixed-interval calibration (E036; BET-531; R6X review, ED-24)"
+fallback = "Fixed-interval manual calibration outside VOI; keep InstrumentCalibrationState as an uncertainty/audit record"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-531 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-531", operation = "G-GYM-531 record", material_family = "all-flagship-families", observable = "thermal-latent-response", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-532"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-532 leaks a stale grant, mutates unaffected branches/snapshots, or shows no recovery-cost reduction over per-decision requalification (E036; BET-532; R6X review, X06)"
+fallback = "Keep fchem explain --stale as a read-only dependency query and run per-decision requalification only"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-532 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-532", operation = "G-GYM-532 record", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-533"
+family = "KILL-GYM"
+phase_or_date = "Month 24 (M4 exit)"
+trigger = "By the M4 exit G-GYM-533 fails offline clean-host reproduction, requires core-admission edits, breaches §33.7 rights or §47.6 trust-root isolation, or fails the third-domain test (E036; BET-533; R6X review, X08)"
+fallback = "Keep replay capsules as read-only audit bundles and restrict level-2 extensions to core-maintainer PRs under G-GYM-102"
+fallback_action = "Stop"
+registered_policy = "§51.1 (G-GYM-533 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-533", operation = "G-GYM-533 record", material_family = "pcm-viscoelastic-foam", observable = "network-gel-and-plateau-properties", domain = "M4-blind-rankings-and-er-v", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-492"
+family = "KILL-RUNG"
+phase_or_date = "Month 30 (M5 exit)"
+trigger = "At the M5 exit the wet-contact branch fails G-RUNG-492's measured arm or shows no edge over the dry lane on wet panels, or no wet panel exists (E036; BET-491; R6X review, S19)"
+fallback = "Wet-contact tack stays measured-only; the branch is shelved with its record (ADR-063); the dry lane keeps its gates"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-492 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-492 record)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-492", operation = "G-RUNG-492 record", material_family = "soft-touch-coating", observable = "probe-tack-and-surface-state", domain = "M5-checkpoint-forecasts", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-DUR-493"
+family = "KILL-DUR"
+phase_or_date = "Month 30 (M5 exit)"
+trigger = "At the M5 exit the regime-aware provider fails G-DUR-493's measured arm or shows no edge over the homogeneous Arrhenius fit, or no matched thickness series with depth-resolved markers exists (E036; BET-493; R6X review, S18)"
+fallback = "Forecasts stay at the existing DUR rungs; the regime diagnostic and its FCHEM-DUR-MECHANISM-CHANGE refusal stay; the provider is shelved (ADR-063)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-DUR-493 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-DUR-493 record)"
+scope = { hypothesis = "Normative criterion for KILL-DUR-493", operation = "G-DUR-493 record", material_family = "soft-touch-coating", observable = "network-gel-and-plateau-properties", domain = "M5-checkpoint-forecasts", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-GYM-494"
+family = "KILL-GYM"
+phase_or_date = "Month 30 (M5 exit)"
+trigger = "At the M5 exit the workbench fails G-GYM-494: no recovery above the catch-all in omitted-mechanism worlds, accepted amendments above the false-discovery bound, or no prospective improvement on held-out physical challenges, or no blinded challenge exists (E036; BET-494; R6X review, X03)"
+fallback = "A05 keeps the catch-all response; proposed amendments stay HYPOTHESIS; the workbench is shelved with its grammar and harness (ADR-063)"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-GYM-494 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-GYM-494 record)"
+scope = { hypothesis = "Normative criterion for KILL-GYM-494", operation = "G-GYM-494 record", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M5-checkpoint-forecasts", intended_use = "qualification-and-decision-gating" }
+
+[[kill]]
+id = "KILL-RUNG-495"
+family = "KILL-RUNG"
+phase_or_date = "Month 30 (M5 exit)"
+trigger = "At the M5 exit G-RUNG-495 shows no powered edge on held-out manufacturing regimes for field-based transfer or for observation-informed control over both baselines, or no route-varied multi-thickness data exist (E036; BET-495; R6X review, X04)"
+fallback = "Transfer stays G-RUNG-40's transfer arm with its validity-domain axes; the controller is shelved (ADR-063); KILL-GYM-05 records the control miss"
+fallback_action = "Shelve"
+reentry_criteria = "Re-enter only when G-RUNG-495 record records passing evidence under a fresh sealed design and ADR"
+registered_policy = "§51.1 (G-RUNG-495 record)"
+scope = { hypothesis = "Normative criterion for KILL-RUNG-495", operation = "G-RUNG-495 record", material_family = "all-flagship-families", observable = "plan-and-verification-compliance", domain = "M5-checkpoint-forecasts", intended_use = "qualification-and-decision-gating" }

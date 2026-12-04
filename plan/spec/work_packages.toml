@@ -1,1 +1,247 @@
-# plan/spec/work_packages.toml — `[[work_package]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/work_packages.toml — All 41 §55.1 work packages (Draws on derived from beads.toml; BD-600.04).
+
+[[work_package]]
+id = "WP-01"
+title = "Alembic: SR0 core identity: elements, atomic-weight intervals, canonical encoding, formula grammar, molecular graphs, SMILES subset (M0), SMARTS subset and canonical SMILES output (M1 slice, BD-182; R2 review)"
+phase = "M0–M1 (parity M3)"
+owner = "fchem-elements, -formula, -molgraph"
+
+[[work_package]]
+id = "WP-02"
+title = "Alembic: Polymers and formulations: MWD with basis, BigSMILES subset, PolyMetriX parse, exact simplex, routes, formulator kinds, content-addressed records"
+phase = "M0–M1"
+owner = "fchem-polymer, -formulation, -registry"
+
+[[work_package]]
+id = "WP-03"
+title = "Alembic: Specimens, ordered exposure histories, state checkpoints"
+phase = "M0–M2"
+owner = "fchem-specimen"
+
+[[work_package]]
+id = "WP-04"
+title = "Alembic: Formats at a named consumer: mol/SDF, CIF, XYZ/extXYZ, OPTIMADE"
+phase = "M2–M3"
+owner = "fchem-io"
+
+[[work_package]]
+id = "WP-05"
+title = "Assayer: Claim model: origin × form × operation-scoped grants, EstimatedDeclaration, the per-axis compositional default (weakest input on ordered axes, grant intersection; NL-07), predictive guarantees and the joint uncertainty graph (R3X review, EP-01–EP-04)"
+phase = "M0–M1"
+owner = "fchem-claim"
+
+[[work_package]]
+id = "WP-06"
+title = "Assayer: Admission: K-VER (M0), K-OBS (M2), K-PROMO (M4); P-FCHEM-ADMIT-1"
+phase = "M0–M4"
+owner = "fchem-admit"
+
+[[work_package]]
+id = "WP-07"
+title = "Assayer: Forecasts, proper scores, calibration ledger, independent-cluster counting"
+phase = "M2–M5"
+owner = "fchem-gym (registry), fchem-vv (scores), fchem-admit"
+
+[[work_package]]
+id = "WP-08"
+title = "Stockroom: Packs, four licence tiers, quarantine, corpus seal, NL lints, chemdb purity, card-axis lints"
+phase = "M0–M1"
+owner = "fchem-packs, data/chemdb, data/chemreg"
+
+[[work_package]]
+id = "WP-09"
+title = "Stockroom: Method-keyed Tg model, lossless seed-v1 re-key, destination-agnostic emitter, UA-26/UA-28 alignment"
+phase = "M0–M2"
+owner = "fchem-packs, fchem-registry"
+
+[[work_package]]
+id = "WP-10"
+title = "Ladder: Slot registry, handoff contract, per-slot admission machinery, ladder cost honesty"
+phase = "M0–M4"
+owner = "fchem-claim (slot types), xtask"
+
+[[work_package]]
+id = "WP-11"
+title = "Ladder: SR1a group contribution and QSPR"
+phase = "M1"
+owner = "fchem-rung-gc"
+
+[[work_package]]
+id = "WP-12"
+title = "Ladder: SR1b network statistics: closed forms (M1), kinetic MC (M2), K1"
+phase = "M1–M2"
+owner = "fchem-rung-network"
+
+[[work_package]]
+id = "WP-13"
+title = "Ladder: SR2 mesoscale: cellular scaling, composite bounds, film-migration fallback with declared source faces, tack screen"
+phase = "M2"
+owner = "fchem-rung-meso"
+
+[[work_package]]
+id = "WP-14"
+title = "Ladder: The only importer of fs-thermochem"
+phase = "M2"
+owner = "fchem-thermo-bridge"
+
+[[work_package]]
+id = "WP-15"
+title = "Ladder: SR3 campaign lane: timing receipt, W7 pilot probe, the G-RUNG-15 all-atom timing case, K2 decision, fchem-rung-md (united-atom scope if BET-09 passed), per-slot admission"
+phase = "Week 1–M4"
+owner = "probes/w7-md-pilot/, fchem-rung-md"
+
+[[work_package]]
+id = "WP-16"
+title = "Ladder: SRM lanes: portfolio record, lane entries, QM, CG, MLIP, phase-field; each lane graduated or shelved in a §54.9 state, never dropped"
+phase = "M2 (records), M3–M6"
+owner = "fchem-rung-{qm,cg,mlip,phasefield} (reserved)"
+
+[[work_package]]
+id = "WP-17"
+title = "Patina: Endpoint contracts, three coating state variables, DUR adapters, forecast objects, mechanism-change detection"
+phase = "M2–M6"
+owner = "fchem-durability"
+
+[[work_package]]
+id = "WP-18"
+title = "Bench: Protocol cards, stage algebra, seven kernels (four at M1, two at M2, one at M3), extraction, instrument library (the BET-20 Realistic card), measured-only cards"
+phase = "M1–M3"
+owner = "fchem-protocol"
+
+[[work_package]]
+id = "WP-19"
+title = "Bench: Tasks, requirement language, tri-state verdicts, scorecards; NULL-0/1 (M1), NULL-2/R and pre-analysis plans (M2)"
+phase = "M1–M2"
+owner = "fchem-arena"
+
+[[work_package]]
+id = "WP-20"
+title = "Bench: Study IR, study admission and execution, Five Explicits, gap ladder, DOE, passport, VOI pilot, mechanism discrimination"
+phase = "M1–M2"
+owner = "fchem-ir, fchem-gym"
+
+[[work_package]]
+id = "WP-21"
+title = "Bench: ReceiptStore over immutable segments; checkpoint/restore qualification (M1); fsqlite index (M2)"
+phase = "M1–M2"
+owner = "fchem-ledger"
+
+[[work_package]]
+id = "WP-22"
+title = "Bench: Integrity: detectors, guards, hostile set, foil audit, chunking, seals, blind qualification, red team"
+phase = "M1–M2"
+owner = "fchem-gym, fchem-arena"
+
+[[work_package]]
+id = "WP-23"
+title = "Airlock: Repository and CI definition, AGENTS.md, workspace, franken-stack.lock, Cargo.lock, .deps/ with the sibling clones, week-1 proofs, the xtask smoke test, R002 probe, pin-bump policy"
+phase = "Week 1 onward"
+owner = "workspace root, tests/admission-smoke/, probes/r002-tierb/"
+
+[[work_package]]
+id = "WP-24"
+title = "Airlock: Sole Cx constructor, region tree, RULE 1.1 caps (hard per host class, §46.6), the ResourceContract allocator, lineage charging, lab entry"
+phase = "M0–M1"
+owner = "fchem-runtime"
+
+[[work_package]]
+id = "WP-25"
+title = "Airlock: FCHEMWK v1 frames and codecs, RunOutcome"
+phase = "M1"
+owner = "fchem-wire"
+
+[[work_package]]
+id = "WP-26"
+title = "Airlock: The worker airlock: worker workspace and bin, client sessions, batching, cancel and replay, fchem-laws, fs-bo through the worker, RECONV"
+phase = "M1–M2; RECONV quarterly"
+owner = "fchem-fsim-client, fchem-fsim-worker, fchem-laws"
+
+[[work_package]]
+id = "WP-27"
+title = "Titration: xtask CI gates: schedule, substrate, stack lock, LOC and scope, contracts and layers, colour, maturity, ratchet, licences, clean room, CI wiring"
+phase = "Commit 1–M1"
+owner = "xtask, registries/"
+
+[[work_package]]
+id = "WP-28"
+title = "Titration: Gauntlet drivers, planted fixtures, liveness harness, fchem-claims.json, oracle policy, determinism goldens, staged activation (29/47/64/74), mutation audit"
+phase = "M0–M3"
+owner = "fchem-vv"
+
+[[work_package]]
+id = "WP-29"
+title = "Hood: fchem JSON-lines robot CLI, fchemd, replay, doctor, passports on every surface"
+phase = "M1–M2"
+owner = "fchem-cli"
+
+[[work_package]]
+id = "WP-30"
+title = "Hood: MCP tools over fchemd's socket, own workspace"
+phase = "M2"
+owner = "adapters/mcp/fchem-mcp"
+
+[[work_package]]
+id = "WP-31"
+title = "Journeys: data/journeys/ layout, runner, JourneyReceipt, every-merge CI, 14-day freeze, crate census, wedge-1A coupon"
+phase = "M0–M6"
+owner = "xtask journey, fchem-vv target, then fchem-gym harness"
+
+[[work_package]]
+id = "WP-32"
+title = "Journeys: J-A-01…05: J0-touch, recharge, foam body, compression set (J-A-04 keyed to compression_set_iso1856, or _astm_d3574_d declared before any data, via PROT-CS-04), cycling retention"
+phase = "M0–M6"
+owner = "data/journeys/j-a-*"
+
+[[work_package]]
+id = "WP-33"
+title = "Journeys: J-B-01…06: J0-network, coating refusal, coating DMA, screen, exposure, tack transfer"
+phase = "M0–M6"
+owner = "data/journeys/j-b-*"
+
+[[work_package]]
+id = "WP-34"
+title = "Data: Licence survey, PU-series and PCM-DOI searches, two-key curation, lineage audit, month-4 tripwire, MVC-0"
+phase = "Week 1–M1"
+owner = "data lead; licence-map.toml; MVC-0 manifest"
+
+[[work_package]]
+id = "WP-35"
+title = "Data: MVC-1, MVC-2, Shadow Lab, the lab round-trip kit"
+phase = "M2–M4"
+owner = "data lead; fchem-gym, fchem-protocol"
+
+[[work_package]]
+id = "WP-36"
+title = "Data: Analysis workflows: Prony, DSC extraction, master curves and WLF/TTS, card generation, mechanism discrimination"
+phase = "M1–M3"
+owner = "fchem-protocol, fchem-packs"
+
+[[work_package]]
+id = "WP-37"
+title = "Owner/Governance: Owner packet, OPEN-OWN rulings and defaults, ADRs, month-3 branch, phase reviews and gate records"
+phase = "Week 1–M6"
+owner = "operator, owner"
+
+[[work_package]]
+id = "WP-38"
+title = "Owner/Governance: Upstream asks: UA ledger, filings through the owner, KILL-SUB-05 checkpoint, local fallbacks"
+phase = "Week 1 onward"
+owner = "operator, maintainers via the owner"
+
+[[work_package]]
+id = "WP-39"
+title = "Owner/Governance: Delivery records and documentation: docs/delivery/, README and AGENTS.md notes, CLI and refusal docs, robot-docs"
+phase = "M0–M6"
+owner = "operator"
+
+[[work_package]]
+id = "WP-40"
+title = "Ladder: SRP process route → achieved state (§20A): the worked end-to-end trace fixture (M1), fchem-process 0-D balances and ledger, kinetics staging and its ruling, J0-rise, J-B film cure, G-RUNG-40 and G-RUNG-140 design and scoring; the 1-D path and manufacturing transfer from M3; material-architecture schema and its equal-inventory test (S13)"
+phase = "M1–M5"
+owner = "fchem-process; fchem-formulation (MaterialArchitecture); fchem-laws (reaction-source adapter, M3)"
+
+[[work_package]]
+id = "WP-41"
+title = "Bench: Research lanes and scorecards (§28A, §54.15): lane records and tranches, the coupled-decision milestone, the three scorecards, the earned extension path; lanes A01, A02, A04–A10 each entered only on its gate"
+phase = "M2 (records), M3–M6"
+owner = "fchem-gym, fchem-arena, fchem-ir, fchem-claim, fchem-vv, fchem-cli; reserved fchem-viz"

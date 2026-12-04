@@ -1,1 +1,446 @@
-# plan/spec/adrs.toml — `[[adr]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/adrs.toml — All 74 Appendix J ADR records (BD-600.04).
+
+[[adr]]
+id = "ADR-001"
+title = "Rung crates are fchem-rung-{gc,network,meso,md}"
+decision = "Rung crates are fchem-rung-{gc,network,meso,md}; bare fchem-gc etc. are aliases"
+source = "DR-X3-14; B6 §5.2"
+
+[[adr]]
+id = "ADR-002"
+title = "The graph crate is fchem-molgraph"
+decision = "The graph crate is fchem-molgraph; fchem-graph, fchem-structure, fchem-mol are aliases"
+source = "DR-X3-14; B7 §1.2"
+
+[[adr]]
+id = "ADR-003"
+title = "One claim crate, fchem-claim, absorbs fchem-ladder, the claim half of fchem-provenance and B4's"
+decision = "One claim crate, fchem-claim, absorbs fchem-ladder, the claim half of fchem-provenance and B4's evidence_bridge; ClaimOriginClass is deleted"
+source = "X1 I-6; DR-X2-11"
+
+[[adr]]
+id = "ADR-004"
+title = "One admission crate, fchem-admit, holds the only AdmissionVerifier"
+decision = "One admission crate, fchem-admit, holds the only AdmissionVerifier; deny-all until fchem-ledger provides a ReceiptStore. A separate crate keeps the authority surface small and the check-color rule crate-scoped"
+source = "IW-02; DR-X1-3; R1-RULING"
+superseded_by = "ADR-004-AMENDED"
+
+[[adr]]
+id = "ADR-004-AMENDED"
+title = "ADR-004 amendment: M0 Verified enclosures vs deny-all Validated"
+decision = "Verified for model-free enclosures may be minted from M0; Validated stays deny-all until a ReceiptStore and an independent acquisition commitment exist"
+source = "D-005; DR-X4-9; meta §8 item 3"
+
+[[adr]]
+id = "ADR-005"
+title = "Licence tiers, quarantine and corpus sealing live in fchem-packs, which absorbs fchem-corpus"
+decision = "Licence tiers, quarantine and corpus sealing live in fchem-packs, which absorbs fchem-corpus"
+source = "B7 §1.2; B5 §5.1"
+
+[[adr]]
+id = "ADR-006"
+title = "B4 modules map to crates: material → fchem-formulation + fchem-registry"
+decision = "B4 modules map to crates: material → fchem-formulation + fchem-registry; specimen → fchem-specimen; durability → fchem-durability; evidence_bridge → fchem-claim + fchem-packs. Folding specimen/durability into the registry is rejected: order-sensitive history is a different invariant from content identity"
+source = "X1 I-6; B6 §5.2"
+
+[[adr]]
+id = "ADR-007"
+title = "A new L1 crate, fchem-wire, holds the FCHEMWK v1 frame"
+decision = "A new L1 crate, fchem-wire, holds the FCHEMWK v1 frame; it must build in both workspaces, so not in Cx-bearing fchem-fsim-client"
+source = "DR-X5-9; X5 E-2; R1-RULING"
+
+[[adr]]
+id = "ADR-008"
+title = "fchemd is a second bin of fchem-cli"
+decision = "fchemd is a second bin of fchem-cli; fchem-mcp is a separate workspace while fastmcp_rust is on asupersync =0.6.2"
+source = "B3 §6.2; C018, C019 (R003)"
+
+[[adr]]
+id = "ADR-009"
+title = "fchem-vv owns gauntlet drivers (non-release gauntlet feature), planted fixtures, the fchem-claim"
+decision = "fchem-vv owns gauntlet drivers (non-release gauntlet feature), planted fixtures, the fchem-claims.json checker and the fs-vvreg wrapper; fchem-arena owns the scoring null comparators"
+source = "B5 §6.1; B6 §5.6"
+
+[[adr]]
+id = "ADR-010"
+title = "Kinetics algebra belongs to fs-thermochem, reached only through fchem-thermo-bridge"
+decision = "Kinetics algebra belongs to fs-thermochem, reached only through fchem-thermo-bridge; no fchem-* rate-law algebra; missing condensed-phase forms are UA-07/UA-08"
+source = "E006; C076, C089"
+
+[[adr]]
+id = "ADR-011"
+title = "No edits to fs-material or fs-couple"
+decision = "No edits to fs-material or fs-couple; new behaviour enters as data or as fchem-laws adapters on owners' traits; LawNode only where a ConstitutiveGraph consumer exists"
+source = "B1 §5.3; DR-X5-8"
+
+[[adr]]
+id = "ADR-012"
+title = "Tier A is consumed by exact git rev or a FrankenChemistry-owned pinned clone, never a bare path"
+decision = "Tier A is consumed by exact git rev or a FrankenChemistry-owned pinned clone, never a bare path into the shared tree (supersedes B1 Amendment 3); Tier B only in the worker, after R002"
+source = "C005, C057, C014, C045; R001, R002; DR-X5-6"
+
+[[adr]]
+id = "ADR-013"
+title = "The main toolchain is nightly-2026-08-31"
+decision = "The main toolchain is nightly-2026-08-31; the worker uses it if R002 passes on it, else X-R1-4"
+source = "C007, C008"
+
+[[adr]]
+id = "ADR-014"
+title = "Colliding IDs are renamed: scale rungs SR0, SR1a, SR1b, SR2, SR3, SRM-*"
+decision = "Colliding IDs are renamed: scale rungs SR0, SR1a, SR1b, SR2, SR3, SRM-*; durability DUR0–DUR4; claim rungs ER-*; milestones M0–M6, never months"
+source = "collision across B2, B4, MOR; R1-RULING"
+
+[[adr]]
+id = "ADR-015"
+title = "The full ladder is roadmap work: SR3 and SRM lanes designed in full, built M2–M6 as budgeted cam"
+decision = "The full ladder is roadmap work: SR3 and SRM lanes designed in full, built M2–M6 as budgeted campaign lanes, off the critical path until their admission gates pass; gated, never dropped. Strengthened by ADR-063: the SR3 battery adds force-field identity, ensemble and builder gates, and the rare-event, structural, multiphase, population, debond and surface modules are designed lanes under the same rule"
+source = "Lead operator (spine §3); OPEN-OWN-04; R3X review, S10–S23"
+
+[[adr]]
+id = "ADR-016"
+title = "The creation schedule is dependency-closed: no crate depends on a later one"
+decision = "The creation schedule is dependency-closed: no crate depends on a later one; minimal versions move earlier or features defer; every move recorded; R1's separate crates kept, X-R1-6 merges not taken by default; KILL-PORT-02 and the 14-day freeze enforced"
+source = "Lead operator; D-002; OPEN-OWN-09"
+
+[[adr]]
+id = "ADR-017"
+title = "Times are \"month n\""
+decision = "Times are \"month n\"; M0 = months 0–2, M1 = 2–6, M2 = 6–12, M3 = 12–18, M4 = 18–24, M5 = 24–30, M6 = 30–36; DUR4 needs the design's computed count through the full horizon (59 in the zero-failure q_max = α = 0.05 design); under a 24-month cap no 36-month DUR4 claim is made, while a shorter, fully ascertained horizon stays admissible (§9.6; R3X review, EP-19)"
+source = "Lead operator; X-R1-5; OPEN-OWN-08"
+
+[[adr]]
+id = "ADR-018"
+title = "Every owner question defaults to meta §6, except \"bottom-up\": full ladder designed, middle-out c"
+decision = "Every owner question defaults to meta §6, except \"bottom-up\": full ladder designed, middle-out critical path, SR3/SRM gated lanes, MD/QM compute only inside RULE 1.1 envelopes until OPEN-OWN-02"
+source = "Lead operator; OPEN-OWN-04"
+
+[[adr]]
+id = "ADR-019"
+title = "Consume, never fork: FrankenSim and siblings are read-only"
+decision = "Consume, never fork: FrankenSim and siblings are read-only; every change there is an upstream ask routed through the owner; corpus-bound data leaves through a destination-agnostic emitter"
+source = "Lead operator; C030; OPEN-OWN-03"
+
+[[adr]]
+id = "ADR-040"
+title = "SRP is a rung: fchem-process (L3, crate 28, M2 after the bridge, on its own data condition) hold"
+decision = "SRP is a rung: fchem-process (L3, crate 28, M2 after the bridge, on its own data condition) holds the ProcessModel family. Lumped process balances integrate locally with a small stiff integrator, amending X-R1-1's \"time integration at L3 in the worker\" for 0-D balances only; spatial transport stays in the worker; fsci-integrate is the dev-only oracle. Kinetics are staged (measured trajectories by default; K0 over PseudoCondensed bridge species, a local evaluator, or UA-40 by ruling, OPEN-OWN-40). Separate crate because of dependency direction (it consumes SR1b only as slot claims and feeds rung-meso, rung-network and durability), its own kill (KILL-RUNG-40), its LOC row and its use by both flagships (§20A)"
+source = "R3X review, S01, A03"
+
+[[adr]]
+id = "ADR-041"
+title = "Ten research lanes (§28A) are designed capabilities with owner crates, phase, entry and acceptan"
+decision = "Ten research lanes (§28A) are designed capabilities with owner crates, phase, entry and acceptance gates, a finite tranche, a continuation decision and shelving in a §54.9 state (KILL-PORT-40); at most three capped lanes active, A01 and A03 outside the cap as the first workstream, the rest entering in §28A's order; none before G-WEDGE-02 except A03's SRP part on WP-40. The first positive scientific result is the coupled decision G-GYM-40, separate from engineering milestones, and progress is reported on three scorecards (§54.15)"
+source = "R3X review, Part V, Part VI"
+
+[[adr]]
+id = "ADR-042"
+title = "NONGOAL-07 and NONGOAL-09 amended: perception becomes a qualified lane (A06, G-CLM-40), and a vi"
+decision = "NONGOAL-07 and NONGOAL-09 amended: perception becomes a qualified lane (A06, G-CLM-40), and a visual workbench that renders only sealed snapshots is a lane (A07, G-IO-40). franken_manim (FD-34) gets a named consumer only through a separate adapters/viz workspace (OPEN-SUB-40 (b)), because its git-rev asupersync pin rules out a main-workspace edge and its standalone CLI renders only built-in scenes and its own FMTL/1 bundles; the default is plain JSON and SVG views; franken_threed (FD-35) waits for a qualified renderer path"
+source = "R3X review, A06, A07; repository inspection at 81001ba65b (CLI input surface re-checked at bb9b9fec6c) and 49387e1bee"
+
+[[adr]]
+id = "ADR-043"
+title = "CandidateDesign gains an optional MaterialArchitecture (layers, graded loading, capsule placemen"
+decision = "CandidateDesign gains an optional MaterialArchitecture (layers, graded loading, capsule placement, oriented paths, interfaces, geometry) as optimizer actions under fixed mass, latent and budget constraints; tensor-valued k and elasticity slots (SlotSemantics::Tensor, frame mandatory; §12.2); interface resistance as its own validated slot (G-RUNG-42)"
+source = "R3X review, S13"
+
+[[adr]]
+id = "ADR-050"
+title = "A slot type carries SlotSemantics, not only units and a quantity kind: mechanical measure, defor"
+decision = "A slot type carries SlotSemantics, not only units and a quantity kind: mechanical measure, deformation mode, volume basis, time or frequency limit and permanent/temporary contribution; diffusion kind, flux frame, concentration basis and its D(T, c, state) axes; a source as a species inventory. Equal units never make quantities interchangeable; a fill crosses semantics only through a registered conversion (§12.2, §12.3; INV-RUNG-50)"
+source = "R3X review, S08, S03, S04"
+
+[[adr]]
+id = "ADR-051"
+title = "Migrant reversibility is a property of each transition (sorption, desorption, evaporation, extra"
+decision = "Migrant reversibility is a property of each transition (sorption, desorption, evaporation, extraction, wipe transfer, binding, reaction, persistent damage) under its boundary conditions, never of the species; the coating's migrant state is a species inventory with a transition ledger whose per-species amount balance is stoichiometric, nᵢ(t) − nᵢ(0) = Σᵣ νᵢᵣ·ξᵣ + net transferᵢ, with element and charge closure and one authoritative water inventory (§39.2; INV-DUR-50; R6X review, S10)"
+source = "R3X review, S05"
+
+[[adr]]
+id = "ADR-052"
+title = "GF-11 is a verification scenario exact under its assumptions (foam initially at T_m, fixed hot f"
+decision = "GF-11 is a verification scenario exact under its assumptions (foam initially at T_m, fixed hot face, no contact resistance, one T_m), never a product envelope or falsifier; sustained-absorption runs report four ledgers (surface, sensible, latent, rear boundary) and product envelopes are conditioned on the measured initial state, contact and history (§16.3, §38.1; GF-54)"
+source = "R3X review, S06"
+
+[[adr]]
+id = "ADR-053"
+title = "Linear Prony compression recovery and GF-03 are small-strain verification, kept with the CS_orig"
+decision = "Linear Prony compression recovery and GF-03 are small-strain verification, kept with the CS_orig = CS_defl·ε identity; 25–90% foam compression routes to a finite-strain cellular owner (UA-51) or an admitted protocol surrogate, else refuses (§36.4; INV-PROT-50)"
+source = "R3X review, S09"
+
+[[adr]]
+id = "ADR-054"
+title = "Crosslinked-network uptake, swelling and the chemical potential that drives migration come from"
+decision = "Crosslinked-network uptake, swelling and the chemical potential that drives migration come from one registered potential ψ = ψ_mix + ψ_network + ψ_interface on a declared reference volume, in one declared constrained formulation (the incompressibility multiplier Π enters both s, as −Π·J·F⁻ᵀ, and μ, as Π·v); ψ_mix through the bridge (UA-08 extended) or a measured card, ψ_network local until OPEN-RUNG-50 decides (§16.7; INV-RUNG-51)"
+source = "R3X review, S02; R6X review, S01"
+
+[[adr]]
+id = "ADR-055"
+title = "A task runs a campaign only with a qualified evaluator: a synthetic or known control card passes"
+decision = "A task runs a campaign only with a qualified evaluator: a synthetic or known control card passes its requirement and every counter-requirement jointly, and each counter is shown to bind; its feasibility status (FeasibilityWitnessed, InfeasibilityCertified or FeasibilityUnknown) is a separate record, and only InfeasibilityCertified refuses the task (amended, R6X review, R03); J-A recharge is an operating window (melt accessible below the actual interface temperature minus a margin; recrystallization at T_return within the rest), replacing the reversed \"melting onset above skin temperature\" counter (§38.5; G-GYM-50)"
+source = "R3X review, S07"
+
+[[adr]]
+id = "ADR-060"
+title = "The coating's surface state is evolvable through a typed SurfaceTransitionCard interface whose f"
+decision = "The coating's surface state is evolvable through a typed SurfaceTransitionCard interface whose first provider is transition cards calibrated on measured series inside their boxes; mass closes across bulk, surface and removed reservoirs; friction and normal adhesion stay separate observables (§39.2; INV-DUR-61)"
+source = "R3X review, S15; G-DUR-61"
+
+[[adr]]
+id = "ADR-061"
+title = "A force field's identity is its ForceFieldRef.variant_id: charge model (method, toolkit, version"
+decision = "A force field's identity is its ForceFieldRef.variant_id: charge model (method, toolkit, version, conformer, symmetrisation and total-charge rules), combining rule, exclusions and scale factors as source decimal strings, cutoff and long-range convention, units. Every calibration, parity receipt and admission binds to one variant (§17.1, §17.2; INV-RUNG-61)"
+source = "R3X review, S17; G-VV-CG2-60"
+
+[[adr]]
+id = "ADR-062"
+title = "Barrier slots are two types: a state-insensitive ReferenceFragmentBarrierDescriptor (Ordinal cei"
+decision = "Barrier slots are two types: a state-insensitive ReferenceFragmentBarrierDescriptor (Ordinal ceiling) and a state-sensitive ActivationFreeEnergyClaim for the exposed material; neither fills the other's slot, and a rate ratio names its prefactor and pathway (§18.1; INV-RUNG-63)"
+source = "R3X review, S20; G-RUNG-65"
+
+[[adr]]
+id = "ADR-063"
+title = "ADR-015 strengthened: every research module added for R3X review S10–S23 (structural relaxation,"
+decision = "ADR-015 strengthened: every research module added for R3X review S10–S23 (structural relaxation, multiphase viscoelasticity, the capsule population, debonding, surface transitions, spatial cure, rare-event modules, comfort mode, envelope and identifiability studies) is designed in full with owner, phase, entry gate and kill, built behind its own gates and G-RUNG-06 per slot, and on failure shelved with its design, harness and kill record in one §54.9 state; none is dropped and none takes critical-path budget before its gate; a module bead on an exit path carries a shelved form and each consuming bead a shelved-input form (§56.7 item 5; R4 review); every module has a row in §54.9's module table with its kill, and its shelving state follows §54.0 rule 7 (MEASURED-MISS only from a measured miss on its kill's criterion; UNMEASURED-KILLED for a module shelved before that measurement or never entered)"
+source = "R3X review, S10–S23; ADR-015, ADR-041"
+
+[[adr]]
+id = "ADR-064"
+title = "Physical aging is a structural state (fictive temperature or relaxation spectrum), optional per"
+decision = "Physical aging is a structural state (fictive temperature or relaxation spectrum), optional per glass_in_window family, separate from chemical scission, never defaulted to equilibrium; attribution needs an erasure arm and chemical markers (§9.3.1; INV-DUR-60)"
+source = "R3X review, S10; G-DUR-60"
+
+[[adr]]
+id = "ADR-070"
+title = "Permissions are operation-scoped grants (PriorUse, RankGrant, ContrastGrant, ThresholdGrant) in"
+decision = "Permissions are operation-scoped grants (PriorUse, RankGrant, ContrastGrant, ThresholdGrant) in a private GrantSet; UsePermission survives only as an unordered kind label with no Ord; one grant implies another only by a registered implication rule (IR-1…IR-4; §6.3, §6.4; INV-CLM-70)"
+source = "R3X review, EP-02; G-CLM-70"
+
+[[adr]]
+id = "ADR-071"
+title = "Composition keeps the per-axis default of §6.7, weakest input on ordered axes and intersection o"
+decision = "Composition keeps the per-axis default of §6.7, weakest input on ordered axes and intersection of grants (NL-07); a frozen whole pipeline may earn its own EndpointValidation for one endpoint, population, selection policy and risk, which upgrades no component (GR-8, NL-70). Every permission ceiling is a row of the versioned permission policy (v1 at M0); a use outside its policy row, for any method family (MD transfer models, surrogates, GC or QSPR, pipelines), needs a policy amendment with a new P-FCHEM-ADMIT fingerprint, an owner-approved ADR and an independent admission route (INV-CLM-71)"
+source = "R3X review, EP-03, S22; G-CLM-72"
+
+[[adr]]
+id = "ADR-072"
+title = "Every empirical grant names a PredictiveGuarantee and the SelectionPolicy values it covers"
+decision = "Every empirical grant names a PredictiveGuarantee and the SelectionPolicy values it covers; an optimizer-selected query needs selected-candidate confirmation or a registered selection-aware bound, otherwise \"exploratory: selection not covered\" (NL-71; A12; OPEN-CLM-70)"
+source = "R3X review, EP-01; G-CLM-71"
+
+[[adr]]
+id = "ADR-073"
+title = "Uncertainty is a joint graph of named sources (SourceContribution"
+decision = "Uncertainty is a joint graph of named sources (SourceContribution; fchem-claim::budget): shared sources cancel only where shown shared, unknown dependence takes the conservative bound, nothing is counted twice; reference uncertainty is a target-scoped MeasurementModel with typed components and a same-lab or cross-lab scope; every key names an Estimand, and implementations are equated only by a registered ProtocolTransfer (INV-CLM-73; INV-ID-05)"
+source = "R3X review, EP-04, EP-11, EP-26; G-CLM-73, G-ID-04, G-ID-70"
+
+[[adr]]
+id = "ADR-074"
+title = "Scores are proper for the emitted representation under a registered missingness contract, and de"
+decision = "Scores are proper for the emitted representation under a registered missingness contract, and dependence may follow a registered hierarchy with its own coverage test (components stay the fallback); K-OBS splits authenticity, measurement quality and evaluation independence, with positive authority deny-all until OPEN-CLM-01; every evaluation registers its exposure class, and an exposed benchmark is never blind novelty evidence (A13); decision-facing claims may carry declared ambiguity sets, reported only as \"robust to declared set\""
+source = "R3X review, EP-12, EP-13, EP-14, EP-24, EP-25, EP-27; G-DATA-04, -70, -71, G-GYM-70, G-CLM-74"
+
+[[adr]]
+id = "ADR-080"
+title = "Statistical targets and gate kinds are typed: every admission, monitor and list family declares"
+decision = "Statistical targets and gate kinds are typed: every admission, monitor and list family declares an ErrorControlTarget (FWER, FDR, FDX, per-claim) with distinct TestAlpha, CoverageMiscoverage, FailureLimit and FdrTarget types, so an FDR result never satisfies an FWER endpoint; coverage monitors test \"conditional miss probability ≤ ε\" with registered restart spending; every gate declares its kind, and stochastic gates are judged by operating-characteristic envelopes over independent seeds; wrong physical propositions in the gauntlet (equilibrium by t_end, high G′/low G″ as noncausal, finite-window DSC conservation, fixed SE ratios, CI overlap) are replaced, each keeping a planted defect and an honest control"
+source = "R3X review, EP-05, EP-06, EP-08, EP-09, EP-10, EP-20; G-CLM-80, G-CLM-07, G-VV-CG0-80, G-VV-CG2-80, G-VV-CGR-80"
+
+[[adr]]
+id = "ADR-081"
+title = "Evidence campaigns are stateful experiment design: a CampaignState (evidence, beliefs, specimens"
+decision = "Evidence campaigns are stateful experiment design: a CampaignState (evidence, beliefs, specimens, apparatus, time, budgets) under myopic, lookahead, batch and mechanism-discriminating policies with BO and scripted schedules as baselines; sealed AllocationPlans with blocking, run order, blinding and the unit hierarchy; decision-focused VOI scored on regret and cost; refusals return EvidenceActionPlans or NoKnownIdentifyingAction, with discrimination claims backed by ObservabilityReports over forward measurement operators"
+source = "R3X review, EP-07, EP-16, EP-17, EP-21, EP-22; G-GYM-80, G-GYM-81, G-GYM-08, G-CLM-06, G-GYM-82"
+
+[[adr]]
+id = "ADR-082"
+title = "Restrictions govern decision authority, not scientific expression: validity comes from a use's r"
+decision = "Restrictions govern decision authority, not scientific expression: validity comes from a use's risk contract and utility over nulls is a separate mandatory UtilityComparison; extrapolated lifetimes are expressible only as sealed, Estimated ConditionalPrognosis records with no DUR rung or grant, with a roadmap route to decision-grade prediction; DUR4 counts and horizons are computed from the design; a foil is a role of an assignment, never a material ban"
+source = "R3X review, EP-15, EP-18, EP-19, EP-23; G-RUNG-06, G-DUR-80, G-DUR-04, G-GYM-83"
+
+[[adr]]
+id = "ADR-090"
+title = "A commanded ExactRecipe (exact simplex) and a batch's RealizedComposition are distinct objects"
+decision = "A commanded ExactRecipe (exact simplex) and a batch's RealizedComposition are distinct objects; the realized one is a single joint object over weighed masses, reaction extents and retained streams that conserves mass in every realization; marginal intervals are projections only; vertex/LP bounds execute only with a certified AffineOverPositiveAffine ExpressionClassCertificate and positive denominator proof, else use a validated nonlinear enclosure (such as interval B&B) or refuse FCHEM-DATA-COMPOSITION-ENCLOSURE (§31.8)"
+source = "R3X review, D01; R6X review, ED-01"
+
+[[adr]]
+id = "ADR-091"
+title = "Measurement evidence is de-duplicated on PhysicalMeasurementEventId, with SourceWorkId, Extracti"
+decision = "Measurement evidence is de-duplicated on PhysicalMeasurementEventId, with SourceWorkId, ExtractionOccurrenceId and DependenceGroupId beside it; (PolymerSpecId, LineageKey) is no longer a dedup key, and splits never cut a dependence group (§30.9, §33.5)"
+source = "R3X review, D02"
+
+[[adr]]
+id = "ADR-092"
+title = "The scientific object is the composite of compiled pack, mandatory semantic extensions and Compo"
+decision = "The scientific object is the composite of compiled pack, mandatory semantic extensions and CompositeManifest, sealed together; a view without an extension is a typed downgrade with a loss report; export waits for an authenticated upstream home (§32.11)"
+source = "R3X review, D03"
+
+[[adr]]
+id = "ADR-093"
+title = "Purpose-specific RightsRecords, default deny, decide use separately from scientific admissibilit"
+decision = "Purpose-specific RightsRecords, default deny, decide use separately from scientific admissibility; the four tiers become display profiles computed from them; NC terms never authorize commercial use by in-process consumption; RightsBasis::Unknown defaults to empty grants (never non-commercial compute/validate), ProvisionalGrant requires explicit recorded authority and signed expiry, and per-source clearance verifies release-specific licence terms (§33.7)"
+source = "R3X review, D04; R6X review, ED-15"
+
+[[adr]]
+id = "ADR-094"
+title = "Provenance steps carry six transformation roles"
+decision = "Provenance steps carry six transformation roles; destination eligibility derives from roles, physical root and rights, not from the presence of a run or fit receipt; calibrated cards live in data/chemdb/models/ and role-bound latent-state inferences in data/inferred/, each with its own seal partition; chemdb roots are typed (lab acquisition, reported event, evaluated reference) (§32.7, §36.8; normative rule §6.0 rule 5)"
+source = "R3X review, D11"
+
+[[adr]]
+id = "ADR-095"
+title = "Record, immutable versioned equivalence, specimen and interpretation identities are separate"
+decision = "Record, immutable versioned equivalence, specimen and interpretation identities are separate; a digest establishes record identity only, EquivalenceClassId is immutable per (NormalizationId, version) with explicit signed EquivalenceMapping::{OneToOne, Split, Merge, Unresolved}, FormulationConceptId separates logical formulation from exact recipe bytes, every equivalence relation declares an EquivalencePurpose barring property transport or evidence merging across retrieval-only classes (FCHEM-ID-EQUIVALENCE-TRANSPORT), and an interpretation revision never changes the specimen (§30.8)"
+source = "R3X review, D07; R6X review, ED-13, ED-14"
+
+[[adr]]
+id = "ADR-096"
+title = "Partial distribution knowledge is an MwdAmbiguitySet"
+decision = "Partial distribution knowledge is an MwdAmbiguitySet; functionals are bounded over it, and a parametric family enters only as a named assumption (§13.4)"
+source = "R3X review, D08"
+
+[[adr]]
+id = "ADR-097"
+title = "Lab data enters through one normalized fchem.analytical-record.v1 over hashed raw bytes, with co"
+decision = "Lab data enters through one normalized fchem.analytical-record.v1 over hashed raw bytes, with conventions, geometry, corrections and a loss report; comparability is declared, never inferred from headings (§35.5)"
+source = "R3X review, D09"
+
+[[adr]]
+id = "ADR-098"
+title = "A portable evidence bundle with complete locators, commands, raw outputs and dispositions backs"
+decision = "A portable evidence bundle with complete locators, commands, raw outputs and dispositions backs every cited E###/C### item; missing objects are Unavailable, never replaced by HEAD (§0.6)"
+source = "R3X review, D05"
+
+[[adr]]
+id = "ADR-099"
+title = "Measurement uncertainty, between-source spread, model residual and unresolved discrepancy are se"
+decision = "Measurement uncertainty, between-source spread, model residual and unresolved discrepancy are separate fields; every validation target carries a directed dependency-graph TargetAudit and class, refusing Tautology and TrainTestLeakage (FCHEM-DATA-CIRCULAR-TARGET) while permitting shared measured exogenous inputs with single-counted §6.7 uncertainty covariance (§34.7)"
+source = "R3X review, D13, D14; R6X review, ED-07"
+
+[[adr]]
+id = "ADR-100"
+title = "The per-run envelope is enforced hard only by a qualified host class's OS execution boundary: li"
+decision = "The per-run envelope is enforced hard only by a qualified host class's OS execution boundary: linux-cgroup2 (lineage-owned groups, verified CPU eligibility and bandwidth, task and charged-memory caps, stable handles and reaped teardown). macos-dev gives cooperative containment and sampled detection, never a hard memory cap, so every job not bounded by construction, the worker included, refuses there or routes to a qualified runner; until one is qualified, the gates that need one are Unavailable (§46.1, §46.6; OPEN-SUB-100, OPEN-SUB-170; KILL-SUB-03; G-SUB-100)"
+source = "R3X review, AR01; Linux cgroup v2 documentation; macOS setrlimit(2) (RLIMIT_RSS advisory)"
+
+[[adr]]
+id = "ADR-101"
+title = "One ResourceContract defines each currency once (elapsed wall, CPU seconds, CPU entitlement and"
+decision = "One ResourceContract defines each currency once (elapsed wall, CPU seconds, CPU entitlement and bandwidth, threads, logical partitions, processes, kernel tasks, charged memory, storage, campaign budget), with separately approved HostCapacity, served by one allocator in fchem-runtime (§46.7; G-SUB-101)"
+source = "R3X review, AR02"
+
+[[adr]]
+id = "ADR-102"
+title = "ExecutionAttempt, ResumableStudy and Campaign are distinct. Every attempt keeps the per-run RULE"
+decision = "ExecutionAttempt, ResumableStudy and Campaign are distinct. Every attempt keeps the per-run RULE 1.1 envelope, lineage charging stays cumulative, and a campaign is a finite, owner-approved aggregate budget, designed but refused until OPEN-OWN-02 admits it (§46.8; G-SUB-102)"
+source = "R3X review, AR03; OPEN-OWN-02"
+
+[[adr]]
+id = "ADR-103"
+title = "CI runs through DSR directly, never GitHub Actions, through the xtask dsr-qualify adapter. main"
+decision = "CI runs through DSR directly, never GitHub Actions, through the xtask dsr-qualify adapter. main moves only by xtask integrate's compare-and-swap in a protected bare repository after the installed verifier approves the hermetic qualification; hooks are conveniences (§47.6; G-SUB-103; amends OPEN-SUB-12, BD-003, BD-027)"
+source = "R3X review, AR04; githooks; scratch-repository test; DSR README"
+
+[[adr]]
+id = "ADR-104"
+title = "A receipt is ACKed only after the head publication of immutable framed commands (sync file/insta"
+decision = "A receipt is ACKed only after the head publication of immutable framed commands (sync file/install/directory for blobs and segments, then atomic head replace and directory sync), on qualified filesystems only (§42.8; G-SUB-104; OPEN-SUB-101)"
+source = "R3X review, AR06; fsync(2); Rust std F_FULLFSYNC on Apple"
+
+[[adr]]
+id = "ADR-105"
+title = "Run intents precede dispatch. Study, batch, item and attempt have distinct terminal states, a sh"
+decision = "Run intents precede dispatch. Study, batch, item and attempt have distinct terminal states, a shielded finalizer commits or reports bounded pending with grants held; retry resolves the durable key, and a completed atomic item may stand inside a cancelled run, while partials never count silently (§42.8; CG4-03 amended; G-GYM-100)"
+source = "R3X review, AR07"
+
+[[adr]]
+id = "ADR-106"
+title = "ItemResult splits a canonical ScientificResult, whose digest compares completed work or a logica"
+decision = "ItemResult splits a canonical ScientificResult, whose digest compares completed work or a logical prefix, from a per-attempt ExecutionReceipt. FCHEMWK v1 gains a session state machine, result keys, independent control and bounded streams and versioned capability manifests (§43.2, §43.6; INV-WK-07 amended; G-WK-06, G-WK-100, G-GYM-14 amended)"
+source = "R3X review, AR08, AR09"
+
+[[adr]]
+id = "ADR-107"
+title = "Numerical semantics, bound provenance, replay scope, stochastic estimand and portability are ind"
+decision = "Numerical semantics, bound provenance, replay scope, stochastic estimand and portability are independent properties declared per operation. The six classes survive only as adapter-boundary names, each mapped to a replay scope; among the six class names only replay scope is a strength order, numerical semantics and bound provenance compose by their own weakest-input and weakest-step rules, and no single class composes weakest-wins across all five properties. Verified needs a sound bound (§45.5; INV-SUB-12, CG5-01 and §49.3 rule 4 amended; G-VV-103)"
+source = "R3X review, AR10, AR25"
+
+[[adr]]
+id = "ADR-108"
+title = "Common random numbers use a coupling namespace: draws are keyed by study seed, CouplingId, Repli"
+decision = "Common random numbers use a coupling namespace: draws are keyed by study seed, CouplingId, ReplicateId and draw address, never by run or attempt identity (§45.6; G-GYM-101)"
+source = "R3X review, AR11"
+
+[[adr]]
+id = "ADR-109"
+title = "Qualification builds carry a first-party build attestation over the worker's full normal and bui"
+decision = "Qualification builds carry a first-party build attestation over the worker's full normal and build closure (xtask worker-attest), bound to the executable digest and §47.6 hermetic-build policy; FrankenSim's depgraph receipt, minted and verified over the worker root, is fs-la's graph evidence inside it and never the whole attestation, since it covers only the fs-la subtree (R4 review); the salt is exploratory only. FrankenSim pins move on one coordinated cadence. Immutable-input integrity and the read-only upstream audit are separate jobs (§41.6, §41.7; G-WK-101, G-SUB-105)"
+source = "R3X review, AR12, AR13; FrankenSim fs-la/build.rs, xtask/src/depgraph.rs"
+
+[[adr]]
+id = "ADR-110"
+title = "The asupersync singleton holds per workspace against an approved runtime identity in registries/"
+decision = "The asupersync singleton holds per workspace against an approved runtime identity in registries/runtime-identity.toml; no Cx crosses a workspace boundary, and boundary compatibility is tested (§42.7; G-SUB-02 amended; G-SUB-106)"
+source = "R3X review, AR14; fastmcp_rust Cargo.toml:44 (=0.6.2)"
+
+[[adr]]
+id = "ADR-111"
+title = "The authority boundary declares its threat model: cooperative agents by default, strong separati"
+decision = "The authority boundary declares its threat model: cooperative agents by default, strong separation of principals and custody only by OPEN-OWN-100's ruling. Capabilities are scoped, expiring records, never secrets (§47.7; G-CLM-100)"
+source = "R3X review, AR15"
+
+[[adr]]
+id = "ADR-112"
+title = "Worker admission (G-WK-01) is scientific, numerical, attestation and interface qualification onl"
+decision = "Worker admission (G-WK-01) is scientific, numerical, attestation and interface qualification only. Cost is a service level (G-WK-07), and a cost miss (KILL-WK-01) degrades performance status and triggers redesign, never admission failure (§43.4)"
+source = "R3X review, AR16"
+
+[[adr]]
+id = "ADR-113"
+title = "Gate obligations are generated from claimed capability and host coverage. The single-ISA branch"
+decision = "Gate obligations are generated from claimed capability and host coverage. The single-ISA branch exits with honest same-ISA claims and a deferred cross-ISA capability, never a cross-ISA pass (§45.4, §54.0 rule 2; G-VV-100; OPEN-SUB-102)"
+source = "R3X review, AR17"
+
+[[adr]]
+id = "ADR-114"
+title = "Product exits need positive decision value beside refusal safety, building on ADR-041's three sc"
+decision = "Product exits need positive decision value beside refusal safety, building on ADR-041's three scorecards. Every gate, kill and freeze is scoped to the hypothesis it tested and propagates only along evidence dependencies (§54.0 rules 6–7; ADR-016.12 and KILL-RUNG-01 scoped; G-PORT-100, G-PORT-101, G-VV-101; KILL-PORT-100)"
+source = "R3X review, AR18, AR19"
+
+[[adr]]
+id = "ADR-115"
+title = "Extension has two levels: composition by data, and qualified extension packages (including exter"
+decision = "Extension has two levels: composition by data, and qualified extension packages (including external fchem.contribution.v1 packages qualified via §47.6's installed trust root and §33.7's rights checks without core-admission edits) that make a new capability available to every flagship. INV-SUB-06 caps control verbs and kernels, not science (§37.6; G-GYM-102, G-GYM-533)"
+source = "R3X review, AR20; R6X review, X08"
+
+[[adr]]
+id = "ADR-116"
+title = "Dates come from a capacity-aware schedule over the compiled prerequisites (operation calendars,"
+decision = "Dates come from a capacity-aware schedule over the compiled prerequisites (operation calendars, review/revision, capacity constraints, lead times and three scenarios), never from acyclicity alone (§54.16; G-PORT-102; OPEN-PORT-100)"
+source = "R3X review, AR21"
+
+[[adr]]
+id = "ADR-117"
+title = "One typed plan specification generates the repeated registers, counts, imports and branch manife"
+decision = "One typed plan specification generates the repeated registers, counts, imports and branch manifests; the plan compiler checks obligations, producers, versions, units and branch compositions (§56.7 item 6; §0.7; G-VV-102). Each gate has one defining record with separate engineering-completion, empirical-test, claim-effect, fallback and status fields, and no summary adds an obligation (amended, R6X review, R06)"
+source = "R3X review, AR22"
+
+[[adr]]
+id = "ADR-118"
+title = "LOC and crate count are diagnostics: correctness, security and data-integrity fixes always merge"
+decision = "LOC and crate count are diagnostics: correctness, security and data-integrity fixes always merge with a debt record, journey coverage counts exercised capabilities, and package boundaries follow semantic ownership (§44.4, §44.5; G-SUB-06, G-SUB-07, KILL-SUB-04 amended)"
+source = "R3X review, AR23"
+
+[[adr]]
+id = "ADR-119"
+title = "Redistributable decision-level replay capsules carry a decision's full closure (explicitly disti"
+decision = "Redistributable decision-level replay capsules carry a decision's full closure (explicitly distinct from E20 access-controlled whole-store recovery archives); §29.7 store restore carries program closure, authority and spend, with an executable evidence-option map (explain --options/--recover) propagating §7.3 invalidation events for incremental requalification and recovery planning while keeping byte identity, semantic equivalence and authority apart (§29.7; G-GYM-103, G-GYM-532, G-GYM-533)"
+source = "R3X review, AR24; R6X review, E20, X06, X08; FD-09"
+
+[[adr]]
+id = "ADR-120"
+title = "OPEN-OWN-01 is answered Yes, with §46.1's bootstrap build exception. The owner's written instruc"
+decision = "OPEN-OWN-01 is answered Yes, with §46.1's bootstrap build exception. The owner's written instruction of 2026-11-30 directs that the remaining beads be executed in dependency order and that finished code be wired in, which approves the FrankenChemistry Cargo workspace and its probe crates under ~/projects/franken_chemistry. The exception covers builds and tests through rch only (jobs = 8, test threads ≤ 8, a 3600 s timeout); each such receipt is labelled build-containment: cooperative-exception and cannot satisfy hard-envelope qualification; it expires at BD-003's build-arm PASS, on the owner's revocation, or at the next phase review unless that review renews it. The instruction does not name OPEN-OWN-01, so this is the operator's reading of it, which the owner may revoke or narrow at any time. Replaces the default \"nothing builds\" (§53.2)"
+source = "Owner instruction, 2026-11-30, quoted in BD-002's record; §46.1; §53.0 rules 2–3"

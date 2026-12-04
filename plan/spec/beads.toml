@@ -1,1 +1,2005 @@
-# plan/spec/beads.toml — `[[bead]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/beads.toml — All 258 §56 beads and 694 §54.16-classified edges (BD-600.05).
+
+[[bead]]
+id = "BD-001"
+title = "Owner-ruling packet OPEN-OWN-01…14, -40…43 and -100 sent"
+wp = "WP-37"
+phase = "W1"
+
+[[bead]]
+id = "BD-002"
+title = "OPEN-OWN-01 workspace approval recorded"
+wp = "WP-37"
+phase = "W1"
+edges = [{ to = "BD-001", kind = "science" }]
+
+[[bead]]
+id = "BD-003"
+title = "Repository and workspace skeleton"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-SUB-100"]
+edges = [{ to = "BD-002", kind = "science" }]
+
+[[bead]]
+id = "BD-004"
+title = "franken-stack.lock v1 and .deps/ owned clones"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-GYM-08", "G-SUB-01", "G-WK-00", "G-WK-01"]
+edges = [{ to = "BD-003", kind = "science" }]
+
+[[bead]]
+id = "BD-005"
+title = "G-SUB-01 compile receipt"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-SUB-01"]
+edges = [{ to = "BD-004", kind = "science" }]
+
+[[bead]]
+id = "BD-006"
+title = "G-SUB-02 singleton check (A-10), week-1 script"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-SUB-02"]
+edges = [{ to = "BD-004", kind = "science" }, { to = "BD-005", kind = "science" }]
+
+[[bead]]
+id = "BD-007"
+title = "X-R1-8 metadata check for the A\\* crates and fs-rand"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-SUB-01"]
+edges = [{ to = "BD-004", kind = "science" }]
+
+[[bead]]
+id = "BD-008"
+title = "G-WK-00 R002 probe probes/r002-tierb/"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-SUB-02", "G-WK-00"]
+edges = [{ to = "BD-004", kind = "science" }]
+
+[[bead]]
+id = "BD-009"
+title = "Apple-silicon timing receipt, ≤ 8 cores, ≤ 1 h"
+wp = "WP-15"
+phase = "W1"
+edges = [{ to = "BD-003", kind = "science" }]
+
+[[bead]]
+id = "BD-010"
+title = "G-SUB-03 drift baseline"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-SUB-03", "G-SUB-105"]
+edges = [{ to = "BD-005", kind = "science" }, { to = "BD-007", kind = "science" }]
+
+[[bead]]
+id = "BD-011"
+title = "File UA-07 and UA-08 through the owner"
+wp = "WP-38"
+phase = "W1"
+edges = [{ to = "BD-001", kind = "science" }]
+
+[[bead]]
+id = "BD-012"
+title = "File every ask Appendix F needs by M2 or at RECONV, plus UA-16: UA-01…06, -09…17, -19, -22…24, -26…28 (UA-07 and UA-08 in BD-011)"
+wp = "WP-38"
+phase = "W1"
+edges = [{ to = "BD-001", kind = "science" }]
+
+[[bead]]
+id = "BD-013"
+title = "Licence-aware survey of flagship observables"
+wp = "WP-34"
+phase = "W1"
+
+[[bead]]
+id = "BD-014"
+title = "Crosslinked-PU series search"
+wp = "WP-34"
+phase = "W1"
+produces = ["G-DATA-17"]
+edges = [{ to = "BD-013", kind = "science" }]
+
+[[bead]]
+id = "BD-015"
+title = "PCM-composite DOI search"
+wp = "WP-34"
+phase = "W1"
+produces = ["G-DATA-17"]
+edges = [{ to = "BD-013", kind = "science" }]
+
+[[bead]]
+id = "BD-181"
+title = "Week-1 xtask smoke test in .deps/frankensim (OPEN-DATA-10)"
+wp = "WP-23"
+phase = "W1"
+produces = ["G-DATA-05", "G-ID-02"]
+edges = [{ to = "BD-004", kind = "science" }]
+
+[[bead]]
+id = "BD-016"
+title = "Week-1 gate record and worker-branch selection"
+wp = "WP-37"
+phase = "W1"
+produces = ["G-SUB-01", "G-WK-00"]
+edges = [{ to = "BD-005", kind = "policy" }, { to = "BD-006", kind = "policy" }, { to = "BD-007", kind = "policy" }, { to = "BD-008", kind = "policy" }, { to = "BD-009", kind = "policy" }, { to = "BD-010", kind = "policy" }, { to = "BD-181", kind = "policy" }]
+
+[[bead]]
+id = "BD-017"
+title = "xtask, registries/schedule.toml, xtask check-schedule"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-SUB-05"]
+edges = [{ to = "BD-016", kind = "policy" }]
+
+[[bead]]
+id = "BD-018"
+title = "data/journeys/ layout, journey.toml schema, e2e and log conventions"
+wp = "WP-31"
+phase = "M0"
+edges = [{ to = "BD-017", kind = "science" }]
+
+[[bead]]
+id = "BD-019"
+title = "xtask check-substrate"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-SUB-02", "G-SUB-04", "G-SUB-106", "G-WK-00"]
+edges = [{ to = "BD-017", kind = "science" }, { to = "BD-006", kind = "science" }]
+
+[[bead]]
+id = "BD-553"
+title = "Portable evidence bundle v1 and xtask bundle-check (§0.6; R3X review, D05)"
+wp = "WP-39"
+phase = "M0"
+produces = ["G-DATA-94"]
+edges = [{ to = "BD-003", kind = "science" }, { to = "BD-017", kind = "science" }, { to = "BD-018", kind = "science" }]
+
+[[bead]]
+id = "BD-020"
+title = "xtask check-stack-lock"
+wp = "WP-27"
+phase = "M0"
+edges = [{ to = "BD-017", kind = "science" }, { to = "BD-010", kind = "science" }]
+
+[[bead]]
+id = "BD-021"
+title = "xtask loc, loc_budget.toml, check-scope, budget automation"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-SUB-07"]
+edges = [{ to = "BD-017", kind = "science" }]
+
+[[bead]]
+id = "BD-022"
+title = "CONTRACT.md template, check-contracts, check-layers"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-VV-CGR-07"]
+edges = [{ to = "BD-017", kind = "science" }, { to = "BD-018", kind = "science" }]
+
+[[bead]]
+id = "BD-023"
+title = "xtask check-color and the no-promotion lint"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-VV-CGR-03"]
+edges = [{ to = "BD-017", kind = "science" }]
+
+[[bead]]
+id = "BD-024"
+title = "xtask check-maturity and the notation lint"
+wp = "WP-27"
+phase = "M0"
+edges = [{ to = "BD-017", kind = "science" }]
+
+[[bead]]
+id = "BD-025"
+title = "Enumeration ratchet"
+wp = "WP-27"
+phase = "M0"
+edges = [{ to = "BD-017", kind = "science" }]
+
+[[bead]]
+id = "BD-026"
+title = "xtask check-licenses and the clean-room lint"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-SUB-10", "G-SUB-11"]
+edges = [{ to = "BD-020", kind = "science" }]
+
+[[bead]]
+id = "BD-605"
+title = "Pin integrity and the read-only upstream audit (§41.6 rules 3 and 5; ADR-109; R3X review, AR13)"
+wp = "WP-23"
+phase = "M0"
+produces = ["G-SUB-105"]
+edges = [{ to = "BD-020", kind = "science" }, { to = "BD-010", kind = "science" }]
+
+[[bead]]
+id = "BD-027"
+title = "CI wiring under RULE 1.1"
+wp = "WP-27"
+phase = "M0"
+edges = [{ to = "BD-019", kind = "science" }, { to = "BD-020", kind = "science" }, { to = "BD-021", kind = "science" }, { to = "BD-022", kind = "science" }, { to = "BD-023", kind = "science" }, { to = "BD-024", kind = "science" }, { to = "BD-025", kind = "science" }, { to = "BD-026", kind = "science" }, { to = "BD-605", kind = "science" }]
+
+[[bead]]
+id = "BD-600"
+title = "The typed plan specification, xtask plan check and xtask plan render (§56.7 item 6; ADR-113, ADR-117; R3X review, AR17, AR22)"
+wp = "WP-27"
+phase = "M0"
+produces = ["G-VV-100", "G-VV-102", "G-WEDGE-02", "G-WEDGE-03", "G-WEDGE-05"]
+edges = [{ to = "BD-017", kind = "science" }, { to = "BD-016", kind = "policy" }, { to = "BD-018", kind = "science" }]
+
+[[bead]]
+id = "BD-603"
+title = "DSR qualification adapter and compare-and-swap integration (§47.6; ADR-103; R3X review, AR04)"
+wp = "WP-23"
+phase = "M0"
+produces = ["G-SUB-103"]
+edges = [{ to = "BD-027", kind = "science" }]
+
+[[bead]]
+id = "BD-028"
+title = "fchem-runtime: row, CONTRACT.md"
+wp = "WP-24"
+phase = "M0"
+edges = [{ to = "BD-022", kind = "science" }, { to = "BD-019", kind = "science" }, { to = "BD-021", kind = "science" }]
+
+[[bead]]
+id = "BD-029"
+title = "Sole Cx constructor, region tree, budgets, lab entry"
+wp = "WP-24"
+phase = "M0"
+produces = ["G-VV-CG4-01"]
+edges = [{ to = "BD-028", kind = "science" }]
+
+[[bead]]
+id = "BD-602"
+title = "The ResourceContract allocator and the campaign refusal (§46.7, §46.8; ADR-101, ADR-102; R3X review, AR02, AR03)"
+wp = "WP-24"
+phase = "M0"
+produces = ["G-SUB-101", "G-SUB-102"]
+edges = [{ to = "BD-029", kind = "science" }]
+
+[[bead]]
+id = "BD-030"
+title = "Envelope enforcement (in-process half) and lineage charging"
+wp = "WP-24"
+phase = "M0"
+produces = ["G-SUB-08", "G-VV-CG4-05"]
+edges = [{ to = "BD-029", kind = "science" }, { to = "BD-602", kind = "science" }]
+
+[[bead]]
+id = "BD-031"
+title = "fchem-elements: row, CONTRACT.md"
+wp = "WP-01"
+phase = "M0"
+edges = [{ to = "BD-022", kind = "science" }, { to = "BD-021", kind = "science" }]
+
+[[bead]]
+id = "BD-032"
+title = "Periodic table, atomic-weight intervals, canonical encoding"
+wp = "WP-01"
+phase = "M0"
+produces = ["G-VV-CG3-04"]
+edges = [{ to = "BD-031", kind = "science" }]
+
+[[bead]]
+id = "BD-033"
+title = "fchem-formula: row, CONTRACT.md"
+wp = "WP-01"
+phase = "M0"
+edges = [{ to = "BD-031", kind = "science" }]
+
+[[bead]]
+id = "BD-034"
+title = "Formula grammar, ElementalMatrix, charge, hydrates, SpeciesId"
+wp = "WP-01"
+phase = "M0"
+produces = ["G-VV-CG0-01", "G-VV-CG0-02", "G-VV-CG3-01"]
+edges = [{ to = "BD-033", kind = "science" }, { to = "BD-032", kind = "science" }]
+
+[[bead]]
+id = "BD-035"
+title = "fchem-molgraph: row, CONTRACT.md"
+wp = "WP-01"
+phase = "M0"
+edges = [{ to = "BD-033", kind = "science" }]
+
+[[bead]]
+id = "BD-036"
+title = "Graph, canonical BLAKE3 identity, valence, rings, stereo indeterminacy, the M0 SMILES slice"
+wp = "WP-01"
+phase = "M0"
+produces = ["G-RUNG-01", "G-VV-CG3-01", "G-VV-CG3-02", "G-VV-CG3-11", "G-VV-CGX-04"]
+edges = [{ to = "BD-035", kind = "science" }, { to = "BD-034", kind = "science" }]
+
+[[bead]]
+id = "BD-037"
+title = "fchem-polymer: row, CONTRACT.md (ADR-016.1)"
+wp = "WP-02"
+phase = "M0"
+edges = [{ to = "BD-035", kind = "science" }]
+
+[[bead]]
+id = "BD-038"
+title = "PolymerSpec, MWD with basis, architecture, network records, BigSMILES subset"
+wp = "WP-02"
+phase = "M0"
+produces = ["G-VV-CG0-01", "G-VV-CG0-12"]
+edges = [{ to = "BD-037", kind = "science" }, { to = "BD-036", kind = "science" }]
+
+[[bead]]
+id = "BD-039"
+title = "PolyMetriX parse and a PubChem test subset"
+wp = "WP-02"
+phase = "M0"
+produces = ["G-WEDGE-00"]
+edges = [{ to = "BD-038", kind = "science" }]
+
+[[bead]]
+id = "BD-040"
+title = "fchem-formulation: row, CONTRACT.md"
+wp = "WP-02"
+phase = "M0"
+edges = [{ to = "BD-037", kind = "science" }]
+
+[[bead]]
+id = "BD-041"
+title = "Exact simplex, ProcessRoute, CandidateDesign, formulator-native kinds"
+wp = "WP-02"
+phase = "M0"
+produces = ["G-DATA-15", "G-VV-CG0-03", "G-VV-CG0-04", "G-VV-CG3-07"]
+edges = [{ to = "BD-040", kind = "science" }, { to = "BD-038", kind = "science" }]
+
+[[bead]]
+id = "BD-042"
+title = "fchem-registry: row, CONTRACT.md"
+wp = "WP-02"
+phase = "M0"
+edges = [{ to = "BD-040", kind = "science" }]
+
+[[bead]]
+id = "BD-043"
+title = "Content-addressed records, StructureRef, MaterialStateId mapping"
+wp = "WP-02"
+phase = "M0"
+produces = ["G-ID-05", "G-WEDGE-00"]
+edges = [{ to = "BD-042", kind = "science" }, { to = "BD-041", kind = "science" }]
+
+[[bead]]
+id = "BD-044"
+title = "fchem-specimen: row, CONTRACT.md (ADR-016.2)"
+wp = "WP-03"
+phase = "M0"
+edges = [{ to = "BD-042", kind = "science" }]
+
+[[bead]]
+id = "BD-045"
+title = "SpecimenRef, ordered ExposureHistory, StateCheckpoint, ObservationRef"
+wp = "WP-03"
+phase = "M0"
+produces = ["G-ID-01", "G-ID-06"]
+edges = [{ to = "BD-044", kind = "science" }, { to = "BD-043", kind = "science" }]
+
+[[bead]]
+id = "BD-552"
+title = "Record, immutable versioned equivalence, specimen and interpretation identities (§30.8; R3X review, D07; R6X review, ED-13, ED-14)"
+wp = "WP-02"
+phase = "M0"
+produces = ["G-ID-90"]
+edges = [{ to = "BD-043", kind = "science" }, { to = "BD-045", kind = "science" }]
+
+[[bead]]
+id = "BD-046"
+title = "fchem-claim: row, CONTRACT.md"
+wp = "WP-05"
+phase = "M0"
+edges = [{ to = "BD-044", kind = "science" }]
+
+[[bead]]
+id = "BD-047"
+title = "Origin × form, EstimatedDeclaration, and the ordered composition axes (weakest input on numerical kind, colour and ER rung; §45.5's numerical and replay properties are BD-604's, grants and their intersection BD-450's; R4 review)"
+wp = "WP-05"
+phase = "M0"
+produces = ["G-CLM-02", "G-CLM-03"]
+edges = [{ to = "BD-046", kind = "science" }, { to = "BD-045", kind = "science" }, { to = "BD-023", kind = "science" }]
+
+[[bead]]
+id = "BD-048"
+title = "Slot types and the slot-registry lint"
+wp = "WP-10"
+phase = "M0"
+produces = ["G-RUNG-09", "G-VV-CGX-06"]
+edges = [{ to = "BD-047", kind = "science" }]
+
+[[bead]]
+id = "BD-049"
+title = "fchem-admit: row, CONTRACT.md"
+wp = "WP-06"
+phase = "M0"
+edges = [{ to = "BD-046", kind = "science" }]
+
+[[bead]]
+id = "BD-050"
+title = "K-VER; K-OBS and K-PROMO deny-all"
+wp = "WP-06"
+phase = "M0"
+produces = ["G-CLM-04", "G-GYM-09"]
+edges = [{ to = "BD-049", kind = "science" }, { to = "BD-047", kind = "science" }]
+
+[[bead]]
+id = "BD-551"
+title = "Isotope-conditional molar mass and conditional K-VER propositions (§13.1, §7.1; R3X review, D12)"
+wp = "WP-01"
+phase = "M0"
+produces = ["G-ID-92"]
+edges = [{ to = "BD-032", kind = "science" }, { to = "BD-050", kind = "science" }]
+
+[[bead]]
+id = "BD-051"
+title = "fchem-packs: row, CONTRACT.md"
+wp = "WP-08"
+phase = "M0"
+edges = [{ to = "BD-046", kind = "science" }]
+
+[[bead]]
+id = "BD-052"
+title = "Tiers, quarantine, corpus seal, MVC manifests, bin fchem-pack (the fchem-packs M0 slice, ADR-016.13)"
+wp = "WP-08"
+phase = "M0"
+produces = ["G-VV-CG3-04"]
+edges = [{ to = "BD-051", kind = "science" }, { to = "BD-047", kind = "science" }]
+
+[[bead]]
+id = "BD-053"
+title = "No-laundering lints and chemdb purity"
+wp = "WP-08"
+phase = "M0"
+produces = ["G-DATA-01", "G-DATA-02", "G-VV-CG0-09"]
+edges = [{ to = "BD-052", kind = "science" }]
+
+[[bead]]
+id = "BD-054"
+title = "xtask check-corpus-licenses"
+wp = "WP-08"
+phase = "M0"
+produces = ["G-DATA-06"]
+edges = [{ to = "BD-052", kind = "science" }, { to = "BD-017", kind = "science" }, { to = "BD-013", kind = "science" }]
+
+[[bead]]
+id = "BD-550"
+title = "Purpose-specific RightsRecords, release-specific clearances, evidence/ store and fchem-pack rights audit (§33.7; R3X review, D04; R6X review, ED-15)"
+wp = "WP-08"
+phase = "M0"
+produces = ["G-DATA-93"]
+edges = [{ to = "BD-052", kind = "science" }, { to = "BD-054", kind = "science" }, { to = "BD-013", kind = "science" }]
+
+[[bead]]
+id = "BD-561"
+title = "Eligibility reports for the three Part VII acquisition leads (§34.8; R3X review, Part VII)"
+wp = "WP-34"
+phase = "M0"
+produces = ["G-DATA-95"]
+edges = [{ to = "BD-013", kind = "science" }, { to = "BD-550", kind = "science" }]
+
+[[bead]]
+id = "BD-055"
+title = "Method-keyed Tg model; lossless seed-v1 re-key"
+wp = "WP-09"
+phase = "M0"
+produces = ["G-ID-02"]
+edges = [{ to = "BD-053", kind = "science" }, { to = "BD-043", kind = "science" }]
+
+[[bead]]
+id = "BD-056"
+title = "data/chemdb and data/chemreg sealed"
+wp = "WP-08"
+phase = "M0"
+edges = [{ to = "BD-055", kind = "science" }, { to = "BD-054", kind = "science" }]
+
+[[bead]]
+id = "BD-057"
+title = "fchem-vv: row, CONTRACT.md"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-CGR-06"]
+edges = [{ to = "BD-051", kind = "science" }, { to = "BD-049", kind = "science" }, { to = "BD-028", kind = "science" }]
+
+[[bead]]
+id = "BD-058"
+title = "Gauntlet drivers and the liveness harness"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-CG1-02", "G-VV-CGR-06"]
+edges = [{ to = "BD-057", kind = "science" }]
+
+[[bead]]
+id = "BD-059"
+title = "fchem-claims.json and xtask check-chem-claims"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-CGR-01", "G-VV-CGR-02"]
+edges = [{ to = "BD-058", kind = "science" }, { to = "BD-023", kind = "science" }]
+
+[[bead]]
+id = "BD-450"
+title = "Operation-scoped grants, implication rules and permission policy v1 (fchem-claim; §6.3, §6.4, §6.0 rule 4; R3X review, EP-02, S22)"
+wp = "WP-05"
+phase = "M0"
+produces = ["G-CLM-03", "G-CLM-70"]
+edges = [{ to = "BD-047", kind = "science" }, { to = "BD-059", kind = "science" }]
+
+[[bead]]
+id = "BD-060"
+title = "Tolerance ratchet, non-deletion, closure evidence"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-CGR-05", "G-VV-CGR-07", "G-VV-CGR-08", "G-VV-CGR-80"]
+edges = [{ to = "BD-059", kind = "science" }]
+
+[[bead]]
+id = "BD-061"
+title = "Oracle policy and dev-only oracles"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-CGO-01"]
+edges = [{ to = "BD-058", kind = "science" }, { to = "BD-026", kind = "science" }]
+
+[[bead]]
+id = "BD-604"
+title = "The numerical property product and bound provenance (§45.5; ADR-107; R3X review, AR10, AR25)"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-103", "G-VV-CG5-01"]
+edges = [{ to = "BD-032", kind = "science" }, { to = "BD-058", kind = "science" }]
+
+[[bead]]
+id = "BD-062"
+title = "Determinism declarations, goldens, libm lints"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-VV-CG5-01", "G-VV-CG5-02", "G-VV-CG5-03"]
+edges = [{ to = "BD-058", kind = "science" }, { to = "BD-027", kind = "science" }, { to = "BD-604", kind = "science" }]
+
+[[bead]]
+id = "BD-063"
+title = "Activate the 29 M0 gates; publish all 74 rows"
+wp = "WP-28"
+phase = "M0"
+produces = ["G-RUNG-01", "G-VV-100", "G-VV-CG5-02"]
+edges = [{ to = "BD-060", kind = "science" }, { to = "BD-061", kind = "science" }, { to = "BD-062", kind = "science" }, { to = "BD-036", kind = "science" }, { to = "BD-038", kind = "science" }, { to = "BD-041", kind = "science" }, { to = "BD-045", kind = "science" }, { to = "BD-050", kind = "science" }, { to = "BD-053", kind = "science" }, { to = "BD-048", kind = "science" }, { to = "BD-030", kind = "science" }, { to = "BD-600", kind = "science" }]
+
+[[bead]]
+id = "BD-064"
+title = "xtask journey runner and the fchem-vv journey target"
+wp = "WP-31"
+phase = "M0"
+edges = [{ to = "BD-018", kind = "science" }, { to = "BD-058", kind = "science" }, { to = "BD-029", kind = "science" }, { to = "BD-049", kind = "science" }, { to = "BD-059", kind = "science" }]
+
+[[bead]]
+id = "BD-065"
+title = "J0-network (J-B-01) stoichiometry stage"
+wp = "WP-33"
+phase = "M0"
+edges = [{ to = "BD-064", kind = "science" }, { to = "BD-041", kind = "science" }, { to = "BD-050", kind = "science" }]
+
+[[bead]]
+id = "BD-066"
+title = "Coating refusal journey (J-B-02)"
+wp = "WP-33"
+phase = "M0"
+produces = ["G-CLM-06"]
+edges = [{ to = "BD-064", kind = "science" }, { to = "BD-050", kind = "science" }]
+
+[[bead]]
+id = "BD-067"
+title = "J0-touch (J-A-01) identity and recipe stages"
+wp = "WP-32"
+phase = "M0"
+edges = [{ to = "BD-064", kind = "science" }, { to = "BD-041", kind = "science" }, { to = "BD-047", kind = "science" }, { to = "BD-050", kind = "science" }, { to = "BD-056", kind = "science" }]
+
+[[bead]]
+id = "BD-068"
+title = "Journeys on every merge; the 14-day freeze; the crate census"
+wp = "WP-31"
+phase = "M0"
+produces = ["G-GYM-15", "G-SUB-06"]
+edges = [{ to = "BD-065", kind = "science" }, { to = "BD-066", kind = "science" }, { to = "BD-067", kind = "science" }, { to = "BD-027", kind = "science" }]
+
+[[bead]]
+id = "BD-069"
+title = "Incremental test-build measurement"
+wp = "WP-27"
+phase = "M0"
+edges = [{ to = "BD-068", kind = "science" }]
+
+[[bead]]
+id = "BD-070"
+title = "OPEN-OWN-02 ruling or default"
+wp = "WP-37"
+phase = "M0"
+edges = [{ to = "BD-001", kind = "science" }, { to = "BD-003", kind = "science" }]
+
+[[bead]]
+id = "BD-071"
+title = "OPEN-OWN-03, -07, -09 and -13 (c), (d), (e)"
+wp = "WP-37"
+phase = "M0"
+edges = [{ to = "BD-001", kind = "science" }, { to = "BD-013", kind = "science" }, { to = "BD-017", kind = "science" }]
+
+[[bead]]
+id = "BD-072"
+title = "OPEN-RUNG-17 and OPEN-WEDGE-08 operator rulings"
+wp = "WP-37"
+phase = "M0"
+edges = [{ to = "BD-001", kind = "science" }]
+
+[[bead]]
+id = "BD-073"
+title = "Search reports and the G-DATA-17 record"
+wp = "WP-34"
+phase = "M0"
+produces = ["G-DATA-17"]
+edges = [{ to = "BD-014", kind = "science" }, { to = "BD-015", kind = "science" }]
+
+[[bead]]
+id = "BD-074"
+title = "Delivery records and developer docs, M0"
+wp = "WP-39"
+phase = "M0"
+edges = [{ to = "BD-027", kind = "science" }, { to = "BD-016", kind = "policy" }, { to = "BD-064", kind = "science" }]
+
+[[bead]]
+id = "BD-192"
+title = "KILL-WEDGE-01 week-2 drag check"
+wp = "WP-37"
+phase = "M0"
+edges = [{ to = "BD-016", kind = "policy" }]
+
+[[bead]]
+id = "BD-601"
+title = "The capacity layer and xtask plan schedule (§54.16; ADR-116; R3X review, AR21)"
+wp = "WP-37"
+phase = "M0"
+produces = ["G-PORT-102", "G-WEDGE-00"]
+edges = [{ to = "BD-600", kind = "science" }, { to = "BD-070", kind = "science" }]
+
+[[bead]]
+id = "BD-075"
+title = "G-WEDGE-00 gate record (M0 exit)"
+wp = "WP-37"
+phase = "M0"
+produces = ["G-CLM-70", "G-DATA-93", "G-DATA-94", "G-ID-90", "G-ID-92", "G-WEDGE-00"]
+edges = [{ to = "BD-039", kind = "policy" }, { to = "BD-056", kind = "policy" }, { to = "BD-063", kind = "policy" }, { to = "BD-068", kind = "policy" }, { to = "BD-069", kind = "policy" }, { to = "BD-070", kind = "policy" }, { to = "BD-071", kind = "policy" }, { to = "BD-072", kind = "policy" }, { to = "BD-073", kind = "policy" }, { to = "BD-074", kind = "policy" }, { to = "BD-011", kind = "policy" }, { to = "BD-012", kind = "policy" }, { to = "BD-192", kind = "policy" }, { to = "BD-601", kind = "policy" }, { to = "BD-603", kind = "policy" }, { to = "BD-450", kind = "policy" }, { to = "BD-551", kind = "policy" }, { to = "BD-552", kind = "policy" }, { to = "BD-553", kind = "policy" }, { to = "BD-561", kind = "policy" }]
+
+[[bead]]
+id = "BD-076"
+title = "fchem-wire: row, CONTRACT.md"
+wp = "WP-25"
+phase = "M1"
+edges = [{ to = "BD-075", kind = "policy" }]
+
+[[bead]]
+id = "BD-077"
+title = "FCHEMWK v1 frames, codecs and RunOutcome"
+wp = "WP-25"
+phase = "M1"
+produces = ["G-VV-CGX-07"]
+edges = [{ to = "BD-076", kind = "science" }, { to = "BD-025", kind = "science" }]
+
+[[bead]]
+id = "BD-078"
+title = "Worker workspace workers/fsim-worker/"
+wp = "WP-26"
+phase = "M1"
+produces = ["G-SUB-02", "G-WK-00", "G-WK-04"]
+edges = [{ to = "BD-077", kind = "science" }, { to = "BD-008", kind = "science" }]
+
+[[bead]]
+id = "BD-079"
+title = "fchem-fsim-worker with the §43.1 law set"
+wp = "WP-26"
+phase = "M1"
+produces = ["G-DATA-07", "G-VV-CG1-01", "G-VV-CG1-03", "G-WK-101"]
+edges = [{ to = "BD-078", kind = "science" }]
+
+[[bead]]
+id = "BD-080"
+title = "fchem-fsim-client: row, CONTRACT.md"
+wp = "WP-26"
+phase = "M1"
+edges = [{ to = "BD-076", kind = "science" }, { to = "BD-029", kind = "science" }]
+
+[[bead]]
+id = "BD-183"
+title = "fchem-runtime M1 slice: child-process watchdog and the G-SUB-09 runtime arm (ADR-016.13)"
+wp = "WP-24"
+phase = "M1"
+produces = ["G-SUB-08", "G-SUB-09"]
+edges = [{ to = "BD-075", kind = "policy" }, { to = "BD-030", kind = "science" }]
+
+[[bead]]
+id = "BD-606"
+title = "The execution boundary by host class (§46.6; ADR-100; R3X review, AR01)"
+wp = "WP-24"
+phase = "M1"
+produces = ["G-SUB-08", "G-SUB-09", "G-SUB-100"]
+edges = [{ to = "BD-183", kind = "science" }, { to = "BD-602", kind = "science" }]
+
+[[bead]]
+id = "BD-081"
+title = "Sessions, batching, streaming, cancel → drain → finalize"
+wp = "WP-26"
+phase = "M1"
+produces = ["G-SUB-09", "G-SUB-106", "G-VV-CG4-03", "G-VV-CG4-04", "G-WK-00", "G-WK-05", "G-WK-100"]
+edges = [{ to = "BD-080", kind = "science" }, { to = "BD-079", kind = "policy" }, { to = "BD-030", kind = "science" }, { to = "BD-183", kind = "science" }, { to = "BD-606", kind = "science" }]
+
+[[bead]]
+id = "BD-082"
+title = "G-WK-07 cost and G-WK-01 admission"
+wp = "WP-26"
+phase = "M1"
+produces = ["G-SUB-100", "G-WK-00", "G-WK-01", "G-WK-07", "G-WK-100", "G-WK-101"]
+edges = [{ to = "BD-081", kind = "science" }]
+
+[[bead]]
+id = "BD-083"
+title = "fchem-ledger: row, CONTRACT.md (ADR-016.5)"
+wp = "WP-21"
+phase = "M1"
+edges = [{ to = "BD-075", kind = "policy" }]
+
+[[bead]]
+id = "BD-084"
+title = "Receipts-only ReceiptStore"
+wp = "WP-21"
+phase = "M1"
+produces = ["G-SUB-09", "G-SUB-104"]
+edges = [{ to = "BD-083", kind = "science" }]
+
+[[bead]]
+id = "BD-675"
+title = "Verified scientific store checkpoint and restore (§29.7; R6X review, E20)"
+wp = "WP-21"
+phase = "M1"
+produces = ["G-SUB-104"]
+edges = [{ to = "BD-084", kind = "science" }]
+
+[[bead]]
+id = "BD-085"
+title = "fchem-protocol: row, CONTRACT.md"
+wp = "WP-18"
+phase = "M1"
+edges = [{ to = "BD-076", kind = "science" }]
+
+[[bead]]
+id = "BD-086"
+title = "Simulator-independent ProtocolCard schema, external ExecutionBinding, stage algebra, extraction, protocol.check (§23.1; R6X review, ED-08)"
+wp = "WP-18"
+phase = "M1"
+produces = ["G-PROT-03"]
+edges = [{ to = "BD-085", kind = "science" }]
+
+[[bead]]
+id = "BD-087"
+title = "The four M1 kernels and the kernel ratchet"
+wp = "WP-18"
+phase = "M1"
+produces = ["G-PROT-02"]
+edges = [{ to = "BD-086", kind = "science" }, { to = "BD-025", kind = "science" }]
+
+[[bead]]
+id = "BD-088"
+title = "M1 instrument cards and known answers"
+wp = "WP-18"
+phase = "M1"
+produces = ["G-GYM-01", "G-GYM-02", "G-PROT-01", "G-VV-CG2-01", "G-VV-CG2-02", "G-VV-CGR-05", "G-WEDGE-01", "G-WK-00", "G-WK-01"]
+edges = [{ to = "BD-087", kind = "science" }, { to = "BD-081", kind = "policy" }]
+
+[[bead]]
+id = "BD-089"
+title = "Protocol refusals and relations"
+wp = "WP-18"
+phase = "M1"
+produces = ["G-VV-CG3-05", "G-VV-CG3-10", "G-VV-CGX-08", "G-WK-00"]
+edges = [{ to = "BD-088", kind = "science" }]
+
+[[bead]]
+id = "BD-090"
+title = "fchem-arena: row, CONTRACT.md (ADR-016.4)"
+wp = "WP-19"
+phase = "M1"
+edges = [{ to = "BD-085", kind = "science" }]
+
+[[bead]]
+id = "BD-091"
+title = "Minimal arena: tasks, requirements, tri-state verdicts, NULL-0/1"
+wp = "WP-19"
+phase = "M1"
+produces = ["G-GYM-04"]
+edges = [{ to = "BD-090", kind = "science" }, { to = "BD-086", kind = "science" }, { to = "BD-087", kind = "science" }]
+
+[[bead]]
+id = "BD-092"
+title = "fchem-ir: row, CONTRACT.md (ADR-016.6)"
+wp = "WP-20"
+phase = "M1"
+edges = [{ to = "BD-090", kind = "science" }]
+
+[[bead]]
+id = "BD-093"
+title = "Minimal Study IR and the Five Explicits"
+wp = "WP-20"
+phase = "M1"
+edges = [{ to = "BD-092", kind = "science" }, { to = "BD-091", kind = "science" }, { to = "BD-077", kind = "science" }]
+
+[[bead]]
+id = "BD-113"
+title = "fchem-rung-gc: row, CONTRACT.md"
+wp = "WP-11"
+phase = "M1"
+edges = [{ to = "BD-075", kind = "policy" }, { to = "BD-048", kind = "science" }]
+
+[[bead]]
+id = "BD-115"
+title = "fchem-rung-network: row, CONTRACT.md (ADR-016.3)"
+wp = "WP-12"
+phase = "M1"
+edges = [{ to = "BD-075", kind = "policy" }, { to = "BD-048", kind = "science" }]
+
+[[bead]]
+id = "BD-094"
+title = "fchem-gym: row, CONTRACT.md"
+wp = "WP-20"
+phase = "M1"
+edges = [{ to = "BD-092", kind = "science" }, { to = "BD-084", kind = "science" }, { to = "BD-080", kind = "science" }, { to = "BD-050", kind = "science" }, { to = "BD-113", kind = "science" }, { to = "BD-115", kind = "science" }]
+
+[[bead]]
+id = "BD-095"
+title = "Study admission and execution"
+wp = "WP-20"
+phase = "M1"
+edges = [{ to = "BD-094", kind = "science" }, { to = "BD-093", kind = "science" }, { to = "BD-081", kind = "science" }]
+
+[[bead]]
+id = "BD-607"
+title = "Run intents, terminal states and the shielded finalizer (§42.8; ADR-105; R3X review, AR07)"
+wp = "WP-20"
+phase = "M1"
+produces = ["G-GYM-100", "G-SUB-09", "G-SUB-104", "G-VV-CG4-03"]
+edges = [{ to = "BD-084", kind = "science" }, { to = "BD-095", kind = "science" }, { to = "BD-675", kind = "science" }]
+
+[[bead]]
+id = "BD-609"
+title = "The coupling namespace for common random numbers (§45.6; ADR-108; R3X review, AR11)"
+wp = "WP-20"
+phase = "M1"
+produces = ["G-GYM-101"]
+edges = [{ to = "BD-093", kind = "science" }, { to = "BD-095", kind = "science" }]
+
+[[bead]]
+id = "BD-096"
+title = "The journey harness moves into fchem-gym"
+wp = "WP-31"
+phase = "M1"
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-064", kind = "science" }]
+
+[[bead]]
+id = "BD-097"
+title = "G-WK-03 end-to-end refusal (A-6)"
+wp = "WP-20"
+phase = "M1"
+produces = ["G-WK-00", "G-WK-01", "G-WK-03"]
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-089", kind = "science" }]
+
+[[bead]]
+id = "BD-098"
+title = "Deterministic gap ladder; VOI gated"
+wp = "WP-20"
+phase = "M1"
+edges = [{ to = "BD-095", kind = "science" }]
+
+[[bead]]
+id = "BD-502"
+title = "Evidence-action plans in place of a single deciding measurement (G-CLM-06; R3X review, EP-21)"
+wp = "WP-20"
+phase = "M1"
+produces = ["G-CLM-06"]
+edges = [{ to = "BD-098", kind = "science" }, { to = "BD-047", kind = "science" }]
+
+[[bead]]
+id = "BD-099"
+title = "Native mixture-simplex DOE and grids"
+wp = "WP-20"
+phase = "M1"
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-041", kind = "science" }]
+
+[[bead]]
+id = "BD-100"
+title = "Claim Passport"
+wp = "WP-20"
+phase = "M1"
+produces = ["G-GYM-15", "G-ID-92"]
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-502", kind = "science" }]
+
+[[bead]]
+id = "BD-505"
+title = "Gate kinds and operating-characteristic envelopes (G-VV-CGR-80; R3X review, EP-20)"
+wp = "WP-28"
+phase = "M1"
+produces = ["G-VV-CG2-61", "G-VV-CGR-80"]
+edges = [{ to = "BD-058", kind = "science" }, { to = "BD-059", kind = "science" }, { to = "BD-075", kind = "policy" }]
+
+[[bead]]
+id = "BD-101"
+title = "Detectors and all-run guards"
+wp = "WP-22"
+phase = "M1"
+produces = ["G-GYM-03", "G-VV-CGR-80", "G-VV-CGX-01", "G-VV-CGX-02"]
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-089", kind = "science" }, { to = "BD-091", kind = "science" }, { to = "BD-505", kind = "science" }]
+
+[[bead]]
+id = "BD-102"
+title = "Chunking and retry charging"
+wp = "WP-22"
+phase = "M1"
+produces = ["G-GYM-13"]
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-030", kind = "science" }]
+
+[[bead]]
+id = "BD-103"
+title = "Hostile qualification set and the foil audit"
+wp = "WP-22"
+phase = "M1"
+produces = ["G-GYM-11", "G-GYM-50", "G-GYM-83"]
+edges = [{ to = "BD-101", kind = "science" }]
+
+[[bead]]
+id = "BD-104"
+title = "Late-ingest and power fixtures"
+wp = "WP-22"
+phase = "M1"
+produces = ["G-GYM-09", "G-GYM-10"]
+edges = [{ to = "BD-095", kind = "science" }, { to = "BD-084", kind = "science" }]
+
+[[bead]]
+id = "BD-105"
+title = "Surrogate-hole and artefact exploits"
+wp = "WP-22"
+phase = "M1"
+produces = ["G-VV-CGX-03", "G-VV-CGX-05"]
+edges = [{ to = "BD-099", kind = "science" }, { to = "BD-101", kind = "science" }]
+
+[[bead]]
+id = "BD-106"
+title = "Month-6 red-team campaign"
+wp = "WP-22"
+phase = "M1"
+edges = [{ to = "BD-103", kind = "science" }, { to = "BD-105", kind = "science" }, { to = "BD-102", kind = "science" }]
+
+[[bead]]
+id = "BD-107"
+title = "fchem-cli: row, CONTRACT.md"
+wp = "WP-29"
+phase = "M1"
+edges = [{ to = "BD-094", kind = "science" }]
+
+[[bead]]
+id = "BD-108"
+title = "fchem robot CLI, M1 verbs"
+wp = "WP-29"
+phase = "M1"
+edges = [{ to = "BD-107", kind = "science" }, { to = "BD-100", kind = "science" }, { to = "BD-103", kind = "science" }]
+
+[[bead]]
+id = "BD-109"
+title = "fchemd daemon"
+wp = "WP-29"
+phase = "M1"
+edges = [{ to = "BD-108", kind = "science" }, { to = "BD-084", kind = "science" }, { to = "BD-675", kind = "policy" }]
+
+[[bead]]
+id = "BD-608"
+title = "Principals, scoped capabilities and the authority boundary (§47.7; ADR-111; R3X review, AR15)"
+wp = "WP-29"
+phase = "M1"
+produces = ["G-CLM-100", "G-SUB-103", "G-SUB-104"]
+edges = [{ to = "BD-109", kind = "science" }]
+
+[[bead]]
+id = "BD-110"
+title = "fchem replay and G-WK-06"
+wp = "WP-29"
+phase = "M1"
+produces = ["G-WK-00", "G-WK-01", "G-WK-04", "G-WK-06"]
+edges = [{ to = "BD-108", kind = "science" }, { to = "BD-081", kind = "science" }]
+
+[[bead]]
+id = "BD-111"
+title = "fchem doctor"
+wp = "WP-29"
+phase = "M1"
+edges = [{ to = "BD-108", kind = "science" }, { to = "BD-021", kind = "science" }]
+
+[[bead]]
+id = "BD-112"
+title = "Receipts in the ledger; fchem journey run and fchem journey lint"
+wp = "WP-31"
+phase = "M1"
+produces = ["G-SUB-06"]
+edges = [{ to = "BD-096", kind = "science" }, { to = "BD-109", kind = "science" }]
+
+[[bead]]
+id = "BD-182"
+title = "fchem-molgraph M1 slice: SMARTS subset and canonical SMILES output (ADR-016.13)"
+wp = "WP-01"
+phase = "M1"
+produces = ["G-VV-CG3-01"]
+edges = [{ to = "BD-075", kind = "policy" }, { to = "BD-036", kind = "science" }]
+
+[[bead]]
+id = "BD-401"
+title = "GC descriptor algebra (fchem-rung-gc; §14.1; R3X review, S16)"
+wp = "WP-11"
+phase = "M1"
+produces = ["G-RUNG-63", "G-VV-CG2-06", "G-VV-CG3-01"]
+edges = [{ to = "BD-113", kind = "science" }, { to = "BD-182", kind = "science" }]
+
+[[bead]]
+id = "BD-114"
+title = "Group-contribution method cards and screens"
+wp = "WP-11"
+phase = "M1"
+produces = ["G-VV-CG2-06", "G-VV-CG3-07"]
+edges = [{ to = "BD-113", kind = "science" }, { to = "BD-055", kind = "science" }, { to = "BD-182", kind = "science" }, { to = "BD-401", kind = "science" }]
+
+[[bead]]
+id = "BD-350"
+title = "Slot semantics and the registered-conversion table (fchem-claim; §12.2, §12.3; R3X review, S08, S03, S04)"
+wp = "WP-10"
+phase = "M1"
+produces = ["G-RUNG-09", "G-RUNG-53"]
+edges = [{ to = "BD-048", kind = "science" }]
+
+[[bead]]
+id = "BD-116"
+title = "Network closed forms"
+wp = "WP-12"
+phase = "M1"
+produces = ["G-RUNG-03", "G-VV-CG0-11"]
+edges = [{ to = "BD-115", kind = "science" }, { to = "BD-041", kind = "science" }, { to = "BD-350", kind = "science" }]
+
+[[bead]]
+id = "BD-117"
+title = "Per-slot admission machinery (G-RUNG-06)"
+wp = "WP-10"
+phase = "M1"
+produces = ["G-RUNG-06"]
+edges = [{ to = "BD-048", kind = "science" }, { to = "BD-091", kind = "science" }]
+
+[[bead]]
+id = "BD-118"
+title = "Ladder cost honesty"
+wp = "WP-10"
+phase = "M1"
+produces = ["G-RUNG-10"]
+edges = [{ to = "BD-117", kind = "science" }, { to = "BD-082", kind = "science" }]
+
+[[bead]]
+id = "BD-119"
+title = "W7 pilot engine in probes/w7-md-pilot/"
+wp = "WP-15"
+phase = "M1"
+edges = [{ to = "BD-072", kind = "science" }, { to = "BD-030", kind = "science" }, { to = "BD-009", kind = "science" }]
+
+[[bead]]
+id = "BD-402"
+title = "Ensemble-sampler arms for the W7 pilot (probes/w7-md-pilot/; §17.3; R3X review, S18)"
+wp = "WP-15"
+phase = "M1"
+produces = ["G-VV-CG2-61"]
+edges = [{ to = "BD-119", kind = "science" }, { to = "BD-505", kind = "science" }]
+
+[[bead]]
+id = "BD-120"
+title = "G-RUNG-07 run (BET-09)"
+wp = "WP-15"
+phase = "M1"
+produces = ["G-RUNG-07"]
+edges = [{ to = "BD-119", kind = "science" }, { to = "BD-402", kind = "science" }, { to = "BD-606", kind = "science" }]
+
+[[bead]]
+id = "BD-451"
+title = "Predictive guarantees and selection scope at the grant layer (fchem-claim; §6.4; R3X review, EP-01; R6X review, ED-20)"
+wp = "WP-05"
+phase = "M1"
+produces = ["G-CLM-71"]
+edges = [{ to = "BD-450", kind = "science" }, { to = "BD-505", kind = "science" }]
+
+[[bead]]
+id = "BD-452"
+title = "Joint uncertainty source graph (fchem-claim::budget; §6.7; R3X review, EP-04)"
+wp = "WP-05"
+phase = "M1"
+produces = ["G-CLM-73"]
+edges = [{ to = "BD-450", kind = "science" }]
+
+[[bead]]
+id = "BD-121"
+title = "Two-key curation tooling"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-14"]
+edges = [{ to = "BD-052", kind = "science" }]
+
+[[bead]]
+id = "BD-554"
+title = "Joint RealizedComposition and certified enclosure solver beside the commanded ExactRecipe (§31.8; R3X review, D01; R6X review, ED-01)"
+wp = "WP-02"
+phase = "M1"
+produces = ["G-DATA-90"]
+edges = [{ to = "BD-041", kind = "science" }, { to = "BD-045", kind = "science" }]
+
+[[bead]]
+id = "BD-555"
+title = "Measurement identities and event de-duplication (§30.9; R3X review, D02)"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-91"]
+edges = [{ to = "BD-052", kind = "science" }, { to = "BD-045", kind = "science" }, { to = "BD-039", kind = "science" }]
+
+[[bead]]
+id = "BD-122"
+title = "Lineage audit and de-duplication"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-03"]
+edges = [{ to = "BD-052", kind = "science" }, { to = "BD-555", kind = "science" }]
+
+[[bead]]
+id = "BD-610"
+title = "Scoped consequences and the evidence-dependency query (§54.0 rule 7; ADR-114; R3X review, AR19)"
+wp = "WP-37"
+phase = "M1"
+produces = ["G-VV-101"]
+edges = [{ to = "BD-600", kind = "science" }, { to = "BD-073", kind = "science" }]
+
+[[bead]]
+id = "BD-123"
+title = "Month-3 branch record (D-003; OPEN-OWN-06)"
+wp = "WP-37"
+phase = "M1"
+edges = [{ to = "BD-073", kind = "science" }, { to = "BD-001", kind = "science" }, { to = "BD-610", kind = "science" }]
+
+[[bead]]
+id = "BD-124"
+title = "Month-4 tripwire"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-18"]
+edges = [{ to = "BD-121", kind = "science" }, { to = "BD-122", kind = "science" }, { to = "BD-073", kind = "science" }]
+
+[[bead]]
+id = "BD-126"
+title = "Durability-card axes and σ_R lint"
+wp = "WP-08"
+phase = "M1"
+produces = ["G-DATA-13", "G-ID-03", "G-ID-04"]
+edges = [{ to = "BD-075", kind = "policy" }, { to = "BD-053", kind = "science" }]
+
+[[bead]]
+id = "BD-453"
+title = "Target-scoped MeasurementModel (fchem-specimen; §8.4; R3X review, EP-11)"
+wp = "WP-03"
+phase = "M1"
+produces = ["G-ID-04"]
+edges = [{ to = "BD-045", kind = "science" }, { to = "BD-452", kind = "science" }, { to = "BD-126", kind = "science" }]
+
+[[bead]]
+id = "BD-559"
+title = "Separate uncertainty fields and the hierarchical pooling model (§34.7; R3X review, D13)"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-98"]
+edges = [{ to = "BD-121", kind = "science" }, { to = "BD-045", kind = "science" }, { to = "BD-057", kind = "science" }, { to = "BD-453", kind = "science" }, { to = "BD-555", kind = "science" }]
+
+[[bead]]
+id = "BD-560"
+title = "Measurement-model audit and dependency-graph circularity check (§34.7; R3X review, D14; R6X review, ED-07)"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-99"]
+edges = [{ to = "BD-555", kind = "science" }, { to = "BD-559", kind = "science" }]
+
+[[bead]]
+id = "BD-125"
+title = "MVC-0 curation and seal"
+wp = "WP-34"
+phase = "M1"
+produces = ["G-DATA-09", "G-VV-CG2-02"]
+edges = [{ to = "BD-124", kind = "science" }, { to = "BD-056", kind = "science" }, { to = "BD-039", kind = "science" }, { to = "BD-559", kind = "science" }, { to = "BD-560", kind = "science" }]
+
+[[bead]]
+id = "BD-557"
+title = "Transformation roles and role-based destinations (§36.8, §32.7 item 4; R3X review, D11)"
+wp = "WP-08"
+phase = "M1"
+produces = ["G-DATA-02", "G-DATA-97"]
+edges = [{ to = "BD-053", kind = "science" }, { to = "BD-045", kind = "science" }, { to = "BD-555", kind = "science" }, { to = "BD-453", kind = "science" }]
+
+[[bead]]
+id = "BD-127"
+title = "Destination-agnostic emitter"
+wp = "WP-09"
+phase = "M1"
+produces = ["G-DATA-05", "G-DATA-16"]
+edges = [{ to = "BD-075", kind = "policy" }, { to = "BD-052", kind = "science" }, { to = "BD-557", kind = "science" }]
+
+[[bead]]
+id = "BD-556"
+title = "Composite scientific object, downgraded views and the compatibility matrix (§32.11; R3X review, D03)"
+wp = "WP-09"
+phase = "M1"
+produces = ["G-DATA-92", "G-GYM-15"]
+edges = [{ to = "BD-127", kind = "science" }, { to = "BD-052", kind = "science" }, { to = "BD-557", kind = "science" }]
+
+[[bead]]
+id = "BD-128"
+title = "First analysis workflows and identifiable Prony recovery (§36.2; R6X review, ED-09)"
+wp = "WP-36"
+phase = "M1"
+produces = ["G-DATA-12"]
+edges = [{ to = "BD-088", kind = "science" }, { to = "BD-052", kind = "science" }, { to = "BD-557", kind = "science" }]
+
+[[bead]]
+id = "BD-454"
+title = "Estimand, ProtocolTransfer and the comparability check (fchem-registry; §8.1; R3X review, EP-26)"
+wp = "WP-09"
+phase = "M1"
+produces = ["G-ID-70"]
+edges = [{ to = "BD-055", kind = "science" }, { to = "BD-452", kind = "science" }]
+
+[[bead]]
+id = "BD-129"
+title = "J0-network network stage beside R∅"
+wp = "WP-33"
+phase = "M1"
+edges = [{ to = "BD-116", kind = "science" }, { to = "BD-065", kind = "science" }, { to = "BD-096", kind = "science" }, { to = "BD-091", kind = "science" }, { to = "BD-100", kind = "science" }]
+
+[[bead]]
+id = "BD-130"
+title = "J0-touch worker stages"
+wp = "WP-32"
+phase = "M1"
+produces = ["G-VV-CGR-05", "G-WK-01", "G-WK-06"]
+edges = [{ to = "BD-067", kind = "science" }, { to = "BD-082", kind = "science" }, { to = "BD-088", kind = "science" }, { to = "BD-096", kind = "science" }, { to = "BD-100", kind = "science" }]
+
+[[bead]]
+id = "BD-131"
+title = "The coating refusal journey on the J0-touch contract"
+wp = "WP-33"
+phase = "M1"
+edges = [{ to = "BD-066", kind = "science" }, { to = "BD-096", kind = "science" }, { to = "BD-100", kind = "science" }]
+
+[[bead]]
+id = "BD-132"
+title = "J-B-03 coating DMA stage"
+wp = "WP-33"
+phase = "M1"
+produces = ["G-WK-01"]
+edges = [{ to = "BD-089", kind = "science" }, { to = "BD-096", kind = "science" }, { to = "BD-082", kind = "policy" }, { to = "BD-128", kind = "science" }]
+
+[[bead]]
+id = "BD-133"
+title = "Wedge-1A Tg coupon"
+wp = "WP-31"
+phase = "M1"
+edges = [{ to = "BD-114", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-096", kind = "science" }]
+
+[[bead]]
+id = "BD-134"
+title = "G-RUNG-14: QSPR vs GC vs R∅ (BET-07)"
+wp = "WP-11"
+phase = "M1"
+produces = ["G-RUNG-06", "G-RUNG-14"]
+edges = [{ to = "BD-114", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-117", kind = "science" }]
+
+[[bead]]
+id = "BD-351"
+title = "Compression-set strain domain and routing (fchem-protocol; §36.4; R3X review, S09)"
+wp = "WP-18"
+phase = "M1"
+produces = ["G-PROT-50", "G-WK-01"]
+edges = [{ to = "BD-088", kind = "science" }, { to = "BD-350", kind = "science" }]
+
+[[bead]]
+id = "BD-186"
+title = "J-A-04 compression-set physical stage (M1)"
+wp = "WP-32"
+phase = "M1"
+produces = ["G-WK-01"]
+edges = [{ to = "BD-088", kind = "science" }, { to = "BD-096", kind = "science" }, { to = "BD-082", kind = "science" }, { to = "BD-100", kind = "science" }, { to = "BD-351", kind = "science" }]
+
+[[bead]]
+id = "BD-135"
+title = "≥ 3 virtual-experiment protocols end to end"
+wp = "WP-31"
+phase = "M1"
+produces = ["G-WEDGE-01"]
+edges = [{ to = "BD-130", kind = "policy" }, { to = "BD-132", kind = "science" }, { to = "BD-133", kind = "science" }, { to = "BD-186", kind = "policy" }]
+
+[[bead]]
+id = "BD-136"
+title = "Activate the M1 gates (47 live)"
+wp = "WP-28"
+phase = "M1"
+produces = ["G-CLM-06", "G-RUNG-02", "G-RUNG-06", "G-VV-CG0-02", "G-VV-CG1-01", "G-VV-CG2-01", "G-VV-CG3-05", "G-VV-CG4-03", "G-VV-CGR-80", "G-WK-00", "G-WK-01"]
+edges = [{ to = "BD-063", kind = "science" }, { to = "BD-081", kind = "science" }, { to = "BD-089", kind = "science" }, { to = "BD-101", kind = "science" }, { to = "BD-105", kind = "science" }, { to = "BD-116", kind = "science" }, { to = "BD-114", kind = "science" }, { to = "BD-118", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-505", kind = "science" }, { to = "BD-502", kind = "science" }, { to = "BD-134", kind = "science" }]
+
+[[bead]]
+id = "BD-137"
+title = "Mutation audit and the CGR-08 defect review"
+wp = "WP-28"
+phase = "M1"
+produces = ["G-VV-CGR-08"]
+edges = [{ to = "BD-136", kind = "science" }]
+
+[[bead]]
+id = "BD-138"
+title = "Month-6 ratio and cost report"
+wp = "WP-28"
+phase = "M1"
+produces = ["G-WEDGE-01"]
+edges = [{ to = "BD-136", kind = "science" }]
+
+[[bead]]
+id = "BD-139"
+title = "Month-6 owner rulings or defaults"
+wp = "WP-37"
+phase = "M1"
+edges = [{ to = "BD-001", kind = "science" }]
+
+[[bead]]
+id = "BD-140"
+title = "KILL-SUB-05 checkpoint"
+wp = "WP-38"
+phase = "M1"
+edges = [{ to = "BD-012", kind = "science" }, { to = "BD-127", kind = "science" }]
+
+[[bead]]
+id = "BD-141"
+title = "Documentation, M1"
+wp = "WP-39"
+phase = "M1"
+edges = [{ to = "BD-108", kind = "science" }, { to = "BD-112", kind = "science" }]
+
+[[bead]]
+id = "BD-185"
+title = "BET-20 realistic-instrument test (KILL-GYM-04)"
+wp = "WP-18"
+phase = "M1"
+edges = [{ to = "BD-088", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-089", kind = "science" }]
+
+[[bead]]
+id = "BD-193"
+title = "Month-6 K1 feasibility checkpoint (KILL-RUNG-01, E036)"
+wp = "WP-12"
+phase = "M1"
+edges = [{ to = "BD-123", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-117", kind = "science" }]
+
+[[bead]]
+id = "BD-300"
+title = "The worked end-to-end trace fixture (§54.15; R3X review, Part VI.1)"
+wp = "WP-40"
+phase = "M1"
+produces = ["G-GYM-15"]
+edges = [{ to = "BD-112", kind = "science" }, { to = "BD-116", kind = "science" }, { to = "BD-117", kind = "science" }, { to = "BD-132", kind = "science" }, { to = "BD-452", kind = "science" }, { to = "BD-557", kind = "science" }]
+
+[[bead]]
+id = "BD-142"
+title = "G-WEDGE-01 gate record (M1 exit)"
+wp = "WP-37"
+phase = "M1"
+produces = ["G-CLM-100", "G-CLM-71", "G-CLM-73", "G-DATA-90", "G-DATA-92", "G-GYM-100", "G-GYM-101", "G-GYM-15", "G-ID-04", "G-ID-70", "G-ID-90", "G-SUB-104", "G-WEDGE-01", "G-WK-00"]
+edges = [{ to = "BD-082", kind = "policy" }, { to = "BD-097", kind = "policy" }, { to = "BD-098", kind = "policy" }, { to = "BD-102", kind = "policy" }, { to = "BD-104", kind = "policy" }, { to = "BD-106", kind = "policy" }, { to = "BD-110", kind = "policy" }, { to = "BD-111", kind = "policy" }, { to = "BD-120", kind = "policy" }, { to = "BD-123", kind = "policy" }, { to = "BD-126", kind = "policy" }, { to = "BD-128", kind = "policy" }, { to = "BD-129", kind = "policy" }, { to = "BD-131", kind = "policy" }, { to = "BD-134", kind = "policy" }, { to = "BD-135", kind = "policy" }, { to = "BD-137", kind = "policy" }, { to = "BD-138", kind = "policy" }, { to = "BD-139", kind = "policy" }, { to = "BD-140", kind = "policy" }, { to = "BD-141", kind = "policy" }, { to = "BD-185", kind = "policy" }, { to = "BD-193", kind = "policy" }, { to = "BD-606", kind = "policy" }, { to = "BD-607", kind = "policy" }, { to = "BD-608", kind = "policy" }, { to = "BD-609", kind = "policy" }, { to = "BD-300", kind = "policy" }, { to = "BD-451", kind = "policy" }, { to = "BD-453", kind = "policy" }, { to = "BD-454", kind = "policy" }, { to = "BD-554", kind = "policy" }, { to = "BD-556", kind = "policy" }]
+
+[[bead]]
+id = "BD-143"
+title = "M2 entry record: rows opened per the D-003 branch"
+wp = "WP-37"
+phase = "M2"
+edges = [{ to = "BD-142", kind = "policy" }, { to = "BD-123", kind = "policy" }]
+
+[[bead]]
+id = "BD-144"
+title = "fchem-thermo-bridge: row, CONTRACT.md, first slice"
+wp = "WP-14"
+phase = "M2"
+produces = ["G-VV-CG0-05", "G-VV-CG0-06", "G-VV-CG0-07", "G-VV-CG2-07", "G-VV-CG2-80"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-011", kind = "science" }]
+
+[[bead]]
+id = "BD-145"
+title = "fchem-rung-meso: row, CONTRACT.md, cellular scaling and composite bounds"
+wp = "WP-13"
+phase = "M2"
+produces = ["G-RUNG-04", "G-VV-CG0-08", "G-VV-CG0-10", "G-VV-CG0-80", "G-VV-CG3-08"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-048", kind = "science" }]
+
+[[bead]]
+id = "BD-146"
+title = "fchem-durability: row, CONTRACT.md, endpoint contracts, three coating state variables"
+wp = "WP-17"
+phase = "M2"
+produces = ["G-DUR-01", "G-RUNG-65", "G-WEDGE-02"]
+edges = [{ to = "BD-144", kind = "science" }, { to = "BD-045", kind = "science" }]
+
+[[bead]]
+id = "BD-147"
+title = "DUR adapters, forecast objects, mechanism-change detection"
+wp = "WP-17"
+phase = "M2"
+produces = ["G-DUR-02", "G-DUR-03", "G-DUR-04", "G-DUR-510", "G-VV-CG3-06", "G-VV-CG4-02", "G-VV-CGR-80"]
+edges = [{ to = "BD-146", kind = "science" }, { to = "BD-505", kind = "science" }]
+
+[[bead]]
+id = "BD-504"
+title = "ConditionalPrognosis (G-DUR-80; R3X review, EP-18)"
+wp = "WP-17"
+phase = "M2"
+produces = ["G-DUR-80"]
+edges = [{ to = "BD-147", kind = "science" }]
+
+[[bead]]
+id = "BD-148"
+title = "fchem-laws (worker): the three §43.1 adapters"
+wp = "WP-26"
+phase = "M2"
+produces = ["G-DATA-07", "G-SUB-02", "G-VV-CG1-04"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-079", kind = "science" }]
+evidence_deps = ["DS-PCM-DSC"]
+
+[[bead]]
+id = "BD-149"
+title = "fchem-io at its named consumer"
+wp = "WP-04"
+phase = "M2"
+produces = ["G-ID-08"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-039", kind = "science" }]
+
+[[bead]]
+id = "BD-150"
+title = "FD-17 fsqlite index for fchem-ledger"
+wp = "WP-21"
+phase = "M2"
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-084", kind = "science" }]
+
+[[bead]]
+id = "BD-558"
+title = "fchem.analytical-record.v1 and the first vendor importers (§35.5; R3X review, D09)"
+wp = "WP-35"
+phase = "M2"
+produces = ["G-DATA-96"]
+edges = [{ to = "BD-088", kind = "science" }, { to = "BD-045", kind = "science" }, { to = "BD-143", kind = "policy" }]
+
+[[bead]]
+id = "BD-562"
+title = "MwdAmbiguitySet and set-bounded network functionals (§13.4; R3X review, D08)"
+wp = "WP-12"
+phase = "M2"
+produces = ["G-ID-91"]
+edges = [{ to = "BD-116", kind = "science" }, { to = "BD-552", kind = "science" }, { to = "BD-143", kind = "policy" }]
+
+[[bead]]
+id = "BD-151"
+title = "K-OBS live; ingest.observation"
+wp = "WP-06"
+phase = "M2"
+produces = ["G-CLM-04"]
+edges = [{ to = "BD-150", kind = "science" }, { to = "BD-050", kind = "science" }, { to = "BD-109", kind = "science" }, { to = "BD-558", kind = "science" }]
+
+[[bead]]
+id = "BD-455"
+title = "K-OBS field split and the legacy-attestation mode (fchem-admit; §7.1, §7.2 A3 and A13; R3X review, EP-27)"
+wp = "WP-06"
+phase = "M2"
+produces = ["G-CLM-04", "G-ID-04"]
+edges = [{ to = "BD-151", kind = "science" }]
+
+[[bead]]
+id = "BD-152"
+title = "Kernels isothermal_hold and mass_tracking"
+wp = "WP-18"
+phase = "M2"
+produces = ["G-PROT-02"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-087", kind = "science" }]
+
+[[bead]]
+id = "BD-153"
+title = "Kinetic MC in fchem-rung-network"
+wp = "WP-12"
+phase = "M2"
+produces = ["G-RUNG-03", "G-VV-CG0-02", "G-VV-CG3-09", "G-VV-CG4-02", "G-VV-CG5-04", "G-VV-CG5-05", "G-VV-CGR-80"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-116", kind = "science" }, { to = "BD-007", kind = "science" }, { to = "BD-505", kind = "science" }]
+evidence_deps = ["DS-PU-SERIES"]
+
+[[bead]]
+id = "BD-154"
+title = "NULL-2, NULL-R and pre-analysis plans"
+wp = "WP-19"
+phase = "M2"
+produces = ["G-GYM-12"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-091", kind = "science" }]
+
+[[bead]]
+id = "BD-501"
+title = "Allocation plans, blocking, split-plot unit hierarchy, deviations and power (G-GYM-80; R3X review, EP-07; R6X review, ED-05, ED-06, ED-22)"
+wp = "WP-19"
+phase = "M2"
+produces = ["G-GYM-10", "G-GYM-80", "G-VV-CGR-80"]
+edges = [{ to = "BD-154", kind = "science" }, { to = "BD-143", kind = "policy" }, { to = "BD-505", kind = "science" }]
+
+[[bead]]
+id = "BD-460"
+title = "Declared ambiguity sets and tipping points, fixture (fchem-arena; §11.3; R3X review, EP-25)"
+wp = "WP-19"
+phase = "M2"
+produces = ["G-CLM-74"]
+edges = [{ to = "BD-154", kind = "science" }, { to = "BD-452", kind = "science" }]
+
+[[bead]]
+id = "BD-155"
+title = "K1: G-RUNG-13 (month 9)"
+wp = "WP-12"
+phase = "M2"
+produces = ["G-RUNG-13"]
+edges = [{ to = "BD-153", kind = "science" }, { to = "BD-145", kind = "science" }, { to = "BD-154", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-117", kind = "science" }, { to = "BD-193", kind = "science" }]
+evidence_deps = ["DS-PU-SERIES"]
+
+[[bead]]
+id = "BD-156"
+title = "Prediction seals: G-GYM-06 (month 9)"
+wp = "WP-22"
+phase = "M2"
+produces = ["G-GYM-06"]
+edges = [{ to = "BD-150", kind = "science" }, { to = "BD-100", kind = "science" }]
+
+[[bead]]
+id = "BD-157"
+title = "G-GYM-09 full run (month 9; R6X review, ED-16)"
+wp = "WP-22"
+phase = "M2"
+produces = ["G-GYM-09"]
+edges = [{ to = "BD-156", kind = "science" }, { to = "BD-104", kind = "science" }, { to = "BD-151", kind = "science" }]
+
+[[bead]]
+id = "BD-458"
+title = "Evaluation threat model and exposure class (fchem-gym; §27.1; R3X review, EP-24)"
+wp = "WP-22"
+phase = "M2"
+produces = ["G-GYM-70", "G-VV-CGO-03"]
+edges = [{ to = "BD-156", kind = "science" }, { to = "BD-455", kind = "science" }]
+
+[[bead]]
+id = "BD-459"
+title = "Endpoint validation fixture (fchem-claim, fchem-admit; §6.7; R3X review, EP-03, S22)"
+wp = "WP-06"
+phase = "M2"
+produces = ["G-CLM-03", "G-CLM-72"]
+edges = [{ to = "BD-450", kind = "science" }, { to = "BD-452", kind = "science" }, { to = "BD-157", kind = "science" }]
+
+[[bead]]
+id = "BD-158"
+title = "Proper scores and the scoped calibration ledger"
+wp = "WP-07"
+phase = "M2"
+produces = ["G-DATA-04"]
+edges = [{ to = "BD-156", kind = "science" }, { to = "BD-058", kind = "science" }]
+
+[[bead]]
+id = "BD-500"
+title = "Typed error-control targets and statistical budgets (G-CLM-80; R3X review, EP-05)"
+wp = "WP-07"
+phase = "M2"
+produces = ["G-CLM-80"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-050", kind = "science" }, { to = "BD-058", kind = "science" }]
+
+[[bead]]
+id = "BD-456"
+title = "Representation-proper scores, ScoringTarget and IPCW missingness modes (fchem-vv, fchem-gym registry; §10.1, §10.2; R3X review, EP-12, EP-13; R6X review, ED-02, ED-10)"
+wp = "WP-07"
+phase = "M2"
+produces = ["G-DATA-04", "G-DATA-70"]
+edges = [{ to = "BD-158", kind = "science" }]
+
+[[bead]]
+id = "BD-159"
+title = "Monitors, delayed-outcome filtrations and CalibrationAssessment: G-CLM-07"
+wp = "WP-07"
+phase = "M2"
+produces = ["G-CLM-07"]
+edges = [{ to = "BD-158", kind = "science" }, { to = "BD-147", kind = "science" }, { to = "BD-500", kind = "science" }, { to = "BD-505", kind = "science" }]
+
+[[bead]]
+id = "BD-160"
+title = "Blind qualification: G-GYM-07"
+wp = "WP-22"
+phase = "M2"
+produces = ["G-GYM-07"]
+edges = [{ to = "BD-157", kind = "science" }, { to = "BD-103", kind = "science" }]
+
+[[bead]]
+id = "BD-161"
+title = "fs-bo through the worker (FD-12)"
+wp = "WP-26"
+phase = "M2"
+produces = ["G-VV-CG1-06", "G-VV-CGX-05", "G-WK-01"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-082", kind = "science" }]
+
+[[bead]]
+id = "BD-503"
+title = "CampaignState and sequential design policies (G-GYM-81; R3X review, EP-16)"
+wp = "WP-20"
+phase = "M2"
+produces = ["G-GYM-81"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-098", kind = "science" }, { to = "BD-502", kind = "science" }]
+
+[[bead]]
+id = "BD-162"
+title = "fs-voi (FD-06) in fchem-gym; VOI against the heuristic: G-GYM-08"
+wp = "WP-20"
+phase = "M2"
+produces = ["G-GYM-08"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-098", kind = "science" }, { to = "BD-503", kind = "science" }]
+
+[[bead]]
+id = "BD-506"
+title = "Forward measurement operators, confusion graphs and ObservabilityReport (G-GYM-82; R3X review, EP-22; R6X review, ED-18, ED-19)"
+wp = "WP-20"
+phase = "M2"
+produces = ["G-GYM-82"]
+edges = [{ to = "BD-147", kind = "science" }, { to = "BD-502", kind = "science" }, { to = "BD-503", kind = "science" }]
+
+[[bead]]
+id = "BD-163"
+title = "Mechanism discrimination: G-GYM-05 (month 12)"
+wp = "WP-20"
+phase = "M2"
+produces = ["G-GYM-05"]
+edges = [{ to = "BD-162", kind = "science" }, { to = "BD-147", kind = "science" }, { to = "BD-506", kind = "science" }]
+
+[[bead]]
+id = "BD-164"
+title = "G-GYM-10 full run (month 12)"
+wp = "WP-22"
+phase = "M2"
+produces = ["G-GYM-10"]
+edges = [{ to = "BD-157", kind = "science" }, { to = "BD-104", kind = "science" }, { to = "BD-501", kind = "science" }]
+
+[[bead]]
+id = "BD-457"
+title = "Registered dependence hierarchies (fchem-vv; §10.4; R3X review, EP-14; R6X review, ED-20)"
+wp = "WP-07"
+phase = "M2"
+produces = ["G-DATA-71"]
+edges = [{ to = "BD-164", kind = "science" }, { to = "BD-456", kind = "science" }]
+
+[[bead]]
+id = "BD-165"
+title = "Master curves, WLF/TTS, generated cards"
+wp = "WP-36"
+phase = "M2"
+produces = ["G-DATA-13", "G-VV-CG3-05"]
+edges = [{ to = "BD-128", kind = "science" }, { to = "BD-145", kind = "science" }]
+
+[[bead]]
+id = "BD-166"
+title = "MVC-1 curation and seal"
+wp = "WP-35"
+phase = "M2"
+edges = [{ to = "BD-121", kind = "science" }, { to = "BD-122", kind = "science" }, { to = "BD-125", kind = "science" }, { to = "BD-143", kind = "policy" }]
+
+[[bead]]
+id = "BD-167"
+title = "Shadow Lab round trip"
+wp = "WP-35"
+phase = "M2"
+produces = ["G-DATA-10", "G-DATA-11"]
+edges = [{ to = "BD-151", kind = "science" }, { to = "BD-152", kind = "science" }, { to = "BD-165", kind = "science" }]
+
+[[bead]]
+id = "BD-168"
+title = "fchem-mcp over fchemd"
+wp = "WP-30"
+phase = "M2"
+produces = ["G-GYM-14", "G-SUB-02", "G-SUB-106"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-109", kind = "science" }]
+
+[[bead]]
+id = "BD-400"
+title = "PCM capsule-population kernel (fchem-rung-meso::pcm_population; §16.8; R3X review, S12)"
+wp = "WP-13"
+phase = "M2"
+produces = ["G-RUNG-61"]
+edges = [{ to = "BD-145", kind = "science" }, { to = "BD-152", kind = "science" }]
+evidence_deps = ["DS-PCM-DSC"]
+
+[[bead]]
+id = "BD-169"
+title = "J-A-02 recharge"
+wp = "WP-32"
+phase = "M2"
+produces = ["G-RUNG-61", "G-WEDGE-02"]
+edges = [{ to = "BD-148", kind = "science" }, { to = "BD-130", kind = "science" }, { to = "BD-152", kind = "science" }, { to = "BD-400", kind = "science" }]
+evidence_deps = ["DS-PCM-DSC"]
+
+[[bead]]
+id = "BD-170"
+title = "J-A-03 foam body"
+wp = "WP-32"
+phase = "M2"
+produces = ["G-WEDGE-02"]
+edges = [{ to = "BD-145", kind = "science" }, { to = "BD-154", kind = "science" }, { to = "BD-166", kind = "science" }]
+
+[[bead]]
+id = "BD-171"
+title = "J-B-04 coating screen"
+wp = "WP-33"
+phase = "M2"
+produces = ["G-WEDGE-02"]
+edges = [{ to = "BD-153", kind = "science" }, { to = "BD-154", kind = "science" }, { to = "BD-155", kind = "science" }, { to = "BD-166", kind = "science" }]
+evidence_deps = ["DS-PU-SERIES"]
+
+[[bead]]
+id = "BD-353"
+title = "Mobile-species inventory and diffusion-kind conversions (fchem-rung-meso; §12.3, §16.4; R3X review, S03, S04)"
+wp = "WP-13"
+phase = "M2"
+produces = ["G-RUNG-51", "G-RUNG-52"]
+edges = [{ to = "BD-350", kind = "science" }, { to = "BD-116", kind = "science" }, { to = "BD-145", kind = "science" }]
+evidence_deps = ["DS-COAT-DIFF"]
+
+[[bead]]
+id = "BD-190"
+title = "Film-migration transport in fchem-rung-meso (§16; OPEN-RUNG-09 default: local kernel, UA-23)"
+wp = "WP-13"
+phase = "M2"
+produces = ["G-VV-CG1-01"]
+edges = [{ to = "BD-145", kind = "science" }, { to = "BD-353", kind = "science" }]
+evidence_deps = ["DS-COAT-DIFF"]
+
+[[bead]]
+id = "BD-191"
+title = "Measured-only M2 cards and their keys (§23.1; R6X review, ED-08)"
+wp = "WP-18"
+phase = "M2"
+produces = ["G-DATA-13"]
+edges = [{ to = "BD-152", kind = "science" }, { to = "BD-151", kind = "science" }, { to = "BD-157", kind = "science" }]
+
+[[bead]]
+id = "BD-352"
+title = "Coupled swelling potential (fchem-rung-meso; §16.7; R3X review, S02)"
+wp = "WP-13"
+phase = "M2"
+produces = ["G-RUNG-50"]
+edges = [{ to = "BD-144", kind = "science" }, { to = "BD-145", kind = "science" }, { to = "BD-116", kind = "science" }]
+
+[[bead]]
+id = "BD-354"
+title = "Migrant transition ledger (fchem-durability; §39.2; R3X review, S05)"
+wp = "WP-17"
+phase = "M2"
+produces = ["G-DUR-50"]
+edges = [{ to = "BD-146", kind = "science" }, { to = "BD-353", kind = "science" }]
+
+[[bead]]
+id = "BD-403"
+title = "Evolvable surface state and the transition-card interface (fchem-durability; §39.2; R3X review, S15; ADR-060)"
+wp = "WP-17"
+phase = "M2"
+produces = ["G-DUR-61", "G-WEDGE-02"]
+edges = [{ to = "BD-146", kind = "science" }, { to = "BD-152", kind = "science" }, { to = "BD-354", kind = "science" }]
+
+[[bead]]
+id = "BD-404"
+title = "Structural-state slot and physical-aging refusals (fchem-durability, fchem-specimen; §9.3.1; R3X review, S10; ADR-064)"
+wp = "WP-17"
+phase = "M2"
+produces = ["G-DUR-60"]
+edges = [{ to = "BD-146", kind = "science" }, { to = "BD-152", kind = "science" }]
+
+[[bead]]
+id = "BD-172"
+title = "J-B-05 exposure stage and the service-life battery"
+wp = "WP-33"
+phase = "M2"
+produces = ["G-WEDGE-02"]
+edges = [{ to = "BD-147", kind = "science" }, { to = "BD-131", kind = "science" }, { to = "BD-190", kind = "science" }, { to = "BD-191", kind = "science" }, { to = "BD-352", kind = "science" }, { to = "BD-354", kind = "science" }, { to = "BD-504", kind = "science" }, { to = "BD-403", kind = "science" }, { to = "BD-404", kind = "science" }, { to = "BD-506", kind = "science" }]
+
+[[bead]]
+id = "BD-173"
+title = "G-WK-02 RECONV, quarterly from month 6"
+wp = "WP-26"
+phase = "M2"
+produces = ["G-WK-02"]
+edges = [{ to = "BD-082", kind = "policy" }]
+
+[[bead]]
+id = "BD-188"
+title = "All-atom extension of the probes/w7-md-pilot/ engine for the G-RUNG-15 case"
+wp = "WP-15"
+phase = "M2"
+produces = ["G-RUNG-15"]
+edges = [{ to = "BD-119", kind = "science" }]
+
+[[bead]]
+id = "BD-189"
+title = "G-RUNG-15 frozen timing case and its one run"
+wp = "WP-15"
+phase = "M2"
+produces = ["G-RUNG-15"]
+edges = [{ to = "BD-188", kind = "science" }, { to = "BD-606", kind = "science" }]
+
+[[bead]]
+id = "BD-174"
+title = "K2: G-RUNG-15 (month 12)"
+wp = "WP-15"
+phase = "M2"
+produces = ["G-RUNG-15"]
+edges = [{ to = "BD-120", kind = "policy" }, { to = "BD-139", kind = "science" }, { to = "BD-189", kind = "policy" }]
+
+[[bead]]
+id = "BD-175"
+title = "SRM portfolio record and lane entries"
+wp = "WP-16"
+phase = "M2"
+produces = ["G-PORT-101", "G-RUNG-11"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-139", kind = "science" }]
+
+[[bead]]
+id = "BD-176"
+title = "Month-12 integrity campaign"
+wp = "WP-22"
+phase = "M2"
+produces = ["G-WEDGE-02"]
+edges = [{ to = "BD-106", kind = "science" }, { to = "BD-160", kind = "science" }, { to = "BD-170", kind = "policy" }, { to = "BD-171", kind = "policy" }]
+
+[[bead]]
+id = "BD-187"
+title = "J-A-04 compression-set M2 stage"
+wp = "WP-32"
+phase = "M2"
+produces = ["G-PROT-50"]
+edges = [{ to = "BD-186", kind = "science" }, { to = "BD-152", kind = "science" }, { to = "BD-166", kind = "science" }]
+
+[[bead]]
+id = "BD-184"
+title = "NS-09: a third flagship added as data"
+wp = "WP-31"
+phase = "M2"
+produces = ["G-GYM-102"]
+edges = [{ to = "BD-112", kind = "science" }, { to = "BD-152", kind = "science" }, { to = "BD-166", kind = "science" }]
+
+[[bead]]
+id = "BD-177"
+title = "Month-12 flagship battery on one surface"
+wp = "WP-31"
+phase = "M2"
+produces = ["G-WEDGE-02"]
+edges = [{ to = "BD-168", kind = "science" }, { to = "BD-169", kind = "policy" }, { to = "BD-170", kind = "policy" }, { to = "BD-171", kind = "policy" }, { to = "BD-172", kind = "policy" }, { to = "BD-187", kind = "policy" }, { to = "BD-184", kind = "science" }]
+
+[[bead]]
+id = "BD-178"
+title = "Activate the M2 gates (64 live)"
+wp = "WP-28"
+phase = "M2"
+produces = ["G-VV-CG0-02", "G-VV-CG0-80", "G-VV-CG1-04", "G-VV-CG1-06", "G-VV-CG2-80"]
+edges = [{ to = "BD-136", kind = "science" }, { to = "BD-143", kind = "policy" }, { to = "BD-144", kind = "policy" }, { to = "BD-145", kind = "policy" }, { to = "BD-147", kind = "policy" }, { to = "BD-148", kind = "policy" }, { to = "BD-153", kind = "policy" }, { to = "BD-161", kind = "policy" }]
+
+[[bead]]
+id = "BD-179"
+title = "Documentation, M2"
+wp = "WP-39"
+phase = "M2"
+edges = [{ to = "BD-168", kind = "science" }, { to = "BD-141", kind = "science" }]
+
+[[bead]]
+id = "BD-301"
+title = "OPEN-OWN-40 ruling or default; UA-40 and UA-41 filed (R3X review, S01)"
+wp = "WP-40"
+phase = "M2"
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-011", kind = "science" }, { to = "BD-012", kind = "science" }]
+
+[[bead]]
+id = "BD-306"
+title = "OPEN-DATA-40 search, the frozen G-RUNG-40 and G-RUNG-140 design, and G-RUNG-40's synthetic arm"
+wp = "WP-40"
+phase = "M2"
+produces = ["G-GYM-40", "G-RUNG-140", "G-RUNG-40"]
+edges = [{ to = "BD-166", kind = "science" }, { to = "BD-154", kind = "science" }, { to = "BD-158", kind = "science" }]
+
+[[bead]]
+id = "BD-302"
+title = "fchem-process: row, CONTRACT.md, 0-D cure and energy balances, local stiff integrator, ledger (ADR-040)"
+wp = "WP-40"
+phase = "M2"
+produces = ["G-RUNG-41", "G-RUNG-491", "G-SUB-01"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-144", kind = "science" }, { to = "BD-300", kind = "science" }, { to = "BD-306", kind = "science" }]
+
+[[bead]]
+id = "BD-303"
+title = "Gas, density, cell moments, open-cell closure and capsule exposure"
+wp = "WP-40"
+phase = "M2"
+produces = ["G-RUNG-09", "G-RUNG-41"]
+edges = [{ to = "BD-302", kind = "science" }, { to = "BD-145", kind = "science" }, { to = "BD-400", kind = "science" }]
+
+[[bead]]
+id = "BD-304"
+title = "J-B film cure: solvent loss, dry thickness, residual reservoirs"
+wp = "WP-40"
+phase = "M2"
+produces = ["G-RUNG-09", "G-RUNG-491"]
+edges = [{ to = "BD-302", kind = "science" }, { to = "BD-190", kind = "science" }]
+
+[[bead]]
+id = "BD-305"
+title = "J0-rise: J-A stage 1b journey"
+wp = "WP-32"
+phase = "M2"
+produces = ["G-SUB-06"]
+edges = [{ to = "BD-303", kind = "science" }, { to = "BD-170", kind = "science" }, { to = "BD-156", kind = "science" }]
+
+[[bead]]
+id = "BD-307"
+title = "G-RUNG-40 first scoring (month 12)"
+wp = "WP-40"
+phase = "M2"
+produces = ["G-GYM-40", "G-RUNG-140", "G-RUNG-40"]
+edges = [{ to = "BD-305", kind = "science" }, { to = "BD-304", kind = "science" }, { to = "BD-306", kind = "science" }, { to = "BD-158", kind = "science" }]
+
+[[bead]]
+id = "BD-308"
+title = "MaterialArchitecture schema and tensor slot semantics (R3X review, S13; ADR-043)"
+wp = "WP-40"
+phase = "M2"
+produces = ["G-RUNG-42"]
+edges = [{ to = "BD-143", kind = "policy" }]
+
+[[bead]]
+id = "BD-309"
+title = "G-GYM-40: the coupled-decision family and its frozen design (month 12)"
+wp = "WP-41"
+phase = "M2"
+produces = ["G-GYM-40", "G-RUNG-140", "G-RUNG-40"]
+edges = [{ to = "BD-306", kind = "science" }, { to = "BD-154", kind = "science" }, { to = "BD-300", kind = "science" }]
+
+[[bead]]
+id = "BD-310"
+title = "§28A lane records and tranches"
+wp = "WP-41"
+phase = "M2"
+produces = ["G-PORT-101"]
+edges = [{ to = "BD-143", kind = "policy" }, { to = "BD-175", kind = "science" }]
+
+[[bead]]
+id = "BD-311"
+title = "The three scorecards from receipts (§54.15)"
+wp = "WP-41"
+phase = "M2"
+produces = ["G-PORT-100"]
+edges = [{ to = "BD-178", kind = "science" }, { to = "BD-177", kind = "science" }]
+
+[[bead]]
+id = "BD-180"
+title = "G-WEDGE-02 gate record (M2 exit)"
+wp = "WP-37"
+phase = "M2"
+produces = ["G-CLM-03", "G-CLM-72", "G-CLM-74", "G-DATA-71", "G-DUR-60", "G-DUR-61", "G-GYM-40", "G-GYM-70", "G-ID-91", "G-PORT-100", "G-RUNG-40", "G-RUNG-61", "G-VV-CGR-80", "G-WEDGE-02"]
+edges = [{ to = "BD-149", kind = "policy" }, { to = "BD-155", kind = "policy" }, { to = "BD-157", kind = "policy" }, { to = "BD-159", kind = "policy" }, { to = "BD-163", kind = "policy" }, { to = "BD-164", kind = "policy" }, { to = "BD-167", kind = "policy" }, { to = "BD-173", kind = "policy" }, { to = "BD-174", kind = "policy" }, { to = "BD-175", kind = "policy" }, { to = "BD-176", kind = "policy" }, { to = "BD-177", kind = "policy" }, { to = "BD-178", kind = "policy" }, { to = "BD-179", kind = "policy" }, { to = "BD-301", kind = "policy" }, { to = "BD-307", kind = "policy" }, { to = "BD-308", kind = "policy" }, { to = "BD-309", kind = "policy" }, { to = "BD-310", kind = "policy" }, { to = "BD-311", kind = "policy" }, { to = "BD-400", kind = "policy" }, { to = "BD-457", kind = "policy" }, { to = "BD-458", kind = "policy" }, { to = "BD-459", kind = "policy" }, { to = "BD-460", kind = "policy" }, { to = "BD-562", kind = "policy" }]

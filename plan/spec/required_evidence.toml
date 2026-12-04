@@ -1,1 +1,64 @@
-# plan/spec/required_evidence.toml — `[[required_evidence]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/required_evidence.toml — Required gate and dataset evidence links (BD-600.05).
+
+[[required_evidence]]
+id = "EV-DS-PU-SERIES"
+subject_id = "DS-PU-SERIES"
+artifact_kind = "dataset-search-report-and-curation"
+producer_bead = "BD-014"
+recorded = false
+
+[[required_evidence]]
+id = "EV-DS-PCM-DSC"
+subject_id = "DS-PCM-DSC"
+artifact_kind = "dataset-doi-search-and-benchmarks"
+producer_bead = "BD-015"
+recorded = false
+
+[[required_evidence]]
+id = "EV-DS-COAT-DIFF"
+subject_id = "DS-COAT-DIFF"
+artifact_kind = "coating-transport-curation-pack"
+producer_bead = "BD-122"
+recorded = false
+
+[[required_evidence]]
+id = "EV-G-WEDGE-00"
+subject_id = "G-WEDGE-00"
+artifact_kind = "m0-exit-gate-record"
+producer_bead = "BD-075"
+recorded = false
+
+[[required_evidence]]
+id = "EV-G-WEDGE-01"
+subject_id = "G-WEDGE-01"
+artifact_kind = "m1-exit-gate-record"
+producer_bead = "BD-142"
+recorded = false
+
+[[required_evidence]]
+id = "EV-G-WEDGE-02"
+subject_id = "G-WEDGE-02"
+artifact_kind = "m2-exit-gate-record"
+producer_bead = "BD-180"
+recorded = false
+
+[[required_evidence]]
+id = "EV-G-VV-100"
+subject_id = "G-VV-100"
+artifact_kind = "plan-compiler-and-phase-evaluator-receipt"
+producer_bead = "BD-600"
+recorded = false
+
+[[required_evidence]]
+id = "EV-G-VV-101"
+subject_id = "G-VV-101"
+artifact_kind = "scoped-consequences-receipt"
+producer_bead = "BD-610"
+recorded = false
+
+[[required_evidence]]
+id = "EV-G-PORT-102"
+subject_id = "G-PORT-102"
+artifact_kind = "capacity-schedule-receipt"
+producer_bead = "BD-601"
+recorded = false

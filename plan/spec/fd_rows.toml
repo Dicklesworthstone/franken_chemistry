@@ -1,1 +1,134 @@
-# plan/spec/fd_rows.toml — `[[fd_row]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/fd_rows.toml — All 19 §41.4 FrankenSim/suite dependency ledger rows (BD-600.04).
+
+[[fd_row]]
+id = "FD-01"
+crate_name = "elements, formula, molgraph, polymer, formulation, registry, specimen, claim (§6.3 names fs-qty; R3 review), rung-network, wire; process from M2 (verify_conservation for the process ledger; ADR-040)"
+dependency = "fs-qty (+fs-blake3, fs-obs, fs-ivl, fs-math)"
+surface = "Tier A; closure: in-repo; generic_const_exprs"
+disposition = "Row M0; evidence: C005, C007"
+
+[[fd_row]]
+id = "FD-02"
+crate_name = "elements, polymer, claim, admit, packs, rungs, durability, process from M2 (ADR-040; R4 review), protocol, arena, wire"
+dependency = "fs-evidence"
+surface = "Tier A; closure: in-repo"
+disposition = "Row M0; evidence: C005"
+
+[[fd_row]]
+id = "FD-03"
+crate_name = "registry, specimen, claim, packs, wire"
+dependency = "fs-matdb"
+surface = "Tier A; closure: in-repo"
+disposition = "Row M0; evidence: C005"
+
+[[fd_row]]
+id = "FD-04"
+crate_name = "fchem-thermo-bridge only"
+dependency = "fs-thermochem"
+surface = "Tier A, volatile; closure: 8 crates"
+disposition = "Row M2; evidence: C005; 211 commits in 30 days (X-B1-6)"
+
+[[fd_row]]
+id = "FD-05"
+crate_name = "gym, vv"
+dependency = "fs-vvreg"
+surface = "Tier A; closure: 5"
+disposition = "Row M0; evidence: C005, C034"
+
+[[fd_row]]
+id = "FD-06"
+crate_name = "gym, behind G-GYM-08"
+dependency = "fs-voi"
+surface = "Tier A; closure: 6"
+disposition = "Row M1 (gated); evidence: C017"
+
+[[fd_row]]
+id = "FD-07"
+crate_name = "none named"
+dependency = "fs-surrogate"
+surface = "Tier A with default features (every dependency is optional; the abstraction-ladder feature pulls asupersync and fs-exec, so it stays off); closure: 1 crate by default"
+disposition = "Row —; evidence: C005; fs-surrogate/Cargo.toml at 93cb0d8678"
+
+[[fd_row]]
+id = "FD-08"
+crate_name = "vv, gym, durability"
+dependency = "fs-eproc"
+surface = "Tier A\\*; closure: 2"
+disposition = "Row M0 after X-R1-8; evidence: DR-X1-7"
+
+[[fd_row]]
+id = "FD-09"
+crate_name = "vv"
+dependency = "fs-package, fs-checker, fs-crosswalk"
+surface = "Tier A\\*; closure: 6 / 7 / 1"
+disposition = "Row M0 after X-R1-8; evidence: DR-X5-7"
+
+[[fd_row]]
+id = "FD-10"
+crate_name = "durability"
+dependency = "fs-govern"
+surface = "Tier A\\*; closure: 7"
+disposition = "Row M2 after X-R1-8; evidence: DR-X1-7"
+
+[[fd_row]]
+id = "FD-11"
+crate_name = "worker only"
+dependency = "fs-material (+fs-thermal, fs-la, …), fs-system"
+surface = "Tier B; closure: 41 crates (R1; 39 in-repo plus asupersync at 93cb0d8678 with default features); asupersync via fs-exec, fs-fft. fs-system adds only itself: its default closure (10 in-repo crates) lies inside fs-material's; fs-material names it only as a dev-dependency"
+disposition = "Row M1 after G-WK-00; evidence: C015, C016, C046; DR-X5-2; manifests at 93cb0d8678 (R1 review)"
+
+[[fd_row]]
+id = "FD-12"
+crate_name = "worker only, named consumer (fs-conduction: the SR2 (f) 3-D fallback, §16.6, §38.2 row 4)"
+dependency = "fs-porous, fs-conduction, fs-gas, fs-bo, fs-uq"
+surface = "Tier B; closure: 174–176 packages (fs-bo, fs-uq); fs-conduction 45 in-repo crates plus asupersync, no fsqlite"
+disposition = "Row M2+; evidence: C015, C016"
+
+[[fd_row]]
+id = "FD-13"
+crate_name = "not consumed; Pattern"
+dependency = "fs-matdb-store, fs-ledger"
+surface = "Tier B; closure: 42 crates with fsqlite"
+disposition = "Row —; evidence: DR-X5-10"
+
+[[fd_row]]
+id = "FD-14"
+crate_name = "not consumed; Pattern"
+dependency = "fs-ir, fs-session"
+surface = "Tier B; closure: 34 crates (Cx, fsqlite)"
+disposition = "Row —; evidence: DR-X4-13"
+
+[[fd_row]]
+id = "FD-15"
+crate_name = "fchem-vv dev-deps"
+dependency = "fs-mms, fs-casebook, fs-detaudit"
+surface = "Tier dev; closure: by manifest: fs-math / none / none (R1: [U])"
+disposition = "Row M0; evidence: B6 §5.1"
+
+[[fd_row]]
+id = "FD-16"
+crate_name = "runtime, fsim-client, ledger, gym, cli; in the worker workspace fsim-worker and laws, by path only (§42.7; R3 review)"
+dependency = "asupersync 0.7.0"
+surface = "Tier runtime; closure: its own registry closure"
+disposition = "Row M0; evidence: C010, C011; DR-X5-1"
+
+[[fd_row]]
+id = "FD-17"
+crate_name = "ledger (index)"
+dependency = "frankensqlite"
+surface = "Tier suite; closure: —"
+disposition = "Row M2; evidence: ADJ_cc2 header"
+
+[[fd_row]]
+id = "FD-18"
+crate_name = "rung-network (kinetic MC), rung-md, gym (seeding)"
+dependency = "fs-rand"
+surface = "Tier A\\*; closure: by manifest: fs-math"
+disposition = "Row M1 after X-R1-8; evidence: fs-rand/Cargo.toml at 3e579e7e03"
+
+[[fd_row]]
+id = "FD-19…35"
+crate_name = "per row"
+dependency = "the suite projects of §41.3"
+surface = "Tier suite; closure: per row"
+disposition = "Row per row; evidence: §41.3"

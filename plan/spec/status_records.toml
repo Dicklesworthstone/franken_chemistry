@@ -1,1 +1,10 @@
-# plan/spec/status_records.toml — `[[status_record]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/status_records.toml — §54.0 rule 7 three-field status records (BD-600.03; BD-610).
+
+[[status_record]]
+id = "SR-KILL-WEDGE-03"
+subject_id = "KILL-WEDGE-03"
+evidence = "DR-X2-05: 0.2 ns/day arm cannot fire on a correct implementation; retired and superseded by G-VV-CG2-05 and G-RUNG-07"
+scope = { hypothesis = "MD 0.2 ns/day throughput kill criterion (retired DR-X2-05)", operation = "SR3-MD-pilot", material_family = "pcm-viscoelastic-foam", observable = "md-simulation-throughput", domain = "M1-M3-SR3-pilot", intended_use = "retired-kill-tombstone" }
+test_disposition = "Superseded"
+scientific_conclusion = "Inconclusive"
+portfolio_action = "Stop"

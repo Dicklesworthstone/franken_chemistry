@@ -1,1 +1,121 @@
-# plan/spec/operations.toml — `[[operation]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/operations.toml — Canonical operation records (BD-600; §45.5).
+
+[[operation]]
+id = "OP-PLAN-CHECK"
+name = "Plan compiler, phase evaluator and scoped consequences"
+crate_name = "xtask"
+determinism_class = "C0"
+required_evidence = ["EV-G-VV-100", "EV-G-VV-101"]
+allowed_claim_effects = ["CE-TOOLING-ONLY"]
+
+[[operation]]
+id = "OP-PLAN-RENDER"
+name = "Deterministic register renderer"
+crate_name = "xtask"
+determinism_class = "C0"
+required_evidence = ["EV-G-VV-100"]
+allowed_claim_effects = ["CE-TOOLING-ONLY"]
+
+[[operation]]
+id = "OP-PLAN-SCHEDULE"
+name = "Capacity-aware three-scenario RCPSP scheduler"
+crate_name = "xtask"
+determinism_class = "C0"
+required_evidence = ["EV-G-PORT-102"]
+allowed_claim_effects = ["CE-TOOLING-ONLY"]
+
+[[operation]]
+id = "OP-FORMULA-PARSE"
+name = "Canonical molecular formula parse and atomic-weight enclosure"
+crate_name = "fchem-formula"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-VERIFIED-ENCLOSURE"]
+
+[[operation]]
+id = "OP-MOLGRAPH-CANON"
+name = "OpenSMILES/PSMILES parse and canonical molecular graph identity"
+crate_name = "fchem-molgraph"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-VERIFIED-ENCLOSURE"]
+
+[[operation]]
+id = "OP-POLYMER-PSMILES"
+name = "Polymer repeat-unit and MWD validation"
+crate_name = "fchem-polymer"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-VERIFIED-ENCLOSURE"]
+
+[[operation]]
+id = "OP-FORMULATION-SIMPLEX"
+name = "Exact mixture-simplex closure and route representation"
+crate_name = "fchem-formulation"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-VERIFIED-ENCLOSURE"]
+
+[[operation]]
+id = "OP-ADMIT-VERIFY"
+name = "Deny-all admission verifier (K-VER / K-OBS / K-PROMO)"
+crate_name = "fchem-admit"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-VERIFIED-ENCLOSURE"]
+
+[[operation]]
+id = "OP-PACKS-LICENSE-CHECK"
+name = "Four-tier licence firewall and corpus seal verification"
+crate_name = "fchem-packs"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-TOOLING-ONLY"]
+
+[[operation]]
+id = "OP-RUNTIME-ENVELOPE"
+name = "Sole asupersync Cx constructor and RULE 1.1 resource boundary"
+crate_name = "fchem-runtime"
+determinism_class = "C1"
+required_evidence = []
+allowed_claim_effects = ["CE-TOOLING-ONLY"]
+
+[[operation]]
+id = "OP-WORKER-EVAL"
+name = "FCHEMWK v1 batched worker evaluation"
+crate_name = "fchem-fsim-worker"
+determinism_class = "C1"
+required_evidence = ["EV-DS-PCM-DSC"]
+allowed_claim_effects = []
+
+[[operation]]
+id = "OP-NETWORK-SCREEN"
+name = "SR1b network statistics and J-B-04 coating screen"
+crate_name = "fchem-rung-network"
+determinism_class = "C1"
+required_evidence = ["EV-DS-PU-SERIES"]
+allowed_claim_effects = ["CE-J-B-04-SCREEN"]
+
+[[operation]]
+id = "OP-MESO-TRANSPORT"
+name = "SR2 cellular scaling, capsule population and film migration"
+crate_name = "fchem-rung-meso"
+determinism_class = "C1"
+required_evidence = ["EV-DS-COAT-DIFF"]
+allowed_claim_effects = []
+
+[[operation]]
+id = "OP-GYM-RUN"
+name = "Study IR execution, protocol cards and Claim Passport emission"
+crate_name = "fchem-gym"
+determinism_class = "C1"
+required_evidence = []
+allowed_claim_effects = []
+
+[[operation]]
+id = "OP-LEDGER-APPEND"
+name = "Append-only ReceiptStore segment commit and replay"
+crate_name = "fchem-ledger"
+determinism_class = "C0"
+required_evidence = []
+allowed_claim_effects = ["CE-TOOLING-ONLY"]

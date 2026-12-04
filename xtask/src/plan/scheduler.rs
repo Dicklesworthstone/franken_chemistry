@@ -420,39 +420,42 @@ fn place_operation(
         PreemptionRule::NonPreemptive => {
             let mut t = earliest;
             loop {
-                let mut ok = true;
+                let mut conflict_tick = None;
                 for dt in 0..op.duration {
                     let tick = t.saturating_add(dt);
                     for (res, &req) in &op.demand {
                         let used = usage_at(usage, res, tick);
                         let cap = slots.get(res).copied().unwrap_or(0);
                         if used.saturating_add(req) > cap {
-                            ok = false;
+                            conflict_tick = Some(tick);
                             break;
                         }
                     }
-                    if !ok {
+                    if conflict_tick.is_some() {
                         break;
                     }
                 }
-                if ok {
-                    for dt in 0..op.duration {
-                        let tick = t.saturating_add(dt);
-                        for (res, &req) in &op.demand {
-                            add_usage(usage, res, tick, req);
-                        }
-                    }
-                    let finish = t.saturating_add(op.duration);
-                    return ScheduledOp {
-                        id: op.id.clone(),
-                        bead_id: op.bead_id.clone(),
-                        phase: op.phase.clone(),
-                        start: t,
-                        finish,
-                        intervals: vec![(t, finish)],
-                    };
+                if let Some(fail_tick) = conflict_tick {
+                    // No contiguous window `[t', t' + duration)` with `t <= t' <= fail_tick` can
+                    // avoid `fail_tick`, so jumping directly past `fail_tick` is exact.
+                    t = fail_tick.saturating_add(1);
+                    continue;
                 }
-                t = t.saturating_add(1);
+                for dt in 0..op.duration {
+                    let tick = t.saturating_add(dt);
+                    for (res, &req) in &op.demand {
+                        add_usage(usage, res, tick, req);
+                    }
+                }
+                let finish = t.saturating_add(op.duration);
+                return ScheduledOp {
+                    id: op.id.clone(),
+                    bead_id: op.bead_id.clone(),
+                    phase: op.phase.clone(),
+                    start: t,
+                    finish,
+                    intervals: vec![(t, finish)],
+                };
             }
         }
         PreemptionRule::PreemptiveResume => {
@@ -1236,7 +1239,12 @@ fn run_scenario(
         }
     }
 
-    // Propagate held status ONLY along `science` and `policy` precedence edges (never `resource`).
+    // Propagate held status:
+    // - `build_held` (`OPEN-OWN-01` nothing-builds default) propagates across `science` and `policy`
+    //   edges, blocking phase exits on the build path (§54.16).
+    // - Resource-absence holds (`runner`, `lab`, `zero_slot`) propagate ONLY along `science` edges
+    //   (never `policy` phase-control edges or `resource` edges), so fail-closed phase records
+    //   (`BD-142`, `BD-143`, `BD-180`) and all surviving worker-free/lab-free work still proceed.
     let mut changed = true;
     while changed {
         changed = false;
@@ -1246,21 +1254,25 @@ fn run_scenario(
                     continue;
                 }
                 if build_held_beads.contains(&edge.to) && build_held_beads.insert(bead.id.clone()) {
+                    held_beads.insert(bead.id.clone());
                     changed = true;
+                }
+                if edge.kind != EdgeKind::Science {
+                    continue;
                 }
                 if runner_held_beads.contains(&edge.to) && runner_held_beads.insert(bead.id.clone())
                 {
+                    held_beads.insert(bead.id.clone());
                     changed = true;
                 }
                 if lab_held_beads.contains(&edge.to) && lab_held_beads.insert(bead.id.clone()) {
+                    held_beads.insert(bead.id.clone());
                     changed = true;
                 }
                 if zero_slot_held_beads.contains(&edge.to)
                     && zero_slot_held_beads.insert(bead.id.clone())
                 {
-                    changed = true;
-                }
-                if held_beads.contains(&edge.to) && held_beads.insert(bead.id.clone()) {
+                    held_beads.insert(bead.id.clone());
                     changed = true;
                 }
             }
@@ -1290,12 +1302,12 @@ fn run_scenario(
     for bid in &proceeding_beads {
         let bead = bead_map[bid.as_str()];
         let cap = &bead_caps[bid];
-        let mut inter_bead_preds = Vec::new();
+        let mut inter_bead_preds = BTreeSet::new();
         for edge in &bead.edges {
             if matches!(edge.kind, EdgeKind::Science | EdgeKind::Policy)
                 && let Some(pred_op) = last_op_by_bead.get(&edge.to)
             {
-                inter_bead_preds.push(pred_op.clone());
+                inter_bead_preds.insert(pred_op.clone());
             }
         }
 

@@ -461,12 +461,50 @@ fn manifest_for_m0(isas: &[&str], branch: &str, include_cross_arm: bool) -> Host
 #[test]
 fn bd_600_01_and_02_schema_loader_all_18_kinds_and_rejections() {
     let started = Instant::now();
-    // 1. Committed `plan/spec/` scaffold on disk loads cleanly.
+    // 1. Committed `plan/spec/` on disk holds all 18 real populated registers (BD-600.04, .05).
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let spec_dir = repo_root.join("plan/spec");
     assert!(spec_dir.join("SCHEMA.md").is_file(), "SCHEMA.md missing");
-    let empty_spec = load_spec_dir(&spec_dir).expect("committed plan/spec scaffold must parse");
-    assert_eq!(empty_spec.total_records(), 0);
+    let live_spec = load_spec_dir(&spec_dir).expect("committed plan/spec must parse");
+    assert_eq!(live_spec.gates.len(), 264, "190 §50 + 74 §48 CG gates");
+    assert_eq!(live_spec.kills.len(), 82, "82 §51.1 kills incl. tombstone");
+    assert_eq!(live_spec.open_items.len(), 134, "§53.1 + §53.2 OPEN items");
+    assert_eq!(live_spec.adrs.len(), 74, "Appendix J ADRs");
+    assert_eq!(
+        live_spec.refusal_codes.len(),
+        254,
+        "§29.6 canonical refusal codes"
+    );
+    assert_eq!(live_spec.fd_rows.len(), 19, "§41.4 FD ledger rows");
+    assert_eq!(live_spec.crate_rows.len(), 37, "§44.2 crate schedule rows");
+    assert_eq!(live_spec.work_packages.len(), 41, "§55.1 work packages");
+    assert_eq!(live_spec.beads.len(), 258, "§56.2-§56.5 beads");
+    let total_edges: usize = live_spec.beads.iter().map(|b| b.edges.len()).sum();
+    assert_eq!(total_edges, 694, "§56 exact dependency edges");
+    assert_eq!(live_spec.total_records(), 1219);
+    let kw3 = live_spec
+        .kills
+        .iter()
+        .find(|k| k.id == "KILL-WEDGE-03")
+        .expect("KILL-WEDGE-03 retired tombstone present");
+    assert!(kw3.superseded_by.is_some());
+    let gw5 = live_spec
+        .gates
+        .iter()
+        .find(|g| g.id == "G-WEDGE-05")
+        .expect("G-WEDGE-05 present");
+    assert_eq!(gw5.engineering_completion.len(), 2);
+    assert_eq!(gw5.empirical_test.len(), 1);
+    assert_eq!(gate_rendered_50_0_status(&live_spec, gw5), "PENDING");
+    let live_compile = compile_plan(&live_spec);
+    assert!(
+        live_compile.is_ok(),
+        "live committed plan/spec failed G-VV-102: {live_compile}"
+    );
+    assert!(
+        verify_rendered_dir(&live_spec, &repo_root.join("plan/rendered")).is_empty(),
+        "committed plan/rendered must match plan/spec byte-for-byte"
+    );
 
     // 2. Round-trip of all 18 normative record kinds.
     let expected = complete_honest_spec();
@@ -1560,16 +1598,17 @@ recorded_measurement = true
     write_rendered_bundle(&b1, &out_dir).unwrap();
     assert!(verify_rendered_dir(&base, &out_dir).is_empty());
 
-    // Live committed repo check: `plan check --rendered` and `plan schedule` (wired into `xtask ci`) pass on HEAD.
+    // Live committed repo check: `plan check --rendered --require-scope` and `plan schedule`
+    // (wired into `xtask ci`) pass on HEAD over all 1,219 real plan/spec records.
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let live_check = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .current_dir(repo_root)
-        .args(["plan", "check", "--rendered"])
+        .args(["plan", "check", "--rendered", "--require-scope"])
         .output()
-        .expect("spawn live xtask plan check --rendered");
+        .expect("spawn live xtask plan check --rendered --require-scope");
     assert!(
         live_check.status.success(),
-        "live repo `plan check --rendered` failed: stdout={} stderr={}",
+        "live repo `plan check --rendered --require-scope` failed: stdout={} stderr={}",
         String::from_utf8_lossy(&live_check.stdout),
         String::from_utf8_lossy(&live_check.stderr)
     );

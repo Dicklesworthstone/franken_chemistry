@@ -1,1 +1,35 @@
-# plan/spec/resource_units.toml — `[[resource_unit]]` records (schema: plan/spec/SCHEMA.md; BD-600.01)
+# plan/spec/resource_units.toml — Canonical resource units (RULE 1.1; §46.6; §54.16).
+
+[[resource_unit]]
+id = "RU-MEMORY-ENVELOPE"
+resource = "memory"
+unit = "GiB"
+limit = 16
+source = "RULE 1.1 (§46.6)"
+
+[[resource_unit]]
+id = "RU-CPU-CORES"
+resource = "cpu_cores"
+unit = "cores"
+limit = 8
+source = "RULE 1.1 (§46.6)"
+
+[[resource_unit]]
+id = "RU-WALL-TIME"
+resource = "wall_time"
+unit = "s"
+limit = 3600
+source = "RULE 1.1 (§46.6)"
+
+[[resource_unit]]
+id = "RU-NIGHTLY-VV"
+resource = "nightly_vv_budget"
+unit = "core_hours"
+limit = 64
+source = "KILL-VV-03 (§48.15)"
+
+[[resource_unit]]
+id = "RU-SCHEDULE-EFFORT"
+resource = "schedule_effort"
+unit = "hours"
+source = "§54.16 (registries/capacity.toml)"

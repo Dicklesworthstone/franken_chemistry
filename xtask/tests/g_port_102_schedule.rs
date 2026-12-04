@@ -26,6 +26,7 @@ use xtask::plan::capacity::{
     OperationKind, OperationReceipt, PhaseDeadline, PreemptionRule, ResourceClass, ScenarioKind,
     build_scenario_inputs, classify_spec_edges, compare_lead_times, reconcile_runner_slots,
 };
+use xtask::plan::parse::load_spec_dir;
 use xtask::plan::render::render_canonical_spec;
 use xtask::plan::scheduler::{
     EXACT_ENUMERATOR_CAP, SchedOp, SchedulePolicy, SolveOpts, SolverMode, generate_schedule_report,
@@ -1359,6 +1360,42 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
     assert_eq!(root["ok"], JsonValue::Bool(true));
     assert_eq!(root["gate"].as_str(), Some("G-PORT-102"));
     assert_eq!(root["base_feasible"], JsonValue::Bool(true));
+
+    // Live committed repo check: all 258 real beads + 694 edges schedule cleanly under G-PORT-102.
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let live_spec = load_spec_dir(&repo_root.join("plan/spec")).expect("live plan/spec loads");
+    let live_reg = CapacityRegistry::load(&repo_capacity_path()).expect("live capacity.toml loads");
+    assert_eq!(live_spec.beads.len(), 258);
+    live_reg
+        .check_bead_coverage(&live_spec)
+        .expect("registries/capacity.toml covers all 258 beads");
+    let live_edges = classify_spec_edges(&live_spec).expect("all 694 edges classify cleanly");
+    assert_eq!(live_edges.len(), 694);
+    let live_report = generate_schedule_report(
+        &live_spec,
+        &live_reg,
+        0,
+        false,
+        false,
+        SchedulePolicy::Default,
+    )
+    .expect("live 258-bead schedule report succeeds");
+    assert!(live_report.base_feasible, "live base schedule feasible");
+    assert!(
+        live_report.runner_reconciliation.ok,
+        "live runner slots reconcile"
+    );
+    assert_eq!(live_report.optimistic.proceeding_beads.len(), 258);
+    assert!(live_report.optimistic.held_beads.is_empty());
+    assert_eq!(
+        live_report.base.held_beads,
+        vec!["BD-130", "BD-148", "BD-161", "BD-169", "BD-189"]
+    );
+    assert_eq!(live_report.base.proceeding_beads.len(), 253);
+    assert_eq!(
+        live_report.base.worker_gate_dispositions.get("G-WK-01"),
+        Some(&TestDisposition::Unavailable)
+    );
 
     // Log one §56.0 event per scenario (`bead = "BD-601.13"`).
     for sc in ["optimistic", "base", "stress"] {

@@ -712,7 +712,7 @@ pub const REGISTRY: &[Entry] = &[
     ),
     xtask(
         "plan-check",
-        &["plan", "check", "--rendered"],
+        &["plan", "check", "--rendered", "--require-scope"],
         "BD-600",
         "G-VV-100; G-VV-101; G-VV-102",
         180,

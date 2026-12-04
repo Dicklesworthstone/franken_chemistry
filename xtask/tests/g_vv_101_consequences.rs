@@ -25,7 +25,7 @@ use xtask::plan::consequences::{
     query_consequences, record_deterministic_counterexample, validate_scoped_propagation,
     validate_status_map_policy,
 };
-use xtask::plan::parse::parse_spec_sources;
+use xtask::plan::parse::{load_spec_dir, parse_spec_sources};
 use xtask::plan::render::render_canonical_spec;
 use xtask::plan::spec::{
     AllowedClaimEffectRecord, BeadEdge, BeadRecord, BranchConditionRecord, EdgeKind, GateRecord,
@@ -830,4 +830,31 @@ fn bd_610_06_07_10_pu_series_single_law_and_month3_cli_e2e() {
         .expect("spawn bad --require-scope");
     assert_eq!(bad_out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&bad_out.stderr).contains("G-VV-101/missing-scope"));
+
+    // Live committed repo check: all 264 gates, 82 kills, and 5 branches carry 6-field scopes,
+    // and `--consequences DS-PU-SERIES` on the real 258-bead plan blocks PU-network while keeping
+    // PCM (BD-148, BD-169, BD-400) and coating transport (BD-190, BD-353) 100% unaffected.
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let live_spec = load_spec_dir(&repo_root.join("plan/spec")).expect("live plan/spec loads");
+    let live_scope_viols = check_record_scopes(&live_spec);
+    assert!(
+        live_scope_viols.is_empty(),
+        "live repo scope violations: {live_scope_viols:?}"
+    );
+    let live_pu = query_consequences(&live_spec, "DS-PU-SERIES");
+    validate_scoped_propagation(
+        &live_pu,
+        &[
+            "BD-153",
+            "BD-155",
+            "BD-171",
+            "G-RUNG-13",
+            "KILL-RUNG-01",
+            "KILL-WEDGE-12",
+            "CE-J-B-04-SCREEN",
+        ],
+        &["BD-148", "BD-169", "BD-400", "BD-190", "BD-353"],
+    )
+    .expect("live repo DS-PU-SERIES propagation stays strictly scoped");
+    assert_eq!(live_pu.unaffected_beads.len(), 255);
 }

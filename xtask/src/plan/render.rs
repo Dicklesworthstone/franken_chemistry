@@ -789,7 +789,9 @@ pub fn render_registers(spec: &PlanSpec) -> RenderedBundle {
     }
     files.insert("sec54_phase_tables.md".to_owned(), s);
 
-    // 10. §55.1 Work packages (`Draws on` derived purely from §56 bead edges!)
+    // 10. §55.1 Work packages (`Draws on` derived purely from §56 bead edges, ignoring edges
+    // through the five §55.0 rule 3 phase-control records!).
+    const PHASE_CONTROL_RECORDS: &[&str] = &["BD-016", "BD-075", "BD-142", "BD-143", "BD-180"];
     let bead_wp: BTreeMap<&str, &str> = canon
         .beads
         .iter()
@@ -797,7 +799,13 @@ pub fn render_registers(spec: &PlanSpec) -> RenderedBundle {
         .collect();
     let mut wp_draws: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for b in &canon.beads {
+        if PHASE_CONTROL_RECORDS.contains(&b.id.as_str()) {
+            continue;
+        }
         for e in &b.edges {
+            if PHASE_CONTROL_RECORDS.contains(&e.to.as_str()) {
+                continue;
+            }
             if let Some(&target_wp) = bead_wp.get(e.to.as_str())
                 && target_wp != b.wp.as_str()
             {
@@ -874,15 +882,16 @@ pub fn render_registers(spec: &PlanSpec) -> RenderedBundle {
             .iter()
             .map(|e| format!("{}:{}", e.to, e.kind.as_str()))
             .collect();
+        let edges_col = if edges.is_empty() {
+            "-".to_owned()
+        } else {
+            edges.join(",")
+        };
         let clean_title = b.title.replace(['\t', '\n', '\r'], " ");
         let _ = writeln!(
             s,
             "{}\t{}\t{}\t{}\t{}",
-            b.id,
-            clean_title,
-            b.wp,
-            b.phase,
-            edges.join(",")
+            b.id, clean_title, b.wp, b.phase, edges_col
         );
     }
     files.insert("import_beads.tsv".to_owned(), s);
