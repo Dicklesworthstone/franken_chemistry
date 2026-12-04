@@ -89,6 +89,12 @@
 
 ## Use the current SR0 slice
 
+The M0 identity APIs now include explicit polymer microstructure, versioned equivalence with retained input
+receipts, attributed normalizer migrations, stable formulation concepts, and competing specimen interpretations
+that share their observations. These are the implemented BD-552.01–.06 slices; they preserve historical identities
+and refuse unsupported property or evidence transport. See [identity revisions](docs/implementation/SR0.md#identity-revisions-and-microstructure-bd-552)
+for the API boundaries and validation status.
+
 The first executable slice covers exact compositions and conditional PU stoichiometry. It does not yet provide
 the full simulation, claim-admission, runtime or journey system described below.
 

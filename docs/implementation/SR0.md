@@ -20,6 +20,62 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 Charges use the normative sign-first grammar: `SO4-2` and `[Cu(NH3)4]+2`. A spelling such as `SO42-` is read literally as 42 oxygen atoms and charge −1, without guessing the author's intent. Isotope labels survive parsing and the explicit isotope-aware balancing path; the older manual `--reaction` adapter remains ordinary-element-only.
 
+## Identity revisions and microstructure (BD-552)
+
+The M0 identity revision slices implement the following public APIs. They do not close the full G-ID-90 gate.
+
+| Slice | Available behavior |
+|---|---|
+| BD-552.01 | `EquivalenceClass` binds normalization identity, version, purpose and normalized form. Separate `NormalizationReceipt` records preserve raw input and the actual ingredient. The SMILES adapter checks the existing canonical graph identity and recomputes imported receipts. |
+| BD-552.02 | `EquivalenceMapping` records OneToOne, Split, Merge or Unresolved transitions with complete class preimages, author, reviewer and rationale. It validates cardinality and context; no claim or evidence authority transfers through a mapping. |
+| BD-552.03 | `FormulationConceptId` hashes the founding recipe alone. `FormulationLineage` retains historical recipes and full submitted batch metadata, validates directed replacements, supports competing branches and atomically refuses invalid appends. |
+| BD-552.04 | `InterpretationStore` retains competing and superseded `InterpretationRevision` records for one unchanged specimen, sharing existing `ObservationRef` records. Revisions never duplicate or erase observations; imported observations for synthetic specimens refuse. |
+| BD-552.05 | `Microstructure` states sequence architecture, exact dyad/triad tacticity correlations and branch-length number fractions. Explicit declarations enter PolymerSpec v2 identity. Unknown-only specifications retain their original v1 bytes and IDs. |
+| BD-552.06 | `GraphInvariantProof` and `check_transport` permit only checked, closed-graph element-composition or formal-charge preservation. Every empirical-property transfer and physical-evidence merge refuses at M0, including a declared PropertyTransfer purpose. |
+
+For example, alternative input spellings retain separate receipts while sharing one checked graph class:
+
+```rust
+use fchem_registry::{Normalization, NormalizationId, NormalizationReceipt};
+
+fn main() -> Result<(), fchem_registry::Error> {
+    let normalization = Normalization::new(NormalizationId::new("fchem-canonical-graph")?, 1)?;
+    let first = NormalizationReceipt::from_smiles(normalization.clone(), "CCO")?;
+    let second = NormalizationReceipt::from_smiles(normalization, "OCC")?;
+    assert_eq!(first.class().id(), second.class().id());
+    assert_ne!(first.id(), second.id());
+    Ok(())
+}
+```
+
+Recipe re-encoding currently accepts one registered OneToOne CanonicalGraphIdentity mapping of changed direct
+molecule references per append. It preserves amounts, bases, steps, conversion receipts and slot metadata. It
+refuses nested-ingredient, polymer and grade replacements, and any already reached successor, including reversion
+or convergence. `specification(id)` recovers the full prior specification for another append; `heads()` returns
+all live branches. Mapping attribution is recorded text, not an authenticated signature or scientific proof.
+
+Changing a normalizer label does not implement a new perception model. Parent/tautomer retrieval algorithms,
+registered empirical transport models and inference of missing polymer microstructure remain unimplemented.
+Observation counts refer to distinct stored M0 ObservationRef identities, not independently deduplicated physical
+measurement events. A formulation concept is never an implicit property or evidence lookup alias.
+
+New regression suites are `fchem-elements/tests/codec_versions.rs`, `fchem-polymer/tests/microstructure.rs`,
+`fchem-registry/tests/{equivalence,equivalence_mapping,formulation_concept}.rs`, and
+`fchem-specimen/tests/interpretation.rs`. All 44 focused tests passed on the pinned nightly: codec 3, polymer 9,
+equivalence 9, mappings 7, formulation concepts 9 and interpretations 7. The complete elements and polymer suites
+also passed 71 and 79 tests respectively, including the focused cases, with zero failures or ignored tests. The
+bounded broader run ended with exit 124 during registry compilation after 1067.892 seconds; no registry full-suite
+tests or later package suites ran. Its before/after Rust and Cargo source hashes matched, so no source changed
+during that run. These are local kernel checks using identical first-party sources and the unchanged pinned
+FrankenSim dependency through an isolated manifest; they are not rch/DSR or scientific-admission evidence.
+
+After integrating the concurrent upstream work through `99c0c04`, the checkout's production sources, registries
+and manifests matched published commit `44f7f9d`; only README and this status document differed. A final combined
+rerun of the 44 focused tests plus the new upstream `model_input_enclosures` tests started on that code, but the
+execution service disconnected before returning any test result. That final integration run is unverified; the
+successful counts above belong to the preceding runs. The pinned formatter check passed for all 22 touched Rust
+files. Full G-ID-90, qualified-host determinism and substrate/scientific admission remain open.
+
 ## Build and source identity
 
 Use the pinned `nightly-2026-08-31` toolchain:
