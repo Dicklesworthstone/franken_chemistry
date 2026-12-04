@@ -5,7 +5,7 @@
 //! the §41.5 canonical TOML serializer for `[dependencies]` and `[features]`, and the clean-tree
 //! check on `.deps/` clones.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt::{self, Write as _};
 use std::path::Path;
 use std::process::Command;
@@ -200,7 +200,7 @@ pub fn hash_deps_clone_dir(clone_dir: &Path) -> Result<String, String> {
     let out = Command::new("git")
         .args(["-C"])
         .arg(clone_dir)
-        .args(["ls-files", "-z"])
+        .args(["ls-files", "-s", "-z"])
         .output()
         .map_err(|e| format!("git ls-files failed in `{}`: {e}", clone_dir.display()))?;
     if !out.status.success() {
@@ -215,15 +215,40 @@ pub fn hash_deps_clone_dir(clone_dir: &Path) -> Result<String, String> {
         if raw.is_empty() {
             continue;
         }
-        let rel = std::str::from_utf8(raw)
+        let Some(tab_pos) = raw.iter().position(|&b| b == b'\t') else {
+            return Err(format!(
+                "malformed `git ls-files -s -z` entry in `{}`",
+                clone_dir.display()
+            ));
+        };
+        let meta = std::str::from_utf8(&raw[..tab_pos])
+            .map_err(|_| format!("non-UTF-8 index metadata in `{}`", clone_dir.display()))?;
+        let mut parts = meta.split_whitespace();
+        let mode = parts.next().unwrap_or("");
+        let git_sha = parts.next().unwrap_or("");
+        let rel = std::str::from_utf8(&raw[tab_pos + 1..])
             .map_err(|_| format!("non-UTF-8 tracked path in `{}`", clone_dir.display()))?
             .replace('\\', "/");
-        let bytes = std::fs::read(clone_dir.join(&rel)).map_err(|e| {
-            format!(
-                "unreadable tracked file `{}/{rel}`: {e}",
-                clone_dir.display()
-            )
-        })?;
+        let full = clone_dir.join(&rel);
+        let bytes = match mode {
+            "120000" => std::fs::read_link(&full)
+                .map_err(|e| {
+                    format!(
+                        "unreadable tracked symlink `{}/{rel}`: {e}",
+                        clone_dir.display()
+                    )
+                })?
+                .to_string_lossy()
+                .into_owned()
+                .into_bytes(),
+            "160000" => git_sha.as_bytes().to_vec(),
+            _ => std::fs::read(&full).map_err(|e| {
+                format!(
+                    "unreadable tracked file `{}/{rel}`: {e}",
+                    clone_dir.display()
+                )
+            })?,
+        };
         files.push((rel, bytes));
     }
     Ok(hash_deps_clone_files(&files))
@@ -361,10 +386,14 @@ pub fn load_crate_build_inputs(
 }
 
 /// Find crate directories inside a `.deps/<repo>` clone by matching `[package].name` in `Cargo.toml`.
+///
+/// Uses deterministic sorted BFS and skips test/fixture/example/bench/build directories so the
+/// shallowest real crate always wins reproducibly.
 fn find_clone_crates(clone_dir: &Path) -> BTreeMap<String, std::path::PathBuf> {
     let mut map = BTreeMap::new();
-    let mut stack = vec![clone_dir.to_path_buf()];
-    while let Some(dir) = stack.pop() {
+    let mut queue = VecDeque::new();
+    queue.push_back(clone_dir.to_path_buf());
+    while let Some(dir) = queue.pop_front() {
         let manifest = dir.join("Cargo.toml");
         if manifest.is_file()
             && let Ok(raw) = std::fs::read_to_string(&manifest)
@@ -375,17 +404,19 @@ fn find_clone_crates(clone_dir: &Path) -> BTreeMap<String, std::path::PathBuf> {
                 .and_then(|p| p.get("name"))
                 .and_then(TomlValue::as_str)
         {
-            map.insert(name.to_owned(), dir.clone());
+            map.entry(name.to_owned()).or_insert_with(|| dir.clone());
         }
         if let Ok(rd) = std::fs::read_dir(&dir) {
-            for entry in rd.flatten() {
-                let p = entry.path();
+            let mut entries: Vec<_> = rd.flatten().collect();
+            entries.sort_by_key(std::fs::DirEntry::file_name);
+            for entry in entries {
                 let fname = entry.file_name();
-                if entry.file_type().is_ok_and(|ft| ft.is_dir())
-                    && fname != ".git"
-                    && fname != "target"
-                {
-                    stack.push(p);
+                let skipped = matches!(
+                    fname.to_str(),
+                    Some(".git" | "target" | "tests" | "fixtures" | "examples" | "benches")
+                );
+                if !skipped && entry.file_type().is_ok_and(|ft| ft.is_dir()) {
+                    queue.push_back(entry.path());
                 }
             }
         }
@@ -545,7 +576,10 @@ pub fn evaluate_integrity(
                     subject: format!("upstream.lock:{name}"),
                     detail: e.clone(),
                 }),
-                None => {}
+                None => findings.push(IntegrityFinding {
+                    subject: format!("upstream.lock:{name}"),
+                    detail: format!("`.deps/{name}` sibling clone is not a git repository"),
+                }),
             }
         }
     }

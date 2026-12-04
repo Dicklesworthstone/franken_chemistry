@@ -16,7 +16,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crate::check_stack_lock::{STACK_LOCK, parse_stack_manifest};
+use crate::check_stack_lock::{STACK_LOCK, UPSTREAM_LOCK, parse_stack_manifest};
 use crate::journey::b3;
 use crate::journey::run_log::RunLine;
 use crate::json::format_json_string as jstr;
@@ -174,6 +174,14 @@ fn validate_out_path(path: &Path) -> Result<(), String> {
             ));
         }
     }
+    if let Some(fname) = path.file_name().and_then(|s| s.to_str())
+        && matches!(fname, STACK_LOCK | UPSTREAM_LOCK | "Cargo.lock")
+    {
+        return Err(format!(
+            "refusing audit output overwriting lock file `{}`",
+            path.display()
+        ));
+    }
     Ok(())
 }
 
@@ -198,8 +206,9 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
         }
     };
 
-    // Map each pinned upstream project -> (pinned_rev, remote_url, crates).
-    let mut pinned_projects: BTreeMap<String, (String, String, Vec<String>)> = BTreeMap::new();
+    // Map each pinned upstream project -> distinct (pinned_rev, remote_url, crates) entries so
+    // repos with multiple workspace pins (e.g. FD-16 main/worker vs FD-28 mcp) are all audited.
+    let mut pinned_projects: BTreeMap<String, Vec<(String, String, Vec<String>)>> = BTreeMap::new();
     for row in &manifest.rows {
         let Some(rev) = row.rev.as_deref() else {
             continue;
@@ -215,12 +224,25 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
             .as_deref()
             .map(|s| s.strip_prefix("git+").unwrap_or(s).to_owned())
             .unwrap_or_default();
-        let entry = pinned_projects
-            .entry(row.name.clone())
-            .or_insert_with(|| (rev.to_owned(), remote, Vec::new()));
-        for c in &row.crates {
-            if !entry.2.contains(c) {
-                entry.2.push(c.clone());
+        let entries = pinned_projects.entry(row.name.clone()).or_default();
+        let slot = if let Some(existing) = entries.iter_mut().find(|(r, _, _)| r == rev) {
+            if existing.1.is_empty() && !remote.is_empty() {
+                existing.1 = remote;
+            }
+            existing
+        } else {
+            entries.push((rev.to_owned(), remote, Vec::new()));
+            entries.last_mut().expect("just pushed")
+        };
+        if row.crates.is_empty() {
+            if !slot.2.contains(&row.name) {
+                slot.2.push(row.name.clone());
+            }
+        } else {
+            for c in &row.crates {
+                if !slot.2.contains(c) {
+                    slot.2.push(c.clone());
+                }
             }
         }
     }
@@ -257,8 +279,8 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
     // projects when `--fetch-all` is set.
     let mut targets: BTreeMap<String, String> = opts.projects.clone();
     if opts.fetch_all {
-        for (name, (_, remote, _)) in &pinned_projects {
-            if !remote.is_empty() {
+        for (name, entries) in &pinned_projects {
+            if let Some((_, remote, _)) = entries.iter().find(|(_, rem, _)| !rem.is_empty()) {
                 targets
                     .entry(name.clone())
                     .or_insert_with(|| remote.clone());
@@ -267,14 +289,11 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
     }
 
     for (project, remote) in targets {
-        let (pinned_rev, crates) = match pinned_projects.get(&project) {
-            Some((r, _, cs)) => (r.clone(), cs.clone()),
-            None => {
-                verdict.errors.push(format!(
-                    "project `{project}` has no pinned revision in franken-stack.lock"
-                ));
-                continue;
-            }
+        let Some(pins) = pinned_projects.get(&project) else {
+            verdict.errors.push(format!(
+                "project `{project}` has no pinned revision in franken-stack.lock"
+            ));
+            continue;
         };
         let scratch_dir = match &opts.scratch_root {
             Some(sr) => sr.join(format!("fchem-{project}")),
@@ -292,72 +311,97 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
         match fetch_into_scratch(&project, &remote, &scratch_dir) {
             Err(fail) => {
                 // §41.6 failure table: record fetch failure; `.deps/` clones stay authoritative.
-                verdict.projects.push(ProjectAudit {
-                    project,
-                    pinned_rev,
-                    observed: None,
-                    fetch_failure: Some(fail),
-                    v0_diff: V0Diff::default(),
-                    classes: BTreeSet::new(),
-                    created_beads: Vec::new(),
-                });
+                for (pinned_rev, _, _) in pins {
+                    verdict.projects.push(ProjectAudit {
+                        project: project.clone(),
+                        pinned_rev: pinned_rev.clone(),
+                        observed: None,
+                        fetch_failure: Some(fail.clone()),
+                        v0_diff: V0Diff::default(),
+                        classes: BTreeSet::new(),
+                        created_beads: Vec::new(),
+                    });
+                }
             }
             Ok(obs) => {
-                let file_diffs = git_diff_between(&scratch_dir, &pinned_rev, &obs.commit_rev)
-                    .unwrap_or_default();
-                let v0_diff = if let Some(base) = &baseline {
-                    let cand_res = if let Some(ov) = &candidate_override {
-                        Ok(ov.clone())
-                    } else if obs.commit_rev == pinned_rev {
-                        Ok(base.clone())
+                for (pinned_rev, _, crates) in pins {
+                    let (file_diffs, diff_failed) =
+                        match git_diff_between(&scratch_dir, pinned_rev, &obs.commit_rev) {
+                            Ok(diffs) => (diffs, false),
+                            Err(e) => {
+                                verdict.errors.push(format!(
+                                    "git diff failed for `{project}` ({pinned_rev}..{}): {e}",
+                                    obs.commit_rev
+                                ));
+                                (Vec::new(), true)
+                            }
+                        };
+                    let v0_diff = if let Some(base) = &baseline {
+                        let scoped_base = base.filter_crates(crates);
+                        let cand_res = if let Some(ov) = &candidate_override {
+                            Ok(ov.filter_crates(crates))
+                        } else if obs.commit_rev == *pinned_rev {
+                            Ok(scoped_base.clone())
+                        } else {
+                            regenerate_in_scratch(&scratch_dir, crates)
+                                .map(|d| d.filter_crates(crates))
+                        };
+                        match cand_res {
+                            Ok(cand) => diff_digests(&scoped_base, &cand),
+                            Err(e) => {
+                                verdict.errors.push(e);
+                                V0Diff::default()
+                            }
+                        }
                     } else {
-                        regenerate_in_scratch(&scratch_dir, &crates)
+                        V0Diff::default()
                     };
-                    match cand_res {
-                        Ok(cand) => diff_digests(base, &cand),
-                        Err(e) => {
-                            verdict.errors.push(e);
-                            V0Diff::default()
+
+                    let declares_num = crates.iter().any(|c| opts.numerical_crates.contains(c))
+                        || opts.numerical_crates.contains(&project);
+                    let mut classes = classify_diff(&ClassifyInput {
+                        v0_diff: v0_diff.clone(),
+                        file_diffs,
+                        declares_numerical_properties: declares_num,
+                    });
+                    if diff_failed && obs.commit_rev != *pinned_rev {
+                        for c in DiffClass::ALL {
+                            classes.insert(c);
                         }
                     }
-                } else {
-                    V0Diff::default()
-                };
 
-                let declares_num = crates.iter().any(|c| opts.numerical_crates.contains(c))
-                    || opts.numerical_crates.contains(&project);
-                let classes = classify_diff(&ClassifyInput {
-                    v0_diff: v0_diff.clone(),
-                    file_diffs,
-                    declares_numerical_properties: declares_num,
-                });
-
-                let changes: Vec<CandidateChange> =
-                    changes_from_diff(&v0_diff, &classes, &pinned_rev, &obs.commit_rev);
-                let created_beads = if !changes.is_empty() {
-                    let tracker = opts.beads_dir.as_deref().unwrap_or(&opts.repo_root);
-                    match emit_beads(opts.br_bin.as_deref(), tracker, &changes) {
-                        Ok(bs) => bs,
-                        Err(e) => {
-                            verdict.errors.push(e);
-                            Vec::new()
+                    let changes: Vec<CandidateChange> =
+                        changes_from_diff(&v0_diff, &classes, pinned_rev, &obs.commit_rev);
+                    let created_beads = if !changes.is_empty() {
+                        let tracker = opts.beads_dir.as_deref().unwrap_or(&opts.repo_root);
+                        match emit_beads(opts.br_bin.as_deref(), tracker, &changes) {
+                            Ok(bs) => bs,
+                            Err(e) => {
+                                verdict.errors.push(e);
+                                Vec::new()
+                            }
                         }
-                    }
-                } else {
-                    Vec::new()
-                };
+                    } else {
+                        Vec::new()
+                    };
 
-                verdict.projects.push(ProjectAudit {
-                    project,
-                    pinned_rev,
-                    observed: Some(obs),
-                    fetch_failure: None,
-                    v0_diff,
-                    classes,
-                    created_beads,
-                });
+                    verdict.projects.push(ProjectAudit {
+                        project: project.clone(),
+                        pinned_rev: pinned_rev.clone(),
+                        observed: Some(obs.clone()),
+                        fetch_failure: None,
+                        v0_diff,
+                        classes,
+                        created_beads,
+                    });
+                }
             }
         }
+    }
+
+    let locks_before_report = snapshot_locks(&opts.repo_root);
+    if let Err(mutated) = verify_locks_unchanged(&locks_before, &locks_before_report) {
+        verdict.lock_violations.extend(mutated);
     }
 
     if let Some(out_path) = &opts.out_report {
@@ -380,7 +424,11 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
 
     let locks_after = snapshot_locks(&opts.repo_root);
     if let Err(mutated) = verify_locks_unchanged(&locks_before, &locks_after) {
-        verdict.lock_violations.extend(mutated);
+        for m in mutated {
+            if !verdict.lock_violations.contains(&m) {
+                verdict.lock_violations.push(m);
+            }
+        }
     }
 
     verdict

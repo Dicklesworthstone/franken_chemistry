@@ -7,6 +7,7 @@ use std::process::Command;
 use super::classify::DiffClass;
 use super::diff::V0Diff;
 use super::fetch::validate_full_rev;
+use crate::json::{JsonValue, parse_json};
 
 /// One V0 public-item change requiring a qualification-candidate bead.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,17 +79,18 @@ fn format_classes(classes: &BTreeSet<DiffClass>) -> String {
 }
 
 fn extract_bead_id(stdout: &str) -> String {
-    // Parse `"id":"..."` from `br create --json` or fall back to trimmed stdout.
-    if let Some(pos) = stdout.find("\"id\"") {
-        let rest = &stdout[pos + 4..];
-        if let Some(q1) = rest.find('"') {
-            let after_q1 = &rest[q1 + 1..];
-            if let Some(q2) = after_q1.find('"') {
-                let id = &after_q1[..q2];
-                if !id.is_empty() {
-                    return id.to_owned();
-                }
-            }
+    if let Ok(val) = parse_json(stdout.trim()) {
+        let obj = match &val {
+            JsonValue::Object(map) => Some(map),
+            JsonValue::Array(items) => items.first().and_then(JsonValue::as_object),
+            _ => None,
+        };
+        if let Some(id) = obj
+            .and_then(|m| m.get("id"))
+            .and_then(JsonValue::as_str)
+            .filter(|s| !s.is_empty())
+        {
+            return id.to_owned();
         }
     }
     let trimmed = stdout.trim();
@@ -197,4 +199,17 @@ pub fn emit_beads(
         )?);
     }
     Ok(created)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_bead_id_parses_json_ignoring_embedded_id_text() {
+        let raw = r#"{"title":"fix \"id\" parsing","id":"fc-real-42"}"#;
+        assert_eq!(extract_bead_id(raw), "fc-real-42");
+        assert_eq!(extract_bead_id(r#"[{"id":"fc-arr-7"}]"#), "fc-arr-7");
+        assert_eq!(extract_bead_id("plain-id\nextra"), "plain-id");
+    }
 }

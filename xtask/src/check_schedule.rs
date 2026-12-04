@@ -11,6 +11,10 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::json::{JsonError, JsonValue, format_json_string, parse_json};
+use crate::loc::thresholds::{
+    PortfolioAction, ScientificConclusion, TestDisposition, VALID_ACTIONS, VALID_CONCLUSIONS,
+    VALID_DISPOSITIONS,
+};
 use crate::schedule::{
     ClosedKind, ExtractionRecord, Layer, ProbeStatus, RowId, RowStatus, Schedule,
     normalize_rel_path,
@@ -289,6 +293,127 @@ impl fmt::Display for ScheduleFinding {
     }
 }
 
+/// §54.0 rule 7 three-field `KILL-PORT-02` census kill result (BD-068.05).
+///
+/// Always carries three separate status fields (`test_disposition`, `scientific_conclusion`,
+/// `portfolio_action`); a merged single `status` field is rejected by [`validate_kill_port_02_json`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KillPort02Report {
+    pub kill_id: String,
+    pub fired: bool,
+    pub test_disposition: TestDisposition,
+    pub scientific_conclusion: ScientificConclusion,
+    pub portfolio_action: PortfolioAction,
+    pub re_entry_criterion: Option<String>,
+    pub new_crates_frozen: bool,
+}
+
+impl KillPort02Report {
+    #[must_use]
+    pub fn evaluate(fired: bool) -> Self {
+        Self {
+            kill_id: "KILL-PORT-02".to_owned(),
+            fired,
+            test_disposition: if fired {
+                TestDisposition::CriterionNotMet
+            } else {
+                TestDisposition::CriterionMet
+            },
+            scientific_conclusion: ScientificConclusion::Inconclusive,
+            portfolio_action: if fired {
+                PortfolioAction::Shelve
+            } else {
+                PortfolioAction::Continue
+            },
+            re_entry_criterion: fired.then(|| {
+                "until the operator rules (merge the crate into its planned owner or delete the plan row)"
+                    .to_owned()
+            }),
+            new_crates_frozen: fired,
+        }
+    }
+
+    #[must_use]
+    pub fn to_json_object(&self) -> String {
+        let re = self
+            .re_entry_criterion
+            .as_deref()
+            .map_or_else(|| "null".to_owned(), format_json_string);
+        let id = format_json_string(&self.kill_id);
+        let td = format_json_string(self.test_disposition.as_str());
+        let sc = format_json_string(self.scientific_conclusion.as_str());
+        let pa = format_json_string(self.portfolio_action.as_str());
+        format!(
+            "{{\"kill_id\":{id},\"fired\":{},\"test_disposition\":{td},\"scientific_conclusion\":{sc},\"portfolio_action\":{pa},\"re_entry_criterion\":{re},\"new_crates_frozen\":{}}}",
+            self.fired, self.new_crates_frozen
+        )
+    }
+}
+
+/// Validate a rendered `KILL-PORT-02` JSON object against §54.0 rule 7 (BD-068.05).
+///
+/// Rejects merged single-field `status`, missing or invalid vocabulary values, or `Shelve`
+/// without a non-empty `re_entry_criterion`.
+///
+/// # Errors
+/// Returns a human-readable rule violation description on invalid input.
+pub fn validate_kill_port_02_json(val: &JsonValue) -> Result<(), String> {
+    let obj = val
+        .as_object()
+        .ok_or("KILL-PORT-02 must be a JSON object")?;
+    if obj.contains_key("status") {
+        return Err(
+            "KILL-PORT-02 violates §54.0 rule 7: must not merge three status fields into `status`"
+                .to_owned(),
+        );
+    }
+    if obj.get("kill_id").and_then(JsonValue::as_str) != Some("KILL-PORT-02") {
+        return Err("KILL-PORT-02 missing or mismatched `kill_id`".to_owned());
+    }
+    let check = |k: &str, allowed: &[&str]| -> Result<&str, String> {
+        let s = obj
+            .get(k)
+            .and_then(JsonValue::as_str)
+            .ok_or_else(|| format!("KILL-PORT-02 missing `{k}`"))?;
+        allowed
+            .contains(&s)
+            .then_some(s)
+            .ok_or_else(|| format!("KILL-PORT-02 invalid `{k}` `{s}`"))
+    };
+    let disp = check("test_disposition", VALID_DISPOSITIONS)?;
+    let _ = check("scientific_conclusion", VALID_CONCLUSIONS)?;
+    let action = check("portfolio_action", VALID_ACTIONS)?;
+    if let Some(fired_val) = obj.get("fired") {
+        let JsonValue::Bool(fired) = fired_val else {
+            return Err("KILL-PORT-02 `fired` must be a boolean".to_owned());
+        };
+        if *fired && (disp != "CriterionNotMet" || action != "Shelve") {
+            return Err(format!(
+                "KILL-PORT-02 fired=true requires CriterionNotMet/Shelve, got {disp}/{action}"
+            ));
+        }
+        if !*fired && (disp != "CriterionMet" || action != "Continue") {
+            return Err(format!(
+                "KILL-PORT-02 fired=false requires CriterionMet/Continue, got {disp}/{action}"
+            ));
+        }
+    }
+    if action == "Shelve"
+        && obj
+            .get("re_entry_criterion")
+            .and_then(JsonValue::as_str)
+            .unwrap_or("")
+            .trim()
+            .is_empty()
+    {
+        return Err(
+            "KILL-PORT-02 `Shelve` requires non-empty `re_entry_criterion` naming the operator ruling"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
 /// Complete deterministic result of `check-schedule`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleVerdict {
@@ -297,6 +422,7 @@ pub struct ScheduleVerdict {
     pub breadth_count: usize,
     pub closed_limit: usize,
     pub live_probes: Vec<String>,
+    pub kill_port_02: KillPort02Report,
 }
 
 impl ScheduleVerdict {
@@ -337,7 +463,9 @@ impl ScheduleVerdict {
             }
             out.push_str(&format_json_string(p));
         }
-        out.push_str("],\"findings\":[");
+        out.push_str("],\"kill_port_02\":");
+        out.push_str(&self.kill_port_02.to_json_object());
+        out.push_str(",\"findings\":[");
         for (i, fnd) in self.findings.iter().enumerate() {
             if i > 0 {
                 out.push(',');
@@ -862,12 +990,16 @@ pub fn evaluate_schedule(
         });
     }
 
+    let findings_vec: Vec<ScheduleFinding> = findings.into_iter().collect();
+    let kill_port_02 =
+        KillPort02Report::evaluate(findings_vec.iter().any(|f| f.rule == RuleKind::KillPort02));
     ScheduleVerdict {
-        findings: findings.into_iter().collect(),
+        findings: findings_vec,
         highest_open_row,
         breadth_count: breadth_crates.len(),
         closed_limit,
         live_probes: live_probes.into_iter().collect(),
+        kill_port_02,
     }
 }
 

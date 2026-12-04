@@ -10,8 +10,10 @@ use xtask::check_stack_lock::eval::{Rule, evaluate, evaluate_with_integrity};
 use xtask::check_stack_lock::integrity::{
     canonical_toml_payload, hash_deps_clone_dir, hash_normal_build_inputs, load_crate_build_inputs,
 };
-use xtask::check_stack_lock::shared_rev::{discover_admission_and_active_probes, is_probe_retired};
-use xtask::check_stack_lock::{StackLockInput, WorkspaceLockInput};
+use xtask::check_stack_lock::shared_rev::{
+    discover_admission_and_active_probes, is_probe_retired, shared_rev_scope_key,
+};
+use xtask::check_stack_lock::{StackLockInput, WorkspaceLockInput, parse_stack_manifest};
 use xtask::check_substrate::meta::SubMeta;
 use xtask::upstream_audit::bead::{CandidateChange, create_qualification_bead_with};
 use xtask::upstream_audit::classify::DiffClass;
@@ -608,5 +610,211 @@ fn g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immuta
             "case {case} seed {seed}: workspace locks changed"
         );
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Regression suite covering multi-pin repo audits (FD-16 + FD-28), shared multi-project V0
+/// baseline scoping, lock-path refusal on `--out-report`, non-git sibling clones in `.deps/`,
+/// unreachable-pin diff fail-closed, and `adapters/mcp` scope normalization.
+#[test]
+fn g_sub_105_hardening_regressions() {
+    let root = scratch_dir("hardening");
+
+    // 1. Non-git directory under `.deps/<sibling>` listed in `upstream.lock` must fail closed.
+    let fake_sibling = root.join(".deps/frankensim");
+    std::fs::create_dir_all(&fake_sibling).unwrap();
+    let fake_rev = "1111111111111111111111111111111111111111";
+    let asu_rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    let lock = lock_with_frankensim_and_asupersync(fake_rev, asu_rev);
+    let non_git_verdict = evaluate_with_integrity(
+        &StackLockInput {
+            stack_text: Ok(stack_toml_for(fake_rev, asu_rev, None, None)),
+            base_stack_text: None,
+            bump_pr: false,
+            upstream_lock: Some(format!(
+                "fchem.upstream-lock.v2\nclone\tfrankensim\tb3:deadbeef\n"
+            )),
+            workspaces: vec![WorkspaceLockInput {
+                name: "main".into(),
+                meta: Ok(empty_meta("main")),
+                lock_before: Some(lock.clone()),
+                lock_after: Some(lock),
+                base_lock: None,
+                deps_heads: BTreeMap::new(),
+            }],
+        },
+        Some(&root),
+    );
+    assert!(
+        non_git_verdict
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::Integrity && f.subject == "upstream.lock:frankensim"),
+        "non-git .deps/ sibling dir must fail upstream.lock integrity: {:?}",
+        non_git_verdict.findings
+    );
+
+    // 2. `adapters/mcp` and `mcp` produce identical `shared_rev_scope_key`.
+    let m1 = parse_stack_manifest(&stack_toml_for(fake_rev, asu_rev, None, None)).unwrap();
+    let m2 = parse_stack_manifest(
+        &stack_toml_for(fake_rev, asu_rev, None, None)
+            .replace("workspaces = [\"mcp\"]", "workspaces = [\"adapters/mcp\"]"),
+    )
+    .unwrap();
+    assert_eq!(
+        shared_rev_scope_key("mcp", "asupersync", "asupersync", &m1.rows),
+        shared_rev_scope_key("adapters/mcp", "asupersync", "asupersync", &m2.rows)
+    );
+
+    // 3. Multi-project baseline TSV + multi-pin `asupersync` + `--out-report` lock-file refusal.
+    let upstream_fsim = root.join("up-fsim");
+    let fsim_rev = init_sample_repo(&upstream_fsim, "pub fn qty() -> u64 { 1 }\n");
+    let upstream_asu = root.join("up-asu");
+    let asu_rev_1 = init_sample_repo(&upstream_asu, "pub fn cx() -> u64 { 1 }\n");
+    std::fs::write(
+        upstream_asu.join("crates/fs-qty/src/lib.rs"),
+        "pub fn cx() -> u64 { 2 }\n",
+    )
+    .unwrap();
+    git(&upstream_asu, &["add", "."]);
+    git(&upstream_asu, &["commit", "--quiet", "-m", "second pin"]);
+    let asu_rev_2 = git(&upstream_asu, &["rev-parse", "HEAD"]);
+
+    let ws_root = root.join("ws");
+    std::fs::create_dir_all(&ws_root).unwrap();
+    let stack_text = stack_toml_for(&fsim_rev, &asu_rev_1, None, None)
+        .replace("cccccccccccccccccccccccccccccccccccccccc", &asu_rev_2);
+    std::fs::write(ws_root.join("franken-stack.lock"), &stack_text).unwrap();
+    std::fs::write(
+        ws_root.join("Cargo.lock"),
+        lock_with_frankensim_and_asupersync(&fsim_rev, &asu_rev_1),
+    )
+    .unwrap();
+
+    // Shared baseline containing BOTH `fs-qty` and `asupersync`.
+    let mut shared_base = V0Digests::default();
+    shared_base.insert(PublicItemDigest {
+        crate_name: "fs-qty".into(),
+        item_path: "fs_qty::qty".into(),
+        kind: "function".into(),
+        signature_digest: "b3:aaaa".into(),
+    });
+    shared_base.insert(PublicItemDigest {
+        crate_name: "asupersync".into(),
+        item_path: "asupersync::Cx".into(),
+        kind: "struct".into(),
+        signature_digest: "b3:bbbb".into(),
+    });
+    let shared_base_tsv = root.join("shared_base.tsv");
+    std::fs::write(&shared_base_tsv, shared_base.render_tsv()).unwrap();
+
+    // Candidate TSV containing ONLY `fs-qty` (identical to baseline).
+    let mut fsim_only = V0Digests::default();
+    fsim_only.insert(PublicItemDigest {
+        crate_name: "fs-qty".into(),
+        item_path: "fs_qty::qty".into(),
+        kind: "function".into(),
+        signature_digest: "b3:aaaa".into(),
+    });
+    let fsim_only_tsv = root.join("fsim_only.tsv");
+    std::fs::write(&fsim_only_tsv, fsim_only.render_tsv()).unwrap();
+
+    let (br_ok, br_log) = write_fake_br(&root, false);
+    let locks_before = snapshot_locks(&ws_root);
+
+    // Auditing `frankensim` against shared multi-project baseline must NOT report `asupersync` as removed.
+    let mut fsim_proj = BTreeMap::new();
+    fsim_proj.insert(
+        "frankensim".into(),
+        upstream_fsim.to_string_lossy().into_owned(),
+    );
+    let scoped_verdict = run_audit(&AuditOpts {
+        repo_root: ws_root.clone(),
+        baseline_tsv: Some(shared_base_tsv.clone()),
+        candidate_tsv: Some(fsim_only_tsv),
+        projects: fsim_proj,
+        scratch_root: Some(root.join("scratch-a")),
+        beads_dir: Some(root.join("tracker")),
+        br_bin: Some(br_ok.clone()),
+        ..AuditOpts::default()
+    });
+    assert!(scoped_verdict.is_ok(), "{scoped_verdict:?}");
+    assert!(
+        scoped_verdict.projects[0].v0_diff.is_empty(),
+        "unrelated project crate must not appear as removed: {:?}",
+        scoped_verdict.projects[0].v0_diff
+    );
+    assert!(!br_log.exists());
+
+    // Auditing `asupersync` (which has two distinct pins: FD-16 and FD-28) must produce two project
+    // entries rather than silently dropping FD-28, and refusing `--out-report franken-stack.lock`
+    // must leave all locks untouched.
+    let mut asu_proj = BTreeMap::new();
+    asu_proj.insert(
+        "asupersync".into(),
+        upstream_asu.to_string_lossy().into_owned(),
+    );
+    let multi_pin = run_audit(&AuditOpts {
+        repo_root: ws_root.clone(),
+        projects: asu_proj,
+        scratch_root: Some(root.join("scratch-b")),
+        out_report: Some(ws_root.join("franken-stack.lock")),
+        br_bin: Some(br_ok),
+        ..AuditOpts::default()
+    });
+    assert_eq!(
+        multi_pin.projects.len(),
+        2,
+        "both distinct pinned revisions (FD-16 + FD-28) must be audited: {:?}",
+        multi_pin.projects
+    );
+    let audited_pins: BTreeSet<String> = multi_pin
+        .projects
+        .iter()
+        .map(|p| p.pinned_rev.clone())
+        .collect();
+    assert!(audited_pins.contains(&asu_rev_1));
+    assert!(audited_pins.contains(&asu_rev_2));
+    assert!(
+        multi_pin
+            .errors
+            .iter()
+            .any(|e| e.contains("overwriting lock file")),
+        "out_report targeting franken-stack.lock must be refused: {:?}",
+        multi_pin.errors
+    );
+    assert!(verify_locks_unchanged(&locks_before, &snapshot_locks(&ws_root)).is_ok());
+
+    // 4. Unreachable pinned rev (rebased/shallow history) records error AND fails closed to ALL classes.
+    let ws_rebased = root.join("ws-rebased");
+    std::fs::create_dir_all(&ws_rebased).unwrap();
+    let orphan_rev = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+    std::fs::write(
+        ws_rebased.join("franken-stack.lock"),
+        stack_toml_for(orphan_rev, &asu_rev_1, None, None),
+    )
+    .unwrap();
+    let mut rebased_proj = BTreeMap::new();
+    rebased_proj.insert(
+        "frankensim".into(),
+        upstream_fsim.to_string_lossy().into_owned(),
+    );
+    let rebased = run_audit(&AuditOpts {
+        repo_root: ws_rebased,
+        projects: rebased_proj,
+        scratch_root: Some(root.join("scratch-c")),
+        ..AuditOpts::default()
+    });
+    assert!(
+        rebased.errors.iter().any(|e| e.contains("git diff failed")),
+        "unreachable pinned rev must record git diff failure: {:?}",
+        rebased.errors
+    );
+    assert_eq!(
+        rebased.projects[0].classes,
+        DiffClass::ALL.into_iter().collect::<BTreeSet<_>>(),
+        "failed git diff on changed commit must fail closed to all five classes"
+    );
+
     let _ = std::fs::remove_dir_all(&root);
 }

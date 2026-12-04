@@ -19,6 +19,7 @@ use std::process::{Command, Output};
 
 use xtask::check_schedule::{
     RuleKind, WorkspaceMetadata, discover_probes_on_disk, evaluate_schedule,
+    validate_kill_port_02_json,
 };
 use xtask::schedule::Schedule;
 
@@ -379,6 +380,20 @@ fn cli_json_output_is_valid_json_for_both_pass_and_fail() {
         parsed_ok.as_object().unwrap()["ok"],
         xtask::json::JsonValue::Bool(true)
     );
+    let ok_kill = &parsed_ok.as_object().unwrap()["kill_port_02"];
+    validate_kill_port_02_json(ok_kill).expect("honest KILL-PORT-02 must satisfy §54.0 rule 7");
+    let ok_kill_obj = ok_kill.as_object().unwrap();
+    assert_eq!(ok_kill_obj["fired"], xtask::json::JsonValue::Bool(false));
+    assert_eq!(
+        ok_kill_obj["test_disposition"].as_str(),
+        Some("CriterionMet")
+    );
+    assert_eq!(
+        ok_kill_obj["scientific_conclusion"].as_str(),
+        Some("Inconclusive")
+    );
+    assert_eq!(ok_kill_obj["portfolio_action"].as_str(), Some("Continue"));
+    assert!(!ok_kill_obj.contains_key("status"));
 
     let out_fail = run_xtask(&[
         "check-schedule",
@@ -395,6 +410,52 @@ fn cli_json_output_is_valid_json_for_both_pass_and_fail() {
     assert_eq!(
         parsed_fail.as_object().unwrap()["ok"],
         xtask::json::JsonValue::Bool(false)
+    );
+    let fail_kill = &parsed_fail.as_object().unwrap()["kill_port_02"];
+    validate_kill_port_02_json(fail_kill).expect("fired KILL-PORT-02 must satisfy §54.0 rule 7");
+    let fail_kill_obj = fail_kill.as_object().unwrap();
+    assert_eq!(fail_kill_obj["fired"], xtask::json::JsonValue::Bool(true));
+    assert_eq!(
+        fail_kill_obj["test_disposition"].as_str(),
+        Some("CriterionNotMet")
+    );
+    assert_eq!(
+        fail_kill_obj["scientific_conclusion"].as_str(),
+        Some("Inconclusive")
+    );
+    assert_eq!(fail_kill_obj["portfolio_action"].as_str(), Some("Shelve"));
+    assert!(
+        fail_kill_obj["re_entry_criterion"]
+            .as_str()
+            .is_some_and(|s| s.contains("operator"))
+    );
+    assert!(!fail_kill_obj.contains_key("status"));
+
+    // Planted BD-068.05 §54.0 rule 7 rejections: merged `status` or `Shelve` without re-entry criterion.
+    let merged =
+        xtask::json::parse_json(r#"{"kill_id":"KILL-PORT-02","status":"Shelve"}"#).unwrap();
+    assert!(
+        validate_kill_port_02_json(&merged)
+            .unwrap_err()
+            .contains("§54.0 rule 7")
+    );
+    let missing_reentry = xtask::json::parse_json(
+        r#"{"kill_id":"KILL-PORT-02","test_disposition":"CriterionNotMet","scientific_conclusion":"Inconclusive","portfolio_action":"Shelve","re_entry_criterion":""}"#,
+    )
+    .unwrap();
+    assert!(
+        validate_kill_port_02_json(&missing_reentry)
+            .unwrap_err()
+            .contains("re_entry_criterion")
+    );
+    let inconsistent = xtask::json::parse_json(
+        r#"{"kill_id":"KILL-PORT-02","fired":true,"test_disposition":"CriterionMet","scientific_conclusion":"Inconclusive","portfolio_action":"Continue"}"#,
+    )
+    .unwrap();
+    assert!(
+        validate_kill_port_02_json(&inconsistent)
+            .unwrap_err()
+            .contains("fired=true")
     );
 }
 

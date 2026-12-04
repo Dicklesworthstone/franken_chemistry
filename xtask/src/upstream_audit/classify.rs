@@ -64,30 +64,24 @@ fn touches_manifest_licence(diff: &GitFileDiff) -> bool {
             && !l.starts_with("+++")
             && !l.starts_with("---")
             && {
-                let body = l[1..].trim_start();
+                let body = l[1..].trim_start().trim_start_matches(['"', '\'']);
                 body.starts_with("license") || body.starts_with("licence")
             }
     })
 }
 
-fn touches_serialized_schema(diff: &GitFileDiff, v0: &V0Diff) -> bool {
-    let v0_struct_or_enum = v0
-        .added
+fn v0_touches_schema(v0: &V0Diff) -> bool {
+    let is_schema_kind = |k: &str| matches!(k, "struct" | "enum" | "struct_field" | "variant");
+    v0.added
         .iter()
         .chain(v0.removed.iter())
-        .any(|i| i.kind == "struct" || i.kind == "enum")
+        .any(|i| is_schema_kind(i.kind.as_str()))
         || v0.changed.iter().any(|c| {
-            matches!(
-                c.before_kind.as_str(),
-                "struct" | "enum" | "struct_field" | "variant"
-            ) || matches!(
-                c.after_kind.as_str(),
-                "struct" | "enum" | "struct_field" | "variant"
-            )
-        });
-    if v0_struct_or_enum {
-        return true;
-    }
+            is_schema_kind(c.before_kind.as_str()) || is_schema_kind(c.after_kind.as_str())
+        })
+}
+
+fn file_touches_serialized_schema(diff: &GitFileDiff) -> bool {
     diff.patch.lines().any(|l| {
         (l.starts_with('+') || l.starts_with('-'))
             && !l.starts_with("+++")
@@ -163,40 +157,40 @@ pub fn classify_diff(input: &ClassifyInput) -> BTreeSet<DiffClass> {
     if !input.v0_diff.is_empty() {
         classes.insert(DiffClass::Api);
     }
+    if v0_touches_schema(&input.v0_diff) {
+        classes.insert(DiffClass::Schema);
+    }
 
-    let mut all_files_perf_only = !input.file_diffs.is_empty();
+    let mut any_unrecognized_file = false;
     for f in &input.file_diffs {
+        let mut file_matched = false;
         if is_licence_file(&f.path) || touches_manifest_licence(f) {
             classes.insert(DiffClass::Licence);
+            file_matched = true;
         }
-        if touches_serialized_schema(f, &input.v0_diff) {
+        if file_touches_serialized_schema(f) {
             classes.insert(DiffClass::Schema);
+            file_matched = true;
         }
         if input.declares_numerical_properties && touches_rust_function_body(f) {
             classes.insert(DiffClass::Numerical);
+            file_matched = true;
         }
-        if !is_perf_only_patch(f) {
-            all_files_perf_only = false;
+        if is_perf_only_patch(f) {
+            classes.insert(DiffClass::Performance);
+            file_matched = true;
         }
-    }
-    if input.file_diffs.is_empty()
-        && touches_serialized_schema(
-            &GitFileDiff {
-                path: String::new(),
-                patch: String::new(),
-            },
-            &input.v0_diff,
-        )
-    {
-        classes.insert(DiffClass::Schema);
-    }
-    if all_files_perf_only && input.v0_diff.is_empty() {
-        classes.insert(DiffClass::Performance);
+        if !file_matched && f.path.ends_with(".rs") && !input.v0_diff.is_empty() {
+            file_matched = true;
+        }
+        if !file_matched {
+            any_unrecognized_file = true;
+        }
     }
 
-    // Fail-closed default (BD-605.04): a non-empty diff matching no narrow rule takes every
-    // class that could apply, never none.
-    if classes.is_empty() {
+    // Fail-closed default (BD-605.04): any non-empty diff with an unrecognized file or matching
+    // no narrow rule takes every class that could apply, never silently dropping risk.
+    if classes.is_empty() || any_unrecognized_file {
         for c in DiffClass::ALL {
             classes.insert(c);
         }
@@ -310,9 +304,54 @@ mod tests {
         };
         let got = classify_diff(&ClassifyInput {
             v0_diff: V0Diff::default(),
-            file_diffs: vec![unknown_diff],
+            file_diffs: vec![unknown_diff.clone()],
             declares_numerical_properties: false,
         });
         assert_eq!(got, set(&DiffClass::ALL));
+
+        // 8. Quoted `"license"` key in Cargo.toml + perf-only bench file -> {Licence, Performance}.
+        let quoted_lic = GitFileDiff {
+            path: "crates/fs-qty/Cargo.toml".into(),
+            patch: "-\"license\" = \"MIT\"\n+\"license\" = \"Apache-2.0\"\n".into(),
+        };
+        let bench_diff = GitFileDiff {
+            path: "benches/hot.rs".into(),
+            patch: "+fn bench() {}\n".into(),
+        };
+        assert_eq!(
+            classify_diff(&ClassifyInput {
+                v0_diff: V0Diff::default(),
+                file_diffs: vec![quoted_lic.clone(), bench_diff],
+                declares_numerical_properties: true,
+            }),
+            set(&[DiffClass::Licence, DiffClass::Performance])
+        );
+
+        // 9. Mixed known (`LICENSE`) + unrecognized opaque file must still fail closed to ALL.
+        assert_eq!(
+            classify_diff(&ClassifyInput {
+                v0_diff: V0Diff::default(),
+                file_diffs: vec![quoted_lic, unknown_diff],
+                declares_numerical_properties: false,
+            }),
+            set(&DiffClass::ALL)
+        );
+
+        // 10. Added `struct_field` in V0 diff triggers both Api and Schema.
+        let mut field_v0 = V0Diff::default();
+        field_v0.added.push(PublicItemDigest {
+            crate_name: "fs-qty".into(),
+            item_path: "fs_qty::Rec::extra".into(),
+            kind: "struct_field".into(),
+            signature_digest: "b3:33".into(),
+        });
+        assert_eq!(
+            classify_diff(&ClassifyInput {
+                v0_diff: field_v0,
+                file_diffs: Vec::new(),
+                declares_numerical_properties: false,
+            }),
+            set(&[DiffClass::Api, DiffClass::Schema])
+        );
     }
 }

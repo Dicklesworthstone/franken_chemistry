@@ -1,6 +1,6 @@
 //! V0 rustdoc-JSON public-item digest extraction and diffing (BD-605.03; §41.6 rule 3(b)).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -27,6 +27,19 @@ impl V0Digests {
     pub fn insert(&mut self, item: PublicItemDigest) {
         self.items
             .insert((item.crate_name.clone(), item.item_path.clone()), item);
+    }
+
+    /// Return a subset containing only items belonging to `crates`.
+    #[must_use]
+    pub fn filter_crates(&self, crates: &[String]) -> Self {
+        let allow: BTreeSet<&str> = crates.iter().map(String::as_str).collect();
+        let mut out = Self::default();
+        for item in self.items.values() {
+            if allow.contains(item.crate_name.as_str()) {
+                out.insert(item.clone());
+            }
+        }
+        out
     }
 
     /// Parse a TSV baseline (`crate\titem_path\tkind\tsignature_digest`, `#` comments skipped).
@@ -162,6 +175,146 @@ fn canonical_json_bytes(val: &JsonValue, out: &mut Vec<u8>) {
     }
 }
 
+fn json_id_string(val: &JsonValue) -> Option<String> {
+    match val {
+        JsonValue::String(s) if !s.is_empty() => Some(s.clone()),
+        JsonValue::Number(n) if !n.is_empty() => Some(n.clone()),
+        _ => None,
+    }
+}
+
+fn path_for_id(paths: Option<&BTreeMap<String, JsonValue>>, id: &str) -> Option<String> {
+    paths
+        .and_then(|pm| pm.get(id))
+        .and_then(JsonValue::as_object)
+        .and_then(|p| p.get("path"))
+        .and_then(JsonValue::as_array)
+        .map(|segs| {
+            segs.iter()
+                .filter_map(JsonValue::as_str)
+                .collect::<Vec<_>>()
+                .join("::")
+        })
+        .filter(|s| !s.is_empty())
+}
+
+fn resolve_type_prefix(
+    ty: &JsonValue,
+    paths: Option<&BTreeMap<String, JsonValue>>,
+) -> Option<String> {
+    let obj = ty.as_object()?;
+    if let Some(rp) = obj.get("resolved_path").and_then(JsonValue::as_object) {
+        if let Some(tid) = rp.get("id").and_then(json_id_string)
+            && let Some(p) = path_for_id(paths, &tid)
+        {
+            return Some(p);
+        }
+        if let Some(p) = rp
+            .get("path")
+            .or_else(|| rp.get("name"))
+            .and_then(JsonValue::as_str)
+            && !p.is_empty()
+        {
+            return Some(p.to_owned());
+        }
+    }
+    if let Some(prim) = obj.get("primitive").and_then(JsonValue::as_str) {
+        return Some(prim.to_owned());
+    }
+    None
+}
+
+fn build_parent_prefixes(
+    index: &BTreeMap<String, JsonValue>,
+    paths: Option<&BTreeMap<String, JsonValue>>,
+) -> BTreeMap<String, String> {
+    let mut parents = BTreeMap::new();
+    for (id, item_val) in index {
+        let Some(item) = item_val.as_object() else {
+            continue;
+        };
+        let Some(inner) = item.get("inner").and_then(JsonValue::as_object) else {
+            continue;
+        };
+        let self_path = path_for_id(paths, id).or_else(|| {
+            item.get("name")
+                .and_then(JsonValue::as_str)
+                .map(str::to_owned)
+        });
+
+        // Inherent and trait `impl` blocks qualify their child methods/consts/types.
+        if let Some(imp) = inner.get("impl").and_then(JsonValue::as_object) {
+            let for_prefix = imp
+                .get("for")
+                .and_then(|t| resolve_type_prefix(t, paths))
+                .unwrap_or_else(|| format!("impl#{id}"));
+            let trait_prefix = imp
+                .get("trait")
+                .and_then(JsonValue::as_object)
+                .and_then(|tr| {
+                    tr.get("id")
+                        .and_then(json_id_string)
+                        .and_then(|tid| path_for_id(paths, &tid))
+                        .or_else(|| {
+                            tr.get("path")
+                                .or_else(|| tr.get("name"))
+                                .and_then(JsonValue::as_str)
+                                .map(str::to_owned)
+                        })
+                });
+            let prefix = match trait_prefix {
+                Some(tr) => format!("<{for_prefix} as {tr}>"),
+                None => for_prefix,
+            };
+            if let Some(children) = imp.get("items").and_then(JsonValue::as_array) {
+                for cid in children.iter().filter_map(json_id_string) {
+                    parents.entry(cid).or_insert_with(|| prefix.clone());
+                }
+            }
+        }
+
+        // Struct fields (supports both newer `kind.plain.fields` and older `fields`).
+        if let Some(st) = inner.get("struct").and_then(JsonValue::as_object)
+            && let Some(prefix) = &self_path
+        {
+            let fields = st
+                .get("kind")
+                .and_then(JsonValue::as_object)
+                .and_then(|k| k.get("plain"))
+                .and_then(JsonValue::as_object)
+                .and_then(|p| p.get("fields"))
+                .and_then(JsonValue::as_array)
+                .or_else(|| st.get("fields").and_then(JsonValue::as_array));
+            if let Some(fields) = fields {
+                for fid in fields.iter().filter_map(json_id_string) {
+                    parents.entry(fid).or_insert_with(|| prefix.clone());
+                }
+            }
+        }
+
+        // Enum variants.
+        if let Some(en) = inner.get("enum").and_then(JsonValue::as_object)
+            && let Some(prefix) = &self_path
+            && let Some(variants) = en.get("variants").and_then(JsonValue::as_array)
+        {
+            for vid in variants.iter().filter_map(json_id_string) {
+                parents.entry(vid).or_insert_with(|| prefix.clone());
+            }
+        }
+
+        // Trait associated items.
+        if let Some(tr) = inner.get("trait").and_then(JsonValue::as_object)
+            && let Some(prefix) = &self_path
+            && let Some(items) = tr.get("items").and_then(JsonValue::as_array)
+        {
+            for iid in items.iter().filter_map(json_id_string) {
+                parents.entry(iid).or_insert_with(|| prefix.clone());
+            }
+        }
+    }
+    parents
+}
+
 /// Extract canonical V0 public-item digests from a `cargo rustdoc --output-format json` payload.
 ///
 /// # Errors
@@ -177,6 +330,7 @@ pub fn extract_from_rustdoc_json(crate_name: &str, json_text: &str) -> Result<V0
         .and_then(JsonValue::as_object)
         .ok_or_else(|| format!("rustdoc JSON for `{crate_name}` missing `index`"))?;
     let paths = obj.get("paths").and_then(JsonValue::as_object);
+    let parents = build_parent_prefixes(index, paths);
 
     let mut out = V0Digests::default();
     for (id, item_val) in index {
@@ -190,26 +344,6 @@ pub fn extract_from_rustdoc_json(crate_name: &str, json_text: &str) -> Result<V0
         if !is_public {
             continue;
         }
-        let item_path = paths
-            .and_then(|pm| pm.get(id))
-            .and_then(JsonValue::as_object)
-            .and_then(|p| p.get("path"))
-            .and_then(JsonValue::as_array)
-            .map(|segs| {
-                segs.iter()
-                    .filter_map(JsonValue::as_str)
-                    .collect::<Vec<_>>()
-                    .join("::")
-            })
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                item.get("name")
-                    .and_then(JsonValue::as_str)
-                    .map(str::to_owned)
-            });
-        let Some(item_path) = item_path else {
-            continue;
-        };
         let Some(inner) = item.get("inner") else {
             continue;
         };
@@ -218,6 +352,16 @@ pub fn extract_from_rustdoc_json(crate_name: &str, json_text: &str) -> Result<V0
             .and_then(|m| m.keys().next())
             .cloned()
             .unwrap_or_else(|| "unknown".to_owned());
+        let item_path = path_for_id(paths, id).or_else(|| {
+            let name = item.get("name").and_then(JsonValue::as_str)?;
+            match parents.get(id) {
+                Some(parent) => Some(format!("{parent}::{name}")),
+                None => Some(format!("{kind}:{name}#{id}")),
+            }
+        });
+        let Some(item_path) = item_path else {
+            continue;
+        };
         let mut payload = Vec::new();
         canonical_json_bytes(inner, &mut payload);
         out.insert(PublicItemDigest {
@@ -233,26 +377,20 @@ pub fn extract_from_rustdoc_json(crate_name: &str, json_text: &str) -> Result<V0
 /// Regenerate V0 rustdoc-JSON public-item digests in `scratch_dir` via plain `cargo rustdoc`
 /// (`--locked -- -Z unstable-options --output-format json`, never bare `rustdoc`; BD-605.03).
 ///
+/// Uses an explicit `--target-dir` inside `scratch_dir` so custom `CARGO_TARGET_DIR` settings
+/// (e.g. `$BUILD_SSD`) never break locating the emitted JSON.
+///
 /// # Errors
 /// Fails if `cargo rustdoc` exits non-zero or the emitted JSON cannot be read/parsed.
 pub fn regenerate_in_scratch(scratch_dir: &Path, crates: &[String]) -> Result<V0Digests, String> {
+    let target_dir = scratch_dir.join(".audit-target");
     let mut combined = V0Digests::default();
     for pkg in crates {
         let out = Command::new("cargo")
             .current_dir(scratch_dir)
-            .args([
-                "rustdoc",
-                "-j",
-                "1",
-                "-p",
-                pkg,
-                "--locked",
-                "--",
-                "-Z",
-                "unstable-options",
-                "--output-format",
-                "json",
-            ])
+            .args(["rustdoc", "-j", "1", "-p", pkg, "--locked", "--target-dir"])
+            .arg(&target_dir)
+            .args(["--", "-Z", "unstable-options", "--output-format", "json"])
             .output()
             .map_err(|e| format!("cargo rustdoc spawn failed for `{pkg}`: {e}"))?;
         if !out.status.success() {
@@ -261,8 +399,8 @@ pub fn regenerate_in_scratch(scratch_dir: &Path, crates: &[String]) -> Result<V0
                 String::from_utf8_lossy(&out.stderr).trim()
             ));
         }
-        let doc_file = scratch_dir
-            .join("target/doc")
+        let doc_file = target_dir
+            .join("doc")
             .join(format!("{}.json", pkg.replace('-', "_")));
         let json_text = std::fs::read_to_string(&doc_file).map_err(|e| {
             format!(
@@ -319,5 +457,75 @@ mod tests {
         assert_eq!(diff.removed[0].item_path, "fs_qty::drop_me");
         assert_eq!(diff.changed.len(), 1);
         assert_eq!(diff.changed[0].item_path, "fs_qty::edit_me");
+    }
+
+    #[test]
+    fn inherent_methods_and_struct_fields_with_same_name_do_not_collide() {
+        let json = r#"{
+            "index": {
+                "10": {"name": "Alpha", "visibility": "public", "inner": {"struct": {"kind": {"plain": {"fields": [11]}}}}},
+                "11": {"name": "value", "visibility": "public", "inner": {"struct_field": {"primitive": "u64"}}},
+                "12": {"name": null, "visibility": "default", "inner": {"impl": {"for": {"resolved_path": {"id": 10, "name": "Alpha"}}, "items": [13]}}},
+                "13": {"name": "new", "visibility": "public", "inner": {"function": {"sig": "alpha_new"}}},
+                "20": {"name": "Beta", "visibility": "public", "inner": {"struct": {"kind": {"plain": {"fields": [21]}}}}},
+                "21": {"name": "value", "visibility": "public", "inner": {"struct_field": {"primitive": "i64"}}},
+                "22": {"name": null, "visibility": "default", "inner": {"impl": {"for": {"resolved_path": {"id": 20, "name": "Beta"}}, "items": [23]}}},
+                "23": {"name": "new", "visibility": "public", "inner": {"function": {"sig": "beta_new"}}}
+            },
+            "paths": {
+                "10": {"path": ["fs_qty", "Alpha"]},
+                "20": {"path": ["fs_qty", "Beta"]}
+            }
+        }"#;
+        let digests = extract_from_rustdoc_json("fs-qty", json).unwrap();
+        assert_eq!(
+            digests.items.len(),
+            6,
+            "all structs, fields, and methods kept"
+        );
+        assert!(
+            digests
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::Alpha::new".into()))
+        );
+        assert!(
+            digests
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::Beta::new".into()))
+        );
+        assert!(
+            digests
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::Alpha::value".into()))
+        );
+        assert!(
+            digests
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::Beta::value".into()))
+        );
+    }
+
+    #[test]
+    fn filter_crates_isolates_project_items_from_shared_baseline() {
+        let mut all = V0Digests::default();
+        all.insert(PublicItemDigest {
+            crate_name: "fs-qty".into(),
+            item_path: "fs_qty::qty".into(),
+            kind: "function".into(),
+            signature_digest: "b3:11".into(),
+        });
+        all.insert(PublicItemDigest {
+            crate_name: "asupersync".into(),
+            item_path: "asupersync::Cx".into(),
+            kind: "struct".into(),
+            signature_digest: "b3:22".into(),
+        });
+        let filtered = all.filter_crates(&["fs-qty".to_owned()]);
+        assert_eq!(filtered.items.len(), 1);
+        assert!(
+            filtered
+                .items
+                .contains_key(&("fs-qty".into(), "fs_qty::qty".into()))
+        );
     }
 }

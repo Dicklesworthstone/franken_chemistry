@@ -1,0 +1,247 @@
+# M0 `xtask` Governance Checks (`docs/delivery/CHECKS.md`)
+
+Authoritative catalog of every `cargo xtask` check at M0 (plan §47.5, §54.2, CGR-06; `BD-074.02`).
+Each live subcommand entry states all five required fields: **Command & enforces**, **IDs**,
+**Planted defect**, **Honest control**, and **Owning bead**.
+
+Verified automatically by `xtask/tests/docs_checks.rs` (`BD-074.03`), which enumerates the live
+`cargo xtask help` subcommand table (excluding the `help` utility itself) and fails if any live
+subcommand is undocumented or omits any of the five required fields.
+
+---
+
+## Live `xtask` Subcommands
+
+### `check-schedule`
+
+- **Command & enforces:** `cargo xtask check-schedule` — enforces workspace crate membership, downward open-row dependency edges, probe/harness isolation, live probe cap (<= 2), retired alias bans, and the §54.0 rule 7 three-field `KILL-PORT-02` census report against `registries/schedule.toml`.
+- **IDs:** `G-SUB-05`, `INV-SUB-15`, `KILL-PORT-01`, `KILL-PORT-02`, `ADR-016`, `ADR-118`
+- **Planted defect:** off-row crate (`planted_off_row_crate.json`), edge to an unopened row (`planted_unopened_edge.json`), dependency on a probe or admission harness (`planted_probe_dep.json`, `planted_harness_dep.json`), third live probe (`schedule_third_live_probe.toml`), retired ADR-001/ADR-002 alias crate names, and a merged single `status` field on `KILL-PORT-02` (`xtask/tests/g_sub_05_schedule.rs`).
+- **Honest control:** on-row M0 skeleton (`honest_skeleton.json`), downward open-row edge (`honest_downward_open_edge.json`), two live probes, canonical ADR-001/ADR-002 crate names, and clean three-field `CriterionMet`/`Inconclusive`/`Continue` kill report (`xtask/tests/g_sub_05_schedule.rs`).
+- **Owning bead:** `BD-017` (three-field `KILL-PORT-02` census report completed in `BD-068.05`).
+
+### `loc`
+
+- **Command & enforces:** `cargo xtask loc` — measures non-test Rust LOC, compile/test cost metrics, churn, fixture byte budget, debt due dates, amendments, and the §54.0 rule 7 three-field `KILL-SUB-04` report against `registries/loc_budget.toml`.
+- **IDs:** `G-SUB-07`, `KILL-SUB-04`, `PD-252`
+- **Planted defect:** feature overrun past crate ceiling (`g_sub_07_arm1_ceiling_feature_overrun_fails_and_net_negative_refactor_passes`) and `PD-252` debt evaluated the day after its due date (`g_sub_07_arm2_pd_252_debt_due_date_passes_on_due_date_and_fails_day_after`, `xtask/tests/g_sub_07_loc.rs`).
+- **Honest control:** net-negative refactor within ceiling and debt evaluated on or before its due date (`xtask/tests/g_sub_07_loc.rs`).
+- **Owning bead:** `BD-021`.
+
+### `check-scope`
+
+- **Command & enforces:** `cargo xtask check-scope` — verifies each workspace crate's top-level module families remain inside its declared charter in `registries/loc_budget.toml`.
+- **IDs:** `G-SUB-07`, `KILL-SUB-04`
+- **Planted defect:** smuggled top-level module family outside a crate's declared charter (`g_sub_07_arm4_scope_smuggled_module_family_fails_and_in_charter_passes`, `xtask/tests/g_sub_07_loc.rs`).
+- **Honest control:** crate whose top-level module families stay strictly inside its declared charter (`xtask/tests/g_sub_07_loc.rs`).
+- **Owning bead:** `BD-021`.
+
+### `check-contracts`
+
+- **Command & enforces:** `cargo xtask check-contracts` — verifies every workspace crate's `CONTRACT.md` carries verbatim required headings, `INV-SUB-13` dependency targets, and `CGR-07` 80% per-section non-shrink floors unless recorded as moved.
+- **IDs:** `INV-SUB-13`, `CGR-07`
+- **Planted defect:** missing required heading (`inv_sub_13_arm1_missing_heading_fails_and_filled_template_passes`), renamed determinism heading (`inv_sub_13_arm2_renamed_determinism_heading_fails_and_exact_strings_pass`), and unmoved git section shrink below 80% (`cgr_07_arm3_real_git_shrink_unmoved_fails_and_moved_cut_passes`, `xtask/tests/g_contracts_layers.rs`).
+- **Honest control:** complete `CONTRACT.md` with verbatim headings and a section cut accompanied by a recorded move (`xtask/tests/g_contracts_layers.rs`).
+- **Owning bead:** `BD-022`.
+
+### `check-durability-horizon`
+
+- **Command & enforces:** `cargo xtask check-durability-horizon` — enforces the DUR4 cohort enrollment horizon (`on_test_month <= 36 - H`), refusing out-of-horizon entries with `FCHEM-DUR-OUT-OF-HORIZON` and excluding them from the denominator while emitting no durability claim.
+- **IDs:** `§9.6`, `§29.6`, `OPEN-OWN-08`, `FCHEM-DUR-OUT-OF-HORIZON`
+- **Planted defect:** roster entry enrolled past `month 36 - H` (e.g., `on_test_month = 13` for `H = 24`, or `on_test_month = 1` for `H = 36`) refused with `FCHEM-DUR-OUT-OF-HORIZON` and excluded from the denominator (`xtask/tests/bd_139_03_dur4_horizon.rs`).
+- **Honest control:** roster entries enrolled on or before `month 36 - H` (including the exact boundary `12` for `H = 24` and `0` for `H = 36`) accepted into the denominator (`xtask/tests/bd_139_03_dur4_horizon.rs`).
+- **Owning bead:** `BD-139.03`.
+
+### `check-layers`
+
+- **Command & enforces:** `cargo xtask check-layers` — enforces §44.2 downward layer dependency direction (`L0`–`L6`, `UTIL`, `CI`) and `INV-WEDGE-01` core-crate isolation from journey and gym targets.
+- **IDs:** `§44.2`, `INV-WEDGE-01`
+- **Planted defect:** upward layer edge or core crate referencing gym/journey targets (`inv_wedge_01_arm4_layers_upward_gym_and_journeys_fail_while_downward_passes`, `xtask/tests/g_contracts_layers.rs`).
+- **Honest control:** strictly downward workspace dependency graph with zero core-to-journey references (`xtask/tests/g_contracts_layers.rs`).
+- **Owning bead:** `BD-022`.
+
+### `journey`
+
+- **Command & enforces:** `cargo xtask journey [--check-schema] [--lint] | run <ID>` — validates `data/journeys/` schema, enforces `INV-WEDGE-01` identifier and constant-and-branch lints, and executes one journey to emit a `JourneyReceipt` and §56.0 log.
+- **IDs:** `INV-WEDGE-01`, `INV-SUB-05`, `PD-455`, `§37.0`, `D-002`, `INV-WEDGE-03`
+- **Planted defect:** six invalid journey-schema fixtures (`bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule`), `PD-455` constant-and-branch and `cfg(softtouch)` wedge leaks (`bd_018_05_pd_455_arm1_*`, `bd_018_05_pd_455_arm2_*`, `xtask/tests/g_inv_wedge_01_journeys.rs`), and stub/wrong-layer targets (`xtask/tests/journey_target.rs`).
+- **Honest control:** committed `data/journeys/` tree with scientific morphology names (`bd_018_03_check_schema_accepts_real_tree_and_honest_metadata`) and end-to-end fixture journey `J-Z-01` exercising `Evaluated`, `Refused`, and `Absent` stages (`xtask/tests/journey_e2e.rs`).
+- **Owning bead:** `BD-018` (`--check-schema`, `--lint`) and `BD-064` (`journey run`).
+
+### `check-journey-coverage`
+
+- **Command & enforces:** `cargo xtask check-journey-coverage` — enforces the 14-day `crates_exercised` freeze and `KILL-WEDGE-10` public-API lock (with §54.0 rule 7 three-field status records) over journey receipts.
+- **IDs:** `G-SUB-06`, `KILL-WEDGE-10`, `§37.1`, `§44.4`
+- **Planted defect:** crate linked-only or exercising only a no-op for >= 14 days trips the freeze and emits a three-field `KILL-WEDGE-10` record (`g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7`, `xtask/tests/g_sub_06_journey_coverage.rs`).
+- **Honest control:** actively exercised crate, crate inside its 13-day grace window, and explicitly exempt crate pass (`g_sub_06_honest_exercised_and_13d_and_exempt_pass`, `xtask/tests/g_sub_06_journey_coverage.rs`).
+- **Owning bead:** `BD-068.02`.
+
+### `check-chem-claims`
+
+- **Command & enforces:** `cargo xtask check-chem-claims` — audits `fchem-claims.json` against the §49.3 rules decidable at M0 (changed-implementation gating, certificate sufficiency, and holdout-fraction floor).
+- **IDs:** `G-VV-CGR-01`, `CGR-01`, `CGR-02`, `PD-52`, `PD-53`, `PD-450`
+- **Planted defect:** `PD-52` changed implementation without re-gating (`cgr_01_planted_pd52_changed_implementation_fails`), `PD-450` graph row citing only a balance certificate (`cgr_01_planted_pd450_graph_row_with_balance_certificate_fails`, `xtask/tests/cgr_01.rs`), and `PD-53` holdout fraction below 0.25 (`cgr_02_planted_pd53_holdout_below_a_quarter_fails`, `xtask/tests/cgr_02.rs`).
+- **Honest control:** properly gated/ungated `PD-52` row, `PD-450` graph-balance-Gibson-Ashby row (`xtask/tests/cgr_01.rs`), and holdout fraction at >= 0.25 (`xtask/tests/cgr_02.rs`).
+- **Owning bead:** `BD-059`.
+
+### `check-slots`
+
+- **Command & enforces:** `cargo xtask check-slots` — verifies every rung output type maps to a declared `SlotSpec`, every boundary type is marked, and every consumer identifier resolves.
+- **IDs:** `G-RUNG-09`
+- **Planted defect:** orphan rung output type (`planted_orphan_output_type_fails`), unresolved consumer identifier (`planted_unresolved_consumer_fails`), and unmarked boundary type (`planted_unmarked_boundary_type_fails`, `xtask/tests/check_slots.rs`).
+- **Honest control:** workspace fixture where every rung output type, boundary marker, and consumer identifier resolves (`honest_toy_workspace_passes`, `xtask/tests/check_slots.rs`).
+- **Owning bead:** `BD-048`.
+
+### `check-corpus-licenses`
+
+- **Command & enforces:** `cargo xtask check-corpus-licenses` — enforces the corpus licence firewall across `data/chemdb/`, `quarantine/`, and the tracked tree (live checks (1)–(8) plus fail-closed hooks (9)–(10)).
+- **IDs:** `G-DATA-06`, `NL-04`, `NL-05`
+- **Planted defect:** every planted corpus-firewall violation (NIST SRD / NC / ND / unverified payloads in tracked tree, computed values entering measured corpus, digest tampering) rejected 100% (`planted_arms_are_rejected_100_percent`, `xtask/tests/g_data_06.rs`).
+- **Honest control:** licence-clean baseline corpus passes live checks (1)–(8) while keeping hooks (9)–(10) non-passing (`honest_baseline_passes_every_live_check_and_never_passes_9_and_10`, `xtask/tests/check_corpus_licenses.rs`).
+- **Owning bead:** `BD-054`.
+
+### `check-log`
+
+- **Command & enforces:** `cargo xtask check-log <file.jsonl>` (alias `log`) — validates §56.0 newline-delimited JSON e2e logs against all 15 fixed fields, BLAKE3 input digests, canonical refusal codes, and fail-closed `outcome` vocabulary in `docs/delivery/LOG_SCHEMA.md`.
+- **IDs:** `§56.0`, `LOG_SCHEMA.md`
+- **Planted defect:** log line missing a required field, carrying a 39-hex `git_rev`, using an unlisted `outcome`, using a retired/numeric refusal code, or emitting a non-null `refusal` on `Evaluated` fails (`xtask/tests/g_inv_wedge_01_journeys.rs`).
+- **Honest control:** valid journey and non-journey JSON-lines records carrying all 15 §56.0 fields pass (`xtask/tests/g_inv_wedge_01_journeys.rs`).
+- **Owning bead:** `BD-018.06`.
+
+### `check-tolerances`
+
+- **Command & enforces:** `cargo xtask check-tolerances --base <REV>` — enforces the tolerance ratchet over `fchem-gate-tolerances.toml` against a base git revision, blocking unrecorded loosenings and bounds tighter than `error_enclosure`.
+- **IDs:** `G-VV-CGR-05`, `CGR-05`, `PD-56`, `PD-451`, `PD-452`
+- **Planted defect:** `PD-56` loosened bound without a history row (`cgr_05_planted_pd56_loosened_bound_without_history_row_fails`), `PD-452` bound below `error_enclosure` (`cgr_05_planted_pd452_bound_below_enclosure_fails`, `xtask/tests/cgr_05.rs`), and `PD-451` statistical tolerance defects (`xtask/tests/cgr_05_rules.rs`).
+- **Honest control:** loosening with a history row and margin (`cgr_05_honest_pd56_loosening_with_history_row_and_margin_passes`) and tightening kept a decade above `error_enclosure` (`cgr_05_honest_pd452_bound_a_decade_above_enclosure_passes`, `xtask/tests/cgr_05.rs`).
+- **Owning bead:** `BD-060.01`.
+
+### `check-non-deletion`
+
+- **Command & enforces:** `cargo xtask check-non-deletion` — prevents deletion of register rows and gate IDs, and prevents `CONTRACT.md` sections from being cut below 80% unless recorded as moved.
+- **IDs:** `G-VV-CGR-07`, `CGR-07`, `PD-58`
+- **Planted defect:** `PD-58` deleted gate ID (`cgr_07_planted_pd58_deleted_gate_id_fails`, `xtask/tests/cgr_07.rs`) and unrecorded register row deletion (`xtask/tests/cgr_07_rules.rs`).
+- **Honest control:** superseded row with `superseded_by` and corrected gate entry preserving its ID (`cgr_07_honest_superseded_row_and_corrected_gate_pass`, `xtask/tests/cgr_07.rs`).
+- **Owning bead:** `BD-060.03`.
+
+### `check-closures`
+
+- **Command & enforces:** `cargo xtask check-closures` — audits closure evidence on closed beads and defect dispositions, rejecting generic or shared close reasons and reporting `KILL-VV-05` counts.
+- **IDs:** `G-VV-CGR-08`, `CGR-08`, `PD-59`, `KILL-VV-05`
+- **Planted defect:** `PD-59` generic close reason (`cgr_08_planted_pd59_generic_close_reason_fails`) and identical close reason shared across two beads (`cgr_08_planted_pd59_shared_close_reason_fails_both_beads`, `xtask/tests/cgr_08.rs`).
+- **Honest control:** distinct evidence-cited bead closures with CI catch attribution (`cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch`, `xtask/tests/cgr_08.rs`).
+- **Owning bead:** `BD-060.04`.
+
+### `check-oracles`
+
+- **Command & enforces:** `cargo xtask check-oracles` — enforces dev-only oracle discipline: every external dev-dependency oracle has a provenance note and no runtime library acts as its own path's oracle.
+- **IDs:** `G-VV-CGO-01`, `CGO-01`, `PD-60`
+- **Planted defect:** `PD-60` runtime library invoked as its own path's oracle (`cgo_01_planted_pd60_runtime_library_used_as_its_own_paths_oracle_is_flagged`, `xtask/tests/cgo_01.rs`).
+- **Honest control:** noted dev-only external Franken oracles isolated from runtime paths (`cgo_01_honest_noted_dev_only_franken_oracles_pass`, `xtask/tests/cgo_01.rs`).
+- **Owning bead:** `BD-061`.
+
+### `check-det-lints`
+
+- **Command & enforces:** `cargo xtask check-det-lints` — enforces the `CG5-03` libm and `powi` determinism doctrine across `CrossIsaBitExact` and `DeterministicPerIsa` crates, confining `// det-ok:` annotations to oracle comparisons.
+- **IDs:** `G-VV-CG5-03`, `CG5-03`, `PD-41`
+- **Planted defect:** `PD-41` `powi` in a cross-ISA path (`cg5_03_planted_pd41_powi_in_cross_isa_path_fails`), platform `ln` call (`cg5_03_planted_platform_ln_in_cross_isa_path_fails`), and `// det-ok:` outside an oracle (`cg5_03_planted_det_ok_outside_oracle_fails`, `xtask/tests/cg5_03.rs`).
+- **Honest control:** `fs_math::det`-only code with `// det-ok:` restricted to oracle comparisons (`cg5_03_honest_fs_math_det_only_with_oracle_escapes_passes`, `xtask/tests/cg5_03.rs`).
+- **Owning bead:** `BD-062.04`.
+
+### `check-cargo-env`
+
+- **Command & enforces:** `cargo xtask check-cargo-env` — verifies `.cargo/config.toml` sets `[env] RAYON_NUM_THREADS` within RULE 1.1's 8-core per-run envelope.
+- **IDs:** `RULE 1.1`, `§46.3`, `G-SUB-08`
+- **Planted defect:** `.cargo/config.toml` missing `RAYON_NUM_THREADS` (`a_config_without_the_env_entry_fails`) or setting it above `8` (`a_config_with_a_value_above_8_fails`, `xtask/tests/cargo_env.rs`).
+- **Honest control:** committed `.cargo/config.toml` setting `RAYON_NUM_THREADS = "8"` (`the_committed_config_passes`, `xtask/tests/cargo_env.rs`).
+- **Owning bead:** `BD-030.05`.
+
+### `check-substrate`
+
+- **Command & enforces:** `cargo xtask check-substrate` — enforces `asupersync::Cx` construction confinement to `fchem-runtime`, forbidden package bans (`tokio`, etc.), source rules, and single-source-per-package invariants across every present workspace.
+- **IDs:** `G-SUB-04`, `G-SUB-02`, `INV-SUB-03`, `INV-SUB-04`, `INV-SUB-07`, `INV-SUB-08`, `INV-SUB-09`, `INV-SUB-14`
+- **Planted defect:** planted `Cx` escape, forbidden package, or `std::env::set_var` (`every_plant_fails_with_its_rule_named`, `xtask/tests/g_sub_04.rs`), dual `asupersync` via caret `0.6`, and git-vs-path source split (`xtask/tests/g_sub_02.rs`).
+- **Honest control:** clean substrate fixtures with single-source dependencies (`honest_fixtures_pass_both_checks`, `xtask/tests/g_sub_04.rs`, `xtask/tests/g_sub_02.rs`).
+- **Owning bead:** `BD-019`.
+
+### `check-stack-lock`
+
+- **Command & enforces:** `cargo xtask check-stack-lock [--integrity]` — enforces `franken-stack.lock` <-> `Cargo.lock` <-> `upstream.lock` <-> `.deps/` HEAD alignment, direct FD confinement, shared-rev alignment across workspaces/admission-smoke/active probes, and (`--integrity`) `.deps/` clean-tree + `deps_clone_blake3` + `normal_build_inputs_blake3` digests.
+- **IDs:** `G-SUB-03`, `G-SUB-10`, `G-SUB-105`, `NONGOAL-05`
+- **Planted defect:** rev mismatch, FD confinement escape, or revless git dependency (`g_sub_03_planted_rev_mismatch_confinement_and_revless_fail`, `xtask/tests/g_sub_03_stack_lock.rs`), 1-byte `.deps/` edit or untracked file (`g_sub_105_arm_a_*`), and worker/admission-smoke/active-probe shared-rev drift (`g_sub_105_arm_c_*`, `xtask/tests/g_sub_105_integrity.rs`).
+- **Honest control:** aligned locks with valid transitive chains (`g_sub_03_honest_transitive_chains_and_live_repo_pass`, `xtask/tests/g_sub_03_stack_lock.rs`), untouched `.deps/` clone, and aligned workspaces + ADR-008 isolated MCP pin (`xtask/tests/g_sub_105_integrity.rs`).
+- **Owning bead:** `BD-020` (pin and confinement) and `BD-605` (`--integrity` and shared-rev).
+
+### `check-runtime-identity`
+
+- **Command & enforces:** `cargo xtask check-runtime-identity` — enforces one approved `asupersync` package identity per present workspace and statically forbids passing `Cx` across workspace boundaries.
+- **IDs:** `G-SUB-02`, `G-SUB-106`, `ADR-008`
+- **Planted defect:** unapproved `asupersync` version/source or cross-workspace `Cx` reference (`each_workspace_rule_both_ways_including_unapproved_version_and_source`, `static_cross_workspace_arm_both_ways`, `xtask/tests/runtime_identity.rs`).
+- **Honest control:** single approved `asupersync` identity per workspace with zero cross-workspace `Cx` edges (`xtask/tests/runtime_identity.rs`).
+- **Owning bead:** `BD-019`.
+
+### `check-color`
+
+- **Command & enforces:** `cargo xtask check-color` — enforces epistemic colour authority: no positive `Color` literal outside `fchem-admit`, private handle-only `Admitted` fields, numerical APIs return no authority, and singleton `AdmissionVerifier`.
+- **IDs:** `G-VV-CGR-03`, `G-VV-CGR-04`, `CGR-03`, `CGR-04`, `ADR-004`, `INV-CLM-02`, `PD-54`, `PD-55`
+- **Planted defect:** `PD-54` `Validated` literal in a rung crate, public `Admitted` / raw colour field (`cgr_03_planted_*`, `xtask/tests/cgr_03.rs`), `PD-55` rung API returning an authority type (`cgr_04_planted_pd55_rung_api_returning_authority_type_fails`, `xtask/tests/cgr_04.rs`), and second verifier (`xtask/tests/check_color_verifier.rs`).
+- **Honest control:** `fchem-admit`-owned constructors, private handle fields (`cgr_03_honest_tests_admit_handle_and_declaration_pass`), and rung APIs returning plain numeric values (`cgr_04_honest_rung_returning_plain_numbers_passes`).
+- **Owning bead:** `BD-023`.
+
+### `check-ratchet`
+
+- **Command & enforces:** `cargo xtask check-ratchet` — enforces the closed-enum enumeration ratchet (`registries/enum_ratchet.toml`): each tracked enum's variant count equals `current <= ceiling`, and ceiling increases cite an ADR.
+- **IDs:** `INV-SUB-06`
+- **Planted defect:** unrecorded variant growth past `current` or ceiling bump without an ADR (`growth_arm_planted_fails_honest_passes_and_removal_restores`, `ceiling_arm_planted_fails_honest_passes`, `xtask/tests/enum_ratchet_arms.rs`).
+- **Honest control:** exact `current <= ceiling` match and ADR-cited ceiling change (`xtask/tests/enum_ratchet_arms.rs`).
+- **Owning bead:** `BD-025`.
+
+### `check-licenses`
+
+- **Command & enforces:** `cargo xtask check-licenses` — audits code-dependency SPDX licences across normal, build, and workspace-member dev closures (including source overrides such as the FD-19 rider) and scans Rust sources for FFI (`#[link]`, `extern`) and undeclared/forbidden `Command::new` tools outside `tests/oracles/`.
+- **IDs:** `G-SUB-10`, `G-SUB-11`, `trusted boundary`, `clean-room lint`
+- **Planted defect:** GPL dev-dependency, unmapped `LicenseRef-`, edited or null `license_file`, plain-MIT override mismatch, FFI declarations (`extern"C"`, bare `extern {}`, `#[link]`), and undeclared/oracle `Command::new` outside `tests/oracles/` (`g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail`, `xtask/tests/g_sub_10_licenses.rs`).
+- **Honest control:** allowed SPDX closure, FD-19 rider override with matching BLAKE3 hash, `extern "Rust"`, allowlisted tools, and oracle calls confined to `tests/oracles/` (`g_sub_10_honest_closure_fd19_rider_and_live_repo_pass`, `xtask/tests/g_sub_10_licenses.rs`).
+- **Owning bead:** `BD-026`.
+
+### `upstream-audit`
+
+- **Command & enforces:** `cargo xtask upstream-audit` — weekly read-only candidate-upstream audit into scratch clones (never touching `.deps/` or any lock), V0 rustdoc-JSON public-item diffing, fail-closed five-class classification (`API`, `schema`, `numerical`, `licence`, `performance`), and qualification-candidate bead creation via `br create`.
+- **IDs:** `G-SUB-105`, `§41.6 rule 3(b)`, `G-B1-2`
+- **Planted defect:** upstream V0 public-item change triggers `br create` naming crate/item/classes/both 40-hex revs while keeping every lock byte-identical; failing `br create`, unreachable pinned rev, or `--out-report` targeting a lock fails closed (`g_sub_105_arm_b_*`, `g_sub_105_hardening_regressions`, `xtask/tests/g_sub_105_integrity.rs`).
+- **Honest control:** unchanged upstream commit opens zero beads and leaves every lock byte-identical across 50 seeded cases (`g_sub_105_arm_b_*`, `xtask/tests/g_sub_105_integrity.rs`).
+- **Owning bead:** `BD-605`.
+
+### `check-maturity`
+
+- **Command & enforces:** `cargo xtask check-maturity` — verifies `capability-maturity.json` uses verbatim `L1`–`L5` level labels (`DR-X2-10`) and forbids M-phase labels as calendar months in time fields (`ADR-014`, `ADR-017`).
+- **IDs:** `DR-X2-10`, `ADR-014`, `ADR-017`
+- **Planted defect:** rank strings replacing verbatim `L1`–`L5` levels (`level_arm_rank_strings_fail_l1_to_l5_pass`) and M-phase notation used as month (`notation_arm_m_phase_as_month_fails_month_and_week_pass`, `xtask/tests/maturity_arms.rs`).
+- **Honest control:** verbatim `L1`–`L5` maturity levels and explicit month/week calendar fields (`xtask/tests/maturity_arms.rs`).
+- **Owning bead:** `BD-024`.
+
+### `ci`
+
+- **Command & enforces:** `cargo xtask ci --lane merge|nightly|weekly` — runs every registered check in the selected lane, verifies its planted/honest arms, rejects any file under `.github/workflows/`, and executes every `EveryMerge` journey.
+- **IDs:** `§47.6 rule 1`, `G-SUB-103`, `§37.0`, `D-002`, `INV-WEDGE-03`
+- **Planted defect:** a failing check is named and exits non-zero, any file under `.github/workflows/` fails (`no_github_actions_arm_a_workflow_file_fails`, `xtask/tests/ci_gate.rs`), and red journey receipts block the merge (`red_receipts_are_red`, `xtask/tests/ci_journeys.rs`).
+- **Honest control:** passing lane checks with no `.github/workflows/` files (`no_github_actions_arm_no_workflow_passes`, `xtask/tests/ci_gate.rs`) and green/allowed-refusal journey receipts (`xtask/tests/ci_journeys.rs`).
+- **Owning bead:** `BD-027` (`ci` runner and registry) and `BD-068.01` (`EveryMerge` journeys in `ci`).
+
+---
+
+## M0 Battery Arms & Planned M0 Peer Checks (`BD-074.02`)
+
+The nightly batteries below run via `cargo xtask ci --lane nightly` (`xtask/src/ci/registry.rs`), and the
+planned M0 peer subcommands are listed here pending their owning beads; when each subcommand joins
+`xtask/src/lib.rs`, its entry moves into **Live `xtask` Subcommands** above:
+
+- **`envelope-battery` (live M0 in-process half; process half planned `BD-183`/`BD-606`):** `G-SUB-08`; planted 9-thread pool, retry storm past 3600 s, and resumed chain past remaining envelope refused vs honest 8-thread pool, in-envelope retries, and valid resume (`crates/fchem-runtime/tests/g_sub_08_in_process.rs`; `BD-030`).
+- **`lab-battery` (live M0):** `CG4-01`; planted `PD-34` task outliving its region fails vs honest M0 tree passing 12 fed oracles and await-point injection (`crates/fchem-runtime/tests/lab_cg4_01.rs`; `BD-029`).
+- **`accounting-battery` (live M0; campaign execution gated on `OPEN-OWN-02`):** `G-SUB-101`, `G-SUB-102`; planted accounting mutants, 9 runnable threads on an 8-core grant, and unapproved campaign execution refused vs honest tick-oracle union/sum, 32 partitions on 8 threads, and dry-run report (`crates/fchem-runtime/tests/g_sub_101.rs`, `g_sub_102.rs`; `BD-602`).
+- **`boundary-battery` (planned `BD-606`, `Unavailable` until host qualifies):** `G-SUB-100` OS hard execution boundary (nightly science arms `BD-606`).
+- **`bundle-check` (planned `BD-056`/`BD-071`):** verifies evidence/manifest bundle digests and provenance; planted corrupted digest fails vs intact bundle passes.
+- **`dsr-qualify` / `integrate` (planned `BD-603`):** `G-SUB-103` DSR qualification and CAS merge onto protected `main`; planted unqualified or stale CAS fails vs qualified CAS passes.
+- **`plan check` / `plan render` / `plan schedule` (planned `BD-600`):** plan-graph and schedule consistency checks; planted cycle or broken ID fails vs acyclic plan passes.
+
+*Utility note:* `cargo xtask help` prints the subcommand table and exits `0`; it is not a governance check and is the sole utility entry excluded by `xtask/tests/docs_checks.rs`.

@@ -178,7 +178,7 @@ impl fmt::Display for LocFinding {
     }
 }
 
-const VALID_DISPOSITIONS: &[&str] = &[
+pub(crate) const VALID_DISPOSITIONS: &[&str] = &[
     "CriterionMet",
     "CriterionNotMet",
     "Pending",
@@ -189,13 +189,13 @@ const VALID_DISPOSITIONS: &[&str] = &[
     "OperationallyBlocked",
     "Superseded",
 ];
-const VALID_CONCLUSIONS: &[&str] = &[
+pub(crate) const VALID_CONCLUSIONS: &[&str] = &[
     "Inconclusive",
     "EvidenceOfNoMaterialBenefit",
     "CounterexampleFound",
     "Disproven",
 ];
-const VALID_ACTIONS: &[&str] = &["Continue", "Stop", "Shelve", "Reopen"];
+pub(crate) const VALID_ACTIONS: &[&str] = &["Continue", "Stop", "Shelve", "Reopen"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TestDisposition {

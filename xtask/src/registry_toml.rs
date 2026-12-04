@@ -105,7 +105,7 @@ pub fn format_toml_string(s: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
+            c if (c as u32) < 0x20 || c == '\u{007F}' => {
                 use fmt::Write as _;
                 let _ = write!(out, "\\u{:04X}", c as u32);
             }
@@ -369,7 +369,7 @@ impl<'a> Parser<'a> {
                     let ch = self
                         .next_char()
                         .ok_or_else(|| TomlError::new(start_line, "unterminated basic string"))?;
-                    if (ch as u32) < 0x20 && ch != '\t' {
+                    if ((ch as u32) < 0x20 && ch != '\t') || ch == '\u{007F}' {
                         return Err(TomlError::new(
                             start_line,
                             "unescaped control character in string",

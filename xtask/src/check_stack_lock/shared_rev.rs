@@ -56,10 +56,10 @@ pub fn discover_admission_and_active_probes(repo_root: &Path) -> Vec<(String, Pa
     let probes = repo_root.join("probes");
     if let Ok(rd) = std::fs::read_dir(&probes) {
         for entry in rd.flatten() {
-            let p = entry.path();
-            if !p.is_dir() {
+            if !entry.file_type().is_ok_and(|ft| ft.is_dir()) {
                 continue;
             }
+            let p = entry.path();
             let name = entry.file_name().to_string_lossy().into_owned();
             if is_probe_retired(repo_root, &name) {
                 continue;
@@ -103,8 +103,19 @@ pub fn workspace_in_row_scope(ws: &str, row: &FdRow) -> bool {
 pub fn shared_rev_scope_key(ws: &str, repo: &str, pkg_name: &str, rows: &[FdRow]) -> String {
     for row in rows {
         if row.owns_crate(pkg_name) && workspace_in_row_scope(ws, row) {
-            let mut scope: Vec<&str> = row.workspaces.iter().map(String::as_str).collect();
+            let mut scope: Vec<&str> = row
+                .workspaces
+                .iter()
+                .map(|w| {
+                    if w == "adapters/mcp" {
+                        "mcp"
+                    } else {
+                        w.as_str()
+                    }
+                })
+                .collect();
             scope.sort_unstable();
+            scope.dedup();
             if scope.is_empty() {
                 return repo.to_owned();
             }

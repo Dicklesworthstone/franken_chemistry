@@ -113,7 +113,7 @@ fn collect_blob_hashes(clone_dir: &Path) -> Result<BTreeMap<String, String>, Str
     let out = Command::new("git")
         .args(["-C"])
         .arg(clone_dir)
-        .args(["ls-files", "-z"])
+        .args(["ls-files", "-s", "-z"])
         .output()
         .map_err(|e| format!("git ls-files failed: {e}"))?;
     if !out.status.success() {
@@ -127,11 +127,28 @@ fn collect_blob_hashes(clone_dir: &Path) -> Result<BTreeMap<String, String>, Str
         if raw.is_empty() {
             continue;
         }
-        let rel = std::str::from_utf8(raw)
+        let Some(tab_pos) = raw.iter().position(|&b| b == b'\t') else {
+            return Err("malformed `git ls-files -s -z` entry".to_owned());
+        };
+        let meta = std::str::from_utf8(&raw[..tab_pos])
+            .map_err(|_| "non-UTF-8 metadata in `git ls-files -s -z`".to_owned())?;
+        let mut parts = meta.split_whitespace();
+        let mode = parts.next().unwrap_or("");
+        let git_sha = parts.next().unwrap_or("");
+        let rel = std::str::from_utf8(&raw[tab_pos + 1..])
             .map_err(|_| "non-UTF-8 path in scratch clone".to_owned())?
             .replace('\\', "/");
-        let bytes = std::fs::read(clone_dir.join(&rel))
-            .map_err(|e| format!("read scratch file `{rel}` failed: {e}"))?;
+        let full = clone_dir.join(&rel);
+        let bytes = match mode {
+            "120000" => std::fs::read_link(&full)
+                .map_err(|e| format!("read_link `{rel}` failed: {e}"))?
+                .to_string_lossy()
+                .into_owned()
+                .into_bytes(),
+            "160000" => git_sha.as_bytes().to_vec(),
+            _ => std::fs::read(&full)
+                .map_err(|e| format!("read scratch file `{rel}` failed: {e}"))?,
+        };
         hashes.insert(rel, b3::digest(&bytes));
     }
     Ok(hashes)
@@ -164,7 +181,7 @@ pub fn fetch_into_scratch(
         let co = Command::new("git")
             .args(["-C"])
             .arg(scratch_dir)
-            .args(["checkout", "--quiet", "--detach", "FETCH_HEAD"])
+            .args(["checkout", "--quiet", "--force", "--detach", "FETCH_HEAD"])
             .output()
             .map_err(|e| fail(format!("git checkout spawn failed: {e}")))?;
         if !co.status.success() {
@@ -231,31 +248,37 @@ pub fn git_diff_between(
     if pinned_rev == observed_rev {
         return Ok(Vec::new());
     }
-    let range = format!("{pinned_rev}..{observed_rev}");
     let names = Command::new("git")
         .args(["-C"])
         .arg(scratch_dir)
-        .args(["diff", "--name-only", &range])
+        .args(["diff", "--name-only", "-z", pinned_rev, observed_rev])
         .output()
         .map_err(|e| format!("git diff --name-only failed: {e}"))?;
     if !names.status.success() {
         return Err(format!(
-            "git diff --name-only `{range}` failed: {}",
+            "git diff --name-only `{pinned_rev}..{observed_rev}` failed: {}",
             String::from_utf8_lossy(&names.stderr).trim()
         ));
     }
     let mut out = Vec::new();
-    for line in String::from_utf8_lossy(&names.stdout).lines() {
-        let path = line.trim();
-        if path.is_empty() {
+    for raw in names.stdout.split(|&b| b == 0) {
+        if raw.is_empty() {
             continue;
         }
+        let path = std::str::from_utf8(raw)
+            .map_err(|_| "non-UTF-8 path in `git diff --name-only -z`".to_owned())?;
         let patch_out = Command::new("git")
             .args(["-C"])
             .arg(scratch_dir)
-            .args(["diff", "--unified=0", &range, "--", path])
+            .args(["diff", "--unified=0", pinned_rev, observed_rev, "--", path])
             .output()
             .map_err(|e| format!("git diff `{path}` failed: {e}"))?;
+        if !patch_out.status.success() {
+            return Err(format!(
+                "git diff `{pinned_rev}..{observed_rev}` on `{path}` failed: {}",
+                String::from_utf8_lossy(&patch_out.stderr).trim()
+            ));
+        }
         let patch = String::from_utf8_lossy(&patch_out.stdout).into_owned();
         out.push(GitFileDiff {
             path: path.to_owned(),
