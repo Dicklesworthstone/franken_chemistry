@@ -492,6 +492,27 @@ pub fn validate_kill_wedge_01_json(val: &JsonValue) -> Result<(), String> {
                 expected.log_outcome()
             ));
         }
+    } else if let Some(b) = band {
+        let (exp_disp, exp_action, exp_fired, exp_log) = match b {
+            "PENDING" => ("Pending", "Continue", false, "PENDING"),
+            "UNAVAILABLE" => ("Unavailable", "Continue", false, "Unavailable"),
+            "UNMEASURED-KILLED" => ("Unavailable", "Stop", true, "FAIL"),
+            "TARGET-MET" | "TARGET-MISS" | "MEASURED-MISS" if has_value_field => {
+                return Err(format!(
+                    "KILL-WEDGE-01 measured band `{b}` requires non-null `value_ms`"
+                ));
+            }
+            _ => return Ok(()),
+        };
+        if disp != exp_disp
+            || action != exp_action
+            || fired_opt.is_some_and(|f| f != exp_fired)
+            || parent_log_outcome.is_some_and(|lo| lo != exp_log)
+        {
+            return Err(format!(
+                "KILL-WEDGE-01 unmeasured band `{b}` disagrees with fields (expected {exp_disp}/{exp_action}/fired={exp_fired}/log={exp_log})"
+            ));
+        }
     }
     Ok(())
 }

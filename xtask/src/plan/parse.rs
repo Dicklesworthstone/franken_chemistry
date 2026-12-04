@@ -406,6 +406,19 @@ impl<'a> RecCtx<'a> {
         Ok(out)
     }
 
+    fn opt_table(
+        &self,
+        field: &str,
+    ) -> Result<Option<&'a BTreeMap<String, TomlValue>>, ParseError> {
+        match self.table.get(field) {
+            None => Ok(None),
+            Some(v) => v
+                .as_table()
+                .map(Some)
+                .ok_or_else(|| self.err(field, format!("expected inline table for `{field}`"))),
+        }
+    }
+
     fn req_table(&self, field: &str) -> Result<&'a BTreeMap<String, TomlValue>, ParseError> {
         let Some(val) = self.table.get(field) else {
             return Err(self.header_err(
@@ -416,6 +429,48 @@ impl<'a> RecCtx<'a> {
         val.as_table()
             .ok_or_else(|| self.err(field, format!("expected inline table for `{field}`")))
     }
+
+    fn opt_scope(&self) -> Result<Option<StatusScope>, ParseError> {
+        match self.opt_table("scope")? {
+            None => Ok(None),
+            Some(tbl) => parse_scope_table(self, tbl).map(Some),
+        }
+    }
+}
+
+fn parse_scope_table(
+    ctx: &RecCtx<'_>,
+    scope_tbl: &BTreeMap<String, TomlValue>,
+) -> Result<StatusScope, ParseError> {
+    let allowed_scope = [
+        "hypothesis",
+        "operation",
+        "material_family",
+        "observable",
+        "domain",
+        "intended_use",
+    ];
+    for k in scope_tbl.keys() {
+        if !allowed_scope.contains(&k.as_str()) {
+            return Err(ctx.err("scope", format!("unknown scope field `{k}`")));
+        }
+    }
+    let scope_str = |k: &str| -> Result<String, ParseError> {
+        scope_tbl
+            .get(k)
+            .and_then(TomlValue::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| ctx.err("scope", format!("missing or empty `scope.{k}`")))
+    };
+    Ok(StatusScope {
+        hypothesis: scope_str("hypothesis")?,
+        operation: scope_str("operation")?,
+        material_family: scope_str("material_family")?,
+        observable: scope_str("observable")?,
+        domain: scope_str("domain")?,
+        intended_use: scope_str("intended_use")?,
+    })
 }
 
 fn register_id(
@@ -700,7 +755,19 @@ fn parse_gate(ctx: &RecCtx<'_>) -> Result<GateRecord, ParseError> {
         "deferred_acquisition",
         "honest_arm_live",
         "claimed_outcome_override",
+        "scope",
+        "evidence_deps",
     ])?;
+    let required_arms = ctx.opt_str_vec("required_arms")?;
+    let cross_isa_arms = ctx.opt_str_vec("cross_isa_arms")?;
+    for c in &cross_isa_arms {
+        if !required_arms.iter().any(|r| r == c) {
+            return Err(ctx.err(
+                "cross_isa_arms",
+                format!("cross-ISA arm `{c}` must also be listed in `required_arms`"),
+            ));
+        }
+    }
     Ok(GateRecord {
         id: ctx.req_non_empty_str("id")?,
         family: ctx.req_non_empty_str("family")?,
@@ -717,26 +784,16 @@ fn parse_gate(ctx: &RecCtx<'_>) -> Result<GateRecord, ParseError> {
         allowed_claim_effects: ctx.opt_str_vec("allowed_claim_effects")?,
         engineering_claim_effects: ctx.opt_str_vec("engineering_claim_effects")?,
         fallback: ctx.req_non_empty_str("fallback")?,
-        required_arms: {
-            let req = ctx.opt_str_vec("required_arms")?;
-            let cross = ctx.opt_str_vec("cross_isa_arms")?;
-            for c in &cross {
-                if !req.iter().any(|r| r == c) {
-                    return Err(ctx.err(
-                        "cross_isa_arms",
-                        format!("cross-ISA arm `{c}` must also be listed in `required_arms`"),
-                    ));
-                }
-            }
-            req
-        },
-        cross_isa_arms: ctx.opt_str_vec("cross_isa_arms")?,
+        required_arms,
+        cross_isa_arms,
         status_id: ctx.opt_str("status_id")?,
         deferred_owner: ctx.opt_str("deferred_owner")?,
         deferred_date: ctx.opt_str("deferred_date")?,
         deferred_acquisition: ctx.opt_str("deferred_acquisition")?,
         honest_arm_live: ctx.opt_bool("honest_arm_live", true)?,
         claimed_outcome_override: ctx.opt_str("claimed_outcome_override")?,
+        scope: ctx.opt_scope()?,
+        evidence_deps: ctx.opt_str_vec("evidence_deps")?,
     })
 }
 
@@ -752,6 +809,8 @@ fn parse_kill(ctx: &RecCtx<'_>) -> Result<KillRecord, ParseError> {
         "registered_policy",
         "superseded_by",
         "status_id",
+        "scope",
+        "evidence_deps",
     ])?;
     let fb_raw = ctx.req_non_empty_str("fallback_action")?;
     let fallback_action =
@@ -767,6 +826,8 @@ fn parse_kill(ctx: &RecCtx<'_>) -> Result<KillRecord, ParseError> {
         registered_policy: ctx.opt_str("registered_policy")?,
         superseded_by: ctx.opt_str("superseded_by")?,
         status_id: ctx.opt_str("status_id")?,
+        scope: ctx.opt_scope()?,
+        evidence_deps: ctx.opt_str_vec("evidence_deps")?,
     })
 }
 
@@ -801,7 +862,15 @@ fn parse_adr(ctx: &RecCtx<'_>) -> Result<AdrRecord, ParseError> {
 }
 
 fn parse_bead(ctx: &RecCtx<'_>) -> Result<BeadRecord, ParseError> {
-    ctx.check_keys(&["id", "title", "wp", "phase", "produces", "edges"])?;
+    ctx.check_keys(&[
+        "id",
+        "title",
+        "wp",
+        "phase",
+        "produces",
+        "edges",
+        "evidence_deps",
+    ])?;
     let mut edges = Vec::new();
     if let Some(val) = ctx.table.get("edges") {
         let arr = val
@@ -847,6 +916,7 @@ fn parse_bead(ctx: &RecCtx<'_>) -> Result<BeadRecord, ParseError> {
         phase: ctx.req_non_empty_str("phase")?,
         produces: ctx.opt_str_vec("produces")?,
         edges,
+        evidence_deps: ctx.opt_str_vec("evidence_deps")?,
     })
 }
 
@@ -863,6 +933,8 @@ fn parse_branch_condition(ctx: &RecCtx<'_>) -> Result<BranchConditionRecord, Par
         "requires_branches",
         "activates_obligations",
         "defers_arms",
+        "scope",
+        "evidence_deps",
     ])?;
     Ok(BranchConditionRecord {
         id: ctx.req_non_empty_str("id")?,
@@ -876,6 +948,8 @@ fn parse_branch_condition(ctx: &RecCtx<'_>) -> Result<BranchConditionRecord, Par
         requires_branches: ctx.opt_str_vec("requires_branches")?,
         activates_obligations: ctx.opt_str_vec("activates_obligations")?,
         defers_arms: ctx.opt_str_vec("defers_arms")?,
+        scope: ctx.opt_scope()?,
+        evidence_deps: ctx.opt_str_vec("evidence_deps")?,
     })
 }
 
@@ -893,35 +967,7 @@ fn parse_status_record(ctx: &RecCtx<'_>) -> Result<StatusRecord, ParseError> {
         "reopen_conditions",
     ])?;
     let scope_tbl = ctx.req_table("scope")?;
-    let allowed_scope = [
-        "hypothesis",
-        "operation",
-        "material_family",
-        "observable",
-        "domain",
-        "intended_use",
-    ];
-    for k in scope_tbl.keys() {
-        if !allowed_scope.contains(&k.as_str()) {
-            return Err(ctx.err("scope", format!("unknown scope field `{k}`")));
-        }
-    }
-    let scope_str = |k: &str| -> Result<String, ParseError> {
-        scope_tbl
-            .get(k)
-            .and_then(TomlValue::as_str)
-            .filter(|s| !s.trim().is_empty())
-            .map(str::to_owned)
-            .ok_or_else(|| ctx.err("scope", format!("missing or empty `scope.{k}`")))
-    };
-    let scope = StatusScope {
-        hypothesis: scope_str("hypothesis")?,
-        operation: scope_str("operation")?,
-        material_family: scope_str("material_family")?,
-        observable: scope_str("observable")?,
-        domain: scope_str("domain")?,
-        intended_use: scope_str("intended_use")?,
-    };
+    let scope = parse_scope_table(ctx, scope_tbl)?;
     let disp_raw = ctx.req_non_empty_str("test_disposition")?;
     let test_disposition =
         TestDisposition::parse(&disp_raw).map_err(|e| ctx.err("test_disposition", e))?;

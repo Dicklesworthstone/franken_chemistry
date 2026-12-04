@@ -76,7 +76,7 @@ Subcommands:
   upstream-audit   Read-only upstream candidate audit: scratch fetch, V0 rustdoc-JSON diff, classifier, and `br create` (G-SUB-105)
   check-maturity   capability-maturity.json levels L1-L5 verbatim (DR-X2-10) and the M-phase notation lint in time fields (ADR-014, ADR-017)
   build-time       Measure incremental test-build wall time and classify G-WEDGE-00 row 5 / KILL-WEDGE-01 (BD-069)
-  plan             Typed `plan/spec/` compiler (`plan check`), renderer (`plan render`), and capacity scheduler (`plan schedule`, BD-600/BD-601)
+  plan             Typed `plan/spec/` compiler & scoped consequences (`plan check`), renderer (`plan render`), and capacity scheduler (`plan schedule`, BD-600/BD-601/BD-610)
   ci               The one CI command: every registered check of a lane (--lane merge|nightly|weekly), its arms and the journeys (BD-027, BD-068.01)
   help             Show this subcommand list and exit 0
 ";

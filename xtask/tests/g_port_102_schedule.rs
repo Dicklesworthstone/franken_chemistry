@@ -142,6 +142,7 @@ fn bd_601_01_and_02_capacity_loader_64_permutations_and_edge_classification() {
         phase: "M0".into(),
         produces: vec![],
         edges: vec![],
+        evidence_deps: vec![],
     });
     reg.check_bead_coverage(&spec).unwrap();
     spec.beads.push(BeadRecord {
@@ -151,6 +152,7 @@ fn bd_601_01_and_02_capacity_loader_64_permutations_and_edge_classification() {
         phase: "M0".into(),
         produces: vec![],
         edges: vec![],
+        evidence_deps: vec![],
     });
     assert_eq!(reg.check_bead_coverage(&spec).unwrap_err(), vec!["BD-999"]);
 
@@ -264,6 +266,7 @@ fn bd_601_01_and_02_capacity_loader_64_permutations_and_edge_classification() {
             phase: "M1".into(),
             produces: vec![],
             edges: edges.clone(),
+            evidence_deps: vec![],
         });
     }
     let classified = classify_spec_edges(&edge_spec).expect("all canonical §54.16 edges pass");
@@ -665,6 +668,8 @@ fn fixture_spec_and_capacity() -> (PlanSpec, CapacityRegistry) {
         deferred_acquisition: None,
         honest_arm_live: true,
         claimed_outcome_override: None,
+        scope: None,
+        evidence_deps: vec![],
     });
     spec.phase_tables.push(PhaseTableRecord {
         id: "M0".into(),
@@ -692,6 +697,7 @@ fn fixture_spec_and_capacity() -> (PlanSpec, CapacityRegistry) {
             phase: "M0".into(),
             produces: vec![],
             edges: vec![],
+            evidence_deps: vec![],
         },
         BeadRecord {
             id: "BD-WK".into(),
@@ -703,6 +709,7 @@ fn fixture_spec_and_capacity() -> (PlanSpec, CapacityRegistry) {
                 to: "BD-CORE".into(),
                 kind: EdgeKind::Science,
             }],
+            evidence_deps: vec![],
         },
         BeadRecord {
             id: "BD-LAB".into(),
@@ -714,6 +721,7 @@ fn fixture_spec_and_capacity() -> (PlanSpec, CapacityRegistry) {
                 to: "BD-CORE".into(),
                 kind: EdgeKind::Science,
             }],
+            evidence_deps: vec![],
         },
     ];
 
@@ -942,6 +950,7 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
         phase: "M0".into(),
         produces: vec![],
         edges: vec![],
+        evidence_deps: vec![],
     });
     assert!(
         generate_schedule_report(
@@ -979,6 +988,7 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
         phase: "M1".into(),
         produces: vec![],
         edges: vec![],
+        evidence_deps: vec![],
     });
     let mut xisa_reg = reg.clone();
     xisa_reg.resource_classes.push(ResourceClass {
@@ -1296,6 +1306,7 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
         phase: "M0".into(),
         produces: vec![],
         edges: vec![],
+        evidence_deps: vec![],
     });
     cli_spec.beads.push(BeadRecord {
         id: "BD-600".into(),
@@ -1307,6 +1318,7 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
             to: "BD-017".into(),
             kind: EdgeKind::Science,
         }],
+        evidence_deps: vec![],
     });
     cli_spec.beads.push(BeadRecord {
         id: "BD-601".into(),
@@ -1318,6 +1330,7 @@ fn bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e() {
             to: "BD-600".into(),
             kind: EdgeKind::Science,
         }],
+        evidence_deps: vec![],
     });
     for (fname, content) in render_canonical_spec(&cli_spec) {
         std::fs::write(spec_dir.join(fname), content).unwrap();

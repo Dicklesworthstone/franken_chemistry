@@ -59,6 +59,18 @@ impl fmt::Display for RenderedDiff {
     }
 }
 
+fn fmt_scope(sc: &crate::plan::status::StatusScope) -> String {
+    format!(
+        "{{ hypothesis = {}, operation = {}, material_family = {}, observable = {}, domain = {}, intended_use = {} }}",
+        tstr(&sc.hypothesis),
+        tstr(&sc.operation),
+        tstr(&sc.material_family),
+        tstr(&sc.observable),
+        tstr(&sc.domain),
+        tstr(&sc.intended_use)
+    )
+}
+
 fn fmt_str_array(items: &[String]) -> String {
     let parts: Vec<String> = items.iter().map(|s| tstr(s)).collect();
     format!("[{}]", parts.join(", "))
@@ -192,6 +204,12 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         if let Some(ref v) = r.claimed_outcome_override {
             let _ = writeln!(s, "claimed_outcome_override = {}", tstr(v));
         }
+        if let Some(ref sc) = r.scope {
+            let _ = writeln!(s, "scope = {}", fmt_scope(sc));
+        }
+        if !r.evidence_deps.is_empty() {
+            let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
+        }
     }
     out.insert("gates.toml".to_owned(), s);
 
@@ -216,6 +234,12 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         }
         if let Some(ref v) = r.status_id {
             let _ = writeln!(s, "status_id = {}", tstr(v));
+        }
+        if let Some(ref sc) = r.scope {
+            let _ = writeln!(s, "scope = {}", fmt_scope(sc));
+        }
+        if !r.evidence_deps.is_empty() {
+            let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
         }
     }
     out.insert("kills.toml".to_owned(), s);
@@ -274,6 +298,9 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
                 .collect();
             let _ = writeln!(s, "edges = [{}]", edges.join(", "));
         }
+        if !r.evidence_deps.is_empty() {
+            let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
+        }
     }
     out.insert("beads.toml".to_owned(), s);
 
@@ -320,6 +347,12 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         if !r.defers_arms.is_empty() {
             let _ = writeln!(s, "defers_arms = {}", fmt_str_array(&r.defers_arms));
         }
+        if let Some(ref sc) = r.scope {
+            let _ = writeln!(s, "scope = {}", fmt_scope(sc));
+        }
+        if !r.evidence_deps.is_empty() {
+            let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
+        }
     }
     out.insert("branch_conditions.toml".to_owned(), s);
 
@@ -330,16 +363,7 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         let _ = writeln!(s, "id = {}", tstr(&r.id));
         let _ = writeln!(s, "subject_id = {}", tstr(&r.subject_id));
         let _ = writeln!(s, "evidence = {}", tstr(&r.evidence));
-        let _ = writeln!(
-            s,
-            "scope = {{ hypothesis = {}, operation = {}, material_family = {}, observable = {}, domain = {}, intended_use = {} }}",
-            tstr(&r.scope.hypothesis),
-            tstr(&r.scope.operation),
-            tstr(&r.scope.material_family),
-            tstr(&r.scope.observable),
-            tstr(&r.scope.domain),
-            tstr(&r.scope.intended_use)
-        );
+        let _ = writeln!(s, "scope = {}", fmt_scope(&r.scope));
         let _ = writeln!(
             s,
             "test_disposition = {}",

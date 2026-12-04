@@ -65,6 +65,8 @@ fn every_check_that_exists_today_is_registered_with_its_invocation() {
         ["journey", "--check-schema", "--lint"]
     );
     assert_eq!(args("loc"), ["loc", "--no-git-churn"]);
+    assert_eq!(args("plan-check"), ["plan", "check", "--rendered"]);
+    assert_eq!(args("plan-schedule"), ["plan", "schedule"]);
     // Every registered xtask subcommand is a dispatch arm of `xtask::run_cli` (a typo would fail every run, exit 2).
     let dispatcher = include_str!("../src/lib.rs");
     for e in REGISTRY {

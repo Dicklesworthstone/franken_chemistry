@@ -381,6 +381,8 @@ fn ci_cli_refuses_bad_lanes_jobs_timeouts_and_unknown_checks() {
         "check-stack-lock",
         "check-licenses",
         "check-journey-coverage",
+        "plan-check",
+        "plan-schedule",
     ] {
         assert!(out.contains(name), "{name} not listed:\n{out}");
     }

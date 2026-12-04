@@ -1,10 +1,12 @@
 //! Typed `plan/spec/` parser, §54.0 rule 7 status vocabulary, G-VV-102 plan compiler, G-VV-100
-//! ADR-113 phase evaluator, deterministic register renderer, `--rendered` drift checker, and
-//! G-PORT-102 resource-constrained capacity scheduler
-//! (BD-600, BD-601; ADR-113, ADR-116, ADR-117; §54.16; §56.7 item 6).
+//! ADR-113 phase evaluator, G-VV-101 scoped consequence query (`--consequences`), deterministic
+//! register renderer, `--rendered` drift checker, and G-PORT-102 resource-constrained capacity
+//! scheduler (BD-600, BD-601, BD-610; ADR-113, ADR-114, ADR-116, ADR-117; §54.0 rule 7; §54.16;
+//! §56.7 item 6).
 
 pub mod capacity;
 pub mod check;
+pub mod consequences;
 pub mod evaluate;
 pub mod parse;
 pub mod render;
@@ -19,6 +21,7 @@ use std::path::PathBuf;
 use crate::json::format_json_string as jstr;
 use crate::plan::capacity::{CapacityRegistry, classify_spec_edges};
 use crate::plan::check::compile_plan;
+use crate::plan::consequences::{check_record_scopes, query_consequences};
 use crate::plan::evaluate::{HostCoverageManifest, evaluate_phases};
 use crate::plan::parse::{load_spec_dir, load_spec_dir_with_mode};
 use crate::plan::render::{
@@ -37,12 +40,14 @@ Subcommands:
   schedule  Compute resource-constrained optimistic/base/stress schedules (G-PORT-102; BD-601)
 
 Options (check):
-  --spec DIR           Typed spec directory (default: `plan/spec`)
-  --manifest PATH      Host-coverage TOML manifest for G-VV-100 phase evaluation
-  --rendered           Verify rendered registers in `--rendered-dir` match fresh render
-  --rendered-dir DIR   Directory holding committed rendered tables (default: `plan/rendered`)
-  --json               Emit JSON report
-  -h, --help           Show this help and exit 0
+  --spec DIR             Typed spec directory (default: `plan/spec`)
+  --manifest PATH        Host-coverage TOML manifest for G-VV-100 phase evaluation
+  --consequences EVENT   Propagate EVENT only along evidence dependencies (G-VV-101; BD-610)
+  --require-scope        Require six-field §54.0 rule 7 scope on every gate, kill, and branch
+  --rendered             Verify rendered registers in `--rendered-dir` match fresh render
+  --rendered-dir DIR     Directory holding committed rendered tables (default: `plan/rendered`)
+  --json                 Emit JSON report
+  -h, --help             Show this help and exit 0
 
 Options (render):
   --spec DIR           Typed spec directory (default: `plan/spec`)
@@ -86,6 +91,8 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
     let mut spec_dir = PathBuf::from("plan/spec");
     let mut manifest_path: Option<PathBuf> = None;
+    let mut consequences_event: Option<String> = None;
+    let mut require_scope = false;
     let mut check_rendered = false;
     let mut rendered_dir = PathBuf::from("plan/rendered");
     let mut json_mode = false;
@@ -101,6 +108,10 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
                 json_mode = true;
                 i += 1;
             }
+            "--require-scope" => {
+                require_scope = true;
+                i += 1;
+            }
             "--rendered" => {
                 check_rendered = true;
                 i += 1;
@@ -111,6 +122,13 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
                 }
             }
             "--manifest" => manifest_path = next_path(args, &mut i, "--manifest")?,
+            "--consequences" => {
+                let ev = next_arg(args, &mut i, "--consequences")?;
+                if ev.trim().is_empty() {
+                    return Err("`--consequences` event must be non-empty".to_owned());
+                }
+                consequences_event = Some(ev.to_owned());
+            }
             "--rendered-dir" => {
                 if let Some(p) = next_path(args, &mut i, "--rendered-dir")? {
                     rendered_dir = p;
@@ -128,6 +146,11 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
     // G-VV-102 `DuplicateGateDefinition` findings instead of an untyped parse abort.
     let spec = load_spec_dir_with_mode(&spec_dir, true).map_err(|e| e.to_string())?;
     let compile = compile_plan(&spec);
+    let scope_violations = if require_scope {
+        Some(check_record_scopes(&spec))
+    } else {
+        None
+    };
     let eval = match manifest_path {
         Some(ref mp) => {
             let m = HostCoverageManifest::load(mp)?;
@@ -135,6 +158,9 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
         }
         None => None,
     };
+    let consequences = consequences_event
+        .as_deref()
+        .map(|ev| query_consequences(&spec, ev));
     let rendered_diffs = if check_rendered {
         Some(verify_rendered_dir(&spec, &rendered_dir))
     } else {
@@ -142,12 +168,29 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
     };
 
     let ok = compile.is_ok()
+        && scope_violations.as_ref().is_none_or(Vec::is_empty)
         && eval.as_ref().is_none_or(|e| !e.has_blocking_violations())
         && rendered_diffs.as_ref().is_none_or(Vec::is_empty);
 
     let mut text = compile.to_string();
+    if let Some(ref sv) = scope_violations {
+        if sv.is_empty() {
+            let _ = writeln!(
+                text,
+                "PASS G-VV-101/scope: all gate/kill/branch records scoped"
+            );
+        } else {
+            let _ = writeln!(text, "FAIL G-VV-101/scope: {} scope finding(s)", sv.len());
+            for v in sv {
+                let _ = writeln!(text, "  {v}");
+            }
+        }
+    }
     if let Some(ref ev) = eval {
         let _ = write!(text, "{ev}");
+    }
+    if let Some(ref csq) = consequences {
+        let _ = write!(text, "{csq}");
     }
     if let Some(ref diffs) = rendered_diffs {
         if diffs.is_empty() {
@@ -168,9 +211,22 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
         }
     }
 
+    let scope_json = match scope_violations {
+        None => "null".to_owned(),
+        Some(ref sv) => {
+            let items: Vec<String> = sv
+                .iter()
+                .map(consequences::ScopeViolation::to_json)
+                .collect();
+            format!("[{}]", items.join(","))
+        }
+    };
     let eval_json = eval
         .as_ref()
         .map_or_else(|| "null".to_owned(), |e| e.to_json());
+    let csq_json = consequences
+        .as_ref()
+        .map_or_else(|| "null".to_owned(), |c| c.to_json());
     let diffs_json = match rendered_diffs {
         None => "null".to_owned(),
         Some(ref ds) => {
@@ -179,10 +235,12 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
         }
     };
     let json = format!(
-        "{{\"ok\":{},\"compile\":{},\"evaluation\":{},\"rendered_diffs\":{}}}",
+        "{{\"ok\":{},\"compile\":{},\"scope_violations\":{},\"evaluation\":{},\"consequences\":{},\"rendered_diffs\":{}}}",
         ok,
         compile.to_json(),
+        scope_json,
         eval_json,
+        csq_json,
         diffs_json
     );
     Ok(emit(ok, &text, &json, json_mode, out, err))

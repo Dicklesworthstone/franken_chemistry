@@ -611,23 +611,34 @@ fn evaluate_single_phase(
                 continue;
             }
 
-            if !gate.honest_arm_live || !rec.honest_passed {
+            if !gate.honest_arm_live {
                 gate_all_active_passed = false;
-                if rec.claimed_pass_override == Some(true)
-                    || rec.disposition == TestDisposition::CriterionMet
-                {
-                    violations.push(EvaluatorViolation::new(
-                        "G-VV-100/dead-honest-arm-counted-live",
-                        phase_id,
-                        &gate.id,
-                        format!(
-                            "ADR-113: dead honest arm `{arm}` on `{}` must never be counted live",
-                            gate.id
-                        ),
-                    ));
-                } else {
-                    any_failed = true;
-                }
+                violations.push(EvaluatorViolation::new(
+                    "G-VV-100/dead-honest-arm-counted-live",
+                    phase_id,
+                    &gate.id,
+                    format!(
+                        "ADR-113: gate `{}` has dead honest arm `{arm}` and must never be counted live",
+                        gate.id
+                    ),
+                ));
+                continue;
+            }
+
+            if !rec.honest_passed
+                && (rec.claimed_pass_override == Some(true)
+                    || rec.disposition == TestDisposition::CriterionMet)
+            {
+                gate_all_active_passed = false;
+                violations.push(EvaluatorViolation::new(
+                    "G-VV-100/dead-honest-arm-counted-live",
+                    phase_id,
+                    &gate.id,
+                    format!(
+                        "ADR-113: dead honest arm `{arm}` on `{}` must never be counted live",
+                        gate.id
+                    ),
+                ));
                 continue;
             }
 

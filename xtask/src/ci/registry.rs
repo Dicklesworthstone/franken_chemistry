@@ -710,6 +710,64 @@ pub const REGISTRY: &[Entry] = &[
             ),
         ],
     ),
+    xtask(
+        "plan-check",
+        &["plan", "check", "--rendered"],
+        "BD-600",
+        "G-VV-100; G-VV-101; G-VV-102",
+        180,
+        &[
+            x(
+                "plan_compiler",
+                "bd_600_06_and_11_g_vv_102_compiler_8_checks_3_50_5_rules_and_pd456",
+                Both,
+            ),
+            x(
+                "plan_compiler",
+                "bd_600_07_and_11_g_vv_100_evaluator_and_200_seeded_metamorphic",
+                Both,
+            ),
+            x(
+                "plan_compiler",
+                "bd_600_08_and_09_render_determinism_200_seeded_roundtrip_regen_and_cli",
+                Both,
+            ),
+            x(
+                "g_vv_101_consequences",
+                "bd_610_01_02_03_08_09_scope_rule7_fixture_pd15_and_pd458",
+                Both,
+            ),
+            x(
+                "g_vv_101_consequences",
+                "bd_610_06_07_10_pu_series_single_law_and_month3_cli_e2e",
+                Both,
+            ),
+        ],
+    ),
+    xtask(
+        "plan-schedule",
+        &["plan", "schedule"],
+        "BD-601",
+        "G-PORT-102; §54.16; ADR-116",
+        180,
+        &[
+            x(
+                "g_port_102_schedule",
+                "bd_601_01_and_02_capacity_loader_64_permutations_and_edge_classification",
+                Both,
+            ),
+            x(
+                "g_port_102_schedule",
+                "bd_601_04_ab_fixture_preemption_and_256_seeded_rcpsp_properties",
+                Both,
+            ),
+            x(
+                "g_port_102_schedule",
+                "bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e",
+                Both,
+            ),
+        ],
+    ),
     Entry {
         name: "envelope-battery",
         lane: Lane::Nightly,
@@ -900,6 +958,8 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "journey-schema-lint"),
     (Lane::Merge, "check-corpus-licenses"),
     (Lane::Merge, "check-chem-claims"),
+    (Lane::Merge, "plan-check"),
+    (Lane::Merge, "plan-schedule"),
     (Lane::Merge, "no-github-actions"),
     (Lane::Merge, "journeys"),
     (Lane::Nightly, "envelope-battery"),

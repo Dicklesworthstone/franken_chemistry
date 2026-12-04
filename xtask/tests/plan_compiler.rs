@@ -135,6 +135,8 @@ fn complete_honest_spec() -> PlanSpec {
                 deferred_acquisition: None,
                 honest_arm_live: true,
                 claimed_outcome_override: None,
+                scope: Some(sample_scope()),
+                evidence_deps: vec![],
             },
             GateRecord {
                 id: "G-VV-CG5-02".into(),
@@ -160,6 +162,8 @@ fn complete_honest_spec() -> PlanSpec {
                 deferred_acquisition: Some("OPEN-SUB-102".into()),
                 honest_arm_live: true,
                 claimed_outcome_override: None,
+                scope: Some(sample_scope()),
+                evidence_deps: vec![],
             },
         ],
         kills: vec![
@@ -174,6 +178,8 @@ fn complete_honest_spec() -> PlanSpec {
                 registered_policy: None,
                 superseded_by: None,
                 status_id: None,
+                scope: Some(sample_scope()),
+                evidence_deps: vec![],
             },
             KillRecord {
                 id: "KILL-WEDGE-03".into(),
@@ -186,6 +192,8 @@ fn complete_honest_spec() -> PlanSpec {
                 registered_policy: None,
                 superseded_by: Some("KILL-WEDGE-01".into()),
                 status_id: None,
+                scope: Some(sample_scope()),
+                evidence_deps: vec![],
             },
         ],
         open_items: vec![OpenItemRecord {
@@ -211,6 +219,7 @@ fn complete_honest_spec() -> PlanSpec {
                 phase: "M0".into(),
                 produces: vec!["G-SUB-01".into(), "EV-01".into()],
                 edges: vec![],
+                evidence_deps: vec![],
             },
             BeadRecord {
                 id: "BD-600".into(),
@@ -222,6 +231,7 @@ fn complete_honest_spec() -> PlanSpec {
                     to: "BD-017".into(),
                     kind: EdgeKind::Policy,
                 }],
+                evidence_deps: vec![],
             },
         ],
         branch_conditions: vec![
@@ -237,6 +247,8 @@ fn complete_honest_spec() -> PlanSpec {
                 requires_branches: vec![],
                 activates_obligations: vec!["G-SUB-01".into(), "G-VV-CG5-02".into()],
                 defers_arms: vec!["cross-isa".into()],
+                scope: Some(sample_scope()),
+                evidence_deps: vec![],
             },
             BranchConditionRecord {
                 id: "BRANCH-DUAL-ISA".into(),
@@ -250,6 +262,8 @@ fn complete_honest_spec() -> PlanSpec {
                 requires_branches: vec![],
                 activates_obligations: vec!["G-SUB-01".into(), "G-VV-CG5-02".into()],
                 defers_arms: vec![],
+                scope: Some(sample_scope()),
+                evidence_deps: vec![],
             },
         ],
         status_records: vec![
@@ -1055,6 +1069,20 @@ fn bd_600_07_and_11_g_vv_100_evaluator_and_200_seeded_metamorphic() {
         PhaseExitStatus::Blocked
     );
 
+    // 5c. Honest Pending arm with honest_passed=false stays Pending (never misclassified Blocked).
+    let mut m_pending = m_single.clone();
+    let arm_p = &mut m_pending.recorded_arms.get_mut("G-SUB-01").unwrap()[0];
+    arm_p.disposition = TestDisposition::Pending;
+    arm_p.honest_passed = false;
+    arm_p.planted_failed = false;
+    arm_p.recorded_measurement = false;
+    let r_pending = evaluate_phases(&spec, &m_pending);
+    assert!(!r_pending.has_blocking_violations(), "{r_pending}");
+    assert_eq!(
+        r_pending.phase("M0").unwrap().exit_status,
+        PhaseExitStatus::Pending
+    );
+
     // 6. §50-over-§54 rule: gate with phase="M0" omitted from §54 `acceptance_gates` is STILL evaluated.
     let mut s_extra = spec.clone();
     let mut unlisted = s_extra.gates[0].clone();
@@ -1186,6 +1214,8 @@ fn bd_600_07_and_11_g_vv_100_evaluator_and_200_seeded_metamorphic() {
                 deferred_acquisition: Some("OPEN-SUB-102".into()),
                 honest_arm_live: true,
                 claimed_outcome_override: None,
+                scope: None,
+                evidence_deps: vec![],
             });
         }
         let m1 = HostCoverageManifest {
@@ -1298,6 +1328,7 @@ fn generate_seeded_spec(rng: &mut SplitMix64, case: u64) -> PlanSpec {
                 to: "BD-017".into(),
                 kind: edge_kind,
             }],
+            evidence_deps: vec![],
         });
     }
     s.canonicalize();
@@ -1371,6 +1402,8 @@ fn bd_600_08_and_09_render_determinism_200_seeded_roundtrip_regen_and_cli() {
                     registered_policy: None,
                     superseded_by: None,
                     status_id: None,
+                    scope: None,
+                    evidence_deps: vec![],
                 });
             }
             _ => {
@@ -1384,6 +1417,7 @@ fn bd_600_08_and_09_render_determinism_200_seeded_roundtrip_regen_and_cli() {
                         to: "BD-017".into(),
                         kind: EdgeKind::Science,
                     }],
+                    evidence_deps: vec![],
                 });
             }
         }
@@ -1525,6 +1559,31 @@ recorded_measurement = true
     // Restore clean bundle via `write_rendered_bundle` and re-verify.
     write_rendered_bundle(&b1, &out_dir).unwrap();
     assert!(verify_rendered_dir(&base, &out_dir).is_empty());
+
+    // Live committed repo check: `plan check --rendered` and `plan schedule` (wired into `xtask ci`) pass on HEAD.
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let live_check = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .current_dir(repo_root)
+        .args(["plan", "check", "--rendered"])
+        .output()
+        .expect("spawn live xtask plan check --rendered");
+    assert!(
+        live_check.status.success(),
+        "live repo `plan check --rendered` failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&live_check.stdout),
+        String::from_utf8_lossy(&live_check.stderr)
+    );
+    let live_sched = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .current_dir(repo_root)
+        .args(["plan", "schedule"])
+        .output()
+        .expect("spawn live xtask plan schedule");
+    assert!(
+        live_sched.status.success(),
+        "live repo `plan schedule` failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&live_sched.stdout),
+        String::from_utf8_lossy(&live_sched.stderr)
+    );
 
     // Validate §56.0 log lines for BD-600.08 & BD-600.09.
     let l8 = RunLine::check("BD-600.08", "plan/render-200", started)

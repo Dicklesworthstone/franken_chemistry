@@ -1,7 +1,7 @@
 //! Typed data model for all 18 `plan/spec/` normative record kinds (BD-600.01, BD-600.02;
 //! §56.7 item 6; ADR-113, ADR-117).
 
-use crate::plan::status::{FallbackAction, StatusRecord};
+use crate::plan::status::{FallbackAction, StatusRecord, StatusScope};
 
 /// Closed §54.16 bead-edge kind enum (`{science, policy, resource}`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -115,6 +115,8 @@ pub struct GateRecord {
     pub deferred_acquisition: Option<String>,
     pub honest_arm_live: bool,
     pub claimed_outcome_override: Option<String>,
+    pub scope: Option<StatusScope>,
+    pub evidence_deps: Vec<String>,
 }
 
 /// 3. Normative kill record (`plan/spec/kills.toml`; IDs never deleted, tombstones keep `superseded_by`).
@@ -130,6 +132,8 @@ pub struct KillRecord {
     pub registered_policy: Option<String>,
     pub superseded_by: Option<String>,
     pub status_id: Option<String>,
+    pub scope: Option<StatusScope>,
+    pub evidence_deps: Vec<String>,
 }
 
 /// 4. Normative OPEN item record (`plan/spec/open_items.toml`).
@@ -162,6 +166,7 @@ pub struct BeadRecord {
     pub phase: String,
     pub produces: Vec<String>,
     pub edges: Vec<BeadEdge>,
+    pub evidence_deps: Vec<String>,
 }
 
 /// 7. Normative branch condition record (`plan/spec/branch_conditions.toml`).
@@ -178,6 +183,8 @@ pub struct BranchConditionRecord {
     pub requires_branches: Vec<String>,
     pub activates_obligations: Vec<String>,
     pub defers_arms: Vec<String>,
+    pub scope: Option<StatusScope>,
+    pub evidence_deps: Vec<String>,
 }
 
 /// 9. Normative allowed claim effect (`plan/spec/allowed_claim_effects.toml`).

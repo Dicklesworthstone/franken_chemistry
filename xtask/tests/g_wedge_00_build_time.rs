@@ -561,6 +561,18 @@ fn bd_069_02_fixture_dry_run_edit_revert_and_56_0_log() {
         validate_kill_wedge_01_json(&parse_json(&unavail.record.to_json()).unwrap()).unwrap();
     }
 
+    // Planted unmeasured-band drift (UNMEASURED-KILLED with fired=false or measured band with null value_ms) is rejected.
+    let bad_unmeas = parse_json(
+        r#"{"value_ms":null,"outcome_log":"PASS","kill_wedge_01":{"kill_id":"KILL-WEDGE-01","band":"UNMEASURED-KILLED","fired":false,"test_disposition":"Unavailable","scientific_conclusion":"Inconclusive","portfolio_action":"Continue","fallback":null}}"#,
+    )
+    .unwrap();
+    assert!(validate_kill_wedge_01_json(&bad_unmeas).is_err());
+    let bad_null_meas = parse_json(
+        r#"{"value_ms":null,"outcome_log":"PASS","kill_wedge_01":{"kill_id":"KILL-WEDGE-01","band":"TARGET-MET","fired":false,"test_disposition":"CriterionMet","scientific_conclusion":"Inconclusive","portfolio_action":"Continue","fallback":null}}"#,
+    )
+    .unwrap();
+    assert!(validate_kill_wedge_01_json(&bad_null_meas).is_err());
+
     // Duplicate edit target or parent-dir path traversal is refused up front.
     let mut dup_opts = meas_opts.clone();
     dup_opts.edits = vec!["crate_a/src/lib.rs".into(), "crate_a/src/lib.rs".into()];

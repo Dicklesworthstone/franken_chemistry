@@ -81,6 +81,8 @@ fn each_lane_selects_its_checks() {
         "journeys",
         "no-github-actions",
         "check-stack-lock",
+        "plan-check",
+        "plan-schedule",
     ] {
         assert!(merge.contains(&n), "merge lane lacks {n}");
     }
