@@ -8,6 +8,7 @@
 pub mod cellular;
 pub mod conductivity;
 pub mod contact;
+pub mod film_migration;
 pub mod foam;
 pub mod migration;
 pub mod pcm_history;

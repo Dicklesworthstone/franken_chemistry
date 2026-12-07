@@ -550,3 +550,29 @@ identity; `--time` changes the transport query. The route is retained but not
 executed, and excluded solvent/catalyst mobility is explicitly outside this
 synthetic control. Its tests cover identities, mass and area scaling, time
 dependence, exact-zero transfer, bounded input and model-domain refusals.
+
+## Conservative finite-chain transient
+
+`film_migration::solver` supplies the local finite-volume time integrator for
+plan §16.4 and BD-190. Adjacent compartments exchange nonnegative directed rates;
+an absorbing receiver remains a compartment in the closed species ledger.
+Crank–Nicolson uses an O(N) tridiagonal solve, compares one full step with two
+half steps, and accepts the two-half-step state. Each edge contributes one
+signed transfer to both adjacent compartments. Compensated cumulative transfers
+must reproduce every node's mass, and total relative mass defect must remain
+within the caller's tolerance, capped at 1e-12.
+
+Negative right-hand sides or states, declared upper-bound overshoot, excessive
+estimated local error and closure defects reject and halve the step. No clipping,
+renormalization or extrapolation repairs a trial. Work, node count and timestep
+limits are explicit; exhausted budgets refuse without returning a partial run.
+Large steps can be accepted near equilibrium, but positivity of a particular
+trial is not a global monotonicity claim. Optional per-node upper bounds are
+checked on the full step and both half steps.
+
+The returned accumulated local temporal error is a step-doubling estimate,
+not a certified enclosure or spatial-discretization bound. The numerical layer
+does not supply physical coefficient semantics or admission. Tests use independent
+two-node and sequential-transfer solutions, four-level second-order temporal
+convergence, bounded-step refusals, and 256 seeded closed inventories with
+node-by-node transfer reconstruction and reversed-chain symmetry.
