@@ -9,6 +9,7 @@ const HYDROLYSIS: &str = include_str!("../examples/inputs/hydrolysis.ledger");
 const CLEANER: &str = include_str!("../examples/inputs/cleaner-extraction.ledger");
 const BINDING: &str = include_str!("../examples/inputs/reversible-binding.ledger");
 const TRANSFERS: &str = include_str!("../examples/inputs/reservoir-transfers.ledger");
+const SCISSION: &str = include_str!("../examples/inputs/network-scission.ledger");
 
 fn final_line(outcome: &command::CliOutcome) -> &str {
     assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
@@ -111,6 +112,88 @@ fn all_six_reservoirs_retain_transferred_water_with_one_total() {
             r#""water":{"source":"authoritative inventory view","unit":"mol","total":"1""#
         )
     );
+}
+
+fn float_interval(line: &str, field: &str) -> (f64, f64) {
+    let prefix = format!(r#""{field}":{{"lo":"#);
+    let (_, tail) = line.split_once(&prefix).expect("named float interval");
+    let (lo, tail) = tail.split_once(",\"hi\":").expect("interval upper bound");
+    let (hi, _) = tail.split_once('}').expect("interval end");
+    (lo.parse().unwrap(), hi.parse().unwrap())
+}
+
+#[test]
+fn mapped_cleavage_updates_topology_and_water_without_rewriting_conversion() {
+    let outcome = command::execute_document(SCISSION);
+    let final_state = final_line(&outcome);
+    assert_eq!(outcome.output.lines().count(), 4);
+    let quarter = outcome.output.lines().nth(1).unwrap();
+    assert!(quarter.contains(r#""initial_bond_mol":"3","lost_bond_mol":"3/4","remaining_bond_mol":"9/4","lost_fraction":"1/4""#));
+    assert!(quarter.contains(r#""occupied_bond_probability_a":{"lo":"3/4","hi":"3/4"}"#));
+    assert!(quarter.contains(r#""gel_regime":"gel-throughout""#));
+    let (lo, hi) = float_interval(quarter, "sol_fraction_initial_precursor_mass_basis");
+    assert!(lo <= 1.0 / 27.0 && hi >= 1.0 / 27.0, "{lo}..{hi}");
+    assert!(final_state.contains(r#""initial_bond_mol":"3","lost_bond_mol":"3/2","remaining_bond_mol":"3/2","lost_fraction":"1/2""#));
+    assert!(final_state.contains(r#""gel_regime":"no-gel""#));
+    assert_eq!(
+        float_interval(final_state, "sol_fraction_initial_precursor_mass_basis"),
+        (1.0, 1.0)
+    );
+    assert_eq!(
+        float_interval(final_state, "strand_mol_initial_precursor_basis"),
+        (0.0, 0.0)
+    );
+    assert_eq!(
+        float_interval(final_state, "junction_mol_initial_precursor_basis"),
+        (0.0, 0.0)
+    );
+    assert!(final_state.contains(
+        r#""water":{"source":"authoritative inventory view","unit":"mol","total":"3/2""#
+    ));
+    for line in outcome.output.lines() {
+        assert!(line.contains(r#""initial_conversion_a":{"value":"1","kind":"Specification""#));
+        assert!(line.contains(r#""initial_precursor_mass_g":"900""#));
+        assert!(line.contains("topology on the INITIAL precursor basis"));
+    }
+}
+
+#[test]
+fn unsupported_bond_population_and_inconsistent_initial_mapping_refuse_before_output() {
+    for input in [
+        SCISSION.replace(
+            "bond-population | formed-ab |",
+            "bond-population | precursor-internal |",
+        ),
+        SCISSION.replace(
+            "bond-population | formed-ab |",
+            "bond-population | pendant |",
+        ),
+        SCISSION.replace(
+            "amount | intact-urethane | network:film | mol | 3",
+            "amount | intact-urethane | network:film | mol | 2",
+        ),
+    ] {
+        let outcome = command::execute_document(&input);
+        assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+        assert_eq!(outcome.output.lines().count(), 1);
+        assert!(!outcome.output.contains(r#""stage":"input""#));
+        assert!(!outcome.output.contains(r#""stage":"complete""#));
+    }
+}
+
+#[test]
+fn restoring_intact_groups_does_not_silently_apply_the_deletion_model() {
+    let mut input = SCISSION.replace(
+        "irreversible | cleavage | this control declares edge deletion only, with no network rebinding",
+        "reverse-law | cleavage | declared reverse bookkeeping control | restore groups by the reverse stoichiometry",
+    );
+    input.push_str("reaction | unsupported-rebinding | declared-urethane-cleavage | 3/4 | cleavage | reverse\n");
+    let outcome = command::execute_document(&input);
+    assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+    assert_eq!(outcome.output.lines().count(), 4);
+    let refusal = outcome.output.lines().last().unwrap();
+    assert!(refusal.contains(r#""step":3,"outcome":"refused""#));
+    assert!(!outcome.output.contains(r#""stage":"complete""#));
 }
 
 #[test]

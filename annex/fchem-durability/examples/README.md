@@ -17,6 +17,9 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
 
 cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
   --example migrant_ledger -- --input annex/fchem-durability/examples/inputs/reversible-binding.ledger
+
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- --input annex/fchem-durability/examples/inputs/network-scission.ledger
 ```
 
 Use `--input -` to read stdin and `--help` for the full row schema. No document is
@@ -67,6 +70,60 @@ event remains in the history. The dry film therefore retains its sol loss.
 The binding control creates a declared network adduct and then applies the supplied
 reverse extent. It is a bookkeeping control, not evidence that the reverse chemistry
 is physically accessible under a particular exposure.
+
+## Optional network topology after mapped bond cleavage
+
+The following optional declarations connect ledger-booked cleavage to the existing
+ideal random-scission network solver:
+
+```text
+network | film | 1 | specified initial conversion source
+network-a | A3 | 3 | 1 | 300
+network-b | B3 | 3 | 1 | 600
+bond-population | formed-ab | intact-group | mapping source | uniform independent deletion premise
+```
+
+`network` declares one network identifier, an exact point initial A-group conversion
+and its source. The conversion is a `Specification`; it is not relabelled as measured
+or inferred from a recipe command. `network-a` and `network-b` each declare a named
+population, its functionality, original precursor molecule moles and original mass
+in grams. Each family may contain several populations, within the existing network
+solver's 128-population limit. Names must be unique across both families.
+
+The bond mapping must name a network-bound reacting group that represents **every
+initially formed A–B edge, one group per edge**. Its initial amount must equal the
+formed bond count from those original precursor populations and conversion. The
+premise names the same precursor batch, a non-overlapping edge census, uniform
+independent deletion, and bound products that are terminal remnants with no new
+connectivity. `precursor-internal` and `pendant` are recognized population kinds
+that refuse; neither is silently treated as a network edge. In particular, a declared
+internal polyester hydrolysis event is not enough to establish this mapping.
+
+The bridge consumes booked reaction losses of that intact group. New mapped bonds,
+binding mutations and a reverse reaction that recreates the group refuse this
+deletion-only model. Each coupled state is checked before its accepted output is
+emitted. An unsupported later transition ends the run with a refusal and no final
+success summary.
+
+The scission fixture uses the balanced reacting-group equation
+`CHNO2 + H2O → NH2 + OH + CO2`, retaining the two end groups in the network and
+the carbon dioxide in the free inventory. Its declared A3+B3 network starts with
+three moles of formed edges at conversion one. A supplied 3/4 mol cleavage extent
+therefore deletes one quarter of the initial edges, producing the ideal model's
+sol fraction 1/27. A second 3/4 mol extent reaches one-half deletion and the model's
+reverse-gel boundary. Water falls from 3 mol to 3/2 mol through the same inventory.
+The 300 g and 600 g precursor masses are illustrative original population masses;
+the reacting-group inventory omits host backbones consistently and does not replace
+the precursor mass basis. The bridge does not reconcile those original mass weights
+from partial reacting-group formulas; the common batch basis is a caller declaration.
+
+`network_topology` reports original conversion unchanged, exact initial/lost/remaining
+bond amounts, the fraction lost, occupied-bond probabilities, gel regime, conditional
+reverse-gel threshold, and sol/strand/junction enclosures. These topology outputs retain
+the **initial precursor mass and molecule basis**. They do not describe actual
+extracted mass, fragment composition, modulus, tack or lifetime. The chemistry
+inventory and the topology model share the explicit bond mapping; formula balance
+alone does not validate that mapping or the independent-deletion assumption.
 
 ## Output and scientific scope
 

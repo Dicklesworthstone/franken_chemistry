@@ -96,4 +96,44 @@ extracted sol. Seeded histories check reactions and transfers together.
 This supplies executable kernels toward INV-DUR-50 and G-DUR-50. It does not close
 the full BD-354 admission/ledger gate, qualify J-B-05, or promote the M2 schedule.
 Coupled transport/kinetics, empirical surface cards, measured rate-card domains,
-network-response coupling and full journey admission remain open.
+mechanical network-response coupling and full journey admission remain open.
+
+## Booked bond cleavage to conditional network statistics
+
+`solve_history_scission` connects a declared bond census to the existing
+`fchem-rung-network::solve_scission` owner. The mapping explicitly selects the
+**initially formed A–B bond population**, with one tracked bound group per bond,
+uniform independent cleavage of every initially formed A–B bond, and terminal
+remnants that introduce no new connectivity. These are caller-supplied physical
+premises; exact accounting does not establish them experimentally.
+
+The original network conversion must be a sourced point value. The initial
+tracked amount must equal the exact A-group inventory times that conversion.
+The tracked group must belong to the named network. Reaction receipts supply
+the actual booked loss, including the selected forward/reverse law, mechanism
+source and signed extent. The loss fraction is the lost bond moles divided by
+the original formed bond moles, without a second independently supplied scission
+fraction. Water and the products remain accounted for in the migrant inventory.
+
+Binding in that network, regeneration of intact bonds, other consumed network
+groups, unclassified bound-group chemistry and reactions touching a second
+network refuse. Typed precursor-internal and pendant populations also refuse:
+an ester in a polyester soft segment is not automatically an initially formed
+A–B network edge. Unrelated free-molecule reactions do not change the census.
+
+The returned solver result retains the original network input. Its occupied
+bond probabilities are connectivity variables, not a new chemical-conversion
+measurement. Sol fraction and species sol shares remain on the **original
+precursor mass basis**, as defined by the network owner. They do not report the
+current film mass, escaped fragments or measured extractables. The response is
+a conditional topology calculation, with no modulus, tack, oxidation/hydrolysis
+rate, lifetime or scientific admission inferred.
+The mapping requires a non-overlapping group census on that same precursor
+batch. Precursor masses are caller-declared weights; this adapter does not
+reconstruct or reconcile them from the partial reacting-group formulas.
+
+For the declared perfect A3+B3 control, consuming 0.75 mol of 3 mol formed bonds
+gives a 1/4 cleavage fraction and the independent closed-form sol fraction
+1/27. At total cleavage 1/2, the conditional infinite network disappears. The
+CLI's `network-scission.ledger` supplies a balanced reacting-group example,
+using CHNO2 + H2O → NH2 + OH + CO2 with the explicit bond-population premise.

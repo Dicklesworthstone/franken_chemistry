@@ -201,6 +201,9 @@ The `migrant_ledger` example accepts an inventory and ordered transitions from a
 file or stdin and emits JSON-lines receipts with complete balances. Forward and
 reverse laws and reaction extents are explicit inputs; no kinetics or scientific
 admission is inferred. See the [runnable migrant-history guide](annex/fchem-durability/examples/README.md).
+An optional explicit bond-population mapping also connects booked A–B bond loss
+to the existing scission solver, reporting surviving connectivity, original-basis
+sol/strand statistics and reverse-gel status throughout the history.
 
 ## What "implemented" means here
 

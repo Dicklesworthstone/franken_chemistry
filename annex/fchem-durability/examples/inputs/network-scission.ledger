@@ -1,0 +1,27 @@
+# Synthetic declared reacting-group bookkeeping and ideal A3+B3 topology control.
+# Mapping every intact group to one initially formed A-B edge is an explicit premise.
+# This is not a degradation rate, hydrolysis mechanism validation or lifetime prediction.
+schema | fchem.migrant-ledger.v1
+run | declared-network-edge-cleavage
+bound | intact-urethane | CHNO2 | film | declared urethane reacting-group composition; host backbones excluded consistently
+bound | amine-end | NH2 | film | declared bound amine reacting-group composition after cleavage
+bound | hydroxyl-end | OH | film | declared bound hydroxyl reacting-group composition after cleavage
+molecule | water | H2O | illustrative reacting water inventory
+molecule | carbon-dioxide | CO2 | declared free carbon dioxide reaction product
+amount | intact-urethane | network:film | mol | 3
+amount | water | bulk | mol | 3
+water | water
+network | film | 1 | specified point conversion of the illustrative initial A3+B3 precursor network
+network-a | A3 | 3 | 1 | 300
+network-b | B3 | 3 | 1 | 600
+bond-population | formed-ab | intact-urethane | explicit one-to-one mapping of these 3 mol groups to all initially formed A-B edges | same original precursor batch; non-overlapping census of all initially formed A-B edges; every edge has the same independent deletion probability; bound products are terminal remnants with no new connectivity; no selective or internal cleavage
+law | cleavage | illustrative supplied cleavage extent; no kinetics inferred | consume one intact group and one water to create one amine end, one hydroxyl end and one carbon dioxide
+irreversible | cleavage | this control declares edge deletion only, with no network rebinding
+mechanism | declared-urethane-cleavage | balanced reacting-group bookkeeping with explicitly declared topology mapping
+term | declared-urethane-cleavage | intact-urethane | network:film | -1
+term | declared-urethane-cleavage | water | bulk | -1
+term | declared-urethane-cleavage | amine-end | network:film | 1
+term | declared-urethane-cleavage | hydroxyl-end | network:film | 1
+term | declared-urethane-cleavage | carbon-dioxide | bulk | 1
+reaction | first-quarter-cleaved | declared-urethane-cleavage | 3/4 | cleavage | forward
+reaction | reverse-gel-boundary | declared-urethane-cleavage | 3/4 | cleavage | forward

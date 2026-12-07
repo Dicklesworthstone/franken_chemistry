@@ -20,6 +20,8 @@ version = "0.1.0"
 dependencies = [
  "fchem-elements",
  "fchem-formula",
+ "fchem-formulation",
+ "fchem-rung-network",
 ]
 
 [[package]]

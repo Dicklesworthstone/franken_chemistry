@@ -9,13 +9,16 @@ use std::process::ExitCode;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use fchem_durability::{
-    BalanceReport, BookedExtent, ChemicalChange, DamageEvent, DamageKind, DeclaredLaw, Direction,
-    InventoryAmount, InventoryEntry, Location, Mechanism, MigrantState, MigrantTransition,
-    MobileSpeciesInventory, PersistentChange, PhysicalTransfer, ReverseLaw, Species, SpeciesBasis,
-    StoichiometricTerm, TransitionLaws, TransitionReceipt,
+    BalanceReport, BondPopulation, BookedExtent, ChemicalChange, DamageEvent, DamageKind,
+    DeclaredLaw, Direction, HistoryScissionSolution, InventoryAmount, InventoryEntry, Location,
+    Mechanism, MigrantState, MigrantTransition, MobileSpeciesInventory, NetworkScissionMapping,
+    PersistentChange, PhysicalTransfer, ReverseLaw, Species, SpeciesBasis, StoichiometricTerm,
+    TransitionLaws, TransitionReceipt, solve_history_scission,
 };
-use fchem_elements::{Refusal, RefusalCode, Result};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formula::Formula;
+use fchem_formulation::QuantityInput;
+use fchem_rung_network::{NetworkInput, NetworkRegime, NetworkSpecies, ReverseGelPoint};
 
 pub const MAX_INPUT_BYTES: usize = 262_144;
 const MAX_LINES: usize = 4096;
@@ -104,6 +107,18 @@ struct Document {
     run: String,
     state: MigrantState,
     steps: Vec<(MigrantTransition, Direction)>,
+    network: Option<NetworkCoupling>,
+}
+
+struct NetworkDeclaration {
+    id: String,
+    conversion_a: Rational,
+    source: String,
+}
+
+struct NetworkCoupling {
+    initial: NetworkInput,
+    mapping: NetworkScissionMapping,
 }
 
 /// Run the same parser and ledger used by the native file/stdin command.
@@ -115,7 +130,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
     };
     let mut state = document.state;
     let mut lines = Vec::with_capacity(document.steps.len() + 2);
-    let declarations = match state_json(&state) {
+    let declarations = match state_json(&state, document.network.as_ref()) {
         Ok(state) => state,
         Err(error) => {
             return refused(
@@ -162,7 +177,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                 Ok(format!(
                     "{{\"receipt\":{},\"state\":{}}}",
                     receipt_json(receipt),
-                    state_json(&state)?
+                    state_json(&state, document.network.as_ref())?
                 ))
             }) {
             Ok(step) => step,
@@ -189,10 +204,12 @@ pub fn execute_document(input: &str) -> CliOutcome {
             started.elapsed().as_millis(),
         ));
     }
-    let (final_state, balance) = match state
-        .audit()
-        .and_then(|audit| Ok((state_json(&state)?, balance_json(&audit))))
-    {
+    let (final_state, balance) = match state.audit().and_then(|audit| {
+        Ok((
+            state_json(&state, document.network.as_ref())?,
+            balance_json(&audit),
+        ))
+    }) {
         Ok(result) => result,
         Err(error) => {
             lines.push(
@@ -236,6 +253,10 @@ fn parse(input: &str) -> Result<Document> {
     let mut water = None;
     let mut laws = BTreeMap::<String, DeclaredLaws>::new();
     let mut mechanisms = BTreeMap::<String, Mechanism>::new();
+    let mut network = None;
+    let mut network_a = Vec::new();
+    let mut network_b = Vec::new();
+    let mut bond_population = None;
     let mut steps = Vec::new();
     for (index, line) in input.lines().enumerate() {
         if index >= MAX_LINES || line.len() > MAX_LINE_BYTES {
@@ -324,6 +345,58 @@ fn parse(input: &str) -> Result<Document> {
                     count(&fields, 2)?;
                     set_once(&mut water, fields[1].to_owned(), "water")?;
                 }
+                "network" => {
+                    count(&fields, 4)?;
+                    set_once(
+                        &mut network,
+                        NetworkDeclaration {
+                            id: fields[1].into(),
+                            conversion_a: fields[2].parse()?,
+                            source: fields[3].into(),
+                        },
+                        "network",
+                    )?;
+                }
+                "network-a" | "network-b" => {
+                    count(&fields, 5)?;
+                    let functionality = fields[2].parse::<u32>().map_err(|_| {
+                        invalid("network functionality must be an unsigned integer")
+                    })?;
+                    let population = NetworkSpecies::new(
+                        fields[1],
+                        functionality,
+                        fields[3].parse()?,
+                        fields[4].parse()?,
+                    )?;
+                    if fields[0] == "network-a" {
+                        network_a.push(population);
+                    } else {
+                        network_b.push(population);
+                    }
+                }
+                "bond-population" => {
+                    count(&fields, 5)?;
+                    let population = match fields[1] {
+                        "formed-ab" => BondPopulation::InitiallyFormedAb,
+                        "precursor-internal" => BondPopulation::PrecursorInternal,
+                        "pendant" => BondPopulation::Pendant,
+                        _ => {
+                            return Err(invalid(
+                                "bond population must be formed-ab, precursor-internal or pendant; only formed-ab has a supported topology bridge",
+                            ));
+                        }
+                    };
+                    set_once(
+                        &mut bond_population,
+                        (
+                            population,
+                            fields[2].to_owned(),
+                            fields[3].to_owned(),
+                            fields[4].to_owned(),
+                        ),
+                        "bond population",
+                    )?;
+                }
                 "law" => {
                     count(&fields, 4)?;
                     if laws.contains_key(fields[1]) {
@@ -401,9 +474,10 @@ fn parse(input: &str) -> Result<Document> {
                 || laws.len() > MAX_DECLARATIONS
                 || mechanisms.len() > MAX_DECLARATIONS
                 || entries.len() > 2048
+                || network_a.len() + network_b.len() > 128
             {
                 return Err(invalid(
-                    "too many species, laws, mechanisms or initial entries",
+                    "too many species, laws, mechanisms, initial entries or network populations",
                 ));
             }
             Ok(())
@@ -429,10 +503,41 @@ fn parse(input: &str) -> Result<Document> {
             )));
         }
     }
+    let network = match network {
+        Some(declaration) => {
+            let (population, intact_group, source, premise) = bond_population
+                .ok_or_else(|| invalid("network requires an explicit bond-population mapping"))?;
+            let mapping = NetworkScissionMapping::for_population(
+                population,
+                declaration.id,
+                intact_group,
+                source,
+                premise,
+            )?;
+            let initial = NetworkInput::new(
+                network_a,
+                network_b,
+                QuantityInput::specified(
+                    RationalInterval::point(declaration.conversion_a),
+                    declaration.source,
+                )?,
+            )?;
+            Some(NetworkCoupling { initial, mapping })
+        }
+        None => {
+            if !network_a.is_empty() || !network_b.is_empty() || bond_population.is_some() {
+                return Err(invalid(
+                    "network populations and bond mapping require one network declaration",
+                ));
+            }
+            None
+        }
+    };
     Ok(Document {
         run,
         state: MigrantState::new(inventory, water)?,
         steps,
+        network,
     })
 }
 
@@ -756,7 +861,15 @@ fn transfer_json(transfer: &PhysicalTransfer) -> String {
     )
 }
 
-fn state_json(state: &MigrantState) -> Result<String> {
+fn state_json(state: &MigrantState, network: Option<&NetworkCoupling>) -> Result<String> {
+    // Refuse an unsupported coupling before emitting this state's accepted record.
+    let topology = network
+        .map(|network| {
+            solve_history_scission(state, &network.initial, &network.mapping)
+                .and_then(|report| topology_json(&report))
+        })
+        .transpose()?
+        .unwrap_or_else(|| "null".into());
     let inventory = state.inventory();
     let entries = inventory
         .entries()
@@ -854,9 +967,107 @@ fn state_json(state: &MigrantState) -> Result<String> {
         .collect::<Vec<_>>()
         .join(",");
     Ok(format!(
-        "{{\"species\":[{species}],\"inventory\":[{entries}],\"water\":{water},\"residue\":[{residue}],\"composition\":{{\"atom_moles\":[{atoms}],\"charge_moles\":{},\"nonreacting_mass_bins\":[{mass_bins}]}}}}",
+        "{{\"species\":[{species}],\"inventory\":[{entries}],\"water\":{water},\"residue\":[{residue}],\"network_topology\":{topology},\"composition\":{{\"atom_moles\":[{atoms}],\"charge_moles\":{},\"nonreacting_mass_bins\":[{mass_bins}]}}}}",
         string(&totals.charge_moles.to_string())
     ))
+}
+
+fn topology_json(report: &HistoryScissionSolution) -> Result<String> {
+    let initial = report.initial();
+    let mapping = report.mapping();
+    let scission = report.network();
+    let surviving = scission.surviving_network();
+    let regime = match surviving.regime() {
+        NetworkRegime::NoGel => "no-gel",
+        NetworkRegime::CrossesGel => "crosses-gel",
+        NetworkRegime::GelThroughout => "gel-throughout",
+    };
+    let sol = surviving.sol_fraction();
+    let strands = surviving.strand_mol();
+    let junctions = surviving.junction_mol();
+    let phantom = surviving.phantom_strand_mol();
+    let reverse_gel = match scission.reverse_gel() {
+        ReverseGelPoint::NoInitialNetwork => "{\"kind\":\"no-initial-network\"}".into(),
+        ReverseGelPoint::Threshold {
+            fraction,
+            exact_fraction,
+            includes_initial_no_network,
+        } => format!(
+            "{{\"kind\":\"conditional-threshold\",\"lost_fraction\":{},\"exact_lost_fraction\":{},\"includes_initial_no_network\":{includes_initial_no_network}}}",
+            float_interval_json(fraction.lo(), fraction.hi())?,
+            exact_fraction.map_or_else(|| "null".into(), |value| string(&value.to_string()))
+        ),
+    };
+    let contributions = report.contributions().iter().map(|contribution| {
+        let direction = match contribution.direction { Direction::Forward => "forward", Direction::Reverse => "reverse" };
+        // Full terms already occur in the booked transition and original input.
+        // Keep references here to avoid repeating every mechanism at every state.
+        format!(
+            "{{\"step\":{},\"transition_id\":{},\"mechanism_id\":{},\"mechanism_source\":{},\"direction\":{},\"signed_extent_mol\":{},\"lost_bond_mol\":{},\"selected_law\":{}}}",
+            contribution.step, string(&contribution.transition_id), string(&contribution.mechanism.id), string(&contribution.mechanism.source), string(direction), string(&contribution.signed_extent_mol.to_string()), string(&contribution.lost_bond_mol.to_string()), law_json(&contribution.law)
+        )
+    }).collect::<Vec<_>>().join(",");
+    Ok(format!(
+        "{{\"model\":\"uniform independent deletion of initially formed A-B bonds\",\"scope\":\"topology on the INITIAL precursor basis; original masses are not reconciled from partial group formulas; no extracted-mass, mechanics or lifetime claim\",\"network\":{},\"population\":{},\"intact_group\":{},\"mapping_source\":{},\"topology_premise\":{},\"initial_conversion_a\":{{\"value\":{},\"kind\":\"Specification\",\"source\":{}}},\"initial_conversion_b\":{},\"initial_precursor_mass_g\":{},\"initial_precursors\":{{\"a\":{},\"b\":{}}},\"initial_bond_mol\":{},\"lost_bond_mol\":{},\"remaining_bond_mol\":{},\"lost_fraction\":{},\"occupied_bond_probability_a\":{},\"occupied_bond_probability_b\":{},\"gel_regime\":{},\"sol_fraction_initial_precursor_mass_basis\":{},\"strand_mol_initial_precursor_basis\":{},\"junction_mol_initial_precursor_basis\":{},\"phantom_strand_mol_initial_precursor_basis\":{},\"reverse_gel\":{reverse_gel},\"cleavage_contributions\":[{contributions}]}}",
+        string(mapping.network()),
+        string(mapping.population().as_str()),
+        string(mapping.intact_group()),
+        string(mapping.source()),
+        string(mapping.topology_premise()),
+        string(&initial.conversion_a().bounds().lo().to_string()),
+        string(initial.conversion_a().source()),
+        rational_interval_json(initial.conversion_b()),
+        string(&initial.total_mass_g().to_string()),
+        network_species_json(initial.a()),
+        network_species_json(initial.b()),
+        string(&report.initial_intact_mol().to_string()),
+        string(&report.lost_bond_mol().to_string()),
+        string(&report.current_intact_mol().to_string()),
+        string(&report.scission_fraction().to_string()),
+        rational_interval_json(scission.occupied_bond_probability_a()),
+        rational_interval_json(scission.occupied_bond_probability_b()),
+        string(regime),
+        float_interval_json(sol.lo(), sol.hi())?,
+        float_interval_json(strands.lo(), strands.hi())?,
+        float_interval_json(junctions.lo(), junctions.hi())?,
+        float_interval_json(phantom.lo(), phantom.hi())?
+    ))
+}
+
+fn network_species_json(populations: &[NetworkSpecies]) -> String {
+    let rows = populations
+        .iter()
+        .map(|population| {
+            format!(
+                "{{\"name\":{},\"functionality\":{},\"amount_mol\":{},\"mass_g\":{}}}",
+                string(population.name()),
+                population.functionality(),
+                string(&population.amount_mol().to_string()),
+                string(&population.mass_g().to_string())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("[{rows}]")
+}
+
+fn rational_interval_json(interval: RationalInterval) -> String {
+    format!(
+        "{{\"lo\":{},\"hi\":{}}}",
+        string(&interval.lo().to_string()),
+        string(&interval.hi().to_string())
+    )
+}
+
+fn float_interval_json(lo: f64, hi: f64) -> Result<String> {
+    if !lo.is_finite() || !hi.is_finite() || lo > hi {
+        return Err(Refusal::new(
+            RefusalCode::NonFinite,
+            "topology output lacks a finite ordered interval",
+            "Check the supplied network's model domain and the numerical enclosure before reporting topology.",
+        ));
+    }
+    Ok(format!("{{\"lo\":{lo},\"hi\":{hi}}}"))
 }
 
 fn balance_json(report: &BalanceReport) -> String {
@@ -884,7 +1095,12 @@ fn refused(error: Refusal, run: Option<&str>, step: Option<usize>, elapsed_ms: u
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs());
-    let inputs = input_reference(run);
+    // A failed initial coupling has no accepted input-stage record to refer to.
+    let inputs = if step.is_some() {
+        input_reference(run)
+    } else {
+        "null".into()
+    };
     let actions = error
         .next_actions
         .iter()
@@ -946,6 +1162,9 @@ bound | ID | FORMULA | NETWORK | SOURCE
 mass | ID | DESCRIPTION | SOURCE
 amount | SPECIES | LOCATION | mol/kg | VALUE
 water | WATER_SPECIES_ID
+network | NETWORK_ID | INITIAL_CONVERSION_A_EXACT_POINT | SOURCE
+network-a/network-b | POPULATION_NAME | FUNCTIONALITY_U32 | AMOUNT_MOL | MASS_G
+bond-population | formed-ab/precursor-internal/pendant | INTACT_GROUP_ID | MAPPING_SOURCE | UNIFORM_INDEPENDENT_PREMISE
 law | LAW_ID | SOURCE | FORWARD_SEMANTICS
 reverse-law | LAW_ID | SOURCE | REVERSE_SEMANTICS
 irreversible | LAW_ID | REASON
@@ -955,4 +1174,4 @@ sorption/desorption/extraction/wipe/counterface/surface-migration | STEP_ID | SP
 evaporation | STEP_ID | SPECIES | FROM | vapour | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse | VOLATILITY_SOURCE | FACE_MASS_TRANSFER_SOURCE
 reaction/binding | STEP_ID | MECHANISM_ID | EXTENT_MOL | LAW_ID | forward/reverse
 damage | STEP_ID | crazing/extraction-voids/plasticizer-loss | DESCRIPTION | SOURCE | LAW_ID | forward/reverse
-Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. No rates, exposure lifetimes, tack or modulus are predicted. Examples/inputs contains declared hydrolysis and cleaner extraction/drying controls."#;
+Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. An optional network requires both precursor families and one explicit bond-population mapping. Only uniformly independently deleted initially formed A-B edges are supported; precursor-internal and pendant mappings refuse. The intact group must occupy that named network and its initial mol must equal the exact initial formed A-B bond count. Original chemical conversion and precursor basis stay unchanged while occupied connectivity falls. No rates, exposure lifetimes, tack or modulus are predicted. Examples/inputs contains declared hydrolysis, cleaner extraction/drying and network-scission controls."#;

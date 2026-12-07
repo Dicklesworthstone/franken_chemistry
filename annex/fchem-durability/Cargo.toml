@@ -8,6 +8,8 @@ repository.workspace = true
 [dependencies]
 fchem-elements.workspace = true
 fchem-formula.workspace = true
+fchem-formulation.workspace = true
+fchem-rung-network = { path = "../fchem-rung-network" }
 
 [lints]
 workspace = true

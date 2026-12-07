@@ -40,6 +40,7 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
 | User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
 | Reactive migrant histories from a file or stdin | `migrant_ledger --input PATH|-` | Exact molar reactions and binding, six free reservoirs plus bound groups, one water inventory, explicit laws/reversibility, separate persistent damage and full JSON-lines balances |
+| Booked bond loss to surviving network statistics | `migrant_ledger` with explicit `network` and `bond-population` declarations | One bound group per initially formed A–B edge, uniform independent deletion, exact census binding, original-precursor sol/strand statistics and reverse-gel threshold |
 
 `network --help` describes the entanglement declarations; the network
 [contract](fchem-rung-network/CONTRACT.md#trapped-entanglements-and-relaxing-response)
@@ -67,6 +68,15 @@ sources, laws, direction, exact extent and resulting inventory; the final record
 includes separate transfer/binding/reaction balance rows and persistent residue.
 Extents are supplied inputs, not predicted kinetics. The [durability contract](fchem-durability/CONTRACT.md)
 states the conservation rules, limits and remaining coupling/admission work.
+
+An optional network declaration connects the booked loss of explicitly mapped
+initial A–B bonds to the existing scission solver. The
+`network-scission.ledger` example follows two hydrolysis extents through the
+conditional reverse-gel point while retaining water and all reaction products.
+It requires an exact initial bond census and an explicit uniform-independent
+deletion premise. Precursor-internal or pendant cleavage, binding, repair and
+unclassified changes to the mapped network refuse. Network sol shares retain
+the original precursor mass basis; they do not establish actual extractables.
 
 ## Shared recipe and process adapters
 
