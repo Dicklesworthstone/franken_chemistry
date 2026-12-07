@@ -1,0 +1,13 @@
+# Out-of-git local stores (§32.4, §33) and agent-local memory/cache directories.
+# Patterns intentionally omit trailing slashes so both rsync and GNU tar match.
+.ee
+.mor
+.beads/*.db
+.beads/*.db-wal
+.beads/*.db-shm
+cache
+evidence
+quarantine
+planning/reviews/snapshots
+.rch-*
+.rch_target*

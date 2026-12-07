@@ -321,6 +321,8 @@ pub struct Registry {
     /// Restriction id → its recorded history (must hold `string-enum-flags`).
     pub restrictions: BTreeMap<String, String>,
     pub rows: Vec<Row>,
+    /// Optional top-level `GateId -> record` map for BD-063 M0/bundle gate evidence (§49.1, §50.0, §50.3).
+    pub gate_evidence: Option<BTreeMap<String, JsonValue>>,
 }
 
 /// Why the reader refused.
@@ -757,8 +759,8 @@ impl Registry {
         let top = Obj::new(
             "registry",
             &root,
-            &["schema", "owner", "restrictions", "rows"],
-            &[],
+            &["schema", "owner", "restrictions", "rows", "gate_evidence"],
+            &["gate_evidence"],
         )?;
         if top.str("schema")? != SCHEMA {
             return Err(top.bad("schema", top.str("schema")?));
@@ -795,7 +797,30 @@ impl Registry {
             }
             rows.push(row);
         }
-        Ok(Registry { restrictions, rows })
+        let gate_evidence = match top.map.get("gate_evidence") {
+            None => None,
+            Some(v) => {
+                let obj = v
+                    .as_object()
+                    .ok_or_else(|| shape("registry: `gate_evidence` must be an object"))?;
+                for (gate, entry) in obj {
+                    if !is_gate_id(gate) {
+                        return Err(top.bad("gate_evidence", gate));
+                    }
+                    if entry.as_object().is_none() {
+                        return Err(shape(format!(
+                            "registry.gate_evidence.{gate}: must be an object"
+                        )));
+                    }
+                }
+                Some(obj.clone())
+            }
+        };
+        Ok(Registry {
+            restrictions,
+            rows,
+            gate_evidence,
+        })
     }
 
     /// The canonical text (two-space indent, one row per block, trailing newline).
@@ -819,11 +844,12 @@ impl Registry {
             out.push_str(if i == 0 { "\n" } else { ",\n" });
             out.push_str(&render_row(row));
         }
-        out.push_str(if self.rows.is_empty() {
-            "]\n}\n"
-        } else {
-            "\n  ]\n}\n"
-        });
+        out.push_str(if self.rows.is_empty() { "]" } else { "\n  ]" });
+        if let Some(ge) = &self.gate_evidence {
+            out.push_str(",\n  \"gate_evidence\": ");
+            render_json_pretty(ge, 2, &mut out);
+        }
+        out.push_str("\n}\n");
         out
     }
 
@@ -831,6 +857,50 @@ impl Registry {
     #[must_use]
     pub fn keys(&self) -> Vec<String> {
         self.rows.iter().map(|r| r.key.to_string()).collect()
+    }
+}
+
+fn render_json_pretty(map: &BTreeMap<String, JsonValue>, indent: usize, out: &mut String) {
+    if map.is_empty() {
+        out.push_str("{}");
+        return;
+    }
+    out.push_str("{\n");
+    for (i, (k, v)) in map.iter().enumerate() {
+        if i > 0 {
+            out.push_str(",\n");
+        }
+        for _ in 0..indent + 2 {
+            out.push(' ');
+        }
+        out.push_str(&jstr(k));
+        out.push_str(": ");
+        render_json_value(v, indent + 2, out);
+    }
+    out.push('\n');
+    for _ in 0..indent {
+        out.push(' ');
+    }
+    out.push('}');
+}
+
+fn render_json_value(v: &JsonValue, indent: usize, out: &mut String) {
+    match v {
+        JsonValue::Null => out.push_str("null"),
+        JsonValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        JsonValue::Number(n) => out.push_str(n),
+        JsonValue::String(s) => out.push_str(&jstr(s)),
+        JsonValue::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                render_json_value(item, indent, out);
+            }
+            out.push(']');
+        }
+        JsonValue::Object(map) => render_json_pretty(map, indent, out),
     }
 }
 

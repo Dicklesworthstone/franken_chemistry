@@ -985,7 +985,7 @@ pub fn base_from_git(root: &Path, rev: &str) -> Result<Option<Registry>, String>
         .map_err(|e| format!("base registry at {rev}: {e}"))
 }
 
-pub const CLAIMS_USE: &str = "Usage: cargo xtask check-chem-claims [--claims PATH] [--workspace-root PATH] [--base REV | --base-file PATH | --no-base] [--corpus PATH] [--receipt-store DIR] [--candidate-rev REV] [--json] [-h|--help]\n";
+pub const CLAIMS_USE: &str = "Usage: cargo xtask check-chem-claims [--claims PATH] [--workspace-root PATH] [--base REV | --base-file PATH | --no-base] [--corpus PATH] [--receipt-store DIR] [--candidate-rev REV] [--wedge-manifest PATH [--enforce-kill-vv-01] | --freeze-wedge-manifest PATH [--frozen-on YYYY-MM-DD]] [--json] [-h|--help]\n";
 
 /// CLI.
 pub fn run_cli(
@@ -1004,6 +1004,8 @@ pub fn run_cli(
         0,
     );
     let (mut store, mut cand) = (None::<PathBuf>, None::<String>);
+    let (mut wedge_manifest, mut freeze_manifest_path, mut frozen_on, mut enforce_kill_vv_01) =
+        (None::<PathBuf>, None::<PathBuf>, None::<String>, false);
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
@@ -1023,6 +1025,19 @@ pub fn run_cli(
             "--base-file" => base_file = crate::next_path(args, &mut i, "--base-file")?,
             "--corpus" => corpus = crate::next_path(args, &mut i, "--corpus")?,
             "--receipt-store" => store = crate::next_path(args, &mut i, "--receipt-store")?,
+            "--wedge-manifest" => {
+                wedge_manifest = crate::next_path(args, &mut i, "--wedge-manifest")?;
+            }
+            "--enforce-kill-vv-01" => {
+                enforce_kill_vv_01 = true;
+                i += 1;
+            }
+            "--freeze-wedge-manifest" => {
+                freeze_manifest_path = crate::next_path(args, &mut i, "--freeze-wedge-manifest")?;
+            }
+            "--frozen-on" => {
+                frozen_on = Some(crate::next_arg(args, &mut i, "--frozen-on")?.to_owned());
+            }
             "--candidate-rev" => {
                 cand = Some(crate::next_arg(args, &mut i, "--candidate-rev")?.to_owned());
             }
@@ -1034,6 +1049,15 @@ pub fn run_cli(
             }
         }
     }
+    if wedge_manifest.is_some() && freeze_manifest_path.is_some() {
+        return Err("cannot combine `--wedge-manifest` and `--freeze-wedge-manifest`".to_owned());
+    }
+    if frozen_on.is_some() && freeze_manifest_path.is_none() {
+        return Err("`--frozen-on` requires `--freeze-wedge-manifest`".to_owned());
+    }
+    if enforce_kill_vv_01 && wedge_manifest.is_none() {
+        return Err("`--enforce-kill-vv-01` requires `--wedge-manifest`".to_owned());
+    }
     let root = match root {
         Some(r) => r,
         None => std::env::current_dir().map_err(|e| format!("current directory: {e}"))?,
@@ -1041,6 +1065,114 @@ pub fn run_cli(
     let path = claims.unwrap_or_else(|| root.join("fchem-claims.json"));
     let text = crate::read_text(&path)?;
     let reg = Registry::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    if let Some(target) = freeze_manifest_path {
+        let date = frozen_on.unwrap_or_else(|| crate::loc::records::UtcDate::today_utc().to_string());
+        let keys = super::wedge_manifest::select_wedge_1_keys(&reg);
+        let (rendered, digest) =
+            super::wedge_manifest::freeze_manifest(&reg, &text, &keys, &date)?;
+        match std::fs::symlink_metadata(&target) {
+            Ok(md) => {
+                if !md.is_file() {
+                    return Err(format!("`{}` must be a regular file", target.display()));
+                }
+                let existing = std::fs::read_to_string(&target)
+                    .map_err(|e| format!("read `{}`: {e}", target.display()))?;
+                if existing != rendered {
+                    return Err(format!(
+                        "refusing to overwrite already-frozen manifest `{}` with differing bytes (BD-063.08; CGR-07)",
+                        target.display()
+                    ));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if let Some(parent) = target.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent)
+                        .map_err(|e| format!("create dir `{}`: {e}", parent.display()))?;
+                }
+                std::fs::write(&target, &rendered)
+                    .map_err(|e| format!("write `{}`: {e}", target.display()))?;
+            }
+            Err(e) => {
+                return Err(format!("stat `{}`: {e}", target.display()));
+            }
+        }
+        let line = format!(
+            "FROZEN {} ({} keys, manifest_blake3={digest})\n",
+            target.display(),
+            keys.len()
+        );
+        let jline = format!(
+            "{{\"bead\":\"BD-063.08\",\"path\":{},\"denominator\":{},\"manifest_blake3\":{}}}",
+            jstr(&target.display().to_string()),
+            keys.len(),
+            jstr(&digest)
+        );
+        return Ok(crate::emit(true, &line, &jline, jm, out, err));
+    }
+    if let Some(wm_path) = wedge_manifest {
+        let md = std::fs::symlink_metadata(&wm_path)
+            .map_err(|e| format!("stat `{}`: {e}", wm_path.display()))?;
+        if !md.is_file() {
+            return Err(format!("`{}` must be a regular file", wm_path.display()));
+        }
+        let wm_raw = crate::read_text(&wm_path)?;
+        let tally = super::wedge_manifest::tally_manifest(&reg, &wm_raw)?;
+        let mut claims_ok = true;
+        let mut claims_note = String::new();
+        let mut claims_json_err = None::<String>;
+        if enforce_kill_vv_01 {
+            // §51.1: KILL-VV-01 only counts rows `green` with current live batteries (Rule 2);
+            // a forged `"gate": "green"` without fresh receipts MUST NOT lift the freeze.
+            let base = if no_base {
+                None
+            } else if let Some(f) = base_file {
+                let t = crate::read_text(&f)?;
+                Some(Registry::parse(&t).map_err(|e| format!("{}: {e}", f.display()))?)
+            } else if let Some(rev) = base_rev.as_deref() {
+                base_from_git(&root, rev)?
+            } else if rev_resolves(&root, "HEAD")? {
+                base_from_git(&root, "HEAD")?
+            } else {
+                None
+            };
+            let mut ctx = context(&root, base, corpus.as_deref())?;
+            ctx.receipts.store = store;
+            ctx.receipts.candidate_rev = match cand {
+                Some(c)
+                    if c.len() == 40
+                        && c.bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) =>
+                {
+                    Some(c)
+                }
+                Some(c) => return Err(format!("--candidate-rev `{c}` is not a 40-hex commit id")),
+                None => receipts::candidate_rev(&root),
+            };
+            let v = check(&reg, &crate::journey::b3::digest(text.as_bytes()), &ctx);
+            if !v.is_ok() {
+                claims_ok = false;
+                let _ = write!(claims_note, "{v}");
+                claims_json_err = Some(v.to_json_line());
+            }
+        }
+        let ok = claims_ok && (!enforce_kill_vv_01 || !tally.kill_vv_01.fired);
+        let line = if claims_note.is_empty() {
+            format!("{}\n", tally.summary_line())
+        } else {
+            format!("{}\n{claims_note}", tally.summary_line())
+        };
+        let json_out = match claims_json_err {
+            None => tally.render_json(),
+            Some(err_json) => {
+                let base = tally.render_json();
+                let trimmed = base.strip_suffix('}').unwrap_or(&base);
+                format!("{trimmed},\"claims_ok\":false,\"claims_check\":{err_json}}}")
+            }
+        };
+        return Ok(crate::emit(ok, &line, &json_out, jm, out, err));
+    }
     let base = if no_base {
         None
     } else if let Some(f) = base_file {

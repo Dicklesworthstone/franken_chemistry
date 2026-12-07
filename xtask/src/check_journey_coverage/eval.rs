@@ -116,10 +116,12 @@ pub fn evaluate(input: &JourneyCoverageInput) -> Verdict {
         if c.exempt_14d_freeze {
             continue;
         }
+        // Floor the anchor at `created_on` so a pre-creation receipt can never pull `anchor`
+        // earlier than creation (otherwise removing a consumption would shrink the frozen set; BD-068.04).
         let anchor = latest_exercised
             .get(&c.name)
             .copied()
-            .unwrap_or(c.created_on);
+            .map_or(c.created_on, |d| d.max(c.created_on));
         let absent_days = anchor.days_until(input.eval_date);
         let reentry =
             "re-enter a journey receipt's crates_exercised or obtain operator row ruling (BET-03)"

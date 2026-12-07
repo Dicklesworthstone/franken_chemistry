@@ -1530,6 +1530,7 @@ fn the_kill_table_has_exactly_four_rows() {
         let want = match c {
             CheckId::Quarantine | CheckId::ShareAlike | CheckId::FactsCap => Some(Kill::Wedge04),
             CheckId::KillData05 => Some(Kill::Data05),
+            CheckId::Rights | CheckId::Evidence => Some(Kill::Data90),
             _ => None,
         };
         assert_eq!(k, want, "{c:?}");

@@ -164,10 +164,59 @@ fn check_lock_bytes(
     }
 }
 
+fn path_pkg_verified_in_deps(
+    ws: &str,
+    pkg_name: &str,
+    repo_name: &str,
+    expected_rev: &str,
+    deps_heads: &BTreeMap<String, String>,
+    meta: Option<&SubMeta>,
+) -> bool {
+    if deps_heads.get(repo_name).map(String::as_str) != Some(expected_rev) {
+        return false;
+    }
+    let Some(meta) = meta else {
+        return false;
+    };
+    let expected_parent = if ws == "worker" {
+        "workers"
+    } else if ws.starts_with("probe:") {
+        "probes"
+    } else {
+        return false;
+    };
+    let ws_root = meta.workspace_root.replace('\\', "/");
+    let ws_root = ws_root.trim_end_matches('/');
+    let Some((parent_path, _ws_leaf)) = ws_root.rsplit_once('/') else {
+        return false;
+    };
+    let Some((repo_root, parent_leaf)) = parent_path.rsplit_once('/') else {
+        return false;
+    };
+    if parent_leaf != expected_parent {
+        return false;
+    }
+    let prefix = format!("{repo_root}/.deps/{repo_name}/");
+    let mut saw_path_pkg = false;
+    for p in meta.packages.values() {
+        if p.name != pkg_name || p.source.is_some() {
+            continue;
+        }
+        let mp = p.manifest_path.replace('\\', "/");
+        if !mp.starts_with(&prefix) || mp.split('/').any(|seg| seg == "..") {
+            return false;
+        }
+        saw_path_pkg = true;
+    }
+    saw_path_pkg
+}
+
 fn check_lock_packages(
     ws: &str,
     pkgs: &[CargoLockPkg],
     rows: &[FdRow],
+    deps_heads: &BTreeMap<String, String>,
+    meta: Option<&SubMeta>,
     shared_revs: &mut BTreeMap<String, BTreeSet<(String, String)>>,
     out: &mut Vec<Finding>,
 ) {
@@ -223,6 +272,37 @@ fn check_lock_packages(
             };
             let actual = pkg.source.as_deref().unwrap_or("path");
             let expected_base = expected_src.strip_suffix(".git").unwrap_or(expected_src);
+            if pkg.source.is_none() && (ws == "worker" || ws.starts_with("probe:")) {
+                if path_pkg_verified_in_deps(
+                    ws,
+                    &pkg.name,
+                    &row.name,
+                    expected_rev,
+                    deps_heads,
+                    meta,
+                ) {
+                    if FRANKEN_REPOS.contains(&row.name.as_str()) {
+                        let scope = shared_rev::shared_rev_scope_key(ws, &row.name, &pkg.name, rows);
+                        shared_revs
+                            .entry(scope)
+                            .or_default()
+                            .insert((expected_rev.to_owned(), format!("{ws}:{}", pkg.name)));
+                    }
+                    continue;
+                }
+                push(
+                    out,
+                    Rule::LockRevMismatch,
+                    ws,
+                    &pkg.name,
+                    format!(
+                        "row `{}` pins `{expected_src}?rev={expected_rev}` and Cargo.lock has `path`, \
+                         but `.deps/{}` HEAD and manifest_path could not be verified against pin",
+                        row.id, row.name
+                    ),
+                );
+                continue;
+            }
             let rev_ok = git_base_and_rev(actual)
                 .is_some_and(|(base, rev)| base == expected_base && rev == expected_rev);
             if !rev_ok {
@@ -509,6 +589,8 @@ pub fn evaluate(input: &StackLockInput) -> Verdict {
                         &ws.name,
                         &pkgs,
                         &manifest.rows,
+                        &ws.deps_heads,
+                        ws.meta.as_ref().ok(),
                         &mut shared_revs,
                         &mut v.findings,
                     );

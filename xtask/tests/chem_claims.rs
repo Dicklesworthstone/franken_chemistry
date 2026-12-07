@@ -236,6 +236,7 @@ fn registry(rows: Vec<Row>) -> Registry {
     Registry {
         restrictions: BTreeMap::from([("string-enum-flags".to_owned(), "history".to_owned())]),
         rows,
+        gate_evidence: None,
     }
 }
 

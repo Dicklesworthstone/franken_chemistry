@@ -254,6 +254,7 @@ pub fn notes_numbers_not_in_fields(r: &Row) -> Vec<String> {
         &super::model::Registry {
             restrictions: BTreeMap::new(),
             rows: vec![other],
+            gate_evidence: None,
         }
         .render(),
     );

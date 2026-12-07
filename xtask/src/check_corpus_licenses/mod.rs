@@ -52,7 +52,7 @@ pub use cli::run_cli;
 pub use corpus::Corpus;
 pub use report::{Report, SlotResult, SlotStatus};
 
-use check09_10_hooks::{NotLiveHook, RightsHook};
+use check09_10_hooks::{LiveEvidenceHook, LiveRightsContext, LiveRightsHook, NotLiveHook, RightsHook};
 
 /// `b3:<hex>` of a digest.
 #[must_use]
@@ -146,7 +146,7 @@ impl CheckId {
             Self::ShareAlike | Self::FactsCap => "BD-054.04",
             Self::IdsPaths | Self::Attribution => "BD-054.05",
             Self::Oracle | Self::Lineage => "BD-054.06",
-            Self::Rights | Self::Evidence => "BD-054.07",
+            Self::Rights | Self::Evidence => "BD-550.08",
             Self::KillData05 => "BD-054.08",
             Self::CiRecord => "BD-054.09",
         }
@@ -181,6 +181,7 @@ impl CheckId {
 pub enum Kill {
     Wedge04,
     Data05,
+    Data90,
 }
 
 impl Kill {
@@ -189,6 +190,7 @@ impl Kill {
         match self {
             Self::Wedge04 => "KILL-WEDGE-04",
             Self::Data05 => "KILL-DATA-05",
+            Self::Data90 => "KILL-DATA-90",
         }
     }
 
@@ -200,6 +202,9 @@ impl Kill {
                 "Hard CI failure; quarantine or revert the pack; audit downstream closures"
             }
             Self::Data05 => "Stop-ship; purge and regenerate cleanly",
+            Self::Data90 => {
+                "Sev-0: stop, revoke and purge the artefact, rotate the seal, notify the owner; the affected source's grants freeze to deny-all until counsel re-signs"
+            }
         }
     }
 }
@@ -362,4 +367,13 @@ pub fn evaluate_with(corpus: &Corpus, config: &Config) -> Report {
 #[must_use]
 pub fn evaluate_m0(corpus: &Corpus) -> Report {
     evaluate_with(corpus, &Config::standard())
+}
+
+/// Live BD-550 run: checks (1)–(8) plus live hooks (9) (`RightsRecord` coverage & purpose grants)
+/// and (10) (`evidence/` payload non-reachability), mapping breaches of (9)–(10) to `KILL-DATA-90`.
+#[must_use]
+pub fn evaluate_live(corpus: &Corpus, config: &Config, rights: &LiveRightsContext) -> Report {
+    let mut h9 = LiveRightsHook::new(rights);
+    let mut h10 = LiveEvidenceHook::new(rights);
+    evaluate(corpus, config, &mut [&mut h9, &mut h10])
 }

@@ -10,3 +10,4 @@ pub mod model;
 pub mod permission_lint;
 pub mod receipts;
 pub mod structural;
+pub mod wedge_manifest;

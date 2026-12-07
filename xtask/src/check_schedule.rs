@@ -20,8 +20,8 @@ use crate::schedule::{
     normalize_rel_path,
 };
 
-/// Maximum live off-graph probes allowed by ADR-016.8.
-pub const ADR_016_8_MAX_LIVE_PROBES: usize = 2;
+/// Maximum live off-graph probes allowed by ADR-016.8 (amended 2 -> 5 by Rule-0 ADR-125).
+pub const ADR_016_8_MAX_LIVE_PROBES: usize = 5;
 
 /// Subset of `cargo metadata --format-version 1` required by `check-schedule`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1326,7 +1326,7 @@ mod tests {
         let schedule = committed_schedule();
         let meta = metadata_from_pkgs(vec![pkg("xtask", "xtask/Cargo.toml", &[])]);
 
-        // Two live probes (from committed schedule + matching on disk) pass.
+        // Two committed live probes (matching on disk) pass.
         let two_disk: BTreeSet<String> = [
             "probes/r002-tierb".to_string(),
             "probes/w7-md-pilot".to_string(),
@@ -1336,34 +1336,58 @@ mod tests {
         let v_ok = evaluate_schedule(&schedule, &meta, &two_disk);
         assert!(v_ok.is_ok(), "two live probes must pass: {v_ok}");
 
-        // Third live probe on disk fails.
+        // An unregistered live probe on disk fails immediately.
         let mut three_disk = two_disk;
         three_disk.insert("probes/p3-extra".to_string());
         let v_third_disk = evaluate_schedule(&schedule, &meta, &three_disk);
         assert!(!v_third_disk.is_ok());
         assert!(v_third_disk.has_rule(RuleKind::ThirdLiveProbe));
 
-        // Third live probe in schedule.toml fails.
-        let mut sched3 = schedule;
-        sched3.probes.entries.push(crate::schedule::ProbeRecord {
-            id: "p3-extra".to_string(),
-            path: "probes/p3-extra".to_string(),
+        // Up to ADR_016_8_MAX_LIVE_PROBES (5 under ADR-125) registered live probes pass.
+        let mut sched_cap = schedule.clone();
+        let next_idx = sched_cap.probes.entries.len() + 1;
+        for idx in next_idx..=ADR_016_8_MAX_LIVE_PROBES {
+            sched_cap.probes.entries.push(crate::schedule::ProbeRecord {
+                id: format!("p{idx}-extra"),
+                path: format!("probes/p{idx}-extra"),
+                status: ProbeStatus::Live,
+                bet_or_gate: "BET-99".to_string(),
+                expires_at: "M2".to_string(),
+                adr: "ADR-125".to_string(),
+                note: "registered slot within cap".to_string(),
+            });
+        }
+        let v_at_cap = evaluate_schedule(&sched_cap, &meta, &BTreeSet::new());
+        assert!(v_at_cap.is_ok(), "live probes at cap must pass: {v_at_cap}");
+
+        // Exceeding the live-probe cap (6th registered live probe) fails.
+        let mut sched_over = sched_cap;
+        sched_over.probes.entries.push(crate::schedule::ProbeRecord {
+            id: "p-over-cap".to_string(),
+            path: "probes/p-over-cap".to_string(),
             status: ProbeStatus::Live,
             bet_or_gate: "BET-99".to_string(),
             expires_at: "M2".to_string(),
             adr: "ADR-016.8".to_string(),
-            note: "planted third probe".to_string(),
+            note: "planted over-cap probe".to_string(),
         });
-        let v_third_sched = evaluate_schedule(&sched3, &meta, &BTreeSet::new());
+        let v_third_sched = evaluate_schedule(&sched_over, &meta, &BTreeSet::new());
         assert!(!v_third_sched.is_ok());
         assert!(v_third_sched.has_rule(RuleKind::ThirdLiveProbe));
 
-        // Retiring r002-tierb frees its slot so two live probes pass again (ADR-016.8).
-        sched3.probes.entries[0].status = ProbeStatus::Retired;
-        let v_reused_slot = evaluate_schedule(&sched3, &meta, &BTreeSet::new());
+        // Declaring max_live > ADR_016_8_MAX_LIVE_PROBES also fails.
+        let mut sched_bad_max = schedule;
+        sched_bad_max.probes.max_live = ADR_016_8_MAX_LIVE_PROBES + 1;
+        let v_bad_max = evaluate_schedule(&sched_bad_max, &meta, &BTreeSet::new());
+        assert!(!v_bad_max.is_ok());
+        assert!(v_bad_max.has_rule(RuleKind::ThirdLiveProbe));
+
+        // Retiring r002-tierb frees its slot so at-cap live probes pass again (ADR-016.8).
+        sched_over.probes.entries[0].status = ProbeStatus::Retired;
+        let v_reused_slot = evaluate_schedule(&sched_over, &meta, &BTreeSet::new());
         assert!(
             v_reused_slot.is_ok(),
-            "reusing a retired probe slot with <= 2 live probes must pass: {v_reused_slot}"
+            "reusing a retired probe slot with <= cap live probes must pass: {v_reused_slot}"
         );
     }
 

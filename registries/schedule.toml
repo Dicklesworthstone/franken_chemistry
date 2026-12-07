@@ -74,9 +74,9 @@ alias = "fchem-mol"
 canonical = "fchem-molgraph"
 adr = "ADR-002"
 
-# Off-graph expiring probes (ADR-016.8): at most two live; never a dependency of any crate.
+# Off-graph expiring probes (ADR-016.8, amended to 5 by Rule-0 ADR-125 for Barbell probes r003..r005): never a dependency of any crate.
 [probes]
-max_live = 2
+max_live = 5
 probes_root = "probes"
 
 [[probe]]
@@ -96,6 +96,24 @@ bet_or_gate = "BET-09; G-RUNG-07; G-RUNG-15"
 expires_at = "month-12 K2"
 adr = "ADR-016.8"
 note = "W7 MD pilot and distinct G-RUNG-15 all-atom timing case (§17.7); expires at month-12 K2 decision"
+
+[[probe]]
+id = "r003-thermochem"
+path = "probes/r003-thermochem"
+status = "live"
+bet_or_gate = "G-WEDGE-02; FW-52; FW-53"
+expires_at = "G-WEDGE-02"
+adr = "ADR-125"
+note = "Barbell off-graph emergent thermochemistry, stiff gas kinetics, phase equilibria, and OED probe workspace; retires by explicit TOML record upon M2 promotion into fchem-thermo-bridge/fchem-process/fchem-gym (§41.6 rule 6)"
+
+[[probe]]
+id = "r004-abinitio"
+path = "probes/r004-abinitio"
+status = "live"
+bet_or_gate = "G-RUNG-08; FW-54"
+expires_at = "G-RUNG-08"
+adr = "ADR-125"
+note = "Barbell off-graph clean-room pure-Rust ab initio quantum engine & RRHO/TST compiler probe (#![forbid(unsafe_code)], zero C-FFI, ORCA banned even as oracle); retires by explicit TOML record at G-RUNG-08 (§41.6 rule 6)"
 
 # Excluded admission harness (§44.1; BD-005, BD-007): neither a probe nor a row crate; never a dependency.
 [harness]

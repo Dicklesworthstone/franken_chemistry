@@ -86,6 +86,7 @@ pub fn registry(rows: Vec<Row>) -> Registry {
     Registry {
         restrictions: seed_registry().restrictions,
         rows,
+        gate_evidence: None,
     }
 }
 

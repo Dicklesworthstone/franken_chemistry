@@ -1,0 +1,28 @@
+# Planted G-DATA-94 defect: literal HEAD commit reference MUST fail bundle-check (BD-553.05).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "HEAD-PLANT"
+kind = "claim"
+status = "Resolved"
+disposition = "FACT"
+unavailable_reason = ""
+
+[rights]
+rights_record = "project-owned:test-fixture"
+excerpt_permitted = true
+quarantine_bytes_included = false
+
+[locator]
+repository = "franken_chemistry"
+url = "https://github.com/Dicklesworthstone/franken_chemistry.git"
+retrieval_date = "2026-12-05"
+commit = "HEAD"
+tree = "869054b9c3415221823c2bb496f4c940a5649ac7"
+blob = "3f2310134a1831490e35e8b6ea0a2195a378465a"
+path = "MOR_CASE.md"
+line_start = 71
+line_end = 71
+resolved_blake3 = "b3:0000000000000000000000000000000000000000000000000000000000000000"
+
+[output]
+raw_output_path = "raw/HEAD-PLANT.txt"
+raw_output_blake3 = "b3:a0b3673cb796f581302bcfd0720c385e42d8ea6d7668fa789d66368aeb580c91"

@@ -440,3 +440,163 @@ source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1
         );
     }
 }
+
+fn mk_pkg_at(id: &str, name: &str, manifest_path: &str) -> String {
+    let dir = manifest_path.rsplit_once('/').map_or("", |(d, _)| d);
+    format!(
+        r#"{{"id":"{id}","name":"{name}","version":"0.1.0","source":null,"manifest_path":"{manifest_path}","dependencies":[],"targets":[{{"name":"{name}","kind":["lib"],"src_path":"{dir}/src/lib.rs"}}]}}"#
+    )
+}
+
+fn mk_meta_at(ws_root: &str, pkgs: &[String]) -> SubMeta {
+    let json = format!(
+        r#"{{"workspace_root":"{ws_root}","target_directory":"{ws_root}/target","workspace_members":[],"packages":[{}],"resolve":{{"nodes":[]}}}}"#,
+        pkgs.join(","),
+    );
+    SubMeta::parse(&json).expect("valid synthetic SubMeta")
+}
+
+#[test]
+fn g_sub_03_probe_deps_path_honest_and_planted_arms() {
+    let probe_lock = br#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+[[package]]
+name = "asupersync"
+version = "0.7.0"
+"#;
+    let honest_pkgs = vec![
+        mk_pkg_at("p-qty", "fs-qty", "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml"),
+        mk_pkg_at("p-asu", "asupersync", "/repo/.deps/asupersync/Cargo.toml"),
+    ];
+    let mut good_heads = BTreeMap::new();
+    good_heads.insert("frankensim".to_owned(), "aaaa1111".to_owned());
+    good_heads.insert("asupersync".to_owned(), "bbbb2222".to_owned());
+
+    // 1. Honest probe resolving via pinned .deps/ clones passes.
+    let honest = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r002-tierb".to_owned(),
+            meta: Ok(mk_meta_at("/repo/probes/r002-tierb", &honest_pkgs)),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        }],
+    });
+    assert!(honest.is_ok(), "honest probe failed: {:?}", honest.findings);
+
+    // 2. Planted: missing .deps HEAD fails closed with LockRevMismatch.
+    let missing_head = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: None,
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r002-tierb".to_owned(),
+            meta: Ok(mk_meta_at("/repo/probes/r002-tierb", &honest_pkgs)),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: BTreeMap::new(),
+        }],
+    });
+    assert!(
+        missing_head
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::LockRevMismatch),
+        "missing .deps HEAD must fail: {:?}",
+        missing_head.findings
+    );
+
+    // 3. Planted: wrong .deps HEAD fails with both DepsHead and LockRevMismatch.
+    let mut bad_heads = good_heads.clone();
+    bad_heads.insert("frankensim".to_owned(), "deadbeef".to_owned());
+    let wrong_head = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: None,
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r002-tierb".to_owned(),
+            meta: Ok(mk_meta_at("/repo/probes/r002-tierb", &honest_pkgs)),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: bad_heads,
+        }],
+    });
+    assert!(
+        wrong_head.findings.iter().any(|f| f.rule == Rule::DepsHead)
+            && wrong_head
+                .findings
+                .iter()
+                .any(|f| f.rule == Rule::LockRevMismatch),
+        "wrong .deps HEAD must emit DepsHead + LockRevMismatch: {:?}",
+        wrong_head.findings
+    );
+
+    // 4. Planted: spoofed path outside .deps/<repo> (and `..` traversal) rejected despite valid HEADs.
+    for spoof_path in [
+        "/repo/evil/asupersync/Cargo.toml",
+        "/repo/.deps/asupersync/../evil/Cargo.toml",
+    ] {
+        let spoof_pkgs = vec![
+            mk_pkg_at("p-qty", "fs-qty", "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml"),
+            mk_pkg_at("p-asu", "asupersync", spoof_path),
+        ];
+        let spoof = evaluate(&StackLockInput {
+            stack_text: Ok(STACK_TOML.to_owned()),
+            base_stack_text: None,
+            bump_pr: false,
+            upstream_lock: None,
+            workspaces: vec![WorkspaceLockInput {
+                name: "probe:r002-tierb".to_owned(),
+                meta: Ok(mk_meta_at("/repo/probes/r002-tierb", &spoof_pkgs)),
+                lock_before: Some(probe_lock.to_vec()),
+                lock_after: Some(probe_lock.to_vec()),
+                base_lock: None,
+                deps_heads: good_heads.clone(),
+            }],
+        });
+        assert!(
+            spoof
+                .findings
+                .iter()
+                .any(|f| f.rule == Rule::LockRevMismatch && f.subject == "asupersync"),
+            "spoofed path `{spoof_path}` must fail LockRevMismatch: {:?}",
+            spoof.findings
+        );
+    }
+
+    // 5. Planted: `main` workspace must NEVER accept path-sourced pinned crates even with matching .deps HEADs.
+    let main_path = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: None,
+        workspaces: vec![WorkspaceLockInput {
+            name: "main".to_owned(),
+            meta: Ok(mk_meta_at("/repo", &honest_pkgs)),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads,
+        }],
+    });
+    assert!(
+        main_path
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::LockRevMismatch),
+        "`main` path-sourced FD row must still fail: {:?}",
+        main_path.findings
+    );
+}

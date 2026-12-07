@@ -12,8 +12,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use super::check09_10_hooks::LiveRightsContext;
 use super::corpus::{self, TrackedSource};
-use super::{Config, ci, evaluate_with};
+use super::{Config, ci, evaluate_live, evaluate_with};
 
 const USAGE: &str = "Usage: cargo xtask check-corpus-licenses [--workspace-root PATH] [--tracked-list PATH] [--json] \
 [--log PATH] [--receipt PATH] [--verify-receipt PATH] [--seal --receipt PATH] [-h|--help]\n\
@@ -126,7 +127,21 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             }
         });
     }
-    let report = evaluate_with(&corpus, &config);
+    let rights_dir = o.root.join("data/chemreg/rights");
+    let report = match std::fs::symlink_metadata(&rights_dir) {
+        Ok(m) if m.is_dir() => {
+            let rights_ctx = LiveRightsContext::from_workspace(&o.root)?;
+            evaluate_live(&corpus, &config, &rights_ctx)
+        }
+        Ok(_) => {
+            return Err(format!(
+                "`{}` exists but is not a directory (refusing to downgrade checks 9-10 to not-live)",
+                rights_dir.display()
+            ));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => evaluate_with(&corpus, &config),
+        Err(e) => return Err(format!("stat `{}`: {e}", rights_dir.display())),
+    };
     if let Some(p) = &o.log {
         let lines = report.log_lines(started)?;
         write_file(p, &(lines.join("\n") + "\n"))?;

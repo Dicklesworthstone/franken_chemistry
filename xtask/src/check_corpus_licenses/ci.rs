@@ -36,6 +36,7 @@ pub fn kill_for(check: CheckId, rule: &str) -> Option<Kill> {
             Some(Kill::Wedge04)
         }
         CheckId::KillData05 => Some(Kill::Data05),
+        CheckId::Rights | CheckId::Evidence => Some(Kill::Data90),
         _ => None,
     }
 }

@@ -589,7 +589,7 @@ fn bd_610_04_and_05_256_seeded_evidence_closure_property() {
             let id = format!("BD-N{i}");
             let mut edges = Vec::new();
             for j in 0..i {
-                if (rng.next_u64() % 4) == 0 {
+                if rng.next_u64().is_multiple_of(4) {
                     let dep = format!("BD-N{j}");
                     edges.push(BeadEdge {
                         to: dep.clone(),
@@ -643,7 +643,7 @@ fn bd_610_04_and_05_256_seeded_evidence_closure_property() {
         let mut with_non_ev = base.clone();
         let mut added_policy = 0usize;
         let mut added_resource = 0usize;
-        for i in 1..n {
+        for (i, bead) in with_non_ev.beads.iter_mut().enumerate().take(n).skip(1) {
             let target_idx = (rng.next_u64() as usize) % i;
             let kind = if (rng.next_u64() & 1) == 0 {
                 added_policy += 1;
@@ -652,7 +652,7 @@ fn bd_610_04_and_05_256_seeded_evidence_closure_property() {
                 added_resource += 1;
                 EdgeKind::Resource
             };
-            with_non_ev.beads[i].edges.push(BeadEdge {
+            bead.edges.push(BeadEdge {
                 to: format!("BD-N{target_idx}"),
                 kind,
             });

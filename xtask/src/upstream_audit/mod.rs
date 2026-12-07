@@ -30,6 +30,8 @@ use self::fetch::{
 };
 
 pub const BEAD: &str = "BD-605";
+/// Default V0 rustdoc-JSON public-item digest baseline path produced by BD-010.03.
+pub const DEFAULT_V0_BASELINE: &str = "docs/delivery/v0_rustdoc_baseline.tsv";
 
 /// Outcome for one audited upstream project.
 #[derive(Debug, Clone)]
@@ -65,6 +67,7 @@ pub struct AuditOpts {
     pub stack_lock: Option<PathBuf>,
     pub baseline_tsv: Option<PathBuf>,
     pub candidate_tsv: Option<PathBuf>,
+    pub extract_rustdoc: Vec<(String, PathBuf)>,
     pub projects: BTreeMap<String, String>,
     pub fetch_all: bool,
     pub scratch_root: Option<PathBuf>,
@@ -83,6 +86,7 @@ impl Default for AuditOpts {
             stack_lock: None,
             baseline_tsv: None,
             candidate_tsv: None,
+            extract_rustdoc: Vec::new(),
             projects: BTreeMap::new(),
             fetch_all: false,
             scratch_root: None,
@@ -97,7 +101,7 @@ impl Default for AuditOpts {
 }
 
 const CLI_USE: &str = "Usage: cargo xtask upstream-audit [--repo-root PATH] [--stack-lock PATH] \
-[--baseline PATH] [--candidate PATH] [--project NAME=REMOTE]... [--fetch-all] \
+[--baseline PATH] [--candidate PATH] [--extract-rustdoc CRATE=JSON]... [--project NAME=REMOTE]... [--fetch-all] \
 [--scratch-root PATH] [--beads-dir PATH] [--out PATH] [--log PATH] [--json] [-h|--help]\n";
 
 fn split_eq(s: &str, flag: &str) -> Result<(String, String), String> {
@@ -138,6 +142,13 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Au
             }
             "--candidate" => {
                 opts.candidate_tsv = crate::next_path(args, &mut i, "--candidate")?;
+            }
+            "--extract-rustdoc" => {
+                let (k, v) = split_eq(
+                    crate::next_arg(args, &mut i, "--extract-rustdoc")?,
+                    "--extract-rustdoc",
+                )?;
+                opts.extract_rustdoc.push((k, PathBuf::from(v)));
             }
             "--project" => {
                 let (k, v) = split_eq(crate::next_arg(args, &mut i, "--project")?, "--project")?;
@@ -247,7 +258,11 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
         }
     }
 
-    let baseline = match &opts.baseline_tsv {
+    let effective_baseline = opts.baseline_tsv.clone().or_else(|| {
+        let p = opts.repo_root.join(DEFAULT_V0_BASELINE);
+        p.is_file().then_some(p)
+    });
+    let baseline = match &effective_baseline {
         Some(p) => match std::fs::read_to_string(p)
             .map_err(|e| format!("baseline `{}` unreadable: {e}", p.display()))
             .and_then(|s| V0Digests::parse_tsv(&s))
@@ -531,6 +546,41 @@ pub fn run_cli(
     let Some(opts) = parse_opts(args, out)? else {
         return Ok(0);
     };
+    if !opts.extract_rustdoc.is_empty() {
+        if !opts.projects.is_empty() || opts.fetch_all {
+            return Err(
+                "`--extract-rustdoc` cannot be combined with `--project` or `--fetch-all`".into(),
+            );
+        }
+        let mut combined = V0Digests::default();
+        for (crate_name, json_path) in &opts.extract_rustdoc {
+            let raw = std::fs::read_to_string(json_path).map_err(|e| {
+                format!(
+                    "rustdoc JSON `{}` unreadable for `{crate_name}`: {e}",
+                    json_path.display()
+                )
+            })?;
+            let extracted = diff::extract_from_rustdoc_json(crate_name, &raw)?;
+            for item in extracted.items.into_values() {
+                combined.insert(item);
+            }
+        }
+        let rendered = combined.render_tsv();
+        if let Some(out_path) = &opts.out_report {
+            validate_out_path(out_path)?;
+            if let Some(parent) = out_path.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("create_dir_all `{}` failed: {e}", parent.display()))?;
+            }
+            std::fs::write(out_path, &rendered)
+                .map_err(|e| format!("write `{}` failed: {e}", out_path.display()))?;
+        } else {
+            let _ = write!(out, "{rendered}");
+        }
+        return Ok(0);
+    }
     let started = Instant::now();
     let v = run_audit(&opts);
     if let Some(p) = &opts.log {
@@ -557,4 +607,121 @@ pub fn run_cli(
         out,
         err,
     ))
+}
+
+#[cfg(test)]
+mod cli_extract_and_default_baseline_tests {
+    use super::*;
+
+    #[test]
+    fn extract_rustdoc_cli_emits_tsv_and_rejects_conflicting_flags() {
+        let dir = std::env::temp_dir().join(format!(
+            "fchem_xtask_extract_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let doc = dir.join("fs_demo.json");
+        std::fs::write(
+            &doc,
+            r#"{"index":{"1":{"name":"alpha","visibility":"public","inner":{"function":{"sig":"a"}}}},"paths":{"1":{"path":["fs_demo","alpha"]}}}"#,
+        )
+        .expect("write doc");
+
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let rc = run_cli(
+            &[
+                "--extract-rustdoc".into(),
+                format!("fs-demo={}", doc.display()),
+            ],
+            &mut out,
+            &mut err,
+        )
+        .expect("extract succeeds");
+        assert_eq!(rc, 0);
+        let tsv = String::from_utf8(out).expect("utf8");
+        assert!(tsv.contains("fs-demo\tfs_demo::alpha\tfunction\tb3:"));
+
+        // Conflicting --fetch-all with --extract-rustdoc must error.
+        let mut out2 = Vec::new();
+        let mut err2 = Vec::new();
+        let e = run_cli(
+            &[
+                "--extract-rustdoc".into(),
+                format!("fs-demo={}", doc.display()),
+                "--fetch-all".into(),
+            ],
+            &mut out2,
+            &mut err2,
+        )
+        .expect_err("conflicting flags must error");
+        assert!(e.contains("cannot be combined"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn default_v0_baseline_is_autoloaded_and_malformed_file_surfaces_error() {
+        let dir = std::env::temp_dir().join(format!(
+            "fchem_xtask_default_base_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        std::fs::create_dir_all(dir.join("docs/delivery")).expect("mkdir");
+        let lock_text = "\
+schema_version = 1
+taken_on = \"2026-12-04\"
+toolchain = \"nightly-2026-08-31\"
+
+[[foundation]]
+id = \"FD-01\"
+name = \"frankensim\"
+crates = [\"fs-qty\"]
+posture = \"consume\"
+tier = \"A\"
+workspaces = [\"main\"]
+source = \"git+https://github.com/Dicklesworthstone/frankensim\"
+rev = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"
+confined_to = [\"fchem-elements\"]
+
+[production_gate]
+required_singletons = [\"asupersync\"]
+at_most_one_per_name = [\"fs-*\"]
+forbidden_packages = [\"tokio\"]
+";
+        std::fs::write(dir.join("franken-stack.lock"), lock_text).expect("write lock");
+        // Valid default baseline auto-loads cleanly.
+        std::fs::write(
+            dir.join(DEFAULT_V0_BASELINE),
+            "fs-qty\tfs_qty::Qty\tstruct\tb3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+        )
+        .expect("write good baseline");
+        let opts = AuditOpts {
+            repo_root: dir.clone(),
+            ..AuditOpts::default()
+        };
+        let ok_verdict = run_audit(&opts);
+        assert!(
+            ok_verdict.is_ok(),
+            "valid default baseline should auto-load cleanly, got {:?}",
+            ok_verdict.errors
+        );
+
+        // Malformed default baseline surfaces an error instead of silently skipping.
+        std::fs::write(dir.join(DEFAULT_V0_BASELINE), "malformed-row-without-tabs\n")
+            .expect("write bad baseline");
+        let verdict = run_audit(&opts);
+        assert!(
+            !verdict.is_ok() && verdict.errors.iter().any(|e| e.contains("4 tab-separated columns")),
+            "expected malformed default baseline error, got {:?}",
+            verdict.errors
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

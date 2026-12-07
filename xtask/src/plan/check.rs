@@ -449,7 +449,7 @@ fn check_branch_compositions(
                     if !branch_map.contains_key(r.as_str()) {
                         continue;
                     }
-                    if path.iter().any(|p| *p == r.as_str()) {
+                    if path.contains(&r.as_str()) {
                         invalid.insert(b.id.clone());
                         findings.push(CompilerFinding::new(
                             CompilerCheck::InvalidBranchComposition,

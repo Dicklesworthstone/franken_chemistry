@@ -547,7 +547,7 @@ fn bd_601_04_ab_fixture_preemption_and_256_seeded_rcpsp_properties() {
             let res = if (rng.next_u64() & 1) == 0 { "A" } else { "B" };
             let dur = 1 + ((rng.next_u64() % 4) as u32);
             let mut preds = Vec::new();
-            if i > 0 && (rng.next_u64() % 3) == 0 {
+            if i > 0 && rng.next_u64().is_multiple_of(3) {
                 let p = (rng.next_u64() as usize) % i;
                 preds.push(format!("op-{p}"));
             }

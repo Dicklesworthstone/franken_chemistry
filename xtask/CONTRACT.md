@@ -8,8 +8,8 @@ CI: std-only workspace checks invoked via `cargo xtask` (`[alias] xtask = "run -
 
 Journey step served: none (CI gate crate; exempt from the 14-day journey freeze under CGR-06).
 
-Module families: [check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_durability_horizon,
-check_journey_coverage, check_layers, check_licenses, check_maturity, check_oracles, check_runtime_identity,
+Module families: [bundle, check_chem_claims, check_color, check_contracts, check_corpus_licenses, check_durability_horizon, check_gates,
+check_journey_coverage, check_layers, check_leads, check_licenses, check_maturity, check_oracles, check_runtime_identity,
 check_schedule, check_scope, check_slots, check_stack_lock, check_substrate, ci, det_lints, dsr, journey, json, loc,
 plan, ratchet, registry_toml, schedule, scorecards, upstream_audit].
 
@@ -84,11 +84,15 @@ ordered collection, a comparison or an integer cast) or an Ord/PartialOrd derive
 finding (tests/chem_claims_rule8_grants.rs). Rule 8's composed-row NL-07 clause stays unchecked: no
 `fchem-claims.json` field names a row's inputs.
 
+In BD-553, `xtask` adds the `bundle` family (`bundle::{locator, check}`) and `cargo xtask bundle-check` (G-DATA-94, §0.6, ADR-098): std-only git object resolution strictly by recorded 40-hex `(commit, tree, blob, path)` IDs (or a BLAKE3-verified authorized `git bundle`), never `HEAD` or working tree, with `resolved_blake3` and `raw_output_blake3` digest verification, rights/disposition checks, and explicit `Unavailable` reporting.
+
+In BD-603, `xtask` adds the `dsr` family (`dsr::{sha256, policy, digest, receipt, qualify, integrate}`) and the `cargo xtask dsr-qualify` and `cargo xtask integrate` subcommands (G-SUB-103, §47.6, ADR-103, AR04): installed out-of-tree policy authority with gated strong promotion, clean candidate export with fresh `OUT_DIR` and mutable-source/undeclared-read controls, canonical BLAKE3 `execution_input_digest` excluding receipt-only prefixes, FIPS 180-4 SHA-256 DSR aggregate receipt join (`<head>|<dirt_sha>|<lock_sha>`), and single-transaction `git update-ref --stdin` compare-and-swap bare-repo integration running zero candidate code at integration privilege.
+
 ## Public types and semantics
 
 `run_cli` dispatches subcommands (`check-schedule`, `loc`, `check-scope`, `check-contracts`, `check-layers`, `journey`,
 `check-log`, `check-chem-claims`, `check-slots`, `check-corpus-licenses`, `check-tolerances`, `check-non-deletion`,
-`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`, `ci`, `help`,
+`check-closures`, `check-oracles`, `check-det-lints`, `check-cargo-env`, `check-color`, `check-substrate`, `check-runtime-identity`, `check-ratchet`, `check-maturity`, `bundle-check`, `dsr-qualify`, `integrate`, `ci`, `help`,
 no-subcommand usage). `registry_toml::parse_toml` parses the TOML subset used by
 `registries/*.toml` into deterministic `BTreeMap`-backed `TomlValue` trees with 1-based line diagnostics.
 `json::parse_json` parses RFC 8259 JSON into `JsonValue` (a repeated object key keeps the last value);

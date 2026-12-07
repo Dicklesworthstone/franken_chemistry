@@ -341,15 +341,74 @@ impl Walk<'_> {
         push_hits(&mut self.scan, self.file, line, path, s);
     }
 
+    fn phase_label_string(&mut self, path: &str, key: &str, s: &str) {
+        let trimmed = s.trim();
+        let toks = m_tokens(trimmed);
+        // Only exempt bare single-token phase labels (`"M0"`..`"M6"`). Prose such as `"by M2"` or `"M3 (months 1-3)"`
+        // falls through to the full time-value checker so MPhaseAsTime / PhaseMonthMismatch catches it.
+        if toks.len() != 1 || toks[0].0 != trimmed {
+            self.string(path, key, s);
+            return;
+        }
+        let (tok, n) = &toks[0];
+        if phase_range(*n).is_none() {
+            let line = self.line.unwrap_or_else(|| locate(self.text, key, tok));
+            self.scan.findings.push(Finding {
+                rule: Rule::PhaseMonthMismatch,
+                file: self.file.to_owned(),
+                line,
+                subject: format!("field `{path}` token `{tok}`"),
+                detail: format!(
+                    "`{tok}` in phase field `{path}`: {tok} is not a phase (ADR-017 defines M0–M6)"
+                ),
+            });
+        }
+    }
+
+    fn is_sibling_time_measure(key: &str) -> bool {
+        if is_time_key(key) {
+            return true;
+        }
+        key_words(key).iter().any(|w| {
+            matches!(
+                w.as_str(),
+                "hour"
+                    | "hours"
+                    | "day"
+                    | "days"
+                    | "minute"
+                    | "minutes"
+                    | "second"
+                    | "seconds"
+                    | "year"
+                    | "years"
+                    | "ms"
+            )
+        })
+    }
+
     fn toml(&mut self, v: &TomlValue, path: &str, key: &str, in_time: bool) {
         match v {
             TomlValue::Table(t) => {
+                // Inside a table nested under a time key (e.g. `[[phase_deadline]]`), a child key literally named
+                // `phase` names the ADR-017 phase (not a time) only when a sibling key carries a time/duration field
+                // (e.g. `latest_close_hours`). Arbitrary integer siblings (like `id = 1`) never exempt `phase`,
+                // non-bare prose like `"by M2"` still fails `MPhaseAsTime`, and `M7+` fails `PhaseMonthMismatch`.
+                let has_sibling_time = t
+                    .iter()
+                    .any(|(sk, _)| sk != "phase" && Self::is_sibling_time_measure(sk));
                 for (k, v) in t {
                     let p = if path.is_empty() {
                         k.clone()
                     } else {
                         format!("{path}.{k}")
                     };
+                    if in_time && k == "phase" && has_sibling_time {
+                        if let TomlValue::String(s) = v {
+                            self.phase_label_string(&p, k, s);
+                        }
+                        continue;
+                    }
                     self.toml(v, &p, k, in_time || is_time_key(k));
                 }
             }
@@ -370,12 +429,21 @@ impl Walk<'_> {
     fn json(&mut self, v: &JsonValue, path: &str, key: &str, in_time: bool) {
         match v {
             JsonValue::Object(o) => {
+                let has_sibling_time = o
+                    .iter()
+                    .any(|(sk, _)| sk != "phase" && Self::is_sibling_time_measure(sk));
                 for (k, v) in o {
                     let p = if path.is_empty() {
                         k.clone()
                     } else {
                         format!("{path}.{k}")
                     };
+                    if in_time && k == "phase" && has_sibling_time {
+                        if let JsonValue::String(s) = v {
+                            self.phase_label_string(&p, k, s);
+                        }
+                        continue;
+                    }
                     self.json(v, &p, k, in_time || is_time_key(k));
                 }
             }

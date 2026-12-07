@@ -1281,8 +1281,8 @@ mod tests {
         assert_eq!(parsed.harness.path, "tests/admission-smoke");
         assert!(!parsed.harness.is_probe);
         assert!(!parsed.harness.is_row_crate);
-        assert_eq!(parsed.probes.max_live, 2);
-        assert_eq!(parsed.probes.entries.len(), 2);
+        assert_eq!(parsed.probes.max_live, 5);
+        assert_eq!(parsed.probes.entries.len(), 4);
     }
 
     #[test]

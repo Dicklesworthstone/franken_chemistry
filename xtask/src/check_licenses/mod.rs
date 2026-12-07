@@ -232,20 +232,19 @@ pub fn resolve_manifest_rel(manifest_path: &str, rel: &str) -> String {
     }
 }
 
+/// Parsed reachability and license metadata from `cargo metadata --format-version 1` JSON:
+/// `(workspace_member_ids, package_license_meta_by_id, resolved_dep_ids_by_id)`.
+pub type ParsedMetadataLicenses = (
+    Vec<String>,
+    BTreeMap<String, PkgLicenseMeta>,
+    BTreeMap<String, Vec<String>>,
+);
+
 /// Parse package license & resolve reachability fields directly from `cargo metadata --format-version 1` JSON.
 ///
 /// # Errors
 /// Malformed metadata JSON.
-pub fn parse_metadata_licenses(
-    raw: &str,
-) -> Result<
-    (
-        Vec<String>,
-        BTreeMap<String, PkgLicenseMeta>,
-        BTreeMap<String, Vec<String>>,
-    ),
-    String,
-> {
+pub fn parse_metadata_licenses(raw: &str) -> Result<ParsedMetadataLicenses, String> {
     let sub = SubMeta::parse(raw)?;
     let root = parse_json(raw).map_err(|e| format!("metadata JSON: {e}"))?;
     let obj = root.as_object().ok_or("metadata root not object")?;

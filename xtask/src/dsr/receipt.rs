@@ -1,0 +1,703 @@
+//! Protected qualification receipt (`qualification.json`) and DSR aggregate receipt (`receipt.json`)
+//! serialization and §47.6 join verification (BD-603.04, BD-603.06; AR04, R6 review).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::path::Path;
+
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
+
+use super::policy::{QualificationPolicy, SeparationMode, StrongPrincipalAttestation};
+use super::sha256::{compute_dsr_clean_snapshot, sha256_hex};
+use super::{DsrError, git_stdout, validate_sha1};
+
+fn json_bool(v: &JsonValue) -> Option<bool> {
+    match v {
+        JsonValue::Bool(b) => Some(*b),
+        _ => None,
+    }
+}
+
+fn json_i32(v: &JsonValue) -> Option<i32> {
+    match v {
+        JsonValue::Number(raw) => raw.parse::<i32>().ok(),
+        _ => None,
+    }
+}
+
+/// One executed command record bound into `qualification.json`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandRecord {
+    pub command: String,
+    pub exit_code: i32,
+    pub stdout_b3: String,
+    pub stderr_b3: String,
+    pub log_sha256: String,
+}
+
+/// Qualification receipt written ONLY by the protected writer outside the candidate tree (§47.6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QualificationReceipt {
+    pub schema: String,
+    pub writer_authority_id: String,
+    pub separation_mode: SeparationMode,
+    pub candidate_commit: String,
+    pub candidate_tree: String,
+    pub base_commit: String,
+    pub execution_input_digest: String,
+    pub policy_digest: String,
+    pub toolchain: String,
+    pub features: Vec<String>,
+    pub locks: BTreeMap<String, String>,
+    pub deps_closure: BTreeMap<String, String>,
+    pub controls_executed: Vec<String>,
+    pub commands: Vec<CommandRecord>,
+    pub dirty_before: bool,
+    pub dirty_after: bool,
+    pub github_actions_run_id: Option<String>,
+    pub out_dir_fresh: bool,
+    pub undeclared_reads_detected: bool,
+    pub source_mutated_during_build: bool,
+    pub qualified: bool,
+}
+
+impl QualificationReceipt {
+    /// Deterministic JSON encoding of `qualification.json`.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let mut out = String::new();
+        let _ = write!(
+            out,
+            "{{\"schema\":{},\"writer_authority_id\":{},\"separation_mode\":{},\
+             \"candidate_commit\":{},\"candidate_tree\":{},\"base_commit\":{},\
+             \"execution_input_digest\":{},\"policy_digest\":{},\"toolchain\":{},\"features\":[",
+            jstr(&self.schema),
+            jstr(&self.writer_authority_id),
+            jstr(self.separation_mode.as_str()),
+            jstr(&self.candidate_commit),
+            jstr(&self.candidate_tree),
+            jstr(&self.base_commit),
+            jstr(&self.execution_input_digest),
+            jstr(&self.policy_digest),
+            jstr(&self.toolchain),
+        );
+        for (i, f) in self.features.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&jstr(f));
+        }
+        out.push_str("],\"locks\":{");
+        for (i, (k, v)) in self.locks.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            let _ = write!(out, "{}:{}", jstr(k), jstr(v));
+        }
+        out.push_str("},\"deps_closure\":{");
+        for (i, (k, v)) in self.deps_closure.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            let _ = write!(out, "{}:{}", jstr(k), jstr(v));
+        }
+        out.push_str("},\"controls_executed\":[");
+        for (i, c) in self.controls_executed.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&jstr(c));
+        }
+        out.push_str("],\"commands\":[");
+        for (i, cmd) in self.commands.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            let _ = write!(
+                out,
+                "{{\"command\":{},\"exit_code\":{},\"stdout_b3\":{},\"stderr_b3\":{},\"log_sha256\":{}}}",
+                jstr(&cmd.command),
+                cmd.exit_code,
+                jstr(&cmd.stdout_b3),
+                jstr(&cmd.stderr_b3),
+                jstr(&cmd.log_sha256)
+            );
+        }
+        let ga_val = self
+            .github_actions_run_id
+            .as_deref()
+            .map_or_else(|| "null".to_owned(), jstr);
+        let _ = write!(
+            out,
+            "],\"dirty_before\":{},\"dirty_after\":{},\"github_actions_run_id\":{},\
+             \"out_dir_fresh\":{},\"undeclared_reads_detected\":{},\"source_mutated_during_build\":{},\
+             \"qualified\":{}}}",
+            self.dirty_before,
+            self.dirty_after,
+            ga_val,
+            self.out_dir_fresh,
+            self.undeclared_reads_detected,
+            self.source_mutated_during_build,
+            self.qualified
+        );
+        out
+    }
+
+    /// Strict RFC 8259 JSON parse of `qualification.json` (rejects duplicate keys).
+    pub fn from_json(raw: &str) -> Result<Self, DsrError> {
+        let root = parse_json_strict(raw).map_err(|e| {
+            DsrError::new("dsr/receipt-parse", format!("parse qualification.json: {e}"))
+        })?;
+        let obj = root.as_object().ok_or_else(|| {
+            DsrError::new("dsr/receipt-parse", "qualification.json must be a JSON object")
+        })?;
+        let req_str = |k: &str| -> Result<String, DsrError> {
+            obj.get(k)
+                .and_then(JsonValue::as_str)
+                .map(str::to_owned)
+                .ok_or_else(|| {
+                    DsrError::new("dsr/receipt-parse", format!("missing string `{k}`"))
+                })
+        };
+        let req_bool = |k: &str| -> Result<bool, DsrError> {
+            obj.get(k).and_then(json_bool).ok_or_else(|| {
+                DsrError::new("dsr/receipt-parse", format!("missing bool `{k}`"))
+            })
+        };
+        let req_str_arr = |k: &str| -> Result<Vec<String>, DsrError> {
+            let arr = obj.get(k).and_then(JsonValue::as_array).ok_or_else(|| {
+                DsrError::new("dsr/receipt-parse", format!("missing array `{k}`"))
+            })?;
+            let mut out = Vec::with_capacity(arr.len());
+            for v in arr {
+                out.push(
+                    v.as_str()
+                        .ok_or_else(|| {
+                            DsrError::new("dsr/receipt-parse", format!("non-string in `{k}`"))
+                        })?
+                        .to_owned(),
+                );
+            }
+            Ok(out)
+        };
+        let req_str_map = |k: &str| -> Result<BTreeMap<String, String>, DsrError> {
+            let map = obj.get(k).and_then(JsonValue::as_object).ok_or_else(|| {
+                DsrError::new("dsr/receipt-parse", format!("missing object `{k}`"))
+            })?;
+            let mut out = BTreeMap::new();
+            for (mk, mv) in map {
+                let s = mv.as_str().ok_or_else(|| {
+                    DsrError::new(
+                        "dsr/receipt-parse",
+                        format!("non-string value in `{k}.{mk}`"),
+                    )
+                })?;
+                out.insert(mk.clone(), s.to_owned());
+            }
+            Ok(out)
+        };
+
+        let cmds_arr = obj
+            .get("commands")
+            .and_then(JsonValue::as_array)
+            .ok_or_else(|| DsrError::new("dsr/receipt-parse", "missing array `commands`"))?;
+        let mut commands = Vec::with_capacity(cmds_arr.len());
+        for cval in cmds_arr {
+            let cobj = cval.as_object().ok_or_else(|| {
+                DsrError::new("dsr/receipt-parse", "command item must be object")
+            })?;
+            let c_str = |k: &str| -> Result<String, DsrError> {
+                cobj.get(k)
+                    .and_then(JsonValue::as_str)
+                    .map(str::to_owned)
+                    .ok_or_else(|| {
+                        DsrError::new("dsr/receipt-parse", format!("missing command.{k}"))
+                    })
+            };
+            let exit_code = cobj
+                .get("exit_code")
+                .and_then(json_i32)
+                .ok_or_else(|| DsrError::new("dsr/receipt-parse", "missing or invalid command.exit_code"))?;
+            commands.push(CommandRecord {
+                command: c_str("command")?,
+                exit_code,
+                stdout_b3: c_str("stdout_b3")?,
+                stderr_b3: c_str("stderr_b3")?,
+                log_sha256: c_str("log_sha256")?,
+            });
+        }
+
+        let github_actions_run_id = match obj.get("github_actions_run_id") {
+            Some(JsonValue::Null) | None => None,
+            Some(JsonValue::String(s)) if !s.trim().is_empty() => Some(s.clone()),
+            Some(JsonValue::String(_)) => None,
+            Some(_) => {
+                return Err(DsrError::new(
+                    "dsr/receipt-parse",
+                    "github_actions_run_id must be string or null",
+                ));
+            }
+        };
+
+        Ok(Self {
+            schema: req_str("schema")?,
+            writer_authority_id: req_str("writer_authority_id")?,
+            separation_mode: SeparationMode::parse(&req_str("separation_mode")?)?,
+            candidate_commit: req_str("candidate_commit")?,
+            candidate_tree: req_str("candidate_tree")?,
+            base_commit: req_str("base_commit")?,
+            execution_input_digest: req_str("execution_input_digest")?,
+            policy_digest: req_str("policy_digest")?,
+            toolchain: req_str("toolchain")?,
+            features: req_str_arr("features")?,
+            locks: req_str_map("locks")?,
+            deps_closure: req_str_map("deps_closure")?,
+            controls_executed: req_str_arr("controls_executed")?,
+            commands,
+            dirty_before: req_bool("dirty_before")?,
+            dirty_after: req_bool("dirty_after")?,
+            github_actions_run_id,
+            out_dir_fresh: req_bool("out_dir_fresh")?,
+            undeclared_reads_detected: req_bool("undeclared_reads_detected")?,
+            source_mutated_during_build: req_bool("source_mutated_during_build")?,
+            qualified: req_bool("qualified")?,
+        })
+    }
+}
+
+/// DSR's aggregate quality receipt (`receipt.json`, §47.6 rule 2, BD-603.06).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DsrAggregateReceipt {
+    pub dsr_version: String,
+    pub tool: String,
+    pub exit_code: i32,
+    pub dry_run: bool,
+    pub skipped: bool,
+    pub passed: bool,
+    pub static_check_exit_code: i32,
+    pub before_snapshot: String,
+    pub after_snapshot: String,
+    pub before_dirty: bool,
+    pub after_dirty: bool,
+    pub before_config_sha256: String,
+    pub after_config_sha256: String,
+    pub config_file: String,
+    pub check_log_file: String,
+    pub check_log_sha256: String,
+}
+
+impl DsrAggregateReceipt {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        format!(
+            "{{\"dsr_version\":{},\"tool\":{},\"exit_code\":{},\"dry_run\":{},\"skipped\":{},\
+             \"passed\":{},\"static_check_exit_code\":{},\"before_snapshot\":{},\"after_snapshot\":{},\
+             \"before_dirty\":{},\"after_dirty\":{},\"before_config_sha256\":{},\"after_config_sha256\":{},\
+             \"config_file\":{},\"check_log_file\":{},\"check_log_sha256\":{}}}",
+            jstr(&self.dsr_version),
+            jstr(&self.tool),
+            self.exit_code,
+            self.dry_run,
+            self.skipped,
+            self.passed,
+            self.static_check_exit_code,
+            jstr(&self.before_snapshot),
+            jstr(&self.after_snapshot),
+            self.before_dirty,
+            self.after_dirty,
+            jstr(&self.before_config_sha256),
+            jstr(&self.after_config_sha256),
+            jstr(&self.config_file),
+            jstr(&self.check_log_file),
+            jstr(&self.check_log_sha256),
+        )
+    }
+
+    pub fn from_json(raw: &str) -> Result<Self, DsrError> {
+        let root = parse_json_strict(raw).map_err(|e| {
+            DsrError::new("dsr/aggregate-parse", format!("parse receipt.json: {e}"))
+        })?;
+        let obj = root.as_object().ok_or_else(|| {
+            DsrError::new("dsr/aggregate-parse", "receipt.json must be a JSON object")
+        })?;
+        let req_str = |k: &str| -> Result<String, DsrError> {
+            obj.get(k)
+                .and_then(JsonValue::as_str)
+                .map(str::to_owned)
+                .ok_or_else(|| {
+                    DsrError::new("dsr/aggregate-parse", format!("missing string `{k}`"))
+                })
+        };
+        let req_bool = |k: &str| -> Result<bool, DsrError> {
+            obj.get(k).and_then(json_bool).ok_or_else(|| {
+                DsrError::new("dsr/aggregate-parse", format!("missing bool `{k}`"))
+            })
+        };
+        let req_i32 = |k: &str| -> Result<i32, DsrError> {
+            obj.get(k).and_then(json_i32).ok_or_else(|| {
+                DsrError::new("dsr/aggregate-parse", format!("missing or invalid integer `{k}`"))
+            })
+        };
+        Ok(Self {
+            dsr_version: req_str("dsr_version")?,
+            tool: req_str("tool")?,
+            exit_code: req_i32("exit_code")?,
+            dry_run: req_bool("dry_run")?,
+            skipped: req_bool("skipped")?,
+            passed: req_bool("passed")?,
+            static_check_exit_code: req_i32("static_check_exit_code")?,
+            before_snapshot: req_str("before_snapshot")?,
+            after_snapshot: req_str("after_snapshot")?,
+            before_dirty: req_bool("before_dirty")?,
+            after_dirty: req_bool("after_dirty")?,
+            before_config_sha256: req_str("before_config_sha256")?,
+            after_config_sha256: req_str("after_config_sha256")?,
+            config_file: req_str("config_file")?,
+            check_log_file: req_str("check_log_file")?,
+            check_log_sha256: req_str("check_log_sha256")?,
+        })
+    }
+}
+
+/// Verify a `QualificationReceipt` against the installed `QualificationPolicy` (BD-603.01/.04/.07).
+pub fn verify_qualification_receipt(
+    receipt: &QualificationReceipt,
+    policy: &QualificationPolicy,
+    require_strong_principal: bool,
+    strong_att: Option<&StrongPrincipalAttestation>,
+) -> Result<(), DsrError> {
+    policy.validate(strong_att)?;
+    if receipt.schema != "fchem.dsr.qualification.v1" {
+        return Err(DsrError::new(
+            "dsr/invalid-receipt-schema",
+            format!("unexpected qualification schema `{}`", receipt.schema),
+        ));
+    }
+    if receipt.writer_authority_id != policy.authority_id {
+        return Err(DsrError::new(
+            "dsr/untrusted-writer",
+            format!(
+                "receipt writer `{}` does not match installed authority `{}` (§47.6 rule 6)",
+                receipt.writer_authority_id, policy.authority_id
+            ),
+        ));
+    }
+    if require_strong_principal || receipt.separation_mode == SeparationMode::StrongPrincipal {
+        if !policy.strong_promotion_enabled {
+            return Err(DsrError::new(
+                "dsr/strong-principal-unverified",
+                "strong promotion is disabled in installed policy until BD-608 passes (§47.6 rule 6)",
+            ));
+        }
+        let Some(att) = strong_att else {
+            return Err(DsrError::new(
+                "dsr/strong-principal-unverified",
+                "strong promotion requires verified BD-608 OS principal attestation",
+            ));
+        };
+        att.verify()?;
+    }
+    if let Some(ref run_id) = receipt.github_actions_run_id {
+        return Err(DsrError::new(
+            "dsr/github-actions-forbidden",
+            format!(
+                "qualification receipt cites forbidden GitHub Actions run ID `{run_id}` (§47.6 rule 1, AR04)"
+            ),
+        ));
+    }
+    validate_sha1("candidate_commit", &receipt.candidate_commit)?;
+    validate_sha1("candidate_tree", &receipt.candidate_tree)?;
+    validate_sha1("base_commit", &receipt.base_commit)?;
+    let valid_digest = receipt
+        .execution_input_digest
+        .strip_prefix("b3:")
+        .is_some_and(|h| {
+            h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        });
+    if !valid_digest {
+        return Err(DsrError::new(
+            "dsr/invalid-input-digest",
+            format!(
+                "receipt execution_input_digest `{}` is not valid b3:<hex64>",
+                receipt.execution_input_digest
+            ),
+        ));
+    }
+
+    let expected_policy_digest = policy.canonical_digest();
+    if receipt.policy_digest != expected_policy_digest {
+        return Err(DsrError::new(
+            "dsr/policy-digest-mismatch",
+            format!(
+                "receipt policy_digest `{}` does not match installed policy `{expected_policy_digest}`",
+                receipt.policy_digest
+            ),
+        ));
+    }
+    if receipt.toolchain != policy.toolchain {
+        return Err(DsrError::new(
+            "dsr/toolchain-mismatch",
+            format!(
+                "receipt toolchain `{}` does not match installed policy `{}`",
+                receipt.toolchain, policy.toolchain
+            ),
+        ));
+    }
+    let mut rec_feats = receipt.features.clone();
+    let mut pol_feats = policy.features.clone();
+    rec_feats.sort();
+    pol_feats.sort();
+    if rec_feats != pol_feats {
+        return Err(DsrError::new(
+            "dsr/features-mismatch",
+            "receipt feature set does not match installed policy",
+        ));
+    }
+    if receipt.dirty_before || receipt.dirty_after {
+        return Err(DsrError::new(
+            "dsr/dirty-snapshot-refused",
+            "qualification receipt reports dirty worktree before or after run (R6 review)",
+        ));
+    }
+    if !receipt.out_dir_fresh {
+        return Err(DsrError::new(
+            "dsr/stale-cache-out-dir",
+            "qualification ran against a non-fresh / unattested OUT_DIR (R6X E08)",
+        ));
+    }
+    if receipt.undeclared_reads_detected {
+        return Err(DsrError::new(
+            "dsr/undeclared-read-detected",
+            "qualification detected an undeclared sibling/host read outside declared inputs (R6X E08)",
+        ));
+    }
+    if receipt.source_mutated_during_build {
+        return Err(DsrError::new(
+            "dsr/mutable-source-detected",
+            "qualification detected source mutation during build (mutate-then-restore control)",
+        ));
+    }
+    let exec_set: BTreeSet<&str> = receipt
+        .controls_executed
+        .iter()
+        .map(String::as_str)
+        .collect();
+    for ctrl in &policy.required_controls {
+        if !exec_set.contains(ctrl.as_str()) {
+            return Err(DsrError::new(
+                "dsr/mandatory-control-missing",
+                format!("receipt omitted mandatory control `{ctrl}` (§47.6 rule 6)"),
+            ));
+        }
+    }
+    if receipt.commands.is_empty() {
+        return Err(DsrError::new(
+            "dsr/no-commands-executed",
+            "qualification receipt recorded zero executed commands",
+        ));
+    }
+    let executed_cmds: Vec<&str> = receipt.commands.iter().map(|c| c.command.as_str()).collect();
+    let required_cmds: Vec<&str> = policy.commands.iter().map(String::as_str).collect();
+    if executed_cmds != required_cmds {
+        return Err(DsrError::new(
+            "dsr/commands-mismatch",
+            "qualification receipt executed commands do not match installed policy commands",
+        ));
+    }
+    for cmd in &receipt.commands {
+        if cmd.exit_code != 0 {
+            return Err(DsrError::new(
+                "dsr/qualification-failed",
+                format!(
+                    "qualification command `{}` exited non-zero ({})",
+                    cmd.command, cmd.exit_code
+                ),
+            ));
+        }
+    }
+    if !receipt.qualified {
+        return Err(DsrError::new(
+            "dsr/qualification-failed",
+            "qualification receipt has qualified=false",
+        ));
+    }
+    Ok(())
+}
+
+/// Full §47.6 rule 2 DSR aggregate receipt join verification (`BD-603.06`, R3X AR04, R6 review).
+pub fn verify_dsr_join(
+    git_dir: &Path,
+    run_dir: &Path,
+    qual_receipt_path: &Path,
+    dsr_receipt_path: &Path,
+    qual: &QualificationReceipt,
+    dsr: &DsrAggregateReceipt,
+) -> Result<(), DsrError> {
+    // Both receipts must live inside the same bound out-of-tree run directory.
+    let canon_run = std::fs::canonicalize(run_dir).map_err(|e| {
+        DsrError::new(
+            "dsr/run-dir-missing",
+            format!("canonicalize run dir `{}`: {e}", run_dir.display()),
+        )
+    })?;
+    let canon_q = std::fs::canonicalize(qual_receipt_path).map_err(|e| {
+        DsrError::new(
+            "dsr/run-dir-mismatch",
+            format!("canonicalize qualification receipt: {e}"),
+        )
+    })?;
+    let canon_d = std::fs::canonicalize(dsr_receipt_path).map_err(|e| {
+        DsrError::new(
+            "dsr/run-dir-mismatch",
+            format!("canonicalize DSR receipt: {e}"),
+        )
+    })?;
+    if !canon_q.starts_with(&canon_run) || !canon_d.starts_with(&canon_run) {
+        return Err(DsrError::new(
+            "dsr/run-dir-mismatch",
+            "qualification.json and DSR receipt.json must both reside in the bound run directory (§47.6 rule 2)",
+        ));
+    }
+
+    if dsr.dry_run || dsr.exit_code == 2 {
+        return Err(DsrError::new(
+            "dsr/dry-run-not-pass",
+            format!(
+                "DSR dry run (exit_code={}, dry_run={}) is never a pass (§47.6 rule 2)",
+                dsr.exit_code, dsr.dry_run
+            ),
+        ));
+    }
+    if dsr.skipped {
+        return Err(DsrError::new(
+            "dsr/aggregate-skipped",
+            "DSR aggregate receipt marked skipped=true",
+        ));
+    }
+    if !dsr.passed || dsr.exit_code != 0 || dsr.static_check_exit_code != 0 {
+        return Err(DsrError::new(
+            "dsr/aggregate-failed",
+            format!(
+                "DSR aggregate failed (passed={}, exit_code={}, static_check_exit_code={})",
+                dsr.passed, dsr.exit_code, dsr.static_check_exit_code
+            ),
+        ));
+    }
+    if dsr.before_dirty || dsr.after_dirty {
+        return Err(DsrError::new(
+            "dsr/dirty-snapshot-refused",
+            "DSR aggregate receipt reports dirty before/after snapshot (R6 review)",
+        ));
+    }
+    if dsr.before_snapshot != dsr.after_snapshot {
+        return Err(DsrError::new(
+            "dsr/tree-moved-during-run",
+            format!(
+                "tree moved during DSR run: before `{}` != after `{}` (exit 1)",
+                dsr.before_snapshot, dsr.after_snapshot
+            ),
+        ));
+    }
+    if dsr.before_config_sha256 != dsr.after_config_sha256 {
+        return Err(DsrError::new(
+            "dsr/config-mutated-during-run",
+            "DSR before_config_sha256 != after_config_sha256",
+        ));
+    }
+
+    // Recompute the clean snapshot directly from the qualification commit's tree in `git_dir`.
+    // A receipt fixture with matching candidate HEADs and identical dirty snapshots fails here!
+    let expected_tree = git_stdout(git_dir, &["rev-parse", &format!("{}^{{tree}}", qual.candidate_commit)])?;
+    if expected_tree != qual.candidate_tree {
+        return Err(DsrError::new(
+            "dsr/join-tree-mismatch",
+            format!(
+                "qualification candidate_tree `{}` does not match commit `{}` tree `{expected_tree}`",
+                qual.candidate_tree, qual.candidate_commit
+            ),
+        ));
+    }
+    let clean = compute_dsr_clean_snapshot(git_dir, &qual.candidate_commit)?;
+    let expected_triple = clean.to_triple();
+    if dsr.before_snapshot != expected_triple || dsr.after_snapshot != expected_triple {
+        return Err(DsrError::new(
+            "dsr/dirty-snapshot-refused",
+            format!(
+                "DSR snapshots (`{}` / `{}`) do not match recomputed clean snapshot `{expected_triple}` (R6 review)",
+                dsr.before_snapshot, dsr.after_snapshot
+            ),
+        ));
+    }
+
+    // Recompute retained config SHA-256 and check-log SHA-256 inside the bound run dir.
+    let reject_unsafe_rel = |rel: &str, label: &str| -> Result<(), DsrError> {
+        let p = Path::new(rel);
+        if rel.trim().is_empty()
+            || p.is_absolute()
+            || p.components()
+                .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)))
+        {
+            return Err(DsrError::new(
+                "dsr/run-dir-mismatch",
+                format!("{label} `{rel}` must be a relative path inside the bound run directory"),
+            ));
+        }
+        Ok(())
+    };
+    reject_unsafe_rel(&dsr.config_file, "retained DSR config file")?;
+    reject_unsafe_rel(&dsr.check_log_file, "DSR check log file")?;
+
+    let cfg_path = canon_run.join(&dsr.config_file);
+    let canon_cfg = std::fs::canonicalize(&cfg_path).map_err(|e| {
+        DsrError::new(
+            "dsr/missing-retained-config",
+            format!("retained config `{}` unreadable: {e}", cfg_path.display()),
+        )
+    })?;
+    if !canon_cfg.starts_with(&canon_run) {
+        return Err(DsrError::new(
+            "dsr/run-dir-mismatch",
+            "retained DSR config file escapes bound run directory",
+        ));
+    }
+    let actual_cfg_sha = sha256_hex(&std::fs::read(&canon_cfg).map_err(|e| {
+        DsrError::new("dsr/missing-retained-config", format!("read config: {e}"))
+    })?);
+    if actual_cfg_sha != dsr.before_config_sha256 {
+        return Err(DsrError::new(
+            "dsr/config-sha-mismatch",
+            format!(
+                "retained config SHA-256 mismatch: expected {}, actual {actual_cfg_sha}",
+                dsr.before_config_sha256
+            ),
+        ));
+    }
+
+    let log_path = canon_run.join(&dsr.check_log_file);
+    let canon_log = std::fs::canonicalize(&log_path).map_err(|e| {
+        DsrError::new(
+            "dsr/missing-check-log",
+            format!("DSR check log `{}` unreadable: {e}", log_path.display()),
+        )
+    })?;
+    if !canon_log.starts_with(&canon_run) {
+        return Err(DsrError::new(
+            "dsr/run-dir-mismatch",
+            "DSR check log file escapes bound run directory",
+        ));
+    }
+    let actual_log_sha = sha256_hex(&std::fs::read(&canon_log).map_err(|e| {
+        DsrError::new("dsr/missing-check-log", format!("read check log: {e}"))
+    })?);
+    if actual_log_sha != dsr.check_log_sha256 {
+        return Err(DsrError::new(
+            "dsr/check-log-sha-mismatch",
+            format!(
+                "DSR check log SHA-256 mismatch: expected {}, actual {actual_log_sha}",
+                dsr.check_log_sha256
+            ),
+        ));
+    }
+
+    Ok(())
+}

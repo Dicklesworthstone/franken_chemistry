@@ -1,0 +1,9 @@
+# Lifted-file provenance registry (plan §41.3, §44.1; BD-003.04).
+# Empty until a narrow numeric file is lifted with provenance header and guard test
+# under KILL-SUB-01 or the <= 2k-line numeric-only rule with zero FrankenSim identity semantics.
+
+lift = []
+
+[meta]
+schema_version = "fchem.lifts.v1"
+source_section = "§41.3"

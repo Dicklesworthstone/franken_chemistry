@@ -389,7 +389,7 @@ pub fn load_crate_build_inputs(
 ///
 /// Uses deterministic sorted BFS and skips test/fixture/example/bench/build directories so the
 /// shallowest real crate always wins reproducibly.
-fn find_clone_crates(clone_dir: &Path) -> BTreeMap<String, std::path::PathBuf> {
+pub(crate) fn find_clone_crates(clone_dir: &Path) -> BTreeMap<String, std::path::PathBuf> {
     let mut map = BTreeMap::new();
     let mut queue = VecDeque::new();
     queue.push_back(clone_dir.to_path_buf());

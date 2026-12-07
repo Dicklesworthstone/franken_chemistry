@@ -157,10 +157,13 @@ fn parse_checks_md(markdown: &str) -> Result<BTreeMap<String, CheckEntry>, Vec<S
             let key = label.trim().to_owned();
             let val = value.trim().to_owned();
             if let Some(entry) = entries.get_mut(cmd) {
-                if entry.fields.contains_key(&key) {
-                    errors.push(format!("duplicate field `{key}` in entry `{cmd}`"));
-                } else {
-                    entry.fields.insert(key, val);
+                match entry.fields.entry(key) {
+                    std::collections::btree_map::Entry::Occupied(e) => {
+                        errors.push(format!("duplicate field `{}` in entry `{cmd}`", e.key()));
+                    }
+                    std::collections::btree_map::Entry::Vacant(e) => {
+                        e.insert(val);
+                    }
                 }
             }
         }

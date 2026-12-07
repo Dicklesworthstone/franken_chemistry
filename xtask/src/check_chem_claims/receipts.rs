@@ -331,6 +331,7 @@ fn project(path: &str, bytes: &[u8]) -> Vec<u8> {
             }
             r.evidence.retain(|e| e.kind != EvidenceKind::Receipt);
         }
+        reg.gate_evidence = None;
         return reg.render().into_bytes();
     }
     bytes.to_vec()

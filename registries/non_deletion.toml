@@ -37,6 +37,12 @@ path = "crates/fchem-vv/registers/gates.txt"
 extractor = "id-lines"
 producer = "crates/fchem-vv/build.rs"
 
+# BD-063.01 / BD-063.06: complete 74-row §48.14 (D-013) G-VV CG staging register (29 M0, 18 M1, 17 M2, 10 M3).
+[[registry]]
+path = "crates/fchem-vv/registers/g_vv_staging.toml"
+extractor = "toml-rows"
+rows = ["gate:id"]
+
 # The planted-defect register, generated into PlantedDefectId by the same build script.
 [[registry]]
 path = "crates/fchem-vv/registers/planted_defects.txt"
@@ -116,6 +122,23 @@ producer = "crates/fchem-registry/src/record/chemreg.rs"
 [[registry]]
 path = "data/chemreg/rekey/fchem.rekey.*.tsv"
 extractor = "id-lines"
+
+[[registry]]
+# BD-550.05 / BD-550.08: two-curator RightsRecords and the KILL-DATA-90 freeze-latch state under data/chemreg/rights/.
+path = "data/chemreg/rights/*.toml"
+extractor = "toml-rows"
+rows = ["signed_by[]", "grant:purpose", "provisional:purpose", "freeze:source_id"]
+
+[[registry]]
+# BD-561: Part VII acquisition-lead eligibility schema (immutable reference doc under data/chemreg/leads/).
+path = "data/chemreg/leads/SCHEMA.md"
+extractor = "id-lines"
+
+[[registry]]
+# BD-561: sealed §34.8 eligibility reports, census, OPEN-OWN-06 gap queue, and author data requests.
+path = "data/chemreg/leads/*.toml"
+extractor = "toml-rows"
+rows = ["observable:name", "verdict:use_id", "entry:use_id", "gap:id", "request:lead_id"]
 
 [[registry]]
 # BD-061.02: the CGO-01 oracle inventory. A note whose dev-dependency is removed is retired in place (`retired`), never
@@ -226,3 +249,26 @@ path = "registries/trusted-boundary.toml"
 extractor = "toml-rows"
 rows = ["external_tools.allowed[]", "external_tools.forbidden_outside_oracles[]", "crates.franken_prefixes[]"]
 producer = "xtask/src/check_licenses/mod.rs"
+
+[[registry]]
+# BD-601.01: capacity layer (§54.16, ADR-116, G-PORT-102). Resource classes, phase deadlines, bead capacity profiles,
+# and operation receipts may grow and are never quietly dropped.
+path = "registries/capacity.toml"
+extractor = "toml-rows"
+rows = ["resource_class:id", "phase_deadline:phase", "bead_capacity:bead_id", "operation_receipt:op_id"]
+producer = "xtask/src/plan/capacity.rs"
+
+[[registry]]
+# BD-003.04: lifted-file provenance registry (§41.3, §44.1). Empty at M0; lift entries may only grow and are never
+# quietly dropped once recorded.
+path = "registries/lifts.toml"
+extractor = "toml-rows"
+rows = ["lift:id"]
+
+[[registry]]
+# BD-063.08: frozen M1 wedge acceptance manifest (§37.5, §51.1, KILL-VV-01, KILL-WEDGE-06). Claim-row keys in the
+# frozen denominator may never be silently dropped mid-phase.
+path = "docs/delivery/wedge-1-manifest.json"
+extractor = "json-keys"
+rows = ["claim_keys"]
+producer = "xtask/src/check_chem_claims/wedge_manifest.rs"

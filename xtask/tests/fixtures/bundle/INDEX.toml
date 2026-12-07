@@ -1,0 +1,16 @@
+# Planted G-DATA-94 defect fixture: locator names literal "HEAD" (BD-553.05; CGR-06).
+schema = "fchem.evidence-bundle.index.v1"
+bead = "BD-553.05"
+plan_path = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
+plan_commit = "873b852aecaa9ffc0681062273282cce7cf90062"
+plan_tree = "869054b9c3415221823c2bb496f4c940a5649ac7"
+plan_blob = "028dd639ad0803b693b392a031c8c46be06ab6d7"
+plan_blake3 = "b3:924b91992b101cb4cf1e287115371e8104b66081079501648db9c105dcc9f39f"
+items_count = 1
+cases_count = 0
+
+[[item]]
+id = "HEAD-PLANT"
+kind = "claim"
+entry = "entries/HEAD-PLANT.toml"
+citations = ["§0.6:planted"]

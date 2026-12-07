@@ -8,7 +8,7 @@ pub mod eval;
 pub mod integrity;
 pub mod shared_rev;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -282,12 +282,15 @@ pub struct Opts {
     pub base: Option<String>,
     pub bump_pr: bool,
     pub integrity: bool,
+    pub hash_normal_inputs: Option<PathBuf>,
+    pub hash_crates: Vec<String>,
     pub log: Option<PathBuf>,
     pub json: bool,
 }
 
 const CLI_USE: &str = "Usage: cargo xtask check-stack-lock [--repo-root PATH] [--stack-lock PATH] \
-[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV] [--bump-pr] [--integrity] [--log PATH] [--json] [-h|--help]\n";
+[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV] [--bump-pr] [--integrity] \
+[--hash-normal-inputs CLONE_DIR --crates c1,c2] [--log PATH] [--json] [-h|--help]\n";
 
 fn split_eq(s: &str, flag: &str) -> Result<(String, PathBuf), String> {
     let (ws, p) = s
@@ -309,6 +312,8 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
         base: None,
         bump_pr: false,
         integrity: false,
+        hash_normal_inputs: None,
+        hash_crates: Vec::new(),
         log: None,
         json: false,
     };
@@ -330,6 +335,15 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
             "--integrity" => {
                 opts.integrity = true;
                 i += 1;
+            }
+            "--hash-normal-inputs" => {
+                opts.hash_normal_inputs = crate::next_path(args, &mut i, "--hash-normal-inputs")?;
+            }
+            "--crates" => {
+                let raw = crate::next_arg(args, &mut i, "--crates")?;
+                for name in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    opts.hash_crates.push(name.to_owned());
+                }
             }
             "--repo-root" => {
                 opts.repo_root = PathBuf::from(crate::next_arg(args, &mut i, "--repo-root")?);
@@ -489,6 +503,34 @@ pub fn run_cli(
     let Some(opts) = parse_opts(args, out)? else {
         return Ok(0);
     };
+    if opts.hash_normal_inputs.is_none() && !opts.hash_crates.is_empty() {
+        return Err("`--crates` may only be used with `--hash-normal-inputs CLONE_DIR`".into());
+    }
+    if let Some(clone_dir) = &opts.hash_normal_inputs {
+        if opts.hash_crates.is_empty() {
+            return Err("`--hash-normal-inputs` requires `--crates c1[,c2,...]`".into());
+        }
+        let mut seen = BTreeSet::new();
+        for pkg in &opts.hash_crates {
+            if !seen.insert(pkg.as_str()) {
+                return Err(format!("duplicate crate `{pkg}` in `--crates`"));
+            }
+        }
+        let cmap = integrity::find_clone_crates(clone_dir);
+        let mut inputs = Vec::with_capacity(opts.hash_crates.len());
+        for pkg in &opts.hash_crates {
+            let dir = cmap.get(pkg).ok_or_else(|| {
+                format!(
+                    "crate `{pkg}` not found under `{}`",
+                    clone_dir.display()
+                )
+            })?;
+            inputs.push(integrity::load_crate_build_inputs(pkg, dir)?);
+        }
+        let hex = integrity::hash_normal_build_inputs(&inputs);
+        let _ = writeln!(out, "b3:{hex}");
+        return Ok(0);
+    }
     let started = Instant::now();
     let input = load_live(&opts)?;
     let v = eval::evaluate_with_integrity(&input, Some(&opts.repo_root));
@@ -529,4 +571,78 @@ pub fn run_cli(
             .join(",")
     );
     Ok(crate::emit(ok, &render(&v), &json, opts.json, out, err))
+}
+
+#[cfg(test)]
+mod cli_hash_tests {
+    use super::*;
+
+    #[test]
+    fn hash_normal_inputs_cli_hashes_and_rejects_misuse() {
+        let dir = std::env::temp_dir().join(format!(
+            "fchem_xtask_hash_cli_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let cdir = dir.join("crates/demo-crate/src");
+        std::fs::create_dir_all(&cdir).expect("mkdir");
+        std::fs::write(
+            dir.join("crates/demo-crate/Cargo.toml"),
+            "[package]\nname = \"demo-crate\"\nversion = \"0.1.0\"\n[dependencies]\n[features]\n",
+        )
+        .expect("write manifest");
+        std::fs::write(cdir.join("lib.rs"), "pub fn f() {}\n").expect("write lib.rs");
+
+        // Honest hash matches direct integrity helper.
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let rc = run_cli(
+            &[
+                "--hash-normal-inputs".into(),
+                dir.to_string_lossy().into_owned(),
+                "--crates".into(),
+                "demo-crate".into(),
+            ],
+            &mut out,
+            &mut err,
+        )
+        .expect("honest hash succeeds");
+        assert_eq!(rc, 0);
+        let got = String::from_utf8(out).expect("utf8").trim().to_owned();
+        let expected = format!(
+            "b3:{}",
+            integrity::hash_normal_build_inputs(&[
+                integrity::load_crate_build_inputs("demo-crate", &dir.join("crates/demo-crate"))
+                    .expect("load"),
+            ])
+        );
+        assert_eq!(got, expected);
+
+        // --crates without --hash-normal-inputs refused.
+        let mut out2 = Vec::new();
+        let mut err2 = Vec::new();
+        let e = run_cli(&["--crates".into(), "demo-crate".into()], &mut out2, &mut err2)
+            .expect_err("stray --crates must error");
+        assert!(e.contains("--hash-normal-inputs"));
+
+        // Duplicate crate name refused.
+        let mut out3 = Vec::new();
+        let mut err3 = Vec::new();
+        let e = run_cli(
+            &[
+                "--hash-normal-inputs".into(),
+                dir.to_string_lossy().into_owned(),
+                "--crates".into(),
+                "demo-crate,demo-crate".into(),
+            ],
+            &mut out3,
+            &mut err3,
+        )
+        .expect_err("duplicate crate must error");
+        assert!(e.contains("duplicate crate"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

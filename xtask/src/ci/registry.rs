@@ -342,8 +342,8 @@ pub const REGISTRY: &[Entry] = &[
     xtask(
         "check-corpus-licenses",
         &["check-corpus-licenses"],
-        "BD-054",
-        "NL-04; NL-05; G-DATA-06",
+        "BD-054; BD-550",
+        "NL-04; NL-05; G-DATA-06; G-DATA-93; KILL-DATA-90",
         600,
         &[
             x(
@@ -354,6 +354,21 @@ pub const REGISTRY: &[Entry] = &[
             x(
                 "check_corpus_licenses",
                 "honest_baseline_passes_every_live_check_and_never_passes_9_and_10",
+                Honest,
+            ),
+            x(
+                "g_data_93_hooks",
+                "checks_9_and_10_planted_breaches_fire_kill_data_90_with_verbatim_51_1_response",
+                Planted,
+            ),
+            x(
+                "g_data_93_hooks",
+                "pass1_hardening_duplicate_subject_transitive_freeze_and_lineage",
+                Planted,
+            ),
+            x(
+                "g_data_93_hooks",
+                "real_workspace_runs_checks_9_and_10_live_and_passes",
                 Honest,
             ),
         ],
@@ -625,6 +640,16 @@ pub const REGISTRY: &[Entry] = &[
                 "no_github_actions_arm_no_workflow_passes",
                 Honest,
             ),
+            x(
+                "g_sub_103_dsr",
+                "g_sub_103_qualify_and_aggregate_planted_and_honest_arms",
+                Both,
+            ),
+            x(
+                "g_sub_103_dsr",
+                "g_sub_103_integrate_cas_checkouts_actions_and_trust_root_arms",
+                Both,
+            ),
         ],
     },
     Entry {
@@ -708,6 +733,16 @@ pub const REGISTRY: &[Entry] = &[
                 "g_sub_06_honest_exercised_and_13d_and_exempt_pass",
                 Honest,
             ),
+            x(
+                "g_sub_06_journey_coverage",
+                "bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes",
+                Both,
+            ),
+            x(
+                "g_sub_06_journey_coverage",
+                "bd_068_04_property_1000_seeded_receipt_histories",
+                Honest,
+            ),
         ],
     ),
     xtask(
@@ -764,6 +799,106 @@ pub const REGISTRY: &[Entry] = &[
             x(
                 "g_port_102_schedule",
                 "bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e",
+                Both,
+            ),
+        ],
+    ),
+    xtask(
+        "bundle-check",
+        &["bundle-check"],
+        "BD-553",
+        "G-DATA-94; §0.6; ADR-098",
+        180,
+        &[
+            x(
+                "g_data_94_bundle",
+                "g_data_94_planted_head_ref_and_silent_head_substitution_fail",
+                Planted,
+            ),
+            x(
+                "g_data_94_bundle",
+                "g_data_94_honest_committed_bundle_passes_and_digests_are_stable",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
+        "check-leads",
+        &["check-leads"],
+        "BD-561",
+        "G-DATA-95; §34.8; §30.9",
+        180,
+        &[
+            x(
+                "g_data_95_leads",
+                "g_data_95_planted_counting_dependence_and_domain_defects_fail",
+                Planted,
+            ),
+            x(
+                "g_data_95_leads",
+                "g_data_95_honest_workspace_passes_and_emits_56_0_log",
+                Honest,
+            ),
+            x(
+                "g_data_95_leads",
+                "property_max_allowed_clusters_deduplicates_root_works_256_seeded_cases",
+                Honest,
+            ),
+        ],
+    ),
+    xtask(
+        "check-gates",
+        &["check-gates"],
+        "BD-063",
+        "D-013; §48.14; G-RUNG-01",
+        180,
+        &[
+            x(
+                "bd_063_gate_records",
+                "bd_063_planted_defects_are_rejected",
+                Planted,
+            ),
+            x(
+                "bd_063_gate_records",
+                "bd_063_honest_workspace_and_full_synthetic_m0_bundle",
+                Honest,
+            ),
+            x(
+                "bd_063_gate_records",
+                "bd_063_property_256_seeded_evidence_and_bundle_rules",
+                Honest,
+            ),
+            x(
+                "bd_063_gate_records",
+                "bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals",
+                Both,
+            ),
+            x(
+                "bd_063_gate_records",
+                "bd_063_07_g_vv_100_real_plan_spec_dual_and_single_isa_and_check_chem_claims",
+                Both,
+            ),
+        ],
+    ),
+    xtask(
+        "check-durability-horizon",
+        &[
+            "check-durability-horizon",
+            "--roster",
+            "docs/delivery/BD-139.04/on_time_roster.toml",
+        ],
+        "BD-139.03; BD-139.04",
+        "§9.6; OPEN-OWN-08; FCHEM-DUR-OUT-OF-HORIZON",
+        180,
+        &[
+            x(
+                "bd_139_03_dur4_horizon",
+                "bd_139_03_boundary_h36_and_full_56_0_logging",
+                Both,
+            ),
+            x(
+                "bd_139_03_dur4_horizon",
+                "bd_139_04_late_roster_planted_and_on_time_roster_honest_arms_with_any_h",
                 Both,
             ),
         ],
@@ -957,6 +1092,8 @@ pub const EXPECTED: &[(Lane, &str)] = &[
     (Lane::Merge, "check-journey-coverage"),
     (Lane::Merge, "journey-schema-lint"),
     (Lane::Merge, "check-corpus-licenses"),
+    (Lane::Merge, "check-leads"),
+    (Lane::Merge, "check-gates"),
     (Lane::Merge, "check-chem-claims"),
     (Lane::Merge, "plan-check"),
     (Lane::Merge, "plan-schedule"),

@@ -658,9 +658,9 @@ fn g_sub_105_hardening_regressions() {
             stack_text: Ok(stack_toml_for(fake_rev, asu_rev, None, None)),
             base_stack_text: None,
             bump_pr: false,
-            upstream_lock: Some(format!(
-                "fchem.upstream-lock.v2\nclone\tfrankensim\tb3:deadbeef\n"
-            )),
+            upstream_lock: Some(
+                "fchem.upstream-lock.v2\nclone\tfrankensim\tb3:deadbeef\n".to_owned(),
+            ),
             workspaces: vec![WorkspaceLockInput {
                 name: "main".into(),
                 meta: Ok(empty_meta("main")),

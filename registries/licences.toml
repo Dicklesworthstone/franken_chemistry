@@ -34,3 +34,8 @@ text_id = "mit-openai-anthropic-rider"
 id = "mit-openai-anthropic-rider"
 title = "MIT License (with OpenAI/Anthropic Rider)"
 blake3 = "b3:1a54e7681c481b4eeeb3f5c324ff4229036e9480b6822ed3b3f310602ece6d7d"
+
+[[text]]
+id = "mt19937-bsd-3-clause"
+title = "BSD-3-Clause (mt19937 3.3.0; Makoto Matsumoto and Takuji Nishimura, 1997-2002)"
+blake3 = "b3:b82467daee70d575938f0d5c39f7269ceb62496b5ffdb7412840d68fe249a727"

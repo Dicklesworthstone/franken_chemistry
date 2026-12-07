@@ -17,7 +17,7 @@ version = "0.7.0"
 source = "git+https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd"
 asupersync_free = ["tier-a-smoke"]
 basis = "BD-006.02's row: 0.7.0 through runtime-smoke, the same FD-16 rev through the root patch the harness repeats (§42.7, §44.1); tier-a-smoke's closure holds no asupersync (FD-20)."
-open = "BD-005 has not created tests/admission-smoke/, so this row is the plan's approved id, not yet compared with the harness's lock and patch (BD-006.02's record check); the harness is absent and not checked until it exists."
+open = "tests/admission-smoke/ now exists with committed Cargo.lock (2026-12-04) and passes check-runtime-identity, check-substrate, and check-stack-lock live; BD-005/BD-006 bead close-out awaits BD-003/BD-004 parent closure."
 
 [[workspace]]
 name = "main"
@@ -26,4 +26,4 @@ mode = "exactly-one"
 version = "0.7.0"
 source = "git+https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd"
 asupersync_free = []
-basis = "Recorded from the committed root Cargo.lock: asupersync 0.7.0 from the FD-16 git rev through the one root [patch.crates-io] (§42.7). fchem-runtime declares asupersync directly (BD-029), so the mode is exactly-one. franken-stack.lock does not exist yet (BD-004): this rev is the root patch's, the revision §42.1 cites as FACT, not yet the lock's FD-16 row."
+basis = "Recorded from the committed root Cargo.lock: asupersync 0.7.0 from the FD-16 git rev through the one root [patch.crates-io] (§42.7), matching franken-stack.lock's FD-16 row. fchem-runtime declares asupersync directly (BD-029), so the mode is exactly-one."

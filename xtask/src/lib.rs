@@ -1,13 +1,16 @@
 #![forbid(unsafe_code)]
 //! Std-only workspace CI checks invoked via `cargo xtask` (BD-017, BD-021, BD-022; plan §44.1, §47.5).
 
+pub mod bundle;
 pub mod check_chem_claims;
 pub mod check_color;
 pub mod check_contracts;
 pub mod check_corpus_licenses;
 pub mod check_durability_horizon;
+pub mod check_gates;
 pub mod check_journey_coverage;
 pub mod check_layers;
+pub mod check_leads;
 pub mod check_licenses;
 pub mod check_maturity;
 pub mod check_oracles;
@@ -19,6 +22,7 @@ pub mod check_stack_lock;
 pub mod check_substrate;
 pub mod ci;
 pub mod det_lints;
+pub mod dsr;
 pub mod journey;
 pub mod json;
 pub mod loc;
@@ -59,7 +63,9 @@ Subcommands:
   check-journey-coverage  Enforce 14-day crates_exercised freeze and KILL-WEDGE-10 public-API lock (G-SUB-06)
   check-chem-claims  Check fchem-claims.json against the §49.3 rules decidable at M0 (G-VV-CGR-01, partial)
   check-slots      Verify every rung output type maps to a SlotSpec and every consumer id resolves (G-RUNG-09)
-  check-corpus-licenses  Licence firewall over data/chemdb, quarantine/ and the tracked tree: checks (1)-(8) live, (9)-(10) hooks (G-DATA-06)
+  check-corpus-licenses  Licence firewall over data/chemdb, quarantine/ and the tracked tree: checks (1)-(10) live with data/chemreg/rights/ (G-DATA-06, G-DATA-93)
+  check-leads      Verify sealed §34.8 Part VII acquisition-lead eligibility reports, census zero-count, dependence groups and OPEN-OWN-06 gaps (G-DATA-95, BD-561)
+  check-gates      Verify the 74-row §48.14 G-VV CG staging register (29 M0 + 45 post-M0), gate_evidence integrity, and G-RUNG-01 bundle rules (D-013, BD-063)
   check-log        Validate §56.0 JSON-lines e2e logs against docs/delivery/LOG_SCHEMA.md
   check-tolerances Tolerance ratchet over fchem-gate-tolerances.toml against a base revision (G-VV-CGR-05)
   check-non-deletion  Rows and gate ids never deleted; CONTRACT.md never cut below 80 % unless moved (G-VV-CGR-07)
@@ -76,6 +82,9 @@ Subcommands:
   upstream-audit   Read-only upstream candidate audit: scratch fetch, V0 rustdoc-JSON diff, classifier, and `br create` (G-SUB-105)
   check-maturity   capability-maturity.json levels L1-L5 verbatim (DR-X2-10) and the M-phase notation lint in time fields (ADR-014, ADR-017)
   build-time       Measure incremental test-build wall time and classify G-WEDGE-00 row 5 / KILL-WEDGE-01 (BD-069)
+  bundle-check     Verify Portable Evidence Bundle v1 against recorded commit/tree/blob ids, never HEAD (G-DATA-94, BD-553)
+  dsr-qualify      Clean-export hermetic candidate qualification and protected `qualification.json` writer (G-SUB-103, BD-603)
+  integrate        Verify receipt + recomputed execution-input digest and atomically CAS-advance bare `main` (G-SUB-103, BD-603)
   plan             Typed `plan/spec/` compiler & scoped consequences (`plan check`), renderer (`plan render`), and capacity scheduler (`plan schedule`, BD-600/BD-601/BD-610)
   ci               The one CI command: every registered check of a lane (--lane merge|nightly|weekly), its arms and the journeys (BD-027, BD-068.01)
   help             Show this subcommand list and exit 0
@@ -134,6 +143,11 @@ where
         "upstream-audit" => upstream_audit::run_cli(&items[1..], stdout, stderr),
         "check-maturity" => check_maturity::run_cli(&items[1..], stdout, stderr),
         "build-time" => ci::build_time::run_cli(&items[1..], stdout, stderr),
+        "bundle-check" => bundle::check::run_cli(&items[1..], stdout, stderr),
+        "check-leads" => Ok(check_leads::run_cli(&items[1..], stdout, stderr)),
+        "check-gates" => Ok(check_gates::run_cli(&items[1..], stdout, stderr)),
+        "dsr-qualify" => dsr::qualify::run_cli(&items[1..], stdout, stderr),
+        "integrate" => dsr::integrate::run_cli(&items[1..], stdout, stderr),
         "plan" => plan::run_cli(&items[1..], stdout, stderr),
         "ci" => ci::cli::run_cli(&items[1..], stdout, stderr),
         other => Err(format!("unknown xtask subcommand `{other}`\n\n{USAGE}")),

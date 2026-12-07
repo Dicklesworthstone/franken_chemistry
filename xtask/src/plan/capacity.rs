@@ -875,11 +875,9 @@ pub fn compare_lead_times(receipts: &[OperationReceipt]) -> LeadTimeComparison {
     } else {
         (sum_abs_err * 10) / (receipts.len() as u64)
     };
-    let calibration_ratio_milli = if total_pred == 0 {
-        1_000
-    } else {
-        (total_obs * 1_000) / total_pred
-    };
+    let calibration_ratio_milli = (total_obs * 1_000)
+        .checked_div(total_pred)
+        .unwrap_or(1_000);
     LeadTimeComparison {
         residuals,
         total_predicted_hours: total_pred,
