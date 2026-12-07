@@ -155,6 +155,13 @@ cohorts across stages, and reports available next-melt capacity in J and J/g of 
 capsule identity, DSC reference and original mass basis remain attached. See the
 [recipe recharge guide](docs/implementation/RECIPE_RECHARGE.md) for a runnable synthetic control and input contracts.
 
+`coupled_recharge` advances an explicit capsule population with specimen temperature feedback from crystallization
+and finite heat transfer to chronological bath stages. It retains slow classes and the original crystallization
+exotherm, reports sensible/latent/boundary energy closure, and reproduces the plan's recalescence control. This
+experimental common-temperature, instantaneous-growth subset requires sourced point inputs and keeps the existing
+prescribed-history guards. See the [coupled recharge guide](docs/implementation/COUPLED_RECHARGE.md) for a complete run,
+numerical controls and the limits of the model.
+
 The staged `migration` example evaluates release from named mobile bins into a
 perfect sink, with an early-time approximation or explicitly selected finite-slab
 depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires

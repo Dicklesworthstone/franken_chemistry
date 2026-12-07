@@ -289,6 +289,7 @@ admission gates remain open.
 | `PopulationRecharge::latent_ledger` | Outward interval products and residual over the conditional population capacity; no observed exotherm comparison | Same-ISA replay tested |
 | `BoundPcmRecharge::from_budget` | Exact identity/scan binding and checked rational full-transition budget; no evidence authentication | Exact, cross-ISA |
 | `BoundPcmRecharge::{isothermal_recharge,prescribed_recharge}` | Existing population enclosures multiplied by the bound melting inventory; exact zero endpoints retained; no thermal-energy or discrepancy bound | Same-ISA numerical replay; cross-ISA not qualified here |
+| `pcm_coupled::coupled_recharge` | Binary64 implicit latent-release root, analytic constant-mean-power heat update and local step-doubling estimates; explicit step/cumulative energy tolerances; no physical uncertainty or global error enclosure | Same-ISA controls; cross-ISA replay unqualified |
 
 The small-argument convolution uses the alternating series
 `x/2 - x²/6 + x³/24 - ...` through degree 12 for 0≤x<1/4. Its next positive
@@ -372,6 +373,59 @@ Estimated/unadmitted; physical recharge claims remain Indeterminate. Integrity,
 retained-core reservoirs, cycle correlations and scalar/spatial admission are
 not identified. Full BD-400 acceptance gates and general coupled thermal/history
 integration remain open.
+
+## Coupled population and specimen-temperature subset
+
+`pcm_coupled::coupled_recharge` stages the common-temperature,
+instantaneous-growth subset of §16.8 / FW-29.05–.06. A `CoupledPopulation`
+retains original `CapsuleClass` identities, sourced point radii and rate cards,
+exact crystallization-energy shares, a separate full-specimen crystallization
+exotherm and the whole specimen's sensible heat capacity. Class shares sum
+exactly to one; inert shell and matrix belong in sensible capacity. The exotherm
+is not inferred from a melting DSC card or `BoundPcmRecharge`.
+
+The explicit class law is
+`lambda_p(T) = lambda_p(T_ref) exp(-(T-T_ref)/theta_p)`, with positive sourced
+`theta_p` and full temperature/radius applicability domains. Survival follows
+`dS_p/dt = -lambda_p(T) S_p`; instantaneous growth gives `X_p = 1-S_p`.
+The common temperature obeys
+`C dT/dt = G(T_b-T) + sum(Q_p dX_p/dt)`.
+Chronological stages change only bath temperature and conductance. They retain
+temperature, integrated hazard, class sources and every original energy share.
+
+Construction requires a sourced internal-relaxation premise below its declared
+limit and a complete body domain strictly below the melting onset. The whole
+domain lies in each hazard card, and bath/current temperatures plus the
+conservative remaining-release envelope must fit. This is an explicit model
+premise, not a validated interface-resistance reduction. Prescribed-history
+thermal guards remain unchanged. Interval-valued inputs, finite growth,
+remelting, appreciable internal resistance and undeclared state changes are not
+silently reduced to supported inputs.
+
+Each step solves a monotone bracketed latent-release equation, evaluates hazards
+at the analytic midpoint temperature, and uses stable incremental crystallization
+from integrated hazard. Boundary heat is independently integrated. The step and
+cumulative sensible/latent/boundary energy residuals must meet an explicit
+tolerance. Full-step versus two-half-step differences divided by three estimate
+local temperature and per-class fraction error; accepted states use the two half
+steps. The inner scalar solve respects all three tolerances. These are numerical
+estimates, not global error bounds or physical uncertainty enclosures. Work is
+bounded to 20,000,000 evaluations, 256 classes and 64 stages; unresolved precision,
+overflow or exhausted work refuses without returning partial success.
+
+The `coupled_recharge` example takes all material, class, thermal-history and
+numerical declarations explicitly. Its single JSON record retains sources,
+per-class survival and energy tails, per-stage temperatures, cumulative heat and
+diagnostics, with `model_status: Estimated`, `admitted: false` and no grants.
+See the [runnable guide](../../docs/implementation/COUPLED_RECHARGE.md).
+
+`pcm_coupled` tests the 0.6321/0.5713/0.3199 recalescence controls against independent
+quadrature, Newton cooling, second-order convergence, chronological memory,
+class/permutation/mass invariants, stable small and late tails, energy closure
+and typed domain/work refusals. `coupled_recharge_cli` exercises required inputs,
+source preservation and escaping, unsupported states and bounded dispatch.
+Full internal thermal states, finite-growth feedback, empirical calibration and
+the complete FW-29/G-RUNG-61 admission gates remain open.
 
 ## Recipe-bound PCM recharge inventory
 

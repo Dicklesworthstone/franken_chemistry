@@ -1,0 +1,913 @@
+//! Conditional population crystallization with finite specimen thermal feedback.
+//!
+//! Common-temperature, instantaneous-growth, initially fully remelted subset of
+//! plan §16.8. Explicit exponential temperature laws modulate radius-scaled class
+//! hazards. A finite bath exchanges sensible heat. Crystallization releases its
+//! own declared energy, never a substituted melting DSC endotherm. Class identity,
+//! original inventories and sources survive every bath transition.
+//!
+//! Sourced point inputs only: local step-doubling estimates are numerical
+//! diagnostics, not physical uncertainty enclosures or global error guarantees.
+//! Finite growth, internal gradients, remelting, leakage and population changes
+//! require other models. Existing prescribed-history guards are unchanged.
+use crate::domain;
+use crate::pcm_population::{CapsuleClass, GrowthLaw, MAX_CLASSES, contains, label, sourced};
+use fchem_elements::{Rational, RationalInterval, Result};
+use fchem_formulation::QuantityInput;
+pub const MAX_COUPLED_STAGES: usize = 64;
+pub const MAX_COUPLED_WORK: u64 = 20_000_000;
+const MAX_SCALAR_ITERATIONS: usize = 80;
+fn number(value: Rational) -> f64 {
+    value.numerator() as f64 / value.denominator() as f64
+}
+fn point(value: &QuantityInput, name: &str, positive: bool) -> Result<f64> {
+    sourced(value, name)?;
+    if value.bounds().lo() != value.bounds().hi() {
+        return Err(domain(
+            format!("{name} has uncertain support, outside the coupled point-input subset"),
+            "Retain the complete uncertainty in a suitable solver; do not select a midpoint or silently use a labelled nominal.",
+        ));
+    }
+    let exact = value.bounds().lo();
+    if positive && exact <= Rational::ZERO {
+        return Err(domain(
+            format!("{name} must be strictly positive"),
+            "Supply a positive sourced point value in the stated units.",
+        ));
+    }
+    let converted = number(exact);
+    if !converted.is_finite() || (positive && converted <= 0.0) {
+        return Err(numerical(
+            "a point input is outside finite numerical resolution",
+        ));
+    }
+    Ok(converted)
+}
+fn numerical(reason: &str) -> fchem_elements::Refusal {
+    domain(
+        reason,
+        "Use supported temperature/rate scales and numerical tolerances, or a solver that can represent this regime; no partial trajectory is returned as success.",
+    )
+}
+/// Explicit assumption: lambda(T)=lambda(T_ref)*exp(-(T-T_ref)/theta), theta>0.
+/// All volume/surface/nucleant reference contributions share this multiplier.
+/// This is not a universal PCM fit or an inference from a melting endotherm.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExponentialTemperatureHazard {
+    reference_temperature_k: QuantityInput,
+    temperature_scale_k: QuantityInput,
+    valid_temperature_k: RationalInterval,
+    assumption: String,
+}
+impl ExponentialTemperatureHazard {
+    pub fn new(
+        reference_temperature_k: QuantityInput,
+        temperature_scale_k: QuantityInput,
+        valid_temperature_k: RationalInterval,
+        assumption: impl Into<String>,
+    ) -> Result<Self> {
+        point(
+            &reference_temperature_k,
+            "hazard reference temperature",
+            true,
+        )?;
+        point(&temperature_scale_k, "hazard temperature scale theta", true)?;
+        crate::positive_range(valid_temperature_k, "hazard temperature domain")?;
+        contains(
+            valid_temperature_k,
+            reference_temperature_k.bounds(),
+            "hazard reference temperature",
+        )?;
+        let assumption = assumption.into();
+        label(&assumption, "exponential hazard model assumption")?;
+        Ok(Self {
+            reference_temperature_k,
+            temperature_scale_k,
+            valid_temperature_k,
+            assumption,
+        })
+    }
+    pub fn reference_temperature_k(&self) -> &QuantityInput {
+        &self.reference_temperature_k
+    }
+    pub fn temperature_scale_k(&self) -> &QuantityInput {
+        &self.temperature_scale_k
+    }
+    pub fn valid_temperature_k(&self) -> RationalInterval {
+        self.valid_temperature_k
+    }
+    pub fn assumption(&self) -> &str {
+        &self.assumption
+    }
+}
+/// The retained class's latent share allocates the supplied crystallization
+/// exotherm under the population's explicit allocation assumption. It is never
+/// inferred to be a number fraction, core-mass share or melting-capacity share.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoupledClass {
+    class: CapsuleClass,
+    temperature_hazard: ExponentialTemperatureHazard,
+}
+impl CoupledClass {
+    pub fn new(
+        class: CapsuleClass,
+        temperature_hazard: ExponentialTemperatureHazard,
+    ) -> Result<Self> {
+        if class.growth() != &GrowthLaw::Instantaneous {
+            return Err(domain(
+                "the coupled population subset supports instantaneous growth only",
+                "Supply an explicitly instantaneous-growth class or a coupled model carrying finite-growth cohorts; never discard the supplied growth law.",
+            ));
+        }
+        point(class.radius_m(), "coupled capsule radius", true)?;
+        for (name, value) in [
+            (
+                "volume reference hazard",
+                class.hazard().volume_at_reference_per_s(),
+            ),
+            (
+                "surface reference hazard",
+                class.hazard().surface_at_reference_per_s(),
+            ),
+            ("nucleant reference hazard", class.hazard().nucleant_per_s()),
+        ] {
+            point(value, name, false)?;
+        }
+        contains(
+            class.hazard().valid_temperature_k(),
+            temperature_hazard.valid_temperature_k(),
+            "reference hazard's declared temperature applicability",
+        )?;
+        Ok(Self {
+            class,
+            temperature_hazard,
+        })
+    }
+    pub fn class(&self) -> &CapsuleClass {
+        &self.class
+    }
+    pub fn temperature_hazard(&self) -> &ExponentialTemperatureHazard {
+        &self.temperature_hazard
+    }
+}
+/// Constant sensible C of the whole specimen, including inert matrix and shell
+/// dilution. Latent energy must not be folded into C. Core/shell/matrix share T
+/// only under the sourced relaxation declaration at the actual operating bath
+/// boundaries. The whole temperature domain is strictly below a sourced melting
+/// onset: heating within it is allowed, but no population remelting/reset occurs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommonTemperatureBody {
+    sensible_heat_capacity_j_k: QuantityInput,
+    initial_temperature_k: QuantityInput,
+    valid_temperature_k: RationalInterval,
+    melting_onset_k: QuantityInput,
+    relaxation_ratio: QuantityInput,
+    maximum_relaxation_ratio: Rational,
+    declaration: String,
+}
+impl CommonTemperatureBody {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        sensible_heat_capacity_j_k: QuantityInput,
+        initial_temperature_k: QuantityInput,
+        valid_temperature_k: RationalInterval,
+        melting_onset_k: QuantityInput,
+        relaxation_ratio: QuantityInput,
+        maximum_relaxation_ratio: Rational,
+        declaration: impl Into<String>,
+    ) -> Result<Self> {
+        point(
+            &sensible_heat_capacity_j_k,
+            "total sensible heat capacity",
+            true,
+        )?;
+        point(&initial_temperature_k, "initial specimen temperature", true)?;
+        point(&melting_onset_k, "melting onset temperature", true)?;
+        point(
+            &relaxation_ratio,
+            "common-temperature relaxation ratio",
+            false,
+        )?;
+        crate::positive_range(valid_temperature_k, "common-temperature body domain")?;
+        contains(
+            valid_temperature_k,
+            initial_temperature_k.bounds(),
+            "initial body temperature",
+        )?;
+        if valid_temperature_k.hi() >= melting_onset_k.bounds().lo() {
+            return Err(domain(
+                "the coupled body temperature domain reaches the declared melting onset",
+                "Declare a strictly sub-melting domain or use a model with explicit remelting and retained-seed state; this model never resets a population on heating.",
+            ));
+        }
+        if maximum_relaxation_ratio < Rational::ZERO
+            || maximum_relaxation_ratio > Rational::ONE
+            || relaxation_ratio.bounds().hi() > maximum_relaxation_ratio
+        {
+            return Err(domain(
+                "the common-temperature relaxation ratio exceeds its declared admissible limit",
+                "Use a coupled core/shell/matrix model for appreciable internal resistance, or supply a valid small-ratio declaration for the actual specimen and boundary.",
+            ));
+        }
+        let declaration = declaration.into();
+        label(
+            &declaration,
+            "common-temperature sensible-capacity and relaxation declaration",
+        )?;
+        Ok(Self {
+            sensible_heat_capacity_j_k,
+            initial_temperature_k,
+            valid_temperature_k,
+            melting_onset_k,
+            relaxation_ratio,
+            maximum_relaxation_ratio,
+            declaration,
+        })
+    }
+    pub fn sensible_heat_capacity_j_k(&self) -> &QuantityInput {
+        &self.sensible_heat_capacity_j_k
+    }
+    pub fn initial_temperature_k(&self) -> &QuantityInput {
+        &self.initial_temperature_k
+    }
+    pub fn valid_temperature_k(&self) -> RationalInterval {
+        self.valid_temperature_k
+    }
+    pub fn melting_onset_k(&self) -> &QuantityInput {
+        &self.melting_onset_k
+    }
+    pub fn relaxation_ratio(&self) -> &QuantityInput {
+        &self.relaxation_ratio
+    }
+    pub fn maximum_relaxation_ratio(&self) -> Rational {
+        self.maximum_relaxation_ratio
+    }
+    pub fn declaration(&self) -> &str {
+        &self.declaration
+    }
+}
+/// Immutable original whole-specimen crystallization-energy inventory.
+/// Q_p=Q_total*latent_share is allocated exactly before numerical conversion.
+/// The assumption identifies the specimen/basis and justifies those shares for
+/// its exotherm. Q_total=0 is a decoupled limit, not zero melting-capacity evidence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoupledPopulation {
+    classes: Vec<CoupledClass>,
+    crystallization_energy_j: QuantityInput,
+    energy_allocation_assumption: String,
+    body: CommonTemperatureBody,
+}
+impl CoupledPopulation {
+    pub fn new(
+        mut classes: Vec<CoupledClass>,
+        crystallization_energy_j: QuantityInput,
+        energy_allocation_assumption: impl Into<String>,
+        body: CommonTemperatureBody,
+    ) -> Result<Self> {
+        point(
+            &crystallization_energy_j,
+            "full specimen crystallization energy",
+            false,
+        )?;
+        if classes.is_empty() || classes.len() > MAX_CLASSES {
+            return Err(domain(
+                format!("a coupled population requires 1..={MAX_CLASSES} classes"),
+                "Supply a bounded explicit population without collapsing its slow classes.",
+            ));
+        }
+        let energy_allocation_assumption = energy_allocation_assumption.into();
+        label(
+            &energy_allocation_assumption,
+            "crystallization-energy allocation assumption",
+        )?;
+        classes.sort_by(|a, b| a.class.name().cmp(b.class.name()));
+        let mut share = Rational::ZERO;
+        for (index, class) in classes.iter().enumerate() {
+            if index > 0 && classes[index - 1].class.name() == class.class.name() {
+                return Err(domain(
+                    "coupled population class names must be unique",
+                    "Retain a unique identity for every class; duplicates cannot overwrite an inventory.",
+                ));
+            }
+            share = share.checked_add(class.class.latent_share())?;
+            contains(
+                class.temperature_hazard.valid_temperature_k,
+                body.valid_temperature_k,
+                "whole common-temperature body domain",
+            )?;
+            crystallization_energy_j
+                .bounds()
+                .lo()
+                .checked_mul(class.class.latent_share())?;
+        }
+        if share != Rational::ONE {
+            return Err(domain(
+                "coupled class crystallization-energy shares must sum exactly to one",
+                "Specify the complete original crystallization-energy inventory, including slow or zero-hazard classes; never renormalize a truncated population.",
+            ));
+        }
+        Ok(Self {
+            classes,
+            crystallization_energy_j,
+            energy_allocation_assumption,
+            body,
+        })
+    }
+    pub fn classes(&self) -> &[CoupledClass] {
+        &self.classes
+    }
+    pub fn crystallization_energy_j(&self) -> &QuantityInput {
+        &self.crystallization_energy_j
+    }
+    pub fn energy_allocation_assumption(&self) -> &str {
+        &self.energy_allocation_assumption
+    }
+    pub fn body(&self) -> &CommonTemperatureBody {
+        &self.body
+    }
+    pub fn class_crystallization_energy_j(&self, class_index: usize) -> Result<Rational> {
+        let class = self.classes.get(class_index).ok_or_else(|| {
+            domain(
+                "class index is outside this coupled population",
+                "Use an index from the retained original class list.",
+            )
+        })?;
+        self.crystallization_energy_j
+            .bounds()
+            .lo()
+            .checked_mul(class.class.latent_share())
+    }
+}
+/// Only external bath T and conductance change at boundaries. Temperature,
+/// nucleation exposure, source identity and all original class energies persist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoupledBathStage {
+    label: String,
+    duration_s: QuantityInput,
+    bath_temperature_k: QuantityInput,
+    conductance_w_k: QuantityInput,
+}
+impl CoupledBathStage {
+    pub fn new(
+        name: impl Into<String>,
+        duration_s: QuantityInput,
+        bath_temperature_k: QuantityInput,
+        conductance_w_k: QuantityInput,
+    ) -> Result<Self> {
+        let name = name.into();
+        label(&name, "coupled bath stage")?;
+        point(&duration_s, "coupled stage duration", true)?;
+        point(&bath_temperature_k, "bath temperature", true)?;
+        point(&conductance_w_k, "bath conductance", false)?;
+        Ok(Self {
+            label: name,
+            duration_s,
+            bath_temperature_k,
+            conductance_w_k,
+        })
+    }
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+    pub fn duration_s(&self) -> &QuantityInput {
+        &self.duration_s
+    }
+    pub fn bath_temperature_k(&self) -> &QuantityInput {
+        &self.bath_temperature_k
+    }
+    pub fn conductance_w_k(&self) -> &QuantityInput {
+        &self.conductance_w_k
+    }
+}
+/// Local step-doubling tolerances, not confidence intervals or certified/global
+/// truncation bounds. Energy tolerance bounds both step and cumulative ledgers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CoupledControls {
+    pub maximum_step_s: f64,
+    pub minimum_step_s: f64,
+    pub temperature_tolerance_k: f64,
+    pub fraction_tolerance: f64,
+    pub energy_tolerance_j: f64,
+    pub maximum_work: u64,
+}
+impl CoupledControls {
+    fn validate(self) -> Result<()> {
+        if [
+            self.maximum_step_s,
+            self.minimum_step_s,
+            self.temperature_tolerance_k,
+            self.fraction_tolerance,
+            self.energy_tolerance_j,
+        ]
+        .iter()
+        .any(|x| !x.is_finite() || *x <= 0.0)
+            || self.minimum_step_s > self.maximum_step_s
+            || self.fraction_tolerance > 1.0
+            || self.maximum_work == 0
+            || self.maximum_work > MAX_COUPLED_WORK
+        {
+            return Err(domain(
+                "coupled integration controls require finite positive tolerances/steps, min step <= max step, fraction tolerance <= 1, and a bounded work allowance",
+                "Declare explicit numerical controls and maximum_work in 1..=20,000,000.",
+            ));
+        }
+        Ok(())
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoupledClassTrace {
+    pub name: String,
+    pub survival: f64,
+    pub crystallized_fraction: f64,
+    pub full_crystallization_energy_j: f64,
+    pub released_crystallization_energy_j: f64,
+    pub remaining_crystallization_energy_j: f64,
+}
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CoupledDiagnostics {
+    /// Every accepted trial commits two half steps.
+    pub accepted_substeps: u64,
+    pub attempted_steps: u64,
+    pub work_evaluations: u64,
+    pub maximum_accepted_local_temperature_error_k: f64,
+    pub maximum_accepted_local_fraction_error: f64,
+    pub maximum_latent_solve_residual_j: f64,
+    pub maximum_absolute_energy_residual_j: f64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoupledTrace {
+    pub label: String,
+    pub elapsed_s: Rational,
+    pub temperature_k: f64,
+    pub classes: Vec<CoupledClassTrace>,
+    /// Weighted by declared crystallization-energy shares, not capsule counts.
+    pub crystallized_energy_fraction: f64,
+    pub uncrystallized_energy_fraction: f64,
+    pub released_crystallization_energy_j: f64,
+    pub remaining_crystallization_energy_j: f64,
+    pub sensible_energy_change_j: f64,
+    /// Cumulative heat entering the specimen; cooling is negative.
+    pub boundary_heat_j: f64,
+    /// C(T-T_initial)-released_crystallization_energy-boundary_heat.
+    pub energy_residual_j: f64,
+    pub diagnostics: CoupledDiagnostics,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoupledRecharge {
+    population: CoupledPopulation,
+    stages: Vec<CoupledBathStage>,
+    controls: CoupledControls,
+    traces: Vec<CoupledTrace>,
+}
+impl CoupledRecharge {
+    pub fn population(&self) -> &CoupledPopulation {
+        &self.population
+    }
+    pub fn stages(&self) -> &[CoupledBathStage] {
+        &self.stages
+    }
+    pub fn controls(&self) -> CoupledControls {
+        self.controls
+    }
+    pub fn traces(&self) -> &[CoupledTrace] {
+        &self.traces
+    }
+    pub fn final_trace(&self) -> &CoupledTrace {
+        &self.traces[self.traces.len() - 1]
+    }
+    pub const fn model_status(&self) -> &'static str {
+        "Estimated"
+    }
+    pub const fn admitted(&self) -> bool {
+        false
+    }
+}
+struct NumericClass {
+    rate_at_reference: f64,
+    reference_temperature: f64,
+    theta: f64,
+    energy: f64,
+    weight: f64,
+}
+struct Prepared {
+    classes: Vec<NumericClass>,
+    capacity: f64,
+    initial_temperature: f64,
+    temperature_lo: f64,
+    temperature_hi: f64,
+}
+impl Prepared {
+    fn new(population: &CoupledPopulation) -> Result<Self> {
+        let mut classes = Vec::with_capacity(population.classes.len());
+        for (index, entry) in population.classes.iter().enumerate() {
+            let class = &entry.class;
+            let rate = class.hazard().hazard_per_s(class.radius_m().bounds())?;
+            if rate.lo() != rate.hi() {
+                return Err(numerical(
+                    "a coupled reference hazard unexpectedly has non-point support",
+                ));
+            }
+            classes.push(NumericClass {
+                rate_at_reference: number(rate.lo()),
+                reference_temperature: number(
+                    entry
+                        .temperature_hazard
+                        .reference_temperature_k
+                        .bounds()
+                        .lo(),
+                ),
+                theta: number(entry.temperature_hazard.temperature_scale_k.bounds().lo()),
+                energy: number(population.class_crystallization_energy_j(index)?),
+                weight: number(class.latent_share()),
+            });
+        }
+        let body = &population.body;
+        Ok(Self {
+            classes,
+            capacity: number(body.sensible_heat_capacity_j_k.bounds().lo()),
+            initial_temperature: number(body.initial_temperature_k.bounds().lo()),
+            temperature_lo: number(body.valid_temperature_k.lo()),
+            temperature_hi: number(body.valid_temperature_k.hi()),
+        })
+    }
+    fn check_temperature(&self, temperature: f64) -> Result<()> {
+        if !temperature.is_finite()
+            || temperature < self.temperature_lo
+            || temperature > self.temperature_hi
+        {
+            return Err(domain(
+                "a coupled specimen temperature leaves the complete declared sub-melting domain",
+                "Supply applicable thermal and hazard cards or a model with remelting/internal temperature states; do not extrapolate a card or reset surviving classes.",
+            ));
+        }
+        Ok(())
+    }
+    fn released(&self, state: &State) -> f64 {
+        self.classes
+            .iter()
+            .zip(&state.depth)
+            .map(|(c, d)| c.energy * fraction(*d))
+            .sum()
+    }
+    fn ledger(&self, state: &State) -> f64 {
+        self.capacity * (state.temperature - self.initial_temperature)
+            - self.released(state)
+            - state.boundary_heat
+    }
+}
+#[derive(Clone)]
+struct State {
+    temperature: f64,
+    /// Integrated hazard; exp(-depth) and -expm1(-depth) retain small tails and
+    /// small crystallized fractions without repeatedly subtracting them from one.
+    depth: Vec<f64>,
+    boundary_heat: f64,
+}
+fn fraction(depth: f64) -> f64 {
+    -(-depth).exp_m1()
+}
+struct Work {
+    used: u64,
+    maximum: u64,
+}
+impl Work {
+    fn spend(&mut self, amount: u64) -> Result<()> {
+        if amount > self.maximum - self.used {
+            return Err(domain(
+                "coupled population integration exhausted its declared work allowance",
+                "Increase the bounded work allowance or use less demanding valid numerical controls; an unfinished trajectory is not a successful prediction.",
+            ));
+        }
+        self.used += amount;
+        Ok(())
+    }
+}
+/// Stable phi(z)=(1-exp(-z))/z and 1-phi(z), including exactly z=0.
+/// A series prevents cancellation in weak bath heat transfer.
+fn phi_and_loss(z: f64) -> (f64, f64) {
+    if z < 1e-4 {
+        let loss = z * (0.5 + z * (-1.0 / 6.0 + z * (1.0 / 24.0 + z * (-1.0 / 120.0 + z / 720.0))));
+        (1.0 - loss, loss)
+    } else {
+        let phi = -(-z).exp_m1() / z;
+        (phi, 1.0 - phi)
+    }
+}
+fn heat_state(old: f64, bath: f64, capacity: f64, z: f64, latent: f64) -> f64 {
+    old + (bath - old) * -(-z).exp_m1() + latent / capacity * phi_and_loss(z).0
+}
+struct Step {
+    state: State,
+    latent_solve_residual: f64,
+    energy_residual: f64,
+}
+#[allow(clippy::too_many_arguments)]
+fn step(
+    model: &Prepared,
+    old: &State,
+    dt: f64,
+    bath: f64,
+    conductance: f64,
+    controls: CoupledControls,
+    work: &mut Work,
+) -> Result<Step> {
+    work.spend(1)?;
+    let z = conductance * dt / model.capacity;
+    if !z.is_finite() || dt <= 0.0 {
+        return Err(numerical(
+            "the thermal time scale or time step is not finitely representable",
+        ));
+    }
+    let remaining: f64 = model
+        .classes
+        .iter()
+        .zip(&old.depth)
+        .map(|(c, d)| c.energy * (-d).exp())
+        .sum();
+    // Conservative whole-release envelope covers every bisection query. A run
+    // needing a tighter domain certificate must use a different domain reduction.
+    model.check_temperature(old.temperature.min(bath))?;
+    model.check_temperature(old.temperature.max(bath) + remaining / model.capacity)?;
+    let mut evaluate = |latent: f64| -> Result<(f64, Vec<f64>)> {
+        work.spend(model.classes.len() as u64)?;
+        let midpoint = heat_state(old.temperature, bath, model.capacity, z * 0.5, latent * 0.5);
+        model.check_temperature(midpoint)?;
+        let mut released = 0.0;
+        let mut depth = Vec::with_capacity(model.classes.len());
+        for (class, previous) in model.classes.iter().zip(&old.depth) {
+            let rate = if class.rate_at_reference == 0.0 {
+                0.0
+            } else {
+                class.rate_at_reference
+                    * (-(midpoint - class.reference_temperature) / class.theta).exp()
+            };
+            if !rate.is_finite() || rate < 0.0 {
+                return Err(numerical(
+                    "the declared exponential hazard overflows at the specimen temperature",
+                ));
+            }
+            // Infinite integrated hazard has the zero-survival numerical limit;
+            // the supplied/evaluated material rate itself must remain finite.
+            let next = previous + rate * dt;
+            if next.is_nan() || next < *previous {
+                return Err(numerical(
+                    "a coupled integrated hazard left its physical range",
+                ));
+            }
+            // Subtracting two nearly-unit crystallized fractions can exceed
+            // the entire remaining tail after rounding. This equivalent form
+            // preserves both tiny releases and the scalar root's bracket.
+            released += class.energy * (-previous).exp() * -(-rate * dt).exp_m1();
+            depth.push(next);
+        }
+        Ok((released, depth))
+    };
+    let (at_zero, zero_depth) = evaluate(0.0)?;
+    let (latent, depth, solve_residual) = if at_zero == 0.0 {
+        (0.0, zero_depth, 0.0)
+    } else {
+        // F(L)=L-sum(Q*dX(L)) is strictly increasing: theta>0 makes every
+        // hazard decrease with midpoint T and T_mid increases with L. Its root
+        // is bracketed by zero and the complete remaining energy inventory.
+        let minimum_theta = model
+            .classes
+            .iter()
+            .map(|class| class.theta)
+            .fold(f64::INFINITY, f64::min);
+        // |dS/dT| <= 1/(e*theta) over a step, so this also keeps the
+        // inner-solve error below every class's local fraction tolerance.
+        let tolerance = (controls.energy_tolerance_j * 0.01)
+            .min(remaining * 1e-12)
+            .min(model.capacity * controls.temperature_tolerance_k * 0.05)
+            .min(model.capacity * minimum_theta * controls.fraction_tolerance * 0.05);
+        let mut lo = 0.0;
+        let mut hi = remaining;
+        let mut answer = None;
+        for _ in 0..MAX_SCALAR_ITERATIONS {
+            let trial = lo + (hi - lo) * 0.5;
+            let (actual, depth) = evaluate(trial)?;
+            let residual = trial - actual;
+            if residual.abs() <= tolerance {
+                answer = Some((actual, depth, residual.abs()));
+                break;
+            }
+            if trial == lo || trial == hi {
+                return Err(numerical(
+                    "the implicit latent-release solve cannot meet the declared local tolerances at floating-point resolution",
+                ));
+            }
+            if residual > 0.0 {
+                hi = trial;
+            } else {
+                lo = trial;
+            }
+        }
+        answer.ok_or_else(|| numerical("the implicit latent-release solve did not converge"))?
+    };
+    let temperature = heat_state(old.temperature, bath, model.capacity, z, latent);
+    model.check_temperature(temperature)?;
+    // Independently integrate the bath flux for the same constant mean latent
+    // power. Defining this as C*delta_T-latent would make the audit tautological.
+    let (phi, phi_loss) = phi_and_loss(z);
+    let boundary_heat = -conductance * dt * (old.temperature - bath) * phi - latent * phi_loss;
+    let energy_residual = model.capacity * (temperature - old.temperature) - latent - boundary_heat;
+    let state = State {
+        temperature,
+        depth,
+        boundary_heat: old.boundary_heat + boundary_heat,
+    };
+    let cumulative = model.ledger(&state);
+    if !boundary_heat.is_finite()
+        || !energy_residual.is_finite()
+        || !cumulative.is_finite()
+        || energy_residual.abs() > controls.energy_tolerance_j
+        || cumulative.abs() > controls.energy_tolerance_j
+    {
+        return Err(numerical(
+            "the coupled sensible/latent/boundary energy ledger exceeds its declared tolerance",
+        ));
+    }
+    Ok(Step {
+        state,
+        latent_solve_residual: solve_residual,
+        energy_residual: energy_residual.abs().max(cumulative.abs()),
+    })
+}
+/// Integrate chronological bath stages without resets or inventory changes.
+/// Every accepted trial commits two half steps. A full step supplies a
+/// second-order local error estimate divided by three; the estimate is not a
+/// rigorous global uncertainty bound. Every class participates in the norm.
+pub fn coupled_recharge(
+    population: &CoupledPopulation,
+    stages: &[CoupledBathStage],
+    controls: CoupledControls,
+) -> Result<CoupledRecharge> {
+    controls.validate()?;
+    if stages.is_empty() || stages.len() > MAX_COUPLED_STAGES {
+        return Err(domain(
+            format!("a coupled recharge requires 1..={MAX_COUPLED_STAGES} chronological stages"),
+            "Supply a bounded complete bath history, including every earlier stage whose state must carry forward.",
+        ));
+    }
+    let model = Prepared::new(population)?;
+    let mut state = State {
+        temperature: model.initial_temperature,
+        depth: vec![0.0; model.classes.len()],
+        boundary_heat: 0.0,
+    };
+    let mut work = Work {
+        used: 0,
+        maximum: controls.maximum_work,
+    };
+    let mut diagnostics = CoupledDiagnostics::default();
+    let mut elapsed = Rational::ZERO;
+    let mut traces = Vec::with_capacity(stages.len());
+    for stage in stages {
+        // Exact support check before conversion, even for an adiabatic bath.
+        contains(
+            population.body.valid_temperature_k,
+            stage.bath_temperature_k.bounds(),
+            "bath temperature",
+        )?;
+        let duration = number(stage.duration_s.bounds().lo());
+        let bath = number(stage.bath_temperature_k.bounds().lo());
+        let conductance = number(stage.conductance_w_k.bounds().lo());
+        let mut local_time = 0.0;
+        let mut next_dt = controls.maximum_step_s.min(duration);
+        while local_time < duration {
+            let dt = next_dt.min(duration - local_time);
+            if !dt.is_finite() || dt <= 0.0 || local_time + dt == local_time || dt * 0.5 == 0.0 {
+                return Err(numerical(
+                    "the coupled stage cannot advance at finite time resolution",
+                ));
+            }
+            diagnostics.attempted_steps += 1;
+            let full = step(&model, &state, dt, bath, conductance, controls, &mut work)?;
+            let half = step(
+                &model,
+                &state,
+                dt * 0.5,
+                bath,
+                conductance,
+                controls,
+                &mut work,
+            )?;
+            let fine = step(
+                &model,
+                &half.state,
+                dt * 0.5,
+                bath,
+                conductance,
+                controls,
+                &mut work,
+            )?;
+            let temperature_error = (fine.state.temperature - full.state.temperature).abs() / 3.0;
+            let fraction_error = fine
+                .state
+                .depth
+                .iter()
+                .zip(&full.state.depth)
+                .map(|(a, b)| {
+                    ((-a).exp() - (-b).exp())
+                        .abs()
+                        .max((fraction(*a) - fraction(*b)).abs())
+                        / 3.0
+                })
+                .fold(0.0_f64, f64::max);
+            if temperature_error <= controls.temperature_tolerance_k
+                && fraction_error <= controls.fraction_tolerance
+            {
+                diagnostics.accepted_substeps += 2;
+                diagnostics.maximum_accepted_local_temperature_error_k = diagnostics
+                    .maximum_accepted_local_temperature_error_k
+                    .max(temperature_error);
+                diagnostics.maximum_accepted_local_fraction_error = diagnostics
+                    .maximum_accepted_local_fraction_error
+                    .max(fraction_error);
+                diagnostics.maximum_latent_solve_residual_j = diagnostics
+                    .maximum_latent_solve_residual_j
+                    .max(half.latent_solve_residual)
+                    .max(fine.latent_solve_residual);
+                diagnostics.maximum_absolute_energy_residual_j = diagnostics
+                    .maximum_absolute_energy_residual_j
+                    .max(half.energy_residual)
+                    .max(fine.energy_residual);
+                state = fine.state;
+                local_time = if dt == duration - local_time {
+                    duration
+                } else {
+                    local_time + dt
+                };
+                let ratio = (temperature_error / controls.temperature_tolerance_k)
+                    .max(fraction_error / controls.fraction_tolerance);
+                next_dt = if ratio < 0.125 {
+                    (dt * 2.0).min(controls.maximum_step_s)
+                } else {
+                    dt
+                };
+            } else {
+                next_dt = dt * 0.5;
+                if next_dt < controls.minimum_step_s {
+                    return Err(domain(
+                        "coupled integration cannot meet its local numerical error tolerances above the minimum step",
+                        "Reduce the declared minimum step or use suitable numerical tolerances and bounded work; the current trajectory is not returned as successful.",
+                    ));
+                }
+            }
+        }
+        elapsed = elapsed.checked_add(stage.duration_s.bounds().lo())?;
+        diagnostics.work_evaluations = work.used;
+        let classes = population
+            .classes
+            .iter()
+            .zip(&model.classes)
+            .zip(&state.depth)
+            .map(|((entry, numeric), depth)| CoupledClassTrace {
+                name: entry.class.name().to_owned(),
+                survival: (-depth).exp(),
+                crystallized_fraction: fraction(*depth),
+                full_crystallization_energy_j: numeric.energy,
+                released_crystallization_energy_j: numeric.energy * fraction(*depth),
+                remaining_crystallization_energy_j: numeric.energy * (-depth).exp(),
+            })
+            .collect::<Vec<_>>();
+        let recovered: f64 = model
+            .classes
+            .iter()
+            .zip(&state.depth)
+            .map(|(c, d)| c.weight * fraction(*d))
+            .sum();
+        let tail: f64 = model
+            .classes
+            .iter()
+            .zip(&state.depth)
+            .map(|(c, d)| c.weight * (-d).exp())
+            .sum();
+        traces.push(CoupledTrace {
+            label: stage.label.clone(),
+            elapsed_s: elapsed,
+            temperature_k: state.temperature,
+            classes,
+            crystallized_energy_fraction: recovered,
+            uncrystallized_energy_fraction: tail,
+            released_crystallization_energy_j: model.released(&state),
+            remaining_crystallization_energy_j: model
+                .classes
+                .iter()
+                .zip(&state.depth)
+                .map(|(c, d)| c.energy * (-d).exp())
+                .sum(),
+            sensible_energy_change_j: model.capacity
+                * (state.temperature - model.initial_temperature),
+            boundary_heat_j: state.boundary_heat,
+            energy_residual_j: model.ledger(&state),
+            diagnostics: diagnostics.clone(),
+        });
+    }
+    Ok(CoupledRecharge {
+        population: population.clone(),
+        stages: stages.to_vec(),
+        controls,
+        traces,
+    })
+}

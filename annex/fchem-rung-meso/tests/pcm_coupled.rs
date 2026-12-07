@@ -1,0 +1,734 @@
+use fchem_elements::{Rational, RationalInterval, RefusalCode};
+use fchem_formulation::QuantityInput;
+use fchem_rung_meso::pcm_coupled::{
+    CommonTemperatureBody, CoupledBathStage, CoupledClass, CoupledControls, CoupledPopulation,
+    ExponentialTemperatureHazard, MAX_COUPLED_STAGES, MAX_COUPLED_WORK, coupled_recharge,
+};
+use fchem_rung_meso::pcm_population::{
+    CapsuleClass, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
+};
+fn r(s: &str) -> Rational {
+    s.parse().unwrap()
+}
+fn bounds(lo: &str, hi: &str) -> RationalInterval {
+    RationalInterval::new(r(lo), r(hi)).unwrap()
+}
+fn q(s: &str) -> QuantityInput {
+    QuantityInput::illustrative(bounds(s, s), "SYNTHETIC coupled-population control").unwrap()
+}
+fn uncertain(lo: &str, hi: &str) -> QuantityInput {
+    QuantityInput::illustrative(bounds(lo, hi), "SYNTHETIC retained uncertainty").unwrap()
+}
+fn temperature_law(theta: &str) -> ExponentialTemperatureHazard {
+    ExponentialTemperatureHazard::new(
+        q("295"),
+        q(theta),
+        bounds("280", "320"),
+        "SYNTHETIC exponential hazard assumption; not fitted PCM kinetics",
+    )
+    .unwrap()
+}
+fn raw_class(name: &str, weight: &str, radius: &str, rate: &str) -> CapsuleClass {
+    CapsuleClass::new(
+        name,
+        r(weight),
+        q(radius),
+        "SYNTHETIC core A / shell B; initially fully remelted; no later melting",
+        HazardCard::new(
+            r("0.000005"),
+            q(rate),
+            q("0"),
+            q("0"),
+            bounds("280", "320"),
+            bounds("0.0000001", "0.00001"),
+        )
+        .unwrap(),
+        GrowthLaw::Instantaneous,
+    )
+    .unwrap()
+}
+fn class(name: &str, weight: &str, radius: &str, rate: &str) -> CoupledClass {
+    CoupledClass::new(raw_class(name, weight, radius, rate), temperature_law("1")).unwrap()
+}
+fn body(capacity: &str, initial: &str) -> CommonTemperatureBody {
+    CommonTemperatureBody::new(
+        q(capacity), q(initial), bounds("280", "320"), q("330"),
+        q("0.001"), r("0.01"),
+        "SYNTHETIC whole-specimen sensible C including shell/matrix; rapid internal relaxation at every supplied boundary",
+    ).unwrap()
+}
+fn population(
+    classes: Vec<CoupledClass>,
+    energy: &str,
+    capacity: &str,
+    initial: &str,
+) -> CoupledPopulation {
+    CoupledPopulation::new(
+        classes, q(energy),
+        "SYNTHETIC original specimen crystallization exotherm; listed shares allocate that energy, not melting DSC, count or core-mass weights",
+        body(capacity, initial),
+    ).unwrap()
+}
+fn one(energy: &str) -> CoupledPopulation {
+    population(
+        vec![class("one", "1", "0.000005", "1/60")],
+        energy,
+        "1",
+        "295",
+    )
+}
+fn stage(label: &str, duration: &str, bath: &str, conductance: &str) -> CoupledBathStage {
+    CoupledBathStage::new(label, q(duration), q(bath), q(conductance)).unwrap()
+}
+fn controls() -> CoupledControls {
+    CoupledControls {
+        maximum_step_s: 10.0,
+        minimum_step_s: 1e-6,
+        temperature_tolerance_k: 1e-9,
+        fraction_tolerance: 1e-9,
+        energy_tolerance_j: 1e-8,
+        maximum_work: 1_000_000,
+    }
+}
+fn near(actual: f64, expected: f64, tolerance: f64) {
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{actual:.17e} differs from {expected:.17e} by {:.3e}, tolerance {tolerance:.3e}",
+        (actual - expected).abs()
+    );
+}
+// Independent separated ODE integral, not the coupled stepper's thermal update.
+fn integral_to_fraction(x: f64, a: f64) -> f64 {
+    const N: usize = 2048;
+    let h = x / N as f64;
+    let integrand = |v: f64| (a * v).exp() / (1.0 - v);
+    let mut sum = integrand(0.0) + integrand(x);
+    for index in 1..N {
+        sum += if index % 2 == 0 { 2.0 } else { 4.0 } * integrand(index as f64 * h);
+    }
+    sum * h / 3.0
+}
+fn adiabatic_reference(a: f64, normalized_time: f64) -> f64 {
+    let mut lo = 0.0;
+    let mut hi = 0.999999;
+    for _ in 0..56 {
+        let mid = (lo + hi) * 0.5;
+        if integral_to_fraction(mid, a) > normalized_time {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    (lo + hi) * 0.5
+}
+#[test]
+fn recalescence_matches_independent_quadrature_and_rejects_the_prescribed_temperature_control() {
+    for (energy, rise, plan_answer) in
+        [("0", 0.0, 0.6321), ("1/2", 0.5, 0.5713), ("5", 5.0, 0.3199)]
+    {
+        let model = one(energy);
+        let result =
+            coupled_recharge(&model, &[stage("adiabatic", "60", "295", "0")], controls()).unwrap();
+        let trace = result.final_trace();
+        let reference = adiabatic_reference(rise, 1.0);
+        near(trace.crystallized_energy_fraction, reference, 5e-7);
+        near(trace.crystallized_energy_fraction, plan_answer, 1e-3);
+        near(trace.temperature_k, 295.0 + rise * reference, 3e-6);
+        near(
+            trace.sensible_energy_change_j,
+            trace.released_crystallization_energy_j,
+            1e-9,
+        );
+        assert_eq!(trace.boundary_heat_j, 0.0);
+        assert!(trace.energy_residual_j.abs() < 1e-9);
+        assert_eq!(result.model_status(), "Estimated");
+        assert!(!result.admitted());
+        if rise == 5.0 {
+            let wrong_prescribed_fraction = 1.0 - (-1.0_f64).exp();
+            assert!(wrong_prescribed_fraction - trace.crystallized_energy_fraction > 0.3);
+            assert!(wrong_prescribed_fraction / trace.crystallized_energy_fraction > 1.9);
+        }
+    }
+}
+#[test]
+fn zero_hazard_gives_exact_newton_cooling_and_keeps_the_full_latent_inventory() {
+    let model = population(
+        vec![class("inactive", "1", "0.000005", "0")],
+        "5",
+        "4",
+        "305",
+    );
+    let history = [
+        stage("cool", "10", "290", "1"),
+        stage("warm", "5", "300", "2"),
+    ];
+    let result = coupled_recharge(&model, &history, controls()).unwrap();
+    let first = 290.0 + 15.0 * (-2.5_f64).exp();
+    let second = 300.0 + (first - 300.0) * (-2.5_f64).exp();
+    for (trace, expected) in result.traces().iter().zip([first, second]) {
+        near(trace.temperature_k, expected, 1e-11);
+        near(trace.boundary_heat_j, 4.0 * (expected - 305.0), 1e-10);
+        assert_eq!(trace.released_crystallization_energy_j, 0.0);
+        assert_eq!(trace.remaining_crystallization_energy_j, 5.0);
+        assert_eq!(trace.classes[0].survival, 1.0);
+        assert_eq!(trace.classes[0].crystallized_fraction, 0.0);
+    }
+}
+#[test]
+fn zero_energy_retains_temperature_dependent_nucleation_along_newton_cooling() {
+    let entry = CoupledClass::new(
+        raw_class("one", "1", "0.000005", "1/60"),
+        temperature_law("2"),
+    )
+    .unwrap();
+    let model = population(vec![entry], "0", "1", "300");
+    let result =
+        coupled_recharge(&model, &[stage("cool", "60", "295", "1/30")], controls()).unwrap();
+    let mut sum = 0.0;
+    const N: usize = 4096;
+    for index in 0..=N {
+        let t = 60.0 * index as f64 / N as f64;
+        let temperature = 295.0 + 5.0 * (-t / 30.0).exp();
+        let rate = (-(temperature - 295.0) / 2.0).exp() / 60.0;
+        let coefficient = if index == 0 || index == N {
+            1.0
+        } else if index % 2 == 0 {
+            2.0
+        } else {
+            4.0
+        };
+        sum += coefficient * rate;
+    }
+    let depth = sum * (60.0 / N as f64) / 3.0;
+    near(
+        result.final_trace().classes[0].survival,
+        (-depth).exp(),
+        5e-7,
+    );
+    near(
+        result.final_trace().temperature_k,
+        295.0 + 5.0 * (-2.0_f64).exp(),
+        1e-10,
+    );
+    assert_eq!(result.final_trace().released_crystallization_energy_j, 0.0);
+}
+#[test]
+fn independent_small_step_limit_has_second_order_convergence() {
+    let model = one("5");
+    let mut errors = Vec::new();
+    for maximum in [8.0, 4.0, 2.0] {
+        let result = coupled_recharge(
+            &model,
+            &[stage("adiabatic", "64", "295", "0")],
+            CoupledControls {
+                maximum_step_s: maximum,
+                temperature_tolerance_k: 1.0,
+                fraction_tolerance: 1.0,
+                ..controls()
+            },
+        )
+        .unwrap();
+        let expected = adiabatic_reference(5.0, 64.0 / 60.0);
+        errors.push((result.final_trace().crystallized_energy_fraction - expected).abs());
+    }
+    assert!(errors[0] > 3.5 * errors[1], "{errors:?}");
+    assert!(errors[1] > 3.5 * errors[2], "{errors:?}");
+}
+#[test]
+fn chronological_stages_preserve_every_class_source_and_original_energy_inventory() {
+    let model = population(
+        vec![
+            class("large", "1/2", "0.000005", "1/60"),
+            class("small", "1/2", "0.000001", "1/60"),
+        ],
+        "10",
+        "2",
+        "295",
+    );
+    let history = [
+        stage("first", "60", "295", "0"),
+        stage("second", "60", "290", "1/10"),
+    ];
+    let result = coupled_recharge(&model, &history, controls()).unwrap();
+    assert_eq!(result.population(), &model);
+    assert_eq!(result.stages(), &history);
+    assert_eq!(result.controls(), controls());
+    assert_eq!(result.traces()[0].elapsed_s, r("60"));
+    assert_eq!(result.final_trace().elapsed_s, r("120"));
+    for (previous, current) in result.traces()[0]
+        .classes
+        .iter()
+        .zip(&result.final_trace().classes)
+    {
+        assert_eq!(previous.name, current.name);
+        assert!(current.survival < previous.survival);
+        assert!(current.crystallized_fraction > previous.crystallized_fraction);
+        assert_eq!(current.full_crystallization_energy_j, 5.0);
+        near(
+            current.released_crystallization_energy_j + current.remaining_crystallization_energy_j,
+            5.0,
+            1e-13,
+        );
+    }
+    for trace in result.traces() {
+        near(
+            trace.released_crystallization_energy_j + trace.remaining_crystallization_energy_j,
+            10.0,
+            1e-12,
+        );
+        near(
+            trace.sensible_energy_change_j,
+            trace.released_crystallization_energy_j + trace.boundary_heat_j,
+            1e-8,
+        );
+        near(
+            trace.crystallized_energy_fraction + trace.uncrystallized_energy_fraction,
+            1.0,
+            1e-14,
+        );
+        assert!(
+            trace.diagnostics.maximum_accepted_local_temperature_error_k
+                <= controls().temperature_tolerance_k
+        );
+        assert!(
+            trace.diagnostics.maximum_accepted_local_fraction_error
+                <= controls().fraction_tolerance
+        );
+        assert!(
+            trace.diagnostics.maximum_absolute_energy_residual_j <= controls().energy_tolerance_j
+        );
+    }
+    assert!(result.final_trace().temperature_k < result.traces()[0].temperature_k);
+    assert!(result.final_trace().classes[1].survival > result.final_trace().classes[0].survival);
+}
+#[test]
+fn splitting_an_unchanged_bath_stage_does_not_restart_the_population() {
+    let model = one("5");
+    let uninterrupted =
+        coupled_recharge(&model, &[stage("whole", "120", "295", "0")], controls()).unwrap();
+    let segmented = coupled_recharge(
+        &model,
+        &[
+            stage("first", "40", "295", "0"),
+            stage("second", "80", "295", "0"),
+        ],
+        controls(),
+    )
+    .unwrap();
+    near(
+        segmented.final_trace().temperature_k,
+        uninterrupted.final_trace().temperature_k,
+        2e-7,
+    );
+    near(
+        segmented.final_trace().classes[0].survival,
+        uninterrupted.final_trace().classes[0].survival,
+        1e-7,
+    );
+    assert!(
+        segmented.final_trace().classes[0].survival < segmented.traces()[0].classes[0].survival
+    );
+}
+#[test]
+fn class_permutation_splitting_and_mass_scaling_preserve_the_physics() {
+    let entries = vec![
+        class("fast", "1/2", "0.000005", "1/60"),
+        class("slow", "1/2", "0.000001", "1/60"),
+    ];
+    let baseline = population(entries.clone(), "10", "2", "295");
+    let history = [stage("finite bath", "90", "290", "1/10")];
+    let original = coupled_recharge(&baseline, &history, controls()).unwrap();
+    let reversed = population(entries.iter().rev().cloned().collect(), "10", "2", "295");
+    assert_eq!(
+        original,
+        coupled_recharge(&reversed, &history, controls()).unwrap()
+    );
+    let split = population(
+        vec![
+            class("fast_a", "1/4", "0.000005", "1/60"),
+            class("fast_b", "1/4", "0.000005", "1/60"),
+            class("slow", "1/2", "0.000001", "1/60"),
+        ],
+        "10",
+        "2",
+        "295",
+    );
+    let split = coupled_recharge(&split, &history, controls()).unwrap();
+    near(
+        split.final_trace().temperature_k,
+        original.final_trace().temperature_k,
+        1e-9,
+    );
+    near(
+        split.final_trace().crystallized_energy_fraction,
+        original.final_trace().crystallized_energy_fraction,
+        1e-10,
+    );
+    let scaled = population(entries, "70", "14", "295");
+    let scaled = coupled_recharge(
+        &scaled,
+        &[stage("finite bath", "90", "290", "7/10")],
+        CoupledControls {
+            energy_tolerance_j: 7.0 * controls().energy_tolerance_j,
+            ..controls()
+        },
+    )
+    .unwrap();
+    near(
+        scaled.final_trace().temperature_k,
+        original.final_trace().temperature_k,
+        1e-9,
+    );
+    near(
+        scaled.final_trace().crystallized_energy_fraction,
+        original.final_trace().crystallized_energy_fraction,
+        1e-10,
+    );
+    near(
+        scaled.final_trace().released_crystallization_energy_j,
+        7.0 * original.final_trace().released_crystallization_energy_j,
+        1e-8,
+    );
+    near(
+        scaled.final_trace().boundary_heat_j,
+        7.0 * original.final_trace().boundary_heat_j,
+        1e-8,
+    );
+}
+#[test]
+fn a_zero_hazard_tail_is_not_renormalized_or_lost_in_thermal_feedback() {
+    let model = population(
+        vec![
+            class("active", "1/3", "0.000005", "1/60"),
+            class("inactive", "2/3", "0.000005", "0"),
+        ],
+        "6",
+        "2",
+        "295",
+    );
+    let result = coupled_recharge(&model, &[stage("long", "600", "295", "0")], controls()).unwrap();
+    let trace = result.final_trace();
+    assert!(trace.crystallized_energy_fraction < 1.0 / 3.0);
+    assert!(trace.uncrystallized_energy_fraction > 2.0 / 3.0);
+    assert_eq!(trace.classes[1].survival, 1.0);
+    assert_eq!(trace.classes[1].remaining_crystallization_energy_j, 4.0);
+    assert!(trace.temperature_k < 296.0);
+    near(
+        trace.sensible_energy_change_j,
+        trace.released_crystallization_energy_j,
+        1e-8,
+    );
+}
+#[test]
+fn tiny_hazards_and_weak_heat_transfer_are_not_rounded_into_missing_inputs() {
+    let model = population(
+        vec![class("tiny", "1", "0.000005", "1/100000000000000000000")],
+        "1",
+        "1",
+        "295",
+    );
+    let result = coupled_recharge(&model, &[stage("tiny", "1", "295", "0")], controls()).unwrap();
+    near(
+        result.final_trace().classes[0].crystallized_fraction,
+        1e-20,
+        1e-30,
+    );
+    near(
+        result.final_trace().released_crystallization_energy_j,
+        1e-20,
+        1e-30,
+    );
+    let zero = population(vec![class("zero", "1", "0.000005", "0")], "0", "1", "295");
+    let weak = coupled_recharge(
+        &zero,
+        &[stage("weak", "1", "290", "1/1000000000000")],
+        controls(),
+    )
+    .unwrap();
+    near(
+        weak.final_trace().boundary_heat_j,
+        5.0 * (-1e-12_f64).exp_m1(),
+        1e-24,
+    );
+}
+#[test]
+fn uncertain_inputs_and_unsourced_commands_are_refused_without_nominal_selection() {
+    let theta = uncertain("1", "2").with_nominal(r("1")).unwrap();
+    let failure =
+        ExponentialTemperatureHazard::new(q("295"), theta, bounds("280", "320"), "explicit law")
+            .unwrap_err();
+    assert_eq!(failure.code, RefusalCode::NetworkDomain);
+    assert!(failure.reason.contains("uncertain support"));
+    assert!(
+        CoupledPopulation::new(
+            vec![class("one", "1", "0.000005", "1/60")],
+            uncertain("4", "5"),
+            "original specimen energy",
+            body("1", "295"),
+        )
+        .is_err()
+    );
+    assert!(
+        CommonTemperatureBody::new(
+            uncertain("1", "2"),
+            q("295"),
+            bounds("280", "320"),
+            q("330"),
+            q("0.001"),
+            r("0.01"),
+            "sensible-only and rapid internal relaxation",
+        )
+        .is_err()
+    );
+    assert!(CoupledBathStage::new("hold", uncertain("59", "60"), q("295"), q("0")).is_err());
+    assert!(CoupledBathStage::new("hold", q("60"), uncertain("294", "295"), q("0")).is_err());
+    assert!(CoupledBathStage::new("hold", q("60"), q("295"), uncertain("0", "1")).is_err());
+    assert!(
+        CoupledBathStage::new("hold", QuantityInput::command(r("60")), q("295"), q("0")).is_err()
+    );
+    let uncertain_radius = CapsuleClass::new(
+        "range",
+        r("1"),
+        uncertain("0.000004", "0.000005"),
+        "original state",
+        raw_class("card", "1", "0.000005", "1/60").hazard().clone(),
+        GrowthLaw::Instantaneous,
+    )
+    .unwrap();
+    assert!(CoupledClass::new(uncertain_radius, temperature_law("1")).is_err());
+}
+#[test]
+fn finite_growth_duplicate_classes_and_incomplete_energy_shares_are_refused() {
+    let base = raw_class("one", "1", "0.000005", "1/60");
+    let growth = CapsuleClass::new(
+        "one",
+        r("1"),
+        q("0.000005"),
+        "finite growth class",
+        base.hazard().clone(),
+        GrowthLaw::Linear {
+            duration_s: q("30"),
+            valid_temperature_k: bounds("280", "320"),
+        },
+    )
+    .unwrap();
+    let error = CoupledClass::new(growth, temperature_law("1")).unwrap_err();
+    assert!(error.reason.contains("instantaneous growth"));
+    assert!(
+        CoupledPopulation::new(
+            vec![
+                class("duplicate", "1/2", "0.000005", "1/60"),
+                class("duplicate", "1/2", "0.000001", "1/60")
+            ],
+            q("5"),
+            "explicit energy",
+            body("1", "295"),
+        )
+        .is_err()
+    );
+    assert!(
+        CoupledPopulation::new(
+            vec![class("partial", "1/2", "0.000005", "1/60")],
+            q("5"),
+            "explicit energy",
+            body("1", "295"),
+        )
+        .is_err()
+    );
+    assert!(
+        CoupledPopulation::new(Vec::new(), q("5"), "explicit energy", body("1", "295")).is_err()
+    );
+}
+#[test]
+fn internal_resistance_melting_and_temperature_extrapolation_are_refused() {
+    assert!(
+        CommonTemperatureBody::new(
+            q("1"),
+            q("295"),
+            bounds("280", "320"),
+            q("330"),
+            q("0.1"),
+            r("0.01"),
+            "large internal resistance",
+        )
+        .is_err()
+    );
+    assert!(
+        CommonTemperatureBody::new(
+            q("1"),
+            q("295"),
+            bounds("280", "330"),
+            q("330"),
+            q("0.001"),
+            r("0.01"),
+            "would permit remelting",
+        )
+        .is_err()
+    );
+    let model = one("5");
+    assert!(coupled_recharge(&model, &[stage("hot", "60", "330", "1")], controls()).is_err());
+    let narrow = CommonTemperatureBody::new(
+        q("1"),
+        q("295"),
+        bounds("290", "298"),
+        q("330"),
+        q("0.001"),
+        r("0.01"),
+        "narrow thermal support",
+    )
+    .unwrap();
+    let narrow =
+        CoupledPopulation::new(model.classes().to_vec(), q("5"), "explicit energy", narrow)
+            .unwrap();
+    let error =
+        coupled_recharge(&narrow, &[stage("adiabatic", "60", "295", "0")], controls()).unwrap_err();
+    assert_eq!(error.code, RefusalCode::NetworkDomain);
+    assert!(
+        ThermalReduction::new(
+            DrivingTemperature::Core,
+            bounds("280", "320"),
+            bounds("0", "60"),
+            q("5"),
+            q("0.001"),
+            r("0.01"),
+            r("0.01"),
+            "self heating outside prescribed-history subset",
+        )
+        .is_err()
+    );
+}
+#[test]
+fn work_and_precision_limits_return_refusals_instead_of_partial_success() {
+    let model = one("5");
+    let history = [stage("adiabatic", "60", "295", "0")];
+    let work = coupled_recharge(
+        &model,
+        &history,
+        CoupledControls {
+            maximum_work: 1,
+            ..controls()
+        },
+    )
+    .unwrap_err();
+    assert!(work.reason.contains("work allowance"));
+    let precision = coupled_recharge(
+        &model,
+        &history,
+        CoupledControls {
+            minimum_step_s: 60.0,
+            maximum_step_s: 60.0,
+            temperature_tolerance_k: 1e-8,
+            fraction_tolerance: 1e-8,
+            ..controls()
+        },
+    )
+    .unwrap_err();
+    assert!(precision.reason.contains("minimum step"));
+    for bad in [
+        CoupledControls {
+            maximum_work: MAX_COUPLED_WORK + 1,
+            ..controls()
+        },
+        CoupledControls {
+            fraction_tolerance: f64::NAN,
+            ..controls()
+        },
+        CoupledControls {
+            minimum_step_s: 100.0,
+            ..controls()
+        },
+        CoupledControls {
+            energy_tolerance_j: 0.0,
+            ..controls()
+        },
+    ] {
+        assert!(coupled_recharge(&model, &history, bad).is_err());
+    }
+    assert!(coupled_recharge(&model, &[], controls()).is_err());
+    assert!(
+        coupled_recharge(
+            &model,
+            &vec![history[0].clone(); MAX_COUPLED_STAGES + 1],
+            controls()
+        )
+        .is_err()
+    );
+}
+#[test]
+fn exponential_overflow_is_a_typed_domain_refusal() {
+    let law = ExponentialTemperatureHazard::new(
+        q("300"),
+        q("1/1000000000000000000000000000000"),
+        bounds("280", "320"),
+        "SYNTHETIC deliberately unrepresentable exponential rate",
+    )
+    .unwrap();
+    let entry = CoupledClass::new(raw_class("one", "1", "0.000005", "1"), law).unwrap();
+    let model = population(vec![entry], "0", "1", "295");
+    let error =
+        coupled_recharge(&model, &[stage("hold", "60", "295", "0")], controls()).unwrap_err();
+    assert_eq!(error.code, RefusalCode::NetworkDomain);
+    assert!(error.reason.contains("overflows"));
+}
+
+#[test]
+fn negative_energy_conductance_relaxation_and_reference_rates_are_refused() {
+    assert!(
+        CoupledPopulation::new(
+            vec![class("one", "1", "0.000005", "1/60")],
+            q("-1"),
+            "negative energy must not become a cooling source",
+            body("1", "295"),
+        )
+        .is_err()
+    );
+    assert!(CoupledBathStage::new("hold", q("60"), q("295"), q("-1")).is_err());
+    assert!(
+        CommonTemperatureBody::new(
+            q("1"),
+            q("295"),
+            bounds("280", "320"),
+            q("330"),
+            q("-0.001"),
+            r("0.01"),
+            "negative ratio",
+        )
+        .is_err()
+    );
+    assert!(
+        HazardCard::new(
+            r("0.000005"),
+            q("-1"),
+            q("0"),
+            q("0"),
+            bounds("280", "320"),
+            bounds("0.0000001", "0.00001"),
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn a_nearly_complete_class_keeps_its_positive_tail_and_bracketed_energy_release() {
+    let model = population(
+        vec![class("fast", "1", "0.000005", "1")],
+        "1/1000",
+        "1",
+        "295",
+    );
+    let result = coupled_recharge(
+        &model,
+        &[stage("near complete", "60", "295", "0")],
+        controls(),
+    )
+    .unwrap();
+    let trace = result.final_trace();
+    let survival = trace.classes[0].survival;
+    // For 0 <= T-T0 <= 0.001 K, the instantaneous hazard stays between
+    // exp(-0.001) and 1 /s, independently of the numerical integrator.
+    assert!(survival >= (-60.0_f64).exp());
+    assert!(survival <= (-60.0 * (-0.001_f64).exp()).exp());
+    assert!(trace.classes[0].remaining_crystallization_energy_j > 0.0);
+    near(trace.sensible_energy_change_j, 0.001, 1e-9);
+    assert!(trace.energy_residual_j.abs() < controls().energy_tolerance_j);
+}

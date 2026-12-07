@@ -36,6 +36,7 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Conversion-dependent glass transition | `cure_tg` | Sourced DiBenedetto endpoint parameters and a declared single-phase applicability domain |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
+| Population crystallization with thermal feedback | `coupled_recharge`, `pcm_coupled::coupled_recharge` | Experimental common-temperature, instantaneous-growth subset; sourced exotherm and sensible capacity, finite bath conductance, retained class survival and explicit numerical energy audit |
 | Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
 | User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
@@ -50,6 +51,12 @@ states the equations and reference-volume requirements. The meso
 [contract](fchem-rung-meso/CONTRACT.md) describes each thermal and recharge model.
 The built-in journeys are illustrative or explicitly synthetic controls, not
 acquired measurements or qualified recipes.
+
+The [coupled recharge guide](../docs/implementation/COUPLED_RECHARGE.md) supplies
+an explicit synthetic recalescence and cooling history. This stages part of the
+M3 thermal-feedback research lane without opening its schedule or admission
+gates. Its crystallization exotherm is a separately sourced input; the existing
+recipe-bound melting capacity is not silently reused as released heat.
 
 ## Reactive migrant histories
 
