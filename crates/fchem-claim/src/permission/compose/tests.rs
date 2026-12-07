@@ -8,8 +8,9 @@
 use super::super::fixture::{self, ClaimSpec, NETWORK_SCOPE};
 use super::super::test_log::{GrantLine, b3_of};
 use super::super::{
-    DeclaredMonotoneMap, EndpointRequirement, GrantContext, GrantInput, GrantInputLink,
-    GrantRequest, GrantSet, GrantStep, UsePermission, UseRequest, compose_grants, grant,
+    ArmContract, DeclaredMonotoneMap, EndpointRequirement, FamilyRegistration, GrantContext,
+    GrantInput, GrantInputLink, GrantRequest, GrantSet, GrantStep, OperationGrant,
+    RankAgreementRecord, RankGrant, ScoredPair, UsePermission, UseRequest, compose_grants, grant,
 };
 use crate::claim::MaturityLevel;
 use crate::refs::MonotoneMapRef;
@@ -37,6 +38,73 @@ fn rank_set(seed: u8) -> GrantSet {
         &GrantContext::v1(),
     )
     .unwrap()
+}
+
+fn scoped_rank_set(
+    seed: u8,
+    qoi: &'static str,
+    separation: f64,
+    contract: ArmContract,
+) -> GrantSet {
+    let claim = ClaimSpec {
+        seed,
+        key: qoi,
+        ..ClaimSpec::network()
+    }
+    .computed();
+    let registration = FamilyRegistration {
+        family: fixture::family(),
+        qoi: fixture::key(qoi),
+        contract,
+    };
+    let pairs = (0..256)
+        .map(|i| {
+            let a = f64::from(i) * 32.0;
+            ScoredPair {
+                predicted: (a, a + separation),
+                observed: (a, a + separation),
+            }
+        })
+        .collect();
+    let record =
+        RankAgreementRecord::new(fixture::family(), fixture::key(qoi), separation, pairs).unwrap();
+    let set = grant(
+        &claim,
+        &GrantRequest {
+            scope: NETWORK_SCOPE,
+            family: Some(&registration),
+            rank_record: Some(&record),
+            ..GrantRequest::default()
+        },
+        &GrantContext::v1(),
+    )
+    .unwrap();
+    assert!(
+        set.holds(UsePermission::Rank),
+        "the input must have a real GR-2 grant"
+    );
+    set
+}
+
+fn rank(set: &GrantSet) -> &RankGrant {
+    set.of_kind(UsePermission::Rank)
+        .find_map(|entry| match entry.grant() {
+            OperationGrant::RankGrant(rank) => Some(rank),
+            _ => None,
+        })
+        .expect("rank grant")
+}
+
+fn authorizes_separation(set: &GrantSet, separation: f64) -> bool {
+    set.authorize(
+        set.claim(),
+        &UseRequest::Rank {
+            family: fixture::family(),
+            separation,
+        },
+        &EndpointRequirement::accepting(&[UsePermission::Rank]),
+    )
+    .is_ok()
 }
 
 fn prior_set(seed: u8) -> GrantSet {
@@ -362,4 +430,142 @@ fn contrast_and_threshold_never_survive_composition_and_policies_must_agree() {
     assert_eq!(refused.code, RefusalCode::PermissionExceeded);
     // No load-bearing input at all.
     assert!(compose_grants(&[], &step(None, false, &ALL)).is_err());
+}
+
+#[test]
+fn rank_intersection_keeps_every_input_separation_in_any_order() {
+    let inputs = [
+        scoped_rank_set(1, QOI, 1.0, fixture::contract()),
+        scoped_rank_set(2, QOI, 10.0, fixture::contract()),
+        scoped_rank_set(3, QOI, 4.0, fixture::contract()),
+    ];
+    let f = increasing;
+    let mut declared = map(&f);
+    declared.domain = (0.0, 32.0);
+    let step = step(Some(declared), true, &ALL);
+    let mut expected = None;
+    for order in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        let links = order.map(|i| lb(&inputs[i]));
+        let out = compose_grants(&links, &step).unwrap();
+        assert_eq!(rank(&out).separation(), 10.0);
+        assert_eq!(rank(&out).qoi(), &fixture::key(QOI));
+        assert!(!authorizes_separation(&out, 5.0));
+        assert!(!authorizes_separation(&out, 9.999));
+        assert!(authorizes_separation(&out, 10.0));
+        assert!(authorizes_separation(&out, 12.0));
+        if let Some(expected) = &expected {
+            assert_eq!(
+                &out, expected,
+                "input order {order:?} cannot change permission"
+            );
+        } else {
+            expected = Some(out);
+        }
+    }
+}
+
+#[test]
+fn weakening_a_rank_scope_cannot_expand_the_composites_supported_pairs() {
+    let fixed = scoped_rank_set(1, QOI, 1.0, fixture::contract());
+    let f = increasing;
+    let mut declared = map(&f);
+    declared.domain = (0.0, 64.0);
+    let step = step(Some(declared), true, &ALL);
+    let mut previous = None;
+    for separation in [1.0, 2.0, 4.0, 8.0, 16.0, 32.0] {
+        let narrowed = scoped_rank_set(2, QOI, separation, fixture::contract());
+        let out = compose_grants(&[lb(&fixed), lb(&narrowed)], &step).unwrap();
+        for pair in [0.5, 1.0, 1.5, 2.0, 5.0, 10.0, 20.0, 40.0] {
+            if let Some(previous) = &previous {
+                assert!(
+                    !authorizes_separation(&out, pair) || authorizes_separation(previous, pair),
+                    "raising an input floor to {separation} newly authorized a pair at {pair}"
+                );
+            }
+        }
+        previous = Some(out);
+    }
+}
+
+#[test]
+fn map_scaling_never_reinterprets_the_scored_input_separation() {
+    let a = scoped_rank_set(1, QOI, 1.0, fixture::contract());
+    let b = scoped_rank_set(2, QOI, 10.0, fixture::contract());
+    for scale in [0.01, 1.0, 100.0] {
+        let scaled = |x: f64| scale * x;
+        let mut declared = map(&scaled);
+        declared.domain = (0.0, 32.0);
+        let out = compose_grants(&[lb(&a), lb(&b)], &step(Some(declared), true, &ALL)).unwrap();
+        assert_eq!(
+            rank(&out).separation(),
+            10.0,
+            "separation stays in scored input coordinates"
+        );
+        assert_eq!(rank(&out).qoi(), &fixture::key(QOI));
+        assert!(!authorizes_separation(&out, 0.1));
+        assert!(!authorizes_separation(&out, 5.0));
+        assert!(authorizes_separation(&out, 10.0));
+    }
+}
+
+#[test]
+fn incompatible_rank_risks_or_quantities_are_refused_in_both_orders() {
+    let a = scoped_rank_set(1, QOI, 1.0, fixture::contract());
+    let f = increasing;
+    let step = step(Some(map(&f)), true, &ALL);
+    let incompatible = [
+        scoped_rank_set(2, QOI, 1.0, ArmContract::new(0.85, 0.05, 20).unwrap()),
+        scoped_rank_set(3, QOI, 1.0, ArmContract::new(0.75, 0.01, 20).unwrap()),
+        scoped_rank_set(4, QOI, 1.0, ArmContract::new(0.75, 0.05, 30).unwrap()),
+        scoped_rank_set(5, "sol_fraction.sr1b-network", 1.0, fixture::contract()),
+    ];
+    for b in &incompatible {
+        for links in [[lb(&a), lb(b)], [lb(b), lb(&a)]] {
+            let out = compose_grants(&links, &step).unwrap();
+            assert_eq!(out.kinds(), [UsePermission::SeedPrior]);
+            assert_eq!(rank_refusal(&out), RefusalCode::NoImplication);
+        }
+    }
+}
+
+#[test]
+fn incompatible_input_map_scopes_do_not_silently_share_separation_coordinates() {
+    let a = rank_set(1);
+    let b = rank_set(2);
+    let f = increasing;
+    let first = step(Some(map(&f)), true, &ALL);
+    let mapped_a = compose_grants(&[lb(&a)], &first).unwrap();
+    let mapped_b = compose_grants(&[lb(&b)], &first).unwrap();
+    let mut other_map = map(&f);
+    other_map.id = MonotoneMapRef::from_full_bytes([5; 32]);
+    let other = compose_grants(&[lb(&b)], &step(Some(other_map), true, &ALL)).unwrap();
+    for b in [&a, &other] {
+        for links in [[lb(&mapped_a), lb(b)], [lb(b), lb(&mapped_a)]] {
+            let out = compose_grants(&links, &first).unwrap();
+            assert_eq!(out.kinds(), [UsePermission::SeedPrior]);
+            assert_eq!(rank_refusal(&out), RefusalCode::NoImplication);
+        }
+    }
+    let common = compose_grants(&[lb(&mapped_a), lb(&mapped_b)], &first).unwrap();
+    assert!(
+        common.holds(UsePermission::Rank),
+        "matching input coordinates remain usable"
+    );
+    // A common final map cannot erase differing upstream coordinate histories.
+    let last_a = compose_grants(&[lb(&mapped_a)], &first).unwrap();
+    let last_b = compose_grants(&[lb(&other)], &first).unwrap();
+    assert_eq!(rank(&last_a).through(), rank(&last_b).through());
+    assert_ne!(rank(&last_a).map_chain(), rank(&last_b).map_chain());
+    for links in [[lb(&last_a), lb(&last_b)], [lb(&last_b), lb(&last_a)]] {
+        let out = compose_grants(&links, &first).unwrap();
+        assert_eq!(out.kinds(), [UsePermission::SeedPrior]);
+        assert_eq!(rank_refusal(&out), RefusalCode::NoImplication);
+    }
 }

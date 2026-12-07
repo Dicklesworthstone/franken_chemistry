@@ -4,9 +4,10 @@
 //! rule (§6.4) or declared monotone map, then intersected with the consuming law's own grant." Here:
 //! - a refusal on any load-bearing input absorbs: the composite is refused with it (INV-CLM-07);
 //! - `PriorUse` survives by IR-1 when every load-bearing input holds some grant;
-//! - a `RankGrant` survives only when every load-bearing input holds one in the same family and the step declares a
-//!   monotone map that is monotone on its declared domain (checked on its grid), with any other input fixed or
-//!   bounded; it is carried in input coordinates, basis the map. A missing map refuses a later `Rank` use with
+//! - a `RankGrant` survives only when every load-bearing input holds one in the same family, scored quantity, risk
+//!   contract and input-coordinate map scope, and the step declares a monotone map that is monotone on its declared
+//!   domain (checked on its grid), with any other input fixed or bounded; it retains the largest input separation,
+//!   carried in input coordinates, basis the map. A missing map refuses a later `Rank` use with
 //!   `FCHEM-CLM-NO-MONOTONE-MAP` when the step crosses scales; a map that reverses or ties on its grid, a
 //!   non-monotone map, or a multi-input map drops the composite to `Prior`;
 //! - no implication rule carries a contrast or a threshold through a composition step: those come only from the
@@ -200,10 +201,19 @@ pub fn compose_grants(inputs: &[GrantInputLink<'_>], step: &GrantStep<'_>) -> Re
     if ranks.iter().all(Option::is_some) {
         let ranks: Vec<_> = ranks.into_iter().flatten().collect();
         let family = ranks[0].family();
+        let intersection = ranks[1..]
+            .iter()
+            .try_fold(ranks[0].clone(), |current, rank| current.intersection(rank));
         let verdict = if ranks.iter().any(|r| r.family() != family) {
             Err(no_implication(
                 UsePermission::Rank,
                 "the inputs' RankGrants are for different families",
+            ))
+        } else if intersection.is_none() {
+            Err(no_implication(
+                UsePermission::Rank,
+                "the inputs' RankGrants have incompatible scored quantities, risk contracts or input-coordinate \
+                 map scopes; no registered rule joins these scopes (NL-07)",
             ))
         } else if sets.len() > 1 && !step.others_fixed_or_bounded {
             Err(monotone_refusal(
@@ -223,13 +233,16 @@ pub fn compose_grants(inputs: &[GrantInputLink<'_>], step: &GrantStep<'_>) -> Re
                             "through a map declared monotone that is not monotone on its domain (at x = {x})"
                         ),
                     )),
-                    Ok(()) => Ok(map.id),
+                    Ok(()) => Ok((
+                        map.id,
+                        intersection.expect("an incompatible rank scope was refused above"),
+                    )),
                 },
             }
         };
         match verdict {
-            Ok(map) if law(UsePermission::Rank) => entries.push(GrantEntry::new(
-                OperationGrant::RankGrant(ranks[0].through_map(map)),
+            Ok((map, rank)) if law(UsePermission::Rank) => entries.push(GrantEntry::new(
+                OperationGrant::RankGrant(rank.through_map(map)),
                 GrantBasis::MonotoneMap(map),
             )),
             Ok(_) => withheld.push(outside_law(UsePermission::Rank)),

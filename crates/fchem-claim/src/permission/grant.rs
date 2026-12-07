@@ -388,6 +388,7 @@ fn gr2<U: ClaimValue>(
     }
     Ok(RankGrant::new(
         family.family,
+        record.qoi.clone(),
         record.separation,
         RiskTarget::Statistical(family.contract),
     ))
