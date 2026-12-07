@@ -29,6 +29,8 @@ pub enum RefusalCode {
     TransportKinematics,
     /// A nonpositive thermodynamic factor cannot drive an ordinary Fick transient.
     SpinodalUnregularized,
+    /// A migrant transition lacks declared laws or leaves an unexplained inventory delta (§39.2).
+    DurabilityTransitionUndeclared,
     ScaleSeparation,
     CellularEndpoint,
     CapsuleIntegrity,
@@ -60,6 +62,7 @@ impl RefusalCode {
             Self::DiffusionKind => "FCHEM-RUNG-DIFFUSION-KIND",
             Self::TransportKinematics => "FCHEM-RUNG-TRANSPORT-KINEMATICS",
             Self::SpinodalUnregularized => "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
+            Self::DurabilityTransitionUndeclared => "FCHEM-DUR-TRANSITION-UNDECLARED",
             Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
             Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
             Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",

@@ -1,0 +1,37 @@
+//! Exact, declared-extent migrant bookkeeping (plan §39.2; BD-354).
+//!
+//! Physical transfer, stoichiometric binding, reaction and persistent structural
+//! changes remain distinct. The caller supplies the laws and extents; this crate
+//! does not infer reaction rates, predict damage or grant scientific admission.
+//! Physical outputs remain Estimated/unadmitted even when the accounting is exact.
+
+#![forbid(unsafe_code)]
+
+mod inventory;
+mod ledger;
+mod mechanism;
+mod transition;
+
+pub use fchem_elements::{Rational, Refusal, RefusalCode, Result};
+pub use fchem_formula::Formula;
+pub use inventory::*;
+pub use ledger::*;
+pub use mechanism::*;
+pub use transition::*;
+
+pub(crate) fn undeclared(reason: impl Into<String>) -> Refusal {
+    Refusal::new(
+        RefusalCode::DurabilityTransitionUndeclared,
+        reason,
+        "Declare every species, location, forward law, reverse law or irreversibility, and transfer or molar reaction extent; include removed material and bound network groups. Measured rates or an admitted rate card are needed to predict kinetics.",
+    )
+}
+
+pub(crate) fn text_field(value: &str, field: &str) -> Result<()> {
+    if value.trim().is_empty() || value.len() > 1024 || value.chars().any(char::is_control) {
+        return Err(undeclared(format!(
+            "{field} must contain 1–1024 bytes of nonblank text without control characters"
+        )));
+    }
+    Ok(())
+}

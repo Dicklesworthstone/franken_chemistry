@@ -15,6 +15,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fchem-durability"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-formula",
+]
+
+[[package]]
 name = "fchem-elements"
 version = "0.1.0"
 dependencies = [
