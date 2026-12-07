@@ -521,6 +521,29 @@ binding, every precursor-to-bin assignment, diffusion domains, network and film
 mass bases, and per-bin transport results. This is a conditional control rather
 than a qualified migration prediction for the recipe's real processed coating.
 
+#### Finite-film profiles and receiving reservoirs
+
+The staged `film_migration` library and example extend transport beyond the
+early-time sink approximation. A selected mass and mutual D are explicit for
+each bin; all original supports and the shared chemical-sol constraint remain
+attached. The fixed-volume film uses cell-average amounts, explicit boundaries
+on both faces, and a conservative adaptive finite-volume evolution. A finite
+partition receiver can saturate and return material to the film. External-only
+bins start at exactly zero bulk mass and enter from a separately charged face
+reservoir.
+
+The [finite-film contract](../../annex/fchem-rung-meso/CONTRACT.md#selected-finite-film-transport)
+contains a runnable source-only ingress control and the full K/h convention.
+`film_migration --help` documents the bounded CLI grammar. Results report each
+cell, both face reservoirs, signed interface transfer and numerical rejection
+and closure diagnostics. Positive sourced thermodynamic support, constant-D
+applicability and fixed-domain kinematics are checked before evolution. Numerical
+trials cannot cross the declared concentration domain or repair negative amounts
+by clipping. The original uncertainty is retained but only the selected scenario
+is evolved; step-doubling estimates do not certify total discretization error.
+This supplies functional parts of BD-190 without closing its full verification,
+evaporation, moving-domain, material-data or scientific admission requirements.
+
 ## Boundaries
 
 Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.

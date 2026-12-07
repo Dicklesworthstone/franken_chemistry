@@ -5,23 +5,21 @@
 #[allow(dead_code)]
 #[path = "../../support/formulation/bound_pu.rs"]
 mod bound_pu;
-
-use std::collections::BTreeMap;
-use std::process::ExitCode;
+#[allow(dead_code)]
+#[path = "../../support/migration.rs"]
+mod migration_input;
 
 use bound_pu::design::{self, CliOutcome, missing, string, strings, take};
-use bound_pu::pu::{origin, quantity};
-use bound_pu::{set_once, sourced};
-use fchem_claim::slot::{
-    AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame, SlotSemantics,
-};
-use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
-use fchem_formulation::QuantityInput;
+use bound_pu::pu::quantity;
+use bound_pu::set_once;
+use fchem_elements::{Rational, Result};
 use fchem_rung_meso::migration::{
-    AccumulationResult, ConstantDiffusion, Face, FixedDomain, MobileOrigin, MobileSpecies,
-    MobileSpeciesInventory, SinkExperiment, accumulate, point_accumulation,
+    AccumulationResult, FixedDomain, SinkExperiment, accumulate, point_accumulation,
 };
-use fs_ivl::Interval;
+use migration_input::{
+    InventoryArgs, bin_json, bounds, face, face_text, interval, invalid, rational,
+};
+use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let outcome = match design::process_arguments() {
@@ -43,104 +41,12 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
     }
 }
 
-fn invalid(reason: impl Into<String>) -> Refusal {
-    Refusal::new(
-        RefusalCode::SourceUnresolved,
-        reason,
-        "Supply explicit nonreacting bins, their mass supports and sourced diffusion declarations; use --help for the input schema.",
-    )
-}
-
-#[derive(Clone)]
-struct Bin {
-    origin: MobileOrigin,
-    mass_kg: RationalInterval,
-    diffusion: QuantityInput,
-}
-
-struct Support {
-    temperature_k: RationalInterval,
-    concentration_kg_m3: RationalInterval,
-    state: String,
-    source: String,
-}
-
-fn insert<T>(map: &mut BTreeMap<String, T>, id: &str, value: T, option: &str) -> Result<()> {
-    if map.insert(id.to_owned(), value).is_some() {
-        return Err(invalid(format!("{option} repeats bin {id:?}")));
-    }
-    Ok(())
-}
-
-fn bounds(values: &[String]) -> Result<RationalInterval> {
-    RationalInterval::new(values[0].parse()?, values[1].parse()?)
-}
-
-fn face(value: &str) -> Result<Face> {
-    match value {
-        "top" => Ok(Face::Top),
-        "substrate" => Ok(Face::Substrate),
-        _ => Err(invalid("face must be top or substrate")),
-    }
-}
-
-fn mobile_origin(value: &str) -> Result<MobileOrigin> {
-    match value {
-        "chemical-sol" => Ok(MobileOrigin::ChemicalSol),
-        "additive" => Ok(MobileOrigin::Additive),
-        "external-top" => Ok(MobileOrigin::External { face: Face::Top }),
-        "external-substrate" => Ok(MobileOrigin::External {
-            face: Face::Substrate,
-        }),
-        "external" => MobileOrigin::external(None),
-        _ => Err(invalid(
-            "bin origin must be chemical-sol, additive, external-top or external-substrate",
-        )),
-    }
-}
-
-fn diffusion_spec(values: &[String]) -> Result<DiffusionSpec> {
-    let kind = match values[0].as_str() {
-        "self-tracer" => DiffusionKind::SelfTracer,
-        "maxwell-stefan" => DiffusionKind::MaxwellStefan,
-        "onsager" => DiffusionKind::Onsager,
-        "fick-mutual" => DiffusionKind::FickMutual,
-        _ => return Err(invalid("unknown diffusion kind")),
-    };
-    let frame = match values[1].as_str() {
-        "volume" => FluxFrame::Volume,
-        "mass" => FluxFrame::Mass,
-        "molar" => FluxFrame::Molar,
-        "polymer" => FluxFrame::Polymer,
-        _ => return Err(invalid("unknown diffusion flux frame")),
-    };
-    let basis = match values[2].as_str() {
-        "mass-per-current-volume" => ConcentrationBasis::MassPerCurrentVolume,
-        "mass-fraction" => ConcentrationBasis::MassFraction,
-        "volume-fraction" => ConcentrationBasis::VolumeFraction,
-        _ => return Err(invalid("unknown diffusion concentration basis")),
-    };
-    let axes = ["T", "c", "state"]
-        .into_iter()
-        .map(|axis| AxisId::new(axis).expect("fixed valid diffusion axis"))
-        .collect();
-    DiffusionSpec::new(kind, frame, basis, axes).map_err(|error| {
-        Refusal::new(
-            RefusalCode::DiffusionKind,
-            error.reason,
-            "Declare diffusion kind, frame, concentration basis and support over T, c and state.",
-        )
-    })
-}
-
 fn evaluate(arguments: &[String]) -> Result<String> {
     design::bounded_arguments(arguments)?;
     if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
         return Ok(help_json());
     }
-    let mut film_mass = None;
-    let mut chemical_sol = None;
-    let mut inventory_source = None;
+    let mut inventory_args = InventoryArgs::default();
     let mut area = None;
     let mut thickness = None;
     let mut temperature = None;
@@ -150,14 +56,13 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let mut max_fourier = None;
     let mut fixed_domain = None;
     let mut experiment_source = None;
-    let mut semantics = None;
     let mut point = false;
-    let mut bins = BTreeMap::new();
-    let mut supports = BTreeMap::new();
-    let mut assumptions = BTreeMap::new();
     let mut cursor = 0;
     while let Some(flag) = arguments.get(cursor) {
         cursor += 1;
+        if inventory_args.consume(flag, arguments, &mut cursor)? {
+            continue;
+        }
         match flag.as_str() {
             "--point" => {
                 if point {
@@ -165,15 +70,13 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                 }
                 point = true;
             }
-            "--film-mass-kg"
-            | "--area-m2"
+            "--area-m2"
             | "--thickness-m"
             | "--temperature-k"
             | "--time-s"
             | "--max-fourier-number" => {
                 let value = take(arguments, &mut cursor, 1, flag)?[0].parse::<Rational>()?;
                 let target = match flag.as_str() {
-                    "--film-mass-kg" => &mut film_mass,
                     "--area-m2" => &mut area,
                     "--thickness-m" => &mut thickness,
                     "--temperature-k" => &mut temperature,
@@ -182,29 +85,20 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                 };
                 set_once(target, value, flag)?;
             }
-            "--inventory-source" | "--experiment-source" | "--state" => {
+            "--experiment-source" | "--state" => {
                 let value = take(arguments, &mut cursor, 1, flag)?[0].clone();
-                let target = match flag.as_str() {
-                    "--inventory-source" => &mut inventory_source,
-                    "--experiment-source" => &mut experiment_source,
-                    _ => &mut state,
+                let target = if flag == "--state" {
+                    &mut state
+                } else {
+                    &mut experiment_source
                 };
                 set_once(target, value, flag)?;
             }
-            "--chemical-sol-mass-kg" => {
-                set_once(
-                    &mut chemical_sol,
-                    bounds(take(arguments, &mut cursor, 2, flag)?)?,
-                    flag,
-                )?;
-            }
-            "--face" => {
-                set_once(
-                    &mut sink_face,
-                    face(&take(arguments, &mut cursor, 1, flag)?[0])?,
-                    flag,
-                )?;
-            }
+            "--face" => set_once(
+                &mut sink_face,
+                face(&take(arguments, &mut cursor, 1, flag)?[0])?,
+                flag,
+            )?,
             "--fixed-domain" => {
                 let values = take(arguments, &mut cursor, 5, flag)?;
                 set_once(
@@ -218,91 +112,10 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     flag,
                 )?;
             }
-            "--diffusion-semantics" => {
-                set_once(
-                    &mut semantics,
-                    diffusion_spec(take(arguments, &mut cursor, 3, flag)?)?,
-                    flag,
-                )?;
-            }
-            "--bin" => {
-                let values = take(arguments, &mut cursor, 8, flag)?;
-                insert(
-                    &mut bins,
-                    &values[0],
-                    Bin {
-                        origin: mobile_origin(&values[1])?,
-                        mass_kg: bounds(&values[2..4])?,
-                        diffusion: sourced(&values[4..8])?,
-                    },
-                    flag,
-                )?;
-            }
-            "--bin-support" => {
-                let values = take(arguments, &mut cursor, 7, flag)?;
-                insert(
-                    &mut supports,
-                    &values[0],
-                    Support {
-                        temperature_k: bounds(&values[1..3])?,
-                        concentration_kg_m3: bounds(&values[3..5])?,
-                        state: values[5].clone(),
-                        source: values[6].clone(),
-                    },
-                    flag,
-                )?;
-            }
-            "--bin-assumption" => {
-                let values = take(arguments, &mut cursor, 3, flag)?;
-                insert(
-                    &mut assumptions,
-                    &values[0],
-                    (values[1].clone(), values[2].clone()),
-                    flag,
-                )?;
-            }
             _ => return Err(invalid(format!("unknown migration option {flag:?}"))),
         }
     }
-    for id in supports.keys().chain(assumptions.keys()) {
-        if !bins.contains_key(id) {
-            return Err(invalid(format!("declaration refers to unknown bin {id:?}")));
-        }
-    }
-    let mut species = Vec::with_capacity(bins.len());
-    for (id, bin) in bins {
-        let support = supports
-            .remove(&id)
-            .ok_or_else(|| missing(&format!("--bin-support for {id:?}")))?;
-        let (assumption, nonreacting_source) = assumptions
-            .remove(&id)
-            .ok_or_else(|| missing(&format!("--bin-assumption for {id:?}")))?;
-        let diffusion = ConstantDiffusion::new(
-            semantics
-                .as_ref()
-                .ok_or_else(|| missing("--diffusion-semantics"))?
-                .clone(),
-            bin.diffusion,
-            support.temperature_k,
-            support.concentration_kg_m3,
-            support.state,
-            support.source,
-        )?;
-        species.push(MobileSpecies::new(
-            id,
-            bin.origin,
-            bin.mass_kg,
-            diffusion,
-            assumption,
-            nonreacting_source,
-        )?);
-    }
-    let inventory = MobileSpeciesInventory::new(
-        film_mass.ok_or_else(|| missing("--film-mass-kg"))?,
-        chemical_sol.ok_or_else(|| missing("--chemical-sol-mass-kg"))?,
-        species,
-        inventory_source.ok_or_else(|| missing("--inventory-source"))?,
-    )?;
+    let inventory = inventory_args.finish()?;
     let experiment = SinkExperiment::new(
         area.ok_or_else(|| missing("--area-m2"))?,
         thickness.ok_or_else(|| missing("--thickness-m"))?,
@@ -319,67 +132,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     } else {
         accumulate(&inventory, &experiment, time)?
     };
-    Ok(result_json(arguments, &result, point)?)
-}
-
-fn rational(value: Rational, unit: &str) -> String {
-    quantity(RationalInterval::point(value), unit)
-}
-
-fn interval(value: Interval, unit: &str) -> String {
-    format!(
-        r#"{{"lo":{},"hi":{},"unit":{}}}"#,
-        value.lo(),
-        value.hi(),
-        string(unit),
-    )
-}
-
-fn source_json(input: &QuantityInput, unit: &str) -> String {
-    format!(
-        r#"{{"quantity":{},"origin":{},"source":{}}}"#,
-        quantity(input.bounds(), unit),
-        string(origin(input.kind())),
-        string(input.source()),
-    )
-}
-
-fn face_text(face: Face) -> &'static str {
-    match face {
-        Face::Top => "top",
-        Face::Substrate => "substrate",
-    }
-}
-
-fn bin_json(bin: &MobileSpecies) -> String {
-    let origin = match bin.origin() {
-        MobileOrigin::ChemicalSol => r#"{"kind":"chemical-sol"}"#.to_owned(),
-        MobileOrigin::Additive => r#"{"kind":"additive"}"#.to_owned(),
-        MobileOrigin::External { face } => format!(
-            r#"{{"kind":"external","initial_reservoir":"bulk","declared_intake_face":{}}}"#,
-            string(face_text(face)),
-        ),
-    };
-    let diffusion = bin.diffusion();
-    format!(
-        concat!(
-            r#"{{"id":{},"origin":{},"declared_bulk_mass":{},"feasible_bulk_mass":{},"#,
-            r#""bin_assumption":{},"nonreacting_source":{},"diffusion":{{"semantics":{},"value":{},"#,
-            r#""valid_temperature":{},"valid_concentration":{},"state":{},"support_source":{}}}}}"#
-        ),
-        string(bin.id()),
-        origin,
-        quantity(bin.declared_bulk_mass_kg(), "kg"),
-        quantity(bin.bulk_mass_kg(), "kg"),
-        string(bin.bin_assumption()),
-        string(bin.nonreacting_source()),
-        string(&SlotSemantics::Diffusion(diffusion.spec().clone()).to_text()),
-        source_json(diffusion.d_m2_s(), "m^2/s"),
-        quantity(diffusion.valid_temperature_k(), "K"),
-        quantity(diffusion.valid_concentration_kg_m3(), "kg/m^3"),
-        string(diffusion.state()),
-        string(diffusion.source()),
-    )
+    result_json(arguments, &result, point)
 }
 
 fn result_json(arguments: &[String], result: &AccumulationResult, point: bool) -> Result<String> {

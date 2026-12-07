@@ -160,6 +160,14 @@ for a runnable two-diffusivity control and the model's applicability limits.
 PU compilation, the network model, explicit transport-bin assignments and the
 sink calculation; `--time` and `--batch-scale` expose its time and physical scaling.
 
+The staged `film_migration` example now evolves finite-film concentration profiles
+with explicit boundaries on both faces. It supports finite partition reservoirs,
+back-transfer and externally supplied species entering an initially empty film.
+Each run selects a sourced realization of the original inventory and transport
+supports, preserves per-species mass, and reports numerical error estimates and
+refusals. See the [finite-film contract and executable example](annex/fchem-rung-meso/CONTRACT.md#selected-finite-film-transport).
+These conditional numerical scenarios remain Estimated and unadmitted.
+
 ## What "implemented" means here
 
 A capability is *implemented* only when all seven items of plan §0.2 hold:

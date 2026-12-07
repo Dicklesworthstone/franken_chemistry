@@ -576,3 +576,63 @@ does not supply physical coefficient semantics or admission. Tests use independe
 two-node and sequential-transfer solutions, four-level second-order temporal
 convergence, bounded-step refusals, and 256 seeded closed inventories with
 node-by-node transfer reconstruction and reversed-chain symmetry.
+
+## Selected finite-film transport
+
+`film_migration::FilmProblem` binds the mobile inventory to a fixed physical
+film, 2..=256 cell-average masses, explicitly selected mutual diffusivities and
+both face boundaries. All selections must lie inside their original supports;
+chemical-sol masses must also satisfy their shared total. A sourced Gamma
+support must be strictly positive throughout the diffusion declaration's
+temperature/concentration/state region. An unstable or unresolved Gamma support
+refuses `FCHEM-RUNG-SPINODAL-UNREGULARIZED`; Gamma is not multiplied into mutual D
+again. Exact domain checks include initial cell peaks and incoming reservoir
+concentrations expressed on the film side of the partition.
+
+Each face is sealed, a perfect sink, or a well-mixed finite partition reservoir.
+For K = c_reservoir/c_film and polymer-side h in m/s, the face conductance is
+`A / (dx/(2D) + 1/h)`. The half-cell diffusion resistance is included. Film and
+reservoir concentration use the same current-volume mass basis. This API's K
+is the reciprocal of the film/medium K in the BD-190.02 acceptance wording:
+`K_api = 1/K_plan`; plan values must be converted explicitly at input. Film and
+reservoir amounts evolve in one conservative chain, allowing finite-capacity
+saturation and back-transfer. `ExternalFilmBin` represents a species initially
+outside the film: exactly zero initial bulk mass and a separately charged
+reservoir at its declared intake face. It does not invent an uncertain positive
+bulk mass to reuse the old inventory grammar.
+
+`evolve` returns cell profiles, both receiver amounts and signed net interface
+transfers, positive out of the film. It has no early-time Fourier cutoff. Every
+numerical trial must stay nonnegative and inside the declared D concentration
+domain. The bounded attempt budget is shared across species. Original supports,
+sources, explicit selections, fixed-domain kinematic error and all numerical
+diagnostics remain attached. These point scenarios do not propagate the complete
+source uncertainty and do not establish certified spatial or temporal bounds.
+
+The `film_migration` example emits one `fchem.film-migration.v1` JSON record.
+Every species requires `--select`, `--stable-gamma`, its original bin support and
+assumptions, and both face declarations. CLI K/h are explicit illustrative point
+premises; the library also retains wider supports via `SelectedCoefficient`.
+The following synthetic control starts with no mobile species in the film and
+allows entry from the substrate side:
+
+```sh
+cargo run --quiet --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example film_migration -- \
+  --film-mass-kg 1 --chemical-sol-mass-kg 0 0 --inventory-source 'synthetic empty mobile inventory' \
+  --diffusion-semantics fick-mutual polymer mass-per-current-volume \
+  --area-m2 1 --thickness-m 1 --cells 8 --temperature-k 300 --state dry \
+  --geometry-source 'synthetic unit film' --fixed-domain 1 1 1 0 'fixed nonswelling fixture' \
+  --external-bin penetrant substrate 0.1 0.1 illustrative 'synthetic mutual D' \
+  --bin-support penetrant 290 310 0 1000 dry 'synthetic constant-D domain' \
+  --bin-assumption penetrant 'one named nonreacting species' 'no reaction touches this bin' \
+  --select penetrant 0 0.1 'explicit zero bulk mass and mutual D' \
+  --stable-gamma penetrant 1 1 illustrative 'synthetic stable thermodynamics' \
+  --reservoir penetrant substrate substrate 1 0.05 1 0.3 'synthetic external charge and point K/h' \
+  --sealed penetrant top 'sealed opposite face' \
+  --time-s 10 --time-control 0.01 0.1 1e-10 1e-5 1e-12 1e-12 100000
+```
+
+All results remain Estimated and unadmitted. This conditional constant-D,
+nonreacting, fixed-domain member supplies no evaporation law, moving-domain
+evolution, material-data validation or tack verdict. The complete BD-190 and
+G-RUNG-51/52 admission requirements remain open.

@@ -27,6 +27,8 @@ pub enum RefusalCode {
     DiffusionKind,
     /// A fixed-domain transport approximation has no declared or supported kinematics.
     TransportKinematics,
+    /// A nonpositive thermodynamic factor cannot drive an ordinary Fick transient.
+    SpinodalUnregularized,
     ScaleSeparation,
     CellularEndpoint,
     CapsuleIntegrity,
@@ -57,6 +59,7 @@ impl RefusalCode {
             Self::SourceUnresolved => "FCHEM-RUNG-SOURCE-UNRESOLVED",
             Self::DiffusionKind => "FCHEM-RUNG-DIFFUSION-KIND",
             Self::TransportKinematics => "FCHEM-RUNG-TRANSPORT-KINEMATICS",
+            Self::SpinodalUnregularized => "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
             Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
             Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
             Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",
