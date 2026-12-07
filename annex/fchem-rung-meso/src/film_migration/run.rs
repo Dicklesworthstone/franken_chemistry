@@ -1,5 +1,7 @@
 //! Physical finite-volume assembly over the selected, sourced film problem.
 
+use std::borrow::Cow;
+
 use fchem_elements::enclosure::rational_enclosure;
 use fchem_elements::{Rational, Result};
 
@@ -154,10 +156,13 @@ fn face_rates(boundary: &FilmBoundary, geometry: &FilmGeometry, d: Rational) -> 
     }
 }
 
-pub(crate) fn assemble(
+/// Rates and provider-domain cell caps are properties of the current phase,
+/// independent of either the original or the live mass profile. Endpoint caps
+/// are supplied separately from the applicable fresh or continuing inventory.
+fn assemble_transport(
     problem: &FilmProblem,
     species: &FilmSpecies,
-) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
+) -> Result<(ChainRates, Vec<f64>)> {
     let geometry = problem.geometry();
     let count = geometry.cells();
     let d = species.selection().diffusivity_m2_s;
@@ -177,6 +182,25 @@ pub(crate) fn assemble(
     let (outward, inward) = face_rates(&species.selection().top, geometry, d)?;
     forward[count] = outward;
     reverse[count] = inward;
+    // The physical problem is checked exactly before conversion. Guard every
+    // numerical trial against the provider's full concentration support. The
+    // outward conversion here accounts only for representation of its edge;
+    // it does not enlarge the original declared physical domain.
+    let cell_cap = species
+        .diffusion()
+        .valid_concentration_kg_m3()
+        .hi()
+        .checked_mul(geometry.cell_volume_m3())?;
+    let upper = vec![rational_enclosure(cell_cap).hi(); count + 2];
+    Ok((ChainRates::new(forward, reverse)?, upper))
+}
+
+pub(crate) fn assemble(
+    problem: &FilmProblem,
+    species: &FilmSpecies,
+) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
+    let (rates, mut upper) = assemble_transport(problem, species)?;
+    let count = problem.geometry().cells();
     let mut exact_initial = Vec::with_capacity(count + 2);
     exact_initial.push(species.selection().substrate.initial_mass_kg());
     exact_initial.extend_from_slice(species.profile_masses_kg());
@@ -188,19 +212,9 @@ pub(crate) fn assemble(
         .into_iter()
         .map(|mass| numeric(mass, "initial species mass"))
         .collect::<Result<Vec<_>>>()?;
-    // The physical problem is checked exactly before conversion. Guard every
-    // numerical trial against the provider's full concentration support. The
-    // outward conversion here accounts only for representation of its edge;
-    // it does not enlarge the original declared physical domain.
-    let cell_cap = species
-        .diffusion()
-        .valid_concentration_kg_m3()
-        .hi()
-        .checked_mul(geometry.cell_volume_m3())?;
-    let mut upper = vec![rational_enclosure(cell_cap).hi(); count + 2];
     upper[0] = rational_enclosure(total).hi();
     upper[count + 1] = upper[0];
-    Ok((ChainRates::new(forward, reverse)?, initial, upper))
+    Ok((rates, initial, upper))
 }
 
 fn remaining_control(control: &TimeControl, attempts: u32) -> Result<TimeControl> {
@@ -215,6 +229,32 @@ fn remaining_control(control: &TimeControl, attempts: u32) -> Result<TimeControl
     )
 }
 
+/// Outward upper bound on the current numerical chain's total. This does not
+/// reinterpret floating solver output as exact physical source data. Rounding
+/// each nonnegative addition upward encloses the sum of the represented
+/// amounts, including charges introduced after the original declaration.
+fn live_total_upper(initial: &[f64]) -> Result<f64> {
+    let mut upper = 0.0_f64;
+    for &mass in initial {
+        if !mass.is_finite() || mass < 0.0 {
+            return Err(domain(
+                "live film states require finite nonnegative mass in every node",
+                "Continue a successfully audited history; invalid numerical states are never converted into new physical inputs.",
+            ));
+        }
+        if mass > 0.0 {
+            upper = (upper + mass).next_up();
+            if !upper.is_finite() {
+                return Err(domain(
+                    "the live film mass total exceeds the finite outward numerical domain",
+                    "Use representable inventory and receiver-charge scales; no introduced or retained mass is omitted to fit the cap.",
+                ));
+            }
+        }
+    }
+    Ok(upper)
+}
+
 pub(crate) fn evolve_species(
     problem: &FilmProblem,
     species: &FilmSpecies,
@@ -223,8 +263,25 @@ pub(crate) fn evolve_species(
     control: &TimeControl,
     remaining: &mut u32,
 ) -> Result<SpeciesEvolution> {
-    let (rates, declared_initial, upper) = assemble(problem, species)?;
-    let initial = live_initial.unwrap_or(&declared_initial);
+    let (rates, initial, upper) = match live_initial {
+        Some(live) => {
+            // A phase configuration retains original profiles as provenance.
+            // Combining those obsolete profiles with a fresh receiver charge
+            // would invent an unused initial state and can overflow exact
+            // arithmetic even when the actual live chain is representable.
+            let (rates, mut upper) = assemble_transport(problem, species)?;
+            let total_upper = live_total_upper(live)?;
+            upper[0] = total_upper;
+            let last = upper.len() - 1;
+            upper[last] = total_upper;
+            (rates, Cow::Borrowed(live), upper)
+        }
+        None => {
+            // Fresh evolution keeps the original exact physical-source sum.
+            let (rates, initial, upper) = assemble(problem, species)?;
+            (rates, Cow::Owned(initial), upper)
+        }
+    };
     let needs_steps = seconds > 0.0
         && initial.iter().any(|mass| *mass > 0.0)
         && rates
@@ -242,7 +299,7 @@ pub(crate) fn evolve_species(
     // has used exactly the budget. A positive-time active solve cannot do so.
     let audit = integrate_with_upper_bounds(
         &rates,
-        initial,
+        initial.as_ref(),
         seconds,
         &remaining_control(control, (*remaining).max(1))?,
         &upper,

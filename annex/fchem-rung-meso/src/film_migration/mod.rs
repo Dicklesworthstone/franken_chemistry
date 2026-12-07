@@ -9,7 +9,9 @@ pub mod model;
 mod run;
 pub mod solver;
 
-pub use history::{FilmAdvance, FilmEvent, FilmHistory, HistorySpecies, ReceiverReplacement};
+pub use history::{
+    BoundaryChange, FilmAdvance, FilmEvent, FilmHistory, HistorySpecies, ReceiverReplacement,
+};
 pub use model::{
     BulkProfile, ExternalFilmBin, FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir,
     FilmSelection, FilmSpecies, SelectedCoefficient,

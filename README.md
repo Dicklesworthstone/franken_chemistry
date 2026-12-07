@@ -193,6 +193,10 @@ ledgers. Its JSON retains the original input report and every event receipt.
 An explicit film-side evaporation coefficient and zero ambient concentration
 also support finite surface resistance and cumulative vapour accounting through
 `--evaporating`; the solver does not infer material volatility.
+Histories can also switch exposure boundaries in explicit `--change-boundary`
+blocks: detach a cleaner bath, attach a newly charged medium, seal a face or
+begin evaporation while preserving the actual film profile. Retired receivers,
+old sink/vapour collections and introduced charges remain separately accounted.
 
 The staged `fchem-durability` kernel adds reactive migrant histories: exact molar
 hydrolysis/oxidation bookkeeping, network binding, six explicit mobile reservoirs,

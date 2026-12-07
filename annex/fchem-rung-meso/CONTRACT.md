@@ -854,3 +854,62 @@ analytical missing film mass appears in the vapour compartment. Four mesh levels
 check second-order convergence of both concentrations and escaped mass. Further
 tests check the sink limit, zero D, face reversal, provenance and ambient-domain
 refusals, and cumulative vapour through subsequent history segments.
+
+## Chronological exposure-boundary changes
+
+`FilmHistory::change_boundary` switches one face's contacting environment while
+retaining the live film profile, elapsed time, diffusion realization, geometry,
+temperature, species identities and cumulative signed film-interface transfers.
+It requires a sourced, complete map of new boundaries for every existing species
+on that face. Sealed, finite partition, perfect-sink and effective evaporation
+boundaries use the same validated declarations as the initial film problem.
+
+The action closes every old boundary compartment and moves its entire current
+amount to a separate per-face **retired** ledger. A newly introduced finite
+receiver contributes its explicitly declared initial species charge to an
+**introduced** ledger. A sealed/sink/evaporating replacement adds zero charge.
+Old sink or vapour collections remain retired; they never become the charge of
+a later liquid receiver. Receipts retain both old and new roles and sources,
+so a retired liquid is not silently relabelled vapour. Retirement and introduced
+charge are distinct from wipes and from transport across the film interface.
+
+For each species, the history closes:
+
+```text
+current film + current boundary compartments + wiped + retired
+    = original accounted amount + introduced charges
+```
+
+Each boundary node also reconciles cumulative signed transport, wipes, retirement
+and introduced mass against its original amount. Historical numerical-error
+maxima, the 128-event cap and the cumulative 100000-attempt budget persist across
+exposure changes. Failed validation or accounting leaves the old state intact.
+
+The original input remains available as `problem()`; `active_problem()` is the
+current phase configuration, retaining the original exact profile declaration.
+Continue it through `advance`, which uses the actual numerical profile. It is
+not a reconstructed exact initial-value problem. The provider's original
+concentration domain still limits every film cell. New receiver concentrations
+must fit it; a monotone passive concentration envelope keeps the prior domain
+premise. Numerical endpoint capacity follows the actual live total after refills,
+without treating floating solver states as new exact physical measurements.
+
+For a species named `migrant` initially contacting a finite top receiver, append
+this tail to the initial `film_history` inputs to detach the liquid and dry the
+existing wet profile:
+
+```sh
+--history \
+  --change-boundary top 'detach cleaner bath and expose to dry gas' \
+    --evaporating migrant top 0.01 0 'declared effective film-side evaporation coefficient' \
+  --end-boundary \
+  --advance 100
+```
+
+Add one boundary declaration per existing species inside the block; every inner
+face must match the block's face. A `--reservoir` declaration can instead attach
+a fresh, explicitly charged medium. Even an unchanged role/volume is a complete
+replacement in this operation. Partial same-volume clean-carrier renewal remains
+`--replace-receiver`. These are nonreacting, constant-D, fixed-geometry scenarios;
+reaction coupling, changing temperature/material state and swelling remain
+outside this transport member.

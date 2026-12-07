@@ -372,8 +372,10 @@ impl FilmSpecies {
     pub fn selection(&self) -> &FilmSelection {
         &self.selection
     }
-    /// For source-only external bins the face identifies future intake; use
-    /// `is_external_source_only` to distinguish them from already entered mass.
+    /// For source-only external bins the face identifies the original intake;
+    /// later history boundary changes book their own introduced charges and
+    /// faces. Use `is_external_source_only` to distinguish the original source
+    /// declaration from bins that were already present inside the film.
     pub fn origin(&self) -> MobileOrigin {
         self.origin
     }
@@ -519,6 +521,59 @@ impl FilmProblem {
         })
     }
 
+    /// Change one face's sourced transport declarations for continuation of a
+    /// live history. Original profiles, inventory constraints, diffusion,
+    /// stability, geometry and source provenance remain intact. The history
+    /// separately retires the old receiver masses and introduces the new
+    /// declared charge; this method neither reconstructs nor resets the film.
+    pub(crate) fn with_face_boundaries(
+        &self,
+        face: Face,
+        boundaries: &BTreeMap<String, FilmBoundary>,
+    ) -> Result<Self> {
+        let expected: BTreeSet<&str> = self.species.iter().map(|bin| bin.id()).collect();
+        let supplied: BTreeSet<&str> = boundaries.keys().map(String::as_str).collect();
+        if expected != supplied {
+            return Err(unresolved(
+                "a boundary change must cover exactly every existing film species, including external source-only bins",
+            ));
+        }
+        let mut next = self.clone();
+        for species in &mut next.species {
+            let boundary = &boundaries[species.id()];
+            boundary.validate()?;
+            // A passive fixed-coefficient phase cannot exceed the maximum of
+            // its previous concentration envelope and the fresh reservoir's
+            // film-equivalent concentration. Keep that exact envelope across
+            // phases instead of treating floating evolved profiles as exact
+            // initial physical measurements or forgetting a prior exposure.
+            let maximum = species
+                .maximum_concentration_kg_m3
+                .max(boundary.initial_film_equivalent_concentration_kg_m3()?);
+            species.diffusion.validate_query_exact(
+                self.geometry.temperature_k(),
+                RationalInterval::new(Rational::ZERO, maximum)?,
+                self.geometry.state(),
+            )?;
+            species.maximum_concentration_kg_m3 = maximum;
+            set_face_boundary(&mut species.selection, face, boundary.clone());
+        }
+        // Keep all three views of a source declaration synchronized. Calling
+        // from_inventory here would incorrectly reapply t=0 source-only and
+        // inventory-support rules to an already evolved physical film.
+        for (id, selection) in &mut next.selections {
+            set_face_boundary(selection, face, boundaries[id].clone());
+        }
+        for external in &mut next.external {
+            set_face_boundary(
+                &mut external.selection,
+                face,
+                boundaries[&external.id].clone(),
+            );
+        }
+        Ok(next)
+    }
+
     pub fn inventory(&self) -> &MobileSpeciesInventory {
         &self.inventory
     }
@@ -536,6 +591,13 @@ impl FilmProblem {
     }
     pub const fn admitted(&self) -> bool {
         false
+    }
+}
+
+fn set_face_boundary(selection: &mut FilmSelection, face: Face, boundary: FilmBoundary) {
+    match face {
+        Face::Substrate => selection.substrate = boundary,
+        Face::Top => selection.top = boundary,
     }
 }
 
