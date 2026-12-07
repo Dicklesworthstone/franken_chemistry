@@ -243,6 +243,56 @@ the foam ranges produce about [44.061152, 47.450463] pphp. These are enclosures 
 supplied input ranges, not batch-performance bounds or a guaranteed single production dose. The §31.6 explicitly
 dry comparison gives about 21.351821 pphp, demonstrating why water accounting is mandatory.
 
+### Compile a complete recipe file (BD-041)
+
+The `recipe` example connects the strict `fchem.recipe.v1` compiler to executable JSON output, including the
+recipe's identities, source declarations and ordered process route:
+
+```bash
+cargo run --locked -p fchem-formulation --example recipe -- \
+  crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
+cargo run --locked -p fchem-formulation --example recipe -- \
+  crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml
+```
+
+Pass `-` instead of a filename to read standard input. Reading is limited to 256 KiB before parsing; malformed UTF-8,
+unknown options, unreadable files and invalid recipes return one `fchem.refusal.v1` JSON line and exit 2. Success
+returns one `fchem.recipe.report.v1` line and exit 0. `--help` also returns JSON and exits 0.
+
+| Report fields | Meaning |
+|---|---|
+| `input.document_blake3` | Hash of the submitted document bytes, distinct from its normalized formulation identity. |
+| `formulation_id`, `slots` | Exact recipe identity, ingredient and molecule/polymer references, nested capsule core/shell identities, roles, commanded amounts and input sources. |
+| `entry_basis`, `bases`, `basis_steps` | Exact feed, package and solids fractions, totals and their derivations; no repair of a nonclosing mass-fraction declaration. |
+| `route`, `candidate_design_id` | Ordered typed process operations and setpoint trajectories, route identity and the combined candidate identity; `null` when no route was declared. |
+| `balance_nominal`, `balance_range` | Separate PU calculations at labelled nominal inputs and over their full stated ranges. |
+| `achieved_index_nominal`, `achieved_index_range` | The index achieved by the actual commanded isocyanate dose, at nominal values and over the ranges. |
+| `compilation_receipts` and per-result `receipts` | Conversion relations, PU-CONV-1 identity, input origin/source and exact rational interval endpoints. |
+
+An amount derived `from_index` is an exact command at the labelled nominals, not a guaranteed dose across the
+datasheet ranges. `mass_g` uses the declared gram batch. `pphp` calculations use a 100 g batch of the declared polyol
+reference slots; a mass-fraction recipe uses a one-gram reference for any stoichiometry. The latter two conventions
+do not establish a physical batch size. A recipe with no target index emits identity and basis information with
+`null` balances, rather than inventing a zero or a reaction model.
+
+Every supplied card must match its slot's ingredient identity and include its role. Explicit molecular water must
+be neutral, unlabelled H2O under PU-CONV-1; an opaque water grade retains an explicit ordinary-water assumption in
+the receipts. One ingredient may supply disjoint OH and COOH sites, using separate `oh_number_nominal` and
+`acid_number_nominal` fields when both ranges are present. A total active-H equivalent weight alongside component
+OH or acid capacity refuses to prevent duplicate site accounting. The water-omission counterfactual first requires
+the complete original recipe to pass identity, basis and total validation.
+
+The report preserves declared source-document hashes but does not retrieve or verify those documents. Its
+`admitted` flag stays false, its authority is `unadmitted`, and its scope is conditional arithmetic. No reported
+nominal or interval is an experimentally verified batch property. The focused regression suites are
+`tests/recipe_integrity.rs` and `tests/recipe_cli.rs`; the existing recipe and G-DATA-15 suites retain the plan's
+exact coating and foam known answers.
+
+The four focused suites passed 34 tests on the pinned nightly using identical first-party Rust sources and the
+unchanged pinned FrankenSim dependency through an isolated validation manifest. The subsequent broader
+all-targets run was interrupted by an execution-service disconnection and has no reported result. These focused
+checks are local kernel evidence, not rch/DSR qualification or scientific admission.
+
 ## Journeys
 
 `cargo xtask journey run <ID> --profile <p>` runs a spec from `data/journeys/` and records each stage's outcome,

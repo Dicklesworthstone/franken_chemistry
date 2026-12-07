@@ -1,0 +1,169 @@
+#![forbid(unsafe_code)]
+
+#[allow(dead_code)]
+#[path = "../examples/recipe.rs"]
+mod cli;
+
+use std::io::{self, Read};
+
+use fchem_formulation::RecipeDecl;
+use fchem_formulation::recipe::toml::MAX_DOCUMENT_BYTES;
+
+const COATING: &str = include_str!("data/recipes/illustrative-2k-pu-a.toml");
+const FOAM: &str = include_str!("data/recipes/illustrative-visco-pcm-b.toml");
+
+fn args(values: &[&str]) -> Vec<String> {
+    values.iter().map(|v| (*v).to_owned()).collect()
+}
+
+#[test]
+fn coating_report_keeps_exact_command_ranges_and_achieved_index_separate() {
+    let out = cli::execute_document(COATING);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(!out.output.contains('\n'));
+    assert!(out.output.contains("\"schema\":\"fchem.recipe.report.v1\""));
+    assert!(out.output.contains("\"value\":\"87151535349/2098471270\",\"unit\":\"g\",\"mode\":\"from_index_at_labelled_nominals\""));
+    assert!(out.output.contains("\"required_isocyanate_mass\":{\"lo\":\"16855035516/425469863\",\"hi\":\"90027893118/2069593225\",\"unit\":\"g\"}"));
+    assert!(out.output.contains("\"achieved_index_nominal\":{\"quantity\":{\"lo\":\"105\",\"hi\":\"105\",\"unit\":\"index\"}"));
+    assert!(out.output.contains("\"achieved_index_range\":{\"quantity\":"));
+    assert!(out.output.contains("\"admitted\":false"));
+    assert!(out.output.contains("\"authority\":\"unadmitted\""));
+    assert!(out.output.contains("\"origin\":\"illustrative\""));
+    assert!(out.output.contains("\"source_documents_verified\":false"));
+    assert!(!out.output.contains("\"origin\":\"measurement\""));
+}
+
+#[test]
+fn identities_and_recipe_bases_come_from_the_compiled_document() {
+    let expected = RecipeDecl::from_toml(COATING).unwrap().compile().unwrap();
+    let out = cli::execute_document(COATING);
+    for identity in [
+        expected.spec.id().display(),
+        expected.route.as_ref().unwrap().id().display(),
+        expected.candidate().unwrap().id().display(),
+    ] {
+        assert!(out.output.contains(&identity), "{identity}");
+    }
+    for (name, basis) in expected.spec.derived() {
+        assert!(out.output.contains(&format!("\"{name}\":{{\"total\":")));
+        for (slot, fraction) in basis.fractions() {
+            assert!(out.output.contains(&format!("\"{slot}\":\"{fraction}\"")));
+        }
+    }
+    assert!(out.output.contains("\"basis_steps\":[{"));
+    assert!(out.output.contains("\"compilation_receipts\":[{"));
+    assert!(out.output.contains("\"atomic_weight_pack_blake3\":"));
+}
+
+#[test]
+fn foam_report_preserves_pphp_reference_capsule_inputs_and_molecular_identity() {
+    let out = cli::execute_document(FOAM);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains("\"kind\":\"pphp\""));
+    assert!(out.output.contains("\"reference_slots\":[\"polyol_a\",\"polyol_b\"]"));
+    assert!(out.output.contains("\"value\":\"1434706003860957/31374455730100\",\"unit\":\"pphp\""));
+    assert!(out.output.contains("\"capsule_core_fraction\":{\"quantity\":{\"lo\":\"4/5\",\"hi\":\"9/10\",\"unit\":\"1\"},\"nominal\":\"17/20\""));
+    assert!(out.output.contains("\"count_amines\":true"));
+    assert!(out.output.contains("fchem:molecule:"));
+    assert!(out.output.contains("100 g of the declared polyol reference slots"));
+}
+
+#[test]
+fn no_target_index_is_an_identity_report_not_a_fabricated_balance() {
+    let text = "schema = \"fchem.recipe.v1\"\nvalues = \"specification\"\nconversions = \"PU-CONV-1\"\nentry_basis = \"mass_fraction\"\nslot = [{ name = \"ethanol\", role = \"solvent\", smiles = \"CCO\", volatile = false, amount = \"1\" }]\n";
+    let out = cli::execute_document(text);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    for field in ["route", "candidate_design_id", "target_index", "balance_nominal", "balance_range", "achieved_index_nominal", "achieved_index_range"] {
+        assert!(out.output.contains(&format!("\"{field}\":null")), "{field}");
+    }
+    assert!(out.output.contains("\"kind\":\"mass_fraction\""));
+    assert!(out.output.contains("no physical batch size inferred"));
+}
+
+#[test]
+fn file_and_stdin_use_the_same_compiler_and_document_identity() {
+    let path = format!("{}/tests/data/recipes/illustrative-2k-pu-a.toml", env!("CARGO_MANIFEST_DIR"));
+    let file = cli::execute(&[path], &mut io::empty());
+    let stdin = cli::execute(&args(&["-"]), &mut COATING.as_bytes());
+    assert_eq!(file.exit_code, 0, "{}", file.output);
+    assert_eq!(file.output, stdin.output);
+    assert_eq!(stdin.output, cli::execute_document(COATING).output);
+}
+
+#[test]
+fn recipe_semantic_refusals_survive_the_command_boundary() {
+    for changed in [
+        COATING.replace("count_water = true", "count_water = false"),
+        COATING.replace("role = \"water\",", "role = \"water\", smiles = \"CC\","),
+        COATING.replace("amount = \"70\"", "amount = 70"),
+        COATING.replace(", nominal = 112", ""),
+    ] {
+        let expected = RecipeDecl::from_toml(&changed).and_then(|r| r.compile()).unwrap_err();
+        let out = cli::execute_document(&changed);
+        assert_eq!(out.exit_code, 2, "{}", out.output);
+        assert!(out.output.contains(&format!("\"code\":\"{}\"", expected.code)));
+        assert!(out.output.contains("\"next_actions\":["));
+        assert!(!out.output.contains("\"formulation_id\":"));
+    }
+}
+
+#[test]
+fn invalid_utf8_and_read_errors_return_single_line_typed_refusals() {
+    struct Broken;
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("broken\ninput"))
+        }
+    }
+    for out in [
+        cli::execute(&args(&["-"]), &mut &[255_u8][..]),
+        cli::execute(&args(&["-"]), &mut Broken),
+    ] {
+        assert_eq!(out.exit_code, 2);
+        assert!(out.output.contains("FCHEM-ID-COMPOSITION-UNCLOSED"));
+        assert!(!out.output.contains('\n'));
+    }
+}
+
+#[test]
+fn oversized_stream_reads_no_more_than_one_byte_past_the_limit() {
+    struct Endless { read: usize }
+    impl Read for Endless {
+        fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+            bytes.fill(b' ');
+            self.read += bytes.len();
+            Ok(bytes.len())
+        }
+    }
+    let mut stream = Endless { read: 0 };
+    let out = cli::execute(&args(&["-"]), &mut stream);
+    assert_eq!(out.exit_code, 2);
+    assert_eq!(stream.read, MAX_DOCUMENT_BYTES + 1);
+    assert!(out.output.contains("exceeds 262144 bytes"));
+}
+
+#[test]
+fn help_and_bad_arguments_never_read_stdin() {
+    struct NoRead;
+    impl Read for NoRead {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> { panic!("unexpected input read") }
+    }
+    let help = cli::execute(&args(&["--help"]), &mut NoRead);
+    assert_eq!(help.exit_code, 0);
+    assert!(help.output.contains("fchem.recipe.help.v1"));
+    for input in [vec![], args(&["--unknown"]), args(&["--help", "extra"]), vec!["x".repeat(4097)]] {
+        assert_eq!(cli::execute(&input, &mut NoRead).exit_code, 2);
+    }
+}
+
+#[test]
+fn missing_file_and_user_labels_are_escaped_without_corrupting_json_lines() {
+    let missing = cli::execute(&args(&["/nonexistent/recipe-\"\\\n.toml"]), &mut io::empty());
+    assert_eq!(missing.exit_code, 2);
+    assert!(!missing.output.contains('\n'));
+    let escaped = COATING.replace("illustrative-r1", "illustrative-\\\"r1\\\\source");
+    let out = cli::execute_document(&escaped);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains("illustrative-\\\"r1\\\\source"));
+    assert!(!out.output.contains('\n'));
+}

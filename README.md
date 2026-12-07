@@ -106,6 +106,8 @@ cargo run --locked -p fchem-formula --example formula -- --balance C3H8 O2 --to 
 cargo run --locked -p fchem-formulation --example pu -- \
   --polyol diol 70 108 116 --polyol triol 10 320 340 \
   --water 0.06 --nco 21.5 22.1 --index 105
+cargo run --locked -p fchem-formulation --example recipe -- \
+  crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
 ```
 
 The formula example emits canonical composition, verifies supplied reaction coefficients, or solves a uniquely
@@ -116,6 +118,13 @@ The PU example emits exact dose bounds, units, input provenance and conversion r
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
 typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. Both examples
 provide `--help` as JSON and label successful arithmetic as unadmitted.
+The `recipe` example compiles the existing strict `fchem.recipe.v1` files, or reads one from standard input with
+`-`. Its report connects ingredient, formulation and candidate identities to exact commanded bases, ordered route
+operations, nominal and full-range balances, achieved index and sourced conversion receipts. Cards must match their
+ingredient and role; explicitly identified water must be ordinary H2O. Distinct OH and COOH contributions from one
+ingredient are supported, while overlapping total active-H and individual-site declarations refuse. A nominal dose
+never replaces the range of indices it can achieve. See the [recipe report](docs/implementation/SR0.md#compile-a-complete-recipe-file-bd-041)
+for the schema and reference-batch conventions.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
