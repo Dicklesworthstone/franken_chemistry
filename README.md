@@ -171,6 +171,13 @@ through depletion. Detailed process declarations now carry core route/candidate
 identities, including mixing setpoints, foam pressure, package feeds and split/merge
 topology. They describe commanded actions; achieved state remains a separate claim.
 
+`recipe_network_migration` exposes that complete chain for user-supplied recipe files or stdin. It preserves the
+physical batch and network binding, requires a transport mapping for every precursor population, and accounts for
+each excluded ingredient as mobile material or an explicitly immobile remainder. Both early-time and finite-slab
+models retain the original uncertainty and shared sol constraint. See the
+[recipe migration guide](docs/implementation/RECIPE_MIGRATION.md) for a complete synthetic coating run and the
+explicit retained-batch, transport-domain and mass-accounting contracts.
+
 The staged `film_migration` example now evolves finite-film concentration profiles
 with explicit boundaries on both faces. It supports finite partition reservoirs,
 back-transfer and externally supplied species entering an initially empty film.

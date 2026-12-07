@@ -561,6 +561,20 @@ binding, every precursor-to-bin assignment, diffusion domains, network and film
 mass bases, and per-bin transport results. This is a conditional control rather
 than a qualified migration prediction for the recipe's real processed coating.
 
+`recipe_network_migration` accepts arbitrary supported strict recipe files or stdin through the same physical
+PU/network binding. It requires the whole retained-batch premise, uses the original batch mass for the film, and
+uses participating precursor mass for network sol. Stable slot/functionality selectors map every precursor;
+participating water needs its own sourced mapping. Each positive network-excluded slot must be assigned a mobile
+mass support or an explicitly immobile remainder, with their coupled sum equal to that slot's retained mass.
+Chemically inactive solvent or catalyst therefore cannot disappear from the transport accounting.
+
+The command supports both sink models, preserves original property support and explicit equivalent selections,
+and refuses a point query when inventory is underidentified. The route is retained without inferring conversion.
+See [user-recipe network and migration](RECIPE_MIGRATION.md) for a complete runnable synthetic input, output fields
+and physical scope. Focused controls cover recipe/route/source retention, mixed-functionality selectors, water,
+ratio-recipe scaling, excluded-slot closure, transport domains and typed refusals. File and stdin process runs
+produce the same scientific payload, and every process emits a single strict JSON record.
+
 #### Finite-film profiles and receiving reservoirs
 
 The staged `film_migration` library and example extend transport beyond the

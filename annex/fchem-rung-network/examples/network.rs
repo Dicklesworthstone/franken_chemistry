@@ -7,6 +7,8 @@
 pub(crate) mod bound_pu;
 #[path = "network/mechanics.rs"]
 mod mechanics;
+#[path = "../../support/network.rs"]
+mod network_input;
 #[path = "network/scission.rs"]
 mod scission;
 
@@ -14,20 +16,17 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, take};
-use bound_pu::pu::{origin, quantity};
-use bound_pu::{set_once, sourced};
+use bound_pu::pu::quantity;
+use bound_pu::set_once;
 use fchem_elements::{Rational, Result};
-use fchem_formulation::QuantityInput;
-use fchem_rung_network::bound::{
-    BoundNetwork, FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
-    compile_bound_network,
-};
+use fchem_rung_network::bound::{NetworkBinding, compile_bound_network};
 use fchem_rung_network::input::FunctionalityDistribution;
 use fchem_rung_network::recursion::{
     GroupSide, NetworkPoint, NetworkRegime, NetworkSolution, SpeciesSol, solve, solve_at,
 };
 use fchem_rung_network::{GelPoint, gel_point};
 use fs_ivl::Interval;
+use network_input::{NetworkArgs, binding_json, sourced_json};
 
 fn main() -> ExitCode {
     let result = match design::process_arguments() {
@@ -56,96 +55,21 @@ struct Options<'a> {
     pu_args: &'a [String],
 }
 
-fn insert<T>(map: &mut BTreeMap<String, T>, name: &str, value: T) -> Result<()> {
-    if map.insert(name.to_owned(), value).is_some() {
-        return Err(invalid(format!("duplicate input for slot {name:?}")));
-    }
-    Ok(())
-}
-
 impl<'a> Options<'a> {
     fn parse(arguments: &'a [String]) -> Result<Self> {
         let mut cursor = 0;
-        let mut conversion = None;
-        let mut water_model = None;
+        let mut network = NetworkArgs::default();
         let mut point = None;
-        let mut functionality = BTreeMap::new();
-        let mut selected_equivalents = BTreeMap::new();
-        let mut moisture = BTreeMap::new();
         let mut mechanics = mechanics::MechanicsOptions::default();
         let mut scission = scission::ScissionOptions::default();
         let pu_args = loop {
             let flag = arguments.get(cursor).ok_or_else(|| missing("--bound-pu"))?;
             cursor += 1;
+            if network.consume(flag, arguments, &mut cursor)? {
+                continue;
+            }
             match flag.as_str() {
                 "--bound-pu" => break &arguments[cursor..],
-                "--conversion" => {
-                    set_once(
-                        &mut conversion,
-                        sourced(take(arguments, &mut cursor, 4, flag)?)?,
-                        flag,
-                    )?;
-                }
-                "--functionality" => {
-                    let fields = take(arguments, &mut cursor, 3, flag)?;
-                    let count = fields[1]
-                        .parse()
-                        .map_err(|_| invalid("functionality must be an integer in 0..=64"))?;
-                    insert(
-                        &mut functionality,
-                        &fields[0],
-                        FunctionalityProfile::uniform(count, &fields[2])?,
-                    )?;
-                }
-                "--functionality-mixture" => {
-                    let fields = take(arguments, &mut cursor, 3, flag)?;
-                    let count = fields[1]
-                        .parse::<usize>()
-                        .map_err(|_| invalid("bin count must be in 1..=65"))?;
-                    if !(1..=65).contains(&count) {
-                        return Err(invalid("bin count must be in 1..=65"));
-                    }
-                    let bins = take(arguments, &mut cursor, count * 3, flag)?
-                        .as_chunks::<3>()
-                        .0
-                        .iter()
-                        .map(|bin| {
-                            Ok(FunctionalityBin {
-                                functionality: bin[0].parse().map_err(|_| {
-                                    invalid("functionality must be an integer in 0..=64")
-                                })?,
-                                number_fraction: bin[1].parse()?,
-                                mass_fraction: bin[2].parse()?,
-                            })
-                        })
-                        .collect::<Result<Vec<_>>>()?;
-                    insert(
-                        &mut functionality,
-                        &fields[0],
-                        FunctionalityProfile::new(bins, &fields[2])?,
-                    )?;
-                }
-                "--select-equivalents" | "--residual-water" => {
-                    let fields = take(arguments, &mut cursor, 2, flag)?;
-                    let map = if flag == "--select-equivalents" {
-                        &mut selected_equivalents
-                    } else {
-                        &mut moisture
-                    };
-                    insert(map, &fields[0], fields[1].parse()?)?;
-                }
-                "--water-network" => {
-                    if take(arguments, &mut cursor, 1, flag)?[0] != "bifunctional-linker" {
-                        return Err(invalid(
-                            "supported water network model is bifunctional-linker",
-                        ));
-                    }
-                    set_once(
-                        &mut water_model,
-                        WaterNetworkModel::BifunctionalLinker,
-                        flag,
-                    )?;
-                }
                 "--point-conversion" => {
                     set_once(
                         &mut point,
@@ -159,13 +83,7 @@ impl<'a> Options<'a> {
             }
         };
         Ok(Self {
-            binding: NetworkBinding {
-                functionality,
-                selected_equivalents,
-                residual_water_by_slot_g: moisture,
-                water_model,
-                conversion_a: conversion.ok_or_else(|| missing("--conversion"))?,
-            },
+            binding: network.finish()?,
             point,
             mechanics,
             scission,
@@ -204,79 +122,6 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         point.as_ref().map_or_else(|| "null".into(), point_json),
         scission,
     ))
-}
-
-fn exact_map(map: &BTreeMap<String, Rational>) -> String {
-    let entries = map
-        .iter()
-        .map(|(key, value)| format!("{}:{}", string(key), string(&value.to_string())))
-        .collect::<Vec<_>>()
-        .join(",");
-    format!("{{{entries}}}")
-}
-
-fn sourced_json(input: &QuantityInput, unit: &str) -> String {
-    format!(
-        r#"{{"quantity":{},"origin":{},"source":{}}}"#,
-        quantity(input.bounds(), unit),
-        string(origin(input.kind())),
-        string(input.source()),
-    )
-}
-
-fn binding_json(bound: &BoundNetwork) -> String {
-    let profiles = bound
-        .binding()
-        .functionality
-        .iter()
-        .map(|(slot, profile)| {
-            let bins = profile
-                .bins()
-                .iter()
-                .map(|bin| {
-                    format!(
-                        r#"{{"functionality":{},"number_fraction":"{}","mass_fraction":"{}"}}"#,
-                        bin.functionality, bin.number_fraction, bin.mass_fraction,
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            format!(
-                r#"{}:{{"source":{},"bins":[{}]}}"#,
-                string(slot),
-                string(profile.source()),
-                bins
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(",");
-    let populations = bound.input().a().iter().map(|item| ("A", item))
-        .chain(bound.input().b().iter().map(|item| ("B", item)))
-        .map(|(side, item)| format!(
-            r#"{{"name":{},"slot":{},"side":"{}","functionality":{},"amount_mol":"{}","mass_g":"{}"}}"#,
-            string(item.name()),
-            bound.species_slots().get(item.name()).map_or_else(|| "null".into(), |s| string(s)),
-            side, item.functionality(), item.amount_mol(), item.mass_g(),
-        )).collect::<Vec<_>>().join(",");
-    format!(
-        concat!(
-            r#"{{"mass_basis":"participating precursor inventory","a_family":"active hydrogen","b_family":"NCO","#,
-            r#""precursor_mass_g":"{}","excluded_feed_mass_g":{},"participating_water_mass_g":"{}","water_model":{},"#,
-            r#""attributed_residual_water_g":{},"selected_equivalents":{},"functionality_profiles":{{{}}},"populations":[{}],"conversion_a":{}}}"#
-        ),
-        bound.input().total_mass_g(),
-        exact_map(bound.excluded_mass_g()),
-        bound.water_mass_g(),
-        bound
-            .binding()
-            .water_model
-            .map_or_else(|| "null".into(), |_| string("bifunctional-linker")),
-        exact_map(&bound.binding().residual_water_by_slot_g),
-        exact_map(bound.selected_equivalents()),
-        profiles,
-        populations,
-        sourced_json(bound.input().conversion_a(), "1"),
-    )
 }
 
 fn ivl(value: Interval, unit: &str) -> String {
@@ -401,20 +246,16 @@ fn point_json(point: &NetworkPoint) -> String {
 
 fn help_json() -> String {
     let flags = [
-        "--conversion LOW HIGH KIND SOURCE (fraction of active-H groups reacted)",
-        "--functionality SLOT F SOURCE (uniform functionality)",
-        "--functionality-mixture SLOT COUNT SOURCE [F NUMBER_FRACTION MASS_FRACTION]...",
-        "--select-equivalents SLOT EQ (required for a ranged PU capacity)",
-        "--residual-water SLOT GRAMS (water already inside that ingredient)",
-        "--water-network bifunctional-linker (required for positive participating water)",
         "--point-conversion P (optional point within the declared conversion interval)",
         "--bound-pu PU_BINDING_ARGUMENTS --design DESIGN_ARGUMENTS",
     ];
     format!(
         r#"{{"schema":"fchem.network.help.v1","flags":{},"bound_pu":{}}}"#,
         design::strings(
-            flags
-                .into_iter()
+            network_input::HELP
+                .iter()
+                .copied()
+                .chain(flags)
                 .chain(mechanics::HELP.iter().copied())
                 .chain(scission::HELP.iter().copied())
         ),

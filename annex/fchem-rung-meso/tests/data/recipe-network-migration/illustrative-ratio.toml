@@ -1,0 +1,14 @@
+# Synthetic ratio recipe for transport integration, reusing the plan's original
+# illustrative triol and HDI-trimer property cards. No measured material claim.
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = { pphp = ["polyol"] }
+conversions = "PU-CONV-1"
+target_index = { value = "100", count_water = true }
+slot = [
+  { name = "polyol", role = "polyol", grade = "ILLUSTRATIVE-TRIOL", spec = "blake3:d5dc3b3dc2498f175b168906d77d6df704d75f2d434ba4ffebe67872718c5408", spec_revision = "illustrative-r1", tier = "T-OPEN", oh_number = [320, 340], nominal = 330, amount = "100" },
+  { name = "isocyanate", role = "isocyanate", grade = "ILLUSTRATIVE-HDI-TRIMER", spec = "blake3:66589160e4a12baeed7c1e05611c8e4e07db4d14a62c409b6174f716953769c0", spec_revision = "illustrative-r1", tier = "T-OPEN", nco_pct = [21.5, 22.1], nominal = 21.8, amount = "from_index" },
+  { name = "water", role = "water", amount = "0" },
+]
+[route]
+ops = ["mix polyol:isocyanate", "cure 1 h 300 K"]

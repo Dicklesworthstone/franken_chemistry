@@ -101,7 +101,10 @@ then drives branching, while the separate mass allocation drives the sol invento
 Each isocyanate population must contain enough mass for its own declared NCO groups.
 
 Residual water is attributed to the ingredient slots that carry it, with exact closure to
-the selected participating water amount. Its mass is removed from those carrier populations
+the selected participating water amount. A ranged residual-water support requires an explicit
+per-slot selection, including a zero attribution when selecting its dry endpoint. Only an
+exactly zero support may omit attribution; the compiler never silently selects dry chemistry
+from a moisture interval. Its mass is removed from those carrier populations
 before network masses are formed. Positive participating water requires the explicit
 ideal bifunctional-linker assumption. This A2 representation preserves precursor mass;
 it models neither CO2 release nor a measured cured mass. Solvent, catalyst and other

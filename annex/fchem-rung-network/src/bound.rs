@@ -117,6 +117,8 @@ pub struct NetworkBinding {
     pub selected_equivalents: BTreeMap<String, Rational>,
     /// Residual water already inside named non-water slots, on the same batch.
     /// The sum selects a point in the PU binding's residual-water interval.
+    /// A ranged interval requires an explicit attribution, even when selecting
+    /// zero; only an exactly zero support may omit this declaration.
     pub residual_water_by_slot_g: BTreeMap<String, Rational>,
     pub water_model: Option<WaterNetworkModel>,
     pub conversion_a: QuantityInput,
@@ -219,6 +221,13 @@ pub fn compile_bound_network(
             )
         })?
         .bounds();
+    if residual_support.lo() != residual_support.hi() && binding.residual_water_by_slot_g.is_empty()
+    {
+        return Err(domain(
+            "a ranged PU residual-water support needs an explicit per-slot residual-water selection",
+            "Attribute a supported moisture realization to its non-water carrier slots. Selecting the dry endpoint requires an explicit zero attribution; an absent selection is not a dry-batch declaration.",
+        ));
+    }
     if !residual_support.contains(moisture) {
         return Err(domain(
             "attributed moisture lies outside the bound PU water support",

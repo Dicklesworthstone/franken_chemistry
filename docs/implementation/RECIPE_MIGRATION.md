@@ -1,0 +1,126 @@
+# User-recipe network and migration
+
+The staged `recipe_network_migration` command connects a user-supplied `fchem.recipe.v1` file to physical PU
+binding, ideal step-growth network statistics, a sourced mobile inventory and species-resolved release into a
+perfect sink. It retains the original recipe, ingredient cards, formulation/candidate identities, process route
+and physical batch. The same path accepts a recipe on stdin.
+
+Every transport assignment and physical premise is explicit. Results remain **Estimated and unadmitted**.
+
+## Run the complete synthetic coating control
+
+From the repository root:
+
+```bash
+python3 - <<'PY'
+import json
+import subprocess
+
+with open("docs/examples/recipe_network_migration_args.json", encoding="utf-8") as source:
+    arguments = json.load(source)
+subprocess.run([
+    "cargo", "run", "--locked", "--manifest-path", "annex/Cargo.toml",
+    "-p", "fchem-rung-meso", "--example", "recipe_network_migration", "--",
+    *arguments,
+], check=True)
+PY
+```
+
+The [argument list](../examples/recipe_network_migration_args.json) is a replayable CLI invocation, not a second
+recipe schema. It uses the existing illustrative two-component PU coating recipe, explicit supported equivalent
+selections, conversion support [0.95, 1], synthetic precursor diffusivities and a 1000 s finite-slab query at 300 K.
+Its 1 mm film has one perfect absorbing face and one sealed face; all charged mass is assumed retained.
+
+This control assigns 20–40 g of the 40 g solvent charge to a mobile bin. Its 0–20 g immobile remainder is explicitly
+declared and coupled to that mobile mass. The 0.05 g catalyst charge is explicitly retained and immobile. These
+are illustrative premises, not measurements or a qualified account of a processed coating. Under these inputs,
+the reported total transfer is approximately 0.714–1.432 g; the unresolved inventory remains a range.
+
+Get the complete bounded argument grammar with:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
+  --example recipe_network_migration -- --help
+```
+
+## Supply a different recipe and transport model
+
+Network and transport declarations precede `--bound-pu`. The final section starts with `--recipe FILE` and uses
+the existing physical recipe-binding grammar. Replace `FILE` with `-` to read one bounded UTF-8 recipe document
+from stdin. Ratio recipes require `--batch-g`; gram recipes already carry their physical scale.
+
+| Input | Meaning |
+|---|---|
+| `--conversion LOW HIGH KIND SOURCE` | Independent sourced conversion support; recorded process commands do not determine achieved conversion |
+| `--functionality` and `--functionality-mixture` | Existing network population declarations for the recipe slots |
+| `--select-equivalents SLOT COUNT` | Explicit supported realization when an ingredient's PU equivalent count is uncertain; original card support stays attached |
+| `--residual-water SLOT GRAMS` | Explicit attribution of residual water already inside an ingredient; an uncertain moisture support requires an explicit selection, including a selected zero |
+| `--water-network` | Existing explicit disposition of participating water in the network |
+| `--film-basis retained-batch SOURCE` | Required premise that the entire original physical batch remains in the film |
+| `--inventory-source SOURCE` | Provenance of the combined mobile-inventory declaration |
+| `--network-bin SLOT FUNCTIONALITY BIN D_LOW D_HIGH KIND D_SOURCE` | Sourced transport assignment for each generated slot/functionality population, including a population with zero sol |
+| `--water-bin BIN D_LOW D_HIGH KIND D_SOURCE` | Separate transport assignment when participating water generates a network population |
+| `--excluded-bin SLOT BIN MASS_LOW_G MASS_HIGH_G D_LOW D_HIGH KIND D_SOURCE` | Mobile mass support for one network-excluded physical slot, limited by its retained recipe mass |
+| `--immobile-remainder SLOT SOURCE` | Required source for any potentially positive retained remainder outside that slot's mobile bin |
+| `--diffusion-semantics fick-mutual polymer mass-per-current-volume` | Typed diffusion observable, reference frame and concentration basis |
+| `--bin-support BIN T_LOW T_HIGH C_LOW C_HIGH STATE SOURCE` | Applicable temperature, concentration and material-state domain for every bin |
+| `--bin-assumption BIN FRAGMENT_ASSUMPTION NONREACTING_SOURCE` | Explicit precursor-fragment approximation and nonreacting premise for every bin |
+| `--model early-time` | Requires `--max-fourier-number`; queries beyond that declared support refuse |
+| `--model finite-slab` | Conserved release through depletion; rejects an accompanying early-time Fourier cutoff |
+| `--area-m2`, `--thickness-m`, `--temperature-k`, `--time-s`, `--state`, `--face` | Physical geometry and query; no fixture geometry is injected |
+| `--fixed-domain INITIAL_J J_LOW J_HIGH MAX_RELATIVE_STRAIN SOURCE` | Declared kinematic support for the fixed-domain approximation |
+| `--experiment-source SOURCE` | Source for the sink geometry and experiment assumptions |
+| `--point` | Optional operation that refuses an underidentified inventory |
+
+All numeric arguments are exact rationals. Diffusivity uses m²/s, concentration uses kg/m³, excluded-slot masses
+use grams, time uses seconds and temperature uses kelvin. `KIND` is `specification`, `measurement` or
+`illustrative`; the supplied source text is retained but its document is not independently authenticated.
+The model defaults to `early-time` if omitted, still requiring an explicit Fourier cutoff.
+
+The final recipe-binding section requires an explicit residual-moisture declaration, separate from commanded
+water slots. For a ranged residual-moisture support, select and attribute the network realization with
+`--residual-water SLOT GRAMS`; omitting it must not silently select a dry endpoint. An exact zero support needs
+no residual-water attribution. `--exclude SLOT REASON` declares PU chemical inactivity. The corresponding transport disposition
+must also be supplied; chemical inactivity cannot silently make an ingredient immobile. Unknown, duplicate,
+missing or extra population/bin assignments refuse.
+
+## Read the result and preserve the mass basis
+
+A successful run emits one `fchem.recipe-network-migration.v1` JSON record and exits 0. Help also exits 0; a typed
+refusal exits 2. The main fields are:
+
+| Field | Retained information |
+|---|---|
+| `bound_pu` | Original recipe report, ingredient cards, exact physical binding and PU balance |
+| `physical_binding` | Full retained batch, participating precursor mass, excluded-slot mass accounting and process route |
+| `network` | Original network binding, conversion support, gel/sol statistics, population-to-bin maps and numerical diagnostics |
+| `mobile_inventory` | Typed diffusion cards, per-bin mass supports, shared chemical-sol total, full-film sol fraction and underidentification status |
+| `transport` | Selected model and assumptions, per-bin and total transfer, remaining mobile mass, accumulation per area and assay recommendation |
+
+The **participating precursor mass** scales the network sol shares. The **whole retained physical batch** supplies
+the film reference mass. These are different bases whenever solvent, catalyst or another slot lies outside the
+network. The command preserves both, enforces each excluded slot's mass cap and reports its coupled relationship
+`retained mass = mobile mass + immobile remainder`. Independent marginal interval endpoints must not be combined
+as though they were independent physical states.
+
+The network-to-inventory box and shared sol total are an explicit outer relaxation of conversion correlations.
+No midpoint is selected. Original property ranges remain visible, but the selected equivalent-count realization
+does not propagate their complete joint uncertainty. An unresolved mobile split produces accumulation bounds and
+an assay recommendation; `--point` refuses that inventory.
+
+## Supported physical scope
+
+This workflow requires the entire charged batch to remain in the film. It does not derive solvent evaporation,
+CO2 loss, drying, external ingress or aliquot scaling. A smaller physical batch must be supplied through the
+original recipe binding; changing only the film denominator is not available.
+
+Both transport models assume initially uniform nonreacting species, constant supported mutual diffusivities,
+one absorbing face, an opposite sealed face and the declared fixed-domain approximation. Diffusion support must
+cover the relevant concentration range through depletion. Precursor attribution is a transport approximation,
+not an identified molecular fragment distribution. No partition coefficients, moving-domain evolution,
+empirical model admission, product prediction or tack verdict are supplied by this command.
+
+See the [network-to-inventory contract](../../annex/fchem-rung-meso/CONTRACT.md#recipe-bound-network-to-mobile-inventory)
+for shared constraints and the [mobile-species migration description](SR0.md#mobile-species-migration) for the
+underlying transport models. The separate finite-film solver supports selected profile/receiver scenarios; this
+recipe command uses the two bounded perfect-sink models described above.

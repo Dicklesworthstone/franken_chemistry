@@ -278,6 +278,77 @@ fn residual_water_changes_the_carrier_mass_once_and_closes_the_full_batch() {
 }
 
 #[test]
+fn uncertain_residual_water_requires_an_explicit_carrier_selection_even_at_zero() {
+    let (pu, mut binding) = fixture(false, I::new(R::ZERO, q("0.3")).unwrap());
+    let error = compile_bound_network(&pu, &binding).unwrap_err();
+    assert_eq!(error.code, fchem_elements::RefusalCode::NetworkDomain);
+    assert!(
+        error
+            .reason
+            .contains("explicit per-slot residual-water selection")
+    );
+    assert!(
+        error
+            .next_actions
+            .iter()
+            .any(|action| action.contains("explicit zero attribution"))
+    );
+
+    binding
+        .residual_water_by_slot_g
+        .insert("solvent".into(), R::ZERO);
+    let selected_dry = compile_bound_network(&pu, &binding).unwrap();
+    assert_eq!(
+        selected_dry.binding().residual_water_by_slot_g["solvent"],
+        R::ZERO
+    );
+    assert_eq!(selected_dry.water_mass_g(), q("0.06"));
+    assert_eq!(selected_dry.excluded_mass_g()["solvent"], q("40"));
+    let (exact_pu, exact_binding) = fixture(false, I::point(R::ZERO));
+    let exact_dry = compile_bound_network(&exact_pu, &exact_binding).unwrap();
+    assert!(exact_dry.binding().residual_water_by_slot_g.is_empty());
+    assert_eq!(selected_dry.input(), exact_dry.input());
+
+    binding.conversion_a = support(R::ZERO, q("0.5"));
+    binding
+        .residual_water_by_slot_g
+        .insert("solvent".into(), q("0.2"));
+    let selected_wet = compile_bound_network(&pu, &binding).unwrap();
+    assert_eq!(selected_wet.water_mass_g(), q("0.26"));
+    assert_eq!(selected_wet.excluded_mass_g()["solvent"], q("39.8"));
+    let excluded = selected_wet
+        .excluded_mass_g()
+        .values()
+        .try_fold(R::ZERO, |sum, value| sum.checked_add(*value))
+        .unwrap();
+    assert_eq!(
+        selected_wet
+            .input()
+            .total_mass_g()
+            .checked_add(excluded)
+            .unwrap(),
+        pu.batch_mass_g()
+    );
+
+    binding
+        .residual_water_by_slot_g
+        .insert("solvent".into(), q("0.31"));
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("outside the bound PU water support")
+    );
+    binding.residual_water_by_slot_g = [("invented-carrier".into(), R::ZERO)].into();
+    assert!(
+        compile_bound_network(&pu, &binding)
+            .unwrap_err()
+            .reason
+            .contains("unknown slot")
+    );
+}
+
+#[test]
 fn water_connectivity_and_functionality_assignment_are_explicit() {
     let (pu, mut binding) = fixture(false, I::point(R::ZERO));
     binding.water_model = None;

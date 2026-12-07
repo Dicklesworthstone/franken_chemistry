@@ -626,6 +626,41 @@ executed, and excluded solvent/catalyst mobility is explicitly outside this
 synthetic control. Its tests cover identities, mass and area scaling, time
 dependence, exact-zero transfer, bounded input and model-domain refusals.
 
+### User-recipe network and migration
+
+`recipe_network_migration` composes the shared strict recipe/PU parser, shared network declarations,
+`compile_bound_network`, `solve`, `NetworkMobileInventory::from_network` and the existing sink calculation.
+It accepts a recipe file or one bounded UTF-8 document on stdin. Original ingredient cards, formulation/candidate
+identities, typed process route, selected equivalent-count realization and physical PU batch remain attached.
+Conversion is an independent sourced input; recording a route does not execute it. Original property ranges are
+retained, but a selected equivalent realization does not propagate the full property-box uncertainty.
+Uncertain residual moisture likewise requires explicit ingredient attribution, including when selecting its
+zero endpoint; an omitted attribution cannot silently choose dry network chemistry.
+
+`--film-basis retained-batch SOURCE` explicitly declares that the entire physical batch remains in the film.
+The film reference is the original PU batch in kg, while network sol shares use participating precursor mass.
+There is no automatic solvent loss, CO2 escape, drying or aliquot rescaling. Each generated precursor, including
+water and zero-sol populations, requires an explicit transport assignment. Recipe slot plus functionality selects
+mixed populations without relying on generated indices. Every bin needs typed mutual-D support over the full
+queried temperature/concentration/state domain, a fragment-attribution assumption and a nonreacting premise.
+
+Every positive network-excluded physical slot must be accounted for. `--excluded-bin` declares a mobile mass
+support in grams bounded above by that slot's retained mass. Any potentially positive remainder requires
+`--immobile-remainder` with an explicit source; a fully immobile slot requires that declaration too. The output
+retains the exact coupled relationship `retained = mobile + immobile remainder`. Declaring PU chemical inactivity
+alone never establishes transport immobility. Excluded-slot mobile bins remain separate from chemical sol.
+
+The `fchem.recipe-network-migration.v1` JSON report retains all bindings, sources, network shares, complete film
+accounting, constrained mobile inventory and per-bin/total transfer, remaining mobile mass and accumulation per
+area. The supported models are the existing early-time and finite-slab perfect-sink members. An underidentified
+inventory keeps its bounds and assay recommendation; `--point` refuses it. All model results remain Estimated,
+unadmitted and without grants. No moving-domain, influx, reaction, product prediction or tack verdict is inferred.
+
+`recipe_network_migration_cli` checks actual recipe input, physical scale and identity invariance, source retention,
+mixed-functionality and water assignments, excluded-slot closure, shared uncertainty and refusal paths. Native
+process checks cover equivalent file/stdin payloads, escaped sources, help and typed refusal. The
+[usage guide](../../docs/implementation/RECIPE_MIGRATION.md) includes the complete synthetic coating control.
+
 ## Conservative finite-chain transient
 
 `film_migration::solver` supplies the local finite-volume time integrator for

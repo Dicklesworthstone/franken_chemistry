@@ -37,6 +37,7 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
 | Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
+| User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
 
 `network --help` describes the entanglement declarations; the network
 [contract](fchem-rung-network/CONTRACT.md#trapped-entanglements-and-relaxing-response)
