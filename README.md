@@ -177,6 +177,8 @@ each excluded ingredient as mobile material or an explicitly immobile remainder.
 models retain the original uncertainty and shared sol constraint. See the
 [recipe migration guide](docs/implementation/RECIPE_MIGRATION.md) for a complete synthetic coating run and the
 explicit retained-batch, transport-domain and mass-accounting contracts.
+An optional sourced random-scission declaration now carries damaged-network sol into the same migration path.
+Original chemical conversion, surviving bond occupancy and the full precursor inventory stay separate and visible.
 
 The staged `film_migration` example now evolves finite-film concentration profiles
 with explicit boundaries on both faces. It supports finite partition reservoirs,

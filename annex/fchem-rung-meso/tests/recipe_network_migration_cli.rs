@@ -220,6 +220,22 @@ fn remove_named(args: &mut Vec<String>, flag: &str, key: &str, count: usize) {
     args.drain(index..index + count + 1);
 }
 
+fn with_scission(mut args: Vec<String>, lo: &str, hi: &str) -> Vec<String> {
+    args.splice(
+        0..0,
+        words(&[
+            "--scission",
+            lo,
+            hi,
+            "illustrative",
+            "independently declared bond-loss support",
+            "--scission-model",
+            "uniform-independent-ab",
+        ]),
+    );
+    args
+}
+
 fn refused(args: &[String], reason: &str) -> String {
     let result = cli::execute(args);
     assert_eq!(result.exit_code, 2, "{}", result.output);
@@ -700,6 +716,310 @@ fn uncertain_residual_water_requires_explicit_selection_through_transport() {
 }
 
 #[test]
+fn zero_scission_preserves_recipe_inventory_and_transport_but_retains_its_declaration() {
+    let original_args = coating_command();
+    let original = cli::prepare(&original_args).unwrap();
+    let args = with_scission(original_args.clone(), "0", "0");
+    let unchanged = cli::prepare(&args).unwrap();
+    assert_eq!(unchanged.bridge.bound(), original.bridge.bound());
+    assert_eq!(unchanged.design_record, original.design_record);
+    assert_eq!(unchanged.bridge.inventory(), original.bridge.inventory());
+    assert_eq!(unchanged.result, original.result);
+    assert!(original.bridge.scission().is_none());
+    let scission = unchanged.bridge.scission().unwrap();
+    assert_eq!(scission.initial(), original.bridge.bound().input());
+    assert_eq!(scission.scission().fraction().bounds(), bounds("0", "0"));
+    assert_eq!(
+        scission.initial().conversion_a().bounds(),
+        bounds("0.95", "1")
+    );
+    let output = cli::execute(&args);
+    assert_eq!(output.exit_code, 0, "{}", output.output);
+    for retained in [
+        r#""model":"uniform-independent-ab""#,
+        r#""state_basis":"surviving connectivity after declared scission; original chemical conversion retained in binding""#,
+        r#""endpoint_numerics":[{"occupied_bond_probability_a":"#,
+        r#""service_time":null"#,
+        "independent conversion support; route not simulated",
+        "independently declared bond-loss support",
+        "no continuing scission during transport",
+    ] {
+        assert!(
+            output.output.contains(retained),
+            "{retained}: {}",
+            output.output
+        );
+    }
+    let original_output = cli::execute(&original_args);
+    assert!(
+        original_output
+            .output
+            .contains(r#""scission":{"status":"absent""#)
+    );
+    assert!(
+        original_output
+            .output
+            .contains(r#""endpoint_numerics":[{"conversion_a":"#)
+    );
+}
+
+#[test]
+fn complete_scission_keeps_the_physical_recipe_and_all_original_precursor_masses() {
+    let original = cli::prepare(&coating_command()).unwrap();
+    let args = with_scission(coating_command(), "1", "1");
+    let released = cli::prepare(&args).unwrap();
+    let bound = released.bridge.bound();
+    let mass = bound.input().total_mass_g().checked_div(r("1000")).unwrap();
+    assert!(
+        released
+            .bridge
+            .inventory()
+            .chemical_sol_mass_kg()
+            .contains(mass)
+    );
+    assert_eq!(
+        released.bridge.inventory().chemical_sol_mass_kg().hi(),
+        mass
+    );
+    assert_eq!(
+        released.bridge.inventory().film_mass_kg(),
+        original.bridge.inventory().film_mass_kg()
+    );
+    assert_eq!(released.bridge.bound(), original.bridge.bound());
+    assert_eq!(released.design_record, original.design_record);
+    assert_eq!(
+        released.bridge.declared_non_sol(),
+        original.bridge.declared_non_sol()
+    );
+    assert_eq!(released.bridge.assignments(), original.bridge.assignments());
+    assert!(
+        released.bridge.inventory().chemical_sol_mass_kg().lo()
+            > original.bridge.inventory().chemical_sol_mass_kg().hi()
+    );
+    for precursor in bound.input().a().iter().chain(bound.input().b()) {
+        let bin_id = released.bridge.assignments()[precursor.name()].bin_id();
+        let bin = released
+            .bridge
+            .inventory()
+            .species()
+            .iter()
+            .find(|bin| bin.id() == bin_id)
+            .unwrap();
+        let expected = precursor.mass_g().checked_div(r("1000")).unwrap();
+        assert!(bin.bulk_mass_kg().contains(expected));
+        assert_eq!(bin.bulk_mass_kg().hi(), expected);
+    }
+    let output = cli::execute(&args);
+    assert_eq!(output.exit_code, 0, "{}", output.output);
+    let recipe = RecipeDecl::from_toml(COATING).unwrap().compile().unwrap();
+    for identity in [
+        recipe.spec.id().display(),
+        recipe.route.as_ref().unwrap().id().display(),
+        recipe.candidate().unwrap().id().display(),
+    ] {
+        assert!(output.output.contains(&identity));
+    }
+    assert!(output.output.contains(
+        r#""model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[]"#
+    ));
+}
+
+#[test]
+fn a3_b3_damage_and_transport_match_independent_closed_forms() {
+    let mut args = ratio_command("300", "1");
+    set(&mut args, "--conversion", 1, "1");
+    set(&mut args, "--conversion", 2, "1");
+    set(&mut args, "--model", 1, "early-time");
+    set(&mut args, "--time-s", 1, "100");
+    args.splice(0..0, words(&["--max-fourier-number", "0.01"]));
+    let undamaged = cli::prepare(&args).unwrap();
+    let args = with_scission(args, "1/4", "1/4");
+    let damaged = cli::prepare(&args).unwrap();
+    // Equal A3/B3 group counts at initial conversion 1, then s=1/4:
+    // surviving bond probability p=3/4 and the finite-branch root is
+    // u=(1-p)/p=1/3, so each precursor's soluble fraction is u^3=1/27.
+    let sol_mass = r("0.3").checked_div(r("27")).unwrap();
+    assert!(
+        damaged
+            .bridge
+            .inventory()
+            .chemical_sol_mass_kg()
+            .contains(sol_mass)
+    );
+    assert!(
+        damaged.bridge.inventory().chemical_sol_mass_kg().lo()
+            > undamaged.bridge.inventory().chemical_sol_mass_kg().hi()
+    );
+    let scission = damaged.bridge.scission().unwrap();
+    assert_eq!(scission.occupied_bond_probability_a(), bounds("3/4", "3/4"));
+    assert_eq!(scission.initial().conversion_a().bounds(), bounds("1", "1"));
+    let as_f64 = |value: Rational| value.numerator() as f64 / value.denominator() as f64;
+    let mut expected_transport = 0.0;
+    for precursor in damaged
+        .bridge
+        .bound()
+        .input()
+        .a()
+        .iter()
+        .chain(damaged.bridge.bound().input().b())
+    {
+        let assignment = &damaged.bridge.assignments()[precursor.name()];
+        let expected_mass = precursor.mass_g().checked_div(r("27000")).unwrap();
+        let bin = damaged
+            .bridge
+            .inventory()
+            .species()
+            .iter()
+            .find(|bin| bin.id() == assignment.bin_id())
+            .unwrap();
+        assert!(bin.bulk_mass_kg().contains(expected_mass));
+        let d = as_f64(assignment.diffusion().d_m2_s().bounds().lo());
+        expected_transport +=
+            as_f64(expected_mass) * 2.0 * (d * 100.0 / std::f64::consts::PI).sqrt() / 0.001;
+    }
+    assert!(
+        damaged
+            .result
+            .transferred_mass_kg()
+            .contains(expected_transport),
+        "{:?} / {expected_transport}",
+        damaged.result.transferred_mass_kg()
+    );
+}
+
+#[test]
+fn conversion_and_scission_ranges_retain_interior_physical_realizations() {
+    let mut args = ratio_command("300", "1");
+    set(&mut args, "--conversion", 1, "3/5");
+    set(&mut args, "--conversion", 2, "9/10");
+    let args = with_scission(args, "1/10", "2/5");
+    let ranged = cli::prepare(&args).unwrap();
+    assert!(ranged.bridge.inventory().is_underidentified());
+    assert!(ranged.result.is_underidentified());
+    assert_eq!(
+        ranged.bridge.solution().conversion_a(),
+        bounds("9/25", "81/100")
+    );
+    assert_eq!(
+        ranged.bridge.bound().input().conversion_a().bounds(),
+        bounds("3/5", "9/10")
+    );
+    for p0 in ["3/5", "3/4", "9/10"] {
+        for s in ["1/10", "1/4", "2/5"] {
+            let occupied = r(p0)
+                .checked_mul(Rational::ONE.checked_sub(r(s)).unwrap())
+                .unwrap();
+            let fraction = if occupied <= r("1/2") {
+                Rational::ONE
+            } else {
+                let root = Rational::ONE
+                    .checked_sub(occupied)
+                    .unwrap()
+                    .checked_div(occupied)
+                    .unwrap();
+                root.checked_mul(root).unwrap().checked_mul(root).unwrap()
+            };
+            let expected_total = r("0.3").checked_mul(fraction).unwrap();
+            assert!(
+                ranged
+                    .bridge
+                    .inventory()
+                    .chemical_sol_mass_kg()
+                    .contains(expected_total)
+            );
+            for precursor in ranged
+                .bridge
+                .bound()
+                .input()
+                .a()
+                .iter()
+                .chain(ranged.bridge.bound().input().b())
+            {
+                let expected = precursor
+                    .mass_g()
+                    .checked_div(r("1000"))
+                    .unwrap()
+                    .checked_mul(fraction)
+                    .unwrap();
+                let bin_id = ranged.bridge.assignments()[precursor.name()].bin_id();
+                let bin = ranged
+                    .bridge
+                    .inventory()
+                    .species()
+                    .iter()
+                    .find(|bin| bin.id() == bin_id)
+                    .unwrap();
+                assert!(
+                    bin.bulk_mass_kg().contains(expected),
+                    "{p0} / {s} / {}",
+                    precursor.name()
+                );
+            }
+        }
+    }
+    let mut point = args;
+    point.splice(0..0, words(&["--point"]));
+    refused(&point, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+}
+
+#[test]
+fn scission_requires_a_sourced_fraction_and_explicit_supported_model() {
+    let valid = with_scission(coating_command(), "0.1", "0.2");
+    let mut missing_model = valid.clone();
+    remove(&mut missing_model, "--scission-model", 1);
+    refused(&missing_model, "--scission-model");
+    let mut missing_fraction = valid.clone();
+    remove(&mut missing_fraction, "--scission", 4);
+    refused(&missing_fraction, "--scission");
+    let mut selective = valid.clone();
+    set(&mut selective, "--scission-model", 1, "hydrolysis");
+    refused(
+        &selective,
+        "selective cleavage requires a bond-resolved provider",
+    );
+    for (lo, hi) in [("-0.1", "0.2"), ("0.1", "1.1")] {
+        let mut unsupported = valid.clone();
+        set(&mut unsupported, "--scission", 1, lo);
+        set(&mut unsupported, "--scission", 2, hi);
+        refused(&unsupported, "fraction of initially formed bonds cleaved");
+    }
+    let mut command = valid.clone();
+    set(&mut command, "--scission", 3, "command");
+    refused(&command, "kind");
+    let mut unsourced = valid.clone();
+    set(&mut unsourced, "--scission", 4, "");
+    refused(&unsourced, "source");
+    let mut duplicate = valid.clone();
+    duplicate.splice(
+        0..0,
+        words(&[
+            "--scission",
+            "0",
+            "0",
+            "illustrative",
+            "another damage support",
+        ]),
+    );
+    refused(&duplicate, "--scission");
+    let mut missing_water = valid.clone();
+    remove(&mut missing_water, "--water-bin", 5);
+    remove_named(&mut missing_water, "--bin-support", "water-sol", 7);
+    remove_named(&mut missing_water, "--bin-assumption", "water-sol", 3);
+    refused(
+        &missing_water,
+        "participating water requires an explicit --water-bin",
+    );
+    let mut unsupported_state = valid;
+    set(
+        &mut unsupported_state,
+        "--state",
+        1,
+        "a different damaged state",
+    );
+    refused(&unsupported_state, "state");
+}
+
+#[test]
 fn help_is_bounded_and_flag_shaped_sources_are_consumed_as_values() {
     let help = cli::execute(&words(&["--help"]));
     assert_eq!(help.exit_code, 0);
@@ -711,6 +1031,8 @@ fn help_is_bounded_and_flag_shaped_sources_are_consumed_as_values() {
         "--immobile-remainder",
         "--recipe",
         "retained-batch",
+        "--scission",
+        "--scission-model",
     ] {
         assert!(help.output.contains(flag));
     }

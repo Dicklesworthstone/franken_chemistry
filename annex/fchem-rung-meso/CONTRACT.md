@@ -661,6 +661,30 @@ mixed-functionality and water assignments, excluded-slot closure, shared uncerta
 process checks cover equivalent file/stdin payloads, escaped sources, help and typed refusal. The
 [usage guide](../../docs/implementation/RECIPE_MIGRATION.md) includes the complete synthetic coating control.
 
+### Declared scission to mobile inventory
+
+`NetworkMobileInventory::from_scission` consumes the existing complete `ScissionSolution`, checks that its original
+network input equals the retained `BoundNetwork` input, and uses its surviving network's sol shares in the same
+conserved inventory builder as `from_network`. The bridge keeps one authoritative original or damaged network
+state. `scission()` exposes the complete declaration and result; `solution()` is the connectivity state used for
+transport. After scission, that solution's conversion fields mean occupied-bond probabilities, while the original
+chemical conversion remains unchanged in `bound()` and `scission().initial()`.
+
+The source model uniformly and independently deletes initially formed A–B bonds. It creates no new bonds, reaction
+products or mass loss and leaves each precursor's physical mass intact. Assignments still cover every original
+precursor, and the fragment approximation and sourced diffusivity explicitly apply to the post-scission state.
+Both original conversion and scission support remain attached; precursor boxes plus the shared sol total relax
+their correlated image without selecting a midpoint or asserting statistical independence of the inputs.
+
+`recipe_network_migration` accepts the paired flags `--scission LOW HIGH KIND SOURCE` and
+`--scission-model uniform-independent-ab`. The report distinguishes original conversion, surviving occupancy,
+damage support, original gel point and reverse-gel threshold. This is a supplied damage-state sensitivity, with
+no service-time law, continuing degradation during transport, hydrolysis kinetics or empirical admission.
+
+Bridge and CLI controls check zero-damage equivalence, the complete-scission mass limit, the independent A3/B3
+sol fraction 1/27 at occupied probability 3/4, damage-support enclosure, precursor/film mass and identity retention,
+the early-time transport formula, and incorrect-binding or missing-declaration refusals.
+
 ## Conservative finite-chain transient
 
 `film_migration::solver` supplies the local finite-volume time integrator for

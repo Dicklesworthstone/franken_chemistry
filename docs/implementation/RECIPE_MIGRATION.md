@@ -52,6 +52,7 @@ from stdin. Ratio recipes require `--batch-g`; gram recipes already carry their 
 | Input | Meaning |
 |---|---|
 | `--conversion LOW HIGH KIND SOURCE` | Independent sourced conversion support; recorded process commands do not determine achieved conversion |
+| `--scission LOW HIGH KIND SOURCE` with `--scission-model uniform-independent-ab` | Optional declared fraction of initially formed A–B bonds deleted before transport; preserves original conversion and precursor mass |
 | `--functionality` and `--functionality-mixture` | Existing network population declarations for the recipe slots |
 | `--select-equivalents SLOT COUNT` | Explicit supported realization when an ingredient's PU equivalent count is uncertain; original card support stays attached |
 | `--residual-water SLOT GRAMS` | Explicit attribution of residual water already inside an ingredient; an uncertain moisture support requires an explicit selection, including a selected zero |
@@ -83,6 +84,36 @@ water slots. For a ranged residual-moisture support, select and attribute the ne
 no residual-water attribution. `--exclude SLOT REASON` declares PU chemical inactivity. The corresponding transport disposition
 must also be supplied; chemical inactivity cannot silently make an ingredient immobile. Unknown, duplicate,
 missing or extra population/bin assignments refuse.
+
+## Follow declared network damage into migration
+
+The same recipe can now be evaluated after sourced random bond scission. Add both declarations before
+`--bound-pu`; for example, insert this argument list into the synthetic control above:
+
+```python
+position = arguments.index("--bound-pu")
+arguments[position:position] = [
+    "--scission", "0.1", "0.2", "illustrative",
+    "Synthetic fraction of initially formed A-B bonds cleaved before transport",
+    "--scission-model", "uniform-independent-ab",
+]
+```
+
+The declared fraction applies uniformly and independently to the initially formed A–B bonds. Original chemical
+conversion remains in the recipe/network binding; surviving occupied-bond probabilities are reported separately.
+The resulting precursor-resolved sol shares, including their shared total, feed the existing mobile-inventory and
+transport calculations. All precursor mass remains in the physical batch. Zero scission reproduces the original
+inventory; complete scission makes the participating precursor inventory soluble in this ideal topology model.
+
+`network.scission` retains the source, original conversion, fraction cleaved, occupied-bond supports and reverse-gel
+threshold. Conversion and damage ranges form a declared Cartesian support, without asserting statistical
+independence. The inventory remains an outer relaxation of the resulting correlations. Every fragment-bin,
+diffusivity and nonreacting premise must apply to this post-scission state.
+
+This is a sensitivity to a supplied damage state. No exposure-time law, selective hydrolysis, reaction products,
+mass loss, new bonds or molecular fragment-size distribution is inferred. Transport begins after the declared
+damage; the network does not continue degrading during the sink calculation. Supplying only one scission flag,
+an unsupported model, an unsourced/commanded fraction or a fraction outside [0,1] refuses.
 
 ## Read the result and preserve the mass basis
 

@@ -20,7 +20,7 @@ use fchem_rung_meso::migration::{
 };
 use fchem_rung_network::bound::{BoundNetwork, compile_bound_network};
 use fchem_rung_network::recursion::NetworkRegime;
-use fchem_rung_network::solve;
+use fchem_rung_network::{RandomBondScission, ReverseGelPoint, solve, solve_scission};
 
 fn text(value: &str, label: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 512 {
@@ -36,6 +36,46 @@ fn insert<T>(map: &mut BTreeMap<String, T>, key: &str, value: T, flag: &str) -> 
         return Err(invalid(format!("{flag} repeats {key:?}")));
     }
     Ok(())
+}
+
+#[derive(Default)]
+struct ScissionArgs {
+    fraction: Option<QuantityInput>,
+    uniform_ab: Option<()>,
+}
+
+impl ScissionArgs {
+    fn consume(&mut self, flag: &str, arguments: &[String], cursor: &mut usize) -> Result<bool> {
+        match flag {
+            "--scission" => set_once(
+                &mut self.fraction,
+                sourced(take(arguments, cursor, 4, flag)?)?,
+                flag,
+            )?,
+            "--scission-model" => {
+                let model = &take(arguments, cursor, 1, flag)?[0];
+                if model != "uniform-independent-ab" {
+                    return Err(invalid(
+                        "only uniform-independent-ab scission is supported; selective cleavage requires a bond-resolved provider",
+                    ));
+                }
+                set_once(&mut self.uniform_ab, (), flag)?;
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    fn finish(self) -> Result<Option<RandomBondScission>> {
+        match (self.fraction, self.uniform_ab) {
+            (None, None) => Ok(None),
+            (None, Some(())) => Err(missing("--scission")),
+            (Some(_), None) => Err(missing("--scission-model")),
+            (Some(fraction), Some(())) => {
+                Ok(Some(RandomBondScission::uniform_independent_ab(fraction)?))
+            }
+        }
+    }
 }
 
 struct BinDeclaration {
@@ -481,6 +521,7 @@ pub struct PreparedMigration {
 pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     design::bounded_arguments(arguments)?;
     let mut network = NetworkArgs::default();
+    let mut scission = ScissionArgs::default();
     let mut mobile = MobileArgs::default();
     let mut transport = TransportArgs::default();
     let mut cursor = 0;
@@ -493,6 +534,7 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
             break &arguments[cursor..];
         }
         if network.consume(flag, arguments, &mut cursor)?
+            || scission.consume(flag, arguments, &mut cursor)?
             || mobile.consume(flag, arguments, &mut cursor)?
             || transport.consume(flag, arguments, &mut cursor)?
         {
@@ -508,24 +550,34 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
         ));
     }
     let binding = network.finish()?;
+    let scission = scission.finish()?;
     let mobile = mobile.finish()?;
     let transport = transport.finish()?;
     let input = bound_pu::compile_input(pu_args)?;
     let bound = compile_bound_network(&input.bound, &binding)?;
-    let solution = solve(bound.input())?;
     let (assignments, supplements, excluded_slots) = mobile.bind(&bound)?;
     let film_mass_kg = input
         .bound
         .batch_mass_g()
         .checked_div(Rational::integer(1000))?;
-    let bridge = NetworkMobileInventory::from_network(
-        &bound,
-        &solution,
-        film_mass_kg,
-        assignments,
-        supplements,
-        transport.inventory_source,
-    )?;
+    let bridge = match scission {
+        Some(declaration) => NetworkMobileInventory::from_scission(
+            &bound,
+            &solve_scission(bound.input(), &declaration)?,
+            film_mass_kg,
+            assignments,
+            supplements,
+            transport.inventory_source,
+        )?,
+        None => NetworkMobileInventory::from_network(
+            &bound,
+            &solve(bound.input())?,
+            film_mass_kg,
+            assignments,
+            supplements,
+            transport.inventory_source,
+        )?,
+    };
     let result = if transport.point {
         point_accumulation(bridge.inventory(), &transport.experiment, transport.time)?
     } else {
@@ -557,9 +609,64 @@ fn diffusion_json(diffusion: &ConstantDiffusion) -> String {
     )
 }
 
+fn scission_json(bridge: &NetworkMobileInventory) -> String {
+    let Some(result) = bridge.scission() else {
+        return r#"{"status":"absent","reason":"no declared bond-scission support; original network used"}"#.into();
+    };
+    let reverse_gel = match result.reverse_gel() {
+        ReverseGelPoint::NoInitialNetwork => {
+            r#"{"status":"absent","reason":"no infinite network at any supported initial conversion"}"#.into()
+        }
+        ReverseGelPoint::Threshold {
+            fraction,
+            exact_fraction,
+            includes_initial_no_network,
+        } => format!(
+            r#"{{"status":"estimated","scission_fraction":{},"exact_fraction":{},"includes_initial_no_network":{},"meaning":"fraction of initially formed A-B bonds lost at disappearance of the ideal infinite network"}}"#,
+            interval(fraction, "1"),
+            exact_fraction.map_or_else(|| "null".into(), |value| rational(value, "1")),
+            includes_initial_no_network,
+        ),
+    };
+    format!(
+        concat!(
+            r#"{{"status":"estimated","model":"uniform-independent-ab","bond_population":"all initially formed A-B bonds","#,
+            r#""initial_conversion_a":{},"initial_conversion_b":{},"fraction_cleaved":{},"#,
+            r#""occupied_bond_probability_a":{},"occupied_bond_probability_b":{},"reverse_gel":{},"#,
+            r#""uncertainty":"full Cartesian support of original conversion and scission; no statistical independence of their uncertainties asserted","#,
+            r#""assumptions":{},"service_time":null}}"#
+        ),
+        source_json(result.initial().conversion_a(), "1"),
+        quantity(result.initial().conversion_b(), "1"),
+        source_json(result.scission().fraction(), "1"),
+        quantity(result.occupied_bond_probability_a(), "1"),
+        quantity(result.occupied_bond_probability_b(), "1"),
+        reverse_gel,
+        strings([
+            "same independent survival probability for every initially formed A-B bond",
+            "precursor molecules remain intact; no new bonds, chemical products, mass loss or reaction stoichiometry",
+            "post-scission precursor contributions use explicitly declared fragment pseudobins and diffusivities; no fragment-size prediction",
+            "scission is a declared state sensitivity, not inferred from exposure time, process commands or a degradation mechanism",
+        ].into_iter()),
+    )
+}
+
 fn network_json(bridge: &NetworkMobileInventory) -> Result<String> {
     let bound = bridge.bound();
     let solution = bridge.solution();
+    let (probability_a, probability_b, state_basis) = if bridge.scission().is_some() {
+        (
+            "occupied_bond_probability_a",
+            "occupied_bond_probability_b",
+            "surviving connectivity after declared scission; original chemical conversion retained in binding",
+        )
+    } else {
+        (
+            "conversion_a",
+            "conversion_b",
+            "original declared chemical conversion",
+        )
+    };
     let populations = bound
         .input()
         .a()
@@ -591,8 +698,10 @@ fn network_json(bridge: &NetworkMobileInventory) -> Result<String> {
         .map(|point| {
             let receipt = point.receipt();
             format!(
-                r#"{{"conversion_a":{},"conversion_b":{},"iterations":{},"root_width":{},"residual_upper":{}}}"#,
+                r#"{{{}:{},{}:{},"iterations":{},"root_width":{},"residual_upper":{}}}"#,
+                string(probability_a),
                 rational(point.conversion_a(), "1"),
+                string(probability_b),
                 rational(point.conversion_b(), "1"),
                 receipt.steps,
                 receipt.survival_root_width,
@@ -604,12 +713,14 @@ fn network_json(bridge: &NetworkMobileInventory) -> Result<String> {
     let gel = fchem_rung_network::gel_point(bound.input())?;
     Ok(format!(
         concat!(
-            r#"{{"model":"ideal A-B step-growth","conversion_from_route":false,"binding":{},"regime":{},"#,
-            r#""gel_point":{{"squared_conversion":{},"conversion":{},"maximum_feasible_conversion_a":{},"threshold_reachable":{}}},"#,
+            r#"{{"model":"ideal A-B step-growth with optional declared bond deletion","state_basis":{},"conversion_from_route":false,"binding":{},"scission":{},"regime":{},"#,
+            r#""gel_point":{{"context":"initial undamaged network","squared_conversion":{},"conversion":{},"maximum_feasible_conversion_a":{},"threshold_reachable":{}}},"#,
             r#""sol_fraction":{},"mass_basis":"participating precursor inventory","correlation_status":{},"populations":[{}],"#,
             r#""endpoint_numerics":[{}],"assumptions":{}}}"#
         ),
+        string(state_basis),
         network_input::binding_json(bound),
+        scission_json(bridge),
         string(match solution.regime() {
             NetworkRegime::NoGel => "no-gel",
             NetworkRegime::GelThroughout => "gel-throughout",
@@ -779,7 +890,9 @@ pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<Stri
         strings([
             "the whole physical recipe batch remains in the film; no evaporation, gas escape, drying or implicit aliquot scaling",
             "PU-excluded ingredients require separate mobile-bin or immobile-remainder assumptions; chemical inactivity is not immobility",
-            "network precursor boxes plus the shared sol total relax the original conversion correlations; no hidden midpoint is selected",
+            "network precursor boxes plus the shared sol total relax the original conversion and, when declared, scission correlations; no hidden midpoint is selected",
+            "optional scission changes connectivity before transport; its sourced fraction is not an exposure-time law or a hydrolysis reaction, and no mass disappears",
+            "fragment and diffusivity declarations apply to the transported state, including its declared damage; no continuing scission during transport",
             "one perfect absorbing face and the opposite face sealed; initially uniform concentrations; fixed domain; no influx or reaction during transport",
             "no partitioning, moving-domain evolution, empirical model admission or tack prediction; declared source documents are not independently verified",
         ].into_iter()),
@@ -789,7 +902,10 @@ pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<Stri
 pub fn help_json() -> String {
     format!(
         r#"{{"schema":"fchem.recipe-network-migration.help.v1","ok":true,"network_flags":{},"transport_flags":{},"recipe_flags":{},"notes":{}}}"#,
-        strings(network_input::HELP.iter().copied()),
+        strings(network_input::HELP.iter().copied().chain([
+            "--scission LOW HIGH KIND SOURCE (optional fraction of initially formed A-B bonds cleaved before transport)",
+            "--scission-model uniform-independent-ab (required with --scission; both flags must be present together)",
+        ])),
         strings([
             "--film-basis retained-batch SOURCE (required: entire physical recipe batch remains in the film)",
             "--inventory-source SOURCE",
@@ -817,6 +933,8 @@ pub fn help_json() -> String {
             "KIND is specification, measurement or illustrative; declarations are retained but source documents are not independently verified.",
             "Functionality selects a population within a named recipe slot; no generated slot index must be guessed. Every generated precursor, including water and zero-sol populations, needs an explicit assignment.",
             "Conversion is a sourced network input, never inferred from the recorded process route; property ranges require explicit supported equivalent-count selections.",
+            "Scission retains the original chemical conversion and all precursor mass. Surviving occupied-bond probabilities are distinct from chemical conversion; no kinetics, hydrolysis stoichiometry, mass loss or fragment-size distribution is inferred.",
+            "When scission is declared, every fragment-bin, nonreacting and diffusion premise applies to the post-scission state. Declared source text does not independently validate that state.",
             "The film mass is the full physical PU batch converted from grams to kilograms; participating-precursor mass alone scales the network sol shares.",
             "No diffusivity, fragment-size distribution, absent solvent or nonmobile ingredient is silently assumed. Outputs remain Estimated and unadmitted.",
         ].into_iter()),
