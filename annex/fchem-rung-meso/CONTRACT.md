@@ -1,6 +1,7 @@
 # Conditional SR2 mesoscale models
 
-This crate implements pure, runtime-free closed forms from plan §16 and Appendix E.
+This crate implements pure, runtime-free conditional thermal, composite and
+species-transport kernels from plan §16 and Appendix E.
 Every physical result is Estimated with unadmitted authority. Numerical enclosure
 does not establish model discrepancy, a material qualification, or a scientific grant.
 The full BD-145 admission and benchmark gates remain open.
@@ -636,3 +637,51 @@ All results remain Estimated and unadmitted. This conditional constant-D,
 nonreacting, fixed-domain member supplies no evaporation law, moving-domain
 evolution, material-data validation or tack verdict. The complete BD-190 and
 G-RUNG-51/52 admission requirements remain open.
+
+## Receiver replacement and continuing film histories
+
+`film_migration::FilmHistory` continues the actual cell profile and both live
+receiver charges across time segments. The original `FilmProblem` remains
+provenance; it is never reconstructed from changed amounts or used to refill a
+removed external source. `from_evolution` preserves an existing completed run
+without solving that first segment again.
+
+`replace_receiver` removes an explicit fraction of a finite, well-mixed contact
+receiver and replaces it with the same volume of species-free carrier. Every
+participating species at that face must share the receiver's role and volume.
+Sealed species have no accessible receiver mass; perfect sinks and vapour
+compartments refuse replacement. This operation leaves the film profile,
+geometry, elapsed time and coefficient selections unchanged. It is a declared
+receiver-renewal premise, not an inferred desorption efficiency or tack reset.
+
+Removed material is retained in separate substrate/top wipe ledgers. All live
+compartments plus both wiped amounts must close against the original species
+total, and cumulative signed edge transfers plus wipes must reconstruct each
+original node balance. A segment's intermediate closure diagnostics are carried
+onto that original mass basis. Splitting time or wiping cannot reset numerical
+drift or the cumulative 100000-attempt cap. Histories have at most 128 events.
+Actions return an immutable new history only after successful validation.
+
+The `film_history` example takes the same initial inputs as `film_migration`
+and an ordered `--history` tail. For the source-only example above, select
+`--example film_history` and append:
+
+```sh
+--history \
+  --replace-receiver substrate 1 'replace source with clean same-volume carrier' \
+  --advance 10
+```
+
+This first allows uptake, then removes the remaining source solution and allows
+transfer back out of the existing nonuniform film. The JSON record retains the
+complete initial report, every stage and sourced replacement receipt, actual
+cell profiles, per-face transfer and wiped amounts. A partial renewal uses an
+explicit fraction such as `0.5`; exactly positive small retained fractions are
+not erased by rounding the removed fraction to one.
+
+Physical checks compare late finite-slab release with its analytical series,
+four-level spatial convergence of sealed and finite-h partition eigenmodes,
+finite-reservoir equilibrium and face reversal. History checks cover continuing
+profiles, source removal and transfer reversal, two-face accounting, 32 repeated
+advance/wipe cycles, near-endpoint fractions and atomic budget/domain refusals.
+These remain conditional mathematical controls with Estimated, unadmitted output.

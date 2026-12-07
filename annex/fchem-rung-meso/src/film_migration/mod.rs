@@ -4,10 +4,12 @@
 //! and BD-190. Time-step error estimates are diagnostics, not certified bounds.
 //! Model results are Estimated and unadmitted.
 
+mod history;
 pub mod model;
 mod run;
 pub mod solver;
 
+pub use history::{FilmAdvance, FilmEvent, FilmHistory, HistorySpecies, ReceiverReplacement};
 pub use model::{
     BulkProfile, ExternalFilmBin, FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir,
     FilmSelection, FilmSpecies, SelectedCoefficient,

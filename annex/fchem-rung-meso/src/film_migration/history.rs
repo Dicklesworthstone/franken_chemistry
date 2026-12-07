@@ -1,0 +1,505 @@
+//! Sequential film evolution and sourced replacement of finite receivers.
+//!
+//! Film profiles and receiver charges persist between segments. Replacement
+//! removes a declared fraction of a well-mixed receiver and supplies the same
+//! volume of species-free carrier; it does not erase the film boundary cell or
+//! declare a desorption/tack law. Removed material remains in a per-face ledger.
+
+use std::collections::BTreeMap;
+
+use fchem_elements::{Rational, Result};
+
+use super::model::{FilmBoundary, FilmProblem, FilmReservoir};
+use super::run::{FilmEvolution, SpeciesEvolution, assemble, evolve_species, numeric};
+use super::solver::{CompensatedSum, TimeControl, sum};
+use crate::domain;
+use crate::migration::{Face, text_present};
+
+const MAX_HISTORY_EVENTS: usize = 128;
+const MAX_HISTORY_ATTEMPTS: u32 = 100_000;
+
+/// Current compartments plus the full original species ledger.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HistorySpecies {
+    id: String,
+    original_mass_kg: Vec<f64>,
+    current_mass_kg: Vec<f64>,
+    edge_transfers_kg: Vec<CompensatedSum>,
+    wiped_by_face_kg: [CompensatedSum; 2],
+    initial_accounted_mass_kg: f64,
+}
+
+impl HistorySpecies {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    pub fn cell_masses_kg(&self) -> &[f64] {
+        &self.current_mass_kg[1..self.current_mass_kg.len() - 1]
+    }
+    pub fn substrate_mass_kg(&self) -> f64 {
+        self.current_mass_kg[0]
+    }
+    pub fn top_mass_kg(&self) -> f64 {
+        self.current_mass_kg[self.current_mass_kg.len() - 1]
+    }
+    pub fn wiped_by_face_kg(&self) -> [f64; 2] {
+        self.wiped_by_face_kg.map(CompensatedSum::value)
+    }
+    pub fn wiped_mass_kg(&self) -> f64 {
+        sum(self.wiped_by_face_kg())
+    }
+    pub fn initial_accounted_mass_kg(&self) -> f64 {
+        self.initial_accounted_mass_kg
+    }
+    pub fn accounted_mass_kg(&self) -> f64 {
+        sum(self
+            .current_mass_kg
+            .iter()
+            .copied()
+            .chain(self.wiped_by_face_kg()))
+    }
+    /// Signed cumulative transfer out of the film, substrate then top.
+    /// Wiping a receiver does not itself contribute a film-interface flux.
+    pub fn face_net_transfers_kg(&self) -> [f64; 2] {
+        [
+            -self.edge_transfers_kg[0].value(),
+            self.edge_transfers_kg[self.edge_transfers_kg.len() - 1].value(),
+        ]
+    }
+    pub fn mass_balance_relative_error(&self) -> f64 {
+        if self.initial_accounted_mass_kg == 0.0 {
+            return if self.accounted_mass_kg() == 0.0 {
+                0.0
+            } else {
+                f64::INFINITY
+            };
+        }
+        (self.accounted_mass_kg() - self.initial_accounted_mass_kg).abs()
+            / self.initial_accounted_mass_kg
+    }
+    fn node_balance_relative_error(&self) -> f64 {
+        let total = self.initial_accounted_mass_kg;
+        if total == 0.0 {
+            return self.mass_balance_relative_error();
+        }
+        (0..self.current_mass_kg.len())
+            .map(|node| {
+                let incoming = if node > 0 {
+                    self.edge_transfers_kg[node - 1].value()
+                } else {
+                    0.0
+                };
+                let outgoing = self
+                    .edge_transfers_kg
+                    .get(node)
+                    .copied()
+                    .unwrap_or_default()
+                    .value();
+                let wiped = if node == 0 {
+                    self.wiped_by_face_kg[0].value()
+                } else if node == self.current_mass_kg.len() - 1 {
+                    self.wiped_by_face_kg[1].value()
+                } else {
+                    0.0
+                };
+                let residual = sum([
+                    self.current_mass_kg[node] / total,
+                    -self.original_mass_kg[node] / total,
+                    -incoming / total,
+                    outgoing / total,
+                    wiped / total,
+                ])
+                .abs();
+                if residual.is_finite() {
+                    residual
+                } else {
+                    f64::INFINITY
+                }
+            })
+            .fold(0.0, f64::max)
+    }
+}
+
+/// A completed temporal segment, retaining its controls and per-species audits.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FilmAdvance {
+    start_time_s: Rational,
+    duration_s: Rational,
+    control: TimeControl,
+    species: Vec<SpeciesEvolution>,
+}
+impl FilmAdvance {
+    pub fn start_time_s(&self) -> Rational {
+        self.start_time_s
+    }
+    pub fn duration_s(&self) -> Rational {
+        self.duration_s
+    }
+    pub fn control(&self) -> &TimeControl {
+        &self.control
+    }
+    pub fn species(&self) -> &[SpeciesEvolution] {
+        &self.species
+    }
+}
+
+/// A sourced, instantaneous clean-carrier replacement at one physical face.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReceiverReplacement {
+    time_s: Rational,
+    face: Face,
+    fraction: Rational,
+    source: String,
+    removed_by_species_kg: BTreeMap<String, f64>,
+}
+impl ReceiverReplacement {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn face(&self) -> Face {
+        self.face
+    }
+    pub fn fraction(&self) -> Rational {
+        self.fraction
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn removed_by_species_kg(&self) -> &BTreeMap<String, f64> {
+        &self.removed_by_species_kg
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum FilmEvent {
+    Advance(FilmAdvance),
+    ReceiverReplacement(ReceiverReplacement),
+}
+
+/// Immutable history on the original fixed geometry and sourced coefficients.
+/// Each successful action returns the complete new state; refusal leaves the
+/// caller's prior state intact. No reaction or incoming refill charge is inferred.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FilmHistory {
+    problem: FilmProblem,
+    elapsed_s: Rational,
+    species: Vec<HistorySpecies>,
+    events: Vec<FilmEvent>,
+    attempted_steps: u32,
+    mass_balance_relative_tolerance: f64,
+    max_mass_balance_relative_error: f64,
+    max_node_balance_relative_error: f64,
+}
+
+impl FilmHistory {
+    pub fn new(problem: &FilmProblem) -> Result<Self> {
+        let species = problem
+            .species()
+            .iter()
+            .map(|species| {
+                let (_, initial, _) = assemble(problem, species)?;
+                Ok(HistorySpecies {
+                    id: species.id().to_owned(),
+                    original_mass_kg: initial.clone(),
+                    initial_accounted_mass_kg: sum(initial.iter().copied()),
+                    edge_transfers_kg: vec![CompensatedSum::default(); initial.len() - 1],
+                    current_mass_kg: initial,
+                    wiped_by_face_kg: [CompensatedSum::default(); 2],
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Self {
+            problem: problem.clone(),
+            elapsed_s: Rational::ZERO,
+            species,
+            events: vec![],
+            attempted_steps: 0,
+            mass_balance_relative_tolerance: 1.0e-12,
+            max_mass_balance_relative_error: 0.0,
+            max_node_balance_relative_error: 0.0,
+        })
+    }
+
+    /// Continue an already completed run without solving it again or resetting
+    /// its reservoirs, profile, initial-source declaration or numerical audit.
+    pub fn from_evolution(evolution: &FilmEvolution) -> Result<Self> {
+        let mut result = Self::new(evolution.problem())?;
+        result.mass_balance_relative_tolerance =
+            evolution.control().mass_balance_relative_tolerance();
+        result.accept_advance(
+            evolution.duration_s(),
+            evolution.control(),
+            evolution.species().to_vec(),
+        )?;
+        Ok(result)
+    }
+
+    pub fn problem(&self) -> &FilmProblem {
+        &self.problem
+    }
+    pub fn elapsed_s(&self) -> Rational {
+        self.elapsed_s
+    }
+    pub fn species(&self) -> &[HistorySpecies] {
+        &self.species
+    }
+    pub fn events(&self) -> &[FilmEvent] {
+        &self.events
+    }
+    pub fn attempted_steps(&self) -> u32 {
+        self.attempted_steps
+    }
+    pub fn max_mass_balance_relative_error(&self) -> f64 {
+        self.max_mass_balance_relative_error
+    }
+    pub fn max_node_balance_relative_error(&self) -> f64 {
+        self.max_node_balance_relative_error
+    }
+    pub const fn admitted(&self) -> bool {
+        false
+    }
+
+    fn check_event_budget(&self) -> Result<()> {
+        if self.events.len() >= MAX_HISTORY_EVENTS {
+            return Err(domain(
+                "the finite-film history has reached its 128-event work cap",
+                "Use a separately reviewed history size; an event is never silently discarded.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn advance(&self, duration_s: Rational, control: &TimeControl) -> Result<Self> {
+        self.check_event_budget()?;
+        if duration_s < Rational::ZERO {
+            return Err(domain(
+                "a film history cannot advance by negative time",
+                "Supply a nonnegative duration for the next segment.",
+            ));
+        }
+        self.elapsed_s.checked_add(duration_s)?;
+        let seconds = numeric(duration_s, "history segment duration")?;
+        let mut remaining = control
+            .max_attempts()
+            .min(MAX_HISTORY_ATTEMPTS - self.attempted_steps);
+        let mut results = Vec::with_capacity(self.species.len());
+        for (declaration, state) in self.problem.species().iter().zip(&self.species) {
+            results.push(evolve_species(
+                &self.problem,
+                declaration,
+                Some(&state.current_mass_kg),
+                seconds,
+                control,
+                &mut remaining,
+            )?);
+        }
+        let mut next = self.clone();
+        next.mass_balance_relative_tolerance = next
+            .mass_balance_relative_tolerance
+            .min(control.mass_balance_relative_tolerance());
+        next.accept_advance(duration_s, control, results)?;
+        Ok(next)
+    }
+
+    fn accept_advance(
+        &mut self,
+        duration_s: Rational,
+        control: &TimeControl,
+        results: Vec<SpeciesEvolution>,
+    ) -> Result<()> {
+        self.check_event_budget()?;
+        for (state, result) in self.species.iter_mut().zip(&results) {
+            let audit = result.audit();
+            if result.id() != state.id || audit.initial_mass_kg() != state.current_mass_kg {
+                return Err(domain(
+                    "a segment does not continue the live species ledger",
+                    "Continue the same history without replacing its original inventory or receiver charge.",
+                ));
+            }
+            let scale = if state.initial_accounted_mass_kg == 0.0 {
+                0.0
+            } else {
+                sum(state.current_mass_kg.iter().copied()) / state.initial_accounted_mass_kg
+            };
+            // Retain a conservative residual diagnostic for the intermediate
+            // accepted states too: original-ledger residual before this segment
+            // plus its worst segment residual scaled to the original mass basis.
+            self.max_mass_balance_relative_error = self.max_mass_balance_relative_error.max(
+                state.mass_balance_relative_error()
+                    + scale * audit.max_mass_balance_relative_error(),
+            );
+            self.max_node_balance_relative_error = self.max_node_balance_relative_error.max(
+                state.node_balance_relative_error()
+                    + scale * audit.max_node_balance_relative_error(),
+            );
+            for (cumulative, transfer) in state
+                .edge_transfers_kg
+                .iter_mut()
+                .zip(audit.edge_transfers_kg())
+            {
+                cumulative.add(*transfer);
+            }
+            state.current_mass_kg = audit.final_mass_kg().to_vec();
+            self.attempted_steps = self
+                .attempted_steps
+                .checked_add(audit.attempted_steps())
+                .ok_or_else(|| {
+                    domain(
+                        "history attempt count overflowed",
+                        "Reduce the history work budget.",
+                    )
+                })?;
+        }
+        if self.attempted_steps > MAX_HISTORY_ATTEMPTS {
+            return Err(domain(
+                "the finite-film history exhausted its cumulative 100000-attempt budget",
+                "Reduce the history duration or grid; splitting into segments does not reset the work cap.",
+            ));
+        }
+        self.audit()?;
+        self.events.push(FilmEvent::Advance(FilmAdvance {
+            start_time_s: self.elapsed_s,
+            duration_s,
+            control: control.clone(),
+            species: results,
+        }));
+        self.elapsed_s = self.elapsed_s.checked_add(duration_s)?;
+        Ok(())
+    }
+
+    /// Replace a selected fraction of a common finite contact receiver with
+    /// clean carrier of the same volume. Sealed species have no receiver mass;
+    /// every participating species must share the receiver's role and volume.
+    pub fn replace_receiver(&self, face: Face, fraction: Rational, source: String) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "receiver replacement source")?;
+        if fraction < Rational::ZERO || fraction > Rational::ONE {
+            return Err(domain(
+                "receiver replacement needs a fraction in [0,1]",
+                "Declare the removed well-mixed carrier fraction; it is not a film desorption efficiency.",
+            ));
+        }
+        let face_index = match face {
+            Face::Substrate => 0,
+            Face::Top => 1,
+        };
+        let mut common: Option<(FilmReservoir, Rational)> = None;
+        for species in self.problem.species() {
+            let boundary = match face {
+                Face::Substrate => &species.selection().substrate,
+                Face::Top => &species.selection().top,
+            };
+            match boundary {
+                FilmBoundary::Sealed { .. } => {}
+                FilmBoundary::Partition {
+                    reservoir,
+                    volume_m3,
+                    ..
+                } if *reservoir != FilmReservoir::Vapour => {
+                    let identity = (*reservoir, *volume_m3);
+                    if common.is_some_and(|previous| previous != identity) {
+                        return Err(domain(
+                            "species at the replaced face do not share one receiver role and volume",
+                            "Declare one physical well-mixed receiver before applying a common carrier replacement.",
+                        ));
+                    }
+                    common = Some(identity);
+                }
+                _ => {
+                    return Err(domain(
+                        "receiver replacement requires a finite non-vapour contact reservoir",
+                        "Supply a finite partition receiver. An absorbing sink or vapour ledger is not a replaceable contact layer.",
+                    ));
+                }
+            }
+        }
+        if common.is_none() {
+            return Err(domain(
+                "the selected face has no finite receiver to replace",
+                "Declare a finite partition receiver at the selected face.",
+            ));
+        }
+        let mut next = self.clone();
+        let mut removed_by_species_kg = BTreeMap::new();
+        for state in &mut next.species {
+            let node = if face_index == 0 {
+                0
+            } else {
+                state.current_mass_kg.len() - 1
+            };
+            let (remaining, removed) = split_replacement(state.current_mass_kg[node], fraction)?;
+            state.current_mass_kg[node] = remaining;
+            state.wiped_by_face_kg[face_index].add(removed);
+            removed_by_species_kg.insert(state.id.clone(), removed);
+        }
+        next.audit()?;
+        next.events
+            .push(FilmEvent::ReceiverReplacement(ReceiverReplacement {
+                time_s: self.elapsed_s,
+                face,
+                fraction,
+                source,
+                removed_by_species_kg,
+            }));
+        Ok(next)
+    }
+
+    fn audit(&mut self) -> Result<()> {
+        for state in &self.species {
+            let total_error = state.mass_balance_relative_error();
+            let node_error = state.node_balance_relative_error();
+            if !total_error.is_finite()
+                || !node_error.is_finite()
+                || state
+                    .current_mass_kg
+                    .iter()
+                    .chain(state.wiped_by_face_kg().iter())
+                    .any(|mass| !mass.is_finite() || *mass < 0.0)
+            {
+                return Err(domain(
+                    "a film history left the nonnegative finite mass domain",
+                    "Use supported numerical scales; no history amount is clipped or repaired.",
+                ));
+            }
+            self.max_mass_balance_relative_error =
+                self.max_mass_balance_relative_error.max(total_error);
+            self.max_node_balance_relative_error =
+                self.max_node_balance_relative_error.max(node_error);
+        }
+        if self.max_mass_balance_relative_error > self.mass_balance_relative_tolerance
+            || self.max_node_balance_relative_error > self.mass_balance_relative_tolerance
+        {
+            return Err(domain(
+                "film history no longer closes against its original per-species mass and transfer ledger",
+                "Use a more resolved numerical history; cumulative mass drift is not reset at segment or wipe boundaries.",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn split_replacement(mass: f64, fraction: Rational) -> Result<(f64, f64)> {
+    if mass == 0.0 || fraction.is_zero() {
+        return Ok((mass, 0.0));
+    }
+    if fraction == Rational::ONE {
+        return Ok((0.0, mass));
+    }
+    // Compute the smaller arm directly. In particular, an exactly positive
+    // 1-f must survive even when f itself would round to 1 in binary64.
+    let (remaining, removed) = if fraction <= Rational::new(1, 2)? {
+        let removed = mass * numeric(fraction, "replacement fraction")?;
+        (mass - removed, removed)
+    } else {
+        let remaining =
+            mass * numeric(Rational::ONE.checked_sub(fraction)?, "unreplaced fraction")?;
+        (remaining, mass - remaining)
+    };
+    if !remaining.is_finite() || !removed.is_finite() || remaining <= 0.0 || removed <= 0.0 {
+        return Err(domain(
+            "a partial receiver replacement cannot preserve both positive mass portions numerically",
+            "Use representable mass and fraction scales; no small retained or removed amount is rounded to zero.",
+        ));
+    }
+    Ok((remaining, removed))
+}

@@ -167,6 +167,9 @@ Each run selects a sourced realization of the original inventory and transport
 supports, preserves per-species mass, and reports numerical error estimates and
 refusals. See the [finite-film contract and executable example](annex/fchem-rung-meso/CONTRACT.md#selected-finite-film-transport).
 These conditional numerical scenarios remain Estimated and unadmitted.
+`film_history` continues those profiles through ordered time segments and sourced
+replacement of finite receivers, preserving removed material in per-face wipe
+ledgers. Its JSON retains the original input report and every event receipt.
 
 ## What "implemented" means here
 

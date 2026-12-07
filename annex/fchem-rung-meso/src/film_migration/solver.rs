@@ -236,14 +236,14 @@ impl ChainEvolution {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-struct CompensatedSum {
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct CompensatedSum {
     sum: f64,
     correction: f64,
 }
 
 impl CompensatedSum {
-    fn add(&mut self, value: f64) {
+    pub(crate) fn add(&mut self, value: f64) {
         let sum = self.sum + value;
         self.correction += if self.sum.abs() >= value.abs() {
             (self.sum - sum) + value
@@ -253,12 +253,12 @@ impl CompensatedSum {
         self.sum = sum;
     }
 
-    fn value(self) -> f64 {
+    pub(crate) fn value(self) -> f64 {
         self.sum + self.correction
     }
 }
 
-fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
+pub(crate) fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
     let mut result = CompensatedSum::default();
     for value in values {
         result.add(value);
