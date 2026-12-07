@@ -21,6 +21,12 @@ pub enum RefusalCode {
     NetworkDomain,
     PlateauPremise,
     RungSlotSemantics,
+    /// A scalar sol fraction or unresolved species inventory cannot give a point migration source.
+    SourceUnresolved,
+    /// A transport consumer requires a matching mutual-diffusion kind, frame and concentration basis.
+    DiffusionKind,
+    /// A fixed-domain transport approximation has no declared or supported kinematics.
+    TransportKinematics,
     ScaleSeparation,
     CellularEndpoint,
     CapsuleIntegrity,
@@ -48,6 +54,9 @@ impl RefusalCode {
             Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
             Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",
             Self::RungSlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
+            Self::SourceUnresolved => "FCHEM-RUNG-SOURCE-UNRESOLVED",
+            Self::DiffusionKind => "FCHEM-RUNG-DIFFUSION-KIND",
+            Self::TransportKinematics => "FCHEM-RUNG-TRANSPORT-KINEMATICS",
             Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
             Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
             Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",

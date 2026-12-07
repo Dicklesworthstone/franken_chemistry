@@ -435,3 +435,38 @@ material/record/scan mismatch refusals, crystallization-branch refusal, source
 preservation and bounded native CLI dispatch. The new operations inherit the
 population kernels' same-ISA numerical replay scope; neither cross-ISA qualification
 nor full BD-145, BD-169 or BD-400 scientific admission is asserted.
+
+## Nonreacting mobile inventory and diffusion support
+
+`migration::MobileSpeciesInventory` records named, explicitly assumed nonreacting
+mass bins already present in a film. Chemical-network sol is constrained by a
+shared total; additives and previously entered external migrants remain separate.
+Exact rational feasibility and marginal projections retain that shared constraint
+and the original declared supports. The chemical-sol fraction uses the declared
+film mass and is never relabelled a protocol-dependent extractables fraction.
+A scalar positive sol total without bins, an impossible split, a duplicate bin or
+an external migrant with no intake face refuses. Every bin retains its fragment
+or chemistry assumption, nonreacting premise and diffusion source.
+
+`ConstantDiffusion` reuses `fchem-claim`'s `DiffusionSpec`. This bounded consumer
+supports only Fick mutual diffusion in the polymer-fixed frame on a mass per
+current-volume basis. Its constant coefficient has sourced nonnegative support
+over exactly T, c and state. Self/tracer, Maxwell–Stefan, Onsager, unmatched frames
+and bases, unsupported dependence axes and bare commanded D values refuse.
+Query support must cover the complete concentration depletion region, temperature
+and state; no unit match substitutes for a physical conversion or an admission.
+
+`FixedDomain` declares positive J(0), a J(t) support containing that initial state
+and an allowed swelling bound. It computes max |1 − J(0)/J(t)| exactly and refuses
+beyond the bound. This reported dilution error is a required approximation-error
+floor, not a certificate for all transport discrepancy. `MassLedger` separately
+records exact, sourced transfers for a selected nonreacting bin across bulk,
+surface, wipe, counterface, external medium and vapour. Failed or overdrawn
+transfers leave the ledger unchanged. It is not a molar reaction ledger.
+
+`migration_inventory` and `migration_semantics` exercise coupled mass constraints,
+all six reservoirs, transfer atomicity including arithmetic refusal, source and
+identity preservation, diffusion-kind/domain rejection, and the exact 1/3 and
+1/2 swelling controls. Rational bookkeeping is deterministic; physical declarations
+remain unverified and unadmitted. This implements bounded parts of BD-353 without
+closing its admission, diffusion-conversion, reaction or general transport gates.

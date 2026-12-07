@@ -11,6 +11,7 @@ license-file = "../LICENSE"
 repository = "https://github.com/Dicklesworthstone/franken_chemistry"
 
 [workspace.dependencies]
+fchem-claim = { path = "../crates/fchem-claim" }
 fchem-elements = { path = "../crates/fchem-elements" }
 fchem-formulation = { path = "../crates/fchem-formulation" }
 fchem-molgraph = { path = "../crates/fchem-molgraph" }
