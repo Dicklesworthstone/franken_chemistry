@@ -444,20 +444,16 @@ fn unstated(reason: impl Into<String>, repair: impl Into<String>) -> Formulation
 
 /// Inputs for the PU balance: the active-H rows, the water total, the isocyanate slot.
 struct BalanceInputs<'a> {
-    polyols: Vec<(&'a str, Rational, &'a crate::units::OhNumber)>,
-    equivalents: Vec<(&'a str, Rational, &'a crate::units::EquivalentWeight)>,
-    acids: Vec<(&'a str, Rational, &'a crate::units::AcidNumber)>,
+    polyols: Vec<(String, Rational, &'a crate::units::OhNumber)>,
+    equivalents: Vec<(String, Rational, &'a crate::units::EquivalentWeight)>,
+    acids: Vec<(String, Rational, &'a crate::units::AcidNumber)>,
     water: Rational,
+    opaque_water: bool,
     isocyanate: (&'a str, &'a crate::units::NcoContent),
 }
 
 impl BalanceInputs<'_> {
-    fn recipe(
-        &self,
-        target: &TargetIndex,
-        nominal: bool,
-        water_override: Option<Rational>,
-    ) -> FormulationResult<PuRecipe> {
+    fn recipe(&self, target: &TargetIndex, nominal: bool) -> FormulationResult<PuRecipe> {
         let pick = |q: &QuantityInput| -> FormulationResult<QuantityInput> {
             if nominal {
                 Ok(q.at_nominal()?)
@@ -471,7 +467,7 @@ impl BalanceInputs<'_> {
                 .iter()
                 .map(|(name, mass, oh)| {
                     Ok(PolyolInput {
-                        name: (*name).to_owned(),
+                        name: name.clone(),
                         mass_g: *mass,
                         oh_number: crate::units::OhNumber::new(pick(oh.input())?)?,
                     })
@@ -482,7 +478,7 @@ impl BalanceInputs<'_> {
                 .iter()
                 .map(|(name, mass, ew)| {
                     Ok(EquivalentInput {
-                        name: (*name).to_owned(),
+                        name: name.clone(),
                         mass_g: *mass,
                         equivalent_weight: crate::units::EquivalentWeight::new(pick(ew.input())?)?,
                     })
@@ -493,7 +489,7 @@ impl BalanceInputs<'_> {
                 .iter()
                 .map(|(name, mass, an)| {
                     Ok(AcidInput {
-                        name: (*name).to_owned(),
+                        name: name.clone(),
                         mass_g: *mass,
                         acid_number: crate::units::AcidNumber::new(pick(an.input())?)?,
                     })
@@ -504,7 +500,15 @@ impl BalanceInputs<'_> {
             } else {
                 AcidConvention::ExcludeDeclared
             },
-            water_g: Some(QuantityInput::command(water_override.unwrap_or(self.water))),
+            water_g: Some(if self.opaque_water {
+                QuantityInput::specified(
+                    crate::RationalInterval::point(self.water),
+                    "sum of commanded water-role masses; opaque water grades are declared wholly ordinary H2O under PU-CONV-1, not measured batch purity",
+                )?
+                .with_nominal(self.water)?
+            } else {
+                QuantityInput::command(self.water)
+            }),
             nco_content: crate::units::NcoContent::new(pick(self.isocyanate.1.input())?)?,
             target_index: target.value,
         })
@@ -517,8 +521,8 @@ impl RecipeDecl {
         file::read(text)
     }
 
-    /// Compile the declared recipe (module docs, steps 1–4).
-    pub fn compile(&self) -> FormulationResult<CompiledRecipe> {
+    /// Check the declaration before either the production balance or its water counterfactual reads it.
+    fn validate_declaration(&self) -> FormulationResult<Option<&SlotDecl>> {
         if self.slots.is_empty() || self.slots.len() > MAX_SLOTS {
             return Err(unclosed(
                 format!("a recipe needs 1..={MAX_SLOTS} slots"),
@@ -527,11 +531,36 @@ impl RecipeDecl {
         }
         let mut names = BTreeSet::new();
         for decl in &self.slots {
+            crate::units::label(&decl.name, "slot name")?;
+            if let AmountDecl::Exact(value) = decl.amount {
+                crate::units::nonnegative(value, &decl.name)?;
+            }
             if !names.insert(decl.name.as_str()) {
                 return Err(unclosed(
                     format!("slot {:?} is declared twice", decl.name),
                     "Give every slot a unique name; split one ingredient into two slots only under two names.",
                 ));
+            }
+            if let Some(card) = &decl.card {
+                if card.ingredient() != decl.slot.ingredient() {
+                    return Err(unclosed(
+                        format!(
+                            "slot {:?} carries a datasheet card for a different ingredient identity",
+                            decl.name
+                        ),
+                        "Bind the datasheet card to the slot's exact ingredient and specification revision; a matching name does not establish matching chemistry.",
+                    ));
+                }
+                if !card.roles().contains(&decl.slot.role()) {
+                    return Err(unclosed(
+                        format!(
+                            "slot {:?} uses role {:?}, which its ingredient card does not declare",
+                            decl.name,
+                            decl.slot.role().name()
+                        ),
+                        "Declare the intended role on the matching ingredient card, or correct the slot's role.",
+                    ));
+                }
             }
         }
         let from_index: Vec<&SlotDecl> = self
@@ -568,6 +597,39 @@ impl RecipeDecl {
                 ));
             }
         }
+        // PU-CONV-1 is for ordinary, neutral H2O. The water role does not turn another explicitly named
+        // molecule or an isotope-labelled one into that species. Opaque water grades retain the same declared
+        // ordinary-water convention as compile_bound_pu; their identity never establishes batch purity.
+        if self
+            .slots
+            .iter()
+            .any(|decl| decl.slot.role() == Role::Water)
+        {
+            let ordinary_water = fchem_molgraph::read_smiles("O")?.id()?;
+            for decl in &self.slots {
+                if decl.slot.role() == Role::Water
+                    && !matches!(decl.slot.ingredient(), IngredientRef::OpaqueGrade(_))
+                    && !matches!(
+                        decl.slot.ingredient(),
+                        IngredientRef::Molecule(id) if *id == ordinary_water
+                    )
+                {
+                    return Err(unclosed(
+                        format!(
+                            "water slot {:?} does not identify the ordinary H2O molecule required by PU-CONV-1",
+                            decl.name
+                        ),
+                        "Supply neutral, unlabelled water, or declare an opaque water grade as wholly ordinary H2O; isotope-specific and mixed water inventories need their own conversion convention.",
+                    ));
+                }
+            }
+        }
+        Ok(from_index.first().copied())
+    }
+
+    /// Compile the declared recipe (module docs, steps 1–4).
+    pub fn compile(&self) -> FormulationResult<CompiledRecipe> {
+        let from_index = self.validate_declaration()?;
         let cards: BTreeMap<SlotName, IngredientCard> = self
             .slots
             .iter()
@@ -587,13 +649,13 @@ impl RecipeDecl {
         let (mut pu_nominal, mut pu_range) = (None, None);
         if let Some(target) = &self.target_index {
             let inputs = self.balance_inputs(target, &amounts)?;
-            let nominal_inputs = inputs.recipe(target, true, None)?;
-            let range_inputs = inputs.recipe(target, false, None)?;
+            let nominal_inputs = inputs.recipe(target, true)?;
+            let range_inputs = inputs.recipe(target, false)?;
             let nominal = compile_pu(&nominal_inputs)?;
             let range = compile_pu(&range_inputs)?;
             pu_nominal = Some(nominal_inputs);
             pu_range = Some(range_inputs);
-            if let Some(decl) = from_index.first() {
+            if let Some(decl) = from_index {
                 // A command is exact: the dose at the labelled nominals, with its trace in the receipts.
                 amounts.insert(decl.name.clone(), nominal.required_isocyanate_mass_g.lo());
             }
@@ -680,9 +742,47 @@ impl RecipeDecl {
             equivalents: Vec::new(),
             acids: Vec::new(),
             water,
+            opaque_water: water_slots
+                .iter()
+                .any(|decl| matches!(decl.slot.ingredient(), IngredientRef::OpaqueGrade(_))),
             isocyanate: ("", self.isocyanate_card()?.1),
         };
         inputs.isocyanate.0 = self.isocyanate_card()?.0;
+        // OH and COOH are disjoint site families, even when their capacities come from one ingredient card.
+        // When a recipe needs both, qualify *every* contribution with the slot's ordinal in lexicographic
+        // name order and its site family. This is injective even when a user names another slot like one of
+        // the generated labels. Append the human-readable name when it fits the kernel's label bound; the
+        // full name always remains in the specification. Single-channel recipes keep their original labels.
+        let qualify_sites = self.slots.iter().any(|decl| {
+            !matches!(decl.slot.role(), Role::Water | Role::Isocyanate)
+                && decl.card.as_ref().is_some_and(|card| {
+                    card.oh_number().is_some() && card.acid_number().is_some()
+                })
+        });
+        let slot_ordinals: BTreeMap<&str, usize> = if qualify_sites {
+            self.slots
+                .iter()
+                .map(|decl| decl.name.as_str())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .enumerate()
+                .map(|(ordinal, name)| (name, ordinal))
+                .collect()
+        } else {
+            BTreeMap::new()
+        };
+        let site_name = |name: &str, family: &str| {
+            if qualify_sites {
+                let site = format!("slot:{:02}:{family}", slot_ordinals[name]);
+                if site.len() + 1 + name.len() <= crate::units::MAX_LABEL_BYTES {
+                    format!("{site}:{name}")
+                } else {
+                    site
+                }
+            } else {
+                name.to_owned()
+            }
+        };
         for decl in &self.slots {
             let role = decl.slot.role();
             if matches!(role, Role::Water | Role::Isocyanate) {
@@ -703,8 +803,19 @@ impl RecipeDecl {
                 continue;
             };
             let mass = amounts[&decl.name];
+            if card.equivalent_weight().is_some()
+                && (card.oh_number().is_some() || card.acid_number().is_some())
+            {
+                return Err(unclosed(
+                    format!(
+                        "slot {:?} declares a total active-H equivalent weight together with OH or acid capacity",
+                        decl.name
+                    ),
+                    "Use either the total active-H equivalent weight or disjoint OH and COOH site capacities; the same hydrogen sites cannot be counted twice.",
+                ));
+            }
             if let Some(oh) = card.oh_number() {
-                inputs.polyols.push((decl.name.as_str(), mass, oh));
+                inputs.polyols.push((site_name(&decl.name, "OH"), mass, oh));
             }
             if let Some(ew) = card.equivalent_weight() {
                 if target.count_amines != Some(true) {
@@ -717,10 +828,12 @@ impl RecipeDecl {
                         "Declare count_amines = true, or supply an NH-free equivalent weight for the slot.",
                     ));
                 }
-                inputs.equivalents.push((decl.name.as_str(), mass, ew));
+                inputs
+                    .equivalents
+                    .push((site_name(&decl.name, "active-H"), mass, ew));
             }
             if let Some(an) = card.acid_number() {
-                inputs.acids.push((decl.name.as_str(), mass, an));
+                inputs.acids.push((site_name(&decl.name, "COOH"), mass, an));
             }
             if matches!(role, Role::Polyol | Role::Crosslinker | Role::Extender)
                 && card.oh_number().is_none()
@@ -768,27 +881,16 @@ impl RecipeDecl {
     }
 
     /// The balance with water forced to an explicit zero: the "water forgotten" counterfactual of §31.5–§31.6 (the
-    /// IW-05 under-dose), computed for comparison rows only. It is never a recipe's compiled balance.
+    /// IW-05 under-dose), computed for comparison rows only after the original recipe compiles, including its
+    /// basis and declared totals. It is never a recipe's compiled balance.
     pub fn counterfactual_without_water(&self) -> FormulationResult<PuBalance> {
-        let target = self.target_index.as_ref().ok_or_else(|| {
+        let mut inputs = self.compile()?.pu_nominal.ok_or_else(|| {
             missing_axis(
                 "the counterfactual needs a target_index",
                 "Declare target_index.",
             )
         })?;
-        let amounts: BTreeMap<SlotName, Rational> = self
-            .slots
-            .iter()
-            .filter_map(|d| match d.amount {
-                AmountDecl::Exact(v) => Some((d.name.clone(), v)),
-                AmountDecl::FromIndex => None,
-            })
-            .collect();
-        let inputs = self.balance_inputs(target, &amounts)?;
-        Ok(compile_pu(&inputs.recipe(
-            target,
-            true,
-            Some(Rational::ZERO),
-        )?)?)
+        inputs.water_g = Some(QuantityInput::command(Rational::ZERO));
+        Ok(compile_pu(&inputs)?)
     }
 }
