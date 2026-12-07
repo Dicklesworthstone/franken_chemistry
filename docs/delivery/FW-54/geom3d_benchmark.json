@@ -1,0 +1,195 @@
+{
+  "bead": "FW-54.02",
+  "count": 20,
+  "epistemic": {
+    "admitted": false,
+    "color": "Estimated",
+    "is_qm_minimum": false,
+    "writes_to_chemdb": false
+  },
+  "global_max_bond_err_ang": 0.033777,
+  "global_min_nonbonded_ang": 1.487383,
+  "molecules": [
+    {
+      "max_bond_err_ang": 0.0,
+      "min_nonbonded_ang": null,
+      "n_atoms": 2,
+      "name": "H2",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "[H][H]"
+    },
+    {
+      "max_bond_err_ang": 0.010961,
+      "min_nonbonded_ang": 1.4874,
+      "n_atoms": 3,
+      "name": "H2O",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "O"
+    },
+    {
+      "max_bond_err_ang": 0.009571,
+      "min_nonbonded_ang": 1.6343,
+      "n_atoms": 4,
+      "name": "NH3",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "N"
+    },
+    {
+      "max_bond_err_ang": 0.014341,
+      "min_nonbonded_ang": 1.731,
+      "n_atoms": 5,
+      "name": "CH4",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "C"
+    },
+    {
+      "max_bond_err_ang": 0.014628,
+      "min_nonbonded_ang": 1.813,
+      "n_atoms": 6,
+      "name": "C2H4",
+      "oop_ang": 0.0,
+      "penalty": 2.200307e-14,
+      "smiles": "C=C"
+    },
+    {
+      "max_bond_err_ang": 0.003544,
+      "min_nonbonded_ang": 2.2399,
+      "n_atoms": 4,
+      "name": "C2H2",
+      "oop_ang": 0.0,
+      "penalty": 3.078162e-15,
+      "smiles": "C#C"
+    },
+    {
+      "max_bond_err_ang": 0.013453,
+      "min_nonbonded_ang": 1.8224,
+      "n_atoms": 5,
+      "name": "HCOOH",
+      "oop_ang": 0.0,
+      "penalty": 1.407987e-17,
+      "smiles": "O=CO"
+    },
+    {
+      "max_bond_err_ang": 0.011781,
+      "min_nonbonded_ang": 2.1799,
+      "n_atoms": 3,
+      "name": "HCN",
+      "oop_ang": 0.0,
+      "penalty": 1.346116e-17,
+      "smiles": "C#N"
+    },
+    {
+      "max_bond_err_ang": 0.014807,
+      "min_nonbonded_ang": 1.7394,
+      "n_atoms": 5,
+      "name": "CH3Cl",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "CCl"
+    },
+    {
+      "max_bond_err_ang": 0.014382,
+      "min_nonbonded_ang": 2.1287,
+      "n_atoms": 12,
+      "name": "C6H6",
+      "oop_ang": 0.0,
+      "penalty": 4.831955e-13,
+      "smiles": "c1ccccc1"
+    },
+    {
+      "max_bond_err_ang": 0.015,
+      "min_nonbonded_ang": 1.731,
+      "n_atoms": 18,
+      "name": "cyclohexane",
+      "oop_ang": 0.257038,
+      "penalty": 0.0,
+      "smiles": "C1CCCCC1"
+    },
+    {
+      "max_bond_err_ang": 0.013796,
+      "min_nonbonded_ang": 1.7315,
+      "n_atoms": 9,
+      "name": "ethanol",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "CCO"
+    },
+    {
+      "max_bond_err_ang": 0.01498,
+      "min_nonbonded_ang": 1.6771,
+      "n_atoms": 10,
+      "name": "glycine",
+      "oop_ang": 0.0,
+      "penalty": 5.782891e-17,
+      "smiles": "NCC(=O)O"
+    },
+    {
+      "max_bond_err_ang": 0.014879,
+      "min_nonbonded_ang": 1.7993,
+      "n_atoms": 8,
+      "name": "urea",
+      "oop_ang": 0.0,
+      "penalty": 7.638533e-15,
+      "smiles": "NC(=O)N"
+    },
+    {
+      "max_bond_err_ang": 0.013529,
+      "min_nonbonded_ang": 1.7391,
+      "n_atoms": 10,
+      "name": "methyl_carbamate",
+      "oop_ang": 0.0,
+      "penalty": 4.721114e-15,
+      "smiles": "COC(=O)N"
+    },
+    {
+      "max_bond_err_ang": 0.033777,
+      "min_nonbonded_ang": 1.8279,
+      "n_atoms": 7,
+      "name": "epoxide",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "C1CO1"
+    },
+    {
+      "max_bond_err_ang": 0.01493,
+      "min_nonbonded_ang": 1.7847,
+      "n_atoms": 9,
+      "name": "cyclopropane",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "C1CC1"
+    },
+    {
+      "max_bond_err_ang": 0.014999,
+      "min_nonbonded_ang": 1.731,
+      "n_atoms": 14,
+      "name": "butane",
+      "oop_ang": 0.0,
+      "penalty": 0.0,
+      "smiles": "CCCC"
+    },
+    {
+      "max_bond_err_ang": 0.005494,
+      "min_nonbonded_ang": 1.8348,
+      "n_atoms": 4,
+      "name": "formaldehyde",
+      "oop_ang": 0.0,
+      "penalty": 7.993719e-19,
+      "smiles": "C=O"
+    },
+    {
+      "max_bond_err_ang": 0.007507,
+      "min_nonbonded_ang": 2.48,
+      "n_atoms": 3,
+      "name": "CO2",
+      "oop_ang": 0.0,
+      "penalty": 9.611296e-16,
+      "smiles": "O=C=O"
+    }
+  ],
+  "schema": "fchem.fw54.geom3d_benchmark.v1"
+}

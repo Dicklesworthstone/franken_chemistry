@@ -1,0 +1,4 @@
+# Probe-scoped build environment for `probes/r004-abinitio/` (FW-54.01; ADR-125).
+# Cargo loads this file only when invoked with CWD inside `probes/r004-abinitio/`.
+[env]
+FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r004-abinitio-v1"

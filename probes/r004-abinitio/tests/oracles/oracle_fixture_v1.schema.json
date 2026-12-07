@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://franken-chemistry.local/schemas/r004/oracle_fixture_v1.schema.json",
+  "title": "FrankenChemistry R004 Offline Quantum Oracle Fixture v1",
+  "description": "Dev-only offline PySCF/Psi4 oracle fixture schema (FW-54.01, G-VV-CGO-01, ADR-125). Hard-rejects ORCA and proprietary/copyleft tools.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "epistemic_role",
+    "tool",
+    "tool_version",
+    "tool_license",
+    "basis",
+    "method",
+    "charge",
+    "spin_2s",
+    "geometry_bohr",
+    "convention_vector",
+    "input_blake3",
+    "reference_values"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fchem.r004.oracle_fixture.v1"
+    },
+    "epistemic_role": {
+      "const": "offline_dev_oracle_only"
+    },
+    "tool": {
+      "type": "string",
+      "enum": ["pyscf", "psi4"]
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tool_license": {
+      "type": "string",
+      "enum": ["Apache-2.0", "BSD-3-Clause"]
+    },
+    "basis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1
+    },
+    "charge": {
+      "type": "integer"
+    },
+    "spin_2s": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "geometry_bohr": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["symbol", "xyz_bohr"],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z][a-z]?$"
+          },
+          "xyz_bohr": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "convention_vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cart_or_sph", "scf_conv_tol_eh", "grid_level", "integral_order"],
+      "properties": {
+        "cart_or_sph": {
+          "type": "string",
+          "enum": ["cart", "sph"]
+        },
+        "grid_level": {
+          "type": ["string", "null"]
+        },
+        "scf_conv_tol_eh": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.0001
+        },
+        "integral_order": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "input_blake3": {
+      "type": "string",
+      "pattern": "^b3:[0-9a-f]{64}$"
+    },
+    "reference_values": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "total_energy_eh": { "type": "number" },
+        "nuclear_repulsion_eh": { "type": "number" },
+        "electronic_energy_eh": { "type": "number" },
+        "overlap_s": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+        "core_h": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+        "orbital_energies_eh": { "type": "array", "items": { "type": "number" } },
+        "gradient_eh_per_bohr": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+        "harmonic_freqs_cm_inv": { "type": "array", "items": { "type": "number" } }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "tool": { "const": "pyscf" } }, "required": ["tool"] },
+      "then": { "properties": { "tool_license": { "const": "Apache-2.0" } } }
+    },
+    {
+      "if": { "properties": { "tool": { "const": "psi4" } }, "required": ["tool"] },
+      "then": { "properties": { "tool_license": { "const": "BSD-3-Clause" } } }
+    }
+  ]
+}

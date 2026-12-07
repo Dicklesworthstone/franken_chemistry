@@ -1,0 +1,58 @@
+# Offline dev-only quantum oracle reference fixture manifest (FW-54.11; G-VV-CGO-01; ADR-125).
+# ZERO runtime dependency (NONGOAL-04). ZERO ORCA / LGPL / proprietary software (§18.1).
+# All entries carry epistemic_role = "offline_dev_oracle_only" and NEVER enter data/chemdb/.
+
+schema = "fchem.r004.oracle_manifest.v1"
+epistemic_role = "offline_dev_oracle_only"
+generator_script = "probes/r004-abinitio/scripts/gen_pyscf_oracles.py"
+generator_blake3 = "b3:ea45e74512473969f9cb272e923a43d3440d546d9678fc6bc5035538be14a820"
+pyscf_version = "2.15.0"
+pyscf_license = "Apache-2.0"
+libxc_version = "7.1.2"
+mpmath_version = "1.4.1"
+mpmath_license = "BSD-3-Clause"
+numpy_version = "2.5.5"
+scipy_version = "1.18.1"
+pbe_mu_value = 0.2195149727645167
+total_fixture_bytes = 979380
+max_allowed_bytes = 5242880
+
+[[fixture]]
+file = "boys_ref.json"
+tool = "mpmath"
+tool_version = "1.4.1"
+tool_license = "BSD-3-Clause"
+bytes = 310678
+blake3 = "b3:50851e7c70b262c746435843086e32a94abe534bfc85a7422e18d67d924b3337"
+
+[[fixture]]
+file = "integrals_ref.json"
+tool = "pyscf"
+tool_version = "2.15.0"
+tool_license = "Apache-2.0"
+bytes = 378968
+blake3 = "b3:62baff96c6b8c5dd78a54f172d72946c620594296e3e5c42964201b1b2a75a83"
+
+[[fixture]]
+file = "scf_dft_ref.json"
+tool = "pyscf"
+tool_version = "2.15.0"
+tool_license = "Apache-2.0"
+bytes = 184156
+blake3 = "b3:ad8d78b3bca3d18985a630920204e6b678986d3da0bfd3b183f5904b89c66884"
+
+[[fixture]]
+file = "grad_freq_ref.json"
+tool = "pyscf"
+tool_version = "2.15.0"
+tool_license = "Apache-2.0"
+bytes = 44099
+blake3 = "b3:65f5435350406883cd4666016d63b4b29661c93516837b42a4aa2157e5766a15"
+
+[[fixture]]
+file = "ts_thermo_ref.json"
+tool = "pyscf"
+tool_version = "2.15.0"
+tool_license = "Apache-2.0"
+bytes = 61479
+blake3 = "b3:58fe87a82e95459b3fcb68fb455fb8b8ff3117c6d1194fa78397bef1562696c2"

@@ -1,0 +1,6083 @@
+{
+  "schema": "fchem.r004.oracle_pack.v1",
+  "pack_kind": "scf_dft_ref",
+  "epistemic_role": "offline_dev_oracle_only",
+  "tool": "pyscf",
+  "tool_version": "2.15.0",
+  "tool_license": "Apache-2.0",
+  "basis": "multi(def2-svp,6-31+g*,sto-3g)",
+  "cart_or_sph": "per_entry_explicit",
+  "grid_spec": "pyscf_level_4_treutler_ahlrichs_becke",
+  "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+  "pbe_mu_value": 0.2195149727645167,
+  "convention_vector": {
+    "cart_or_sph": "per_entry_explicit",
+    "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+    "scf_conv_tol_eh": 1e-11,
+    "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+    "pbe_mu_value": 0.2195149727645167,
+    "vwn_variant": "VWN_5",
+    "pbe0_hf_fraction": 0.25
+  },
+  "generator_script": "probes/r004-abinitio/scripts/gen_pyscf_oracles.py",
+  "generator_blake3": "b3:ea45e74512473969f9cb272e923a43d3440d546d9678fc6bc5035538be14a820",
+  "input_blake3": "b3:79bf90a2f4e18597073a4c4a024baaa6f04771a0c249d35d7e47859a64a9d216",
+  "entries": [
+    {
+      "id": "h2o__def2-svp__rhf",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:59c234cfe112db171871f1fcb0b64ab7fb7d062df34149cd21beccc6b254ef36",
+      "reference_values": {
+        "total_energy_eh": -75.96101490104822,
+        "electronic_energy_eh": -85.15599583132375,
+        "e_1e_eh": -123.04269339186013,
+        "e_j_eh": 46.846044558674436,
+        "e_k_eh": -8.959346998138049,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          1.8158627928181565e-16,
+          -1.382733642824044e-14,
+          2.1322351723424706
+        ],
+        "dipole_au": [
+          7.144153879896026e-17,
+          -5.440092697704945e-15,
+          0.8388858585345051
+        ],
+        "dipole_norm_debye": 2.1322351723424706,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.49809510773431764,
+        "lumo_eh": 0.1762433635083509
+      }
+    },
+    {
+      "id": "h2o__def2-svp__rks-svwn5",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:36406b8dd5a975ee93d6164cff4b651b726c687f55dcc584951073abc64a7a2b",
+      "reference_values": {
+        "total_energy_eh": -75.79514333256314,
+        "electronic_energy_eh": -84.99012426283868,
+        "e_1e_eh": -123.05948407105757,
+        "e_j_eh": 46.84977524045936,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -8.780415432240469,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -6.793085466984252e-15,
+          5.474496463425807e-14,
+          2.023848963444513
+        ],
+        "dipole_au": [
+          -2.6726054461473188e-15,
+          2.1538326190913456e-14,
+          0.7962434431555417
+        ],
+        "dipole_norm_debye": 2.023848963444513,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.23189345543685036,
+        "lumo_eh": 0.02926048863946118
+      }
+    },
+    {
+      "id": "h2o__def2-svp__rks-pbe",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:946ac6b56bc3e00330a8f71edfdd38548caec1a0673896108f5e734e6e8f2081",
+      "reference_values": {
+        "total_energy_eh": -76.27196338106516,
+        "electronic_energy_eh": -85.4669443113407,
+        "e_1e_eh": -123.08046602383129,
+        "e_j_eh": 46.882336456449686,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -9.268814743959087,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -4.04235608797504e-15,
+          -4.345734306018424e-14,
+          1.935421197060996
+        ],
+        "dipole_au": [
+          -1.590385245187422e-15,
+          -1.709743419278697e-14,
+          0.761453283194232
+        ],
+        "dipole_norm_debye": 1.935421197060996,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.22850566975391118,
+        "lumo_eh": 0.0300215323710038
+      }
+    },
+    {
+      "id": "h2o__def2-svp__rks-pbe0",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:dda05978efa5face1c4bd68a14ecba8e1463cad78ef067227451a62bd329db3b",
+      "reference_values": {
+        "total_energy_eh": -76.2762518571175,
+        "electronic_energy_eh": -85.47123278739303,
+        "e_1e_eh": -123.09465242035125,
+        "e_j_eh": 46.899089466473,
+        "e_k_eh": -2.239549460103493,
+        "e_xc_eh": -7.03612037341129,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.1089019766515607e-15,
+          2.0599909372684737e-14,
+          2.0090603070367887
+        ],
+        "dipole_au": [
+          -4.362756035451716e-16,
+          8.104627896580837e-15,
+          0.7904251380792136
+        ],
+        "dipole_norm_debye": 2.0090603070367887,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.30543375813343854,
+        "lumo_eh": 0.06538096274365035
+      }
+    },
+    {
+      "id": "ch4__def2-svp__rhf",
+      "species": "CH4",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            -1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            1.18886,
+            -1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            -1.18886,
+            -1.18886
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:1fb9e235f209a51fd5b86bb5eabb49d7592a3860c2736d17330f4d3ae41a12ee",
+      "reference_values": {
+        "total_energy_eh": -40.16917756740912,
+        "electronic_energy_eh": -53.60871359697582,
+        "e_1e_eh": -79.64600829081053,
+        "e_j_eh": 32.61640572119869,
+        "e_k_eh": -6.579111027363984,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 13.4395360295667,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          9.382356423215188e-14,
+          -5.4180583555554376e-14,
+          -1.299262580299086e-13
+        ],
+        "dipole_au": [
+          3.691303016317301e-14,
+          -2.1316281591007132e-14,
+          -5.1116922714418796e-14
+        ],
+        "dipole_norm_debye": 1.6917218851010802e-13,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.5452158571738985,
+        "lumo_eh": 0.18680130181901156
+      }
+    },
+    {
+      "id": "ch4__def2-svp__rks-svwn5",
+      "species": "CH4",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            -1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            1.18886,
+            -1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            -1.18886,
+            -1.18886
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:ed2c7006822116bbacc50dd2040c03616c7a829f439eb131c441e6315fcb15d4",
+      "reference_values": {
+        "total_energy_eh": -40.06818625242036,
+        "electronic_energy_eh": -53.50772228198706,
+        "e_1e_eh": -79.7796566184308,
+        "e_j_eh": 32.725812455171216,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -6.453878118727462,
+        "nuclear_repulsion_eh": 13.4395360295667,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          1.1344361603222605e-13,
+          4.204639036342501e-14,
+          2.7245868886538303e-14
+        ],
+        "dipole_au": [
+          4.4632152430870556e-14,
+          1.654232269302116e-14,
+          1.0719349539334578e-14
+        ],
+        "dipole_norm_debye": 1.240148794800168e-13,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.3428262076900805,
+        "lumo_eh": 0.055492986104960895
+      }
+    },
+    {
+      "id": "ch4__def2-svp__rks-pbe",
+      "species": "CH4",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            -1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            1.18886,
+            -1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            -1.18886,
+            -1.18886
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:05171da6d350369ac4b29b4d54e0cf135bba9c6fe64ed8106b941049f22270c9",
+      "reference_values": {
+        "total_energy_eh": -40.41443893502591,
+        "electronic_energy_eh": -53.85397496459261,
+        "e_1e_eh": -79.78451317370379,
+        "e_j_eh": 32.74966497568089,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -6.819126766569712,
+        "nuclear_repulsion_eh": 13.4395360295667,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          2.922991460023558e-13,
+          3.8377913351851016e-14,
+          7.291309800016724e-14
+        ],
+        "dipole_au": [
+          1.1499933179214296e-13,
+          1.509903279363005e-14,
+          2.868621979773656e-14
+        ],
+        "dipole_norm_debye": 3.036905906460236e-13,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.34265986291308487,
+        "lumo_eh": 0.05640132512001994
+      }
+    },
+    {
+      "id": "ch4__def2-svp__rks-pbe0",
+      "species": "CH4",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            -1.18886,
+            1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.18886,
+            1.18886,
+            -1.18886
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.18886,
+            -1.18886,
+            -1.18886
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:ac5af278fcadb9d8fab37ad83031fa81b7a90b70a13555ba8c9e50a314e4c975",
+      "reference_values": {
+        "total_energy_eh": -40.42837483995535,
+        "electronic_energy_eh": -53.86791086952205,
+        "e_1e_eh": -79.77899438084665,
+        "e_j_eh": 32.746986734780215,
+        "e_k_eh": -1.6433522983178526,
+        "e_xc_eh": -5.192550925137755,
+        "nuclear_repulsion_eh": 13.4395360295667,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -1.746183995343588e-14,
+          9.25584969074054e-14,
+          1.127746006121898e-13
+        ],
+        "dipole_au": [
+          -6.8700163991936085e-15,
+          3.641531438463718e-14,
+          4.436894151385273e-14
+        ],
+        "dipole_norm_debye": 1.4693570616959142e-13,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.4011741334311016,
+        "lumo_eh": 0.08727657203000438
+      }
+    },
+    {
+      "id": "f_minus__def2-svp__rhf",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:b09a33f307e198187eebbd40787d375fc46d689b14e010ea53ee5a54aecc0d82",
+      "reference_values": {
+        "total_energy_eh": -99.28049388843021,
+        "electronic_energy_eh": -99.28049388843021,
+        "e_1e_eh": -144.722803952904,
+        "e_j_eh": 55.864959073369874,
+        "e_k_eh": -10.422649008896077,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -1.3897559398074e-15,
+          -6.744821419916791e-17,
+          -6.110198672775514e-16
+        ],
+        "dipole_au": [
+          -5.46772053965305e-16,
+          -2.6536169091014467e-17,
+          -2.403937110650196e-16
+        ],
+        "dipole_norm_debye": 1.5196434160803921e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.09018398410365977,
+        "lumo_eh": 1.8270406018837355
+      }
+    },
+    {
+      "id": "f_minus__def2-svp__rks-svwn5",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:4a02ec416ae78975283cdb740cda93e82df567004335ca4c45311fdb64bcc426",
+      "reference_values": {
+        "total_energy_eh": -99.03927420264712,
+        "electronic_energy_eh": -99.03927420264712,
+        "e_1e_eh": -144.70994467271493,
+        "e_j_eh": 55.841359200663916,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -10.170688730596115,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          5.480865738856855e-15,
+          3.738851573512221e-15,
+          1.0698866990663201e-15
+        ],
+        "dipole_au": [
+          2.1563384848408293e-15,
+          1.4709773822618091e-15,
+          4.2092581236941673e-16
+        ],
+        "dipole_norm_debye": 6.720383760245298e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.2231311810338299,
+        "lumo_eh": 1.4878779224282814
+      }
+    },
+    {
+      "id": "f_minus__def2-svp__rks-pbe",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:6faa77fcec805ee7a9ea8cd5e7afc213eb491475dccda67602b25d7370596e8e",
+      "reference_values": {
+        "total_energy_eh": -99.58557800298881,
+        "electronic_energy_eh": -99.58557800298881,
+        "e_1e_eh": -144.76332108987114,
+        "e_j_eh": 55.90634569088439,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -10.728602604002063,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          8.78053853441066e-16,
+          -1.258843876650142e-16,
+          -1.9355608527548827e-16
+        ],
+        "dipole_au": [
+          3.4545296421230393e-16,
+          -4.952672856739391e-17,
+          -7.615082279715178e-17
+        ],
+        "dipole_norm_debye": 9.079038532508125e-16,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.22894367607670718,
+        "lumo_eh": 1.4900651647551835
+      }
+    },
+    {
+      "id": "f_minus__def2-svp__rks-pbe0",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:ff581a69f6322e575c8a1c976d194f2dcca0c7278cd0bac92fc2487d04a86ea4",
+      "reference_values": {
+        "total_energy_eh": -99.5949704132243,
+        "electronic_energy_eh": -99.5949704132243,
+        "e_1e_eh": -144.7646457032052,
+        "e_j_eh": 55.90906799060741,
+        "e_k_eh": -2.6061598089554736,
+        "e_xc_eh": -8.133232891671051,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -4.1090467211838423e-16,
+          -2.9033454651639995e-16,
+          4.652897684717718e-16
+        ],
+        "dipole_au": [
+          -1.6166233589852137e-16,
+          -1.142263988868847e-16,
+          1.8305907901470028e-16
+        ],
+        "dipole_norm_debye": 6.852965541385098e-16,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.1376349413277508,
+        "lumo_eh": 1.5650782689059983
+      }
+    },
+    {
+      "id": "nh4_plus__def2-svp__rhf",
+      "species": "NH4+",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            -1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            1.1135,
+            -1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            -1.1135,
+            -1.1135
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:84891d68b7fec387e9da9725366f587586fa2f802838f200db0530c4c53bbd3b",
+      "reference_values": {
+        "total_energy_eh": -56.49885146460063,
+        "electronic_energy_eh": -72.92195688073818,
+        "e_1e_eh": -104.85019517633845,
+        "e_j_eh": 39.69425039216365,
+        "e_k_eh": -7.7660120965633785,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 16.423105416137552,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -2.8901452336521486e-15,
+          1.580267020370336e-14,
+          8.682369077415911e-15
+        ],
+        "dipole_au": [
+          -1.1370706182274144e-15,
+          6.21724879737708e-15,
+          3.4159068061989732e-15
+        ],
+        "dipole_norm_debye": 1.8260910651856446e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -1.0039409970935997,
+        "lumo_eh": -0.09177999380357926
+      }
+    },
+    {
+      "id": "nh4_plus__def2-svp__rks-svwn5",
+      "species": "NH4+",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            -1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            1.1135,
+            -1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            -1.1135,
+            -1.1135
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:63fea63afaa45a122384c7caf482c8910f187f24640bb02d0e54c7774e1ba197",
+      "reference_values": {
+        "total_energy_eh": -56.36512585989163,
+        "electronic_energy_eh": -72.78823127602918,
+        "e_1e_eh": -104.96008686116313,
+        "e_j_eh": 39.791656393416034,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -7.619800808282081,
+        "nuclear_repulsion_eh": 16.423105416137552,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -5.4776601646028154e-14,
+          4.1199818745369475e-14,
+          -1.11249434425818e-14
+        ],
+        "dipole_au": [
+          -2.1550773148980964e-14,
+          1.6209255793161673e-14,
+          -4.3768894970085835e-15
+        ],
+        "dipole_norm_debye": 6.94382136805059e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.7726240080858734,
+        "lumo_eh": -0.2334356490156142
+      }
+    },
+    {
+      "id": "nh4_plus__def2-svp__rks-pbe",
+      "species": "NH4+",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            -1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            1.1135,
+            -1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            -1.1135,
+            -1.1135
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:55a5804ceb2abb6459a1345c11d64ea5eeb0b53c08f0f08ea4162a173b02200f",
+      "reference_values": {
+        "total_energy_eh": -56.778210542019174,
+        "electronic_energy_eh": -73.20131595815673,
+        "e_1e_eh": -104.95112542673682,
+        "e_j_eh": 39.79553333992672,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -8.045723871346626,
+        "nuclear_repulsion_eh": 16.423105416137552,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          3.672094406458003e-14,
+          -2.765467285648088e-14,
+          -4.1968346232116305e-14
+        ],
+        "dipole_au": [
+          1.4447130920352832e-14,
+          -1.088018539540989e-14,
+          -1.651161776940593e-14
+        ],
+        "dipole_norm_debye": 6.224588941650514e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.7735500284961327,
+        "lumo_eh": -0.23581264310126615
+      }
+    },
+    {
+      "id": "nh4_plus__def2-svp__rks-pbe0",
+      "species": "NH4+",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            -1.1135,
+            1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1135,
+            1.1135,
+            -1.1135
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.1135,
+            -1.1135,
+            -1.1135
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:a2028b5a10be1a3736a8343a56a95cb78618ddce069f4f7cf4da8dadd1cd247a",
+      "reference_values": {
+        "total_energy_eh": -56.788379368283636,
+        "electronic_energy_eh": -73.21148478442119,
+        "e_1e_eh": -104.9524323228671,
+        "e_j_eh": 39.79881388214311,
+        "e_k_eh": -1.941394871054129,
+        "e_xc_eh": -6.11647147264307,
+        "nuclear_repulsion_eh": 16.423105416137552,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -9.918641888367443e-15,
+          -1.0158859416666445e-14,
+          5.2965488343172195e-14
+        ],
+        "dipole_au": [
+          -3.902293951411756e-15,
+          -3.996802798313837e-15,
+          2.0838226354107272e-14
+        ],
+        "dipole_norm_debye": 5.4835434136951805e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.8399406608647749,
+        "lumo_eh": -0.20023472496638073
+      }
+    },
+    {
+      "id": "o2_triplet__def2-svp__uhf",
+      "species": "O2(3Sigma_g-)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:925b2693499887dc04b8b508e57f2da7fe41f531b6edf09ce60189d2644451ff",
+      "reference_values": {
+        "total_energy_eh": -149.4904056824737,
+        "electronic_energy_eh": -177.5384379377108,
+        "e_1e_eh": -261.3255762465289,
+        "e_j_eh": 100.09181061945583,
+        "e_k_eh": -16.304672310637685,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          -9.95203580815674e-16,
+          2.427661245092144e-15,
+          8.036786560740566e-13
+        ],
+        "dipole_au": [
+          -3.915432130274785e-16,
+          9.551154179596143e-16,
+          3.161915102666058e-13
+        ],
+        "dipole_norm_debye": 8.03682938849824e-13,
+        "s_squared": 2.0338412801076675,
+        "multiplicity_eff": 3.0224766534136656,
+        "converged": true,
+        "homo_alpha_eh": -0.5583102139651096,
+        "lumo_alpha_eh": 0.44300143643821555,
+        "homo_beta_eh": -0.579771071516327,
+        "lumo_beta_eh": 0.10824622622012575
+      }
+    },
+    {
+      "id": "o2_triplet__def2-svp__uks-svwn5",
+      "species": "O2(3Sigma_g-)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:238b0ad572a13d1d44fdf84ca9dd4fc54ea7fd6ae3eadedb54159cc7a16319f6",
+      "reference_values": {
+        "total_energy_eh": -149.14507800552627,
+        "electronic_energy_eh": -177.19311026076338,
+        "e_1e_eh": -261.5792488940051,
+        "e_j_eh": 100.33208976532826,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -15.945951132086488,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 2.842170943040401e-14,
+        "dipole_debye": [
+          1.6237977420145962e-15,
+          7.218160053679186e-17,
+          2.642540571657794e-09
+        ],
+        "dipole_au": [
+          6.38851183286605e-16,
+          2.839842655356766e-17,
+          1.0396554493245922e-09
+        ],
+        "dipole_norm_debye": 2.642540571658294e-09,
+        "s_squared": 2.002606468017646,
+        "multiplicity_eff": 3.0017371424011436,
+        "converged": true,
+        "homo_alpha_eh": -0.2422317480773019,
+        "lumo_alpha_eh": 0.1527914526929992,
+        "homo_beta_eh": -0.4309166728223883,
+        "lumo_beta_eh": -0.16544032794419597
+      }
+    },
+    {
+      "id": "o2_triplet__def2-svp__uks-pbe",
+      "species": "O2(3Sigma_g-)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:482a7f9353f0dc3443af7d76d3a0d2a28addbed0c35269e914f7e60cf0389e2a",
+      "reference_values": {
+        "total_energy_eh": -150.0657261029798,
+        "electronic_energy_eh": -178.1137583582169,
+        "e_1e_eh": -261.69500012197517,
+        "e_j_eh": 100.4725941303838,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -16.891352366625483,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          8.324829485791986e-15,
+          8.334520683707384e-15,
+          2.1296581376236573e-10
+        ],
+        "dipole_au": [
+          3.275239908302338e-15,
+          3.2790527189101636e-15,
+          8.378719750705203e-11
+        ],
+        "dipole_norm_debye": 2.129658140881622e-10,
+        "s_squared": 2.0031049597645447,
+        "multiplicity_eff": 3.002069259537191,
+        "converged": true,
+        "homo_alpha_eh": -0.23759731217168234,
+        "lumo_alpha_eh": 0.16691951103048908,
+        "homo_beta_eh": -0.41828984700879396,
+        "lumo_beta_eh": -0.15242577779439878
+      }
+    },
+    {
+      "id": "o2_triplet__def2-svp__uks-pbe0",
+      "species": "O2(3Sigma_g-)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:49755b025edfd6d5c88f8554fde6e4a6c4c8a58978ea42c3f52fb3dfc78514c0",
+      "reference_values": {
+        "total_energy_eh": -150.05173077098559,
+        "electronic_energy_eh": -178.0997630262227,
+        "e_1e_eh": -261.6226129340835,
+        "e_j_eh": 100.39593488922986,
+        "e_k_eh": -4.075523375030139,
+        "e_xc_eh": -12.797561606338887,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -3.293289171260094e-16,
+          1.998914605187099e-15,
+          4.764279313985081e-11
+        ],
+        "dipole_au": [
+          -1.2956796462558213e-16,
+          7.864335118660215e-16,
+          1.874411694569227e-11
+        ],
+        "dipole_norm_debye": 4.7642793182922565e-11,
+        "s_squared": 2.007199966515703,
+        "multiplicity_eff": 3.004796143844506,
+        "converged": true,
+        "homo_alpha_eh": -0.32529768103921314,
+        "lumo_alpha_eh": 0.22896930664561488,
+        "homo_beta_eh": -0.47264674710940785,
+        "lumo_beta_eh": -0.09923913068098962
+      }
+    },
+    {
+      "id": "o2_singlet__def2-svp__rhf",
+      "species": "O2(closed-shell singlet)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:41b739a5eb940f7b6129d8d6f5b177a6922d499ff90c35b44ff34bc925977985",
+      "reference_values": {
+        "total_energy_eh": -149.40505423006056,
+        "electronic_energy_eh": -177.45308648529766,
+        "e_1e_eh": -261.2389072264339,
+        "e_j_eh": 100.02531933018203,
+        "e_k_eh": -16.239498589045745,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          3.802325708048803e-16,
+          4.296522300452841e-15,
+          -4.785951547407303e-13
+        ],
+        "dipole_au": [
+          1.495950028120079e-16,
+          1.690381926665415e-15,
+          -1.88293820720563e-13
+        ],
+        "dipole_norm_debye": 4.786145911085347e-13,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.4733098156384967,
+        "lumo_eh": 0.024923839622536192
+      }
+    },
+    {
+      "id": "o2_singlet__def2-svp__rks-svwn5",
+      "species": "O2(closed-shell singlet)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:e374b14dbb6ba7b814810715b4d8e60d4e8beed6a7b24ef1fd78bce38a60d8fe",
+      "reference_values": {
+        "total_energy_eh": -149.08367676988757,
+        "electronic_energy_eh": -177.13170902512468,
+        "e_1e_eh": -261.50600665987,
+        "e_j_eh": 100.29171246727554,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -15.917414832530195,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -5.7356026415890685e-08,
+          -1.4702588969233768e-07,
+          8.447337223603602e-08
+        ],
+        "dipole_au": [
+          -2.256559693139428e-08,
+          -5.784443540805926e-08,
+          3.323438160607835e-08
+        ],
+        "dipole_norm_debye": 1.790030073014744e-07,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.18560773962896987,
+        "lumo_eh": -0.23170704009257462
+      }
+    },
+    {
+      "id": "o2_singlet__def2-svp__rks-pbe",
+      "species": "O2(closed-shell singlet)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:997d42e7aacec86e4d07af6d02d7621ae57f911774beeb37f1865735d123e060",
+      "reference_values": {
+        "total_energy_eh": -150.00363479646242,
+        "electronic_energy_eh": -178.05166705169952,
+        "e_1e_eh": -261.6238908747868,
+        "e_j_eh": 100.43451625728315,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -16.8622924341959,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 2.842170943040401e-14,
+        "dipole_debye": [
+          -1.0215454354992072e-08,
+          2.2488197780345883e-07,
+          5.418096914070735e-07
+        ],
+        "dipole_au": [
+          -4.01906896015275e-09,
+          8.847537713738261e-08,
+          2.1316433291877788e-07
+        ],
+        "dipole_norm_debye": 5.867145823576422e-07,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.1804666345441317,
+        "lumo_eh": -0.21960644825709874
+      }
+    },
+    {
+      "id": "o2_singlet__def2-svp__rks-pbe0",
+      "species": "O2(closed-shell singlet)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.2818
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:6c511c734ad245e705b62e9d945e81b9adade7c85405532b6e97d9d5b216c8d6",
+      "reference_values": {
+        "total_energy_eh": -149.9853729557763,
+        "electronic_energy_eh": -178.03340521101342,
+        "e_1e_eh": -261.5475183261875,
+        "e_j_eh": 100.3517907223169,
+        "e_k_eh": -4.062341457821673,
+        "e_xc_eh": -12.775336149321145,
+        "nuclear_repulsion_eh": 28.048032255237093,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -2.2689932584158036e-15,
+          2.594177229456591e-15,
+          -4.058125708311023e-11
+        ],
+        "dipole_au": [
+          -8.92690629197362e-16,
+          1.0206278465674899e-15,
+          -1.596589491166434e-11
+        ],
+        "dipole_norm_debye": 4.0581257229459636e-11,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.2630797044663682,
+        "lumo_eh": -0.1694813204571819
+      }
+    },
+    {
+      "id": "f_doublet__def2-svp__uhf",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:2a04a00cf98bafd5ac1ef1836c781682a94f2871fc5b470046925dda0d18316a",
+      "reference_values": {
+        "total_energy_eh": -99.28405120061294,
+        "electronic_energy_eh": -99.28405120061294,
+        "e_1e_eh": -139.1370499163088,
+        "e_j_eh": 49.890341811854064,
+        "e_k_eh": -10.037343096158205,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -2.6752977841369206e-15,
+          5.435941504978129e-16,
+          -1.124096596260826e-15
+        ],
+        "dipole_au": [
+          -1.0525431282589755e-15,
+          2.1386639313979471e-16,
+          -4.4225362683329714e-16
+        ],
+        "dipole_norm_debye": 2.9523390713108363e-15,
+        "s_squared": 0.752413268671948,
+        "multiplicity_eff": 2.002411814459701,
+        "converged": true,
+        "homo_alpha_eh": -0.7232775403399726,
+        "lumo_alpha_eh": 1.2747664151773077,
+        "homo_beta_eh": -0.672417398918325,
+        "lumo_beta_eh": 0.08373589078287225
+      }
+    },
+    {
+      "id": "f_doublet__def2-svp__uks-svwn5",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:0c88bb1d80aa69a09a0c3f685cb942c8c68d256a568839b8fa7689485d6f36ed",
+      "reference_values": {
+        "total_energy_eh": -98.9768653034171,
+        "electronic_energy_eh": -98.9768653034171,
+        "e_1e_eh": -139.05465105607203,
+        "e_j_eh": 49.78189776073726,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -9.704112008082348,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 2.842170943040401e-14,
+        "dipole_debye": [
+          2.6148718218197634e-09,
+          4.8153025396927195e-08,
+          3.231155065163781e-08
+        ],
+        "dipole_au": [
+          1.0287697256185372e-09,
+          1.8944857760111577e-08,
+          1.2712342081479712e-08
+        ],
+        "dipole_norm_debye": 5.804814997082179e-08,
+        "s_squared": 0.7507004057913198,
+        "multiplicity_eff": 2.0007002831921823,
+        "converged": true,
+        "homo_alpha_eh": -0.3828985999143406,
+        "lumo_alpha_eh": 0.9534202313034694,
+        "homo_beta_eh": -0.34645457211924485,
+        "lumo_beta_eh": -0.34623164539788764
+      }
+    },
+    {
+      "id": "f_doublet__def2-svp__uks-pbe",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:67214ae34cd41a9c11e043c34f3b4fa4d57b22b1207e6f81411b9a99005596ee",
+      "reference_values": {
+        "total_energy_eh": -99.53975638697251,
+        "electronic_energy_eh": -99.53975638697251,
+        "e_1e_eh": -139.12871367287977,
+        "e_j_eh": 49.871614263281835,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -10.28265697737458,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          2.174875289083529e-15,
+          -1.240013958450832e-15,
+          1.5739002220492859e-15
+        ],
+        "dipole_au": [
+          8.556617711562997e-16,
+          -4.878590258817469e-16,
+          6.192199885582784e-16
+        ],
+        "dipole_norm_debye": 2.957174166190733e-15,
+        "s_squared": 0.7508139395699551,
+        "multiplicity_eff": 2.000813774012919,
+        "converged": true,
+        "homo_alpha_eh": -0.3730399277803447,
+        "lumo_alpha_eh": 0.9575036262985932,
+        "homo_beta_eh": -0.3443702813388881,
+        "lumo_beta_eh": -0.3116888106278952
+      }
+    },
+    {
+      "id": "f_doublet__def2-svp__uks-pbe0",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:c2a3683b6996732fa6556691d98ff240594e4845a7ccdd90edbe088b930479af",
+      "reference_values": {
+        "total_energy_eh": -99.5490580727872,
+        "electronic_energy_eh": -99.5490580727872,
+        "e_1e_eh": -139.14578797931546,
+        "e_j_eh": 49.89332337015139,
+        "e_k_eh": -2.507663648406118,
+        "e_xc_eh": -7.7889298152170285,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          2.934322450181899e-15,
+          7.678758892469447e-16,
+          -2.995424600029064e-17
+        ],
+        "dipole_au": [
+          1.1544512724333531e-15,
+          3.0210561806425706e-16,
+          -1.1784907077159683e-17
+        ],
+        "dipole_norm_debye": 3.033278569433038e-15,
+        "s_squared": 0.7510724704291922,
+        "multiplicity_eff": 2.001072183035077,
+        "converged": true,
+        "homo_alpha_eh": -0.47023883019829116,
+        "lumo_alpha_eh": 1.03015884228564,
+        "homo_beta_eh": -0.4376484661073241,
+        "lumo_beta_eh": -0.22136116063911526
+      }
+    },
+    {
+      "id": "oh_doublet__def2-svp__uhf",
+      "species": "OH(2Pi)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.8324
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:e4199837809f1c43540b549ad193b6311e9d87e8cf5465d36907dcfb1124d675",
+      "reference_values": {
+        "total_energy_eh": -75.32510939718485,
+        "electronic_energy_eh": -79.6909683799397,
+        "e_1e_eh": -112.62697668337157,
+        "e_j_eh": 41.506124711081775,
+        "e_k_eh": -8.57011640764996,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 4.365858982754857,
+        "partition_residual_eh": 4.263256414560601e-14,
+        "dipole_debye": [
+          -1.390768626569321e-15,
+          -9.932928443957106e-16,
+          1.856666731337583
+        ],
+        "dipole_au": [
+          -5.471704755909869e-16,
+          -3.9079147148279085e-16,
+          0.730468892518774
+        ],
+        "dipole_norm_debye": 1.856666731337583,
+        "s_squared": 0.7548092699120996,
+        "multiplicity_eff": 2.0048035015054215,
+        "converged": true,
+        "homo_alpha_eh": -0.5512552322540749,
+        "lumo_alpha_eh": 0.17914094659764324,
+        "homo_beta_eh": -0.5048495888243494,
+        "lumo_beta_eh": 0.13401121234386437
+      }
+    },
+    {
+      "id": "oh_doublet__def2-svp__uks-svwn5",
+      "species": "OH(2Pi)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.8324
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:5ce05e85a2ecde1f1819901610aea0efcd4246789e07dde075a151771b464dc3",
+      "reference_values": {
+        "total_energy_eh": -75.0971386921939,
+        "electronic_energy_eh": -79.46299767494875,
+        "e_1e_eh": -112.6135708347974,
+        "e_j_eh": 41.47411403419557,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -8.323540874346946,
+        "nuclear_repulsion_eh": 4.365858982754857,
+        "partition_residual_eh": 2.842170943040401e-14,
+        "dipole_debye": [
+          -1.4934930417738172e-15,
+          2.8717732594115415e-16,
+          1.742346184490684
+        ],
+        "dipole_au": [
+          -5.875853699511658e-16,
+          1.1298425274503197e-16,
+          0.6854917289611363
+        ],
+        "dipole_norm_debye": 1.742346184490684,
+        "s_squared": 0.7514818098205316,
+        "multiplicity_eff": 2.0014812612867816,
+        "converged": true,
+        "homo_alpha_eh": -0.26833118591933625,
+        "lumo_alpha_eh": 0.03326028051511498,
+        "homo_beta_eh": -0.23674081086500542,
+        "lumo_beta_eh": -0.2346137740327244
+      }
+    },
+    {
+      "id": "oh_doublet__def2-svp__uks-pbe",
+      "species": "OH(2Pi)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.8324
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:9a6f530b0bc7916e5dd870dcf5d3a713a1cf501745545c0b4f71cac02134dfe4",
+      "reference_values": {
+        "total_energy_eh": -75.58118048608708,
+        "electronic_energy_eh": -79.94703946884194,
+        "e_1e_eh": -112.65445322171053,
+        "e_j_eh": 41.52816911243646,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -8.82075535956787,
+        "nuclear_repulsion_eh": 4.365858982754857,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.2654798659257018e-12,
+          -3.9589244236366694e-13,
+          1.6685604274026202
+        ],
+        "dipole_au": [
+          -4.978780847231537e-13,
+          -1.557560703000283e-13,
+          0.6564621786632496
+        ],
+        "dipole_norm_debye": 1.6685604274026202,
+        "s_squared": 0.7515432794907015,
+        "multiplicity_eff": 2.001542684521818,
+        "converged": true,
+        "homo_alpha_eh": -0.26104646614820465,
+        "lumo_alpha_eh": 0.03482526636839023,
+        "homo_beta_eh": -0.23685934699124164,
+        "lumo_beta_eh": -0.206012911239974
+      }
+    },
+    {
+      "id": "oh_doublet__def2-svp__uks-pbe0",
+      "species": "OH(2Pi)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.8324
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:fd0dba3f4142208c0cca78304aa03d6f2be78a67936e1e1677f1acff627b98a3",
+      "reference_values": {
+        "total_energy_eh": -75.58764697059992,
+        "electronic_energy_eh": -79.95350595335478,
+        "e_1e_eh": -112.66507885832206,
+        "e_j_eh": 41.54184242138356,
+        "e_k_eh": -2.141430008549242,
+        "e_xc_eh": -6.688839507867043,
+        "nuclear_repulsion_eh": 4.365858982754857,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -7.487260452915454e-16,
+          -4.993800661229652e-16,
+          1.7355628001929848
+        ],
+        "dipole_au": [
+          -2.9457148979562034e-16,
+          -1.9647123400762288e-16,
+          0.6828229402486355
+        ],
+        "dipole_norm_debye": 1.7355628001929848,
+        "s_squared": 0.7519778709902658,
+        "multiplicity_eff": 2.001976893962831,
+        "converged": true,
+        "homo_alpha_eh": -0.34224433997937487,
+        "lumo_alpha_eh": 0.07004616706994726,
+        "homo_beta_eh": -0.31451429460571445,
+        "lumo_beta_eh": -0.12919911108888327
+      }
+    },
+    {
+      "id": "hcn__def2-svp__rhf",
+      "species": "HCN",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.0135
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.1792
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:20d1a872a5975fece503d9002e4c3bdc22d2c57a2b18537bead6f1b165db24c6",
+      "reference_values": {
+        "total_energy_eh": -92.80005525768112,
+        "electronic_energy_eh": -116.72263731781894,
+        "e_1e_eh": -172.44378959805445,
+        "e_j_eh": 67.74124180102784,
+        "e_k_eh": -12.020089520792324,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 23.922582060137806,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.0537621530379444e-15,
+          -1.289808540830541e-15,
+          -3.1938587864026675
+        ],
+        "dipole_au": [
+          4.145819278795868e-16,
+          -5.074497218480265e-16,
+          -1.256560723142897
+        ],
+        "dipole_norm_debye": 3.1938587864026675,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.4974000166605757,
+        "lumo_eh": 0.1757169520893469
+      }
+    },
+    {
+      "id": "hcn__def2-svp__rks-svwn5",
+      "species": "HCN",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.0135
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.1792
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:c8327e8fcc7575782104cc640385e6a886fd0bade9792dbebca4e58ddb81c4a2",
+      "reference_values": {
+        "total_energy_eh": -92.54081269994873,
+        "electronic_energy_eh": -116.46339476008654,
+        "e_1e_eh": -172.71147597657,
+        "e_j_eh": 68.00817867986619,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -11.760097463382733,
+        "nuclear_repulsion_eh": 23.922582060137806,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -2.2086944230608736e-14,
+          -2.2473388537611802e-14,
+          -2.7851913808185516
+        ],
+        "dipole_au": [
+          -8.689672421519358e-15,
+          -8.841711309378006e-15,
+          -1.0957785956199406
+        ],
+        "dipole_norm_debye": 2.7851913808185516,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.3235371627150698,
+        "lumo_eh": -0.029114906871291694
+      }
+    },
+    {
+      "id": "hcn__def2-svp__rks-pbe",
+      "species": "HCN",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.0135
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.1792
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:3a034c1a3460b081f1bdbf6434c512e4f5a1aa2c4c1641587d72cd234ba40ce1",
+      "reference_values": {
+        "total_energy_eh": -93.23719430908258,
+        "electronic_energy_eh": -117.1597763692204,
+        "e_1e_eh": -172.76237224351868,
+        "e_j_eh": 68.07911983068915,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -12.47652395639086,
+        "nuclear_repulsion_eh": 23.922582060137806,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -2.856598186676054e-15,
+          -2.1612950465098434e-15,
+          -2.7357749762105033
+        ],
+        "dipole_au": [
+          -1.1238721944940128e-15,
+          -8.503188926603889e-16,
+          -1.0763366862362918
+        ],
+        "dipole_norm_debye": 2.7357749762105033,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.32250875017851943,
+        "lumo_eh": -0.021025996508128753
+      }
+    },
+    {
+      "id": "hcn__def2-svp__rks-pbe0",
+      "species": "HCN",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.0135
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.1792
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:5761dcd745fc466d6c7eae4ec16efb56072d4dd0870e63c67ceafecaef61c603",
+      "reference_values": {
+        "total_energy_eh": -93.23668110059671,
+        "electronic_energy_eh": -117.15926316073453,
+        "e_1e_eh": -172.71205463072886,
+        "e_j_eh": 68.02499588603183,
+        "e_k_eh": -3.007110472909892,
+        "e_xc_eh": -9.465093943127606,
+        "nuclear_repulsion_eh": 23.922582060137806,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.1253637304940789e-15,
+          -3.072695151805363e-15,
+          -2.8824271667102637
+        ],
+        "dipole_au": [
+          -4.427521557962037e-16,
+          -1.208891281727269e-15,
+          -1.134034097070296
+        ],
+        "dipole_norm_debye": 2.8824271667102637,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.37924605400392686,
+        "lumo_eh": 0.02287375738880151
+      }
+    },
+    {
+      "id": "hcooh__def2-svp__rhf",
+      "species": "HCOOH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.251,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.104,
+            -0.618,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.964,
+            -1.243,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.305,
+            2.299,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.497,
+            -0.228,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:a430af638f7db79d71f4eb6c0e6705cbe1441592c0b5a6e8740916df1e2fd0eb",
+      "reference_values": {
+        "total_energy_eh": -188.6078851401851,
+        "electronic_energy_eh": -259.4749358921347,
+        "e_1e_eh": -399.16905803580823,
+        "e_j_eh": 162.04684185376436,
+        "e_k_eh": -22.35271971009094,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 70.8670507519496,
+        "partition_residual_eh": 1.1368683772161603e-13,
+        "dipole_debye": [
+          -3.8039362805208405,
+          2.783236830775361,
+          6.975370782914639e-16
+        ],
+        "dipole_au": [
+          -1.496583676081834,
+          1.095009616469658,
+          2.7443220071233307e-16
+        ],
+        "dipole_norm_debye": 4.713421101752654,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.46066976440638197,
+        "lumo_eh": 0.14911126417574305
+      }
+    },
+    {
+      "id": "hcooh__def2-svp__rks-svwn5",
+      "species": "HCOOH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.251,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.104,
+            -0.618,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.964,
+            -1.243,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.305,
+            2.299,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.497,
+            -0.228,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:250929b6a54508d22db89131223eda7267d443b7fd136d6cadd49605bfbf88f9",
+      "reference_values": {
+        "total_energy_eh": -188.18738035938145,
+        "electronic_energy_eh": -259.05443111133104,
+        "e_1e_eh": -399.3725216874331,
+        "e_j_eh": 162.18945716756915,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -21.871366591467066,
+        "nuclear_repulsion_eh": 70.8670507519496,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -3.377528243322875,
+          2.0690944913061853,
+          1.892191086922705e-15
+        ],
+        "dipole_au": [
+          -1.3288218470815876,
+          0.8140444033767295,
+          7.444452493111493e-16
+        ],
+        "dipole_norm_debye": 3.960915178137157,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.23305736986647618,
+        "lumo_eh": -0.04091173476306453
+      }
+    },
+    {
+      "id": "hcooh__def2-svp__rks-pbe",
+      "species": "HCOOH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.251,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.104,
+            -0.618,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.964,
+            -1.243,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.305,
+            2.299,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.497,
+            -0.228,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:f6b38fe2b79258022b0a6a3be752bdd7e419d6f0f3d49cf36b32e8403d868150",
+      "reference_values": {
+        "total_energy_eh": -189.40872043333223,
+        "electronic_energy_eh": -260.2757711852818,
+        "e_1e_eh": -399.4721964259653,
+        "e_j_eh": 162.32498699382555,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -23.12856175314205,
+        "nuclear_repulsion_eh": 70.8670507519496,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -3.3076819239199775,
+          2.0003760454991215,
+          1.4531125455872815e-15
+        ],
+        "dipole_au": [
+          -1.3013421908139327,
+          0.7870084867218679,
+          5.716984604531498e-16
+        ],
+        "dipole_norm_debye": 3.8655224786868936,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.2274708623268129,
+        "lumo_eh": -0.031514036999558126
+      }
+    },
+    {
+      "id": "hcooh__def2-svp__rks-pbe0",
+      "species": "HCOOH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.251,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.104,
+            -0.618,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.964,
+            -1.243,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.305,
+            2.299,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.497,
+            -0.228,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:084d78528a09efc917bce051fc401d15f079f2b24e356991650ff44653b8a4ae",
+      "reference_values": {
+        "total_energy_eh": -189.40546321996288,
+        "electronic_energy_eh": -260.2725139719125,
+        "e_1e_eh": -399.453338036309,
+        "e_j_eh": 162.31217737910958,
+        "e_k_eh": -5.579414889775739,
+        "e_xc_eh": -17.55193842493734,
+        "nuclear_repulsion_eh": 70.8670507519496,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -3.4743134168250553,
+          2.2583796859527507,
+          4.828228739648179e-15
+        ],
+        "dipole_au": [
+          -1.3669000639780804,
+          0.8885149285226541,
+          1.8995713343435024e-15
+        ],
+        "dipole_norm_debye": 4.143806525919693,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.2933480588326196,
+        "lumo_eh": 0.010446455855375625
+      }
+    },
+    {
+      "id": "ch3cl__def2-svp__rhf",
+      "species": "CH3Cl",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.14
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.23
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.94,
+            0.0,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            1.68008928,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            -1.68008928,
+            -2.79
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:7f0beea66ddd84d411faf11127749f270a7d1592aafe8bb9aacc1d3ca1028bea",
+      "reference_values": {
+        "total_energy_eh": -498.93490098422615,
+        "electronic_energy_eh": -550.3181199088217,
+        "e_1e_eh": -790.068378912289,
+        "e_j_eh": 273.5605347686138,
+        "e_k_eh": -33.81027576514663,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 51.38321892459553,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.0505695928463883e-09,
+          5.24874403194433e-14,
+          -2.1317402152590477
+        ],
+        "dipole_au": [
+          -4.1332587806296444e-10,
+          2.065014779128816e-14,
+          -0.8386911274357732
+        ],
+        "dipole_norm_debye": 2.1317402152590477,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.4284854609498107,
+        "lumo_eh": 0.17302684427783843
+      }
+    },
+    {
+      "id": "ch3cl__def2-svp__rks-svwn5",
+      "species": "CH3Cl",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.14
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.23
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.94,
+            0.0,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            1.68008928,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            -1.68008928,
+            -2.79
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:c618f491650d5bd0b787bd739569c3c4dc0d08678716c0569ec9caf5c0f01cdd",
+      "reference_values": {
+        "total_energy_eh": -498.0504762333052,
+        "electronic_energy_eh": -549.4336951579007,
+        "e_1e_eh": -790.2227364971843,
+        "e_j_eh": 273.66469297466256,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -32.87565163537896,
+        "nuclear_repulsion_eh": 51.38321892459553,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.1397189588991965e-07,
+          -5.400421446845947e-14,
+          -1.7828394246551835
+        ],
+        "dipole_au": [
+          -4.483999371766489e-08,
+          -2.1246892653536404e-14,
+          -0.7014229953527894
+        ],
+        "dipole_norm_debye": 1.782839424655187,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.246171451479886,
+        "lumo_eh": 0.005492269286853979
+      }
+    },
+    {
+      "id": "ch3cl__def2-svp__rks-pbe",
+      "species": "CH3Cl",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.14
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.23
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.94,
+            0.0,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            1.68008928,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            -1.68008928,
+            -2.79
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:defebab6a8ae4429eed0ec65aa7a058f2ec1188013d1ad7f6e13c1b0bf6412f9",
+      "reference_values": {
+        "total_energy_eh": -499.6790554800775,
+        "electronic_energy_eh": -551.0622744046731,
+        "e_1e_eh": -790.3048512791196,
+        "e_j_eh": 273.7742776954986,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -34.53170082105211,
+        "nuclear_repulsion_eh": 51.38321892459553,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -3.424731353621846e-07,
+          -3.174643567708264e-16,
+          -1.775072581410628
+        ],
+        "dipole_au": [
+          -1.347392979488689e-07,
+          -1.249000874473074e-16,
+          -0.6983672841217651
+        ],
+        "dipole_norm_debye": 1.7750725814106612,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.24476435999366825,
+        "lumo_eh": 0.009931404259664323
+      }
+    },
+    {
+      "id": "ch3cl__def2-svp__rks-pbe0",
+      "species": "CH3Cl",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.14
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.23
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.94,
+            0.0,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            1.68008928,
+            -2.79
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97,
+            -1.68008928,
+            -2.79
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:f3c800056b0df0f0f20112d732410a09cba40e1e997bc4a280413525e2d5795e",
+      "reference_values": {
+        "total_energy_eh": -499.72819798169337,
+        "electronic_energy_eh": -551.1114169062889,
+        "e_1e_eh": -790.3094488024317,
+        "e_j_eh": 273.7864012961488,
+        "e_k_eh": -8.446988324894306,
+        "e_xc_eh": -26.141381075111745,
+        "nuclear_repulsion_eh": 51.38321892459553,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -2.5690313591024333e-07,
+          7.913680937948323e-14,
+          -1.905051699700339
+        ],
+        "dipole_au": [
+          -1.0107347000167411e-07,
+          3.113481624311491e-14,
+          -0.7495050036624449
+        ],
+        "dipole_norm_debye": 1.9050516997003564,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.3006716343393019,
+        "lumo_eh": 0.05038100478672547
+      }
+    },
+    {
+      "id": "atom_h_doublet__def2-svp__uhf",
+      "species": "H(2S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:3c5163aeb5035008fa026108b6e4548a818b533e43f8fdb6f20fd81c674caf29",
+      "reference_values": {
+        "total_energy_eh": -0.49927840571434734,
+        "electronic_energy_eh": -0.49927840571434734,
+        "e_1e_eh": -0.4992784057143473,
+        "e_j_eh": 0.31262528947647095,
+        "e_k_eh": -0.312625289476471,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dipole_au": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dipole_norm_debye": 0.0,
+        "s_squared": 0.75,
+        "multiplicity_eff": 2.0,
+        "converged": true,
+        "homo_alpha_eh": -0.49927840571434734,
+        "lumo_alpha_eh": 0.1817003745482231,
+        "homo_beta_eh": null,
+        "lumo_beta_eh": -0.49927840571434734
+      }
+    },
+    {
+      "id": "atom_h_doublet__def2-svp__uks-svwn5",
+      "species": "H(2S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:6a1214847df5e9917ae64a6978d9fb2e733b97bbc38c6f6979d1b911fc2fa602",
+      "reference_values": {
+        "total_energy_eh": -0.47746831805102197,
+        "electronic_energy_eh": -0.47746831805102197,
+        "e_1e_eh": -0.49873346862382517,
+        "e_j_eh": 0.30247040194827,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -0.2812052513754668,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -8.404895952199594e-19,
+          4.0089521951892525e-16,
+          9.855418324435439e-17
+        ],
+        "dipole_au": [
+          -3.306740479760589e-19,
+          1.5772431426456957e-16,
+          3.87741988761398e-17
+        ],
+        "dipole_norm_debye": 4.1283242422422285e-16,
+        "s_squared": 0.75,
+        "multiplicity_eff": 2.0,
+        "converged": true,
+        "homo_alpha_eh": -0.2646838733992193,
+        "lumo_alpha_eh": 0.39431785123641594,
+        "homo_beta_eh": null,
+        "lumo_beta_eh": -0.08463410238308379
+      }
+    },
+    {
+      "id": "atom_h_doublet__def2-svp__uks-pbe",
+      "species": "H(2S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:bf723e96ad93f7cac6cd9c857dc4d99d5a8b4b88be157943008cad6bd1d3d3f8",
+      "reference_values": {
+        "total_energy_eh": -0.49862944621757194,
+        "electronic_energy_eh": -0.49862944621757194,
+        "e_1e_eh": -0.4992625059012238,
+        "e_j_eh": 0.3108727820937236,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -0.31023972241007175,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          3.399979044358206e-16,
+          -7.23224690285447e-17,
+          -5.0052583452117535e-17
+        ],
+        "dipole_au": [
+          1.3376546717838556e-16,
+          -2.845384848224484e-17,
+          -1.9692201397733806e-17
+        ],
+        "dipole_norm_debye": 3.5118994242057305e-16,
+        "s_squared": 0.75,
+        "multiplicity_eff": 2.0,
+        "converged": true,
+        "homo_alpha_eh": -0.2748261684963951,
+        "lumo_alpha_eh": 0.37999517381470715,
+        "homo_beta_eh": null,
+        "lumo_beta_eh": 4.5842644376925055
+      }
+    },
+    {
+      "id": "atom_h_doublet__def2-svp__uks-pbe0",
+      "species": "H(2S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:333b1ca9d2151a2841ad18c6ff9988075b6271a7c8d322f27c78a24a3b589932",
+      "reference_values": {
+        "total_energy_eh": -0.5002908037313102,
+        "electronic_energy_eh": -0.5002908037313102,
+        "e_1e_eh": -0.49927044437873547,
+        "e_j_eh": 0.3113844556444461,
+        "e_k_eh": -0.07784611391111153,
+        "e_xc_eh": -0.23455870108590932,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -3.5109187129675654e-16,
+          -1.172741983450032e-16,
+          -5.594912627542923e-18
+        ],
+        "dipole_au": [
+          -1.3813016955052839e-16,
+          -4.613921946260462e-17,
+          -2.201207982994495e-18
+        ],
+        "dipole_norm_debye": 3.702027049272212e-16,
+        "s_squared": 0.75,
+        "multiplicity_eff": 2.0,
+        "converged": true,
+        "homo_alpha_eh": -0.3330481757249987,
+        "lumo_alpha_eh": 0.42771035886038034,
+        "homo_beta_eh": null,
+        "lumo_beta_eh": 4.568655961283193
+      }
+    },
+    {
+      "id": "atom_c_triplet__def2-svp__uhf",
+      "species": "C(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:ab79ad7ecc083f92f64a839afe4cde4353f6e26adec00eafafeb616411ce2b95",
+      "reference_values": {
+        "total_energy_eh": -37.645229861345385,
+        "electronic_energy_eh": -37.645229861345385,
+        "e_1e_eh": -50.386510166100855,
+        "e_j_eh": 17.807661160883534,
+        "e_k_eh": -5.066380856128058,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 7.105427357601002e-15,
+        "dipole_debye": [
+          -2.1424897943485186e-16,
+          -1.4067301025105442e-15,
+          -1.3300423198049715e-16
+        ],
+        "dipole_au": [
+          -8.429203372341693e-17,
+          -5.534502033724776e-16,
+          -5.2327890835374075e-17
+        ],
+        "dipole_norm_debye": 1.4291544116095095e-15,
+        "s_squared": 2.0065841892275946,
+        "multiplicity_eff": 3.0043862529492404,
+        "converged": true,
+        "homo_alpha_eh": -0.44042937041400415,
+        "lumo_alpha_eh": 0.038809107785446884,
+        "homo_beta_eh": -0.5695206198234413,
+        "lumo_beta_eh": 0.08107918030886907
+      }
+    },
+    {
+      "id": "atom_c_triplet__def2-svp__uks-svwn5",
+      "species": "C(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:7cdc869a1963617cf212b3cbb447c398a54a8b86cfe1bb1e785c759b55140f0c",
+      "reference_values": {
+        "total_energy_eh": -37.42164538685447,
+        "electronic_energy_eh": -37.42164538685447,
+        "e_1e_eh": -50.37414996780868,
+        "e_j_eh": 17.781354471690847,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -4.828849890736642,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          4.63099552500873e-15,
+          -4.926873324758415e-15,
+          7.087642815516613e-17
+        ],
+        "dipole_au": [
+          1.821973817549628e-15,
+          -1.938381100050101e-15,
+          2.7884932231694726e-17
+        ],
+        "dipole_norm_debye": 6.762042870237881e-15,
+        "s_squared": 2.0020376813231535,
+        "multiplicity_eff": 3.001358146788319,
+        "converged": true,
+        "homo_alpha_eh": -0.21828460668299712,
+        "lumo_alpha_eh": -0.21638927811571596,
+        "homo_beta_eh": -0.4189108556450811,
+        "lumo_beta_eh": -0.1593251461413565
+      }
+    },
+    {
+      "id": "atom_c_triplet__def2-svp__uks-pbe",
+      "species": "C(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:b79b18fc778aa298e72ec20ec49999c97bac195301d2aa824fed5f85816cc654",
+      "reference_values": {
+        "total_energy_eh": -37.75123638581276,
+        "electronic_energy_eh": -37.75123638581276,
+        "e_1e_eh": -50.407426850529305,
+        "e_j_eh": 17.824164927743983,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -5.1679744630274405,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 7.105427357601002e-15,
+        "dipole_debye": [
+          -3.358583798609066e-15,
+          3.544364790253026e-15,
+          4.97386001393767e-16
+        ],
+        "dipole_au": [
+          -1.3213685290919289e-15,
+          1.3944603947060861e-15,
+          1.9568670858377427e-16
+        ],
+        "dipole_norm_debye": 4.908156449528393e-15,
+        "s_squared": 2.001906097807016,
+        "multiplicity_eff": 3.001270462858698,
+        "converged": true,
+        "homo_alpha_eh": -0.21719269418091056,
+        "lumo_alpha_eh": -0.19900081435689088,
+        "homo_beta_eh": -0.42082613145739733,
+        "lumo_beta_eh": -0.16197391483729806
+      }
+    },
+    {
+      "id": "atom_c_triplet__def2-svp__uks-pbe0",
+      "species": "C(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:2b2f379e3b64d549afe9651b2db515e1c99f95054467ada7c04c72c31bf2ddf0",
+      "reference_values": {
+        "total_energy_eh": -37.76066373675847,
+        "electronic_energy_eh": -37.76066373675847,
+        "e_1e_eh": -50.409797599305996,
+        "e_j_eh": 17.82870268342131,
+        "e_k_eh": -1.2657182716258468,
+        "e_xc_eh": -3.9138505492479325,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.555643341515375e-15,
+          -9.557331768672696e-17,
+          2.510286849805542e-16
+        ],
+        "dipole_au": [
+          6.120371791292292e-16,
+          -3.7601436136399855e-17,
+          9.87622831891251e-17
+        ],
+        "dipole_norm_debye": 1.5786626826962864e-15,
+        "s_squared": 2.002432051503846,
+        "multiplicity_eff": 3.0016209297670122,
+        "converged": true,
+        "homo_alpha_eh": -0.27812829965059094,
+        "lumo_alpha_eh": -0.1436751170046422,
+        "homo_beta_eh": -0.4718376093278205,
+        "lumo_beta_eh": -0.106910115699973
+      }
+    },
+    {
+      "id": "atom_n_quartet__def2-svp__uhf",
+      "species": "N(4S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 3,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:1423cf3e6780af5301fe319ca8355e0c7b47c68c790903b787365977aab214a4",
+      "reference_values": {
+        "total_energy_eh": -54.33653300371961,
+        "electronic_energy_eh": -54.33653300371961,
+        "e_1e_eh": -73.86898319167705,
+        "e_j_eh": 26.130836426519974,
+        "e_k_eh": -6.5983862385625365,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.776613259881421e-16,
+          -5.9647241784442e-16,
+          -1.3227627882929025e-15
+        ],
+        "dipole_au": [
+          6.989734336677727e-17,
+          -2.346703041137156e-16,
+          -5.204149203089689e-16
+        ],
+        "dipole_norm_debye": 1.4618632925460052e-15,
+        "s_squared": 3.7567872224526373,
+        "multiplicity_eff": 4.0033921728717194,
+        "converged": true,
+        "homo_alpha_eh": -0.5714595146786096,
+        "lumo_alpha_eh": 0.6931995061698677,
+        "homo_beta_eh": -0.707056433346831,
+        "lumo_beta_eh": 0.16402833894523478
+      }
+    },
+    {
+      "id": "atom_n_quartet__def2-svp__uks-svwn5",
+      "species": "N(4S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 3,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:c9554b7bdbdf3cfa1d5ddbffe273804d10468023c23712a1c74560f7ce02cc91",
+      "reference_values": {
+        "total_energy_eh": -54.06615417376053,
+        "electronic_energy_eh": -54.06615417376053,
+        "e_1e_eh": -73.83311355565658,
+        "e_j_eh": 26.079258181035634,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -6.312298799139587,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 7.105427357601002e-15,
+        "dipole_debye": [
+          2.3280230402428526e-15,
+          -1.0574876166969347e-15,
+          -1.357782391928138e-15
+        ],
+        "dipole_au": [
+          9.159147321712786e-16,
+          -4.1604763805102995e-16,
+          -5.341926924056596e-16
+        ],
+        "dipole_norm_debye": 2.8950896979539397e-15,
+        "s_squared": 3.752675423829716,
+        "multiplicity_eff": 4.001337488305487,
+        "converged": true,
+        "homo_alpha_eh": -0.29582277178797767,
+        "lumo_alpha_eh": 0.4632818901550817,
+        "homo_beta_eh": -0.534096620557126,
+        "lumo_beta_eh": -0.14017120340953046
+      }
+    },
+    {
+      "id": "atom_n_quartet__def2-svp__uks-pbe",
+      "species": "N(4S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 3,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:158745d912ddb3b6fac8b0aa16ead51ada48a3d03fd175ceba511e5727bb0359",
+      "reference_values": {
+        "total_energy_eh": -54.46657817630898,
+        "electronic_energy_eh": -54.46657817630898,
+        "e_1e_eh": -73.8733680597676,
+        "e_j_eh": 26.12914787180162,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -6.7223579883429965,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.7000023990107764e-16,
+          -6.890681704441421e-16,
+          1.2930942476165646e-15
+        ],
+        "dipole_au": [
+          6.688324020272835e-17,
+          -2.711002760154221e-16,
+          5.087424183544152e-16
+        ],
+        "dipole_norm_debye": 1.4750619506667206e-15,
+        "s_squared": 3.751994475014681,
+        "multiplicity_eff": 4.000997113227992,
+        "converged": true,
+        "homo_alpha_eh": -0.2919955717413938,
+        "lumo_alpha_eh": 0.46626810490644566,
+        "homo_beta_eh": -0.5353655421996031,
+        "lumo_beta_eh": -0.13212991481616637
+      }
+    },
+    {
+      "id": "atom_n_quartet__def2-svp__uks-pbe0",
+      "species": "N(4S)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 3,
+      "geometry_bohr": [
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:0b10eac93489012e27ac1f85566415af11a1c879fcb0eee8bcd4fc5316132b27",
+      "reference_values": {
+        "total_energy_eh": -54.47897932449823,
+        "electronic_energy_eh": -54.47897932449823,
+        "e_1e_eh": -73.8812373876481,
+        "e_j_eh": 26.139854100972972,
+        "e_k_eh": -1.6485708300211583,
+        "e_xc_eh": -5.089025207801948,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.3741708871512498e-15,
+          -2.040347050316681e-16,
+          -2.6483819868812557e-15
+        ],
+        "dipole_au": [
+          -5.40640422498314e-16,
+          -8.027342899202214e-17,
+          -1.0419536388903364e-15
+        ],
+        "dipole_norm_debye": 2.9906358749250168e-15,
+        "s_squared": 3.7525206556358444,
+        "multiplicity_eff": 4.001260129327182,
+        "converged": true,
+        "homo_alpha_eh": -0.36792262829346023,
+        "lumo_alpha_eh": 0.5194551313687927,
+        "homo_beta_eh": -0.5949329356975843,
+        "lumo_beta_eh": -0.06657311743224627
+      }
+    },
+    {
+      "id": "atom_o_triplet__def2-svp__uhf",
+      "species": "O(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:cdc79d5420104bb4789b1e2b2377f7106049b64b65c5c904fa0b3f0a2906d0c9",
+      "reference_values": {
+        "total_energy_eh": -74.72010092377242,
+        "electronic_energy_eh": -74.72010092377242,
+        "e_1e_eh": -103.16455391825207,
+        "e_j_eh": 36.65329478104819,
+        "e_k_eh": -8.208841786568527,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -9.06239334872179e-16,
+          -1.5731477480327968e-15,
+          2.2154584032602677e-15
+        ],
+        "dipole_au": [
+          -3.5654198576829477e-16,
+          -6.189239425031644e-16,
+          8.716283967048108e-16
+        ],
+        "dipole_norm_debye": 2.8643183317827585e-15,
+        "s_squared": 2.005296138117162,
+        "multiplicity_eff": 3.003528683476928,
+        "converged": true,
+        "homo_alpha_eh": -0.6061803102975984,
+        "lumo_alpha_eh": 0.9610806833007313,
+        "homo_beta_eh": -0.5179792863438504,
+        "lumo_beta_eh": 0.12877198191230788
+      }
+    },
+    {
+      "id": "atom_o_triplet__def2-svp__uks-svwn5",
+      "species": "O(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:8cc4cab32ec201e76182e8c2806be55f55f0a0ea808e7a27ed0480886eaf4c86",
+      "reference_values": {
+        "total_energy_eh": -74.42922016111027,
+        "electronic_energy_eh": -74.42922016111027,
+        "e_1e_eh": -103.10887270793664,
+        "e_j_eh": 36.57473718325325,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -7.895084636426868,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.0759352553369538e-15,
+          -1.0165390967590414e-15,
+          -2.03632162872105e-15
+        ],
+        "dipole_au": [
+          -4.233054974931784e-16,
+          -3.9993725081542367e-16,
+          -8.01150567216921e-16
+        ],
+        "dipole_norm_debye": 2.5174578813783223e-15,
+        "s_squared": 2.001996922852417,
+        "multiplicity_eff": 3.0013309866473685,
+        "converged": true,
+        "homo_alpha_eh": -0.31021971625505573,
+        "lumo_alpha_eh": 0.6853826248270938,
+        "homo_beta_eh": -0.24538385486111558,
+        "lumo_beta_eh": -0.23824554201045267
+      }
+    },
+    {
+      "id": "atom_o_triplet__def2-svp__uks-pbe",
+      "species": "O(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:1751864350c0a72fb86910cc80b96fa7c500a42a067b92078564412107c42dac",
+      "reference_values": {
+        "total_energy_eh": -74.91466894819251,
+        "electronic_energy_eh": -74.91466894819251,
+        "e_1e_eh": -103.17021049436097,
+        "e_j_eh": 36.65008929645262,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -8.39454775028417,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          2.3419629446667878e-14,
+          2.1856708799348953e-14,
+          -6.098320508828881e-15
+        ],
+        "dipole_au": [
+          9.21399112525869e-15,
+          8.599090833745793e-15,
+          -2.3992638814072702e-15
+        ],
+        "dipole_norm_debye": 3.260957337941075e-14,
+        "s_squared": 2.0018394913329356,
+        "multiplicity_eff": 3.0012260770111507,
+        "converged": true,
+        "homo_alpha_eh": -0.2983525471722648,
+        "lumo_alpha_eh": 0.6891921616376464,
+        "homo_beta_eh": -0.25148811671201976,
+        "lumo_beta_eh": -0.2139659182644704
+      }
+    },
+    {
+      "id": "atom_o_triplet__def2-svp__uks-pbe0",
+      "species": "O(3P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 2,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:a67d40808114af5c59f83b93b03cf047fecbe37710e0722419d753c896374f61",
+      "reference_values": {
+        "total_energy_eh": -74.92489861524,
+        "electronic_energy_eh": -74.92489861524,
+        "e_1e_eh": -103.1810516338004,
+        "e_j_eh": 36.66477219957581,
+        "e_k_eh": -2.050704890884554,
+        "e_xc_eh": -6.357914290130863,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -2.887341027986755e-13,
+          1.4189015974324472e-13,
+          2.7889691439068595e-12
+        ],
+        "dipole_au": [
+          -1.1359673588366894e-13,
+          5.58238837900062e-14,
+          1.0972648819699558e-12
+        ],
+        "dipole_norm_debye": 2.807463104871635e-12,
+        "s_squared": 2.0023093474544598,
+        "multiplicity_eff": 3.0015391701288587,
+        "converged": true,
+        "homo_alpha_eh": -0.38338421042412685,
+        "lumo_alpha_eh": 0.7520063703406974,
+        "homo_beta_eh": -0.329709073931056,
+        "lumo_beta_eh": -0.13669187007919076
+      }
+    },
+    {
+      "id": "atom_cl_doublet__def2-svp__uhf",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:13a2e053da509f80aba3b70418936f94a82db6a6fa18f91646d7be0e44cbef15",
+      "reference_values": {
+        "total_energy_eh": -459.3193033189977,
+        "electronic_energy_eh": -459.3193033189977,
+        "e_1e_eh": -634.8230979187504,
+        "e_j_eh": 203.05569600702182,
+        "e_k_eh": -27.5519014072691,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          1.0796700582842512e-16,
+          -3.740928443529537e-15,
+          1.8699249902963653e-15
+        ],
+        "dipole_au": [
+          4.2477488202333734e-17,
+          -1.4717944857924798e-15,
+          7.356850929142923e-16
+        ],
+        "dipole_norm_debye": 4.1836374082000395e-15,
+        "s_squared": 0.755409024972848,
+        "multiplicity_eff": 2.0054017303002887,
+        "converged": true,
+        "homo_alpha_eh": -0.49193157706675594,
+        "lumo_alpha_eh": 0.6092765894550214,
+        "homo_beta_eh": -0.46814190566113767,
+        "lumo_beta_eh": -0.01893927206721946
+      }
+    },
+    {
+      "id": "atom_cl_doublet__def2-svp__uks-svwn5",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:30ac9ab5a14d31461f2b783d6f10d9ca5c15bebb5092b80fcaa9d0c5b9095dfa",
+      "reference_values": {
+        "total_energy_eh": -458.4864429154719,
+        "electronic_energy_eh": -458.4864429154719,
+        "e_1e_eh": -634.8381288095766,
+        "e_j_eh": 203.04179736845958,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -26.690111474354957,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          -1.1648599996561728e-06,
+          -3.377275304428666e-07,
+          -1.1299570560081316e-06
+        ],
+        "dipole_au": [
+          -4.5829118361767677e-07,
+          -1.328722333264267e-07,
+          -4.4455930909119007e-07
+        ],
+        "dipole_norm_debye": 1.6576373704886663e-06,
+        "s_squared": 0.7507457410823948,
+        "multiplicity_eff": 2.0007456021017713,
+        "converged": true,
+        "homo_alpha_eh": -0.29641886018816493,
+        "lumo_alpha_eh": 0.3771230760441763,
+        "homo_beta_eh": -0.2786574058834244,
+        "lumo_beta_eh": -0.2859573989301504
+      }
+    },
+    {
+      "id": "atom_cl_doublet__def2-svp__uks-pbe",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:5e691e409f88223f5c0d16eae56c7a134711a9c5cc76bede377879e254d0a2b7",
+      "reference_values": {
+        "total_energy_eh": -459.79701945089454,
+        "electronic_energy_eh": -459.79701945089454,
+        "e_1e_eh": -634.9284384507505,
+        "e_j_eh": 203.14464764780027,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -28.01322864794438,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          1.348233704753906e-14,
+          -1.2428244042847413e-14,
+          7.200877545113469e-15
+        ],
+        "dipole_au": [
+          5.304359498371403e-15,
+          -4.889647403436529e-15,
+          2.833043193353776e-15
+        ],
+        "dipole_norm_debye": 1.969993146363042e-14,
+        "s_squared": 0.7515911269970577,
+        "multiplicity_eff": 2.0015904945788066,
+        "converged": true,
+        "homo_alpha_eh": -0.29336609207444053,
+        "lumo_alpha_eh": 0.3877404916373933,
+        "homo_beta_eh": -0.27762298849463823,
+        "lumo_beta_eh": -0.26869912429522436
+      }
+    },
+    {
+      "id": "atom_cl_doublet__def2-svp__uks-pbe0",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:e785f45729bd521467c8e84d6c7f4acc30e5d602b2f00e09f003e99effe2312d",
+      "reference_values": {
+        "total_energy_eh": -459.8385280521009,
+        "electronic_energy_eh": -459.8385280521009,
+        "e_1e_eh": -634.9429748353487,
+        "e_j_eh": 203.1658139735481,
+        "e_k_eh": -6.884818593456478,
+        "e_xc_eh": -21.176548596843887,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -2.694721616198452e-15,
+          -8.960100283947083e-15,
+          -4.486610635376622e-16
+        ],
+        "dipole_au": [
+          -1.060185051742053e-15,
+          -3.5251746696386185e-15,
+          -1.7651684315070667e-16
+        ],
+        "dipole_norm_debye": 9.367295150529343e-15,
+        "s_squared": 0.7522502133711768,
+        "multiplicity_eff": 2.002248948928356,
+        "converged": true,
+        "homo_alpha_eh": -0.35340770680583655,
+        "lumo_alpha_eh": 0.43556631891217124,
+        "homo_beta_eh": -0.33619077381433593,
+        "lumo_beta_eh": -0.21757225887759934
+      }
+    },
+    {
+      "id": "f_minus_631pgs__6-31pgs__rhf",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rhf",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:ef9457c4cf77bade26d9221e67ddebfb9a058a98bf5b9669c54a6a7a80848b01",
+      "reference_values": {
+        "total_energy_eh": -99.41858640273644,
+        "electronic_energy_eh": -99.41858640273644,
+        "e_1e_eh": -143.93367987053713,
+        "e_j_eh": 54.77617580025539,
+        "e_k_eh": -10.261082332454672,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -2.826919836678337e-16,
+          -2.88663360172421e-16,
+          2.6682272414244116e-16
+        ],
+        "dipole_au": [
+          -1.1121958332555052e-16,
+          -1.135689035931551e-16,
+          1.0497613627339411e-16
+        ],
+        "dipole_norm_debye": 4.841855628319383e-16,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.17806301662790694,
+        "lumo_eh": 0.532592694606846
+      }
+    },
+    {
+      "id": "f_minus_631pgs__6-31pgs__rks-svwn5",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-svwn5",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:5fb7a3ec459ac7282c9eb464a682fd6d68bef5883babd28140b007e21ae512ae",
+      "reference_values": {
+        "total_energy_eh": -99.21742134803043,
+        "electronic_energy_eh": -99.21742134803043,
+        "e_1e_eh": -143.46319943409813,
+        "e_j_eh": 54.221583755169625,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -9.975805669101922,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          1.2598089535420908e-15,
+          9.117303554155424e-16,
+          -8.64239419874388e-15
+        ],
+        "dipole_au": [
+          4.956469761356459e-16,
+          3.5870231946060957e-16,
+          -3.400179478909011e-15
+        ],
+        "dipole_norm_debye": 8.781192876078561e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.06178600190460161,
+        "lumo_eh": 0.3767500922950582
+      }
+    },
+    {
+      "id": "f_minus_631pgs__6-31pgs__rks-pbe",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-pbe",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:3d2501a6bfa8212934c6c4ea3cdd69a4ee686d13453a499d3a1cd4b1e8aa1d58",
+      "reference_values": {
+        "total_energy_eh": -99.76289448620832,
+        "electronic_energy_eh": -99.76289448620832,
+        "e_1e_eh": -143.54091649864546,
+        "e_j_eh": 54.31628443276293,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -10.5382624203258,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.0518891194402055e-15,
+          2.589133904359934e-16,
+          -3.1658769487291564e-15
+        ],
+        "dipole_au": [
+          -4.1384501976640864e-16,
+          1.0186436498154356e-16,
+          -1.2455518212053455e-15
+        ],
+        "dipole_norm_debye": 3.3460848342261713e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.07030669350508036,
+        "lumo_eh": 0.3827090142033347
+      }
+    },
+    {
+      "id": "f_minus_631pgs__6-31pgs__rks-pbe0",
+      "species": "F-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-pbe0",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:579beeda85b54650270731711309ecaf11331becdfc6072b7f95847d4b389b06",
+      "reference_values": {
+        "total_energy_eh": -99.75651703746107,
+        "electronic_energy_eh": -99.75651703746107,
+        "e_1e_eh": -143.6980629655995,
+        "e_j_eh": 54.496262390855854,
+        "e_k_eh": -2.552954635126996,
+        "e_xc_eh": -8.001761827590435,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.389790361800292e-15,
+          -3.3769189719349443e-15,
+          -3.956871631690511e-15
+        ],
+        "dipole_au": [
+          5.467855966192459e-16,
+          -1.3285821412752232e-15,
+          -1.5567530725116378e-15
+        ],
+        "dipole_norm_debye": 5.384415669545236e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.0036886516438212596,
+        "lumo_eh": 0.41869282971352106
+      }
+    },
+    {
+      "id": "cl_minus_631pgs__6-31pgs__rhf",
+      "species": "Cl-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rhf",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:e38560d6c3b770dabe274c1d714056814c734c088b1032e9a83906e499d647c9",
+      "reference_values": {
+        "total_energy_eh": -459.539660881073,
+        "electronic_energy_eh": -459.539660881073,
+        "e_1e_eh": -641.0698986529775,
+        "e_j_eh": 209.27270439321393,
+        "e_k_eh": -27.74246662130957,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.1368683772161603e-13,
+        "dipole_debye": [
+          -9.548425977743913e-17,
+          7.710079532497e-16,
+          6.352503392738218e-16
+        ],
+        "dipole_au": [
+          -3.756639805914587e-17,
+          3.033378668490147e-16,
+          2.499267121931066e-16
+        ],
+        "dipole_norm_debye": 1.003550447853541e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.15025222918600412,
+        "lumo_eh": 0.3018402464486405
+      }
+    },
+    {
+      "id": "cl_minus_631pgs__6-31pgs__rks-svwn5",
+      "species": "Cl-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-svwn5",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:00293bd6f2c3612b399fb6dd6dfffdbee60631528b8e81552c6715b6232f6ef7",
+      "reference_values": {
+        "total_energy_eh": -458.76614524455255,
+        "electronic_energy_eh": -458.76614524455255,
+        "e_1e_eh": -640.7100390173362,
+        "e_j_eh": 208.84806137728054,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -26.90416760449694,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.5591400530078575e-14,
+          -7.355895186407536e-15,
+          1.1699242090937628e-16
+        ],
+        "dipole_au": [
+          6.1341289127415e-15,
+          -2.8940318257484396e-15,
+          4.60283596901613e-17
+        ],
+        "dipole_norm_debye": 1.7239914492517014e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.0049025539806993685,
+        "lumo_eh": 0.1993423871345188
+      }
+    },
+    {
+      "id": "cl_minus_631pgs__6-31pgs__rks-pbe",
+      "species": "Cl-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-pbe",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:45d40d207a79abfe1b194ca98c9c34643a64a5327a75d6c061a2680ee6bdabe4",
+      "reference_values": {
+        "total_energy_eh": -460.06498811005827,
+        "electronic_energy_eh": -460.06498811005827,
+        "e_1e_eh": -640.8585532797587,
+        "e_j_eh": 209.01608943123998,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -28.222524261539565,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.1273994709314192e-14,
+          7.021047147218668e-15,
+          -2.7729428599021753e-15
+        ],
+        "dipole_au": [
+          4.4355307770513906e-15,
+          2.762292471442154e-15,
+          -1.0909596567345905e-15
+        ],
+        "dipole_norm_debye": 1.3567876468091617e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": 0.010268036980299617,
+        "lumo_eh": 0.20522370644116616
+      }
+    },
+    {
+      "id": "cl_minus_631pgs__6-31pgs__rks-pbe0",
+      "species": "Cl-",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-pbe0",
+      "charge": -1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:378009ad00522e099265ce4e2a6ea805e8c05301835e51c7ef6a75937a33b6d9",
+      "reference_values": {
+        "total_energy_eh": -460.10234101987646,
+        "electronic_energy_eh": -460.10234101987646,
+        "e_1e_eh": -641.0431135373454,
+        "e_j_eh": 209.22152913156597,
+        "e_k_eh": -6.928759515186456,
+        "e_xc_eh": -21.35199709891056,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          -1.6570957459415293e-14,
+          -1.8158995534635524e-15,
+          -1.5582219281616565e-16
+        ],
+        "dipole_au": [
+          -6.519516259460529e-15,
+          -7.144298507402285e-16,
+          -6.130516731684563e-17
+        ],
+        "dipole_norm_debye": 1.6670884885506064e-14,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.03571934790389747,
+        "lumo_eh": 0.2287412960477173
+      }
+    },
+    {
+      "id": "h2o_631pgs__6-31pgs__rhf",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:e605355a070807a1e2df2a4654c2667e64a1c3a103e4ae0cd8a1b2c35692caff",
+      "reference_values": {
+        "total_energy_eh": -76.01746723459505,
+        "electronic_energy_eh": -85.21244816487058,
+        "e_1e_eh": -122.91457586527062,
+        "e_j_eh": 46.624837487652684,
+        "e_k_eh": -8.92270978725265,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          2.4610765449932008e-15,
+          -8.5699307101022325e-16,
+          2.3316082197298025
+        ],
+        "dipole_au": [
+          9.682620084057753e-16,
+          -3.371670149042375e-16,
+          0.9173252503031066
+        ],
+        "dipole_norm_debye": 2.3316082197298025,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.5092926065036938,
+        "lumo_eh": 0.14565176898090693
+      }
+    },
+    {
+      "id": "h2o_631pgs__6-31pgs__rks-svwn5",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-svwn5",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:b0f26733989707607ef78612b5dce73ffdcf5edd4e71859bd645b5be05c76541",
+      "reference_values": {
+        "total_energy_eh": -75.8596475157496,
+        "electronic_energy_eh": -85.05462844602513,
+        "e_1e_eh": -122.8157283311262,
+        "e_j_eh": 46.489690601903995,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -8.72859071680293,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          4.410858144573625e-15,
+          -1.1009440650596153e-13,
+          2.3195609153041707
+        ],
+        "dipole_au": [
+          1.73536510863364e-15,
+          -4.3314472024273695e-14,
+          0.912585476075942
+        ],
+        "dipole_norm_debye": 2.3195609153041707,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.2658758895342981,
+        "lumo_eh": 0.00626061409492662
+      }
+    },
+    {
+      "id": "h2o_631pgs__6-31pgs__rks-pbe",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:2c2fc08d03b203b84852d40780e9fd25a68cf978664261edb7cf95457518e5aa",
+      "reference_values": {
+        "total_energy_eh": -76.33648657435559,
+        "electronic_energy_eh": -85.53146750463112,
+        "e_1e_eh": -122.8475274751459,
+        "e_j_eh": 46.53651268215445,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -9.220452711639684,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.3471896904839696e-14,
+          -5.198855018243356e-14,
+          2.2277093179632304
+        ],
+        "dipole_au": [
+          5.300252030215366e-15,
+          -2.0453869310223598e-14,
+          0.8764482773782627
+        ],
+        "dipole_norm_debye": 2.2277093179632304,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.2613386022239532,
+        "lumo_eh": 0.008596923133436185
+      }
+    },
+    {
+      "id": "h2o_631pgs__6-31pgs__rks-pbe0",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "rks-pbe0",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.43042809,
+            1.10715266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.43042809,
+            1.10715266
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:f0feaaa6a24a7574240e2531d03ae0fdf05aa286ab54ab8193c3872933f6c16f",
+      "reference_values": {
+        "total_energy_eh": -76.33698942562972,
+        "electronic_energy_eh": -85.53197035590526,
+        "e_1e_eh": -122.9026801493798,
+        "e_j_eh": 46.60108497861534,
+        "e_k_eh": -2.2269588929459316,
+        "e_xc_eh": -7.00341629219486,
+        "nuclear_repulsion_eh": 9.194980930275536,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -1.6569193827505254e-16,
+          -9.048138249339498e-15,
+          2.267064839672466
+        ],
+        "dipole_au": [
+          -6.518822393282828e-17,
+          -3.55981147009094e-15,
+          0.8919319308914235
+        ],
+        "dipole_norm_debye": 2.267064839672466,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.3299501832726106,
+        "lumo_eh": 0.04371518700069066
+      }
+    },
+    {
+      "id": "atom_f_631pgs__6-31pgs__uhf",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:f66fef11b4e5333821fc35d50cc84f746070c1bc2098405f9fd7c14cad228aeb",
+      "reference_values": {
+        "total_energy_eh": -99.3716524111536,
+        "electronic_energy_eh": -99.3716524111536,
+        "e_1e_eh": -139.10562657331295,
+        "e_j_eh": 49.750425721571716,
+        "e_k_eh": -10.016451559412417,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 4.263256414560601e-14,
+        "dipole_debye": [
+          -5.528915822961606e-16,
+          -1.3194017581800908e-15,
+          -7.649629948001493e-16
+        ],
+        "dipole_au": [
+          -2.1752428423806154e-16,
+          -5.190925893258209e-16,
+          -3.0095959721697134e-16
+        ],
+        "dipole_norm_debye": 1.6222448904762438e-15,
+        "s_squared": 0.7534961045169806,
+        "multiplicity_eff": 2.0034930541601392,
+        "converged": true,
+        "homo_alpha_eh": -0.7346460912281368,
+        "lumo_alpha_eh": 0.22815848003991057,
+        "homo_beta_eh": -0.6795434593771575,
+        "lumo_beta_eh": 0.03545120023356052
+      }
+    },
+    {
+      "id": "atom_f_631pgs__6-31pgs__uks-svwn5",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:3e3396b03794a661dc55cd2763e4491a54fc66bd7c4146f70ef23d308979a7a9",
+      "reference_values": {
+        "total_energy_eh": -99.0676573005262,
+        "electronic_energy_eh": -99.0676573005262,
+        "e_1e_eh": -138.86548093732378,
+        "e_j_eh": 49.45367683056641,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -9.655853193768802,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          3.943659828084249e-15,
+          -3.5403333316841323e-15,
+          1.754786399059048e-15
+        ],
+        "dipole_au": [
+          1.551555149057982e-15,
+          -1.3928742968747679e-15,
+          6.903860859316532e-16
+        ],
+        "dipole_norm_debye": 5.582623777884533e-15,
+        "s_squared": 0.7512666763793048,
+        "multiplicity_eff": 2.001266275515884,
+        "converged": true,
+        "homo_alpha_eh": -0.4168097149233709,
+        "lumo_alpha_eh": 0.09828063841543777,
+        "homo_beta_eh": -0.38023921710555814,
+        "lumo_beta_eh": -0.37944821136358375
+      }
+    },
+    {
+      "id": "atom_f_631pgs__6-31pgs__uks-pbe",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:bf3d8bf676771f9e56250577b04ce5d19634c1732713fce07ae1847610e9cd41",
+      "reference_values": {
+        "total_energy_eh": -99.63030401623676,
+        "electronic_energy_eh": -99.63030401623676,
+        "e_1e_eh": -138.94150621128162,
+        "e_j_eh": 49.547422130740486,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -10.236219935695631,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          1.2104617274253825e-14,
+          -9.668032973045659e-16,
+          2.5080681851343034e-16
+        ],
+        "dipole_au": [
+          4.7623228366449e-15,
+          -3.8036968183126177e-16,
+          9.867499420516713e-17
+        ],
+        "dipole_norm_debye": 1.2145755309245115e-14,
+        "s_squared": 0.7511822387928038,
+        "multiplicity_eff": 2.001181889577061,
+        "converged": true,
+        "homo_alpha_eh": -0.4070346668100646,
+        "lumo_alpha_eh": 0.0942473646419959,
+        "homo_beta_eh": -0.37803765946872486,
+        "lumo_beta_eh": -0.34626439027699707
+      }
+    },
+    {
+      "id": "atom_f_631pgs__6-31pgs__uks-pbe0",
+      "species": "F(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:1f99ea4bedad175012167b87f68930424a05615e6dad6470965020afde449dab",
+      "reference_values": {
+        "total_energy_eh": -99.63724919144036,
+        "electronic_energy_eh": -99.63724919144036,
+        "e_1e_eh": -139.01792905354534,
+        "e_j_eh": 49.637921942261535,
+        "e_k_eh": -2.4972246249738754,
+        "e_xc_eh": -7.760017455182672,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.4210854715202004e-14,
+        "dipole_debye": [
+          -2.5029928017116246e-15,
+          1.6790154700077362e-15,
+          3.370514903925854e-15
+        ],
+        "dipole_au": [
+          -9.8475313258377e-16,
+          6.605755088932224e-16,
+          1.3260625870723832e-15
+        ],
+        "dipole_norm_debye": 4.521552458120089e-15,
+        "s_squared": 0.751526450811236,
+        "multiplicity_eff": 2.001525868742381,
+        "converged": true,
+        "homo_alpha_eh": -0.49512385782407714,
+        "lumo_alpha_eh": 0.12809376320111365,
+        "homo_beta_eh": -0.46150601649689565,
+        "lumo_beta_eh": -0.25126373971067384
+      }
+    },
+    {
+      "id": "atom_cl_631pgs__6-31pgs__uhf",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:e81aa774e6a351d5e1dac646a3c23d035e9a1c07b230f9d8bc97b7b0ff186cea",
+      "reference_values": {
+        "total_energy_eh": -459.4487120783418,
+        "electronic_energy_eh": -459.4487120783418,
+        "e_1e_eh": -634.8132467778682,
+        "e_j_eh": 202.89710554091965,
+        "e_k_eh": -27.53257084139338,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 1.1368683772161603e-13,
+        "dipole_debye": [
+          3.713894429639134e-16,
+          -4.190427962329958e-15,
+          2.7397193905104794e-15
+        ],
+        "dipole_au": [
+          1.4611584864213735e-16,
+          -1.648641202623194e-15,
+          1.0778885382174295e-15
+        ],
+        "dipole_norm_debye": 5.02032657947279e-15,
+        "s_squared": 0.7551757238626502,
+        "multiplicity_eff": 2.0051690441084014,
+        "converged": true,
+        "homo_alpha_eh": -0.5037717749311167,
+        "lumo_alpha_eh": 0.09774587174110838,
+        "homo_beta_eh": -0.47790019510394377,
+        "lumo_beta_eh": -0.04747888705587133
+      }
+    },
+    {
+      "id": "atom_cl_631pgs__6-31pgs__uks-svwn5",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uks-svwn5",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": "VWN_5"
+      },
+      "input_blake3": "b3:c559f321a75f77a0e1bb1bc5e21222e2363a3e334abd63e09294644dbfc42271",
+      "reference_values": {
+        "total_energy_eh": -458.6207406581291,
+        "electronic_energy_eh": -458.6207406581291,
+        "e_1e_eh": -634.6345712856422,
+        "e_j_eh": 202.66496075149863,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -26.65113012398541,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          -4.843800091216636e-07,
+          1.244542049970436e-07,
+          1.416069438839637e-07
+        ],
+        "dipole_au": [
+          -1.9056975753878692e-07,
+          4.8964051414871543e-08,
+          5.571245809815696e-08
+        ],
+        "dipole_norm_debye": 5.197743442440239e-07,
+        "s_squared": 0.7509353499410132,
+        "multiplicity_eff": 2.000935131323365,
+        "converged": true,
+        "homo_alpha_eh": -0.3174554461600687,
+        "lumo_alpha_eh": 0.010108227632054611,
+        "homo_beta_eh": -0.299695384920258,
+        "lumo_beta_eh": -0.30626290926949323
+      }
+    },
+    {
+      "id": "atom_cl_631pgs__6-31pgs__uks-pbe",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:f8f19c4d19386eb87e8c02a696ee65971a5416b13b28b9718158e4ece5eb32a4",
+      "reference_values": {
+        "total_energy_eh": -459.92932411798085,
+        "electronic_energy_eh": -459.92932411798085,
+        "e_1e_eh": -634.7642664716769,
+        "e_j_eh": 202.81366970456585,
+        "e_k_eh": 0.0,
+        "e_xc_eh": -27.978727350869846,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 5.684341886080802e-14,
+        "dipole_debye": [
+          -9.482605084758623e-15,
+          -2.129375722112954e-15,
+          3.5925994052198415e-15
+        ],
+        "dipole_au": [
+          -3.7307438742473435e-15,
+          -8.377608642600276e-16,
+          1.4134373522726689e-15
+        ],
+        "dipole_norm_debye": 1.0361506195809569e-14,
+        "s_squared": 0.7516304252315402,
+        "multiplicity_eff": 2.001629761201147,
+        "converged": true,
+        "homo_alpha_eh": -0.31300816861963315,
+        "lumo_alpha_eh": 0.009327174874753652,
+        "homo_beta_eh": -0.2971654503817943,
+        "lumo_beta_eh": -0.2878843699902003
+      }
+    },
+    {
+      "id": "atom_cl_631pgs__6-31pgs__uks-pbe0",
+      "species": "Cl(2P)",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "method": "uks-pbe0",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:ffc909fcf5e4006b48fed3959bea6620137dc8803da88d8ce0abe34a96d81308",
+      "reference_values": {
+        "total_energy_eh": -459.96927019860425,
+        "electronic_energy_eh": -459.96927019860425,
+        "e_1e_eh": -634.8604577685891,
+        "e_j_eh": 202.92457449354637,
+        "e_k_eh": -6.877403596452725,
+        "e_xc_eh": -21.155983327108828,
+        "nuclear_repulsion_eh": 0.0,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          -2.729820517734111e-17,
+          9.62156685338752e-16,
+          4.2489919412391066e-16
+        ],
+        "dipole_au": [
+          -1.0739940220330797e-17,
+          3.785415640331972e-16,
+          1.6716820446295778e-16
+        ],
+        "dipole_norm_debye": 1.0521549336077396e-15,
+        "s_squared": 0.7522160434616563,
+        "multiplicity_eff": 2.002214817107951,
+        "converged": true,
+        "homo_alpha_eh": -0.3688374106809458,
+        "lumo_alpha_eh": 0.031792576089129554,
+        "homo_beta_eh": -0.3511863855064557,
+        "lumo_beta_eh": -0.23443735985858094
+      }
+    },
+    {
+      "id": "h2_sto3g__sto-3g__rhf",
+      "species": "H2",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.4
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:e5da625a8091e3f429040a539482aa704ac0b520ef810777ccdb2d335a978dee",
+      "reference_values": {
+        "total_energy_eh": -1.1167143251757508,
+        "electronic_energy_eh": -1.8310000394614652,
+        "e_1e_eh": -2.5055941252163634,
+        "e_j_eh": 1.3491881715097964,
+        "e_k_eh": -0.6745940857548982,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 0.7142857142857143,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          0.0,
+          0.0,
+          1.1287621574073828e-15
+        ],
+        "dipole_au": [
+          0.0,
+          0.0,
+          4.4408919981264857e-16
+        ],
+        "dipole_norm_debye": 1.1287621574073828e-15,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -0.5782029768532834,
+        "lumo_eh": 0.6702677605933691
+      }
+    },
+    {
+      "id": "heh_plus_sto3g__sto-3g__rhf",
+      "species": "HeH+",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 1,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "He",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.4632
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "vwn_variant": null
+      },
+      "input_blake3": "b3:d7b96b4a42438c365cd9a25742c97dd1952a324fe2b1f3efc72c5a3ee13251dd",
+      "reference_values": {
+        "total_energy_eh": -2.841836497625634,
+        "electronic_energy_eh": -4.208703638139576,
+        "e_1e_eh": -5.15180222844692,
+        "e_j_eh": 1.886197180614689,
+        "e_k_eh": -0.9430985903073446,
+        "e_xc_eh": 0.0,
+        "nuclear_repulsion_eh": 1.366867140513942,
+        "partition_residual_eh": 0.0,
+        "dipole_debye": [
+          0.0,
+          0.0,
+          2.838107187891434
+        ],
+        "dipole_au": [
+          0.0,
+          0.0,
+          1.1165972758584877
+        ],
+        "dipole_norm_debye": 2.838107187891434,
+        "s_squared": 0.0,
+        "multiplicity_eff": 1.0,
+        "converged": true,
+        "homo_eh": -1.632802523927766,
+        "lumo_eh": -0.1724835320582493
+      }
+    }
+  ]
+}

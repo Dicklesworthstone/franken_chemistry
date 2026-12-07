@@ -1,0 +1,2022 @@
+{
+  "schema": "fchem.r004.oracle_pack.v1",
+  "pack_kind": "ts_thermo_ref",
+  "epistemic_role": "offline_dev_oracle_only",
+  "tool": "pyscf",
+  "tool_version": "2.15.0",
+  "tool_license": "Apache-2.0",
+  "basis": "multi(def2-svp,6-31+g*)",
+  "cart_or_sph": "per_entry_explicit",
+  "grid_spec": "pyscf_level_4_treutler_ahlrichs_becke",
+  "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+  "pbe_mu_value": 0.2195149727645167,
+  "convention_vector": {
+    "cart_or_sph": "per_entry_explicit",
+    "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+    "scf_conv_tol_eh": 1e-11,
+    "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+    "pbe_mu_value": 0.2195149727645167,
+    "pbe0_sp_on_pbe_geom": true,
+    "rrho_standard_pressures_pa": [
+      100000.0,
+      101325.0
+    ],
+    "rrho_temp_k": 298.15
+  },
+  "generator_script": "probes/r004-abinitio/scripts/gen_pyscf_oracles.py",
+  "generator_blake3": "b3:ea45e74512473969f9cb272e923a43d3440d546d9678fc6bc5035538be14a820",
+  "input_blake3": "b3:78b888e353b9d8df7f7caa08fd955383b48f56ad2a524797936b75f9ce08df9e",
+  "codata_atomic_references": {
+    "citation": "CODATA Key Values for Thermodynamics (Cox, Wagman & Medvedev, 1989, Hemisphere; public-domain standard reference values) cross-checked with NIST WebBook & ATcT TN v1.122r (Ruscic et al., ANL, CC-BY/public scientific reference).",
+    "units": "kJ/mol per atom",
+    "atomic_dhf_0k_kj_mol": {
+      "H": {
+        "value": 216.034,
+        "unc": 0.006,
+        "ref_state": "0.5 H2(g)",
+        "source": "CODATA-1989 / ATcT-1.122r"
+      },
+      "C": {
+        "value": 711.185,
+        "unc": 0.45,
+        "ref_state": "C(cr, graphite)",
+        "source": "CODATA-1989 (ATcT 711.38)"
+      },
+      "N": {
+        "value": 470.82,
+        "unc": 0.4,
+        "ref_state": "0.5 N2(g)",
+        "source": "CODATA-1989 / ATcT-1.122r"
+      },
+      "O": {
+        "value": 246.79,
+        "unc": 0.1,
+        "ref_state": "0.5 O2(g)",
+        "source": "CODATA-1989 / ATcT-1.122r"
+      },
+      "F": {
+        "value": 77.275,
+        "unc": 0.3,
+        "ref_state": "0.5 F2(g)",
+        "source": "CODATA-1989 / ATcT-1.122r"
+      },
+      "P": {
+        "value": 315.665,
+        "unc": 1.0,
+        "ref_state": "P(cr, white)",
+        "source": "CODATA-1989"
+      },
+      "S": {
+        "value": 274.735,
+        "unc": 0.25,
+        "ref_state": "S(cr, rhombic)",
+        "source": "CODATA-1989"
+      },
+      "Cl": {
+        "value": 119.621,
+        "unc": 0.008,
+        "ref_state": "0.5 Cl2(g)",
+        "source": "CODATA-1989 / ATcT-1.122r"
+      }
+    },
+    "elemental_thermal_h298_minus_h0_kj_mol": {
+      "H": {
+        "value": 4.234,
+        "ref_state": "0.5 H2(g), 0.5 * 8.468 kJ/mol",
+        "source": "CODATA-1989"
+      },
+      "C": {
+        "value": 1.05,
+        "ref_state": "C(cr, graphite)",
+        "source": "CODATA-1989"
+      },
+      "N": {
+        "value": 4.335,
+        "ref_state": "0.5 N2(g), 0.5 * 8.670 kJ/mol",
+        "source": "CODATA-1989"
+      },
+      "O": {
+        "value": 4.34,
+        "ref_state": "0.5 O2(g), 0.5 * 8.680 kJ/mol",
+        "source": "CODATA-1989"
+      },
+      "F": {
+        "value": 4.4125,
+        "ref_state": "0.5 F2(g), 0.5 * 8.825 kJ/mol",
+        "source": "CODATA-1989"
+      },
+      "P": {
+        "value": 5.36,
+        "ref_state": "P(cr, white)",
+        "source": "CODATA-1989"
+      },
+      "S": {
+        "value": 4.412,
+        "ref_state": "S(cr, rhombic)",
+        "source": "CODATA-1989"
+      },
+      "Cl": {
+        "value": 4.5905,
+        "ref_state": "0.5 Cl2(g), 0.5 * 9.181 kJ/mol",
+        "source": "CODATA-1989"
+      }
+    }
+  },
+  "species": {
+    "h2_def2": {
+      "id": "h2_def2",
+      "species": "H2",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 2,
+      "is_linear": true,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            3.1548745107437377e-17,
+            -2.1819883142117193e-17,
+            -0.0059704782519799954
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.154874510743733e-17,
+            2.1819883142117532e-17,
+            1.44597047825198
+          ]
+        }
+      ],
+      "e_pbe_eh": -1.1605521416041744,
+      "e_pbe0_sp_eh": -1.1637222557758593,
+      "grad_max_abs_eh_per_bohr": 2.875135079460911e-07,
+      "harmonic_freqs_cm_inv": [
+        4277.538971136235
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 2.0,
+        "zpe_eh": 0.009744950804948955,
+        "zpe_kj_mol": 25.58536482513566,
+        "h_thermal_0_to_t_kj_mol": 8.676349659108954,
+        "h_total_corr_eh": 0.013049597862843862,
+        "s_total_j_mol_k": 130.92897225219602,
+        "s_trans_j_mol_k": 117.59723905752946,
+        "s_rot_j_mol_k": 13.33173299949865,
+        "s_vib_j_mol_k": 1.951679048114297e-07,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.0018186095023402186
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 2.0,
+        "zpe_eh": 0.009744950804948955,
+        "zpe_kj_mol": 25.58536482513566,
+        "h_thermal_0_to_t_kj_mol": 8.676349659108954,
+        "h_total_corr_eh": 0.013049597862843862,
+        "s_total_j_mol_k": 130.81952909278,
+        "s_trans_j_mol_k": 117.48779589811345,
+        "s_rot_j_mol_k": 13.33173299949865,
+        "s_vib_j_mol_k": 1.951679048114297e-07,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.0018061812096490952
+      }
+    },
+    "f_def2": {
+      "id": "f_def2",
+      "species": "F(2P)",
+      "stationary_kind": "minimum",
+      "opt_method": "uks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 1,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "e_pbe_eh": -99.53975638697251,
+      "e_pbe0_sp_eh": -99.5490580727872,
+      "grad_max_abs_eh_per_bohr": 7.198943402500417e-15,
+      "harmonic_freqs_cm_inv": [],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 151.33954785709852,
+        "s_trans_j_mol_k": 145.57640153545455,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 5.763146321643979,
+        "g_total_corr_eh": -0.014825556642357662
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 151.2301046976825,
+        "s_trans_j_mol_k": 145.46695837603852,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 5.763146321643979,
+        "g_total_corr_eh": -0.014813128349666535
+      }
+    },
+    "h_def2": {
+      "id": "h_def2",
+      "species": "H(2S)",
+      "stationary_kind": "minimum",
+      "opt_method": "uks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 1,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "e_pbe_eh": -0.49862944621757194,
+      "e_pbe0_sp_eh": -0.5002908037313102,
+      "grad_max_abs_eh_per_bohr": 3.055425183767896e-17,
+      "harmonic_freqs_cm_inv": [],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 114.71566589670746,
+        "s_trans_j_mol_k": 108.95251957506349,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 5.763146321643979,
+        "g_total_corr_eh": -0.010666572865594796
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 114.60622273729145,
+        "s_trans_j_mol_k": 108.84307641564747,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 5.763146321643979,
+        "g_total_corr_eh": -0.010654144572903671
+      }
+    },
+    "hf_def2": {
+      "id": "hf_def2",
+      "species": "HF",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": true,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -2.2730936964795214e-16,
+            -1.3282238089779056e-16,
+            -0.0009521586706630145
+          ]
+        },
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            2.2730936964794534e-16,
+            1.3282238089779885e-16,
+            1.7609521586706556
+          ]
+        }
+      ],
+      "e_pbe_eh": -100.25409967629075,
+      "e_pbe0_sp_eh": -100.25820547749599,
+      "grad_max_abs_eh_per_bohr": 3.41482496057921e-07,
+      "harmonic_freqs_cm_inv": [
+        3967.1937443920615
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.009037932356355052,
+        "zpe_kj_mol": 23.72908814324725,
+        "h_thermal_0_to_t_kj_mol": 8.67634983375163,
+        "h_total_corr_eh": 0.012342579480767842,
+        "s_total_j_mol_k": 173.8669066565843,
+        "s_trans_j_mol_k": 146.22104722196303,
+        "s_rot_j_mol_k": 27.645858622396872,
+        "s_vib_j_mol_k": 8.122243927626439e-07,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.00740163127446354
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.009037932356355052,
+        "zpe_kj_mol": 23.72908814324725,
+        "h_thermal_0_to_t_kj_mol": 8.67634983375163,
+        "h_total_corr_eh": 0.012342579480767842,
+        "s_total_j_mol_k": 173.7574634971683,
+        "s_trans_j_mol_k": 146.11160406254703,
+        "s_rot_j_mol_k": 27.645858622396872,
+        "s_vib_j_mol_k": 8.122243927626439e-07,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.0073892029817724195
+      }
+    },
+    "hcn_def2": {
+      "id": "hcn_def2",
+      "species": "HCN",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": true,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.307372396711909e-16,
+            -1.4074982613007103e-16,
+            -2.0482155355766567
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            1.3710625604717674e-17,
+            -2.1667344689325809e-16,
+            0.006225503850716836
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            -1.2187737441583709e-16,
+            3.562102078267578e-16,
+            2.2119900317260046
+          ]
+        }
+      ],
+      "e_pbe_eh": -93.23795695853909,
+      "e_pbe0_sp_eh": -93.23637139343673,
+      "grad_max_abs_eh_per_bohr": 7.044057976912654e-07,
+      "harmonic_freqs_cm_inv": [
+        731.9110205871178,
+        731.911020587134,
+        2137.615090175507,
+        3377.08246993901
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.015898237436248748,
+        "zpe_kj_mol": 41.74081665722522,
+        "h_thermal_0_to_t_kj_mol": 9.204784958026195,
+        "h_total_corr_eh": 0.019404154869873767,
+        "s_total_j_mol_k": 201.82877764572635,
+        "s_trans_j_mol_k": 149.96501005090332,
+        "s_rot_j_mol_k": 49.59750614530037,
+        "s_vib_j_mol_k": 2.2662614495226614,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.003515387433704938
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.015898237436248748,
+        "zpe_kj_mol": 41.74081665722522,
+        "h_thermal_0_to_t_kj_mol": 9.204784958026195,
+        "h_total_corr_eh": 0.019404154869873767,
+        "s_total_j_mol_k": 201.71933448631032,
+        "s_trans_j_mol_k": 149.85556689148729,
+        "s_rot_j_mol_k": 49.59750614530037,
+        "s_vib_j_mol_k": 2.2662614495226614,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.0035029591410138117
+      }
+    },
+    "hnc_def2": {
+      "id": "hnc_def2",
+      "species": "HNC",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": true,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            1.1621778217131279e-15,
+            8.615688805715417e-16,
+            -2.239624571429803
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            -1.4824496891253127e-15,
+            -8.763947595923056e-16,
+            -0.0018612739992253879
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            3.2243228075194555e-16,
+            1.411457839990126e-17,
+            1.911485845429096
+          ]
+        }
+      ],
+      "e_pbe_eh": -93.21446329475481,
+      "e_pbe0_sp_eh": -93.21499847508039,
+      "grad_max_abs_eh_per_bohr": 1.3435147075746556e-05,
+      "harmonic_freqs_cm_inv": [
+        535.4564315957072,
+        535.4564315958511,
+        2060.5831839852785,
+        3708.981922785154
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.015583755460656826,
+        "zpe_kj_mol": 40.91514434368593,
+        "h_thermal_0_to_t_kj_mol": 9.723389936894549,
+        "h_total_corr_eh": 0.019287199098845038,
+        "s_total_j_mol_k": 204.20620326143276,
+        "s_trans_j_mol_k": 149.96501005090332,
+        "s_rot_j_mol_k": 49.42402932128792,
+        "s_vib_j_mol_k": 4.817163889241525,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.003902322082911491
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.015583755460656826,
+        "zpe_kj_mol": 40.91514434368593,
+        "h_thermal_0_to_t_kj_mol": 9.723389936894549,
+        "h_total_corr_eh": 0.019287199098845038,
+        "s_total_j_mol_k": 204.09676010201673,
+        "s_trans_j_mol_k": 149.85556689148729,
+        "s_rot_j_mol_k": 49.42402932128792,
+        "s_vib_j_mol_k": 4.817163889241525,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.003889893790220365
+      }
+    },
+    "hcooh_def2": {
+      "id": "hcooh_def2",
+      "species": "HCOOH",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.07124625383525071,
+            0.21826540511418954,
+            1.6140669447470324e-16
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.1816373658726147,
+            -0.623541109457983,
+            -1.4881347727231622e-15
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.016829654950221,
+            -1.2631583866349998,
+            -5.88790566110937e-15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.3844316336141862,
+            2.303789336683007,
+            4.876666490258796e-15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.5116223311435903,
+            -0.17535524570397598,
+            2.4731451790834798e-15
+          ]
+        }
+      ],
+      "e_pbe_eh": -189.41242236214634,
+      "e_pbe0_sp_eh": -189.4071331657895,
+      "grad_max_abs_eh_per_bohr": 2.2376784713173947e-05,
+      "harmonic_freqs_cm_inv": [
+        545.1616882658159,
+        647.3683187492629,
+        996.0712958287738,
+        1092.1939114917782,
+        1236.592948214824,
+        1373.9167410400644,
+        1864.166907016491,
+        2837.109453234632,
+        3666.6331976277443
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.03248488076482104,
+        "zpe_kj_mol": 85.28904273656124,
+        "h_thermal_0_to_t_kj_mol": 11.006482555313543,
+        "h_total_corr_eh": 0.036677028571589346,
+        "s_total_j_mol_k": 249.2493764030411,
+        "s_trans_j_mol_k": 156.60643715098573,
+        "s_rot_j_mol_k": 87.84497215825472,
+        "s_vib_j_mol_k": 4.797967093800689,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.008372434483239445
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.03248488076482104,
+        "zpe_kj_mol": 85.28904273656124,
+        "h_thermal_0_to_t_kj_mol": 11.006482555313543,
+        "h_total_corr_eh": 0.036677028571589346,
+        "s_total_j_mol_k": 249.1399332436251,
+        "s_trans_j_mol_k": 156.4969939915697,
+        "s_rot_j_mol_k": 87.84497215825472,
+        "s_vib_j_mol_k": 4.797967093800689,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.008384862775930571
+      }
+    },
+    "co_def2": {
+      "id": "co_def2",
+      "species": "CO",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": true,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -5.149809637322398e-16,
+            -1.992969366051415e-16,
+            -0.0036637585585390475
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            5.149809637321438e-16,
+            1.9929693660509564e-16,
+            2.1536637585584764
+          ]
+        }
+      ],
+      "e_pbe_eh": -113.09943258769076,
+      "e_pbe0_sp_eh": -113.09566208069177,
+      "grad_max_abs_eh_per_bohr": 2.031235702304457e-06,
+      "harmonic_freqs_cm_inv": [
+        2159.426564372214
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0049195356906631335,
+        "zpe_kj_mol": 12.91623918224093,
+        "h_thermal_0_to_t_kj_mol": 8.677119663692837,
+        "h_total_corr_eh": 0.008224476027815179,
+        "s_total_j_mol_k": 197.7984900329332,
+        "s_trans_j_mol_k": 150.41127744578037,
+        "s_rot_j_mol_k": 47.38438194449921,
+        "s_vib_j_mol_k": 0.0028306426536110225,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.014237389484007174
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0049195356906631335,
+        "zpe_kj_mol": 12.91623918224093,
+        "h_thermal_0_to_t_kj_mol": 8.677119663692837,
+        "h_total_corr_eh": 0.008224476027815179,
+        "s_total_j_mol_k": 197.68904687351716,
+        "s_trans_j_mol_k": 150.30183428636434,
+        "s_rot_j_mol_k": 47.38438194449921,
+        "s_vib_j_mol_k": 0.0028306426536110225,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.014224961191316048
+      }
+    },
+    "h2o_def2": {
+      "id": "h2o_def2",
+      "species": "H2O",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 2,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            1.371964336146231e-15,
+            -1.4105677471059323e-14,
+            -0.025732460919515334
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            2.5391498464848684e-15,
+            1.4318341522229807,
+            1.1328662304597785
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.909090878553075e-15,
+            -1.4318341522229634,
+            1.1328662304597827
+          ]
+        }
+      ],
+      "e_pbe_eh": -76.27258274471157,
+      "e_pbe0_sp_eh": -76.27606619057374,
+      "grad_max_abs_eh_per_bohr": 1.1785307447720328e-06,
+      "harmonic_freqs_cm_inv": [
+        1608.7253744595002,
+        3691.1664773773828,
+        3790.474807470544
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 2.0,
+        "zpe_eh": 0.020709379035854424,
+        "zpe_kj_mol": 54.372467192473124,
+        "h_thermal_0_to_t_kj_mol": 9.924013736196045,
+        "h_total_corr_eh": 0.024489236243591363,
+        "s_total_j_mol_k": 189.1726875252465,
+        "s_trans_j_mol_k": 144.91045774143515,
+        "s_rot_j_mol_k": 44.23123964507568,
+        "s_vib_j_mol_k": 0.030990138735658146,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.003006911151045918
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 2.0,
+        "zpe_eh": 0.020709379035854424,
+        "zpe_kj_mol": 54.372467192473124,
+        "h_thermal_0_to_t_kj_mol": 9.924013736196045,
+        "h_total_corr_eh": 0.024489236243591363,
+        "s_total_j_mol_k": 189.06324436583049,
+        "s_trans_j_mol_k": 144.80101458201915,
+        "s_rot_j_mol_k": 44.23123964507568,
+        "s_vib_j_mol_k": 0.030990138735658146,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.003019339443737039
+      }
+    },
+    "co2_def2": {
+      "id": "co2_def2",
+      "species": "CO2",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 2,
+      "is_linear": true,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            4.505587074383483e-15,
+            -4.080841755629957e-16,
+            2.0223213677275374e-09
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.0627264346853527e-15,
+            -1.7184380657276607e-16,
+            2.2190798965126852
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.4517200955608197e-15,
+            5.923981898080956e-16,
+            -2.2190798985349534
+          ]
+        }
+      ],
+      "e_pbe_eh": -188.25650612890064,
+      "e_pbe0_sp_eh": -188.24255134041087,
+      "grad_max_abs_eh_per_bohr": 2.0234392398066348e-05,
+      "harmonic_freqs_cm_inv": [
+        624.2950237433184,
+        624.295023744248,
+        1338.9042455491503,
+        2421.3069028413056
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 2.0,
+        "zpe_eh": 0.01141088873180631,
+        "zpe_kj_mol": 29.959284251494307,
+        "h_thermal_0_to_t_kj_mol": 9.473928332282261,
+        "h_total_corr_eh": 0.015019317462789363,
+        "s_total_j_mol_k": 214.47113294411903,
+        "s_trans_j_mol_k": 156.04767968174508,
+        "s_rot_j_mol_k": 54.89700719831236,
+        "s_vib_j_mol_k": 3.526446064061592,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.009335882334523949
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 2.0,
+        "zpe_eh": 0.01141088873180631,
+        "zpe_kj_mol": 29.959284251494307,
+        "h_thermal_0_to_t_kj_mol": 9.473928332282261,
+        "h_total_corr_eh": 0.015019317462789363,
+        "s_total_j_mol_k": 214.36168978470303,
+        "s_trans_j_mol_k": 155.93823652232908,
+        "s_rot_j_mol_k": 54.89700719831236,
+        "s_vib_j_mol_k": 3.526446064061592,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.009323454041832829
+      }
+    },
+    "ts_hcn_hnc_def2": {
+      "id": "ts_hcn_hnc_def2",
+      "species": "TS[HCN<=>HNC]",
+      "stationary_kind": "transition_state",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.1568950822,
+            0.0,
+            -1.0572986553
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            -0.104154962,
+            0.0,
+            1.1966161991
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            2.1972598798,
+            0.0,
+            -0.0393175438
+          ]
+        }
+      ],
+      "e_pbe_eh": -93.16403740750414,
+      "e_pbe0_sp_eh": -93.16130726119539,
+      "grad_max_abs_eh_per_bohr": 3.38099436980599e-05,
+      "n_imaginary_below_50cm": 1,
+      "imaginary_freq_cm_inv": -1077.3247752379723,
+      "harmonic_freqs_cm_inv": [
+        -1077.3247752379723,
+        2012.5079734719934,
+        2584.6583289504024
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.010473115443615798,
+        "zpe_kj_mol": 27.497160821436932,
+        "h_thermal_0_to_t_kj_mol": 9.917404820395717,
+        "h_total_corr_eh": 0.014250455448264627,
+        "s_total_j_mol_k": 218.51666491241014,
+        "s_trans_j_mol_k": 149.96501005090332,
+        "s_rot_j_mol_k": 68.54583111900541,
+        "s_vib_j_mol_k": 0.005823742501396986,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.01056415227971794
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.010473115443615798,
+        "zpe_kj_mol": 27.497160821436932,
+        "h_thermal_0_to_t_kj_mol": 9.917404820395717,
+        "h_total_corr_eh": 0.014250455448264627,
+        "s_total_j_mol_k": 218.4072217529941,
+        "s_trans_j_mol_k": 149.85556689148729,
+        "s_rot_j_mol_k": 68.54583111900541,
+        "s_vib_j_mol_k": 0.005823742501396986,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.010551723987026815
+      }
+    },
+    "ts_hcooh_dehyd_def2": {
+      "id": "ts_hcooh_dehyd_def2",
+      "species": "TS[HCOOH->CO+H2O]",
+      "stationary_kind": "transition_state",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -0.5029365533,
+            0.7637249722,
+            -0.4081638093
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.9959822249,
+            -0.4546186199,
+            0.6571207038
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.8886977669,
+            0.0256727729,
+            -0.2027677317
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.2972353878,
+            2.0267924963,
+            -0.8031216426
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            3.2629856235,
+            -0.3115716215,
+            1.5869324797
+          ]
+        }
+      ],
+      "e_pbe_eh": -189.3096664594358,
+      "e_pbe0_sp_eh": -189.29024366982048,
+      "grad_max_abs_eh_per_bohr": 2.7642902352909005e-05,
+      "n_imaginary_below_50cm": 1,
+      "imaginary_freq_cm_inv": -1498.0078364310007,
+      "harmonic_freqs_cm_inv": [
+        -1498.0078364310007,
+        330.1100791148287,
+        409.39162065242147,
+        589.1097985582766,
+        806.725323264649,
+        1020.2975497191034,
+        1891.4750911514175,
+        2525.1253489271467,
+        3619.782535245366
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.02549729159384024,
+        "zpe_kj_mol": 66.94312988732264,
+        "h_thermal_0_to_t_kj_mol": 12.440937044207224,
+        "h_total_corr_eh": 0.030235794260965048,
+        "s_total_j_mol_k": 259.5984146824036,
+        "s_trans_j_mol_k": 156.60643715098573,
+        "s_rot_j_mol_k": 90.65969803388936,
+        "s_vib_j_mol_k": 12.332279497528496,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.0007559702405310548
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.02549729159384024,
+        "zpe_kj_mol": 66.94312988732264,
+        "h_thermal_0_to_t_kj_mol": 12.440937044207224,
+        "h_total_corr_eh": 0.030235794260965048,
+        "s_total_j_mol_k": 259.4889715229875,
+        "s_trans_j_mol_k": 156.4969939915697,
+        "s_rot_j_mol_k": 90.65969803388936,
+        "s_vib_j_mol_k": 12.332279497528496,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.0007683985332221809
+      }
+    },
+    "ts_hcooh_dehydrog_def2": {
+      "id": "ts_hcooh_dehydrog_def2",
+      "species": "TS[HCOOH->CO2+H2]",
+      "stationary_kind": "transition_state",
+      "opt_method": "rks-pbe",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.2072658221,
+            -0.2429715341,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.151840979,
+            -1.3468078842,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.1734981901,
+            -0.4166756074,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.5103756154,
+            2.4908319833,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.3959842265,
+            1.9656230424,
+            0.0
+          ]
+        }
+      ],
+      "e_pbe_eh": -189.320405829077,
+      "e_pbe0_sp_eh": -189.30150990194198,
+      "grad_max_abs_eh_per_bohr": 4.127683108401392e-05,
+      "n_imaginary_below_50cm": 1,
+      "imaginary_freq_cm_inv": -1980.2206017726062,
+      "harmonic_freqs_cm_inv": [
+        -1980.2206017726062,
+        576.7938426877759,
+        719.004781807778,
+        892.6538358207488,
+        1030.0932095581773,
+        1331.1450193106477,
+        1678.6978987278117,
+        2047.467992607709,
+        2118.4716625372716
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.02368002210209785,
+        "zpe_kj_mol": 62.17188949191651,
+        "h_thermal_0_to_t_kj_mol": 10.912846307865298,
+        "h_total_corr_eh": 0.027836505745733067,
+        "s_total_j_mol_k": 248.50077928982557,
+        "s_trans_j_mol_k": 156.60643715098573,
+        "s_rot_j_mol_k": 87.56943489418002,
+        "s_vib_j_mol_k": 4.324907244659819,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.0003830781502903563
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.02368002210209785,
+        "zpe_kj_mol": 62.17188949191651,
+        "h_thermal_0_to_t_kj_mol": 10.912846307865298,
+        "h_total_corr_eh": 0.027836505745733067,
+        "s_total_j_mol_k": 248.3913361304095,
+        "s_trans_j_mol_k": 156.4969939915697,
+        "s_rot_j_mol_k": 87.56943489418002,
+        "s_vib_j_mol_k": 4.324907244659819,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.00037064985759923015
+      }
+    },
+    "ts_h2_f_def2": {
+      "id": "ts_h2_f_def2",
+      "species": "TS[H2+F->H+HF] (PBE0/def2-SVP opt; PBE single point)",
+      "stationary_kind": "transition_state",
+      "opt_method": "uks-pbe0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "cart_or_sph": "sph",
+      "charge": 0,
+      "spin_2s": 1,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0621619634,
+            -3.8782949713
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -0.2112139949,
+            0.4929816248
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.4990520315,
+            1.7453133464
+          ]
+        }
+      ],
+      "e_pbe_eh": -100.70375734400861,
+      "e_pbe0_sp_eh": -100.71422916435176,
+      "grad_max_abs_eh_per_bohr": 1.3432920873232557e-05,
+      "n_imaginary_below_50cm": 1,
+      "imaginary_freq_cm_inv": -241.67418298510043,
+      "harmonic_freqs_cm_inv": [
+        -241.67418298510043,
+        245.38584602662218,
+        4350.314921495412
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.010469776709450351,
+        "zpe_kj_mol": 27.488394976089232,
+        "h_thermal_0_to_t_kj_mol": 11.210170903324258,
+        "h_total_corr_eh": 0.014739505310726448,
+        "s_total_j_mol_k": 218.52555435407382,
+        "s_trans_j_mol_k": 146.8340032960502,
+        "s_rot_j_mol_k": 58.549963539390134,
+        "s_vib_j_mol_k": 7.378441196989509,
+        "s_elec_j_mol_k": 5.763146321643979,
+        "g_total_corr_eh": -0.010076111896363323
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.010469776709450351,
+        "zpe_kj_mol": 27.488394976089232,
+        "h_thermal_0_to_t_kj_mol": 11.210170903324258,
+        "h_total_corr_eh": 0.014739505310726448,
+        "s_total_j_mol_k": 218.41611119465782,
+        "s_trans_j_mol_k": 146.72456013663418,
+        "s_rot_j_mol_k": 58.549963539390134,
+        "s_vib_j_mol_k": 7.378441196989509,
+        "s_elec_j_mol_k": 5.763146321643979,
+        "g_total_corr_eh": -0.010063683603672203
+      },
+      "note": "Pure GGA PBE exhibits classic self-interaction error (barrierless H2+F); PBE0/def2-SVP geometry captures the early transition state."
+    },
+    "f_minus_631pgs": {
+      "id": "f_minus_631pgs",
+      "species": "F-",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": -1,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "e_pbe_eh": -99.76289448620832,
+      "e_pbe0_sp_eh": -99.75651703746107,
+      "grad_max_abs_eh_per_bohr": 6.895137349697406e-29,
+      "harmonic_freqs_cm_inv": [],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 145.57640153545455,
+        "s_trans_j_mol_k": 145.57640153545455,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.014171097563422493
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 145.46695837603852,
+        "s_trans_j_mol_k": 145.46695837603852,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.014158669270731367
+      }
+    },
+    "cl_minus_631pgs": {
+      "id": "cl_minus_631pgs",
+      "species": "Cl-",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": -1,
+      "spin_2s": 0,
+      "sigma_rot": 1,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "e_pbe_eh": -460.06498811005827,
+      "e_pbe0_sp_eh": -460.10234101987646,
+      "grad_max_abs_eh_per_bohr": 8.283039504820624e-29,
+      "harmonic_freqs_cm_inv": [],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 153.18541705007544,
+        "s_trans_j_mol_k": 153.18541705007544,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.015035172325258781
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 1.0,
+        "zpe_eh": 0.0,
+        "zpe_kj_mol": 0.0,
+        "h_thermal_0_to_t_kj_mol": 6.197392574005971,
+        "h_total_corr_eh": 0.0023604621691113194,
+        "s_total_j_mol_k": 153.0759738906594,
+        "s_trans_j_mol_k": 153.0759738906594,
+        "s_rot_j_mol_k": 0.0,
+        "s_vib_j_mol_k": 0.0,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": -0.015022744032567655
+      }
+    },
+    "ch3cl_631pgs": {
+      "id": "ch3cl_631pgs",
+      "species": "CH3Cl",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 3,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -2.162948684181839e-05,
+            4.592229284647265e-14,
+            -2.1329371788270373
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            2.2840802059907066e-06,
+            -2.105374844933774e-15,
+            1.2346615758164547
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.9508581312453994,
+            -3.9764774280962e-15,
+            -2.7972445908093344
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9754193929193598,
+            1.689473628623125,
+            -2.7972399030901887
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9754193929193892,
+            -1.6894736286231702,
+            -2.797239903090199
+          ]
+        }
+      ],
+      "e_pbe_eh": -499.8437815722061,
+      "e_pbe0_sp_eh": -499.8900913228565,
+      "grad_max_abs_eh_per_bohr": 1.9806790162565295e-05,
+      "harmonic_freqs_cm_inv": [
+        759.2585593799886,
+        1053.3368594212625,
+        1053.3713892265982,
+        1420.1311199313377,
+        1503.14663102137,
+        1503.1717743187028,
+        3110.8773082993066,
+        3215.864869519043,
+        3216.04749569196
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.0383534213094409,
+        "zpe_kj_mol": 100.69689382072953,
+        "h_thermal_0_to_t_kj_mol": 10.35543936164098,
+        "h_total_corr_eh": 0.04229759985965973,
+        "s_total_j_mol_k": 233.95043836790572,
+        "s_trans_j_mol_k": 157.6429477170365,
+        "s_rot_j_mol_k": 74.49315097593157,
+        "s_vib_j_mol_k": 1.8143396749376504,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.015730343040981094
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.0383534213094409,
+        "zpe_kj_mol": 100.69689382072953,
+        "h_thermal_0_to_t_kj_mol": 10.35543936164098,
+        "h_total_corr_eh": 0.04229759985965973,
+        "s_total_j_mol_k": 233.8409952084897,
+        "s_trans_j_mol_k": 157.53350455762046,
+        "s_rot_j_mol_k": 74.49315097593157,
+        "s_vib_j_mol_k": 1.8143396749376504,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.015742771333672217
+      }
+    },
+    "ch3f_631pgs": {
+      "id": "ch3f_631pgs",
+      "species": "CH3F",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": 0,
+      "spin_2s": 0,
+      "sigma_rot": 3,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            5.921637923787479e-06,
+            2.104329027233294e-14,
+            1.5844351149241669
+          ]
+        },
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            2.1129350461884458e-06,
+            -1.4201577735356756e-15,
+            -1.0331935301781745
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.9584331240690325,
+            2.3798686186595277e-15,
+            2.246249366826562
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9792205793210124,
+            1.6960516204733869,
+            2.246254524213631
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9792205793210055,
+            -1.6960516204733938,
+            2.2462545242136445
+          ]
+        }
+      ],
+      "e_pbe_eh": -139.59213492019765,
+      "e_pbe0_sp_eh": -139.5994099333997,
+      "grad_max_abs_eh_per_bohr": 2.096004927731876e-05,
+      "harmonic_freqs_cm_inv": [
+        1086.6527892161732,
+        1199.2564661254135,
+        1199.258612376354,
+        1499.147350655303,
+        1514.8736746898985,
+        1514.8840632672457,
+        3077.595134914577,
+        3172.896070763529,
+        3172.9368846691195
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.03972555037084365,
+        "zpe_kj_mol": 104.29941817676134,
+        "h_thermal_0_to_t_kj_mol": 10.110307483043934,
+        "h_total_corr_eh": 0.04357636311940285,
+        "s_total_j_mol_k": 222.67263032955765,
+        "s_trans_j_mol_k": 152.84301983834357,
+        "s_rot_j_mol_k": 69.06510901257779,
+        "s_vib_j_mol_k": 0.7645014786362972,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.018289806711446997
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.03972555037084365,
+        "zpe_kj_mol": 104.29941817676134,
+        "h_thermal_0_to_t_kj_mol": 10.110307483043934,
+        "h_total_corr_eh": 0.04357636311940285,
+        "s_total_j_mol_k": 222.56318717014165,
+        "s_trans_j_mol_k": 152.73357667892753,
+        "s_rot_j_mol_k": 69.06510901257779,
+        "s_vib_j_mol_k": 0.7645014786362972,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.018302235004138117
+      }
+    },
+    "rc_f_ch3cl_631pgs": {
+      "id": "rc_f_ch3cl_631pgs",
+      "species": "[F-...CH3Cl]",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": -1,
+      "spin_2s": 0,
+      "sigma_rot": 3,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            3.303706565986459e-05,
+            0.0,
+            -4.733428139843394
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -1.150895092701332e-05,
+            0.0,
+            -0.08803683686551544
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            -3.966839996955796e-06,
+            0.0,
+            3.4534537219606234
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.9540451943321662,
+            0.0,
+            -0.6973321152517059
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9770313778030733,
+            1.6922601802744848,
+            -0.6973283149992676
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9770313778031067,
+            -1.6922601802743986,
+            -0.6973283149993112
+          ]
+        }
+      ],
+      "e_pbe_eh": -599.6350603299122,
+      "e_pbe0_sp_eh": -599.6722233041644,
+      "grad_max_abs_eh_per_bohr": 1.071334453772721e-05,
+      "harmonic_freqs_cm_inv": [
+        113.26661018785468,
+        113.35171888042156,
+        172.29152890512344,
+        497.8675837221759,
+        963.3217391352915,
+        963.3265356575906,
+        1257.8264891069973,
+        1451.338031364924,
+        1451.3415884624183,
+        3189.9129151548773,
+        3324.0070626567044,
+        3324.0332397171933
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.038323073920826414,
+        "zpe_kj_mol": 100.61721676286305,
+        "h_thermal_0_to_t_kj_mol": 16.1125770051639,
+        "h_total_corr_eh": 0.04446003039298965,
+        "s_total_j_mol_k": 292.21526773898955,
+        "s_trans_j_mol_k": 161.6601129090965,
+        "s_rot_j_mol_k": 89.65668777609584,
+        "s_vib_j_mol_k": 40.89846705379724,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.011276258143962386
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.038323073920826414,
+        "zpe_kj_mol": 100.61721676286305,
+        "h_thermal_0_to_t_kj_mol": 16.1125770051639,
+        "h_total_corr_eh": 0.04446003039298965,
+        "s_total_j_mol_k": 292.10582457957355,
+        "s_trans_j_mol_k": 161.55066974968048,
+        "s_rot_j_mol_k": 89.65668777609584,
+        "s_vib_j_mol_k": 40.89846705379724,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.011288686436653508
+      }
+    },
+    "pc_fch3_cl_631pgs": {
+      "id": "pc_fch3_cl_631pgs",
+      "species": "[FCH3...Cl-]",
+      "stationary_kind": "minimum",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": -1,
+      "spin_2s": 0,
+      "sigma_rot": 3,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            2.7947577612189895e-05,
+            5.917614271775048e-14,
+            -2.6985758110713394
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -3.042583705599248e-05,
+            2.605778508731132e-14,
+            -0.022683796086099408
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.000282413447618532,
+            -2.0514518133814068e-14,
+            6.097084085934835
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.949250767123851,
+            -3.1152221679668425e-15,
+            0.6414519879655525
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.97476535110598,
+            1.6881867217757693,
+            0.6413617665298399
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9747653511060661,
+            -1.6881867217755102,
+            0.6413617665298236
+          ]
+        }
+      ],
+      "e_pbe_eh": -599.6717366204,
+      "e_pbe0_sp_eh": -599.7160976044868,
+      "grad_max_abs_eh_per_bohr": 2.5295854615132833e-05,
+      "harmonic_freqs_cm_inv": [
+        92.31644413539823,
+        92.33714443134674,
+        105.62988859325182,
+        979.2011489410448,
+        1151.2181621722857,
+        1151.2579260372856,
+        1438.3165386803626,
+        1497.2889649290473,
+        1497.3355430209906,
+        3123.1640569876517,
+        3233.0700044606056,
+        3233.3047944097325
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.04008308501880421,
+        "zpe_kj_mol": 105.23812526608309,
+        "h_thermal_0_to_t_kj_mol": 16.006090270898,
+        "h_total_corr_eh": 0.04617948283589674,
+        "s_total_j_mol_k": 298.44877626670745,
+        "s_trans_j_mol_k": 161.6601129090965,
+        "s_rot_j_mol_k": 91.56003862830651,
+        "s_vib_j_mol_k": 45.22862472930446,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.012287837487367635
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.04008308501880421,
+        "zpe_kj_mol": 105.23812526608309,
+        "h_thermal_0_to_t_kj_mol": 16.006090270898,
+        "h_total_corr_eh": 0.04617948283589674,
+        "s_total_j_mol_k": 298.33933310729145,
+        "s_trans_j_mol_k": 161.55066974968048,
+        "s_rot_j_mol_k": 91.56003862830651,
+        "s_vib_j_mol_k": 45.22862472930446,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.012300265780058755
+      }
+    },
+    "ts_sn2_631pgs": {
+      "id": "ts_sn2_631pgs",
+      "species": "TS[F...CH3...Cl]-",
+      "stationary_kind": "transition_state",
+      "opt_method": "rks-pbe0",
+      "basis": "6-31+g*",
+      "basis_blake3": "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0",
+      "cart_or_sph": "cart",
+      "charge": -1,
+      "spin_2s": 0,
+      "sigma_rot": 3,
+      "is_linear": false,
+      "geometry_bohr": [
+        {
+          "symbol": "F",
+          "xyz_bohr": [
+            2.3772189755491704e-05,
+            0.0,
+            -3.922644565873754
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -8.79227798505863e-06,
+            0.0,
+            0.056591964297039755
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            1.352849588144141e-05,
+            0.0,
+            3.975826306316562
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            2.0109471396558787,
+            0.0,
+            -0.2599373450487564
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.005487824031978,
+            1.7415456066201942,
+            -0.2599181798451885
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.0054878240315523,
+            -1.7415456066179005,
+            -0.2599181798459022
+          ]
+        }
+      ],
+      "e_pbe_eh": -599.636173962944,
+      "e_pbe0_sp_eh": -599.6703352772176,
+      "grad_max_abs_eh_per_bohr": 2.611803354390929e-05,
+      "n_imaginary_below_50cm": 1,
+      "imaginary_freq_cm_inv": -354.49833490882844,
+      "harmonic_freqs_cm_inv": [
+        -354.49833490882844,
+        228.7392494074818,
+        228.77196517005237,
+        283.2522670771392,
+        985.1673561986398,
+        985.1727186097547,
+        1154.0942898778328,
+        1416.8821916143427,
+        1416.8839418360203,
+        3221.083090730509,
+        3403.772458804687,
+        3403.782508070537
+      ],
+      "rrho_298k_1bar": {
+        "temp_k": 298.15,
+        "pressure_pa": 100000.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.03810828142984696,
+        "zpe_kj_mol": 100.05327915523367,
+        "h_thermal_0_to_t_kj_mol": 14.084067785195963,
+        "h_total_corr_eh": 0.043472619544168666,
+        "s_total_j_mol_k": 274.38854126599796,
+        "s_trans_j_mol_k": 161.6601129090965,
+        "s_rot_j_mol_k": 89.40950543618139,
+        "s_vib_j_mol_k": 23.318922920720095,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.012313238545477593
+      },
+      "rrho_298k_1atm": {
+        "temp_k": 298.15,
+        "pressure_pa": 101325.0,
+        "sigma_rot": 3.0,
+        "zpe_eh": 0.03810828142984696,
+        "zpe_kj_mol": 100.05327915523367,
+        "h_thermal_0_to_t_kj_mol": 14.084067785195963,
+        "h_total_corr_eh": 0.043472619544168666,
+        "s_total_j_mol_k": 274.27909810658196,
+        "s_trans_j_mol_k": 161.55066974968048,
+        "s_rot_j_mol_k": 89.40950543618139,
+        "s_vib_j_mol_k": 23.318922920720095,
+        "s_elec_j_mol_k": 0.0,
+        "g_total_corr_eh": 0.012325666838168712
+      },
+      "note": "Optimized at PBE0/6-31+G* (pure GGA PBE collapses the pre-reactive Brauman barrier due to SIE); exact PBE/6-31+G* single points also recorded."
+    }
+  },
+  "reactions": [
+    {
+      "id": "h2_plus_f",
+      "reaction": "H2 + F -> H + HF",
+      "basis": "def2-svp",
+      "reactants": [
+        "h2_def2",
+        "f_def2"
+      ],
+      "products": [
+        "h_def2",
+        "hf_def2"
+      ],
+      "delta_e_pbe_kj_mol": -137.6302504688126,
+      "delta_e_pbe0_kj_mol": -120.0272172383675,
+      "delta_h_0k_pbe_kj_mol": -139.48652715070125,
+      "delta_h_298k_pbe_kj_mol": -139.48652697605036,
+      "delta_h_298k_pbe0_kj_mol": -121.88349374560526,
+      "delta_s_298k_1bar_j_mol_k": 6.314052443997241,
+      "note": "Strongly exothermic abstraction; PBE0 TS captures early barrier.",
+      "ts": "ts_h2_f_def2",
+      "ts_imaginary_freq_cm_inv": -241.67418298510043,
+      "barrier_e_pbe_kj_mol": -9.054863673145153,
+      "barrier_e_pbe0_kj_mol": -3.8039178408786603,
+      "barrier_h_298k_pbe_kj_mol": -10.815404851972186,
+      "barrier_h_298k_pbe0_kj_mol": -5.564459019705693
+    },
+    {
+      "id": "sn2_f_ch3cl",
+      "reaction": "F- + CH3Cl -> FCH3 + Cl-",
+      "basis": "6-31+g*",
+      "reactants": [
+        "f_minus_631pgs",
+        "ch3cl_631pgs"
+      ],
+      "products": [
+        "ch3f_631pgs",
+        "cl_minus_631pgs"
+      ],
+      "delta_e_pbe_kj_mol": -132.44850638251208,
+      "delta_e_pbe0_kj_mol": -144.7768579325722,
+      "delta_h_0k_pbe_kj_mol": -128.84598202665146,
+      "delta_h_298k_pbe_kj_mol": -129.0911139051019,
+      "delta_h_298k_pbe0_kj_mol": -141.41946545516203,
+      "delta_s_298k_1bar_j_mol_k": -3.668792523727177,
+      "note": "Gas-phase Brauman double-well SN2 profile with diffuse 6-31+G* basis.",
+      "ts": "ts_sn2_631pgs",
+      "ts_imaginary_freq_cm_inv": -354.49833490882844,
+      "barrier_e_pbe_kj_mol": -77.44673770768473,
+      "barrier_e_pbe0_kj_mol": -62.29501176702173,
+      "barrier_h_298k_pbe_kj_mol": -80.55911652361965,
+      "barrier_h_298k_pbe0_kj_mol": -65.40739058295665,
+      "brauman_double_well": {
+        "rc_key": "rc_f_ch3cl_631pgs",
+        "pc_key": "pc_fch3_cl_631pgs",
+        "rc_r_fc_bohr": 4.64539130319146,
+        "ts_r_fc_bohr": 3.979236530304041,
+        "pc_r_fc_bohr": 2.675892015621935,
+        "rc_r_ccl_bohr": 3.5414905588341696,
+        "ts_r_ccl_bohr": 3.919234342083083,
+        "pc_r_ccl_bohr": 6.119767890017023,
+        "rc_rel_reactants_pbe_kj_mol": -74.52289458427617,
+        "rc_rel_reactants_pbe0_kj_mol": -67.25202583502636,
+        "central_barrier_ts_minus_rc_pbe_kj_mol": -2.9238431234085707,
+        "central_barrier_ts_minus_rc_pbe0_kj_mol": 4.9570140680046375,
+        "pc_rel_products_pbe_kj_mol": -38.367975654853,
+        "pc_rel_products_pbe0_kj_mol": -37.66712758127982
+      }
+    },
+    {
+      "id": "hcn_isom",
+      "reaction": "HCN <=> HNC",
+      "basis": "def2-svp",
+      "reactants": [
+        "hcn_def2"
+      ],
+      "products": [
+        "hnc_def2"
+      ],
+      "delta_e_pbe_kj_mol": 61.682605795669986,
+      "delta_e_pbe0_kj_mol": 56.11458943917376,
+      "delta_h_0k_pbe_kj_mol": 60.8569334821275,
+      "delta_h_298k_pbe_kj_mol": 61.37553846098495,
+      "delta_h_298k_pbe0_kj_mol": 55.807522104488726,
+      "delta_s_298k_1bar_j_mol_k": 2.3774256157064144,
+      "note": "Classic unimolecular 1,2-H-shift isomerization.",
+      "ts": "ts_hcn_hnc_def2",
+      "ts_imaginary_freq_cm_inv": -1077.3247752379723,
+      "barrier_e_pbe_kj_mol": 194.0757545927163,
+      "barrier_e_pbe0_kj_mol": 197.08085213744712,
+      "barrier_h_298k_pbe_kj_mol": 180.54471861928963,
+      "barrier_h_298k_pbe0_kj_mol": 183.54981616402046
+    },
+    {
+      "id": "hcooh_dehydration",
+      "reaction": "HCOOH -> CO + H2O",
+      "basis": "def2-svp",
+      "reactants": [
+        "hcooh_def2"
+      ],
+      "products": [
+        "co_def2",
+        "h2o_def2"
+      ],
+      "delta_e_pbe_kj_mol": 106.08864202534073,
+      "delta_e_pbe0_kj_mol": 92.9555378085399,
+      "delta_h_0k_pbe_kj_mol": 88.08830566349842,
+      "delta_h_298k_pbe_kj_mol": 95.68295650802149,
+      "delta_h_298k_pbe0_kj_mol": 82.54985229122066,
+      "delta_s_298k_1bar_j_mol_k": 137.72180115513854,
+      "note": "Formic acid dehydration channel.",
+      "ts": "ts_hcooh_dehyd_def2",
+      "ts_imaginary_freq_cm_inv": -1498.0078364310007,
+      "barrier_e_pbe_kj_mol": 269.78558552091897,
+      "barrier_e_pbe0_kj_mol": 306.893329525561,
+      "barrier_h_298k_pbe_kj_mol": 252.8741271605261,
+      "barrier_h_298k_pbe0_kj_mol": 289.98187116516806
+    },
+    {
+      "id": "hcooh_dehydrogenation",
+      "reaction": "HCOOH -> CO2 + H2",
+      "basis": "def2-svp",
+      "reactants": [
+        "hcooh_def2"
+      ],
+      "products": [
+        "co2_def2",
+        "h2_def2"
+      ],
+      "delta_e_pbe_kj_mol": -12.17157572381136,
+      "delta_e_pbe0_kj_mol": 2.2567996821717338,
+      "delta_h_0k_pbe_kj_mol": -41.915969383743786,
+      "delta_h_298k_pbe_kj_mol": -34.772173947700516,
+      "delta_h_298k_pbe0_kj_mol": -20.34379854171742,
+      "delta_s_298k_1bar_j_mol_k": 96.15072879327394,
+      "note": "Formic acid dehydrogenation channel.",
+      "ts": "ts_hcooh_dehydrog_def2",
+      "ts_imaginary_freq_cm_inv": -1980.2206017726062,
+      "barrier_e_pbe_kj_mol": 241.58937439967664,
+      "barrier_e_pbe0_kj_mol": 277.31384115227473,
+      "barrier_h_298k_pbe_kj_mol": 218.37858490756426,
+      "barrier_h_298k_pbe0_kj_mol": 254.10305166016232
+    },
+    {
+      "id": "rwgs",
+      "reaction": "H2 + CO2 <=> H2O + CO",
+      "basis": "def2-svp",
+      "reactants": [
+        "h2_def2",
+        "co2_def2"
+      ],
+      "products": [
+        "h2o_def2",
+        "co_def2"
+      ],
+      "delta_e_pbe_kj_mol": 118.26021774915209,
+      "delta_e_pbe0_kj_mol": 90.69873812636817,
+      "delta_h_0k_pbe_kj_mol": 130.0042750472422,
+      "delta_h_298k_pbe_kj_mol": 130.455130455722,
+      "delta_h_298k_pbe0_kj_mol": 102.89365083293808,
+      "delta_s_298k_1bar_j_mol_k": 41.571072361864594,
+      "note": "Reverse water-gas shift (two-step via HCOOH dehydration/dehydrogenation intermediate TSs above!)."
+    }
+  ]
+}

@@ -1,0 +1,1710 @@
+{
+  "schema": "fchem.r004.oracle_pack.v1",
+  "pack_kind": "grad_freq_ref",
+  "epistemic_role": "offline_dev_oracle_only",
+  "tool": "pyscf",
+  "tool_version": "2.15.0",
+  "tool_license": "Apache-2.0",
+  "basis": "multi(sto-3g,def2-svp)",
+  "cart_or_sph": "per_entry_explicit",
+  "grid_spec": "pyscf_level_4_treutler_ahlrichs_becke (DFT); none (RHF)",
+  "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+  "pbe_mu_value": 0.2195149727645167,
+  "convention_vector": {
+    "cart_or_sph": "per_entry_explicit",
+    "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+    "scf_conv_tol_eh": 1e-11,
+    "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+    "pbe_mu_value": 0.2195149727645167,
+    "dft_grad_grid_response": true,
+    "dft_hess_grid_response": false,
+    "mass_convention": "IUPAC_AME2020_most_abundant_isotope_Da"
+  },
+  "generator_script": "probes/r004-abinitio/scripts/gen_pyscf_oracles.py",
+  "generator_blake3": "b3:ea45e74512473969f9cb272e923a43d3440d546d9678fc6bc5035538be14a820",
+  "input_blake3": "b3:a1a07fe001a1960e3a63f046390da1547aebf706a9edeb5592f568820795d1c9",
+  "entries": [
+    {
+      "id": "h2o__rhf_sto3g",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.48,
+            1.15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.48,
+            1.15
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.9321492817856063e-16,
+            -2.148392073649623e-15,
+            -0.034330565237509096
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -1.1529399141649002e-15,
+            1.4325487359241975,
+            1.1671652826187726
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.4461548423434474e-15,
+            -1.4325487359241882,
+            1.1671652826187666
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": false,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "H": 1.00782503223,
+          "O": 15.99491461957
+        }
+      },
+      "input_blake3": "b3:899038a78f59376c45c5f0060034a21065295e68bdb64a403c224f605c8072db",
+      "reference_values": {
+        "total_energy_eh": -74.96505503891817,
+        "gradient_eh_per_bohr": [
+          [
+            4.1202370710837066e-17,
+            -2.759350064435798e-16,
+            0.011576020735256876
+          ],
+          [
+            2.8997926204320715e-16,
+            0.011455858970315314,
+            -0.005788010367627772
+          ],
+          [
+            -3.311816327540444e-16,
+            -0.01145585897031487,
+            -0.005788010367627994
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 1.1229021969236063e-15,
+        "eq_total_energy_eh": -74.96590121719707,
+        "eq_gradient_max_abs_eh_per_bohr": 6.861057117335534e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 2.6060827060501626e-15,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          2170.048301586615,
+          4140.069106614522,
+          4391.126913737635
+        ]
+      }
+    },
+    {
+      "id": "d2o__rhf_sto3g",
+      "species": "D2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            0.0,
+            1.48,
+            1.15
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            0.0,
+            -1.48,
+            1.15
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.9321492817856063e-16,
+            -2.148392073649623e-15,
+            -0.034330565237509096
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            -1.1529399141649002e-15,
+            1.4325487359241975,
+            1.1671652826187726
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            1.4461548423434474e-15,
+            -1.4325487359241882,
+            1.1671652826187666
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "isotope_masses_da": {
+          "O": 15.99491461957,
+          "D": 2.01410177811
+        }
+      },
+      "input_blake3": "b3:7373a608526ac9abed5aa709e9bf36ac02a77ba0b2f4d8ebc97852849fe54ca1",
+      "reference_values": {
+        "total_energy_eh": -74.96505503891817,
+        "gradient_eh_per_bohr": [
+          [
+            4.1202370710837066e-17,
+            -2.759350064435798e-16,
+            0.011576020735256876
+          ],
+          [
+            2.8997926204320715e-16,
+            0.011455858970315314,
+            -0.005788010367627772
+          ],
+          [
+            -3.311816327540444e-16,
+            -0.01145585897031487,
+            -0.005788010367627994
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 1.1229021969236063e-15,
+        "eq_total_energy_eh": -74.96590121719707,
+        "eq_gradient_max_abs_eh_per_bohr": 6.861057117335534e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 2.6060827060501626e-15,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          1584.8304093541092,
+          2990.8877511551973,
+          3211.2302656165434
+        ]
+      }
+    },
+    {
+      "id": "oh__rhf_sto3g",
+      "species": "OH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "uhf",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.9
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -3.091389348427638e-16,
+            -1.4566763134400909e-16,
+            -0.0079981737765584
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            3.0913893484276116e-16,
+            1.4566763134400662e-16,
+            1.9079981737765632
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": false,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "H": 1.00782503223,
+          "O": 15.99491461957
+        }
+      },
+      "input_blake3": "b3:789b799a095f37bdbedc0e1694dfa2d5b6874aec4ca02be0ce9bd8cc35c70728",
+      "reference_values": {
+        "total_energy_eh": -74.36480855288056,
+        "gradient_eh_per_bohr": [
+          [
+            -3.866719793650605e-16,
+            -3.4541550469422294e-16,
+            0.009717296863878566
+          ],
+          [
+            3.866719793650602e-16,
+            3.454155046942209e-16,
+            -0.00971729686387679
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 1.7763568394002505e-15,
+        "eq_total_energy_eh": -74.36488571506278,
+        "eq_gradient_max_abs_eh_per_bohr": 6.373332394726816e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 8.881784197001252e-16,
+        "is_linear": true,
+        "harmonic_freqs_cm_inv": [
+          4065.0097655674344
+        ]
+      }
+    },
+    {
+      "id": "hcn__rhf_sto3g",
+      "species": "HCN",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.05
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.22
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -6.674284282465396e-17,
+            -1.5220889585248e-16,
+            -2.017509970849699
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -2.0565289117055044e-16,
+            -9.720749590418639e-16,
+            0.004326817670263925
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            2.7239573399521004e-16,
+            1.1242838548943515e-15,
+            2.1831831531794883
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": false,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "C": 12.0,
+          "H": 1.00782503223,
+          "N": 14.00307400443
+        }
+      },
+      "input_blake3": "b3:4135fb05a9ef16e820ad40688ba749b5bca643d34891886067e5713acc532c5a",
+      "reference_values": {
+        "total_energy_eh": -91.67363289209526,
+        "gradient_eh_per_bohr": [
+          [
+            4.962718088243443e-17,
+            -8.674386222026149e-17,
+            -0.013077321306854905
+          ],
+          [
+            3.08670981226612e-16,
+            -3.01701896522717e-16,
+            -0.05302737461604323
+          ],
+          [
+            -3.58298162109041e-16,
+            3.884457587429763e-16,
+            0.06610469592289725
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 8.881784197001252e-16,
+        "eq_total_energy_eh": -91.67520899058249,
+        "eq_gradient_max_abs_eh_per_bohr": 5.036267696212349e-07,
+        "eq_translational_sum_norm_eh_per_bohr": 1.4876988529977098e-14,
+        "is_linear": true,
+        "harmonic_freqs_cm_inv": [
+          951.8583585672168,
+          951.8583585672204,
+          2541.3279870579254,
+          3917.07665252777
+        ]
+      }
+    },
+    {
+      "id": "hcooh__rhf_sto3g",
+      "species": "HCOOH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.25,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.12,
+            -0.62,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.98,
+            -1.25,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.3,
+            2.32,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.52,
+            -0.23,
+            0.0
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.06872428268560547,
+            0.25425062421783867,
+            -1.0764664153530781e-15
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.188051025062989,
+            -0.6117201090650501,
+            1.3659086575690456e-15
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.0481417944858737,
+            -1.3090127058819907,
+            -1.5206242732224474e-15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.3646850491168574,
+            2.3020120149412193,
+            -4.9083566663124336e-17
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.523948464145936,
+            -0.16552982421199097,
+            1.2802655976696272e-15
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": false,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "C": 12.0,
+          "H": 1.00782503223,
+          "O": 15.99491461957
+        }
+      },
+      "input_blake3": "b3:cf9e4f25c1ec3b0d4c4924199d217765a0de33e3b36211d28c3ca8d94bf4e7d1",
+      "reference_values": {
+        "total_energy_eh": -186.2037981392271,
+        "gradient_eh_per_bohr": [
+          [
+            -0.07443559163159241,
+            -0.05020951675517171,
+            -1.7981582698647412e-16
+          ],
+          [
+            -0.010891187491363752,
+            0.004183888305764771,
+            7.861019373759721e-17
+          ],
+          [
+            0.06775668331805917,
+            0.05248200209832721,
+            -3.766144166753544e-17
+          ],
+          [
+            0.010824198737210133,
+            -0.00020917340313486577,
+            1.1929714734515144e-16
+          ],
+          [
+            0.006745897067678808,
+            -0.006247200245781848,
+            1.9569927571276458e-17
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 8.798298574879283e-15,
+        "eq_total_energy_eh": -186.2108146221898,
+        "eq_gradient_max_abs_eh_per_bohr": 8.639725315617852e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 1.2951240537513334e-14,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          365.56175497789883,
+          659.1815637766986,
+          1056.086430347631,
+          1273.5369409478935,
+          1557.6408286712103,
+          1617.060312031433,
+          2152.1851235529575,
+          3523.8750920172215,
+          4271.907165856365
+        ]
+      }
+    },
+    {
+      "id": "ch3cl__rhf_sto3g",
+      "species": "CH3Cl",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "sto-3g",
+      "basis_blake3": "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827",
+      "method": "rhf",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.14
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.25
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.95,
+            0.0,
+            -2.8
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.975,
+            1.6887,
+            -2.8
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.975,
+            -1.6887,
+            -2.8
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -2.475555643155631e-07,
+            3.119780305641921e-15,
+            -2.1445670407465203
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            4.844468413959064e-07,
+            3.006746591393192e-15,
+            1.2664037060093607
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.947640413630014,
+            -1.8455336646064444e-15,
+            -2.8039448417601043
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9738203252606507,
+            1.68670463481247,
+            -2.80394591175136
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9738203252606471,
+            -1.6867046348124703,
+            -2.8039459117513603
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "cart",
+        "grid_level": null,
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": false,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "C": 12.0,
+          "Cl": 34.968852682,
+          "H": 1.00782503223
+        }
+      },
+      "input_blake3": "b3:b5e8fa3c9fbeb1459b9380e8dbdb3d7e5e5ada868337c091c1d642662831bab4",
+      "reference_values": {
+        "total_energy_eh": -493.7230337112692,
+        "gradient_eh_per_bohr": [
+          [
+            -1.5065154505625964e-05,
+            -5.691993386132559e-16,
+            0.00701438260088505
+          ],
+          [
+            3.383909106031877e-07,
+            -2.776503473026243e-16,
+            -0.007538930978082448
+          ],
+          [
+            0.0013322230229253496,
+            -3.9057545000840764e-17,
+            0.00017191869626298484
+          ],
+          [
+            -0.0006587481296664865,
+            0.0011350881353977549,
+            0.00017631484046609636
+          ],
+          [
+            -0.0006587481296657094,
+            -0.0011350881353962006,
+            0.0001763148404663184
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 2.816737880316832e-15,
+        "eq_total_energy_eh": -493.72311663635946,
+        "eq_gradient_max_abs_eh_per_bohr": 1.3879535807337362e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 1.815214270323506e-14,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          936.0689221708586,
+          1187.766597618819,
+          1187.7683223649763,
+          1650.652668786627,
+          1772.462431765952,
+          1772.4624641338296,
+          3568.392426834148,
+          3768.5937309758574,
+          3768.5971963359902
+        ]
+      }
+    },
+    {
+      "id": "h2o__pbe_def2svp",
+      "species": "H2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            1.48,
+            1.15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            -1.48,
+            1.15
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.6323704328448724e-15,
+            -3.122579289344287e-14,
+            -0.005733854857447044
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.6010186124390535e-15,
+            1.4318356250781898,
+            1.1528669274287406
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            9.436412957187772e-16,
+            -1.4318356250781883,
+            1.152866927428723
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": true,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "H": 1.00782503223,
+          "O": 15.99491461957
+        }
+      },
+      "input_blake3": "b3:fe013b6cbcc90ef83c7904deb715f7b3d8a58f247de05192c9350571e6796c0b",
+      "reference_values": {
+        "total_energy_eh": -76.27188137450341,
+        "gradient_eh_per_bohr": [
+          [
+            5.619396819746773e-17,
+            -3.5132647869521694e-16,
+            -0.013195404976539482
+          ],
+          [
+            7.32216102384386e-16,
+            0.015532532768218088,
+            0.006597702488271073
+          ],
+          [
+            -7.861278629835093e-16,
+            -0.015532532768218532,
+            0.006597702488271073
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 2.7809617811638726e-15,
+        "eq_total_energy_eh": -76.27258274471367,
+        "eq_gradient_max_abs_eh_per_bohr": 7.699219488621623e-07,
+        "eq_translational_sum_norm_eh_per_bohr": 1.651808357926288e-15,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          1608.7286288104185,
+          3691.149598103256,
+          3790.4577322333416
+        ]
+      }
+    },
+    {
+      "id": "d2o__pbe_def2svp",
+      "species": "D2O",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            0.0,
+            1.48,
+            1.15
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            0.0,
+            -1.48,
+            1.15
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.6323704328448724e-15,
+            -3.122579289344287e-14,
+            -0.005733854857447044
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            -3.6010186124390535e-15,
+            1.4318356250781898,
+            1.1528669274287406
+          ]
+        },
+        {
+          "symbol": "D",
+          "xyz_bohr": [
+            9.436412957187772e-16,
+            -1.4318356250781883,
+            1.152866927428723
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "isotope_masses_da": {
+          "O": 15.99491461957,
+          "D": 2.01410177811
+        }
+      },
+      "input_blake3": "b3:17f9497379e1638b07cd57d1a9b1330b624286a47254a861ecc4965d2f846297",
+      "reference_values": {
+        "total_energy_eh": -76.27188137450341,
+        "gradient_eh_per_bohr": [
+          [
+            5.619396819746773e-17,
+            -3.5132647869521694e-16,
+            -0.013195404976539482
+          ],
+          [
+            7.32216102384386e-16,
+            0.015532532768218088,
+            0.006597702488271073
+          ],
+          [
+            -7.861278629835093e-16,
+            -0.015532532768218532,
+            0.006597702488271073
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 2.7809617811638726e-15,
+        "eq_total_energy_eh": -76.27258274471367,
+        "eq_gradient_max_abs_eh_per_bohr": 7.699219488621623e-07,
+        "eq_translational_sum_norm_eh_per_bohr": 1.651808357926288e-15,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          1176.6102740731642,
+          2662.6819260957054,
+          2774.39873101553
+        ]
+      }
+    },
+    {
+      "id": "oh__pbe_def2svp",
+      "species": "OH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "uks-pbe",
+      "charge": 0,
+      "spin_2s": 1,
+      "geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.9
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            9.67762504577079e-16,
+            -4.314813645799183e-16,
+            0.014903095285235334
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -9.677625045770872e-16,
+            4.314813645799758e-16,
+            1.885096904714786
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": true,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "H": 1.00782503223,
+          "O": 15.99491461957
+        }
+      },
+      "input_blake3": "b3:205d513dd22e54c94b1203b8a9892c779e3f217dafa6c0f00a796530a905225c",
+      "reference_values": {
+        "total_energy_eh": -75.58132773398859,
+        "gradient_eh_per_bohr": [
+          [
+            -2.6603720343284063e-17,
+            2.3150588302161725e-17,
+            -0.012916647603063769
+          ],
+          [
+            2.66037203432921e-17,
+            -2.31505883021602e-17,
+            0.012916647603058884
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 4.884981308350689e-15,
+        "eq_total_energy_eh": -75.58152381190713,
+        "eq_gradient_max_abs_eh_per_bohr": 6.21872064954232e-08,
+        "eq_translational_sum_norm_eh_per_bohr": 2.6645352591003757e-15,
+        "is_linear": true,
+        "harmonic_freqs_cm_inv": [
+          3570.9644066230308
+        ]
+      }
+    },
+    {
+      "id": "hcn__pbe_def2svp",
+      "species": "HCN",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.05
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            2.22
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -2.4931522630034806e-16,
+            4.460574842980562e-18,
+            -2.048217326432987
+          ]
+        },
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            6.11691701765221e-16,
+            -4.1472452010042824e-16,
+            0.006225947674912976
+          ]
+        },
+        {
+          "symbol": "N",
+          "xyz_bohr": [
+            -3.6466646295004496e-16,
+            3.9082413404872383e-16,
+            2.2119913787580474
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": true,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "C": 12.0,
+          "H": 1.00782503223,
+          "N": 14.00307400443
+        }
+      },
+      "input_blake3": "b3:f3a0fddaa7153a5a09fb8ccdcc9106f6c56a7b7a34d3bad53310940fd0176412",
+      "reference_values": {
+        "total_energy_eh": -93.23783093891588,
+        "gradient_eh_per_bohr": [
+          [
+            3.107986541953529e-17,
+            6.872706520269899e-17,
+            0.001926465970093716
+          ],
+          [
+            -7.644595747596605e-17,
+            -1.2161919918132704e-16,
+            -0.018894314869812412
+          ],
+          [
+            3.869268653064166e-17,
+            4.5743894955020316e-17,
+            0.016967848899717808
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 8.882322539085496e-16,
+        "eq_total_energy_eh": -93.23795695853924,
+        "eq_gradient_max_abs_eh_per_bohr": 3.724857156051087e-07,
+        "eq_translational_sum_norm_eh_per_bohr": 2.886580318660836e-14,
+        "is_linear": true,
+        "harmonic_freqs_cm_inv": [
+          731.9172136333686,
+          731.9172136334865,
+          2137.611509296889,
+          3377.071594788627
+        ]
+      }
+    },
+    {
+      "id": "hcooh__pbe_def2svp",
+      "species": "HCOOH",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.25,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.12,
+            -0.62,
+            0.0
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -1.98,
+            -1.25,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.3,
+            2.32,
+            0.0
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.52,
+            -0.23,
+            0.0
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.06720959325843759,
+            0.22033438671186353,
+            -1.7627908309830347e-15
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            2.177769657910568,
+            -0.6210450815531194,
+            1.5117572293581412e-15
+          ]
+        },
+        {
+          "symbol": "O",
+          "xyz_bohr": [
+            -2.020719096126213,
+            -1.2613364579818256,
+            4.841158307538723e-15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.38859816633648936,
+            2.30576784556255,
+            -1.9768648246907273e-15
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -3.5156619887072686,
+            -0.17372069274010485,
+            -2.573321799983873e-15
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": true,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "C": 12.0,
+          "H": 1.00782503223,
+          "O": 15.99491461957
+        }
+      },
+      "input_blake3": "b3:03b4336f9070ac1677520f5e3c37368e529c9480f7b4c0e50229454fe16a239d",
+      "reference_values": {
+        "total_energy_eh": -189.40978950659837,
+        "gradient_eh_per_bohr": [
+          [
+            -0.0463567152727713,
+            0.006337193882546721,
+            1.2326212025978646e-16
+          ],
+          [
+            0.001998367063778872,
+            -0.004879641838753557,
+            2.3616923626712468e-17
+          ],
+          [
+            0.03047239892440068,
+            0.009359724794707702,
+            -4.175890957892439e-16
+          ],
+          [
+            0.011074735244832157,
+            -0.010892278039740244,
+            1.1667806875910716e-16
+          ],
+          [
+            0.002811214039786236,
+            7.500120126424648e-05,
+            1.6106623594616303e-16
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 3.6447795734075555e-14,
+        "eq_total_energy_eh": -189.41242236675498,
+        "eq_gradient_max_abs_eh_per_bohr": 3.3572143847138136e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 2.4140205604293444e-14,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          545.2067370891925,
+          647.3465989538904,
+          996.0087909138235,
+          1092.1513372912173,
+          1236.5758308374961,
+          1373.9124633342878,
+          1864.1690439521144,
+          2837.378247332723,
+          3666.5628877733598
+        ]
+      }
+    },
+    {
+      "id": "ch3cl__pbe_def2svp",
+      "species": "CH3Cl",
+      "schema": "fchem.r004.oracle_fixture.v1",
+      "epistemic_role": "offline_dev_oracle_only",
+      "tool": "pyscf",
+      "tool_version": "2.15.0",
+      "tool_license": "Apache-2.0",
+      "basis": "def2-svp",
+      "basis_blake3": "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29",
+      "method": "rks-pbe",
+      "charge": 0,
+      "spin_2s": 0,
+      "geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            -2.14
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            0.0,
+            0.0,
+            1.25
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.95,
+            0.0,
+            -2.8
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.975,
+            1.6887,
+            -2.8
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.975,
+            -1.6887,
+            -2.8
+          ]
+        }
+      ],
+      "equilibrium_geometry_bohr": [
+        {
+          "symbol": "C",
+          "xyz_bohr": [
+            -7.640216988836883e-06,
+            2.4168951881048676e-14,
+            -2.1235248189560934
+          ]
+        },
+        {
+          "symbol": "Cl",
+          "xyz_bohr": [
+            3.5963838228565065e-06,
+            8.157793268587364e-15,
+            1.2602556219981231
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            1.9738302742289058,
+            3.098683875019208e-15,
+            -2.8089100936669453
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.9869131151978584,
+            1.7093795313552562,
+            -2.8089103546873266
+          ]
+        },
+        {
+          "symbol": "H",
+          "xyz_bohr": [
+            -0.986913115197868,
+            -1.7093795313552762,
+            -2.8089103546873027
+          ]
+        }
+      ],
+      "convention_vector": {
+        "cart_or_sph": "sph",
+        "grid_level": "pyscf_level_4_treutler_ahlrichs_becke",
+        "scf_conv_tol_eh": 1e-11,
+        "integral_order": "chemist_mulliken_ij_kl",
+        "pbe_mu_convention": "libxc-7.1.2:GGA_X_PBE",
+        "pbe_mu_value": 0.2195149727645167,
+        "dft_grad_grid_response": true,
+        "dft_hess_grid_response": false,
+        "isotope_masses_da": {
+          "C": 12.0,
+          "Cl": 34.968852682,
+          "H": 1.00782503223
+        }
+      },
+      "input_blake3": "b3:32888607c37a3b7c0c153e3fbf1a5dc32858c059be4f24cddef3a06d9c524712",
+      "reference_values": {
+        "total_energy_eh": -499.6796150782867,
+        "gradient_eh_per_bohr": [
+          [
+            -1.218652816204445e-05,
+            -5.529994273079264e-16,
+            -0.011434309657579078
+          ],
+          [
+            1.3114530838087676e-07,
+            2.6043451155803436e-16,
+            -0.00016574548748415907
+          ],
+          [
+            -0.009844909989431994,
+            -2.1944308438641818e-16,
+            0.0038642564500421805
+          ],
+          [
+            0.004928482686140989,
+            -0.008540105566144485,
+            0.003867899347513637
+          ],
+          [
+            0.004928482686138325,
+            0.008540105566143597,
+            0.003867899347508752
+          ]
+        ],
+        "translational_sum_norm_eh_per_bohr": 6.631710131149114e-15,
+        "eq_total_energy_eh": -499.68010761569644,
+        "eq_gradient_max_abs_eh_per_bohr": 6.3657563717581245e-06,
+        "eq_translational_sum_norm_eh_per_bohr": 2.7883657017345443e-14,
+        "is_linear": false,
+        "harmonic_freqs_cm_inv": [
+          727.607734830235,
+          980.2988280013298,
+          980.3156810997958,
+          1314.074477646608,
+          1405.782004469747,
+          1405.790189839553,
+          2993.054470332749,
+          3108.99493652907,
+          3109.055068292565
+        ]
+      }
+    }
+  ],
+  "d3bj_water_dimer": {
+    "id": "h2o_dimer_d3bj_pbe",
+    "epistemic_role": "offline_dev_oracle_only",
+    "licence_note": "Clean-room pure-Python evaluation of published Grimme 2010/2011 equations; zero LGPL dftd3 code linked or invoked.",
+    "geometry_bohr": [
+      {
+        "symbol": "O",
+        "xyz_bohr": [
+          -2.68,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "symbol": "H",
+        "xyz_bohr": [
+          -0.85,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "symbol": "H",
+        "xyz_bohr": [
+          -3.28,
+          1.72,
+          0.0
+        ]
+      },
+      {
+        "symbol": "O",
+        "xyz_bohr": [
+          2.82,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "symbol": "H",
+        "xyz_bohr": [
+          3.62,
+          -1.18,
+          1.43
+        ]
+      },
+      {
+        "symbol": "H",
+        "xyz_bohr": [
+          3.62,
+          -1.18,
+          -1.43
+        ]
+      }
+    ],
+    "parameters": {
+      "functional": "PBE",
+      "citation": "Grimme et al. J. Chem. Phys. 132, 154104 (2010); Grimme, Ehrlich & Goerigk, J. Comput. Chem. 32, 1456 (2011)",
+      "s6": 1.0,
+      "s8": 0.7875,
+      "a1": 0.4289,
+      "a2_bohr": 4.4407,
+      "k1": 16.0,
+      "k3": -4.0,
+      "r_cov_scaled_bohr": {
+        "H": 0.80628308,
+        "O": 1.58736981
+      },
+      "r2r4": {
+        "H": 2.00734898,
+        "O": 2.5936168
+      },
+      "c6_ref_table_au": {
+        "H-H": [
+          [
+            0.0,
+            0.0,
+            6.5
+          ],
+          [
+            0.0,
+            1.0,
+            4.1
+          ],
+          [
+            1.0,
+            0.0,
+            4.1
+          ],
+          [
+            1.0,
+            1.0,
+            2.86
+          ]
+        ],
+        "H-O": [
+          [
+            0.0,
+            0.0,
+            10.65
+          ],
+          [
+            0.0,
+            2.0,
+            9.4
+          ],
+          [
+            1.0,
+            0.0,
+            7.2
+          ],
+          [
+            1.0,
+            1.0,
+            6.6
+          ],
+          [
+            1.0,
+            2.0,
+            6.08
+          ]
+        ],
+        "O-O": [
+          [
+            0.0,
+            0.0,
+            17.64
+          ],
+          [
+            0.0,
+            2.0,
+            15.6
+          ],
+          [
+            2.0,
+            0.0,
+            15.6
+          ],
+          [
+            1.0,
+            1.0,
+            14.8
+          ],
+          [
+            2.0,
+            2.0,
+            13.7
+          ]
+        ]
+      }
+    },
+    "reference_values": {
+      "coordination_numbers": [
+        1.9875067274282747,
+        0.9973282703352394,
+        0.9941721191994016,
+        1.907123363039251,
+        0.9520487196870822,
+        0.9520487196870822
+      ],
+      "e_disp_dimer_eh": -0.001486233662057514,
+      "e_disp_monomer_a_eh": -0.0003894077709047136,
+      "e_disp_monomer_b_eh": -0.00039161123918350085,
+      "e_disp_interaction_eh": -0.0007052146519692996,
+      "e_disp_interaction_kj_mol": -1.8515408145008194,
+      "gradient_eh_per_bohr": [
+        [
+          -0.00013438991160246038,
+          1.4775285339956317e-05,
+          0.0
+        ],
+        [
+          -4.4545733555281786e-05,
+          7.86786702174854e-06,
+          0.0
+        ],
+        [
+          -5.625811101883343e-05,
+          1.744351638575616e-05,
+          0.0
+        ],
+        [
+          0.0001298491808147062,
+          -3.44292205140735e-05,
+          0.0
+        ],
+        [
+          5.2672287680934724e-05,
+          -2.82872411669376e-06,
+          2.391861207234811e-06
+        ],
+        [
+          5.2672287680934724e-05,
+          -2.82872411669376e-06,
+          -2.391861207234811e-06
+        ]
+      ],
+      "analytic_vs_fd_max_abs_err_eh_per_bohr": 5.402167631957631e-13,
+      "translational_sum_norm_eh_per_bohr": 5.431588454656214e-20
+    }
+  }
+}

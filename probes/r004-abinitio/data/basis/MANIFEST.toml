@@ -1,0 +1,68 @@
+# Basis Set Exchange (BSE) Gaussian basis-set archive for r004-abinitio (FW-54.03; ADR-125).
+# Source: MolSSI Basis Set Exchange (https://www.basissetexchange.org/)
+# Reference: Pritchard et al., J. Chem. Inf. Model. 2019, 59(11), 4814-4820 (DOI: 10.1021/acs.jcim.9b00725).
+# Licence: BSD-3-Clause (verbatim copy in LICENSE.BSE.txt).
+# Scope: Elements H..Ar (Z = 1..=18), complete BSE JSON schema v0.1, revision v1.
+
+schema = "fchem.r004.basis_manifest.v1"
+source = "https://www.basissetexchange.org/api/basis"
+license = "BSD-3-Clause"
+license_file = "LICENSE.BSE.txt"
+license_blake3 = "b3:33fc606c5e97b52f47e51bcd4afd5eee55a32a3b65153a6ba1577676e6fc8d21"
+bse_schema_version = "0.1"
+elements_range = "1-18"
+
+[[basis]]
+id = "sto-3g"
+bse_name = "STO-3G"
+bse_version = "1"
+file = "sto-3g.json"
+default_angular = "cart"
+elements = 18
+split_shells = 66
+max_l = 1
+blake3 = "b3:42ea484f726b9949c8e6ec90d276bbddde4c79ec018462710edfb7ab15b39827"
+
+[[basis]]
+id = "3-21g"
+bse_name = "3-21G"
+bse_version = "1"
+file = "3-21g.json"
+default_angular = "cart"
+elements = 18
+split_shells = 100
+max_l = 1
+blake3 = "b3:472e3f287523ae0792f570e95ba189f354fb8bea0e3365dc5698cece5870aaef"
+
+[[basis]]
+id = "6-31g*"
+bse_name = "6-31G*"
+bse_version = "1"
+file = "6-31gs.json"
+default_angular = "cart"
+elements = 18
+split_shells = 116
+max_l = 2
+blake3 = "b3:c0a5f43f2f071f70513841061891014631458a48bdcf513702f6fd14dfd9f139"
+
+[[basis]]
+id = "6-31+g*"
+bse_name = "6-31+G*"
+bse_version = "1"
+file = "6-31pgs.json"
+default_angular = "cart"
+elements = 18
+split_shells = 148
+max_l = 2
+blake3 = "b3:c0d33044376cb1a567bc6ba8fd2bc44779f654f1a65f9ac9472fae9701ce39c0"
+
+[[basis]]
+id = "def2-svp"
+bse_name = "def2-SVP"
+bse_version = "1"
+file = "def2-svp.json"
+default_angular = "sph"
+elements = 18
+split_shells = 115
+max_l = 2
+blake3 = "b3:2e58d7c3653c8eab6fa48bb28e59f4b27d65f01aaa0701d0cfe2fe74b5be9a29"
