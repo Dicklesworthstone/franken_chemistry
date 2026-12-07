@@ -590,7 +590,8 @@ refuses `FCHEM-RUNG-SPINODAL-UNREGULARIZED`; Gamma is not multiplied into mutual
 again. Exact domain checks include initial cell peaks and incoming reservoir
 concentrations expressed on the film side of the partition.
 
-Each face is sealed, a perfect sink, or a well-mixed finite partition reservoir.
+Each face is sealed, a perfect sink, a well-mixed finite partition reservoir,
+or the explicitly declared linear evaporation member below.
 For K = c_reservoir/c_film and polymer-side h in m/s, the face conductance is
 `A / (dx/(2D) + 1/h)`. The half-cell diffusion resistance is included. Film and
 reservoir concentration use the same current-volume mass basis. This API's K
@@ -634,7 +635,7 @@ cargo run --quiet --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso -
 ```
 
 All results remain Estimated and unadmitted. This conditional constant-D,
-nonreacting, fixed-domain member supplies no evaporation law, moving-domain
+nonreacting, fixed-domain member supplies no inferred volatility law, moving-domain
 evolution, material-data validation or tack verdict. The complete BD-190 and
 G-RUNG-51/52 admission requirements remain open.
 
@@ -685,3 +686,38 @@ finite-reservoir equilibrium and face reversal. History checks cover continuing
 profiles, source removal and transfer reversal, two-face accounting, 32 repeated
 advance/wipe cycles, near-endpoint fractions and atomic budget/domain refusals.
 These remain conditional mathematical controls with Estimated, unadmitted output.
+
+## Effective linear evaporation
+
+`FilmBoundary::Evaporating` declares `j_out = h_eff * c_film_face` into an
+explicitly zero ambient concentration. The sourced, positive h_eff is already
+on the **film-side mass-concentration basis**, in m/s, throughout the film's
+declared temperature/concentration/state region. Its support and selected value
+remain attached. A gas-side coefficient needs its own partition/volatility
+conversion before it can be supplied on this basis.
+
+The face conductance is `A / (dx/(2D) + 1/h_eff)`, including both the half-cell
+diffusion resistance and surface resistance. Small h_eff limits release, large
+h_eff approaches the perfect-sink limit, and zero D gives exactly no exchange.
+All escaped material accumulates in that face's vapour ledger with no return
+flux. That amount survives history advances and cannot be removed by contact
+receiver replacement. Nonzero ambient concentration refuses this scoped member.
+
+The finite-film and history CLIs accept:
+
+```sh
+--evaporating migrant top 0.01 0 'sourced effective film-side evaporation premise'
+```
+
+This declares h_eff = 0.01 m/s and ambient concentration exactly zero kg/m³;
+it replaces the top boundary declaration for the named species. CLI h_eff is an
+explicit illustrative point premise, while the library supports wider sourced
+input supports with a selected realization. No vapour-pressure, Henry/Antoine,
+gas-side transfer, latent-heat or material volatility model is inferred.
+
+The independent Robin eigenmode control uses A=L=D=h_eff=1 and the root of
+`k sin(k) = cos(k)`. Its exact cell-average profile decays as exp(-k²t), and its
+analytical missing film mass appears in the vapour compartment. Four mesh levels
+check second-order convergence of both concentrations and escaped mass. Further
+tests check the sink limit, zero D, face reversal, provenance and ambient-domain
+refusals, and cumulative vapour through subsequent history segments.

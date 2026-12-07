@@ -259,6 +259,19 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
                     flag,
                 )?;
             }
+            "--evaporating" => {
+                let values = take(arguments, &mut cursor, 5, flag)?;
+                insert(
+                    &mut boundaries,
+                    (values[0].clone(), face(&values[1])?),
+                    FilmBoundary::Evaporating {
+                        transfer_m_s: point_coefficient(values[2].parse()?, &values[4])?,
+                        ambient_concentration_kg_m3: values[3].parse()?,
+                        source: values[4].clone(),
+                    },
+                    flag,
+                )?;
+            }
             _ => return Err(invalid(format!("unknown finite-film option {flag:?}"))),
         }
     }
@@ -328,6 +341,16 @@ fn boundary(value: &FilmBoundary) -> String {
         FilmBoundary::PerfectSink { reservoir, source } => format!(
             r#"{{"kind":"perfect-sink","destination":{},"source":{}}}"#,
             string(reservoir_text(*reservoir)),
+            string(source)
+        ),
+        FilmBoundary::Evaporating {
+            transfer_m_s,
+            ambient_concentration_kg_m3,
+            source,
+        } => format!(
+            r#"{{"kind":"linear-evaporation","destination":"vapour","law":"j_out = h * c_film_face at zero ambient concentration","concentration_basis":"film-side kg/m^3","vapour_is_cumulative":true,"ambient_concentration":{},"transfer_coefficient":{},"source":{}}}"#,
+            rational(*ambient_concentration_kg_m3, "kg/m^3"),
+            coefficient(transfer_m_s, "m/s"),
             string(source)
         ),
         FilmBoundary::Partition {
@@ -437,7 +460,8 @@ pub fn report(
             "positive declared thermodynamic factor; no unregularized spinodal evolution",
             "nonreacting mass bins; no stoichiometric conversion",
             "both face boundaries explicit; finite receiving reservoirs may return material to the film",
-            "no moving-domain kinematics, evaporation law or curing reaction inferred",
+            "effective film-side linear evaporation only where declared; no vapour-pressure, gas-side transfer or thermal law inferred",
+            "no moving-domain kinematics or curing reaction inferred",
         ].into_iter()),
         strings(arguments.iter().map(String::as_str)), rational(inventory.film_mass_kg(),"kg"),
         quantity(inventory.declared_chemical_sol_mass_kg(),"kg"), quantity(inventory.chemical_sol_mass_kg(),"kg"),
@@ -469,6 +493,7 @@ fn help_json() -> String {
             "--sealed ID FACE SOURCE",
             "--sink ID FACE DESTINATION SOURCE",
             "--reservoir ID FACE DESTINATION VOLUME_M3 INITIAL_MASS_KG K H_M_PER_S SOURCE",
+            "--evaporating ID FACE H_M_PER_S AMBIENT_C_KG_M3 SOURCE (ambient must be exactly zero)",
             "--time-s TIME --time-control INITIAL_STEP MAX_STEP MIN_STEP RTOL ATOL_KG MASS_RTOL MAX_ATTEMPTS",
         ].into_iter()),
         strings([
@@ -477,6 +502,7 @@ fn help_json() -> String {
             "Mass, volume, time, temperature, D and h use kg, m^3, s, K, m^2/s and m/s respectively.",
             "The supported diffusion semantics are fick-mutual polymer mass-per-current-volume. INPUT_KIND is specification, measurement or illustrative.",
             "Boundary K and h are explicitly illustrative point premises sourced by the boundary SOURCE; K = c_reservoir/c_film at equilibrium.",
+            "Evaporation h is an effective film-side coefficient in m/s throughout the declared T/c/state region, not a gas-side coefficient or inferred volatility. Zero ambient is explicit; escaped mass remains in the cumulative vapour ledger with no back-transfer.",
             "The selected realization must satisfy original bin, chemical-total and diffusivity supports; unselected uncertainty is retained, not silently collapsed.",
             "The model accepts late finite-film times without an early-time Fourier cutoff, while enforcing numerical budgets and positive states.",
             "The reported local time-error estimate is not a certified discretization enclosure or physical validation.",

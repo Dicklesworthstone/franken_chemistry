@@ -101,6 +101,18 @@ pub(crate) fn numeric(value: Rational, label: &str) -> Result<f64> {
     Ok(result)
 }
 
+/// Conductance in m³/s, with cell-to-face diffusion and the declared film-side
+/// transfer resistance in series. Called only for positive D and h.
+fn face_conductance(geometry: &FilmGeometry, d: Rational, h: Rational) -> Result<Rational> {
+    let film_resistance = geometry
+        .cell_width_m()
+        .checked_div(Rational::integer(2).checked_mul(d)?)?;
+    let surface_resistance = Rational::ONE.checked_div(h)?;
+    geometry
+        .area_m2()
+        .checked_div(film_resistance.checked_add(surface_resistance)?)
+}
+
 /// Rates (cell -> reservoir, reservoir -> cell), in inverse seconds.
 fn face_rates(boundary: &FilmBoundary, geometry: &FilmGeometry, d: Rational) -> Result<(f64, f64)> {
     if d.is_zero() || matches!(boundary, FilmBoundary::Sealed { .. }) {
@@ -116,6 +128,13 @@ fn face_rates(boundary: &FilmBoundary, geometry: &FilmGeometry, d: Rational) -> 
                 .checked_div(dx.checked_mul(dx)?)?;
             Ok((numeric(outward, "perfect-sink rate")?, 0.0))
         }
+        FilmBoundary::Evaporating { transfer_m_s, .. } => {
+            // Ambient concentration is exactly zero, and escaped mass is a
+            // cumulative ledger rather than a finite gas concentration.
+            let outward =
+                face_conductance(geometry, d, transfer_m_s.selected())?.checked_div(cell_volume)?;
+            Ok((numeric(outward, "film-to-vapour evaporation rate")?, 0.0))
+        }
         FilmBoundary::Partition {
             volume_m3,
             partition,
@@ -124,11 +143,7 @@ fn face_rates(boundary: &FilmBoundary, geometry: &FilmGeometry, d: Rational) -> 
         } => {
             // g = A / (dx/(2D) + 1/h). K = c_reservoir/c_film, so
             // the receiving capacity in film-equivalent units is K * V_r.
-            let film_resistance = dx.checked_div(Rational::integer(2).checked_mul(d)?)?;
-            let surface_resistance = Rational::ONE.checked_div(transfer_m_s.selected())?;
-            let conductance = geometry
-                .area_m2()
-                .checked_div(film_resistance.checked_add(surface_resistance)?)?;
+            let conductance = face_conductance(geometry, d, transfer_m_s.selected())?;
             let outward = conductance.checked_div(cell_volume)?;
             let inward = conductance.checked_div(partition.selected().checked_mul(*volume_m3)?)?;
             Ok((

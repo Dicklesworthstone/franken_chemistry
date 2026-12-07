@@ -177,6 +177,16 @@ pub enum FilmBoundary {
         reservoir: FilmReservoir,
         source: String,
     },
+    /// Effective linear evaporation into explicitly zero ambient concentration:
+    /// j_out = h * c_film_face. The sourced positive h is already expressed
+    /// on the film-side kg/m³ basis, in m/s, throughout the declared T/c/state
+    /// region. It is not a gas-side coefficient or an inferred volatility law.
+    /// Escaped mass accumulates in a non-returning vapour ledger.
+    Evaporating {
+        transfer_m_s: SelectedCoefficient,
+        ambient_concentration_kg_m3: Rational,
+        source: String,
+    },
     /// Well-mixed, finite reservoir with constant volume, a partition jump and
     /// a finite polymer-side transfer coefficient. The surface resistance is
     /// `1/h`, in series with the cell-to-face half-cell resistance `dx/(2D)`.
@@ -195,6 +205,7 @@ impl FilmBoundary {
         match self {
             Self::Sealed { source }
             | Self::PerfectSink { source, .. }
+            | Self::Evaporating { source, .. }
             | Self::Partition { source, .. } => source,
         }
     }
@@ -202,6 +213,7 @@ impl FilmBoundary {
     pub fn reservoir(&self) -> Option<FilmReservoir> {
         match self {
             Self::Sealed { .. } => None,
+            Self::Evaporating { .. } => Some(FilmReservoir::Vapour),
             Self::PerfectSink { reservoir, .. } | Self::Partition { reservoir, .. } => {
                 Some(*reservoir)
             }
@@ -213,7 +225,9 @@ impl FilmBoundary {
             Self::Partition {
                 initial_mass_kg, ..
             } => *initial_mass_kg,
-            Self::Sealed { .. } | Self::PerfectSink { .. } => Rational::ZERO,
+            Self::Sealed { .. } | Self::PerfectSink { .. } | Self::Evaporating { .. } => {
+                Rational::ZERO
+            }
         }
     }
 
@@ -228,6 +242,10 @@ impl FilmBoundary {
                 partition,
                 ..
             } => initial_mass_kg.checked_div(volume_m3.checked_mul(partition.selected())?),
+            Self::Evaporating {
+                ambient_concentration_kg_m3,
+                ..
+            } => Ok(*ambient_concentration_kg_m3),
             Self::Sealed { .. } | Self::PerfectSink { .. } => Ok(Rational::ZERO),
         }
     }
@@ -244,6 +262,17 @@ impl FilmBoundary {
             return Err(domain(
                 "a finite partition reservoir needs positive volume and nonnegative initial mass",
                 "Declare its constant current volume in m³ and the species' initial reservoir mass in kg; an empty receiving reservoir has exactly zero initial mass.",
+            ));
+        }
+        if let Self::Evaporating {
+            ambient_concentration_kg_m3,
+            ..
+        } = self
+            && !ambient_concentration_kg_m3.is_zero()
+        {
+            return Err(domain(
+                "the effective evaporation boundary requires explicitly zero ambient concentration",
+                "Declare ambient concentration exactly zero in kg/m³ and a sourced film-side h. Nonzero gas concentration, condensation, vapour-pressure and gas/polymer partition closures are outside this linear sink model.",
             ));
         }
         Ok(())

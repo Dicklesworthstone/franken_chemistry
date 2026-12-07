@@ -554,6 +554,14 @@ events; the complete initial report and every event's audit remain in the JSON.
 See [receiver replacement and histories](../../annex/fchem-rung-meso/CONTRACT.md#receiver-replacement-and-continuing-film-histories)
 for the scoped physical premise and executable continuation.
 
+The explicit `--evaporating` face law adds a sourced film-side transfer
+coefficient and requires ambient concentration exactly zero. Escaped mass is
+retained in a non-returning vapour ledger through later history segments.
+The law includes the half-cell film resistance, approaches the perfect-sink
+limit as the transfer coefficient increases, and does not infer gas/polymer
+partitioning, vapour pressure or latent heat. An independent Robin eigenmode
+checks four-level spatial convergence of both the film and vapour amount.
+
 ## Boundaries
 
 Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.

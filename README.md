@@ -170,6 +170,9 @@ These conditional numerical scenarios remain Estimated and unadmitted.
 `film_history` continues those profiles through ordered time segments and sourced
 replacement of finite receivers, preserving removed material in per-face wipe
 ledgers. Its JSON retains the original input report and every event receipt.
+An explicit film-side evaporation coefficient and zero ambient concentration
+also support finite surface resistance and cumulative vapour accounting through
+`--evaporating`; the solver does not infer material volatility.
 
 ## What "implemented" means here
 
