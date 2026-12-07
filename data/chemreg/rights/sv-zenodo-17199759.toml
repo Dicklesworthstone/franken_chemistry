@@ -1,0 +1,71 @@
+id = "b3:13e39e303412779996b62fc034bfb2f886072cd9682cd1ba552adc249c825e94"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-zenodo-17199759"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:63a2e7df34196d1860a8c7955239a093fb0aea1007eab80ded6973078c419a7d"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Coatings - Impact of coating aging on acoustic properties of spruce - DATASET (CC-BY-4.0)"
+attribution_url = "https://zenodo.org/records/17199759"
+inherits_from = []
+evidence = ["b3:63a2e7df34196d1860a8c7955239a093fb0aea1007eab80ded6973078c419a7d"]
+rationale = "BD-013 source `sv-zenodo-17199759`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

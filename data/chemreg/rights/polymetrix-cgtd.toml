@@ -1,0 +1,71 @@
+id = "b3:a478e129e44780400395cbd5b0f9d5b7978130388dcba94b7a2b0fe23e41c449"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "polymetrix-cgtd"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:5ce0b7ab9507ce7c0e709e5106fa0e80f627673dc734fcaf8ac296b41a096644"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "PolyMetriX CuratedGlassTempDataset (CC-BY-4.0)"
+attribution_url = "https://doi.org/10.5281/zenodo.15210035"
+inherits_from = []
+evidence = ["b3:5ce0b7ab9507ce7c0e709e5106fa0e80f627673dc734fcaf8ac296b41a096644"]
+rationale = "BD-013 source `polymetrix-cgtd`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

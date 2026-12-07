@@ -1,0 +1,29 @@
+id = "b3:60e5e85600005d515dbfd7ba69c25cb3d274665853bfda3f3100b56ae1e54030"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-zenodo-22013300"
+basis_kind = "licence"
+basis_primary = "CC-BY-NC-4.0"
+basis_secondary = "b3:bfb7b5ab285d843d65c9bea599a5e659cff68dc26aba45b35a8e510d477ca980"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Innovative PCM-Integrated Calcium Silicate Panels - Dataset 3: Experimental Data (CC-BY-NC-4.0)"
+attribution_url = "https://zenodo.org/records/22013300"
+inherits_from = []
+evidence = ["b3:bfb7b5ab285d843d65c9bea599a5e659cff68dc26aba45b35a8e510d477ca980"]
+rationale = "BD-013 source `sv-zenodo-22013300`: CC-BY-NC-4.0 non-commercial terms; NonCommercialOnly Compute and Validate only (L20 closed; T-QUARANTINE per §33.2/§33.7)."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "NonCommercialOnly"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "NonCommercialOnly"
+conjoined_scopes = []
+conditions = ["attribution"]

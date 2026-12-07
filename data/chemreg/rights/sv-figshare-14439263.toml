@@ -1,0 +1,71 @@
+id = "b3:2138626ebd1950f14dcf49f7c69e2e8d67451b6ffd4b211dd32862dbc940d793"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-figshare-14439263"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:36ec7f7a98771ecdf9718d24a53c243bf37c435b5fc652556f3d3973d788cfb3"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Production and Characterization of TES-EPDM Foams With Paraffin for Thermal Management Applications (Data Sheet 1) (CC-BY-4.0)"
+attribution_url = "https://www.frontiersin.org/articles/10.3389/fmats.2021.660656/supplementary-material/10.3389/fmats.2021.660656.s001"
+inherits_from = []
+evidence = ["b3:36ec7f7a98771ecdf9718d24a53c243bf37c435b5fc652556f3d3973d788cfb3"]
+rationale = "BD-013 source `sv-figshare-14439263`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

@@ -1,0 +1,71 @@
+id = "b3:787fd5589d0544e46ded7e03049a3b47bc55debb585563bed8f09879a3ba3daf"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-mendeley-24sshfrgvb"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:32b4fc83fb8ae9eab922d09b76dc14f3c431a8322d4a8da1c06f4e7919e925c6"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "article1 (polymer foam thermal conductivity) (CC-BY-4.0)"
+attribution_url = "https://data.mendeley.com/datasets/24sshfrgvb/1"
+inherits_from = []
+evidence = ["b3:32b4fc83fb8ae9eab922d09b76dc14f3c431a8322d4a8da1c06f4e7919e925c6"]
+rationale = "BD-013 source `sv-mendeley-24sshfrgvb`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

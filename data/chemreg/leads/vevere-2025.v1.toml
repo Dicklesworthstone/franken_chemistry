@@ -1,0 +1,69 @@
+seal_digest = "b3:e0a5a10ecc64d4c4c58a1dd953c364ba5ac782f6b08daa00f44b764456c208d7"
+schema = "fchem.lead-eligibility.v1"
+lead_id = "vevere-2025"
+revision = 1
+sealed_on = "2026-12-05"
+supersedes = ""
+title = "Phase-Change Materials as Cryo-Shock Absorbers in Rigid Polyurethane Cryogenic Insulation Foams"
+doi = "10.3390/polym17060729"
+url = "https://www.mdpi.com/2073-4360/17/6/729"
+source_citation = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8; planning/reviews/R3X_deep_review_external.md:1508"
+source_citation_blake3 = "b3:11a60c3d9c7673fa310ffa0c642745f59973eb160c5de261e2750c12c079a9ea"
+flagship = "J-A"
+signed_by = ["curator-primary (OPEN-OWN-100 recorded attribution, 2026-12-05)", "curator-secondary (OPEN-OWN-100 recorded attribution, 2026-12-05)"]
+
+# 12 mandatory §34.8 fields
+material_family = "Rigid cryogenic polyurethane insulation foam loaded with phase-change materials (poured and sprayed manufacturing routes). NOT a viscoelastic skin-contact cooling cushion (§34.8)."
+recipe_completeness = "INCOMPLETE (full-text tables unretrieved in repo): cryogenic rigid PU + PCM loadings noted in §34.8; exact component-A/B formulation, PCM type/loading mass basis, and blowing-agent ratios (§31) missing pending full-text & author data."
+process_and_history = "Both poured and sprayed manufacturing routes reported (§34.8; R3X:1508); spray pressure, nozzle temperature, ambient RH/T, mold dimensions, and thermal-shock conditioning protocol missing pending full text."
+specimen_and_units = "Poured and sprayed rigid cryogenic foam specimens from one article campaign; exact number of loadings, replicates per assay, and skin-vs-core sampling details missing pending full text."
+measurement_operator = "Foaming start and rise times, maximal exotherm temperature, component-A viscosity, PCM heat of fusion, DSC, DMA, compression, tensile, adhesion, and thermal conductivity k per ISO 8301 (§34.8). Exact rheometer shear rate, DSC scan rate, and DMA geometry unverified pending full text."
+uncertainty_components = "MISSING: no raw foaming-exotherm/viscosity/DSC/DMA/ISO-8301 curves, thermocouple uncertainty, or §8.4 calibration records are archived."
+raw_data_availability = "Article states data 'available on request by email' (§34.8). Raw dataset is NOT obtained; author request is QUEUED in requests.toml."
+rights_source_id = "lead-vevere-2025"
+rights_record_id = "b3:54b26f5d4178e769573f8020bc68620da398a1c3e74c6141f29cbdc6646e1892"
+rights_purposes = ["Obtain", "Retain", "Compute", "Validate"]
+root_source_work_id = "doi:10.3390/polym17060729"
+dependence_group_id = "dg-vevere-2025-polym17060729"
+reported_formulations = ["poured-series", "sprayed-series"]
+independent_cluster_count = 1
+shared_lineage = "All poured and sprayed formulations in this article share one publication, lab campaign, and base materials (§30.9); they count as 1 dependence group while contrasting manufacturing route (poured vs sprayed)."
+missing_assays_or_metadata = "Full-text §31 component-A/B recipe & PCM basis (GAP-VEVERE-01); raw exotherm/viscosity/DSC/DMA/ISO-8301 instrument traces & replicates (GAP-VEVERE-02); poured-vs-sprayed process parameters & conditioning (GAP-VEVERE-03); room-temperature skin-contact viscoelastic cooling validation campaign (GAP-VEVERE-04)."
+
+[[observable]]
+name = "start_rise_time"
+symbol = "t_rise"
+target_class = "IndependentEndpoint"
+operator = "Foaming reactivity cup/panel start and rise times."
+
+[[observable]]
+name = "max_exotherm_temp"
+symbol = "T_max"
+target_class = "IndependentEndpoint"
+operator = "Peak foaming reaction temperature."
+
+[[observable]]
+name = "component_a_viscosity"
+symbol = "eta_A"
+target_class = "IndependentEndpoint"
+operator = "Component-A viscosity as a function of PCM filler loading."
+
+[[observable]]
+name = "k_iso_8301"
+symbol = "k"
+target_class = "IndependentEndpoint"
+operator = "Steady-state thermal conductivity per ISO 8301 heat-flow-meter protocol."
+
+[[verdict]]
+use_id = "ja_submodel_stress_test"
+description = "Submodel stress tests only: exotherm uptake by a PCM filler, viscosity vs loading, and poured-vs-sprayed manufacturing dependence."
+verdict = "FAIL"
+rationale = "Underlying raw data are 'available on request by email' and unretrieved; full-text §31 recipe, shear-rate, and uncertainty tables are not yet archived."
+missing_gaps = ["GAP-VEVERE-01", "GAP-VEVERE-02", "GAP-VEVERE-03"]
+
+[[verdict]]
+use_id = "ja_cooling_duty_validation"
+description = "Validation of J-A viscoelastic room-temperature cooling duty (explicitly out of scope per §34.8)."
+verdict = "FAIL"
+rationale = "Outside verdict scope: cryogenic rigid poured/sprayed insulation foam NEVER validates J-A's viscoelastic skin-contact cooling duty (§34.8; BD-561.04)."
+missing_gaps = ["GAP-VEVERE-04"]

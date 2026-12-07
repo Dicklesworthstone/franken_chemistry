@@ -1,0 +1,71 @@
+id = "b3:b3547a7bce118837acb2704fccad6a162ca65faab134f478df977a378d26560c"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-figshare-7506545"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:844b43bef6a2830fa9c87e3bd3e89213ee4f037af51f98b7b867f1bf9f3629e3"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Comparative Assessment of stabilised Polybutadiene Binder under Accelerated Ageing (CC-BY-4.0)"
+attribution_url = "https://scielo.figshare.com/articles/dataset/7506545/1"
+inherits_from = []
+evidence = ["b3:844b43bef6a2830fa9c87e3bd3e89213ee4f037af51f98b7b867f1bf9f3629e3"]
+rationale = "BD-013 source `sv-figshare-7506545`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

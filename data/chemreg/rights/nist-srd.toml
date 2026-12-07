@@ -1,0 +1,15 @@
+id = "b3:28c698152fabffa0d6abd83949f7eba326263d200c7c63246a5a0222ffc49fe8"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "nist-srd"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:513df89daaa5a4eb1bfd02c6a4e1e7e3cb2d715e67148d047ec36b81ed3b1b27"]
+rationale = "BD-013 source `nist-srd`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (SRD: copyrighted by the U.S. Secretary of Commerce, all rights reserved); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

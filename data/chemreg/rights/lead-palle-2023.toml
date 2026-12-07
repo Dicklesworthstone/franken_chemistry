@@ -1,0 +1,43 @@
+id = "b3:fbb02cccab932e3741571335c16284a55f5807d20957490cfe4fc0c490eb85a1"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "lead-palle-2023"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:11a60c3d9c7673fa310ffa0c642745f59973eb160c5de261e2750c12c079a9ea"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Palle et al., Polymers 2023, 15(5), 1154 (DOI 10.3390/polym15051154, CC BY 4.0 article text)"
+attribution_url = "https://doi.org/10.3390/polym15051154"
+inherits_from = []
+evidence = ["b3:11a60c3d9c7673fa310ffa0c642745f59973eb160c5de261e2750c12c079a9ea"]
+rationale = "BD-561 / Part VII lead article (CC-BY-4.0 per §34.8 & R3X line 1506). Grants cover article-record metadata & evaluation only; author-held underlying raw data are unretrieved and require a separate release-specific RightsRecord on receipt."
+signed_by = ["curator-primary (OPEN-OWN-100 recorded attribution, 2026-12-05)", "curator-secondary (OPEN-OWN-100 recorded attribution, 2026-12-05)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

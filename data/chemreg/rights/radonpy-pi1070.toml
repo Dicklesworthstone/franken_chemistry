@@ -1,0 +1,71 @@
+id = "b3:b06df82d6a98c8811edade670a3d79099a07366ad14c0c81999e8a25cb45684e"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "radonpy-pi1070"
+basis_kind = "licence"
+basis_primary = "BSD-3-Clause"
+basis_secondary = "b3:51640b1fd7ef192aff33d58fd90396d1fcafe987cd24768ad71134adda443579"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "RadonPy PI1070 (BSD-3-Clause)"
+attribution_url = "https://github.com/RadonPy/RadonPy"
+inherits_from = []
+evidence = ["b3:51640b1fd7ef192aff33d58fd90396d1fcafe987cd24768ad71134adda443579"]
+rationale = "BD-013 source `radonpy-pi1070`: release-specific BSD-3-Clause terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

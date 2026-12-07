@@ -30,7 +30,7 @@ retries_charged = true
 name = "identity"
 owner_crate = "fchem-formulation"
 first_phase = "M0"
-inputs = ["ingredients.toml", "recipe.toml", "recipes/network.toml", "cards/illustrative-ester-diol.toml", "cards/illustrative-triol.toml", "cards/illustrative-hdi-trimer.toml"]
+inputs = ["ingredients.toml", "recipe.toml", "recipes/network.toml", "cards/illustrative-ester-diol.toml", "cards/illustrative-triol.toml", "cards/illustrative-hdi-trimer.toml", "fixtures/identity.toml"]
 produces = ["formulation_id", "ingredient_licence_status"]
 allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 

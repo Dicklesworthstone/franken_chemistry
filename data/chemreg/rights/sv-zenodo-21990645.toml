@@ -1,0 +1,15 @@
+id = "b3:212e066c1e4e3b28e2e09066dc591df366a64f367b7eea00bdea6f49502b6746"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-zenodo-21990645"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:558838efcb6b5742f9b11674397d26965bbcc808d6c8d6198cd6f961c0d0c211"]
+rationale = "BD-013 source `sv-zenodo-21990645`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (licence conflict: the record says CC-BY-4.0 but the deposited article is (c) Elsevier with no CC statement); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

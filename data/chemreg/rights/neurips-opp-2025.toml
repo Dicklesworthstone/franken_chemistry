@@ -1,0 +1,15 @@
+id = "b3:593ef02fb1ef40c473d69a133104afeda6b83b00887308997c7b922ed920dbd0"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "neurips-opp-2025"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:2aac2531598b60fcf228b870d8e10eb1b8a4448261404cf40a03932b3d48ce45"]
+rationale = "BD-013 source `neurips-opp-2025`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (not read: the competition rules sit behind a login); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

@@ -1,0 +1,15 @@
+id = "b3:c8be0de46dcf8761df025374baa60c223ba2566c3632f59071780064ddf01dbf"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-dryad-zpc866t80"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:5abe8d9a3e650a8cece465cedc6368bbad8d0504d523abfe01c5278766593e4e"]
+rationale = "BD-013 source `sv-dryad-zpc866t80`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (https://spdx.org/licenses/CC0-1.0.html); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

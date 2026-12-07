@@ -1,0 +1,15 @@
+id = "b3:5db326238da323fc56a15ce2f724236e68c7500bd5e2a59910e6a78bc443fedd"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-crossref-ma6051608"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:83bfdfc2d46d3255ddc8b18b04e8d5caff47b32d21125bb403db0e1772fcbdfb"]
+rationale = "BD-013 source `sv-crossref-ma6051608`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (https://creativecommons.org/licenses/by/3.0/); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

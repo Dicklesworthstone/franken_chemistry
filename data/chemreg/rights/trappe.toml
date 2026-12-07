@@ -1,0 +1,15 @@
+id = "b3:b23acd2c4f00e08e59782a0f3a0e983725466c0e6cfde5ed56642dc6fd67da3b"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "trappe"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:a5354495c714b366a65a3e1737a4e6c96e7884bbb78964ab96879c0f1a6d185c"]
+rationale = "BD-013 source `trappe`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (not stated in the bytes read); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

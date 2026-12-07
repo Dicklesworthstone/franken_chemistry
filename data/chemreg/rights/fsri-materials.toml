@@ -1,0 +1,15 @@
+id = "b3:fa498a35ed29ba22dad77af1840655eb5a830039399658cc362fe9065b6c427b"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "fsri-materials"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:decc76f8dba4ddab27add44888e50b57abc3e970116c06c37b1772d03f068741"]
+rationale = "BD-013 source `fsri-materials`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (none: the repository has no licence file); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

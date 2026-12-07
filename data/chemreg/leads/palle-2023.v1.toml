@@ -1,0 +1,69 @@
+seal_digest = "b3:36ea66a94be1970145124601e935670d70da1e69c0203ee91ee985b7191a40ee"
+schema = "fchem.lead-eligibility.v1"
+lead_id = "palle-2023"
+revision = 1
+sealed_on = "2026-12-05"
+supersedes = ""
+title = "Effects of NCO/OH Ratios on Bio-Based Polyurethane Film Properties Made from Acacia mangium Liquefied Wood"
+doi = "10.3390/polym15051154"
+url = "https://www.mdpi.com/2073-4360/15/5/1154"
+source_citation = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8; planning/reviews/R3X_deep_review_external.md:1506"
+source_citation_blake3 = "b3:11a60c3d9c7673fa310ffa0c642745f59973eb160c5de261e2750c12c079a9ea"
+flagship = "J-B"
+signed_by = ["curator-primary (OPEN-OWN-100 recorded attribution, 2026-12-05)", "curator-secondary (OPEN-OWN-100 recorded attribution, 2026-12-05)"]
+
+# 12 mandatory §34.8 fields
+material_family = "Bio-based polyurethane films from Acacia mangium liquefied wood; four NCO/OH ratio formulations. NOT a soft-touch 2K electronics coating series (§34.8)."
+recipe_completeness = "INCOMPLETE (full-text tables unretrieved in repo): four NCO/OH ratios cited in R3X/§34.8; full ingredient identities, liquefied-wood OH-number assay, moisture content, catalyst, and mass basis (§31) missing pending full-text extraction and author raw sheet."
+process_and_history = "INCOMPLETE (full-text protocol unretrieved in repo): film-casting cure schedule, mixing history, post-cure, solvent removal, and RH/temperature conditioning history missing."
+specimen_and_units = "Four NCO/OH film formulations from one publication campaign (nco-oh-1..4); exact specimen dimensions, thickness tolerance, replicate counts per assay, and experimental-unit randomization missing pending full text."
+measurement_operator = "DMA at 10 Hz and 10 degC/min ramp (R3X:1506), FTIR, and solvent-extractable (sol) fraction. Storage modulus E', Tg, and sol fraction are direct measured endpoints; crosslink density nu_e (V_e) is inferred from DMA rubbery plateau under rubber-elasticity assumptions (IndirectUnderModel, §34.7). Exact rubbery-plateau temperature offset and reduction equation unverified pending full text."
+uncertainty_components = "MISSING: no raw repeat traces, DMA clamp-compliance error, calibration certificate, or type-A/type-B uncertainty breakdown (§8.4) is held in the repository."
+raw_data_availability = "Underlying data stated as 'available on request' (R3X:1506; §34.8). Article CC BY 4.0 license does NOT supply an already-downloaded raw dataset. Author request is QUEUED in requests.toml."
+rights_source_id = "lead-palle-2023"
+rights_record_id = "b3:fbb02cccab932e3741571335c16284a55f5807d20957490cfe4fc0c490eb85a1"
+rights_purposes = ["Obtain", "Retain", "Compute", "Validate"]
+root_source_work_id = "doi:10.3390/polym15051154"
+dependence_group_id = "dg-palle-2023-polym15051154"
+reported_formulations = ["nco-oh-1", "nco-oh-2", "nco-oh-3", "nco-oh-4"]
+independent_cluster_count = 1
+shared_lineage = "All four NCO/OH film formulations belong to one article, one laboratory, and one specimen campaign (§30.9); they MUST be counted as 1 dependence group, never 4 independent sources."
+missing_assays_or_metadata = "Full-text §31 recipe table & OH/moisture basis (GAP-PALLE-01); raw DMA/FTIR/sol-fraction instrument files & replicates (GAP-PALLE-02); cure & conditioning history + specimen geometry (GAP-PALLE-03); soft-touch 2K coating analogue series + probe-tack/ageing assay (GAP-PALLE-04)."
+
+[[observable]]
+name = "nu_e"
+symbol = "V_e"
+target_class = "IndirectUnderModel"
+operator = "Inferred from DMA rubbery-plateau modulus via rubber-elasticity model (NOT an independent validation target; §34.7)."
+
+[[observable]]
+name = "E_prime"
+symbol = "E'"
+target_class = "IndependentEndpoint"
+operator = "DMA storage modulus at 10 Hz, 10 degC/min."
+
+[[observable]]
+name = "sol_fraction"
+symbol = "w_sol"
+target_class = "IndependentEndpoint"
+operator = "Solvent-extractable mass fraction."
+
+[[observable]]
+name = "Tg"
+symbol = "Tg"
+target_class = "IndependentEndpoint"
+operator = "DMA transition temperature at 10 Hz, 10 degC/min."
+
+[[verdict]]
+use_id = "jb_audit_fixture_34_7"
+description = "§34.7 measurement-model audit fixture contrasting E'/sol_fraction (IndependentEndpoint) against nu_e (IndirectUnderModel)."
+verdict = "FAIL"
+rationale = "Full-text equations/tables and raw DMA curves are not yet archived and hashed in the repository; remains uncounted until raw/full-text verification passes in a new dated revision."
+missing_gaps = ["GAP-PALLE-01", "GAP-PALLE-02", "GAP-PALLE-03"]
+
+[[verdict]]
+use_id = "jb_network_ordinal_series"
+description = "Ordinal NCO/OH-index-to-Tg and rubbery-plateau series for J-B network rung (1 dependence group)."
+verdict = "FAIL"
+rationale = "Fails for raw-retained counting: underlying data are on-request/unretrieved, recipe/OH/moisture basis is incomplete, and bio-based Acacia mangium liquefied-wood film chemistry differs from J-B soft-touch 2K electronics coating."
+missing_gaps = ["GAP-PALLE-01", "GAP-PALLE-02", "GAP-PALLE-03", "GAP-PALLE-04"]

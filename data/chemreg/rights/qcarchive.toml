@@ -1,0 +1,15 @@
+id = "b3:199f9541390935fec059af010a64605046455e2a4009ba23120b97e57aec4798"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "qcarchive"
+basis_kind = "unknown"
+basis_primary = ""
+basis_secondary = ""
+jurisdiction = []
+expiry = ""
+attribution_notice = ""
+attribution_url = ""
+inherits_from = []
+evidence = ["b3:0cf90a1280d35875ea4f8620104d7810e1fc696977af572b3b5627e0bdd291e3"]
+rationale = "BD-013 source `qcarchive`: fail-closed RightsBasis::Unknown with empty grants under OPEN-OWN-13(f)/OPEN-DATA-90 (not found for the data: the QCFractal software is BSD-3-Clause; that licence does not cover the archived data); denied for Compute/Validate/Train/Obtain until counsel attributes a release-specific basis or expiring ProvisionalGrant."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]

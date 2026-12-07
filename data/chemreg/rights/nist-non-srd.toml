@@ -1,0 +1,71 @@
+id = "b3:5f63cbf9b288dd47d84de7fd49c8095898091c747b2ff0be0558dd802e7eeceb"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "nist-non-srd"
+basis_kind = "statute"
+basis_primary = "17 U.S.C. §105 (US Government work outside SRD Act)"
+basis_secondary = ""
+jurisdiction = ["US"]
+expiry = ""
+attribution_notice = "NIST works outside the SRD Act (US Government work; acknowledge source)"
+attribution_url = "https://www.nist.gov/open/license"
+inherits_from = []
+evidence = ["b3:6cefe3087dafa4c1263f27f20b53374d806c2f71333e8e50080873bea142ecd7"]
+rationale = "BD-013 source `nist-non-srd`: documented US Government work under 17 U.S.C. §105 outside the SRD Act; US jurisdiction recorded per §33.2/§33.7."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

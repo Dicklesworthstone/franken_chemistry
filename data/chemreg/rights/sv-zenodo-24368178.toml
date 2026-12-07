@@ -1,0 +1,71 @@
+id = "b3:f57384460d3f8e10bb69bb242bbc458ceac6c2facdeb4fa8758bfcf0efd841f6"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-zenodo-24368178"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:2309a8ebe106a124e84274886184613ccc4136c47226b5196988488c59e0cfd8"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Dataset for Interfacial Water Dynamics and Corrosion Resistance in Protective Polyurethane Coatings (CC-BY-4.0)"
+attribution_url = "https://zenodo.org/records/24368178"
+inherits_from = []
+evidence = ["b3:2309a8ebe106a124e84274886184613ccc4136c47226b5196988488c59e0cfd8"]
+rationale = "BD-013 source `sv-zenodo-24368178`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

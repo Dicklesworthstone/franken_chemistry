@@ -1,0 +1,71 @@
+id = "b3:5b0eb6ddcfe14212cb91d98ac78e59eb2c7d09e26aa3e3020d7ca35c7e7e6704"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "freesolv"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:abcebd0347d35bc87da0e1ff9cb07ea8f99fa98cc58c84d2d53558c39103e5ab"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "FreeSolv (CC-BY-4.0)"
+attribution_url = "https://github.com/MobleyLab/FreeSolv"
+inherits_from = []
+evidence = ["b3:abcebd0347d35bc87da0e1ff9cb07ea8f99fa98cc58c84d2d53558c39103e5ab"]
+rationale = "BD-013 source `freesolv`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

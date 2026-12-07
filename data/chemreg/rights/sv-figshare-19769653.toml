@@ -1,0 +1,71 @@
+id = "b3:486ede06c75861fc85903834e083ec44237460b298d46dcd2bf05087fd14bd40"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "sv-figshare-19769653"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:f9099c7c35f9a2c0238917a46a91fe865784b50156ab8836eafcf7455157d602"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Quantifying the Influence of Out-Time on Prepreg Material Properties (supplementary Table 10) (CC-BY-4.0)"
+attribution_url = "https://www.frontiersin.org/articles/10.3389/fmats.2022.825809/supplementary-material/10.3389/fmats.2022.825809.s001"
+inherits_from = []
+evidence = ["b3:f9099c7c35f9a2c0238917a46a91fe865784b50156ab8836eafcf7455157d602"]
+rationale = "BD-013 source `sv-figshare-19769653`: release-specific CC-BY-4.0 terms verified in hashed licence evidence; on §33.2 T-OPEN allow-list."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

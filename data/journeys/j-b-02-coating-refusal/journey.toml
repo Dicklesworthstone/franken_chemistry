@@ -41,7 +41,7 @@ allowed = { M0 = ["Evaluated"], M1 = ["Evaluated"] }
 name = "mr47_refusal"
 owner_crate = "fchem-claim"
 first_phase = "M0"
-inputs = ["parsed_requirement", "protocols.toml"]
+inputs = ["parsed_requirement", "protocols.toml", "fixtures/requirement_subject.toml"]
 produces = ["refusal_value_digest", "refusal_fix_digest", "admission_denial", "denial_policy"]
 allowed = { M0 = ["Refused(FCHEM-DUR-SERVICE-LIFE)"], M1 = ["Refused(FCHEM-DUR-SERVICE-LIFE)"] }
 

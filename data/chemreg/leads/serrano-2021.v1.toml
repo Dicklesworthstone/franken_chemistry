@@ -1,0 +1,75 @@
+seal_digest = "b3:f90e8a5eb2f7c27a196f8c2af8787663c284dc4d63832584be802e33bf98a045"
+schema = "fchem.lead-eligibility.v1"
+lead_id = "serrano-2021"
+revision = 1
+sealed_on = "2026-12-05"
+supersedes = ""
+title = "Effect of Foaming Formulation and Operating Pressure on Thermoregulating Polyurethane Foams"
+doi = "10.3390/polym13142328"
+url = "https://www.mdpi.com/2073-4360/13/14/2328"
+source_citation = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §34.8; planning/reviews/R3X_deep_review_external.md:1507"
+source_citation_blake3 = "b3:11a60c3d9c7673fa310ffa0c642745f59973eb160c5de261e2750c12c079a9ea"
+flagship = "J-A"
+signed_by = ["curator-primary (OPEN-OWN-100 recorded attribution, 2026-12-05)", "curator-secondary (OPEN-OWN-100 recorded attribution, 2026-12-05)"]
+
+# 12 mandatory §34.8 fields
+material_family = "Rigid building-insulation polyurethane foam with microencapsulated PCM foamed at atmospheric, 800 mbar, and 700 mbar operating pressures. NOT a viscoelastic skin-contact cooling cushion (§34.8)."
+recipe_completeness = "INCOMPLETE (full-text tables unretrieved in repo): microencapsulated PCM loading and foaming formulation factors noted in §34.8; exact polyol/isocyanate/blowing-agent/surfactant/catalyst quantities, capsule core-shell fraction, and mass basis (§31) missing pending full-text & author data."
+process_and_history = "Foaming at atmospheric, 800 mbar, and 700 mbar operating pressure reported in §34.8; mixing shear, cream/gel/rise times, mold geometry, post-cure, and conditioning history missing pending full text."
+specimen_and_units = "Rigid foam samples across formulation & pressure conditions from one thesis campaign; exact replicate count, cut location/anisotropy direction, and specimen geometry missing pending full text."
+measurement_operator = "Bulk density, compression testing (ASTM D1621), SEM cell-size morphology, DSC thermal transition/enthalpy, and effective thermal conductivity k from heat-flux tests (§34.8). Exact heat-flux boundary protocol, DSC scan rate, and SEM image-segmentation operator unverified pending full text."
+uncertainty_components = "MISSING: no raw compression/DSC/heat-flux traces, pressure-gauge tolerance, instrument calibration certificates, or quantitative §8.4 uncertainty breakdown is archived."
+raw_data_availability = "No data-availability statement found in the article (§34.8). Raw dataset is NOT obtained; author request is QUEUED in requests.toml."
+rights_source_id = "lead-serrano-2021"
+rights_record_id = "b3:ad98223564f929637886a4f3a91636b96c8efe2588b6180d00e8417622f6f574"
+rights_purposes = ["Obtain", "Retain", "Compute", "Validate"]
+root_source_work_id = "thesis:serrano-angel-doctoral-thesis"
+dependence_group_id = "dg-serrano-thesis-root"
+reported_formulations = ["atm-series", "800mbar-series", "700mbar-series"]
+independent_cluster_count = 1
+shared_lineage = "Article states content is extracted from author Angel Serrano's doctoral thesis (§34.8; R3X:1507). The doctoral thesis (`thesis:serrano-angel-doctoral-thesis`) MUST serve as the root SourceWorkId for de-duplication so the article and any sibling thesis publications are never double-counted as independent sources."
+missing_assays_or_metadata = "Full-text §31 foaming recipe & PCM core-shell basis (GAP-SERRANO-01); raw DSC/SEM/ASTM-D1621/heat-flux files & uncertainty budget (GAP-SERRANO-02); doctoral-thesis bibliographic identifier & overlap audit for root SourceWorkId de-duplication (GAP-SERRANO-03); viscoelastic flexible cushion analogue + contact-transient cooling assay (GAP-SERRANO-04)."
+
+[[observable]]
+name = "bulk_density"
+symbol = "rho"
+target_class = "IndependentEndpoint"
+operator = "Apparent foam mass-to-volume density."
+
+[[observable]]
+name = "compression_astm_d1621"
+symbol = "sigma_c"
+target_class = "IndependentEndpoint"
+operator = "Compressive response under ASTM D1621."
+
+[[observable]]
+name = "cell_size_sem"
+symbol = "d_cell"
+target_class = "IndirectUnderModel"
+operator = "Cell-size distribution extracted from 2D SEM cross-sections (stereological assumption pending check)."
+
+[[observable]]
+name = "dsc_enthalpy"
+symbol = "dH_m"
+target_class = "IndependentEndpoint"
+operator = "DSC melting/crystallization enthalpy on reported foam mass basis."
+
+[[observable]]
+name = "effective_k"
+symbol = "k_eff"
+target_class = "IndirectUnderModel"
+operator = "Effective thermal conductivity reduced from heat-flux test under steady/transient conduction model."
+
+[[verdict]]
+use_id = "ja_s01_process_morphology"
+description = "S01 process model candidate: recipe, operating pressure (atm/800/700 mbar), and PCM loading to morphology and density."
+verdict = "FAIL"
+rationale = "No data-availability statement and raw data/full-text §31 recipe tables are unretrieved; thesis root bibliographic check pending; rigid building-insulation foam only."
+missing_gaps = ["GAP-SERRANO-01", "GAP-SERRANO-02", "GAP-SERRANO-03"]
+
+[[verdict]]
+use_id = "ja_viscoelastic_cushion_validation"
+description = "Direct validation of J-A viscoelastic cooling cushion duty."
+verdict = "FAIL"
+rationale = "Out of population domain: rigid closed-cell building-insulation foam is not a viscoelastic skin-contact cushion (§34.8)."
+missing_gaps = ["GAP-SERRANO-04"]

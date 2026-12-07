@@ -1,0 +1,29 @@
+id = "b3:d7f581e6d776fba497735f932a00f3eed499529199a1f0f021ebbda38aa87019"
+schema = "fchem.rights-record.v1"
+subject_kind = "source"
+subject_id = "seed-v1-cc-by-nc-nd-4.0"
+basis_kind = "licence"
+basis_primary = "CC-BY-NC-ND-4.0"
+basis_secondary = "b3:e7328e4681de88e49d056ab37c73f2fe06950f47c78c2d1cf9328cb743ab68ab"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "FrankenSim seed-v1 CC BY-NC-ND 4.0 packs (2 packs; attribution retained, non-commercial, no derivatives)"
+attribution_url = "https://creativecommons.org/licenses/by-nc-nd/4.0/"
+inherits_from = []
+evidence = ["b3:e7328e4681de88e49d056ab37c73f2fe06950f47c78c2d1cf9328cb743ab68ab"]
+rationale = "BD-550.05 / OPEN-OWN-13(f) default (§33.3 row 5): the two CC BY-NC-ND 4.0 packs keep only non-commercial Compute and Validate, with no commercial use, no derivatives, and no redistribution (T-QUARANTINE)."
+signed_by = ["lead-operator (Claude Opus 5.5 session, 2026-11-30)", "second-curator (Claude session, pane 2)"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "NonCommercialOnly"
+conjoined_scopes = []
+conditions = ["attribution", "no-derivatives"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "NonCommercialOnly"
+conjoined_scopes = []
+conditions = ["attribution", "no-derivatives"]
