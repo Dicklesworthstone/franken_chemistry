@@ -156,6 +156,9 @@ unknown bin split to constrained accumulation bounds. It reports per-bin mass
 transfer, fixed-domain swelling error and source assumptions as JSON. See
 [mobile-species migration](docs/implementation/SR0.md#mobile-species-migration)
 for a runnable two-diffusivity control and the model's applicability limits.
+`j0_network_migration` also runs the complete illustrative coating recipe through
+PU compilation, the network model, explicit transport-bin assignments and the
+sink calculation; `--time` and `--batch-scale` expose its time and physical scaling.
 
 ## What "implemented" means here
 

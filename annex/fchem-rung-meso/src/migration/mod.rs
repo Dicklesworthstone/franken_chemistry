@@ -8,6 +8,7 @@ pub mod accumulation;
 mod diffusion;
 pub mod inventory;
 mod kinematics;
+pub mod network;
 
 pub use accumulation::{
     AccumulationResult, SinkExperiment, SpeciesAccumulation, accumulate, point_accumulation,
@@ -17,6 +18,7 @@ pub use inventory::{
     Face, MassLedger, MassTransfer, MobileOrigin, MobileSpecies, MobileSpeciesInventory, Reservoir,
 };
 pub use kinematics::FixedDomain;
+pub use network::{NetworkMobileAssignment, NetworkMobileInventory};
 
 use fchem_elements::{Refusal, RefusalCode, Result};
 

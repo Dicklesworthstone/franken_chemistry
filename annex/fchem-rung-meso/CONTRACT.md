@@ -505,3 +505,48 @@ Square roots and interval reductions inherit the same-ISA numerical replay scope
 cross-ISA qualification and full G-RUNG-51/52 admission remain open. No finite-film
 PDE, partitioning, reactions, evaporation, moving-domain evolution or self-D
 conversion is claimed.
+
+## Recipe-bound network to mobile inventory
+
+`migration::NetworkMobileInventory::from_network` consumes a retained
+`BoundNetwork` and its matching `NetworkSolution`. Every generated precursor
+population, including participating water and populations with zero sol, needs
+an explicit `NetworkMobileAssignment`. Each assignment names a transport bin,
+sourced mutual-D support, a fragment/chemistry approximation and a nonreacting
+premise. A precursor's mass attribution in a soluble cluster is not identified
+as an independent diffusing molecule by this adapter.
+
+Network sol shares are multiplied by the participating precursor mass in kg,
+with outward enclosure; the film reference mass is a separate exact input.
+Both the network binding and full conversion support are retained. Exact
+binary64 endpoint conversion carries the numerical enclosure into rational mass
+support, with checked representation limits and physical precursor-mass caps.
+Exactly absent sol stays exactly absent; positive tiny masses are never rounded
+to zero. The box-plus-total inventory is explicitly an outer relaxation of the
+network's correlated conversion support, and no midpoint is selected.
+
+Declared additive/external bins remain separate from chemical sol. They are
+independent declarations, not automatically identified with excluded recipe
+slots. Conserved participating mass, including gel, plus the maximum declared
+supplemental mass must fit the film. A smaller aliquot requires a correspondingly
+scaled original binding; changing only the film denominator refuses. Mismatched
+solutions, missing/extra assignments, reused bin identifiers and chemical-sol
+supplements also refuse.
+
+`migration_network` verifies the original participating versus whole-film mass
+bases, identity and source retention, interval propagation, assignment/closure
+refusals and a complete recipe-to-sink path. Private adapter tests exercise exact
+binary endpoint limits and physical cap intersection. Upstream network recursion
+regressions retain an exact zero-sol perfect network while preserving positive
+inert sol down to the declared small-mass control. These are conditional kernel
+checks, not fragment-distribution or migration admission evidence.
+
+The `j0_network_migration` example exercises the complete strict coating recipe,
+PU binding, conversion support [0.95, 1], explicit precursor transport bins and
+sink calculation. Its JSON retains the full original recipe report and all
+load-bearing declarations. `--batch-scale` changes exact gram commands, recompiles
+the from-index dose and scales exposed area, preserving normalized formulation
+identity; `--time` changes the transport query. The route is retained but not
+executed, and excluded solvent/catalyst mobility is explicitly outside this
+synthetic control. Its tests cover identities, mass and area scaling, time
+dependence, exact-zero transfer, bounded input and model-domain refusals.

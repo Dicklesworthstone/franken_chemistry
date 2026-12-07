@@ -191,6 +191,66 @@ fn identical_bin_splitting_preserves_release_and_each_species_ledger() {
 }
 
 #[test]
+fn empty_and_exactly_absent_mobile_inventories_keep_zero_mass_without_subnormal_ghosts() {
+    let empty = inventory(r("0", "0"), vec![]);
+    for time in ["0", "1", "1000000"] {
+        let result = accumulate(&empty, &experiment("0.01"), q(time)).unwrap();
+        assert!(result.species().is_empty());
+        assert_eq!(result.transferred_mass_kg(), Interval::point(0.0));
+        assert_eq!(result.accumulation_kg_m2(), Interval::point(0.0));
+        assert_eq!(result.bulk_mass_kg(), Interval::point(0.0));
+        assert_eq!(result.max_fourier_number(), Interval::point(0.0));
+    }
+    // A declared possible bin can also be forced to exact absence by the
+    // chemical-sol total. Its identity and provider remain, its mass does not.
+    let absent = inventory(
+        r("0", "0"),
+        vec![bin(
+            "absent",
+            MobileOrigin::ChemicalSol,
+            r("0", "0.05"),
+            diffusivity("1/10000000000000", "1/10000000000000"),
+        )],
+    );
+    let result = accumulate(&absent, &experiment("0.01"), q("100")).unwrap();
+    assert_eq!(result.transferred_mass_kg(), Interval::point(0.0));
+    assert_eq!(result.accumulation_kg_m2(), Interval::point(0.0));
+    assert_eq!(result.bulk_mass_kg(), Interval::point(0.0));
+    assert_eq!(
+        result.species()[0].transferred_mass_kg(),
+        Interval::point(0.0)
+    );
+    assert_eq!(result.species()[0].bulk_mass_kg(), Interval::point(0.0));
+}
+
+#[test]
+fn diffusion_support_including_zero_retains_the_immobile_tail_and_finite_positive_release() {
+    let uncertain = inventory(
+        r("0.05", "0.05"),
+        vec![bin(
+            "possibly-immobile",
+            MobileOrigin::ChemicalSol,
+            r("0.05", "0.05"),
+            diffusivity("0", "1/10000000000000"),
+        )],
+    );
+    let result = accumulate(&uncertain, &experiment("0.01"), q("100")).unwrap();
+    let positive_endpoint = accumulate(&gf52_a(), &experiment("0.01"), q("100")).unwrap();
+    assert_eq!(result.transferred_mass_kg().lo(), 0.0);
+    assert_eq!(result.species()[0].fraction_transferred().lo(), 0.0);
+    assert!(result.transferred_mass_kg().hi().is_finite());
+    assert!(result.transferred_mass_kg().hi() > 0.0);
+    assert!(
+        result
+            .transferred_mass_kg()
+            .contains(positive_endpoint.transferred_mass_kg().midpoint())
+    );
+    assert!(result.bulk_mass_kg().contains(0.05));
+    assert!(result.bulk_mass_kg().lo() > 0.0);
+    assert!(!result.is_underidentified());
+}
+
+#[test]
 fn unresolved_split_returns_true_simplex_extrema_and_refuses_a_point() {
     let unresolved = inventory(
         r("0.05", "0.05"),

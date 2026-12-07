@@ -201,6 +201,26 @@ fn nonnegative(value: Interval, name: &str) -> Result<Interval> {
     Ok(Interval::new(value.lo().max(0.0), value.hi().max(0.0)))
 }
 
+// Preserve mathematical zero before outward arithmetic can turn it into a
+// subnormal enclosure. These are identities, never small-value cutoffs.
+fn add_amounts(left: Interval, right: Interval) -> Interval {
+    if left == Interval::point(0.0) {
+        right
+    } else if right == Interval::point(0.0) {
+        left
+    } else {
+        left + right
+    }
+}
+
+fn scale_amount(mass: RationalInterval, coefficient: Interval, name: &str) -> Result<Interval> {
+    if mass.hi().is_zero() || coefficient == Interval::point(0.0) {
+        Ok(Interval::point(0.0))
+    } else {
+        nonnegative(interval_enclosure(mass) * coefficient, name)
+    }
+}
+
 /// Optimize a positive linear objective over amount boxes with one fixed sum.
 /// The objective endpoint coefficients are exact binary64 values, while all
 /// mass allocations and comparisons use checked rational arithmetic. Sorting
@@ -252,12 +272,21 @@ fn constrained_endpoint(
             "Supply a feasible chemical-sol inventory before transport.",
         ));
     }
-    let objective = amounts
-        .iter()
-        .enumerate()
-        .fold(Interval::point(0.0), |sum, (index, amount)| {
-            sum + rational_enclosure(*amount) * Interval::point(endpoint(index))
-        });
+    let objective =
+        amounts
+            .iter()
+            .enumerate()
+            .fold(Interval::point(0.0), |sum, (index, amount)| {
+                let coefficient = endpoint(index);
+                if amount.is_zero() || coefficient == 0.0 {
+                    sum
+                } else {
+                    add_amounts(
+                        sum,
+                        rational_enclosure(*amount) * Interval::point(coefficient),
+                    )
+                }
+            });
     let objective = nonnegative(objective, "constrained inventory objective")?;
     Ok(if maximize {
         objective.hi()
@@ -278,7 +307,14 @@ fn total_extrema(
             chemical_masses.push(species.bulk_mass_kg());
             chemical_coefficients.push(*coefficient);
         } else {
-            independent = independent + interval_enclosure(species.bulk_mass_kg()) * *coefficient;
+            independent = add_amounts(
+                independent,
+                scale_amount(
+                    species.bulk_mass_kg(),
+                    *coefficient,
+                    "independent mobile amount",
+                )?,
+            );
         }
     }
     let support = inventory.chemical_sol_mass_kg();
@@ -291,7 +327,7 @@ fn total_extrema(
         )?,
         constrained_endpoint(&chemical_masses, &chemical_coefficients, support.hi(), true)?,
     );
-    nonnegative(independent + chemical, "total mobile amount")
+    nonnegative(add_amounts(independent, chemical), "total mobile amount")
 }
 
 /// Propagate the entire declared inventory support. Underidentified bin splits
@@ -367,18 +403,13 @@ pub fn accumulate(
         } else {
             nonnegative(Interval::point(1.0) - fraction, "retained fraction")?
         };
-        let mass = interval_enclosure(species.bulk_mass_kg());
-        let transferred = if fraction == Interval::point(0.0) {
-            Interval::point(0.0)
-        } else {
-            nonnegative(mass * fraction, "transferred bin mass")?
-        };
+        let transferred = scale_amount(species.bulk_mass_kg(), fraction, "transferred bin mass")?;
         species_results.push(SpeciesAccumulation {
             id: species.id().to_owned(),
             initial_mass_kg: species.bulk_mass_kg(),
             fraction_transferred: fraction,
             transferred_mass_kg: transferred,
-            bulk_mass_kg: nonnegative(mass * retained, "remaining bin mass")?,
+            bulk_mass_kg: scale_amount(species.bulk_mass_kg(), retained, "remaining bin mass")?,
             accumulation_kg_m2: if transferred == Interval::point(0.0) {
                 Interval::point(0.0)
             } else {

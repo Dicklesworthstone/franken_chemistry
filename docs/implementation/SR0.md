@@ -478,6 +478,49 @@ Estimated/unadmitted. Finite-film PDE evolution, partitioning, incoming external
 flux, evaporation, reactions, moving domains and self-to-mutual conversions are
 outside this slice; no tack or service-life verdict is produced.
 
+#### Connect the recipe-bound network to migration
+
+`NetworkMobileInventory::from_network` accepts a retained `BoundNetwork`, its
+matching `NetworkSolution`, explicit `NetworkMobileAssignment` values for every
+generated precursor population, a film mass and optional separately declared
+additive/external bins. It preserves the original PU/network binding, all sources
+and the complete conversion support. Assignments are sourced transport
+approximations: precursor shares do not determine which molecular fragments
+diffuse together or identify their diffusivities.
+
+The adapter multiplies network shares by the **participating precursor mass**.
+It separately reports chemical sol on the **whole-film mass** basis. Conserved
+network mass, including gel, plus the declared supplemental mass must fit that
+film. Its resulting box-plus-total set is an explicitly labelled outer relaxation
+of network conversion correlations. Exact zero sol stays zero; positive small
+supports are never discarded or replaced with a midpoint.
+
+The complete illustrative coating control runs with:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
+  --example j0_network_migration -- --time 1000
+```
+
+It reads the embedded strict `illustrative-2k-pu-a.toml` fixture, recompiles the
+from-index isocyanate dose and full card support, applies an explicitly
+illustrative conversion interval [0.95, 1], and assigns sourced synthetic mutual
+diffusivities to the precursor-attribution bins. The original route is retained
+but is not simulated to obtain conversion. The full charged batch is assumed
+retained; solvent and catalyst remain in the film mass but their mobility is
+outside this control. The report makes that exclusion explicit.
+
+`--batch-scale 2` doubles the original exact gram commands, recomputes the dose
+and doubles the exposed area at fixed thickness. The normalized formulation
+identity and composition remain unchanged; physical masses and commands are
+reported separately. Total transferred mass scales with the batch while
+accumulation per area remains invariant. `--time 4000` exposes the square-root
+time dependence inside the declared early-time support; `--time 0` returns exact
+zero transfer. The output retains the complete original recipe report, physical
+binding, every precursor-to-bin assignment, diffusion domains, network and film
+mass bases, and per-bin transport results. This is a conditional control rather
+than a qualified migration prediction for the recipe's real processed coating.
+
 ## Boundaries
 
 Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.

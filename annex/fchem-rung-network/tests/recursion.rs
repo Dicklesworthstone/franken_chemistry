@@ -173,6 +173,69 @@ fn conversion_ranges_include_the_interior_maximum_of_dangling_mass() {
 }
 
 #[test]
+fn perfect_network_preserves_exact_zero_sol_through_point_and_range_solutions() {
+    let net = trifunctional(R::ONE, R::ONE);
+    let point = solve_at(&net, R::ONE).unwrap();
+    let solution = solve(&net).unwrap();
+    assert!(point.gelled());
+    assert_eq!(point.finite_a(), Interval::point(0.0));
+    assert_eq!(point.finite_b(), Interval::point(0.0));
+    assert_eq!(point.sol_fraction(), Interval::point(0.0));
+    assert_eq!(solution.sol_fraction(), Interval::point(0.0));
+    assert_eq!(
+        solution.low_conversion().sol_fraction(),
+        Interval::point(0.0)
+    );
+    assert_eq!(
+        solution.high_conversion().sol_fraction(),
+        Interval::point(0.0)
+    );
+    for share in point
+        .species_sol()
+        .values()
+        .chain(solution.species_sol().values())
+    {
+        assert_eq!(share.sol_fraction(), Interval::point(0.0));
+    }
+}
+
+#[test]
+fn perfect_network_retains_inert_sol_even_at_a_positive_tiny_mass() {
+    for inert_mass in [q("3"), q("1/1000000000000000000000000000000")] {
+        let net = input(
+            vec![
+                species("a", 3, R::ONE, R::ONE),
+                species("inert", 0, R::ONE, inert_mass),
+                species("absent", 64, R::ZERO, R::ZERO),
+            ],
+            vec![species("b", 3, R::ONE, R::ONE)],
+            R::ONE,
+            R::ONE,
+        );
+        let solution = solve(&net).unwrap();
+        let exact_fraction = inert_mass
+            .checked_div(q("2").checked_add(inert_mass).unwrap())
+            .unwrap();
+        let fraction = exact_fraction.numerator() as f64 / exact_fraction.denominator() as f64;
+        assert!(solution.sol_fraction().contains(fraction));
+        assert!(
+            solution.sol_fraction().lo() > 0.0,
+            "positive inert mass {inert_mass} was discarded"
+        );
+        assert_eq!(
+            solution.sol_fraction(),
+            solution.species_sol()["inert"].sol_fraction()
+        );
+        for name in ["a", "b", "absent"] {
+            assert_eq!(
+                solution.species_sol()[name].sol_fraction(),
+                Interval::point(0.0)
+            );
+        }
+    }
+}
+
+#[test]
 fn inert_and_zero_species_and_excess_a_groups_keep_their_original_basis() {
     let a = vec![
         species("a", 3, q("2"), q("30")),
@@ -189,7 +252,10 @@ fn inert_and_zero_species_and_excess_a_groups_keep_their_original_basis() {
         2.0 / 3.0,
         1e-12,
     );
-    assert!(point.species_sol()["zero"].sol_fraction().contains(0.0));
+    assert_eq!(
+        point.species_sol()["zero"].sol_fraction(),
+        Interval::point(0.0)
+    );
     assert!(point.sol_fraction().lo() >= 2.0 / 3.0 - 1e-12);
 }
 

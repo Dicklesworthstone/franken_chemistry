@@ -78,6 +78,7 @@ dependencies = [
  "fchem-formulation",
  "fchem-molgraph",
  "fchem-polymer",
+ "fchem-rung-network",
  "fs-blake3",
  "fs-ivl",
  "fs-math",
