@@ -11,7 +11,7 @@ use crate::equivalents::{ConversionReceipt, receipt};
 use crate::formulation::{IngredientRef, Role};
 use crate::pu::{
     AcidConvention, AcidInput, EquivalentInput, PolyolInput, PuBalance, PuRecipe,
-    compile_pu_with_slots,
+    compile_pu_for_recipe_sites,
 };
 use crate::recipe::FormulationSpec;
 use crate::units::{
@@ -19,7 +19,10 @@ use crate::units::{
     invalid, label, named, nonnegative,
 };
 
-/// Explicit chemistry assumptions bound by slot name to a formulation.
+/// Explicit chemistry assumptions bound by physical slot name to a formulation.
+/// OH and COOH may describe disjoint site families on the same ingredient. A
+/// total active-H equivalent weight excludes both component-site channels, and
+/// an inactive declaration excludes every reactive channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PuBinding {
     pub expected_formulation: FormulationId,
@@ -74,12 +77,18 @@ impl BoundPuBalance {
     pub fn water_receipt(&self) -> &ConversionReceipt {
         &self.water_receipt
     }
+    /// Retained, individually labelled functional-site inputs. A physical slot
+    /// with both OH and COOH has two contributions, so this may exceed the
+    /// unbound public kernel's 64-row cap. Replay the complete bound declaration
+    /// through [`compile_bound_pu`], which validates the physical-slot limit.
     pub fn kernel_recipe(&self) -> &PuRecipe {
         &self.kernel_recipe
     }
     pub fn balance(&self) -> &PuBalance {
         &self.balance
     }
+    /// Total counted active-H demand under each original physical slot name;
+    /// disjoint OH and included COOH sites are summed without duplicating mass.
     pub fn active_h_by_slot(&self) -> &BTreeMap<String, RationalInterval> {
         &self.active_h_by_slot
     }
@@ -135,10 +144,10 @@ pub fn compile_bound_pu(
         .saturating_add(binding.active_h.len())
         .saturating_add(binding.acids.len())
         .saturating_add(binding.inactive.len());
-    if channel_count > MAX_SLOTS {
+    if channel_count > 2 * MAX_SLOTS {
         return Err(invalid(
             "too many PU slot declarations",
-            "Declare at most one accounting channel per recipe slot.",
+            "Use at most 64 physical recipe slots, with at most the disjoint OH and COOH channels on any one slot.",
         ));
     }
     let mut accounted = BTreeSet::new();
@@ -163,10 +172,24 @@ pub fn compile_bound_pu(
                 "Keep water and isocyanate slots out of OH, equivalent-weight, acid and inactive maps; their contributions are counted exactly once.",
             ));
         }
-        if !accounted.insert(name.as_str()) {
+        accounted.insert(name.as_str());
+    }
+    for name in &accounted {
+        let has_oh = binding.hydroxyl.contains_key(*name);
+        let has_active_h = binding.active_h.contains_key(*name);
+        let has_acid = binding.acids.contains_key(*name);
+        if has_active_h && (has_oh || has_acid) {
             return Err(invalid(
-                format!("slot {name:?} appears in more than one PU accounting channel"),
-                "Declare one disjoint channel per ingredient; use a sourced total equivalent weight when multiple functional-site families must be counted.",
+                format!(
+                    "slot {name:?} declares a total active-H equivalent weight together with OH or acid capacity"
+                ),
+                "Use either the total active-H equivalent weight or disjoint OH and COOH site capacities; the same hydrogen sites cannot be counted twice.",
+            ));
+        }
+        if binding.inactive.contains_key(*name) && (has_oh || has_active_h || has_acid) {
+            return Err(invalid(
+                format!("slot {name:?} is declared both inactive and reactive"),
+                "Use an explicit inactive rationale only when no reactive accounting channel is declared for that slot.",
             ));
         }
     }
@@ -269,12 +292,54 @@ pub fn compile_bound_pu(
         total_water_bounds,
         "derived from commanded water slots plus residual moisture; original inputs retained in bound PU water receipt",
     )?;
+    // Qualify every contribution only when two site families share a physical
+    // slot. Ordinal + family is injective even if a user names another slot like
+    // one of our generated labels. Ordinary one-channel bindings keep their
+    // exact existing labels and receipts.
+    let qualify_sites = binding
+        .hydroxyl
+        .keys()
+        .any(|name| binding.acids.contains_key(name));
+    let slot_ordinals: BTreeMap<&str, usize> = formulation
+        .slots()
+        .keys()
+        .enumerate()
+        .map(|(ordinal, name)| (name.as_str(), ordinal))
+        .collect();
+    let site_name = |name: &str, family: &str| {
+        if !qualify_sites {
+            return name.to_owned();
+        }
+        let site = format!("slot:{:02}:{family}", slot_ordinals[name]);
+        if site.len() + 1 + name.len() <= crate::units::MAX_LABEL_BYTES {
+            format!("{site}:{name}")
+        } else {
+            site
+        }
+    };
+    let site_slots: BTreeMap<_, _> = binding
+        .hydroxyl
+        .keys()
+        .map(|name| (site_name(name, "OH"), name.as_str()))
+        .chain(
+            binding
+                .active_h
+                .keys()
+                .map(|name| (site_name(name, "active-H"), name.as_str())),
+        )
+        .chain(
+            binding
+                .acids
+                .keys()
+                .map(|name| (site_name(name, "COOH"), name.as_str())),
+        )
+        .collect();
     let kernel_recipe = PuRecipe {
         polyols: binding
             .hydroxyl
             .iter()
             .map(|(name, value)| PolyolInput {
-                name: name.clone(),
+                name: site_name(name, "OH"),
                 mass_g: slot_masses_g[name],
                 oh_number: value.clone(),
             })
@@ -283,7 +348,7 @@ pub fn compile_bound_pu(
             .active_h
             .iter()
             .map(|(name, value)| EquivalentInput {
-                name: name.clone(),
+                name: site_name(name, "active-H"),
                 mass_g: slot_masses_g[name],
                 equivalent_weight: value.clone(),
             })
@@ -292,7 +357,7 @@ pub fn compile_bound_pu(
             .acids
             .iter()
             .map(|(name, value)| AcidInput {
-                name: name.clone(),
+                name: site_name(name, "COOH"),
                 mass_g: slot_masses_g[name],
                 acid_number: value.clone(),
             })
@@ -302,7 +367,15 @@ pub fn compile_bound_pu(
         nco_content: binding.nco_content.clone(),
         target_index: binding.target_index,
     };
-    let (balance, active_h_by_slot) = compile_pu_with_slots(&kernel_recipe)?;
+    let (balance, site_demands) = compile_pu_for_recipe_sites(&kernel_recipe)?;
+    let mut active_h_by_slot = BTreeMap::new();
+    for (site, demand) in site_demands {
+        let slot = site_slots[&site].to_owned();
+        let total = active_h_by_slot
+            .entry(slot)
+            .or_insert(RationalInterval::point(Rational::ZERO));
+        *total = total.checked_add(demand)?;
+    }
     let supplied_isocyanate_mass_g = slot_masses_g[&binding.isocyanate_slot];
     let supplied_index = RationalInterval::point(supplied_isocyanate_mass_g)
         .checked_div(balance.nco_equivalent_weight)?

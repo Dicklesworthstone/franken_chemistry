@@ -98,17 +98,35 @@ pub fn compile_pu(recipe: &PuRecipe) -> Result<PuBalance> {
 pub fn compile_pu_with_slots(
     recipe: &PuRecipe,
 ) -> Result<(PuBalance, BTreeMap<String, RationalInterval>)> {
+    compile_pu_with_site_limit(recipe, MAX_SLOTS)
+}
+
+/// Compile disjoint site contributions after a recipe caller has validated at
+/// most `MAX_SLOTS` physical slots, with at most OH and COOH on any one slot.
+/// The unbound public kernel keeps its original `MAX_SLOTS` contribution cap.
+pub(crate) fn compile_pu_for_recipe_sites(
+    recipe: &PuRecipe,
+) -> Result<(PuBalance, BTreeMap<String, RationalInterval>)> {
+    compile_pu_with_site_limit(recipe, 2 * MAX_SLOTS)
+}
+
+fn compile_pu_with_site_limit(
+    recipe: &PuRecipe,
+    site_limit: usize,
+) -> Result<(PuBalance, BTreeMap<String, RationalInterval>)> {
     let mut by_slot: BTreeMap<String, RationalInterval> = BTreeMap::new();
     if recipe
         .polyols
         .len()
         .saturating_add(recipe.additional_active_h.len())
         .saturating_add(recipe.acids.len())
-        > MAX_SLOTS
+        > site_limit
     {
         return Err(invalid(
             "too many active-hydrogen slots",
-            "Use at most 64 slots in one bounded formulation.",
+            format!(
+                "Use at most {site_limit} disjoint active-hydrogen contributions in this bounded compilation."
+            ),
         ));
     }
     let water = recipe.water_g.as_ref().ok_or_else(|| Refusal::new(RefusalCode::UnstatedUncertainty,
