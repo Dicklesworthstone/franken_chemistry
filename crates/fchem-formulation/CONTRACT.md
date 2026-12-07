@@ -57,6 +57,17 @@ BD-041 types (§31.1–§31.6):
   derivation-only `FinalAfterCo2Rows`.
 - `ProcessRoute`/`ProcessRouteId` (typed `Operation` steps; kind `route`) and `CandidateDesign` (formulation id,
   route id, no architecture at M0; kind `candidate`).
+- `RecipeDecl::bind_pu(&RecipePuContext)` compiles the original declaration and returns an immutable
+  `BoundRecipePu` containing both the complete `CompiledRecipe` and `BoundPuBalance`. It retains card ranges,
+  sources and labelled nominals, the original commanded amounts, and route/candidate identity. Gram recipes use
+  their resolved feed total; an explicitly supplied gram total must match. Ratio recipes require an explicit
+  physical batch mass. Additional participating moisture and per-slot inactivity rationales are supplied separately;
+  role names alone never establish inactivity, and unsupported positive-slot chemistry refuses.
+- `PuBinding` permits disjoint OH and COOH channels on one physical slot. Total active-H equivalent weight cannot
+  overlap those channels, and inactive/reactive declarations cannot overlap. Internal site labels are bounded and
+  collision-free; `active_h_by_slot` sums counted sites under the original physical slot names. The shared kernel
+  permits up to 128 site contributions only behind validated 64-physical-slot recipe paths; raw `PuRecipe` APIs keep
+  their 64-contribution limit.
 - `PcmLatentBudget::joint_segment` binds a `PcmLatentSegment` to the complete parent recipe/gas/DSC budget and a
   source-labelled finite segment of `PcmJointState` inputs (escaped CO2 grams, capsule core share, J/g-core).
   `evaluate` uses one coordinate for every input and returns an exactly mass-closed article with its latent budget.
@@ -164,13 +175,15 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `RecipeDecl::from_toml`, `FormulationSpec::from_amounts`, `basis`, `ingredient_fractions`, `id`, `ProcessRoute`, `CandidateDesign` ids | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
 
 ## Cancellation behavior
 
-Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 active-hydrogen slots, 512 bytes per
-label), so every call finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
+Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 raw active-hydrogen contributions,
+or up to 128 disjoint contributions behind validated 64-physical-slot recipes; 512 bytes per label), so every call
+finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
 256 KiB, a recipe at 64 slots and a capsule at nesting depth 4.
 Joint PCM segment enclosures permit at most 65,536 subdivisions; analytic endpoint and quadratic paths use one.
 
@@ -197,6 +210,13 @@ and explicit pphp reference semantics. These are synthetic controls, not measure
 material evidence, and are not claimed as full plan gate admission.
 
 `tests/pu_cli.rs` exercises the `pu` example's JSON interface, including its refusals.
+
+`tests/bound_pu_sites.rs` checks exact disjoint-site aggregation, exclusion conventions, retained source receipts,
+unchanged single-channel results, physical-slot attribution, bounded labels and the separate raw/recipe limits.
+`tests/recipe_bound_pu.rs` carries the original strict recipe through bound PU, gas, composition and an independently
+supplied identity-matched DSC card. It checks gram/ratio scaling, command and candidate preservation, additional
+moisture, explicit exclusions, unsupported assays and full-range propagation. These are local kernel controls;
+they do not establish a weighed batch, route material-flow topology or scientific admission.
 
 `tests/pcm_joint.rs` checks the finite-segment latent API against independent exact polynomial controls, including
 an interior maximum that exceeds both endpoints. It covers parent-box and source retention, exact mass/simplex

@@ -21,6 +21,7 @@
 //! `FormulationId` hashes the slots (ingredient, role, package, stage, volatility) and the exact simplex of every
 //! derived basis; it does not hash batch size, entry basis, lots or receipts (§30.2).
 
+pub mod bound;
 mod file;
 pub mod toml;
 
@@ -30,7 +31,8 @@ use crate::design::{CandidateDesign, FormulationId, FormulationKind};
 use crate::equivalents::{Conversion, ConversionReceipt, achieved_index};
 use crate::formulation::{IngredientCard, IngredientKind, IngredientRef, Role};
 use crate::pu::{
-    AcidConvention, AcidInput, EquivalentInput, PolyolInput, PuBalance, PuRecipe, compile_pu,
+    AcidConvention, AcidInput, EquivalentInput, PolyolInput, PuBalance, PuRecipe,
+    compile_pu_for_recipe_sites,
 };
 use crate::refusal::{FormulationRefusal, FormulationResult};
 use crate::route::ProcessRoute;
@@ -40,6 +42,7 @@ use fchem_elements::codec::{Canonical, Decoder, Encoder, Field, Id, malformed};
 use fchem_elements::{Rational, RefusalCode};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use bound::{BoundRecipePu, RecipePuContext};
 pub use file::{RECIPE_SCHEMA, ValueOrigin};
 
 pub type SlotName = String;
@@ -651,8 +654,8 @@ impl RecipeDecl {
             let inputs = self.balance_inputs(target, &amounts)?;
             let nominal_inputs = inputs.recipe(target, true)?;
             let range_inputs = inputs.recipe(target, false)?;
-            let nominal = compile_pu(&nominal_inputs)?;
-            let range = compile_pu(&range_inputs)?;
+            let (nominal, _) = compile_pu_for_recipe_sites(&nominal_inputs)?;
+            let (range, _) = compile_pu_for_recipe_sites(&range_inputs)?;
             pu_nominal = Some(nominal_inputs);
             pu_range = Some(range_inputs);
             if let Some(decl) = from_index {
@@ -892,6 +895,6 @@ impl RecipeDecl {
             )
         })?;
         inputs.water_g = Some(QuantityInput::command(Rational::ZERO));
-        Ok(compile_pu(&inputs)?)
+        Ok(compile_pu_for_recipe_sites(&inputs)?.0)
     }
 }
