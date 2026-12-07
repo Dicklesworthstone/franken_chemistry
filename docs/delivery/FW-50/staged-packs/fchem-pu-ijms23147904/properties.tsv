@@ -1,0 +1,249 @@
+frankensim.matdb-source.v1
+observation	obs-dma-SUPUR-1	SUPUR-1	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-2	SUPUR-2	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-3	SUPUR-3	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-4	SUPUR-4	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-6	SUPUR-6	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-7	SUPUR-7	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-8	SUPUR-8	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dma-SUPUR-9	SUPUR-9	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-dsc-SUPUR-1	SUPUR-1	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-10	SUPUR-10	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-2	SUPUR-2	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-3	SUPUR-3	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-4	SUPUR-4	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-5	SUPUR-5	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-6	SUPUR-6	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-7	SUPUR-7	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-8	SUPUR-8	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-dsc-SUPUR-9	SUPUR-9	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-tensile-SUPUR-1	SUPUR-1	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-10	SUPUR-10	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-2	SUPUR-2	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-3	SUPUR-3	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-4	SUPUR-4	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-5	SUPUR-5	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-6	SUPUR-6	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-7	SUPUR-7	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-8	SUPUR-8	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-tensile-SUPUR-9	SUPUR-9	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-toluene-SUPUR-1	SUPUR-1	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-10	SUPUR-10	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-2	SUPUR-2	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-3	SUPUR-3	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-4	SUPUR-4	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-5	SUPUR-5	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-6	SUPUR-6	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-7	SUPUR-7	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-8	SUPUR-8	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-toluene-SUPUR-9	SUPUR-9	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+scalar	SUPUR-1.density	obs-toluene-SUPUR-1	bulk_density	1.23	g/cm3	tabulated
+uncertainty	SUPUR-1.density	unstated	-	-	-	-
+scalar	SUPUR-1.elongation_break	obs-tensile-SUPUR-1	ultimate_elongation_pct	919	%	tabulated
+uncertainty	SUPUR-1.elongation_break	absolute	11	%	0.682689492137086	1
+scalar	SUPUR-1.gel_content	obs-toluene-SUPUR-1	gel_content_toluene_pct	97.7	%	tabulated
+uncertainty	SUPUR-1.gel_content	unstated	-	-	-	-
+scalar	SUPUR-1.nu_d_dma	obs-dma-SUPUR-1	crosslink_density_dma_10Hz_affine	3.9e-3	mol/cm3	tabulated
+uncertainty	SUPUR-1.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-1.nu_e_flory_rehner	obs-toluene-SUPUR-1	crosslink_density_flory_rehner_toluene	2.2e-3	mol/cm3	tabulated
+uncertainty	SUPUR-1.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-1.swelling_q	obs-toluene-SUPUR-1	degree_of_swelling_toluene_295K	1.72	1	tabulated
+uncertainty	SUPUR-1.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-1.tensile_e	obs-tensile-SUPUR-1	tensile_young_modulus	3.8	MPa	tabulated
+uncertainty	SUPUR-1.tensile_e	absolute	0.1	MPa	0.682689492137086	1
+scalar	SUPUR-1.tensile_strength	obs-tensile-SUPUR-1	tensile_strength_break	23	MPa	tabulated
+uncertainty	SUPUR-1.tensile_strength	absolute	0.5	MPa	0.682689492137086	1
+scalar	SUPUR-1.tg_dsc_onset	obs-dsc-SUPUR-1	Tg_DSC_onset	219.35	K	tabulated
+uncertainty	SUPUR-1.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-1.tm_dsc_onset	obs-dsc-SUPUR-1	Tm_DSC_onset	291.25	K	tabulated
+uncertainty	SUPUR-1.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-1.v1_polymer	obs-toluene-SUPUR-1	swollen_polymer_volume_fraction	0.420	1	tabulated
+uncertainty	SUPUR-1.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-10.density	obs-toluene-SUPUR-10	bulk_density	1.18	g/cm3	tabulated
+uncertainty	SUPUR-10.density	unstated	-	-	-	-
+scalar	SUPUR-10.elongation_break	obs-tensile-SUPUR-10	ultimate_elongation_pct	1095	%	tabulated
+uncertainty	SUPUR-10.elongation_break	absolute	48	%	0.682689492137086	1
+scalar	SUPUR-10.gel_content	obs-toluene-SUPUR-10	gel_content_toluene_pct	74.8	%	tabulated
+uncertainty	SUPUR-10.gel_content	unstated	-	-	-	-
+scalar	SUPUR-10.nu_e_flory_rehner	obs-toluene-SUPUR-10	crosslink_density_flory_rehner_toluene	2.1e-3	mol/cm3	tabulated
+uncertainty	SUPUR-10.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-10.swelling_q	obs-toluene-SUPUR-10	degree_of_swelling_toluene_295K	2.27	1	tabulated
+uncertainty	SUPUR-10.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-10.tensile_e	obs-tensile-SUPUR-10	tensile_young_modulus	1.3	MPa	tabulated
+uncertainty	SUPUR-10.tensile_e	absolute	0.1	MPa	0.682689492137086	1
+scalar	SUPUR-10.tensile_strength	obs-tensile-SUPUR-10	tensile_strength_break	7	MPa	tabulated
+uncertainty	SUPUR-10.tensile_strength	absolute	1.5	MPa	0.682689492137086	1
+scalar	SUPUR-10.tg_dsc_onset	obs-dsc-SUPUR-10	Tg_DSC_onset	235.55	K	tabulated
+uncertainty	SUPUR-10.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-10.v1_polymer	obs-toluene-SUPUR-10	swollen_polymer_volume_fraction	0.416	1	tabulated
+uncertainty	SUPUR-10.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-2.density	obs-toluene-SUPUR-2	bulk_density	1.16	g/cm3	tabulated
+uncertainty	SUPUR-2.density	unstated	-	-	-	-
+scalar	SUPUR-2.elongation_break	obs-tensile-SUPUR-2	ultimate_elongation_pct	988	%	tabulated
+uncertainty	SUPUR-2.elongation_break	absolute	63	%	0.682689492137086	1
+scalar	SUPUR-2.gel_content	obs-toluene-SUPUR-2	gel_content_toluene_pct	95.8	%	tabulated
+uncertainty	SUPUR-2.gel_content	unstated	-	-	-	-
+scalar	SUPUR-2.nu_d_dma	obs-dma-SUPUR-2	crosslink_density_dma_10Hz_affine	3.8e-3	mol/cm3	tabulated
+uncertainty	SUPUR-2.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-2.nu_e_flory_rehner	obs-toluene-SUPUR-2	crosslink_density_flory_rehner_toluene	2.6e-3	mol/cm3	tabulated
+uncertainty	SUPUR-2.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-2.swelling_q	obs-toluene-SUPUR-2	degree_of_swelling_toluene_295K	1.74	1	tabulated
+uncertainty	SUPUR-2.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-2.tensile_e	obs-tensile-SUPUR-2	tensile_young_modulus	4.6	MPa	tabulated
+uncertainty	SUPUR-2.tensile_e	absolute	0.6	MPa	0.682689492137086	1
+scalar	SUPUR-2.tensile_strength	obs-tensile-SUPUR-2	tensile_strength_break	26	MPa	tabulated
+uncertainty	SUPUR-2.tensile_strength	absolute	2.9	MPa	0.682689492137086	1
+scalar	SUPUR-2.tg_dsc_onset	obs-dsc-SUPUR-2	Tg_DSC_onset	219.05	K	tabulated
+uncertainty	SUPUR-2.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-2.tm_dsc_onset	obs-dsc-SUPUR-2	Tm_DSC_onset	290.45	K	tabulated
+uncertainty	SUPUR-2.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-2.v1_polymer	obs-toluene-SUPUR-2	swollen_polymer_volume_fraction	0.452	1	tabulated
+uncertainty	SUPUR-2.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-3.density	obs-toluene-SUPUR-3	bulk_density	1.15	g/cm3	tabulated
+uncertainty	SUPUR-3.density	unstated	-	-	-	-
+scalar	SUPUR-3.elongation_break	obs-tensile-SUPUR-3	ultimate_elongation_pct	921	%	tabulated
+uncertainty	SUPUR-3.elongation_break	absolute	37	%	0.682689492137086	1
+scalar	SUPUR-3.gel_content	obs-toluene-SUPUR-3	gel_content_toluene_pct	95.1	%	tabulated
+uncertainty	SUPUR-3.gel_content	unstated	-	-	-	-
+scalar	SUPUR-3.nu_d_dma	obs-dma-SUPUR-3	crosslink_density_dma_10Hz_affine	3.3e-3	mol/cm3	tabulated
+uncertainty	SUPUR-3.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-3.nu_e_flory_rehner	obs-toluene-SUPUR-3	crosslink_density_flory_rehner_toluene	2.5e-3	mol/cm3	tabulated
+uncertainty	SUPUR-3.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-3.swelling_q	obs-toluene-SUPUR-3	degree_of_swelling_toluene_295K	1.80	1	tabulated
+uncertainty	SUPUR-3.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-3.tensile_e	obs-tensile-SUPUR-3	tensile_young_modulus	4.5	MPa	tabulated
+uncertainty	SUPUR-3.tensile_e	absolute	0.3	MPa	0.682689492137086	1
+scalar	SUPUR-3.tensile_strength	obs-tensile-SUPUR-3	tensile_strength_break	22	MPa	tabulated
+uncertainty	SUPUR-3.tensile_strength	absolute	2.0	MPa	0.682689492137086	1
+scalar	SUPUR-3.tg_dsc_onset	obs-dsc-SUPUR-3	Tg_DSC_onset	219.05	K	tabulated
+uncertainty	SUPUR-3.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-3.tm_dsc_onset	obs-dsc-SUPUR-3	Tm_DSC_onset	290.45	K	tabulated
+uncertainty	SUPUR-3.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-3.v1_polymer	obs-toluene-SUPUR-3	swollen_polymer_volume_fraction	0.442	1	tabulated
+uncertainty	SUPUR-3.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-4.density	obs-toluene-SUPUR-4	bulk_density	1.09	g/cm3	tabulated
+uncertainty	SUPUR-4.density	unstated	-	-	-	-
+scalar	SUPUR-4.elongation_break	obs-tensile-SUPUR-4	ultimate_elongation_pct	905	%	tabulated
+uncertainty	SUPUR-4.elongation_break	absolute	16	%	0.682689492137086	1
+scalar	SUPUR-4.gel_content	obs-toluene-SUPUR-4	gel_content_toluene_pct	92.3	%	tabulated
+uncertainty	SUPUR-4.gel_content	unstated	-	-	-	-
+scalar	SUPUR-4.nu_d_dma	obs-dma-SUPUR-4	crosslink_density_dma_10Hz_affine	3.2e-3	mol/cm3	tabulated
+uncertainty	SUPUR-4.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-4.nu_e_flory_rehner	obs-toluene-SUPUR-4	crosslink_density_flory_rehner_toluene	2.7e-3	mol/cm3	tabulated
+uncertainty	SUPUR-4.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-4.swelling_q	obs-toluene-SUPUR-4	degree_of_swelling_toluene_295K	1.88	1	tabulated
+uncertainty	SUPUR-4.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-4.tensile_e	obs-tensile-SUPUR-4	tensile_young_modulus	2.6	MPa	tabulated
+uncertainty	SUPUR-4.tensile_e	absolute	0.5	MPa	0.682689492137086	1
+scalar	SUPUR-4.tensile_strength	obs-tensile-SUPUR-4	tensile_strength_break	16	MPa	tabulated
+uncertainty	SUPUR-4.tensile_strength	absolute	1.8	MPa	0.682689492137086	1
+scalar	SUPUR-4.tg_dsc_onset	obs-dsc-SUPUR-4	Tg_DSC_onset	218.05	K	tabulated
+uncertainty	SUPUR-4.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-4.tm_dsc_onset	obs-dsc-SUPUR-4	Tm_DSC_onset	287.55	K	tabulated
+uncertainty	SUPUR-4.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-4.v1_polymer	obs-toluene-SUPUR-4	swollen_polymer_volume_fraction	0.459	1	tabulated
+uncertainty	SUPUR-4.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-5.density	obs-toluene-SUPUR-5	bulk_density	0.97	g/cm3	tabulated
+uncertainty	SUPUR-5.density	unstated	-	-	-	-
+scalar	SUPUR-5.elongation_break	obs-tensile-SUPUR-5	ultimate_elongation_pct	10	%	tabulated
+uncertainty	SUPUR-5.elongation_break	absolute	6	%	0.682689492137086	1
+scalar	SUPUR-5.gel_content	obs-toluene-SUPUR-5	gel_content_toluene_pct	90.6	%	tabulated
+uncertainty	SUPUR-5.gel_content	unstated	-	-	-	-
+scalar	SUPUR-5.nu_e_flory_rehner	obs-toluene-SUPUR-5	crosslink_density_flory_rehner_toluene	2.1e-3	mol/cm3	tabulated
+uncertainty	SUPUR-5.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-5.swelling_q	obs-toluene-SUPUR-5	degree_of_swelling_toluene_295K	2.36	1	tabulated
+uncertainty	SUPUR-5.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-5.tensile_e	obs-tensile-SUPUR-5	tensile_young_modulus	44	MPa	tabulated
+uncertainty	SUPUR-5.tensile_e	absolute	5.5	MPa	0.682689492137086	1
+scalar	SUPUR-5.tensile_strength	obs-tensile-SUPUR-5	tensile_strength_break	5	MPa	tabulated
+uncertainty	SUPUR-5.tensile_strength	absolute	0.5	MPa	0.682689492137086	1
+scalar	SUPUR-5.tg_dsc_onset	obs-dsc-SUPUR-5	Tg_DSC_onset	218.55	K	tabulated
+uncertainty	SUPUR-5.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-5.tm_dsc_onset	obs-dsc-SUPUR-5	Tm_DSC_onset	288.25	K	tabulated
+uncertainty	SUPUR-5.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-5.v1_polymer	obs-toluene-SUPUR-5	swollen_polymer_volume_fraction	0.411	1	tabulated
+uncertainty	SUPUR-5.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-6.density	obs-toluene-SUPUR-6	bulk_density	1.14	g/cm3	tabulated
+uncertainty	SUPUR-6.density	unstated	-	-	-	-
+scalar	SUPUR-6.elongation_break	obs-tensile-SUPUR-6	ultimate_elongation_pct	829	%	tabulated
+uncertainty	SUPUR-6.elongation_break	absolute	11	%	0.682689492137086	1
+scalar	SUPUR-6.gel_content	obs-toluene-SUPUR-6	gel_content_toluene_pct	96.9	%	tabulated
+uncertainty	SUPUR-6.gel_content	unstated	-	-	-	-
+scalar	SUPUR-6.nu_d_dma	obs-dma-SUPUR-6	crosslink_density_dma_10Hz_affine	3.1e-3	mol/cm3	tabulated
+uncertainty	SUPUR-6.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-6.nu_e_flory_rehner	obs-toluene-SUPUR-6	crosslink_density_flory_rehner_toluene	2.1e-3	mol/cm3	tabulated
+uncertainty	SUPUR-6.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-6.swelling_q	obs-toluene-SUPUR-6	degree_of_swelling_toluene_295K	1.88	1	tabulated
+uncertainty	SUPUR-6.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-6.tensile_e	obs-tensile-SUPUR-6	tensile_young_modulus	6.9	MPa	tabulated
+uncertainty	SUPUR-6.tensile_e	absolute	0.1	MPa	0.682689492137086	1
+scalar	SUPUR-6.tensile_strength	obs-tensile-SUPUR-6	tensile_strength_break	27	MPa	tabulated
+uncertainty	SUPUR-6.tensile_strength	absolute	0.8	MPa	0.682689492137086	1
+scalar	SUPUR-6.tg_dsc_onset	obs-dsc-SUPUR-6	Tg_DSC_onset	218.85	K	tabulated
+uncertainty	SUPUR-6.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-6.tm_dsc_onset	obs-dsc-SUPUR-6	Tm_DSC_onset	295.85	K	tabulated
+uncertainty	SUPUR-6.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-6.v1_polymer	obs-toluene-SUPUR-6	swollen_polymer_volume_fraction	0.412	1	tabulated
+uncertainty	SUPUR-6.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-7.density	obs-toluene-SUPUR-7	bulk_density	1.18	g/cm3	tabulated
+uncertainty	SUPUR-7.density	unstated	-	-	-	-
+scalar	SUPUR-7.elongation_break	obs-tensile-SUPUR-7	ultimate_elongation_pct	1020	%	tabulated
+uncertainty	SUPUR-7.elongation_break	absolute	26	%	0.682689492137086	1
+scalar	SUPUR-7.gel_content	obs-toluene-SUPUR-7	gel_content_toluene_pct	85.5	%	tabulated
+uncertainty	SUPUR-7.gel_content	unstated	-	-	-	-
+scalar	SUPUR-7.nu_d_dma	obs-dma-SUPUR-7	crosslink_density_dma_10Hz_affine	1.9e-3	mol/cm3	tabulated
+uncertainty	SUPUR-7.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-7.nu_e_flory_rehner	obs-toluene-SUPUR-7	crosslink_density_flory_rehner_toluene	1.8e-3	mol/cm3	tabulated
+uncertainty	SUPUR-7.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-7.swelling_q	obs-toluene-SUPUR-7	degree_of_swelling_toluene_295K	2.13	1	tabulated
+uncertainty	SUPUR-7.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-7.tensile_e	obs-tensile-SUPUR-7	tensile_young_modulus	3.1	MPa	tabulated
+uncertainty	SUPUR-7.tensile_e	absolute	0.1	MPa	0.682689492137086	1
+scalar	SUPUR-7.tensile_strength	obs-tensile-SUPUR-7	tensile_strength_break	17	MPa	tabulated
+uncertainty	SUPUR-7.tensile_strength	absolute	0.5	MPa	0.682689492137086	1
+scalar	SUPUR-7.tg_dsc_onset	obs-dsc-SUPUR-7	Tg_DSC_onset	220.45	K	tabulated
+uncertainty	SUPUR-7.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-7.tm_dsc_onset	obs-dsc-SUPUR-7	Tm_DSC_onset	298.15	K	tabulated
+uncertainty	SUPUR-7.tm_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-7.v1_polymer	obs-toluene-SUPUR-7	swollen_polymer_volume_fraction	0.386	1	tabulated
+uncertainty	SUPUR-7.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-8.density	obs-toluene-SUPUR-8	bulk_density	1.16	g/cm3	tabulated
+uncertainty	SUPUR-8.density	unstated	-	-	-	-
+scalar	SUPUR-8.elongation_break	obs-tensile-SUPUR-8	ultimate_elongation_pct	1047	%	tabulated
+uncertainty	SUPUR-8.elongation_break	absolute	18	%	0.682689492137086	1
+scalar	SUPUR-8.gel_content	obs-toluene-SUPUR-8	gel_content_toluene_pct	88.4	%	tabulated
+uncertainty	SUPUR-8.gel_content	unstated	-	-	-	-
+scalar	SUPUR-8.nu_d_dma	obs-dma-SUPUR-8	crosslink_density_dma_10Hz_affine	2.4e-3	mol/cm3	tabulated
+uncertainty	SUPUR-8.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-8.nu_e_flory_rehner	obs-toluene-SUPUR-8	crosslink_density_flory_rehner_toluene	1.7e-3	mol/cm3	tabulated
+uncertainty	SUPUR-8.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-8.swelling_q	obs-toluene-SUPUR-8	degree_of_swelling_toluene_295K	2.16	1	tabulated
+uncertainty	SUPUR-8.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-8.tensile_e	obs-tensile-SUPUR-8	tensile_young_modulus	2.9	MPa	tabulated
+uncertainty	SUPUR-8.tensile_e	absolute	0.1	MPa	0.682689492137086	1
+scalar	SUPUR-8.tensile_strength	obs-tensile-SUPUR-8	tensile_strength_break	17	MPa	tabulated
+uncertainty	SUPUR-8.tensile_strength	absolute	0.7	MPa	0.682689492137086	1
+scalar	SUPUR-8.tg_dsc_onset	obs-dsc-SUPUR-8	Tg_DSC_onset	224.65	K	tabulated
+uncertainty	SUPUR-8.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-8.v1_polymer	obs-toluene-SUPUR-8	swollen_polymer_volume_fraction	0.373	1	tabulated
+uncertainty	SUPUR-8.v1_polymer	unstated	-	-	-	-
+scalar	SUPUR-9.density	obs-toluene-SUPUR-9	bulk_density	1.18	g/cm3	tabulated
+uncertainty	SUPUR-9.density	unstated	-	-	-	-
+scalar	SUPUR-9.elongation_break	obs-tensile-SUPUR-9	ultimate_elongation_pct	935	%	tabulated
+uncertainty	SUPUR-9.elongation_break	absolute	46	%	0.682689492137086	1
+scalar	SUPUR-9.gel_content	obs-toluene-SUPUR-9	gel_content_toluene_pct	86.4	%	tabulated
+uncertainty	SUPUR-9.gel_content	unstated	-	-	-	-
+scalar	SUPUR-9.nu_d_dma	obs-dma-SUPUR-9	crosslink_density_dma_10Hz_affine	1.9e-3	mol/cm3	tabulated
+uncertainty	SUPUR-9.nu_d_dma	unstated	-	-	-	-
+scalar	SUPUR-9.nu_e_flory_rehner	obs-toluene-SUPUR-9	crosslink_density_flory_rehner_toluene	1.5e-3	mol/cm3	tabulated
+uncertainty	SUPUR-9.nu_e_flory_rehner	unstated	-	-	-	-
+scalar	SUPUR-9.swelling_q	obs-toluene-SUPUR-9	degree_of_swelling_toluene_295K	2.25	1	tabulated
+uncertainty	SUPUR-9.swelling_q	unstated	-	-	-	-
+scalar	SUPUR-9.tensile_e	obs-tensile-SUPUR-9	tensile_young_modulus	1.7	MPa	tabulated
+uncertainty	SUPUR-9.tensile_e	absolute	0.2	MPa	0.682689492137086	1
+scalar	SUPUR-9.tensile_strength	obs-tensile-SUPUR-9	tensile_strength_break	10	MPa	tabulated
+uncertainty	SUPUR-9.tensile_strength	absolute	1.3	MPa	0.682689492137086	1
+scalar	SUPUR-9.tg_dsc_onset	obs-dsc-SUPUR-9	Tg_DSC_onset	231.85	K	tabulated
+uncertainty	SUPUR-9.tg_dsc_onset	unstated	-	-	-	-
+scalar	SUPUR-9.v1_polymer	obs-toluene-SUPUR-9	swollen_polymer_volume_fraction	0.357	1	tabulated
+uncertainty	SUPUR-9.v1_polymer	unstated	-	-	-	-

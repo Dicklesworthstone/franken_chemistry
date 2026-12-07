@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenchemistry.local/schemas/fchem_envelope_v1.schema.json",
+  "title": "FrankenChemistry Unified CLI Envelope v1",
+  "description": "Canonical single-line JSON envelope shared by workspace:fchem and off-graph-probe:* binaries (FW-51.01; plan §29).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "provenance",
+    "fchem_version",
+    "git_rev",
+    "command",
+    "run_id",
+    "inputs_blake3",
+    "replay_handle",
+    "claim_class",
+    "admitted",
+    "grants",
+    "writes_to_chemdb",
+    "five_explicits",
+    "conservation_residuals",
+    "budget_used",
+    "payload",
+    "refusal"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fchem.cli-envelope.v1"
+    },
+    "provenance": {
+      "type": "string",
+      "pattern": "^(workspace:fchem|off-graph-probe:[a-z0-9][a-z0-9-]*)$",
+      "description": "Distinguishes main workspace fchem binary from standalone off-graph probes (ADR-125)."
+    },
+    "fchem_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.-]+)?$"
+    },
+    "git_rev": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}(-dirty)?$"
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs_blake3": {
+      "type": "string",
+      "pattern": "^b3:[0-9a-f]{64}$"
+    },
+    "replay_handle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["argv", "seed", "inputs_blake3", "toolchain"],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "seed": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "inputs_blake3": {
+          "type": "string",
+          "pattern": "^b3:[0-9a-f]{64}$"
+        },
+        "frankensim_rev": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{12,40}$"
+        },
+        "toolchain": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "claim_class": {
+      "type": "string",
+      "enum": ["Verified", "Estimated", "Validated", "NoClaim", "Refused"]
+    },
+    "admitted": {
+      "type": "boolean"
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "grant_id",
+          "operation",
+          "population",
+          "selection_policy",
+          "regime"
+        ],
+        "properties": {
+          "grant_id": { "type": "string", "minLength": 1 },
+          "operation": { "type": "string", "minLength": 1 },
+          "population": { "type": "string", "minLength": 1 },
+          "selection_policy": { "type": "string", "minLength": 1 },
+          "regime": { "type": "string", "minLength": 1 },
+          "expires_at": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "writes_to_chemdb": {
+      "type": "boolean"
+    },
+    "five_explicits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "population",
+        "protocol",
+        "regime",
+        "uncertainty",
+        "stopping_policy"
+      ],
+      "properties": {
+        "population": { "type": "string", "minLength": 1 },
+        "protocol": { "type": "string", "minLength": 1 },
+        "regime": { "type": "string", "minLength": 1 },
+        "uncertainty": { "type": "string", "minLength": 1 },
+        "stopping_policy": { "type": "string", "minLength": 1 }
+      }
+    },
+    "conservation_residuals": {
+      "type": ["object", "null"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value", "unit"],
+        "additionalProperties": false,
+        "properties": {
+          "value": { "type": "number" },
+          "unit": { "type": "string", "minLength": 1 },
+          "tolerance": { "type": ["number", "null"] }
+        }
+      }
+    },
+    "budget_used": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wall_ms",
+        "peak_rss_mib",
+        "cores",
+        "limit_wall_s",
+        "limit_rss_mib",
+        "limit_cores"
+      ],
+      "properties": {
+        "wall_ms": { "type": "integer", "minimum": 0 },
+        "peak_rss_mib": { "type": "number", "minimum": 0 },
+        "cores": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "limit_wall_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "limit_rss_mib": { "type": "integer", "minimum": 1, "maximum": 16384 },
+        "limit_cores": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "payload": {
+      "type": ["object", "null"]
+    },
+    "refusal": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["code", "what", "fix", "deciding_experiment"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^FCHEM-[A-Z0-9]+-[A-Z0-9-]+$"
+        },
+        "proposed": {
+          "type": "boolean"
+        },
+        "what": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deciding_experiment": {
+          "type": ["string", "null"]
+        },
+        "protocol_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["claim_class"],
+        "properties": { "claim_class": { "const": "Validated" } }
+      },
+      "then": {
+        "properties": {
+          "admitted": { "const": true },
+          "grants": { "minItems": 1 },
+          "provenance": { "const": "workspace:fchem" },
+          "refusal": { "const": null }
+        }
+      },
+      "else": {
+        "properties": {
+          "admitted": { "const": false },
+          "grants": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["claim_class"],
+        "properties": { "claim_class": { "const": "Refused" } }
+      },
+      "then": {
+        "properties": {
+          "refusal": { "type": "object" },
+          "writes_to_chemdb": { "const": false }
+        }
+      },
+      "else": {
+        "properties": {
+          "refusal": { "const": null },
+          "payload": { "type": "object" }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["provenance"],
+        "properties": {
+          "provenance": { "pattern": "^off-graph-probe:" }
+        }
+      },
+      "then": {
+        "properties": {
+          "admitted": { "const": false },
+          "grants": { "maxItems": 0 },
+          "writes_to_chemdb": { "const": false }
+        }
+      }
+    }
+  ]
+}

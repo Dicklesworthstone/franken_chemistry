@@ -1,0 +1,70 @@
+# DRAFT single-curator RightsRecord staged outside data/chemreg/ (FW-55.01).
+# Remains T-QUARANTINE until independent second-curator verification of upstream
+# DFT training-label provenance (ChemRxiv 10.26434/chemrxiv-2025-hpdmg).
+# Weight file (>5 MB) stays OUT OF GIT under gitignored cache/upstream/mlip/.
+id = "DRAFT-PENDING-SECOND-CURATOR-AIMNET2-RXN"
+schema = "fchem.rights-record.v1"
+subject_kind = "model_weights"
+subject_id = "fchem-mlip-aimnet2-rxn-e0"
+basis_kind = "licence"
+basis_primary = "MIT"
+basis_secondary = "b3:2217252dc35c9d92f787964e9b9b75601356bb4997bf50d23a41b9d1ef94dcca"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Anstine, D. M.; Zhao, Q.; Zubatyuk, R.; Zhang, S.; Singla, V.; Nikitin, F.; Savoie, B. M.; Isayev, O. (2025) AIMNet2-rxn: A Machine Learned Potential for Generalized Reaction Modeling on a Millions-of-Pathways Scale. ChemRxiv doi:10.26434/chemrxiv-2025-hpdmg (https://huggingface.co/isayevlab/aimnet2-rxn; MIT License)."
+attribution_url = "https://huggingface.co/isayevlab/aimnet2-rxn"
+out_of_git_path = "cache/upstream/mlip/aimnet2-rxn/ensemble_0.safetensors"
+out_of_git_size_bytes = 8826784
+out_of_git_sha256 = "2e8d185d0cb426d270bf004c0c46662e0f1a5b6fb0573d5c7801b564f91f5d86"
+out_of_git_blake3 = "b3:a3d4db4e787f73d65067be0776692022601e1808af6d509f11cbc52cf694480b"
+inherits_from = []
+evidence = [
+  "b3:3c172b005193cbabff98a244aecc01996c9dae3fbfa19084ad73c756d0c34568",
+  "b3:840de9defbb6cbd9e8d2c4d68a080ce715318f3d1dfd5749de50dd2b49edf96e",
+  "b3:2217252dc35c9d92f787964e9b9b75601356bb4997bf50d23a41b9d1ef94dcca",
+  "b3:736875fde6b0ac12c61d6fcba974371c539bf9da810d9fcb5946a15375e52ac8",
+]
+rationale = "Verbatim MIT license on isayevlab/AIMNet2, isayevlab/aimnetcentral, and HuggingFace isayevlab/aimnet2-rxn README; conservative F=-grad(E) energy model; zero-pickle safetensors format. Held as single-curator T-QUARANTINE draft pending independent second-curator countersign and §18.1 upstream DFT training-code provenance review (Fallback Path B defined if external distilled weights are declined)."
+signed_by = ["first-curator (Antigravity session, 2026-12-07)", "PENDING_SECOND_CURATOR"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution", "keep_out_of_git"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution", "keep_out_of_git"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution", "estimated_only_no_chemdb_write", "off_graph_probe_r005"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution", "offline_dev_only"]
+
+[[grant]]
+purpose = "Publish"
+allowed = false
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["pending_second_curator_and_dft_label_audit"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = false
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["keep_out_of_git_fetch_by_pin"]

@@ -1,0 +1,168 @@
+frankensim.matdb-source.v1
+observation	obs-dsc5-P05	P05	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-dsc5-P1	P1	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-dsc5-PW05	PW05	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-dsc5-PW1	PW1	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-dsc6-PW05	PW05	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=before_leakage_table6; SD unreported
+observation	obs-dsc6-PW05afterL	PW05afterL	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=after_leakage_table6; SD unreported
+observation	obs-dsc6-PW1	PW1	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=before_leakage_table6; SD unreported
+observation	obs-dsc6-PW1afterL	PW1afterL	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=after_leakage_table6; SD unreported
+observation	obs-phys-LLDPE	LLDPE	specific_density_and_gel_content	PMC8235355 Table 3; unfoamed recycled LLDPE matrix control
+observation	obs-phys-P05	P05	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-phys-P1	P1	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-phys-PW05	PW05	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-phys-PW1	PW1	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-tps-P05	P05	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-tps-P1	P1	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-tps-PW05	PW05	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-tps-PW1	PW1	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+scalar	LLDPE.density	obs-phys-LLDPE	bulk_density	0.941	g/cm3	tabulated
+uncertainty	LLDPE.density	unstated	-	-	-	-
+scalar	P05.cp_sensible	obs-tps-P05	specific_heat_capacity_dsc_sapphire	1.24	J/g/K	tabulated
+uncertainty	P05.cp_sensible	unstated	-	-	-	-
+scalar	P05.density	obs-phys-P05	bulk_density	0.128	g/cm3	tabulated
+uncertainty	P05.density	unstated	-	-	-	-
+scalar	P05.fresh.lldpe_dhc	obs-dsc5-P05	lldpe_crystallization_enthalpy_dsc	116.8	J/g	tabulated
+uncertainty	P05.fresh.lldpe_dhc	absolute	4.2	J/g	0.682689492137086	1
+scalar	P05.fresh.lldpe_dhm	obs-dsc5-P05	lldpe_melting_enthalpy_dsc	113.1	J/g	tabulated
+uncertainty	P05.fresh.lldpe_dhm	absolute	3.8	J/g	0.682689492137086	1
+scalar	P05.fresh.lldpe_tc	obs-dsc5-P05	lldpe_crystallization_temperature_dsc	389.65	K	tabulated
+uncertainty	P05.fresh.lldpe_tc	absolute	0.6	K	0.682689492137086	1
+scalar	P05.fresh.lldpe_tm	obs-dsc5-P05	lldpe_melting_temperature_dsc	401.35	K	tabulated
+uncertainty	P05.fresh.lldpe_tm	absolute	0.7	K	0.682689492137086	1
+scalar	P05.gel_content	obs-phys-P05	gel_content_wt	76.0	%	tabulated
+uncertainty	P05.gel_content	absolute	1.0	%	0.682689492137086	1
+scalar	P05.porosity_vol	obs-phys-P05	pore_volume_fraction	84.1	%	tabulated
+uncertainty	P05.porosity_vol	unstated	-	-	-	-
+scalar	P05.thermal_conductivity	obs-tps-P05	thermal_conductivity_tps	0.073	W/m/K	tabulated
+uncertainty	P05.thermal_conductivity	unstated	-	-	-	-
+scalar	P05.thermal_diffusivity	obs-tps-P05	thermal_diffusivity_tps	0.460	mm2/s	tabulated
+uncertainty	P05.thermal_diffusivity	unstated	-	-	-	-
+scalar	P1.cp_sensible	obs-tps-P1	specific_heat_capacity_dsc_sapphire	1.31	J/g/K	tabulated
+uncertainty	P1.cp_sensible	unstated	-	-	-	-
+scalar	P1.density	obs-phys-P1	bulk_density	0.143	g/cm3	tabulated
+uncertainty	P1.density	unstated	-	-	-	-
+scalar	P1.fresh.lldpe_dhc	obs-dsc5-P1	lldpe_crystallization_enthalpy_dsc	115.0	J/g	tabulated
+uncertainty	P1.fresh.lldpe_dhc	absolute	1.6	J/g	0.682689492137086	1
+scalar	P1.fresh.lldpe_dhm	obs-dsc5-P1	lldpe_melting_enthalpy_dsc	114.4	J/g	tabulated
+uncertainty	P1.fresh.lldpe_dhm	absolute	2.7	J/g	0.682689492137086	1
+scalar	P1.fresh.lldpe_tc	obs-dsc5-P1	lldpe_crystallization_temperature_dsc	387.55	K	tabulated
+uncertainty	P1.fresh.lldpe_tc	absolute	1.1	K	0.682689492137086	1
+scalar	P1.fresh.lldpe_tm	obs-dsc5-P1	lldpe_melting_temperature_dsc	399.95	K	tabulated
+uncertainty	P1.fresh.lldpe_tm	absolute	0.4	K	0.682689492137086	1
+scalar	P1.gel_content	obs-phys-P1	gel_content_wt	84.1	%	tabulated
+uncertainty	P1.gel_content	absolute	0.4	%	0.682689492137086	1
+scalar	P1.porosity_vol	obs-phys-P1	pore_volume_fraction	83.6	%	tabulated
+uncertainty	P1.porosity_vol	unstated	-	-	-	-
+scalar	P1.thermal_conductivity	obs-tps-P1	thermal_conductivity_tps	0.086	W/m/K	tabulated
+uncertainty	P1.thermal_conductivity	unstated	-	-	-	-
+scalar	P1.thermal_diffusivity	obs-tps-P1	thermal_diffusivity_tps	0.459	mm2/s	tabulated
+uncertainty	P1.thermal_diffusivity	unstated	-	-	-	-
+scalar	PW05.cp_sensible	obs-tps-PW05	specific_heat_capacity_dsc_sapphire	1.72	J/g/K	tabulated
+uncertainty	PW05.cp_sensible	unstated	-	-	-	-
+scalar	PW05.density	obs-phys-PW05	bulk_density	0.080	g/cm3	tabulated
+uncertainty	PW05.density	unstated	-	-	-	-
+scalar	PW05.fresh.lldpe_dhc	obs-dsc5-PW05	lldpe_crystallization_enthalpy_dsc	80.9	J/g	tabulated
+uncertainty	PW05.fresh.lldpe_dhc	absolute	0.1	J/g	0.682689492137086	1
+scalar	PW05.fresh.lldpe_dhm	obs-dsc5-PW05	lldpe_melting_enthalpy_dsc	80.8	J/g	tabulated
+uncertainty	PW05.fresh.lldpe_dhm	absolute	3.4	J/g	0.682689492137086	1
+scalar	PW05.fresh.lldpe_tc	obs-dsc5-PW05	lldpe_crystallization_temperature_dsc	385.55	K	tabulated
+uncertainty	PW05.fresh.lldpe_tc	absolute	0.6	K	0.682689492137086	1
+scalar	PW05.fresh.lldpe_tm	obs-dsc5-PW05	lldpe_melting_temperature_dsc	394.75	K	tabulated
+uncertainty	PW05.fresh.lldpe_tm	absolute	0.6	K	0.682689492137086	1
+scalar	PW05.fresh.pw_dhc	obs-dsc5-PW05	paraffin_crystallization_enthalpy_dsc	24.7	J/g	tabulated
+uncertainty	PW05.fresh.pw_dhc	absolute	0.2	J/g	0.682689492137086	1
+scalar	PW05.fresh.pw_dhm	obs-dsc5-PW05	paraffin_melting_enthalpy_dsc	25.1	J/g	tabulated
+uncertainty	PW05.fresh.pw_dhm	absolute	1.1	J/g	0.682689492137086	1
+scalar	PW05.fresh.pw_tc	obs-dsc5-PW05	paraffin_crystallization_temperature_dsc	310.25	K	tabulated
+uncertainty	PW05.fresh.pw_tc	absolute	0.4	K	0.682689492137086	1
+scalar	PW05.fresh.pw_tm	obs-dsc5-PW05	paraffin_melting_temperature_dsc	316.05	K	tabulated
+uncertainty	PW05.fresh.pw_tm	absolute	0.4	K	0.682689492137086	1
+scalar	PW05.gel_content	obs-phys-PW05	gel_content_wt	43.9	%	tabulated
+uncertainty	PW05.gel_content	absolute	0.8	%	0.682689492137086	1
+scalar	PW05.porosity_vol	obs-phys-PW05	pore_volume_fraction	85.0	%	tabulated
+uncertainty	PW05.porosity_vol	unstated	-	-	-	-
+scalar	PW05.t6.dhc_sl	obs-dsc6-PW05	paraffin_solid_liquid_cryst_enthalpy_dsc	19.7	J/g	tabulated
+uncertainty	PW05.t6.dhc_sl	unstated	-	-	-	-
+scalar	PW05.t6.dhm_sl	obs-dsc6-PW05	paraffin_solid_liquid_melting_enthalpy_dsc	20.6	J/g	tabulated
+uncertainty	PW05.t6.dhm_sl	unstated	-	-	-	-
+scalar	PW05.t6.tc_sl	obs-dsc6-PW05	paraffin_solid_liquid_cryst_temp_dsc	309.85	K	tabulated
+uncertainty	PW05.t6.tc_sl	unstated	-	-	-	-
+scalar	PW05.t6.tm_sl	obs-dsc6-PW05	paraffin_solid_liquid_melting_temp_dsc	314.55	K	tabulated
+uncertainty	PW05.t6.tm_sl	unstated	-	-	-	-
+scalar	PW05.thermal_conductivity	obs-tps-PW05	thermal_conductivity_tps	0.054	W/m/K	tabulated
+uncertainty	PW05.thermal_conductivity	unstated	-	-	-	-
+scalar	PW05.thermal_diffusivity	obs-tps-PW05	thermal_diffusivity_tps	0.393	mm2/s	tabulated
+uncertainty	PW05.thermal_diffusivity	unstated	-	-	-	-
+scalar	PW05afterL.t6.dhc_sl	obs-dsc6-PW05afterL	paraffin_solid_liquid_cryst_enthalpy_dsc	13.5	J/g	tabulated
+uncertainty	PW05afterL.t6.dhc_sl	unstated	-	-	-	-
+scalar	PW05afterL.t6.dhc_ss	obs-dsc6-PW05afterL	paraffin_solid_solid_enthalpy_cool_dsc	0.6	J/g	tabulated
+uncertainty	PW05afterL.t6.dhc_ss	unstated	-	-	-	-
+scalar	PW05afterL.t6.dhm_sl	obs-dsc6-PW05afterL	paraffin_solid_liquid_melting_enthalpy_dsc	14.0	J/g	tabulated
+uncertainty	PW05afterL.t6.dhm_sl	unstated	-	-	-	-
+scalar	PW05afterL.t6.dhm_ss	obs-dsc6-PW05afterL	paraffin_solid_solid_enthalpy_heat_dsc	0.8	J/g	tabulated
+uncertainty	PW05afterL.t6.dhm_ss	unstated	-	-	-	-
+scalar	PW05afterL.t6.tc_sl	obs-dsc6-PW05afterL	paraffin_solid_liquid_cryst_temp_dsc	310.05	K	tabulated
+uncertainty	PW05afterL.t6.tc_sl	unstated	-	-	-	-
+scalar	PW05afterL.t6.tc_ss	obs-dsc6-PW05afterL	paraffin_solid_solid_temp_cool_dsc	286.15	K	tabulated
+uncertainty	PW05afterL.t6.tc_ss	unstated	-	-	-	-
+scalar	PW05afterL.t6.tm_sl	obs-dsc6-PW05afterL	paraffin_solid_liquid_melting_temp_dsc	313.25	K	tabulated
+uncertainty	PW05afterL.t6.tm_sl	unstated	-	-	-	-
+scalar	PW05afterL.t6.tm_ss	obs-dsc6-PW05afterL	paraffin_solid_solid_temp_heat_dsc	289.75	K	tabulated
+uncertainty	PW05afterL.t6.tm_ss	unstated	-	-	-	-
+scalar	PW1.cp_sensible	obs-tps-PW1	specific_heat_capacity_dsc_sapphire	2.92	J/g/K	tabulated
+uncertainty	PW1.cp_sensible	unstated	-	-	-	-
+scalar	PW1.density	obs-phys-PW1	bulk_density	0.084	g/cm3	tabulated
+uncertainty	PW1.density	unstated	-	-	-	-
+scalar	PW1.fresh.lldpe_dhc	obs-dsc5-PW1	lldpe_crystallization_enthalpy_dsc	82.7	J/g	tabulated
+uncertainty	PW1.fresh.lldpe_dhc	absolute	3.8	J/g	0.682689492137086	1
+scalar	PW1.fresh.lldpe_dhm	obs-dsc5-PW1	lldpe_melting_enthalpy_dsc	81.1	J/g	tabulated
+uncertainty	PW1.fresh.lldpe_dhm	absolute	4.0	J/g	0.682689492137086	1
+scalar	PW1.fresh.lldpe_tc	obs-dsc5-PW1	lldpe_crystallization_temperature_dsc	383.35	K	tabulated
+uncertainty	PW1.fresh.lldpe_tc	absolute	0.6	K	0.682689492137086	1
+scalar	PW1.fresh.lldpe_tm	obs-dsc5-PW1	lldpe_melting_temperature_dsc	390.35	K	tabulated
+uncertainty	PW1.fresh.lldpe_tm	absolute	0.5	K	0.682689492137086	1
+scalar	PW1.fresh.pw_dhc	obs-dsc5-PW1	paraffin_crystallization_enthalpy_dsc	23.3	J/g	tabulated
+uncertainty	PW1.fresh.pw_dhc	absolute	0.1	J/g	0.682689492137086	1
+scalar	PW1.fresh.pw_dhm	obs-dsc5-PW1	paraffin_melting_enthalpy_dsc	22.4	J/g	tabulated
+uncertainty	PW1.fresh.pw_dhm	absolute	1.1	J/g	0.682689492137086	1
+scalar	PW1.fresh.pw_tc	obs-dsc5-PW1	paraffin_crystallization_temperature_dsc	311.55	K	tabulated
+uncertainty	PW1.fresh.pw_tc	absolute	0.1	K	0.682689492137086	1
+scalar	PW1.fresh.pw_tm	obs-dsc5-PW1	paraffin_melting_temperature_dsc	315.85	K	tabulated
+uncertainty	PW1.fresh.pw_tm	absolute	0.4	K	0.682689492137086	1
+scalar	PW1.gel_content	obs-phys-PW1	gel_content_wt	59.7	%	tabulated
+uncertainty	PW1.gel_content	absolute	0.1	%	0.682689492137086	1
+scalar	PW1.porosity_vol	obs-phys-PW1	pore_volume_fraction	86.8	%	tabulated
+uncertainty	PW1.porosity_vol	unstated	-	-	-	-
+scalar	PW1.t6.dhc_sl	obs-dsc6-PW1	paraffin_solid_liquid_cryst_enthalpy_dsc	19.9	J/g	tabulated
+uncertainty	PW1.t6.dhc_sl	unstated	-	-	-	-
+scalar	PW1.t6.dhc_ss	obs-dsc6-PW1	paraffin_solid_solid_enthalpy_cool_dsc	0.9	J/g	tabulated
+uncertainty	PW1.t6.dhc_ss	unstated	-	-	-	-
+scalar	PW1.t6.dhm_sl	obs-dsc6-PW1	paraffin_solid_liquid_melting_enthalpy_dsc	19.5	J/g	tabulated
+uncertainty	PW1.t6.dhm_sl	unstated	-	-	-	-
+scalar	PW1.t6.tc_sl	obs-dsc6-PW1	paraffin_solid_liquid_cryst_temp_dsc	309.75	K	tabulated
+uncertainty	PW1.t6.tc_sl	unstated	-	-	-	-
+scalar	PW1.t6.tc_ss	obs-dsc6-PW1	paraffin_solid_solid_temp_cool_dsc	285.15	K	tabulated
+uncertainty	PW1.t6.tc_ss	unstated	-	-	-	-
+scalar	PW1.t6.tm_sl	obs-dsc6-PW1	paraffin_solid_liquid_melting_temp_dsc	313.05	K	tabulated
+uncertainty	PW1.t6.tm_sl	unstated	-	-	-	-
+scalar	PW1.thermal_conductivity	obs-tps-PW1	thermal_conductivity_tps	0.066	W/m/K	tabulated
+uncertainty	PW1.thermal_conductivity	unstated	-	-	-	-
+scalar	PW1.thermal_diffusivity	obs-tps-PW1	thermal_diffusivity_tps	0.269	mm2/s	tabulated
+uncertainty	PW1.thermal_diffusivity	unstated	-	-	-	-
+scalar	PW1afterL.t6.dhc_sl	obs-dsc6-PW1afterL	paraffin_solid_liquid_cryst_enthalpy_dsc	15.0	J/g	tabulated
+uncertainty	PW1afterL.t6.dhc_sl	unstated	-	-	-	-
+scalar	PW1afterL.t6.dhc_ss	obs-dsc6-PW1afterL	paraffin_solid_solid_enthalpy_cool_dsc	0.8	J/g	tabulated
+uncertainty	PW1afterL.t6.dhc_ss	unstated	-	-	-	-
+scalar	PW1afterL.t6.dhm_sl	obs-dsc6-PW1afterL	paraffin_solid_liquid_melting_enthalpy_dsc	14.8	J/g	tabulated
+uncertainty	PW1afterL.t6.dhm_sl	unstated	-	-	-	-
+scalar	PW1afterL.t6.dhm_ss	obs-dsc6-PW1afterL	paraffin_solid_solid_enthalpy_heat_dsc	0.9	J/g	tabulated
+uncertainty	PW1afterL.t6.dhm_ss	unstated	-	-	-	-
+scalar	PW1afterL.t6.tc_sl	obs-dsc6-PW1afterL	paraffin_solid_liquid_cryst_temp_dsc	309.45	K	tabulated
+uncertainty	PW1afterL.t6.tc_sl	unstated	-	-	-	-
+scalar	PW1afterL.t6.tc_ss	obs-dsc6-PW1afterL	paraffin_solid_solid_temp_cool_dsc	285.55	K	tabulated
+uncertainty	PW1afterL.t6.tc_ss	unstated	-	-	-	-
+scalar	PW1afterL.t6.tm_sl	obs-dsc6-PW1afterL	paraffin_solid_liquid_melting_temp_dsc	312.85	K	tabulated
+uncertainty	PW1afterL.t6.tm_sl	unstated	-	-	-	-
+scalar	PW1afterL.t6.tm_ss	obs-dsc6-PW1afterL	paraffin_solid_solid_temp_heat_dsc	289.25	K	tabulated
+uncertainty	PW1afterL.t6.tm_ss	unstated	-	-	-	-

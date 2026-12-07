@@ -1,0 +1,73 @@
+# DRAFT single-curator RightsRecord staged outside data/chemreg/ (FW-50.03/04).
+# Remains T-QUARANTINE until independent second-curator verification & fchem-pack seal in FW-50.05.
+id = "DRAFT-PENDING-SECOND-CURATOR-FCHEM-PACKS-HASH"
+schema = "fchem.rights-record.v1"
+subject_kind = "pack"
+subject_id = "fchem-pu-polym13081255"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:3c254df805d392acb9b7da8afcbc4a561da480b25de48fc838aeb356e8cb4428"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Morales-Cerrada, R.; Tavernier, R.; Caillol, S. (2021) Fully Bio-Based Thermosetting Polyurethanes from Bio-Based Polyols and Isocyanates. Polymers 13(8), 1255. https://doi.org/10.3390/polym13081255 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)"
+attribution_url = "https://doi.org/10.3390/polym13081255"
+inherits_from = []
+evidence = ["b3:3c254df805d392acb9b7da8afcbc4a561da480b25de48fc838aeb356e8cb4428", "b3:ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785"]
+rationale = "DOI 10.3390/polym13081255 version-of-record CC-BY-4.0 verified via Crossref JSON (b3:3c254df805d392ac...) and NCBI PMC JATS XML (b3:ed5571e7f189bb37...). On §33.2 T-OPEN allow-list; held as single-curator draft pending independent second-curator countersign in FW-50.05."
+signed_by = ["first-curator (Antigravity session, 2026-12-06)", "PENDING_SECOND_CURATOR (FW-50.05)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

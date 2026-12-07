@@ -1,0 +1,121 @@
+# `fchem` v1 Unified CLI UX & Envelope Contract (`FW-51.01`)
+
+- **Schema ID:** `fchem.cli-envelope.v1`
+- **Machine-readable JSON Schema:** [`fchem_envelope_v1.schema.json`](fchem_envelope_v1.schema.json)
+- **Status:** Frozen v1 contract (`FW-51.01`, parent `FW-51`, label `track:barbell-4w`)
+- **Plan authority:** `§29` (agent surface, Five Explicits, Claim Passport), `§29.6` (refusal catalogue), `§46.3` (runtime entry), `GOAL-15`, `BD-107`, `BD-108`, `BD-110`.
+- **Standalone off-graph probe compatibility:** Shared verbatim by `workspace:fchem` (`FW-51.02`), `off-graph-probe:r003-thermochem` (`r003-lab`, `FW-52.10`), `off-graph-probe:r004-abinitio` (`r004-abinitio`, `FW-54.12`), and `off-graph-probe:r005-mlip-scout` (`FW-55`).
+
+---
+
+## 1. Process Entry & Resource-Envelope Contract (§46.3; RULE 1.1)
+
+Every `workspace:fchem` binary **must** execute in order:
+
+1. `fchem_runtime::ensure_thread_env()` — pins deterministic worker/Rayon thread counts before any pool initializes (never calling `std::env::set_var` in edition 2024; `INV-SUB-08`).
+2. `fchem_runtime::enter()` — enters the single `asupersync::Cx` runtime boundary (`fchem-runtime` is the sole constructor of `asupersync::Cx`; `ADR-008`).
+3. Enforce **RULE 1.1** per-run machine law defaults (`cores <= 8`, `rss_mib <= 16384`, `wall_s <= 3600`, retries charged cumulatively). Exceeding the cap exits with code **`3`** and typed refusal `FCHEM-WK-BUDGET` or `FCHEM-GYM-EXCEEDS-MACHINE-LAW`.
+
+Standalone off-graph probe CLIs (`r003-lab`, `r004-abinitio`) enforce identical budget ceilings, carry explicit `provenance: "off-graph-probe:<probe-id>"`, and never impersonate admitted main-workspace receipts (`provenance: "workspace:fchem"`).
+
+---
+
+## 2. Subcommand Tree (`fchem` v1)
+
+| Group / Verb | Subcommands / Arguments | Backing Crate / Probe | Default `claim_class` |
+|---|---|---|---|
+| `formula` | `parse <expr>`, `reaction <lhs->rhs>`, `balance <lhs->rhs>` | `fchem-formula` | `Verified` (exact rational stoichiometry) |
+| `formulate` | `pu [flags...]` | `fchem-formulation` | `Verified` (exact rational recipe balance) / `NoClaim` |
+| `pack` | `inspect <id>`, `verify` (`fchem-pack seal --root .`), `seal`, `rights <artifact>` | `fchem-packs` | `NoClaim` (metadata/integrity) |
+| `network` | `[--recipe <file>] [--scission <lo> <hi>] [--cure-tg ...]` | `fchem-rung-network` | `Estimated` |
+| `meso` | `[thermal\|foam-thermal\|recharge\|recharge-history]` | `fchem-rung-meso` | `Estimated` |
+| `sim` | `touch`, `hysteresis`, `dma` | `fchem-fsim-client` / worker (`r002-tierb` pre-M1) | `Estimated` |
+| `optimize` | `[--problem <spec.json>] [--budget <N>]` | `fs-bo` via worker | `Estimated` |
+| `equilibrate` | `--mix <spec> --mode hp\|tp\|uv\|sv --t-k <K> --p-pa <Pa>` | `fchem-thermo-bridge` (`r003-lab` pre-M2) | `Estimated` |
+| `reactor` | `[--mech ohmech\|gri30\|<file.json>] [--mode isochoric\|isobaric] ...` | `fchem-process` (`r003-lab` pre-M2) | `Estimated` |
+| `flash` | `[--eos pr] --mix <spec> --t-k <K> --p-pa <Pa>` | `fchem-thermo-bridge` (`r003-lab` pre-M2) | `Estimated` |
+| `mix` | `[--model nrtl\|uniquac] --mix <spec> --t-k <K>` | `fchem-thermo-bridge` (`r003-lab` pre-M2) | `Estimated` |
+| `cure` | `[--kinetics nth\|kamal-sourour\|bz\|titrate] ...` | `fchem-process` (`r003-lab` pre-M2) | `Estimated` |
+| `design-experiment` | `--hypotheses <file.json> --budget <q>` | `fchem-gym` (`fchem-oed-probe` pre-M2) | `Estimated` |
+| `abinitio` | `energy`, `opt`, `freq`, `aimd`, `neb`, `thermo`, `reactor` | `r004-abinitio` (off-graph probe per `ADR-125`) | `Estimated` |
+| `explain` | `<FCHEM-CODE \| receipt.json>` | `fchem-claim` / catalogue | `NoClaim` |
+| `replay` | `<receipt.json>` | `fchem-cli` | Matches replayed verb |
+| `catalog` | `query [--pack <id>] [--property <key>]` | `fchem-packs` / `fchem-registry` | `NoClaim` |
+
+*Durability guardrail (`J-B-02`, §39):* Any multi-year service-life / "won't turn sticky" query emits exit **`2`** with typed refusal **`FCHEM-DUR-SERVICE-LIFE`** naming the deciding accelerated-aging protocol IDs.
+
+---
+
+## 3. Global Flags & TTY-Aware Output Format
+
+| Flag | Type / Values | Default | Behavior |
+|---|---|---|---|
+| `--format` | `json \| table` | `json` when stdout is non-TTY; `table` when stdout is an interactive TTY (always overridable explicitly) | `json` emits **exactly one** canonical single-line JSON object (`fchem.cli-envelope.v1`) per result on stdout (NDJSON for streaming batches); `table` prints a human-readable Claim Passport header + aligned table |
+| `--help-json` | flag | `false` | Emits machine-readable command/flag/schema discovery JSON and exits `0` (also accepted as `--help --json`) |
+| `--schema` | flag | `false` | Prints `fchem_envelope_v1.schema.json` verbatim and exits `0` |
+| `--seed` | `<u64>` | verb-pinned deterministic default | Explicit deterministic PRNG seed recorded in `replay_handle` |
+| `--budget-wall-s` | `<u64>` | `<= 3600` (verb-specific tighter default) | Per-run wall cap; values `> 3600` refuse with `FCHEM-GYM-EXCEEDS-MACHINE-LAW` (exit `3`) |
+| `--out-receipt` | `<path>` | omitted | Also writes the canonical JSON envelope atomically to `<path>` (independent of `--format table` on stdout) |
+| `--quiet` | flag | `false` | Suppresses diagnostic progress lines on stderr; never alters stdout JSON |
+
+All diagnostic logs and warnings go strictly to **stderr**; stdout carries only the requested JSON-lines envelope (or `--format table` rendering).
+
+---
+
+## 4. Deterministic Exit-Code Table
+
+| Exit Code | Meaning | Stdout Envelope `claim_class` | `refusal` Field |
+|---:|---|---|---|
+| **`0`** | Success, `--help`, `--help-json`, or `--schema` | `Verified \| Estimated \| Validated \| NoClaim` | `null` |
+| **`1`** | CLI usage error, invalid UTF-8, unreadable path, I/O error, or internal bug | `Refused` (when JSON emitted) | Non-null error detail or CLI diagnostic |
+| **`2`** | Typed epistemic, rights, stoichiometry, or physics refusal (`FCHEM-<AREA>-<CODE>`) | `Refused` | Mandatory `{code, what, fix, deciding_experiment}` |
+| **`3`** | Resource-envelope exceeded (`FCHEM-WK-BUDGET` / `FCHEM-GYM-EXCEEDS-MACHINE-LAW`) | `Refused` | Mandatory `{code, what, fix, deciding_experiment}` |
+
+*(Note on legacy compatibility: `fchem-pack` M0 binary uses exit `1` for refusal and `2` for usage; the unified `fchem pack` wrapper translates to this canonical `0/1/2/3` table and documents the mapping in `explain`.)*
+
+---
+
+## 5. Mandatory Top-Level Envelope Keys (`fchem.cli-envelope.v1`)
+
+Every single emitted JSON line MUST include all 17 keys (`additionalProperties: false`):
+
+1. `schema`: literal `"fchem.cli-envelope.v1"`
+2. `provenance`: enum-patterned tag distinguishing main workspace vs off-graph probes:
+   - `"workspace:fchem"`
+   - `"off-graph-probe:r002-tierb"`
+   - `"off-graph-probe:r003-thermochem"`
+   - `"off-graph-probe:r004-abinitio"`
+   - `"off-graph-probe:r005-mlip-scout"`
+3. `fchem_version`: semver string (e.g. `"0.1.0"`)
+4. `git_rev`: 40-char lowercase hex commit hash (or 40-char hash + `"-dirty"` suffix for uncommitted trees)
+5. `command`: canonical verb array, e.g. `["equilibrate"]` or `["abinitio", "thermo"]`
+6. `run_id`: deterministic or opaque non-empty identifier
+7. `inputs_blake3`: `"b3:<64 lowercase hex>"` over canonicalized inputs
+8. `replay_handle`: `{argv, seed, inputs_blake3, frankensim_rev, toolchain}`
+9. `claim_class`: `"Verified" | "Estimated" | "Validated" | "NoClaim" | "Refused"`
+10. `admitted`: boolean (**hard invariant:** `claim_class == "Validated"` **requires** `admitted == true` AND `grants.length >= 1`; all other classes **require** `admitted == false` and `grants == []`! Off-graph probes **cannot** emit `"Validated"`.)
+11. `grants`: array of `{grant_id, operation, population, selection_policy, regime, expires_at}`
+12. `writes_to_chemdb`: boolean (always `false` for all computed/model verbs per `NL-01`/`NL-05`)
+13. `five_explicits`: **mandatory** object `{population, protocol, regime, uncertainty, stopping_policy}` (non-empty strings; omission is `FCHEM-GYM-EXPLICIT-MISSING`)
+14. `conservation_residuals`: object or `null` (populated with named residual + unit entries for balance/physics verbs)
+15. `budget_used`: `{wall_ms, peak_rss_mib, cores, limit_wall_s, limit_rss_mib, limit_cores}` (limits `<= 3600 / 16384 / 8`)
+16. `payload`: verb-specific JSON object carrying explicit `units` alongside every numeric quantity (`null` when `claim_class == "Refused"` unless partial refusal diagnostics apply)
+17. `refusal`: `null` on exit `0`; mandatory `{code, proposed, what, fix, deciding_experiment, protocol_ids}` on exit `2`/`3` (`code` verified against `plan/rendered/sec29_6_refusal_catalogue.md`, or `proposed: true` when tagged `[PROPOSED §29.6]`, with non-empty `what` and `fix` strings).
+
+---
+
+## 6. Refusal-Code Grounding (§29.6)
+
+All refusal codes referenced in this contract are verified verbatim in `plan/rendered/sec29_6_refusal_catalogue.md`:
+- `FCHEM-CLM-RAW-COLOR` (rejecting raw/unadmitted `Validated` color claims)
+- `FCHEM-DUR-SERVICE-LIFE` (refusing unsupported multi-year durability / stickiness claims)
+- `FCHEM-GYM-EXCEEDS-MACHINE-LAW` (refusing runs over RULE 1.1 caps)
+- `FCHEM-GYM-EXPLICIT-MISSING` (refusing bare numbers lacking `five_explicits`)
+- `FCHEM-WK-BUDGET` (worker budget exhaustion)
+- `FCHEM-RUNG-BUDGET` (rung compute budget / fallback for `[PROPOSED §29.6: FCHEM-QM-SCF-UNCONVERGED]`)
+- `FCHEM-IO-XYZ-UNIT-AMBIG` (missing unit in XYZ/extXYZ input)
+- `FCHEM-IO-SMILES-VALENCE` (disallowed formal charge/valence in OpenSMILES)
+- `FCHEM-IO-SMILES-STEREO-AMBIG` (unspecified stereocenter under strict mode)
+- `FCHEM-RUNG-BARRIER-STATE-MISMATCH` (unconfirmed TS / IRC mismatch)
+- `FCHEM-RUNG-MLIP-OOD` (MLIP out-of-distribution deviation vs DFT)
+- `FCHEM-RUNG-LICENCE` (disallowed licence tier on model/weights)

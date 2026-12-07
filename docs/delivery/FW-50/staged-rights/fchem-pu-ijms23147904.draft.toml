@@ -1,0 +1,73 @@
+# DRAFT single-curator RightsRecord staged outside data/chemreg/ (FW-50.03/04).
+# Remains T-QUARANTINE until independent second-curator verification & fchem-pack seal in FW-50.05.
+id = "DRAFT-PENDING-SECOND-CURATOR-FCHEM-PACKS-HASH"
+schema = "fchem.rights-record.v1"
+subject_kind = "pack"
+subject_id = "fchem-pu-ijms23147904"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:065b5d41a74c35c6effaaf8909e2687cd9b98fd1f576bcd22ca057035e096e80"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Kordovan, M. A.; Hegedus, C.; Czifrak, K.; Lakatos, C.; Kalman-Szabo, I.; Daroczi, L.; Zsuga, M.; Keki, S. (2022) Novel Polyurethane Scaffolds Containing Sucrose Crosslinker for Dental Application. Int. J. Mol. Sci. 23(14), 7904. https://doi.org/10.3390/ijms23147904 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)"
+attribution_url = "https://doi.org/10.3390/ijms23147904"
+inherits_from = []
+evidence = ["b3:065b5d41a74c35c6effaaf8909e2687cd9b98fd1f576bcd22ca057035e096e80", "b3:52c145e06bf87aee6c92b81692d9d5182b2b9e4e431818ece91ad0fabb71e06c"]
+rationale = "DOI 10.3390/ijms23147904 version-of-record CC-BY-4.0 verified via Crossref JSON (b3:065b5d41a74c35c6...) and NCBI PMC JATS XML (b3:52c145e06bf87aee...). On §33.2 T-OPEN allow-list; held as single-curator draft pending independent second-curator countersign in FW-50.05."
+signed_by = ["first-curator (Antigravity session, 2026-12-06)", "PENDING_SECOND_CURATOR (FW-50.05)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

@@ -1,0 +1,73 @@
+# DRAFT single-curator RightsRecord staged outside data/chemreg/ (FW-50.03/04).
+# Remains T-QUARANTINE until independent second-curator verification & fchem-pack seal in FW-50.05.
+id = "DRAFT-PENDING-SECOND-CURATOR-FCHEM-PACKS-HASH"
+schema = "fchem.rights-record.v1"
+subject_kind = "pack"
+subject_id = "fchem-pcm-ma11101896"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:f82452c3df8b583d8a6d2d517150736995052fdab949624a3ec5f8f44835a289"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Gama, N. V.; Amaral, C.; Silva, T.; Vicente, R.; Coutinho, J. A. P.; Barros-Timmons, A.; Ferreira, A. (2018) Thermal Energy Storage and Mechanical Performance of Crude Glycerol Polyurethane Composite Foams Containing Phase Change Materials and Expandable Graphite. Materials 11(10), 1896. https://doi.org/10.3390/ma11101896 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)"
+attribution_url = "https://doi.org/10.3390/ma11101896"
+inherits_from = []
+evidence = ["b3:f82452c3df8b583d8a6d2d517150736995052fdab949624a3ec5f8f44835a289", "b3:2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20"]
+rationale = "DOI 10.3390/ma11101896 version-of-record CC-BY-4.0 verified via Crossref JSON (b3:f82452c3df8b583d...) and NCBI PMC JATS XML (b3:2a19a2f4e24fc5e6...). On §33.2 T-OPEN allow-list; held as single-curator draft pending independent second-curator countersign in FW-50.05."
+signed_by = ["first-curator (Antigravity session, 2026-12-06)", "PENDING_SECOND_CURATOR (FW-50.05)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenchemistry.local/schemas/oed/hypothesis_set.v1.schema.json",
+  "title": "OED HypothesisSet v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "set_id", "mechanisms"],
+  "properties": {
+    "schema": { "const": "fchem.oed.hypothesis-set.v1" },
+    "set_id": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "mechanisms": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "prior_weight", "forward_adapter_id", "parameters"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "prior_weight": { "type": "number", "exclusiveMinimum": 0.0, "exclusiveMaximum": 1.0 },
+          "prior_weight_rational": { "type": "string", "pattern": "^[0-9]+/[1-9][0-9]*$" },
+          "forward_adapter_id": { "type": "string", "minLength": 1 },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "unit", "prior_kind", "low", "high"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "unit": { "type": "string", "minLength": 1 },
+                "prior_kind": { "enum": ["Uniform", "LogUniform", "TruncatedNormal"] },
+                "low": { "type": "number" },
+                "high": { "type": "number" },
+                "mean": { "type": "number" },
+                "sd": { "type": "number", "exclusiveMinimum": 0.0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

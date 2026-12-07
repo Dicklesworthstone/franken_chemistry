@@ -1,0 +1,6 @@
+frankensim.matdb-manifest.v1
+pack_id	fchem-pu-polym13081255
+redistribution	permitted	CC-BY-4.0 attribution required (https://creativecommons.org/licenses/by/4.0/)
+citation	Morales-Cerrada, R.; Tavernier, R.; Caillol, S. (2021) Fully Bio-Based Thermosetting Polyurethanes from Bio-Based Polyols and Isocyanates. Polymers 13(8), 1255. https://doi.org/10.3390/polym13081255 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)
+license	CC-BY-4.0
+source	primary	properties.tsv	material-tsv-v1

@@ -1,0 +1,191 @@
+frankensim.matdb-source.v1
+observation	obs-dma-D1	D1	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-dma-D2	D2	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-dma-L1	L1	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-dma-L2	L2	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-dma-T1	T1	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-dma-T2	T2	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-dsc-D1	D1	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-dsc-D2	D2	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-dsc-L1	L1	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-dsc-L2	L2	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-dsc-T1	T1	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-dsc-T2	T2	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-rheo-D1	D1	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-rheo-D2	D2	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-rheo-L1	L1	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-rheo-L2	L2	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-rheo-T1	T1	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-rheo-T2	T2	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-sha-D1	D1	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-sha-D2	D2	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-sha-L1	L1	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-sha-L2	L2	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-sha-T1	T1	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-sha-T2	T2	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-tga-D1	D1	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-tga-D2	D2	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-tga-L1	L1	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-tga-L2	L2	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-tga-T1	T1	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-tga-T2	T2	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-thf-D1	D1	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-thf-D2	D2	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-thf-L1	L1	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-thf-L2	L2	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-thf-T1	T1	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-thf-T2	T2	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+scalar	D1.char_air	obs-tga-D1	tga_char_800C_air	0	%	tabulated
+uncertainty	D1.char_air	unstated	-	-	-	-
+scalar	D1.char_ar	obs-tga-D1	tga_char_800C_argon	0	%	tabulated
+uncertainty	D1.char_ar	unstated	-	-	-	-
+scalar	D1.eprime_glassy	obs-dma-D1	Eprime_DMA_Talpha_minus50	8.6e8	Pa	tabulated
+uncertainty	D1.eprime_glassy	unstated	-	-	-	-
+scalar	D1.eprime_rubbery	obs-dma-D1	Eprime_DMA_Talpha_plus50	2.1e7	Pa	tabulated
+uncertainty	D1.eprime_rubbery	unstated	-	-	-	-
+scalar	D1.gc_pct	obs-thf-D1	GC_pct	75	%	tabulated
+uncertainty	D1.gc_pct	unstated	-	-	-	-
+scalar	D1.shore_a	obs-sha-D1	ShoreA	57.3	1	tabulated
+uncertainty	D1.shore_a	absolute	1.0	1	0.682689492137086	1
+scalar	D1.si_thf_pct	obs-thf-D1	SI_THF_pct	275	%	tabulated
+uncertainty	D1.si_thf_pct	unstated	-	-	-	-
+scalar	D1.t_gel_avg	obs-rheo-D1	gelation_time_rheology_avg	107	min	tabulated
+uncertainty	D1.t_gel_avg	absolute	1	min	0.682689492137086	1
+scalar	D1.talpha_dma_1hz	obs-dma-D1	Talpha_DMA_1Hz	256.15	K	tabulated
+uncertainty	D1.talpha_dma_1hz	unstated	-	-	-	-
+scalar	D1.td5_air	obs-tga-D1	tga_td5_air	605.15	K	tabulated
+uncertainty	D1.td5_air	unstated	-	-	-	-
+scalar	D1.td5_ar	obs-tga-D1	tga_td5_argon	599.15	K	tabulated
+uncertainty	D1.td5_ar	unstated	-	-	-	-
+scalar	D1.tg_dsc_mid	obs-dsc-D1	Tg_DSC_mid	241.15	K	tabulated
+uncertainty	D1.tg_dsc_mid	unstated	-	-	-	-
+scalar	D2.char_air	obs-tga-D2	tga_char_800C_air	1	%	tabulated
+uncertainty	D2.char_air	unstated	-	-	-	-
+scalar	D2.char_ar	obs-tga-D2	tga_char_800C_argon	4	%	tabulated
+uncertainty	D2.char_ar	unstated	-	-	-	-
+scalar	D2.eprime_glassy	obs-dma-D2	Eprime_DMA_Talpha_minus50	1.1e9	Pa	tabulated
+uncertainty	D2.eprime_glassy	unstated	-	-	-	-
+scalar	D2.eprime_rubbery	obs-dma-D2	Eprime_DMA_Talpha_plus50	6.3e6	Pa	tabulated
+uncertainty	D2.eprime_rubbery	unstated	-	-	-	-
+scalar	D2.gc_pct	obs-thf-D2	GC_pct	98	%	tabulated
+uncertainty	D2.gc_pct	unstated	-	-	-	-
+scalar	D2.nu_affine_dma	obs-dma-D2	crosslink_density_dma_affine	710	mol/m3	tabulated
+uncertainty	D2.nu_affine_dma	unstated	-	-	-	-
+scalar	D2.shore_a	obs-sha-D2	ShoreA	85.2	1	tabulated
+uncertainty	D2.shore_a	absolute	1.2	1	0.682689492137086	1
+scalar	D2.si_thf_pct	obs-thf-D2	SI_THF_pct	107	%	tabulated
+uncertainty	D2.si_thf_pct	unstated	-	-	-	-
+scalar	D2.t_gel_avg	obs-rheo-D2	gelation_time_rheology_avg	35	min	tabulated
+uncertainty	D2.t_gel_avg	absolute	3	min	0.682689492137086	1
+scalar	D2.talpha_dma_1hz	obs-dma-D2	Talpha_DMA_1Hz	306.15	K	tabulated
+uncertainty	D2.talpha_dma_1hz	unstated	-	-	-	-
+scalar	D2.td5_air	obs-tga-D2	tga_td5_air	592.15	K	tabulated
+uncertainty	D2.td5_air	unstated	-	-	-	-
+scalar	D2.td5_ar	obs-tga-D2	tga_td5_argon	588.15	K	tabulated
+uncertainty	D2.td5_ar	unstated	-	-	-	-
+scalar	D2.tg_dsc_mid	obs-dsc-D2	Tg_DSC_mid	294.15	K	tabulated
+uncertainty	D2.tg_dsc_mid	unstated	-	-	-	-
+scalar	L1.char_air	obs-tga-L1	tga_char_800C_air	0	%	tabulated
+uncertainty	L1.char_air	unstated	-	-	-	-
+scalar	L1.char_ar	obs-tga-L1	tga_char_800C_argon	1	%	tabulated
+uncertainty	L1.char_ar	unstated	-	-	-	-
+scalar	L1.eprime_glassy	obs-dma-L1	Eprime_DMA_Talpha_minus50	9.3e8	Pa	tabulated
+uncertainty	L1.eprime_glassy	unstated	-	-	-	-
+scalar	L1.eprime_rubbery	obs-dma-L1	Eprime_DMA_Talpha_plus50	1.7e6	Pa	tabulated
+uncertainty	L1.eprime_rubbery	unstated	-	-	-	-
+scalar	L1.gc_pct	obs-thf-L1	GC_pct	94	%	tabulated
+uncertainty	L1.gc_pct	unstated	-	-	-	-
+scalar	L1.nu_affine_dma	obs-dma-L1	crosslink_density_dma_affine	221	mol/m3	tabulated
+uncertainty	L1.nu_affine_dma	unstated	-	-	-	-
+scalar	L1.shore_a	obs-sha-L1	ShoreA	38.0	1	tabulated
+uncertainty	L1.shore_a	absolute	0.2	1	0.682689492137086	1
+scalar	L1.si_thf_pct	obs-thf-L1	SI_THF_pct	353	%	tabulated
+uncertainty	L1.si_thf_pct	unstated	-	-	-	-
+scalar	L1.t_gel_avg	obs-rheo-L1	gelation_time_rheology_avg	142	min	tabulated
+uncertainty	L1.t_gel_avg	absolute	2	min	0.682689492137086	1
+scalar	L1.talpha_dma_1hz	obs-dma-L1	Talpha_DMA_1Hz	259.15	K	tabulated
+uncertainty	L1.talpha_dma_1hz	unstated	-	-	-	-
+scalar	L1.td5_air	obs-tga-L1	tga_td5_air	590.15	K	tabulated
+uncertainty	L1.td5_air	unstated	-	-	-	-
+scalar	L1.td5_ar	obs-tga-L1	tga_td5_argon	589.15	K	tabulated
+uncertainty	L1.td5_ar	unstated	-	-	-	-
+scalar	L1.tg_dsc_mid	obs-dsc-L1	Tg_DSC_mid	246.15	K	tabulated
+uncertainty	L1.tg_dsc_mid	unstated	-	-	-	-
+scalar	L2.char_air	obs-tga-L2	tga_char_800C_air	0	%	tabulated
+uncertainty	L2.char_air	unstated	-	-	-	-
+scalar	L2.char_ar	obs-tga-L2	tga_char_800C_argon	2	%	tabulated
+uncertainty	L2.char_ar	unstated	-	-	-	-
+scalar	L2.eprime_glassy	obs-dma-L2	Eprime_DMA_Talpha_minus50	2.2e9	Pa	tabulated
+uncertainty	L2.eprime_glassy	unstated	-	-	-	-
+scalar	L2.eprime_rubbery	obs-dma-L2	Eprime_DMA_Talpha_plus50	2.0e6	Pa	tabulated
+uncertainty	L2.eprime_rubbery	unstated	-	-	-	-
+scalar	L2.gc_pct	obs-thf-L2	GC_pct	96	%	tabulated
+uncertainty	L2.gc_pct	unstated	-	-	-	-
+scalar	L2.nu_affine_dma	obs-dma-L2	crosslink_density_dma_affine	243	mol/m3	tabulated
+uncertainty	L2.nu_affine_dma	unstated	-	-	-	-
+scalar	L2.shore_a	obs-sha-L2	ShoreA	57.1	1	tabulated
+uncertainty	L2.shore_a	absolute	3.0	1	0.682689492137086	1
+scalar	L2.si_thf_pct	obs-thf-L2	SI_THF_pct	266	%	tabulated
+uncertainty	L2.si_thf_pct	unstated	-	-	-	-
+scalar	L2.t_gel_avg	obs-rheo-L2	gelation_time_rheology_avg	425	min	tabulated
+uncertainty	L2.t_gel_avg	absolute	93	min	0.682689492137086	1
+scalar	L2.talpha_dma_1hz	obs-dma-L2	Talpha_DMA_1Hz	280.15	K	tabulated
+uncertainty	L2.talpha_dma_1hz	unstated	-	-	-	-
+scalar	L2.td5_air	obs-tga-L2	tga_td5_air	561.15	K	tabulated
+uncertainty	L2.td5_air	unstated	-	-	-	-
+scalar	L2.td5_ar	obs-tga-L2	tga_td5_argon	572.15	K	tabulated
+uncertainty	L2.td5_ar	unstated	-	-	-	-
+scalar	L2.tg_dsc_mid	obs-dsc-L2	Tg_DSC_mid	261.15	K	tabulated
+uncertainty	L2.tg_dsc_mid	unstated	-	-	-	-
+scalar	T1.char_air	obs-tga-T1	tga_char_800C_air	0	%	tabulated
+uncertainty	T1.char_air	unstated	-	-	-	-
+scalar	T1.char_ar	obs-tga-T1	tga_char_800C_argon	0	%	tabulated
+uncertainty	T1.char_ar	unstated	-	-	-	-
+scalar	T1.eprime_glassy	obs-dma-T1	Eprime_DMA_Talpha_minus50	1.3e9	Pa	tabulated
+uncertainty	T1.eprime_glassy	unstated	-	-	-	-
+scalar	T1.eprime_rubbery	obs-dma-T1	Eprime_DMA_Talpha_plus50	1.4e6	Pa	tabulated
+uncertainty	T1.eprime_rubbery	unstated	-	-	-	-
+scalar	T1.gc_pct	obs-thf-T1	GC_pct	92	%	tabulated
+uncertainty	T1.gc_pct	unstated	-	-	-	-
+scalar	T1.nu_affine_dma	obs-dma-T1	crosslink_density_dma_affine	192	mol/m3	tabulated
+uncertainty	T1.nu_affine_dma	unstated	-	-	-	-
+scalar	T1.shore_a	obs-sha-T1	ShoreA	49.4	1	tabulated
+uncertainty	T1.shore_a	absolute	0.4	1	0.682689492137086	1
+scalar	T1.si_thf_pct	obs-thf-T1	SI_THF_pct	403	%	tabulated
+uncertainty	T1.si_thf_pct	unstated	-	-	-	-
+scalar	T1.t_gel_avg	obs-rheo-T1	gelation_time_rheology_avg	333	min	tabulated
+uncertainty	T1.t_gel_avg	absolute	7	min	0.682689492137086	1
+scalar	T1.talpha_dma_1hz	obs-dma-T1	Talpha_DMA_1Hz	243.15	K	tabulated
+uncertainty	T1.talpha_dma_1hz	unstated	-	-	-	-
+scalar	T1.td5_air	obs-tga-T1	tga_td5_air	570.15	K	tabulated
+uncertainty	T1.td5_air	unstated	-	-	-	-
+scalar	T1.td5_ar	obs-tga-T1	tga_td5_argon	576.15	K	tabulated
+uncertainty	T1.td5_ar	unstated	-	-	-	-
+scalar	T1.tg_dsc_mid	obs-dsc-T1	Tg_DSC_mid	235.15	K	tabulated
+uncertainty	T1.tg_dsc_mid	unstated	-	-	-	-
+scalar	T2.char_air	obs-tga-T2	tga_char_800C_air	0	%	tabulated
+uncertainty	T2.char_air	unstated	-	-	-	-
+scalar	T2.char_ar	obs-tga-T2	tga_char_800C_argon	0	%	tabulated
+uncertainty	T2.char_ar	unstated	-	-	-	-
+scalar	T2.eprime_glassy	obs-dma-T2	Eprime_DMA_Talpha_minus50	1.4e9	Pa	tabulated
+uncertainty	T2.eprime_glassy	unstated	-	-	-	-
+scalar	T2.eprime_rubbery	obs-dma-T2	Eprime_DMA_Talpha_plus50	1.2e6	Pa	tabulated
+uncertainty	T2.eprime_rubbery	unstated	-	-	-	-
+scalar	T2.gc_pct	obs-thf-T2	GC_pct	94	%	tabulated
+uncertainty	T2.gc_pct	unstated	-	-	-	-
+scalar	T2.nu_affine_dma	obs-dma-T2	crosslink_density_dma_affine	160	mol/m3	tabulated
+uncertainty	T2.nu_affine_dma	unstated	-	-	-	-
+scalar	T2.shore_a	obs-sha-T2	ShoreA	41.2	1	tabulated
+uncertainty	T2.shore_a	absolute	1.0	1	0.682689492137086	1
+scalar	T2.si_thf_pct	obs-thf-T2	SI_THF_pct	420	%	tabulated
+uncertainty	T2.si_thf_pct	unstated	-	-	-	-
+scalar	T2.t_gel_avg	obs-rheo-T2	gelation_time_rheology_avg	84	min	tabulated
+uncertainty	T2.t_gel_avg	absolute	4	min	0.682689492137086	1
+scalar	T2.talpha_dma_1hz	obs-dma-T2	Talpha_DMA_1Hz	250.15	K	tabulated
+uncertainty	T2.talpha_dma_1hz	unstated	-	-	-	-
+scalar	T2.td5_air	obs-tga-T2	tga_td5_air	563.15	K	tabulated
+uncertainty	T2.td5_air	unstated	-	-	-	-
+scalar	T2.td5_ar	obs-tga-T2	tga_td5_argon	565.15	K	tabulated
+uncertainty	T2.td5_ar	unstated	-	-	-	-
+scalar	T2.tg_dsc_mid	obs-dsc-T2	Tg_DSC_mid	232.15	K	tabulated
+uncertainty	T2.tg_dsc_mid	unstated	-	-	-	-

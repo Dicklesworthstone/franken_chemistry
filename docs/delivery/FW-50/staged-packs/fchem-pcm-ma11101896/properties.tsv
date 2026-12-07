@@ -1,0 +1,207 @@
+frankensim.matdb-source.v1
+observation	obs-dsc-PCM	PCM	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-dsc-PUF-EG1.00-PCM5.0	PUF-EG1.00-PCM5.0	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-dsc-PUF-PCM10.0	PUF-PCM10.0	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-dsc-PUF-PCM2.5	PUF-PCM2.5	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-dsc-PUF-PCM5.0	PUF-PCM5.0	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-dsc-PUF-PCM7.5	PUF-PCM7.5	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-kd2-PUF	PUF	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-EG0.50	PUF-EG0.50	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-EG0.75	PUF-EG0.75	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-EG1.00	PUF-EG1.00	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-EG1.00-PCM5.0	PUF-EG1.00-PCM5.0	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-EG1.25	PUF-EG1.25	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-EG1.50	PUF-EG1.50	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-PCM10.0	PUF-PCM10.0	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-PCM2.5	PUF-PCM2.5	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-PCM5.0	PUF-PCM5.0	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-kd2-PUF-PCM7.5	PUF-PCM7.5	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-mech-PUF	PUF	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-EG0.50	PUF-EG0.50	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-EG0.75	PUF-EG0.75	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-EG1.00	PUF-EG1.00	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-EG1.00-PCM5.0	PUF-EG1.00-PCM5.0	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-EG1.25	PUF-EG1.25	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-EG1.50	PUF-EG1.50	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-PCM10.0	PUF-PCM10.0	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-PCM2.5	PUF-PCM2.5	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-PCM5.0	PUF-PCM5.0	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-mech-PUF-PCM7.5	PUF-PCM7.5	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-text-cp-PUF	PUF	specific_heat_text_citing_TableS1	PMC6212961 main text citing Table S1; SD unreported
+observation	obs-text-cp-PUF-PCM5.0	PUF-PCM5.0	specific_heat_text_citing_TableS1	PMC6212961 main text citing Table S1; SD unreported
+scalar	PCM.dh_melt_dsc	obs-dsc-PCM	latent_heat_melting_dsc	103.3891	J/g	tabulated
+uncertainty	PCM.dh_melt_dsc	unstated	-	-	-	-
+scalar	PCM.pcm_wt_pct_dsc	obs-dsc-PCM	pcm_mass_fraction_dsc_eq4	100	%	tabulated
+uncertainty	PCM.pcm_wt_pct_dsc	unstated	-	-	-	-
+scalar	PCM.tm_end_dsc	obs-dsc-PCM	melting_end_temperature_dsc	300.66	K	tabulated
+uncertainty	PCM.tm_end_dsc	unstated	-	-	-	-
+scalar	PCM.tm_onset_dsc	obs-dsc-PCM	melting_onset_temperature_dsc	297.02	K	tabulated
+uncertainty	PCM.tm_onset_dsc	unstated	-	-	-	-
+scalar	PCM.tm_peak_dsc	obs-dsc-PCM	melting_peak_temperature_dsc	299.31	K	tabulated
+uncertainty	PCM.tm_peak_dsc	unstated	-	-	-	-
+scalar	PUF-EG0.50.density	obs-mech-PUF-EG0.50	bulk_density	74.0	kg/m3	tabulated
+uncertainty	PUF-EG0.50.density	absolute	3.7	kg/m3	0.682689492137086	1
+scalar	PUF-EG0.50.sigma_10pct	obs-mech-PUF-EG0.50	compressive_stress_10pct	95	kPa	tabulated
+uncertainty	PUF-EG0.50.sigma_10pct	absolute	4	kPa	0.682689492137086	1
+scalar	PUF-EG0.50.thermal_conductivity	obs-kd2-PUF-EG0.50	thermal_conductivity_kd2pro	0.039	W/m/K	tabulated
+uncertainty	PUF-EG0.50.thermal_conductivity	absolute	0.001	W/m/K	0.682689492137086	1
+scalar	PUF-EG0.50.toughness	obs-mech-PUF-EG0.50	compressive_toughness	29313	J/m3	tabulated
+uncertainty	PUF-EG0.50.toughness	absolute	1344	J/m3	0.682689492137086	1
+scalar	PUF-EG0.50.young_modulus	obs-mech-PUF-EG0.50	compressive_young_modulus	1334	kPa	tabulated
+uncertainty	PUF-EG0.50.young_modulus	absolute	43	kPa	0.682689492137086	1
+scalar	PUF-EG0.75.density	obs-mech-PUF-EG0.75	bulk_density	84.2	kg/m3	tabulated
+uncertainty	PUF-EG0.75.density	absolute	2.6	kg/m3	0.682689492137086	1
+scalar	PUF-EG0.75.sigma_10pct	obs-mech-PUF-EG0.75	compressive_stress_10pct	114	kPa	tabulated
+uncertainty	PUF-EG0.75.sigma_10pct	absolute	7	kPa	0.682689492137086	1
+scalar	PUF-EG0.75.thermal_conductivity	obs-kd2-PUF-EG0.75	thermal_conductivity_kd2pro	0.040	W/m/K	tabulated
+uncertainty	PUF-EG0.75.thermal_conductivity	absolute	0.001	W/m/K	0.682689492137086	1
+scalar	PUF-EG0.75.toughness	obs-mech-PUF-EG0.75	compressive_toughness	34500	J/m3	tabulated
+uncertainty	PUF-EG0.75.toughness	absolute	2027	J/m3	0.682689492137086	1
+scalar	PUF-EG0.75.young_modulus	obs-mech-PUF-EG0.75	compressive_young_modulus	1541	kPa	tabulated
+uncertainty	PUF-EG0.75.young_modulus	absolute	59	kPa	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.density	obs-mech-PUF-EG1.00-PCM5.0	bulk_density	115.4	kg/m3	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.density	absolute	5.8	kg/m3	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.dh_melt_dsc	obs-dsc-PUF-EG1.00-PCM5.0	latent_heat_melting_dsc	5.1499	J/g	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.dh_melt_dsc	absolute	0.4821	J/g	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.pcm_wt_pct_dsc	obs-dsc-PUF-EG1.00-PCM5.0	pcm_mass_fraction_dsc_eq4	5.0	%	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.pcm_wt_pct_dsc	absolute	0.5	%	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.sigma_10pct	obs-mech-PUF-EG1.00-PCM5.0	compressive_stress_10pct	193	kPa	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.sigma_10pct	absolute	11	kPa	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.thermal_conductivity	obs-kd2-PUF-EG1.00-PCM5.0	thermal_conductivity_kd2pro	0.044	W/m/K	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.thermal_conductivity	absolute	0.002	W/m/K	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.tm_end_dsc	obs-dsc-PUF-EG1.00-PCM5.0	melting_end_temperature_dsc	299.95	K	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.tm_end_dsc	unstated	-	-	-	-
+scalar	PUF-EG1.00-PCM5.0.tm_onset_dsc	obs-dsc-PUF-EG1.00-PCM5.0	melting_onset_temperature_dsc	297.44	K	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.tm_onset_dsc	unstated	-	-	-	-
+scalar	PUF-EG1.00-PCM5.0.tm_peak_dsc	obs-dsc-PUF-EG1.00-PCM5.0	melting_peak_temperature_dsc	299.06	K	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.tm_peak_dsc	unstated	-	-	-	-
+scalar	PUF-EG1.00-PCM5.0.toughness	obs-mech-PUF-EG1.00-PCM5.0	compressive_toughness	58856	J/m3	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.toughness	absolute	2163	J/m3	0.682689492137086	1
+scalar	PUF-EG1.00-PCM5.0.young_modulus	obs-mech-PUF-EG1.00-PCM5.0	compressive_young_modulus	2765	kPa	tabulated
+uncertainty	PUF-EG1.00-PCM5.0.young_modulus	absolute	113	kPa	0.682689492137086	1
+scalar	PUF-EG1.00.density	obs-mech-PUF-EG1.00	bulk_density	92.9	kg/m3	tabulated
+uncertainty	PUF-EG1.00.density	absolute	3.9	kg/m3	0.682689492137086	1
+scalar	PUF-EG1.00.sigma_10pct	obs-mech-PUF-EG1.00	compressive_stress_10pct	144	kPa	tabulated
+uncertainty	PUF-EG1.00.sigma_10pct	absolute	8	kPa	0.682689492137086	1
+scalar	PUF-EG1.00.thermal_conductivity	obs-kd2-PUF-EG1.00	thermal_conductivity_kd2pro	0.042	W/m/K	tabulated
+uncertainty	PUF-EG1.00.thermal_conductivity	absolute	0.001	W/m/K	0.682689492137086	1
+scalar	PUF-EG1.00.toughness	obs-mech-PUF-EG1.00	compressive_toughness	40640	J/m3	tabulated
+uncertainty	PUF-EG1.00.toughness	absolute	1754	J/m3	0.682689492137086	1
+scalar	PUF-EG1.00.young_modulus	obs-mech-PUF-EG1.00	compressive_young_modulus	1739	kPa	tabulated
+uncertainty	PUF-EG1.00.young_modulus	absolute	74	kPa	0.682689492137086	1
+scalar	PUF-EG1.25.density	obs-mech-PUF-EG1.25	bulk_density	84.8	kg/m3	tabulated
+uncertainty	PUF-EG1.25.density	absolute	4.6	kg/m3	0.682689492137086	1
+scalar	PUF-EG1.25.sigma_10pct	obs-mech-PUF-EG1.25	compressive_stress_10pct	152	kPa	tabulated
+uncertainty	PUF-EG1.25.sigma_10pct	absolute	8	kPa	0.682689492137086	1
+scalar	PUF-EG1.25.thermal_conductivity	obs-kd2-PUF-EG1.25	thermal_conductivity_kd2pro	0.042	W/m/K	tabulated
+uncertainty	PUF-EG1.25.thermal_conductivity	absolute	0.001	W/m/K	0.682689492137086	1
+scalar	PUF-EG1.25.toughness	obs-mech-PUF-EG1.25	compressive_toughness	42775	J/m3	tabulated
+uncertainty	PUF-EG1.25.toughness	absolute	2814	J/m3	0.682689492137086	1
+scalar	PUF-EG1.25.young_modulus	obs-mech-PUF-EG1.25	compressive_young_modulus	1812	kPa	tabulated
+uncertainty	PUF-EG1.25.young_modulus	absolute	66	kPa	0.682689492137086	1
+scalar	PUF-EG1.50.density	obs-mech-PUF-EG1.50	bulk_density	99.3	kg/m3	tabulated
+uncertainty	PUF-EG1.50.density	absolute	5.0	kg/m3	0.682689492137086	1
+scalar	PUF-EG1.50.sigma_10pct	obs-mech-PUF-EG1.50	compressive_stress_10pct	162	kPa	tabulated
+uncertainty	PUF-EG1.50.sigma_10pct	absolute	8	kPa	0.682689492137086	1
+scalar	PUF-EG1.50.thermal_conductivity	obs-kd2-PUF-EG1.50	thermal_conductivity_kd2pro	0.043	W/m/K	tabulated
+uncertainty	PUF-EG1.50.thermal_conductivity	absolute	0.002	W/m/K	0.682689492137086	1
+scalar	PUF-EG1.50.toughness	obs-mech-PUF-EG1.50	compressive_toughness	45075	J/m3	tabulated
+uncertainty	PUF-EG1.50.toughness	absolute	4738	J/m3	0.682689492137086	1
+scalar	PUF-EG1.50.young_modulus	obs-mech-PUF-EG1.50	compressive_young_modulus	1875	kPa	tabulated
+uncertainty	PUF-EG1.50.young_modulus	absolute	89	kPa	0.682689492137086	1
+scalar	PUF-PCM10.0.density	obs-mech-PUF-PCM10.0	bulk_density	118.2	kg/m3	tabulated
+uncertainty	PUF-PCM10.0.density	absolute	7.9	kg/m3	0.682689492137086	1
+scalar	PUF-PCM10.0.dh_melt_dsc	obs-dsc-PUF-PCM10.0	latent_heat_melting_dsc	10.3811	J/g	tabulated
+uncertainty	PUF-PCM10.0.dh_melt_dsc	absolute	0.3448	J/g	0.682689492137086	1
+scalar	PUF-PCM10.0.pcm_wt_pct_dsc	obs-dsc-PUF-PCM10.0	pcm_mass_fraction_dsc_eq4	10.0	%	tabulated
+uncertainty	PUF-PCM10.0.pcm_wt_pct_dsc	absolute	0.3	%	0.682689492137086	1
+scalar	PUF-PCM10.0.sigma_10pct	obs-mech-PUF-PCM10.0	compressive_stress_10pct	193	kPa	tabulated
+uncertainty	PUF-PCM10.0.sigma_10pct	absolute	12	kPa	0.682689492137086	1
+scalar	PUF-PCM10.0.thermal_conductivity	obs-kd2-PUF-PCM10.0	thermal_conductivity_kd2pro	0.039	W/m/K	tabulated
+uncertainty	PUF-PCM10.0.thermal_conductivity	absolute	0.001	W/m/K	0.682689492137086	1
+scalar	PUF-PCM10.0.tm_end_dsc	obs-dsc-PUF-PCM10.0	melting_end_temperature_dsc	299.89	K	tabulated
+uncertainty	PUF-PCM10.0.tm_end_dsc	unstated	-	-	-	-
+scalar	PUF-PCM10.0.tm_onset_dsc	obs-dsc-PUF-PCM10.0	melting_onset_temperature_dsc	297.26	K	tabulated
+uncertainty	PUF-PCM10.0.tm_onset_dsc	unstated	-	-	-	-
+scalar	PUF-PCM10.0.tm_peak_dsc	obs-dsc-PUF-PCM10.0	melting_peak_temperature_dsc	298.93	K	tabulated
+uncertainty	PUF-PCM10.0.tm_peak_dsc	unstated	-	-	-	-
+scalar	PUF-PCM10.0.toughness	obs-mech-PUF-PCM10.0	compressive_toughness	59983	J/m3	tabulated
+uncertainty	PUF-PCM10.0.toughness	absolute	3068	J/m3	0.682689492137086	1
+scalar	PUF-PCM10.0.young_modulus	obs-mech-PUF-PCM10.0	compressive_young_modulus	2771	kPa	tabulated
+uncertainty	PUF-PCM10.0.young_modulus	absolute	117	kPa	0.682689492137086	1
+scalar	PUF-PCM2.5.density	obs-mech-PUF-PCM2.5	bulk_density	81.8	kg/m3	tabulated
+uncertainty	PUF-PCM2.5.density	absolute	2.9	kg/m3	0.682689492137086	1
+scalar	PUF-PCM2.5.dh_melt_dsc	obs-dsc-PUF-PCM2.5	latent_heat_melting_dsc	2.5989	J/g	tabulated
+uncertainty	PUF-PCM2.5.dh_melt_dsc	absolute	0.1415	J/g	0.682689492137086	1
+scalar	PUF-PCM2.5.pcm_wt_pct_dsc	obs-dsc-PUF-PCM2.5	pcm_mass_fraction_dsc_eq4	2.5	%	tabulated
+uncertainty	PUF-PCM2.5.pcm_wt_pct_dsc	absolute	0.1	%	0.682689492137086	1
+scalar	PUF-PCM2.5.sigma_10pct	obs-mech-PUF-PCM2.5	compressive_stress_10pct	144	kPa	tabulated
+uncertainty	PUF-PCM2.5.sigma_10pct	absolute	8	kPa	0.682689492137086	1
+scalar	PUF-PCM2.5.thermal_conductivity	obs-kd2-PUF-PCM2.5	thermal_conductivity_kd2pro	0.036	W/m/K	tabulated
+uncertainty	PUF-PCM2.5.thermal_conductivity	absolute	0.001	W/m/K	0.682689492137086	1
+scalar	PUF-PCM2.5.tm_end_dsc	obs-dsc-PUF-PCM2.5	melting_end_temperature_dsc	299.31	K	tabulated
+uncertainty	PUF-PCM2.5.tm_end_dsc	unstated	-	-	-	-
+scalar	PUF-PCM2.5.tm_onset_dsc	obs-dsc-PUF-PCM2.5	melting_onset_temperature_dsc	297.1	K	tabulated
+uncertainty	PUF-PCM2.5.tm_onset_dsc	unstated	-	-	-	-
+scalar	PUF-PCM2.5.tm_peak_dsc	obs-dsc-PUF-PCM2.5	melting_peak_temperature_dsc	298.46	K	tabulated
+uncertainty	PUF-PCM2.5.tm_peak_dsc	unstated	-	-	-	-
+scalar	PUF-PCM2.5.toughness	obs-mech-PUF-PCM2.5	compressive_toughness	40280	J/m3	tabulated
+uncertainty	PUF-PCM2.5.toughness	absolute	2132	J/m3	0.682689492137086	1
+scalar	PUF-PCM2.5.young_modulus	obs-mech-PUF-PCM2.5	compressive_young_modulus	1729	kPa	tabulated
+uncertainty	PUF-PCM2.5.young_modulus	absolute	57	kPa	0.682689492137086	1
+scalar	PUF-PCM5.0.cp_apparent	obs-text-cp-PUF-PCM5.0	specific_heat_capacity_apparent_melting	5242	J/kg/K	tabulated
+uncertainty	PUF-PCM5.0.cp_apparent	unstated	-	-	-	-
+scalar	PUF-PCM5.0.cp_sensible	obs-text-cp-PUF-PCM5.0	specific_heat_capacity_sensible	1620	J/kg/K	tabulated
+uncertainty	PUF-PCM5.0.cp_sensible	unstated	-	-	-	-
+scalar	PUF-PCM5.0.density	obs-mech-PUF-PCM5.0	bulk_density	91.9	kg/m3	tabulated
+uncertainty	PUF-PCM5.0.density	absolute	4.0	kg/m3	0.682689492137086	1
+scalar	PUF-PCM5.0.dh_melt_dsc	obs-dsc-PUF-PCM5.0	latent_heat_melting_dsc	5.2420	J/g	tabulated
+uncertainty	PUF-PCM5.0.dh_melt_dsc	absolute	0.1266	J/g	0.682689492137086	1
+scalar	PUF-PCM5.0.pcm_wt_pct_dsc	obs-dsc-PUF-PCM5.0	pcm_mass_fraction_dsc_eq4	5.1	%	tabulated
+uncertainty	PUF-PCM5.0.pcm_wt_pct_dsc	absolute	0.1	%	0.682689492137086	1
+scalar	PUF-PCM5.0.sigma_10pct	obs-mech-PUF-PCM5.0	compressive_stress_10pct	167	kPa	tabulated
+uncertainty	PUF-PCM5.0.sigma_10pct	absolute	11	kPa	0.682689492137086	1
+scalar	PUF-PCM5.0.thermal_conductivity	obs-kd2-PUF-PCM5.0	thermal_conductivity_kd2pro	0.037	W/m/K	tabulated
+uncertainty	PUF-PCM5.0.thermal_conductivity	absolute	0.002	W/m/K	0.682689492137086	1
+scalar	PUF-PCM5.0.tm_end_dsc	obs-dsc-PUF-PCM5.0	melting_end_temperature_dsc	299.63	K	tabulated
+uncertainty	PUF-PCM5.0.tm_end_dsc	unstated	-	-	-	-
+scalar	PUF-PCM5.0.tm_onset_dsc	obs-dsc-PUF-PCM5.0	melting_onset_temperature_dsc	296.72	K	tabulated
+uncertainty	PUF-PCM5.0.tm_onset_dsc	unstated	-	-	-	-
+scalar	PUF-PCM5.0.tm_peak_dsc	obs-dsc-PUF-PCM5.0	melting_peak_temperature_dsc	298.49	K	tabulated
+uncertainty	PUF-PCM5.0.tm_peak_dsc	unstated	-	-	-	-
+scalar	PUF-PCM5.0.toughness	obs-mech-PUF-PCM5.0	compressive_toughness	47467	J/m3	tabulated
+uncertainty	PUF-PCM5.0.toughness	absolute	2605	J/m3	0.682689492137086	1
+scalar	PUF-PCM5.0.young_modulus	obs-mech-PUF-PCM5.0	compressive_young_modulus	2079	kPa	tabulated
+uncertainty	PUF-PCM5.0.young_modulus	absolute	91	kPa	0.682689492137086	1
+scalar	PUF-PCM7.5.density	obs-mech-PUF-PCM7.5	bulk_density	103.0	kg/m3	tabulated
+uncertainty	PUF-PCM7.5.density	absolute	6.0	kg/m3	0.682689492137086	1
+scalar	PUF-PCM7.5.dh_melt_dsc	obs-dsc-PUF-PCM7.5	latent_heat_melting_dsc	7.6177	J/g	tabulated
+uncertainty	PUF-PCM7.5.dh_melt_dsc	absolute	0.2090	J/g	0.682689492137086	1
+scalar	PUF-PCM7.5.pcm_wt_pct_dsc	obs-dsc-PUF-PCM7.5	pcm_mass_fraction_dsc_eq4	7.4	%	tabulated
+uncertainty	PUF-PCM7.5.pcm_wt_pct_dsc	absolute	0.2	%	0.682689492137086	1
+scalar	PUF-PCM7.5.sigma_10pct	obs-mech-PUF-PCM7.5	compressive_stress_10pct	175	kPa	tabulated
+uncertainty	PUF-PCM7.5.sigma_10pct	absolute	12	kPa	0.682689492137086	1
+scalar	PUF-PCM7.5.thermal_conductivity	obs-kd2-PUF-PCM7.5	thermal_conductivity_kd2pro	0.038	W/m/K	tabulated
+uncertainty	PUF-PCM7.5.thermal_conductivity	absolute	0.003	W/m/K	0.682689492137086	1
+scalar	PUF-PCM7.5.tm_end_dsc	obs-dsc-PUF-PCM7.5	melting_end_temperature_dsc	299.28	K	tabulated
+uncertainty	PUF-PCM7.5.tm_end_dsc	unstated	-	-	-	-
+scalar	PUF-PCM7.5.tm_onset_dsc	obs-dsc-PUF-PCM7.5	melting_onset_temperature_dsc	296.92	K	tabulated
+uncertainty	PUF-PCM7.5.tm_onset_dsc	unstated	-	-	-	-
+scalar	PUF-PCM7.5.tm_peak_dsc	obs-dsc-PUF-PCM7.5	melting_peak_temperature_dsc	298.56	K	tabulated
+uncertainty	PUF-PCM7.5.tm_peak_dsc	unstated	-	-	-	-
+scalar	PUF-PCM7.5.toughness	obs-mech-PUF-PCM7.5	compressive_toughness	51960	J/m3	tabulated
+uncertainty	PUF-PCM7.5.toughness	absolute	7412	J/m3	0.682689492137086	1
+scalar	PUF-PCM7.5.young_modulus	obs-mech-PUF-PCM7.5	compressive_young_modulus	2312	kPa	tabulated
+uncertainty	PUF-PCM7.5.young_modulus	absolute	85	kPa	0.682689492137086	1
+scalar	PUF.cp_sensible	obs-text-cp-PUF	specific_heat_capacity_sensible	833	J/kg/K	tabulated
+uncertainty	PUF.cp_sensible	unstated	-	-	-	-
+scalar	PUF.density	obs-mech-PUF	bulk_density	43.8	kg/m3	tabulated
+uncertainty	PUF.density	absolute	1.4	kg/m3	0.682689492137086	1
+scalar	PUF.sigma_10pct	obs-mech-PUF	compressive_stress_10pct	55	kPa	tabulated
+uncertainty	PUF.sigma_10pct	absolute	2	kPa	0.682689492137086	1
+scalar	PUF.thermal_conductivity	obs-kd2-PUF	thermal_conductivity_kd2pro	0.035	W/m/K	tabulated
+uncertainty	PUF.thermal_conductivity	absolute	0.002	W/m/K	0.682689492137086	1
+scalar	PUF.toughness	obs-mech-PUF	compressive_toughness	15560	J/m3	tabulated
+uncertainty	PUF.toughness	absolute	1371	J/m3	0.682689492137086	1
+scalar	PUF.young_modulus	obs-mech-PUF	compressive_young_modulus	643	kPa	tabulated
+uncertainty	PUF.young_modulus	absolute	27	kPa	0.682689492137086	1

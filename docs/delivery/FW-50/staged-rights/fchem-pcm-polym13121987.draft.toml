@@ -1,0 +1,73 @@
+# DRAFT single-curator RightsRecord staged outside data/chemreg/ (FW-50.03/04).
+# Remains T-QUARANTINE until independent second-curator verification & fchem-pack seal in FW-50.05.
+id = "DRAFT-PENDING-SECOND-CURATOR-FCHEM-PACKS-HASH"
+schema = "fchem.rights-record.v1"
+subject_kind = "pack"
+subject_id = "fchem-pcm-polym13121987"
+basis_kind = "licence"
+basis_primary = "CC-BY-4.0"
+basis_secondary = "b3:8facdaaad63dfb9c4335b6a536e15394aed2a6f16c58b9f2cddcc938bc06eb36"
+jurisdiction = ["GLOBAL"]
+expiry = ""
+attribution_notice = "Sobolciak, P.; Mrlik, M.; Popelka, A.; Minarik, A.; Ilcikova, M.; Srnec, P.; Nogellova, Z.; Ouederni, M.; Krupa, I. (2021) Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends. Polymers 13(12), 1987. https://doi.org/10.3390/polym13121987 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)"
+attribution_url = "https://doi.org/10.3390/polym13121987"
+inherits_from = []
+evidence = ["b3:8facdaaad63dfb9c4335b6a536e15394aed2a6f16c58b9f2cddcc938bc06eb36", "b3:fee5d8b32da951912fe4123dcf638061a936d3404cac7e8f68e3d6c958a8992c"]
+rationale = "DOI 10.3390/polym13121987 version-of-record CC-BY-4.0 verified via Crossref JSON (b3:8facdaaad63dfb9c...) and NCBI PMC JATS XML (b3:fee5d8b32da95191...). On §33.2 T-OPEN allow-list; held as single-curator draft pending independent second-curator countersign in FW-50.05."
+signed_by = ["first-curator (Antigravity session, 2026-12-06)", "PENDING_SECOND_CURATOR (FW-50.05)"]
+
+[[grant]]
+purpose = "Obtain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Retain"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Compute"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Train"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Validate"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "Publish"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeRaw"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]
+
+[[grant]]
+purpose = "RedistributeDerived"
+allowed = true
+scope = "AnyUse"
+conjoined_scopes = []
+conditions = ["attribution"]

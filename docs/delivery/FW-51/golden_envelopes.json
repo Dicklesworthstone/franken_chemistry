@@ -1,0 +1,439 @@
+{
+  "golden": [
+    {
+      "name": "formula_balance",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "workspace:fchem",
+      "fchem_version": "0.1.0",
+      "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+      "command": ["formula", "balance", "CH4 + O2 -> CO2 + H2O"],
+      "run_id": "golden-formula-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+      "replay_handle": {
+        "argv": ["fchem", "formula", "balance", "CH4 + O2 -> CO2 + H2O", "--format", "json"],
+        "seed": null,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000001",
+        "frankensim_rev": null,
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Verified",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "symbolic elemental formula pairs in CIAAW-2024",
+        "protocol": "exact rational Gaussian elimination over Q (fchem-formula)",
+        "regime": "element and formal-charge stoichiometry only; no thermodynamic feasibility",
+        "uncertainty": "exact (zero floating-point error)",
+        "stopping_policy": "single deterministic solve bounded by MAX_BALANCE_OPERATIONS"
+      },
+      "conservation_residuals": {
+        "element_balance_inf": { "value": 0.0, "unit": "atom", "tolerance": 0.0 },
+        "charge_balance": { "value": 0.0, "unit": "elementary_charge", "tolerance": 0.0 }
+      },
+      "budget_used": {
+        "wall_ms": 1,
+        "peak_rss_mib": 4.2,
+        "cores": 1,
+        "limit_wall_s": 60,
+        "limit_rss_mib": 1024,
+        "limit_cores": 1
+      },
+      "payload": {
+        "coefficients": { "CH4": "1", "O2": "2", "CO2": "1", "H2O": "2" },
+        "units": "exact_stoichiometric_ratio"
+      },
+      "refusal": null
+    },
+    {
+      "name": "formulate_pu",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "workspace:fchem",
+      "fchem_version": "0.1.0",
+      "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+      "command": ["formulate", "pu"],
+      "run_id": "golden-formulate-pu-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000002",
+      "replay_handle": {
+        "argv": ["fchem", "formulate", "pu", "--oh-number", "56", "--nco-pct", "31.5", "--format", "json"],
+        "seed": null,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000002",
+        "frankensim_rev": null,
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Verified",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "declared two-component PU recipe mass fractions",
+        "protocol": "exact rational equivalent-weight conversion (PU-CONV-1)",
+        "regime": "mass and functional-group bookkeeping only; not cured property evidence",
+        "uncertainty": "exact rational interval arithmetic",
+        "stopping_policy": "single deterministic evaluation"
+      },
+      "conservation_residuals": {
+        "simplex_closure_err": { "value": 0.0, "unit": "mass_fraction", "tolerance": 0.0 }
+      },
+      "budget_used": {
+        "wall_ms": 2,
+        "peak_rss_mib": 4.8,
+        "cores": 1,
+        "limit_wall_s": 60,
+        "limit_rss_mib": 1024,
+        "limit_cores": 1
+      },
+      "payload": {
+        "isocyanate_index_r": "105/100",
+        "units": "eq_NCO_per_eq_OH"
+      },
+      "refusal": null
+    },
+    {
+      "name": "sim_touch",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "workspace:fchem",
+      "fchem_version": "0.1.0",
+      "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+      "command": ["sim", "touch"],
+      "run_id": "golden-sim-touch-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000003",
+      "replay_handle": {
+        "argv": ["fchem", "sim", "touch", "--specimen", "PUF-PCM10.0", "--t-skin-c", "34", "--format", "json"],
+        "seed": 20261206,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000003",
+        "frankensim_rev": "dca8bbb841e4",
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Estimated",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "1-D PCM-loaded PU foam slab (PUF-PCM10.0, 10.3390/ma11101896)",
+        "protocol": "1-D implicit enthalpy conduction chain, 22 C -> 34 C contact, 180 s",
+        "regime": "equilibrium sharp melting; no supercooling hysteresis",
+        "uncertainty": "mesh-refinement delta 0.16% (24/1s vs 48/0.5s); cp floor unmeasured pending Table S1",
+        "stopping_policy": "fixed horizon t = 180 s, dt = 1 s"
+      },
+      "conservation_residuals": {
+        "energy_residual_max": { "value": 1.14e-13, "unit": "J", "tolerance": 1e-10 }
+      },
+      "budget_used": {
+        "wall_ms": 145,
+        "peak_rss_mib": 28.4,
+        "cores": 1,
+        "limit_wall_s": 300,
+        "limit_rss_mib": 4096,
+        "limit_cores": 8
+      },
+      "payload": {
+        "q_180s": { "value": 19.9979, "unit": "kJ/m^2" },
+        "delta_s_cond": { "value": 0.026859, "unit": "J/K" }
+      },
+      "refusal": null
+    },
+    {
+      "name": "equilibrate_probe",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "off-graph-probe:r003-thermochem",
+      "fchem_version": "0.1.0",
+      "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+      "command": ["equilibrate"],
+      "run_id": "golden-equilibrate-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000004",
+      "replay_handle": {
+        "argv": ["r003-lab", "equilibrate", "--mix", "CH4:1,O2:2,N2:7.52", "--mode", "hp", "--t-k", "300", "--p-pa", "101325"],
+        "seed": 0,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000004",
+        "frankensim_rev": "dca8bbb841e4",
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Estimated",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "GRI-Mech 3.0 53-species ideal gas mixture (Cantera 3.2.0)",
+        "protocol": "adiabatic isobaric (H, p) Gibbs free-energy minimization",
+        "regime": "ideal gas, janaf-298.15K-formation, T in [200, 5000] K, p = 1 atm",
+        "uncertainty": "model-class assumption: ideal gas, thermodynamic limit (t -> inf)",
+        "stopping_policy": "Newton KKT residual < 1e-12"
+      },
+      "conservation_residuals": {
+        "element_balance_inf": { "value": 2.2e-15, "unit": "mol", "tolerance": 1e-11 },
+        "enthalpy_rel_err": { "value": 4.1e-14, "unit": "dimensionless", "tolerance": 1e-10 }
+      },
+      "budget_used": {
+        "wall_ms": 18,
+        "peak_rss_mib": 19.0,
+        "cores": 1,
+        "limit_wall_s": 300,
+        "limit_rss_mib": 4096,
+        "limit_cores": 8
+      },
+      "payload": {
+        "t_ad": { "value": 2224.8, "unit": "K" },
+        "delta_s_sys": { "value": 14.3, "unit": "J/(mol*K)" }
+      },
+      "refusal": null
+    },
+    {
+      "name": "durability_refusal",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "workspace:fchem",
+      "fchem_version": "0.1.0",
+      "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+      "command": ["sim", "dma", "--query-service-life-years", "5"],
+      "run_id": "golden-refusal-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000005",
+      "replay_handle": {
+        "argv": ["fchem", "sim", "dma", "--query-service-life-years", "5", "--format", "json"],
+        "seed": null,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000005",
+        "frankensim_rev": "dca8bbb841e4",
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Refused",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "soft-touch crosslinked PU coating candidate (J-B-02)",
+        "protocol": "single-temperature DMA screen (insufficient for multi-year service life)",
+        "regime": "extrapolation beyond validated aging horizon refused fail-closed",
+        "uncertainty": "unbounded without kinetic degradation & dark-control measurements",
+        "stopping_policy": "immediate fail-closed refusal before solver dispatch"
+      },
+      "conservation_residuals": null,
+      "budget_used": {
+        "wall_ms": 1,
+        "peak_rss_mib": 4.1,
+        "cores": 1,
+        "limit_wall_s": 60,
+        "limit_rss_mib": 1024,
+        "limit_cores": 1
+      },
+      "payload": null,
+      "refusal": {
+        "code": "FCHEM-DUR-SERVICE-LIFE",
+        "proposed": false,
+        "what": "Multi-year soft-touch stickiness / service-life prediction cannot be issued from unaged DMA data alone.",
+        "fix": "Supply multi-T/RH accelerated hydrolysis, UV/dark-control, and surface-exudation gel-content series, or request a single-point unaged Dahlquist tack screen instead.",
+        "deciding_experiment": "Run multi-temperature damp-heat + dark-control aging protocol with periodic DMA E'(32 C), gel content, and wipe-mass assays.",
+        "protocol_ids": ["PROT-JB-DAMPHEAT-01", "PROT-JB-DARKCTRL-01"]
+      }
+    },
+    {
+      "name": "abinitio_thermo_probe",
+      "schema": "fchem.cli-envelope.v1",
+      "provenance": "off-graph-probe:r004-abinitio",
+      "fchem_version": "0.1.0",
+      "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+      "command": ["abinitio", "thermo"],
+      "run_id": "golden-abinitio-001",
+      "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000006",
+      "replay_handle": {
+        "argv": ["r004-abinitio", "thermo", "--smiles", "O=CO", "--method", "pbe", "--basis", "def2-svp"],
+        "seed": 42,
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000006",
+        "frankensim_rev": "dca8bbb841e4",
+        "toolchain": "nightly-2026-08-31"
+      },
+      "claim_class": "Estimated",
+      "admitted": false,
+      "grants": [],
+      "writes_to_chemdb": false,
+      "five_explicits": {
+        "population": "isolated gas-phase formic acid (HCOOH, singlet neutral)",
+        "protocol": "pure-Rust RKS-PBE/def2-SVP/Becke(75,302) -> BFGS -> Eckart RRHO -> NASA-9",
+        "regime": "harmonic ideal gas at p0 = 1 bar, T in [200, 3000] K; semi-local GGA",
+        "uncertainty": "typical PBE/def2-SVP MAE ~10-25 kJ/mol on reaction enthalpies; anharmonicity omitted",
+        "stopping_policy": "SCF dE < 1e-9 Ha, opt max|g| < 1e-4 Ha/Bohr"
+      },
+      "conservation_residuals": {
+        "net_force_norm": { "value": 3.4e-12, "unit": "Ha/Bohr", "tolerance": 1e-10 },
+        "grid_electron_err": { "value": 4.2e-7, "unit": "electron", "tolerance": 1e-5 }
+      },
+      "budget_used": {
+        "wall_ms": 4820,
+        "peak_rss_mib": 142.0,
+        "cores": 4,
+        "limit_wall_s": 1200,
+        "limit_rss_mib": 16384,
+        "limit_cores": 8
+      },
+      "payload": {
+        "method": "PBE/def2-SVP/Becke(75,302)",
+        "origin": "Computed",
+        "delta_h_f_298k": { "value": -378.6, "unit": "kJ/mol" },
+        "s_298k": { "value": 248.9, "unit": "J/(mol*K)" }
+      },
+      "refusal": null
+    }
+  ],
+  "planted_negatives": [
+    {
+      "name": "fake_validated_unadmitted",
+      "expected_reason_tag": "FCHEM-CLM-RAW-COLOR",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "workspace:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+        "command": ["sim", "touch"],
+        "run_id": "neg-fake-validated",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000010",
+        "replay_handle": {
+          "argv": ["fchem", "sim", "touch"],
+          "seed": 1,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000010",
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Validated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "p",
+          "protocol": "pr",
+          "regime": "r",
+          "uncertainty": "u",
+          "stopping_policy": "s"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": 1.0,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": { "q": 1.0 },
+        "refusal": null
+      }
+    },
+    {
+      "name": "missing_five_explicits",
+      "expected_reason_tag": "FCHEM-GYM-EXPLICIT-MISSING",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "workspace:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+        "command": ["equilibrate"],
+        "run_id": "neg-missing-explicits",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000011",
+        "replay_handle": {
+          "argv": ["fchem", "equilibrate"],
+          "seed": 1,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000011",
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": 1.0,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": { "t_ad": 2200.0 },
+        "refusal": null
+      }
+    },
+    {
+      "name": "refusal_lacking_fix",
+      "expected_reason_tag": "REFUSAL-FIX-MISSING",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "workspace:fchem",
+        "fchem_version": "0.1.0",
+        "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+        "command": ["sim", "dma"],
+        "run_id": "neg-no-fix",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000012",
+        "replay_handle": {
+          "argv": ["fchem", "sim", "dma"],
+          "seed": null,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000012",
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Refused",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "five_explicits": {
+          "population": "p",
+          "protocol": "pr",
+          "regime": "r",
+          "uncertainty": "u",
+          "stopping_policy": "s"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": 1.0,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": null,
+        "refusal": {
+          "code": "FCHEM-DUR-SERVICE-LIFE",
+          "what": "Refused.",
+          "fix": "",
+          "deciding_experiment": null
+        }
+      }
+    },
+    {
+      "name": "probe_impersonating_chemdb_write",
+      "expected_reason_tag": "NL-01-PROBE-CHEMDB",
+      "envelope": {
+        "schema": "fchem.cli-envelope.v1",
+        "provenance": "off-graph-probe:r004-abinitio",
+        "fchem_version": "0.1.0",
+        "git_rev": "873b852aecaa9ffc0681062273282cce7cf90062",
+        "command": ["abinitio", "thermo"],
+        "run_id": "neg-probe-chemdb",
+        "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000013",
+        "replay_handle": {
+          "argv": ["r004-abinitio", "thermo"],
+          "seed": 0,
+          "inputs_blake3": "b3:0000000000000000000000000000000000000000000000000000000000000013",
+          "toolchain": "nightly-2026-08-31"
+        },
+        "claim_class": "Estimated",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": true,
+        "five_explicits": {
+          "population": "p",
+          "protocol": "pr",
+          "regime": "r",
+          "uncertainty": "u",
+          "stopping_policy": "s"
+        },
+        "conservation_residuals": null,
+        "budget_used": {
+          "wall_ms": 1,
+          "peak_rss_mib": 1.0,
+          "cores": 1,
+          "limit_wall_s": 60,
+          "limit_rss_mib": 1024,
+          "limit_cores": 1
+        },
+        "payload": { "e": -1.0 },
+        "refusal": null
+      }
+    }
+  ]
+}

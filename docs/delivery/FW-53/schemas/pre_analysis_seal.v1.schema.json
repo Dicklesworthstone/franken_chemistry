@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenchemistry.local/schemas/oed/pre_analysis_seal.v1.schema.json",
+  "title": "OED PreAnalysisSeal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "seal_id",
+    "domain_separator",
+    "sealed_at",
+    "seed",
+    "hypothesis_set",
+    "noise_model",
+    "design_space",
+    "stopping_rule",
+    "null_baselines",
+    "predicted_marginals"
+  ],
+  "properties": {
+    "schema": { "const": "fchem.oed.pre-analysis-seal.v1" },
+    "seal_id": { "type": "string", "pattern": "^b3:[0-9a-f]{64}$" },
+    "domain_separator": { "const": "org.franken-chemistry.oed.pre-analysis-seal.v1" },
+    "sealed_at": { "type": "string", "minLength": 20 },
+    "seed": { "type": "integer", "minimum": 0 },
+    "hypothesis_set": { "type": "object" },
+    "noise_model": { "type": "object" },
+    "design_space": { "type": "object" },
+    "stopping_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bf_threshold", "max_rounds", "eig_min_bits", "min_ess"],
+      "properties": {
+        "bf_threshold": { "type": "number", "exclusiveMinimum": 1.0 },
+        "max_rounds": { "type": "integer", "minimum": 1 },
+        "eig_min_bits": { "type": "number", "minimum": 0.0 },
+        "min_ess": { "type": "number", "minimum": 10.0 }
+      }
+    },
+    "null_baselines": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "enum": ["NULL-0", "NULL-1"] }
+    },
+    "predicted_marginals": {
+      "type": "object",
+      "minProperties": 1
+    }
+  }
+}

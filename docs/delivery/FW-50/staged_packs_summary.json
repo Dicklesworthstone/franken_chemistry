@@ -1,0 +1,60 @@
+{
+  "schema": "fchem.fw50-staged-summary.v1",
+  "data_chemreg_seal_untouched": true,
+  "data_chemdb_seal_untouched": true,
+  "bd014_baseline_b3": "b3:a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0",
+  "bd015_baseline_b3": "b3:2ee05fe8f6a5ddcb00363fefb74dd28f889013e7dcdc9e6a12786ca0a39e2e7e",
+  "quarantined_excluded": [
+    "10.1016/j.est.2024.110675"
+  ],
+  "packs": [
+    {
+      "pack_id": "fchem-pcm-ma11101896",
+      "doi": "10.3390/ma11101896",
+      "obs": 30,
+      "claims": 88,
+      "direct": 82,
+      "indirect": 6,
+      "manifest_b3": "b3:b0c021de2585e41d9e7022d6b2a4591069d616c7868078b6bac8b85c92e3f72f",
+      "properties_b3": "b3:eefbcecb5921498c173909aa50dbfa5e5fb9ea93232a90184cc2094c91d9c7b4",
+      "provenance_b3": "b3:fd054c7e9276f700fb1df59f6bf4b9a799fe2100c7b9392b43a0b12aa2b61b9f",
+      "rights_draft_b3": "b3:c974892a108525d8203b770774156b81211e9a36a7fd0c35d1158db2116ae232"
+    },
+    {
+      "pack_id": "fchem-pcm-polym13121987",
+      "doi": "10.3390/polym13121987",
+      "obs": 17,
+      "claims": 75,
+      "direct": 75,
+      "indirect": 0,
+      "manifest_b3": "b3:a90969452980c9106d61d62b4428d016d3e4a1cda2b746ea5c5dd0307a0570f9",
+      "properties_b3": "b3:3ad4073cd058c7e370ff083e127818d36e6b265de84e21a0e990f6b62bd7e37c",
+      "provenance_b3": "b3:c93ff9bd34ccfc89a366293cc41ac2fbcc84a9172d85f6a293fd6f73ca8a2615",
+      "rights_draft_b3": "b3:a18ebe704554474daf2666bd0ea508d69f1f98c8a3f1457ffcc8e3aadcb4a8fc"
+    },
+    {
+      "pack_id": "fchem-pu-polym13081255",
+      "doi": "10.3390/polym13081255",
+      "obs": 36,
+      "claims": 77,
+      "direct": 72,
+      "indirect": 5,
+      "manifest_b3": "b3:a8379ab401a1b208c346da20f1c8e345e40be52d098c19eb7d706ac2ad27eb74",
+      "properties_b3": "b3:043594e9f0c4b9f4c8a29f527a140273c8e74fb5a68896efac87e27c14c506fe",
+      "provenance_b3": "b3:c31ff7c809e0e82c34ba7f1038b946983cd9e1581a7af0683097888f4e8fa033",
+      "rights_draft_b3": "b3:66f54bda4e13e873a057171c3182bf24bddf9e4796f567524766ff865f05983c"
+    },
+    {
+      "pack_id": "fchem-pu-ijms23147904",
+      "doi": "10.3390/ijms23147904",
+      "obs": 38,
+      "claims": 105,
+      "direct": 87,
+      "indirect": 18,
+      "manifest_b3": "b3:dde1e83bf8b084b4f86cc80ea3cd2c668a54a6ffa4d020ceba6fea9055eaf97b",
+      "properties_b3": "b3:45262956ee08ae03ecadf1e894cd610d5ab42adadbe39a059aed03b70cf47bcd",
+      "provenance_b3": "b3:012992e5667cfaad9344f496e2642f3fc033d539c5b4fd1814fe76606cda8b65",
+      "rights_draft_b3": "b3:acb9645ce74aff9cc9fe07698dafaa11daf3b7d7497e25b7a287567b64662c45"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenchemistry.local/schemas/oed/discrimination_receipt.v1.schema.json",
+  "title": "OED DiscriminationReceipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "claim_class",
+    "admitted",
+    "grants",
+    "writes_to_chemdb",
+    "seal_id",
+    "observed_at",
+    "verdict",
+    "posterior_weights",
+    "pairwise_log10_bf",
+    "proper_scores",
+    "eig_nats",
+    "eig_bits",
+    "null_comparison",
+    "power_estimate",
+    "next_experiments",
+    "refusal"
+  ],
+  "properties": {
+    "schema": { "const": "fchem.oed.discrimination-receipt.v1" },
+    "claim_class": { "enum": ["Estimated", "Refused"] },
+    "admitted": { "const": false },
+    "grants": { "type": "array", "maxItems": 0 },
+    "writes_to_chemdb": { "const": false },
+    "seal_id": { "type": "string", "pattern": "^b3:[0-9a-f]{64}$" },
+    "observed_at": { "type": ["string", "null"] },
+    "verdict": { "enum": ["Separated", "Indeterminate", "Refused"] },
+    "posterior_weights": { "type": "object", "minProperties": 2 },
+    "pairwise_log10_bf": { "type": "object" },
+    "proper_scores": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["log_score", "brier_score"],
+      "properties": {
+        "log_score": { "type": "number", "minimum": 0.0 },
+        "brier_score": { "type": "number", "minimum": 0.0, "maximum": 2.0 }
+      }
+    },
+    "eig_nats": { "type": "number", "minimum": 0.0 },
+    "eig_bits": { "type": "number", "minimum": 0.0 },
+    "null_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["null_0_eig_bits", "null_1_eig_bits", "margin_over_null_0_bits", "margin_over_null_1_bits"],
+      "properties": {
+        "null_0_eig_bits": { "type": "number", "minimum": 0.0 },
+        "null_1_eig_bits": { "type": "number", "minimum": 0.0 },
+        "margin_over_null_0_bits": { "type": "number" },
+        "margin_over_null_1_bits": { "type": "number" }
+      }
+    },
+    "power_estimate": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["power", "false_positive_rate", "n_trials"],
+      "properties": {
+        "power": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "false_positive_rate": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "n_trials": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "next_experiments": { "type": "array" },
+    "refusal": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["code", "what", "fix", "deciding_experiment"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^FCHEM-[A-Z0-9]+-[A-Z0-9-]+$" },
+        "what": { "type": "string", "minLength": 1 },
+        "fix": { "type": "string", "minLength": 1 },
+        "deciding_experiment": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://frankenchemistry.local/schemas/oed/experiment_design_space.v1.schema.json",
+  "title": "OED ExperimentDesignSpace v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "space_id", "factors", "assays", "cost_budget", "wall_budget_s", "max_batch_size"],
+  "properties": {
+    "schema": { "const": "fchem.oed.design-space.v1" },
+    "space_id": { "type": "string", "minLength": 1 },
+    "factors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "unit", "kind"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "unit": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["continuous", "discrete"] },
+          "low": { "type": "number" },
+          "high": { "type": "number" },
+          "values": { "type": "array", "minItems": 1 }
+        }
+      }
+    },
+    "assays": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["assay_id", "cost", "wall_s", "observables"],
+        "properties": {
+          "assay_id": { "type": "string", "minLength": 1 },
+          "cost": { "type": "number", "exclusiveMinimum": 0.0 },
+          "wall_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+          "observables": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+          "is_dark_control": { "type": "boolean" }
+        }
+      }
+    },
+    "cost_budget": { "type": "number", "exclusiveMinimum": 0.0 },
+    "wall_budget_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+    "max_batch_size": { "type": "integer", "minimum": 1, "maximum": 16 }
+  }
+}

@@ -1,0 +1,5 @@
+# Probe-local Cargo config (FW-52.01; plan §41.7 DESIGN 1, §43.1).
+# Inherits root `.cargo/config.toml` `[build] jobs = 8` and `RAYON_NUM_THREADS` without overriding them.
+# Marks a development equivalence class only — never verified graph evidence.
+[env]
+FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r003-thermochem-v1"

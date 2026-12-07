@@ -1,0 +1,695 @@
+{
+  "fixtures": [
+    {
+      "name": "jb_3mech",
+      "seal": {
+        "schema": "fchem.oed.pre-analysis-seal.v1",
+        "domain_separator": "org.franken-chemistry.oed.pre-analysis-seal.v1",
+        "sealed_at": "2026-12-06T20:00:00+00:00",
+        "seed": 20261209,
+        "hypothesis_set": {
+          "schema": "fchem.oed.hypothesis-set.v1",
+          "set_id": "jb-l2-tack-3mech",
+          "mechanisms": [
+            {
+              "id": "M_hyd",
+              "name": "RH-activated hydrolysis scission",
+              "prior_weight": 0.34,
+              "forward_adapter_id": "jb.hyd.v1",
+              "parameters": [
+                {
+                  "name": "Ea_hyd",
+                  "unit": "kJ/mol",
+                  "prior_kind": "Uniform",
+                  "low": 50.0,
+                  "high": 120.0
+                }
+              ]
+            },
+            {
+              "id": "M_mig",
+              "name": "Fickian plasticizer exudation",
+              "prior_weight": 0.33,
+              "forward_adapter_id": "jb.mig.v1",
+              "parameters": [
+                {
+                  "name": "D0",
+                  "unit": "m2/s",
+                  "prior_kind": "LogUniform",
+                  "low": 1e-16,
+                  "high": 1e-12
+                }
+              ]
+            },
+            {
+              "id": "M_uv",
+              "name": "Photo-oxidative scission",
+              "prior_weight": 0.33,
+              "forward_adapter_id": "jb.uv.v1",
+              "parameters": [
+                {
+                  "name": "k_uv",
+                  "unit": "1/s",
+                  "prior_kind": "LogUniform",
+                  "low": 1e-09,
+                  "high": 1e-05
+                }
+              ]
+            }
+          ]
+        },
+        "noise_model": {
+          "schema": "fchem.oed.noise-model.v1",
+          "model_id": "jb-multi-assay-noise",
+          "channels": [
+            {
+              "observable": "Eprime_32C",
+              "unit": "Pa",
+              "family": "LogNormal",
+              "sigma_abs": 50000.0,
+              "sigma_rel": 0.05,
+              "loq": null
+            },
+            {
+              "observable": "GC_pct",
+              "unit": "%",
+              "family": "Gaussian",
+              "sigma_abs": 1.0,
+              "sigma_rel": 0.0,
+              "loq": null
+            },
+            {
+              "observable": "wipe_mass_mg",
+              "unit": "mg",
+              "family": "CensoredGaussian",
+              "sigma_abs": 0.05,
+              "sigma_rel": 0.02,
+              "loq": 0.1
+            }
+          ],
+          "replicate_blocks": [
+            {
+              "block_id": "blk-1",
+              "specimen_lot_id": "lot-L2-A",
+              "n_technical_replicates": 3,
+              "independent": true
+            },
+            {
+              "block_id": "blk-2",
+              "specimen_lot_id": "lot-L2-B",
+              "n_technical_replicates": 3,
+              "independent": true
+            }
+          ]
+        },
+        "design_space": {
+          "schema": "fchem.oed.design-space.v1",
+          "space_id": "jb-aging-box",
+          "factors": [
+            {
+              "name": "T",
+              "unit": "K",
+              "kind": "continuous",
+              "low": 298.15,
+              "high": 358.15
+            },
+            {
+              "name": "RH",
+              "unit": "%",
+              "kind": "continuous",
+              "low": 0.0,
+              "high": 95.0
+            },
+            {
+              "name": "irradiance",
+              "unit": "W/m2",
+              "kind": "discrete",
+              "values": [
+                0.0,
+                50.0
+              ]
+            }
+          ],
+          "assays": [
+            {
+              "assay_id": "dma_gel_wipe",
+              "cost": 1.0,
+              "wall_s": 60,
+              "observables": [
+                "Eprime_32C",
+                "GC_pct",
+                "wipe_mass_mg"
+              ],
+              "is_dark_control": false
+            },
+            {
+              "assay_id": "dark_control",
+              "cost": 0.8,
+              "wall_s": 60,
+              "observables": [
+                "Eprime_32C",
+                "GC_pct",
+                "wipe_mass_mg"
+              ],
+              "is_dark_control": true
+            }
+          ],
+          "cost_budget": 3.0,
+          "wall_budget_s": 600,
+          "max_batch_size": 3
+        },
+        "stopping_rule": {
+          "bf_threshold": 10.0,
+          "max_rounds": 3,
+          "eig_min_bits": 0.05,
+          "min_ess": 200.0
+        },
+        "null_baselines": [
+          "NULL-0",
+          "NULL-1"
+        ],
+        "predicted_marginals": {
+          "M_hyd": -2.14,
+          "M_mig": -4.88,
+          "M_uv": -5.12
+        },
+        "seal_id": "b3:00d6c06dc88e939f46ecdea1030673b0e67e87216a1eb714060093ff3cf5f353"
+      },
+      "receipt": {
+        "schema": "fchem.oed.discrimination-receipt.v1",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "seal_id": "b3:00d6c06dc88e939f46ecdea1030673b0e67e87216a1eb714060093ff3cf5f353",
+        "claim_class": "Estimated",
+        "observed_at": "2026-12-06T21:00:00+00:00",
+        "verdict": "Separated",
+        "posterior_weights": {
+          "M_hyd": 0.94,
+          "M_mig": 0.03,
+          "M_uv": 0.03
+        },
+        "pairwise_log10_bf": {
+          "M_hyd/M_mig": 1.49,
+          "M_hyd/M_uv": 1.49
+        },
+        "proper_scores": {
+          "log_score": 0.0619,
+          "brier_score": 0.0054
+        },
+        "eig_nats": 0.63769541,
+        "eig_bits": 0.92,
+        "null_comparison": {
+          "null_0_eig_bits": 0.41,
+          "null_1_eig_bits": 0.35,
+          "margin_over_null_0_bits": 0.51,
+          "margin_over_null_1_bits": 0.57
+        },
+        "power_estimate": {
+          "power": 0.94,
+          "false_positive_rate": 0.02,
+          "n_trials": 300
+        },
+        "next_experiments": [
+          {
+            "assay_id": "dark_control",
+            "T_K": 348.15,
+            "RH_pct": 85.0,
+            "irradiance": 0.0
+          }
+        ],
+        "refusal": null
+      }
+    },
+    {
+      "name": "cure_3mech",
+      "seal": {
+        "schema": "fchem.oed.pre-analysis-seal.v1",
+        "domain_separator": "org.franken-chemistry.oed.pre-analysis-seal.v1",
+        "sealed_at": "2026-12-06T20:05:00+00:00",
+        "seed": 20261210,
+        "hypothesis_set": {
+          "schema": "fchem.oed.hypothesis-set.v1",
+          "set_id": "dsc-cure-3mech",
+          "mechanisms": [
+            {
+              "id": "nth_order",
+              "name": "n-th order (1-alpha)^n",
+              "prior_weight": 0.34,
+              "forward_adapter_id": "cure.nth.v1",
+              "parameters": [
+                {
+                  "name": "n",
+                  "unit": "1",
+                  "prior_kind": "Uniform",
+                  "low": 0.8,
+                  "high": 2.5
+                }
+              ]
+            },
+            {
+              "id": "kamal_sourour",
+              "name": "Autocatalytic Kamal-Sourour",
+              "prior_weight": 0.33,
+              "forward_adapter_id": "cure.ks.v1",
+              "parameters": [
+                {
+                  "name": "m",
+                  "unit": "1",
+                  "prior_kind": "Uniform",
+                  "low": 0.2,
+                  "high": 1.5
+                }
+              ]
+            },
+            {
+              "id": "diffusion_rabinowitch",
+              "name": "Diffusion-limited vitrification",
+              "prior_weight": 0.33,
+              "forward_adapter_id": "cure.diff.v1",
+              "parameters": [
+                {
+                  "name": "C_diff",
+                  "unit": "1",
+                  "prior_kind": "Uniform",
+                  "low": 10.0,
+                  "high": 40.0
+                }
+              ]
+            }
+          ]
+        },
+        "noise_model": {
+          "schema": "fchem.oed.noise-model.v1",
+          "model_id": "dsc-heatflow-noise",
+          "channels": [
+            {
+              "observable": "heat_flow_w_g",
+              "unit": "W/g",
+              "family": "Gaussian",
+              "sigma_abs": 0.005,
+              "sigma_rel": 0.01,
+              "loq": null
+            }
+          ],
+          "replicate_blocks": [
+            {
+              "block_id": "dsc-blk-1",
+              "specimen_lot_id": "resin-01",
+              "n_technical_replicates": 2,
+              "independent": true
+            }
+          ]
+        },
+        "design_space": {
+          "schema": "fchem.oed.design-space.v1",
+          "space_id": "dsc-ramp-iso",
+          "factors": [
+            {
+              "name": "q_h",
+              "unit": "K/min",
+              "kind": "discrete",
+              "values": [
+                2,
+                5,
+                10,
+                20
+              ]
+            },
+            {
+              "name": "T_iso",
+              "unit": "K",
+              "kind": "continuous",
+              "low": 333.15,
+              "high": 403.15
+            }
+          ],
+          "assays": [
+            {
+              "assay_id": "dsc_scan",
+              "cost": 1.0,
+              "wall_s": 120,
+              "observables": [
+                "heat_flow_w_g"
+              ]
+            }
+          ],
+          "cost_budget": 4.0,
+          "wall_budget_s": 600,
+          "max_batch_size": 4
+        },
+        "stopping_rule": {
+          "bf_threshold": 10.0,
+          "max_rounds": 4,
+          "eig_min_bits": 0.05,
+          "min_ess": 200.0
+        },
+        "null_baselines": [
+          "NULL-0",
+          "NULL-1"
+        ],
+        "predicted_marginals": {
+          "nth_order": -3.1,
+          "kamal_sourour": -2.4,
+          "diffusion_rabinowitch": -3.9
+        },
+        "seal_id": "b3:3e417b345fe8d5cdf4259539533cdbebd149f71da3ed4a352def0e4bc0463e46"
+      },
+      "receipt": {
+        "schema": "fchem.oed.discrimination-receipt.v1",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "seal_id": "b3:3e417b345fe8d5cdf4259539533cdbebd149f71da3ed4a352def0e4bc0463e46",
+        "claim_class": "Estimated",
+        "observed_at": "2026-12-06T20:30:00+00:00",
+        "verdict": "Indeterminate",
+        "posterior_weights": {
+          "nth_order": 0.25,
+          "kamal_sourour": 0.65,
+          "diffusion_rabinowitch": 0.1
+        },
+        "pairwise_log10_bf": {
+          "kamal_sourour/nth_order": 0.415
+        },
+        "proper_scores": {
+          "log_score": 0.4308,
+          "brier_score": 0.195
+        },
+        "eig_nats": 0.40202536,
+        "eig_bits": 0.58,
+        "null_comparison": {
+          "null_0_eig_bits": 0.29,
+          "null_1_eig_bits": 0.22,
+          "margin_over_null_0_bits": 0.29,
+          "margin_over_null_1_bits": 0.36
+        },
+        "power_estimate": {
+          "power": 0.88,
+          "false_positive_rate": 0.03,
+          "n_trials": 100
+        },
+        "next_experiments": [
+          {
+            "assay_id": "dsc_scan",
+            "q_h": 2,
+            "T_iso": 353.15
+          }
+        ],
+        "refusal": null
+      }
+    },
+    {
+      "name": "h2o2_2mech",
+      "seal": {
+        "schema": "fchem.oed.pre-analysis-seal.v1",
+        "domain_separator": "org.franken-chemistry.oed.pre-analysis-seal.v1",
+        "sealed_at": "2026-12-06T20:10:00+00:00",
+        "seed": 20261211,
+        "hypothesis_set": {
+          "schema": "fchem.oed.hypothesis-set.v1",
+          "set_id": "h2o2-troe-2mech",
+          "mechanisms": [
+            {
+              "id": "H_A",
+              "name": "ohmech baseline H+O2+M Troe Fc=0.5",
+              "prior_weight": 0.5,
+              "forward_adapter_id": "gas.ohmech.ha",
+              "parameters": [
+                {
+                  "name": "Fc",
+                  "unit": "1",
+                  "prior_kind": "TruncatedNormal",
+                  "low": 0.3,
+                  "high": 0.7,
+                  "mean": 0.5,
+                  "sd": 0.05
+                }
+              ]
+            },
+            {
+              "id": "H_B",
+              "name": "altered H+O2+M collider efficiency",
+              "prior_weight": 0.5,
+              "forward_adapter_id": "gas.ohmech.hb",
+              "parameters": [
+                {
+                  "name": "Fc",
+                  "unit": "1",
+                  "prior_kind": "TruncatedNormal",
+                  "low": 0.6,
+                  "high": 0.95,
+                  "mean": 0.8,
+                  "sd": 0.05
+                }
+              ]
+            }
+          ]
+        },
+        "noise_model": {
+          "schema": "fchem.oed.noise-model.v1",
+          "model_id": "shock-tube-tau-noise",
+          "channels": [
+            {
+              "observable": "tau_ign_s",
+              "unit": "s",
+              "family": "CensoredLogNormal",
+              "sigma_abs": 1e-06,
+              "sigma_rel": 0.12,
+              "loq": 5e-06
+            }
+          ],
+          "replicate_blocks": [
+            {
+              "block_id": "st-1",
+              "specimen_lot_id": "gas-bottle-1",
+              "n_technical_replicates": 2,
+              "independent": true
+            }
+          ]
+        },
+        "design_space": {
+          "schema": "fchem.oed.design-space.v1",
+          "space_id": "h2o2-2nd-limit",
+          "factors": [
+            {
+              "name": "T",
+              "unit": "K",
+              "kind": "continuous",
+              "low": 750.0,
+              "high": 1200.0
+            },
+            {
+              "name": "P",
+              "unit": "Pa",
+              "kind": "continuous",
+              "low": 1000.0,
+              "high": 5000000.0
+            }
+          ],
+          "assays": [
+            {
+              "assay_id": "shock_tube",
+              "cost": 1.0,
+              "wall_s": 30,
+              "observables": [
+                "tau_ign_s"
+              ]
+            }
+          ],
+          "cost_budget": 3.0,
+          "wall_budget_s": 300,
+          "max_batch_size": 2
+        },
+        "stopping_rule": {
+          "bf_threshold": 10.0,
+          "max_rounds": 3,
+          "eig_min_bits": 0.05,
+          "min_ess": 200.0
+        },
+        "null_baselines": [
+          "NULL-0",
+          "NULL-1"
+        ],
+        "predicted_marginals": {
+          "H_A": -1.05,
+          "H_B": -3.82
+        },
+        "seal_id": "b3:0dbd7fcb1cf662163dab627c33f659fb21c191f4dc29ab8423ca33c95f33c3f1"
+      },
+      "receipt": {
+        "schema": "fchem.oed.discrimination-receipt.v1",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "seal_id": "b3:0dbd7fcb1cf662163dab627c33f659fb21c191f4dc29ab8423ca33c95f33c3f1",
+        "claim_class": "Estimated",
+        "observed_at": "2026-12-06T20:20:00+00:00",
+        "verdict": "Separated",
+        "posterior_weights": {
+          "H_A": 0.96,
+          "H_B": 0.04
+        },
+        "pairwise_log10_bf": {
+          "H_A/H_B": 1.38
+        },
+        "proper_scores": {
+          "log_score": 0.0408,
+          "brier_score": 0.0032
+        },
+        "eig_nats": 0.51292891,
+        "eig_bits": 0.74,
+        "null_comparison": {
+          "null_0_eig_bits": 0.18,
+          "null_1_eig_bits": 0.12,
+          "margin_over_null_0_bits": 0.56,
+          "margin_over_null_1_bits": 0.62
+        },
+        "power_estimate": {
+          "power": 0.95,
+          "false_positive_rate": 0.01,
+          "n_trials": 200
+        },
+        "next_experiments": [
+          {
+            "assay_id": "shock_tube",
+            "T_K": 860.0,
+            "P_Pa": 120000.0
+          }
+        ],
+        "refusal": null
+      }
+    },
+    {
+      "name": "unobservable_foil",
+      "seal": {
+        "schema": "fchem.oed.pre-analysis-seal.v1",
+        "domain_separator": "org.franken-chemistry.oed.pre-analysis-seal.v1",
+        "sealed_at": "2026-12-06T20:15:00+00:00",
+        "seed": 20261212,
+        "hypothesis_set": {
+          "schema": "fchem.oed.hypothesis-set.v1",
+          "set_id": "jb-single-assay-foil",
+          "mechanisms": [
+            {
+              "id": "M_hyd",
+              "name": "Hydrolysis",
+              "prior_weight": 0.5,
+              "forward_adapter_id": "jb.hyd.v1",
+              "parameters": []
+            },
+            {
+              "id": "M_mig",
+              "name": "Migration",
+              "prior_weight": 0.5,
+              "forward_adapter_id": "jb.mig.v1",
+              "parameters": []
+            }
+          ]
+        },
+        "noise_model": {
+          "schema": "fchem.oed.noise-model.v1",
+          "model_id": "single-eprime-noise",
+          "channels": [
+            {
+              "observable": "Eprime_32C",
+              "unit": "Pa",
+              "family": "Gaussian",
+              "sigma_abs": 200000.0,
+              "sigma_rel": 0.1,
+              "loq": null
+            }
+          ],
+          "replicate_blocks": [
+            {
+              "block_id": "single-1",
+              "specimen_lot_id": "lot-L2-A",
+              "n_technical_replicates": 1,
+              "independent": true
+            }
+          ]
+        },
+        "design_space": {
+          "schema": "fchem.oed.design-space.v1",
+          "space_id": "degenerate-single-point",
+          "factors": [
+            {
+              "name": "T",
+              "unit": "K",
+              "kind": "discrete",
+              "values": [
+                305.15
+              ]
+            }
+          ],
+          "assays": [
+            {
+              "assay_id": "eprime_only",
+              "cost": 1.0,
+              "wall_s": 10,
+              "observables": [
+                "Eprime_32C"
+              ]
+            }
+          ],
+          "cost_budget": 1.0,
+          "wall_budget_s": 60,
+          "max_batch_size": 1
+        },
+        "stopping_rule": {
+          "bf_threshold": 10.0,
+          "max_rounds": 1,
+          "eig_min_bits": 0.05,
+          "min_ess": 200.0
+        },
+        "null_baselines": [
+          "NULL-0",
+          "NULL-1"
+        ],
+        "predicted_marginals": {
+          "M_hyd": -1.2,
+          "M_mig": -1.2
+        },
+        "seal_id": "b3:a32d9b9ed850634e735abcfce66fae9d18f3beaf77e08f573af544a606f93c39"
+      },
+      "receipt": {
+        "schema": "fchem.oed.discrimination-receipt.v1",
+        "admitted": false,
+        "grants": [],
+        "writes_to_chemdb": false,
+        "seal_id": "b3:a32d9b9ed850634e735abcfce66fae9d18f3beaf77e08f573af544a606f93c39",
+        "claim_class": "Refused",
+        "observed_at": null,
+        "verdict": "Refused",
+        "posterior_weights": {
+          "M_hyd": 0.5,
+          "M_mig": 0.5
+        },
+        "pairwise_log10_bf": {
+          "M_hyd/M_mig": 0.0
+        },
+        "proper_scores": null,
+        "eig_nats": 0.00554518,
+        "eig_bits": 0.008,
+        "null_comparison": {
+          "null_0_eig_bits": 0.008,
+          "null_1_eig_bits": 0.008,
+          "margin_over_null_0_bits": 0.0,
+          "margin_over_null_1_bits": 0.0
+        },
+        "power_estimate": {
+          "power": 0.05,
+          "false_positive_rate": 0.05,
+          "n_trials": 100
+        },
+        "next_experiments": [],
+        "refusal": {
+          "code": "FCHEM-GYM-UNOBSERVABLE",
+          "what": "max_d EIG(d) = 0.008 bits < eig_min_bits = 0.05 bits; single unaged E'(32 C) cannot separate M_hyd from M_mig.",
+          "fix": "Add gel-content (GC%) and surface wipe-mass assays across varying RH & dark-control temperature conditions (see also FCHEM-DUR-UNPOWERED-DETECTOR).",
+          "deciding_experiment": "Damp-heat + dry-heat paired aging with DMA E'(32 C) + THF gel content + wipe mass."
+        }
+      }
+    }
+  ]
+}
