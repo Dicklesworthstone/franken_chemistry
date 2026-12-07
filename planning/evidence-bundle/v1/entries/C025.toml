@@ -1,0 +1,44 @@
+# Portable Evidence Bundle v1 entry for C025 (BD-553.02; §0.6, G-DATA-94).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "C025"
+kind = "claim"
+status = "Unavailable"
+disposition = "FACT"
+disposition_basis = "MOR_CLAIMS.jsonl status=VERIFIED, claim_type=observation"
+citations = ["§1:L401", "§1:L524"]
+unavailable_reason = "Primary empirical object is FrankenSim data/matdb/seed-v1 uncertainty census (local-only commit 6383b27a / fc82b4ab2e) absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized. Never silently substituted from HEAD or author $HOME."
+reviewer_agreement_note = "Reviewer agreement across model families is process provenance only, never empirical replication (§0.6)."
+
+[rights]
+rights_record = "project-owned:franken_chemistry (secondary MOR_CLAIMS.jsonl metadata only; upstream FrankenSim source not excerpted)"
+excerpt_permitted = false
+quarantine_bytes_included = false
+
+[locator]
+repository = "frankensim"
+url = "https://github.com/Dicklesworthstone/frankensim.git"
+retrieval_date = "2026-12-05"
+commit = ""
+tree = ""
+blob = ""
+path = ""
+line_start = 0
+line_end = 0
+git_bundle = ""
+git_bundle_blake3 = ""
+dirty_patch = ""
+dirty_patch_blake3 = ""
+resolved_blake3 = ""
+
+[execution]
+command = "Awaiting BD-004.01 authorized git bundle for local-only FrankenSim commit; never resolved against HEAD."
+script = "planning/tools/build_bd_553_bundle.py"
+toolchain = "git + cargo xtask bundle-check"
+os = "platform-independent (clean-clone reproducible once BD-004.01 lands)"
+env_vars = ["FCHEM_GIT_REV=873b852aecaa9ffc0681062273282cce7cf90062", "LC_ALL=C"]
+limits = "RULE 1.1 (<=16 GiB, <=8 cores, <=3600 s); upstream FrankenSim object absent from origin and BD-004.01 bundle."
+
+[output]
+raw_output_path = "raw/C025.txt"
+raw_output_blake3 = "b3:bf45b385397ed2224fd413e3b76ebac231256dd6cbebf69703b17ba7dcad750f"
+recorded_summary = "Unavailable upstream FrankenSim object for C025; MOR record hashed at b3:425a416d9f39a7f15cb9501f29fbe2ecbe1d2bc3a9927e14aad3ec512b9e56d0."

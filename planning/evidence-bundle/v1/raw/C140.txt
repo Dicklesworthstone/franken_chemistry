@@ -1,0 +1,9 @@
+id: C140
+status: Resolved
+disposition: FACT
+source: MOR_CLAIMS.jsonl:L140 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:3f27f5e492b3d826eaf603d3a0a8e171443c10c35cc9faf3aaaa34325040a936
+claim_type: observation
+mor_status: VERIFIED
+evidence_refs: E129, E130, E042
+excerpt: OMITTED (digest and locator only per §33.7 for externally published literature)

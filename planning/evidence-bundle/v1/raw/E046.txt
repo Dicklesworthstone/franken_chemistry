@@ -1,0 +1,6 @@
+id: E046
+status: Unavailable
+disposition: FACT
+upstream_target: ripgrep across frankensim/*.md and frankensim/docs at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (ripgrep across frankensim/*.md and frankensim/docs at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L110 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:e78fc980a5be7da265119cb365f24d3e955feaed35dfcdbbd1a615d33a2853c3)

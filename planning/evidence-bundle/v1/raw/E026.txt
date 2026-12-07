@@ -1,0 +1,6 @@
+id: E026
+status: Unavailable
+disposition: FACT
+upstream_target: cross-repo ripgrep across sibling franken* and asupersync workspaces (local developer tree)
+unavailable_reason: Primary upstream object (cross-repo ripgrep across sibling franken* and asupersync workspaces (local developer tree)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L95 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:1aae0a2dfc49a8e76297581131950d15a57bdbbe715b838307ae779733e9e408)

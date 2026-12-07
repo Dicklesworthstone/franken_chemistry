@@ -1,0 +1,87 @@
+# BD-010.02 V0 per-crate and FD-row §41.5 normal_build_inputs_blake3 source-hash baseline.
+# Domain: fchem-normal-build-inputs-v1 (tags 0x00/0x10/0x01/0x02/0x11; canonical TOML [dependencies]/[features]).
+# Computed directly through `xtask check-stack-lock --hash-normal-inputs` (byte-identical to BD-004/BD-020/BD-605).
+
+schema_version = "fchem.v0-source-hashes.v1"
+bead = "BD-010.02"
+project = "frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+domain = "fchem-normal-build-inputs-v1"
+
+[[v0_crate]]
+name = "fs-qty"
+normal_build_inputs_blake3 = "b3:c1f5fb160e118c983bc04d728d1ff00523067e7c830ce89fb8cd09c689a3c6bc"
+
+[[v0_crate]]
+name = "fs-blake3"
+normal_build_inputs_blake3 = "b3:ab47f05f4663ceef77d1f4621c2650d91118975ffd40be2c26ece1550e24bff9"
+
+[[v0_crate]]
+name = "fs-obs"
+normal_build_inputs_blake3 = "b3:16e10490cbfb23c2a360b57f6aa5d00fa8770ea4b7efc341e478a23dfba0471a"
+
+[[v0_crate]]
+name = "fs-ivl"
+normal_build_inputs_blake3 = "b3:aec05ed4c650abcf7a9af6662a933f98a6e6a4bd58b387c5c03df605b0a36c2f"
+
+[[v0_crate]]
+name = "fs-math"
+normal_build_inputs_blake3 = "b3:2d09be027f7dc0a7be7e688a1440d3cd1f4dc20f5088754c245ae84928c13c4e"
+
+[[v0_crate]]
+name = "fs-evidence"
+normal_build_inputs_blake3 = "b3:7470b6b8d332f3aeb8d2d1814232b46e7b9b1f07793b6300680b8f99cc3b50d1"
+
+[[v0_crate]]
+name = "fs-matdb"
+normal_build_inputs_blake3 = "b3:3f4888c28fd9d96ed06cc68fbce43bd60a8d8540ba50ec91fdc59f7baa116b48"
+
+[[fd_row]]
+id = "FD-01"
+crates = ["fs-qty", "fs-blake3", "fs-obs", "fs-ivl", "fs-math"]
+normal_build_inputs_blake3 = "b3:f6fb6ea9f255877254ddddfdf548d78fe7cc85c6bee4e74f676d977c85bfeaee"
+
+[[fd_row]]
+id = "FD-02"
+crates = ["fs-evidence"]
+normal_build_inputs_blake3 = "b3:7470b6b8d332f3aeb8d2d1814232b46e7b9b1f07793b6300680b8f99cc3b50d1"
+
+[[fd_row]]
+id = "FD-03"
+crates = ["fs-matdb"]
+normal_build_inputs_blake3 = "b3:3f4888c28fd9d96ed06cc68fbce43bd60a8d8540ba50ec91fdc59f7baa116b48"
+
+[[fd_row]]
+id = "FD-04"
+crates = ["fs-thermochem"]
+normal_build_inputs_blake3 = "b3:30b55bc7eeb4edad0d5523c89652fde3cea2e4c31aaa357f9fdfaa228aab3285"
+
+[[fd_row]]
+id = "FD-05"
+crates = ["fs-vvreg"]
+normal_build_inputs_blake3 = "b3:6adf9bc37855207131590ffc1fc66e859910f20b46978b7c35e5162d8f2309c3"
+
+[[fd_row]]
+id = "FD-08"
+crates = ["fs-eproc"]
+normal_build_inputs_blake3 = "b3:d34b70551518ec76504ddbf40e8e4610d8e927f0d4241aae86d6951aaf3e9e56"
+
+[[fd_row]]
+id = "FD-09"
+crates = ["fs-package", "fs-checker", "fs-crosswalk"]
+normal_build_inputs_blake3 = "b3:08c99467f4343301e5fca29babd61a29a94fc3b5dfa1bae83f77a464ed596c9d"
+
+[[fd_row]]
+id = "FD-10"
+crates = ["fs-govern"]
+normal_build_inputs_blake3 = "b3:bebe0b774868488e527c0fc99fc2b2997d481c4404cca981d168bc6373eeb9ab"
+
+[[fd_row]]
+id = "FD-15"
+crates = ["fs-mms", "fs-casebook", "fs-detaudit"]
+normal_build_inputs_blake3 = "b3:84607a12fbeac18db5bc0b2c41bb5499d8e3f2b13c51f183a2a9b84a5dd4f2bc"
+
+[[fd_row]]
+id = "FD-18"
+crates = ["fs-rand"]
+normal_build_inputs_blake3 = "b3:43e74e5cd0aedc9790bc17f0fe5fdbe02ee30606e956091955980432e7a2531a"

@@ -54,7 +54,7 @@
 > once by `docs/delivery/import_beads.py` (§56.7):
 >   - Round 1 gave every bead a full body. Its 154 plan-defect proposals were applied to the plan and to `br`, then
 >     checked by a second model family (`planning/beads/R1_PROPOSALS.md`).
->   - Round 2 polished the bodies, and its 21 accepted proposals are applied too. The graph has 689 edges.
+>   - Round 2 polished the bodies, and its 21 accepted proposals are applied too. The plan DAG has 694 edges (up from 689 after subsequent bead-table updates; checked by `planning/tools/check_beads_dag.py`).
 >   - The beads are now being decomposed into a granular hierarchy (`planning/beads/DECOMPOSE_BRIEF.md`):
 >     - work-package epics;
 >     - the 258 plan beads as features;
@@ -182,7 +182,7 @@ sealed before it existed, and FrankenSim's database gains a measured, licence-cl
 | Identity | Content-addressed and state-qualified: elements with atomic-weight intervals, formulas as exact `ElementalMatrix` rows, molecular graphs with canonical BLAKE3 identity, polymers in BigSMILES with molecular-weight distribution and basis, formulations as exact rational simplexes in formulator units, routes, specimens and ordered exposure histories. Wet-then-hot and hot-then-wet never share a state-dependent claim (§0.4 item 13; §13; §30). |
 | Claims | Every number that crosses a crate boundary has an origin (`Computed`, `Calibrated`, `Measured`), a form (`Prior`, `Ordinal`, `AnchoredContrast`, `Absolute`, `MechanismDiscrimination`, `NoUsefulBound`) and operation-scoped grants. No naked number crosses a crate boundary (GOAL-01; §6). |
 | Authority | `Verified` only for model-free enclosures. Every model output is `Estimated`. `Validated(regime)` is minted only by `fchem-admit`, deny-all until a receipt store, an independent acquisition commitment and anchored measurements exist (§7; ADR-004 as amended). |
-| Refusals | 218 canonical `FCHEM-<AREA>-<CODE>` codes, each with ranked repairs. A refusal names the measurement or experiment set that would decide the question, or returns an irreducible-ambiguity result (§29.6; §0.4 item 4). |
+| Refusals | 229 canonical `FCHEM-<AREA>-<CODE>` codes (R7; see §29.6), each with ranked repairs. A refusal names the measurement or experiment set that would decide the question, or returns an irreducible-ambiguity result (§29.6; §0.4 item 4). |
 | Comparators | R∅ and NULL-0, NULL-1, NULL-2 and NULL-R beside every scored claim. A claim that does not beat its strongest null is printed as not beating it (§25.5). |
 | Gym | The atom is a protocol run on an identified specimen with a history. Its record has the shape of a lab record and a different type. Seven closed kernels, tri-state verdicts, a foil audit before every campaign, sealed predictions (§22–§28). |
 | Process | `fchem-process` (SRP) predicts conversion, exotherm, gas, density, cell population and capsule exposure from an executable route, with a conserved ledger. Achieved state is predicted, measured or labelled hypothetical, never set (§20A; §31.3). |
@@ -395,8 +395,8 @@ Where no verifiable model exists (tack beyond a screen, chemical compression set
 typed refusal that names the deciding measurement or experiment set, or an irreducible-ambiguity result (§0.4 item 4). Examples: `FCHEM-DUR-SERVICE-LIFE` for any "lasts N
 years" request; `FCHEM-PROT-TTS-INVALID` for time-temperature superposition on thermorheologically complex data;
 `FCHEM-RUNG-OUT-OF-DOMAIN` for a candidate with groups absent from the calibration set; `FCHEM-GYM-ACHIEVED-STATE-EDIT`
-for an agent that tries to set crosslink density or conversion directly. As of the R5 plan the catalogue holds 218
-canonical codes with 6 named and 32 numeric aliases, and `robot-docs` is generated from it (§29.6).
+for an agent that tries to set crosslink density or conversion directly. As of the R7 plan the catalogue holds 229
+canonical codes (up from 218 in R5, with 6 named and 32 numeric aliases), and `robot-docs` is generated from it (§29.6).
 
 ### Nulls and foils keep the gym honest (§25.5, §28)
 
@@ -467,8 +467,7 @@ No rung emits a service life (NONGOAL-01), and nothing is extrapolated below the
 ## The bets
 
 Every bet is a HYPOTHESIS with a falsifier and a date. An unmeasured kill criterion counts as killed (E036). As of the
-R5 plan there are 35 bets (BET-01–23, BET-40–49, and BET-180/181, which make the integration-novelty claim and the
-visual workbench's no-minting promise falsifiable) and 72 kill criteria (§2; §51). These carry the thesis:
+R7 plan there are 46 bets and 82 kill criteria (up from 35 bets and 72 kill criteria in R5; §2; §51). These carry the thesis:
 
 | Bet | Statement | Falsifier | Tested | If it fails |
 |---|---|---|---|---|
@@ -800,7 +799,7 @@ index and Appendix A the glossary.
 **Counts as of the R7 plan** (Appendix K; §44; §55; §56): 1,529 IDs in the index, among them 27 goals, 9 non-goals,
 46 bets, 166 invariants, 13 no-laundering rules, 264 gates plus 2 aliases, 82 kill criteria, 85 decision records,
 133 OPEN items, 36 upstream asks, 26 risks, 37 protocol cards, 194 planted defects and 229 canonical refusal codes.
-Delivery holds 41 work packages and 258 beads with 674 dependency edges; the crate map holds 28 main-workspace crates.
+Delivery holds 41 work packages and 258 beads with 694 dependency edges (`check_beads_dag.py`); the crate map holds 28 main-workspace crates.
 
 Agents editing the plan follow `AGENTS.md`: targeted edits only, never renumber an ID, and keep the registers in step.
 
@@ -808,10 +807,12 @@ Agents editing the plan follow `AGENTS.md`: targeted edits only, never renumber 
 
 ## Installation
 
-There is nothing to install. No crate, binary or release exists, and the plan does not yet specify an installer or a
-release channel.
+No release binary or installer exists yet: the three user-facing binaries — `fchem` and `fchemd` (from `fchem-cli`, M1)
+and `fchem-mcp` (separate workspace `adapters/mcp/`, M2) — are not yet built (§44.2), and the plan does not yet specify
+an installer or release channel.
 
-When code exists, the plan fixes the toolchain and the build path:
+To build and check the partial M0 workspace (`12` M0 crates + `xtask`, plus the off-graph `probes/w7-md-pilot/` timing
+probe and `annex/` prototypes):
 
 - Rust `nightly-2026-08-31`, pinned in `rust-toolchain.toml` (ADR-013).
 - A root workspace with one `[patch.crates-io]` for asupersync and `--locked` builds; the worker, the MCP adapter
@@ -823,14 +824,13 @@ When code exists, the plan fixes the toolchain and the build path:
   by a compare-and-swap after its qualification receipt, bound to the candidate commit, is verified (§47.6;
   ADR-103).
 
-The three binaries are planned as `fchem` and `fchemd` (both from `fchem-cli`, M1) and `fchem-mcp` (its own workspace,
-M2) (§44.2).
+See [`docs/implementation/SR0.md`](docs/implementation/SR0.md) for runnable M0 crate examples and `cargo xtask` checks.
 
 ---
 
 ## Repository layout
 
-### Current tree (plan only)
+### Current tree (partial M0 workspace + plan artifacts)
 
 ```
 COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md     the plan: Parts 0–IX and Appendices A–K (v0.9)
@@ -838,26 +838,23 @@ AGENTS.md                                       operating rules for agents; CLAU
 CHANGELOG.md                                    agent-facing history of the plan, reconstructed from the planning record
 LICENSE                                         MIT with the OpenAI/Anthropic rider
 .gitignore                                      keeps restricted, quarantined, build and tool-state files out of git
-MOR_CASE.md                                     neutral case file: decision contract and evidence E001–E147
-MOR_CLAIMS.jsonl                                152 audited claims, C001–C152
-MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md   the audited multi-mode analysis
-.mor/run-20261127T185330Z/                      the MOR run record: raw passes, audits, normalised claims
-planning/
-├── PLAN_SPINE.md                               binding drafting brief: structure, labels, codenames, ADR-015–019
-├── brenner/                                    Brenner squad session on Q-001
-│   ├── intake/                                 question of record and marching orders, incl. review prompts R1–R4
-│   ├── analyses/                               passes B1–B7, cross-exams X1–X5, adjudications, the R1 crate map
-│   ├── distillations/                          per-family distillations, disagreement register, meta-synthesis
-│   ├── .brenner_workspace/                     phase log and scope decision
-│   └── .beads/issues.jsonl                     the session's hypothesis beads (not the plan's beads)
-├── idea_wizard/IDEA_WIZARD_30_5_15.md          30 ideas → best 5 → next 10
-├── reviews/                                    R1–R3 reviews and integration logs, R4 reviews; the R3X review,
-│   │                                           its integration, consolidation and second-pass audit logs
-│   └── snapshots/PLAN_R0.md … PLAN_R7.md       the first draft (R0) and the plan frozen after R1–R7 and R6X
-├── beads/BEADS_BRIEF.md                        rules for the bead elaboration and polishing rounds
-├── tools/                                      Python checkers for plan IDs, the bead graph and R3X/R6X coverage
-└── changelog/                                  research notes behind CHANGELOG.md
-docs/delivery/import_beads.py                   imports the §56 tables into br; verify and lint modes (§56.7)
+Cargo.toml  Cargo.lock  rust-toolchain.toml     root M0 workspace (12 fchem-* crates + xtask); nightly-2026-08-31
+.cargo/config.toml                              [build] jobs = 8; [env] RAYON_NUM_THREADS = "8" (RULE 1.1)
+franken-stack.lock  upstream.lock               foundation pins (§41.5) and upstream pack/xtask lock
+fchem-claims.json                               14 seed claim rows (all ungated / unimplemented at M0)
+crates/fchem-*                                  the 12 M0 crates (elements, formula, molgraph, polymer, formulation,
+                                                registry, specimen, claim, admit, packs, runtime, vv)
+xtask/                                          std-only CI checks, plan compiler/scheduler, journey runner (§47.5)
+registries/                                     schedule, capacity, LOC budgets, licences, non-deletion, maturity, etc.
+plan/{spec,rendered}/                           structured plan registers (BD-600/601/610) and rendered tables
+data/{chemdb,chemreg,journeys,vv-corpus}/       empty sealed chemdb, chemreg vocab/rekey, 3 flagship journeys, V&V seed
+ledger/                                         journey receipts and CI run logs
+probes/w7-md-pilot/                             off-graph std-only X-B2-1 MD timing probe (BD-009, ADR-122)
+tests/admission-smoke/                          off-graph admission harness (BD-005/006/007/010; + a-star-check/ ADR-121)
+annex/                                          staged off-graph network/meso physics prototypes (outside main workspace)
+docs/{delivery,implementation,templates}/       import_beads.py, owner packet, upstream asks, CI/SR0 docs, CONTRACT template
+MOR_CASE.md  MOR_CLAIMS.jsonl  MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md  .mor/
+planning/                                       PLAN_SPINE.md, brenner/, idea_wizard/, reviews/, beads/, tools/, changelog/
 ```
 
 ### Target layout (§44)

@@ -1,0 +1,6 @@
+id: E017
+status: Unavailable
+disposition: FACT
+upstream_target: frankensim/crates/fs-matdb/CONTRACT.md at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (frankensim/crates/fs-matdb/CONTRACT.md at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L86 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:238301f44a582b14173a30fae6022e8c9b721b5a01c892f831c84dbc078e4d95)

@@ -1,0 +1,5 @@
+case: case-02-xtask-closure-probe (§32.5; G-DATA-94 case 2)
+status: Unavailable
+expected_upstream_commit: 93cb0d8678 (frankensim)
+expected_closure_crates: xtask, fs-blake3, fs-evidence, fs-govern, fs-ivl, fs-matdb, fs-math, fs-obs, fs-qty, fs-tropical, fs-vvreg, fs-wedge (12 crates)
+unavailable_reason: FrankenSim local-only commit 93cb0d8678 (12-crate xtask closure probe, §32.5) is absent from GitHub origin and BD-004.01's authorized git bundle has not been materialized yet (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.

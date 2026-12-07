@@ -1,0 +1,6 @@
+id: E033
+status: Unavailable
+disposition: FACT
+upstream_target: franken_robotics/COMPREHENSIVE_PLAN_FOR_FRANKEN_ROBOTICS.md §23-§24 (sibling repository not bundled)
+unavailable_reason: Primary upstream object (franken_robotics/COMPREHENSIVE_PLAN_FOR_FRANKEN_ROBOTICS.md §23-§24 (sibling repository not bundled)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L102 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:fc0a336517daad9bb4c80a4cb0a2e3f5d4220e4960ecadd3dd8fe18c831d5208)

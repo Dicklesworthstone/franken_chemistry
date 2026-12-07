@@ -1,0 +1,9 @@
+id: C121
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L121 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:d72ae7545d2d7f494643874b50abf133a01b707a87f171fbc65f6c69b193ba77
+claim_type: design_option
+mor_status: VERIFIED
+evidence_refs: E138, E139, E067
+statement: The claim ladder above 'computed' needs two separately named rungs. (a) 'Estimated, benchmark-scored': Color::Estimated plus a label naming the preregistered literature-derived blind set, never called 'validated', consistent with MATURITY_LEVELS' rule that 'validated' first appears at L4. (b) 'Validated(regime, dataset)': requires an fs-vvreg-admitted controlled-experiment corpus with OriginalRaw retention and an admission path that does not exist at 6383b27 (no e04 registry; fs-evidence admits nothing by default). Rung (b) is declared but unreachable within the horizon unless that upstream work lands.

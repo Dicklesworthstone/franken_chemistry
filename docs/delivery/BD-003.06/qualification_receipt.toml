@@ -1,0 +1,50 @@
+# BD-003.06 build-boundary qualification receipt (plan §46.1, §46.6; OPEN-SUB-100, OPEN-SUB-170).
+# Outcome: no-qualified-boundary (handed to BD-003.07 and BD-003.08).
+# No cooperative-exception receipt may satisfy hard-envelope qualification (§46.1).
+
+schema_version = "fchem.build-boundary-qualification.v1"
+bead = "BD-003.06"
+recorded_date = "2026-12-04"
+probe_record = "docs/delivery/BUILD_PATH.md"
+outcome = "no-qualified-boundary"
+qualified = false
+host_class = "none"
+build_containment = "cooperative-exception"
+cooperative_authority = "ADR-120 (OPEN-OWN-01)"
+
+[section_46_1_receipt_fields]
+runner = "rch-wkr (unqualified; cooperative-exception under ADR-120)"
+launch_path = "rch cargo shim -> rchd -> ssh rch-wkr (no cgroup v2 hard envelope)"
+descendants = "unbounded-by-os (cooperative cargo jobs=8, RAYON_NUM_THREADS=8, RUST_TEST_THREADS=8)"
+memory = "unbounded-by-os (cooperative target <= 16 GiB; no cgroup memory.max)"
+cpu_eligibility = "unbounded-by-os (cooperative <= 8 threads; no cgroup cpu.max)"
+kernel_tasks = "unbounded-by-os (no cgroup pids.max)"
+wall_deadline = "cooperative rch build_timeout_sec=3600 (<= 3600 s)"
+teardown = "rch remote job teardown (no cgroup.kill hard boundary)"
+
+[[launcher_attempt]]
+order = 1
+name = "rch-cgroup2-rabs-sandbox"
+path = "rabs-sandbox/src/cgroup_envelope.rs"
+outcome = "not-on-build-path"
+potential_host_class = "linux-cgroup2"
+missing_prerequisite = "Belongs to RABS sidecar (rabs-wkr), not rch-wkr build path; uid-1000 workers also lack delegated cgroup v2 subtree."
+next_step = "Try launcher 2 (rch-wkr worker-execution.conf systemd_slice)."
+
+[[launcher_attempt]]
+order = 2
+name = "rch-wkr-systemd-slice"
+path = "/etc/rch/worker-execution.conf"
+outcome = "not-installed"
+potential_host_class = "linux-cgroup2"
+missing_prerequisite = "Neither /etc/rch/worker-execution.conf nor per-user slice policy exists; MemoryMax/CPUQuota/TasksMax are infinity."
+next_step = "Try launcher 3 (other pre-existing OS launchers on candidate hosts)."
+
+[[launcher_attempt]]
+order = 3
+name = "other-preexisting-os-launchers"
+path = "none"
+outcome = "none-found"
+potential_host_class = "none"
+missing_prerequisite = "No other pre-existing hard-boundary launcher installed on candidate rch workers."
+next_step = "Record no-qualified-boundary; hand to BD-003.07 (Unavailable) and BD-003.08 (ADR-120 cooperative exception)."

@@ -1,0 +1,6 @@
+id: E019
+status: Unavailable
+disposition: FACT
+upstream_target: frankensim/crates/fs-material/ contracts and modules at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (frankensim/crates/fs-material/ contracts and modules at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L88 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:22052973da40eb42e5a4603710653b931ca575bb2b84ad843313d4d72e8a3bcf)

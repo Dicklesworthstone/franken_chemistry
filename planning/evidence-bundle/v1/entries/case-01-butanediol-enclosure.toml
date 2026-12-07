@@ -1,0 +1,44 @@
+# Portable Evidence Bundle v1 entry for case-01-butanediol-enclosure (BD-553.02; §0.6, G-DATA-94).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "case-01-butanediol-enclosure"
+kind = "g-data-94-case"
+status = "Resolved"
+disposition = "FACT"
+disposition_basis = "Model-free exact rational enclosure computed directly from pinned CIAAW 2024 standard atomic weights (§6.8)."
+citations = ["§0.6:L320-L321", "§6.8:L1287", "§50.1:G-DATA-94"]
+unavailable_reason = ""
+reviewer_agreement_note = "Reviewer agreement across model families is process provenance only, never empirical replication (§0.6)."
+
+[rights]
+rights_record = "evaluated-reference:ciaaw-2024 (attributed numerical facts only; no copyrighted source text or layout per §33.2/§33.7)"
+excerpt_permitted = false
+quarantine_bytes_included = false
+
+[locator]
+repository = "franken_chemistry"
+url = "https://github.com/Dicklesworthstone/franken_chemistry.git"
+retrieval_date = "2026-12-05"
+commit = "873b852aecaa9ffc0681062273282cce7cf90062"
+tree = "869054b9c3415221823c2bb496f4c940a5649ac7"
+blob = "06914ec3f2318262db432775129314acbe57fcab"
+path = "crates/fchem-elements/data/ciaaw-2024.tsv"
+line_start = 34
+line_end = 41
+git_bundle = ""
+git_bundle_blake3 = ""
+dirty_patch = ""
+dirty_patch_blake3 = ""
+resolved_blake3 = "b3:70ce458daca55d8a5bbf1d1fec6b6a6b81716b27583738f36820a5032368ef9f"
+
+[execution]
+command = "python3 -I planning/tools/verify_bd_553_clean_clone.py --case case-01-butanediol-enclosure"
+script = "planning/tools/verify_bd_553_clean_clone.py"
+toolchain = "python3 -I (exact fractions.Fraction) + rustc / fchem-elements CIAAW-2024 table"
+os = "platform-independent (clean-clone reproducible without author HOME)"
+env_vars = ["FCHEM_GIT_REV=873b852aecaa9ffc0681062273282cce7cf90062", "LC_ALL=C"]
+limits = "RULE 1.1 (<=16 GiB, <=8 cores, <=3600 s); conditional on CIAAW 2024 NormalTerrestrial predicate (M_u = 1 g/mol relative molecular mass)."
+
+[output]
+raw_output_path = "raw/case-01-butanediol-enclosure.txt"
+raw_output_blake3 = "b3:e1e7ac42e40bf227d89ce9b57490ebbe0b64a07fae3c02c3ac841fc360b3b6dc"
+recorded_summary = "C4H10O2 exact enclosure [4505743/50000, 2253176/25000] = [90.11486, 90.12704] g/mol."

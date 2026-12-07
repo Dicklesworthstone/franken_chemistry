@@ -1,0 +1,59 @@
+# G-SUB-100 build-arm receipt (BD-003.07; plan §46.1, §46.6, PD-250, §54.0 rule 2).
+# Outcome: Unavailable — BD-003.06 qualified no hard OS build boundary; handed to BD-003.08.
+
+schema_version = "fchem.g-sub-100-build-arm.v1"
+gate = "G-SUB-100"
+arm = "build"
+bead = "BD-003.07"
+recorded_date = "2026-12-04"
+owner = "operator"
+status = "Unavailable"
+qualification_receipt = "docs/delivery/BD-003.06/qualification_receipt.toml"
+qualification_receipt_blake3 = "b3:f4dcb56e11fa05a97fd7a5abde3e1185ae5f50b60d6208dfa331445baacc3b59"
+acquisition = "Install /etc/rch/worker-execution.conf systemd_slice (MemoryMax=16G, CPUQuota=800%, TasksMax) on rch workers or route builds through RABS on root-session hosts, then re-run BD-003.06 and BD-003.07."
+
+[[arm_result]]
+name = "unqualified-path-refuses-before-marker"
+kind = "planted"
+outcome = "PASS"
+refusal = "FCHEM-SUB-HOST-UNQUALIFIED"
+marker_written = false
+detail = "Battery planner refused dispatch before fixture script start marker."
+
+[[arm_result]]
+name = "cooperative-exception-refused-hard-admission"
+kind = "planted"
+outcome = "PASS"
+refusal = "FCHEM-SUB-HOST-UNQUALIFIED"
+detail = "Receipt carrying build-containment: cooperative-exception failed hard-envelope admission (§46.1)."
+
+[[arm_result]]
+name = "planted-allocation-limit"
+kind = "planted"
+registered_limit = "16 GiB aggregate"
+outcome = "Unavailable"
+refusal = "FCHEM-SUB-HOST-UNQUALIFIED"
+detail = "Refused before dispatch (PD-250 / §46.6): running an over-limit allocator without a hard OS boundary would breach RULE 1.1."
+
+[[arm_result]]
+name = "planted-process-fanout-limit"
+kind = "planted"
+registered_limit = "kernel tasks ceiling"
+outcome = "Unavailable"
+refusal = "FCHEM-SUB-HOST-UNQUALIFIED"
+detail = "Refused before dispatch (PD-250 / §46.6): running a process fan-out bomb without a hard OS boundary would breach RULE 1.1."
+
+[[arm_result]]
+name = "planted-cpu-fanout-limit"
+kind = "planted"
+registered_limit = "8 cores instantaneous CPU eligibility"
+outcome = "Unavailable"
+refusal = "FCHEM-SUB-HOST-UNQUALIFIED"
+detail = "Refused before dispatch (PD-250 / §46.6): running an unbounded CPU fan-out fixture without a hard OS boundary would breach RULE 1.1."
+
+[[arm_result]]
+name = "honest-bounded-build"
+kind = "honest"
+outcome = "Unavailable"
+refusal = "FCHEM-SUB-HOST-UNQUALIFIED"
+detail = "Cannot pass without a qualified OS boundary from BD-003.06 (step 6); handed to BD-003.08."

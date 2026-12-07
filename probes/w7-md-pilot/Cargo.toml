@@ -1,0 +1,14 @@
+# Standalone off-graph probe workspace for BD-009 (W7 MD pilot timing half; ADR-016.8, OPEN-RUNG-17).
+# Excluded from root Cargo.toml; expires at the month-12 K2 decision (folded into fchem-rung-md or frozen).
+# Never a dependency of any workspace crate.
+[workspace]
+resolver = "3"
+members = ["timing"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "../../LICENSE"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,10 @@
+case: case-01-butanediol-enclosure (§6.8; G-DATA-94 case 1)
+formula: C4H10O2 (1,4-butanediol)
+source: crates/fchem-elements/data/ciaaw-2024.tsv
+predicate: NormalTerrestrial
+C: [12.0096, 12.0116] * 4
+H: [1.00784, 1.00811] * 10
+O: [15.99903, 15.99977] * 2
+exact_rational_da: [4505743/50000, 281647/3125]
+enclosure_g_per_mol_mu1: [90.11486, 90.12704]
+claim_status: Verified (model-free enclosure conditional on CIAAW 2024 normal-material predicate)

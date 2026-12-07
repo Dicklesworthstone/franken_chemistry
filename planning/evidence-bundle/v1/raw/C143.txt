@@ -1,0 +1,9 @@
+id: C143
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L143 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:bb6c3431cf734153dc638b0c02beb35cd38846842753a9855eb8ab1aafcc5f04
+claim_type: design_option
+mor_status: PARTIALLY_SUPPORTED
+evidence_refs: E139, E138, E140, E133, E137, E131, E130, E129, E007
+statement: Protocol for 'durability forecast' claims, never 'service life'. (1) A registered forecast object (formulation, aging protocol, named observable, predictive quantiles at checkpoints, P(threshold crossing by t_h), model version, calibration split). Its registered-before timing needs a new external time witness (C145). (2) Proper per-regime scores: interval (Winkler) score, CRPS for full quantiles, Brier score for horizon-binary crossings, and Mondrian coverage. Brier handles right-censoring only when every unit is followed to t_h; withdrawals need censoring weights. CRPS, interval and Brier code does not exist. A private Gaussian log score in fs-flyer's held-out scorer (horchestrator.rs:43-48) is a reusable pattern, not an API. (3) A temperature holdout registered at the lowest temperature before running it. An early low-temperature endpoint is a mechanism-change flag. (4) A mechanism-change battery with stated power against the two-channel alternative: IEC 60216-3 §6.3.2 F-test (ToC verified; procedure text not seen), adjacent-pair Ea trend, multi-observable shift-factor consistency (HYPOTHESIS), TTS shape test, and a transition screen requiring that the window not cross the coating's dry or wet Tg (consistent with IEC 60216-1's no-transition condition). Items (c) and (d) are not power-analysed.

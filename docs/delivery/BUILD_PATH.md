@@ -40,10 +40,16 @@ not something this workspace can do. Install `worker-execution.conf` with a `sys
 `MemoryMax=16G`, an 8-core CPU quota and a task limit. Workers that cannot carry such a slice are excluded from
 qualified runs. Alternatively, route builds through RABS on root-session workers.
 
-## Not yet done
+## Evidence records (BD-003.06, BD-003.07, BD-003.08)
 
-- **BD-003.07 build arm.** Its honest arm is `Unavailable` because no launcher qualified (BD-003.07 step 6). Its
-  planted allocation, process fan-out and CPU fan-out fixtures would breach RULE 1.1 on a host without a hard
-  boundary, so they are not run (PD-250; §46.6). This record therefore cites no BD-003.07 receipt.
-- **Missing parts.** BD-003.06's per-attempt JSON lines and this record's checks are not written. They wait on
-  BD-018's §56.0 schema and on BD-003.07.
+- **BD-003.06 qualification receipt:** `docs/delivery/BD-003.06/qualification_receipt.toml` and §56.0 log
+  `docs/delivery/BD-003.06/log.jsonl` (launchers tried in order; all 8 §46.1 receipt fields bound; outcome
+  `no-qualified-boundary`).
+- **BD-003.07 G-SUB-100 build-arm receipt:** `docs/delivery/BD-003.07/g_sub_100_build_arm.toml` and §56.0 log
+  `docs/delivery/BD-003.07/log.jsonl` — status **`Unavailable`** (never `PASS`). Its host-safe planted controls pass
+  (unqualified path refuses before fixture start marker; `build-containment: cooperative-exception` fails hard-envelope
+  admission), while its planted allocation, process fan-out and CPU fan-out fixtures would breach RULE 1.1 on a host
+  without a hard boundary and are refused before dispatch (`PD-250`; §46.6).
+- **BD-002 / OPEN-OWN-01 citation:** ADR-120 (App. J, commit `8f6e4af`) grants this revocable cooperative exception for
+  builds and tests through rch only.
+- **BD-003.08 verification log:** `docs/delivery/BD-003.08/log.jsonl` (produced by `planning/tools/verify_bd_003_08.py`).

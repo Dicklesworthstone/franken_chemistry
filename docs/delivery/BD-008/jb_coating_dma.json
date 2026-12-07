@@ -1,0 +1,53 @@
+{
+  "schema": "fchem.r002-tierb.jb-coating-dma.v1",
+  "claim_class": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "writes_to_chemdb": false,
+  "service_life_query_refusal": "FCHEM-DUR-SERVICE-LIFE",
+  "source": {"doi": "10.3390/polym13081255", "pmcid": "PMC8069015", "license": "CC-BY-4.0", "crossref_b3": "3c254df805d392acb9b7da8afcbc4a561da480b25de48fc838aeb356e8cb4428"},
+  "negative_controls": {"out_of_band_refused": true, "wlf_pole_refused": true, "wlf_support_refused": true},
+  "rubber_elasticity_check": [
+    {"id": "L1", "tg_dsc_c": -27.0, "t_alpha_c": -14.0, "t_plateau_k": 309.15, "e_rubber_mpa": 1.700, "nu_calc_mol_m3": 220.46, "nu_tab_mol_m3": 221.0, "rel_err_pct": -0.246, "si_thf_pct": 353, "gc_pct": 94, "shore_a": 38.0, "shore_a_sd": 0.2, "t_gel_min": 142, "anomaly_flagged": false, "notes": "LDI-based bio-PU; soft elastomer (Shore A 38.0)"},
+    {"id": "L2", "tg_dsc_c": -12.0, "t_alpha_c": 7.0, "t_plateau_k": 330.15, "e_rubber_mpa": 2.000, "nu_calc_mol_m3": 242.86, "nu_tab_mol_m3": 243.0, "rel_err_pct": -0.056, "si_thf_pct": 266, "gc_pct": 96, "shore_a": 57.1, "shore_a_sd": 3.0, "t_gel_min": 425, "anomaly_flagged": false, "notes": "LDI-based bio-PU; higher Tα (+7 °C), Shore A 57.1"},
+    {"id": "T1", "tg_dsc_c": -38.0, "t_alpha_c": -30.0, "t_plateau_k": 293.15, "e_rubber_mpa": 1.400, "nu_calc_mol_m3": 191.46, "nu_tab_mol_m3": 192.0, "rel_err_pct": -0.280, "si_thf_pct": 403, "gc_pct": 92, "shore_a": 49.4, "shore_a_sd": 0.4, "t_gel_min": 333, "anomaly_flagged": false, "notes": "Tolonate X FLO 100 bio-PU; flexible low-Tg network"},
+    {"id": "T2", "tg_dsc_c": -41.0, "t_alpha_c": -23.0, "t_plateau_k": 300.15, "e_rubber_mpa": 1.200, "nu_calc_mol_m3": 160.28, "nu_tab_mol_m3": 160.0, "rel_err_pct": 0.177, "si_thf_pct": 420, "gc_pct": 94, "shore_a": 41.2, "shore_a_sd": 1.0, "t_gel_min": 84, "anomaly_flagged": false, "notes": "Tolonate X FLO 100 bio-PU; lowest rubbery E' (1.2 MPa) — closest to Dahlquist tack"},
+    {"id": "D1", "tg_dsc_c": -32.0, "t_alpha_c": -17.0, "t_plateau_k": 306.15, "e_rubber_mpa": 21.000, "nu_calc_mol_m3": 2749.98, "nu_tab_mol_m3": null, "rel_err_pct": null, "si_thf_pct": 275, "gc_pct": 75, "shore_a": 57.3, "shore_a_sd": 1.0, "t_gel_min": 107, "anomaly_flagged": true, "notes": "Desmodur eco N 7300; anomalous E'=21 MPa vs GC=75%/SI=275% (paper marks ν n.d.)"},
+    {"id": "D2", "tg_dsc_c": 21.0, "t_alpha_c": 33.0, "t_plateau_k": 356.15, "e_rubber_mpa": 6.300, "nu_calc_mol_m3": 709.17, "nu_tab_mol_m3": 710.0, "rel_err_pct": -0.116, "si_thf_pct": 107, "gc_pct": 98, "shore_a": 85.2, "shore_a_sd": 1.2, "t_gel_min": 35, "anomaly_flagged": false, "notes": "Desmodur eco N 7300; highest crosslink density (710 mol/m³), Tα=+33 °C right at skin touch"}
+  ],
+  "prony_wlf_thermomaxwell": [
+    {"id": "L1", "prony_terms": 15, "sup_rel_err": 0.00034, "ep_32c_mpa": 1.805, "tan_d_32c": 0.0496, "ep_45c_mpa": 1.748, "tan_d_45c": 0.0236, "ad_dep_de0_at_1hz": 0.9678, "ramp_peak_kpa": 34.01, "ramp_relaxed_kpa": 34.00, "ramp_drop_pct": 0.04, "work_in_j_m3": 340.2467, "dissipated_j_m3": 0.4934, "max_num_diss_j_m3": 0.0e0, "max_residual_j_m3": 4.263e-14},
+    {"id": "L2", "prony_terms": 15, "sup_rel_err": 0.00035, "ep_32c_mpa": 3.035, "tan_d_32c": 0.2910, "ep_45c_mpa": 2.313, "tan_d_45c": 0.1156, "ad_dep_de0_at_1hz": 0.9772, "ramp_peak_kpa": 41.07, "ramp_relaxed_kpa": 40.00, "ramp_drop_pct": 2.61, "work_in_j_m3": 421.3079, "dissipated_j_m3": 42.5642, "max_num_diss_j_m3": 0.0e0, "max_residual_j_m3": 5.684e-14},
+    {"id": "T1", "prony_terms": 15, "sup_rel_err": 0.00035, "ep_32c_mpa": 1.445, "tan_d_32c": 0.0264, "ep_45c_mpa": 1.425, "tan_d_45c": 0.0149, "ad_dep_de0_at_1hz": 0.9752, "ramp_peak_kpa": 28.00, "ramp_relaxed_kpa": 28.00, "ramp_drop_pct": 0.01, "work_in_j_m3": 280.0339, "dissipated_j_m3": 0.0677, "max_num_diss_j_m3": 0.0e0, "max_residual_j_m3": 7.105e-15},
+    {"id": "T2", "prony_terms": 15, "sup_rel_err": 0.00035, "ep_32c_mpa": 1.262, "tan_d_32c": 0.0420, "ep_45c_mpa": 1.232, "tan_d_45c": 0.0223, "ad_dep_de0_at_1hz": 0.9779, "ramp_peak_kpa": 24.00, "ramp_relaxed_kpa": 24.00, "ramp_drop_pct": 0.02, "work_in_j_m3": 240.0744, "dissipated_j_m3": 0.1488, "max_num_diss_j_m3": 0.0e0, "max_residual_j_m3": 2.842e-14},
+    {"id": "D1", "prony_terms": 16, "sup_rel_err": 0.00026, "ep_32c_mpa": 21.285, "tan_d_32c": 0.0114, "ep_45c_mpa": 21.137, "tan_d_45c": 0.0055, "ad_dep_de0_at_1hz": 0.8865, "ramp_peak_kpa": 420.03, "ramp_relaxed_kpa": 420.00, "ramp_drop_pct": 0.01, "work_in_j_m3": 4200.5236, "dissipated_j_m3": 1.0471, "max_num_diss_j_m3": 0.0e0, "max_residual_j_m3": 3.411e-13},
+    {"id": "D2", "prony_terms": 16, "sup_rel_err": 0.00031, "ep_32c_mpa": 83.566, "tan_d_32c": 0.7018, "ep_45c_mpa": 13.076, "tan_d_45c": 0.4379, "ad_dep_de0_at_1hz": 0.9435, "ramp_peak_kpa": 1112.52, "ramp_relaxed_kpa": 320.36, "ramp_drop_pct": 71.20, "work_in_j_m3": 13797.9951, "dissipated_j_m3": 17517.3658, "max_num_diss_j_m3": 0.0e0, "max_residual_j_m3": 4.547e-13}
+  ],
+  "dahlquist_scission_screen": [
+    {"id": "L1", "f_net": 1.00, "t_alpha_eff_c": -14.0, "ep_32c_mpa": 1.805, "tan_d_32c": 0.0496, "dahlquist_ratio": 2.01, "screen": "CLEAR(>=2x)"},
+    {"id": "L1", "f_net": 0.70, "t_alpha_eff_c": -17.0, "ep_32c_mpa": 1.262, "tan_d_32c": 0.0488, "dahlquist_ratio": 1.40, "screen": "MARGINAL(<2x)"},
+    {"id": "L1", "f_net": 0.50, "t_alpha_eff_c": -19.0, "ep_32c_mpa": 0.904, "tan_d_32c": 0.0509, "dahlquist_ratio": 1.00, "screen": "MARGINAL(<2x)"},
+    {"id": "L1", "f_net": 0.30, "t_alpha_eff_c": -21.0, "ep_32c_mpa": 0.547, "tan_d_32c": 0.0578, "dahlquist_ratio": 0.61, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "L1", "f_net": 0.15, "t_alpha_eff_c": -22.5, "ep_32c_mpa": 0.279, "tan_d_32c": 0.0736, "dahlquist_ratio": 0.31, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "L2", "f_net": 1.00, "t_alpha_eff_c": 7.0, "ep_32c_mpa": 3.035, "tan_d_32c": 0.2910, "dahlquist_ratio": 3.37, "screen": "CLEAR(>=2x)"},
+    {"id": "L2", "f_net": 0.70, "t_alpha_eff_c": 4.0, "ep_32c_mpa": 2.036, "tan_d_32c": 0.2666, "dahlquist_ratio": 2.26, "screen": "CLEAR(>=2x)"},
+    {"id": "L2", "f_net": 0.50, "t_alpha_eff_c": 2.0, "ep_32c_mpa": 1.443, "tan_d_32c": 0.2620, "dahlquist_ratio": 1.60, "screen": "MARGINAL(<2x)"},
+    {"id": "L2", "f_net": 0.30, "t_alpha_eff_c": 0.0, "ep_32c_mpa": 0.885, "tan_d_32c": 0.2750, "dahlquist_ratio": 0.98, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "L2", "f_net": 0.15, "t_alpha_eff_c": -1.5, "ep_32c_mpa": 0.476, "tan_d_32c": 0.3163, "dahlquist_ratio": 0.53, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "T2", "f_net": 1.00, "t_alpha_eff_c": -23.0, "ep_32c_mpa": 1.262, "tan_d_32c": 0.0420, "dahlquist_ratio": 1.40, "screen": "MARGINAL(<2x)"},
+    {"id": "T2", "f_net": 0.70, "t_alpha_eff_c": -26.0, "ep_32c_mpa": 0.884, "tan_d_32c": 0.0426, "dahlquist_ratio": 0.98, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "T2", "f_net": 0.50, "t_alpha_eff_c": -28.0, "ep_32c_mpa": 0.634, "tan_d_32c": 0.0452, "dahlquist_ratio": 0.70, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "T2", "f_net": 0.30, "t_alpha_eff_c": -30.0, "ep_32c_mpa": 0.383, "tan_d_32c": 0.0523, "dahlquist_ratio": 0.43, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "T2", "f_net": 0.15, "t_alpha_eff_c": -31.5, "ep_32c_mpa": 0.195, "tan_d_32c": 0.0674, "dahlquist_ratio": 0.22, "screen": "TACK-RISK(G'<0.3MPa)"},
+    {"id": "D2", "f_net": 1.00, "t_alpha_eff_c": 33.0, "ep_32c_mpa": 83.566, "tan_d_32c": 0.7018, "dahlquist_ratio": 92.85, "screen": "CLEAR(>=2x)"},
+    {"id": "D2", "f_net": 0.70, "t_alpha_eff_c": 30.0, "ep_32c_mpa": 38.186, "tan_d_32c": 0.7169, "dahlquist_ratio": 42.43, "screen": "CLEAR(>=2x)"},
+    {"id": "D2", "f_net": 0.50, "t_alpha_eff_c": 28.0, "ep_32c_mpa": 22.263, "tan_d_32c": 0.7117, "dahlquist_ratio": 24.74, "screen": "CLEAR(>=2x)"},
+    {"id": "D2", "f_net": 0.30, "t_alpha_eff_c": 26.0, "ep_32c_mpa": 12.051, "tan_d_32c": 0.7088, "dahlquist_ratio": 13.39, "screen": "CLEAR(>=2x)"},
+    {"id": "D2", "f_net": 0.15, "t_alpha_eff_c": 24.5, "ep_32c_mpa": 6.447, "tan_d_32c": 0.7226, "dahlquist_ratio": 7.16, "screen": "CLEAR(>=2x)"}
+  ],
+  "bayesian_opt_soft_touch": {
+    "evals": 20, "seed": 20261208, "best_eval_idx": 3,
+    "ref_l2": {"loss": 6.7762, "ep_32c_mpa": 2.796, "tan_d_32c": 0.2426, "aged50_dahlquist_ratio": 1.26},
+    "best_candidate": {"loss": 0.8757, "nu_mol_m3": 480.2, "t_alpha_c": 3.73, "alpha_fz": 0.396, "ep_32c_mpa": 5.318, "tan_d_32c": 0.1890, "aged50_dahlquist_ratio": 2.52}
+  }
+}

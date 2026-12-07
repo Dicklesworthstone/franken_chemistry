@@ -1,0 +1,9 @@
+id: C079
+status: Resolved
+disposition: FACT
+source: MOR_CLAIMS.jsonl:L79 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:3c34fa4e77b026e0e7cbb3bb126da731b523f29dd87dcb8c4997a1e60fffc5c4
+claim_type: deductive
+mor_status: VERIFIED
+evidence_refs: E106, E090, E105
+statement: Of the identified chains, latent-capacity exhaustion is the most representable with existing FrankenSim owners given authored data: PcmComposite calorics, PCM-composite conduction (parallel/series bounds only) and effusivity partition. The gaps are a skin-contact protocol, a PCM pack and a foam conductivity law (authored data or a small law). Supercooling cannot reuse PcmComposite, because its PCM constituent is an EquilibriumEnthalpyPhaseCurve (C082), and capsule loss and chemical set need new kinetics or damage laws. That strengthens the ranking.

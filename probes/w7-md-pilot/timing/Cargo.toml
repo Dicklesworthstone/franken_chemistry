@@ -1,0 +1,11 @@
+[package]
+name = "w7-md-timing"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+description = "Std-only pure-Rust f64 X-B2-1 LJ + erfc-damped Coulomb MD timing kernel (BD-009; OPEN-RUNG-05/17)"
+
+[dependencies]
+
+[lints]
+workspace = true

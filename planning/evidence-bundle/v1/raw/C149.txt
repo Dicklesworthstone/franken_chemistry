@@ -1,0 +1,9 @@
+id: C149
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L149 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:72b1f7ba317b5cfd7848c1fda9f160b01f73d9917886ef393f2fa9272f1c45f3
+claim_type: question
+mor_status: VERIFIED
+evidence_refs: E138, E067, E127, E002, E140
+statement: Pivotal question: which partner, open raw-data repository or owner-run lab will supply enough independent-cluster, method-matched, raw-retained Tg_DSC_mid (or separately E′ at 1 Hz) measurements in one declared regime? The count depends on p0: at least 14 independent clusters with zero failures for p0 0.8 and 29 for p0 0.9 at γ 0.05, about 30 or at least 37 clusters for 80% power at p0 0.8/p1 0.95, and about twice these if promotion is anytime-valid through fs-eproc. The claim notes the wet-lab exclusion. Even with such data, L4 also needs FrankenSim's e04 corpus registry, an admission verifier and quantified model-form discrepancy (MATURITY_LEVELS.md:64-75, 125-128), none of which exists at the pin. Without both, the top honest rung is 'Estimated, benchmark-scored on a preregistered literature blind set'.

@@ -1,0 +1,6 @@
+id: E027
+status: Unavailable
+disposition: FACT
+upstream_target: frankensim/crates/ listing (fs-opt, fs-bo, fs-voi, fs-surrogate, fs-uq) at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (frankensim/crates/ listing (fs-opt, fs-bo, fs-voi, fs-surrogate, fs-uq) at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L96 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:d7c5d3bb77d20bda7e1e239e51c2af9d2c34b266f46afd9a9aae30357b0ca65c)

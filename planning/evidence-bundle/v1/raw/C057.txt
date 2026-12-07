@@ -1,0 +1,7 @@
+id: C057
+status: Unavailable
+disposition: FACT
+unavailable_reason: Primary empirical object is FrankenSim Tier-A external-consumer closure check (local-only commit 6383b27a) absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized. Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CLAIMS.jsonl:L57 (blob ec893ceac4b029cf962d88ab44d325687c3d838c, line_b3=b3:1cb1d65067beaed3db6c4e57b4f55a346895c6311b3bfcb820c7fd51b9ade6c8)
+evidence_refs: E074, E050
+statement_summary: A Tier-A-only outside consumer is structurally decoupled from frankensim's in-repo sibling drift for resolution: Cargo never resolves non-member dev-dependencies or frankensim's root [patch] for it. Demonstrated: the HEAD archive fails in-r

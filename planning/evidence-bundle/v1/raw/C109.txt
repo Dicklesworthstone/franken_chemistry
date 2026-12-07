@@ -1,0 +1,9 @@
+id: C109
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L109 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:dc651bd8df9c5006dcf1c6c423afc003084c2877d7da2114e3c8074f1dc5332c
+claim_type: design_option
+mor_status: PARTIALLY_SUPPORTED
+evidence_refs: E019, E115, E041, E087, E101
+statement: For E' and tack onset, use network theory (Miller-Macosko-type, cheap; kinetic Monte Carlo network formation [U]) for the change in rubbery-plateau modulus under scission or crosslink loss. Keep DMA fits with existing fs-material laws (Prony/generalized Maxwell, fractional Zener, WLF/Arrhenius shift) as the authority inside the measured band. This applies only to formulations whose use point lies on the rubbery plateau. The premise that 'near the tack threshold the material is on its rubbery plateau' is not established for soft-feel films: the one characterised system has a 57 C upper Tg (E087), so its modulus at 32-37 C is governed by the glass transition and needs a Tg-shift (water or migrant plasticization) model rather than plateau network theory. MD is correctly excluded at 1 Hz (C107).

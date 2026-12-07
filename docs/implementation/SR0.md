@@ -140,18 +140,25 @@ negatives and honest controls in `xtask/tests/`.
   `on_test_month <= 36 - H`, refusing late entries (`FCHEM-DUR-OUT-OF-HORIZON`) and excluding them from the denominator.
 
 At 2ba65f1 all of them passed on the working tree's crates, and `cargo test -p xtask` passed 87 tests through rch.
-`xtask` is 10764 non-test LOC against its 6900 ceiling. The owner ruled on 2026-11-30 that LOC budgets never block
-work: `loc` is a diagnostic, its bands and ceilings gate nothing, and no `BUDGET-AMEND` is needed.
+As of 2026-12-05 (after `BD-600`/`BD-601`/`BD-610` plan compiler/scheduler, `BD-069` build-time checks, `BD-074` docs
+checks, `BD-605` integrity/upstream-audit, `BD-553` `bundle-check`, `BD-603` `dsr-qualify`/`integrate`, `BD-561`
+`check-leads`, and `BD-063` `check-gates`/wedge manifest), `xtask` is ~59.0k non-test LOC against its 6,900 diagnostic
+ceiling (total main workspace ~119.8k / 339.8k non-test LOC; 12 M0 product crates ~60.7k LOC).
+The owner ruled on 2026-11-30 that LOC budgets never block work: `loc` is a diagnostic, its bands and ceilings gate
+nothing, and no `BUDGET-AMEND` is needed.
 
-On `main`, `franken-stack.lock` (BD-004) now exists covering all 20 §41.4 rows (`FD-01`..`FD-20`), `registries/licences.toml`
-and `registries/trusted-boundary.toml` are populated and covered by `registries/non_deletion.toml`, all three
-previously missing merge-lane checks are implemented and wired into `xtask` (`check-stack-lock` BD-020,
-`check-licenses` BD-026, `check-journey-coverage` BD-068.02), both weekly-lane `BD-605` checks are now live in
-`xtask` (`check-stack-lock --integrity` with §41.5 length-delimited BLAKE3 / canonical TOML and per-row
-workspace-scoped shared-rev rules across main/worker/admission/active probes, plus read-only `upstream-audit` with
-scratch-clone fetch, V0 rustdoc-JSON diff, fail-closed diff classifier, `br create`, and G-SUB-105 arms), and full
-`check-substrate` (including `cargo tree` and rustdoc JSON across all 13 workspace crates and 203 packages) passes
-with 0 findings. `check-durability-horizon` (BD-139.03) is also wired in `xtask` under `[U]` with no durability claim.
+On `main` (working tree on top of `873b852a`):
+
+- **Locks, registries, and merge-lane checks:** `franken-stack.lock` (`BD-004`) covers all 20 §41.4 rows (`FD-01`..`FD-20`); `registries/licences.toml`, `registries/trusted-boundary.toml`, `registries/capacity.toml`, and `registries/lifts.toml` are populated under `registries/non_deletion.toml` (`91` registries total). All **30** non-journey merge-lane `xtask` workspace checks pass, including `check-durability-horizon` (`docs/delivery/BD-139.04/on_time_roster.toml`), `check-stack-lock --integrity`, `check-licenses`, `check-journey-coverage` (`11/12` M0 crates exercised, `0` frozen), `plan check`, `plan schedule`, and `bundle-check` (`BD-553`/`G-DATA-94` over `planning/evidence-bundle/v1/`: `47` entries = `18` `Resolved` + `29` honestly `Unavailable` awaiting `BD-004.01`'s FrankenSim git bundle or `E039`).
+- **DSR qualification & integration (`BD-603`, `G-SUB-103`):** `xtask dsr-qualify` and `xtask integrate` verified across all 13 arms in scratch repos (out-of-tree policy authority, hermetic clean export, canonical BLAKE3 `execution_input_digest` with 1,000-case property, SHA-256 DSR aggregate receipt join, single-transaction bare-repo CAS). Hosted `dsr quality` build-host run and real `main` integration remain open (`BD-603.09`/`.10`).
+- **Purpose-specific rights (`BD-550`, `G-DATA-93`):** `crates/fchem-packs/src/rights/` (`RightsRecord`, default-deny `evaluate_use`, `KILL-DATA-90` `FreezeLatch`, conservative `meet_scopes`/`derive_record`, `tier_of`, `EvidenceStore`, `fchem-pack rights audit`); `41` two-curator `RightsRecord` files + `freeze-latch.toml` under `data/chemreg/rights/`; `data/chemreg/SEAL` resealed (`59` files); `check-corpus-licenses` passes with all 13/13 checks live (`docs/adr/OPEN-OWN-13-f-default.md`). `BD-550` beads remain open behind `BD-052`/`BD-054` and `OPEN-OWN-13(f)`.
+- **Part VII acquisition leads (`BD-561`, `G-DATA-95`):** `data/chemreg/leads/` (`SCHEMA.md`, BLAKE3-sealed `palle-2023.v1.toml`, `serrano-2021.v1.toml` with doctoral-thesis `root_source_work_id`, `vevere-2025.v1.toml`, all honestly `FAIL` with `counted = 0` in `census.toml`, `12` gaps in `open_own_06_gaps.toml`, `3` `QUEUED` drafts in `requests.toml`) verified live by `xtask check-leads` (symlink rejection across reports, `SCHEMA.md`, `source-register.toml`, `rights/*.toml`, `census.toml`, `open_own_06_gaps.toml`, and `requests.toml`, without reading through symlinks).
+- **D-013 staging, M0 liveness & wedge manifest (`BD-063`, `BD-058`):** `74`-row `crates/fchem-vv/registers/g_vv_staging.toml` (`M0=29, M1=18, M2=17, M3=10`) and frozen `docs/delivery/wedge-1-manifest.json` (`5` canonical keys, `keys_blake3=b3:388088ab28d8cd0f97f63c0fb1238070f80ffc2cd261b9cd231b52c8afb76598`, `manifest_blake3=b3:39af566c7542aa1b4c0bbc9b23dbbfc1cfce3045ce5a30c68ff88a328fade24e`), both protected by `registries/non_deletion.toml`. `check-chem-claims` accepts optional top-level `gate_evidence` and enforces Rule-2-backed `--wedge-manifest [--enforce-kill-vv-01]` (preserving both `kill_vv_01` and `claims_check` in `--json` on rejection). Live `xtask check-gates` verifies staging parity, strict JSON, single/dual-ISA `G-VV-CG5-02` rules (rejecting `PASS` on `dual-isa` without a passing `cross_isa_arm`, validating `cross_isa_arm` even on stale commits), `G-RUNG-01` bundle rules (preserving declared `FAIL`), and wedge-manifest integrity — reporting `0/29` met / `29` pending and `0/5` wedge green (`KILL-VV-01` fired). All **29/29** D-013 M0 `G-VV-CG*` gates carry kinds in `gates.txt`, tolerance entries (`58` total), and live planted/honest pairs in `crates/fchem-vv/src/planted/entries.rs` (superseding the earlier 16-gate first run above).
+- **Valence coverage & full PolyMetriX parse (`fchem-molgraph`, `fchem-polymer`):** Added IUPAC/Greenwood–Earnshaw `Cd 0 2 MET` and `Cd 2 0 ION` rows to `crates/fchem-molgraph/src/valence_table.txt`, with end-to-end unit/integration tests (`fchem-molgraph --lib valence` 3/3, `--test valence` 6/6, `fchem-polymer --test psmiles` 5/5 including rows `3347`/`3501`, `--test polymetrix_controls` 8/8, `--test polymetrix_harness` 7/7). Live two-pass `polymetrix_full_set_two_runs` over the pinned 7,367-row Zenodo `15210035` CSV (`rch`, `vmi1293453`, `j-30139647887672034`, `351.09s`, `33.4 MiB` RSS) passed **2/2** with **`parsed = 7,239 / 7,367`** (up from `7,237`, `98.26%`), **`FCHEM-IO-SMILES-VALENCE = 0`** (down from `2`), `FCHEM-IO-BIGSMILES-DESC = 128` (intentional `=`/`#` attachment-site rows per M0 subset), `0` panics, `0` untyped, and byte-identical two-run comparison form (`run_digest = 0074f44c01fa51a148d17ce72b69acbe61c092bd9e01f2bc2ead87378913b069`; `docs/delivery/G-WEDGE-00-row4.parse.toml` stays at its `2026-12-01` `7,237` baseline floor until `BD-039.06` re-runs with a committed `FCHEM_GIT_REV`).
+- **Staged milestone physics annex (`annex/`):** `fchem-rung-network` (M1) and `fchem-rung-meso` (M2) verified live against the active M0 crates: **238/238** tests passed across 30 suites (`0 failed, 0 ignored`, `vmi1227854`, `j-30139647887672010`), plus `cargo clippy --locked --manifest-path annex/Cargo.toml --all-targets -- -D warnings` exit 0 (`vmi1227854`, `j-30139647887672025`, after resolving `large_enum_variant` in `cellular.rs` / `pcm_population.rs` and `chunks_exact` → `as_chunks` in `annex/support/formulation/route.rs`; 53/53 affected tests re-passed, `j-30139647887672027`). Open note for M1 promotion: `annex/fchem-rung-network/src/plateau.rs::NetworkDensity` accepts `InputKind::Command` on `reference_volume_m3`/`reference_mass_g` (exercised by its synthetic test fixtures), unlike the rest of `annex/`.
+- **Supplemental open-data discovery (`BD-014` / `BD-015` V2):** Append-only supplements `docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md` and `docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md` (leaving the BLAKE3-pinned `BD-073.05` baselines unmodified: `a2ef76dd...` and `2ee05fe8...`) record full-text-XML + Crossref-verified CC-BY-4.0 hits across 220+ screened Europe PMC XML records and OpenAlex snowballing: best neat crosslinked-PU series with direct raw DMA `E'` `5 → 6` members (`10.3390/polym13081255`), a pure-organic `10`-film sucrose-crosslinked PU family (`10.3390/ijms23147904`, `PMC9319899`, **8** with DMA `ν_d = E'/(3RT)` `IndirectUnderModel`, all 10 with DSC `Tg` + toluene swelling `ν_e` + gel% + tensile `± SD`), a borderline `8`-member siloxane-hybrid PU xerogel series (`10.3390/polym13234256`), a `4`-member PCU series (`10.3390/polym13244381`), and qualifying paraffin-in-polymer PCM DOIs `1/6 → 3/6` (`10.3390/polym13121987`, `10.3390/ma11101896`; plus non-counting M2 `J-A-03` foam-mechanics asset `10.3390/polym14194058` EPDM + RT70HC), while quarantining `10.1016/j.est.2024.110675` after Crossref revealed Elsevier TDM rather than CC-BY.
+- **Admission smoke, upstream asks, and tracker:** `docs/delivery/UPSTREAM_ASKS.toml` holds **26** Appendix F asks (`BD-011`, `BD-012`, and `BD-301.02` closed; `forwarded = ""` pending owner routing) with `KILL-SUB-05` checkpoints recorded in `docs/delivery/BD-140/kill_sub_05_checkpoints.toml` (`BD-140.01` closed; `2027-05-30` deadline) and `OPEN-OWN-02` updated in §53.2 (`BD-070.01` closed); `tests/admission-smoke/` covers `G-SUB-01`, `BD-005.03`, `G-SUB-02` (`BD-006`), `X-R1-8` (`BD-007`, `ADR-121`), and `G-SUB-03` (`BD-010.01–.03`, 3,880-item `v0_rustdoc_baseline.tsv`); `BD-068.03`/`.04`, `BD-003.03/.04/.06/.07/.08`, `BD-072` (`ADR-122`/`123`), `BD-011` (`.01–.04`), `BD-301.02`, `BD-140.01`, and `BD-070.01` are verified and closed (**57** beads closed total; all 39 remaining zero-blocker non-epics are genuinely waiting on owner rulings/actions, `2027-05-30` checkpoints, or open upstream deliverables); `probes/w7-md-pilot/` holds the std-only `X-B2-1` probe (`BD-009`). `cargo clippy --all-targets -- -D warnings` passes cleanly on `fchem-vv --features gauntlet`, `xtask`, `fchem-molgraph`, `fchem-polymer`, and `annex/`. Note: Linux `rch` builds `xtask` cleanly (`RCH-E327` keeps macOS `./target/debug/xtask` unoverwritten), so modified `xtask` subcommands (`check-gates`, `check-leads`, `check-chem-claims`) are executed remotely via `cargo run -p xtask -- ...` until a Darwin rebuild runs.
+
 `cargo xtask ci --lane merge` still does not pass end-to-end because the red M0 journeys (`J-A-01`, `J-B-01`) fail
 intentionally on withheld claims rows and missing sealed packs. `check-closures` passes against the live tracker.
 
@@ -293,6 +300,36 @@ multiple entrypoints. Separate focused checks passed 23 formula tests and three 
 Six actual formula CLI processes and three actual recharge CLI processes additionally passed
 independent Python JSON checks. These checks used the pinned nightly and exact FrankenSim Git revision; they are
 local kernel verification, not qualified rch/DSR, a complete journey receipt or scientific admission.
+
+## Off-graph Tier-B probe (`probes/r002-tierb/`, BD-008 / G-WK-00)
+
+The standalone off-graph probe workspace `probes/r002-tierb/` links pinned `.deps/frankensim` (`dca8bbb841e4`,
+`fs-material`, `fs-thermal`, `fs-bo` plus Tier-A patches) and `.deps/asupersync` (`9c64d5d890`, `v0.7.0`) with
+`FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r002-probe-v1"` and an empty `src/lib.rs` (zero production logic).
+Both `BD-008.03` target checks (`cargo check --locked -p fs-material` on `vmi1167313` and `-p fs-bo` on `vmi1293453`)
+exited `0` on `nightly-2026-08-31` (answering `OPEN-SUB-02` without dual-toolchain fallback), leaving `Cargo.lock`
+unchanged (`b3:14d0ea63...`), with `G-SUB-02` honest (`1` `asupersync`, `47` unique `fs-*`) and planted `^0.6` (`2`
+`asupersync`) arms plus the `fs-la` no-salt panic control verified. An off-graph virtual chemistry example
+(`examples/pcm_touch_experiment.rs`), `examples/ja_cyclic_hysteresis_experiment.rs`, `examples/jb_coating_dma_experiment.rs`,
+and `tests/tierb_smoke.rs` (`4/4` in `0.05 s`, `j-30141097439133808`; `clippy --no-deps --all-targets -- -D warnings` exit `0`
+on `vmi1167313`, `j-30141097439133802`) ran live on `vmi1293453`, plus all **7/7** `BD-008.02` §41.7/§46.1 probe source- and
+build-admission arms (`planning/tools/verify_bd_008_02_source_admission.py`, `docs/delivery/BD-008/bd_008_02_log.jsonl`,
+`live_probe_closure = b3:a4b8ece9…`, `check-log` `7/7` PASS; `log.jsonl` `14/14` PASS). The three live experiments cover:
+(1) `pcm_touch_experiment`: `fchem-elements::Rational`, `PcmComposite` (`dT/dH = 0`), `ImplicitConductionChain`
+(`|res| ≤ 4.55e-13 J`, Carslaw–Jaeger `-0.26%` at `30 s`), and `fs-bo::minimize` (24 PDE solves, EI `#19` lifting `Q120s`
+`16.20 → 28.69 kJ/m²`) over CC-BY-4.0 `10.3390/ma11101896` & `10.3390/polym13121987`;
+(2) `ja_cyclic_hysteresis_experiment` (`j-30141097439133847`, `|res| ≤ 2.02e-13 J`, Stage-0b `|T_cell - T_base| ≤ 0.01 K`):
+`CrystallizationCaloricPair` + Nakamura `K(T) == 0` dead-band on `[Tc, Tm]` + `.with_equilibrium_remelting(...)` (irreversible
+remelting refused), matching `ImplicitConductionChain` `Q1` to `≤ 0.8%` (`PW1` `67.43` vs `67.95`, `PUF-PCM10.0` `19.8886`
+identically across all 8 sweep rows), dead-band retention `74.5%` (`PW1`) / `66.3%` (`PW05`), and cyclic BO EI `#15` shifting
+`Tm` upward `25.57 → 28.14 °C` (`Q2` `16.62 → 38.24 kJ/m²`, `Xrec = 95.4%`);
+(3) `jb_coating_dma_experiment` (`j-30141097439133819`): verbatim CC-BY-4.0 `10.3390/polym13081255` (`PMC8069015`) Tables 2–4
+(5 affine rows within `-0.28%..+0.18%`, `D1` flagged `ANOMALY`), `FractionalZener` AD + `lower_to_prony` NNLS (`supErr ≤ 0.00035`,
+`15–16` terms) + WLF + `ThermoMaxwell` `ExactStrainRamp` (`NumDiss = 0.0`, `|res| ≤ 4.55e-13 J/m³`, `D2` `71.2%` relaxation),
+all 3 negative controls refused, hypothetical scission Dahlquist screen, `fs-bo` (`#3`, `loss 6.776 → 0.876`, aged-50% `2.52×`),
+and explicit `FCHEM-DUR-SERVICE-LIFE` refusal (`J-B-02`). All outputs are strictly `Estimated` (`admitted: false`, zero
+writes to `data/chemdb/`). See `docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md` (including the 3 virtual-workspace root
+files omitted by `rch` sync); `BD-008.*` stays open pending parent blocker `BD-004` (`BD-003.01`).
 
 ## Boundaries
 

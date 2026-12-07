@@ -15,9 +15,10 @@ The obligation generator and the declaration check are `fchem_vv::gauntlet::det:
 
 ## ISA matrix
 
-BD-027's matrix (`docs/delivery/CI.md`) does not exist yet (BD-027 OPEN). Until it does, this table is the matrix the
-generator reads. A recorded lane is an ISA the gate suite runs on through rch. The inventory column is the rch worker
-inventory observed on 2026-12-01, given as counts with no worker names.
+`docs/delivery/CI.md` (BD-027) now exists alongside this branch record; this table remains the ISA matrix the
+obligation generator reads (`crates/fchem-vv/tests/isa_branch.rs`). A recorded lane is an ISA the gate suite runs on
+through rch. The inventory column is the rch worker inventory observed on 2026-12-01, given as counts with no worker
+names.
 
 | ISA | Recorded lanes | Inventory (observed 2026-12-01) | Status |
 |---|---|---|---|

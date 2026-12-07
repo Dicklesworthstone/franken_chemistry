@@ -1,0 +1,20 @@
+# Excluded admission-smoke harness workspace (BD-005.01; plan §41.4, §42.7, §44.1).
+# Not a probe (outside ADR-016.8's two-probe cap), holds no logic, and is never a dependency.
+
+[workspace]
+resolver = "3"
+members = ["tier-a-smoke", "runtime-smoke"]
+exclude = ["a-star-check"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "../../LICENSE"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[patch.crates-io]
+# Repeats the root workspace FD-16 pin (§42.7, BD-005.01, BD-006.02).
+asupersync = { git = "https://github.com/Dicklesworthstone/asupersync", rev = "9c64d5d890577de8d5ae414adf8250c14bc196bd" }

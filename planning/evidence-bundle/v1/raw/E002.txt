@@ -1,0 +1,6 @@
+id: E002
+status: Resolved
+disposition: FACT
+source: MOR_CASE.md:L71 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob 3f2310134a1831490e35e8b6ea0a2195a378465a)
+resolved_blake3: b3:e9105ed27e2caa6e8c9b2cc401776d15098f2b542b96b6bf40b31a997523abc2
+record: | E002 | OWNER_FACT | Owner request in this session, 2026-11-27 | Requirements and the two example design tasks quoted above; instruction to use planning-workflow, idea-wizard, modes-of-reasoning and brennerbot-with-ntm after studying frankensim, franken_mining, franken_accounting. |

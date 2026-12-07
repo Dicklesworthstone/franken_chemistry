@@ -1,0 +1,51 @@
+# Standalone off-graph G-WK-00 (R002) Tier-B worker-substrate probe workspace (BD-008; ADR-016.8; plan §43.1, §43.4).
+# Excluded from the root Cargo workspace (`Cargo.toml` exclude = [..., "probes", ...]).
+# Expires at G-WK-01 (retired by an explicit non-Unavailable record). Never a dependency of any workspace crate.
+#
+# WORKING-DIRECTORY RULE (BD-008.01):
+#   Every Cargo command for this probe MUST be run from inside `probes/r002-tierb/`,
+#   NEVER via `--manifest-path` from outside, because Cargo reads `.cargo/config.toml`
+#   (which sets `FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r002-probe-v1"`) from the CWD.
+
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "r002-tierb"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+description = "Off-graph G-WK-00 R002 Tier-B probe workspace for FrankenSim path-dep resolution, single-asupersync (G-SUB-02), and non-trivial Estimated virtual chemistry experiment examples."
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+fs-material = { path = "../../.deps/frankensim/crates/fs-material" }
+fs-thermal = { path = "../../.deps/frankensim/crates/fs-thermal" }
+fs-bo = { path = "../../.deps/frankensim/crates/fs-bo" }
+fs-matdb = { path = "../../.deps/frankensim/crates/fs-matdb" }
+fs-qty = { path = "../../.deps/frankensim/crates/fs-qty" }
+fs-blake3 = { path = "../../.deps/frankensim/crates/fs-blake3" }
+fs-evidence = { path = "../../.deps/frankensim/crates/fs-evidence" }
+
+[dev-dependencies]
+fchem-elements = { path = "../../crates/fchem-elements" }
+fchem-formulation = { path = "../../crates/fchem-formulation" }
+
+# §43.1 canonical workspace-root patches: keep exactly one `asupersync` (G-SUB-02)
+# and one package per Tier-A `fs-*` name when combining core `fchem-*` git deps
+# with Tier-B `.deps/frankensim` path deps.
+[patch.crates-io]
+asupersync = { path = "../../.deps/asupersync" }
+
+[patch."https://github.com/Dicklesworthstone/frankensim"]
+fs-qty = { path = "../../.deps/frankensim/crates/fs-qty" }
+fs-blake3 = { path = "../../.deps/frankensim/crates/fs-blake3" }
+fs-obs = { path = "../../.deps/frankensim/crates/fs-obs" }
+fs-ivl = { path = "../../.deps/frankensim/crates/fs-ivl" }
+fs-math = { path = "../../.deps/frankensim/crates/fs-math" }
+fs-evidence = { path = "../../.deps/frankensim/crates/fs-evidence" }
+fs-matdb = { path = "../../.deps/frankensim/crates/fs-matdb" }

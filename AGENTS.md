@@ -105,7 +105,7 @@ The plan declares several stores **out of git** (§32.4, §33): `evidence/` (rig
 
 ## Editing the Plan
 
-The plan is ~15,000 lines and is edited by many agents. Follow these rules.
+The plan is ~17,400 lines (`COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`) and is edited by many agents. Follow these rules.
 
 - **Targeted edits only.** Use exact-string replacements. Never rewrite the whole file with a script, `sed -i`, or
   a redirect. Several agents may edit at once: re-read the region and retry when an edit misses.
@@ -136,11 +136,10 @@ missing entries from the coverage check. `check_plan_ids.py` reports a small set
 
 ---
 
-## Toolchain (Once Code Exists)
+## Toolchain
 
-- Rust nightly pinned to `nightly-2026-08-31` (ADR-013, G-WEDGE-00). The plan does not yet pin the crate edition;
-  it already applies edition-2024 rules where they matter (for example, `std::env::set_var` is `unsafe` and barred by
-  INV-SUB-08).
+- Rust nightly pinned to `nightly-2026-08-31` (`rust-toolchain.toml`; ADR-013, G-WEDGE-00). The workspace pins
+  `edition = "2024"` in root `Cargo.toml` (for example, `std::env::set_var` is `unsafe` and barred by INV-SUB-08).
 - `asupersync` is the only async runtime, and `fchem-runtime` is the only constructor of `asupersync::Cx`. The MCP
   adapter `fchem-mcp` lives in its own workspace, `adapters/mcp/`, because fastmcp_rust pins asupersync `=0.6.2`
   (ADR-008). Each workspace has exactly one approved runtime identity (R3X review, AR14).

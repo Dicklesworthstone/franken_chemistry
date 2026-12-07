@@ -1,0 +1,7 @@
+id: C010
+status: Unavailable
+disposition: FACT
+unavailable_reason: Primary empirical object is FrankenSim Cargo.lock / asupersync dual-link check (local-only commit 6383b27a) absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized. Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CLAIMS.jsonl:L10 (blob ec893ceac4b029cf962d88ab44d325687c3d838c, line_b3=b3:59115d4ecca7a76bb50f73c9994e96f29d49a8ac4960bb42d76d35bc8a447c7a)
+evidence_refs: E011, E051, E052, E054, E077
+statement_summary: The dual asupersync link in E011 (0.6.2 registry plus 0.7.0 path) exists only in frankensim's uncommitted working-tree Cargo.lock (0.6.2 registry used by 8 fsqlite crates; 0.7.0 path used by 24 fs-* crates). HEAD 6383b27's committed lock ha

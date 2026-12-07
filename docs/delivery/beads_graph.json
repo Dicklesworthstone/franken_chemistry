@@ -1,7 +1,7 @@
 {
  "plan_beads": 258,
  "plan_edges": 694,
- "br_issues": 3052,
+ "br_issues": 3107,
  "br_blocks_edges": 694,
  "beads": [
   {
@@ -26192,6 +26192,412 @@
     "FW-49.03",
     "FW-49.04",
     "FW-49.05"
+   ]
+  },
+  {
+   "ref": "FW-50",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-50.01",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-50.02",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.2",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-50.03",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.3",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-50.04",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.4",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-50.05",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.5",
+   "depends_on": [
+    "BD-004",
+    "FW-50.01",
+    "FW-50.03",
+    "FW-50.04"
+   ]
+  },
+  {
+   "ref": "FW-50.06",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.6",
+   "depends_on": [
+    "BD-004",
+    "FW-50.01"
+   ]
+  },
+  {
+   "ref": "FW-50.07",
+   "br": "fc-fw-50-unblock-chemdb-adr-5uflt.7",
+   "depends_on": [
+    "FW-50.02",
+    "FW-50.05",
+    "FW-50.06"
+   ]
+  },
+  {
+   "ref": "FW-51",
+   "br": "fc-fw-51-unified-fchem-cli-miygj",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-51.01",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-51.02",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.2",
+   "depends_on": [
+    "BD-107",
+    "FW-51.01"
+   ]
+  },
+  {
+   "ref": "FW-51.03",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.3",
+   "depends_on": [
+    "BD-078",
+    "BD-079",
+    "FW-50.06"
+   ]
+  },
+  {
+   "ref": "FW-51.04",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.4",
+   "depends_on": [
+    "BD-115",
+    "BD-145",
+    "FW-51.02"
+   ]
+  },
+  {
+   "ref": "FW-51.05",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.5",
+   "depends_on": [
+    "FW-51.02",
+    "FW-51.03"
+   ]
+  },
+  {
+   "ref": "FW-51.06",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.6",
+   "depends_on": [
+    "FW-50.05",
+    "FW-51.04",
+    "FW-51.05"
+   ]
+  },
+  {
+   "ref": "FW-51.07",
+   "br": "fc-fw-51-unified-fchem-cli-miygj.7",
+   "depends_on": [
+    "FW-51.06"
+   ]
+  },
+  {
+   "ref": "FW-52",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-52.01",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.1",
+   "depends_on": [
+    "FW-50.02"
+   ]
+  },
+  {
+   "ref": "FW-52.02",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.2",
+   "depends_on": [
+    "FW-52.01"
+   ]
+  },
+  {
+   "ref": "FW-52.03",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.3",
+   "depends_on": [
+    "FW-52.01"
+   ]
+  },
+  {
+   "ref": "FW-52.04",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.4",
+   "depends_on": [
+    "FW-52.01"
+   ]
+  },
+  {
+   "ref": "FW-52.05",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.5",
+   "depends_on": [
+    "FW-52.03",
+    "FW-52.04"
+   ]
+  },
+  {
+   "ref": "FW-52.06",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.6",
+   "depends_on": [
+    "FW-52.01"
+   ]
+  },
+  {
+   "ref": "FW-52.07",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.7",
+   "depends_on": [
+    "FW-52.01"
+   ]
+  },
+  {
+   "ref": "FW-52.08",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.8",
+   "depends_on": [
+    "BD-144",
+    "BD-302",
+    "FW-51.02",
+    "FW-51.03",
+    "FW-52.02",
+    "FW-52.05",
+    "FW-52.06",
+    "FW-52.07"
+   ]
+  },
+  {
+   "ref": "FW-52.09",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.9",
+   "depends_on": [
+    "FW-52.08",
+    "FW-52.10"
+   ]
+  },
+  {
+   "ref": "FW-52.10",
+   "br": "fc-fw-52-emergent-thermochem-lab-a6oec.10",
+   "depends_on": [
+    "FW-51.01",
+    "FW-52.02",
+    "FW-52.05",
+    "FW-52.06",
+    "FW-52.07"
+   ]
+  },
+  {
+   "ref": "FW-53",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-53.01",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.1",
+   "depends_on": [
+    "FW-51.01"
+   ]
+  },
+  {
+   "ref": "FW-53.02",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.2",
+   "depends_on": [
+    "FW-52.01",
+    "FW-53.01"
+   ]
+  },
+  {
+   "ref": "FW-53.03",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.3",
+   "depends_on": [
+    "FW-52.01",
+    "FW-53.02"
+   ]
+  },
+  {
+   "ref": "FW-53.04",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.4",
+   "depends_on": [
+    "FW-53.03"
+   ]
+  },
+  {
+   "ref": "FW-53.05",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.5",
+   "depends_on": [
+    "FW-52.05",
+    "FW-52.07",
+    "FW-53.03"
+   ]
+  },
+  {
+   "ref": "FW-53.06",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.6",
+   "depends_on": [
+    "BD-162",
+    "BD-163",
+    "FW-51.02",
+    "FW-53.04",
+    "FW-53.05"
+   ]
+  },
+  {
+   "ref": "FW-53.07",
+   "br": "fc-fw-53-mechanism-discrim-oed-2mxy7.7",
+   "depends_on": [
+    "FW-53.06"
+   ]
+  },
+  {
+   "ref": "FW-54",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-54.01",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.1",
+   "depends_on": [
+    "FW-50.02"
+   ]
+  },
+  {
+   "ref": "FW-54.02",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.2",
+   "depends_on": [
+    "FW-54.01"
+   ]
+  },
+  {
+   "ref": "FW-54.03",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.3",
+   "depends_on": [
+    "FW-54.01"
+   ]
+  },
+  {
+   "ref": "FW-54.04",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.4",
+   "depends_on": [
+    "FW-54.03",
+    "FW-54.11"
+   ]
+  },
+  {
+   "ref": "FW-54.05",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.5",
+   "depends_on": [
+    "FW-54.04"
+   ]
+  },
+  {
+   "ref": "FW-54.06",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.6",
+   "depends_on": [
+    "FW-54.05"
+   ]
+  },
+  {
+   "ref": "FW-54.07",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.7",
+   "depends_on": [
+    "FW-54.06"
+   ]
+  },
+  {
+   "ref": "FW-54.08",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.8",
+   "depends_on": [
+    "FW-54.07"
+   ]
+  },
+  {
+   "ref": "FW-54.09",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.9",
+   "depends_on": [
+    "FW-52.01",
+    "FW-54.02",
+    "FW-54.08"
+   ]
+  },
+  {
+   "ref": "FW-54.10",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.10",
+   "depends_on": [
+    "FW-54.09",
+    "FW-54.12"
+   ]
+  },
+  {
+   "ref": "FW-54.11",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.11",
+   "depends_on": [
+    "FW-54.01"
+   ]
+  },
+  {
+   "ref": "FW-54.12",
+   "br": "fc-fw-54-abinitio-dft-compiler-h4d77.12",
+   "depends_on": [
+    "FW-51.01",
+    "FW-54.09"
+   ]
+  },
+  {
+   "ref": "FW-55",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-55.01",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7.1",
+   "depends_on": [
+    "FW-50.02"
+   ]
+  },
+  {
+   "ref": "FW-55.02",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7.2",
+   "depends_on": [
+    "FW-55.01"
+   ]
+  },
+  {
+   "ref": "FW-55.03",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7.3",
+   "depends_on": [
+    "FW-54.02",
+    "FW-55.02"
+   ]
+  },
+  {
+   "ref": "FW-55.04",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7.4",
+   "depends_on": [
+    "FW-54.08",
+    "FW-55.03"
+   ]
+  },
+  {
+   "ref": "FW-55.05",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7.5",
+   "depends_on": [
+    "FW-54.09",
+    "FW-55.04"
+   ]
+  },
+  {
+   "ref": "FW-55.06",
+   "br": "fc-fw-55-mlip-nanoreactor-scout-dlmy7.6",
+   "depends_on": [
+    "FW-55.05"
    ]
   },
   {

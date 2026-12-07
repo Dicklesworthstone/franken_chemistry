@@ -1,0 +1,9 @@
+id: C086
+status: Resolved
+disposition: HYPOTHESIS
+source: MOR_CLAIMS.jsonl:L86 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:d72ec161277c1cb78cd5baf8aa54d9f209549a69612bf5931b8c389dca0be2c3
+claim_type: causal
+mor_status: PARTIALLY_SUPPORTED
+evidence_refs: E093, E094, E092
+excerpt: OMITTED (digest and locator only per §33.7 for externally published literature)

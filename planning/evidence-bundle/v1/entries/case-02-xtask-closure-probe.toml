@@ -1,0 +1,44 @@
+# Portable Evidence Bundle v1 entry for case-02-xtask-closure-probe (BD-553.02; §0.6, G-DATA-94).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "case-02-xtask-closure-probe"
+kind = "g-data-94-case"
+status = "Unavailable"
+disposition = "FACT"
+disposition_basis = "Empirical cargo-manifest closure probe of FrankenSim 93cb0d8678 (§32.5); awaits BD-004.01 authorized git bundle for clean-clone replay."
+citations = ["§0.6:L321", "§32.5:L7259-L7260", "§50.1:G-DATA-94"]
+unavailable_reason = "FrankenSim local-only commit 93cb0d8678 (12-crate xtask closure probe, §32.5) is absent from GitHub origin and BD-004.01's authorized git bundle has not been materialized yet (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME."
+reviewer_agreement_note = "Reviewer agreement across model families is process provenance only, never empirical replication (§0.6)."
+
+[rights]
+rights_record = "project-owned:franken_chemistry (status note only; upstream FrankenSim source absent)"
+excerpt_permitted = false
+quarantine_bytes_included = false
+
+[locator]
+repository = "frankensim"
+url = "https://github.com/Dicklesworthstone/frankensim.git"
+retrieval_date = "2026-12-05"
+commit = ""
+tree = ""
+blob = ""
+path = ""
+line_start = 0
+line_end = 0
+git_bundle = ""
+git_bundle_blake3 = ""
+dirty_patch = ""
+dirty_patch_blake3 = ""
+resolved_blake3 = ""
+
+[execution]
+command = "Awaiting BD-004.01 authorized git bundle containing FrankenSim commit 93cb0d8678; never resolved from HEAD or author $HOME."
+script = "planning/tools/verify_bd_553_clean_clone.py"
+toolchain = "git + python3 -I + cargo xtask bundle-check"
+os = "platform-independent (clean-clone safe; no author HOME access)"
+env_vars = ["FCHEM_GIT_REV=873b852aecaa9ffc0681062273282cce7cf90062", "LC_ALL=C"]
+limits = "RULE 1.1 (<=16 GiB, <=8 cores, <=3600 s); FrankenSim 93cb0d8678 unavailable until BD-004.01 lands."
+
+[output]
+raw_output_path = "raw/case-02-xtask-closure-probe.txt"
+raw_output_blake3 = "b3:4c3250bf2a1f9b0a165c8147adad50354152d9a98c33afc9f18a97e8f7d339d9"
+recorded_summary = "Unavailable pending BD-004.01 authorized git bundle for FrankenSim 93cb0d8678."

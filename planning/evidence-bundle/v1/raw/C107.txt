@@ -1,0 +1,9 @@
+id: C107
+status: Resolved
+disposition: HYPOTHESIS
+source: MOR_CLAIMS.jsonl:L107 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:c39319c2b9ae443a9e139fafcad38136f94ffd88023d4697ed058c6689ee3389
+claim_type: deductive
+mor_status: PARTIALLY_SUPPORTED
+evidence_refs: E115, E042
+statement: E'(1 Hz, 32 C) from MD stress relaxation is structurally unavailable. A period of 1/(2*pi*1 Hz), about 0.16 s, lies 7.5-8.2 decades beyond the 1-5 ns one run affords. Bridging by universal-WLF time-temperature superposition needs a simulation temperature of about 442-484 K for Tg = 280 K, which is outside WLF validity and likely above urethane thermal stability [U]. For Tg = 250 K the required shift (16.5-17.2 decades) stays just below the C1 = 17.44 asymptote but needs about 1,170-4,140 K, which is physically meaningless. The claim that the shift 'exceeds the WLF asymptote' is not correct at 32 C, though the conclusion stands. More throughput does not change this: the gap is at least 3e7x in time.

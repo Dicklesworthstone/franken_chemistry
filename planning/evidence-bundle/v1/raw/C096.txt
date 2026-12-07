@@ -1,0 +1,7 @@
+id: C096
+status: Unavailable
+disposition: FACT
+unavailable_reason: Primary empirical object is FrankenSim AGENTS.md RULE 1.1 at local-only commit 6383b27a absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized. Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CLAIMS.jsonl:L96 (blob ec893ceac4b029cf962d88ab44d325687c3d838c, line_b3=b3:b6ca3f33e9ef137d021aca6d00fce2d46b598b10054fe6706891a75b817d452b)
+evidence_refs: E108
+statement_summary: frankensim AGENTS.md RULE 1.1 (line 127; lines 135-144 at 6383b27a): 'No run on any host ... may use more than 16 GiB of RAM, 8 cores, or 1 hour of wall time. Builds and test runs count.' Bigger runs need the owner's explicit written approv

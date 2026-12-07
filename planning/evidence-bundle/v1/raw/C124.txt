@@ -1,0 +1,9 @@
+id: C124
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L124 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:1dbf4e27856f016664c2f41d7c0f845a8b0c3d31e6e6477eaa593d5ac38be253
+claim_type: design_option
+mor_status: VERIFIED
+evidence_refs: E139, E065, E143, E144, E124
+statement: Define the anchor QoI as Tg_DSC_mid(q_h, q_c, history): the DSC midpoint at a declared heating rate after a declared history-erasing cool, with declared material state (repeat unit, Mn/Mw, tacticity, dry, no plasticizer or solvent, thermal history). DMA Tg_E′onset(f, q_h), Tg_E″peak and Tg_tanδpeak are separate QoIs. No cross-method pooling without a registered transfer model with its own uncertainty. Heating rate and frequency are QoI identity or mandatory validity axes. Scope: linear amorphous bulk homopolymers. This is representable today: PropertyKey is (name, dims), so distinct method-named keys are distinct, and validity axes already carry process conditions (EA9466 uses cure_age, film_thickness, scan-conditions-known). Re-keying existing matdb rows would be an upstream corpus change. The 10 K/min default is a design choice and should be set from the retrieved standard text. A third-party summary indicates ISO 11357-2:2020 prefers 20 K/min (unverified).

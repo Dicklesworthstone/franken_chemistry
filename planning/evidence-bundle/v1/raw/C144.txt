@@ -1,0 +1,9 @@
+id: C144
+status: Resolved
+disposition: FACT
+source: MOR_CLAIMS.jsonl:L144 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:3cae9edb7c65d208b8d4fdc835aec49d4696658666202c9c8352878bbcd67459
+claim_type: deductive
+mor_status: VERIFIED
+evidence_refs: E146
+statement: At Ea = 100 kJ/mol, a 1,000 h endpoint at 90 °C corresponds to 2.25 years at 60 °C (factor 19.7) and 22.6 years at 40 °C (factor 198). At Ea = 50 kJ/mol it corresponds to 0.51 and 1.61 years. So within a 24-36 month build, endpoint forecasts resolve only at modest temperature steps, and early-checkpoint forecasts are the main scorable output. Under a competing low-Ea channel the low-temperature endpoint arrives earlier, which the protocol treats as a flag.

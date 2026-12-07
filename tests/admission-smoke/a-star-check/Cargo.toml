@@ -1,0 +1,25 @@
+# Standalone one-package workspace for X-R1-8 metadata closure check of Tier A* crates and fs-rand (BD-007.01; plan §41.2, §44.1).
+# Excluded from both root Cargo.toml and tests/admission-smoke/Cargo.toml; holds no logic, never a dependency, not a probe.
+
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "a-star-check"
+version = "0.1.0"
+edition = "2024"
+license-file = "../../../LICENSE"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+# FD-08, FD-09, FD-10, FD-18 at pinned FrankenSim FD-01 rev (§41.5)
+fs-eproc = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-package = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-checker = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-crosswalk = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-govern = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+fs-rand = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }

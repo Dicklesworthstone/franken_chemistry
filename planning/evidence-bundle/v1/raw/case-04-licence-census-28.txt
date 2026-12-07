@@ -1,0 +1,6 @@
+case: case-04-licence-census-28 (§33.3; G-DATA-94 case 4)
+upstream_status: Unavailable (FrankenSim local-only commits fc82b4ab2e and 93cb0d8678 are absent from GitHub origin and BD-004.01's authorized git bundle has not been materialized yet)
+in_repo_crosscheck_path: data/chemreg/licence-map.toml
+in_repo_crosscheck_distinct_strings: 28
+in_repo_crosscheck_sum_packs: 873
+epistemic_note: Counting curated rows in data/chemreg/licence-map.toml is an internal consistency check only and NEVER substitutes for scanning raw upstream FrankenSim seed-v1 manifests.

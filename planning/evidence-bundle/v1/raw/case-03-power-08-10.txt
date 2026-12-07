@@ -1,0 +1,7 @@
+case: case-03-power-08-10 (§34.3; G-DATA-94 case 3)
+expression: (4/5)^10 = 0.8^10
+exact_fraction: 1048576/9765625
+exact_decimal: 0.1073741824
+rounded_6dp: 0.107374
+alpha: 0.05
+exceeds_alpha: true

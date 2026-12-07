@@ -1,0 +1,6 @@
+id: E039
+status: Unavailable
+disposition: HYPOTHESIS
+upstream_target: Gibson & Ashby, Cellular Solids (2nd ed., 1997) — copyrighted external book not retrieved
+unavailable_reason: External copyrighted textbook (Gibson & Ashby, Cellular Solids, 2nd ed., 1997) was not retrieved and cannot be excerpted into git (§33.7); MOR_CASE.md marks E039 EXTERNAL-UNVERIFIED.
+secondary_mor_record: MOR_CASE.md:L111 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:e7c969bd7c2cd78d0347768e076284bc6d4e37dadbb1ecbbb112800db7f91318)

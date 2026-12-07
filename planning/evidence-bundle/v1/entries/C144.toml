@@ -1,0 +1,44 @@
+# Portable Evidence Bundle v1 entry for C144 (BD-553.02; §0.6, G-DATA-94).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "C144"
+kind = "claim"
+status = "Resolved"
+disposition = "FACT"
+disposition_basis = "MOR_CLAIMS.jsonl status=VERIFIED, claim_type=deductive"
+citations = ["§1:L566", "§1:L590"]
+unavailable_reason = ""
+reviewer_agreement_note = "Reviewer agreement across model families is process provenance only, never empirical replication (§0.6)."
+
+[rights]
+rights_record = "project-owned:franken_chemistry (LICENSE; T-OPEN repository-authored MOR_CLAIMS.jsonl record)"
+excerpt_permitted = true
+quarantine_bytes_included = false
+
+[locator]
+repository = "franken_chemistry"
+url = "https://github.com/Dicklesworthstone/franken_chemistry.git"
+retrieval_date = "2026-12-05"
+commit = "873b852aecaa9ffc0681062273282cce7cf90062"
+tree = "869054b9c3415221823c2bb496f4c940a5649ac7"
+blob = "ec893ceac4b029cf962d88ab44d325687c3d838c"
+path = "MOR_CLAIMS.jsonl"
+line_start = 144
+line_end = 144
+git_bundle = ""
+git_bundle_blake3 = ""
+dirty_patch = ""
+dirty_patch_blake3 = ""
+resolved_blake3 = "b3:3cae9edb7c65d208b8d4fdc835aec49d4696658666202c9c8352878bbcd67459"
+
+[execution]
+command = "git cat-file blob ec893ceac4b029cf962d88ab44d325687c3d838c | sed -n '144p' | b3sum --no-names"
+script = "planning/tools/build_bd_553_bundle.py"
+toolchain = "git + b3sum / cargo xtask bundle-check"
+os = "platform-independent (clean-clone reproducible without author HOME)"
+env_vars = ["FCHEM_GIT_REV=873b852aecaa9ffc0681062273282cce7cf90062", "LC_ALL=C"]
+limits = "RULE 1.1 (<=16 GiB, <=8 cores, <=3600 s); resolves committed MOR_CLAIMS.jsonl record at pinned commit/tree/blob only."
+
+[output]
+raw_output_path = "raw/C144.txt"
+raw_output_blake3 = "b3:d294c45304da8a18f01c36d60bf21508f45f4a9590fdcea5519f61004509cfce"
+recorded_summary = "Resolved MOR_CLAIMS.jsonl:L144 (FACT, b3:3cae9edb7c65d208b8d4fdc835aec49d4696658666202c9c8352878bbcd67459)."

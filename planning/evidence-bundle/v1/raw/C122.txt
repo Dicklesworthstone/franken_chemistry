@@ -1,0 +1,9 @@
+id: C122
+status: Resolved
+disposition: FACT
+source: MOR_CLAIMS.jsonl:L122 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:a7ee8d3f5637c7896c7f2223851871cc94eeace4638b684297aead1030544cd3
+claim_type: observation
+mor_status: VERIFIED
+evidence_refs: E124, E132, E144, E065, E139
+excerpt: OMITTED (digest and locator only per §33.7 for externally published literature)

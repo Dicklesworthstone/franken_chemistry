@@ -1,0 +1,6 @@
+id: E035
+status: Unavailable
+disposition: FACT
+upstream_target: suite repository READMEs (frankenscipy, frankensqlite, franken_networkx, franken_numpy, frankentorch)
+unavailable_reason: Primary upstream object (suite repository READMEs (frankenscipy, frankensqlite, franken_networkx, franken_numpy, frankentorch)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L104 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:f74228305f027ee6469dbf1f33f8b5be2dfc343df11884222483a1636a0991fd)

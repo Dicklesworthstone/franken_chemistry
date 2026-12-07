@@ -1,0 +1,7 @@
+id: C145
+status: Unavailable
+disposition: FACT
+unavailable_reason: Primary empirical object is FrankenSim fs-vvreg source at local-only commit 6383b27a / fc82b4ab2e absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized. Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CLAIMS.jsonl:L145 (blob ec893ceac4b029cf962d88ab44d325687c3d838c, line_b3=b3:b1e870115002bcb48e350e03d75abf7405572b9b3c2628bb6f91f1fb34ecaeca)
+evidence_refs: E138, E139
+statement_summary: fs-vvreg: 'The nonzero preregistration and manifest hashes are caller-supplied bindings, not proof that either artifact exists, predates model freeze, was independently witnessed, or was honestly concealed' (CONTRACT.md:869-871). A repo-wid

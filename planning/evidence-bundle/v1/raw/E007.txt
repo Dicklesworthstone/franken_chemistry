@@ -1,0 +1,6 @@
+id: E007
+status: Unavailable
+disposition: FACT
+upstream_target: frankensim/docs/MATERIAL_REALITY_IMPLEMENTATION_PLAN.md:1447-1465 at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (frankensim/docs/MATERIAL_REALITY_IMPLEMENTATION_PLAN.md:1447-1465 at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L76 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:aef4f645ebddaabeb96ba8715325bf80a67424fe63b6fd7d6061188e8139d81f)

@@ -1,0 +1,9 @@
+id: C070
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L70 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:4e375a0ef85221a82d5b2008f6c64ab037c585cdc7fbc3757a6f7c7769d43aca
+claim_type: question
+mor_status: VERIFIED
+evidence_refs: E089, E087
+statement: Pivotal open question: does perceived skin tack on a coating follow a low-frequency surface-modulus threshold (G' at about 1 Hz and 32-37 C)? Dahlquist is defined for PSAs against rigid probes ('the relevant G' for a room temperature PSA at 25C is ~1Hz', E089), no fetched source tests it against skin, and in one study instrument haptic measures showed no 'good correlation between the data obtained by instrument and the data based on the personal sensation of test subjects' (E087, verbatim).

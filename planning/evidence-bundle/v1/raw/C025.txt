@@ -1,0 +1,7 @@
+id: C025
+status: Unavailable
+disposition: FACT
+unavailable_reason: Primary empirical object is FrankenSim data/matdb/seed-v1 uncertainty census (local-only commit 6383b27a / fc82b4ab2e) absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized. Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CLAIMS.jsonl:L25 (blob ec893ceac4b029cf962d88ab44d325687c3d838c, line_b3=b3:425a416d9f39a7f15cb9501f29fbe2ecbe1d2bc3a9927e14aad3ec512b9e56d0)
+evidence_refs: E064, E013
+statement_summary: In data/matdb/seed-v1, no polymer, foam, urethane, TPU, silicone, elastomer, rubber, coating, varnish, adhesive, sealant, potting or epoxy pack carries a stated uncertainty row. A strict directory-name regex selects 36-38 packs (214-233 unc

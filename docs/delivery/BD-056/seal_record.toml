@@ -17,11 +17,11 @@ other_partitions = "data/chemdb/models and data/chemdb/sharealike absent: no SEA
 [chemreg]
 root = "data/chemreg"
 records = 5
-files = 10
+files = 59
 store_seal = "b3:411365ac9bd422810e3ead7ecb7f377d60c2f228c74e558838b3eb9cd43ff341"
 key_registry = "b3:b4c083c748c5defa16f78033a042f7fbb5a569106b3bd00b0757d6603d633e8c"
-seal = "b3:1ee8034d6f49f9a617d69e96a6aecf8248adc75c738ebf96303b645d3f7313ab"
-seal_file = "b3:5d33e592a3237e539c8bc31b8681e5e88a0e6501cc2b6a9a0ddbe6e7cecbfd8a"
+seal = "b3:27b125192a4dc3fef929d63542ca1e250699e1c0ec2ae2537f5ee444b8db0ad4"
+seal_file = "b3:247a2b2116e43f94ba855aa32c4921f82e003fe94a50f27ea0a619cae4279f3d"
 
 [upstream]
 lock = "b3:0524d39c8eef528627280b3c0bf1837781d26f7d02dd2db4bda317b9d4d85d54"
@@ -39,11 +39,11 @@ frankensim_rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
 
 [licence_check]
 receipt_file = "docs/delivery/BD-056/corpus-licences.receipt"
-receipt = "b3:783a053d9bf9d9387ff9dd62a531c362ad5803deecab39a61ca208c35dac3648"
+receipt = "b3:9e08c89df5f0058e386ff158e6e262cc2c441bb819c3394ed073ffd7acc2c053"
 verdict = "PASS"
-corpus = "b3:05b0ff3bf79ace2a7a8ec5cf8a246f9b7a4a59917c700e6faea627e8fafe2297"
+corpus = "b3:037dfdd9b12be6821f28c7b83bf1dc94330ef38f42682b89dfb9ac35a36d3c4c"
 findings = 0
-not_live = ["9", "10", "ci-record"]
+not_live = []
 
 [nl03]
 matdb_tree = "b3:6ca294785b53abaa93eb3f5dc5ccf25ee53964a3cf8904be7d78b459411936e0"

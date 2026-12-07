@@ -1,0 +1,45 @@
+{
+  "schema": "fchem.r002-tierb.pcm-touch-experiment.v1",
+  "claim_class": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "writes_to_chemdb": false,
+  "frankensim_rev": "dca8bbb841e4f1303660983800cd6b8f6343fa16",
+  "asupersync_rev": "9c64d5d890577de8d5ae414adf8250c14bc196bd",
+  "fs_bo_version": "0.0.1",
+  "literature_sources": [
+    {"doi": "10.3390/ma11101896", "pmcid": "PMC6212961", "license": "CC-BY-4.0", "crossref_b3": "f82452c3df8b583d8a6d2d517150736995052fdab949624a3ec5f8f44835a289"},
+    {"doi": "10.3390/polym13121987", "pmcid": "PMC8235355", "license": "CC-BY-4.0", "crossref_b3": "8facdaaad63dfb9c4335b6a536e15394aed2a6f16c58b9f2cddcc938bc06eb36"}
+  ],
+  "carslaw_jaeger_check": [
+    {"t_s": 1.0, "sim_kj_m2": 0.413421, "exact_kj_m2": 0.454553, "rel_err_pct": -9.0490},
+    {"t_s": 5.0, "sim_kj_m2": 1.035028, "exact_kj_m2": 1.051874, "rel_err_pct": -1.6015},
+    {"t_s": 10.0, "sim_kj_m2": 1.488074, "exact_kj_m2": 1.499878, "rel_err_pct": -0.7870},
+    {"t_s": 30.0, "sim_kj_m2": 2.613074, "exact_kj_m2": 2.619850, "rel_err_pct": -0.2587}
+  ],
+  "skin_touch_34c": [
+    {"id": "PUF", "doi": "10.3390/ma11101896", "crossref_b3_prefix": "f82452c3df8b583d", "w_pcm": 0.0000, "effusivity_sens": 35.73, "q_1s_w_m2": 382.49, "q_10s_w_m2": 91.52, "q_60s_w_m2": 36.19, "absorbed_10s_kj_m2": 1.4768, "absorbed_60s_kj_m2": 3.6921, "absorbed_180s_kj_m2": 5.7392, "t_surf_180s_c": 33.91, "t_back_180s_c": 31.64, "melted_pcm_frac_180s": 0.0000, "melt_front_mm_180s": 0.00, "max_energy_residual_j": 9.770e-14, "entropy_gen_j_k": 0.004038, "nl_iters": 180, "rejected": 0, "notes": "Neat crude-glycerol PU foam control (0 wt% PCM); cp=833 J/(kg K) in main text"},
+    {"id": "PUF-PCM2.5", "doi": "10.3390/ma11101896", "crossref_b3_prefix": "f82452c3df8b583d", "w_pcm": 0.0250, "effusivity_sens": 60.10, "q_1s_w_m2": 642.36, "q_10s_w_m2": 172.39, "q_60s_w_m2": 68.75, "absorbed_10s_kj_m2": 2.7019, "absorbed_60s_kj_m2": 6.8827, "absorbed_180s_kj_m2": 11.9836, "t_surf_180s_c": 33.65, "t_back_180s_c": 25.18, "melted_pcm_frac_180s": 0.7917, "melt_front_mm_180s": 11.56, "max_energy_residual_j": 7.105e-14, "entropy_gen_j_k": 0.010675, "nl_iters": 217, "rejected": 0, "notes": "2.5 wt% Micronal DS 5008 X; Table 2 T2 peak; cp interpolated pending Table S1"},
+    {"id": "PUF-PCM5.0", "doi": "10.3390/ma11101896", "crossref_b3_prefix": "f82452c3df8b583d", "w_pcm": 0.0510, "effusivity_sens": 74.22, "q_1s_w_m2": 795.72, "q_10s_w_m2": 222.60, "q_60s_w_m2": 89.02, "absorbed_10s_kj_m2": 3.4497, "absorbed_60s_kj_m2": 8.8644, "absorbed_180s_kj_m2": 15.5135, "t_surf_180s_c": 33.55, "t_back_180s_c": 23.95, "melted_pcm_frac_180s": 0.5517, "melt_front_mm_180s": 8.44, "max_energy_residual_j": 1.137e-13, "entropy_gen_j_k": 0.014250, "nl_iters": 207, "rejected": 0, "notes": "5.0 wt% nominal (5.1±0.1% DSC) Micronal; cp=1620 J/(kg K) directly in main text"},
+    {"id": "PUF-PCM7.5", "doi": "10.3390/ma11101896", "crossref_b3_prefix": "f82452c3df8b583d", "w_pcm": 0.0740, "effusivity_sens": 79.63, "q_1s_w_m2": 840.21, "q_10s_w_m2": 253.91, "q_60s_w_m2": 100.96, "absorbed_10s_kj_m2": 3.8653, "absorbed_60s_kj_m2": 10.0130, "absorbed_180s_kj_m2": 17.5515, "t_surf_180s_c": 33.49, "t_back_180s_c": 23.58, "melted_pcm_frac_180s": 0.4854, "melt_front_mm_180s": 7.19, "max_energy_residual_j": 1.563e-13, "entropy_gen_j_k": 0.016206, "nl_iters": 203, "rejected": 0, "notes": "7.5 wt% nominal (7.4±0.2% DSC) Micronal; cp held at 1620 floor pending Table S1"},
+    {"id": "PUF-PCM10.0", "doi": "10.3390/ma11101896", "crossref_b3_prefix": "f82452c3df8b583d", "w_pcm": 0.1000, "effusivity_sens": 86.42, "q_1s_w_m2": 820.95, "q_10s_w_m2": 298.77, "q_60s_w_m2": 115.50, "absorbed_10s_kj_m2": 4.3854, "absorbed_60s_kj_m2": 11.3870, "absorbed_180s_kj_m2": 19.9979, "t_surf_180s_c": 33.44, "t_back_180s_c": 23.27, "melted_pcm_frac_180s": 0.4071, "melt_front_mm_180s": 5.94, "max_energy_residual_j": 8.527e-14, "entropy_gen_j_k": 0.018301, "nl_iters": 199, "rejected": 0, "notes": "10.0 wt% (10.0±0.3% DSC) Micronal; cp held at 1620 floor pending Table S1"},
+    {"id": "PUF-EG1.00-PCM5.0", "doi": "10.3390/ma11101896", "crossref_b3_prefix": "f82452c3df8b583d", "w_pcm": 0.0500, "effusivity_sens": 90.70, "q_1s_w_m2": 888.79, "q_10s_w_m2": 270.34, "q_60s_w_m2": 107.99, "absorbed_10s_kj_m2": 4.1216, "absorbed_60s_kj_m2": 10.6948, "absorbed_180s_kj_m2": 18.7583, "t_surf_180s_c": 33.52, "t_back_180s_c": 23.91, "melted_pcm_frac_180s": 0.5000, "melt_front_mm_180s": 7.19, "max_energy_residual_j": 1.634e-13, "entropy_gen_j_k": 0.016977, "nl_iters": 204, "rejected": 0, "notes": "1.0% expandable graphite + 5.0% Micronal; k raised +18.9% vs PUF-PCM5.0"},
+    {"id": "P1", "doi": "10.3390/polym13121987", "crossref_b3_prefix": "8facdaaad63dfb9c", "w_pcm": 0.0000, "effusivity_sens": 126.93, "q_1s_w_m2": 1124.00, "q_10s_w_m2": 324.94, "q_60s_w_m2": 130.40, "absorbed_10s_kj_m2": 4.9689, "absorbed_60s_kj_m2": 12.8930, "absorbed_180s_kj_m2": 22.2885, "t_surf_180s_c": 33.68, "t_back_180s_c": 27.69, "melted_pcm_frac_180s": 0.0000, "melt_front_mm_180s": 0.00, "max_energy_residual_j": 2.132e-13, "entropy_gen_j_k": 0.018522, "nl_iters": 180, "rejected": 0, "notes": "Neat recycled LLDPE foam, 1% Luperox130 peroxide (gel 84.1±0.4 wt%)"},
+    {"id": "P05", "doi": "10.3390/polym13121987", "crossref_b3_prefix": "8facdaaad63dfb9c", "w_pcm": 0.0000, "effusivity_sens": 107.64, "q_1s_w_m2": 981.27, "q_10s_w_m2": 276.00, "q_60s_w_m2": 110.61, "absorbed_10s_kj_m2": 4.2594, "absorbed_60s_kj_m2": 10.9821, "absorbed_180s_kj_m2": 18.9452, "t_surf_180s_c": 33.70, "t_back_180s_c": 27.72, "melted_pcm_frac_180s": 0.0000, "melt_front_mm_180s": 0.00, "max_energy_residual_j": 1.492e-13, "entropy_gen_j_k": 0.015707, "nl_iters": 180, "rejected": 0, "notes": "Neat recycled LLDPE foam, 0.5% Luperox130 (gel 76.0±1.0 wt%)"},
+    {"id": "PW1", "doi": "10.3390/polym13121987", "crossref_b3_prefix": "8facdaaad63dfb9c", "w_pcm": 0.3000, "effusivity_sens": 127.23, "q_1s_w_m2": 1073.77, "q_10s_w_m2": 327.87, "q_60s_w_m2": 130.85, "absorbed_10s_kj_m2": 4.9585, "absorbed_60s_kj_m2": 12.9155, "absorbed_180s_kj_m2": 22.6651, "t_surf_180s_c": 33.57, "t_back_180s_c": 24.98, "melted_pcm_frac_180s": 0.0000, "melt_front_mm_180s": 0.00, "max_energy_residual_j": 1.990e-13, "entropy_gen_j_k": 0.020173, "nl_iters": 180, "rejected": 0, "notes": "70/30 LLDPE/paraffin wax, 1% Luperox (gel 59.7±0.1%, ΔT_sc=4.3 K)"}
+  ],
+  "failed_recharge_foil_pcm10_28c": {"absorbed_180s_kj_m2": 7.7474, "q_1s_w_m2": 373.24, "melted_pcm_frac_180s": 1.0000, "max_energy_residual_j": 1.581e-13},
+  "hot_surface_55c_leakage": [
+    {"id": "P1", "w_pcm": 0.0000, "eff_from_cp": 126.93, "eff_from_alpha": 126.94, "absorbed_60s_kj_m2": 35.4558, "absorbed_180s_kj_m2": 61.2934, "melted_pcm_frac_180s": 0.0000, "melt_front_mm_180s": 0.00, "tc_c": null, "max_energy_residual_j": 1.279e-13},
+    {"id": "P05", "w_pcm": 0.0000, "eff_from_cp": 107.64, "eff_from_alpha": 107.63, "absorbed_60s_kj_m2": 30.2008, "absorbed_180s_kj_m2": 52.0993, "melted_pcm_frac_180s": 0.0000, "melt_front_mm_180s": 0.00, "tc_c": null, "max_energy_residual_j": 1.279e-13},
+    {"id": "PW1", "w_pcm": 0.3000, "eff_from_cp": 127.23, "eff_from_alpha": 127.25, "absorbed_60s_kj_m2": 38.5783, "absorbed_180s_kj_m2": 67.9485, "melted_pcm_frac_180s": 0.2917, "melt_front_mm_180s": 4.06, "tc_c": 38.4, "max_energy_residual_j": 4.547e-13},
+    {"id": "PW1_afterL", "w_pcm": 0.2280, "eff_from_cp": 127.23, "eff_from_alpha": 127.25, "absorbed_60s_kj_m2": 38.0023, "absorbed_180s_kj_m2": 66.8115, "melted_pcm_frac_180s": 0.3750, "melt_front_mm_180s": 5.31, "tc_c": 36.3, "max_energy_residual_j": 1.279e-13},
+    {"id": "PW05", "w_pcm": 0.3000, "eff_from_cp": 86.20, "eff_from_alpha": 86.14, "absorbed_60s_kj_m2": 28.1590, "absorbed_180s_kj_m2": 49.1917, "melted_pcm_frac_180s": 0.3333, "melt_front_mm_180s": 4.69, "tc_c": 37.1, "max_energy_residual_j": 2.558e-13},
+    {"id": "PW05_afterL", "w_pcm": 0.2040, "eff_from_cp": 86.20, "eff_from_alpha": 86.14, "absorbed_60s_kj_m2": 26.9194, "absorbed_180s_kj_m2": 46.9677, "melted_pcm_frac_180s": 0.4465, "melt_front_mm_180s": 6.56, "tc_c": 36.9, "max_energy_residual_j": 2.842e-13}
+  ],
+  "bayesian_opt_matern52": {
+    "evals": 24, "seed": 20261206, "best_eval_idx": 19,
+    "init_best_loss": -9.3929, "final_best_loss": -13.1046, "ref_pcm10_loss": -4.7359, "ref_pcm10_absorbed_120s_kj_m2": 16.2033,
+    "best_candidate": {"w_pcm": 0.3500, "tm_c": 25.57, "k_w_m_k": 0.0350, "rho_kg_m3": 220.7, "absorbed_120s_kj_m2": 28.6917, "q_1s_w_m2": 662.90, "max_energy_residual_j": 1.137e-13, "entropy_gen_j_k": 0.026859}
+  }
+}

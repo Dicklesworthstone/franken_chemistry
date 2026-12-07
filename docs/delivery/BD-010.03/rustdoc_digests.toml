@@ -1,0 +1,105 @@
+# BD-010.03 twice-generated V0 rustdoc-JSON determinism receipt (plan §41.6 rule 3, G-SUB-03, G-SUB-105).
+# Build containment: "cooperative-exception" (ADR-120 / docs/delivery/BUILD_PATH.md).
+
+schema_version = "fchem.v0-rustdoc-baseline.v1"
+bead = "BD-010.03"
+project = "frankensim"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+toolchain = "nightly-2026-08-31"
+lock_before = "b3:21b67a56db1233d53b691b01e01f00587fa367563e8ded90415bf6dc9661b81d"
+lock_after = "b3:21b67a56db1233d53b691b01e01f00587fa367563e8ded90415bf6dc9661b81d"
+lock_unchanged = true
+baseline_tsv = "docs/delivery/v0_rustdoc_baseline.tsv"
+baseline_tsv_blake3 = "b3:94fbe9f66629504861f9cefa51de337eff5ea820d63013f016790db9fede24a5"
+all_byte_identical = true
+
+[[v0_crate]]
+name = "fs-qty"
+rustdoc_json_bytes = 1707542
+run1_raw_blake3 = "b3:b798392faa7223a35f27c94c47e2a5177376e52c3a67683bae2574e2039c5dab"
+run2_raw_blake3 = "b3:34cd6d5db9e1695294c3819a0817cf5d01bb1206b1b15c5c80dd22fc8e0b0532"
+run1_norm_json_blake3 = "b3:5645e5f38c75111125a1fdaa88f906299f17f16e602a448af6ea20c4d4f0cc12"
+run2_norm_json_blake3 = "b3:5645e5f38c75111125a1fdaa88f906299f17f16e602a448af6ea20c4d4f0cc12"
+run1_public_items_tsv_blake3 = "b3:d7c19654e58740185d172c5f591d3560947e78b001f9883aedc6a1d7e56ae045"
+run2_public_items_tsv_blake3 = "b3:d7c19654e58740185d172c5f591d3560947e78b001f9883aedc6a1d7e56ae045"
+raw_exact_identical = false
+byte_identical = true
+public_items = 357
+
+[[v0_crate]]
+name = "fs-blake3"
+rustdoc_json_bytes = 2154727
+run1_raw_blake3 = "b3:8b4c4f989a799a58fc4a1b75f9b3078077b4a7217ae568ef6c5299747bfcb2e6"
+run2_raw_blake3 = "b3:8b4c4f989a799a58fc4a1b75f9b3078077b4a7217ae568ef6c5299747bfcb2e6"
+run1_norm_json_blake3 = "b3:8b4c4f989a799a58fc4a1b75f9b3078077b4a7217ae568ef6c5299747bfcb2e6"
+run2_norm_json_blake3 = "b3:8b4c4f989a799a58fc4a1b75f9b3078077b4a7217ae568ef6c5299747bfcb2e6"
+run1_public_items_tsv_blake3 = "b3:214b89bdc6645b71e011860941d84705298237fcba6818d66f1666e45915e68d"
+run2_public_items_tsv_blake3 = "b3:214b89bdc6645b71e011860941d84705298237fcba6818d66f1666e45915e68d"
+raw_exact_identical = true
+byte_identical = true
+public_items = 371
+
+[[v0_crate]]
+name = "fs-obs"
+rustdoc_json_bytes = 2377963
+run1_raw_blake3 = "b3:b8f9eac0e2ceb351e989aaa829276ed47dd50b3aeb8d03852eb420a7b2667682"
+run2_raw_blake3 = "b3:b8f9eac0e2ceb351e989aaa829276ed47dd50b3aeb8d03852eb420a7b2667682"
+run1_norm_json_blake3 = "b3:b8f9eac0e2ceb351e989aaa829276ed47dd50b3aeb8d03852eb420a7b2667682"
+run2_norm_json_blake3 = "b3:b8f9eac0e2ceb351e989aaa829276ed47dd50b3aeb8d03852eb420a7b2667682"
+run1_public_items_tsv_blake3 = "b3:05ae8f621ff96f42dac42b918ef7683e2099de0eb03126f654ddd8c8c496b831"
+run2_public_items_tsv_blake3 = "b3:05ae8f621ff96f42dac42b918ef7683e2099de0eb03126f654ddd8c8c496b831"
+raw_exact_identical = true
+byte_identical = true
+public_items = 355
+
+[[v0_crate]]
+name = "fs-ivl"
+rustdoc_json_bytes = 847706
+run1_raw_blake3 = "b3:6cc82e051b83e8d3764bbfa1ac3f768892cdc15de1f997c8c9fb8748c3f29498"
+run2_raw_blake3 = "b3:de5e11344133195b6b38b3d8fc48958a389b2b8f403529a83859ef0f359f2927"
+run1_norm_json_blake3 = "b3:23f2363a9257cf0a9f1e6fa0f6968bbb704cc25ccc9dff7995a17754c722ccf9"
+run2_norm_json_blake3 = "b3:23f2363a9257cf0a9f1e6fa0f6968bbb704cc25ccc9dff7995a17754c722ccf9"
+run1_public_items_tsv_blake3 = "b3:54b129b9c6bb8dcf5db8ae4f7afe06d9371e5a714487c27f301833e1aa959384"
+run2_public_items_tsv_blake3 = "b3:54b129b9c6bb8dcf5db8ae4f7afe06d9371e5a714487c27f301833e1aa959384"
+raw_exact_identical = false
+byte_identical = true
+public_items = 244
+
+[[v0_crate]]
+name = "fs-math"
+rustdoc_json_bytes = 482139
+run1_raw_blake3 = "b3:f2667ce5b1888757ae4bb4559d63be48de3df8ad0c8d2d30925b0bbc7bf56039"
+run2_raw_blake3 = "b3:f2667ce5b1888757ae4bb4559d63be48de3df8ad0c8d2d30925b0bbc7bf56039"
+run1_norm_json_blake3 = "b3:f2667ce5b1888757ae4bb4559d63be48de3df8ad0c8d2d30925b0bbc7bf56039"
+run2_norm_json_blake3 = "b3:f2667ce5b1888757ae4bb4559d63be48de3df8ad0c8d2d30925b0bbc7bf56039"
+run1_public_items_tsv_blake3 = "b3:cce80177387d98b584f21e047ebb7a8ef737d22fae4a748beb39ff2bc3c37e05"
+run2_public_items_tsv_blake3 = "b3:cce80177387d98b584f21e047ebb7a8ef737d22fae4a748beb39ff2bc3c37e05"
+raw_exact_identical = true
+byte_identical = true
+public_items = 180
+
+[[v0_crate]]
+name = "fs-evidence"
+rustdoc_json_bytes = 8926601
+run1_raw_blake3 = "b3:50c9503f2b80369ce6f24f42de0f4dda7fb6fc0dc80b3470f4234ab4017a2c84"
+run2_raw_blake3 = "b3:dd68396926e005760c793820d9f4731fcaed88ca0537c534067fb832c2281870"
+run1_norm_json_blake3 = "b3:c2c2066587467cfcd677d71fe9e6b916e6026c1d53c4d957f935c5df28a9909e"
+run2_norm_json_blake3 = "b3:c2c2066587467cfcd677d71fe9e6b916e6026c1d53c4d957f935c5df28a9909e"
+run1_public_items_tsv_blake3 = "b3:5e97173e92618538247fe5ec7d70bac24fdf88aa7872bd0340e9ed87a0d85ee0"
+run2_public_items_tsv_blake3 = "b3:5e97173e92618538247fe5ec7d70bac24fdf88aa7872bd0340e9ed87a0d85ee0"
+raw_exact_identical = false
+byte_identical = true
+public_items = 1846
+
+[[v0_crate]]
+name = "fs-matdb"
+rustdoc_json_bytes = 2170804
+run1_raw_blake3 = "b3:24f43baad5f24b43e14023dc10adb8a33c45b721be64c6f67c8dce62f2ad84b5"
+run2_raw_blake3 = "b3:d83a9096899b6a3f51b0d2b2996202c6464b5af232d4492e1f6ce431442c9495"
+run1_norm_json_blake3 = "b3:d4f04f614d039722e27ba9e065e43e38a6a43b30f215db44028f3ae653094cc8"
+run2_norm_json_blake3 = "b3:d4f04f614d039722e27ba9e065e43e38a6a43b30f215db44028f3ae653094cc8"
+run1_public_items_tsv_blake3 = "b3:cd1e819286073ce051a9bd437741ab99174031c5ecfdf05687de07cf303531de"
+run2_public_items_tsv_blake3 = "b3:cd1e819286073ce051a9bd437741ab99174031c5ecfdf05687de07cf303531de"
+raw_exact_identical = false
+byte_identical = true
+public_items = 527

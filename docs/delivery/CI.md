@@ -49,7 +49,7 @@ journey run (with the receipt's digest) and one lane line (checks, failed, unava
 |---|---|---|
 | merge | every per-merge check of §47.5 and the `EveryMerge` journeys | every candidate, before the DSR compare-and-swap (§47.6, BD-603) |
 | nightly | the batteries: the G-SUB-08 envelope battery, the lab (CG4-01, replay) battery, the G-SUB-101/102 accounting battery; MISSING: G-SUB-09 and the worker batteries (BD-183), G-SUB-100 (BD-606), G-SUB-104 and G-GYM-100 (BD-084) | the local scheduler entry below |
-| weekly | MISSING: the upstream audit and the stack-lock integrity arm (BD-605, G-SUB-105) | the local scheduler entry below |
+| weekly | LIVE: `check-stack-lock --integrity` and read-only `upstream-audit` (BD-605, G-SUB-105) | the local scheduler entry below |
 
 Each lane runs under RULE 1.1: `timeout 3600` (a lane that does not fit is split, never given a longer limit;
 `--lane-timeout` above 3600 is refused), at most 8 threads, `jobs = 8`, and `sbh` first on the heavy lanes.
@@ -58,7 +58,8 @@ Registered checks of the merge lane: check-schedule, check-scope, loc, check-con
 `journey --check-schema --lint`, check-chem-claims, check-slots, check-corpus-licenses, check-non-deletion,
 `check-tolerances --base HEAD`, check-closures, check-oracles, check-det-lints, check-cargo-env, check-color,
 check-substrate, check-runtime-identity, check-stack-lock, check-licenses, check-journey-coverage, check-ratchet,
-check-maturity, no-github-actions and the journeys. A §47.5 check that does not exist yet is registered MISSING
+check-maturity, plan-check, plan-schedule, bundle-check, check-leads, check-gates, check-durability-horizon,
+no-github-actions and the journeys. A §47.5 check that does not exist yet is registered MISSING
 with its owning bead and fails every run until it exists. A check created later joins the registry in its own bead.
 
 - `check-corpus-licenses` runs on every change under `data/` and on every merge (both through the merge lane), and before every `fchem-pack seal` (a seal proceeds only on the green receipt the check writes; §33.6, G-DATA-06).

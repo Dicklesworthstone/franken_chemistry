@@ -1,0 +1,300 @@
+# Portable Evidence Bundle v1 index (BD-553.01; §0.6, §50.1 G-DATA-94, ADR-098).
+schema = "fchem.evidence-bundle.index.v1"
+bead = "BD-553.01"
+plan_path = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
+plan_commit = "873b852aecaa9ffc0681062273282cce7cf90062"
+plan_tree = "869054b9c3415221823c2bb496f4c940a5649ac7"
+plan_blob = "028dd639ad0803b693b392a031c8c46be06ab6d7"
+plan_blake3 = "b3:924b91992b101cb4cf1e287115371e8104b66081079501648db9c105dcc9f39f"
+scan_command = "python3 -I planning/tools/build_bd_553_bundle.py --scan-only --commit 873b852aecaa9ffc0681062273282cce7cf90062"
+scope = "All E###/C### items cited by §1 and Appendix I of the frozen plan (excluding items cited only elsewhere) plus the four named G-DATA-94 acceptance cases (§0.6, §50.1)."
+items_count = 43
+c_items_count = 21
+e_items_count = 22
+cases_count = 4
+
+[[item]]
+id = "C005"
+kind = "claim"
+entry = "entries/C005.toml"
+citations = ["§1:L577"]
+
+[[item]]
+id = "C010"
+kind = "claim"
+entry = "entries/C010.toml"
+citations = ["§1:L579"]
+
+[[item]]
+id = "C025"
+kind = "claim"
+entry = "entries/C025.toml"
+citations = ["§1:L401", "§1:L524"]
+
+[[item]]
+id = "C057"
+kind = "claim"
+entry = "entries/C057.toml"
+citations = ["§1:L578"]
+
+[[item]]
+id = "C070"
+kind = "claim"
+entry = "entries/C070.toml"
+citations = ["§1:L573"]
+
+[[item]]
+id = "C079"
+kind = "claim"
+entry = "entries/C079.toml"
+citations = ["§1:L415", "§1:L503", "§1:L568"]
+
+[[item]]
+id = "C086"
+kind = "claim"
+entry = "entries/C086.toml"
+citations = ["§1:L569"]
+
+[[item]]
+id = "C096"
+kind = "claim"
+entry = "entries/C096.toml"
+citations = ["§1:L542"]
+
+[[item]]
+id = "C107"
+kind = "claim"
+entry = "entries/C107.toml"
+citations = ["§1:L400", "§1:L564"]
+
+[[item]]
+id = "C109"
+kind = "claim"
+entry = "entries/C109.toml"
+citations = ["§1:L564"]
+
+[[item]]
+id = "C121"
+kind = "claim"
+entry = "entries/C121.toml"
+citations = ["§1:L529", "§1:L588"]
+
+[[item]]
+id = "C122"
+kind = "claim"
+entry = "entries/C122.toml"
+citations = ["§1:L401", "§1:L565"]
+
+[[item]]
+id = "C124"
+kind = "claim"
+entry = "entries/C124.toml"
+citations = ["§1:L565"]
+
+[[item]]
+id = "C137"
+kind = "claim"
+entry = "entries/C137.toml"
+citations = ["§1:L560"]
+
+[[item]]
+id = "C140"
+kind = "claim"
+entry = "entries/C140.toml"
+citations = ["§1:L566"]
+
+[[item]]
+id = "C141"
+kind = "claim"
+entry = "entries/C141.toml"
+citations = ["§1:L404", "§1:L566"]
+
+[[item]]
+id = "C142"
+kind = "claim"
+entry = "entries/C142.toml"
+citations = ["§1:L404", "§1:L566"]
+
+[[item]]
+id = "C143"
+kind = "claim"
+entry = "entries/C143.toml"
+citations = ["§1:L566"]
+
+[[item]]
+id = "C144"
+kind = "claim"
+entry = "entries/C144.toml"
+citations = ["§1:L566", "§1:L590"]
+
+[[item]]
+id = "C145"
+kind = "claim"
+entry = "entries/C145.toml"
+citations = ["§1:L405", "§1:L589"]
+
+[[item]]
+id = "C149"
+kind = "claim"
+entry = "entries/C149.toml"
+citations = ["§1:L589"]
+
+[[item]]
+id = "E002"
+kind = "evidence"
+entry = "entries/E002.toml"
+citations = ["§1:L472", "§1:L522"]
+
+[[item]]
+id = "E005"
+kind = "evidence"
+entry = "entries/E005.toml"
+citations = ["§1:L501"]
+
+[[item]]
+id = "E007"
+kind = "evidence"
+entry = "entries/E007.toml"
+citations = ["§1:L404", "§1:L524"]
+
+[[item]]
+id = "E008"
+kind = "evidence"
+entry = "entries/E008.toml"
+citations = ["§1:L407", "§1:L523"]
+
+[[item]]
+id = "E013"
+kind = "evidence"
+entry = "entries/E013.toml"
+citations = ["§1:L401", "§1:L500", "§1:L524"]
+
+[[item]]
+id = "E014"
+kind = "evidence"
+entry = "entries/E014.toml"
+citations = ["§1:L500"]
+
+[[item]]
+id = "E016"
+kind = "evidence"
+entry = "entries/E016.toml"
+citations = ["§1:L500"]
+
+[[item]]
+id = "E017"
+kind = "evidence"
+entry = "entries/E017.toml"
+citations = ["§1:L499", "§1:L523"]
+
+[[item]]
+id = "E018"
+kind = "evidence"
+entry = "entries/E018.toml"
+citations = ["§1:L500"]
+
+[[item]]
+id = "E019"
+kind = "evidence"
+entry = "entries/E019.toml"
+citations = ["§1:L413", "§1:L503"]
+
+[[item]]
+id = "E020"
+kind = "evidence"
+entry = "entries/E020.toml"
+citations = ["§1:L414", "§1:L502"]
+
+[[item]]
+id = "E021"
+kind = "evidence"
+entry = "entries/E021.toml"
+citations = ["§1:L501"]
+
+[[item]]
+id = "E022"
+kind = "evidence"
+entry = "entries/E022.toml"
+citations = ["§1:L497"]
+
+[[item]]
+id = "E026"
+kind = "evidence"
+entry = "entries/E026.toml"
+citations = ["§1:L516", "§1:L560"]
+
+[[item]]
+id = "E027"
+kind = "evidence"
+entry = "entries/E027.toml"
+citations = ["§1:L416", "§1:L504"]
+
+[[item]]
+id = "E028"
+kind = "evidence"
+entry = "entries/E028.toml"
+citations = ["§1:L507"]
+
+[[item]]
+id = "E029"
+kind = "evidence"
+entry = "entries/E029.toml"
+citations = ["§1:L507"]
+
+[[item]]
+id = "E033"
+kind = "evidence"
+entry = "entries/E033.toml"
+citations = ["§1:L507"]
+
+[[item]]
+id = "E034"
+kind = "evidence"
+entry = "entries/E034.toml"
+citations = ["§1:L505"]
+
+[[item]]
+id = "E035"
+kind = "evidence"
+entry = "entries/E035.toml"
+citations = ["§1:L506"]
+
+[[item]]
+id = "E039"
+kind = "evidence"
+entry = "entries/E039.toml"
+citations = ["§1:L412"]
+
+[[item]]
+id = "E046"
+kind = "evidence"
+entry = "entries/E046.toml"
+citations = ["§1:L560"]
+
+[[g_data_94_case]]
+id = "case-01-butanediol-enclosure"
+case_number = 1
+plan_ref = "§6.8:L1287"
+title = "1,4-butanediol (C4H10O2) standard atomic-weight molar-mass enclosure [90.11486, 90.12704] g/mol"
+entry = "entries/case-01-butanediol-enclosure.toml"
+
+[[g_data_94_case]]
+id = "case-02-xtask-closure-probe"
+case_number = 2
+plan_ref = "§32.5:L7259-L7260"
+title = "FrankenSim xtask in-repo closure probe (12 crates, commit 93cb0d8678)"
+entry = "entries/case-02-xtask-closure-probe.toml"
+
+[[g_data_94_case]]
+id = "case-03-power-08-10"
+case_number = 3
+plan_ref = "§34.3:L7721-L7723"
+title = "Exact binomial zero-failure tail 0.8^10 = 1048576/9765625 = 0.1073741824 (0.107374)"
+entry = "entries/case-03-power-08-10.toml"
+
+[[g_data_94_case]]
+id = "case-04-licence-census-28"
+case_number = 4
+plan_ref = "§33.3:L7542-L7544"
+title = "Census of 28 distinct licence strings over 873 seed-v1 manifests (FrankenSim fc82b4ab2e/93cb0d8678)"
+entry = "entries/case-04-licence-census-28.toml"

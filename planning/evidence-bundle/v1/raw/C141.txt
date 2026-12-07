@@ -1,0 +1,9 @@
+id: C141
+status: Resolved
+disposition: FACT
+source: MOR_CLAIMS.jsonl:L141 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:36f08bc04fe24ae988c9cee16f7218628d216f0b6eb5477d9b234b7d28721ac3
+claim_type: deductive
+mor_status: VERIFIED
+evidence_refs: E146, E129
+statement: Two first-order channels equal at 83 °C, with E1 = 130 kJ/mol and E2 = 35-60 kJ/mol. E2 = 35-50 is the Celina-reported range for polypropylene's low-temperature process; 60 extends beyond it. A single-Arrhenius fit at three temperatures, extrapolated to 25 °C, overstates life as follows. 110/125/140 °C: 50-332x (107-332x for E2 35-50), curvature-test power 0.053-0.068. 80/95/110 °C: 10.6-40.5x, power 0.12-0.73. 60/75/90 °C: 2.6-3.7x, power 0.17-0.93. These use 5 replicates per temperature, s = 0.1-0.2 in ln(time), and a noncentral-F lack-of-fit test (df 1, 12) at α 0.05. The result is sensitive to E1 within the quoted 107-156 kJ/mol: at E2 50, the hot-window bias spans 18x to 747x. The failure is non-conservative because the low-Ea channel dominates at service temperature and is invisible in a hot window.

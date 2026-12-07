@@ -1,0 +1,44 @@
+# Portable Evidence Bundle v1 entry for E039 (BD-553.02; §0.6, G-DATA-94).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "E039"
+kind = "evidence"
+status = "Unavailable"
+disposition = "HYPOTHESIS"
+disposition_basis = "MOR_CASE.md marks E039 EXTERNAL-UNVERIFIED (copyrighted external book not retrieved)."
+citations = ["§1:L412"]
+unavailable_reason = "External copyrighted textbook (Gibson & Ashby, Cellular Solids, 2nd ed., 1997) was not retrieved and cannot be excerpted into git (§33.7); MOR_CASE.md marks E039 EXTERNAL-UNVERIFIED."
+reviewer_agreement_note = "Reviewer agreement across model families is process provenance only, never empirical replication (§0.6)."
+
+[rights]
+rights_record = "external-copyright:digest-and-locator-only (§33.7; no copyrighted excerpt permitted)"
+excerpt_permitted = false
+quarantine_bytes_included = false
+
+[locator]
+repository = "external-literature"
+url = "https://github.com/Dicklesworthstone/franken_chemistry.git"
+retrieval_date = "2026-12-05"
+commit = ""
+tree = ""
+blob = ""
+path = ""
+line_start = 0
+line_end = 0
+git_bundle = ""
+git_bundle_blake3 = ""
+dirty_patch = ""
+dirty_patch_blake3 = ""
+resolved_blake3 = ""
+
+[execution]
+command = "Awaiting authorized upstream bundle/pin (BD-004.01) or permitted source retrieval; never resolved against HEAD."
+script = "planning/tools/build_bd_553_bundle.py"
+toolchain = "git + cargo xtask bundle-check"
+os = "platform-independent (clean-clone safe; no author HOME access)"
+env_vars = ["FCHEM_GIT_REV=873b852aecaa9ffc0681062273282cce7cf90062", "LC_ALL=C"]
+limits = "RULE 1.1 (<=16 GiB, <=8 cores, <=3600 s); upstream source object unavailable in clean clone."
+
+[output]
+raw_output_path = "raw/E039.txt"
+raw_output_blake3 = "b3:a45d85e10adff98a8440bb01b4c535499bb161e124a508fc98a47e6ab5456558"
+recorded_summary = "Unavailable upstream object (Gibson & Ashby, Cellular Solids (2nd ed., 1997) — copyrighted external book not retrieved); MOR row hashed at b3:e7c969bd7c2cd78d0347768e076284bc6d4e37dadbb1ecbbb112800db7f91318."

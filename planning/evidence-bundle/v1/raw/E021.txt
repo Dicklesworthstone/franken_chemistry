@@ -1,0 +1,6 @@
+id: E021
+status: Unavailable
+disposition: FACT
+upstream_target: frankensim/crates/fs-qty/CONTRACT.md:292 and src/{chemistry,semantic}.rs at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (frankensim/crates/fs-qty/CONTRACT.md:292 and src/{chemistry,semantic}.rs at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L90 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:ddd47ffe7c522f4052b73d0842c2bbe50664e14275ad8324434ebe839c5afe60)

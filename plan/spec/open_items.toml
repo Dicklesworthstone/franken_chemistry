@@ -17,7 +17,7 @@ resolution_path = "Run R002 on -08-31 after source/build admission; unavailable 
 [[open_item]]
 id = "OPEN-SUB-03"
 owner = "operator"
-deadline = "Week 1"
+deadline = "Week 1; closed_by: ADR-121"
 fail_closed_default = "Admit each only after cargo metadata shows the in-repo set"
 resolution_path = "One cargo metadata against rev ="
 
@@ -220,7 +220,7 @@ resolution_path = "Licence audit plus a finite-difference force-matching test"
 [[open_item]]
 id = "OPEN-RUNG-17"
 owner = "operator"
-deadline = "Month 2"
+deadline = "Month 2; closed_by: ADR-122"
 fail_closed_default = "ADR-016.8 (§44.3): the off-graph probe probes/w7-md-pilot/, which nothing depends on and which expires at the month-12 K2 decision; until the operator confirms, only the timing half runs (the X-B2-1 kernel receipt): probe engine code and unit/liveness tests (BD-119, BD-402) may land inside probes/w7-md-pilot/, while production NVT/NPT density runs (BD-120) and any W7 descriptor are withheld until confirmation (beads R1); an item still unconfirmed at G-RUNG-07's month-6 end records KILL-RUNG-04 UNMEASURED-KILLED, status OperationallyBlocked (BD-120; beads R2)"
 resolution_path = "Operator ruling at atlas freeze (BD-017's registries/schedule.toml commit; beads D1)"
 
@@ -409,7 +409,7 @@ resolution_path = "The operator fills registries/capacity.toml for M0's beads (B
 [[open_item]]
 id = "OPEN-WEDGE-08"
 owner = "operator"
-deadline = "Month 2"
+deadline = "Month 2; closed_by: ADR-123 (operator half; OPEN-OWN-09 stays open with owner)"
 fail_closed_default = "The worker-free journey from month 1; J0-touch at the later of G-WEDGE-00 and G-WK-00 (ADR-016.10) and by month 6; the coating refusal journey on the same contract from the first claim crate"
 resolution_path = "G-WK-00 in week 1"
 

@@ -1,0 +1,7 @@
+id: C005
+status: Unavailable
+disposition: FACT
+unavailable_reason: Primary empirical object is FrankenSim workspace closure (local-only commit 6383b27a / fc82b4ab2e) absent from GitHub origin; BD-004.01 authorized git bundle is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CLAIMS.jsonl:L5 (blob ec893ceac4b029cf962d88ab44d325687c3d838c, line_b3=b3:8ef0880c017aaf305ff892a8341347224b63c0e9eb82b8dd0eef9b0be4247baf)
+evidence_refs: E047, E074, E080, E017
+statement_summary: From an external consumer workspace, the normal+build closure of fs-qty, fs-evidence, fs-matdb and fs-thermochem at 6383b27 is exactly 8 in-repo crates (fs-blake3, fs-evidence, fs-ivl, fs-matdb, fs-math, fs-obs, fs-qty, fs-thermochem): no r

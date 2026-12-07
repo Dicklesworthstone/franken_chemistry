@@ -1,0 +1,9 @@
+id: C137
+status: Resolved
+disposition: DESIGN
+source: MOR_CLAIMS.jsonl:L137 (commit 873b852aecaa9ffc0681062273282cce7cf90062, blob ec893ceac4b029cf962d88ab44d325687c3d838c)
+resolved_blake3: b3:0eb84288a65d22af4d62b6aba250db70c7c83436083063011f26eaf371b74188
+claim_type: recommendation
+mor_status: VERIFIED
+evidence_refs: E125, E139, E138, E026
+statement: Require four controls for any Tg calibration or benchmark corpus. (i) A canonical polymer identity (canonicalised repeat unit, end groups, Mn, tacticity). This is new code: E026 finds no polymer or molecule identity in the suite. (ii) A primary-reference lineage key, so that one measurement re-entering via compilations counts once. PolyMetriX's meta.source lists nine secondary compilations, not primary papers, and meta.tg_values is an unpaired list, so this key must be reconstructed by tracing primary citations. (iii) Grouped splits by family and source. (iv) An fs-evidence CalibrationSplit blind holdout frozen before model work. Its disjointness is enforced structurally, but its timing is unauthenticated because preregistration hashes are caller-supplied (fs-vvreg :869-871).

@@ -1,0 +1,44 @@
+# Portable Evidence Bundle v1 entry for E014 (BD-553.02; §0.6, G-DATA-94).
+schema = "fchem.evidence-bundle.entry.v1"
+id = "E014"
+kind = "evidence"
+status = "Unavailable"
+disposition = "FACT"
+disposition_basis = "MOR_CASE.md empirical artifact observation of frankensim; upstream object not yet bundled for clean-clone replay."
+citations = ["§1:L500"]
+unavailable_reason = "Primary upstream object (frankensim/data/matdb/seed-v1/ directory composition at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME."
+reviewer_agreement_note = "Reviewer agreement across model families is process provenance only, never empirical replication (§0.6)."
+
+[rights]
+rights_record = "project-owned:franken_chemistry (secondary MOR_CASE.md digest & locator only; upstream object absent)"
+excerpt_permitted = false
+quarantine_bytes_included = false
+
+[locator]
+repository = "frankensim"
+url = "https://github.com/Dicklesworthstone/frankensim.git"
+retrieval_date = "2026-12-05"
+commit = ""
+tree = ""
+blob = ""
+path = ""
+line_start = 0
+line_end = 0
+git_bundle = ""
+git_bundle_blake3 = ""
+dirty_patch = ""
+dirty_patch_blake3 = ""
+resolved_blake3 = ""
+
+[execution]
+command = "Awaiting authorized upstream bundle/pin (BD-004.01) or permitted source retrieval; never resolved against HEAD."
+script = "planning/tools/build_bd_553_bundle.py"
+toolchain = "git + cargo xtask bundle-check"
+os = "platform-independent (clean-clone safe; no author HOME access)"
+env_vars = ["FCHEM_GIT_REV=873b852aecaa9ffc0681062273282cce7cf90062", "LC_ALL=C"]
+limits = "RULE 1.1 (<=16 GiB, <=8 cores, <=3600 s); upstream source object unavailable in clean clone."
+
+[output]
+raw_output_path = "raw/E014.txt"
+raw_output_blake3 = "b3:31db0cc887389cb740a7636789a6ad99be501db19168d60a7c698ffbf82159e1"
+recorded_summary = "Unavailable upstream object (frankensim/data/matdb/seed-v1/ directory composition at local-only commit 6383b27a); MOR row hashed at b3:38347c22fd7553137d8ad02440c29aaae636c958f0e4057cc0611a40624f81c8."

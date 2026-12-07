@@ -1,21 +1,23 @@
-# Upstream asks to FrankenSim (BD-011.01 UA-07; BD-012.01 UA-01, -05, -06, -09, -10, -11). Plan Appendix F, §19.2.
-# Until BD-600, the plan's Appendix F is the register (§56.7 rule 6); these records add filing dates and the
-# current-code check. Rules written into every record (BD-012.01 step 5): FrankenSim and its siblings are read-only
-# from here; asks go through the owner (ADR-019, OPEN-OWN-14), never as a direct upstream issue; no fork of fs-matdb
-# under any outcome (KILL-SUB-05 fallback; NL-03: nothing under frankensim/data/matdb/). Each fallback governs from
-# filing until its ask lands.
+# Upstream asks to FrankenSim and siblings (BD-011: UA-07, UA-08; BD-012: UA-01..06, -09..17, -19, -22..24, -26..28; BD-301.02: UA-40, UA-41).
+# Plan Appendix F, §19.2, §39.5, §54.1.
+# Rules written into every record (BD-012.01 step 5): FrankenSim and its siblings are read-only from here; asks go
+# through the owner (ADR-019, OPEN-OWN-14), never as a direct upstream issue; no fork of fs-matdb under any outcome
+# (KILL-SUB-05 fallback; NL-03: nothing under frankensim/data/matdb/). Each fallback governs from filing until its ask
+# lands.
 schema = "fchem.upstream-ask.v0"  # [U] the plan fixes the fields, not a file schema
 filed = "2026-11-30"
+extended_filed = "2026-12-04"
 routing = "through the owner (ADR-019); forwarding date to be recorded when the owner forwards"
 forwarded = ""  # empty until the owner forwards: each ask stays filed-not-routed
 
-# The lead checked every ask against FrankenSim at this revision; each record's `still_open_because` cites what it
-# found.
-verified_against = { repo = "frankensim", rev = "a96763701a", date = "2026-11-30" }
+# Verified against the pinned FrankenSim commit dca8bbb841e4f1303660983800cd6b8f6343fa16 (and 2026-11-30 check at
+# a96763701a); each record's `still_open_because` cites direct source inspection.
+verified_against = { repo = "frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16", date = "2026-12-04" }
 
 [[ask]]
 ua = "UA-01"
 bead = "BD-012.01"
+filed = "2026-11-30"
 owner_repo = "fs-matdb"
 ask = "Observation method class {Measured, Computed, Derived, LiteratureCompiled}; only Measured Validated-eligible (free-`String` `method`, `lib.rs:785`)"
 source = "B1 UA-1"
@@ -23,35 +25,77 @@ priority = "P0"
 needed_by = "M0"
 fallback = "NL-01/05/08"
 fallback_text = "Computed values never enter the measured corpus; NL-01, NL-05 and NL-08 bind from M0 whether or not UA-01 lands. P0 because it closes a laundering hole."
-still_open_because = "crates/fs-matdb/src/lib.rs:785 is still `pub method: String`"
+still_open_because = "crates/fs-matdb/src/lib.rs:785 at dca8bbb841 is still `pub method: String`"
+
+[[ask]]
+ua = "UA-02"
+bead = "BD-012.03"
+filed = "2026-12-04"
+owner_repo = "fs-matdb"
+ask = "Typed `ProtocolId` on `ObservationDataset.method`; `protocol-v1`"
+source = "B3 UA-2"
+priority = "P1"
+needed_by = "M1"
+fallback = "Local cards"
+fallback_text = "Protocol identities stay on local cards and protocol registers until protocol-v1 lands; governs from filing until the ask lands."
+still_open_because = "crates/fs-matdb/src/lib.rs at dca8bbb841 has no ProtocolId field on ObservationDataset and no protocol-v1 pack kind"
+
+[[ask]]
+ua = "UA-03"
+bead = "BD-012.03"
+filed = "2026-12-04"
+owner_repo = "fs-matdb"
+ask = "`ThermalTransitionTestContext` in `PropertyKey`; lossless Tg re-key"
+source = "R006, C124"
+priority = "P1"
+needed_by = "M0"
+fallback = "§8.2 key names"
+fallback_text = "Local §8.2 method-keyed Tg names with lossless fchem.rekey.v1 tables in data/chemreg/rekey/ govern from filing until UA-03 lands."
+still_open_because = "crates/fs-matdb/src/lib.rs:581-588 PropertyKey has hardness_test/elastic/strain/stress contexts only, no ThermalTransitionTestContext"
+
+[[ask]]
+ua = "UA-04"
+bead = "BD-012.04"
+filed = "2026-12-04"
+owner_repo = "fs-material"
+ask = "Generalised film-spectrum key names in place of `varnish_*`"
+source = "X1 §3.6"
+priority = "P2"
+needed_by = "M1"
+fallback = "GM + WLF"
+fallback_text = "Generalised Maxwell + WLF via fchem-laws adapters (T/moisture seam) govern from filing until UA-04 lands."
+still_open_because = "crates/fs-material at dca8bbb841 has no generalised film-spectrum key names replacing varnish_*"
 
 [[ask]]
 ua = "UA-05"
 bead = "BD-012.01"
+filed = "2026-11-30"
 owner_repo = "xtask, fs-matdb"
 ask = "`species-v2` (condensed phases, opaque structure ref)"
 source = "B1 UA-2"
 priority = "P2"
 needed_by = "M2"
 fallback = "material-tsv-v1"
-fallback_text = "Species stay in the material-tsv-v1 form until species-v2 lands."
-still_open_because = "no `species-v2` pack kind in the FrankenSim source"
+fallback_text = "Species stay in the material-tsv-v1 form until species-v2 lands; governs from filing until the ask lands."
+still_open_because = "no `species-v2` pack kind in FrankenSim at dca8bbb841"
 
 [[ask]]
 ua = "UA-06"
 bead = "BD-012.01"
+filed = "2026-11-30"
 owner_repo = "xtask, fs-matdb, fs-thermochem"
 ask = "`kinetics-v2` (modified Arrhenius, orders, multi-reaction, uncertainty)"
 source = "B1 UA-3"
 priority = "P1"
 needed_by = "M2"
 fallback = "constitutive-v1"
-fallback_text = "Kinetic cards are carried as constitutive-v1 until kinetics-v2 lands."
-still_open_because = "no `kinetics-v2` pack kind in the FrankenSim source"
+fallback_text = "Kinetic cards are carried as constitutive-v1 until kinetics-v2 lands; governs from filing until the ask lands."
+still_open_because = "no `kinetics-v2` pack kind in FrankenSim at dca8bbb841"
 
 [[ask]]
 ua = "UA-07"
 bead = "BD-011.01"
+filed = "2026-11-30"
 owner_repo = "fs-thermochem"
 ask = "Condensed-phase (autocatalytic) hydrolysis rate laws, with a condensed standard state and fractional orders (§19.2; Appendix F: \"Condensed-phase (autocatalytic) hydrolysis rate laws; filed week 1\")"
 source = "C076, R009"
@@ -60,40 +104,388 @@ needed_by = "M2"  # the earliest phase at which the local fallback starts to bin
 fallback = "X-R1-1"
 fallback_text = "No local rate-law algebra. Cards go through the bridge where fs-thermochem can express them; otherwise only Ordinal or MechanismDiscrimination claims from measured rates; time integration stays at L3 in the worker. Amended for process balances (ADR-040): lumped cure, gas and energy balances integrate locally in fchem-process on measured cure trajectories by default."
 open_items = ["OPEN-OWN-14 (filed week 1; answer by month 6): default X-R1-1 plus fchem-laws adapters and local re-keyable method keys (§53.2)", "OPEN-DUR-02 (interim owner of condensed-phase kinetics; D-007): default no local rate-law algebra (ADR-010)"]
-still_open_because = "fs-thermochem has no condensed-phase hydrolysis rate law; its lib.rs:783 warns callers against labelling condensed-phase use"
+still_open_because = "fs-thermochem at dca8bbb841 has no condensed-phase hydrolysis rate law; its lib.rs:783 warns callers against labelling condensed-phase use"
+
+[[ask]]
+ua = "UA-08"
+bead = "BD-011.02"
+filed = "2026-12-04"
+owner_repo = "fs-thermochem"
+ask = "Flory–Huggins with chain-length asymmetry, Gibbs–Duhem-tested; extended to a family of mixing free energies (composition-dependent χ, multicomponent) exposing μ_mix and ∂μ_mix/∂φ so a network elastic term can be added outside fs-thermochem"
+note = "Crosslinked-network uptake needs ψ_mix + ψ_network; a pure mixing model is not a swelling model (§16.7; R3X S02 extension)."
+source = "B6 UA-B6-4, C076, R3X S02 extension"
+priority = "P1"
+needed_by = "M2"
+fallback = "X-R1-1; a measured sorption card for ψ_mix"
+fallback_text = "X-R1-1 and a measured sorption card for ψ_mix govern from filing until UA-08 lands; rank from solubility-parameter mismatch only until G-RUNG-50 admits the coupled potential."
+open_items = ["OPEN-OWN-14 (filed week 1; answer by month 6): cites UA-07 (2026-11-30) and UA-08 (2026-12-04) in docs/delivery/UPSTREAM_ASKS.toml", "OPEN-RUNG-50"]
+still_open_because = "crates/fs-thermochem/src/lib.rs at dca8bbb841 has no Flory-Huggins or chain-length-asymmetric mixing free energy exposing mu_mix and d(mu_mix)/d(phi)"
 
 [[ask]]
 ua = "UA-09"
 bead = "BD-012.01"
+filed = "2026-11-30"
 owner_repo = "xtask, fs-matdb, store"
 ask = "`formulation-v1` pack family"
 source = "B1 UA-4"
 priority = "P2"
 needed_by = "M2"
 fallback = "constitutive-v1 + sidecar"
-fallback_text = "Formulations travel as constitutive-v1 with a local sidecar until formulation-v1 lands."
-still_open_because = "no `formulation-v1` pack kind in the FrankenSim source"
+fallback_text = "Formulations travel as constitutive-v1 with a local sidecar until formulation-v1 lands; governs from filing until the ask lands."
+still_open_because = "no `formulation-v1` pack kind in FrankenSim at dca8bbb841"
 
 [[ask]]
 ua = "UA-10"
 bead = "BD-012.01"
+filed = "2026-11-30"
 owner_repo = "xtask, fs-matdb, store"
 ask = "`polymer-v1` pack family (shares its Appendix F row with UA-09)"
 source = "B1 UA-5"
 priority = "P2"
 needed_by = "M2"
 fallback = "constitutive-v1 + sidecar"
-fallback_text = "Polymers travel as constitutive-v1 with a local sidecar until polymer-v1 lands."
-still_open_because = "no `polymer-v1` pack kind in the FrankenSim source"
+fallback_text = "Polymers travel as constitutive-v1 with a local sidecar until polymer-v1 lands; governs from filing until the ask lands."
+still_open_because = "no `polymer-v1` pack kind in FrankenSim at dca8bbb841"
 
 [[ask]]
 ua = "UA-11"
 bead = "BD-012.01"
+filed = "2026-11-30"
 owner_repo = "fs-matdb"
 ask = "Per-parameter uncertainty/covariance on `ConstitutiveModelCard`"
 source = "B1 UA-6"
 priority = "P2"
 needed_by = "M1"
 fallback = "Sidecar"
-fallback_text = "Uncertainty lives in a local sidecar. A semantic extension under OPEN-DATA-91: export of each affected pack waits, local use is unaffected."
+fallback_text = "Uncertainty lives in a local sidecar. A semantic extension under OPEN-DATA-91: export of each affected pack waits, local use is unaffected; governs from filing until the ask lands."
 still_open_because = "crates/fs-matdb/src/cards.rs LawParameter is { value: f64, dims }, with no uncertainty or covariance"
+
+[[ask]]
+ua = "UA-12"
+bead = "BD-012.03"
+filed = "2026-12-04"
+owner_repo = "xtask, fs-matdb"
+ask = "Measured DMA master-curve, DSC h(T), compression-set families"
+source = "B2 UA-3"
+priority = "P1"
+needed_by = "M1"
+fallback = "TSV curves"
+fallback_text = "Measured DMA, DSC h(T) and compression-set series stay as local TSV curves in sealed chemdb packs; governs from filing until UA-12 lands."
+still_open_because = "data/matdb and fs-matdb at dca8bbb841 have no DMA master-curve, DSC h(T), or compression-set pack families"
+
+[[ask]]
+ua = "UA-13"
+bead = "BD-012.03"
+filed = "2026-12-04"
+owner_repo = "fs-matdb-store"
+ask = "Feature-gate the fs-material edge"
+source = "B1 UA-7"
+priority = "P2"
+needed_by = "RECONV"
+fallback = "In-memory seal"
+fallback_text = "FrankenChemistry stays off fs-matdb-store (forbidden package in main) and uses its in-memory seal in fchem-packs; governs from filing until UA-13 lands."
+still_open_because = "crates/fs-matdb-store/Cargo.toml:16 at dca8bbb841 unconditionally depends on `fs-material = { path = \"../fs-material\" }`"
+
+[[ask]]
+ua = "UA-14"
+bead = "BD-012.05"
+filed = "2026-12-04"
+owner_repo = "fs-evidence"
+ask = "A `RelativeContrast`/`Ranking` claim class"
+source = "B3 UA-4; B2 UA-2"
+priority = "P2"
+needed_by = "M2"
+fallback = "`ClaimForm`, no class"
+fallback_text = "Ranking and relative contrasts are carried on fchem-claim's ClaimForm without an upstream claim class; governs from filing until UA-14 lands."
+still_open_because = "crates/fs-evidence/src/lib.rs at dca8bbb841 has no RelativeContrast or Ranking claim class"
+
+[[ask]]
+ua = "UA-15"
+bead = "BD-012.05"
+filed = "2026-12-04"
+owner_repo = "fs-evidence"
+ask = "Canonical `Evidence<T>` envelope codec"
+source = "B1 UA-8"
+priority = "P2"
+needed_by = "M1"
+fallback = "`fchem-wire` codecs"
+fallback_text = "fchem-wire owns the canonical Evidence<T> wire framing locally; governs from filing until UA-15 lands."
+still_open_because = "crates/fs-evidence/src/lib.rs at dca8bbb841 renders ledger JSON strings but exposes no canonical binary Evidence<T> envelope codec"
+
+[[ask]]
+ua = "UA-16"
+bead = "BD-012.05"
+filed = "2026-12-04"
+owner_repo = "fs-vvreg / fs-evidence"
+ask = "Typed held-out-evidence binding; registered-before time witness"
+source = "B3 UA-1; R004, C148"
+priority = "P1"
+needed_by = "M4"
+fallback = "Amended INV-GYM-06"
+fallback_text = "Amended INV-GYM-06 local held-out binding rules govern from filing until UA-16 lands (filed now because the upstream binding is slow to land)."
+still_open_because = "crates/fs-vvreg/src/lib.rs and crates/fs-evidence/src/lib.rs at dca8bbb841 have no typed held-out-evidence binding or registered-before witness"
+
+[[ask]]
+ua = "UA-17"
+bead = "BD-012.05"
+filed = "2026-12-04"
+owner_repo = "fs-evidence"
+ask = "Lab random effects, population discrepancy, CRPS/interval/Brier, measurement-event de-dup (§30.9)"
+source = "R004, C148"
+priority = "P1"
+needed_by = "M2"
+fallback = "Local in `fchem-vv`"
+fallback_text = "Proper scoring rules (CRPS/interval/Brier), hierarchical discrepancy and measurement-event de-duplication live locally in fchem-vv; governs from filing until UA-17 lands."
+still_open_because = "crates/fs-evidence/src/lib.rs at dca8bbb841 has no lab random-effect model, CRPS/Brier scoring, or measurement-event de-dup"
+
+[[ask]]
+ua = "UA-19"
+bead = "BD-012.06"
+filed = "2026-12-04"
+owner_repo = "fastmcp_rust, frankensearch, frankengraphdb, frankenjax"
+ask = "Move to asupersync 0.7.0"
+source = "B1 UA-10"
+priority = "P2"
+needed_by = "M2"
+fallback = "Separate workspace"
+fallback_text = "adapters/mcp/ (`fchem-mcp`) and any pinned-0.6.x consumers live in their own separate workspace (ADR-008); governs from filing until UA-19 lands."
+still_open_because = "fastmcp_rust pins asupersync =0.6.2 while FrankenChemistry main workspace pins asupersync 0.7.0 (9c64d5d89)"
+
+[[ask]]
+ua = "UA-22"
+bead = "BD-012.04"
+filed = "2026-12-04"
+owner_repo = "fs-material"
+ask = "Glass-transition plateau in `thermovisco`"
+source = "B3 UA-5"
+priority = "P1"
+needed_by = "M1"
+fallback = "Refuse T-sweeps through Tg"
+fallback_text = "Temperature sweeps traversing Tg are refused fail-closed; governs from filing until UA-22 lands."
+still_open_because = "crates/fs-material/src/thermovisco.rs:20 at dca8bbb841 explicitly states: `No glass-transition plateau, crystallization, plasticity, damage, finite-strain`"
+
+[[ask]]
+ua = "UA-23"
+bead = "BD-012.04"
+filed = "2026-12-04"
+owner_repo = "FrankenSim film / MR46"
+ask = "1-D solid-film diffusion with partition and surface accumulation"
+source = "B2 UA-1"
+priority = "P1"
+needed_by = "M2"
+fallback = "`fchem-rung-meso` local (E.13)"
+fallback_text = "1-D Fickian partition/accumulation lives locally in fchem-rung-meso (E.13) until upstream film transport lands; governs from filing until UA-23 lands."
+still_open_because = "FrankenSim at dca8bbb841 has no film transport crate implementing 1-D solid-film diffusion with partition and surface accumulation"
+
+[[ask]]
+ua = "UA-24"
+bead = "BD-012.05"
+filed = "2026-12-04"
+owner_repo = "fs-vvreg, DETERMINISM_CLASSES, fs-mms, fs-thermochem"
+ask = "Chemistry seeding; fixed-partition replay class; asymptotic-range helper; cross-ISA goldens"
+source = "B6 UA-B6-1, -2, -3, -5"
+priority = "P2"
+needed_by = "M1"
+fallback = "B6 defaults"
+fallback_text = "B6 local defaults in fchem-vv (chemistry seeding, single-ISA branch per ADR-113, local asymptotic-range fitter) govern from filing until UA-24 lands."
+still_open_because = "fs-vvreg at dca8bbb841 has no chemistry seeding convention, fixed-partition replay class, or cross-ISA chemistry goldens"
+
+[[ask]]
+ua = "UA-26"
+bead = "BD-012.03"
+filed = "2026-12-04"
+owner_repo = "fs-matdb"
+ask = "Machine-readable SPDX or `LicenseRef-*` id and tier field in pack manifests (§32.6; OPEN-DATA-91; beads R1, Phase C)"
+source = "§32.6"
+priority = "P2"
+needed_by = "M0"
+fallback = "`licence-map.toml` (§33.3); mandatory `RightsRecord` extension (§33.7)"
+fallback_text = "data/chemreg/licence-map.toml (§33.3) and mandatory RightsRecord extensions (§33.7, BD-550) govern from filing until UA-26 lands."
+still_open_because = "fs-matdb pack manifests at dca8bbb841 carry no machine-readable SPDX/LicenseRef id or §33.2 tier field"
+
+[[ask]]
+ua = "UA-27"
+bead = "BD-012.06"
+filed = "2026-12-04"
+owner_repo = "frankensim"
+ask = "Coordinate flexible-PU-foam acquisition with `frankensim-7sga6.4.11` to avoid duplication (§32.7; C027, C028; MOR R012; beads R1)"
+source = "§32.7"
+priority = "P2"
+needed_by = "M2"
+fallback = "Local MVC-1 flexible-foam acquisition cross-checked against `frankensim-7sga6.4.11`"
+fallback_text = "Local MVC-1 flexible-foam acquisition cross-checked against frankensim-7sga6.4.11 governs from filing until UA-27 lands."
+still_open_because = "data/matdb/seed-v1 at dca8bbb841 has only the unconditioned FSRI memory-foam pad; flexible-PU-foam coordination with frankensim-7sga6.4.11 has not occurred"
+
+[[ask]]
+ua = "UA-28"
+bead = "BD-012.06"
+filed = "2026-12-04"
+owner_repo = "frankensim"
+ask = "Accept `fchem-`-prefixed packs in a namespaced `fchem-v1/` directory (§32.7, §32.10; OPEN-DATA-06; beads R1)"
+source = "§32.7"
+priority = "P2"
+needed_by = "M1"
+fallback = "Local sealed chemdb only; no upstream staging PRs, eligibility computed only"
+fallback_text = "Packs stay in local sealed data/chemdb with no upstream staging PRs (NL-03, OPEN-OWN-03 default); governs from filing until UA-28 lands."
+still_open_because = "data/matdb/ at dca8bbb841 contains only kitchen-v1, seed-v1, and textile-examples — no fchem-v1/ directory"
+
+[[ask]]
+ua = "UA-40"
+bead = "BD-301.02"
+filed = "2026-12-05"
+owner_repo = "fs-thermochem"
+ask = "Condensed pseudo-species for irreversible finite-rate kinetics, with caller-supplied calorics (reaction enthalpy, heat capacity) instead of a gas-phase NASA-9 entry, and integer plus fractional orders (Kamal–Sourour type; with UA-07)"
+source = "R3X review, S01"
+priority = "P1"
+needed_by = "M2"
+fallback = "SRP on measured cure trajectories (OPEN-OWN-40 default); K0 over `PseudoCondensed` guards only by ruling (§20A.3)"
+fallback_text = "SRP runs on measured CureTrajectory cards inside their temperature-history box (OPEN-OWN-40 default); other rate forms refuse FCHEM-RUNG-PROCESS-RATE-FORM; no local rate-law algebra except ADR-040 lumped process balances (OPEN-OWN-14 default)."
+open_items = ["OPEN-OWN-40 (month 9)", "OPEN-OWN-14 (month 6)"]
+still_open_because = "fs-thermochem at dca8bbb841 requires gas-phase NASA-9 entries and excludes fractional-order Kamal-Sourour cure kinetics (paired with UA-07)"
+
+[[ask]]
+ua = "UA-41"
+bead = "BD-301.02"
+filed = "2026-12-05"
+owner_repo = "fs-flux or FrankenSim"
+ask = "A foam bubble-population owner beyond the dilute, fixed-number `EvolvingBubblePopulation` (void fraction ≤ 0.01): nucleation, diffusive growth and coalescence at foam gas fractions, for mould and flow geometry"
+source = "R3X review, S01, A03"
+priority = "P2"
+needed_by = "M4"
+fallback = "Lumped moments in `fchem-process`; geometry refused (`FCHEM-RUNG-PROCESS-SPATIAL`)"
+fallback_text = "Lumped moments in fchem-process govern from filing until UA-41 lands; spatial/mould geometry queries refuse FCHEM-RUNG-PROCESS-SPATIAL (§20A.5)."
+open_items = ["OPEN-OWN-40 (month 9)", "OPEN-OWN-14 (month 6)"]
+still_open_because = "FrankenSim at dca8bbb841 provides only dilute fixed-number EvolvingBubblePopulation (void fraction <= 0.01), without nucleation/growth/coalescence at foam gas fractions"
+
+# =============================================================================
+# KILL-SUB-05 Two-Quarter Clocks for Pack-Family Asks (BD-012.02; read by BD-140)
+# Acceptance means an upstream merge or written maintainer acceptance in the UA
+# ledger (silence is never accepted). Fallback: §32.6 local fallbacks
+# (`material-tsv-v1` and `constitutive-v1` cards plus `fchem.sidecar.v1` under
+# `fchem-*` pack ids; NEVER a fork of `fs-matdb`).
+# =============================================================================
+
+[[kill_sub_05_clock]]
+ua = "UA-01"
+filed_date = "2026-11-30"
+two_quarter_checkpoint = "2027-05-30"
+status = "Pending (2027-05-30)"
+acceptance_rule = "upstream merge or written maintainer acceptance in the UA ledger (silence is not accepted)"
+fallback = "§32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus fchem.sidecar.v1 under fchem-* pack ids, plus NL-01/05/08; never a fork of fs-matdb"
+
+[[kill_sub_05_clock]]
+ua = "UA-05"
+filed_date = "2026-11-30"
+two_quarter_checkpoint = "2027-05-30"
+status = "Pending (2027-05-30)"
+acceptance_rule = "upstream merge or written maintainer acceptance in the UA ledger (silence is not accepted)"
+fallback = "§32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus fchem.sidecar.v1 under fchem-* pack ids; never a fork of fs-matdb"
+
+[[kill_sub_05_clock]]
+ua = "UA-06"
+filed_date = "2026-11-30"
+two_quarter_checkpoint = "2027-05-30"
+status = "Pending (2027-05-30)"
+acceptance_rule = "upstream merge or written maintainer acceptance in the UA ledger (silence is not accepted)"
+fallback = "§32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus fchem.sidecar.v1 under fchem-* pack ids; never a fork of fs-matdb"
+
+[[kill_sub_05_clock]]
+ua = "UA-09"
+filed_date = "2026-11-30"
+two_quarter_checkpoint = "2027-05-30"
+status = "Pending (2027-05-30)"
+acceptance_rule = "upstream merge or written maintainer acceptance in the UA ledger (silence is not accepted)"
+fallback = "§32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus fchem.sidecar.v1 under fchem-* pack ids; never a fork of fs-matdb"
+
+[[kill_sub_05_clock]]
+ua = "UA-10"
+filed_date = "2026-11-30"
+two_quarter_checkpoint = "2027-05-30"
+status = "Pending (2027-05-30)"
+acceptance_rule = "upstream merge or written maintainer acceptance in the UA ledger (silence is not accepted)"
+fallback = "§32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus fchem.sidecar.v1 under fchem-* pack ids; never a fork of fs-matdb"
+
+[[kill_sub_05_clock]]
+ua = "UA-11"
+filed_date = "2026-11-30"
+two_quarter_checkpoint = "2027-05-30"
+status = "Pending (2027-05-30)"
+acceptance_rule = "upstream merge or written maintainer acceptance in the UA ledger (silence is not accepted)"
+fallback = "§32.6 local fallbacks: material-tsv-v1 and constitutive-v1 cards plus fchem.sidecar.v1 under fchem-* pack ids; never a fork of fs-matdb"
+
+# =============================================================================
+# §39.5 Missing Upstream Links — J-B Rows (BD-012.07; C075)
+# Verbatim cells from COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md §39.5.
+# =============================================================================
+
+[[jb_missing_link]]
+row = 1
+missing_link = "Condensed-phase autocatalytic hydrolysis kinetics. `reaction_batch` is one irreversible equation at constant k, V and T. fs-thermochem kinetics needs a NASA-9 entry per species and excludes fractional orders (D-007)."
+owner_by_rule = "fs-thermochem (E006; ADR-010)"
+ask = "UA-07"
+interim_fail_closed = "No local rate-law algebra. Ordinal or MechanismDiscrimination from measured rates only (X-R1-1). Owner decides if maintainers decline (OPEN-OWN-14)."
+filing_status = "filed by BD-011 (2026-11-30; forwarded pending owner)"
+
+[[jb_missing_link]]
+row = 2
+missing_link = "Network-state-to-modulus law"
+owner_by_rule = "FrankenChemistry SR1b, graduating upstream"
+ask = "UA-20"
+interim_fail_closed = "`fchem-rung-network`, plateau only"
+filing_status = "not filed by BD-012 (UA-20 needed M4+; interim governs)"
+
+[[jb_missing_link]]
+row = 3
+missing_link = "Tg(w, c_m, network). fs-porous's public `gordon_taylor_tg_k` covers the water-only term with a starch default; nothing couples Tg to a modulus shift."
+owner_by_rule = "fs-material (`thermovisco` has no glass-transition plateau)"
+ask = "UA-22"
+interim_fail_closed = "Lift the binary water term as a law card. Temperature sweeps through Tg refused."
+filing_status = "filed by BD-012 (2026-12-04; forwarded pending owner)"
+
+[[jb_missing_link]]
+row = 4
+missing_link = "Small-molecule uptake in a crosslinked network. The regular solution excludes unequal sizes; miscibility assumes equal partial molar volumes; and a mixing free energy alone omits the network's elastic resistance and the substrate constraint (R3X review, S02)"
+owner_by_rule = "fs-thermochem (mixing free energy); network term local (§16.7); fs-material (coupled large-deformation transport)"
+ask = "UA-08 (extended); UA-50; UA-23 (film diffusion)"
+interim_fail_closed = "Rank from solubility-parameter mismatch only, until G-RUNG-50 admits the coupled potential; then SeedPrior uptake and swelling stress (OPEN-RUNG-50)"
+filing_status = "UA-08 filed by BD-011 (2026-12-04); UA-23 filed by BD-012 (2026-12-04); UA-50 not filed by BD-012 (unminted M3/M4 §56.6 row; interim governs)"
+
+[[jb_missing_link]]
+row = 5
+missing_link = "Film mechanics is fixed-state"
+owner_by_rule = "fs-material (keys are data)"
+ask = "UA-04"
+interim_fail_closed = "`fchem-laws` T/moisture seam (C074)"
+filing_status = "filed by BD-012 (2026-12-04; forwarded pending owner)"
+
+[[jb_missing_link]]
+row = 6
+missing_link = "JKR excludes rate-dependent adhesion; no normal-adhesion or debonding owner (fs-tribo excludes it)"
+owner_by_rule = "fs-contact"
+ask = "UA-60 (R3X review, S14)"
+interim_fail_closed = "Probe tack is measured only at acceptance; the local research lane `fchem-rung-meso::debond` (§16.9) predicts `Estimated` curves behind G-RUNG-62 and KILL-RUNG-60"
+filing_status = "owned by FW-30 / BD-404 (not filed by BD-012; interim governs)"
+
+[[jb_missing_link]]
+row = 7
+missing_link = "No soft-touch PU or polyol pack; no PU aging or humidity series"
+owner_by_rule = "Data"
+ask = "UA-12 (measured DMA, DSC families)"
+interim_fail_closed = "DR-X2-04 search; OPEN-OWN-06"
+filing_status = "filed by BD-012 (2026-12-04; forwarded pending owner)"
+
+[[jb_missing_link]]
+row = 8
+missing_link = "No structural-relaxation (fictive-temperature or aging-time) shift on the viscoelastic laws"
+owner_by_rule = "fs-material"
+ask = "UA-61 (R3X review, S10)"
+interim_fail_closed = "`fchem-laws` conditional adapter behind G-DUR-60 (§20.1); otherwise the `structural` slot is recorded with no response coupling"
+filing_status = "owned by FW-30 / BD-404 (not filed by BD-012; interim governs)"
+
+# Hand-offs (BD-011.04, BD-012.08):
+# - UA-07, UA-08: BD-011; OPEN-OWN-14 cites docs/delivery/UPSTREAM_ASKS.toml (UA-07 2026-11-30, UA-08 2026-12-04).
+# - UA-40, UA-41: BD-301.02 (filed 2026-12-05 in this ledger; forwarding pending owner per ADR-019).
+# - UA-100: BD-079 (filed only if a pinned FrankenSim revision refuses the worker root).
+# - UA-50, UA-51, UA-60, UA-61, UA-62: unminted M3/M4 §56.6 rows (FW-30 / BD-404).
+# - UA-18, UA-20, UA-21, UA-25: not needed by M2 or at RECONV.
+# - Maintainers' answer and owner's choice: BD-139; KILL-SUB-05 checkpoint: BD-140; use of results: BD-144.

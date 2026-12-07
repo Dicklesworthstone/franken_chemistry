@@ -1,0 +1,6 @@
+id: E008
+status: Unavailable
+disposition: FACT
+upstream_target: frankensim/docs/MATURITY_LEVELS.md and capability-maturity.json at local-only commit 6383b27a
+unavailable_reason: Primary upstream object (frankensim/docs/MATURITY_LEVELS.md and capability-maturity.json at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+secondary_mor_record: MOR_CASE.md:L77 (blob 3f2310134a1831490e35e8b6ea0a2195a378465a, line_b3=b3:5705a77b6c96778c8453ec6a7d7461952bb05ddee1efbf28f0df9c9e9b6237d6)
