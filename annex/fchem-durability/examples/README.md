@@ -2,7 +2,7 @@
 
 `migrant_ledger` runs a user-supplied inventory through an ordered history of transfers,
 reactions, binding and persistent structural events. It emits one JSON line for the
-input, one for each accepted transition and a final audited state. A refused step
+input, one for each accepted transition or inventory-limit query and a final audited state. A refused step
 stops the run and returns a nonzero exit status. Earlier accepted steps remain visible
 in the output; a refused run has no success summary.
 
@@ -31,7 +31,9 @@ Rows use `|` separators. Whitespace around a field is removed, while spaces insi
 sources, descriptions and law semantics are preserved. Blank lines and whole-line
 `#` comments are ignored. A field cannot contain `|`. The document is bounded to
 256 KiB, 4096 lines, 8192 bytes per line and 1024 bytes per field. At most 512
-transitions are accepted. All declarations must appear before all transitions.
+total actions (transitions plus queries) are accepted. All declarations must appear
+before all transitions and queries. Omitted legal species/location entries are
+declared zero, matching the inventory's sparse representation.
 
 Every document begins with `schema | fchem.migrant-ledger.v1` and has one
 `run | RUN_ID` row. Declare molecular species with `molecule`, network-bound group
@@ -70,6 +72,50 @@ event remains in the history. The dry film therefore retains its sol loss.
 The binding control creates a declared network adduct and then applies the supplied
 reverse extent. It is a bookkeeping control, not evidence that the reverse chemistry
 is physically accessible under a particular exposure.
+
+## Query the available forward reaction extent
+
+Insert a query between transitions to inspect the current inventory:
+
+```text
+extent-limit | before-hydrolysis | ester-hydrolysis
+reaction | hydrolyse | ester-hydrolysis | 1/5000 | hydrolysis | forward
+extent-limit | after-hydrolysis | ester-hydrolysis
+```
+
+For the hydrolysis control, the first query reports `1/2000` mol
+(0.5 mmol), limited by water in bulk. After the declared 0.2 mmol reaction,
+the second reports `3/10000` mol (0.3 mmol). The query returns every
+tied limiting species/location in deterministic order. Amounts at different
+locations are separate constraints, even when the species identity is the same.
+Bound reacting groups are constrained at their declared network.
+
+The extent is expressed in the **original authored coefficient scale**:
+multiplying every coefficient by `7/3` changes the initial limit to
+`3/14000` mol of that scaled mechanism. The code never normalizes
+coefficients silently. Every mechanism is validated before querying, including
+products and zero-inventory cases.
+
+An extent-limit row changes no material, water, residue or physical ledger.
+It needs a mechanism, not a transition law, and can be used in a query-only
+document. A positive bound does not predict that the reaction occurs, establish
+a rate or equilibrium, or grant permission for a reverse step. Transitions still
+require their own law and explicit extent.
+
+Each query emits an `extent-limit` record with its query identity,
+mechanism/source, exact `maximum_mol`, limiting species/locations,
+one-based `action_index`, the count of preceding physical
+`after_steps`, and `applied: false`. The final `steps`
+count includes accepted transitions only; `actions` includes transitions
+and queries. A refusal retains a one-based physical `step` for a failed transition
+and a separate one-based `action_index` for its position in the input history.
+A failed query has `step: null`; it cannot masquerade as an attempted transition.
+Queries and transitions share the 512-action input budget. Unrepresentable exact arithmetic refuses instead of returning a rounded
+or guessed capacity.
+
+The standalone control is
+`examples/inputs/hydrolysis-limits.ledger`; run it with the same
+`migrant_ledger --input PATH` command.
 
 ## Optional network topology after mapped bond cleavage
 

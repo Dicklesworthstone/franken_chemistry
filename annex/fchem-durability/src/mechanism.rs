@@ -31,6 +31,22 @@ pub struct Mechanism {
     pub terms: Vec<StoichiometricTerm>,
 }
 
+/// One consuming species/location that attains the forward extent bound.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct LimitingReactant {
+    pub species: String,
+    pub location: Location,
+}
+
+/// Exact available forward extent in the original authored coefficient scale.
+/// This is an inventory bound, not a kinetic or equilibrium prediction.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExtentLimit {
+    pub maximum_mol: Rational,
+    /// Every tied consuming entry, ordered by species and location.
+    pub limiting: Vec<LimitingReactant>,
+}
+
 impl Mechanism {
     /// Check declarations, amount bases, elements, charge, and isotope labels.
     ///
@@ -121,6 +137,81 @@ impl Mechanism {
             // elemental/charge/explicit-isotope owner; no balancing is inferred.
             verify_reaction_with_label_count(&formula_terms).map(|_| ())
         }
+    }
+
+    /// Find the maximum nonnegative forward extent allowed by the present
+    /// inventory, without applying any transition or inferring a rate.
+    ///
+    /// The complete mechanism is validated first. Each original negative
+    /// coefficient constrains its own species/location entry; equal species at
+    /// different locations are not pooled. Missing legal entries retain the
+    /// inventory's declared sparse-zero semantics. Coefficients are never
+    /// normalized, so a common rescaling changes the extent convention.
+    /// A positive bound neither authorizes a reverse step nor establishes
+    /// physical accessibility of the forward reaction.
+    pub fn forward_extent_limit(&self, inventory: &MobileSpeciesInventory) -> Result<ExtentLimit> {
+        self.validate(inventory)?;
+        let consuming = self
+            .terms
+            .iter()
+            .filter(|term| term.coefficient.is_negative())
+            .map(|term| {
+                let InventoryAmount::Moles(available) =
+                    inventory.amount(&term.species, &term.location)?
+                else {
+                    return Err(undeclared(
+                        "an extent limit requires mole-based inventory entries",
+                    ));
+                };
+                Ok((term, available))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mut limiting = consuming
+            .iter()
+            .filter(|(_, available)| available.is_zero())
+            .map(|(term, _)| LimitingReactant {
+                species: term.species.clone(),
+                location: term.location.clone(),
+            })
+            .collect::<Vec<_>>();
+        if !limiting.is_empty() {
+            // A known absent reactant proves a zero maximum without computing
+            // irrelevant potentially unrepresentable positive ratio bounds.
+            limiting.sort();
+            return Ok(ExtentLimit {
+                maximum_mol: Rational::ZERO,
+                limiting,
+            });
+        }
+        let mut maximum: Option<Rational> = None;
+        for (term, available) in consuming {
+            // Divide before negation: i128::MIN has no representable positive
+            // counterpart, while an exact available/consumption ratio may fit.
+            let limit = available.checked_div(term.coefficient)?.checked_neg()?;
+            let participant = LimitingReactant {
+                species: term.species.clone(),
+                location: term.location.clone(),
+            };
+            match maximum {
+                None => {
+                    maximum = Some(limit);
+                    limiting.push(participant);
+                }
+                Some(current) if limit < current => {
+                    maximum = Some(limit);
+                    limiting.clear();
+                    limiting.push(participant);
+                }
+                Some(current) if limit == current => limiting.push(participant),
+                _ => {}
+            }
+        }
+        limiting.sort();
+        Ok(ExtentLimit {
+            maximum_mol: maximum
+                .ok_or_else(|| undeclared("a forward extent limit needs a consuming term"))?,
+            limiting,
+        })
     }
 
     /// Return signed exact mole deltas without changing the supplied inventory.

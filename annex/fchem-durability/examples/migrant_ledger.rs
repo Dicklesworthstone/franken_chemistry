@@ -44,7 +44,7 @@ fn main() -> ExitCode {
         .collect::<Result<Vec<_>>>();
     let outcome = match arguments {
         Ok(arguments) => execute(&arguments),
-        Err(error) => refused(error, None, None, 0),
+        Err(error) => refused(error, None, None, None, 0),
     };
     println!("{}", outcome.output);
     ExitCode::from(outcome.exit_code)
@@ -71,7 +71,13 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
         };
     }
     if arguments.len() != 2 || arguments[0] != "--input" || arguments[1].len() > 4096 {
-        return refused(invalid("expected --input PATH|- or --help"), None, None, 0);
+        return refused(
+            invalid("expected --input PATH|- or --help"),
+            None,
+            None,
+            None,
+            0,
+        );
     }
     let input = if arguments[1] == "-" {
         read_document(io::stdin().lock())
@@ -82,7 +88,7 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
     };
     match input {
         Ok(input) => execute_document(&input),
-        Err(error) => refused(error, None, None, 0),
+        Err(error) => refused(error, None, None, None, 0),
     }
 }
 
@@ -103,10 +109,15 @@ struct DeclaredLaws {
     reverse: Option<ReverseLaw>,
 }
 
+enum HistoryAction {
+    Transition(MigrantTransition, Direction),
+    ExtentLimit { id: String, mechanism: Mechanism },
+}
+
 struct Document {
     run: String,
     state: MigrantState,
-    steps: Vec<(MigrantTransition, Direction)>,
+    actions: Vec<HistoryAction>,
     network: Option<NetworkCoupling>,
 }
 
@@ -126,16 +137,17 @@ pub fn execute_document(input: &str) -> CliOutcome {
     let started = Instant::now();
     let document = match parse(input) {
         Ok(document) => document,
-        Err(error) => return refused(error, None, None, started.elapsed().as_millis()),
+        Err(error) => return refused(error, None, None, None, started.elapsed().as_millis()),
     };
     let mut state = document.state;
-    let mut lines = Vec::with_capacity(document.steps.len() + 2);
+    let mut lines = Vec::with_capacity(document.actions.len() + 2);
     let declarations = match state_json(&state, document.network.as_ref()) {
         Ok(state) => state,
         Err(error) => {
             return refused(
                 error,
                 Some(&document.run),
+                None,
                 None,
                 started.elapsed().as_millis(),
             );
@@ -150,7 +162,58 @@ pub fn execute_document(input: &str) -> CliOutcome {
         ),
         started.elapsed().as_millis(),
     ));
-    for (index, (transition, direction)) in document.steps.iter().enumerate() {
+    for (index, action) in document.actions.iter().enumerate() {
+        let (transition, direction) = match action {
+            HistoryAction::Transition(transition, direction) => (transition, direction),
+            HistoryAction::ExtentLimit { id, mechanism } => {
+                let limit = match mechanism.forward_extent_limit(state.inventory()) {
+                    Ok(limit) => limit,
+                    Err(error) => {
+                        lines.push(
+                            refused(
+                                error,
+                                Some(&document.run),
+                                None,
+                                Some(index + 1),
+                                started.elapsed().as_millis(),
+                            )
+                            .output,
+                        );
+                        return CliOutcome {
+                            output: lines.join("\n"),
+                            exit_code: 2,
+                        };
+                    }
+                };
+                let limiting = limit
+                    .limiting
+                    .iter()
+                    .map(|reactant| {
+                        format!(
+                            "{{\"species\":{},\"location\":{}}}",
+                            string(&reactant.species),
+                            string(&location_name(&reactant.location))
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                lines.push(envelope(
+                    &document.run,
+                    "extent-limit",
+                    &format!(
+                        "{{\"query\":{},\"action_index\":{},\"after_steps\":{},\"mechanism\":{},\"mechanism_source\":{},\"coefficient_basis\":\"as authored\",\"direction\":\"forward\",\"maximum_mol\":{},\"limiting\":[{limiting}],\"applied\":false}}",
+                        string(id),
+                        index + 1,
+                        state.ledger().len(),
+                        string(&mechanism.id),
+                        string(&mechanism.source),
+                        string(&limit.maximum_mol.to_string())
+                    ),
+                    started.elapsed().as_millis(),
+                ));
+                continue;
+            }
+        };
         match state.apply(transition, *direction) {
             Ok(next) => state = next,
             Err(error) => {
@@ -158,6 +221,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                     refused(
                         error,
                         Some(&document.run),
+                        Some(state.ledger().len() + 1),
                         Some(index + 1),
                         started.elapsed().as_millis(),
                     )
@@ -186,6 +250,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                     refused(
                         error,
                         Some(&document.run),
+                        Some(state.ledger().len()),
                         Some(index + 1),
                         started.elapsed().as_millis(),
                     )
@@ -217,6 +282,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                     error,
                     Some(&document.run),
                     None,
+                    None,
                     started.elapsed().as_millis(),
                 )
                 .output,
@@ -231,8 +297,9 @@ pub fn execute_document(input: &str) -> CliOutcome {
         &document.run,
         "complete",
         &format!(
-            "{{\"steps\":{},\"species_balance_closed\":true,\"element_and_charge_closed\":true,\"balances\":{balance},\"state\":{final_state}}}",
-            document.steps.len()
+            "{{\"steps\":{},\"actions\":{},\"species_balance_closed\":true,\"element_and_charge_closed\":true,\"balances\":{balance},\"state\":{final_state}}}",
+            state.ledger().len(),
+            document.actions.len()
         ),
         started.elapsed().as_millis(),
     ));
@@ -257,7 +324,7 @@ fn parse(input: &str) -> Result<Document> {
     let mut network_a = Vec::new();
     let mut network_b = Vec::new();
     let mut bond_population = None;
-    let mut steps = Vec::new();
+    let mut actions = Vec::new();
     for (index, line) in input.lines().enumerate() {
         if index >= MAX_LINES || line.len() > MAX_LINE_BYTES {
             return Err(invalid(
@@ -286,15 +353,30 @@ fn parse(input: &str) -> Result<Document> {
                 return Ok(());
             }
             if is_action(fields[0]) {
-                if steps.len() == MAX_STEPS {
-                    return Err(invalid("input exceeds the 512-step limit"));
+                if actions.len() == MAX_STEPS {
+                    return Err(invalid(
+                        "input exceeds the 512-action limit (transitions and queries)",
+                    ));
                 }
-                steps.push(parse_step(&fields, &laws, &mechanisms)?);
+                let action = if fields[0] == "extent-limit" {
+                    count(&fields, 3)?;
+                    HistoryAction::ExtentLimit {
+                        id: fields[1].into(),
+                        mechanism: mechanisms
+                            .get(fields[2])
+                            .cloned()
+                            .ok_or_else(|| invalid(format!("unknown mechanism {}", fields[2])))?,
+                    }
+                } else {
+                    let (transition, direction) = parse_step(&fields, &laws, &mechanisms)?;
+                    HistoryAction::Transition(transition, direction)
+                };
+                actions.push(action);
                 return Ok(());
             }
-            if !steps.is_empty() {
+            if !actions.is_empty() {
                 return Err(invalid(
-                    "all declarations must precede the first transition",
+                    "all declarations must precede the first transition or query",
                 ));
             }
             match fields[0] {
@@ -536,7 +618,7 @@ fn parse(input: &str) -> Result<Document> {
     Ok(Document {
         run,
         state: MigrantState::new(inventory, water)?,
-        steps,
+        actions,
         network,
     })
 }
@@ -554,6 +636,7 @@ fn is_action(kind: &str) -> bool {
             | "binding"
             | "reaction"
             | "damage"
+            | "extent-limit"
     )
 }
 
@@ -1091,12 +1174,19 @@ fn envelope(run: &str, stage: &str, payload: &str, elapsed_ms: u128) -> String {
     )
 }
 
-fn refused(error: Refusal, run: Option<&str>, step: Option<usize>, elapsed_ms: u128) -> CliOutcome {
+fn refused(
+    error: Refusal,
+    run: Option<&str>,
+    step: Option<usize>,
+    action_index: Option<usize>,
+    elapsed_ms: u128,
+) -> CliOutcome {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs());
     // A failed initial coupling has no accepted input-stage record to refer to.
-    let inputs = if step.is_some() {
+    // Query failures have an action index, but do not invent a physical step.
+    let inputs = if step.is_some() || action_index.is_some() {
         input_reference(run)
     } else {
         "null".into()
@@ -1109,10 +1199,11 @@ fn refused(error: Refusal, run: Option<&str>, step: Option<usize>, elapsed_ms: u
         .join(",");
     CliOutcome {
         output: format!(
-            "{{\"schema\":\"fchem.migrant-ledger.result.v1\",\"ts\":{ts},\"run\":{},\"bead\":\"BD-354\",\"journey\":null,\"stage\":\"refusal\",\"crate\":\"fchem-durability\",\"git_rev\":{},\"inputs\":{inputs},\"step\":{},\"outcome\":\"refused\",\"refusal\":{{\"code\":{},\"reason\":{},\"next_actions\":[{actions}]}},\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[],\"policy\":\"declared extents; no kinetics inferred; no measured evidence created\",\"budget\":{{\"max_input_bytes\":{MAX_INPUT_BYTES},\"max_steps\":{MAX_STEPS}}},\"elapsed_ms\":{elapsed_ms}}}",
+            "{{\"schema\":\"fchem.migrant-ledger.result.v1\",\"ts\":{ts},\"run\":{},\"bead\":\"BD-354\",\"journey\":null,\"stage\":\"refusal\",\"crate\":\"fchem-durability\",\"git_rev\":{},\"inputs\":{inputs},\"step\":{},\"action_index\":{},\"outcome\":\"refused\",\"refusal\":{{\"code\":{},\"reason\":{},\"next_actions\":[{actions}]}},\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[],\"policy\":\"declared extents; no kinetics inferred; no measured evidence created\",\"budget\":{{\"max_input_bytes\":{MAX_INPUT_BYTES},\"max_steps\":{MAX_STEPS}}},\"elapsed_ms\":{elapsed_ms}}}",
             run.map_or_else(|| "null".into(), string),
             string(option_env!("FCHEM_GIT_REV").unwrap_or("unknown")),
             step.map_or_else(|| "null".into(), |step| step.to_string()),
+            action_index.map_or_else(|| "null".into(), |index| index.to_string()),
             string(error.code.as_str()),
             string(&error.reason)
         ),
@@ -1154,7 +1245,7 @@ fn string(value: &str) -> String {
     output
 }
 
-const HELP: &str = r#"Pipe-delimited rows, whitespace trimmed; blank lines and whole-line # comments ignored. Fields cannot contain |. All declarations precede all transitions. Amounts are exact integers, decimals or fractions, in mol or kg (not mmol). Locations: bulk, surface, wipe, counterface, medium, vapour, network:NAME. Bound groups occupy their declared network only; mass bins cannot react or bind. Every supplied mechanism is validated, including unused ones.
+const HELP: &str = r#"Pipe-delimited rows, whitespace trimmed; blank lines and whole-line # comments ignored. Fields cannot contain |. All declarations precede all transitions and queries. At most 512 total actions (transitions plus queries) are accepted. Omitted legal species/location entries mean declared zero. Amounts are exact integers, decimals or fractions, in mol or kg (not mmol). Locations: bulk, surface, wipe, counterface, medium, vapour, network:NAME. Bound groups occupy their declared network only; mass bins cannot react or bind. Every supplied mechanism is validated, including unused ones.
 schema | fchem.migrant-ledger.v1
 run | RUN_ID
 molecule | ID | FORMULA | SOURCE
@@ -1170,8 +1261,9 @@ reverse-law | LAW_ID | SOURCE | REVERSE_SEMANTICS
 irreversible | LAW_ID | REASON
 mechanism | MECHANISM_ID | SOURCE
 term | MECHANISM_ID | SPECIES | LOCATION | SIGNED_COEFFICIENT
+extent-limit | QUERY_ID | MECHANISM_ID
 sorption/desorption/extraction/wipe/counterface/surface-migration | STEP_ID | SPECIES | FROM | TO | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse
 evaporation | STEP_ID | SPECIES | FROM | vapour | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse | VOLATILITY_SOURCE | FACE_MASS_TRANSFER_SOURCE
 reaction/binding | STEP_ID | MECHANISM_ID | EXTENT_MOL | LAW_ID | forward/reverse
 damage | STEP_ID | crazing/extraction-voids/plasticizer-loss | DESCRIPTION | SOURCE | LAW_ID | forward/reverse
-Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. An optional network requires both precursor families and one explicit bond-population mapping. Only uniformly independently deleted initially formed A-B edges are supported; precursor-internal and pendant mappings refuse. The intact group must occupy that named network and its initial mol must equal the exact initial formed A-B bond count. Original chemical conversion and precursor basis stay unchanged while occupied connectivity falls. No rates, exposure lifetimes, tack or modulus are predicted. Examples/inputs contains declared hydrolysis, cleaner extraction/drying and network-scission controls."#;
+Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. An extent-limit query reports the current maximum forward extent in the original coefficient scale and every tied species/location; it applies nothing, consumes no physical step and grants no reverse permission. An optional network requires both precursor families and one explicit bond-population mapping. Only uniformly independently deleted initially formed A-B edges are supported; precursor-internal and pendant mappings refuse. The intact group must occupy that named network and its initial mol must equal the exact initial formed A-B bond count. Original chemical conversion and precursor basis stay unchanged while occupied connectivity falls. No rates, exposure lifetimes, tack or modulus are predicted. Examples/inputs contains declared hydrolysis, cleaner extraction/drying and network-scission controls."#;

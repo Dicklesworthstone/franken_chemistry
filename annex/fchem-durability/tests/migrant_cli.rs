@@ -192,7 +192,9 @@ fn restoring_intact_groups_does_not_silently_apply_the_deletion_model() {
     assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
     assert_eq!(outcome.output.lines().count(), 4);
     let refusal = outcome.output.lines().last().unwrap();
-    assert!(refusal.contains(r#""step":3,"outcome":"refused""#));
+    assert!(refusal.contains(r#""step":3"#));
+    assert!(refusal.contains(r#""action_index":3"#));
+    assert!(refusal.contains(r#""outcome":"refused""#));
     assert!(!outcome.output.contains(r#""stage":"complete""#));
 }
 
@@ -223,14 +225,10 @@ fn overconsumption_stops_at_failed_step_without_a_success_summary() {
     let outcome = command::execute_document(&input);
     assert_eq!(outcome.exit_code, 2);
     assert_eq!(outcome.output.lines().count(), 2);
-    assert!(
-        outcome
-            .output
-            .lines()
-            .last()
-            .unwrap()
-            .contains(r#""step":1,"outcome":"refused""#)
-    );
+    let failure = outcome.output.lines().last().unwrap();
+    assert!(failure.contains(r#""step":1"#));
+    assert!(failure.contains(r#""action_index":1"#));
+    assert!(failure.contains(r#""outcome":"refused""#));
     assert!(!outcome.output.contains(r#""stage":"complete""#));
 }
 

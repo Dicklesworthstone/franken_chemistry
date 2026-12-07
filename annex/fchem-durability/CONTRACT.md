@@ -54,6 +54,36 @@ structural event. It changes no inventory and cannot hide removed material.
 The record persists after drying; it does not predict a crack density, modulus,
 tack or friction. Removed material remains in its explicit reservoir.
 
+## Current-inventory forward extent limits
+
+`Mechanism::forward_extent_limit` validates the complete declared mechanism and
+returns the minimum of `available_mol / (-coefficient)` over its consuming
+species/location entries. `ExtentLimit` retains the exact `maximum_mol` and all
+tied `LimitingReactant` identities, sorted by species and location. Amounts at
+different reservoirs are independent constraints, including when they have the
+same species name. Bound groups are limited at their declared network.
+
+The original coefficient scale is retained. A common coefficient multiplier
+therefore changes the extent convention while preserving the material deltas at
+the corresponding limit. Known omitted legal entries mean declared zero, as in
+the inventory itself. Unknown species, invalid locations, opaque mass bases and
+unclosed stoichiometry refuse before a zero limit can be returned. Exact
+arithmetic overflow refuses through the existing numeric owner.
+
+This immutable query applies no reaction, binds no material, changes no water or
+residue, and appends no receipt. It reports available inventory under the authored
+forward stoichiometry; it does not establish reaction feasibility, kinetics,
+equilibrium or permission for a reverse transition.
+
+The `migrant_ledger` command accepts `extent-limit | QUERY_ID | MECHANISM_ID`
+anywhere in the ordered action history. JSON retains the mechanism source,
+original coefficient basis, exact bound, limiting entries, action position and
+number of preceding physical steps. Queries and transitions share the command's
+512-action bound; final `steps` still counts accepted transitions only.
+`extent_limits` and `extent_limit_cli` exercise scaling, tied and asymmetric
+reservoir limits, bound groups, sparse zeros, arithmetic extremes, chronological
+water depletion and unchanged state after query-only histories.
+
 ## Transactionality and reconciliation
 
 `MigrantState::apply` returns a new state only after validating declarations,
