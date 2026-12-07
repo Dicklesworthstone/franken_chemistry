@@ -149,8 +149,9 @@ physical batch mass, and participating residual moisture and inactive slots need
 See [recipe-file model inputs](docs/implementation/SR0.md#use-a-recipe-file-in-the-network-and-foam-models) for runnable
 examples and the explicit whole-batch scope required by a recipe-file foaming route.
 
-The staged `migration` example now evaluates early-time release from named mobile
-bins into a perfect sink. It keeps chemical sol separate from additives, requires
+The staged `migration` example evaluates release from named mobile bins into a
+perfect sink, with an early-time approximation or explicitly selected finite-slab
+depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires
 sourced mutual diffusion over temperature/concentration/state, and propagates an
 unknown bin split to constrained accumulation bounds. It reports per-bin mass
 transfer, fixed-domain swelling error and source assumptions as JSON. See
@@ -159,6 +160,10 @@ for a runnable two-diffusivity control and the model's applicability limits.
 `j0_network_migration` also runs the complete illustrative coating recipe through
 PU compilation, the network model, explicit transport-bin assignments and the
 sink calculation; `--time` and `--batch-scale` expose its time and physical scaling.
+Finite-slab transport preserves remaining-mass tails and shared inventory constraints
+through depletion. Detailed process declarations now carry core route/candidate
+identities, including mixing setpoints, foam pressure, package feeds and split/merge
+topology. They describe commanded actions; achieved state remains a separate claim.
 
 The staged `film_migration` example now evolves finite-film concentration profiles
 with explicit boundaries on both faces. It supports finite partition reservoirs,

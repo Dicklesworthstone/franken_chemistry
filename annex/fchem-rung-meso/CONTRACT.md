@@ -472,7 +472,7 @@ identity preservation, diffusion-kind/domain rejection, and the exact 1/3 and
 remain unverified and unadmitted. This implements bounded parts of BD-353 without
 closing its admission, diffusion-conversion, reaction or general transport gates.
 
-## Species-resolved early-time accumulation
+## Species-resolved sink accumulation
 
 `migration::accumulate` evaluates `M_i/A = 2 c_i0 sqrt(D_i t / pi)` for a
 homogeneous film with one perfect absorbing face. Geometry, temperature, state,
@@ -503,9 +503,56 @@ extractables, tack or lifetime authority is inferred.
 times, absolute analytical controls, identical-bin splitting, constrained extrema,
 256 seeded admissible allocations, zero limits and the domain/refusal paths.
 Square roots and interval reductions inherit the same-ISA numerical replay scope;
-cross-ISA qualification and full G-RUNG-51/52 admission remain open. No finite-film
-PDE, partitioning, reactions, evaporation, moving-domain evolution or self-D
+cross-ISA qualification and full G-RUNG-51/52 admission remain open. No general-purpose
+PDE solver, partitioning, reactions, evaporation, moving-domain evolution or self-D
 conversion is claimed.
+
+### Finite-slab depletion
+
+`SinkExperiment::finite_slab` (or `SinkExperiment::with_model` with
+`SinkModel::FiniteSlab`) selects the constant-D finite-film solution with a
+uniform initial concentration, an absorbing selected face and a sealed opposite
+face. The existing `SinkExperiment::new` keeps the early-time approximation and
+its required cutoff. `max_fourier_number()` returns the optional imposed cutoff;
+finite-slab experiments have none. `AccumulationResult::max_fourier_number()`
+still reports the actual largest Fourier support encountered across species.
+
+For `q = D t / L²`, the retained fraction is
+`S(q) = (8/pi²) sum[n>=0] exp(-(2n+1)² pi² q/4)/(2n+1)²`, and released fraction
+is `1-S(q)`. The plane-sheet solution and sealed-face interpretation are also
+documented in the [PolyKin diffusion reference](https://hugomvale.github.io/polykin/reference/hmt/diffusion/uptake_constc_sheet/),
+which cites Crank, *The Mathematics of Diffusion* (1975), p. 48. This kernel is
+independently implemented with the pinned FrankenSim interval operations; it
+does not depend on PolyKin or import a numerical implementation from it.
+
+The positive eigenfunction series encloses its omitted tail by the first omitted
+exponential, since the remaining positive coefficients sum to at most one.
+At `q >= 1/64`, the sum stops when that bound is at most `1e-18`, with a hard
+64-term limit. The omitted tail is included in the result, not discarded as a
+tolerance. At smaller positive q, the alternating image representation bounds
+release between `F0 - 2 F0 exp(-1/q)` and `F0`, where `F0 = 2 sqrt(q/pi)`.
+This avoids cancellation at short times. At long times retention comes directly
+from the series, preserving positive remaining mass even when release rounds
+close to one. Zero time or zero diffusivity gives exactly zero release.
+
+Monotonicity in q encloses the full diffusion support, including an immobile
+endpoint. The same inventory optimization retains chemical-sol total constraints,
+independent additives, unresolved-bin assay recommendations and the exact
+full-depletion-domain checks. Numerical intersections with `[0,1]` use the
+finite-slab solution's analytic range; the early-time formula is never capped to
+manufacture depletion. Fixed-domain swelling error is still reported separately.
+
+Both `migration` and `j0_network_migration` accept `--model finite-slab`.
+The former rejects an accompanying `--max-fourier-number` instead of ignoring
+that early-time-only declaration. JSON retains the selected law and numerical
+method; scientific status remains Estimated and unadmitted. These models supply
+neither a finite surface-reservoir capacity nor partition coefficients.
+
+`migration_finite_slab` checks independent high-precision image-series controls,
+the short-time limit and crossover, late-time retained tails, zero and uncertain
+D, mass closure, shared-total extrema, bin splitting and geometry/time scaling.
+The CLI suites exercise explicit model selection, the full recipe-to-network-to-
+transport path, contradictory options and unchanged physical-domain refusals.
 
 ## Recipe-bound network to mobile inventory
 

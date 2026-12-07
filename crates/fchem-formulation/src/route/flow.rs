@@ -82,7 +82,7 @@ impl RouteInputs {
             if recipe.slots().values().any(|slot| slot.package().is_none()) || declared != packages
             {
                 return Err(route_refusal(
-                    "route inputs must cover every recipe package exactly once, including zero-only packages",
+                    "route inputs must cover every recipe package exactly once",
                 ));
             }
         }

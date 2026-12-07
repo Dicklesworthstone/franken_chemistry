@@ -9,9 +9,11 @@ mod diffusion;
 pub mod inventory;
 mod kinematics;
 pub mod network;
+mod slab;
 
 pub use accumulation::{
-    AccumulationResult, SinkExperiment, SpeciesAccumulation, accumulate, point_accumulation,
+    AccumulationResult, SinkExperiment, SinkModel, SpeciesAccumulation, accumulate,
+    point_accumulation,
 };
 pub use diffusion::ConstantDiffusion;
 pub use inventory::{

@@ -393,8 +393,10 @@ on the tracker.
 
 `annex/Cargo.toml` makes the existing M1/M2 kernels independently runnable against the current core APIs and the
 exact root FrankenSim pin. This preserves the root workspace exclusion and the schedule gates. Shared adapters
-retain the full recipe, source labels and process transcript; core route/candidate identities are available only
-when the current core representation can encode the entire declaration faithfully.
+retain the full recipe, source labels and process commands. Detailed mixing, foam, cut, package-input and
+split/merge routes now use the core version-2 stream codec and yield genuine route/candidate identities.
+It records commanded material flow and setpoint profiles, including previous-value interpolation, without
+predicting achieved state. Existing fully representable version-1 routes retain their original identity bytes.
 
 The network path now includes a conditional trapped-entanglement permanent member and a separately reported
 relaxing amplitude. It requires explicit linear-precursor contour fractions, a sourced precursor plateau and
@@ -474,9 +476,34 @@ are independent observations.
 Focused checks cover GF-52 at multiple times, identical-bin splitting, seeded
 admissible allocations, exact-zero release, conditional uncertainty, domain and
 kinematic boundaries, six-reservoir conservation and the CLI. Results remain
-Estimated/unadmitted. Finite-film PDE evolution, partitioning, incoming external
+Estimated/unadmitted. General PDE evolution, partitioning, incoming external
 flux, evaporation, reactions, moving domains and self-to-mutual conversions are
 outside this slice; no tack or service-life verdict is produced.
+
+#### Follow a finite film through depletion
+
+Use `--model finite-slab` in `migration` and omit `--max-fourier-number` to
+evaluate the complete constant-D solution for a uniform film, one perfect sink
+and the opposite face sealed. This explicitly selected model works beyond the
+early-time cutoff. It approaches the available inventory through a finite-slab
+series with an enclosed remainder; it does not cap the short-time formula.
+Both models enforce the same temperature, concentration, state and swelling
+declarations. The default remains `early-time`.
+
+The complete coating control can use that model directly:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
+  --example j0_network_migration -- --model finite-slab --time 10000000000
+```
+
+The long elapsed time in this numerical control demonstrates finite-inventory
+depletion; it does not predict coating lifetime. Remaining bulk mass is computed
+directly so small positive tails survive when the released fraction is close to
+one. Diffusivity support containing zero retains its possible immobile component.
+Underidentified chemical bins still share their declared sol total and produce
+a constrained range with an assay recommendation. Every result remains Estimated
+and unadmitted, with the recipe, process route and transport assumptions retained.
 
 #### Connect the recipe-bound network to migration
 

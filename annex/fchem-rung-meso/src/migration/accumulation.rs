@@ -1,8 +1,10 @@
-//! Species-resolved, early-time release into one perfect sink.
+//! Species-resolved release into one perfect sink.
 //!
 //! The model is the semi-infinite constant-D solution applied to a declared
 //! fixed-thickness film: m_i(t) = m_i(0) 2 sqrt(D_i t / pi) / L. Its Fourier
 //! cutoff is a caller premise, not a certified finite-film error estimate.
+//! The separately selected finite-slab model resolves depletion with the
+//! opposite face sealed, retaining a numerical enclosure of its series tail.
 //! Numerical enclosures and inventory extrema remain conditional estimates.
 
 use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
@@ -14,8 +16,36 @@ use crate::domain;
 
 const ASSAY: &str = "Resolve the mobile chemistry and fragment-size split with extract GPC or LC-MS, then supply the corresponding mutual diffusivities.";
 
+/// The transport law is an explicit premise, never inferred from elapsed time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SinkModel {
+    /// Semi-infinite approximation, restricted to the caller's Fourier cutoff.
+    EarlyTime { max_fourier_number: Rational },
+    /// Finite homogeneous slab, uniform initial concentration, one absorbing
+    /// face and one reflecting face. No finite-inventory clipping is used.
+    FiniteSlab,
+}
+
+impl SinkModel {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::EarlyTime { .. } => "early-time",
+            Self::FiniteSlab => "finite-slab",
+        }
+    }
+
+    pub const fn law(self) -> &'static str {
+        match self {
+            Self::EarlyTime { .. } => "early-time perfect sink: M_i/A = 2 c_i0 sqrt(D_i t / pi)",
+            Self::FiniteSlab => {
+                "finite slab: retained fraction = 8/pi^2 sum_n exp(-(2n+1)^2 pi^2 D_i t/(4 L^2))/(2n+1)^2"
+            }
+        }
+    }
+}
+
 /// A homogeneous film with one perfect absorbing face and no flux through the
-/// opposite face in the declared early-time approximation. The initial mobile
+/// opposite face under an explicit transport model. The initial mobile
 /// species are already in the bulk, including any previously entered migrant.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SinkExperiment {
@@ -24,7 +54,7 @@ pub struct SinkExperiment {
     temperature_k: Rational,
     state: String,
     face: Face,
-    max_fourier_number: Rational,
+    model: SinkModel,
     kinematics: FixedDomain,
     source: String,
 }
@@ -41,19 +71,71 @@ impl SinkExperiment {
         kinematics: FixedDomain,
         source: String,
     ) -> Result<Self> {
+        Self::with_model(
+            area_m2,
+            thickness_m,
+            temperature_k,
+            state,
+            face,
+            SinkModel::EarlyTime { max_fourier_number },
+            kinematics,
+            source,
+        )
+    }
+
+    /// Select finite-slab depletion without a short-time Fourier cutoff.
+    #[allow(clippy::too_many_arguments)]
+    pub fn finite_slab(
+        area_m2: Rational,
+        thickness_m: Rational,
+        temperature_k: Rational,
+        state: String,
+        face: Face,
+        kinematics: FixedDomain,
+        source: String,
+    ) -> Result<Self> {
+        Self::with_model(
+            area_m2,
+            thickness_m,
+            temperature_k,
+            state,
+            face,
+            SinkModel::FiniteSlab,
+            kinematics,
+            source,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_model(
+        area_m2: Rational,
+        thickness_m: Rational,
+        temperature_k: Rational,
+        state: String,
+        face: Face,
+        model: SinkModel,
+        kinematics: FixedDomain,
+        source: String,
+    ) -> Result<Self> {
         if area_m2 <= Rational::ZERO
             || thickness_m <= Rational::ZERO
             || temperature_k <= Rational::ZERO
-            || max_fourier_number <= Rational::ZERO
-            || max_fourier_number >= Rational::ONE
             || state.trim().is_empty()
             || state.len() > 512
             || source.trim().is_empty()
             || source.len() > 512
         {
             return Err(domain(
-                "a sink experiment needs positive area, thickness and kelvin temperature, a Fourier cutoff strictly between zero and one, and bounded state and source declarations",
-                "Declare the homogeneous film geometry, state, one perfect-sink face and the supported early-time cutoff; this cutoff is an assumption, not a finite-film error certificate.",
+                "a sink experiment needs positive area, thickness and kelvin temperature, and bounded state and source declarations",
+                "Declare the homogeneous film geometry, state, one perfect-sink face, opposite sealed face and fixed-domain kinematics.",
+            ));
+        }
+        if let SinkModel::EarlyTime { max_fourier_number } = model
+            && (max_fourier_number <= Rational::ZERO || max_fourier_number >= Rational::ONE)
+        {
+            return Err(domain(
+                "the early-time Fourier cutoff must lie strictly between zero and one",
+                "Declare a supported early-time cutoff, or explicitly select finite-slab transport. The cutoff is a premise, not a finite-film error certificate.",
             ));
         }
         Ok(Self {
@@ -62,7 +144,7 @@ impl SinkExperiment {
             temperature_k,
             state,
             face,
-            max_fourier_number,
+            model,
             kinematics,
             source,
         })
@@ -83,8 +165,15 @@ impl SinkExperiment {
     pub fn face(&self) -> Face {
         self.face
     }
-    pub fn max_fourier_number(&self) -> Rational {
-        self.max_fourier_number
+    pub fn model(&self) -> SinkModel {
+        self.model
+    }
+    /// Only the semi-infinite approximation has a caller-imposed time cutoff.
+    pub fn max_fourier_number(&self) -> Option<Rational> {
+        match self.model {
+            SinkModel::EarlyTime { max_fourier_number } => Some(max_fourier_number),
+            SinkModel::FiniteSlab => None,
+        }
     }
     pub fn kinematics(&self) -> &FixedDomain {
         &self.kinematics
@@ -367,7 +456,9 @@ pub fn accumulate(
             .bounds()
             .checked_mul(RationalInterval::point(time_s))?
             .checked_div(RationalInterval::point(thickness_squared))?;
-        if fourier_support.hi() > experiment.max_fourier_number {
+        if let Some(cutoff) = experiment.max_fourier_number()
+            && fourier_support.hi() > cutoff
+        {
             return Err(domain(
                 format!(
                     "bin {:?} exceeds the declared early-time Fourier cutoff",
@@ -381,27 +472,33 @@ pub fn accumulate(
             max_fourier.lo().max(fourier.lo()),
             max_fourier.hi().max(fourier.hi()),
         );
-        let fraction = if fourier_support.hi().is_zero() {
-            Interval::point(0.0)
-        } else {
-            nonnegative(
-                Interval::point(2.0) * (fourier / pi).sqrt(),
-                "released fraction",
-            )?
-        };
-        if fraction.hi() > 1.0 {
-            return Err(domain(
-                format!(
-                    "bin {:?} early-time release cannot be enclosed within its available mass",
-                    species.id()
-                ),
-                "Use an earlier supported time or a finite-inventory film solver; mass must not be created or silently clipped.",
-            ));
-        }
-        let retained = if fraction == Interval::point(0.0) {
-            Interval::point(1.0)
-        } else {
-            nonnegative(Interval::point(1.0) - fraction, "retained fraction")?
+        let (fraction, retained) = match experiment.model {
+            SinkModel::FiniteSlab => super::slab::fractions(fourier)?,
+            SinkModel::EarlyTime { .. } => {
+                let fraction = if fourier_support.hi().is_zero() {
+                    Interval::point(0.0)
+                } else {
+                    nonnegative(
+                        Interval::point(2.0) * (fourier / pi).sqrt(),
+                        "released fraction",
+                    )?
+                };
+                if fraction.hi() > 1.0 {
+                    return Err(domain(
+                        format!(
+                            "bin {:?} early-time release cannot be enclosed within its available mass",
+                            species.id()
+                        ),
+                        "Use an earlier supported time or explicitly select finite-slab transport; mass must not be created or silently clipped.",
+                    ));
+                }
+                let retained = if fraction == Interval::point(0.0) {
+                    Interval::point(1.0)
+                } else {
+                    nonnegative(Interval::point(1.0) - fraction, "retained fraction")?
+                };
+                (fraction, retained)
+            }
         };
         let transferred = scale_amount(species.bulk_mass_kg(), fraction, "transferred bin mass")?;
         species_results.push(SpeciesAccumulation {

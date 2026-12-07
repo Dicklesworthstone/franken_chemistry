@@ -25,7 +25,7 @@ use fchem_formulation::recipe::{AmountDecl, BoundRecipePu, RecipePuContext};
 use fchem_formulation::{FormulationId, QuantityInput, RecipeDecl};
 use fchem_rung_meso::migration::network::{NetworkMobileAssignment, NetworkMobileInventory};
 use fchem_rung_meso::migration::{
-    AccumulationResult, ConstantDiffusion, Face, FixedDomain, SinkExperiment, accumulate,
+    AccumulationResult, ConstantDiffusion, Face, FixedDomain, SinkExperiment, SinkModel, accumulate,
 };
 use fchem_rung_network::bound::{
     FunctionalityProfile, NetworkBinding, WaterNetworkModel, compile_bound_network,
@@ -53,7 +53,7 @@ fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::NetworkDomain,
         reason,
-        "Use --time with a nonnegative exact number of seconds and --batch-scale with a positive exact factor. This command runs its named illustrative fixture; use migration for explicit inventories.",
+        "Use --time with nonnegative exact seconds, --batch-scale with a positive exact factor and --model early-time|finite-slab. This command runs its named illustrative fixture; use migration for explicit inventories.",
     )
 }
 
@@ -112,9 +112,22 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     design::bounded_arguments(arguments)?;
     let mut time = None;
     let mut scale = None;
+    let mut model = None;
     let mut cursor = 0;
     while let Some(flag) = arguments.get(cursor) {
         cursor += 1;
+        if flag == "--model" {
+            let value = &take(arguments, &mut cursor, 1, flag)?[0];
+            let selected = match value.as_str() {
+                "early-time" => SinkModel::EarlyTime {
+                    max_fourier_number: Rational::new(1, 100)?,
+                },
+                "finite-slab" => SinkModel::FiniteSlab,
+                _ => return Err(invalid("--model must be early-time or finite-slab")),
+            };
+            set_once(&mut model, selected, flag)?;
+            continue;
+        }
         let target = match flag.as_str() {
             "--time" => &mut time,
             "--batch-scale" => &mut scale,
@@ -232,13 +245,13 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
         vec![],
         INVENTORY_SOURCE,
     )?;
-    let experiment = SinkExperiment::new(
+    let experiment = SinkExperiment::with_model(
         scale,
         Rational::new(1, 1000)?,
         Rational::integer(300),
         STATE.into(),
         Face::Top,
-        Rational::new(1, 100)?,
+        model.unwrap_or(SinkModel::EarlyTime { max_fourier_number: Rational::new(1, 100)? }),
         FixedDomain::new(
             Rational::ONE,
             RationalInterval::point(Rational::ONE),
@@ -371,8 +384,8 @@ fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> 
             r#""network":{{"conversion_a":{},"water_model":"bifunctional-linker","precursor_total_mass":{},"excluded_feed_mass_g":{}, "#,
             r#""selected_equivalents":{},"functionality_profiles":{{{}}},"sol_fraction":{},"inventory_source":{},"correlation_status":{},"#,
             r#""chemical_sol_mass":{},"chemical_sol_fraction_of_full_film":{},"populations":[{}]}},"#,
-            r#""transport":{{"law":"early-time perfect sink: M_i/A = 2 c_i0 sqrt(D_i t / pi)","area":{},"thickness":{},"temperature":{},"time":{},"state":{},"face":"top","#,
-            r#""source":{},"max_fourier_number":{},"early_time_premise":{},"early_time_error_certificate":false,"#,
+            r#""transport":{{"model":{},"law":{},"area":{},"thickness":{},"temperature":{},"time":{},"state":{},"face":"top","#,
+            r#""source":{},"max_fourier_number":{},"early_time_premise":{},"finite_slab_tail_enclosed":{},"early_time_error_certificate":false,"#,
             r#""fixed_domain":{{"initial_j":{},"j_support":{},"max_relative_strain":{},"kinematic_relative_error_floor":{},"source":{}}},"#,
             r#""transferred_mass":{},"remaining_mobile_bulk_mass":{},"accumulation_kg_m2":{},"underidentified":{},"assay_recommendation":{},"#,
             r#""scope_limits":{},"product_prediction":false,"tack_verdict":false}}}}"#
@@ -402,6 +415,8 @@ fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> 
         quantity(inventory.chemical_sol_mass_kg(), "kg"),
         quantity(inventory.chemical_sol_fraction()?, "1"),
         populations,
+        string(experiment.model().name()),
+        string(experiment.model().law()),
         exact(experiment.area_m2(), "m^2"),
         exact(experiment.thickness_m(), "m"),
         exact(experiment.temperature_k(), "K"),
@@ -409,7 +424,8 @@ fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> 
         string(experiment.state()),
         string(experiment.source()),
         interval(result.max_fourier_number(), "1"),
-        exact(experiment.max_fourier_number(), "1"),
+        experiment.max_fourier_number().map(|value| exact(value, "1")).unwrap_or_else(|| "null".into()),
+        experiment.model() == SinkModel::FiniteSlab,
         exact(experiment.kinematics().initial_j(), "1"),
         quantity(experiment.kinematics().j_support(), "1"),
         exact(experiment.kinematics().max_relative_strain(), "1"),
@@ -424,7 +440,10 @@ fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> 
             "the process route is retained but is not used to infer conversion",
             "precursor attribution is not a molecular fragment-size distribution",
             "network correlation is relaxed to precursor boxes plus the shared chemical-sol total",
-            "the early-time cutoff is a premise, not a certified finite-film error",
+            match experiment.model() {
+                SinkModel::EarlyTime { .. } => "the early-time cutoff is a premise, not a certified finite-film error",
+                SinkModel::FiniteSlab => "finite-slab numerical tails are enclosed; empirical model discrepancy remains unassessed",
+            },
             "the full film mass includes excluded solvent and catalyst, whose mobility is not modeled",
             "no reaction, external influx, partitioning, evaporation or moving-domain evolution",
         ].into_iter()),
@@ -434,7 +453,7 @@ fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> 
 fn help_json() -> String {
     format!(
         r#"{{"schema":"fchem.j0-network-migration.help.v1","ok":true,"usage":{},"fixture":{},"notes":{}}}"#,
-        strings(["--time SECONDS (default 1000)", "--batch-scale FACTOR (default 1)", "--help"].into_iter()),
+        strings(["--time SECONDS (default 1000)", "--batch-scale FACTOR (default 1)", "--model early-time|finite-slab (default early-time)", "--help"].into_iter()),
         string(RECIPE_PATH),
         strings([
             "Runs a fixed illustrative coating recipe, conversion support [0.95, 1] and explicit assumed transport bins.",

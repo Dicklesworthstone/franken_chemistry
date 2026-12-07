@@ -63,7 +63,8 @@ BD-041 types (§31.1–§31.6):
   time/absolute pressure, and cut dimensions. `EnvironmentProfile` retains every exact T/RH/time knot and its
   `Linear` or `Previous` interpolation, including the terminal setpoint. `Split` requires positive exact mass
   fractions summing to one; `Merge` consumes distinct live input streams. Output names cannot be reused.
-  `validate_recipe_binding` and recipe compilation check every explicit package, including zero-only packages;
+  `validate_recipe_binding` and recipe compilation check every explicit package while retaining zero-amount slots.
+  The existing composition rules still refuse a zero-only package because it has no positive simplex basis;
   named legacy mix inputs do not imply checked material-flow topology. These are commanded identities and
   conservative branch rules, not achieved-state predictions or records of observed processing.
 - `RecipeDecl::bind_pu(&RecipePuContext)` compiles the original declaration and returns an immutable
@@ -226,9 +227,9 @@ material evidence, and are not claimed as full plan gate admission.
 `tests/pu_cli.rs` exercises the `pu` example's JSON interface, including its refusals.
 
 `tests/route_flow.rs` checks historical route bytes/IDs against an independent v1 encoder, detailed command and
-candidate sensitivity, exact split/merge flow, package coverage, zero-only packages, environment knots and codec
-refusals. The annex's shared formulation-adapter tests carry complete process declarations to these core IDs and
-preserve the separate source transcript; existing v1 whole-feed cure IDs remain unchanged.
+candidate sensitivity, exact split/merge flow, package coverage, retained zero-amount slots, zero-only-basis refusals,
+environment knots and codec refusals. The annex's shared formulation-adapter tests carry complete process declarations
+to these core IDs and preserve the separate source transcript; existing v1 whole-feed cure IDs remain unchanged.
 
 `tests/bound_pu_sites.rs` checks exact disjoint-site aggregation, exclusion conventions, retained source receipts,
 unchanged single-channel results, physical-slot attribution, bounded labels and the separate raw/recipe limits.

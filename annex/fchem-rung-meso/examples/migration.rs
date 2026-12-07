@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! Explicit mobile-bin inventories and the early-time perfect-sink diagnostic.
+//! Explicit mobile-bin inventories and selected perfect-sink transport models.
 
 #[allow(dead_code)]
 #[path = "../../support/formulation/bound_pu.rs"]
@@ -14,7 +14,7 @@ use bound_pu::pu::quantity;
 use bound_pu::set_once;
 use fchem_elements::{Rational, Result};
 use fchem_rung_meso::migration::{
-    AccumulationResult, FixedDomain, SinkExperiment, accumulate, point_accumulation,
+    AccumulationResult, FixedDomain, SinkExperiment, SinkModel, accumulate, point_accumulation,
 };
 use migration_input::{
     InventoryArgs, bin_json, bounds, face, face_text, interval, invalid, rational,
@@ -54,6 +54,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let mut state = None;
     let mut sink_face = None;
     let mut max_fourier = None;
+    let mut model = None;
     let mut fixed_domain = None;
     let mut experiment_source = None;
     let mut point = false;
@@ -64,6 +65,13 @@ fn evaluate(arguments: &[String]) -> Result<String> {
             continue;
         }
         match flag.as_str() {
+            "--model" => {
+                let value = &take(arguments, &mut cursor, 1, flag)?[0];
+                if !matches!(value.as_str(), "early-time" | "finite-slab") {
+                    return Err(invalid("--model must be early-time or finite-slab"));
+                }
+                set_once(&mut model, value.clone(), flag)?;
+            }
             "--point" => {
                 if point {
                     return Err(invalid("--point may occur only once"));
@@ -116,13 +124,26 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         }
     }
     let inventory = inventory_args.finish()?;
-    let experiment = SinkExperiment::new(
+    let model = match model.as_deref().unwrap_or("early-time") {
+        "finite-slab" => {
+            if max_fourier.is_some() {
+                return Err(invalid(
+                    "--max-fourier-number applies only to --model early-time; finite-slab resolves depletion without a short-time cutoff",
+                ));
+            }
+            SinkModel::FiniteSlab
+        }
+        _ => SinkModel::EarlyTime {
+            max_fourier_number: max_fourier.ok_or_else(|| missing("--max-fourier-number"))?,
+        },
+    };
+    let experiment = SinkExperiment::with_model(
         area.ok_or_else(|| missing("--area-m2"))?,
         thickness.ok_or_else(|| missing("--thickness-m"))?,
         temperature.ok_or_else(|| missing("--temperature-k"))?,
         state.ok_or_else(|| missing("--state"))?,
         sink_face.ok_or_else(|| missing("--face"))?,
-        max_fourier.ok_or_else(|| missing("--max-fourier-number"))?,
+        model,
         fixed_domain.ok_or_else(|| missing("--fixed-domain"))?,
         experiment_source.ok_or_else(|| missing("--experiment-source"))?,
     )?;
@@ -173,9 +194,9 @@ fn result_json(arguments: &[String], result: &AccumulationResult, point: bool) -
         concat!(
             r#"{{"schema":"fchem.migration.v1","ok":true,"operation":{},"model_status":"Estimated","#,
             r#""authority":"unadmitted","admitted":false,"grants":[],"#,
-            r#""model":{{"law":"early-time perfect sink: M_i/A = 2 c_i0 sqrt(D_i t / pi)","#,
+            r#""model":{{"kind":{},"law":{},"#,
             r#""inventory_domain":"declared per-bin mass boxes with a shared chemical-sol mass constraint; independent additives and initial external bins","#,
-            r#""assumptions":{},"early_time_validity":"declared maximum Fourier number; no certified finite-slab truncation error","#,
+            r#""assumptions":{},"early_time_validity":{},"numerical_method":{},"#,
             r#""kinematics":"fixed domain with no advection; swelling error is reported separately; no moving-domain evolution","#,
             r#""product_prediction":false,"tack_verdict":false,"source_documents_verified":false}},"#,
             r#""inputs":{{"arguments":{},"film_mass":{},"declared_chemical_sol_mass":{},"feasible_chemical_sol_mass":{},"chemical_sol_fraction":{},"inventory_source":{},"bins":[{}],"#,
@@ -184,15 +205,22 @@ fn result_json(arguments: &[String], result: &AccumulationResult, point: bool) -
             r#""result":{{"underidentified":{},"species":[{}],"transferred_mass":{},"bulk_mass":{},"accumulation_kg_m2":{},"max_fourier_number":{},"kinematic_relative_error_bound":{},"assay_recommendation":{}}}}}"#
         ),
         string(if point { "point-accumulation" } else { "extremal-accumulation" }),
+        string(experiment.model().name()),
+        string(experiment.model().law()),
         strings([
             "initially uniform concentrations",
-            "one perfect absorbing face; other reservoirs are inactive",
+            "one perfect absorbing face and the opposite face sealed; other reservoirs are inactive",
             "constant positive or zero mutual diffusivities over each declared T/c/state support",
             "nonreacting mass bins; no stoichiometric conversion",
             "no partitioning, evaporation, adsorption or external influx during this diagnostic",
             "chemical sol is a model constraint, not a measured extractables fraction",
             "marginal result intervals share inputs and must not be recombined as independent observations",
         ].into_iter()),
+        experiment.max_fourier_number().map(|_| string("declared maximum Fourier number; no certified finite-slab truncation error")).unwrap_or_else(|| "null".into()),
+        string(match experiment.model() {
+            SinkModel::EarlyTime { .. } => "outward arithmetic on the semi-infinite approximation",
+            SinkModel::FiniteSlab => "outward finite-slab eigenfunction series and small-time image bounds, with omitted tails enclosed",
+        }),
         strings(arguments.iter().map(String::as_str)),
         rational(inventory.film_mass_kg(), "kg"),
         quantity(inventory.declared_chemical_sol_mass_kg(), "kg"),
@@ -206,7 +234,7 @@ fn result_json(arguments: &[String], result: &AccumulationResult, point: bool) -
         string(experiment.state()),
         string(face_text(experiment.face())),
         rational(result.time_s(), "s"),
-        rational(experiment.max_fourier_number(), "1"),
+        experiment.max_fourier_number().map(|value| rational(value, "1")).unwrap_or_else(|| "null".into()),
         string(experiment.source()),
         rational(domain.initial_j(), "1"),
         quantity(domain.j_support(), "1"),
@@ -229,7 +257,8 @@ fn help_json() -> String {
         strings([
             "--film-mass-kg MASS --chemical-sol-mass-kg LOW HIGH --inventory-source SOURCE",
             "--area-m2 AREA --thickness-m LENGTH --temperature-k T --time-s TIME --state STATE --face top|substrate",
-            "--max-fourier-number MAX --fixed-domain INITIAL_J J_LOW J_HIGH MAX_RELATIVE_STRAIN SOURCE --experiment-source SOURCE",
+            "--model early-time|finite-slab (default early-time); --max-fourier-number MAX (required only for early-time)",
+            "--fixed-domain INITIAL_J J_LOW J_HIGH MAX_RELATIVE_STRAIN SOURCE --experiment-source SOURCE",
             "--diffusion-semantics KIND FRAME BASIS",
             "--bin ID ORIGIN MASS_LOW MASS_HIGH D_LOW D_HIGH INPUT_KIND D_SOURCE (repeat per bin)",
             "--bin-support ID T_LOW T_HIGH C_LOW C_HIGH STATE SOURCE (required per bin)",
@@ -244,6 +273,7 @@ fn help_json() -> String {
             "No bin is inferred from a scalar sol fraction. Every bin needs an explicit chemistry/fragment mapping assumption and nonreacting premise.",
             "Uncertain chemical-sol bin masses are coupled by the declared total. The default returns extremal bounds and an assay recommendation.",
             "The early-time and fixed-domain limits are explicit model premises, not a finite-film product validation.",
+            "Finite-slab resolves one-face release through depletion with the opposite face sealed; its numerical tail is enclosed, but no empirical model discrepancy or physical admission is supplied.",
         ].into_iter()),
     )
 }

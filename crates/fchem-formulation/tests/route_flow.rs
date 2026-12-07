@@ -340,7 +340,7 @@ fn compiling_a_candidate_requires_the_complete_declared_recipe_binding() {
     );
     assert!(omitted.compile().is_err());
 
-    // An explicitly zero-only package is still part of the complete commanded recipe identity.
+    // A zero-only package still fails the existing positive-basis invariant.
     let mut zero_slot = declaration
         .slots
         .iter()
@@ -357,7 +357,38 @@ fn compiling_a_candidate_requires_the_complete_declared_recipe_binding() {
     )
     .unwrap();
     declaration.slots.push(zero_slot);
-    assert!(declaration.compile().is_err());
+    let zero_basis = declaration.compile().unwrap_err();
+    assert_eq!(zero_basis.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert!(
+        zero_basis
+            .reason
+            .contains("basis package-zero has total zero")
+    );
+
+    // Retain the exact-zero slot while supplying a positive carrier in its package.
+    // Repackaging the existing solvent changes no commanded amount or stoichiometry.
+    let solvent = declaration
+        .slots
+        .iter_mut()
+        .find(|slot| slot.name == "solvent")
+        .unwrap();
+    solvent.slot = Slot::new(
+        solvent.slot.ingredient().clone(),
+        solvent.slot.role(),
+        Some("zero".into()),
+        None,
+    )
+    .unwrap();
+    let missing_package = declaration.compile().unwrap_err();
+    assert_eq!(
+        missing_package.code.as_str(),
+        "FCHEM-ID-COMPOSITION-UNCLOSED"
+    );
+    assert!(
+        missing_package
+            .reason
+            .contains("route inputs must cover every recipe package exactly once")
+    );
     let route = declaration.route.as_ref().unwrap();
     let RouteInputs::Packages { streams } = route.inputs().unwrap() else {
         unreachable!()
@@ -367,7 +398,13 @@ fn compiling_a_candidate_requires_the_complete_declared_recipe_binding() {
     declaration.route = Some(
         ProcessRoute::with_inputs(RouteInputs::Packages { streams }, route.ops().to_vec()).unwrap(),
     );
-    declaration.compile().unwrap();
+    let compiled = declaration.compile().unwrap();
+    assert_eq!(compiled.spec.amounts()["zero_control"], Rational::ZERO);
+    assert_eq!(compiled.spec.basis_total("package-zero"), Some(q("40")));
+    assert_eq!(
+        compiled.candidate().unwrap().route(),
+        declaration.route.as_ref().unwrap().id()
+    );
 }
 
 struct ForgedRoute {

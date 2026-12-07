@@ -91,6 +91,16 @@ fn replace(arguments: &mut [String], flag: &str, offset: usize, value: &str) {
     arguments[index + offset] = value.to_owned();
 }
 
+fn finite_slab(mut arguments: Vec<String>) -> Vec<String> {
+    let cutoff = arguments
+        .iter()
+        .position(|v| v == "--max-fourier-number")
+        .unwrap();
+    arguments.drain(cutoff..cutoff + 2);
+    append(&mut arguments, &["--model", "finite-slab"]);
+    arguments
+}
+
 fn success(arguments: &[String]) -> String {
     let outcome = migration::execute(arguments);
     assert_eq!(outcome.exit_code, 0, "{}", outcome.output);
@@ -113,8 +123,12 @@ fn refused(arguments: &[String], code: &str) -> String {
 }
 
 fn total_accumulation(output: &str) -> (f64, f64) {
-    let key = r#""accumulation_kg_m2":{"#;
-    let tail = &output[output.rfind(key).expect("total accumulation") + key.len()..];
+    total_interval(output, "accumulation_kg_m2")
+}
+
+fn total_interval(output: &str, name: &str) -> (f64, f64) {
+    let key = format!("\"{name}\":{{");
+    let tail = &output[output.rfind(&key).expect("total interval") + key.len()..];
     let field = |name: &str| {
         tail.split(name)
             .nth(1)
@@ -297,4 +311,108 @@ fn input_envelope_unknown_options_and_help_are_bounded() {
     let mut unknown = one_bin();
     append(&mut unknown, &["--automatic-fragments"]);
     refused(&unknown, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+}
+
+#[test]
+fn finite_slab_reaches_depletion_with_a_positive_retained_tail_and_mass_closure() {
+    let mut arguments = finite_slab(one_bin());
+    replace(&mut arguments, "--time-s", 1, "10000000000");
+    let output = success(&arguments);
+    let surface = total_interval(&output, "transferred_mass");
+    let bulk = total_interval(&output, "bulk_mass");
+    assert!(
+        surface.0 > 0.049 && surface.1 <= 0.050000000000001,
+        "{surface:?}"
+    );
+    assert!(
+        bulk.0 > 0.0 && bulk.1 < 1e-10,
+        "finite positive tail: {bulk:?}"
+    );
+    assert!(surface.0 + bulk.0 <= 0.05 && surface.1 + bulk.1 >= 0.05);
+    assert!((surface.1 - surface.0) + (bulk.1 - bulk.0) < 1e-12);
+    for retained in [
+        r#""kind":"finite-slab""#,
+        r#""early_time_validity":null"#,
+        r#""max_fourier_number":null"#,
+        "omitted tails enclosed",
+        "constant-D fixture",
+        "declared fixed-state support",
+        "no reaction touches this bin",
+        "illustrative GF-52 inventory",
+        r#""source_documents_verified":false"#,
+        r#""product_prediction":false"#,
+        r#""tack_verdict":false"#,
+    ] {
+        assert!(output.contains(retained), "missing {retained}: {output}");
+    }
+    assert!(!output.contains("\"Verified\"") && !output.contains("\"Validated\""));
+}
+
+#[test]
+fn finite_slab_keeps_diffusivity_uncertainty_and_the_immobile_endpoint() {
+    let mut arguments = finite_slab(one_bin());
+    replace(&mut arguments, "--time-s", 1, "10000000000");
+    // Keep an exact mass and widen only D to include an immobile material.
+    replace(&mut arguments, "--bin", 5, "0");
+    let output = success(&arguments);
+    let surface = total_interval(&output, "transferred_mass");
+    let bulk = total_interval(&output, "bulk_mass");
+    assert_eq!(surface.0, 0.0, "zero D must remain immobile");
+    assert!(surface.1 > 0.049 && surface.1 <= 0.050000000000001);
+    assert!(bulk.0 >= 0.0 && bulk.1 >= 0.05);
+    assert!(output.contains(r#""quantity":{"lo":"0","hi":"1/10000000000000""#));
+    assert!(output.contains("marginal result intervals share inputs"));
+}
+
+#[test]
+fn finite_slab_preserves_the_shared_total_and_underidentified_point_refusal() {
+    let mut arguments = finite_slab(base());
+    replace(&mut arguments, "--time-s", 1, "1000000000");
+    bin(&mut arguments, "fast", "0", "0.05", "0.0000000000001");
+    bin(&mut arguments, "slow", "0", "0.05", "0.000000000000001");
+    let output = success(&arguments);
+    let range = total_accumulation(&output);
+    assert!(range.0 > 0.0 && range.1 > 2.0 * range.0 && range.1 < 0.05);
+    assert!(output.contains(r#""underidentified":true"#));
+    assert!(output.contains("GPC") || output.contains("LC-MS"));
+    append(&mut arguments, &["--point"]);
+    refused(&arguments, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+}
+
+#[test]
+fn model_selection_rejects_duplicates_unknown_models_and_contradictory_cutoffs() {
+    for options in [
+        vec!["--model", "invented"],
+        vec!["--model"],
+        vec!["--model", "finite-slab"],
+        vec!["--model", "early-time", "--model", "early-time"],
+        vec!["--model", "early-time", "--model", "finite-slab"],
+    ] {
+        let mut arguments = one_bin();
+        append(&mut arguments, &options);
+        let outcome = migration::execute(&arguments);
+        assert_eq!(outcome.exit_code, 2, "{arguments:?}: {}", outcome.output);
+        assert!(outcome.output.contains(r#""schema":"fchem.refusal.v1""#));
+        assert!(outcome.output.contains(r#""next_actions":["#));
+    }
+    let mut contradictory = finite_slab(one_bin());
+    append(&mut contradictory, &["--max-fourier-number", "0.01"]);
+    refused(&contradictory, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+    let mut without_cutoff = one_bin();
+    let cutoff = without_cutoff
+        .iter()
+        .position(|value| value == "--max-fourier-number")
+        .unwrap();
+    without_cutoff.drain(cutoff..cutoff + 2);
+    refused(&without_cutoff, "FCHEM-ID-MISSING-AXIS");
+    append(&mut without_cutoff, &["--model", "early-time"]);
+    refused(&without_cutoff, "FCHEM-ID-MISSING-AXIS");
+    let implicit = success(&one_bin());
+    let mut explicit = one_bin();
+    append(&mut explicit, &["--model", "early-time"]);
+    let explicit = success(&explicit);
+    assert_eq!(total_accumulation(&implicit), total_accumulation(&explicit));
+    assert!(implicit.contains(r#""kind":"early-time""#));
+    let help = migration::execute(&["--help".to_owned()]);
+    assert!(help.output.contains("early-time|finite-slab"));
 }
