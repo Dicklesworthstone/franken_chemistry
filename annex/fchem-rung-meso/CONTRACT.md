@@ -437,6 +437,33 @@ preservation and bounded native CLI dispatch. The new operations inherit the
 population kernels' same-ISA numerical replay scope; neither cross-ISA qualification
 nor full BD-145, BD-169 or BD-400 scientific admission is asserted.
 
+### User-recipe chronological recharge
+
+`recipe_foam_recharge` accepts the shared strict recipe/PU/foam grammar after `--foam`, retaining the original
+`FoamGasSupport`, full `CoreDscCard`, recipe report and route identity. It constructs `PcmLatentBudget` from that
+conserved inventory and binds explicit classes through `BoundPcmRecharge::from_budget`; no scalar capacity override
+or fixture kinetics enter this path. The complete expected capsule identity, queried cycle, specimen state and
+transfer assumption are explicit inputs. A mismatched capsule, core or melting scan refuses.
+
+Exact positive class shares partition the full melting capacity and sum to one; they are not capsule-number
+fractions. Each class requires a sourced radius and a fixed finite-growth law or explicit instantaneous-growth
+approximation. Every chronological stage requires one sourced hazard card per class, with all volume, surface and
+nucleant contributions declared, including zero contributions. The thermal-reduction envelope and its sourced
+feedback/relaxation bounds cover the entire history and its transitions. Existing bounded history kernels enforce
+stage timing, applicability domains and work limits, and carry growing cohorts across stage boundaries.
+
+The JSON report retains the complete foam record, all kinetic cards, per-class survival, stage-end recovered and
+uncrystallized fractions, and available/unrecharged capacity in total J and J/g of the final article. CO2 loss changes
+the final-article denominator while the original capsule-core inventory remains conserved. Shell and matrix mass do
+not become latent capacity. Source declarations are not authenticated observations; all model results remain
+Estimated/unadmitted, capsule integrity remains unidentified, and no heat-flow or durability verdict is produced.
+
+Selected composition points and correlated latent segments refuse explicitly rather than dropping their extra
+conditioning. `recipe_foam_recharge_cli` exercises actual recipe input, source/identity retention, independent
+capacity arithmetic, physical scaling, gas-loss denominators, carried growth, uncertain kinetics, retained tails,
+complete declarations and these refusal paths. The [usage guide](../../docs/implementation/RECIPE_RECHARGE.md)
+includes the complete synthetic input used for process-level verification.
+
 ## Nonreacting mobile inventory and diffusion support
 
 `migration::MobileSpeciesInventory` records named, explicitly assumed nonreacting

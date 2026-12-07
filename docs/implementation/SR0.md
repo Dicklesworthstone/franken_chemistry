@@ -417,6 +417,12 @@ capacity under the reference protocol, not crystallization heat, contact cooling
 Exact zero-hold and zero-hazard population endpoints remain zero rather than acquiring a positive subnormal
 capacity through outward accumulation.
 
+`recipe_foam_recharge` now exposes that complete path for user-supplied strict recipe files through the existing
+foam adapter. It binds explicit population classes to the full capsule identity and DSC scan, requires sourced
+hazard cards for every class/stage, and preserves chronological growth and the original latent inventory. Selected
+composition points and correlated latent conditioning refuse until the consumer can retain that conditioning.
+See [recipe-driven chronological recharge](RECIPE_RECHARGE.md) for the input contract and a complete synthetic run.
+
 See [the annex usage guide](../../annex/README.md) for commands and model scope. The full annex workspace
 `--all-targets` run passed 292 test executions across 38 binaries, including shared adapter tests compiled into
 multiple entrypoints. Separate focused checks passed 23 formula tests and three exact-input enclosure tests.

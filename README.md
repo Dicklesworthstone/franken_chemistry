@@ -149,6 +149,12 @@ physical batch mass, and participating residual moisture and inactive slots need
 See [recipe-file model inputs](docs/implementation/SR0.md#use-a-recipe-file-in-the-network-and-foam-models) for runnable
 examples and the explicit whole-batch scope required by a recipe-file foaming route.
 
+`recipe_foam_recharge` extends those user-supplied recipes through conserved PCM inventory and an ordered recharge
+history. It accepts explicit population classes, sourced kinetics and thermal-reduction bounds, carries growing
+cohorts across stages, and reports available next-melt capacity in J and J/g of final article. The complete recipe,
+capsule identity, DSC reference and original mass basis remain attached. See the
+[recipe recharge guide](docs/implementation/RECIPE_RECHARGE.md) for a runnable synthetic control and input contracts.
+
 The staged `migration` example evaluates release from named mobile bins into a
 perfect sink, with an early-time approximation or explicitly selected finite-slab
 depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires
