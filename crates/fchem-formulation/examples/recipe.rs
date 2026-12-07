@@ -35,7 +35,9 @@ fn main() -> ExitCode {
 /// Read one bounded file or standard-input document. Help does not consume input.
 pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
     if args.len() != 1 || args[0].len() > 4096 {
-        return refused(invalid("expected one recipe path, `-` for stdin, or --help"));
+        return refused(invalid(
+            "expected one recipe path, `-` for stdin, or --help",
+        ));
     }
     match args[0].as_str() {
         "--help" | "-h" => CliOutcome {

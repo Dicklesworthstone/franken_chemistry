@@ -7,9 +7,9 @@ use std::collections::BTreeSet;
 use fchem_elements::{Rational as R, RationalInterval as I};
 use fchem_formulation::formulation::SemanticValue;
 use fchem_formulation::{
-    AcidConvention, AcidNumber, AmountDecl, BasisDecl, EquivalentWeight, IngredientCard, IngredientRef,
-    LicenseTier, OpaqueGrade, QuantityInput, RecipeDecl, Role, Slot, SpecRevisionRef, Supplier,
-    compile_pu,
+    AcidConvention, AcidNumber, AmountDecl, BasisDecl, EquivalentWeight, IngredientCard,
+    IngredientRef, LicenseTier, OpaqueGrade, QuantityInput, RecipeDecl, Role, Slot,
+    SpecRevisionRef, Supplier, compile_pu,
 };
 use fchem_molgraph::read_smiles;
 use fs_blake3::hash_bytes;
@@ -442,13 +442,28 @@ fn maximum_length_slot_names_keep_bounded_distinct_site_labels() {
         let compiled = recipe.compile().unwrap();
         assert!(compiled.spec.slots().contains_key(&long_name));
         let inputs = compiled.pu_nominal.as_ref().unwrap();
-        let labels: Vec<_> = inputs.polyols.iter().map(|row| row.name.as_str())
-            .chain(inputs.acids.iter().map(|row| row.name.as_str())).collect();
+        let labels: Vec<_> = inputs
+            .polyols
+            .iter()
+            .map(|row| row.name.as_str())
+            .chain(inputs.acids.iter().map(|row| row.name.as_str()))
+            .collect();
         assert!(labels.iter().all(|name| name.len() <= 512));
-        assert_eq!(labels.iter().copied().collect::<BTreeSet<_>>().len(), labels.len());
         assert_eq!(
-            compiled.balance_nominal.as_ref().unwrap().required_isocyanate_mass_g,
-            expected.balance_nominal.as_ref().unwrap().required_isocyanate_mass_g
+            labels.iter().copied().collect::<BTreeSet<_>>().len(),
+            labels.len()
+        );
+        assert_eq!(
+            compiled
+                .balance_nominal
+                .as_ref()
+                .unwrap()
+                .required_isocyanate_mass_g,
+            expected
+                .balance_nominal
+                .as_ref()
+                .unwrap()
+                .required_isocyanate_mass_g
         );
         assert!(recipe.counterfactual_without_water().is_ok());
     }

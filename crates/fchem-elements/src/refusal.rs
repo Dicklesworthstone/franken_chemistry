@@ -10,6 +10,9 @@ pub enum RefusalCode {
     FormulaSyntax,
     UnknownElement,
     CompositionUnclosed,
+    /// §31.8 / §29.6 DATA: a finite composition enclosure lacks a valid support,
+    /// expression-class proof or strictly positive denominator bound.
+    CompositionEnclosure,
     Overflow,
     NonFinite,
     UnstatedUncertainty,
@@ -37,6 +40,7 @@ impl RefusalCode {
             Self::FormulaSyntax => "FCHEM-ID-FORMULA-SYNTAX",
             Self::UnknownElement => "FCHEM-ID-UNKNOWN-ELEMENT",
             Self::CompositionUnclosed => "FCHEM-ID-COMPOSITION-UNCLOSED",
+            Self::CompositionEnclosure => "FCHEM-DATA-COMPOSITION-ENCLOSURE",
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",

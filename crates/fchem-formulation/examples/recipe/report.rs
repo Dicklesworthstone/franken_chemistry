@@ -188,9 +188,15 @@ fn ingredient(value: &IngredientRef) -> String {
         _ => "null".into(),
     };
     let subassembly = match value {
-        IngredientRef::PcmSubassembly { core, shell, core_mass_fraction } => format!(
+        IngredientRef::PcmSubassembly {
+            core,
+            shell,
+            core_mass_fraction,
+        } => format!(
             "{{\"core\":{},\"shell\":{},\"core_mass_fraction\":{}}}",
-            ingredient(core), ingredient(shell), quantity(*core_mass_fraction, "1")
+            ingredient(core),
+            ingredient(shell),
+            quantity(*core_mass_fraction, "1")
         ),
         _ => "null".into(),
     };
@@ -205,10 +211,19 @@ fn ingredient(value: &IngredientRef) -> String {
 }
 
 fn trajectory(value: &Trajectory, unit: &str) -> String {
-    let segments = value.segments().iter().map(|s| format!(
-        "{{\"duration_s\":{},\"start\":{},\"end\":{}}}",
-        rational(s.duration_s), rational(s.start), rational(s.end)
-    )).collect::<Vec<_>>().join(",");
+    let segments = value
+        .segments()
+        .iter()
+        .map(|s| {
+            format!(
+                "{{\"duration_s\":{},\"start\":{},\"end\":{}}}",
+                rational(s.duration_s),
+                rational(s.start),
+                rational(s.end)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     format!("{{\"unit\":{},\"segments\":[{}]}}", string(unit), segments)
 }
 
@@ -216,19 +231,44 @@ fn operation(value: &Operation) -> String {
     match value {
         Operation::Mix { label, inputs } => format!(
             "{{\"kind\":\"mix\",\"label\":{},\"inputs\":{}}}",
-            string(label), strings(inputs.iter().map(String::as_str))
+            string(label),
+            strings(inputs.iter().map(String::as_str))
         ),
-        Operation::Apply { label, thickness_um, film } => format!(
+        Operation::Apply {
+            label,
+            thickness_um,
+            film,
+        } => format!(
             "{{\"kind\":\"apply\",\"label\":{},\"thickness_um\":{},\"film_state\":{}}}",
-            string(label), rational(*thickness_um),
-            string(match film { FilmState::Wet => "wet", FilmState::Dry => "dry" })
+            string(label),
+            rational(*thickness_um),
+            string(match film {
+                FilmState::Wet => "wet",
+                FilmState::Dry => "dry",
+            })
         ),
-        Operation::Cure { label, temperature, humidity }
-        | Operation::PostCure { label, temperature, humidity } => format!(
+        Operation::Cure {
+            label,
+            temperature,
+            humidity,
+        }
+        | Operation::PostCure {
+            label,
+            temperature,
+            humidity,
+        } => format!(
             "{{\"kind\":{},\"label\":{},\"temperature\":{},\"relative_humidity\":{}}}",
-            string(if matches!(value, Operation::Cure { .. }) { "cure" } else { "post_cure" }),
-            string(label), trajectory(temperature, "K"),
-            humidity.as_ref().map(|v| trajectory(v, "1")).unwrap_or_else(|| "null".into())
+            string(if matches!(value, Operation::Cure { .. }) {
+                "cure"
+            } else {
+                "post_cure"
+            }),
+            string(label),
+            trajectory(temperature, "K"),
+            humidity
+                .as_ref()
+                .map(|v| trajectory(v, "1"))
+                .unwrap_or_else(|| "null".into())
         ),
         Operation::Foam { label } => format!("{{\"kind\":\"foam\",\"label\":{}}}", string(label)),
         Operation::Cut { label } => format!("{{\"kind\":\"cut\",\"label\":{}}}", string(label)),

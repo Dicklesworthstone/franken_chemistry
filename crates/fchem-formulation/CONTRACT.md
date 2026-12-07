@@ -57,6 +57,13 @@ BD-041 types (§31.1–§31.6):
   derivation-only `FinalAfterCo2Rows`.
 - `ProcessRoute`/`ProcessRouteId` (typed `Operation` steps; kind `route`) and `CandidateDesign` (formulation id,
   route id, no architecture at M0; kind `candidate`).
+- `PcmLatentBudget::joint_segment` binds a `PcmLatentSegment` to the complete parent recipe/gas/DSC budget and a
+  source-labelled finite segment of `PcmJointState` inputs (escaped CO2 grams, capsule core share, J/g-core).
+  `evaluate` uses one coordinate for every input and returns an exactly mass-closed article with its latent budget.
+  `enclosure` returns `JointLatentEnclosure`: total J and J/g-final-article bounds, attained inner ranges,
+  optimization gaps, methods, `Exact`/`Conservative` status, and a strictly positive final-mass lower bound.
+  The declared segment stays separate from the unchanged parent box; it establishes neither a probability law
+  nor measured covariance or coverage of other joint supports.
 
 **Inputs.**
 
@@ -136,7 +143,7 @@ Every refusal is a typed error carrying one canonical code; nothing is repaired 
 | `FCHEM-NUM-OVERFLOW` | Checked `i128` operation is not representable. Reduce the bounded problem or supply representable exact inputs; no bigint fallback. |
 | `FCHEM-ID-MISSING-AXIS` | A blank or over-long grade, supplier or revision label; a functionality distribution asked of a spec that is not a network precursor; a volume ratio without both densities at one temperature; a recipe file missing a required key; a `final-after-co2` row without its capsule, isocyanate or feed basis. State the missing value. |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | A composition-dependent operation on an opaque grade (or a capsule holding one), or an ensemble member offered as a resolved composition. Supply the composition, or keep the grade opaque and use measured cards. |
-| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed). Correct the recipe or its NCO and water values. |
+| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed), or a coupled enclosure has invalid physical endpoints or a subdivision count outside 1..=65,536. Supply a strictly positive denominator throughout a valid support and a bounded solve. |
 | `FCHEM-IO-*` | A recipe file's SMILES refused by `fchem-molgraph`; its code passes through unchanged. Correct the SMILES. |
 
 ## Determinism class
@@ -157,12 +164,15 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `RecipeDecl::from_toml`, `FormulationSpec::from_amounts`, `basis`, `ingredient_fractions`, `id`, `ProcessRoute`, `CandidateDesign` ids | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
+| `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
 
 ## Cancellation behavior
 
 Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 active-hydrogen slots, 512 bytes per
 label), so every call finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
 256 KiB, a recipe at 64 slots and a capsule at nesting depth 4.
+Joint PCM segment enclosures permit at most 65,536 subdivisions; analytic endpoint and quadratic paths use one.
 
 ## Unsafe boundary
 
@@ -187,6 +197,12 @@ and explicit pphp reference semantics. These are synthetic controls, not measure
 material evidence, and are not claimed as full plan gate admission.
 
 `tests/pu_cli.rs` exercises the `pu` example's JSON interface, including its refusals.
+
+`tests/pcm_joint.rs` checks the finite-segment latent API against independent exact polynomial controls, including
+an interior maximum that exceeds both endpoints. It covers parent-box and source retention, exact mass/simplex
+closure, positive-denominator proofs, inner/outer bounds and optimization gaps, refinement, support splitting and
+reversal, common mass-scale cancellation, invalid inputs and zero heat. These are numerical kernel controls for a
+bounded slice of BD-554, not its full scientific-admission or joint-law evidence.
 
 BD-041 tests: `tests/ingredient.rs` (§31.1 identity, opaque grades, cards), `tests/kinds.rs` (PU-CONV-1 conversions,
 nominals, functionality), `tests/recipe.rs` (the strict reader and both fixtures), `tests/design.rs` (routes and

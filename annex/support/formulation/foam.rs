@@ -9,6 +9,9 @@ pub(crate) mod bound_pu;
 #[path = "foam/dsc.rs"]
 mod dsc;
 
+#[path = "foam/joint.rs"]
+mod joint;
+
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take};
 use bound_pu::pu::{origin, quantity, receipt_json};
 use bound_pu::{parse_binding, set_once, sourced};
@@ -44,6 +47,7 @@ struct FoamOptions<'a> {
     point: Option<PointSelection>,
     dsc: Option<fchem_formulation::basis::pcm_budget::CoreDscCard>,
     point_enthalpy: Option<Rational>,
+    joint_latent: Option<joint::Options>,
     bound_arguments: &'a [String],
 }
 
@@ -117,6 +121,7 @@ impl<'a> FoamOptions<'a> {
         let mut point = None;
         let mut dsc = None;
         let mut point_enthalpy = None;
+        let mut joint_latent = None;
         let bound_arguments = loop {
             let flag = arguments.get(cursor).ok_or_else(|| missing("--bound-pu"))?;
             cursor += 1;
@@ -143,6 +148,13 @@ impl<'a> FoamOptions<'a> {
                     set_once(&mut retained, sourced(fields)?, flag)?;
                 }
                 "--core-dsc" => set_once(&mut dsc, dsc::parse(arguments, &mut cursor)?, flag)?,
+                "--joint-latent-segment" => {
+                    set_once(
+                        &mut joint_latent,
+                        joint::parse(arguments, &mut cursor)?,
+                        flag,
+                    )?;
+                }
                 "--dsc-point-j-g-core" => {
                     let value = &take(arguments, &mut cursor, 1, flag)?[0];
                     set_once(&mut point_enthalpy, value.parse()?, flag)?;
@@ -176,12 +188,16 @@ impl<'a> FoamOptions<'a> {
                 "--dsc-point-j-g-core requires --core-dsc and a selected --point or --reaction-point",
             ));
         }
+        if joint_latent.is_some() && dsc.is_none() {
+            return Err(invalid("--joint-latent-segment requires --core-dsc"));
+        }
         Ok(Self {
             reaction: reaction.ok_or_else(|| missing("--water-reaction"))?,
             retained: retained.ok_or_else(|| missing("--retained-co2-fraction"))?,
             point,
             dsc,
             point_enthalpy,
+            joint_latent,
             bound_arguments,
         })
     }
@@ -220,7 +236,7 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
         .zip(options.point_enthalpy)
         .map(|(article, enthalpy)| (article.escaped_g, article.core_share, enthalpy));
     let latent_budget = match options.dsc {
-        Some(card) => dsc::output(&gas, slot, card, calorimetry_point)?,
+        Some(card) => dsc::output(&gas, slot, card, calorimetry_point, options.joint_latent)?,
         None => "null".into(),
     };
     let design_record = design::design_json(design_args, &recipe, &route)?;
@@ -335,6 +351,7 @@ fn point_json(point: &SelectedPoint) -> String {
 pub(crate) fn help_json() -> String {
     let flags = [
         dsc::FLAG,
+        joint::FLAG,
         "--dsc-point-j-g-core H (optional measured-interval selection at --point or --reaction-point)",
         "--water-reaction exhaust-limiting-reagent (two NCO equivalents per water molecule; allocation to nonwater sites can vary)",
         "--loss-model co2-only (all capsule material is retained; escaped CO2 is the only mass lost from the batch)",

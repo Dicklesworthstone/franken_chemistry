@@ -25,7 +25,10 @@ fn coating_report_keeps_exact_command_ranges_and_achieved_index_separate() {
     assert!(out.output.contains("\"value\":\"87151535349/2098471270\",\"unit\":\"g\",\"mode\":\"from_index_at_labelled_nominals\""));
     assert!(out.output.contains("\"required_isocyanate_mass\":{\"lo\":\"16855035516/425469863\",\"hi\":\"90027893118/2069593225\",\"unit\":\"g\"}"));
     assert!(out.output.contains("\"achieved_index_nominal\":{\"quantity\":{\"lo\":\"105\",\"hi\":\"105\",\"unit\":\"index\"}"));
-    assert!(out.output.contains("\"achieved_index_range\":{\"quantity\":"));
+    assert!(
+        out.output
+            .contains("\"achieved_index_range\":{\"quantity\":")
+    );
     assert!(out.output.contains("\"admitted\":false"));
     assert!(out.output.contains("\"authority\":\"unadmitted\""));
     assert!(out.output.contains("\"origin\":\"illustrative\""));
@@ -60,12 +63,21 @@ fn foam_report_preserves_pphp_reference_capsule_inputs_and_molecular_identity() 
     let out = cli::execute_document(FOAM);
     assert_eq!(out.exit_code, 0, "{}", out.output);
     assert!(out.output.contains("\"kind\":\"pphp\""));
-    assert!(out.output.contains("\"reference_slots\":[\"polyol_a\",\"polyol_b\"]"));
-    assert!(out.output.contains("\"value\":\"1434706003860957/31374455730100\",\"unit\":\"pphp\""));
+    assert!(
+        out.output
+            .contains("\"reference_slots\":[\"polyol_a\",\"polyol_b\"]")
+    );
+    assert!(
+        out.output
+            .contains("\"value\":\"1434706003860957/31374455730100\",\"unit\":\"pphp\"")
+    );
     assert!(out.output.contains("\"capsule_core_fraction\":{\"quantity\":{\"lo\":\"4/5\",\"hi\":\"9/10\",\"unit\":\"1\"},\"nominal\":\"17/20\""));
     assert!(out.output.contains("\"count_amines\":true"));
     assert!(out.output.contains("fchem:molecule:"));
-    assert!(out.output.contains("100 g of the declared polyol reference slots"));
+    assert!(
+        out.output
+            .contains("100 g of the declared polyol reference slots")
+    );
 }
 
 #[test]
@@ -73,7 +85,15 @@ fn no_target_index_is_an_identity_report_not_a_fabricated_balance() {
     let text = "schema = \"fchem.recipe.v1\"\nvalues = \"specification\"\nconversions = \"PU-CONV-1\"\nentry_basis = \"mass_fraction\"\nslot = [{ name = \"ethanol\", role = \"solvent\", smiles = \"CCO\", volatile = false, amount = \"1\" }]\n";
     let out = cli::execute_document(text);
     assert_eq!(out.exit_code, 0, "{}", out.output);
-    for field in ["route", "candidate_design_id", "target_index", "balance_nominal", "balance_range", "achieved_index_nominal", "achieved_index_range"] {
+    for field in [
+        "route",
+        "candidate_design_id",
+        "target_index",
+        "balance_nominal",
+        "balance_range",
+        "achieved_index_nominal",
+        "achieved_index_range",
+    ] {
         assert!(out.output.contains(&format!("\"{field}\":null")), "{field}");
     }
     assert!(out.output.contains("\"kind\":\"mass_fraction\""));
@@ -82,7 +102,10 @@ fn no_target_index_is_an_identity_report_not_a_fabricated_balance() {
 
 #[test]
 fn file_and_stdin_use_the_same_compiler_and_document_identity() {
-    let path = format!("{}/tests/data/recipes/illustrative-2k-pu-a.toml", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/tests/data/recipes/illustrative-2k-pu-a.toml",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let file = cli::execute(&[path], &mut io::empty());
     let stdin = cli::execute(&args(&["-"]), &mut COATING.as_bytes());
     assert_eq!(file.exit_code, 0, "{}", file.output);
@@ -98,10 +121,15 @@ fn recipe_semantic_refusals_survive_the_command_boundary() {
         COATING.replace("amount = \"70\"", "amount = 70"),
         COATING.replace(", nominal = 112", ""),
     ] {
-        let expected = RecipeDecl::from_toml(&changed).and_then(|r| r.compile()).unwrap_err();
+        let expected = RecipeDecl::from_toml(&changed)
+            .and_then(|r| r.compile())
+            .unwrap_err();
         let out = cli::execute_document(&changed);
         assert_eq!(out.exit_code, 2, "{}", out.output);
-        assert!(out.output.contains(&format!("\"code\":\"{}\"", expected.code)));
+        assert!(
+            out.output
+                .contains(&format!("\"code\":\"{}\"", expected.code))
+        );
         assert!(out.output.contains("\"next_actions\":["));
         assert!(!out.output.contains("\"formulation_id\":"));
     }
@@ -127,7 +155,9 @@ fn invalid_utf8_and_read_errors_return_single_line_typed_refusals() {
 
 #[test]
 fn oversized_stream_reads_no_more_than_one_byte_past_the_limit() {
-    struct Endless { read: usize }
+    struct Endless {
+        read: usize,
+    }
     impl Read for Endless {
         fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
             bytes.fill(b' ');
@@ -146,19 +176,29 @@ fn oversized_stream_reads_no_more_than_one_byte_past_the_limit() {
 fn help_and_bad_arguments_never_read_stdin() {
     struct NoRead;
     impl Read for NoRead {
-        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> { panic!("unexpected input read") }
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            panic!("unexpected input read")
+        }
     }
     let help = cli::execute(&args(&["--help"]), &mut NoRead);
     assert_eq!(help.exit_code, 0);
     assert!(help.output.contains("fchem.recipe.help.v1"));
-    for input in [vec![], args(&["--unknown"]), args(&["--help", "extra"]), vec!["x".repeat(4097)]] {
+    for input in [
+        vec![],
+        args(&["--unknown"]),
+        args(&["--help", "extra"]),
+        vec!["x".repeat(4097)],
+    ] {
         assert_eq!(cli::execute(&input, &mut NoRead).exit_code, 2);
     }
 }
 
 #[test]
 fn missing_file_and_user_labels_are_escaped_without_corrupting_json_lines() {
-    let missing = cli::execute(&args(&["/nonexistent/recipe-\"\\\n.toml"]), &mut io::empty());
+    let missing = cli::execute(
+        &args(&["/nonexistent/recipe-\"\\\n.toml"]),
+        &mut io::empty(),
+    );
     assert_eq!(missing.exit_code, 2);
     assert!(!missing.output.contains('\n'));
     let escaped = COATING.replace("illustrative-r1", "illustrative-\\\"r1\\\\source");

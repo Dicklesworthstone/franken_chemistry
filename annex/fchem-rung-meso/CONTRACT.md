@@ -152,6 +152,46 @@ source retention, positive/negative heat direction, original DSC-budget preserva
 temperature and time support, and exclusion of cumulative heat from late-starting
 observed windows.
 
+## Joint composition and calorimetry support
+
+The shared foam command also exposes `fchem-formulation`'s
+`PcmLatentBudget::joint_segment`. Its optional `--joint-latent-segment` takes
+two simultaneous `(escaped CO2 g, capsule core share, DSC J/g-core)` endpoints,
+a subdivision limit and a source declaration. Every endpoint must lie inside
+the already bound gas/composition/DSC input box. A single coordinate interpolates
+all three inputs, so each article conserves mass and closes its core/shell/matrix
+simplex exactly. The complete recipe and core DSC reference remain attached.
+
+The output keeps the original full-box latent budget and reports the sourced
+finite segment separately. It does not infer a statistical dependence, a
+probability law, a measured covariance or coverage of the full box from that
+segment. A point selected for the parent budget remains a parent-budget point;
+it need not belong to the additional segment.
+
+Total latent energy is quadratic along the segment. The kernel evaluates its
+rational stationary point and endpoints exactly, including interior maxima
+that a vertex-only calculation would miss. Specific energy uses the same path
+when final mass is constant; with a varying positive final mass, exact-rational
+interval subdivision encloses the nonlinear ratio. Each output reports its
+outer bounds, attained inner range, residual optimization gap, method and
+`Exact` or `Conservative` status. The exact minimum affine final mass proves the
+denominator stays positive over the entire segment. Subdivisions are bounded
+to 1..=65,536; arithmetic overflow and invalid support refuse.
+
+For a synthetic 100 g article with 30 g capsules, core share 0.5 to 1 and DSC
+heat 200 to 100 J/g-core, both endpoints contain 3,000 J but the midpoint
+contains 3,375 J. The correlated segment is exactly [3,000, 3,375] J while the
+unchanged independent-box budget is [1,500, 6,000] J. These are conditional
+arithmetic controls, not measurements. The API covers only a declared line
+segment; general joint supports, weighed masses, shared calibration laws and
+the full BD-554 admission evidence remain open.
+
+The core `pcm_joint` regressions check independent polynomial oracles, positive
+denominators, exact article closure, refinement gaps, support splitting and
+reversal, batch-scale invariance, input refusals and zero-heat limits. The staged
+`foam_thermal_cli` controls check the complete recipe/DSC/thermal output,
+separate full-box retention, source escaping and typed command refusals.
+
 ## Isothermal capsule-population recharge
 
 `pcm_population` implements a conditional slice of §16.8 and BD-400.03–.06. A

@@ -755,9 +755,10 @@ impl RecipeDecl {
         // full name always remains in the specification. Single-channel recipes keep their original labels.
         let qualify_sites = self.slots.iter().any(|decl| {
             !matches!(decl.slot.role(), Role::Water | Role::Isocyanate)
-                && decl.card.as_ref().is_some_and(|card| {
-                    card.oh_number().is_some() && card.acid_number().is_some()
-                })
+                && decl
+                    .card
+                    .as_ref()
+                    .is_some_and(|card| card.oh_number().is_some() && card.acid_number().is_some())
         });
         let slot_ordinals: BTreeMap<&str, usize> = if qualify_sites {
             self.slots

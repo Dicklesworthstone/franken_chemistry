@@ -50,12 +50,17 @@ pub(super) fn output(
     slot: Option<&str>,
     card: CoreDscCard,
     point: Option<(Rational, Rational, Rational)>,
+    joint: Option<super::joint::Options>,
 ) -> Result<String> {
     let slot = slot
         .ok_or_else(|| invalid("a core DSC card requires an identified capsule in the recipe"))?;
     let budget = PcmLatentBudget::from_foam(gas, slot, card)?;
     let card = budget.card();
     let enclosure = budget.enclosure()?;
+    let joint = match joint {
+        Some(options) => super::joint::output(&budget, options)?,
+        None => "null".into(),
+    };
     let branch = match card.scan().branch {
         DscBranch::Melting => "melting",
         DscBranch::Crystallization => "crystallization",
@@ -75,7 +80,7 @@ pub(super) fn output(
             r#"{{"observable":"full-transition latent energy magnitude","authority":"unadmitted","#,
             r#""assumptions":["intact retained core","fixed constituent masses","no mixing enthalpy","full transition","DSC interval spans the same support at every composition"],"#,
             r#""core":{},"card":{{"document_blake3":{},"revision":{},"declared_tier":{},"source":{},"enthalpy":{},"branch":"{}","scan_rate_k_per_min":"{}","cycle":{},"thermal_history":{}}},"#,
-            r#""total_batch":{},"per_final_mass":{},"point":{}}}"#
+            r#""total_batch":{},"per_final_mass":{},"point":{},"joint_segment":{}}}"#
         ),
         ingredient_json(card.core())?,
         string(&card.record().doc_hash().to_hex()),
@@ -89,6 +94,7 @@ pub(super) fn output(
         string(&card.scan().thermal_history),
         quantity(enclosure.total_batch_j, "J"),
         quantity(enclosure.per_final_g_j, "J/g-final-article"),
-        point
+        point,
+        joint
     ))
 }

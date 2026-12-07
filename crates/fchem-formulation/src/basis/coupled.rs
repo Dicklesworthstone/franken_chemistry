@@ -21,6 +21,7 @@ pub struct CoupledMassFraction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnclosureMethod {
     LinearFractionalEndpoints,
+    QuadraticStationaryPoint,
     RationalIntervalSubdivision,
 }
 
@@ -45,7 +46,7 @@ pub const MAX_SUBDIVISIONS: u32 = 65_536;
 
 fn invalid(reason: &str) -> Refusal {
     Refusal::new(
-        RefusalCode::CompositionUnclosed,
+        RefusalCode::CompositionEnclosure,
         reason,
         "Specify physical endpoints, a strictly positive basis, and a supported subdivision count.",
     )
@@ -129,6 +130,40 @@ impl CoupledMassFraction {
                 residual_gap: Rational::ZERO,
                 denominator_lower_bound,
                 method: EnclosureMethod::LinearFractionalEndpoints,
+                status: EnclosureStatus::Exact,
+                subdivisions: 1,
+            });
+        }
+        // With a constant denominator the product is a quadratic in the shared
+        // coordinate. Its only possible interior extremum is rational, so there
+        // is no need to approximate it by a grid (or miss it by using vertices).
+        if self.start.basis_mass == self.end.basis_mass {
+            let dc = self.end.carrier_mass.checked_sub(self.start.carrier_mass)?;
+            let dp = self
+                .end
+                .payload_share
+                .checked_sub(self.start.payload_share)?;
+            let quadratic = dc.checked_mul(dp)?;
+            let linear = self
+                .start
+                .carrier_mass
+                .checked_mul(dp)?
+                .checked_add(self.start.payload_share.checked_mul(dc)?)?;
+            let stationary = Rational::ZERO
+                .checked_sub(linear)?
+                .checked_div(Rational::integer(2).checked_mul(quadratic)?)?;
+            let bounds = if stationary > Rational::ZERO && stationary < Rational::ONE {
+                let value = self.evaluate(stationary)?;
+                RationalInterval::new(endpoints.lo().min(value), endpoints.hi().max(value))?
+            } else {
+                endpoints
+            };
+            return Ok(FractionEnclosure {
+                bounds,
+                attained: bounds,
+                residual_gap: Rational::ZERO,
+                denominator_lower_bound,
+                method: EnclosureMethod::QuadraticStationaryPoint,
                 status: EnclosureStatus::Exact,
                 subdivisions: 1,
             });
