@@ -1,7 +1,7 @@
 //! Stable JSON over the actual compiled recipe, with exact endpoints as strings.
 
 use fchem_formulation::formulation::SemanticValue;
-use fchem_formulation::route::{FilmState, Operation, Trajectory};
+use fchem_formulation::route::{FilmState, Operation, ProcessRoute, Trajectory};
 use fchem_formulation::{
     AcidConvention, AmountDecl, BasisDecl, CompiledRecipe, Conversion, ConversionReceipt,
     FormulationRefusal, IngredientRef, InputKind, PuBalance, QuantityInput, Rational,
@@ -275,6 +275,21 @@ fn operation(value: &Operation) -> String {
     }
 }
 
+/// Serialize the original typed route without translating its commands or identity.
+pub(crate) fn process_route(value: &ProcessRoute) -> String {
+    format!(
+        "{{\"id\":{},\"operation_count\":{},\"operations\":[{}]}}",
+        string(&value.id().display()),
+        value.ops().len(),
+        value
+            .ops()
+            .iter()
+            .map(operation)
+            .collect::<Vec<_>>()
+            .join(",")
+    )
+}
+
 pub fn compiled(text: &str, declared: &RecipeDecl, value: &CompiledRecipe) -> String {
     let amount_unit = match value.spec.entry_basis() {
         BasisDecl::MassGrams => "g",
@@ -349,14 +364,7 @@ pub fn compiled(text: &str, declared: &RecipeDecl, value: &CompiledRecipe) -> St
     let route = value
         .route
         .as_ref()
-        .map(|r| {
-            format!(
-                "{{\"id\":{},\"operation_count\":{},\"operations\":[{}]}}",
-                string(&r.id().display()),
-                r.ops().len(),
-                r.ops().iter().map(operation).collect::<Vec<_>>().join(",")
-            )
-        })
+        .map(process_route)
         .unwrap_or_else(|| "null".into());
     let candidate = value
         .candidate()

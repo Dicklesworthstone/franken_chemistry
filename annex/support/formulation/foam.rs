@@ -14,15 +14,15 @@ mod joint;
 
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take};
 use bound_pu::pu::{origin, quantity, receipt_json};
-use bound_pu::{parse_binding, set_once, sourced};
+use bound_pu::{InputRoute, set_once, sourced};
 use fchem_elements::{Rational, Result};
+use fchem_formulation::Operation;
 use fchem_formulation::QuantityInput;
 use fchem_formulation::basis::foam::{FoamGasPoint, FoamGasSupport, WaterReaction};
 use fchem_formulation::basis::realized::{FoamComposition, FoamEnclosure, FoamRealization};
-use fchem_formulation::pu::bound::compile_bound_pu;
 use std::process::ExitCode;
 
-fn main() -> ExitCode {
+pub(crate) fn main() -> ExitCode {
     let result = match design::process_arguments() {
         Ok(arguments) => execute(&arguments),
         Err(error) => design::refused(error),
@@ -48,7 +48,13 @@ struct FoamOptions<'a> {
     dsc: Option<fchem_formulation::basis::pcm_budget::CoreDscCard>,
     point_enthalpy: Option<Rational>,
     joint_latent: Option<joint::Options>,
+    whole_batch_at_foam: Option<WholeBatchDeclaration>,
     bound_arguments: &'a [String],
+}
+
+struct WholeBatchDeclaration {
+    operation_index: usize,
+    source: String,
 }
 
 #[derive(Clone, Copy)]
@@ -122,11 +128,34 @@ impl<'a> FoamOptions<'a> {
         let mut dsc = None;
         let mut point_enthalpy = None;
         let mut joint_latent = None;
+        let mut whole_batch_at_foam = None;
         let bound_arguments = loop {
             let flag = arguments.get(cursor).ok_or_else(|| missing("--bound-pu"))?;
             cursor += 1;
             match flag.as_str() {
                 "--bound-pu" => break &arguments[cursor..],
+                "--whole-batch-at-foam" => {
+                    let fields = take(arguments, &mut cursor, 2, flag)?;
+                    let index = fields[0].parse::<usize>().map_err(|_| {
+                        invalid("--whole-batch-at-foam needs a zero-based operation index")
+                    })?;
+                    if index >= fchem_formulation::route::MAX_OPS
+                        || fields[1].trim().is_empty()
+                        || fields[1].len() > 512
+                    {
+                        return Err(invalid(
+                            "the foam operation index or whole-batch declaration source is outside its bounded schema",
+                        ));
+                    }
+                    set_once(
+                        &mut whole_batch_at_foam,
+                        WholeBatchDeclaration {
+                            operation_index: index,
+                            source: fields[1].clone(),
+                        },
+                        flag,
+                    )?;
+                }
                 "--water-reaction" => {
                     let value = &take(arguments, &mut cursor, 1, flag)?[0];
                     if value != "exhaust-limiting-reagent" {
@@ -198,6 +227,7 @@ impl<'a> FoamOptions<'a> {
             dsc,
             point_enthalpy,
             joint_latent,
+            whole_batch_at_foam,
             bound_arguments,
         })
     }
@@ -221,11 +251,53 @@ pub struct CompiledFoam {
 pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
     design::bounded_arguments(arguments)?;
     let options = FoamOptions::parse(arguments)?;
-    let (batch, binding, design_args) = parse_binding(options.bound_arguments)?;
-    let (recipe, route) = design::parse(design_args)?;
-    let (foam_step, foam_stream) = route.whole_batch_foam_step(&recipe)?;
-    let pu = compile_bound_pu(&recipe, batch, &binding)?;
-    let gas = FoamGasSupport::from_bound(&pu, options.reaction, options.retained)?;
+    let input = bound_pu::compile_input(options.bound_arguments)?;
+    let modeled_step = match &input.route {
+        InputRoute::Declared(route) => {
+            if options.whole_batch_at_foam.is_some() {
+                return Err(invalid(
+                    "--whole-batch-at-foam applies only to --recipe input; declared stream routes must pass their complete topology check",
+                ));
+            }
+            let (index, stream) = route.whole_batch_foam_step(input.bound.formulation())?;
+            format!(
+                r#"{{"operation_index_zero_based":{index},"stream":{},"mass_basis":"whole batch at foaming"}}"#,
+                string(stream)
+            )
+        }
+        InputRoute::Recipe(route) => {
+            let declaration = options.whole_batch_at_foam.as_ref().ok_or_else(|| {
+                missing("--whole-batch-at-foam OPERATION_INDEX SOURCE for a recipe-file route")
+            })?;
+            let route = route.as_ref().ok_or_else(|| {
+                missing("a typed route with one Foam operation in the recipe file")
+            })?;
+            let mut foaming = route
+                .ops()
+                .iter()
+                .enumerate()
+                .filter(|(_, operation)| matches!(operation, Operation::Foam { .. }));
+            let Some((index, _)) = foaming.next() else {
+                return Err(missing("one Foam operation in the original recipe route"));
+            };
+            if foaming.next().is_some() || declaration.operation_index != index {
+                return Err(invalid(
+                    "the whole-batch declaration must select the original route's single Foam operation",
+                ));
+            }
+            format!(
+                concat!(
+                    r#"{{"operation_index_zero_based":{},"stream":null,"mass_basis":"whole batch at foaming","#,
+                    r#""whole_batch_binding":{{"kind":"explicit declaration","authority":"unverified declaration","#,
+                    r#""topology_verified":false,"route_id":{},"source":{},"scope":"all commanded feed is present at this operation; named mix groups are not resolved or inferred"}}}}"#
+                ),
+                index,
+                string(&route.id().display()),
+                string(&declaration.source),
+            )
+        }
+    };
+    let gas = FoamGasSupport::from_bound(&input.bound, options.reaction, options.retained)?;
     let (slot, composition) = FoamComposition::from_batch(&gas)?;
     let point = options
         .point
@@ -239,15 +311,13 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
         Some(card) => dsc::output(&gas, slot, card, calorimetry_point, options.joint_latent)?,
         None => "null".into(),
     };
-    let design_record = design::design_json(design_args, &recipe, &route)?;
     let output = format!(
         concat!(
             r#"{{"schema":"fchem.foam.v1","ok":true,"authority":"unadmitted","scope":"conditional arithmetic","#,
-            r#""modeled_step":{{"operation_index_zero_based":{},"stream":{},"mass_basis":"whole batch at foaming"}},"bound_pu":{},"gas":{},"composition":{},"latent_budget":{},"point":{}}}"#
+            r#""modeled_step":{},"bound_pu":{},"gas":{},"composition":{},"latent_budget":{},"point":{}}}"#
         ),
-        foam_step,
-        string(foam_stream),
-        bound_pu::balance_json(&pu, design_record),
+        modeled_step,
+        bound_pu::balance_json(&input.bound, input.design_record),
         gas_json(&gas),
         composition_json(&composition, slot, composition.marginals()?),
         latent_budget,
@@ -356,9 +426,10 @@ pub(crate) fn help_json() -> String {
         "--water-reaction exhaust-limiting-reagent (two NCO equivalents per water molecule; allocation to nonwater sites can vary)",
         "--loss-model co2-only (all capsule material is retained; escaped CO2 is the only mass lost from the batch)",
         "--retained-co2-fraction LOW HIGH KIND SOURCE (fraction of generated CO2 remaining in the article)",
+        "--whole-batch-at-foam OPERATION_INDEX SOURCE (required only with --recipe: explicitly declare all feed present at the original route's single Foam step; group aliases remain unresolved and topology_verified is false)",
         "--point ESCAPED_CO2_G CAPSULE_CORE_SHARE (optional, one feasible joint composition on the declared support)",
         "--reaction-point WATER_DEMAND_EQ NONWATER_DEMAND_EQ SUPPLIED_NCO_EQ WATER_EXTENT_MOL RETAINED_CO2_FRACTION CAPSULE_CORE_SHARE (alternative to --point; select one feasible allocation and its complete gas and final article balance)",
-        "--bound-pu BINDING_ARGUMENTS --design DESIGN_ARGUMENTS (for PCM foam declare one structured --pcm-slot with role pcm-capsule; ordinary foam uses zero capsule mass and zero core share)",
+        "--bound-pu BINDING_ARGUMENTS --design DESIGN_ARGUMENTS, or --bound-pu --recipe FILE RECIPE_BINDING_ARGUMENTS (for PCM foam use one structured PCM capsule; ordinary foam uses zero capsule mass and zero core share)",
     ];
     format!(
         r#"{{"schema":"fchem.foam.help.v1","flags":{},"bound_pu":{}}}"#,

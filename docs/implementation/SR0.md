@@ -293,6 +293,77 @@ unchanged pinned FrankenSim dependency through an isolated validation manifest. 
 all-targets run was interrupted by an execution-service disconnection and has no reported result. These focused
 checks are local kernel evidence, not rch/DSR qualification or scientific admission.
 
+### Use a recipe file in the network and foam models
+
+`RecipeDecl::bind_pu` connects the strict reader to the existing bound PU, network, gas, PCM and thermal kernels.
+Its `recipe::RecipePuContext` supplies `batch_mass_g: Option<Rational>`, an explicit `residual_water_g` input and
+per-slot `inactive` rationales. The returned `BoundRecipePu` keeps the original compiled document and separately
+scaled physical-batch balance. A `mass_g` file uses its resolved gram total when the optional total is absent; a
+supplied total must agree. Pphp and mass-fraction files require a positive physical total. Neither reference basis is
+silently treated as a physical batch. Full assay ranges and sources survive, while added moisture changes achieved
+stoichiometry without changing a nominal-derived isocyanate command.
+
+The staged `network`, `foam` and `foam_thermal` commands accept `--recipe FILE` as the first option after
+`--bound-pu`. `-` reads a bounded UTF-8 document from standard input. File mode accepts `--batch-g`,
+`--residual-water-g`, `--exclude SLOT RATIONALE` and optional `--expect-formulation`. The recipe supplies its own
+ingredients, assays, target index, acid convention and route. Manual property overrides and a second `--design`
+refuse. The nested `design.recipe_document` is the same complete report produced by the standalone recipe command,
+including the document digest and source-document verification status.
+
+Run the illustrative foam recipe as an explicitly commanded 1,000 g batch:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example foam -- \
+  --water-reaction exhaust-limiting-reagent --loss-model co2-only \
+  --retained-co2-fraction 0 0 illustrative "complete escape premise" \
+  --whole-batch-at-foam 3 "all declared feed present at the free-rise step" \
+  --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml \
+  --batch-g 1000 --residual-water-g 0 0 illustrative "zero additional moisture premise" \
+  --exclude surfactant "no participating sites premise" \
+  --exclude catalysts "no participating sites premise" \
+  --exclude mpcm "intact conserved capsule premise"
+```
+
+This emits the full original recipe and its physical batch masses, gas support and exactly closing composition.
+Supplying the existing `--core-dsc` inputs adds the core-identity-matched latent budget; the existing
+`--joint-latent-segment` option then propagates a declared correlated support. A DSC card is never invented from the
+recipe file. The same foam arguments can follow `foam_thermal`'s `--foam` delimiter together with separately supplied
+effective bulk properties and a selected article point.
+
+The strict route identifies operations but does not resolve names such as `polyols` or `additives` into a material-flow
+graph. File-mode foam therefore requires `--whole-batch-at-foam ZERO_BASED_INDEX SOURCE` selecting the original
+route's single `Foam` operation. The result retains the source and route ID and states `topology_verified: false`.
+This is an explicit whole-feed modeling premise, not a reconstructed mixing history. Manual stream routes continue
+to require their original complete topology check and cannot use this flag to bypass it.
+
+The coating file feeds the existing network model without re-entering its PU chemistry:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example network -- \
+  --conversion 0.95 1 illustrative "declared conversion support" \
+  --functionality polyester_diol 2 "illustrative diol functionality" \
+  --functionality triol 3 "illustrative triol functionality" \
+  --functionality hdi_trimer 3 "illustrative trimer functionality" \
+  --select-equivalents polyester_diol 32/229 \
+  --select-equivalents triol 660/11221 \
+  --select-equivalents hdi_trimer 2074197/9626015 \
+  --water-network bifunctional-linker \
+  --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  --residual-water-g 0 0 illustrative "zero additional moisture premise" \
+  --exclude solvent "no participating sites premise" \
+  --exclude catalyst "no participating sites premise"
+```
+
+The selected equivalent counts are the exact labelled-nominal points inside the retained assay ranges. Functionality,
+conversion, water connectivity and any later mechanics inputs remain explicit model premises; OH number alone does
+not supply them. Disjoint OH and COOH sites now aggregate under one physical slot in downstream models, while total
+equivalent-weight overlap and hiding declared reactivity behind an exclusion refuse.
+
+The new controls are `tests/recipe_bound_pu.rs`, `tests/bound_pu_sites.rs`, and the annex
+`recipe_network_cli`/`recipe_foam_cli` suites. They exercise the existing file fixtures through the actual downstream
+kernels, including matched DSC, correlated latent capacity and thermal binding. All outputs remain conditional and
+unadmitted, and the annex remains outside the M0 workspace schedule.
+
 ## Journeys
 
 `cargo xtask journey run <ID> --profile <p>` runs a spec from `data/journeys/` and records each stage's outcome,

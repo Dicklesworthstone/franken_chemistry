@@ -152,6 +152,28 @@ source retention, positive/negative heat direction, original DSC-budget preserva
 temperature and time support, and exclusion of cumulative heat from late-starting
 observed windows.
 
+## Recipe-file input
+
+The `foam` example exposes the shared foam/PCM calculation independently of bulk thermal properties. It and
+`foam_thermal` accept the existing strict `fchem.recipe.v1` document through a binding tail beginning
+`--bound-pu --recipe FILE` (`-` for bounded stdin). The shared `RecipeDecl::bind_pu` adapter retains the original
+ingredient, formulation, route and candidate identities, complete input cards and resolved commands. It requires
+explicit residual moisture and per-slot inactive rationales; ratio recipes also require physical `--batch-g`.
+Gram commands use their resolved total and refuse a conflicting replacement. Chemistry cannot be overridden in flags.
+
+A strict route's named mix groups do not establish material-flow topology. File mode requires the sourced
+`--whole-batch-at-foam INDEX SOURCE` declaration selecting that route's single `Foam` operation and reports
+`topology_verified: false` with the original route ID. It does not translate aliases or replace the route with a
+synthetic transcript. Manual declared-stream input still proves whole-positive-batch arrival through its existing
+topology check and rejects this declaration flag. Both modes use the same bound PU, gas and composition kernels.
+
+The optional DSC and correlated-support inputs remain separate from the recipe and must match its actual capsule
+core. The complete recipe report, including original source digests, is retained inside `bound_pu.design` and carried
+unchanged by the thermal consumer. `tests/recipe_foam_cli.rs` checks the original fixture through foam, matched DSC,
+the interior latent maximum and thermal binding, plus missing/contradictory declarations and wrong identities.
+See `../../docs/implementation/SR0.md` for runnable file-based commands. No scientific authority or schedule gate is
+opened by this adapter.
+
 ## Joint composition and calorimetry support
 
 The shared foam command also exposes `fchem-formulation`'s

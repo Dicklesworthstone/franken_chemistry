@@ -456,11 +456,7 @@ pub(crate) fn ingredient_json(ingredient: &IngredientRef) -> Result<String> {
     })
 }
 
-pub(crate) fn design_json(
-    arguments: &[String],
-    recipe: &FormulationSpec,
-    route: &DeclaredRoute,
-) -> Result<String> {
+pub(crate) fn recipe_json(recipe: &FormulationSpec) -> Result<String> {
     let slots = recipe
         .slots()
         .iter()
@@ -485,6 +481,21 @@ pub(crate) fn design_json(
         let source: BTreeMap<_,_> = step.members.iter().map(|name| (name.clone(), recipe.amounts()[name])).collect();
         format!("{{\"scope\":{},\"source_basis\":{},\"source_amounts\":{},\"total\":{},\"fractions\":{}}}", scope_json(&step.basis), basis_json(recipe.entry_basis()), rational_map(&source), string(&step.total.to_string()), rational_map(recipe.derived()[&step.basis].fractions()))
     }).collect::<Vec<_>>().join(",");
+    Ok(format!(
+        "{{\"id\":{},\"entry_basis\":{},\"amounts\":{},\"slots\":[{}],\"bases\":[{}]}}",
+        string(&recipe.id().display()),
+        basis_json(recipe.entry_basis()),
+        rational_map(recipe.amounts()),
+        slots,
+        bases,
+    ))
+}
+
+pub(crate) fn design_json(
+    arguments: &[String],
+    recipe: &FormulationSpec,
+    route: &DeclaredRoute,
+) -> Result<String> {
     let candidate = match route.current_route() {
         Some(current) => {
             let candidate = CandidateDesign::new(recipe.id(), current.id());
@@ -502,13 +513,9 @@ pub(crate) fn design_json(
         ),
     };
     Ok(format!(
-        "{{\"schema\":\"fchem.design.v1\",\"ok\":true,\"authority\":\"unadmitted\",\"scope\":\"commanded recipe and declared process transcript\",\"colour\":null,\"grants\":[],\"arguments\":{},\"recipe\":{{\"id\":{},\"entry_basis\":{},\"amounts\":{},\"slots\":[{}],\"bases\":[{}]}},\"route\":{},\"candidate\":{}}}",
+        "{{\"schema\":\"fchem.design.v1\",\"ok\":true,\"authority\":\"unadmitted\",\"scope\":\"commanded recipe and declared process transcript\",\"colour\":null,\"grants\":[],\"arguments\":{},\"recipe\":{},\"route\":{},\"candidate\":{}}}",
         strings(arguments.iter().map(String::as_str)),
-        string(&recipe.id().display()),
-        basis_json(recipe.entry_basis()),
-        rational_map(recipe.amounts()),
-        slots,
-        bases,
+        recipe_json(recipe)?,
         route.json(),
         candidate
     ))

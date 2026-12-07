@@ -141,6 +141,14 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example
 These are conditional `Estimated` calculations with explicit inputs and applicability
 limits. The staged workspace preserves the M0 schedule gates and grants no scientific admission.
 
+The same strict recipe files now feed the staged `network`, `foam` and `foam_thermal` commands through
+`--bound-pu --recipe FILE`. Ingredient identities, full card ranges, nominal-derived commands and the original
+route/candidate travel together; chemistry is not re-entered as a second flag-built recipe. Ratio recipes require a
+physical batch mass, and participating residual moisture and inactive slots need explicit declarations. The standalone
+`foam` example runs gas, composition and optional DSC/PCM accounting without requiring bulk thermal properties.
+See [recipe-file model inputs](docs/implementation/SR0.md#use-a-recipe-file-in-the-network-and-foam-models) for runnable
+examples and the explicit whole-batch scope required by a recipe-file foaming route.
+
 ## What "implemented" means here
 
 A capability is *implemented* only when all seven items of plan §0.2 hold:

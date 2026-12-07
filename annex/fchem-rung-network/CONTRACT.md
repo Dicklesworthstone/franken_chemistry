@@ -107,6 +107,25 @@ ideal bifunctional-linker assumption. This A2 representation preserves precursor
 it models neither CO2 release nor a measured cured mass. Solvent, catalyst and other
 explicitly excluded feed remain outside the participating precursor basis.
 
+## Strict recipe-file input
+
+`network` accepts a binding tail beginning `--bound-pu --recipe FILE`, with `-` for bounded UTF-8 stdin. The shared
+`RecipeDecl::bind_pu` adapter supplies the validated original cards, commanded amounts and full property ranges,
+without reconstructing an independent recipe from flags. File mode accepts explicit residual moisture, inactive-slot
+rationales, a physical total for ratio recipes and an optional expected formulation identity; chemistry/index/route
+overrides refuse. Gram recipes use their resolved commanded total and reject a different total.
+
+The model still requires its functionality, conversion and water-connectivity declarations, and an explicit supported
+equivalent-count selection for every nonsingleton reactive account. Disjoint OH and included COOH sites aggregate
+under the original physical slot, so source labels never replace precursor identities. Original recipe/route/candidate
+IDs and the complete recipe report remain in the bound-PU output. The mechanics path consumes the same result and
+still requires its separate retained-mass and density premises.
+
+`tests/recipe_network_cli.rs` carries the strict coating fixture into network statistics and conditional mechanics,
+checks independent exact equivalent and dose values, preserves card ranges and original identities, and exercises
+missing accounting, unsupported selections and contradictory overrides. Runnable commands are in
+`../../docs/implementation/SR0.md`. This input adapter does not admit a network result or open an M1 schedule row.
+
 ## Reference volume and conditional plateau
 
 A separately sourced reference volume converts strand and junction amounts to densities.
