@@ -17,8 +17,8 @@ refusal journey's requirement and refusal stages (J-B-02, §39.11), and J-A-01 `
 `tests/e2e_latent_budget.rs`).
 
 Module families: [claim, codec, evidence_bridge, form, identified, origin, passport, permission, refs, refusal, slot].
-At M0 `identified`, `passport` and `permission` are not yet written (BD-450 and later). BD-048 writes `slot` (§12.2
-slot types, the `SlotSpec` registry, `SlotClaim`).
+At M0 `identified` and `passport` are not yet written (later beads). BD-048 writes `slot` (§12.2 slot types, the
+`SlotSpec` registry, `SlotClaim`), and BD-450 writes `permission` (below).
 
 Layer edges: down to `fchem-elements` (L0: the shared codec, `Id<K>`, `Rational`, the codec refusal), plus the BD-048
 edges below. The `fchem-registry` edge is absent; `ClaimSubject`'s registry references stay opaque `Id<K>` newtypes in
@@ -270,9 +270,10 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | G-CLM-03 NL-07 metamorphic | a composite gaining a grant when a load-bearing input loses one | `src/permission/properties.rs::g_clm_03_planted_composite_gains_a_grant_when_an_input_loses_one_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
 | G-VV-CGX-06 PD-49 arm 2 | PD-49 arm 2: a grant no input supports | `src/permission/properties.rs::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
 
-Arms not live here: G-CLM-02's PD-54 positive-literal lint (`xtask check-color`, BD-023, unbuilt); G-CLM-03's grant
-arms (BD-450) and NL-70 (BD-459, M2). Registry `gate_evidence` for `fchem-claims.json` (BD-059/BD-063/BD-075) is not
-written: no such registry exists yet. Gates owned here, live later:
+Arms live in `xtask` / later phases: G-CLM-02's PD-54 positive-literal lint now runs live in `xtask check-color`
+(BD-023); G-CLM-03's grant arms now live in `src/permission/properties.rs` (BD-450); NL-70 waits for M2 (BD-459).
+Registry `gate_evidence` for `fchem-claims.json` (which now exists with 14 seed rows) awaits BD-063/BD-075. Gates
+owned here, live later:
 
 | Owned gate | Planted defect | Live (bead) |
 |---|---|---|

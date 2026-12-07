@@ -31,6 +31,7 @@
 
 mod support;
 
+use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
 use fchem_elements::molar_mass::{
     ElementCounts, MAX_EXACT_COUNT, MassEnclosure, MolarMassUnit, convert, molar_mass,
     relative_molecular_mass,
@@ -898,5 +899,65 @@ fn the_checker_catches_a_rounded_but_not_outward_enclosure() {
         let same = convert(v, u, u).unwrap();
         assert_eq!(same.exact(), v.exact());
         assert_eq!(same.enclosure(), v.enclosure());
+    }
+}
+
+#[test]
+fn rational_and_interval_enclosures_contain_double_double_reference_across_i128_range() {
+    let base = support::master_seed(0x0604_0004_e4c1_0000);
+    let mut rng = Rng::new(base);
+    assert_eq!(rational_enclosure(Rational::ZERO), Interval::point(0.0));
+    let exact_cases = [
+        Rational::ZERO,
+        Rational::new(1, 3).unwrap(),
+        Rational::new(-1, 3).unwrap(),
+        Rational::new(i128::MAX, 1).unwrap(),
+        Rational::new(-i128::MAX, 1).unwrap(),
+        Rational::new(1, i128::MAX).unwrap(),
+        Rational::new(-1, i128::MAX).unwrap(),
+        Rational::new(i128::MAX, i128::MAX - 1).unwrap(),
+        Rational::new(-(i128::MAX - 7), i128::MAX).unwrap(),
+    ];
+    for r in exact_cases {
+        let enc = rational_enclosure(r);
+        let truth = Dd::from_i128(r.numerator()).div(Dd::from_i128(r.denominator()));
+        assert!(
+            contains(enc, truth),
+            "rational_enclosure({r}) = {enc:?} missed double-double truth {truth:?}"
+        );
+    }
+    for i in 0..CASES {
+        let pick = |rng: &mut Rng, mode: u64| -> Rational {
+            let s = if rng.below(2) == 0 { 1_i128 } else { -1_i128 };
+            match mode {
+                0 => Rational::new(s * wide(rng, 1 << 90, i128::MAX - 1), wide(rng, 1, 1 << 30))
+                    .unwrap(),
+                1 => Rational::new(s * wide(rng, 1, 1 << 30), wide(rng, 1 << 90, i128::MAX - 1))
+                    .unwrap(),
+                2 => {
+                    let e = rng.below(105);
+                    let n = (1_i128 << e) + rng.range(-3, 3);
+                    let d = (1_i128 << rng.below(105)) + rng.range(0, 3);
+                    Rational::new(s * n, d.max(1)).unwrap()
+                }
+                _ => Rational::new(s * wide(rng, 1, 1 << 100), wide(rng, 1, 1 << 100)).unwrap(),
+            }
+        };
+        let a = pick(&mut rng, i % 4);
+        let b = pick(&mut rng, (i + 1) % 4);
+        let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+        let enc_a = rational_enclosure(a);
+        let truth_a = Dd::from_i128(a.numerator()).div(Dd::from_i128(a.denominator()));
+        assert!(
+            contains(enc_a, truth_a),
+            "case {i}: rational_enclosure({a}) = {enc_a:?} missed {truth_a:?}"
+        );
+        let iv = interval_enclosure(RationalInterval::new(lo, hi).unwrap());
+        let truth_lo = Dd::from_i128(lo.numerator()).div(Dd::from_i128(lo.denominator()));
+        let truth_hi = Dd::from_i128(hi.numerator()).div(Dd::from_i128(hi.denominator()));
+        assert!(
+            contains(iv, truth_lo) && contains(iv, truth_hi),
+            "case {i}: interval_enclosure([{lo}, {hi}]) = {iv:?} missed endpoints"
+        );
     }
 }

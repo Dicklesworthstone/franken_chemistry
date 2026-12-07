@@ -236,7 +236,7 @@ impl Builder {
                 let n = count(&v[2], MAX_PROFILE_KNOTS, flag)?;
                 let points = take(arguments, cursor, n * 3, flag)?;
                 let mut knots = Vec::with_capacity(n);
-                for row in points.chunks_exact(3) {
+                for row in points.as_chunks::<3>().0 {
                     let time = q(&row[0])?;
                     if knots.is_empty() && time != Rational::ZERO {
                         return Err(invalid("an environment profile must begin at time zero"));
@@ -298,7 +298,7 @@ impl Builder {
                 let rows = take(arguments, cursor, n * 2, flag)?;
                 let mut outputs = BTreeMap::new();
                 let mut total = Rational::ZERO;
-                for pair in rows.chunks_exact(2) {
+                for pair in rows.as_chunks::<2>().0 {
                     let fraction = positive(&pair[1], "split fraction")?;
                     total = total.checked_add(fraction)?;
                     if outputs.insert(pair[0].clone(), fraction).is_some() {

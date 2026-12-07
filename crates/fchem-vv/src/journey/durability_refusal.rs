@@ -40,6 +40,10 @@ use fchem_claim::refusal::requirement::Requirement;
 use fchem_claim::refusal::resolvable::{self, ProtocolRegister};
 use fchem_claim::refusal::value::ConsumedDenial;
 use fchem_formulation::Rational;
+use fchem_specimen::{
+    CandidateDesign, ExposureHistory, ExposureSegment, FormulationId, PhaseTag, ProcessRouteId,
+    Reservoirs, SegmentKind, SegmentSpec, SpecimenRef, StateCheckpointRef,
+};
 
 use super::StageOutcome;
 use super::reach::{Consumed, Destination};
@@ -65,12 +69,244 @@ fn consumed(op: &str, into: Destination) -> Consumed {
     Consumed {
         krate: if op.starts_with("fchem_admit") {
             "fchem-admit".into()
+        } else if op.starts_with("fchem_runtime") {
+            "fchem-runtime".into()
+        } else if op.starts_with("fchem_specimen") {
+            "fchem-specimen".into()
+        } else if op.starts_with("fchem_registry") {
+            "fchem-registry".into()
         } else {
             "fchem-claim".into()
         },
         operation: op.into(),
         into,
     }
+}
+
+/// Verified state-qualified coating subject built from `requirement_subject.toml` via `fchem-specimen` and
+/// `fchem-registry` (BD-045.07; §8.6 ambient-RH / specimen-moisture separation).
+struct SubjectContext {
+    material_state: String,
+    exposure_history: String,
+    final_checkpoint: String,
+}
+
+fn is_b3_digest(text: &str) -> bool {
+    text.strip_prefix("b3:").is_some_and(|h| {
+        h.len() == 64
+            && h.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
+fn build_subject_context(
+    text: &str,
+    declaration: &PlanDeclaration,
+) -> Result<SubjectContext, String> {
+    const SUBJECT_DOMAIN: &str = "org.franken-chemistry.journey-subject.v1";
+    const EXPECTED_SCHEMA: &str = "fchem.journey-requirement-subject-fixture.v1";
+    const ALLOWED_ROOT_KEYS: &[&str] = &[
+        "schema_version",
+        "journey_id",
+        "task",
+        "owner_crate",
+        "ingredient",
+        "formulation_label",
+        "route_label",
+        "geometry",
+        "solver",
+        "solver_version",
+        "seed",
+        "protocol",
+        "age_reference",
+        "schema",
+    ];
+    const ALLOWED_SEGMENT_KEYS: &[&str] = &[
+        "name",
+        "kind",
+        "duration_s",
+        "temperature_k",
+        "ambient_rh",
+        "medium",
+        "strain",
+        "irradiance_w_m2",
+    ];
+    const ALLOWED_CHECKPOINT_KEYS: &[&str] = &[
+        "depth",
+        "specimen_moisture",
+        "specimen_moisture_source",
+    ];
+    let doc = toml::parse(text).map_err(|e| e.to_string())?;
+    for (k, _) in &doc.root {
+        if !ALLOWED_ROOT_KEYS.contains(&k.as_str()) {
+            return Err(format!("subject fixture has unknown root key `{k}`"));
+        }
+    }
+    let root_str = |key: &str| -> Result<&str, String> {
+        doc.root
+            .iter()
+            .find(|(k, _)| k == key)
+            .and_then(|(_, v)| match v {
+                Toml::Str(s) => Some(s.as_str()),
+                _ => None,
+            })
+            .ok_or_else(|| format!("subject fixture lacks string `{key}`"))
+    };
+    let schema_version = root_str("schema_version")?;
+    if schema_version != EXPECTED_SCHEMA {
+        return Err(format!(
+            "subject fixture schema_version `{schema_version}`, expected `{EXPECTED_SCHEMA}`"
+        ));
+    }
+    let subject_protocol = root_str("protocol")?;
+    let protocol_cited = declaration
+        .steps
+        .iter()
+        .flat_map(|s| &s.protocols)
+        .any(|p| p.id.as_str() == subject_protocol);
+    if !protocol_cited {
+        return Err(format!(
+            "subject fixture protocol `{subject_protocol}` is not cited in the measurement plan"
+        ));
+    }
+    let parse_rat = |raw: &str, what: &str| -> Result<Rational, String> {
+        raw.parse::<Rational>()
+            .map_err(|e| format!("{what} `{raw}` is not an exact rational: {e}"))
+    };
+    let parse_segment = |block: &TableBlock| -> Result<ExposureSegment, String> {
+        if block.entries.iter().any(|(k, _)| k == "specimen_moisture") {
+            return Err(format!(
+                "line {}: environment row carries `specimen_moisture` (§8.6 forbids conflating ambient RH and specimen moisture)",
+                block.line
+            ));
+        }
+        only(block, ALLOWED_SEGMENT_KEYS)?;
+        let kind = match need(block, "kind")? {
+            "exposure" => SegmentKind::Exposure,
+            "recovery" => SegmentKind::Recovery,
+            other => return Err(format!("line {}: unknown segment kind `{other}`", block.line)),
+        };
+        ExposureSegment::new(SegmentSpec {
+            kind,
+            duration_s: parse_rat(need(block, "duration_s")?, "duration_s")?,
+            temperature_k: parse_rat(need(block, "temperature_k")?, "temperature_k")?,
+            ambient_rh: parse_rat(need(block, "ambient_rh")?, "ambient_rh")?,
+            medium: need(block, "medium")?.to_owned(),
+            strain: parse_rat(need(block, "strain")?, "strain")?,
+            irradiance_w_m2: parse_rat(need(block, "irradiance_w_m2")?, "irradiance_w_m2")?,
+        })
+        .map_err(|e| format!("line {}: {e}", block.line))
+    };
+
+    let mut conditioning = Vec::new();
+    let mut segments = Vec::new();
+    let mut checkpoints = Vec::new();
+    for block in &doc.tables {
+        let name = block.path.join(".");
+        if !block.array {
+            return Err(format!("line {}: unexpected non-array table `{name}`", block.line));
+        }
+        match name.as_str() {
+            "conditioning" => conditioning.push(parse_segment(block)?),
+            "segment" => segments.push(parse_segment(block)?),
+            "checkpoint" => checkpoints.push(block),
+            other => {
+                return Err(format!(
+                    "line {}: unexpected subject fixture table `[[{other}]]`",
+                    block.line
+                ));
+            }
+        }
+    }
+    if checkpoints.len() != segments.len() + 1 {
+        return Err(format!(
+            "subject fixture has {} checkpoints for {} exposure segments",
+            checkpoints.len(),
+            segments.len()
+        ));
+    }
+
+    let hash_label = |label: &str| fs_blake3::hash_domain(SUBJECT_DOMAIN, label.as_bytes()).0;
+    let design = CandidateDesign {
+        formulation: FormulationId::from_full_bytes(hash_label(root_str("formulation_label")?)),
+        route: ProcessRouteId::from_full_bytes(hash_label(root_str("route_label")?)),
+    };
+    let seed: u64 = root_str("seed")?
+        .parse()
+        .map_err(|e| format!("subject fixture invalid seed: {e}"))?;
+    let specimen = SpecimenRef::virtual_specimen(design, root_str("geometry")?)
+        .solver(root_str("solver")?, root_str("solver_version")?)
+        .seed(seed)
+        .conditioning(conditioning)
+        .build()
+        .map_err(|e| format!("coating specimen: {e}"))?;
+
+    // Compute MaterialStateId through fchem-registry's closed phase vocabulary (BD-043.03/.04).
+    let phase = PhaseTag::parse("cured-network").map_err(|e| format!("phase tag: {e}"))?;
+    let material_state = specimen.material_state(phase).id().display();
+
+    let history = ExposureHistory::new(segments);
+    let mut chain: Vec<StateCheckpointRef> = Vec::with_capacity(checkpoints.len());
+    for (k, block) in checkpoints.iter().enumerate() {
+        if need(block, "depth")? != k.to_string() {
+            return Err(format!("checkpoint {k} depth mismatch"));
+        }
+        if block.entries.iter().any(|(ek, _)| ek == "ambient_rh") {
+            return Err(format!(
+                "checkpoint {k} carries `ambient_rh`, an environment field (§8.6)"
+            ));
+        }
+        only(block, ALLOWED_CHECKPOINT_KEYS)?;
+        let moisture = need(block, "specimen_moisture")?;
+        let source = need(block, "specimen_moisture_source")?;
+        let mut reservoirs = Reservoirs::new();
+        match (moisture, source) {
+            ("unstated", "unstated") => {}
+            ("unstated", _) => {
+                return Err(format!("checkpoint {k}: unstated moisture cites a source"));
+            }
+            (val, src) if !is_b3_digest(src) => {
+                return Err(format!(
+                    "checkpoint {k}: stated moisture `{val}` lacks a measurement b3 digest"
+                ));
+            }
+            (val, _) => {
+                reservoirs.insert(
+                    "specimen_moisture".into(),
+                    parse_rat(val, "specimen_moisture")?,
+                );
+            }
+        }
+        let cp = if k == 0 {
+            StateCheckpointRef::root(
+                &specimen,
+                root_str("age_reference")?,
+                root_str("schema")?,
+                reservoirs,
+            )
+            .map_err(|e| format!("checkpoint root: {e}"))?
+        } else {
+            chain
+                .last()
+                .expect("root checkpoint")
+                .advance(&history, reservoirs)
+                .map_err(|e| format!("checkpoint {k}: {e}"))?
+        };
+        chain.push(cp);
+    }
+    StateCheckpointRef::verify_chain(&chain, &specimen, &history)
+        .map_err(|e| format!("checkpoint chain verification: {e}"))?;
+    let final_checkpoint = chain
+        .last()
+        .expect("nonempty chain")
+        .id()
+        .display();
+
+    Ok(SubjectContext {
+        material_state,
+        exposure_history: history.display(),
+        final_checkpoint,
+    })
 }
 
 fn str_entry<'a>(block: &'a TableBlock, key: &str) -> Option<&'a str> {
@@ -307,6 +543,10 @@ impl StageImpl for RequirementParse {
                 ),
             ],
             consumed: vec![
+                consumed(
+                    "fchem_runtime::Checkpoint::checkpoint",
+                    Destination::Quantity("parsed_requirement".into()),
+                ),
                 consumed(parse, Destination::Quantity("parsed_requirement".into())),
                 consumed(
                     "fchem_claim::refusal::requirement::Requirement::horizon",
@@ -332,8 +572,12 @@ impl StageImpl for Mr47Refusal {
         if ctx.checkpoint.checkpoint().is_err() {
             return failed("cancelled before the operation".into());
         }
-        let [requirement_key, plan_file] = ctx.inputs else {
-            return failed(format!("expected two inputs, got {:?}", ctx.inputs));
+        let (requirement_key, plan_file, subject_file) = match ctx.inputs {
+            [req, plan] => (req.as_str(), plan.as_str(), None),
+            [req, plan, subject] => (req.as_str(), plan.as_str(), Some(subject.as_str())),
+            other => {
+                return failed(format!("expected two or three inputs, got {:?}", other));
+            }
         };
         let requirement = match text_value(ctx, requirement_key)
             .and_then(|t| Requirement::parse(t).map_err(|e| e.to_string()))
@@ -344,6 +588,15 @@ impl StageImpl for Mr47Refusal {
         let declaration = match file_text(ctx, plan_file).and_then(plan_declaration) {
             Ok(d) => d,
             Err(e) => return failed(format!("{plan_file}: {e}")),
+        };
+        let subject_ctx = match subject_file {
+            Some(path) => match file_text(ctx, path)
+                .and_then(|text| build_subject_context(text, &declaration))
+            {
+                Ok(s) => Some(s),
+                Err(e) => return failed(format!("{path}: {e}")),
+            },
+            None => None,
         };
         let mut value = match mr47::decide(&requirement, &declaration) {
             Ok(Some(v)) => v,
@@ -377,7 +630,13 @@ impl StageImpl for Mr47Refusal {
                 },
             );
             request.grade = DatasetGrade::Unknown;
-            request.regime = "use conditions of the requirement".into();
+            request.regime = match &subject_ctx {
+                Some(sc) => format!(
+                    "use conditions of the requirement; material_state={}; exposure={}; checkpoint={}",
+                    sc.material_state, sc.exposure_history, sc.final_checkpoint
+                ),
+                None => "use conditions of the requirement".into(),
+            };
             request.dataset = "none".into();
             match admitter.admit_evidence(&request) {
                 Ok(_) => {
@@ -402,6 +661,45 @@ impl StageImpl for Mr47Refusal {
         }
         let code = value.code().as_str().to_owned();
         let refusal = || Destination::Refusal(code.clone());
+        let mut used = vec![
+            consumed("fchem_runtime::Checkpoint::checkpoint", refusal()),
+            consumed("fchem_claim::refusal::mr47::decide", refusal()),
+            consumed(
+                "fchem_claim::refusal::value::RefusalValue::render",
+                Destination::Quantity("refusal_value_digest".into()),
+            ),
+            consumed(
+                "fchem_claim::refusal::plan::EvidenceActionPlan::render",
+                Destination::Quantity("refusal_fix_digest".into()),
+            ),
+            consumed("fchem_admit::Admitter::admit_evidence", refusal()),
+            consumed(
+                "fchem_admit::Admitter::admit_evidence",
+                Destination::Quantity("admission_denial".into()),
+            ),
+            consumed(
+                "fchem_admit::Admitter::policy",
+                Destination::Quantity("denial_policy".into()),
+            ),
+        ];
+        if subject_ctx.is_some() {
+            used.push(consumed(
+                "fchem_specimen::SpecimenRef / ExposureHistory / StateCheckpointRef",
+                refusal(),
+            ));
+            used.push(consumed(
+                "fchem_specimen::SpecimenRef / ExposureHistory / StateCheckpointRef",
+                Destination::Quantity("admission_denial".into()),
+            ));
+            used.push(consumed(
+                "fchem_registry::MaterialState::id (via SpecimenRef::material_state)",
+                refusal(),
+            ));
+            used.push(consumed(
+                "fchem_registry::MaterialState::id (via SpecimenRef::material_state)",
+                Destination::Quantity("admission_denial".into()),
+            ));
+        }
         Attempt::Done(StageReport {
             outcome: StageOutcome::Refused {
                 code: code.clone(),
@@ -419,26 +717,7 @@ impl StageImpl for Mr47Refusal {
                 ("admission_denial".into(), Value::Text(denials.join("; "))),
                 ("denial_policy".into(), Value::Id(admitter.policy().b3())),
             ],
-            consumed: vec![
-                consumed("fchem_claim::refusal::mr47::decide", refusal()),
-                consumed(
-                    "fchem_claim::refusal::value::RefusalValue::render",
-                    Destination::Quantity("refusal_value_digest".into()),
-                ),
-                consumed(
-                    "fchem_claim::refusal::plan::EvidenceActionPlan::render",
-                    Destination::Quantity("refusal_fix_digest".into()),
-                ),
-                consumed("fchem_admit::Admitter::admit_evidence", refusal()),
-                consumed(
-                    "fchem_admit::Admitter::admit_evidence",
-                    Destination::Quantity("admission_denial".into()),
-                ),
-                consumed(
-                    "fchem_admit::Admitter::policy",
-                    Destination::Quantity("denial_policy".into()),
-                ),
-            ],
+            consumed: used,
             spans: Vec::new(),
             colour: None,
             policy: None,
@@ -505,6 +784,10 @@ impl StageImpl for MeasurementPlan {
             ],
             consumed: vec![
                 consumed(
+                    "fchem_runtime::Checkpoint::checkpoint",
+                    Destination::Quantity("evidence_action_plan_digest".into()),
+                ),
+                consumed(
                     "fchem_claim::refusal::plan_assembly::assemble",
                     Destination::Quantity("evidence_action_plan_digest".into()),
                 ),
@@ -521,5 +804,169 @@ impl StageImpl for MeasurementPlan {
             colour: None,
             policy: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod subject_fixture_tests {
+    use super::*;
+
+    fn sample_declaration() -> PlanDeclaration {
+        PlanDeclaration {
+            steps: vec![MeasureAction {
+                label: "sample-step".into(),
+                protocols: vec![ProtocolCitation {
+                    id: ProtocolId::parse("PROT-SAMPLE-01").expect("valid protocol id"),
+                    control: None,
+                }],
+                cost: CostEstimate {
+                    unit: "usd".into(),
+                    expected: Rational::integer(100),
+                    range: Some((Rational::integer(80), Rational::integer(120))),
+                    basis: CostBasis::Illustrative,
+                },
+            }],
+            contingencies: Vec::new(),
+        }
+    }
+
+    const VALID_SUBJECT: &str = r#"
+schema_version = "fchem.journey-requirement-subject-fixture.v1"
+formulation_label = "sample-coating/2k-film"
+route_label = "sample-spray-cure"
+geometry = "film-50um"
+solver = "fsim-visco"
+solver_version = "0.4.1"
+seed = "20261204"
+protocol = "PROT-SAMPLE-01"
+age_reference = "end-of-cure"
+schema = "sample-state.v1"
+
+[[conditioning]]
+name = "cond"
+kind = "exposure"
+duration_s = "86400"
+temperature_k = "29623/100"
+ambient_rh = "1/2"
+medium = "air"
+strain = "0"
+irradiance_w_m2 = "0"
+
+[[segment]]
+name = "aging"
+kind = "exposure"
+duration_s = "604800"
+temperature_k = "34315/100"
+ambient_rh = "1/10"
+medium = "air"
+strain = "0"
+irradiance_w_m2 = "0"
+
+[[checkpoint]]
+depth = "0"
+specimen_moisture = "unstated"
+specimen_moisture_source = "unstated"
+
+[[checkpoint]]
+depth = "1"
+specimen_moisture = "unstated"
+specimen_moisture_source = "unstated"
+"#;
+
+    #[test]
+    fn build_subject_context_honest_produces_state_history_and_checkpoint() {
+        let ctx = build_subject_context(VALID_SUBJECT, &sample_declaration())
+            .expect("valid subject fixture passes");
+        assert!(ctx.material_state.starts_with("fchem:material-state:"));
+        assert!(!ctx.exposure_history.is_empty());
+        assert!(ctx.final_checkpoint.starts_with("fchem:checkpoint:"));
+    }
+
+    #[test]
+    fn build_subject_context_planted_defects_are_rejected() {
+        let decl = sample_declaration();
+
+        // Wrong schema_version
+        let bad_schema = VALID_SUBJECT.replace(
+            "fchem.journey-requirement-subject-fixture.v1",
+            "fchem.journey-requirement-subject-fixture.v99",
+        );
+        let err = build_subject_context(&bad_schema, &decl)
+            .err()
+            .expect("wrong schema fails");
+        assert!(err.contains("schema_version"), "got: {err}");
+
+        // Protocol not cited in measurement plan
+        let bad_prot = VALID_SUBJECT.replace("PROT-SAMPLE-01", "PROT-UNCITED-99");
+        let err = build_subject_context(&bad_prot, &decl)
+            .err()
+            .expect("uncited protocol fails");
+        assert!(err.contains("not cited in the measurement plan"), "got: {err}");
+
+        // §8.6 violation: specimen_moisture inside an environment [[segment]]
+        let env_moisture = VALID_SUBJECT.replace(
+            "irradiance_w_m2 = \"0\"\n\n[[checkpoint]]",
+            "irradiance_w_m2 = \"0\"\nspecimen_moisture = \"1/100\"\n\n[[checkpoint]]",
+        );
+        let err = build_subject_context(&env_moisture, &decl)
+            .err()
+            .expect("environment row with specimen_moisture fails");
+        assert!(err.contains("specimen_moisture"), "got: {err}");
+
+        // §8.6 violation: ambient_rh inside a [[checkpoint]]
+        let cp_rh = format!("{VALID_SUBJECT}ambient_rh = \"1/2\"\n");
+        let err = build_subject_context(&cp_rh, &decl)
+            .err()
+            .expect("checkpoint with ambient_rh fails");
+        assert!(err.contains("ambient_rh"), "got: {err}");
+
+        // Stated moisture lacking b3 measurement digest
+        let bad_src = VALID_SUBJECT.replacen(
+            "specimen_moisture = \"unstated\"\nspecimen_moisture_source = \"unstated\"",
+            "specimen_moisture = \"1/100\"\nspecimen_moisture_source = \"not-a-digest\"",
+            1,
+        );
+        let err = build_subject_context(&bad_src, &decl)
+            .err()
+            .expect("stated moisture without b3 digest fails");
+        assert!(err.contains("lacks a measurement b3 digest"), "got: {err}");
+
+        // Unknown table rejected
+        let bad_tbl = format!("{VALID_SUBJECT}\n[[bogus]]\nx = \"1\"\n");
+        let err = build_subject_context(&bad_tbl, &decl)
+            .err()
+            .expect("unknown table fails");
+        assert!(err.contains("unexpected subject fixture table"), "got: {err}");
+
+        // Unknown root key rejected
+        let bad_root = format!("extra_root = \"oops\"\n{VALID_SUBJECT}");
+        let err = build_subject_context(&bad_root, &decl)
+            .err()
+            .expect("unknown root key fails");
+        assert!(err.contains("unknown root key `extra_root`"), "got: {err}");
+
+        // Duplicate root key rejected by TOML parser
+        let dup_root = format!("seed = \"999\"\n{VALID_SUBJECT}");
+        let err = build_subject_context(&dup_root, &decl)
+            .err()
+            .expect("duplicate root key fails");
+        assert!(err.contains("duplicate key `seed`"), "got: {err}");
+
+        // Unknown segment key rejected
+        let bad_seg_key = VALID_SUBJECT.replace(
+            "irradiance_w_m2 = \"0\"\n\n[[checkpoint]]",
+            "irradiance_w_m2 = \"0\"\ntypo_field = \"1\"\n\n[[checkpoint]]",
+        );
+        let err = build_subject_context(&bad_seg_key, &decl)
+            .err()
+            .expect("unknown segment key fails");
+        assert!(err.contains("unknown key `typo_field`"), "got: {err}");
+
+        // Unknown checkpoint key rejected
+        let bad_cp_key = format!("{VALID_SUBJECT}typo_cp = \"1\"\n");
+        let err = build_subject_context(&bad_cp_key, &decl)
+            .err()
+            .expect("unknown checkpoint key fails");
+        assert!(err.contains("unknown key `typo_cp`"), "got: {err}");
     }
 }

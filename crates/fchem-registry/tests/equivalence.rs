@@ -298,7 +298,7 @@ fn decoder_rechecks_graph_receipt_and_rejects_forged_preimage() {
 #[test]
 fn seeded_serialization_and_version_properties_preserve_historical_bytes() {
     let started = Instant::now();
-    let master = master_seed(0x5520_01);
+    let master = master_seed(0x0055_2001);
     for case in 0..1_000 {
         let seed = case_seed(master, case);
         let mut rng = Rng::new(seed);
@@ -340,7 +340,7 @@ fn seeded_serialization_and_version_properties_preserve_historical_bytes() {
 #[test]
 fn seeded_retrieval_queries_never_authorize_transport() {
     let started = Instant::now();
-    let master = master_seed(0x5520_06);
+    let master = master_seed(0x0055_2006);
     for case in 0..1_000 {
         let seed = case_seed(master, case);
         let mut rng = Rng::new(seed);

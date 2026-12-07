@@ -12,6 +12,9 @@
 //!                                                     data/chemreg/licence-map.toml when the root has one
 //! fchem-pack resolve [--root <workspace>] <pack_id>   resolve a card's pack id under the data/chemdb seal
 //! fchem-pack licence [--root <workspace>] <string>    the tier the licence map gives a verbatim licence string
+//! fchem-pack rights audit [--root <workspace>] [--date YYYY-MM-DD] <artefact>
+//!                                                     print the eight-purpose RightsProfile table beside evidence colour
+//!                                                     (omitting --date defaults fail-closed to 9999-12-31 so expiring grants stay denied)
 //! fchem-pack tracked                                  read `git ls-files` on stdin; list tracked cache/evidence/quarantine paths
 //! fchem-pack parity [--root <workspace>]              read the OPEN-DATA-10 seed packs; report parity and G-DATA-05
 //! fchem-pack import-upstream --lock <f> --xtask <bin> --manifest <abs> --cache <abs> <pack_id>
@@ -39,6 +42,9 @@ use fchem_packs::import::{self, Parity, UpstreamLock};
 use fchem_packs::licence::map::LicenceMap;
 use fchem_packs::lint::{LintReport, Registry, Subject};
 use fchem_packs::quarantine;
+use fchem_packs::rights::{
+    Date, FREEZE_LATCH_FILE, FreezeLatch, RIGHTS_DIR, audit_artefact, load_records_dir,
+};
 use fchem_packs::seal::{Partition, SealedCorpus, receipt, record};
 use fchem_packs::{Refusal, Result};
 use fchem_registry::ChemregSeal;
@@ -46,7 +52,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|tracked|parity|import-upstream|upstream-lock|census|seal-record> [options]";
+const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record> [options]";
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("fchem-pack: {why}\n{USAGE}");
@@ -74,6 +80,7 @@ fn spec(cmd: &str) -> Option<Spec> {
             "seal-record" => (&["root", "date"], &["print", "write"], false),
             "lint" => (&["root", "rules"], &[], true),
             "resolve" | "licence" => (&["root"], &[], true),
+            "rights" => (&["root", "date"], &[], true),
             "tracked" => (&[], &[], false),
             "parity" => (&["root"], &[], false),
             "import-upstream" => (&["lock", "xtask", "manifest", "cache"], &[], true),
@@ -575,6 +582,23 @@ fn licence(args: &Args, text: &str) -> Result<()> {
     Ok(())
 }
 
+fn rights_cmd(args: &Args, artefact: &str) -> Result<()> {
+    let root = args.root()?;
+    // Fail closed on expiring records/provisional grants when --date is omitted (no wall clock).
+    let as_of = Date::parse(args.value("date").unwrap_or("9999-12-31"))?;
+    let records = load_records_dir(&root.join(RIGHTS_DIR))?;
+    let latch_path = root.join(FREEZE_LATCH_FILE);
+    let latch = if present(&latch_path)? {
+        let raw = std::fs::read_to_string(&latch_path).map_err(|e| io_refusal(&e))?;
+        Some(FreezeLatch::parse(&raw)?)
+    } else {
+        None
+    };
+    let profile = audit_artefact(artefact, &records, as_of, latch.as_ref())?;
+    print!("{}", profile.format_table());
+    Ok(())
+}
+
 fn parity(args: &Args) -> Result<bool> {
     let root = args.root()?;
     let home = std::env::var_os("CARGO_HOME")
@@ -655,6 +679,11 @@ fn main() -> ExitCode {
         "licence" => match one("licence string") {
             Ok(s) => licence(&args, &s),
             Err(code) => return code,
+        },
+        "rights" => match args.positional.as_slice() {
+            [sub, artefact] if sub == "audit" => rights_cmd(&args, artefact),
+            [sub, _] => return usage(&format!("unknown `rights` subcommand `{sub}` (expected `audit`)")),
+            _ => return usage("rights takes `audit <artefact>`"),
         },
         "tracked" => {
             let mut listing = String::new();

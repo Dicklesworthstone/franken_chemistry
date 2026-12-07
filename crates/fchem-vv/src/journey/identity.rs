@@ -18,12 +18,16 @@
 
 use std::collections::BTreeMap;
 
-use fchem_formulation::{CompiledRecipe, IngredientRef, Rational, RecipeDecl, Role};
+use fchem_formulation::{
+    CompiledRecipe, IngredientRef, Rational, RecipeDecl, Role, parse_canonical_molecule_smiles,
+    parse_linear_flory_schulz_polymer,
+};
 
 use super::StageOutcome;
 use super::cards::{self, Card, Resolved, Source, Uncertainty};
 use super::reach::{Consumed, Destination};
 use super::runner::{Attempt, Execution, StageContext, StageImpl, StageReport, Value};
+use crate::gauntlet::toml::{self, Value as Toml};
 
 /// A profile's compiled recipe and its resolved cards.
 #[derive(Debug)]
@@ -259,6 +263,194 @@ fn bind_values(card: &Card, compiled: &CompiledRecipe) -> Result<(), String> {
     Ok(())
 }
 
+fn has_molecule_ref(ingredient: &IngredientRef) -> bool {
+    match ingredient {
+        IngredientRef::Molecule(_) => true,
+        IngredientRef::PcmSubassembly { core, shell, .. } => {
+            has_molecule_ref(core) || has_molecule_ref(shell)
+        }
+        _ => false,
+    }
+}
+
+/// Validate `[[ref]]` rows in a declared `fixtures/identity.toml` input (`case = "polymer"` through `fchem-polymer`
+/// and `case = "molecule"` through `fchem-molgraph`, both via `fchem-formulation`; unknown `case` or `expect` values
+/// refused). Returns `(verified_polymers, verified_molecules)`.
+fn verify_identity_fixture(
+    bytes: &[u8],
+    resolved: &[Resolved],
+) -> Result<(usize, usize), NotIdentified> {
+    const EXPECTED_SCHEMA: &str = "fchem.journey-identity-fixture.v1";
+    const ALLOWED_KEYS: &[&str] = &[
+        "ingredient",
+        "case",
+        "bigsmiles",
+        "architecture",
+        "mwd",
+        "smiles",
+        "expect",
+    ];
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| NotIdentified::Failed("fixtures/identity.toml: not UTF-8".into()))?;
+    let doc = toml::parse(text)
+        .map_err(|e| NotIdentified::Failed(format!("fixtures/identity.toml: {e}")))?;
+    let schema = doc
+        .root
+        .iter()
+        .find(|(k, _)| k == "schema_version")
+        .and_then(|(_, v)| match v {
+            Toml::Str(s) => Some(s.as_str()),
+            _ => None,
+        });
+    if schema != Some(EXPECTED_SCHEMA) {
+        return Err(NotIdentified::Failed(format!(
+            "fixtures/identity.toml: schema_version {schema:?}, expected `{EXPECTED_SCHEMA}`"
+        )));
+    }
+    let mut verified_polymers = 0usize;
+    let mut verified_molecules = 0usize;
+    for block in &doc.tables {
+        if !(block.array && block.path == ["ref"]) {
+            return Err(NotIdentified::Failed(format!(
+                "fixtures/identity.toml: unexpected table `{}`",
+                block.path.join(".")
+            )));
+        }
+        if let Some((unknown, _)) = block
+            .entries
+            .iter()
+            .find(|(ek, _)| !ALLOWED_KEYS.contains(&ek.as_str()))
+        {
+            return Err(NotIdentified::Failed(format!(
+                "fixtures/identity.toml: `[[ref]]` has unknown key `{unknown}`"
+            )));
+        }
+        let str_key = |k: &str| -> Option<&str> {
+            block.entries.iter().find(|(ek, _)| ek == k).and_then(|(_, v)| match v {
+                Toml::Str(s) => Some(s.as_str()),
+                _ => None,
+            })
+        };
+        let ingredient = str_key("ingredient").ok_or_else(|| {
+            NotIdentified::Failed("fixtures/identity.toml: row lacks `ingredient`".into())
+        })?;
+        if !resolved.iter().any(|r| r.card.id == ingredient) {
+            return Err(NotIdentified::Failed(format!(
+                "fixtures/identity.toml: row names `{ingredient}`, which is not among the profile's cards"
+            )));
+        }
+        match str_key("case") {
+            Some("molecule") => {
+                let smiles = str_key("smiles").ok_or_else(|| {
+                    NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: molecule row lacks `smiles`"
+                    ))
+                })?;
+                if smiles.trim().is_empty() {
+                    return Err(NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: molecule row has blank `smiles`"
+                    )));
+                }
+                if let Some(expect) = str_key("expect")
+                    && expect != "molecule"
+                {
+                    return Err(NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: molecule row has unsupported expect `{expect}`"
+                    )));
+                }
+                parse_canonical_molecule_smiles(smiles).map_err(|r| NotIdentified::Refused {
+                    by: "fchem-molgraph",
+                    code: r.code.as_str().to_owned(),
+                    decides: format!("fixtures/identity.toml `{ingredient}`: {r}"),
+                })?;
+                verified_molecules += 1;
+                continue;
+            }
+            Some("polymer") => {
+                if let Some(expect) = str_key("expect")
+                    && expect != "FCHEM-ID-MISSING-AXIS"
+                {
+                    return Err(NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: polymer row has unsupported expect `{expect}`"
+                    )));
+                }
+            }
+            other => {
+                return Err(NotIdentified::Failed(format!(
+                    "fixtures/identity.toml `{ingredient}`: unsupported case {other:?}"
+                )));
+            }
+        }
+        let architecture = str_key("architecture").ok_or_else(|| {
+            NotIdentified::Failed(format!(
+                "fixtures/identity.toml `{ingredient}`: lacks `architecture`"
+            ))
+        })?;
+        if architecture != "linear" {
+            return Err(NotIdentified::Failed(format!(
+                "fixtures/identity.toml `{ingredient}`: unsupported architecture `{architecture}`"
+            )));
+        }
+        let bigsmiles = str_key("bigsmiles").ok_or_else(|| {
+            NotIdentified::Failed(format!(
+                "fixtures/identity.toml `{ingredient}`: lacks `bigsmiles`"
+            ))
+        })?;
+        let mwd_text = str_key("mwd").ok_or_else(|| {
+            NotIdentified::Failed(format!("fixtures/identity.toml `{ingredient}`: lacks `mwd`"))
+        })?;
+        let parts: Vec<&str> = mwd_text.split(':').collect();
+        if parts.len() != 4 || parts[0] != "number" || parts[1] != "flory-schulz" {
+            return Err(NotIdentified::Failed(format!(
+                "fixtures/identity.toml `{ingredient}`: mwd `{mwd_text}` must be `number:flory-schulz:mn=<r>:mw=<r>`"
+            )));
+        }
+        let mut mn: Option<Rational> = None;
+        let mut mw: Option<Rational> = None;
+        for kv in &parts[2..] {
+            if let Some(raw) = kv.strip_prefix("mn=") {
+                if mn.is_some() {
+                    return Err(NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: duplicate `mn=` in `{mwd_text}`"
+                    )));
+                }
+                mn = Some(raw.parse::<Rational>().map_err(|e| {
+                    NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: `{raw}` is not an exact rational: {e}"
+                    ))
+                })?);
+            } else if let Some(raw) = kv.strip_prefix("mw=") {
+                if mw.is_some() {
+                    return Err(NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: duplicate `mw=` in `{mwd_text}`"
+                    )));
+                }
+                mw = Some(raw.parse::<Rational>().map_err(|e| {
+                    NotIdentified::Failed(format!(
+                        "fixtures/identity.toml `{ingredient}`: `{raw}` is not an exact rational: {e}"
+                    ))
+                })?);
+            } else {
+                return Err(NotIdentified::Failed(format!(
+                    "fixtures/identity.toml `{ingredient}`: unknown mwd segment `{kv}` in `{mwd_text}`"
+                )));
+            }
+        }
+        let (Some(mn), Some(mw)) = (mn, mw) else {
+            return Err(NotIdentified::Failed(format!(
+                "fixtures/identity.toml `{ingredient}`: mwd `{mwd_text}` must supply both `mn=` and `mw=`"
+            )));
+        };
+        parse_linear_flory_schulz_polymer(bigsmiles, mn, mw).map_err(|r| NotIdentified::Refused {
+            by: "fchem-polymer",
+            code: r.code.as_str().to_owned(),
+            decides: format!("fixtures/identity.toml `{ingredient}`: {r}"),
+        })?;
+        verified_polymers += 1;
+    }
+    Ok((verified_polymers, verified_molecules))
+}
+
 /// The stage adapter.
 pub struct Identity;
 
@@ -278,9 +470,32 @@ impl StageImpl for Identity {
                 policy: None,
             })
         };
-        let result = profile(ctx).and_then(|p| identify(&|path| ctx.file(path), p, ctx.corpus));
+        if ctx.checkpoint.checkpoint().is_err() {
+            return done(
+                StageOutcome::Failed {
+                    error: "cancelled before the operation".into(),
+                },
+                Vec::new(),
+                Vec::new(),
+            );
+        }
+        let result = profile(ctx).and_then(|p| {
+            let found = identify(&|path| ctx.file(path), p, ctx.corpus)?;
+            let (polymers, molecules) = if ctx.inputs.iter().any(|path| path == "fixtures/identity.toml") {
+                let bytes = ctx.file("fixtures/identity.toml").ok_or_else(|| {
+                    NotIdentified::Failed(
+                        "declared input `fixtures/identity.toml` is missing from the journey bundle"
+                            .into(),
+                    )
+                })?;
+                verify_identity_fixture(bytes, &found.cards)?
+            } else {
+                (0, 0)
+            };
+            Ok((found, polymers, molecules))
+        });
         match result {
-            Ok(found) => {
+            Ok((found, polymers, molecules)) => {
                 let status: Vec<String> = found
                     .cards
                     .iter()
@@ -295,12 +510,50 @@ impl StageImpl for Identity {
                         )
                     })
                     .collect();
-                let mut consumed = vec![Consumed {
-                    krate: "fchem-formulation".into(),
-                    operation: "fchem_formulation::RecipeDecl::compile / FormulationSpec::id"
-                        .into(),
-                    into: Destination::Quantity("formulation_id".into()),
-                }];
+                let mut consumed = vec![
+                    Consumed {
+                        krate: "fchem-runtime".into(),
+                        operation: "fchem_runtime::Checkpoint::checkpoint".into(),
+                        into: Destination::Quantity("formulation_id".into()),
+                    },
+                    Consumed {
+                        krate: "fchem-formulation".into(),
+                        operation: "fchem_formulation::RecipeDecl::compile / FormulationSpec::id"
+                            .into(),
+                        into: Destination::Quantity("formulation_id".into()),
+                    },
+                    Consumed {
+                        krate: "fchem-elements".into(),
+                        operation: "fchem_elements::codec::Id::of / Rational".into(),
+                        into: Destination::Quantity("formulation_id".into()),
+                    },
+                    Consumed {
+                        krate: "fchem-packs".into(),
+                        operation: "fchem_packs::licence::parse_tier / placement".into(),
+                        into: Destination::Quantity("ingredient_licence_status".into()),
+                    },
+                ];
+                if molecules > 0
+                    || found
+                        .compiled
+                        .spec
+                        .slots()
+                        .values()
+                        .any(|s| has_molecule_ref(s.ingredient()))
+                {
+                    consumed.push(Consumed {
+                        krate: "fchem-molgraph".into(),
+                        operation: "fchem_molgraph::read_smiles / MoleculeId::of".into(),
+                        into: Destination::Quantity("formulation_id".into()),
+                    });
+                }
+                if polymers > 0 {
+                    consumed.push(Consumed {
+                        krate: "fchem-polymer".into(),
+                        operation: "fchem_polymer::parse_bigsmiles / PolymerSpec::id".into(),
+                        into: Destination::Quantity("formulation_id".into()),
+                    });
+                }
                 if found
                     .cards
                     .iter()
@@ -335,7 +588,13 @@ impl StageImpl for Identity {
                 Vec::new(),
                 vec![Consumed {
                     krate: by.into(),
-                    operation: "fchem_formulation::RecipeDecl::compile".into(),
+                    operation: if by == "fchem-polymer" {
+                        "fchem_polymer::parse_bigsmiles / PolymerSpec::id".into()
+                    } else if by == "fchem-molgraph" {
+                        "fchem_molgraph::read_smiles / MoleculeId::of".into()
+                    } else {
+                        "fchem_formulation::RecipeDecl::compile".into()
+                    },
                     into: Destination::Refusal(code),
                 }],
             ),
@@ -354,4 +613,147 @@ pub fn by_slot(found: &Identified) -> BTreeMap<&str, &Resolved> {
         .iter()
         .map(|r| (r.card.slot.as_str(), r))
         .collect()
+}
+
+#[cfg(test)]
+mod fixture_tests {
+    use super::*;
+
+    fn sample_resolved(ids: &[&str]) -> Vec<Resolved> {
+        ids.iter()
+            .map(|id| Resolved {
+                card: Card {
+                    id: (*id).to_owned(),
+                    role: "polyol".into(),
+                    slot: (*id).to_owned(),
+                    licence_tier: "T-OPEN".into(),
+                    uncertainty_status: "stated".into(),
+                    synthetic: true,
+                    source: Source::Fixture(format!("fixtures/{id}.toml")),
+                    estimator: None,
+                    window_c: None,
+                    rows: Vec::new(),
+                },
+                digest: "b3:0000000000000000000000000000000000000000000000000000000000000000"
+                    .into(),
+                under: "spec_hash",
+            })
+            .collect()
+    }
+
+    const VALID_FIXTURE: &str = r#"
+schema_version = "fchem.journey-identity-fixture.v1"
+
+[[ref]]
+ingredient = "sample-diol"
+case = "polymer"
+bigsmiles = "{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}"
+architecture = "linear"
+mwd = "number:flory-schulz:mn=2000:mw=3900"
+expect = "FCHEM-ID-MISSING-AXIS"
+
+[[ref]]
+ingredient = "sample-triol"
+case = "molecule"
+smiles = "CCC(CO)(CO)CO"
+expect = "molecule"
+"#;
+
+    #[test]
+    fn verify_identity_fixture_honest_accepts_valid_polymer_and_molecule() {
+        let cards = sample_resolved(&["sample-diol", "sample-triol"]);
+        let counts = verify_identity_fixture(VALID_FIXTURE.as_bytes(), &cards)
+            .expect("valid identity fixture passes");
+        assert_eq!(counts, (1, 1));
+    }
+
+    #[test]
+    fn verify_identity_fixture_planted_defects_are_rejected() {
+        let cards = sample_resolved(&["sample-diol", "sample-triol"]);
+
+        // Wrong schema_version
+        let bad_schema = VALID_FIXTURE.replace(
+            "fchem.journey-identity-fixture.v1",
+            "fchem.journey-identity-fixture.v99",
+        );
+        assert!(matches!(
+            verify_identity_fixture(bad_schema.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("schema_version")
+        ));
+
+        // Unlisted ingredient
+        let bad_ing = VALID_FIXTURE.replace("sample-diol", "unknown-diol");
+        assert!(matches!(
+            verify_identity_fixture(bad_ing.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("not among the profile's cards")
+        ));
+
+        // Unknown case
+        let bad_case = VALID_FIXTURE.replace("case = \"molecule\"", "case = \"crystal\"");
+        assert!(matches!(
+            verify_identity_fixture(bad_case.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("unsupported case")
+        ));
+
+        // Unknown key on [[ref]]
+        let bad_key = format!("{VALID_FIXTURE}bogus_key = \"x\"\n");
+        assert!(matches!(
+            verify_identity_fixture(bad_key.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("unknown key `bogus_key`")
+        ));
+
+        // Duplicate mn= in MWD
+        let dup_mn = VALID_FIXTURE.replace(
+            "number:flory-schulz:mn=2000:mw=3900",
+            "number:flory-schulz:mn=2000:mn=3900",
+        );
+        assert!(matches!(
+            verify_identity_fixture(dup_mn.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("duplicate `mn=`")
+        ));
+
+        // Trailing MWD segment
+        let extra_seg = VALID_FIXTURE.replace(
+            "number:flory-schulz:mn=2000:mw=3900",
+            "number:flory-schulz:mn=2000:mw=3900:extra=1",
+        );
+        assert!(matches!(
+            verify_identity_fixture(extra_seg.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("must be `number:flory-schulz:mn=<r>:mw=<r>`")
+        ));
+
+        // Mw < Mn refuses with canonical FCHEM-IO-MWD-INVALID
+        let inv_mwd = VALID_FIXTURE.replace("mn=2000:mw=3900", "mn=4000:mw=2000");
+        assert!(matches!(
+            verify_identity_fixture(inv_mwd.as_bytes(), &cards),
+            Err(NotIdentified::Refused { by: "fchem-polymer", ref code, .. })
+                if code == "FCHEM-IO-MWD-INVALID"
+        ));
+
+        // Malformed BigSMILES refuses with canonical FCHEM-IO-BIGSMILES-DESC
+        let bad_bs = VALID_FIXTURE.replace(
+            "{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}",
+            "not-bigsmiles",
+        );
+        assert!(matches!(
+            verify_identity_fixture(bad_bs.as_bytes(), &cards),
+            Err(NotIdentified::Refused { by: "fchem-polymer", ref code, .. })
+                if code == "FCHEM-IO-BIGSMILES-DESC"
+        ));
+
+        // Malformed molecule SMILES refuses via fchem-molgraph with a canonical FCHEM-* code
+        let bad_smiles = VALID_FIXTURE.replace("CCC(CO)(CO)CO", "NOT-A-VALID-SMILES@@@");
+        assert!(matches!(
+            verify_identity_fixture(bad_smiles.as_bytes(), &cards),
+            Err(NotIdentified::Refused { by: "fchem-molgraph", ref code, .. })
+                if code.starts_with("FCHEM-")
+        ));
+
+        // Unsupported expect value is rejected
+        let bad_expect = VALID_FIXTURE.replace("expect = \"molecule\"", "expect = \"bogus\"");
+        assert!(matches!(
+            verify_identity_fixture(bad_expect.as_bytes(), &cards),
+            Err(NotIdentified::Failed(msg)) if msg.contains("unsupported expect")
+        ));
+    }
 }

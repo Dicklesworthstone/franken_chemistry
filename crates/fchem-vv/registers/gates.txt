@@ -8,8 +8,8 @@
 # is refused here until BD-505 supplies its OC record (CGR-80).
 G-VV-CG0-01 DeterministicInvariant
 G-VV-CG0-02
-G-VV-CG0-03
-G-VV-CG0-04
+G-VV-CG0-03 DeterministicInvariant
+G-VV-CG0-04 DeterministicInvariant
 G-VV-CG0-05
 G-VV-CG0-06
 G-VV-CG0-07
@@ -39,17 +39,17 @@ G-VV-CG2-80
 G-VV-CG3-01 DeterministicInvariant
 G-VV-CG3-02 DeterministicInvariant
 G-VV-CG3-03
-G-VV-CG3-04
+G-VV-CG3-04 DeterministicInvariant
 G-VV-CG3-05
 G-VV-CG3-06
-G-VV-CG3-07
+G-VV-CG3-07 DeterministicInvariant
 G-VV-CG3-08
 G-VV-CG3-09
 G-VV-CG3-10
 G-VV-CG3-11 DeterministicInvariant
 G-VV-CG3-60
 G-VV-CG3-61
-G-VV-CG4-01
+G-VV-CG4-01 DeterministicInvariant
 G-VV-CG4-02
 G-VV-CG4-03
 G-VV-CG4-04

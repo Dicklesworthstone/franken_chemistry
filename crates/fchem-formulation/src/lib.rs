@@ -41,7 +41,7 @@ pub use equivalents::{
 pub use fchem_elements::{Rational, RationalInterval};
 pub use formulation::{
     IngredientCard, IngredientId, IngredientRef, LicenseTier, LotReceipt, OpaqueGrade, Role,
-    SpecRevisionRef, Supplier,
+    SpecRevisionRef, Supplier, parse_canonical_molecule_smiles, parse_linear_flory_schulz_polymer,
 };
 pub use pu::bound::{BoundPuBalance, PuBinding, compile_bound_pu};
 pub use pu::{

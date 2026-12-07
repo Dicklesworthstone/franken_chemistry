@@ -21,9 +21,10 @@
 //! Green does NOT prove: any real batch's OH number or NCO content (the cards are illustrative), the cure, or anything
 //! downstream (stages 3–6 are M1).
 
+use fchem_admit::MolarMassUnit;
 use fchem_admit::admit::render::{SCOPE_NOTE, conditional_clause};
 use fchem_admit::enclosure::{Definition, PuQuantity};
-use fchem_formulation::{CompiledRecipe, PuRecipe, Rational, RationalInterval, Role};
+use fchem_formulation::{CompiledRecipe, PuRecipe, Rational, RationalInterval, Role, pu_constants};
 
 use super::StageOutcome;
 use super::identity::{self, NotIdentified};
@@ -266,7 +267,7 @@ pub struct StoichiometryStage;
 impl StoichiometryStage {
     fn evaluate(
         ctx: &StageContext<'_>,
-    ) -> Result<(Stoichiometry, Option<String>, Option<String>), NotIdentified> {
+    ) -> Result<(Stoichiometry, Option<String>, Option<String>, bool), NotIdentified> {
         let profile = identity::profile(ctx)?;
         let (index, compiled) = identity::compile(&|p| ctx.file(p), profile)?;
         let id = compiled.spec.id();
@@ -280,11 +281,41 @@ impl StoichiometryStage {
                 )));
             }
         }
+        // When water participates in the PU balance, verify PU-CONV-1's water molar mass (18.015 g/mol) against
+        // CIAAW 2024's exact H2O molar-mass enclosure through K-VER (fchem-formula + fchem-elements).
+        let water_checked = if compiled
+            .pu_nominal
+            .as_ref()
+            .is_some_and(|p| p.water_g.is_some())
+        {
+            let water_def = Definition::MolarMass {
+                formula: "H2O".into(),
+                unit: MolarMassUnit::GramPerMole,
+            };
+            let recomputed = water_def.recompute().map_err(|e| NotIdentified::Refused {
+                by: "fchem-admit",
+                code: e.code.as_str().to_owned(),
+                decides: e.to_string(),
+            })?;
+            let m_h2o = pu_constants()
+                .map_err(|e| failed(format!("PU-CONV-1 constants: {e}")))?
+                .m_h2o;
+            if m_h2o < recomputed.exact.lo() || m_h2o > recomputed.exact.hi() {
+                return Err(failed(format!(
+                    "PU-CONV-1 M(H2O) = {m_h2o} g/mol falls outside CIAAW enclosure [{}, {}]",
+                    recomputed.exact.lo(),
+                    recomputed.exact.hi()
+                )));
+            }
+            true
+        } else {
+            false
+        };
         let run = fs_blake3::hash_bytes(ctx.file(&index.recipe).unwrap_or_default()).0;
         let s = stoichiometry(&compiled, id.content_hash().0, run)?;
         let (index_row, eq_row) =
             rows(ctx.file("recipe.toml").unwrap_or_default()).map_err(NotIdentified::Failed)?;
-        Ok((s, index_row, eq_row))
+        Ok((s, index_row, eq_row, water_checked))
     }
 }
 
@@ -294,55 +325,31 @@ impl StageImpl for StoichiometryStage {
     }
 
     fn run(&self, ctx: &mut StageContext<'_>) -> Attempt {
+        if ctx.checkpoint.checkpoint().is_err() {
+            return Attempt::Done(StageReport {
+                outcome: StageOutcome::Failed {
+                    error: "cancelled before the operation".into(),
+                },
+                produced: Vec::new(),
+                consumed: Vec::new(),
+                spans: Vec::new(),
+                colour: None,
+                policy: None,
+            });
+        }
         let into = |key: &str, op: &str, krate: &str| Consumed {
             krate: krate.into(),
             operation: op.into(),
             into: Destination::Quantity(key.into()),
         };
         let report = match Self::evaluate(ctx) {
-            Ok((s, index_row, eq_row)) => StageReport {
-                outcome: StageOutcome::Evaluated,
-                produced: vec![
-                    (
-                        "nco_oh_index".into(),
-                        Value::Number {
-                            text: s.index.nominal.to_string(),
-                            claims_row: index_row,
-                        },
+            Ok((s, index_row, eq_row, water_checked)) => {
+                let mut consumed = vec![
+                    into(
+                        "stoichiometry_admission",
+                        "fchem_runtime::Checkpoint::checkpoint",
+                        "fchem-runtime",
                     ),
-                    (
-                        "exact_equivalents_balance".into(),
-                        Value::Number {
-                            text: s.equivalents.nominal.to_string(),
-                            claims_row: eq_row,
-                        },
-                    ),
-                    (
-                        "kver_receipt".into(),
-                        Value::Id(s.index.admitted_nominal.receipt.clone()),
-                    ),
-                    (
-                        "stoichiometry_admission".into(),
-                        Value::Text(format!(
-                            "index and active-H balance of the commanded `{}` dose, at the nominals ({}) and over \
-                             the datasheet ranges ({}), each Verified through K-VER under PU-CONV-1; receipts \
-                             {}, {}, {}, {}; index at the nominals: {}; index over the ranges: {}; balance at the \
-                             nominals: {}; balance over the ranges: {}; {SCOPE_NOTE}",
-                            s.isocyanate.0,
-                            s.index.admitted_nominal.semantics,
-                            s.index.admitted_range.semantics,
-                            s.index.admitted_nominal.receipt,
-                            s.index.admitted_range.receipt,
-                            s.equivalents.admitted_nominal.receipt,
-                            s.equivalents.admitted_range.receipt,
-                            s.index.conditional_nominal,
-                            s.index.conditional_range,
-                            s.equivalents.conditional_nominal,
-                            s.equivalents.conditional_range
-                        )),
-                    ),
-                ],
-                consumed: vec![
                     into(
                         "nco_oh_index",
                         "fchem_formulation::achieved_index (CompiledRecipe)",
@@ -368,11 +375,67 @@ impl StageImpl for StoichiometryStage {
                         "fchem_admit::Admitter::record",
                         "fchem-admit",
                     ),
-                ],
-                spans: Vec::new(),
-                colour: Some(s.index.admitted_nominal.colour.into()),
-                policy: Some(s.index.admitted_nominal.policy.clone()),
-            },
+                ];
+                if water_checked {
+                    consumed.push(into(
+                        "stoichiometry_admission",
+                        "fchem_formula::Formula::parse (H2O via K-VER)",
+                        "fchem-formula",
+                    ));
+                    consumed.push(into(
+                        "stoichiometry_admission",
+                        "fchem_elements::molar_mass::molar_mass (H2O via K-VER)",
+                        "fchem-elements",
+                    ));
+                }
+                StageReport {
+                    outcome: StageOutcome::Evaluated,
+                    produced: vec![
+                        (
+                            "nco_oh_index".into(),
+                            Value::Number {
+                                text: s.index.nominal.to_string(),
+                                claims_row: index_row,
+                            },
+                        ),
+                        (
+                            "exact_equivalents_balance".into(),
+                            Value::Number {
+                                text: s.equivalents.nominal.to_string(),
+                                claims_row: eq_row,
+                            },
+                        ),
+                        (
+                            "kver_receipt".into(),
+                            Value::Id(s.index.admitted_nominal.receipt.clone()),
+                        ),
+                        (
+                            "stoichiometry_admission".into(),
+                            Value::Text(format!(
+                                "index and active-H balance of the commanded `{}` dose, at the nominals ({}) and over \
+                                 the datasheet ranges ({}), each Verified through K-VER under PU-CONV-1; receipts \
+                                 {}, {}, {}, {}; index at the nominals: {}; index over the ranges: {}; balance at the \
+                                 nominals: {}; balance over the ranges: {}; {SCOPE_NOTE}",
+                                s.isocyanate.0,
+                                s.index.admitted_nominal.semantics,
+                                s.index.admitted_range.semantics,
+                                s.index.admitted_nominal.receipt,
+                                s.index.admitted_range.receipt,
+                                s.equivalents.admitted_nominal.receipt,
+                                s.equivalents.admitted_range.receipt,
+                                s.index.conditional_nominal,
+                                s.index.conditional_range,
+                                s.equivalents.conditional_nominal,
+                                s.equivalents.conditional_range
+                            )),
+                        ),
+                    ],
+                    consumed,
+                    spans: Vec::new(),
+                    colour: Some(s.index.admitted_nominal.colour.into()),
+                    policy: Some(s.index.admitted_nominal.policy.clone()),
+                }
+            }
             Err(NotIdentified::Refused { by, code, decides }) => StageReport {
                 outcome: StageOutcome::Refused {
                     code: code.clone(),

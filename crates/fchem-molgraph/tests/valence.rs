@@ -79,6 +79,8 @@ fn every_allowed_valence_passes_and_the_next_refuses() {
         ("O", -1),
         ("B", -1),
         ("Si", 0),
+        ("Zn", 0),
+        ("Cd", 0),
     ] {
         let started = Instant::now();
         let table = valence_table().unwrap();
@@ -241,5 +243,27 @@ fn never_repaired_over_seeded_random_graphs() {
     assert!(
         ok,
         "seed {seed}: refused {refused}, accepted {accepted}; both outcomes must occur"
+    );
+}
+
+#[test]
+fn polymetrix_divalent_cadmium_polyurethane_smiles_pass_valence() {
+    // PolyMetriX (10.5281/zenodo.15210035) rows 3347 and 3501: divalent O-[Cd]-O dicarboxylate
+    // links inside polyurethane repeat units (the only two FCHEM-IO-SMILES-VALENCE refusals out
+    // of 7,367 records prior to adding Cd 0 2 MET / Cd 2 0 ION).
+    let row_3347 = "[*]NC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC(=O)Nc1ccc(C)c([*])c1";
+    let row_3501 = "[*]NCCCCCCNC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC([*])=O";
+    for smi in [row_3347, row_3501] {
+        let mol = fchem_molgraph::read_smiles(smi).unwrap_or_else(|r| panic!("{smi}: {r}"));
+        assert!(check_valence(mol.graph()).is_ok());
+    }
+    // Over-valent trivalent neutral Cd must still refuse FCHEM-IO-SMILES-VALENCE, never repair.
+    let bad = star("Cd", 0, 3, 0);
+    assert_eq!(check_valence(&bad).unwrap_err().code, IoCode::SmilesValence);
+    // Isolated Cd2+ ion passes with 0 bonds, refuses with 1 bond.
+    assert!(check_valence(&star("Cd", 2, 0, 0)).is_ok());
+    assert_eq!(
+        check_valence(&star("Cd", 2, 1, 0)).unwrap_err().code,
+        IoCode::SmilesValence
     );
 }

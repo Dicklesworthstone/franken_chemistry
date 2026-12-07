@@ -5,8 +5,8 @@
 //! passes when the gate passes honest code. Where one test asserts both directions the pair is `combined` (listed as
 //! such). Registered here by BD-058.02 from each crate's conformance table at revision 299281e plus the working tree.
 //!
-//! Not registered (and why): G-VV-CG3-04 (elements and packs arms; fchem-packs is under construction and the gate's
-//! numerical tolerance is not yet declared); G-WEDGE-00 row 3 (no kind declared yet; BD-505); fchem-claim's NL-01, NL-06, INV-CLM-05 and metamorphic arms (invariants, not register gates).
+//! All 29 D-013 M0 `G-VV-CG*` gates are registered here (locked in by `tests/registered_arms.rs`).
+//! Not registered (and why): G-WEDGE-00 row 3 (no kind declared yet; BD-505); fchem-claim's NL-01, NL-06, INV-CLM-05 and metamorphic arms (invariants, not register gates).
 
 use super::{LivenessPair, PlantedArm};
 use crate::gauntlet::tolerances::TolKey;
@@ -43,6 +43,7 @@ const VV: &str = "fchem-vv";
 const MOLGRAPH: &str = "fchem-molgraph";
 const FORMULA: &str = "fchem-formula";
 const POLYMER: &str = "fchem-polymer";
+const FORMULATION: &str = "fchem-formulation";
 const ELEMENTS: &str = "fchem-elements";
 const REGISTRY: &str = "fchem-registry";
 const SPECIMEN: &str = "fchem-specimen";
@@ -2006,6 +2007,146 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 CLAIM,
                 G03,
                 "permission::properties::g_clm_03_grant_arms_honest_over_1e5_dags",
+            ),
+        ),
+        // Remaining 5 D-013 M0 gates wired so all 29/29 M0 G-VV-CG* gates live in fchem-liveness:
+        // fchem-formulation (BD-041.06 / BD-041.08): CG0-03, CG0-04, CG3-07.
+        pair(
+            G::G_VV_CG0_03,
+            "formulation-pd542",
+            pd(
+                P::PD_542,
+                t(
+                    FORMULATION,
+                    "tests/gates.rs",
+                    "pd_542_negative_amounts_are_refused_never_clipped",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/gates.rs",
+                "pd_542_negative_amounts_are_refused_never_clipped",
+            ),
+        ),
+        pair(
+            G::G_VV_CG0_03,
+            "formulation-pd542-property",
+            pd(
+                P::PD_542,
+                t(
+                    FORMULATION,
+                    "tests/properties.rs",
+                    "cg0_03_negative_amounts_are_refused_never_clipped",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/gates.rs",
+                "pd_542_negative_amounts_are_refused_never_clipped",
+            ),
+        ),
+        pair(
+            G::G_VV_CG0_04,
+            "pd09",
+            pd(
+                P::PD_09,
+                t(
+                    FORMULATION,
+                    "tests/gates.rs",
+                    "pd_09_f64_mass_fractions_are_refused",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/properties.rs",
+                "cg0_04_every_derived_basis_sums_to_exactly_one",
+            ),
+        ),
+        pair(
+            G::G_VV_CG3_07,
+            "formulation-pd31",
+            pd(
+                P::PD_31,
+                t(
+                    FORMULATION,
+                    "tests/gates.rs",
+                    "pd_31_same_identity_slots_merge",
+                ),
+            ),
+            t(
+                FORMULATION,
+                "tests/properties.rs",
+                "cg3_07_pure_endpoint_zero_component_and_same_identity_split",
+            ),
+        ),
+        // fchem-elements (BD-032.07) & fchem-packs (BD-052.10): CG3-04.
+        pair(
+            G::G_VV_CG3_04,
+            "elements-g-vs-kg",
+            described(
+                "g/mol vs kg/mol unit-conversion mislabel on the atomic-weight data path",
+                t(
+                    ELEMENTS,
+                    "tests/cg3_04.rs",
+                    "cg3_04_planted_gram_kilogram_mislabel_is_detected",
+                ),
+            ),
+            t(
+                ELEMENTS,
+                "tests/cg3_04.rs",
+                "cg3_04_honest_si_and_gram_inputs_agree_through_runtime_paths",
+            ),
+        ),
+        pair(
+            G::G_VV_CG3_04,
+            "packs-pd29",
+            pd(
+                P::PD_29,
+                t(
+                    PACKS,
+                    "tests/cg3_04.rs",
+                    "planted_pd29_is_caught_through_the_pack_read_path",
+                ),
+            ),
+            t(
+                PACKS,
+                "tests/cg3_04.rs",
+                "three_unit_systems_agree_within_4_ulp",
+            ),
+        ),
+        // fchem-runtime (BD-029.08): CG4-01.
+        pair(
+            G::G_VV_CG4_01,
+            "lab-run",
+            pd(
+                P::PD_34,
+                t(
+                    RUNTIME,
+                    "tests/lab_cg4_01.rs",
+                    "cg4_01_planted_pd34_task_outliving_its_region_fails",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/lab_cg4_01.rs",
+                "cg4_01_honest_m0_tree_passes_the_12_fed_oracles",
+            ),
+        ),
+        pair(
+            G::G_VV_CG4_01,
+            "injection-all-points",
+            pd(
+                P::PD_34,
+                t(
+                    RUNTIME,
+                    "tests/lab_cg4_01.rs",
+                    "cg4_01_planted_pd34_fails_under_the_injection_runner",
+                ),
+            ),
+            t(
+                RUNTIME,
+                "tests/lab_cg4_01.rs",
+                "cg4_01_honest_m0_tree_passes_under_injection_at_every_await_point",
             ),
         ),
     ]

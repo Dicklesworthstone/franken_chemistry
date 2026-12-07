@@ -29,6 +29,9 @@ pub use admit::{
     AdmissionReceiptId, AdmissionRecord, ClaimAdmissionHandle, ClaimDigest, DigestField, Query,
 };
 pub use enclosure::{Definition, Family, PuQuantity};
+/// Re-exported so a consumer that may not depend on `fchem-elements` directly (such as the `fchem-vv` journey target)
+/// can invoke `Definition::MolarMass` without widening its normal dependency set.
+pub use fchem_elements::molar_mass::MolarMassUnit;
 pub use policy::{DecisionKind, POLICY_ID, PolicyFingerprint};
 pub use refusal::{NoAdmissionCause, Refusal, RefusalCode, Result};
 pub use verifier::evidence::EvidenceRequest;

@@ -130,7 +130,7 @@ fn committed_seals_recompute_from_the_tree() {
         );
     }
     assert!(
-        out.contains("data/chemreg: 5 records, 10 files, SEAL agrees"),
+        out.contains("data/chemreg: 5 records, 59 files, SEAL agrees"),
         "{out}"
     );
     let (chemdb_digest, chemreg_digest) = digests.expect("ran");
@@ -165,10 +165,10 @@ fn planted_licence_check_failure_writes_no_seal() {
     let committed = std::fs::read_to_string(real.join(RECEIPT_FILE)).expect("committed receipt");
     let parsed =
         receipt::verify(&committed, &real).expect("the committed receipt binds the sealed inputs");
-    assert_eq!(
-        parsed.not_live,
-        ["9", "10", "ci-record"],
-        "not-live slots are recorded, never PASS"
+    assert!(
+        parsed.not_live.is_empty(),
+        "all 13/13 check-corpus-licenses slots (including checks 9, 10, and ci-record) are now live; got {:?}",
+        parsed.not_live
     );
     lines.push(
         Line::check("BD-056.04", "seal/licence-receipt/committed", started)

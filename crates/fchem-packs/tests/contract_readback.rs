@@ -34,6 +34,10 @@ const LIVE: &[&str] = &[
     "Census and refusal baseline (BD-056.03)",
     "Seal (BD-056.04)",
     "Seal record (BD-056.05)",
+    "Rights types & default-deny eval (BD-550.01–.02)",
+    "Rights joins, tiers, records & audit (BD-550.03–.07)",
+    "G-DATA-93 arms (a)–(h) & KILL-DATA-90 (BD-550.09)",
+    "E2e internal-only evidence CI validation (BD-550.10)",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.
@@ -141,7 +145,7 @@ fn contract_module_families_match_the_loc_budget_row() {
         .expect("Module families line");
     assert_eq!(
         line,
-        "Module families: [emit, import, licence, lint, manifest, pack, quarantine, refusal, seal]."
+        "Module families: [emit, import, licence, lint, manifest, pack, quarantine, refusal, rights, seal]."
     );
     let budget = std::fs::read_to_string(root().join("../../registries/loc_budget.toml"))
         .expect("loc_budget.toml");
@@ -150,7 +154,7 @@ fn contract_module_families_match_the_loc_budget_row() {
         .find(|r| r.contains("name = \"fchem-packs\""))
         .expect("fchem-packs row");
     assert!(
-        row.contains(r#"families = ["emit", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "seal"]"#),
+        row.contains(r#"families = ["emit", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "rights", "seal"]"#),
         "loc_budget families changed: {row}"
     );
 }

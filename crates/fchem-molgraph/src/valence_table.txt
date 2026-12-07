@@ -86,3 +86,5 @@ Cu  2   0        ION
 Zn  0   2        MET
 Zn  2   0        ION
 Ag  1   0        ION
+Cd  0   2        MET
+Cd  2   0        ION

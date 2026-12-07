@@ -63,3 +63,45 @@ fn every_registered_arm_is_a_live_test_in_source() {
         "a desk check is PENDING, never PASS"
     );
 }
+
+#[test]
+fn all_29_d013_m0_gates_are_registered_in_liveness_harness() {
+    use std::collections::BTreeSet;
+    let tol = ToleranceFile::committed().expect("committed tolerances");
+    let registry = Registry::new(entries::registered_pairs(), &tol).expect("committed registry");
+    let registered: BTreeSet<String> = registry
+        .pairs()
+        .iter()
+        .map(|p| p.gate.as_str().to_owned())
+        .collect();
+    let staging = include_str!("../registers/g_vv_staging.toml");
+    let mut m0_gates = BTreeSet::new();
+    let mut current_id: Option<&str> = None;
+    let mut current_is_m0 = false;
+    let mut flush = |id: &mut Option<&str>, is_m0: &mut bool| {
+        if *is_m0
+            && let Some(gid) = *id
+        {
+            m0_gates.insert(gid.to_owned());
+        }
+        *id = None;
+        *is_m0 = false;
+    };
+    for raw in staging.lines() {
+        let line = raw.trim();
+        if line == "[[gate]]" {
+            flush(&mut current_id, &mut current_is_m0);
+        } else if let Some(rest) = line.strip_prefix("id = \"") {
+            current_id = rest.strip_suffix('"');
+        } else if line == "live_phase = \"M0\"" {
+            current_is_m0 = true;
+        }
+    }
+    flush(&mut current_id, &mut current_is_m0);
+    assert_eq!(m0_gates.len(), 29, "D-013 defines exactly 29 M0 gates");
+    let missing: Vec<&String> = m0_gates.difference(&registered).collect();
+    assert!(
+        missing.is_empty(),
+        "M0 G-VV-CG* gates missing from fchem-vv planted::entries: {missing:?}"
+    );
+}

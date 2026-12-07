@@ -27,6 +27,7 @@ pub mod manifest;
 pub mod pack;
 pub mod quarantine;
 pub mod refusal;
+pub mod rights;
 pub mod seal;
 
 pub use refusal::{Refusal, Result, Rule};

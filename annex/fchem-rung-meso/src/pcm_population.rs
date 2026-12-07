@@ -250,6 +250,8 @@ impl HazardCard {
 
 /// A conditional growth law following a nucleation event.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// Keep `Linear` inline to preserve ergonomic pattern matching on the public enum.
+#[allow(clippy::large_enum_variant)]
 pub enum GrowthLaw {
     Instantaneous,
     /// Each nucleated capsule grows linearly from zero to one over this time.

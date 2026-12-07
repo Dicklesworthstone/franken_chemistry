@@ -61,7 +61,8 @@ fn refuses_ambiguous_nullspace_and_wrong_side_species() {
 
 #[test]
 fn solved_coefficients_share_the_existing_canonical_conservation_certificate() {
-    let cases: &[(&[&str], &[&str], &[i128], &[i128])] = &[
+    type BalanceCase<'a> = (&'a [&'a str], &'a [&'a str], &'a [i128], &'a [i128]);
+    let cases: &[BalanceCase<'_>] = &[
         (&["H2", "O2"], &["H2O"], &[2, 1], &[2]),
         (&["C3H8", "O2"], &["CO2", "H2O"], &[1, 5], &[3, 4]),
         (&["Ag+", "Cl-"], &["AgCl"], &[1, 1], &[1]),
@@ -191,7 +192,7 @@ fn cancelling_labelled_spectators_do_not_fork_an_ordinary_certificate() {
     for _ in 0..terms.len() {
         assert_eq!(
             verify_reaction_with_label_count(&terms).unwrap(),
-            (expected.clone(), 0)
+            (expected, 0)
         );
         terms.rotate_left(1);
     }

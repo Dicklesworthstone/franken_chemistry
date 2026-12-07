@@ -29,7 +29,10 @@ use crate::units::{AcidNumber, Density, EquivalentWeight, NcoContent, OhNumber};
 use fchem_elements::codec::{self, Canonical, Decoder, Encoder, Field, Id, IdKind};
 use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_molgraph::MoleculeId;
-use fchem_polymer::PolymerSpecId;
+use fchem_polymer::{
+    Architecture, FCHEM_IO_BIGSMILES_DESC, MolarMass, Moments, Mwd, MwdBasis, MwdForm,
+    ParametricFamily, PolymerSpecId, parse_bigsmiles,
+};
 use fs_blake3::ContentHash;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -801,5 +804,106 @@ impl IngredientCard {
             SemanticValue::Density(v) => Some(v),
             _ => None,
         })
+    }
+}
+
+/// Parse a SMILES string through `fchem-molgraph` and return its canonical [`MoleculeId`].
+///
+/// Refuses invalid SMILES syntax or unclosed molecule graphs with `fchem-molgraph`'s canonical §29.6 IO code.
+pub fn parse_canonical_molecule_smiles(smiles: &str) -> FormulationResult<MoleculeId> {
+    let molecule = fchem_molgraph::read_smiles(smiles)?;
+    Ok(molecule.id()?)
+}
+
+/// Parse a linear Flory–Schulz polymer specification (BigSMILES + exact `Mn`, `Mw` moments) through `fchem-polymer`
+/// and return its canonical [`PolymerSpecId`].
+///
+/// Refuses invalid BigSMILES syntax or invalid MWD constraints (`Mw < Mn`, non-positive moments) with `fchem-polymer`'s
+/// canonical §29.6 IO code.
+pub fn parse_linear_flory_schulz_polymer(
+    bigsmiles: &str,
+    mn: Rational,
+    mw: Rational,
+) -> FormulationResult<PolymerSpecId> {
+    let mwd = Mwd::new(
+        MwdBasis::Number,
+        MwdForm::Parametric {
+            family: ParametricFamily::FlorySchulz,
+            moments: Moments::MnMw {
+                mn: MolarMass::exact(mn),
+                mw: MolarMass::exact(mw),
+            },
+        },
+    )
+    .map_err(|r| {
+        FormulationRefusal::new(
+            FormulationCode::Io(r.code.as_str()),
+            r.to_string(),
+            "Provide valid positive Mn and Mw moments with Mw >= Mn.",
+        )
+    })?;
+    let spec = parse_bigsmiles(bigsmiles)
+        .map_err(|r| {
+            FormulationRefusal::new(
+                FormulationCode::Io(r.code.as_str()),
+                r.to_string(),
+                "Provide a valid M0-subset BigSMILES string.",
+            )
+        })?
+        .into_spec(Architecture::Linear, mwd)
+        .map_err(|r| {
+            FormulationRefusal::new(
+                FormulationCode::Io(r.code().unwrap_or(FCHEM_IO_BIGSMILES_DESC)),
+                r.to_string(),
+                "Ensure the BigSMILES repeat units and architecture are consistent.",
+            )
+        })?;
+    Ok(spec.id())
+}
+
+#[cfg(test)]
+mod polymer_tests {
+    use super::*;
+
+    #[test]
+    fn parse_linear_flory_schulz_polymer_accepts_valid_and_refuses_invalid_with_canonical_codes() {
+        let mn = Rational::integer(2000);
+        let mw = Rational::integer(3900);
+        let id = parse_linear_flory_schulz_polymer(
+            "{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}",
+            mn,
+            mw,
+        )
+        .expect("valid poly(butylene adipate) BigSMILES + Flory-Schulz MWD");
+        assert!(id.display().starts_with("fchem:polymer:"));
+
+        // Mw < Mn must refuse with canonical FCHEM-IO-MWD-INVALID.
+        let mwd_err = parse_linear_flory_schulz_polymer(
+            "{[][<]OCCCCO[<],[>]C(=O)CCCCC(=O)[>];[>][H][]}",
+            Rational::integer(4000),
+            Rational::integer(2000),
+        )
+        .expect_err("Mw < Mn must refuse");
+        assert_eq!(mwd_err.code.as_str(), "FCHEM-IO-MWD-INVALID");
+
+        // Malformed BigSMILES must refuse with canonical FCHEM-IO-BIGSMILES-DESC.
+        let bs_err = parse_linear_flory_schulz_polymer("not-bigsmiles", mn, mw)
+            .expect_err("invalid BigSMILES must refuse");
+        assert_eq!(bs_err.code.as_str(), FCHEM_IO_BIGSMILES_DESC);
+    }
+
+    #[test]
+    fn parse_canonical_molecule_smiles_accepts_valid_and_refuses_malformed() {
+        let id = parse_canonical_molecule_smiles("CCC(CO)(CO)CO")
+            .expect("valid TMP triol SMILES parses");
+        assert!(id.display().starts_with("fchem:molecule:"));
+
+        let err = parse_canonical_molecule_smiles("NOT-A-VALID-SMILES@@@")
+            .expect_err("malformed SMILES must refuse");
+        assert!(
+            err.code.as_str().starts_with("FCHEM-"),
+            "expected canonical refusal code, got {}",
+            err.code.as_str()
+        );
     }
 }

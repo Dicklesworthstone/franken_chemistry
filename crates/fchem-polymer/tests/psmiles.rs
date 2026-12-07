@@ -88,3 +88,23 @@ fn from_psmiles_passes_the_size_cap_through() {
     let text = format!("[*]{}[*]", "C".repeat(200));
     assert!(RepeatUnit::from_psmiles(read_smiles(&text).unwrap()).is_ok());
 }
+
+#[test]
+fn from_psmiles_accepts_polymetrix_divalent_cadmium_polyurethanes() {
+    // PolyMetriX (10.5281/zenodo.15210035) rows 3347 and 3501: divalent O-[Cd]-O dicarboxylate
+    // links in polyurethane repeat units; both parse cleanly end-to-end once Cd 0 2 MET is present.
+    let cases = [
+        "[*]NC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC(=O)Nc1ccc(C)c([*])c1",
+        "[*]NCCCCCCNC(=O)OCCCCCOC(=O)c1ccccc1C(=O)O[Cd]OC(=O)c1ccccc1C(=O)OCCCCCOC([*])=O",
+    ];
+    for smi in cases {
+        let mol = read_smiles(smi).unwrap_or_else(|r| panic!("{smi}: {r}"));
+        let unit = RepeatUnit::from_psmiles(mol.clone()).unwrap_or_else(|r| panic!("{smi}: {r}"));
+        let types: Vec<SiteType> = unit.sites().values().copied().collect();
+        assert_eq!(types, [SiteType::Lt, SiteType::Gt], "{smi}");
+        let written = fchem_molgraph::write_smiles(&mol, fchem_molgraph::AromaticForm::Perceived)
+            .expect("write smiles");
+        let reread = read_smiles(&written.text).expect("reread smiles");
+        assert_eq!(mol.id().unwrap(), reread.id().unwrap(), "{smi}");
+    }
+}

@@ -432,3 +432,43 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-450.09", evidence = "crates/fchem-claim/src/permission/properties.rs" },
 ]
+
+[gate."G-VV-CG0-03"]                    # non-negativity, formulation arm (§48.3; PD-542)
+semantics = "exact"
+quantity  = "negative_ingredient_amounts_accepted_or_clipped"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-041.08", evidence = "crates/fchem-formulation/tests/gates.rs; crates/fchem-formulation/tests/properties.rs" },
+]
+
+[gate."G-VV-CG0-04"]                    # exact simplex closure (§48.3; PD-09)
+semantics = "exact"
+quantity  = "f64_or_non_unit_simplex_compositions_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-041.08", evidence = "crates/fchem-formulation/tests/gates.rs; crates/fchem-formulation/tests/properties.rs" },
+]
+
+[gate."G-VV-CG3-04"]                    # unit-system invariance within 4 ulp/conversion & exact rationals (§48.6; PD-29)
+semantics = "exact"
+quantity  = "unit_conversion_cases_exceeding_4_ulp_per_conversion_or_exact_mismatch"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-052.10", evidence = "crates/fchem-elements/tests/cg3_04.rs; crates/fchem-packs/tests/cg3_04.rs" },
+]
+
+[gate."G-VV-CG3-07"]                    # pure-endpoint and same-identity slot merging (§48.6; PD-31)
+semantics = "exact"
+quantity  = "duplicate_identity_slots_unmerged_or_endpoint_mismatches"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-041.08", evidence = "crates/fchem-formulation/tests/gates.rs; crates/fchem-formulation/tests/properties.rs" },
+]
+
+[gate."G-VV-CG4-01"]                    # runtime under lab 12 fed oracles + await-point injection (§48.7; PD-34)
+semantics = "exact"
+quantity  = "lab_oracle_violations_across_12_fed_oracles"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-029.08", evidence = "crates/fchem-runtime/tests/lab_cg4_01.rs" },
+]

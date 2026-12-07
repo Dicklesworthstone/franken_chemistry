@@ -180,6 +180,6 @@ bytes against their own md5 and size, not the pinned file).
   profile, and no joint distribution of branch length, chain mass and functionality is constructed. These are
   stated partial constraints, not proof of a physical polymer's microstructure or a property prediction.
 - Specs in tests and the J-B-01 e2e are illustrative stand-ins; the journey cards carry no structures (BD-065).
-- Gate records: no `gate_evidence` is written (`fchem-claims.json` does not exist at this revision), and the ledger,
-  `xtask check-substrate` and DSR are not used here; `xtask check-contracts` checks the headings, and
-  `tests/contract_readback.rs` reads back the conformance rows.
+- Gate records: `fchem-claims.json` now holds the 14 seed rows (all `ungated` pending BD-063/BD-075 `gate_evidence`),
+  and `xtask check-contracts`, `xtask check-substrate` and `tests/contract_readback.rs` run live; the ledger and DSR
+  remain open.

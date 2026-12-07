@@ -441,7 +441,7 @@ impl Canonical for PlantedWholeChainConcept {
 #[test]
 fn thousand_seeded_lineages_keep_founder_hash_and_all_historical_bytes() {
     let started = Instant::now();
-    let master = master_seed(0x5520_03);
+    let master = master_seed(0x0055_2003);
     for case in 0..1_000 {
         let seed = case_seed(master, case);
         let mut rng = Rng::new(seed);

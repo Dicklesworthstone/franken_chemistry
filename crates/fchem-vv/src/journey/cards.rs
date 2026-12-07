@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use fchem_formulation::Rational;
+use fchem_packs::licence::{Placement, parse_tier, placement};
 use fchem_packs::seal::{Partition, SealedCorpus};
 
 use crate::gauntlet::toml::{self, Document, TableBlock, Value as T};
@@ -282,6 +283,13 @@ fn card<'a>(
     // A listing missing its tier, status or label is refused naming the card (BD-065.02: no §29.6 code, [U]).
     let label = at("listing");
     let listed_tier = string(e, "licence_tier", &label)?;
+    let parsed_tier = parse_tier(&listed_tier)
+        .ok_or_else(|| at(&format!("licence_tier `{listed_tier}` is not a §33.2 tier")))?;
+    if placement(parsed_tier) == Placement::Quarantine {
+        return Err(at(&format!(
+            "licence_tier `{listed_tier}` places the card in quarantine; quarantined material never runs in a journey"
+        )));
+    }
     let listed_status = string(e, "uncertainty_status", &label)?;
     let synthetic = boolean(e, "synthetic", &label)?;
     // A listing marked `licence-pending` is named for the record only (§38.8: GF-02a stands in until the licence

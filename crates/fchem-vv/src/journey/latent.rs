@@ -468,10 +468,26 @@ impl StageImpl for LatentBudget {
     }
 
     fn run(&self, ctx: &mut StageContext<'_>) -> Attempt {
+        if ctx.checkpoint.checkpoint().is_err() {
+            return Attempt::Done(StageReport {
+                outcome: StageOutcome::Failed {
+                    error: "cancelled before the operation".into(),
+                },
+                produced: Vec::new(),
+                consumed: Vec::new(),
+                spans: Vec::new(),
+                colour: None,
+                policy: None,
+            });
+        }
         let report = match Self::evaluate(ctx) {
             Ok((b, row)) if b.colour() == "Estimated" => {
                 let mut produced = Vec::new();
-                let mut consumed = Vec::new();
+                let mut consumed = vec![Consumed {
+                    krate: "fchem-runtime".into(),
+                    operation: "fchem_runtime::Checkpoint::checkpoint".into(),
+                    into: Destination::Quantity("claim_passport_fragment".into()),
+                }];
                 if !b.is_no_claim() {
                     produced.push((
                         "latent_heat_budget_j_kg".to_owned(),

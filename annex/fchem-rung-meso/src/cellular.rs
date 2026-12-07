@@ -52,21 +52,22 @@ impl CellularKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct ClosedFace {
+    c_face: QuantityInput,
+    edge_solid_fraction: QuantityInput,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Form {
-    Open {
-        c1: QuantityInput,
-    },
-    Closed {
-        c1: QuantityInput,
-        c_face: QuantityInput,
-        edge_solid_fraction: QuantityInput,
-    },
+    Open,
+    Closed(Box<ClosedFace>),
 }
 
 /// A sourced model card with a checked density domain. Supports are independent
 /// except that phi and 1-phi are the same edge-fraction variable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellularModel {
+    c1: QuantityInput,
     form: Form,
     max_relative_density: Rational,
 }
@@ -74,7 +75,7 @@ pub struct CellularModel {
 impl CellularModel {
     pub fn open_cell(c1: QuantityInput, max_relative_density: Rational) -> Result<Self> {
         sourced_nonnegative(&c1, "open-cell bending coefficient C1")?;
-        Self::checked(Form::Open { c1 }, max_relative_density)
+        Self::checked(c1, Form::Open, max_relative_density)
     }
 
     pub fn closed_cell(
@@ -88,16 +89,16 @@ impl CellularModel {
         sourced_nonnegative(&edge_solid_fraction, "fraction of solid in cell edges")?;
         fraction_input(&edge_solid_fraction, "fraction of solid in cell edges")?;
         Self::checked(
-            Form::Closed {
-                c1,
+            c1,
+            Form::Closed(Box::new(ClosedFace {
                 c_face,
                 edge_solid_fraction,
-            },
+            })),
             max_relative_density,
         )
     }
 
-    fn checked(form: Form, max_relative_density: Rational) -> Result<Self> {
+    fn checked(c1: QuantityInput, form: Form, max_relative_density: Rational) -> Result<Self> {
         if max_relative_density <= Rational::ZERO || max_relative_density > Rational::ONE {
             return Err(domain(
                 "maximum relative density must lie in (0, 1]",
@@ -105,6 +106,7 @@ impl CellularModel {
             ));
         }
         let model = Self {
+            c1,
             form,
             max_relative_density,
         };
@@ -121,28 +123,23 @@ impl CellularModel {
 
     pub const fn kind(&self) -> CellularKind {
         match self.form {
-            Form::Open { .. } => CellularKind::OpenCell,
-            Form::Closed { .. } => CellularKind::ClosedCell,
+            Form::Open => CellularKind::OpenCell,
+            Form::Closed(_) => CellularKind::ClosedCell,
         }
     }
     pub fn c1(&self) -> &QuantityInput {
-        match &self.form {
-            Form::Open { c1 } | Form::Closed { c1, .. } => c1,
-        }
+        &self.c1
     }
     pub fn c_face(&self) -> Option<&QuantityInput> {
         match &self.form {
-            Form::Open { .. } => None,
-            Form::Closed { c_face, .. } => Some(c_face),
+            Form::Open => None,
+            Form::Closed(face) => Some(&face.c_face),
         }
     }
     pub fn edge_solid_fraction(&self) -> Option<&QuantityInput> {
         match &self.form {
-            Form::Open { .. } => None,
-            Form::Closed {
-                edge_solid_fraction,
-                ..
-            } => Some(edge_solid_fraction),
+            Form::Open => None,
+            Form::Closed(face) => Some(&face.edge_solid_fraction),
         }
     }
     pub fn max_relative_density(&self) -> Rational {
@@ -168,26 +165,22 @@ impl CellularModel {
 
     fn factor_on(&self, density: RationalInterval) -> Result<RationalInterval> {
         match &self.form {
-            Form::Open { c1 } => c1.bounds().checked_mul(density.checked_mul(density)?),
-            Form::Closed {
-                c1,
-                c_face,
-                edge_solid_fraction,
-            } => {
+            Form::Open => self.c1.bounds().checked_mul(density.checked_mul(density)?),
+            Form::Closed(face) => {
                 // Nonnegative coefficients make the factor nondecreasing in
                 // density, C1 and Cface. Only phi can have an interior extremum.
                 let lo = closed_range(
                     density.lo(),
-                    c1.bounds().lo(),
-                    c_face.bounds().lo(),
-                    edge_solid_fraction.bounds(),
+                    self.c1.bounds().lo(),
+                    face.c_face.bounds().lo(),
+                    face.edge_solid_fraction.bounds(),
                 )?
                 .lo();
                 let hi = closed_range(
                     density.hi(),
-                    c1.bounds().hi(),
-                    c_face.bounds().hi(),
-                    edge_solid_fraction.bounds(),
+                    self.c1.bounds().hi(),
+                    face.c_face.bounds().hi(),
+                    face.edge_solid_fraction.bounds(),
                 )?
                 .hi();
                 RationalInterval::new(lo, hi)

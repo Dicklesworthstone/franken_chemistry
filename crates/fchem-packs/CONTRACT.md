@@ -10,7 +10,7 @@ dependency). Binary: `fchem-pack`.
 Journey step served: all journeys read packs through the seal; first `J-A-01 / J0-touch identity stage` (stage-2 cards
 resolve under the seal; BD-052.11, `tests/e2e_touch_identity.rs`).
 
-Module families: [emit, import, licence, lint, manifest, pack, quarantine, refusal, seal].
+Module families: [emit, import, licence, lint, manifest, pack, quarantine, refusal, rights, seal].
 
 ## Public types and semantics
 
@@ -93,6 +93,11 @@ Module families: [emit, import, licence, lint, manifest, pack, quarantine, refus
   (`build`, `check`, `digests`, `fchem.seal-record.v1`); `UpstreamPackRef::new`.
 - `fchem-pack seal --write --receipt <file>`, `upstream-lock`, `census`, `seal-record` (BD-056); `seal` also checks
   or writes `data/chemreg/SEAL` (`fchem_registry::ChemregSeal`) when the root has a `data/chemreg`.
+- `rights` (BD-550; §33.7, ADR-093): purpose-specific `RightsRecord` (`types`), default-deny `evaluate_use` and
+  KILL-DATA-90 `FreezeLatch` (`eval`), per-purpose `meet_grants`/`meet_scopes`/`derive_record` (`join`), computed §33.2
+  display/placement `tier_of` (`tier`; never an authorization), out-of-git `evidence/` store and `ValidationVerdict`
+  publisher (`evidence`), passport `RightsProfile` (zero colour field) and `fchem-pack rights audit <artefact>`
+  (`audit`).
 
 Nothing here computes a property value, so nothing here emits an epistemic colour or mints `Verified` or `Validated`
 (§6.0); model outputs stay `Estimated` claims elsewhere and never enter a chemdb observation pack.
@@ -170,8 +175,9 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 | `FCHEM-DATA-EMIT-GRAMMAR` | A field violating `material-tsv-v1` grammar (identifier, unit, number, record shape) | Correct the named field |
 | `FCHEM-NUM-NONFINITE` | A number not finite in f64 | Write a finite value |
 | `FCHEM-NUM-OVERFLOW` | A unit scale or converted value beyond its representation | Use a unit nearer the magnitude |
+| `FCHEM-DATA-RIGHTS-PURPOSE` | A use whose purpose no active grant or unexpired `ProvisionalGrant` covers, a frozen source (`KILL-DATA-90`), a PD-446 `Unknown` grant, or a malformed/unsigned `RightsRecord` (`BD-550`) | Obtain a verified basis, counsel re-sign, or unexpired `ProvisionalGrant` covering the purpose |
 
-Owned and not yet raised: `FCHEM-DATA-AXES-MISSING` (BD-126), `FCHEM-DATA-RIGHTS-PURPOSE` (BD-550),
+Owned and not yet raised: `FCHEM-DATA-AXES-MISSING` (BD-126),
 `FCHEM-DATA-LINEAGE-AUDIT-MISSING` (BD-122). The row's other owners keep theirs: `fchem-cli`
 (`FCHEM-DATA-LAB-PROVENANCE-INCOMPLETE`), `fchem-formulation` and `fchem-vv`.
 
@@ -220,6 +226,12 @@ Rows follow §45.5 as text until BD-604's typed properties land. Portability is 
 | `lint::{Registry::{standard, with_licence_map, from_checks, select, run}, Subject::{from_files, from_dir}, RuleId::parse, check_role_class}`, `lint::nl04::{restricted, names_srd_or_srm, downgrade}`, `lint::nl05::{walk, ProvenanceExt::{encode, parse}}`, `Sidecar::{encode, parse}`, `pack::computed::{ComputedPack::new, place_computed, check_place_computed}`, `emit::check_place` (BD-053.01–.04) | ExactValue | n/a (exact) | cross-isa | none | shown: rch worker ISA |
 | `lint::card::{lint_species, ThermoRange::from_nasa9, SpeciesCard::{parse, encode}}` (BD-053.05) | BoundedApproximation (binary64; relative residual ≤ 1e-10) | Proof for the polynomial terms (fixed-length sums, IEEE-754 rounding); EmpiricalBenchmark for the ln T terms (`tests/card_lint.rs` property) | same-isa (platform `ln`) | none | shown: rch worker ISA |
 | `lint::card::{lint_kinetics, ln_kc, KineticsCard::{parse, encode, in_unit}}` (BD-053.05, .08) | BoundedApproximation (binary64 `ln`; absolute residual ≤ 1e-12) | EmpiricalBenchmark (`tests/cg0_09_lint.rs`, honest pair in both units) | same-isa (platform `ln`) | none | shown: rch worker ISA |
+| `rights::types::{RightsRecord::{build, encode, parse}, ProvisionalGrant::new, Date::parse}` (BD-550.01) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `rights::eval::{evaluate_use, FreezeLatch::{encode, parse, latch_kill_data_90, clear_by_counsel}}` (BD-550.02, .08) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `rights::join::{meet_scopes, meet_grants, derive_record}` (BD-550.03) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `rights::tier::{tier_of, narrower_tier}` (BD-550.04) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `rights::evidence::{EvidenceStore::{open, admit_payload, read_for_purpose, validate_internal_only}, ValidationVerdict::to_json}` (BD-550.06) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
+| `rights::audit::{audit_artefact, RightsProfile::format_table}` (BD-550.07) | ExactValue | Proof | cross-isa (fails closed to same-isa on OPEN-SUB-102 single-ISA branch) | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -271,6 +283,10 @@ Live rows (BD-052):
 | Census and refusal baseline (BD-056.03) | A lock at another rev; a record naming a pack the lock does not lock | `tests/census.rs::census_refuses_another_rev_and_an_unlocked_record` | `tests/census.rs::census_recount_at_the_pinned_rev_matches_the_committed_tables` |
 | Seal (BD-056.04) | A FAIL, stale or malformed licence receipt on a seal write; a one-byte tamper, re-tier, extension change or registry-file tamper left with the old SEAL | `tests/sealed_corpus.rs::planted_licence_check_failure_writes_no_seal`, `tests/sealed_corpus.rs::sealed_corpus_seal_properties_hold` | `tests/sealed_corpus.rs::committed_seals_recompute_from_the_tree` |
 | Seal record (BD-056.05) | A record with one digest altered | `tests/sealed_corpus.rs::seal_record_digests_match_the_tree_and_a_planted_digest_is_rejected` | `tests/sealed_corpus.rs::seal_record_digests_match_the_tree_and_a_planted_digest_is_rejected` |
+| Rights types & default-deny eval (BD-550.01–.02) | One/duplicate curator, blank rationale, incomplete provisional grant; uncovered purpose, `RightsBasis::Unknown` + noncommercial (PD-446), expired/superseded provisional grant | `tests/g_data_93.rs::bd_550_01_types_construction_and_roundtrip_property`, `tests/g_data_93.rs::bd_550_02_default_deny_unknown_and_provisional_expiry_property` | `tests/g_data_93.rs::bd_550_01_types_construction_and_roundtrip_property`, `tests/g_data_93.rs::bd_550_02_default_deny_unknown_and_provisional_expiry_property` |
+| Rights joins, tiers, records & audit (BD-550.03–.07) | Restriction drop in derived record, `InternalOnly` ∧ `NonCommercialOnly` commercial request, unrepresentable scope meet; stale `ShareAlike` and ND/NC tiers; ungranted `evidence/` read and payload byte leak; missing-record audit | `tests/g_data_93.rs::bd_550_03_grant_joins_scope_meet_and_dag_properties`, `tests/g_data_93.rs::bd_550_04_computed_tiers_and_narrowing_property`, `tests/g_data_93.rs::bd_550_06_evidence_store_purpose_gate_and_non_leakage_property`, `tests/g_data_93.rs::bd_550_07_rights_audit_cli_profile_and_parity_property` | `tests/g_data_93.rs::bd_550_05_all_bd013_register_sources_have_valid_two_curator_records`, `tests/g_data_93.rs::bd_550_08_freeze_latch_kill_data_90_blocks_prior_and_provisional_until_counsel_resigns` |
+| G-DATA-93 arms (a)–(h) & KILL-DATA-90 (BD-550.09) | Arm (a) payload byte in CI log, (b) NC record served to commercial in-process request (L20), (c) none (honest-only), (d) derived record dropping input restriction, (e) PD-446 manufacturing NC grant from `RightsBasis::Unknown`, (f) documented §105/CC-BY confined to noncommercial, (g) expired `ProvisionalGrant` admitting use, (h) fetch-at-test of `Unknown` ThermoML refusing `Obtain` | `tests/g_data_93.rs::g_data_93_all_eight_arms_planted_and_honest` | `tests/g_data_93.rs::g_data_93_all_eight_arms_planted_and_honest` |
+| E2e internal-only evidence CI validation (BD-550.10) | Any `>= 8`-byte payload window in published verdict or §56.0 JSONL log | `tests/e2e_evidence_validate.rs::e2e_ci_validate_over_internal_evidence_publishes_only_verdict_and_reproduces` | `tests/e2e_evidence_validate.rs::e2e_ci_validate_over_internal_evidence_publishes_only_verdict_and_reproduces` |
 
 Benchmark (BD-052.05, record not gate): `tests/seal_bench.rs::seal_recompute_record` against the ≤ 1 s TARGET (§46.4).
 Read-back of this section: `tests/contract_readback.rs`.
@@ -321,6 +337,6 @@ Owned gates (BD-051.02 list; owners, planted defects, live beads):
 - BD-056: the M0 `data/chemdb` is the empty sealed partition (no pack is two-key curated, licence-cleared and
   consumer-bearing at M0, and no FrankenSim pack may be copied in). OPEN (BD-181): no owned clone or pinned xtask
   binary, so `upstream.lock` records `xtask_binary unbuilt BD-181` and the NL-03 guard hashes the pinned cargo
-  checkout's `data/matdb/`, not the clone's tracked files. OPEN (BD-019): `check-substrate` is unavailable at HEAD.
+  checkout's `data/matdb/`, not the clone's tracked files. `xtask check-substrate` (BD-019) now runs live on `main`.
   `fchem-pack seal --write` without `--receipt` still writes (the xtask `--seal` wrapper does not pass one yet;
   reported to the lead). The census is a text count of FrankenSim's files, not its compiler's reading.

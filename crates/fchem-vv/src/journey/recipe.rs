@@ -353,6 +353,18 @@ impl StageImpl for Recipe {
     }
 
     fn run(&self, ctx: &mut StageContext<'_>) -> Attempt {
+        if ctx.checkpoint.checkpoint().is_err() {
+            return Attempt::Done(StageReport {
+                outcome: StageOutcome::Failed {
+                    error: "cancelled before the operation".into(),
+                },
+                produced: Vec::new(),
+                consumed: Vec::new(),
+                spans: Vec::new(),
+                colour: None,
+                policy: None,
+            });
+        }
         let report = match Self::evaluate(ctx) {
             Ok((f, admitted, row)) => StageReport {
                 outcome: StageOutcome::Evaluated,
@@ -374,6 +386,11 @@ impl StageImpl for Recipe {
                     ("kver_receipt".into(), Value::Id(admitted.receipt.clone())),
                 ],
                 consumed: vec![
+                    Consumed {
+                        krate: "fchem-runtime".into(),
+                        operation: "fchem_runtime::Checkpoint::checkpoint".into(),
+                        into: Destination::Quantity("w_pcm".into()),
+                    },
                     Consumed {
                         krate: "fchem-formulation".into(),
                         operation: "fchem_formulation::FormulationSpec::basis (exact feed simplex)"

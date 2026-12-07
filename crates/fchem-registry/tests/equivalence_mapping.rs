@@ -283,7 +283,7 @@ fn decoder_rejects_noncanonical_sets_unknown_variant_and_missing_review_fields()
 #[test]
 fn seeded_splits_are_order_invariant_and_never_alias_old_authority() {
     let started = Instant::now();
-    let master = master_seed(0x5520_02);
+    let master = master_seed(0x0055_2002);
     for case in 0..1_000 {
         let seed = case_seed(master, case);
         let mut rng = Rng::new(seed);

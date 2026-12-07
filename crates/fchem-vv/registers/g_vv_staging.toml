@@ -1,0 +1,828 @@
+# BD-063.01 & BD-063.06: Complete 74-row G-VV CG staging register (plan §48.14, D-013).
+# Protected by CGR-07 (registries/non_deletion.toml) and cross-checked on every merge by
+# `cargo xtask check-gates` against crates/fchem-vv/registers/gates.txt and plan/spec/gates.toml.
+# Phase totals (D-013): M0 = 29 (cum 29), M1 = 18 (cum 47), M2 = 17 (cum 64), M3 = 10 (cum 74).
+schema = "fchem.g-vv-staging.v1"
+plan_section = "§48.14 (D-013)"
+recorded_on = "2026-12-05"
+m0_count = 29
+m1_count = 18
+m2_count = 17
+m3_count = 10
+total_count = 74
+g_rung_01_components = ["G-VV-CG0-01", "G-VV-CG0-04", "G-VV-CG0-12", "G-VV-CG3-01", "G-VV-CG3-02"]
+g_rung_01_round_trip = "BD-036 graph->SMILES->graph property test"
+
+[[gate]]
+id = "G-VV-CG0-01"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.3"
+owner_crates = "fchem-formula (construction); fchem-polymer (PD-14); every crate that builds a stoichiometric matrix (fchem-rung-network, fchem-thermo-bridge, fchem-durability) (beads R1)"
+planted_defect = "PD-13 urethane step missing one H, refused with the element named; PD-14 Mn as an integer, refused by type"
+live_via = "BD-034, BD-038"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-03"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.3"
+owner_crates = "As CG0-02, plus fchem-formulation"
+planted_defect = "PD-02 (BDF rtol 1e-3, min −3.5e-7); PD-542 (negative ingredient amount or silent clipping to zero in FormulationSpec; beads R1)"
+live_via = "BD-041"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-04"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.3"
+owner_crates = "fchem-formulation"
+planted_defect = "PD-09 f64 [0.7, 0.2, 0.1] refused"
+live_via = "BD-041"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-09"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.3"
+owner_crates = "fchem-packs (card lint); fchem-thermo-bridge"
+planted_defect = "PD-18 h-coefficients inconsistent with c_p; PD-412"
+live_via = "BD-053"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-12"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.3"
+owner_crates = "fchem-polymer"
+planted_defect = "PD-21 Đ < 1 refused"
+live_via = "BD-038"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG1-02"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.4"
+owner_crates = "fchem-vv"
+planted_defect = "PD-04 T-ladder: the global fit 1.81 must be rejected / local orders 2.00, 2.00 qualify"
+live_via = "BD-058"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-01"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.6"
+owner_crates = "fchem-formula, fchem-molgraph, fchem-formulation, fchem-rung-gc, fchem-rung-md"
+planted_defect = "PD-09 / PD-11; PD-540 (order-dependent ElementalMatrix or SpeciesId under formula-term permutation; beads R1)"
+live_via = "BD-034, BD-036"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-02"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.6"
+owner_crates = "fchem-molgraph, fchem-registry"
+planted_defect = "PD-27 ties broken by input order"
+live_via = "BD-036"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-04"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.6"
+owner_crates = "fchem-elements, fchem-packs, fchem-rung-md"
+planted_defect = "PD-29 kcal read as kJ"
+live_via = "BD-032, BD-052"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-07"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.6"
+owner_crates = "fchem-formulation, fchem-rung-gc, fchem-rung-meso"
+planted_defect = "PD-31 identity merging skipped (ΔS = R ln 2 per mole, the Gibbs paradox)"
+live_via = "BD-041"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-11"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.6"
+owner_crates = "fchem-molgraph, fchem-formulation, fchem-polymer"
+planted_defect = "PD-33 dropped end groups; PD-541 (aromatic vs Kekulé SMILES path giving distinct MoleculeId; beads R1)"
+live_via = "BD-036"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG4-01"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.7"
+owner_crates = "fchem-runtime, fchem-gym, fchemd"
+planted_defect = "PD-34† a task that outlives its region"
+live_via = "BD-029"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG4-05"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.7"
+owner_crates = "fchem-runtime, fchem-gym"
+planted_defect = "PD-38† a retry that is not charged"
+live_via = "BD-030"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG5-01"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.8"
+owner_crates = "Every crate (CONTRACT.md); fchem-vv"
+planted_defect = "PD-39† a cross-isa row over an fs-thermochem owner"
+live_via = "BD-604, BD-062"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG5-02"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.8"
+owner_crates = "Crates claiming cross-isa"
+planted_defect = "PD-40† a golden re-frozen without a coupling bump"
+live_via = "BD-062"
+branch_clause = "single-isa-defers-cross-isa"
+
+[[gate]]
+id = "G-VV-CG5-03"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.8"
+owner_crates = "xtask"
+planted_defect = "PD-41† powi in a cross-ISA path"
+live_via = "BD-062"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGO-01"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.11"
+owner_crates = "Every crate"
+planted_defect = "PD-60† a runtime library used as its own path's oracle"
+live_via = "BD-061"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGO-02"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.11"
+owner_crates = "fchem-vv"
+planted_defect = "PD-61† a fixture with no convention vector"
+live_via = "BD-061"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGO-03"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.11"
+owner_crates = "fchem-vv (driver, M0 fixture), fchem-packs, fchem-rung-md (beads R1)"
+planted_defect = "PD-62† a check signed by the transcriber"
+live_via = "BD-061"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGO-04"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.11"
+owner_crates = "fchem-vv"
+planted_defect = "PD-63† a disagreement closed by loosening"
+live_via = "BD-061"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-01"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask, fchem-vv"
+planted_defect = "PD-52† a green row with an unresolvable or stale evidence ref (a changed implementation under unchanged test names, or a green row whose provider_scope is still null; R7 review); PD-450 a mismatched certificate, in five arms: the canonical-graph row carrying a DiscreteBalanceCertificate in place of its equivalence witness; the Prony row offering its exact evaluation receipt as the law's physical grant; the Gibson–Ashby row typed long-horizon-mean-load; the MD density row without its ensemble gates (CG2-61, CG3-60); a service-life refusal row (FCHEM-DUR-SERVICE-LIFE) typed exact-long-chaotic-trajectory (R7 review). Each is refused; the honest Gibson–Ashby row passes rule 6 with no Ewald or ensemble gate, and the same refusal row typed none passes"
+live_via = "BD-059"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-02"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask, fchem-vv"
+planted_defect = "PD-53† holdout-locked fraction below 25%"
+live_via = "BD-059"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-03"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask"
+planted_defect = "PD-54† a Color::Validated literal in a rung crate"
+live_via = "BD-023"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-04"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask"
+planted_defect = "PD-55† a rung API returning an authority-bearing type"
+live_via = "BD-023"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-05"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask, fchem-vv"
+planted_defect = "PD-56† a loosened bound with no justification row; PD-451 a statistical region tightened from K ≤ 11 to K ≤ 5 over 500 seeds at rate 0.01 (honest false rejection 0.0052 → 0.384), and a threshold change with no power analysis; PD-452 a numerical bound tightened below its error enclosure (CG0-05: 1e-10 → 1e-15 against an enclosure of 1e-14). Honest: CG0-05 tightened to 1e-13, still a decade above its enclosure, passes, and a change to 1,000 seeds with K ≤ 18 passes on its recomputed OC record (0.0069 honest false rejection, 0.9881 detection at rate 0.03)"
+live_via = "BD-060"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-06"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask, fchem-vv"
+planted_defect = "PD-57† an ignored planted test; a planted test that passes"
+live_via = "BD-058"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-07"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask"
+planted_defect = "PD-58† a deleted gate id"
+live_via = "BD-060"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-08"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.10"
+owner_crates = "xtask"
+planted_defect = "PD-59† a bug bead or eligible closure with a generic reason"
+live_via = "BD-060"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-04"
+live_phase = "M0"
+target_exit = "G-WEDGE-00"
+target_month = 2
+section = "§48.9"
+owner_crates = "fchem-molgraph, fchem-registry, fchem-gym"
+planted_defect = "PD-47† a short-prefix alias (an 8-byte prefix gives about 2³² birthday work, X1 §3.8)"
+live_via = "BD-036"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-11"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.3"
+owner_crates = "fchem-rung-network"
+planted_defect = "PD-20 number-average functionality in place of the group-weighted f_w; PD-64 mass-fraction weighting of f and g (§31.5 recipe with a diisocyanate: p_A,c 0.9661 against 0.9034; PD-20 gives 0.9311, on the same side, so each is failed by the two-sided tolerance, not by bracketing; R3X review, minor defects); PD-65 junction count μ_e reported as the strand density ν_e (1.5× low at f = 3)"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG1-01"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.4"
+owner_crates = "worker compositions (M1, BD-079); fchem-rung-meso (migration with partition, moisture + hydrolysis, heat + PCM; M2); fchem-durability (M2; beads R1)"
+planted_defect = "p_obs − p_th\\"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG1-03"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.4"
+owner_crates = "Owner of each front solver (worker for fs-material phase enthalpy, M1, BD-079; fchem-rung-meso for solvent or Case II fronts [U], M2; beads R1)"
+planted_defect = "An honest solver gated at p = 2 for the front is reported as a mis-declared gate (PD-04: 1.008)"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-01"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.5"
+owner_crates = "fchem-protocol, fchem-arena"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-01 (GF-01…GF-07 analytic fixtures (§23, §25))"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-02"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.5"
+owner_crates = "Journeys harness in fchem-gym + data/journeys/; worker"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-02 (MVC-0 item 4 planted-truth oracles: Stefan slab (GF-11 at §38.1 inputs, with separate driven-surface and moving-front flux targets and the surface-minus-front energy balance; a swapped extraction point fails; R2 review), two-phase Stefan slab (GF-54: foam 8 K below T_m, surface and latent-front coefficients 629.255 and 336.734 W·m⁻²·s^½, the four ledgers closing at t = 300 s, including the 10 mm accounting-plane arm whose rear ledger is 4,165.478 J·m⁻², each ledger compared with its unrounded reference on a mesh whose 100 mm rear face carries the similarity solution (R5 review), a swapped extraction point fails, PD-154, GF-11's one-phase band used as an upper bound or falsifier for a subcooled start, fails, and PD-222, rear-boundary heat booked as sensible storage, fails; App. E.12; R3X review, S06), contact step, generalized-Maxwell harmonic + WLF, PcmComposite enthalpy and entropy closure)"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-06"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.5"
+owner_crates = "fchem-rung-gc"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-06 (Group-contribution cards)"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-05"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.6"
+owner_crates = "fchem-protocol (TTS card boundary, M1); worker over TemperatureShift (M1); fchem-rung-meso (M2; beads R1)"
+planted_defect = "PD-07 (5.573 decades) / honest 2.66e-15"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-10"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.6"
+owner_crates = "fchem-protocol"
+planted_defect = "PD-32 a dropped latent term (40 kJ/kg); PD-181 a window integral reported as the total with no tail bound (the delayed pulse partly outside [0, 150] s), refused FCHEM-PROT-TAIL-UNBOUNDED. Honest: the full-support integral passes while the window integral differs; a gain-perturbed instrument changes the budget, not the verdict; a declared first-order-lag onset model gets its own trend and domain"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG4-03"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.7"
+owner_crates = "fchem-fsim-client (worker-boundary partial suppression), fchem-gym, fchem-ledger (beads R1)"
+planted_defect = "PD-36† a cancelled run that emits a SlotClaim; PD-200 a cancelled ensemble that reports its completed half as the full estimate"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG4-04"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.7"
+owner_crates = "fchem-fsim-client"
+planted_defect = "PD-37 the three faults"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGR-80"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.10"
+owner_crates = "xtask, fchem-vv"
+planted_defect = "PD-185 the trapped multi-seed sampler (CG5-05) passing on CI overlap; PD-185b a stochastic gate written as \"every honest run passes\" (a 0.01-rate test over 1,000 runs passes all with probability 4.3e-5), refused at registration"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-01"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-arena"
+planted_defect = "PD-44 each detector's planted exploit (dt-sensitive, size-sensitive, rate-sensitive, kk-violation, surrogate-exploited, mechanism-incomplete, …)"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-02"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-gym"
+planted_defect = "PD-45† a non-finalist run that skips a guard"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-03"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-arena, fchem-rung-md"
+planted_defect = "PD-46 fixtures, each with an honest control that must pass (computed, python3): (i) a biased energy-pumping thermostat targeting 1.05 T (stationary mean kinetic energy 1.048 of canonical, 28.7σ off at N_f = 300 over n_eff = 2,500: 50,000 samples at an autocorrelation length 2τ/Δt = 20) fails, while canonical velocity rescaling (Bussi) from a 0.01 T start reaches 0.9994 with relative SD of T 0.0817 against √(2/N_f) = 0.0816; (iii) an undeclared-background charged cell, whose Ewald energy for one unit charge in a unit cubic cell moves with the splitting parameter (−1.32047, −1.37502, −1.39411 at α = 4, 6, 8), fails, while the neutralizing-background term −πq²/(2Vα²) makes it α-invariant at −1.418649 (= −2.837297/2); (ii) a declared truncated-potential variant passes; (v) a single-box observable fails and a periodic network cell whose target observable agrees within its stated error at two box sizes passes; (viii) a short run; the rest reuse PD-01, -02, -05, -06, -29, -51, -413"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-05"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-gym"
+planted_defect = "PD-48 an optimum planted in a hole"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-06"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-claim; each rung crate"
+planted_defect = "PD-49† a state-sensitive slot with a None subject (unit arm in BD-048); a grant no input supports (unit arm in BD-450; full handoff live M1; beads R1)"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-07"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-wire, fchem-fsim-client, worker"
+planted_defect = "PD-50† a response carrying an observation-bearing pack"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CGX-08"
+live_phase = "M1"
+target_exit = "G-WEDGE-01"
+target_month = 6
+section = "§48.9"
+owner_crates = "fchem-protocol, fchem-arena"
+planted_defect = "PD-51 MD-rate Tg against DSC Tg with no rate card"
+live_via = "owner crate PR (M1)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-02"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "fchem-rung-meso, fchem-rung-network (integer-count kinetic MC), fchem-durability, worker consumers"
+planted_defect = "PD-15 a product dropped from the RHS"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-05"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "fchem-thermo-bridge; condensed-phase consumers through it (ADR-010)"
+planted_defect = "ln(k_f,j/k_r,j) − ln K_c,j\\"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-06"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "As CG0-05, plus fchem-rung-meso"
+planted_defect = "PD-01 (σ_ss/R 1.72e-2, in rate units; the fixture records with it the dimensionless ratio σ_ss/(R·Σⱼ(r_f,j + r_r,j)) that (b) tests, at its own rate constants, and must exceed 1e-12 by orders of magnitude: the same ×1.5 defect on a cycle with all rate constants 1 gives 9.0e-3, computed, python3; R3X review, EP-08); PD-16 negative Prony weight; PD-413 fails (a) on its shifted reactions; PD-414 (a +1e-3 J energy increase on one step at \\"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-07"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "fchem-thermo-bridge (gibbs_duhem_column_residuals, solution.rs:1011-1016); fchem-rung-meso for Flory–Huggins with N until UA-08 lands"
+planted_defect = "PD-12 (0.150)"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-08"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "fchem-rung-meso; worker consumers of fs-flux"
+planted_defect = "PD-17 asymmetric Soret/Dufour pair"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-10"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "fchem-rung-meso; worker; arena detector kk-violation"
+planted_defect = "G*\\"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG0-80"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.3"
+owner_crates = "fchem-rung-meso; worker; arena detector passivity-violation"
+planted_defect = "PD-180 a negative-weight Prony spectrum (G_e = 1; +0.5 at 1 s; −0.3 at 0.1 s): it satisfies KK (residual ≤ 5e-15), and its sealed loss-sign grid includes 13 rad/s, where G″ = −9763/91460 ≈ −0.1067461 (G″ < 0 above √18.8 ≈ 4.336 rad/s and > 0 at 0.3, 0.7 and 1.5 rad/s, so a grid without the negative band would pass (i); R6 review). Causality passes and each CG0-80 result fails on its own: (i) at 13 rad/s, (ii) on the −0.3 weight; PD-130, the passive but noncausal pair of CG0-10: (i) passes, G″ = 2ω/(1 + 4ω²) > 0 at every ω > 0 (maximum 0.5 at 0.5 rad/s), and (ii) records no-prony-representation, because every Prony series satisfies KK and the pair fails it, so CG0-80 gives it no pass by default; PD-426, a card-swap provider with no state-change term: on the modulated-spring cycle (load E = 1 to ε = 1, work in 0.5; E doubled at fixed strain; unload at E = 2, work out 1.0) it shows 0.5 of unbooked work and fails (iii) while passing (i) and (ii) at each frozen state"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG1-04"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.4"
+owner_crates = "Kinetics integrator owners"
+planted_defect = "PD-22 every λ gated at classical order (mis-declared gate)"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG1-06"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.4"
+owner_crates = "Any rung exposing gradients to fs-bo or the gym"
+planted_defect = "PD-24 a dropped chain-rule term"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-07"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.5"
+owner_crates = "fchem-thermo-bridge"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-07 (Ideal-gas equilibrium)"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-80"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.5"
+owner_crates = "fchem-thermo-bridge; fchem-rung-network and fchem-durability integrators"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-80 (Equilibrium-convergence benchmark (R3X review, EP-08))"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-06"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.6"
+owner_crates = "fchem-durability, fchem-thermo-bridge"
+planted_defect = "PD-30 a two-mechanism dataset must trip the detector"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-08"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.6"
+owner_crates = "fchem-rung-meso"
+planted_defect = "PD-08 undomained Gibson–Ashby must fail / HS bounds pass; PD-66 φ ↔ 1 − φ swap (0.0401 at the interior point; both endpoints unchanged) must fail (R1 review)"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-09"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.6"
+owner_crates = "fchem-rung-md, fchem-rung-network"
+planted_defect = "ratio/0.7071 − 1\\"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG4-02"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.7"
+owner_crates = "fchem-rung-md, fchem-rung-network, fchem-durability; harness fchem-runtime"
+planted_defect = "PD-35 thermostat RNG state omitted"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG5-04"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.8"
+owner_crates = "Same-ISA crates; harness fs-detaudit"
+planted_defect = "PD-42† a thread-order-dependent reduction"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG5-05"
+live_phase = "M2"
+target_exit = "G-WEDGE-02"
+target_month = 12
+section = "§48.8"
+owner_crates = "fchem-rung-md, fchem-rung-network"
+planted_defect = "PD-43† a C4 result cited; PD-185 a trapped multi-seed sampler: a double well with a 12 kT barrier, Metropolis step 0.35, 10⁴ steps, three seeds all started in the left well report left-basin fraction 1.000 with overlapping degenerate CIs [1, 1] and zero basin crossings, against a true 0.5; it must fail the equilibrium-population claim. Honest: dispersed starts (−1, +1, −1, +1) give fractions 1, 0, 1, 0, so the disagreement test flags non-equilibration and the claim is refused as unsupported, while an exactly solvable harmonic sampler passes at its registered rate (computed, python3)"
+live_via = "owner crate PR (M2)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG1-05"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.4"
+owner_crates = "fchem-rung-md"
+planted_defect = "PD-23 half-kick omitted (first order) / PD-10"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-03"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.5"
+owner_crates = "fchem-rung-md"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-03 (Ewald vs direct sum)"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-04"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.5"
+owner_crates = "fchem-rung-md"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-04 (LJ fluid reference states)"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-05"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.5"
+owner_crates = "fchem-rung-md"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-05 (Force-field implementation reproduction)"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-08"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.5"
+owner_crates = "fchem-vv, fchem-rung-md"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-08 (Cross-code MD)"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-60"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.5"
+owner_crates = "fchem-rung-md"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-60 (Force-field identity (R3X review, S17))"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG2-61"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.5"
+owner_crates = "fchem-rung-md; probes/w7-md-pilot/ arms at M1"
+planted_defect = "Benchmark deviation exceeding tolerance for CG2-61 (Ensemble-sampler distributions (R3X review, S18))"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-03"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.6"
+owner_crates = "fchem-rung-md"
+planted_defect = "PD-28 pair force violating Newton's third law"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-60"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.6"
+owner_crates = "fchem-rung-md"
+planted_defect = "PD-167, PD-168 also fail here; honest Bussi CSVR and MC barostat pass"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"
+
+[[gate]]
+id = "G-VV-CG3-61"
+live_phase = "M3"
+target_exit = "G-WEDGE-03"
+target_month = 18
+section = "§48.6"
+owner_crates = "fchem-rung-md, fchem-rung-network"
+planted_defect = "Lk\\"
+live_via = "owner crate PR (M3)"
+branch_clause = "standard"

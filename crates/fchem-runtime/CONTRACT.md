@@ -144,8 +144,8 @@ completes, fails, panics or is cancelled.
 ## Unsafe boundary
 
 Empty for first-party source: `#![forbid(unsafe_code)]` at the crate root, with no `allow(unsafe_code)`. The trusted
-boundary is `registries/trusted-boundary.toml` (§44.5). That file does not exist yet; asupersync and `fs-blake3` are
-the dependencies it will list.
+boundary is `registries/trusted-boundary.toml` (§44.5), populated and enforced by `xtask check-licenses` (including
+asupersync and `fs-blake3`).
 
 ## Feature flags
 

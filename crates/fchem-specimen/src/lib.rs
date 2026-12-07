@@ -43,6 +43,9 @@ pub use observation::{
 };
 pub use refusal::{Error, Refusal, RefusalCode, Result};
 pub use specimen::{CandidateDesign, SpecimenId, SpecimenRef, VirtualSpecimen};
+/// Re-exported so a consumer that may not depend on `fchem-registry` directly (such as the `fchem-vv` journey target)
+/// can name the recipe, route and phase-state types passed into `SpecimenRef` and `SpecimenRef::material_state`.
+pub use fchem_registry::{FormulationId, MaterialState, MaterialStateKind, PhaseTag, ProcessRouteId};
 
 use fchem_elements::codec::{Decoder, Encoder, Field};
 use fs_blake3::ContentHash;

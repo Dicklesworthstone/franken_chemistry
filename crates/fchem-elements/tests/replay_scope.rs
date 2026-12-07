@@ -19,6 +19,7 @@ use fchem_elements::codec::properties::{
     BoundProvenance, NumericalSemantics, OperationProperties, ReplayScope,
 };
 use fchem_elements::codec::{Id, decode, encode};
+use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
 use fchem_elements::molar_mass::{
     ElementCounts, MassEnclosure, MolarMassUnit, convert, f64_at_or_above, f64_at_or_below,
     molar_mass, outward, relative_molecular_mass,
@@ -149,6 +150,34 @@ fn op_outward(s: u64) -> Vec<u8> {
     .into_bytes()
 }
 
+fn op_enclosure(s: u64) -> Vec<u8> {
+    let mut rng = Rng::new(s);
+    let (a, b) = if s.is_multiple_of(8) {
+        let wide = |r: &mut Rng| {
+            let sign = if r.below(2) == 0 { 1_i128 } else { -1_i128 };
+            let n = sign * (1_i128 << (50 + r.below(75)));
+            let d = (1_i128 << (1 + r.below(120))) + r.range(0, 1 << 20);
+            Rational::new(n, d).unwrap()
+        };
+        (wide(&mut rng), wide(&mut rng))
+    } else if s.is_multiple_of(13) {
+        (Rational::ZERO, rational(&mut rng))
+    } else {
+        (rational(&mut rng), rational(&mut rng))
+    };
+    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+    let r = rational_enclosure(a);
+    let iv = interval_enclosure(RationalInterval::new(lo, hi).unwrap());
+    format!(
+        "{:016x}|{:016x}|{:016x}|{:016x}",
+        r.lo().to_bits(),
+        r.hi().to_bits(),
+        iv.lo().to_bits(),
+        iv.hi().to_bits()
+    )
+    .into_bytes()
+}
+
 fn props(rng: &mut Rng) -> OperationProperties {
     let sem = [
         "ExactValue",
@@ -237,12 +266,17 @@ fn op_bound(s: u64) -> Vec<u8> {
 }
 
 /// The operations, each named by the `CONTRACT.md` row it replays (its first listed operation).
-const OPS: [(&str, &str, OpFn); 9] = [
+const OPS: [(&str, &str, OpFn); 10] = [
     ("element", "`Element::parse`", op_element),
     ("rational", "`Rational`", op_rational),
     ("table", "`AtomicWeightTable::pinned`", op_table),
     ("molar-mass", "`relative_molecular_mass`", op_molar_mass),
     ("outward", "`outward`", op_outward),
+    (
+        "enclosure",
+        "`enclosure::rational_enclosure`",
+        op_enclosure,
+    ),
     ("codec", "`codec::encode`", op_codec),
     ("id", "`Id::of`", op_id),
     (
