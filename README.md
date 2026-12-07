@@ -197,6 +197,11 @@ Histories can also switch exposure boundaries in explicit `--change-boundary`
 blocks: detach a cleaner bath, attach a newly charged medium, seal a face or
 begin evaporation while preserving the actual film profile. Retired receivers,
 old sink/vapour collections and introduced charges remain separately accounted.
+An explicit `--change-conditions` block instead keeps the same receivers and
+their actual contents through imposed temperature and partition-coefficient
+changes. Heating and cooling can redistribute material without retiring or
+recreating it; the original constant-D temperature/concentration domain still
+applies, and each excursion declares its fixed-geometry premise.
 
 The staged `fchem-durability` kernel adds reactive migrant histories: exact molar
 hydrolysis/oxidation bookkeeping, network binding, six explicit mobile reservoirs,

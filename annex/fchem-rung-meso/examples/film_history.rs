@@ -13,9 +13,12 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use design::{CliOutcome, missing, string, strings, take};
-use fchem_elements::{Rational, Refusal, RefusalCode, Result};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_formulation::QuantityInput;
 use fchem_rung_meso::film_migration::solver::TimeControl;
-use fchem_rung_meso::film_migration::{FilmBoundary, FilmEvent, FilmHistory};
+use fchem_rung_meso::film_migration::{
+    FilmBoundary, FilmEvent, FilmHistory, RetainedBoundaryConditions, SelectedCoefficient,
+};
 use fchem_rung_meso::migration::Face;
 
 fn main() -> ExitCode {
@@ -41,7 +44,7 @@ fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
         RefusalCode::SourceUnresolved,
         reason,
-        "Supply complete initial film_migration inputs followed by --history and explicit ordered --replace-receiver FACE FRACTION SOURCE, --advance DURATION, or --change-boundary FACE SOURCE with one boundary per species and --end-boundary.",
+        "Supply complete initial film_migration inputs followed by --history and explicit ordered replacement, advance, boundary-change or retained-conditions actions. Use --help for the complete per-species/per-face block grammar.",
     )
 }
 
@@ -72,6 +75,97 @@ enum Action {
         boundaries: BTreeMap<String, FilmBoundary>,
         source: String,
     },
+    ChangeConditions {
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    },
+}
+
+fn selected_coefficient(value: &str, source: &str) -> Result<SelectedCoefficient> {
+    let value = value.parse()?;
+    SelectedCoefficient::new(
+        QuantityInput::illustrative(RationalInterval::point(value), source)?,
+        value,
+        source.to_owned(),
+    )
+}
+
+fn conditions_block(
+    arguments: &[String],
+    cursor: &mut usize,
+) -> Result<BTreeMap<String, [RetainedBoundaryConditions; 2]>> {
+    let mut pairs = BTreeMap::<String, [Option<RetainedBoundaryConditions>; 2]>::new();
+    loop {
+        let flag = arguments.get(*cursor).ok_or_else(|| {
+            invalid("--change-conditions block is missing its --end-conditions terminator")
+        })?;
+        *cursor += 1;
+        if flag == "--end-conditions" {
+            if pairs.is_empty() {
+                return Err(invalid(
+                    "--change-conditions requires both faces of every existing species",
+                ));
+            }
+            return pairs
+                .into_iter()
+                .map(|(id, [substrate, top])| {
+                    let substrate = substrate.ok_or_else(|| {
+                        invalid(format!("conditions for species {id:?} omit substrate face"))
+                    })?;
+                    let top = top.ok_or_else(|| {
+                        invalid(format!("conditions for species {id:?} omit top face"))
+                    })?;
+                    Ok((id, [substrate, top]))
+                })
+                .collect();
+        }
+        let count = match flag.as_str() {
+            "--keep-sealed" | "--keep-sink" => 3,
+            "--retain-partition" => 5,
+            "--retain-evaporating" => 4,
+            _ => {
+                return Err(invalid(format!(
+                    "conditions block accepts only --keep-sealed, --keep-sink, --retain-partition or --retain-evaporating; found {flag:?}"
+                )));
+            }
+        };
+        let values = take(arguments, cursor, count, flag)?;
+        let selected_face = face(&values[1])?;
+        let condition = match flag.as_str() {
+            "--keep-sealed" => RetainedBoundaryConditions::Sealed {
+                source: values[2].clone(),
+            },
+            "--keep-sink" => RetainedBoundaryConditions::PerfectSink {
+                source: values[2].clone(),
+            },
+            "--retain-partition" => RetainedBoundaryConditions::Partition {
+                partition: selected_coefficient(&values[2], &values[4])?,
+                transfer_m_s: selected_coefficient(&values[3], &values[4])?,
+                source: values[4].clone(),
+            },
+            "--retain-evaporating" => RetainedBoundaryConditions::Evaporating {
+                transfer_m_s: selected_coefficient(&values[2], &values[3])?,
+                source: values[3].clone(),
+            },
+            _ => return Err(invalid("unsupported retained-boundary condition")),
+        };
+        let index = match selected_face {
+            Face::Substrate => 0,
+            Face::Top => 1,
+        };
+        let pair = pairs
+            .entry(values[0].clone())
+            .or_insert_with(|| [None, None]);
+        if pair[index].replace(condition).is_some() {
+            return Err(invalid(format!(
+                "conditions block repeats species {:?} on {} face",
+                values[0],
+                face_text(selected_face)
+            )));
+        }
+    }
 }
 
 fn boundary_block(
@@ -152,6 +246,16 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
                     source: values[1].clone(),
                 });
             }
+            "--change-conditions" => {
+                let values = take(tail, &mut cursor, 3, flag)?;
+                let conditions = conditions_block(tail, &mut cursor)?;
+                actions.push(Action::ChangeConditions {
+                    temperature_k: values[0].parse()?,
+                    conditions,
+                    source: values[1].clone(),
+                    fixed_geometry_premise: values[2].clone(),
+                });
+            }
             _ => return Err(invalid(format!("unknown history action {flag:?}"))),
         }
     }
@@ -171,6 +275,17 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
                 boundaries,
                 source,
             } => history.change_boundary(face, boundaries, source)?,
+            Action::ChangeConditions {
+                temperature_k,
+                conditions,
+                source,
+                fixed_geometry_premise,
+            } => history.change_conditions(
+                temperature_k,
+                conditions,
+                source,
+                fixed_geometry_premise,
+            )?,
         };
     }
     Ok((history, initial_report))
@@ -239,7 +354,42 @@ fn boundary_map(values: &BTreeMap<String, FilmBoundary>) -> String {
     format!("{{{entries}}}")
 }
 
+fn boundary_pair_map(values: &BTreeMap<String, [FilmBoundary; 2]>) -> String {
+    let entries = values
+        .iter()
+        .map(|(id, [substrate, top])| {
+            format!(
+                r#"{}:{{"substrate":{},"top":{}}}"#,
+                string(id),
+                film::boundary(substrate),
+                film::boundary(top)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("{{{entries}}}")
+}
+
 fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String {
+    let active = history.active_problem();
+    let active_boundaries = active
+        .species()
+        .iter()
+        .map(|species| {
+            (
+                species.id().to_owned(),
+                [
+                    species.selection().substrate.clone(),
+                    species.selection().top.clone(),
+                ],
+            )
+        })
+        .collect();
+    let active_conditions = format!(
+        r#"{{"temperature":{},"boundaries":{}}}"#,
+        rational(active.geometry().temperature_k(), "K"),
+        boundary_pair_map(&active_boundaries)
+    );
     let events = history.events().iter().map(|event| match event {
         FilmEvent::Advance(stage) => {
             let rows = stage.species().iter().map(|row| {
@@ -271,6 +421,12 @@ fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String 
             boundary_map(event.previous_boundaries()), boundary_map(event.boundaries()),
             mass_map(event.retired_by_species_kg()), mass_map(event.introduced_by_species_kg())
         ),
+        FilmEvent::ConditionsChange(event) => format!(
+            r#"{{"kind":"conditions-change","time":{},"previous_temperature":{},"temperature":{},"source":{},"fixed_geometry_premise":{},"previous_boundaries":{},"boundaries":{},"material_transfer":"none; every actual compartment and receiver mass is retained"}}"#,
+            rational(event.time_s(), "s"), rational(event.previous_temperature_k(), "K"), rational(event.temperature_k(), "K"),
+            string(event.source()), string(event.fixed_geometry_premise()),
+            boundary_pair_map(event.previous_boundaries()), boundary_pair_map(event.boundaries())
+        ),
     }).collect::<Vec<_>>().join(",");
     let rows = history.species().iter().map(|row| format!(concat!(
         r#"{{"id":{},"cell_masses_kg":{},"substrate_mass_kg":{},"top_mass_kg":{},"wiped_by_face_kg":{},"wiped_mass_kg":{},"#,
@@ -284,13 +440,14 @@ fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String 
     format!(
         concat!(
             r#"{{"schema":"fchem.film-history.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"#,
-            r#""model":{{"replacement":"well-mixed finite receiver fraction replaced by clean same-volume carrier; removed species remain in the wiped ledger","boundary_change":"complete face boundary map changes atomically; old receiver, sink or vapour inventory is retired under its old declaration; explicitly charged new finite receivers add introduced mass","continuation":"actual cell profile and remaining receiver masses continue without resetting the film","mass_accounting":"current compartments plus wiped and retired material equal original inventory plus introduced charge","uncertainty":"selected realization; original supports retained in initial report but not propagated","numerical_error":"local time-step estimates in each advance are not certified temporal or spatial enclosures"}},"#,
-            r#""arguments":{},"initial":{},"events":[{}],"result":{{"elapsed":{},"face_order":["substrate","top"],"face_transfer_sign":"positive out of film into the face receiver; negative into film; replacement, retirement and introduced charge are reported separately","species":[{}],"attempted_steps":{},"max_mass_balance_relative_error":{},"max_node_balance_relative_error":{}}}}}"#
+            r#""model":{{"replacement":"well-mixed finite receiver fraction replaced by clean same-volume carrier; removed species remain in the wiped ledger","boundary_change":"complete face boundary map changes atomically; old receiver, sink or vapour inventory is retired under its old declaration; explicitly charged new finite receivers add introduced mass","conditions_change":"imposed temperature inside the existing constant-D domain plus explicitly supplied K/h; actual masses, receiver types, roles, volumes, D, gamma, state and geometry are retained; no thermal solve or kinetics inferred","continuation":"actual cell profile and remaining receiver masses continue without resetting the film","mass_accounting":"current compartments plus wiped and retired material equal original inventory plus introduced charge","uncertainty":"selected realization; original supports retained in initial report but not propagated","numerical_error":"local time-step estimates in each advance are not certified temporal or spatial enclosures"}},"#,
+            r#""arguments":{},"initial":{},"events":[{}],"result":{{"elapsed":{},"active_conditions":{},"face_order":["substrate","top"],"face_transfer_sign":"positive out of film into the face receiver; negative into film; replacement, retirement and introduced charge are reported separately","species":[{}],"attempted_steps":{},"max_mass_balance_relative_error":{},"max_node_balance_relative_error":{}}}}}"#
         ),
         strings(arguments.iter().map(String::as_str)),
         initial,
         events,
         rational(history.elapsed_s(), "s"),
+        active_conditions,
         rows,
         history.attempted_steps(),
         history.max_mass_balance_relative_error(),
@@ -306,6 +463,9 @@ fn help_json() -> String {
             "--replace-receiver FACE FRACTION SOURCE",
             "--advance DURATION_S",
             "--change-boundary FACE SOURCE --sealed/--sink/--reservoir/--evaporating ID FACE ... (one per existing species) --end-boundary",
+            "--change-conditions TEMPERATURE_K SOURCE FIXED_GEOMETRY_PREMISE ... --end-conditions (both faces of every existing species)",
+            "--keep-sealed ID FACE SOURCE; --keep-sink ID FACE SOURCE",
+            "--retain-partition ID FACE K H_M_PER_S SOURCE; --retain-evaporating ID FACE H_M_PER_S SOURCE",
         ].into_iter()), base, strings([
             "The --history tail must contain at least one explicit action. Actions run in their declared order; each --advance uses the initial explicit time controls.",
             "Receiver replacement removes the declared well-mixed fraction and adds clean same-volume carrier, leaving the film cell profile unchanged. The source declaration is mandatory.",
@@ -313,6 +473,9 @@ fn help_json() -> String {
             "A boundary-change block must contain exactly one complete declaration for every existing species, all on the selected face. Inner grammar is shared with initial_film_help; duplicate IDs, mismatched faces and missing terminators refuse.",
             "A change retires all old endpoint inventory while retaining its old boundary declaration. It may explicitly introduce a newly charged finite receiver; original plus introduced mass closes against current, wiped and retired amounts.",
             "Switching a used sink or vapour collector to a finite receiver cannot reinject already escaped material. The new finite receiver starts from its declared charge; all old collector mass stays retired.",
+            "A conditions-change block retains every actual cell and receiver mass without wiping, retirement or new charge. Its per-face condition type must match the existing boundary; roles and finite volumes stay unchanged.",
+            "Every conditions block explicitly supplies both faces of every species. K and h are sourced illustrative point declarations; a keep flag still requires its source. Duplicate, omitted or unknown species/faces refuse.",
+            "The imposed kelvin value must stay inside every existing constant-D temperature support. D, gamma, physical state and mesh geometry remain fixed under the explicit geometry premise; this action infers no heating trajectory, Arrhenius law or swelling.",
             "Every removed species amount remains in the face-specific wiped ledger and in total mass accounting. Replacement and signed transport transfers are distinct.",
             "Reports retain the full initial finite-film record, ordered event receipts, cumulative time, physical states and numerical diagnostics.",
             "The core caps histories at 128 events, including the initial advance, and 100000 cumulative attempted steps. Splitting time into stages does not reset the work budget.",

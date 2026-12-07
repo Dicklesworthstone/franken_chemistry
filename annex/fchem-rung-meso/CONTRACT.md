@@ -911,5 +911,60 @@ face must match the block's face. A `--reservoir` declaration can instead attach
 a fresh, explicitly charged medium. Even an unchanged role/volume is a complete
 replacement in this operation. Partial same-volume clean-carrier renewal remains
 `--replace-receiver`. These are nonreacting, constant-D, fixed-geometry scenarios;
-reaction coupling, changing temperature/material state and swelling remain
-outside this transport member.
+reaction coupling, thermal gradients, changing material-state tags and swelling
+remain outside this transport member.
+
+## Temperature changes with retained receivers
+
+`FilmHistory::change_conditions` changes the imposed uniform temperature and
+explicit partition/transfer coefficients while retaining the same physical film
+and receivers. Every live cell and boundary amount, signed cumulative transfer,
+wipe, retired amount, introduced charge and numerical audit remains unchanged
+at the instant of the change. Species, boundary variants, receiver roles and
+volumes, material-state tag, mesh, selected diffusivities and positive Gamma
+supports also remain fixed. New amounts and replacement receivers belong to
+`change_boundary`, which books their material movement separately.
+
+The caller supplies a `RetainedBoundaryConditions` declaration for both faces
+of every species, a source for the imposed conditions and a separate premise
+supporting the fixed geometry through this excursion. Each retained-boundary
+variant must match the active boundary. Partition and transfer coefficients
+retain their sources and explicit selections; no temperature law is fitted or
+inferred. The new temperature must lie inside every existing constant-D
+declaration's temperature domain. This models successive imposed isothermal
+segments, without solving heat flow or thermal expansion.
+
+Changing K can raise a receiver's film-equivalent concentration even though its
+mass does not change. For each retained finite receiver, the exact passive
+envelope therefore includes `C_previous * K_previous / K_new`, together with
+`C_previous`. The maximum across both faces must still fit the original
+diffusion concentration domain. This conservative envelope may refuse a narrow
+provider after repeated cycles; no floating solver amount is promoted to an
+exact physical input to evade that limit. Interior numerical concentration caps
+are unchanged. Invalid or incomplete changes leave the preceding history intact.
+
+`ConditionsChange` receipts retain old/new temperatures and complete boundary
+declarations, the elapsed time, sources and fixed-geometry premise. JSON keeps
+the original input, current `result.active_conditions` and every ordered
+`conditions-change` event. For a single `migrant` with sealed backing and a
+finite top receiver, a synthetic temperature excursion can use this history
+tail when the original diffusion support includes both 300 and 310 K:
+
+```sh
+--history \
+  --change-conditions 310 'synthetic warm condition' 'fixed volumes over 300-310 K' \
+    --keep-sealed migrant substrate 'same sealed backing' \
+    --retain-partition migrant top 4 4 'synthetic warm K and h' \
+  --end-conditions --advance 32 \
+  --change-conditions 300 'restore initial condition' 'same fixed-volume premise' \
+    --keep-sealed migrant substrate 'same sealed backing' \
+    --retain-partition migrant top 1 4 'restore initial K and h' \
+  --end-conditions --advance 32
+```
+
+The independent closed-system control uses 1 m³ each of film and liquid, 1 kg
+total migrant and D = 1 m²/s. Equilibrium film mass is `1 / (1 + K)` kg:
+0.5 kg at K = 1, 0.2 kg at K = 4, then 0.5 kg after returning. Neither switch
+creates a wipe, retired material or an introduced charge. This is a computed
+control for the behavior in G-DUR-50(c) / BD-354.06; it supplies neither measured
+partition cards nor scientific admission and does not close that gate.

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use fchem_elements::{Rational, Result};
 
-use super::model::{FilmBoundary, FilmProblem, FilmReservoir};
+use super::model::{FilmBoundary, FilmProblem, FilmReservoir, RetainedBoundaryConditions};
 use super::run::{FilmEvolution, SpeciesEvolution, assemble, evolve_species, numeric};
 use super::solver::{CompensatedSum, TimeControl, sum};
 use crate::domain;
@@ -195,6 +195,45 @@ impl BoundaryChange {
     }
 }
 
+/// A sourced uniform-temperature/interface-coefficient change on retained
+/// physical compartments. No amount is transferred, removed, or introduced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConditionsChange {
+    time_s: Rational,
+    previous_temperature_k: Rational,
+    temperature_k: Rational,
+    source: String,
+    fixed_geometry_premise: String,
+    previous_boundaries: BTreeMap<String, [FilmBoundary; 2]>,
+    boundaries: BTreeMap<String, [FilmBoundary; 2]>,
+}
+
+impl ConditionsChange {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn previous_temperature_k(&self) -> Rational {
+        self.previous_temperature_k
+    }
+    pub fn temperature_k(&self) -> Rational {
+        self.temperature_k
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn fixed_geometry_premise(&self) -> &str {
+        &self.fixed_geometry_premise
+    }
+    /// Boundary order is substrate, then top. Initial-charge fields remain
+    /// historical declarations; actual receiver amounts are retained live.
+    pub fn previous_boundaries(&self) -> &BTreeMap<String, [FilmBoundary; 2]> {
+        &self.previous_boundaries
+    }
+    pub fn boundaries(&self) -> &BTreeMap<String, [FilmBoundary; 2]> {
+        &self.boundaries
+    }
+}
+
 /// A completed temporal segment, retaining its controls and per-species audits.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FilmAdvance {
@@ -250,9 +289,10 @@ pub enum FilmEvent {
     Advance(FilmAdvance),
     ReceiverReplacement(ReceiverReplacement),
     BoundaryChange(BoundaryChange),
+    ConditionsChange(ConditionsChange),
 }
 
-/// Immutable history on the original fixed geometry and sourced diffusion.
+/// Immutable history on the original fixed mesh and sourced constant diffusion.
 /// Each successful action returns the complete new state; refusal leaves the
 /// caller's prior state intact. New boundary charges are explicit; no reaction,
 /// refill composition or diffusion law is inferred.
@@ -318,7 +358,7 @@ impl FilmHistory {
     pub fn problem(&self) -> &FilmProblem {
         &self.problem
     }
-    /// The latest boundary configuration; the original input remains in
+    /// The latest temperature and boundary configuration; the original input remains in
     /// `problem()`. Its original profile is never used to reset live masses.
     pub fn active_problem(&self) -> &FilmProblem {
         &self.active_problem
@@ -608,6 +648,64 @@ impl FilmHistory {
             retired_by_species_kg,
             introduced_by_species_kg,
         }));
+        Ok(next)
+    }
+
+    /// Impose a sourced uniform temperature and interface coefficients without
+    /// replacing any physical receiver. The two conditions per species are in
+    /// substrate/top order and must match the active boundary variants.
+    ///
+    /// Live profiles, receiver masses, fluxes, all transfer ledgers, elapsed
+    /// time, and work counters are unchanged. The existing constant-D and Gamma
+    /// declarations must cover the new condition; dimensions and material state
+    /// remain fixed under the supplied approximation premise. Temperature is an
+    /// imposed isothermal condition, not a calculated heating trajectory.
+    pub fn change_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "temperature/interface conditions source")?;
+        text_present(
+            &fixed_geometry_premise,
+            "fixed-geometry temperature-excursion premise",
+        )?;
+        let active_problem = self
+            .active_problem
+            .with_retained_conditions(temperature_k, &conditions)?;
+        let capture = |problem: &FilmProblem| {
+            problem
+                .species()
+                .iter()
+                .map(|species| {
+                    (
+                        species.id().to_owned(),
+                        [
+                            species.selection().substrate.clone(),
+                            species.selection().top.clone(),
+                        ],
+                    )
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        let previous_boundaries = capture(&self.active_problem);
+        let boundaries = capture(&active_problem);
+        let mut next = self.clone();
+        next.active_problem = active_problem;
+        next.audit()?;
+        next.events
+            .push(FilmEvent::ConditionsChange(ConditionsChange {
+                time_s: self.elapsed_s,
+                previous_temperature_k: self.active_problem.geometry().temperature_k(),
+                temperature_k,
+                source,
+                fixed_geometry_premise,
+                previous_boundaries,
+                boundaries,
+            }));
         Ok(next)
     }
 

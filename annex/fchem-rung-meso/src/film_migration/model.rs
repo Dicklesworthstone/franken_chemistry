@@ -279,6 +279,98 @@ impl FilmBoundary {
     }
 }
 
+/// Fresh coefficient declarations for the same physical receiver or collector.
+/// Variant, reservoir role, volume, and material are retained; this type has no
+/// amount field and cannot remove a receiver or introduce a new charge.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RetainedBoundaryConditions {
+    Sealed {
+        source: String,
+    },
+    PerfectSink {
+        source: String,
+    },
+    Evaporating {
+        transfer_m_s: SelectedCoefficient,
+        source: String,
+    },
+    Partition {
+        partition: SelectedCoefficient,
+        transfer_m_s: SelectedCoefficient,
+        source: String,
+    },
+}
+
+impl RetainedBoundaryConditions {
+    pub fn source(&self) -> &str {
+        match self {
+            Self::Sealed { source }
+            | Self::PerfectSink { source }
+            | Self::Evaporating { source, .. }
+            | Self::Partition { source, .. } => source,
+        }
+    }
+
+    fn resolve(&self, previous: &FilmBoundary) -> Result<FilmBoundary> {
+        text_present(self.source(), "retained boundary-condition source")?;
+        let boundary = match (self, previous) {
+            (Self::Sealed { source }, FilmBoundary::Sealed { .. }) => FilmBoundary::Sealed {
+                source: source.clone(),
+            },
+            (Self::PerfectSink { source }, FilmBoundary::PerfectSink { reservoir, .. }) => {
+                FilmBoundary::PerfectSink {
+                    reservoir: *reservoir,
+                    source: source.clone(),
+                }
+            }
+            (
+                Self::Evaporating {
+                    transfer_m_s,
+                    source,
+                },
+                FilmBoundary::Evaporating {
+                    ambient_concentration_kg_m3,
+                    ..
+                },
+            ) => FilmBoundary::Evaporating {
+                transfer_m_s: transfer_m_s.clone(),
+                ambient_concentration_kg_m3: *ambient_concentration_kg_m3,
+                source: source.clone(),
+            },
+            (
+                Self::Partition {
+                    partition,
+                    transfer_m_s,
+                    source,
+                },
+                FilmBoundary::Partition {
+                    reservoir,
+                    volume_m3,
+                    initial_mass_kg,
+                    ..
+                },
+            ) => FilmBoundary::Partition {
+                reservoir: *reservoir,
+                volume_m3: *volume_m3,
+                // This remains the source declaration, not the live amount.
+                // The conditions-change history operation preserves live mass.
+                initial_mass_kg: *initial_mass_kg,
+                partition: partition.clone(),
+                transfer_m_s: transfer_m_s.clone(),
+                source: source.clone(),
+            },
+            _ => {
+                return Err(domain(
+                    "retained conditions must match the currently active boundary type at each face",
+                    "Supply coefficients for the same sealed, perfect-sink, evaporating, or partition boundary. Use an explicit boundary change to retire an old receiver and introduce a different environment.",
+                ));
+            }
+        };
+        boundary.validate()?;
+        Ok(boundary)
+    }
+}
+
 /// Exact initial masses in the film. `Uniform` is the total film species mass;
 /// `Cells` contains control-volume masses, not point concentrations.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -571,6 +663,84 @@ impl FilmProblem {
                 boundaries[&external.id].clone(),
             );
         }
+        Ok(next)
+    }
+
+    /// Retain all compartments while imposing a new uniform temperature and
+    /// declared interface coefficients. The existing constant-D and positive
+    /// Gamma premises must cover the new T/c region; no D(T), thermal geometry,
+    /// or material-state change is inferred. Original profiles stay provenance.
+    pub(crate) fn with_retained_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+    ) -> Result<Self> {
+        if temperature_k <= Rational::ZERO {
+            return Err(domain(
+                "imposed film temperature must be positive kelvin",
+                "Declare a positive uniform temperature inside every species' existing constant-diffusion domain.",
+            ));
+        }
+        let expected: BTreeSet<&str> = self.species.iter().map(|bin| bin.id()).collect();
+        let supplied: BTreeSet<&str> = conditions.keys().map(String::as_str).collect();
+        if expected != supplied {
+            return Err(unresolved(
+                "a retained conditions change must cover exactly every existing film species and both of its faces",
+            ));
+        }
+        let mut next = self.clone();
+        let mut resolved = BTreeMap::new();
+        for species in &mut next.species {
+            let requested = &conditions[species.id()];
+            let previous = [&species.selection.substrate, &species.selection.top];
+            let boundaries = [
+                requested[0].resolve(previous[0])?,
+                requested[1].resolve(previous[1])?,
+            ];
+            let prior_maximum = species.maximum_concentration_kg_m3;
+            let mut maximum = prior_maximum;
+            for (old, new) in previous.into_iter().zip(&boundaries) {
+                if let (
+                    FilmBoundary::Partition {
+                        partition: old_partition,
+                        ..
+                    },
+                    FilmBoundary::Partition {
+                        partition: new_partition,
+                        ..
+                    },
+                ) = (old, new)
+                {
+                    // At unchanged volume, retained receiver concentration on
+                    // the new film basis is bounded by old_max * K_old/K_new.
+                    // Use the same prior envelope independently for each face,
+                    // not a product of unrelated face ratios. No floating live
+                    // amount is recast as an exact physical concentration.
+                    let ratio = old_partition
+                        .selected()
+                        .checked_div(new_partition.selected())?;
+                    maximum = maximum.max(prior_maximum.checked_mul(ratio)?);
+                }
+            }
+            species.diffusion.validate_query_exact(
+                temperature_k,
+                RationalInterval::new(Rational::ZERO, maximum)?,
+                self.geometry.state(),
+            )?;
+            species.maximum_concentration_kg_m3 = maximum;
+            species.selection.substrate = boundaries[0].clone();
+            species.selection.top = boundaries[1].clone();
+            resolved.insert(species.id().to_owned(), boundaries);
+        }
+        for (id, selection) in &mut next.selections {
+            selection.substrate = resolved[id][0].clone();
+            selection.top = resolved[id][1].clone();
+        }
+        for external in &mut next.external {
+            external.selection.substrate = resolved[&external.id][0].clone();
+            external.selection.top = resolved[&external.id][1].clone();
+        }
+        next.geometry.temperature_k = temperature_k;
         Ok(next)
     }
 
