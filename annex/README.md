@@ -2,9 +2,10 @@
 
 `annex/` is excluded from the root Cargo workspace (`Cargo.toml` `exclude = [..., "annex"]`) while M0 closes and M1/M2 remain gated under `registries/schedule.toml`.
 
-Contains accretive crates harmonized from `origin/main` (`2f66c09`) ahead of their scheduled milestone opening:
+Contains staged crates ahead of their scheduled milestone opening:
 - `fchem-rung-network/`: M1 (`G-WEDGE-00` opens M1; minimal closed-form step-growth network statistics, gel point, Miller–Macosko recursion, scission, DiBenedetto Tg, plateau shear, `j0_network`).
 - `fchem-rung-meso/`: M2 (`G-WEDGE-01` opens M2; two-phase conductivity bounds, thermal contact effusivity diagnostics, cellular scaling, foam thermal diagnostics, isothermal & multi-stage capsule PCM recharge).
+- `fchem-durability/`: M2 (declared-extent reactive migrant inventories, bound network groups, ten transition kinds, exact water/reaction/transfer accounting and persistent damage records; BD-354 remains partial).
 
 Note: M0 accretive capabilities from `origin/main` (`fchem-formula` exact rational reaction solver & isotope conservation; `fchem-molgraph` `Molecule::formula` projection; `fchem-formulation` foam/PCM/bound-PU kernels) live directly inside the active M0 crates under `crates/`.
 
@@ -38,6 +39,7 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
 | User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
+| Reactive migrant histories from a file or stdin | `migrant_ledger --input PATH|-` | Exact molar reactions and binding, six free reservoirs plus bound groups, one water inventory, explicit laws/reversibility, separate persistent damage and full JSON-lines balances |
 
 `network --help` describes the entanglement declarations; the network
 [contract](fchem-rung-network/CONTRACT.md#trapped-entanglements-and-relaxing-response)
@@ -45,6 +47,26 @@ states the equations and reference-volume requirements. The meso
 [contract](fchem-rung-meso/CONTRACT.md) describes each thermal and recharge model.
 The built-in journeys are illustrative or explicitly synthetic controls, not
 acquired measurements or qualified recipes.
+
+## Reactive migrant histories
+
+Run a user-authored inventory and ordered transitions with the staged durability
+command. For example, this declared hydrolysis control consumes 0.2 mmol of
+ester and water, then transfers 0.05 mmol of the acid product to a wipe:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- \
+  --input annex/fchem-durability/examples/inputs/hydrolysis.ledger
+```
+
+The [input guide](fchem-durability/examples/README.md) documents the file/stdin
+format and includes cleaner extraction followed by drying, reversible network
+binding, and all six mobile reservoirs. Each JSON line preserves the declared
+sources, laws, direction, exact extent and resulting inventory; the final record
+includes separate transfer/binding/reaction balance rows and persistent residue.
+Extents are supplied inputs, not predicted kinetics. The [durability contract](fchem-durability/CONTRACT.md)
+states the conservation rules, limits and remaining coupling/admission work.
 
 ## Shared recipe and process adapters
 

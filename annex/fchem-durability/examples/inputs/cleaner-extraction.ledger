@@ -1,0 +1,19 @@
+# Solvent departs; extracted sol and persistent extraction damage do not reset.
+schema | fchem.migrant-ledger.v1
+run | declared-cleaner-extraction-drying
+molecule | ethanol | C2H6O | illustrative cleaner solvent inventory
+mass | sol | nonreacting soluble oligomer bin; no stoichiometry is assigned | illustrative declared sol mass
+amount | ethanol | medium | mol | 1/100
+amount | sol | bulk | kg | 1/1000
+law | uptake | illustrative supplied uptake extent | transfer a declared cleaner amount from medium into film
+reverse-law | uptake | illustrative supplied desorption extent | return the declared amount to the same contacting medium
+law | extraction | illustrative supplied extracted mass | transfer sol from bulk film to the contacting cleaner medium
+irreversible | extraction | no return of the removed sol is declared
+law | drying | illustrative supplied evaporated amount | transfer the remaining film ethanol to the explicitly retained vapour reservoir
+irreversible | drying | no condensation is declared under this drying boundary
+law | residue | illustrative persistent extraction record | retain the named extraction void event without changing any material amount
+irreversible | residue | drying does not reverse the declared extraction void event
+sorption | cleaner-uptake | ethanol | medium | bulk | mol | 1/500 | exposed film face in cleaner | uptake | forward
+extraction | sol-extraction | sol | bulk | medium | kg | 1/5000 | exposed film face in cleaner | extraction | forward
+damage | extraction-residue | extraction-voids | declared persistent change after sol removal; no mechanical magnitude inferred | illustrative extraction event | residue | forward
+evaporation | solvent-drying | ethanol | bulk | vapour | mol | 1/500 | exposed film face under drying | drying | forward | declared volatile ethanol control | declared complete removal extent under this illustrative drying boundary

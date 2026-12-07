@@ -1,0 +1,16 @@
+# Explicit bound composition and a declared reverse law; no binding equilibrium inferred.
+schema | fchem.migrant-ledger.v1
+run | declared-reversible-binding
+molecule | alcohol | CH4O | illustrative mobile methanol
+bound | isocyanate-site | C2H3NO | film | illustrative declared reactive site composition
+bound | bound-adduct | C3H7NO2 | film | illustrative bound carbamate composition
+amount | alcohol | bulk | mol | 1/1000
+amount | isocyanate-site | network:film | mol | 1/1000
+law | binding | illustrative supplied binding extent | consume one alcohol and one site to create one bound adduct per mol extent
+reverse-law | binding | illustrative supplied reverse extent | restore alcohol and site from the declared adduct; no rate or feasibility claim
+mechanism | declared-adduct | declared balanced group bookkeeping; not a prediction of physical reversibility
+term | declared-adduct | alcohol | bulk | -1
+term | declared-adduct | isocyanate-site | network:film | -1
+term | declared-adduct | bound-adduct | network:film | 1
+binding | attach | declared-adduct | 1/5000 | binding | forward
+binding | detach | declared-adduct | 1/5000 | binding | reverse

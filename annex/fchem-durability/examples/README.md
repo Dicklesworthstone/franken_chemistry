@@ -1,0 +1,86 @@
+# Declared migrant histories
+
+`migrant_ledger` runs a user-supplied inventory through an ordered history of transfers,
+reactions, binding and persistent structural events. It emits one JSON line for the
+input, one for each accepted transition and a final audited state. A refused step
+stops the run and returns a nonzero exit status. Earlier accepted steps remain visible
+in the output; a refused run has no success summary.
+
+From the repository root:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- --input annex/fchem-durability/examples/inputs/hydrolysis.ledger
+
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- --input annex/fchem-durability/examples/inputs/cleaner-extraction.ledger
+
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- --input annex/fchem-durability/examples/inputs/reversible-binding.ledger
+```
+
+Use `--input -` to read stdin and `--help` for the full row schema. No document is
+selected implicitly. The native command performs no network access.
+
+## Input format
+
+Rows use `|` separators. Whitespace around a field is removed, while spaces inside
+sources, descriptions and law semantics are preserved. Blank lines and whole-line
+`#` comments are ignored. A field cannot contain `|`. The document is bounded to
+256 KiB, 4096 lines, 8192 bytes per line and 1024 bytes per field. At most 512
+transitions are accepted. All declarations must appear before all transitions.
+
+Every document begins with `schema | fchem.migrant-ledger.v1` and has one
+`run | RUN_ID` row. Declare molecular species with `molecule`, network-bound group
+species with `bound`, and explicitly nonreacting mass bins with `mass`. An `amount`
+row names a species, location, unit and exact value. Values may be integers,
+decimals or fractions; molar values are **moles**, so 0.2 mmol is `1/5000 mol`.
+Locations are `bulk`, `surface`, `wipe`, `counterface`, `medium`, `vapour`, or
+`network:NAME` for a declared bound group.
+
+Every `law` requires exactly one `reverse-law` or `irreversible` declaration.
+Transition rows select a law and a direction. A reverse step applies the opposite
+signed extent of that same declaration; it does not infer equilibrium or kinetics.
+Sorption and desorption require declared reverse laws, and persistent damage must
+be irreversible. Evaporation additionally retains explicit volatility and face
+mass-transfer sources. These are declared sources, with no implied admission.
+
+Reaction and binding rows name a `mechanism` assembled from signed `term` rows.
+Each term names the actual species and location. Reactants have negative
+coefficients, products positive coefficients, and the step supplies its extent in
+moles. Formula/charge closure is checked before execution. Mass-only bins cannot
+participate in reaction or stoichiometric binding. All supplied mechanisms are
+checked even when no step references them, so an invalid declaration cannot hide
+in an otherwise successful document.
+
+The hydrolysis control starts with 1.0 mmol ethyl acetate and 0.5 mmol water. The
+declared 0.2 mmol reaction leaves 0.8 mmol ester, 0.3 mmol water, 0.2 mmol acetic
+acid and 0.2 mmol ethanol. Its following wipe moves 0.05 mmol acid to the wipe
+reservoir while retaining the full acid total. Water is read from the same
+authoritative inventory as every reaction term.
+
+The cleaner control takes up ethanol, extracts a declared mass of soluble material,
+records a persistent extraction event, then evaporates all film ethanol. Extracted
+sol remains in the medium, ethanol remains counted in vapour and the persistent
+event remains in the history. The dry film therefore retains its sol loss.
+
+The binding control creates a declared network adduct and then applies the supplied
+reverse extent. It is a bookkeeping control, not evidence that the reverse chemistry
+is physically accessible under a particular exposure.
+
+## Output and scientific scope
+
+Every output line carries `colour: "Estimated"`, `authority: "unadmitted"` and an
+empty grants array. Exact rational closure describes the supplied bookkeeping;
+it does not make the physical model exact or validate a mechanism. The command
+does not infer rates, exposure lifetime, tack, modulus or experimental observations.
+
+The first line retains the full input document. Transition receipts retain law
+sources, signed extents, per-location changes and element/charge closure. Every
+state includes species identities and totals, all nonzero reservoir amounts, the
+authoritative water view when bound, persistent residue and total atom/charge
+inventory. The final audit shows initial and current amounts, separate transfer,
+binding and reaction contributions, and exact residuals for every affected
+species/location. A missing water binding is `null`, never an assumed zero. JSON rational
+values are strings to avoid precision loss. `git_rev` is `unknown` unless the
+build supplies `FCHEM_GIT_REV`; no revision is guessed.

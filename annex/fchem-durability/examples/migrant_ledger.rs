@@ -1,0 +1,958 @@
+#![forbid(unsafe_code)]
+
+//! Ordered, user-supplied migrant inventories and declared reaction extents.
+//! This is exact bookkeeping of declared inputs, not inferred degradation kinetics.
+
+use std::collections::BTreeMap;
+use std::io::{self, Read};
+use std::process::ExitCode;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use fchem_durability::{
+    BalanceReport, BookedExtent, ChemicalChange, DamageEvent, DamageKind, DeclaredLaw, Direction,
+    InventoryAmount, InventoryEntry, Location, Mechanism, MigrantState, MigrantTransition,
+    MobileSpeciesInventory, PersistentChange, PhysicalTransfer, ReverseLaw, Species, SpeciesBasis,
+    StoichiometricTerm, TransitionLaws, TransitionReceipt,
+};
+use fchem_elements::{Refusal, RefusalCode, Result};
+use fchem_formula::Formula;
+
+pub const MAX_INPUT_BYTES: usize = 262_144;
+const MAX_LINES: usize = 4096;
+const MAX_LINE_BYTES: usize = 8192;
+const MAX_STEPS: usize = 512;
+const MAX_DECLARATIONS: usize = 256;
+
+#[derive(Debug)]
+pub struct CliOutcome {
+    pub output: String,
+    pub exit_code: u8,
+}
+
+fn main() -> ExitCode {
+    let arguments = std::env::args_os()
+        .skip(1)
+        .map(|argument| {
+            argument
+                .into_string()
+                .map_err(|_| invalid("arguments must be valid UTF-8"))
+        })
+        .take(5)
+        .collect::<Result<Vec<_>>>();
+    let outcome = match arguments {
+        Ok(arguments) => execute(&arguments),
+        Err(error) => refused(error, None, None, 0),
+    };
+    println!("{}", outcome.output);
+    ExitCode::from(outcome.exit_code)
+}
+
+fn invalid(reason: impl Into<String>) -> Refusal {
+    Refusal::new(
+        RefusalCode::DurabilityTransitionUndeclared,
+        reason,
+        "Supply a bounded fchem.migrant-ledger.v1 document with explicit species, exact amounts, balanced mechanisms, declared forward laws and reverse laws or irreversibility. Use --help for the input schema.",
+    )
+}
+
+/// CLI input is a path or stdin, never an implicit synthetic fixture.
+pub fn execute(arguments: &[String]) -> CliOutcome {
+    if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
+        return CliOutcome {
+            output: format!(
+                "{{\"schema\":\"fchem.migrant-ledger.help.v1\",\"usage\":{},\"format\":{}}}",
+                string("migrant_ledger --input PATH|-"),
+                string(HELP)
+            ),
+            exit_code: 0,
+        };
+    }
+    if arguments.len() != 2 || arguments[0] != "--input" || arguments[1].len() > 4096 {
+        return refused(invalid("expected --input PATH|- or --help"), None, None, 0);
+    }
+    let input = if arguments[1] == "-" {
+        read_document(io::stdin().lock())
+    } else {
+        std::fs::File::open(&arguments[1])
+            .map_err(|error| invalid(format!("cannot open input document: {error}")))
+            .and_then(read_document)
+    };
+    match input {
+        Ok(input) => execute_document(&input),
+        Err(error) => refused(error, None, None, 0),
+    }
+}
+
+pub fn read_document(reader: impl Read) -> Result<String> {
+    let mut bytes = Vec::new();
+    reader
+        .take((MAX_INPUT_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|error| invalid(format!("cannot read input document: {error}")))?;
+    if bytes.len() > MAX_INPUT_BYTES {
+        return Err(invalid("input document exceeds the 256 KiB limit"));
+    }
+    String::from_utf8(bytes).map_err(|_| invalid("input document is not valid UTF-8"))
+}
+
+struct DeclaredLaws {
+    forward: DeclaredLaw,
+    reverse: Option<ReverseLaw>,
+}
+
+struct Document {
+    run: String,
+    state: MigrantState,
+    steps: Vec<(MigrantTransition, Direction)>,
+}
+
+/// Run the same parser and ledger used by the native file/stdin command.
+pub fn execute_document(input: &str) -> CliOutcome {
+    let started = Instant::now();
+    let document = match parse(input) {
+        Ok(document) => document,
+        Err(error) => return refused(error, None, None, started.elapsed().as_millis()),
+    };
+    let mut state = document.state;
+    let mut lines = Vec::with_capacity(document.steps.len() + 2);
+    let declarations = match state_json(&state) {
+        Ok(state) => state,
+        Err(error) => {
+            return refused(
+                error,
+                Some(&document.run),
+                None,
+                started.elapsed().as_millis(),
+            );
+        }
+    };
+    lines.push(envelope(
+        &document.run,
+        "input",
+        &format!(
+            "{{\"document\":{},\"state\":{declarations}}}",
+            string(input)
+        ),
+        started.elapsed().as_millis(),
+    ));
+    for (index, (transition, direction)) in document.steps.iter().enumerate() {
+        match state.apply(transition, *direction) {
+            Ok(next) => state = next,
+            Err(error) => {
+                lines.push(
+                    refused(
+                        error,
+                        Some(&document.run),
+                        Some(index + 1),
+                        started.elapsed().as_millis(),
+                    )
+                    .output,
+                );
+                return CliOutcome {
+                    output: lines.join("\n"),
+                    exit_code: 2,
+                };
+            }
+        }
+        let step = match state
+            .ledger()
+            .last()
+            .ok_or_else(|| invalid("ledger returned no receipt for an accepted step"))
+            .and_then(|receipt| {
+                Ok(format!(
+                    "{{\"receipt\":{},\"state\":{}}}",
+                    receipt_json(receipt),
+                    state_json(&state)?
+                ))
+            }) {
+            Ok(step) => step,
+            Err(error) => {
+                lines.push(
+                    refused(
+                        error,
+                        Some(&document.run),
+                        Some(index + 1),
+                        started.elapsed().as_millis(),
+                    )
+                    .output,
+                );
+                return CliOutcome {
+                    output: lines.join("\n"),
+                    exit_code: 2,
+                };
+            }
+        };
+        lines.push(envelope(
+            &document.run,
+            "transition",
+            &step,
+            started.elapsed().as_millis(),
+        ));
+    }
+    let (final_state, balance) = match state
+        .audit()
+        .and_then(|audit| Ok((state_json(&state)?, balance_json(&audit))))
+    {
+        Ok(result) => result,
+        Err(error) => {
+            lines.push(
+                refused(
+                    error,
+                    Some(&document.run),
+                    None,
+                    started.elapsed().as_millis(),
+                )
+                .output,
+            );
+            return CliOutcome {
+                output: lines.join("\n"),
+                exit_code: 2,
+            };
+        }
+    };
+    lines.push(envelope(
+        &document.run,
+        "complete",
+        &format!(
+            "{{\"steps\":{},\"species_balance_closed\":true,\"element_and_charge_closed\":true,\"balances\":{balance},\"state\":{final_state}}}",
+            document.steps.len()
+        ),
+        started.elapsed().as_millis(),
+    ));
+    CliOutcome {
+        output: lines.join("\n"),
+        exit_code: 0,
+    }
+}
+
+fn parse(input: &str) -> Result<Document> {
+    if input.len() > MAX_INPUT_BYTES {
+        return Err(invalid("input document exceeds the 256 KiB limit"));
+    }
+    let mut header = false;
+    let mut run = None;
+    let mut species = Vec::new();
+    let mut entries = Vec::new();
+    let mut water = None;
+    let mut laws = BTreeMap::<String, DeclaredLaws>::new();
+    let mut mechanisms = BTreeMap::<String, Mechanism>::new();
+    let mut steps = Vec::new();
+    for (index, line) in input.lines().enumerate() {
+        if index >= MAX_LINES || line.len() > MAX_LINE_BYTES {
+            return Err(invalid(
+                "input exceeds the 4096-line or 8192-byte line limit",
+            ));
+        }
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let fields = line.split('|').map(str::trim).collect::<Vec<_>>();
+        let result = (|| {
+            if fields
+                .iter()
+                .any(|field| field.is_empty() || field.len() > 1024)
+            {
+                return Err(invalid("every field must contain 1 to 1024 bytes"));
+            }
+            if !header {
+                if fields != ["schema", "fchem.migrant-ledger.v1"] {
+                    return Err(invalid(
+                        "first non-comment row must be schema | fchem.migrant-ledger.v1",
+                    ));
+                }
+                header = true;
+                return Ok(());
+            }
+            if is_action(fields[0]) {
+                if steps.len() == MAX_STEPS {
+                    return Err(invalid("input exceeds the 512-step limit"));
+                }
+                steps.push(parse_step(&fields, &laws, &mechanisms)?);
+                return Ok(());
+            }
+            if !steps.is_empty() {
+                return Err(invalid(
+                    "all declarations must precede the first transition",
+                ));
+            }
+            match fields[0] {
+                "run" => {
+                    count(&fields, 2)?;
+                    set_once(&mut run, fields[1].to_owned(), "run")?;
+                }
+                "molecule" => {
+                    count(&fields, 4)?;
+                    species.push(Species {
+                        id: fields[1].into(),
+                        basis: SpeciesBasis::Molecular {
+                            formula: Formula::parse(fields[2])?,
+                        },
+                        source: fields[3].into(),
+                    });
+                }
+                "bound" => {
+                    count(&fields, 5)?;
+                    species.push(Species {
+                        id: fields[1].into(),
+                        basis: SpeciesBasis::BoundGroup {
+                            formula: Formula::parse(fields[2])?,
+                            network: fields[3].into(),
+                        },
+                        source: fields[4].into(),
+                    });
+                }
+                "mass" => {
+                    count(&fields, 4)?;
+                    species.push(Species {
+                        id: fields[1].into(),
+                        basis: SpeciesBasis::NonreactingMass {
+                            description: fields[2].into(),
+                        },
+                        source: fields[3].into(),
+                    });
+                }
+                "amount" => {
+                    count(&fields, 5)?;
+                    entries.push(InventoryEntry {
+                        species: fields[1].into(),
+                        location: location(fields[2])?,
+                        amount: amount(fields[3], fields[4])?,
+                    });
+                }
+                "water" => {
+                    count(&fields, 2)?;
+                    set_once(&mut water, fields[1].to_owned(), "water")?;
+                }
+                "law" => {
+                    count(&fields, 4)?;
+                    if laws.contains_key(fields[1]) {
+                        return Err(invalid(format!("duplicate law {}", fields[1])));
+                    }
+                    laws.insert(
+                        fields[1].into(),
+                        DeclaredLaws {
+                            forward: DeclaredLaw {
+                                source: fields[2].into(),
+                                semantics: fields[3].into(),
+                            },
+                            reverse: None,
+                        },
+                    );
+                }
+                "reverse-law" => {
+                    count(&fields, 4)?;
+                    let law = laws
+                        .get_mut(fields[1])
+                        .ok_or_else(|| invalid(format!("unknown law {}", fields[1])))?;
+                    set_once(
+                        &mut law.reverse,
+                        ReverseLaw::Declared(DeclaredLaw {
+                            source: fields[2].into(),
+                            semantics: fields[3].into(),
+                        }),
+                        "reverse law",
+                    )?;
+                }
+                "irreversible" => {
+                    count(&fields, 3)?;
+                    let law = laws
+                        .get_mut(fields[1])
+                        .ok_or_else(|| invalid(format!("unknown law {}", fields[1])))?;
+                    set_once(
+                        &mut law.reverse,
+                        ReverseLaw::Irreversible {
+                            reason: fields[2].into(),
+                        },
+                        "reverse law",
+                    )?;
+                }
+                "mechanism" => {
+                    count(&fields, 3)?;
+                    if mechanisms.contains_key(fields[1]) {
+                        return Err(invalid(format!("duplicate mechanism {}", fields[1])));
+                    }
+                    mechanisms.insert(
+                        fields[1].into(),
+                        Mechanism {
+                            id: fields[1].into(),
+                            source: fields[2].into(),
+                            terms: Vec::new(),
+                        },
+                    );
+                }
+                "term" => {
+                    count(&fields, 5)?;
+                    let mechanism = mechanisms
+                        .get_mut(fields[1])
+                        .ok_or_else(|| invalid(format!("unknown mechanism {}", fields[1])))?;
+                    if mechanism.terms.len() == 128 {
+                        return Err(invalid("mechanism exceeds the 128-term limit"));
+                    }
+                    mechanism.terms.push(StoichiometricTerm {
+                        species: fields[2].into(),
+                        location: location(fields[3])?,
+                        coefficient: fields[4].parse()?,
+                    });
+                }
+                _ => return Err(invalid(format!("unknown row kind {}", fields[0]))),
+            }
+            if species.len() > MAX_DECLARATIONS
+                || laws.len() > MAX_DECLARATIONS
+                || mechanisms.len() > MAX_DECLARATIONS
+                || entries.len() > 2048
+            {
+                return Err(invalid(
+                    "too many species, laws, mechanisms or initial entries",
+                ));
+            }
+            Ok(())
+        })();
+        result.map_err(|mut error: Refusal| {
+            error.reason = format!("input line {}: {}", index + 1, error.reason);
+            error
+        })?;
+    }
+    if !header {
+        return Err(invalid("input document has no schema header"));
+    }
+    let run = run.ok_or_else(|| invalid("input document requires one run row"))?;
+    let inventory = MobileSpeciesInventory::new(species, entries)?;
+    // Validate unused declarations too: a typo cannot hide in a supplied mechanism.
+    for mechanism in mechanisms.values() {
+        mechanism.validate(&inventory)?;
+    }
+    for (id, law) in &laws {
+        if law.reverse.is_none() {
+            return Err(invalid(format!(
+                "law {id} lacks a reverse law or explicit irreversibility"
+            )));
+        }
+    }
+    Ok(Document {
+        run,
+        state: MigrantState::new(inventory, water)?,
+        steps,
+    })
+}
+
+fn is_action(kind: &str) -> bool {
+    matches!(
+        kind,
+        "sorption"
+            | "desorption"
+            | "evaporation"
+            | "extraction"
+            | "wipe"
+            | "counterface"
+            | "surface-migration"
+            | "binding"
+            | "reaction"
+            | "damage"
+    )
+}
+
+fn parse_step(
+    fields: &[&str],
+    laws: &BTreeMap<String, DeclaredLaws>,
+    mechanisms: &BTreeMap<String, Mechanism>,
+) -> Result<(MigrantTransition, Direction)> {
+    if matches!(fields[0], "reaction" | "binding") {
+        count(fields, 6)?;
+        let change = ChemicalChange {
+            id: fields[1].into(),
+            mechanism: mechanisms
+                .get(fields[2])
+                .cloned()
+                .ok_or_else(|| invalid(format!("unknown mechanism {}", fields[2])))?,
+            extent_mol: fields[3].parse()?,
+            laws: get_laws(laws, fields[4])?,
+        };
+        let transition = if fields[0] == "reaction" {
+            MigrantTransition::Reaction(change)
+        } else {
+            MigrantTransition::Binding(change)
+        };
+        return Ok((transition, direction(fields[5])?));
+    }
+    if fields[0] == "damage" {
+        count(fields, 7)?;
+        let kind = match fields[2] {
+            "crazing" => DamageKind::Crazing,
+            "extraction-voids" => DamageKind::ExtractionVoids,
+            "plasticizer-loss" => DamageKind::PlasticizerLoss,
+            _ => {
+                return Err(invalid(
+                    "damage kind must be crazing, extraction-voids or plasticizer-loss",
+                ));
+            }
+        };
+        return Ok((
+            MigrantTransition::PersistentDamage(DamageEvent {
+                id: fields[1].into(),
+                change: PersistentChange {
+                    kind,
+                    description: fields[3].into(),
+                    source: fields[4].into(),
+                },
+                laws: get_laws(laws, fields[5])?,
+            }),
+            direction(fields[6])?,
+        ));
+    }
+    count(fields, if fields[0] == "evaporation" { 12 } else { 10 })?;
+    let transfer = PhysicalTransfer {
+        id: fields[1].into(),
+        species: fields[2].into(),
+        from: location(fields[3])?,
+        to: location(fields[4])?,
+        amount: amount(fields[5], fields[6])?,
+        boundary: fields[7].into(),
+        laws: get_laws(laws, fields[8])?,
+    };
+    let transition = match fields[0] {
+        "sorption" => MigrantTransition::Sorption(transfer),
+        "desorption" => MigrantTransition::Desorption(transfer),
+        "evaporation" => MigrantTransition::Evaporation {
+            transfer,
+            volatility_source: fields[10].into(),
+            face_mass_transfer_source: fields[11].into(),
+        },
+        "extraction" => MigrantTransition::ExtractionToMedium(transfer),
+        "wipe" => MigrantTransition::WipeTransfer(transfer),
+        "counterface" => MigrantTransition::CounterfaceTransfer(transfer),
+        "surface-migration" => MigrantTransition::SurfaceMigration(transfer),
+        _ => return Err(invalid("unknown transition kind")),
+    };
+    Ok((transition, direction(fields[9])?))
+}
+
+fn count(fields: &[&str], expected: usize) -> Result<()> {
+    if fields.len() != expected {
+        return Err(invalid(format!(
+            "{} requires {} fields, found {}",
+            fields[0],
+            expected,
+            fields.len()
+        )));
+    }
+    Ok(())
+}
+
+fn set_once<T>(target: &mut Option<T>, value: T, name: &str) -> Result<()> {
+    if target.is_some() {
+        return Err(invalid(format!("duplicate {name} declaration")));
+    }
+    *target = Some(value);
+    Ok(())
+}
+
+fn get_laws(laws: &BTreeMap<String, DeclaredLaws>, id: &str) -> Result<TransitionLaws> {
+    let declaration = laws
+        .get(id)
+        .ok_or_else(|| invalid(format!("unknown law {id}")))?;
+    Ok(TransitionLaws {
+        forward: declaration.forward.clone(),
+        reverse: declaration.reverse.clone().ok_or_else(|| {
+            invalid(format!(
+                "law {id} requires a reverse-law or irreversible row"
+            ))
+        })?,
+    })
+}
+
+fn direction(text: &str) -> Result<Direction> {
+    match text {
+        "forward" => Ok(Direction::Forward),
+        "reverse" => Ok(Direction::Reverse),
+        _ => Err(invalid("direction must be forward or reverse")),
+    }
+}
+
+fn location(text: &str) -> Result<Location> {
+    match text {
+        "bulk" => Ok(Location::Bulk),
+        "surface" => Ok(Location::Surface),
+        "wipe" => Ok(Location::Wipe),
+        "counterface" => Ok(Location::Counterface),
+        "medium" => Ok(Location::Medium),
+        "vapour" => Ok(Location::Vapour),
+        _ => text
+            .strip_prefix("network:")
+            .filter(|name| !name.is_empty())
+            .map(|name| Location::Network(name.into()))
+            .ok_or_else(|| invalid(format!("unknown location {text}"))),
+    }
+}
+
+fn location_name(location: &Location) -> String {
+    match location {
+        Location::Bulk => "bulk".into(),
+        Location::Surface => "surface".into(),
+        Location::Wipe => "wipe".into(),
+        Location::Counterface => "counterface".into(),
+        Location::Medium => "medium".into(),
+        Location::Vapour => "vapour".into(),
+        Location::Network(network) => format!("network:{network}"),
+    }
+}
+
+fn amount(unit: &str, value: &str) -> Result<InventoryAmount> {
+    match unit {
+        "mol" => Ok(InventoryAmount::Moles(value.parse()?)),
+        "kg" => Ok(InventoryAmount::MassKg(value.parse()?)),
+        _ => Err(invalid(
+            "amount unit must be mol or kg; millimoles must be encoded as exact mol fractions",
+        )),
+    }
+}
+
+fn amount_json(amount: InventoryAmount) -> String {
+    let (value, unit) = match amount {
+        InventoryAmount::Moles(value) => (value, "mol"),
+        InventoryAmount::MassKg(value) => (value, "kg"),
+    };
+    format!(
+        "{{\"value\":{},\"unit\":{}}}",
+        string(&value.to_string()),
+        string(unit)
+    )
+}
+
+fn entry_json(species: &str, location: &Location, amount: InventoryAmount) -> String {
+    format!(
+        "{{\"species\":{},\"location\":{},\"amount\":{}}}",
+        string(species),
+        string(&location_name(location)),
+        amount_json(amount)
+    )
+}
+
+fn law_json(law: &DeclaredLaw) -> String {
+    format!(
+        "{{\"source\":{},\"semantics\":{}}}",
+        string(&law.source),
+        string(&law.semantics)
+    )
+}
+
+fn laws_json(laws: &TransitionLaws) -> String {
+    let reverse = match &laws.reverse {
+        ReverseLaw::Declared(law) => law_json(law),
+        ReverseLaw::Irreversible { reason } => {
+            format!("{{\"irreversible\":true,\"reason\":{}}}", string(reason))
+        }
+    };
+    format!(
+        "{{\"forward\":{},\"reverse\":{reverse}}}",
+        law_json(&laws.forward)
+    )
+}
+
+fn change_json(change: &PersistentChange) -> String {
+    let kind = match &change.kind {
+        DamageKind::Crazing => "crazing",
+        DamageKind::ExtractionVoids => "extraction-voids",
+        DamageKind::PlasticizerLoss => "plasticizer-loss",
+    };
+    format!(
+        "{{\"kind\":{},\"description\":{},\"source\":{}}}",
+        string(kind),
+        string(&change.description),
+        string(&change.source)
+    )
+}
+
+fn receipt_json(receipt: &TransitionReceipt) -> String {
+    let extent = match &receipt.extent {
+        BookedExtent::Transfer(value) => format!(
+            "{{\"kind\":\"transfer\",\"amount\":{}}}",
+            amount_json(*value)
+        ),
+        BookedExtent::BindingMoles(value) => format!(
+            "{{\"kind\":\"binding\",\"amount\":{}}}",
+            amount_json(InventoryAmount::Moles(*value))
+        ),
+        BookedExtent::ReactionMoles(value) => format!(
+            "{{\"kind\":\"reaction\",\"amount\":{}}}",
+            amount_json(InventoryAmount::Moles(*value))
+        ),
+        BookedExtent::Structural => "{\"kind\":\"structural\",\"amount\":null}".into(),
+    };
+    let deltas = receipt
+        .deltas
+        .iter()
+        .map(|entry| entry_json(&entry.species, &entry.location, entry.amount))
+        .collect::<Vec<_>>()
+        .join(",");
+    let direction = match receipt.direction {
+        Direction::Forward => "forward",
+        Direction::Reverse => "reverse",
+    };
+    format!(
+        "{{\"step\":{},\"id\":{},\"kind\":{},\"direction\":{},\"laws\":{},\"declaration\":{},\"extent\":{extent},\"deltas\":[{deltas}],\"element_and_charge_closed\":{}}}",
+        receipt.step,
+        string(receipt.declaration.id()),
+        string(receipt.declaration.kind()),
+        string(direction),
+        laws_json(receipt.declaration.laws()),
+        declaration_json(&receipt.declaration),
+        receipt.element_and_charge_closed
+    )
+}
+
+fn declaration_json(transition: &MigrantTransition) -> String {
+    match transition {
+        MigrantTransition::Reaction(change) | MigrantTransition::Binding(change) => {
+            let terms = change
+                .mechanism
+                .terms
+                .iter()
+                .map(|term| {
+                    format!(
+                        "{{\"species\":{},\"location\":{},\"coefficient\":{}}}",
+                        string(&term.species),
+                        string(&location_name(&term.location)),
+                        string(&term.coefficient.to_string())
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(
+                "{{\"mechanism\":{},\"source\":{},\"terms\":[{terms}],\"declared_extent_mol\":{}}}",
+                string(&change.mechanism.id),
+                string(&change.mechanism.source),
+                string(&change.extent_mol.to_string())
+            )
+        }
+        MigrantTransition::PersistentDamage(event) => change_json(&event.change),
+        MigrantTransition::Evaporation {
+            transfer,
+            volatility_source,
+            face_mass_transfer_source,
+        } => format!(
+            "{{\"transfer\":{},\"volatility_source\":{},\"face_mass_transfer_source\":{}}}",
+            transfer_json(transfer),
+            string(volatility_source),
+            string(face_mass_transfer_source)
+        ),
+        MigrantTransition::Sorption(transfer)
+        | MigrantTransition::Desorption(transfer)
+        | MigrantTransition::ExtractionToMedium(transfer)
+        | MigrantTransition::WipeTransfer(transfer)
+        | MigrantTransition::CounterfaceTransfer(transfer)
+        | MigrantTransition::SurfaceMigration(transfer) => transfer_json(transfer),
+    }
+}
+
+fn transfer_json(transfer: &PhysicalTransfer) -> String {
+    format!(
+        "{{\"species\":{},\"from\":{},\"to\":{},\"amount\":{},\"boundary\":{}}}",
+        string(&transfer.species),
+        string(&location_name(&transfer.from)),
+        string(&location_name(&transfer.to)),
+        amount_json(transfer.amount),
+        string(&transfer.boundary)
+    )
+}
+
+fn state_json(state: &MigrantState) -> Result<String> {
+    let inventory = state.inventory();
+    let entries = inventory
+        .entries()
+        .iter()
+        .map(|((species, location), amount)| entry_json(species, location, *amount))
+        .collect::<Vec<_>>()
+        .join(",");
+    let species = inventory
+        .species()
+        .values()
+        .map(|species| {
+            let basis = match &species.basis {
+                SpeciesBasis::Molecular { formula } => format!(
+                    "{{\"kind\":\"molecular\",\"formula\":{}}}",
+                    string(&formula.to_string())
+                ),
+                SpeciesBasis::BoundGroup { formula, network } => format!(
+                    "{{\"kind\":\"bound-group\",\"formula\":{},\"network\":{}}}",
+                    string(&formula.to_string()),
+                    string(network)
+                ),
+                SpeciesBasis::NonreactingMass { description } => format!(
+                    "{{\"kind\":\"nonreacting-mass\",\"description\":{}}}",
+                    string(description)
+                ),
+            };
+            Ok(format!(
+                "{{\"id\":{},\"basis\":{basis},\"source\":{},\"total\":{}}}",
+                string(&species.id),
+                string(&species.source),
+                amount_json(inventory.total(&species.id)?)
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?
+        .join(",");
+    // A water binding is optional. Absence is explicit, never a zero estimate.
+    let water = if state.water_species().is_some() {
+        let view = state.water()?;
+        let mut amounts = Vec::new();
+        for location in [
+            Location::Bulk,
+            Location::Surface,
+            Location::Wipe,
+            Location::Counterface,
+            Location::Medium,
+            Location::Vapour,
+        ] {
+            amounts.push(format!(
+                "{}:{}",
+                string(&location_name(&location)),
+                string(&view.at(&location)?.to_string())
+            ));
+        }
+        format!(
+            "{{\"source\":\"authoritative inventory view\",\"unit\":\"mol\",\"total\":{},\"reservoirs\":{{{}}}}}",
+            string(&view.total()?.to_string()),
+            amounts.join(",")
+        )
+    } else {
+        "null".into()
+    };
+    let residue = state
+        .residue()
+        .iter()
+        .map(change_json)
+        .collect::<Vec<_>>()
+        .join(",");
+    let totals = inventory.composition_totals()?;
+    let atoms = totals
+        .atoms
+        .iter()
+        .map(|(atom, amount)| {
+            let label = atom.isotope.map_or_else(
+                || atom.element.symbol().to_owned(),
+                |mass| format!("[{mass}]{}", atom.element.symbol()),
+            );
+            format!(
+                "{{\"atom\":{},\"moles\":{}}}",
+                string(&label),
+                string(&amount.to_string())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let mass_bins = totals
+        .mass_bins_kg
+        .iter()
+        .map(|(species, value)| {
+            format!(
+                "{{\"species\":{},\"kg\":{}}}",
+                string(species),
+                string(&value.to_string())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    Ok(format!(
+        "{{\"species\":[{species}],\"inventory\":[{entries}],\"water\":{water},\"residue\":[{residue}],\"composition\":{{\"atom_moles\":[{atoms}],\"charge_moles\":{},\"nonreacting_mass_bins\":[{mass_bins}]}}}}",
+        string(&totals.charge_moles.to_string())
+    ))
+}
+
+fn balance_json(report: &BalanceReport) -> String {
+    let rows = report.rows.iter().map(|row| format!(
+        "{{\"species\":{},\"location\":{},\"initial\":{},\"current\":{},\"transfer_delta\":{},\"binding_delta\":{},\"reaction_delta\":{},\"residual\":{}}}",
+        string(&row.species), string(&location_name(&row.location)), amount_json(row.initial), amount_json(row.current), amount_json(row.transfer_delta), amount_json(row.binding_delta), amount_json(row.reaction_delta), amount_json(row.residual)
+    )).collect::<Vec<_>>().join(",");
+    format!("[{rows}]")
+}
+
+fn envelope(run: &str, stage: &str, payload: &str, elapsed_ms: u128) -> String {
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs());
+    let inputs = input_reference(Some(run));
+    format!(
+        "{{\"schema\":\"fchem.migrant-ledger.result.v1\",\"ts\":{ts},\"run\":{},\"bead\":\"BD-354\",\"journey\":null,\"stage\":{},\"crate\":\"fchem-durability\",\"git_rev\":{},\"inputs\":{inputs},\"outcome\":\"accepted\",\"refusal\":null,\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[],\"policy\":\"declared extents; no kinetics inferred; no measured evidence created\",\"budget\":{{\"max_input_bytes\":{MAX_INPUT_BYTES},\"max_steps\":{MAX_STEPS}}},\"elapsed_ms\":{elapsed_ms},\"payload\":{payload}}}",
+        string(run),
+        string(stage),
+        string(option_env!("FCHEM_GIT_REV").unwrap_or("unknown"))
+    )
+}
+
+fn refused(error: Refusal, run: Option<&str>, step: Option<usize>, elapsed_ms: u128) -> CliOutcome {
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs());
+    let inputs = input_reference(run);
+    let actions = error
+        .next_actions
+        .iter()
+        .map(|action| string(action))
+        .collect::<Vec<_>>()
+        .join(",");
+    CliOutcome {
+        output: format!(
+            "{{\"schema\":\"fchem.migrant-ledger.result.v1\",\"ts\":{ts},\"run\":{},\"bead\":\"BD-354\",\"journey\":null,\"stage\":\"refusal\",\"crate\":\"fchem-durability\",\"git_rev\":{},\"inputs\":{inputs},\"step\":{},\"outcome\":\"refused\",\"refusal\":{{\"code\":{},\"reason\":{},\"next_actions\":[{actions}]}},\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[],\"policy\":\"declared extents; no kinetics inferred; no measured evidence created\",\"budget\":{{\"max_input_bytes\":{MAX_INPUT_BYTES},\"max_steps\":{MAX_STEPS}}},\"elapsed_ms\":{elapsed_ms}}}",
+            run.map_or_else(|| "null".into(), string),
+            string(option_env!("FCHEM_GIT_REV").unwrap_or("unknown")),
+            step.map_or_else(|| "null".into(), |step| step.to_string()),
+            string(error.code.as_str()),
+            string(&error.reason)
+        ),
+        exit_code: 2,
+    }
+}
+
+fn input_reference(run: Option<&str>) -> String {
+    run.map_or_else(
+        || "null".into(),
+        |run| {
+            format!(
+                "{{\"run\":{},\"record_stage\":\"input\",\"document_field\":\"payload.document\"}}",
+                string(run)
+            )
+        },
+    )
+}
+
+/// JSON string escaping; the example has no serializer or network dependency.
+fn string(value: &str) -> String {
+    use std::fmt::Write;
+    let mut output = String::with_capacity(value.len() + 2);
+    output.push('"');
+    for character in value.chars() {
+        match character {
+            '"' => output.push_str("\\\""),
+            '\\' => output.push_str("\\\\"),
+            '\n' => output.push_str("\\n"),
+            '\r' => output.push_str("\\r"),
+            '\t' => output.push_str("\\t"),
+            character if character <= '\u{1f}' => {
+                let _ = write!(output, "\\u{:04x}", character as u32);
+            }
+            character => output.push(character),
+        }
+    }
+    output.push('"');
+    output
+}
+
+const HELP: &str = r#"Pipe-delimited rows, whitespace trimmed; blank lines and whole-line # comments ignored. Fields cannot contain |. All declarations precede all transitions. Amounts are exact integers, decimals or fractions, in mol or kg (not mmol). Locations: bulk, surface, wipe, counterface, medium, vapour, network:NAME. Bound groups occupy their declared network only; mass bins cannot react or bind. Every supplied mechanism is validated, including unused ones.
+schema | fchem.migrant-ledger.v1
+run | RUN_ID
+molecule | ID | FORMULA | SOURCE
+bound | ID | FORMULA | NETWORK | SOURCE
+mass | ID | DESCRIPTION | SOURCE
+amount | SPECIES | LOCATION | mol/kg | VALUE
+water | WATER_SPECIES_ID
+law | LAW_ID | SOURCE | FORWARD_SEMANTICS
+reverse-law | LAW_ID | SOURCE | REVERSE_SEMANTICS
+irreversible | LAW_ID | REASON
+mechanism | MECHANISM_ID | SOURCE
+term | MECHANISM_ID | SPECIES | LOCATION | SIGNED_COEFFICIENT
+sorption/desorption/extraction/wipe/counterface/surface-migration | STEP_ID | SPECIES | FROM | TO | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse
+evaporation | STEP_ID | SPECIES | FROM | vapour | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse | VOLATILITY_SOURCE | FACE_MASS_TRANSFER_SOURCE
+reaction/binding | STEP_ID | MECHANISM_ID | EXTENT_MOL | LAW_ID | forward/reverse
+damage | STEP_ID | crazing/extraction-voids/plasticizer-loss | DESCRIPTION | SOURCE | LAW_ID | forward/reverse
+Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. No rates, exposure lifetimes, tack or modulus are predicted. Examples/inputs contains declared hydrolysis and cleaner extraction/drying controls."#;

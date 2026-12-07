@@ -192,6 +192,14 @@ An explicit film-side evaporation coefficient and zero ambient concentration
 also support finite surface resistance and cumulative vapour accounting through
 `--evaporating`; the solver does not infer material volatility.
 
+The staged `fchem-durability` kernel adds reactive migrant histories: exact molar
+hydrolysis/oxidation bookkeeping, network binding, six explicit mobile reservoirs,
+one authoritative water inventory, and persistent extraction/damage records.
+The `migrant_ledger` example accepts an inventory and ordered transitions from a
+file or stdin and emits JSON-lines receipts with complete balances. Forward and
+reverse laws and reaction extents are explicit inputs; no kinetics or scientific
+admission is inferred. See the [runnable migrant-history guide](annex/fchem-durability/examples/README.md).
+
 ## What "implemented" means here
 
 A capability is *implemented* only when all seven items of plan §0.2 hold:
