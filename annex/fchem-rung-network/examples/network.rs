@@ -18,7 +18,6 @@ use bound_pu::pu::{origin, quantity};
 use bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, Result};
 use fchem_formulation::QuantityInput;
-use fchem_formulation::pu::bound::compile_bound_pu;
 use fchem_rung_network::bound::{
     BoundNetwork, FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
     compile_bound_network,
@@ -181,10 +180,8 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         return Ok(help_json());
     }
     let options = Options::parse(arguments)?;
-    let (mass, pu_binding, design_args) = bound_pu::parse_binding(options.pu_args)?;
-    let (recipe, route) = design::parse(design_args)?;
-    let pu = compile_bound_pu(&recipe, mass, &pu_binding)?;
-    let bound = compile_bound_network(&pu, &options.binding)?;
+    let input = bound_pu::compile_input(options.pu_args)?;
+    let bound = compile_bound_network(&input.bound, &options.binding)?;
     let solution = solve(bound.input())?;
     let point = options
         .point
@@ -198,7 +195,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
             r#""model":{{"name":"ideal A-B step-growth","conversion":"declared input","assumptions":["equal reactivity within each family","independent branches","no intramolecular cycles","single A or B family per precursor","precursor masses conserved for sol inventory","homogeneous whole-network mechanics"]}},"#,
             r#""bound_pu":{},"binding":{},"gel_point":{},"network":{},"densities":{},"plateau":{},"point":{},"scission":{}}}"#
         ),
-        bound_pu::balance_json(&pu, design::design_json(design_args, &recipe, &route)?),
+        bound_pu::balance_json(&input.bound, input.design_record),
         binding_json(&bound),
         gel_json(gel_point(bound.input())?),
         solution_json(&solution),

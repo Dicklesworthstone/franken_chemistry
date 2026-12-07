@@ -36,6 +36,7 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
 | Recipe-bound available PCM melting capacity | `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | Full formulation/capsule/DSC binding, total J and J/g final article, with the original inventory retained across stages |
+| Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
 
 `network --help` describes the entanglement declarations; the network
 [contract](fchem-rung-network/CONTRACT.md#trapped-entanglements-and-relaxing-response)
@@ -52,10 +53,11 @@ from the current typed recipe; opaque grades never stand in for molecular water.
 Unsupported partial nonvolatile fractions and legacy inline polymer moments refuse
 instead of silently changing the recipe.
 
-The legacy process grammar includes fields that the current core `ProcessRoute`
-cannot represent, such as mixing speed, split/merge streams and some foam-stage
-parameters. `DeclaredRoute` preserves these fields in an ordered, domain-separated
-transcript with stream-flow validation. Its digest is reported as a transcript
-identity. Core route and candidate identities are `null`, with an explicit reason,
-when the transcript cannot be represented faithfully. Exactly representable
-whole-feed application and cure routes use genuine core identities.
+Detailed process declarations now bind to the core version-2 `ProcessRoute`:
+mixing duration/speed, foam pressure/duration, cut dimensions, explicit package
+inputs, exact split fractions, consume-once merges and environmental setpoint
+knots all contribute to the route and candidate identities. `DeclaredRoute`
+retains its separate transcript identity too. Whole-feed application and cure
+routes that already had a complete version-1 encoding keep those original bytes.
+These records specify commanded actions and material flow; they do not establish
+that a batch executed the route or predict its achieved state.

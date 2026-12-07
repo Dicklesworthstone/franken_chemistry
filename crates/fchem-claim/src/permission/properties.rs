@@ -309,8 +309,25 @@ fn oracle(
     if sets.iter().all(|s| !s.is_empty()) && spec.law.contains(&UsePermission::SeedPrior) {
         kinds.push(UsePermission::SeedPrior);
     }
-    let all_rank = sets.iter().all(|s| s.holds(UsePermission::Rank));
-    if all_rank
+    let ranks: Vec<_> = sets
+        .iter()
+        .filter_map(|set| {
+            set.of_kind(UsePermission::Rank)
+                .find_map(|entry| match entry.grant() {
+                    OperationGrant::RankGrant(rank) => Some(rank),
+                    _ => None,
+                })
+        })
+        .collect();
+    let same_scope = ranks.len() == sets.len()
+        && ranks.iter().all(|rank| {
+            rank.family() == ranks[0].family()
+                && rank.qoi() == ranks[0].qoi()
+                && rank.loss() == ranks[0].loss()
+                && rank.risk() == ranks[0].risk()
+                && rank.map_chain() == ranks[0].map_chain()
+        });
+    if same_scope
         && spec.map == MapKind::Monotone
         && (sets.len() == 1 || spec.others_fixed)
         && spec.law.contains(&UsePermission::Rank)
@@ -356,6 +373,26 @@ fn composite_violation(
                         "PD-49 arm 2: the composite holds {kind} ({}) that a load-bearing input does not support",
                         entry.basis().as_str()
                     ));
+                }
+                if let OperationGrant::RankGrant(composite_rank) = entry.grant() {
+                    for input in &lbs {
+                        let supported_scope = input.of_kind(UsePermission::Rank).any(|entry| {
+                            let OperationGrant::RankGrant(rank) = entry.grant() else {
+                                return false;
+                            };
+                            rank.family() == composite_rank.family()
+                                && rank.qoi() == composite_rank.qoi()
+                                && rank.loss() == composite_rank.loss()
+                                && rank.risk() == composite_rank.risk()
+                                && rank.separation() <= composite_rank.separation()
+                        });
+                        if !supported_scope {
+                            return Some(
+                                "a composite rank widens a load-bearing input's scope (NL-07)"
+                                    .into(),
+                            );
+                        }
+                    }
                 }
                 if !spec.law.contains(&kind) {
                     return Some(format!(
@@ -410,6 +447,7 @@ fn dag(
             set.plant(
                 OperationGrant::RankGrant(super::types::RankGrant::new(
                     fixture::family(),
+                    fixture::key(QOI),
                     1.0,
                     super::RiskTarget::Statistical(fixture::contract()),
                 )),

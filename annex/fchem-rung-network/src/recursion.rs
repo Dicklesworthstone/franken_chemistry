@@ -342,7 +342,15 @@ fn species_inventory(
     ] {
         for item in species {
             let fraction = item.mass_g().checked_div(input.total_mass_g())?;
-            let share = unit(rational_enclosure(fraction) * power(finite, item.functionality()));
+            let probability = power(finite, item.functionality());
+            // These are exact model endpoints, not small-value thresholds.
+            // Outward floating multiplication would widen 0 to a subnormal
+            // interval and manufacture an unresolved mobile-mass support.
+            let share = if fraction.is_zero() || probability == zero() {
+                zero()
+            } else {
+                unit(rational_enclosure(fraction) * probability)
+            };
             inventory.insert(
                 item.name().to_owned(),
                 SpeciesSol {
@@ -353,9 +361,15 @@ fn species_inventory(
             );
         }
     }
-    let total = inventory
-        .values()
-        .fold(zero(), |sum, row| nonnegative(sum + row.sol_fraction));
+    let total = inventory.values().fold(zero(), |sum, row| {
+        if row.sol_fraction == zero() {
+            sum
+        } else if sum == zero() {
+            row.sol_fraction
+        } else {
+            nonnegative(sum + row.sol_fraction)
+        }
+    });
     Ok((inventory, unit(total)))
 }
 

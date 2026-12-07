@@ -250,6 +250,127 @@ the foam ranges produce about [44.061152, 47.450463] pphp. These are enclosures 
 supplied input ranges, not batch-performance bounds or a guaranteed single production dose. The §31.6 explicitly
 dry comparison gives about 21.351821 pphp, demonstrating why water accounting is mandatory.
 
+### Compile a complete recipe file (BD-041)
+
+The `recipe` example connects the strict `fchem.recipe.v1` compiler to executable JSON output, including the
+recipe's identities, source declarations and ordered process route:
+
+```bash
+cargo run --locked -p fchem-formulation --example recipe -- \
+  crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
+cargo run --locked -p fchem-formulation --example recipe -- \
+  crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml
+```
+
+Pass `-` instead of a filename to read standard input. Reading is limited to 256 KiB before parsing; malformed UTF-8,
+unknown options, unreadable files and invalid recipes return one `fchem.refusal.v1` JSON line and exit 2. Success
+returns one `fchem.recipe.report.v1` line and exit 0. `--help` also returns JSON and exits 0.
+
+| Report fields | Meaning |
+|---|---|
+| `input.document_blake3` | Hash of the submitted document bytes, distinct from its normalized formulation identity. |
+| `formulation_id`, `slots` | Exact recipe identity, ingredient and molecule/polymer references, nested capsule core/shell identities, roles, commanded amounts and input sources. |
+| `entry_basis`, `bases`, `basis_steps` | Exact feed, package and solids fractions, totals and their derivations; no repair of a nonclosing mass-fraction declaration. |
+| `route`, `candidate_design_id` | Ordered typed process operations and setpoint trajectories, route identity and the combined candidate identity; `null` when no route was declared. |
+| `balance_nominal`, `balance_range` | Separate PU calculations at labelled nominal inputs and over their full stated ranges. |
+| `achieved_index_nominal`, `achieved_index_range` | The index achieved by the actual commanded isocyanate dose, at nominal values and over the ranges. |
+| `compilation_receipts` and per-result `receipts` | Conversion relations, PU-CONV-1 identity, input origin/source and exact rational interval endpoints. |
+
+An amount derived `from_index` is an exact command at the labelled nominals, not a guaranteed dose across the
+datasheet ranges. `mass_g` uses the declared gram batch. `pphp` calculations use a 100 g batch of the declared polyol
+reference slots; a mass-fraction recipe uses a one-gram reference for any stoichiometry. The latter two conventions
+do not establish a physical batch size. A recipe with no target index emits identity and basis information with
+`null` balances, rather than inventing a zero or a reaction model.
+
+Every supplied card must match its slot's ingredient identity and include its role. Explicit molecular water must
+be neutral, unlabelled H2O under PU-CONV-1; an opaque water grade retains an explicit ordinary-water assumption in
+the receipts. One ingredient may supply disjoint OH and COOH sites, using separate `oh_number_nominal` and
+`acid_number_nominal` fields when both ranges are present. A total active-H equivalent weight alongside component
+OH or acid capacity refuses to prevent duplicate site accounting. The water-omission counterfactual first requires
+the complete original recipe to pass identity, basis and total validation.
+
+The report preserves declared source-document hashes but does not retrieve or verify those documents. Its
+`admitted` flag stays false, its authority is `unadmitted`, and its scope is conditional arithmetic. No reported
+nominal or interval is an experimentally verified batch property. The focused regression suites are
+`tests/recipe_integrity.rs` and `tests/recipe_cli.rs`; the existing recipe and G-DATA-15 suites retain the plan's
+exact coating and foam known answers.
+
+The four focused suites passed 34 tests on the pinned nightly using identical first-party Rust sources and the
+unchanged pinned FrankenSim dependency through an isolated validation manifest. The subsequent broader
+all-targets run was interrupted by an execution-service disconnection and has no reported result. These focused
+checks are local kernel evidence, not rch/DSR qualification or scientific admission.
+
+### Use a recipe file in the network and foam models
+
+`RecipeDecl::bind_pu` connects the strict reader to the existing bound PU, network, gas, PCM and thermal kernels.
+Its `recipe::RecipePuContext` supplies `batch_mass_g: Option<Rational>`, an explicit `residual_water_g` input and
+per-slot `inactive` rationales. The returned `BoundRecipePu` keeps the original compiled document and separately
+scaled physical-batch balance. A `mass_g` file uses its resolved gram total when the optional total is absent; a
+supplied total must agree. Pphp and mass-fraction files require a positive physical total. Neither reference basis is
+silently treated as a physical batch. Full assay ranges and sources survive, while added moisture changes achieved
+stoichiometry without changing a nominal-derived isocyanate command.
+
+The staged `network`, `foam` and `foam_thermal` commands accept `--recipe FILE` as the first option after
+`--bound-pu`. `-` reads a bounded UTF-8 document from standard input. File mode accepts `--batch-g`,
+`--residual-water-g`, `--exclude SLOT RATIONALE` and optional `--expect-formulation`. The recipe supplies its own
+ingredients, assays, target index, acid convention and route. Manual property overrides and a second `--design`
+refuse. The nested `design.recipe_document` is the same complete report produced by the standalone recipe command,
+including the document digest and source-document verification status.
+
+Run the illustrative foam recipe as an explicitly commanded 1,000 g batch:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example foam -- \
+  --water-reaction exhaust-limiting-reagent --loss-model co2-only \
+  --retained-co2-fraction 0 0 illustrative "complete escape premise" \
+  --whole-batch-at-foam 3 "all declared feed present at the free-rise step" \
+  --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml \
+  --batch-g 1000 --residual-water-g 0 0 illustrative "zero additional moisture premise" \
+  --exclude surfactant "no participating sites premise" \
+  --exclude catalysts "no participating sites premise" \
+  --exclude mpcm "intact conserved capsule premise"
+```
+
+This emits the full original recipe and its physical batch masses, gas support and exactly closing composition.
+Supplying the existing `--core-dsc` inputs adds the core-identity-matched latent budget; the existing
+`--joint-latent-segment` option then propagates a declared correlated support. A DSC card is never invented from the
+recipe file. The same foam arguments can follow `foam_thermal`'s `--foam` delimiter together with separately supplied
+effective bulk properties and a selected article point.
+
+The strict route identifies operations but does not resolve names such as `polyols` or `additives` into a material-flow
+graph. File-mode foam therefore requires `--whole-batch-at-foam ZERO_BASED_INDEX SOURCE` selecting the original
+route's single `Foam` operation. The result retains the source and route ID and states `topology_verified: false`.
+This is an explicit whole-feed modeling premise, not a reconstructed mixing history. Manual stream routes continue
+to require their original complete topology check and cannot use this flag to bypass it.
+
+The coating file feeds the existing network model without re-entering its PU chemistry:
+
+```bash
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network --example network -- \
+  --conversion 0.95 1 illustrative "declared conversion support" \
+  --functionality polyester_diol 2 "illustrative diol functionality" \
+  --functionality triol 3 "illustrative triol functionality" \
+  --functionality hdi_trimer 3 "illustrative trimer functionality" \
+  --select-equivalents polyester_diol 32/229 \
+  --select-equivalents triol 660/11221 \
+  --select-equivalents hdi_trimer 2074197/9626015 \
+  --water-network bifunctional-linker \
+  --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
+  --residual-water-g 0 0 illustrative "zero additional moisture premise" \
+  --exclude solvent "no participating sites premise" \
+  --exclude catalyst "no participating sites premise"
+```
+
+The selected equivalent counts are the exact labelled-nominal points inside the retained assay ranges. Functionality,
+conversion, water connectivity and any later mechanics inputs remain explicit model premises; OH number alone does
+not supply them. Disjoint OH and COOH sites now aggregate under one physical slot in downstream models, while total
+equivalent-weight overlap and hiding declared reactivity behind an exclusion refuse.
+
+The new controls are `tests/recipe_bound_pu.rs`, `tests/bound_pu_sites.rs`, and the annex
+`recipe_network_cli`/`recipe_foam_cli` suites. They exercise the existing file fixtures through the actual downstream
+kernels, including matched DSC, correlated latent capacity and thermal binding. All outputs remain conditional and
+unadmitted, and the annex remains outside the M0 workspace schedule.
+
 ## Journeys
 
 `cargo xtask journey run <ID> --profile <p>` runs a spec from `data/journeys/` and records each stage's outcome,
@@ -279,8 +400,10 @@ on the tracker.
 
 `annex/Cargo.toml` makes the existing M1/M2 kernels independently runnable against the current core APIs and the
 exact root FrankenSim pin. This preserves the root workspace exclusion and the schedule gates. Shared adapters
-retain the full recipe, source labels and process transcript; core route/candidate identities are available only
-when the current core representation can encode the entire declaration faithfully.
+retain the full recipe, source labels and process commands. Detailed mixing, foam, cut, package-input and
+split/merge routes now use the core version-2 stream codec and yield genuine route/candidate identities.
+It records commanded material flow and setpoint profiles, including previous-value interpolation, without
+predicting achieved state. Existing fully representable version-1 routes retain their original identity bytes.
 
 The network path now includes a conditional trapped-entanglement permanent member and a separately reported
 relaxing amplitude. It requires explicit linear-precursor contour fractions, a sourced precursor plateau and
@@ -300,6 +423,178 @@ multiple entrypoints. Separate focused checks passed 23 formula tests and three 
 Six actual formula CLI processes and three actual recharge CLI processes additionally passed
 independent Python JSON checks. These checks used the pinned nightly and exact FrankenSim Git revision; they are
 local kernel verification, not qualified rch/DSR, a complete journey receipt or scientific admission.
+
+### Mobile-species migration
+
+The staged `fchem-rung-meso::migration` module implements a conditional, nonreacting
+mass-bin screen from plan §16.4 / BD-353. Its source is a named mobile inventory:
+the chemical-network sol total constrains the chemical bins, while additives and
+previously entered external migrants are declared separately. Every bin retains
+its fragment/chemistry assumption and nonreacting premise. This does not identify
+soluble molecules from precursor names or turn chemical sol into measured
+extractables.
+
+For a homogeneous film of area A and thickness L with one perfect sink, the
+early-time model transfers `m_i * 2 sqrt(D_i t / pi) / L` from bulk to the sink.
+The result reports per-bin and total mass, surface accumulation in kg/m² and the
+remaining bulk amount. Coefficients must be explicitly Fick mutual diffusivities
+in the polymer-fixed frame on a mass-per-current-volume basis, with sourced
+support covering the entire depletion range, temperature and material state.
+
+This runnable GF-52 control uses equal masses of fast and slow bins:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example migration -- \
+  --film-mass-kg 1 --chemical-sol-mass-kg 0.05 0.05 --inventory-source 'illustrative GF-52 split' \
+  --area-m2 1 --thickness-m 0.01 --temperature-k 298 --time-s 1000 --state dry --face top \
+  --max-fourier-number 0.01 --fixed-domain 1 1 1 0 'nonswelling premise' \
+  --experiment-source 'one perfect sink premise' \
+  --diffusion-semantics fick-mutual polymer mass-per-current-volume \
+  --bin fast chemical-sol 0.025 0.025 0.0000000000001 0.0000000000001 illustrative 'fast D fixture' \
+  --bin-support fast 290 310 0 1000 dry 'constant D over depletion' \
+  --bin-assumption fast 'declared fast chemistry bin' 'no reaction touches fast bin' \
+  --bin slow chemical-sol 0.025 0.025 0.000000000000001 0.000000000000001 illustrative 'slow D fixture' \
+  --bin-support slow 290 310 0 1000 dry 'constant D over depletion' \
+  --bin-assumption slow 'declared slow chemistry bin' 'no reaction touches slow bin'
+```
+
+Its accumulated mass is 0.55 times that of the same total sol entirely in the
+fast bin, despite identical chemical sol fraction. To ask about an unknown split,
+change both bin mass pairs to `0 0.05`, keeping the shared chemical total at 0.05.
+The kernel optimizes over that continuous box-plus-total set and returns lower
+and upper accumulation, preserving the constraint. It recommends extract GPC or
+LC-MS to reduce the source ambiguity. Adding `--point` refuses this unresolved
+inventory; it never silently selects equal masses or an average diffusivity.
+
+Success, help and refusals are single JSON records; refusals exit 2. `--help`
+lists the complete schema. Output retains original and feasible mass supports,
+all sources and diffusion semantics, geometry, intake and sink faces, the shared
+total, and the explicit fixed-domain declaration. The numerical enclosures apply
+to the declared model. The reported kinematic error is separate and the selected
+Fourier cutoff is an early-time assumption, not a certified finite-film error.
+Unsupported times, depletion, swelling, state or diffusion semantics refuse.
+
+The exact `MassLedger` API also books sourced transfers across bulk, surface,
+wipe, counterface, external medium and vapour for a selected nonreacting bin.
+It conserves that bin's mass and cannot overdraw a reservoir. The sink model
+reports correlated bulk/sink intervals rather than pretending their endpoints
+are independent observations.
+
+Focused checks cover GF-52 at multiple times, identical-bin splitting, seeded
+admissible allocations, exact-zero release, conditional uncertainty, domain and
+kinematic boundaries, six-reservoir conservation and the CLI. Results remain
+Estimated/unadmitted. General PDE evolution, partitioning, incoming external
+flux, evaporation, reactions, moving domains and self-to-mutual conversions are
+outside this slice; no tack or service-life verdict is produced.
+
+#### Follow a finite film through depletion
+
+Use `--model finite-slab` in `migration` and omit `--max-fourier-number` to
+evaluate the complete constant-D solution for a uniform film, one perfect sink
+and the opposite face sealed. This explicitly selected model works beyond the
+early-time cutoff. It approaches the available inventory through a finite-slab
+series with an enclosed remainder; it does not cap the short-time formula.
+Both models enforce the same temperature, concentration, state and swelling
+declarations. The default remains `early-time`.
+
+The complete coating control can use that model directly:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
+  --example j0_network_migration -- --model finite-slab --time 10000000000
+```
+
+The long elapsed time in this numerical control demonstrates finite-inventory
+depletion; it does not predict coating lifetime. Remaining bulk mass is computed
+directly so small positive tails survive when the released fraction is close to
+one. Diffusivity support containing zero retains its possible immobile component.
+Underidentified chemical bins still share their declared sol total and produce
+a constrained range with an assay recommendation. Every result remains Estimated
+and unadmitted, with the recipe, process route and transport assumptions retained.
+
+#### Connect the recipe-bound network to migration
+
+`NetworkMobileInventory::from_network` accepts a retained `BoundNetwork`, its
+matching `NetworkSolution`, explicit `NetworkMobileAssignment` values for every
+generated precursor population, a film mass and optional separately declared
+additive/external bins. It preserves the original PU/network binding, all sources
+and the complete conversion support. Assignments are sourced transport
+approximations: precursor shares do not determine which molecular fragments
+diffuse together or identify their diffusivities.
+
+The adapter multiplies network shares by the **participating precursor mass**.
+It separately reports chemical sol on the **whole-film mass** basis. Conserved
+network mass, including gel, plus the declared supplemental mass must fit that
+film. Its resulting box-plus-total set is an explicitly labelled outer relaxation
+of network conversion correlations. Exact zero sol stays zero; positive small
+supports are never discarded or replaced with a midpoint.
+
+The complete illustrative coating control runs with:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
+  --example j0_network_migration -- --time 1000
+```
+
+It reads the embedded strict `illustrative-2k-pu-a.toml` fixture, recompiles the
+from-index isocyanate dose and full card support, applies an explicitly
+illustrative conversion interval [0.95, 1], and assigns sourced synthetic mutual
+diffusivities to the precursor-attribution bins. The original route is retained
+but is not simulated to obtain conversion. The full charged batch is assumed
+retained; solvent and catalyst remain in the film mass but their mobility is
+outside this control. The report makes that exclusion explicit.
+
+`--batch-scale 2` doubles the original exact gram commands, recomputes the dose
+and doubles the exposed area at fixed thickness. The normalized formulation
+identity and composition remain unchanged; physical masses and commands are
+reported separately. Total transferred mass scales with the batch while
+accumulation per area remains invariant. `--time 4000` exposes the square-root
+time dependence inside the declared early-time support; `--time 0` returns exact
+zero transfer. The output retains the complete original recipe report, physical
+binding, every precursor-to-bin assignment, diffusion domains, network and film
+mass bases, and per-bin transport results. This is a conditional control rather
+than a qualified migration prediction for the recipe's real processed coating.
+
+#### Finite-film profiles and receiving reservoirs
+
+The staged `film_migration` library and example extend transport beyond the
+early-time sink approximation. A selected mass and mutual D are explicit for
+each bin; all original supports and the shared chemical-sol constraint remain
+attached. The fixed-volume film uses cell-average amounts, explicit boundaries
+on both faces, and a conservative adaptive finite-volume evolution. A finite
+partition receiver can saturate and return material to the film. External-only
+bins start at exactly zero bulk mass and enter from a separately charged face
+reservoir.
+
+The [finite-film contract](../../annex/fchem-rung-meso/CONTRACT.md#selected-finite-film-transport)
+contains a runnable source-only ingress control and the full K/h convention.
+`film_migration --help` documents the bounded CLI grammar. Results report each
+cell, both face reservoirs, signed interface transfer and numerical rejection
+and closure diagnostics. Positive sourced thermodynamic support, constant-D
+applicability and fixed-domain kinematics are checked before evolution. Numerical
+trials cannot cross the declared concentration domain or repair negative amounts
+by clipping. The original uncertainty is retained but only the selected scenario
+is evolved; step-doubling estimates do not certify total discretization error.
+This supplies functional parts of BD-190 without closing its full verification,
+evaporation, moving-domain, material-data or scientific admission requirements.
+
+`FilmHistory` and the `film_history` example preserve the evolving profile across
+successive time segments and clean-carrier replacement of finite receivers.
+Wiped amounts remain booked by face, and all subsequent segments must conserve
+the original per-species total. Replacing an external source does not recreate
+its charge or instantly remove material from the film. An ordered `--history`
+tail supplies `--replace-receiver FACE FRACTION SOURCE` and `--advance TIME`
+events; the complete initial report and every event's audit remain in the JSON.
+See [receiver replacement and histories](../../annex/fchem-rung-meso/CONTRACT.md#receiver-replacement-and-continuing-film-histories)
+for the scoped physical premise and executable continuation.
+
+The explicit `--evaporating` face law adds a sourced film-side transfer
+coefficient and requires ambient concentration exactly zero. Escaped mass is
+retained in a non-returning vapour ledger through later history segments.
+The law includes the half-cell film resistance, approaches the perfect-sink
+limit as the transfer coefficient increases, and does not infer gas/polymer
+partitioning, vapour pressure or latent heat. An independent Robin eigenmode
+checks four-level spatial convergence of both the film and vapour amount.
 
 ## Off-graph Tier-B probe (`probes/r002-tierb/`, BD-008 / G-WK-00)
 
@@ -330,6 +625,27 @@ all 3 negative controls refused, hypothetical scission Dahlquist screen, `fs-bo`
 and explicit `FCHEM-DUR-SERVICE-LIFE` refusal (`J-B-02`). All outputs are strictly `Estimated` (`admitted: false`, zero
 writes to `data/chemdb/`). See `docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md` (including the 3 virtual-workspace root
 files omitted by `rch` sync); `BD-008.*` stays open pending parent blocker `BD-004` (`BD-003.01`).
+
+## Off-graph Barbell probes (`probes/r003-thermochem/`, `probes/r004-abinitio/`, ADR-125)
+
+Under `docs/adr/ADR-125-rule0-offgraph-abinitio-probes.md` (`registries/schedule.toml` `max_live = 5`, live `4/5`), two
+additional standalone off-graph probe workspaces remain outside the root workspace dependency graph (all computed outputs
+are strictly `Estimated`, `grants = []`, zero writes to `data/chemdb/`):
+
+- **`probes/r003-thermochem/` (`FW-52.01`–`.04`, `docs/delivery/FW-52/log.jsonl` 4/4 PASS):** Single `asupersync` `0.7.0`
+  (`Cargo.lock` `b3:9e72626f…`), CWD salt `franken-chemistry-r003-thermochem-v1`. Runnable examples cover Gibbs
+  equilibration (`gibbs_equilibrate_lab.rs`), the 120-point `H2/O2` explosion peninsula Z-curve with third-body shifts,
+  5-channel ablation, and `BE` vs `Sdirk2` parity `0.147%` (`h2o2_explosion_peninsula.rs`), and 53-species GRI-Mech 3.0
+  kinetics, 309-channel reversible vs Gibbs equilibrium (`|ΔT| = 2.40 K`), `fs-bo` optimization, and custom mechanism
+  loading (`gri30_reactor_lab.rs`, with upstream `350 K` `IsobaricReactor` Newton `StepFailure` disclosed verbatim).
+- **`probes/r004-abinitio/` (`FW-54.01`–`.03`, `.11`, `docs/delivery/FW-54/log.jsonl` 4/4 PASS):** `#![forbid(unsafe_code)]`,
+  zero C-FFI/PyO3 chemistry crates (`Cargo.lock` `b3:23339616…`), CWD salt `franken-chemistry-r004-abinitio-v1`. Provides
+  Boys function (`max_rel_err = 3.153e-15`), 5 embedded `BSD-3-Clause` MolSSI BSE v1 JSON basis sets (`H..Ar`, `545`
+  shells / `1,177` components), Crippen–Havel 3D embedding (`20/20` benchmark, explicit-unit XYZ/extXYZ, `SO(3)` Kabsch),
+  and 5 frozen offline dev-only oracle packs (`979,380 B`, `PySCF 2.15.0` `Apache-2.0` + `mpmath 1.4.1` `BSD-3-Clause`,
+  zero ORCA/LGPL, zero runtime `src/` imports). Companion contract packs live under `docs/delivery/FW-{50,51,53,55}/`
+  (MLIP weights stay strictly out of git under `cache/upstream/mlip/`). Tracker stands at **71** closed beads of 3,107
+  (`FW-50.01` / `ADR-124` remains open pending owner Option A/B ruling).
 
 ## Boundaries
 

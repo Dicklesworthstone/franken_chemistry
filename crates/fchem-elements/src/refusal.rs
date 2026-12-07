@@ -10,6 +10,9 @@ pub enum RefusalCode {
     FormulaSyntax,
     UnknownElement,
     CompositionUnclosed,
+    /// §31.8 / §29.6 DATA: a finite composition enclosure lacks a valid support,
+    /// expression-class proof or strictly positive denominator bound.
+    CompositionEnclosure,
     Overflow,
     NonFinite,
     UnstatedUncertainty,
@@ -18,6 +21,14 @@ pub enum RefusalCode {
     NetworkDomain,
     PlateauPremise,
     RungSlotSemantics,
+    /// A scalar sol fraction or unresolved species inventory cannot give a point migration source.
+    SourceUnresolved,
+    /// A transport consumer requires a matching mutual-diffusion kind, frame and concentration basis.
+    DiffusionKind,
+    /// A fixed-domain transport approximation has no declared or supported kinematics.
+    TransportKinematics,
+    /// A nonpositive thermodynamic factor cannot drive an ordinary Fick transient.
+    SpinodalUnregularized,
     ScaleSeparation,
     CellularEndpoint,
     CapsuleIntegrity,
@@ -37,6 +48,7 @@ impl RefusalCode {
             Self::FormulaSyntax => "FCHEM-ID-FORMULA-SYNTAX",
             Self::UnknownElement => "FCHEM-ID-UNKNOWN-ELEMENT",
             Self::CompositionUnclosed => "FCHEM-ID-COMPOSITION-UNCLOSED",
+            Self::CompositionEnclosure => "FCHEM-DATA-COMPOSITION-ENCLOSURE",
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
@@ -44,6 +56,10 @@ impl RefusalCode {
             Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
             Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",
             Self::RungSlotSemantics => "FCHEM-RUNG-SLOT-SEMANTICS",
+            Self::SourceUnresolved => "FCHEM-RUNG-SOURCE-UNRESOLVED",
+            Self::DiffusionKind => "FCHEM-RUNG-DIFFUSION-KIND",
+            Self::TransportKinematics => "FCHEM-RUNG-TRANSPORT-KINEMATICS",
+            Self::SpinodalUnregularized => "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
             Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
             Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
             Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",

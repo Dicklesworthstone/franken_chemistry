@@ -28,7 +28,9 @@ pub use basis::coupled::{
 };
 pub use basis::foam::{FoamGasPoint, FoamGasSupport, WaterReaction};
 pub use basis::pcm_budget::{
-    CoreDscCard, DscBranch, DscMassBasis, DscScan, LatentEnclosure, LatentPoint, PcmLatentBudget,
+    CoreDscCard, DscBranch, DscMassBasis, DscScan, JointLatentEnclosure, JointLatentPoint,
+    LatentEnclosure, LatentPoint, LatentQuantityEnclosure, PcmJointState, PcmLatentBudget,
+    PcmLatentSegment,
 };
 pub use basis::realized::{FoamComposition, FoamEnclosure, FoamRealization};
 pub use basis::{BasisStep, FinalAfterCo2Rows};

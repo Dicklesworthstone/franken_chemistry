@@ -10,6 +10,9 @@ pub(crate) mod design;
 #[path = "pu.rs"]
 pub(crate) mod pu;
 
+#[path = "recipe.rs"]
+mod recipe_file;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
@@ -46,11 +49,37 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
         return Ok(help_json());
     }
+    let input = compile_input(arguments)?;
+    Ok(balance_json(&input.bound, input.design_record))
+}
+
+pub(crate) enum InputRoute {
+    Declared(design::DeclaredRoute),
+    Recipe(Option<fchem_formulation::ProcessRoute>),
+}
+
+/// One bound calculation shared by the PU, network and foam command paths.
+pub(crate) struct CompiledInput {
+    pub bound: BoundPuBalance,
+    pub design_record: String,
+    pub route: InputRoute,
+}
+
+pub(crate) fn compile_input(arguments: &[String]) -> Result<CompiledInput> {
+    design::bounded_arguments(arguments)?;
+    // This is a mode selector at the start of the binding tail. A source value
+    // named `--recipe` elsewhere remains a value, never a second parser trigger.
+    if arguments.first().is_some_and(|value| value == "--recipe") {
+        return recipe_file::compile(arguments);
+    }
     let (batch_mass, binding, design_arguments) = parse_binding(arguments)?;
     let (recipe, route) = design::parse(design_arguments)?;
     let design_record = design::design_json(design_arguments, &recipe, &route)?;
-    let result = compile_bound_pu(&recipe, batch_mass, &binding)?;
-    Ok(balance_json(&result, design_record))
+    Ok(CompiledInput {
+        bound: compile_bound_pu(&recipe, batch_mass, &binding)?,
+        design_record,
+        route: InputRoute::Declared(route),
+    })
 }
 
 /// Read the delimiter at an option boundary. A source or slot named "--design"
@@ -109,9 +138,9 @@ pub(crate) fn parse_binding(arguments: &[String]) -> Result<(Rational, PuBinding
                 let count = if flag == "--exclude" { 2 } else { 5 };
                 let values = take(arguments, &mut cursor, count, flag)?;
                 let slot = &values[0];
-                if !accounted.insert(slot) {
+                if !accounted.insert((flag.as_str(), slot.as_str())) {
                     return Err(invalid(format!(
-                        "duplicate PU declaration for slot {slot:?}"
+                        "duplicate {flag} declaration for slot {slot:?}"
                     )));
                 }
                 match flag.as_str() {
@@ -222,12 +251,14 @@ pub(crate) fn balance_json(result: &BoundPuBalance, design: String) -> String {
 
 pub(crate) fn help_json() -> String {
     let flags = [
+        "--recipe FILE (alternative input mode; must be the first binding option; - reads one bounded UTF-8 recipe document from stdin)",
+        "Recipe mode accepts only --batch-g, --residual-water-g, --exclude and optional --expect-formulation; property ranges, index and acid convention come from the recipe file. Gram recipes use their resolved declared total; ratio recipes require --batch-g. Other positive slots require explicit exclusions.",
         "--expect-formulation FULL_FORMULATION_ID (recipe.id from the design for which the properties were declared)",
         "--batch-g TOTAL_COMMANDED_GRAMS",
         "--index TARGET_INDEX",
         "--acid-convention count|exclude",
         "--nco ISOCYANATE_SLOT LOW HIGH KIND SOURCE (mass percent)",
-        "--oh SLOT LOW HIGH KIND SOURCE (mg KOH/g)",
+        "--oh SLOT LOW HIGH KIND SOURCE (mg KOH/g; may coexist with disjoint --acid sites on the same physical slot)",
         "--active-h SLOT LOW HIGH KIND SOURCE (g/eq)",
         "--acid SLOT LOW HIGH KIND SOURCE (mg KOH/g)",
         "--exclude SLOT RATIONALE",

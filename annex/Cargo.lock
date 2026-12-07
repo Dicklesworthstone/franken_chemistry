@@ -3,6 +3,18 @@
 version = 4
 
 [[package]]
+name = "fchem-claim"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-formulation",
+ "fchem-specimen",
+ "fs-blake3",
+ "fs-evidence",
+ "fs-qty",
+]
+
+[[package]]
 name = "fchem-elements"
 version = "0.1.0"
 dependencies = [
@@ -46,13 +58,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "fchem-rung-meso"
+name = "fchem-registry"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
  "fchem-formulation",
  "fchem-molgraph",
  "fchem-polymer",
+ "fs-blake3",
+ "fs-matdb",
+]
+
+[[package]]
+name = "fchem-rung-meso"
+version = "0.1.0"
+dependencies = [
+ "fchem-claim",
+ "fchem-elements",
+ "fchem-formulation",
+ "fchem-molgraph",
+ "fchem-polymer",
+ "fchem-rung-network",
  "fs-blake3",
  "fs-ivl",
  "fs-math",
@@ -69,6 +95,16 @@ dependencies = [
  "fs-blake3",
  "fs-ivl",
  "fs-math",
+]
+
+[[package]]
+name = "fchem-specimen"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-registry",
+ "fs-blake3",
+ "fs-matdb",
 ]
 
 [[package]]
@@ -93,6 +129,17 @@ source = "git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1
 dependencies = [
  "fs-evidence",
  "fs-math",
+]
+
+[[package]]
+name = "fs-matdb"
+version = "0.0.1"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb841e4f1303660983800cd6b8f6343fa16"
+dependencies = [
+ "fs-blake3",
+ "fs-evidence",
+ "fs-ivl",
+ "fs-qty",
 ]
 
 [[package]]

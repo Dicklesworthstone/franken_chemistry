@@ -1,6 +1,7 @@
 # Conditional SR2 mesoscale models
 
-This crate implements pure, runtime-free closed forms from plan §16 and Appendix E.
+This crate implements pure, runtime-free conditional thermal, composite and
+species-transport kernels from plan §16 and Appendix E.
 Every physical result is Estimated with unadmitted authority. Numerical enclosure
 does not establish model discrepancy, a material qualification, or a scientific grant.
 The full BD-145 admission and benchmark gates remain open.
@@ -151,6 +152,68 @@ Tests cover stale formulation and property declarations, mismatched selected poi
 source retention, positive/negative heat direction, original DSC-budget preservation,
 temperature and time support, and exclusion of cumulative heat from late-starting
 observed windows.
+
+## Recipe-file input
+
+The `foam` example exposes the shared foam/PCM calculation independently of bulk thermal properties. It and
+`foam_thermal` accept the existing strict `fchem.recipe.v1` document through a binding tail beginning
+`--bound-pu --recipe FILE` (`-` for bounded stdin). The shared `RecipeDecl::bind_pu` adapter retains the original
+ingredient, formulation, route and candidate identities, complete input cards and resolved commands. It requires
+explicit residual moisture and per-slot inactive rationales; ratio recipes also require physical `--batch-g`.
+Gram commands use their resolved total and refuse a conflicting replacement. Chemistry cannot be overridden in flags.
+
+A strict route's named mix groups do not establish material-flow topology. File mode requires the sourced
+`--whole-batch-at-foam INDEX SOURCE` declaration selecting that route's single `Foam` operation and reports
+`topology_verified: false` with the original route ID. It does not translate aliases or replace the route with a
+synthetic transcript. Manual declared-stream input still proves whole-positive-batch arrival through its existing
+topology check and rejects this declaration flag. Both modes use the same bound PU, gas and composition kernels.
+
+The optional DSC and correlated-support inputs remain separate from the recipe and must match its actual capsule
+core. The complete recipe report, including original source digests, is retained inside `bound_pu.design` and carried
+unchanged by the thermal consumer. `tests/recipe_foam_cli.rs` checks the original fixture through foam, matched DSC,
+the interior latent maximum and thermal binding, plus missing/contradictory declarations and wrong identities.
+See `../../docs/implementation/SR0.md` for runnable file-based commands. No scientific authority or schedule gate is
+opened by this adapter.
+
+## Joint composition and calorimetry support
+
+The shared foam command also exposes `fchem-formulation`'s
+`PcmLatentBudget::joint_segment`. Its optional `--joint-latent-segment` takes
+two simultaneous `(escaped CO2 g, capsule core share, DSC J/g-core)` endpoints,
+a subdivision limit and a source declaration. Every endpoint must lie inside
+the already bound gas/composition/DSC input box. A single coordinate interpolates
+all three inputs, so each article conserves mass and closes its core/shell/matrix
+simplex exactly. The complete recipe and core DSC reference remain attached.
+
+The output keeps the original full-box latent budget and reports the sourced
+finite segment separately. It does not infer a statistical dependence, a
+probability law, a measured covariance or coverage of the full box from that
+segment. A point selected for the parent budget remains a parent-budget point;
+it need not belong to the additional segment.
+
+Total latent energy is quadratic along the segment. The kernel evaluates its
+rational stationary point and endpoints exactly, including interior maxima
+that a vertex-only calculation would miss. Specific energy uses the same path
+when final mass is constant; with a varying positive final mass, exact-rational
+interval subdivision encloses the nonlinear ratio. Each output reports its
+outer bounds, attained inner range, residual optimization gap, method and
+`Exact` or `Conservative` status. The exact minimum affine final mass proves the
+denominator stays positive over the entire segment. Subdivisions are bounded
+to 1..=65,536; arithmetic overflow and invalid support refuse.
+
+For a synthetic 100 g article with 30 g capsules, core share 0.5 to 1 and DSC
+heat 200 to 100 J/g-core, both endpoints contain 3,000 J but the midpoint
+contains 3,375 J. The correlated segment is exactly [3,000, 3,375] J while the
+unchanged independent-box budget is [1,500, 6,000] J. These are conditional
+arithmetic controls, not measurements. The API covers only a declared line
+segment; general joint supports, weighed masses, shared calibration laws and
+the full BD-554 admission evidence remain open.
+
+The core `pcm_joint` regressions check independent polynomial oracles, positive
+denominators, exact article closure, refinement gaps, support splitting and
+reversal, batch-scale invariance, input refusals and zero-heat limits. The staged
+`foam_thermal_cli` controls check the complete recipe/DSC/thermal output,
+separate full-box retention, source escaping and typed command refusals.
 
 ## Isothermal capsule-population recharge
 
@@ -373,3 +436,335 @@ material/record/scan mismatch refusals, crystallization-branch refusal, source
 preservation and bounded native CLI dispatch. The new operations inherit the
 population kernels' same-ISA numerical replay scope; neither cross-ISA qualification
 nor full BD-145, BD-169 or BD-400 scientific admission is asserted.
+
+## Nonreacting mobile inventory and diffusion support
+
+`migration::MobileSpeciesInventory` records named, explicitly assumed nonreacting
+mass bins already present in a film. Chemical-network sol is constrained by a
+shared total; additives and previously entered external migrants remain separate.
+Exact rational feasibility and marginal projections retain that shared constraint
+and the original declared supports. The chemical-sol fraction uses the declared
+film mass and is never relabelled a protocol-dependent extractables fraction.
+A scalar positive sol total without bins, an impossible split, a duplicate bin or
+an external migrant with no intake face refuses. Every bin retains its fragment
+or chemistry assumption, nonreacting premise and diffusion source.
+
+`ConstantDiffusion` reuses `fchem-claim`'s `DiffusionSpec`. This bounded consumer
+supports only Fick mutual diffusion in the polymer-fixed frame on a mass per
+current-volume basis. Its constant coefficient has sourced nonnegative support
+over exactly T, c and state. Self/tracer, Maxwell–Stefan, Onsager, unmatched frames
+and bases, unsupported dependence axes and bare commanded D values refuse.
+Query support must cover the complete concentration depletion region, temperature
+and state; no unit match substitutes for a physical conversion or an admission.
+
+`FixedDomain` declares positive J(0), a J(t) support containing that initial state
+and an allowed swelling bound. It computes max |1 − J(0)/J(t)| exactly and refuses
+beyond the bound. This reported dilution error is a required approximation-error
+floor, not a certificate for all transport discrepancy. `MassLedger` separately
+records exact, sourced transfers for a selected nonreacting bin across bulk,
+surface, wipe, counterface, external medium and vapour. Failed or overdrawn
+transfers leave the ledger unchanged. It is not a molar reaction ledger.
+
+`migration_inventory` and `migration_semantics` exercise coupled mass constraints,
+all six reservoirs, transfer atomicity including arithmetic refusal, source and
+identity preservation, diffusion-kind/domain rejection, and the exact 1/3 and
+1/2 swelling controls. Rational bookkeeping is deterministic; physical declarations
+remain unverified and unadmitted. This implements bounded parts of BD-353 without
+closing its admission, diffusion-conversion, reaction or general transport gates.
+
+## Species-resolved sink accumulation
+
+`migration::accumulate` evaluates `M_i/A = 2 c_i0 sqrt(D_i t / pi)` for a
+homogeneous film with one perfect absorbing face. Geometry, temperature, state,
+sink face, Fourier cutoff and fixed-domain kinematics are explicit inputs. The
+cutoff is a caller premise rather than a certified finite-film truncation error.
+Exact rational Fourier support is checked before outward numerical evaluation.
+The full depletion interval `[0, c_i0]` must lie in the sourced diffusion domain;
+exactly matching rational support edges are accepted without widening that
+domain. Negative time, an unsupported cutoff or release beyond the available
+mass refuses. Zero time and zero D give exactly zero transferred mass.
+
+Chemical-bin masses form a box intersected with the declared shared-total
+interval. Positive linear accumulation objectives attain extrema by filling
+available capacities in coefficient order. The implementation uses exact
+rational allocations with outward coefficient endpoints and interval sums;
+additives are independent. Remaining bulk is optimized with `1 - f` directly.
+Per-bin bulk and sink intervals share the same mass and transfer fraction, and
+must not be recombined as independent data. An unresolved inventory yields its
+extremal range and an extract GPC/LC-MS action; `point_accumulation` refuses it.
+
+The `migration` example exposes this calculation as bounded CLI inputs and one
+`fchem.migration.v1` JSON record. It retains all premises, input supports and
+sources, chemical-total coupling, per-bin results, numerical enclosures and the
+separate swelling error. Source documents remain unverified; no product,
+extractables, tack or lifetime authority is inferred.
+
+`migration_accumulation` and `migration_cli` verify GF-52's ratio 0.55 over early
+times, absolute analytical controls, identical-bin splitting, constrained extrema,
+256 seeded admissible allocations, zero limits and the domain/refusal paths.
+Square roots and interval reductions inherit the same-ISA numerical replay scope;
+cross-ISA qualification and full G-RUNG-51/52 admission remain open. No general-purpose
+PDE solver, partitioning, reactions, evaporation, moving-domain evolution or self-D
+conversion is claimed.
+
+### Finite-slab depletion
+
+`SinkExperiment::finite_slab` (or `SinkExperiment::with_model` with
+`SinkModel::FiniteSlab`) selects the constant-D finite-film solution with a
+uniform initial concentration, an absorbing selected face and a sealed opposite
+face. The existing `SinkExperiment::new` keeps the early-time approximation and
+its required cutoff. `max_fourier_number()` returns the optional imposed cutoff;
+finite-slab experiments have none. `AccumulationResult::max_fourier_number()`
+still reports the actual largest Fourier support encountered across species.
+
+For `q = D t / L²`, the retained fraction is
+`S(q) = (8/pi²) sum[n>=0] exp(-(2n+1)² pi² q/4)/(2n+1)²`, and released fraction
+is `1-S(q)`. The plane-sheet solution and sealed-face interpretation are also
+documented in the [PolyKin diffusion reference](https://hugomvale.github.io/polykin/reference/hmt/diffusion/uptake_constc_sheet/),
+which cites Crank, *The Mathematics of Diffusion* (1975), p. 48. This kernel is
+independently implemented with the pinned FrankenSim interval operations; it
+does not depend on PolyKin or import a numerical implementation from it.
+
+The positive eigenfunction series encloses its omitted tail by the first omitted
+exponential, since the remaining positive coefficients sum to at most one.
+At `q >= 1/64`, the sum stops when that bound is at most `1e-18`, with a hard
+64-term limit. The omitted tail is included in the result, not discarded as a
+tolerance. At smaller positive q, the alternating image representation bounds
+release between `F0 - 2 F0 exp(-1/q)` and `F0`, where `F0 = 2 sqrt(q/pi)`.
+This avoids cancellation at short times. At long times retention comes directly
+from the series, preserving positive remaining mass even when release rounds
+close to one. Zero time or zero diffusivity gives exactly zero release.
+
+Monotonicity in q encloses the full diffusion support, including an immobile
+endpoint. The same inventory optimization retains chemical-sol total constraints,
+independent additives, unresolved-bin assay recommendations and the exact
+full-depletion-domain checks. Numerical intersections with `[0,1]` use the
+finite-slab solution's analytic range; the early-time formula is never capped to
+manufacture depletion. Fixed-domain swelling error is still reported separately.
+
+Both `migration` and `j0_network_migration` accept `--model finite-slab`.
+The former rejects an accompanying `--max-fourier-number` instead of ignoring
+that early-time-only declaration. JSON retains the selected law and numerical
+method; scientific status remains Estimated and unadmitted. These models supply
+neither a finite surface-reservoir capacity nor partition coefficients.
+
+`migration_finite_slab` checks independent high-precision image-series controls,
+the short-time limit and crossover, late-time retained tails, zero and uncertain
+D, mass closure, shared-total extrema, bin splitting and geometry/time scaling.
+The CLI suites exercise explicit model selection, the full recipe-to-network-to-
+transport path, contradictory options and unchanged physical-domain refusals.
+
+## Recipe-bound network to mobile inventory
+
+`migration::NetworkMobileInventory::from_network` consumes a retained
+`BoundNetwork` and its matching `NetworkSolution`. Every generated precursor
+population, including participating water and populations with zero sol, needs
+an explicit `NetworkMobileAssignment`. Each assignment names a transport bin,
+sourced mutual-D support, a fragment/chemistry approximation and a nonreacting
+premise. A precursor's mass attribution in a soluble cluster is not identified
+as an independent diffusing molecule by this adapter.
+
+Network sol shares are multiplied by the participating precursor mass in kg,
+with outward enclosure; the film reference mass is a separate exact input.
+Both the network binding and full conversion support are retained. Exact
+binary64 endpoint conversion carries the numerical enclosure into rational mass
+support, with checked representation limits and physical precursor-mass caps.
+Exactly absent sol stays exactly absent; positive tiny masses are never rounded
+to zero. The box-plus-total inventory is explicitly an outer relaxation of the
+network's correlated conversion support, and no midpoint is selected.
+
+Declared additive/external bins remain separate from chemical sol. They are
+independent declarations, not automatically identified with excluded recipe
+slots. Conserved participating mass, including gel, plus the maximum declared
+supplemental mass must fit the film. A smaller aliquot requires a correspondingly
+scaled original binding; changing only the film denominator refuses. Mismatched
+solutions, missing/extra assignments, reused bin identifiers and chemical-sol
+supplements also refuse.
+
+`migration_network` verifies the original participating versus whole-film mass
+bases, identity and source retention, interval propagation, assignment/closure
+refusals and a complete recipe-to-sink path. Private adapter tests exercise exact
+binary endpoint limits and physical cap intersection. Upstream network recursion
+regressions retain an exact zero-sol perfect network while preserving positive
+inert sol down to the declared small-mass control. These are conditional kernel
+checks, not fragment-distribution or migration admission evidence.
+
+The `j0_network_migration` example exercises the complete strict coating recipe,
+PU binding, conversion support [0.95, 1], explicit precursor transport bins and
+sink calculation. Its JSON retains the full original recipe report and all
+load-bearing declarations. `--batch-scale` changes exact gram commands, recompiles
+the from-index dose and scales exposed area, preserving normalized formulation
+identity; `--time` changes the transport query. The route is retained but not
+executed, and excluded solvent/catalyst mobility is explicitly outside this
+synthetic control. Its tests cover identities, mass and area scaling, time
+dependence, exact-zero transfer, bounded input and model-domain refusals.
+
+## Conservative finite-chain transient
+
+`film_migration::solver` supplies the local finite-volume time integrator for
+plan §16.4 and BD-190. Adjacent compartments exchange nonnegative directed rates;
+an absorbing receiver remains a compartment in the closed species ledger.
+Crank–Nicolson uses an O(N) tridiagonal solve, compares one full step with two
+half steps, and accepts the two-half-step state. Each edge contributes one
+signed transfer to both adjacent compartments. Compensated cumulative transfers
+must reproduce every node's mass, and total relative mass defect must remain
+within the caller's tolerance, capped at 1e-12.
+
+Negative right-hand sides or states, declared upper-bound overshoot, excessive
+estimated local error and closure defects reject and halve the step. No clipping,
+renormalization or extrapolation repairs a trial. Work, node count and timestep
+limits are explicit; exhausted budgets refuse without returning a partial run.
+Large steps can be accepted near equilibrium, but positivity of a particular
+trial is not a global monotonicity claim. Optional per-node upper bounds are
+checked on the full step and both half steps.
+
+The returned accumulated local temporal error is a step-doubling estimate,
+not a certified enclosure or spatial-discretization bound. The numerical layer
+does not supply physical coefficient semantics or admission. Tests use independent
+two-node and sequential-transfer solutions, four-level second-order temporal
+convergence, bounded-step refusals, and 256 seeded closed inventories with
+node-by-node transfer reconstruction and reversed-chain symmetry.
+
+## Selected finite-film transport
+
+`film_migration::FilmProblem` binds the mobile inventory to a fixed physical
+film, 2..=256 cell-average masses, explicitly selected mutual diffusivities and
+both face boundaries. All selections must lie inside their original supports;
+chemical-sol masses must also satisfy their shared total. A sourced Gamma
+support must be strictly positive throughout the diffusion declaration's
+temperature/concentration/state region. An unstable or unresolved Gamma support
+refuses `FCHEM-RUNG-SPINODAL-UNREGULARIZED`; Gamma is not multiplied into mutual D
+again. Exact domain checks include initial cell peaks and incoming reservoir
+concentrations expressed on the film side of the partition.
+
+Each face is sealed, a perfect sink, a well-mixed finite partition reservoir,
+or the explicitly declared linear evaporation member below.
+For K = c_reservoir/c_film and polymer-side h in m/s, the face conductance is
+`A / (dx/(2D) + 1/h)`. The half-cell diffusion resistance is included. Film and
+reservoir concentration use the same current-volume mass basis. This API's K
+is the reciprocal of the film/medium K in the BD-190.02 acceptance wording:
+`K_api = 1/K_plan`; plan values must be converted explicitly at input. Film and
+reservoir amounts evolve in one conservative chain, allowing finite-capacity
+saturation and back-transfer. `ExternalFilmBin` represents a species initially
+outside the film: exactly zero initial bulk mass and a separately charged
+reservoir at its declared intake face. It does not invent an uncertain positive
+bulk mass to reuse the old inventory grammar.
+
+`evolve` returns cell profiles, both receiver amounts and signed net interface
+transfers, positive out of the film. It has no early-time Fourier cutoff. Every
+numerical trial must stay nonnegative and inside the declared D concentration
+domain. The bounded attempt budget is shared across species. Original supports,
+sources, explicit selections, fixed-domain kinematic error and all numerical
+diagnostics remain attached. These point scenarios do not propagate the complete
+source uncertainty and do not establish certified spatial or temporal bounds.
+
+The `film_migration` example emits one `fchem.film-migration.v1` JSON record.
+Every species requires `--select`, `--stable-gamma`, its original bin support and
+assumptions, and both face declarations. CLI K/h are explicit illustrative point
+premises; the library also retains wider supports via `SelectedCoefficient`.
+The following synthetic control starts with no mobile species in the film and
+allows entry from the substrate side:
+
+```sh
+cargo run --quiet --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example film_migration -- \
+  --film-mass-kg 1 --chemical-sol-mass-kg 0 0 --inventory-source 'synthetic empty mobile inventory' \
+  --diffusion-semantics fick-mutual polymer mass-per-current-volume \
+  --area-m2 1 --thickness-m 1 --cells 8 --temperature-k 300 --state dry \
+  --geometry-source 'synthetic unit film' --fixed-domain 1 1 1 0 'fixed nonswelling fixture' \
+  --external-bin penetrant substrate 0.1 0.1 illustrative 'synthetic mutual D' \
+  --bin-support penetrant 290 310 0 1000 dry 'synthetic constant-D domain' \
+  --bin-assumption penetrant 'one named nonreacting species' 'no reaction touches this bin' \
+  --select penetrant 0 0.1 'explicit zero bulk mass and mutual D' \
+  --stable-gamma penetrant 1 1 illustrative 'synthetic stable thermodynamics' \
+  --reservoir penetrant substrate substrate 1 0.05 1 0.3 'synthetic external charge and point K/h' \
+  --sealed penetrant top 'sealed opposite face' \
+  --time-s 10 --time-control 0.01 0.1 1e-10 1e-5 1e-12 1e-12 100000
+```
+
+All results remain Estimated and unadmitted. This conditional constant-D,
+nonreacting, fixed-domain member supplies no inferred volatility law, moving-domain
+evolution, material-data validation or tack verdict. The complete BD-190 and
+G-RUNG-51/52 admission requirements remain open.
+
+## Receiver replacement and continuing film histories
+
+`film_migration::FilmHistory` continues the actual cell profile and both live
+receiver charges across time segments. The original `FilmProblem` remains
+provenance; it is never reconstructed from changed amounts or used to refill a
+removed external source. `from_evolution` preserves an existing completed run
+without solving that first segment again.
+
+`replace_receiver` removes an explicit fraction of a finite, well-mixed contact
+receiver and replaces it with the same volume of species-free carrier. Every
+participating species at that face must share the receiver's role and volume.
+Sealed species have no accessible receiver mass; perfect sinks and vapour
+compartments refuse replacement. This operation leaves the film profile,
+geometry, elapsed time and coefficient selections unchanged. It is a declared
+receiver-renewal premise, not an inferred desorption efficiency or tack reset.
+
+Removed material is retained in separate substrate/top wipe ledgers. All live
+compartments plus both wiped amounts must close against the original species
+total, and cumulative signed edge transfers plus wipes must reconstruct each
+original node balance. A segment's intermediate closure diagnostics are carried
+onto that original mass basis. Splitting time or wiping cannot reset numerical
+drift or the cumulative 100000-attempt cap. Histories have at most 128 events.
+Actions return an immutable new history only after successful validation.
+
+The `film_history` example takes the same initial inputs as `film_migration`
+and an ordered `--history` tail. For the source-only example above, select
+`--example film_history` and append:
+
+```sh
+--history \
+  --replace-receiver substrate 1 'replace source with clean same-volume carrier' \
+  --advance 10
+```
+
+This first allows uptake, then removes the remaining source solution and allows
+transfer back out of the existing nonuniform film. The JSON record retains the
+complete initial report, every stage and sourced replacement receipt, actual
+cell profiles, per-face transfer and wiped amounts. A partial renewal uses an
+explicit fraction such as `0.5`; exactly positive small retained fractions are
+not erased by rounding the removed fraction to one.
+
+Physical checks compare late finite-slab release with its analytical series,
+four-level spatial convergence of sealed and finite-h partition eigenmodes,
+finite-reservoir equilibrium and face reversal. History checks cover continuing
+profiles, source removal and transfer reversal, two-face accounting, 32 repeated
+advance/wipe cycles, near-endpoint fractions and atomic budget/domain refusals.
+These remain conditional mathematical controls with Estimated, unadmitted output.
+
+## Effective linear evaporation
+
+`FilmBoundary::Evaporating` declares `j_out = h_eff * c_film_face` into an
+explicitly zero ambient concentration. The sourced, positive h_eff is already
+on the **film-side mass-concentration basis**, in m/s, throughout the film's
+declared temperature/concentration/state region. Its support and selected value
+remain attached. A gas-side coefficient needs its own partition/volatility
+conversion before it can be supplied on this basis.
+
+The face conductance is `A / (dx/(2D) + 1/h_eff)`, including both the half-cell
+diffusion resistance and surface resistance. Small h_eff limits release, large
+h_eff approaches the perfect-sink limit, and zero D gives exactly no exchange.
+All escaped material accumulates in that face's vapour ledger with no return
+flux. That amount survives history advances and cannot be removed by contact
+receiver replacement. Nonzero ambient concentration refuses this scoped member.
+
+The finite-film and history CLIs accept:
+
+```sh
+--evaporating migrant top 0.01 0 'sourced effective film-side evaporation premise'
+```
+
+This declares h_eff = 0.01 m/s and ambient concentration exactly zero kg/m³;
+it replaces the top boundary declaration for the named species. CLI h_eff is an
+explicit illustrative point premise, while the library supports wider sourced
+input supports with a selected realization. No vapour-pressure, Henry/Antoine,
+gas-side transfer, latent-heat or material volatility model is inferred.
+
+The independent Robin eigenmode control uses A=L=D=h_eff=1 and the root of
+`k sin(k) = cos(k)`. Its exact cell-average profile decays as exp(-k²t), and its
+analytical missing film mass appears in the vapour compartment. Four mesh levels
+check second-order convergence of both concentrations and escaped mass. Further
+tests check the sink limit, zero D, face reversal, provenance and ambient-domain
+refusals, and cumulative vapour through subsequent history segments.

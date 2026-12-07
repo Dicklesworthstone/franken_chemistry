@@ -444,3 +444,104 @@ fn specimen_and_source_strings_are_escaped_without_losing_scope() {
     assert!(!output.contains('\t'));
     assert!(!output.contains('\r'));
 }
+
+fn joint_latent_command() -> (String, Vec<String>) {
+    let (id, mut foam) = foam_command();
+    // The two endpoints have the same core-share times enthalpy; the middle
+    // carries more energy. This is a synthetic correlated-support declaration.
+    replace(&mut foam, "--core-dsc", 2, "1600/9");
+    let options = words(&[
+        "--joint-latent-segment",
+        "4",
+        "0.8",
+        "200",
+        "4",
+        "0.9",
+        "1600/9",
+        "8",
+        "synthetic joint \"control\"\nA",
+    ]);
+    (id, prepend(foam, options))
+}
+
+#[test]
+fn joint_latent_cli_preserves_the_full_box_and_the_bound_thermal_record() {
+    let (id, foam) = joint_latent_command();
+    let base = base_foam::execute(&foam);
+    assert_eq!(base.exit_code, 0, "{}", base.output);
+    let output = success(&thermal_command(&id, foam));
+    assert!(output.contains(&format!(r#""foam":{}"#, base.output)));
+    // The complete independent-box budget remains; the declared segment is
+    // reported separately and has its own exact nonlinear enclosure.
+    assert!(output.contains(r#""total_batch":{"lo":"6400/3","hi":"2700","unit":"J"}"#));
+    let segment = output.split_once(r#""joint_segment":"#).unwrap().1;
+    assert!(segment.contains(r#""support_kind":"closed-line-segment","law":null"#));
+    assert!(segment.contains(r#""source":"synthetic joint \"control\"\nA""#));
+    assert!(segment.contains(r#""bounds":{"lo":"2400","hi":"7225/3","unit":"J"}"#));
+    assert!(segment.contains(r#""attained":{"lo":"2400","hi":"7225/3","unit":"J"}"#));
+    assert!(segment.contains(r#""denominator_lower_g":"320657/2000""#));
+    assert!(
+        segment.contains(
+            r#""residual_gap":"0","method":"quadratic-stationary-point","status":"Exact""#
+        )
+    );
+    assert!(segment.contains(r#""authority":"unadmitted""#));
+    assert!(!output.contains('\n'));
+    assert!(!output.contains(r#""admitted":true"#));
+}
+
+#[test]
+fn varying_joint_loss_reports_a_conservative_specific_capacity_gap() {
+    let (_, mut foam) = joint_latent_command();
+    replace(&mut foam, "--joint-latent-segment", 4, "4.2");
+    let result = base_foam::execute(&foam);
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    let segment = result.output.split_once(r#""joint_segment":"#).unwrap().1;
+    assert!(segment.contains(
+        r#""method":"rational-interval-subdivision","status":"Conservative","subdivisions":8"#
+    ));
+    assert!(segment.contains(r#""denominator_lower_g":"320257/2000""#));
+    assert!(segment.contains(r#""method":"quadratic-stationary-point","status":"Exact""#));
+    assert_eq!(segment.matches(r#""status":"Conservative""#).count(), 1);
+}
+
+#[test]
+fn invalid_joint_cli_declarations_refuse_before_emitting_a_budget() {
+    let (_, foam) = joint_latent_command();
+    for (field, value) in [
+        (1, "100"),
+        (2, "0.7"),
+        (3, "201"),
+        (7, "0"),
+        (7, "65537"),
+        (8, " "),
+    ] {
+        let mut arguments = foam.clone();
+        replace(&mut arguments, "--joint-latent-segment", field, value);
+        let result = base_foam::execute(&arguments);
+        assert_eq!(result.exit_code, 2, "{}", result.output);
+        assert!(result.output.contains("next_actions"));
+        assert!(!result.output.contains(r#""total_batch":"#));
+    }
+    let mut missing_dsc = foam;
+    let begin = missing_dsc
+        .iter()
+        .position(|value| value == "--core-dsc")
+        .unwrap();
+    let end = missing_dsc
+        .iter()
+        .position(|value| value == "--water-reaction")
+        .unwrap();
+    missing_dsc.drain(begin..end);
+    let refused = base_foam::execute(&missing_dsc);
+    assert_eq!(refused.exit_code, 2, "{}", refused.output);
+    assert!(
+        refused
+            .output
+            .contains("--joint-latent-segment requires --core-dsc")
+    );
+    let help = base_foam::execute(&words(&["--help"]));
+    assert_eq!(help.exit_code, 0);
+    assert!(help.output.contains("--joint-latent-segment"));
+    assert!(help.output.contains("parent box retained"));
+}

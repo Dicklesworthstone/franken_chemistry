@@ -1,11 +1,14 @@
-//! Bounded annex declaration adapter. This is deliberately not a core route
-//! codec: fields absent from that codec remain in a separately hashed transcript.
+//! Bounded annex declaration adapter. Full process declarations use the core
+//! stream-bound route codec; historically representable routes retain v1 IDs.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, Result};
 use fchem_formulation::recipe::FormulationSpec;
-use fchem_formulation::route::{FilmState, MAX_OPS, Operation, ProcessRoute, Segment, Trajectory};
+use fchem_formulation::route::{
+    EnvironmentKnot, EnvironmentProfile, FilmState, Interpolation, MAX_OPS, Operation,
+    ProcessRoute, RouteInputs, Segment, StreamAction, Trajectory,
+};
 use fs_blake3::hash_domain;
 
 use super::{count, formulation_error, invalid, missing, q, rational_map, string, strings, take};
@@ -28,6 +31,7 @@ struct Declaration {
     foam: bool,
     json: String,
     current: Option<Operation>,
+    bound: Operation,
 }
 
 enum Topology {
@@ -155,6 +159,22 @@ impl Builder {
                     topology: Topology::Stream(v[0].clone()),
                     foam,
                     current: None,
+                    bound: Operation::OnStream {
+                        stream: v[0].clone(),
+                        action: if foam {
+                            StreamAction::Foam {
+                                label: kind.into(),
+                                duration_s: duration,
+                                pressure_pa: value,
+                            }
+                        } else {
+                            StreamAction::Mix {
+                                label: kind.into(),
+                                duration_s: duration,
+                                speed_rpm: value,
+                            }
+                        },
+                    },
                     json: format!(
                         r#"{{"kind":"{kind}","stream":{},"duration_s":"{duration}","{field}":"{value}"}}"#,
                         string(&v[0])
@@ -172,6 +192,14 @@ impl Builder {
                         thickness_um: thickness,
                         film: FilmState::Wet,
                     }),
+                    bound: Operation::OnStream {
+                        stream: v[0].clone(),
+                        action: StreamAction::Apply {
+                            label: "apply".into(),
+                            thickness_um: thickness,
+                            film: FilmState::Wet,
+                        },
+                    },
                     json: format!(
                         r#"{{"kind":"apply","stream":{},"wet_thickness_um":"{thickness}"}}"#,
                         string(&v[0])
@@ -182,19 +210,30 @@ impl Builder {
                 let v = take(arguments, cursor, 4, flag)?;
                 let dimensions = v[1..]
                     .iter()
-                    .map(|text| {
-                        positive(text, "cut dimension in millimetres")
-                            .map(|value| value.to_string())
-                    })
+                    .map(|text| positive(text, "cut dimension in millimetres"))
                     .collect::<Result<Vec<_>>>()?;
                 Some(Declaration {
                     topology: Topology::Stream(v[0].clone()),
                     foam: false,
                     current: None,
+                    bound: Operation::OnStream {
+                        stream: v[0].clone(),
+                        action: StreamAction::Cut {
+                            label: "cut".into(),
+                            dimensions_mm: [dimensions[0], dimensions[1], dimensions[2]],
+                        },
+                    },
                     json: format!(
                         r#"{{"kind":"cut","stream":{},"dimensions_mm":{}}}"#,
                         string(&v[0]),
-                        strings(dimensions.iter().map(String::as_str))
+                        strings(
+                            dimensions
+                                .iter()
+                                .map(ToString::to_string)
+                                .collect::<Vec<_>>()
+                                .iter()
+                                .map(String::as_str)
+                        )
                     ),
                 })
             }
@@ -210,6 +249,8 @@ impl Builder {
                     Trajectory::hold(duration, rh).map_err(formulation_error)?,
                 );
                 let kind = if post { "post-cure" } else { "cure" };
+                let profile = EnvironmentProfile::hold(duration, temperature, rh)
+                    .map_err(formulation_error)?;
                 let environment = profile_json(
                     "previous",
                     &[
@@ -221,6 +262,20 @@ impl Builder {
                     topology: Topology::Stream(v[0].clone()),
                     foam: false,
                     current: Some(current),
+                    bound: Operation::OnStream {
+                        stream: v[0].clone(),
+                        action: if post {
+                            StreamAction::PostCure {
+                                label: kind.into(),
+                                environment: profile,
+                            }
+                        } else {
+                            StreamAction::Cure {
+                                label: kind.into(),
+                                environment: profile,
+                            }
+                        },
+                    },
                     json: format!(
                         r#"{{"kind":"{kind}","stream":{},"environment":{environment}}}"#,
                         string(&v[0])
@@ -281,10 +336,42 @@ impl Builder {
                     None
                 };
                 let kind = if post { "post-cure" } else { "cure" };
+                let profile = EnvironmentProfile::new(
+                    if mode == "linear" {
+                        Interpolation::Linear
+                    } else {
+                        Interpolation::Previous
+                    },
+                    knots
+                        .iter()
+                        .map(
+                            |&(time_s, temperature_k, relative_humidity)| EnvironmentKnot {
+                                time_s,
+                                temperature_k,
+                                relative_humidity,
+                            },
+                        )
+                        .collect(),
+                )
+                .map_err(formulation_error)?;
                 Some(Declaration {
                     topology: Topology::Stream(v[0].clone()),
                     foam: false,
                     current,
+                    bound: Operation::OnStream {
+                        stream: v[0].clone(),
+                        action: if post {
+                            StreamAction::PostCure {
+                                label: kind.into(),
+                                environment: profile,
+                            }
+                        } else {
+                            StreamAction::Cure {
+                                label: kind.into(),
+                                environment: profile,
+                            }
+                        },
+                    },
                     json: format!(
                         r#"{{"kind":"{kind}","stream":{},"environment":{}}}"#,
                         string(&v[0]),
@@ -314,6 +401,11 @@ impl Builder {
                     rational_map(&outputs)
                 );
                 Some(Declaration {
+                    bound: Operation::Split {
+                        label: "split".into(),
+                        input: v[0].clone(),
+                        output_mass_fractions: outputs.clone(),
+                    },
                     topology: Topology::Split {
                         input: v[0].clone(),
                         outputs,
@@ -337,6 +429,11 @@ impl Builder {
                     string(&v[0])
                 );
                 Some(Declaration {
+                    bound: Operation::Merge {
+                        label: "merge".into(),
+                        inputs: inputs.iter().cloned().collect(),
+                        output: v[0].clone(),
+                    },
                     topology: Topology::Merge {
                         inputs,
                         output: v[0].clone(),
@@ -402,11 +499,10 @@ impl Builder {
                 return Err(invalid("route exceeds 256 distinct streams"));
             }
         }
-        let unavailable = if !self.whole_feed { "the core route codec does not encode explicit package binding or stream topology" }
-            else if self.operations.len() > MAX_OPS { "the declared process exceeds the core route operation bound" }
-            else if self.operations.iter().any(|op| op.current.is_none()) { "the core route codec cannot encode every declared duration, speed, pressure, dimension, stream transition or interpolation field" }
-            else { "" }.to_owned();
-        let current = if unavailable.is_empty() {
+        let legacy = self.whole_feed
+            && self.operations.len() <= MAX_OPS
+            && self.operations.iter().all(|op| op.current.is_some());
+        let current = if legacy {
             let ops = self
                 .operations
                 .iter()
@@ -414,7 +510,26 @@ impl Builder {
                 .collect();
             Some(ProcessRoute::new(ops).map_err(formulation_error)?)
         } else {
-            None
+            let inputs = if self.whole_feed {
+                RouteInputs::WholeFeed {
+                    stream: "feed".into(),
+                }
+            } else {
+                RouteInputs::Packages {
+                    streams: initial
+                        .iter()
+                        .map(|name| (name.clone(), name.clone()))
+                        .collect(),
+                }
+            };
+            let core = ProcessRoute::with_inputs(
+                inputs,
+                self.operations.iter().map(|op| op.bound.clone()).collect(),
+            )
+            .map_err(formulation_error)?;
+            core.validate_recipe_binding(recipe)
+                .map_err(formulation_error)?;
+            Some(core)
         };
         Ok(DeclaredRoute {
             whole_feed: self.whole_feed,
@@ -423,7 +538,7 @@ impl Builder {
             commands: self.commands,
             operations: self.operations,
             current,
-            unavailable,
+            unavailable: String::new(),
         })
     }
 }

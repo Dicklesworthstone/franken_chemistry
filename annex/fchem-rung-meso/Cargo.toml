@@ -4,11 +4,13 @@ version.workspace = true
 edition.workspace = true
 license-file.workspace = true
 repository.workspace = true
-description = "Conditional mesoscale thermal and composite model kernels"
+description = "Conditional mesoscale thermal, composite and species-transport model kernels"
 
 [dependencies]
+fchem-claim.workspace = true
 fchem-elements.workspace = true
 fchem-formulation.workspace = true
+fchem-rung-network = { path = "../fchem-rung-network" }
 fs-ivl.workspace = true
 fs-math.workspace = true
 

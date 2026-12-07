@@ -57,6 +57,34 @@ BD-041 types (§31.1–§31.6):
   derivation-only `FinalAfterCo2Rows`.
 - `ProcessRoute`/`ProcessRouteId` (typed `Operation` steps; kind `route`) and `CandidateDesign` (formulation id,
   route id, no architecture at M0; kind `candidate`).
+  Legacy routes keep schema 1, their exact bytes and IDs. `ProcessRoute::with_inputs` builds schema 2 with a
+  `RouteInputs` whole-feed or explicit package-to-stream binding. `Operation::OnStream` retains the six action
+  families through `StreamAction`: mixing time/rpm, wet or dry film thickness, cure/post-cure profiles, foaming
+  time/absolute pressure, and cut dimensions. `EnvironmentProfile` retains every exact T/RH/time knot and its
+  `Linear` or `Previous` interpolation, including the terminal setpoint. `Split` requires positive exact mass
+  fractions summing to one; `Merge` consumes distinct live input streams. Output names cannot be reused.
+  `validate_recipe_binding` and recipe compilation check every explicit package while retaining zero-amount slots.
+  The existing composition rules still refuse a zero-only package because it has no positive simplex basis;
+  named legacy mix inputs do not imply checked material-flow topology. These are commanded identities and
+  conservative branch rules, not achieved-state predictions or records of observed processing.
+- `RecipeDecl::bind_pu(&RecipePuContext)` compiles the original declaration and returns an immutable
+  `BoundRecipePu` containing both the complete `CompiledRecipe` and `BoundPuBalance`. It retains card ranges,
+  sources and labelled nominals, the original commanded amounts, and route/candidate identity. Gram recipes use
+  their resolved feed total; an explicitly supplied gram total must match. Ratio recipes require an explicit
+  physical batch mass. Additional participating moisture and per-slot inactivity rationales are supplied separately;
+  role names alone never establish inactivity, and unsupported positive-slot chemistry refuses.
+- `PuBinding` permits disjoint OH and COOH channels on one physical slot. Total active-H equivalent weight cannot
+  overlap those channels, and inactive/reactive declarations cannot overlap. Internal site labels are bounded and
+  collision-free; `active_h_by_slot` sums counted sites under the original physical slot names. The shared kernel
+  permits up to 128 site contributions only behind validated 64-physical-slot recipe paths; raw `PuRecipe` APIs keep
+  their 64-contribution limit.
+- `PcmLatentBudget::joint_segment` binds a `PcmLatentSegment` to the complete parent recipe/gas/DSC budget and a
+  source-labelled finite segment of `PcmJointState` inputs (escaped CO2 grams, capsule core share, J/g-core).
+  `evaluate` uses one coordinate for every input and returns an exactly mass-closed article with its latent budget.
+  `enclosure` returns `JointLatentEnclosure`: total J and J/g-final-article bounds, attained inner ranges,
+  optimization gaps, methods, `Exact`/`Conservative` status, and a strictly positive final-mass lower bound.
+  The declared segment stays separate from the unchanged parent box; it establishes neither a probability law
+  nor measured covariance or coverage of other joint supports.
 
 **Inputs.**
 
@@ -124,6 +152,8 @@ declared point, not proof of exact physical knowledge.
   bitwise (G-VV-CG3-07 formulation part); `FormulationId` and the index are invariant under slot order.
 - A datasheet nominal is used only when labelled as one; no midpoint is ever taken. Ranges travel with every value.
 - An opaque grade has an identity and no composition: nothing is inferred from a grade name.
+- Explicit stream routes never silently discard speed, pressure, dimensions, interpolation or branch fractions.
+  Legacy routes are never silently upgraded; schema-2 decoding rechecks stream existence and conservation.
 
 ## Error model
 
@@ -136,7 +166,7 @@ Every refusal is a typed error carrying one canonical code; nothing is repaired 
 | `FCHEM-NUM-OVERFLOW` | Checked `i128` operation is not representable. Reduce the bounded problem or supply representable exact inputs; no bigint fallback. |
 | `FCHEM-ID-MISSING-AXIS` | A blank or over-long grade, supplier or revision label; a functionality distribution asked of a spec that is not a network precursor; a volume ratio without both densities at one temperature; a recipe file missing a required key; a `final-after-co2` row without its capsule, isocyanate or feed basis. State the missing value. |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | A composition-dependent operation on an opaque grade (or a capsule holding one), or an ensemble member offered as a resolved composition. Supply the composition, or keep the grade opaque and use measured cards. |
-| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed). Correct the recipe or its NCO and water values. |
+| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | The `final-after-co2` denominator is not strictly positive (CO2 loss at or above the feed), or a coupled enclosure has invalid physical endpoints or a subdivision count outside 1..=65,536. Supply a strictly positive denominator throughout a valid support and a bounded solve. |
 | `FCHEM-IO-*` | A recipe file's SMILES refused by `fchem-molgraph`; its code passes through unchanged. Correct the SMILES. |
 
 ## Determinism class
@@ -155,14 +185,22 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `IngredientCard::new` and its lookups; `pu_constants`, `conventional_weight_checks` | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `equivalents` conversions (each input occurs once, so the interval is the exact range) | `ExactValue` (interval endpoints exact) | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::from_toml`, `FormulationSpec::from_amounts`, `basis`, `ingredient_fractions`, `id`, `ProcessRoute`, `CandidateDesign` ids | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `ProcessRoute::with_inputs`, `validate_recipe_binding`, schema-2 codec; `EnvironmentProfile` constructors | `ExactValue` (commanded topology and setpoints only) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
+| `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
+| `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
 
 ## Cancellation behavior
 
-Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 active-hydrogen slots, 512 bytes per
-label), so every call finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
+Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 raw active-hydrogen contributions,
+or up to 128 disjoint contributions behind validated 64-physical-slot recipes; 512 bytes per label), so every call
+finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
 256 KiB, a recipe at 64 slots and a capsule at nesting depth 4.
+Legacy routes retain their 64-operation bound. Stream-bound routes allow at most 256 operations, 256 distinct
+stream names, 64 inputs or outputs per branch rule, and 256 knots per environment profile.
+Joint PCM segment enclosures permit at most 65,536 subdivisions; analytic endpoint and quadratic paths use one.
 
 ## Unsafe boundary
 
@@ -187,6 +225,24 @@ and explicit pphp reference semantics. These are synthetic controls, not measure
 material evidence, and are not claimed as full plan gate admission.
 
 `tests/pu_cli.rs` exercises the `pu` example's JSON interface, including its refusals.
+
+`tests/route_flow.rs` checks historical route bytes/IDs against an independent v1 encoder, detailed command and
+candidate sensitivity, exact split/merge flow, package coverage, retained zero-amount slots, zero-only-basis refusals,
+environment knots and codec refusals. The annex's shared formulation-adapter tests carry complete process declarations
+to these core IDs and preserve the separate source transcript; existing v1 whole-feed cure IDs remain unchanged.
+
+`tests/bound_pu_sites.rs` checks exact disjoint-site aggregation, exclusion conventions, retained source receipts,
+unchanged single-channel results, physical-slot attribution, bounded labels and the separate raw/recipe limits.
+`tests/recipe_bound_pu.rs` carries the original strict recipe through bound PU, gas, composition and an independently
+supplied identity-matched DSC card. It checks gram/ratio scaling, command and candidate preservation, additional
+moisture, explicit exclusions, unsupported assays and full-range propagation. These are local kernel controls;
+they do not establish a weighed batch, route material-flow topology or scientific admission.
+
+`tests/pcm_joint.rs` checks the finite-segment latent API against independent exact polynomial controls, including
+an interior maximum that exceeds both endpoints. It covers parent-box and source retention, exact mass/simplex
+closure, positive-denominator proofs, inner/outer bounds and optimization gaps, refinement, support splitting and
+reversal, common mass-scale cancellation, invalid inputs and zero heat. These are numerical kernel controls for a
+bounded slice of BD-554, not its full scientific-admission or joint-law evidence.
 
 BD-041 tests: `tests/ingredient.rs` (§31.1 identity, opaque grades, cards), `tests/kinds.rs` (PU-CONV-1 conversions,
 nominals, functionality), `tests/recipe.rs` (the strict reader and both fixtures), `tests/design.rs` (routes and

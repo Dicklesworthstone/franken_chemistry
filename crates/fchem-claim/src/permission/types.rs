@@ -149,11 +149,14 @@ pub struct PriorUse {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RankGrant {
     family: FamilyRef,
+    /// The scored quantity. A family alone does not put separations in the same coordinates or units.
+    qoi: ClaimKey,
     separation: f64,
     loss: RankLoss,
     risk: RiskTarget,
-    /// The declared monotone map a composite carries the grant through (NL-07), in input coordinates.
-    through: Option<MonotoneMapRef>,
+    /// The complete map path from the scored input coordinates to this composite (NL-07). Retaining only the last
+    /// map would conflate different coordinate histories after one common downstream step.
+    through: Vec<MonotoneMapRef>,
 }
 
 /// Why a `ContrastGrant` exists.
@@ -310,25 +313,49 @@ impl PriorUse {
 }
 
 impl RankGrant {
-    pub(crate) fn new(family: FamilyRef, separation: f64, risk: RiskTarget) -> Self {
+    pub(crate) fn new(family: FamilyRef, qoi: ClaimKey, separation: f64, risk: RiskTarget) -> Self {
         Self {
             family,
+            qoi,
             separation,
             loss: RankLoss::PairReversal,
             risk,
-            through: None,
+            through: Vec::new(),
         }
     }
 
     pub(crate) fn through_map(&self, map: MonotoneMapRef) -> Self {
-        Self {
-            through: Some(map),
-            ..self.clone()
+        let mut out = self.clone();
+        out.through.push(map);
+        out
+    }
+
+    /// Intersect scopes in the same input coordinates. Different risk contracts are not interchangeable evidence:
+    /// neither choosing one nor taking componentwise minima establishes a joint guarantee. Until such a guarantee
+    /// is supplied, incompatible scopes have no supported rank intersection (NL-07).
+    pub(crate) fn intersection(&self, other: &Self) -> Option<Self> {
+        if self.family != other.family
+            || self.qoi != other.qoi
+            || self.loss != other.loss
+            || self.risk != other.risk
+            || self.through != other.through
+        {
+            return None;
         }
+        Some(Self {
+            separation: self.separation.max(other.separation),
+            ..self.clone()
+        })
     }
 
     pub fn family(&self) -> FamilyRef {
         self.family
+    }
+
+    /// The quantity whose input-coordinate separation was scored (GR-2). A monotone map does not silently replace
+    /// it with the composite's quantity or rescale its supported separation.
+    pub fn qoi(&self) -> &ClaimKey {
+        &self.qoi
     }
 
     /// The predicted separation the record scored: orderings of pairs at or above it only.
@@ -346,7 +373,13 @@ impl RankGrant {
 
     /// `Some` when a composite holds this grant through a declared monotone map (separation in input coordinates).
     pub fn through(&self) -> Option<MonotoneMapRef> {
-        self.through
+        self.through.last().copied()
+    }
+
+    /// The complete sequence of monotone maps from the scored input coordinates, oldest first. Equal last maps do
+    /// not make different coordinate histories interchangeable.
+    pub fn map_chain(&self) -> &[MonotoneMapRef] {
+        &self.through
     }
 }
 

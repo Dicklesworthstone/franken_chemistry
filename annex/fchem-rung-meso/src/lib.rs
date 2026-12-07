@@ -1,4 +1,4 @@
-//! Pure, conditional SR2 thermal models from plan §16.
+//! Pure, conditional SR2 thermal and species-transport models from plan §16.
 //!
 //! Model enclosures are Estimated and unadmitted. They neither certify a
 //! product nor grant authority to a measured-property declaration.
@@ -8,7 +8,9 @@
 pub mod cellular;
 pub mod conductivity;
 pub mod contact;
+pub mod film_migration;
 pub mod foam;
+pub mod migration;
 pub mod pcm_history;
 pub mod pcm_inventory;
 pub mod pcm_population;

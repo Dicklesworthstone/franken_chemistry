@@ -106,6 +106,8 @@ cargo run --locked -p fchem-formula --example formula -- --balance C3H8 O2 --to 
 cargo run --locked -p fchem-formulation --example pu -- \
   --polyol diol 70 108 116 --polyol triol 10 320 340 \
   --water 0.06 --nco 21.5 22.1 --index 105
+cargo run --locked -p fchem-formulation --example recipe -- \
+  crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml
 ```
 
 The formula example emits canonical composition, verifies supplied reaction coefficients, or solves a uniquely
@@ -116,6 +118,13 @@ The PU example emits exact dose bounds, units, input provenance and conversion r
 Each command returns one JSON line. Invalid formulas, unbalanced reactions and missing water accounting return
 typed refusals with repair actions and exit 2; explicit zero water is a declared dry assumption. Both examples
 provide `--help` as JSON and label successful arithmetic as unadmitted.
+The `recipe` example compiles the existing strict `fchem.recipe.v1` files, or reads one from standard input with
+`-`. Its report connects ingredient, formulation and candidate identities to exact commanded bases, ordered route
+operations, nominal and full-range balances, achieved index and sourced conversion receipts. Cards must match their
+ingredient and role; explicitly identified water must be ordinary H2O. Distinct OH and COOH contributions from one
+ingredient are supported, while overlapping total active-H and individual-site declarations refuse. A nominal dose
+never replaces the range of indices it can achieve. See the [recipe report](docs/implementation/SR0.md#compile-a-complete-recipe-file-bd-041)
+for the schema and reference-batch conventions.
 See [SR0 implementation and verification](docs/implementation/SR0.md) for the API scope, the foam example,
 source-pin fallback used in verification and the remaining admission boundaries. All example recipes are illustrative.
 
@@ -131,6 +140,44 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example
 
 These are conditional `Estimated` calculations with explicit inputs and applicability
 limits. The staged workspace preserves the M0 schedule gates and grants no scientific admission.
+
+The same strict recipe files now feed the staged `network`, `foam` and `foam_thermal` commands through
+`--bound-pu --recipe FILE`. Ingredient identities, full card ranges, nominal-derived commands and the original
+route/candidate travel together; chemistry is not re-entered as a second flag-built recipe. Ratio recipes require a
+physical batch mass, and participating residual moisture and inactive slots need explicit declarations. The standalone
+`foam` example runs gas, composition and optional DSC/PCM accounting without requiring bulk thermal properties.
+See [recipe-file model inputs](docs/implementation/SR0.md#use-a-recipe-file-in-the-network-and-foam-models) for runnable
+examples and the explicit whole-batch scope required by a recipe-file foaming route.
+
+The staged `migration` example evaluates release from named mobile bins into a
+perfect sink, with an early-time approximation or explicitly selected finite-slab
+depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires
+sourced mutual diffusion over temperature/concentration/state, and propagates an
+unknown bin split to constrained accumulation bounds. It reports per-bin mass
+transfer, fixed-domain swelling error and source assumptions as JSON. See
+[mobile-species migration](docs/implementation/SR0.md#mobile-species-migration)
+for a runnable two-diffusivity control and the model's applicability limits.
+`j0_network_migration` also runs the complete illustrative coating recipe through
+PU compilation, the network model, explicit transport-bin assignments and the
+sink calculation; `--time` and `--batch-scale` expose its time and physical scaling.
+Finite-slab transport preserves remaining-mass tails and shared inventory constraints
+through depletion. Detailed process declarations now carry core route/candidate
+identities, including mixing setpoints, foam pressure, package feeds and split/merge
+topology. They describe commanded actions; achieved state remains a separate claim.
+
+The staged `film_migration` example now evolves finite-film concentration profiles
+with explicit boundaries on both faces. It supports finite partition reservoirs,
+back-transfer and externally supplied species entering an initially empty film.
+Each run selects a sourced realization of the original inventory and transport
+supports, preserves per-species mass, and reports numerical error estimates and
+refusals. See the [finite-film contract and executable example](annex/fchem-rung-meso/CONTRACT.md#selected-finite-film-transport).
+These conditional numerical scenarios remain Estimated and unadmitted.
+`film_history` continues those profiles through ordered time segments and sourced
+replacement of finite receivers, preserving removed material in per-face wipe
+ledgers. Its JSON retains the original input report and every event receipt.
+An explicit film-side evaporation coefficient and zero ambient concentration
+also support finite surface resistance and cumulative vapour accounting through
+`--evaporating`; the solver does not infer material volatility.
 
 ## What "implemented" means here
 
@@ -811,8 +858,8 @@ No release binary or installer exists yet: the three user-facing binaries — `f
 and `fchem-mcp` (separate workspace `adapters/mcp/`, M2) — are not yet built (§44.2), and the plan does not yet specify
 an installer or release channel.
 
-To build and check the partial M0 workspace (`12` M0 crates + `xtask`, plus the off-graph `probes/w7-md-pilot/` timing
-probe and `annex/` prototypes):
+To build and check the partial M0 workspace (`12` M0 crates + `xtask`, plus the off-graph `probes/`
+workspaces and `annex/` prototypes):
 
 - Rust `nightly-2026-08-31`, pinned in `rust-toolchain.toml` (ADR-013).
 - A root workspace with one `[patch.crates-io]` for asupersync and `--locked` builds; the worker, the MCP adapter
@@ -849,10 +896,10 @@ registries/                                     schedule, capacity, LOC budgets,
 plan/{spec,rendered}/                           structured plan registers (BD-600/601/610) and rendered tables
 data/{chemdb,chemreg,journeys,vv-corpus}/       empty sealed chemdb, chemreg vocab/rekey, 3 flagship journeys, V&V seed
 ledger/                                         journey receipts and CI run logs
-probes/w7-md-pilot/                             off-graph std-only X-B2-1 MD timing probe (BD-009, ADR-122)
+probes/{w7-md-pilot,r002-tierb,r003-thermochem,r004-abinitio}/  4/5 live off-graph probes (ADR-016.8, ADR-122, ADR-125)
 tests/admission-smoke/                          off-graph admission harness (BD-005/006/007/010; + a-star-check/ ADR-121)
 annex/                                          staged off-graph network/meso physics prototypes (outside main workspace)
-docs/{delivery,implementation,templates}/       import_beads.py, owner packet, upstream asks, CI/SR0 docs, CONTRACT template
+docs/{adr,delivery,implementation,templates}/   ADRs, import_beads.py, owner packet, upstream asks, CI/SR0 docs, CONTRACT template
 MOR_CASE.md  MOR_CLAIMS.jsonl  MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md  .mor/
 planning/                                       PLAN_SPINE.md, brenner/, idea_wizard/, reviews/, beads/, tools/, changelog/
 ```

@@ -86,7 +86,7 @@ comes only through `fchem-admit` (CGR-03). It reads `registries/permission_polic
 
 - `permission` (BD-450; §6.3, §6.4): `UsePermission` = `SeedPrior` | `Rank` | `AnchoredDelta` | `AbsoluteThreshold`
   (`Clone, Copy, PartialEq, Eq, Hash`, never `Ord`/`PartialOrd`; `assert_unordered!` breaks the build if one is
-  added). `OperationGrant` = `PriorUse(PriorUse)` | `RankGrant(RankGrant{family, separation, loss, risk})` |
+  added). `OperationGrant` = `PriorUse(PriorUse)` | `RankGrant(RankGrant{family, qoi, separation, loss, risk, map_chain})` |
   `ContrastGrant(ContrastGrant{edit_class, anchor, delta_domain, band, purpose})` |
   `ThresholdGrant(ThresholdGrant{endpoint, threshold, margin, population, risk, interval})`: private fields and no public
   constructor. `GrantSet` (private fields; bound to one claim id and one policy fingerprint) holds `GrantEntry {grant,
@@ -150,7 +150,12 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   and a row excluding a method family by name alone is refused at load.
 - NL-07 / INV-CLM-06 / INV-CLM-07: a composite holds only grants every load-bearing input supports (IR-1, or a declared
   monotone map that is monotone on its grid); a missing map across scales refuses `FCHEM-CLM-NO-MONOTONE-MAP` and drops
-  the composite to `Prior`; a refused load-bearing input absorbs.
+  the composite to `Prior`; a refused load-bearing input absorbs. Ranking composition retains the largest supported
+  input separation and requires matching scored quantity, family, loss, risk contract and complete upstream map
+  chain. Incompatible scopes withhold ranking rather than selecting the first input's authority. Separation remains
+  in the original scored quantity's coordinates; a downstream scale factor does not erase its restriction.
+  `permission::compose::tests` checks asymmetric scopes, all input permutations, weakening, scaled maps and
+  different histories ending in a common map; the provenance-DAG oracle checks scope containment too.
 
 ## Error model
 

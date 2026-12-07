@@ -1,6 +1,13 @@
 //! Full-transition latent energy of a foam with a conserved PCM core (§31.6;
 //! harmonized from `origin/main` `ebdedd2`..`f099ec3`).
 
+pub mod joint;
+
+pub use joint::{
+    JointLatentEnclosure, JointLatentPoint, LatentQuantityEnclosure, PcmJointState,
+    PcmLatentSegment,
+};
+
 use crate::basis::foam::FoamGasSupport;
 use crate::basis::realized::FoamComposition;
 use crate::formulation::{IngredientRef, SpecRevisionRef};
@@ -190,5 +197,17 @@ impl<'a> PcmLatentBudget<'a> {
             total_batch_j: RationalInterval::new(lower.total_batch_j, upper.total_batch_j)?,
             per_final_g_j: RationalInterval::new(lower.per_final_g_j, upper.per_final_g_j)?,
         })
+    }
+
+    /// Restrict a separate calculation to a sourced finite joint segment inside
+    /// this budget's input box. This preserves the original full-box budget; it
+    /// neither infers a probability law nor establishes the declared correlation.
+    pub fn joint_segment(
+        &self,
+        start: PcmJointState,
+        end: PcmJointState,
+        source: impl Into<String>,
+    ) -> Result<PcmLatentSegment<'a>> {
+        PcmLatentSegment::new(self.clone(), start, end, source.into())
     }
 }
