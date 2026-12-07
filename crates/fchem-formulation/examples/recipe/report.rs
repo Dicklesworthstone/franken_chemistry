@@ -1,7 +1,10 @@
 //! Stable JSON over the actual compiled recipe, with exact endpoints as strings.
 
 use fchem_formulation::formulation::SemanticValue;
-use fchem_formulation::route::{FilmState, Operation, ProcessRoute, Trajectory};
+use fchem_formulation::route::{
+    EnvironmentProfile, FilmState, Interpolation, Operation, ProcessRoute, RouteInputs,
+    StreamAction, Trajectory,
+};
 use fchem_formulation::{
     AcidConvention, AmountDecl, BasisDecl, CompiledRecipe, Conversion, ConversionReceipt,
     FormulationRefusal, IngredientRef, InputKind, PuBalance, QuantityInput, Rational,
@@ -272,13 +275,146 @@ fn operation(value: &Operation) -> String {
         ),
         Operation::Foam { label } => format!("{{\"kind\":\"foam\",\"label\":{}}}", string(label)),
         Operation::Cut { label } => format!("{{\"kind\":\"cut\",\"label\":{}}}", string(label)),
+        Operation::OnStream { stream, action } => format!(
+            "{{\"kind\":\"on_stream\",\"stream\":{},\"action\":{}}}",
+            string(stream),
+            stream_action(action),
+        ),
+        Operation::Split {
+            label,
+            input,
+            output_mass_fractions,
+        } => format!(
+            "{{\"kind\":\"split\",\"label\":{},\"input\":{},\"output_mass_fractions\":{{{}}}}}",
+            string(label),
+            string(input),
+            output_mass_fractions
+                .iter()
+                .map(|(name, value)| { format!("{}:{}", string(name), rational(*value)) })
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+        Operation::Merge {
+            label,
+            inputs,
+            output,
+        } => format!(
+            "{{\"kind\":\"merge\",\"label\":{},\"inputs\":{},\"output\":{}}}",
+            string(label),
+            strings(inputs.iter().map(String::as_str)),
+            string(output),
+        ),
+    }
+}
+
+fn environment(value: &EnvironmentProfile) -> String {
+    format!(
+        "{{\"interpolation\":{},\"duration_s\":{},\"knots\":[{}]}}",
+        string(match value.interpolation() {
+            Interpolation::Linear => "linear",
+            Interpolation::Previous => "previous",
+        }),
+        rational(value.duration_s()),
+        value
+            .knots()
+            .iter()
+            .map(|knot| format!(
+                "{{\"time_s\":{},\"temperature_k\":{},\"relative_humidity\":{}}}",
+                rational(knot.time_s),
+                rational(knot.temperature_k),
+                rational(knot.relative_humidity),
+            ))
+            .collect::<Vec<_>>()
+            .join(","),
+    )
+}
+
+fn stream_action(value: &StreamAction) -> String {
+    match value {
+        StreamAction::Mix {
+            label,
+            duration_s,
+            speed_rpm,
+        } => format!(
+            "{{\"kind\":\"mix\",\"label\":{},\"duration_s\":{},\"speed_rpm\":{}}}",
+            string(label),
+            rational(*duration_s),
+            rational(*speed_rpm),
+        ),
+        StreamAction::Apply {
+            label,
+            thickness_um,
+            film,
+        } => format!(
+            "{{\"kind\":\"apply\",\"label\":{},\"thickness_um\":{},\"film_state\":{}}}",
+            string(label),
+            rational(*thickness_um),
+            string(if *film == FilmState::Wet {
+                "wet"
+            } else {
+                "dry"
+            }),
+        ),
+        StreamAction::Cure {
+            label,
+            environment: profile,
+        }
+        | StreamAction::PostCure {
+            label,
+            environment: profile,
+        } => format!(
+            "{{\"kind\":{},\"label\":{},\"environment\":{}}}",
+            string(if matches!(value, StreamAction::Cure { .. }) {
+                "cure"
+            } else {
+                "post_cure"
+            }),
+            string(label),
+            environment(profile),
+        ),
+        StreamAction::Foam {
+            label,
+            duration_s,
+            pressure_pa,
+        } => format!(
+            "{{\"kind\":\"foam\",\"label\":{},\"duration_s\":{},\"pressure_pa\":{}}}",
+            string(label),
+            rational(*duration_s),
+            rational(*pressure_pa),
+        ),
+        StreamAction::Cut {
+            label,
+            dimensions_mm,
+        } => format!(
+            "{{\"kind\":\"cut\",\"label\":{},\"dimensions_mm\":[{}]}}",
+            string(label),
+            dimensions_mm
+                .iter()
+                .map(|value| rational(*value))
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
     }
 }
 
 /// Serialize the original typed route without translating its commands or identity.
 pub(crate) fn process_route(value: &ProcessRoute) -> String {
+    let inputs = match value.inputs() {
+        None => "null".into(),
+        Some(RouteInputs::WholeFeed { stream }) => {
+            format!("{{\"kind\":\"whole_feed\",\"stream\":{}}}", string(stream))
+        }
+        Some(RouteInputs::Packages { streams }) => format!(
+            "{{\"kind\":\"packages\",\"streams\":{{{}}}}}",
+            streams
+                .iter()
+                .map(|(stream, package)| { format!("{}:{}", string(stream), string(package)) })
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+    };
     format!(
-        "{{\"id\":{},\"operation_count\":{},\"operations\":[{}]}}",
+        "{{\"id\":{},\"operation_count\":{},\"operations\":[{}],\"input_binding\":{},\"final_streams\":{}}}",
         string(&value.id().display()),
         value.ops().len(),
         value
@@ -286,7 +422,12 @@ pub(crate) fn process_route(value: &ProcessRoute) -> String {
             .iter()
             .map(operation)
             .collect::<Vec<_>>()
-            .join(",")
+            .join(","),
+        inputs,
+        value
+            .final_streams()
+            .map(|streams| strings(streams.iter().map(String::as_str)))
+            .unwrap_or_else(|| "null".into()),
     )
 }
 

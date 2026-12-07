@@ -22,26 +22,25 @@ fn command(route: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn unsupported_mix_fields_change_transcript_without_fabricating_core_ids() {
+fn mix_setpoints_bind_the_full_core_route_and_candidate() {
     let a = command(&["--whole-feed", "--mix", "feed", "60", "300"]);
     let b = command(&["--whole-feed", "--mix", "feed", "60", "301"]);
     let (recipe_a, route_a) = parse(&a).unwrap();
     let (recipe_b, route_b) = parse(&b).unwrap();
     assert_eq!(recipe_a.id(), recipe_b.id());
     assert_ne!(route_a.transcript_hash(), route_b.transcript_hash());
-    assert!(route_a.current_route().is_none());
+    let core_a = route_a.current_route().unwrap();
+    let core_b = route_b.current_route().unwrap();
+    assert_ne!(core_a.id(), core_b.id());
+    core_a.validate_recipe_binding(&recipe_a).unwrap();
+    let expected = CandidateDesign::new(recipe_a.id(), core_a.id());
     let output = execute(&a);
     assert_eq!(output.exit_code, 0, "{}", output.output);
-    assert!(
-        output
-            .output
-            .contains(r#""route":{"id":null,"unavailable_reason":"#)
-    );
-    assert!(
-        output
-            .output
-            .contains(r#""candidate":{"id":null,"formulation":"fchem:formulation:"#)
-    );
+    assert!(output.output.contains(&format!(
+        r#""route":{{"id":"{}","unavailable_reason":null"#,
+        core_a.id().display()
+    )));
+    assert!(output.output.contains(&expected.id().display()));
     assert!(output.output.contains(r#""speed_rpm":"300""#));
     assert!(
         output
@@ -99,7 +98,11 @@ fn interpolation_and_package_binding_stay_explicit() {
     let linear = parse(&linear).unwrap().1;
     let previous = parse(&previous).unwrap().1;
     assert!(linear.current_route().is_some());
-    assert!(previous.current_route().is_none());
+    assert!(previous.current_route().is_some());
+    assert_ne!(
+        linear.current_route().unwrap().id(),
+        previous.current_route().unwrap().id()
+    );
     assert_ne!(linear.transcript_hash(), previous.transcript_hash());
     let packages = parse(&command(&[
         "--package",
@@ -112,7 +115,7 @@ fn interpolation_and_package_binding_stay_explicit() {
     ]))
     .unwrap()
     .1;
-    assert!(packages.current_route().is_none());
+    assert!(packages.current_route().is_some());
     assert!(packages.json().contains(r#""input_binding":"packages""#));
     assert!(
         parse(&command(&[
@@ -126,6 +129,44 @@ fn interpolation_and_package_binding_stay_explicit() {
         ]))
         .is_err()
     );
+}
+
+#[test]
+fn package_names_and_equivalent_decimal_commands_are_preserved() {
+    let arguments = command(&["--package", "batch", "--mix", "batch", "60", "300"]);
+    let named: Vec<_> = arguments
+        .iter()
+        .map(|arg| {
+            if arg == "batch" {
+                "package A".to_owned()
+            } else {
+                arg.clone()
+            }
+        })
+        .collect();
+    let (recipe, original) = parse(&named).unwrap();
+    original
+        .current_route()
+        .unwrap()
+        .validate_recipe_binding(&recipe)
+        .unwrap();
+    assert!(original.json().contains("package A"));
+    let decimals: Vec<_> = named
+        .iter()
+        .map(|arg| {
+            if arg == "300" {
+                "300.0".to_owned()
+            } else {
+                arg.clone()
+            }
+        })
+        .collect();
+    let (_, equivalent) = parse(&decimals).unwrap();
+    assert_eq!(
+        original.current_route().unwrap().id(),
+        equivalent.current_route().unwrap().id()
+    );
+    assert_ne!(original.transcript_hash(), equivalent.transcript_hash());
 }
 
 #[test]
@@ -151,6 +192,14 @@ fn foam_requires_the_complete_positive_mass_stream() {
     ]);
     let (recipe, route) = parse(&merged).unwrap();
     assert_eq!(route.whole_batch_foam_step(&recipe).unwrap(), (2, "batch"));
+    let core = route.current_route().unwrap();
+    core.validate_recipe_binding(&recipe).unwrap();
+    assert_eq!(
+        core.final_streams().unwrap(),
+        &std::collections::BTreeSet::from(["batch".to_owned()])
+    );
+    let expected = CandidateDesign::new(recipe.id(), core.id());
+    assert!(execute(&merged).output.contains(&expected.id().display()));
     let branch = command(&[
         "--whole-feed",
         "--split",

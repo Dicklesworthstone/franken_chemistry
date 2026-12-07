@@ -9,10 +9,21 @@
 //! keeps the formulator's verb as its `label` (hashed), so "flash", "cure" and "condition" are distinct `Cure` steps.
 //! [`Operation::parse`] reads the route strings of the §31.5–§31.6 recipe files; an unknown verb refuses rather than
 //! being guessed (new operations enter by §28A.3's extension path).
+//!
+//! Version 2 additionally binds those same commands to explicit feed/package streams and exact branch/merge
+//! rules. [`StreamAction`] retains detailed setpoints without treating them as achieved material properties.
+//! Existing unbound routes retain their version-1 bytes and identities.
+
+mod flow;
+pub use flow::{
+    EnvironmentKnot, EnvironmentProfile, Interpolation, MAX_FLOW_OPS, MAX_PROFILE_KNOTS,
+    MAX_STREAMS, RouteInputs, StreamAction,
+};
 
 use crate::refusal::{FormulationRefusal, FormulationResult};
 use fchem_elements::codec::{Canonical, Decoder, Encoder, Field, Id, IdKind, malformed};
 use fchem_elements::{Rational, RefusalCode};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Bounds on a route: at most this many operations, trajectory segments and merge inputs.
 pub const MAX_OPS: usize = 64;
@@ -121,6 +132,24 @@ pub enum Operation {
     /// Mechanical post-processing of the solid: cutting, or crushing to open cells ([U] default: "crush" is a `Cut`
     /// step, since §31.1 lists no other mechanical operation).
     Cut { label: String },
+    /// A detailed §31.1 command applied to one currently active stream (version 2 only).
+    OnStream {
+        stream: String,
+        action: StreamAction,
+    },
+    /// Divide one active stream into fresh names using exact commanded mass fractions.
+    Split {
+        label: String,
+        input: String,
+        output_mass_fractions: BTreeMap<String, Rational>,
+    },
+    /// Consume each listed active stream once and combine it into a fresh stream.
+    /// Input order is retained as a declared merge rule, independently of mix speed.
+    Merge {
+        label: String,
+        inputs: Vec<String>,
+        output: String,
+    },
 }
 
 impl Operation {
@@ -131,7 +160,10 @@ impl Operation {
             | Self::Cure { label, .. }
             | Self::Foam { label }
             | Self::PostCure { label, .. }
-            | Self::Cut { label } => label,
+            | Self::Cut { label }
+            | Self::Split { label, .. }
+            | Self::Merge { label, .. } => label,
+            Self::OnStream { action, .. } => action.label(),
         }
     }
     const fn tag(&self) -> u8 {
@@ -142,6 +174,9 @@ impl Operation {
             Self::Foam { .. } => 4,
             Self::PostCure { .. } => 5,
             Self::Cut { .. } => 6,
+            Self::OnStream { .. } => 7,
+            Self::Split { .. } => 8,
+            Self::Merge { .. } => 9,
         }
     }
 
@@ -189,6 +224,50 @@ impl Operation {
                 }
             }
             Self::Foam { .. } | Self::Cut { .. } => {}
+            Self::OnStream { stream, action } => {
+                flow::check_stream_label(stream)?;
+                action.validate()?;
+            }
+            Self::Split {
+                input,
+                output_mass_fractions,
+                ..
+            } => {
+                flow::check_stream_label(input)?;
+                if output_mass_fractions.is_empty() || output_mass_fractions.len() > MAX_OPS {
+                    return Err(route_refusal("a split needs 1..=64 output streams"));
+                }
+                let mut total = Rational::ZERO;
+                for (name, fraction) in output_mass_fractions {
+                    flow::check_stream_label(name)?;
+                    if *fraction <= Rational::ZERO {
+                        return Err(route_refusal(
+                            "split mass fractions must be strictly positive",
+                        ));
+                    }
+                    total = total.checked_add(*fraction)?;
+                }
+                if total != Rational::ONE {
+                    return Err(route_refusal(
+                        "split mass fractions must sum exactly to one",
+                    ));
+                }
+            }
+            Self::Merge { inputs, output, .. } => {
+                flow::check_stream_label(output)?;
+                if inputs.is_empty() || inputs.len() > MAX_OPS {
+                    return Err(route_refusal("a merge needs 1..=64 input streams"));
+                }
+                let mut seen = BTreeSet::new();
+                for input in inputs {
+                    flow::check_stream_label(input)?;
+                    if !seen.insert(input) {
+                        return Err(route_refusal(
+                            "a merge cannot consume an input stream twice",
+                        ));
+                    }
+                }
+            }
         }
         Ok(self)
     }
@@ -346,6 +425,8 @@ fn schedule(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProcessRoute {
     ops: Vec<Operation>,
+    inputs: Option<RouteInputs>,
+    final_streams: Option<BTreeSet<String>>,
 }
 
 impl ProcessRoute {
@@ -360,7 +441,37 @@ impl ProcessRoute {
             .into_iter()
             .map(Operation::validated)
             .collect::<FormulationResult<Vec<_>>>()?;
-        Ok(Self { ops })
+        if ops.iter().any(flow::is_flow_operation) {
+            return Err(route_refusal(
+                "stream commands need explicit route inputs; use ProcessRoute::with_inputs",
+            ));
+        }
+        Ok(Self {
+            ops,
+            inputs: None,
+            final_streams: None,
+        })
+    }
+    /// Build a version-2 route with explicit input binding and checked stream flow.
+    ///
+    /// Every step is `OnStream`, `Split` or `Merge`. A stream must exist when used; split/merge inputs are consumed
+    /// once and output names are never reused. This verifies commanded topology, not actual processing or yield.
+    pub fn with_inputs(inputs: RouteInputs, ops: Vec<Operation>) -> FormulationResult<Self> {
+        if ops.is_empty() || ops.len() > MAX_FLOW_OPS {
+            return Err(route_refusal(format!(
+                "a stream-bound process route needs 1..={MAX_FLOW_OPS} operations"
+            )));
+        }
+        let ops = ops
+            .into_iter()
+            .map(Operation::validated)
+            .collect::<FormulationResult<Vec<_>>>()?;
+        let final_streams = flow::validate_flow(&inputs, &ops)?;
+        Ok(Self {
+            ops,
+            inputs: Some(inputs),
+            final_streams: Some(final_streams),
+        })
     }
     /// Parse every step string in order.
     pub fn parse<S: AsRef<str>>(steps: &[S]) -> FormulationResult<Self> {
@@ -373,6 +484,24 @@ impl ProcessRoute {
     }
     pub fn ops(&self) -> &[Operation] {
         &self.ops
+    }
+    /// Explicit stream binding, absent for a historical version-1 route.
+    pub fn inputs(&self) -> Option<&RouteInputs> {
+        self.inputs.as_ref()
+    }
+    /// Active streams after a version-2 route. Legacy labels do not imply checked topology.
+    pub fn final_streams(&self) -> Option<&BTreeSet<String>> {
+        self.final_streams.as_ref()
+    }
+    /// Verify that a route's explicit packages cover the complete recipe exactly once, including zero-only
+    /// packages. A legacy route has no such proof and refuses this query.
+    pub fn validate_recipe_binding(
+        &self,
+        recipe: &crate::recipe::FormulationSpec,
+    ) -> FormulationResult<()> {
+        self.inputs.as_ref().ok_or_else(|| route_refusal(
+            "a version-1 route has no explicit stream binding; labels alone do not prove recipe coverage",
+        ))?.validate_recipe(recipe)
     }
     /// `fchem:route:<hex64>`: BLAKE3 over the ordered operations, setpoints, trajectories and merge rules.
     pub fn id(&self) -> ProcessRouteId {
@@ -436,10 +565,40 @@ impl Field for Operation {
                 encoder.field(humidity);
             }
             Self::Foam { label } | Self::Cut { label } => encoder.str_field(label),
+            Self::OnStream { stream, action } => {
+                encoder.str_field(stream);
+                encoder.field(action);
+            }
+            Self::Split {
+                label,
+                input,
+                output_mass_fractions,
+            } => {
+                encoder.str_field(label);
+                encoder.str_field(input);
+                encoder.field(output_mass_fractions);
+            }
+            Self::Merge {
+                label,
+                inputs,
+                output,
+            } => {
+                encoder.str_field(label);
+                encoder.field(inputs);
+                encoder.str_field(output);
+            }
         }
     }
     fn decode_payload(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
         let tag: u8 = decoder.field()?;
+        if tag == 7 {
+            return Self::OnStream {
+                stream: decoder.field()?,
+                action: decoder.field()?,
+            }
+            .validated()
+            .map_err(|r| malformed(&r.reason));
+        }
         let label: String = decoder.field()?;
         let op = match tag {
             1 => Self::Mix {
@@ -467,9 +626,19 @@ impl Field for Operation {
                 humidity: decoder.field()?,
             },
             6 => Self::Cut { label },
+            8 => Self::Split {
+                label,
+                input: decoder.field()?,
+                output_mass_fractions: decoder.field()?,
+            },
+            9 => Self::Merge {
+                label,
+                inputs: decoder.field()?,
+                output: decoder.field()?,
+            },
             other => {
                 return Err(malformed(&format!(
-                    "operation byte {other} is not one of the six operations"
+                    "operation byte {other} is not a supported command or branch/merge rule"
                 )));
             }
         };
@@ -479,11 +648,24 @@ impl Field for Operation {
 
 impl Canonical for ProcessRoute {
     type Kind = RouteKind;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+    fn schema_version(&self) -> u32 {
+        if self.inputs.is_some() { 2 } else { 1 }
+    }
     fn encode_fields(&self, encoder: &mut Encoder) {
+        if let Some(inputs) = &self.inputs {
+            encoder.field(inputs);
+        }
         encoder.field(&self.ops);
     }
     fn decode_fields(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
-        Self::new(decoder.field()?).map_err(|r| malformed(&r.reason))
+        Self::with_inputs(decoder.field()?, decoder.field()?).map_err(|r| malformed(&r.reason))
+    }
+    fn decode_version(version: u32, decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
+        match version {
+            1 => Self::new(decoder.field()?).map_err(|r| malformed(&r.reason)),
+            2 => Self::decode_fields(decoder),
+            _ => Err(malformed("unsupported process route schema version")),
+        }
     }
 }

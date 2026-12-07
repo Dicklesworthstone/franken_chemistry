@@ -691,6 +691,11 @@ impl RecipeDecl {
             &self.declared_totals,
             receipts,
         )?;
+        if let Some(route) = &self.route {
+            if route.inputs().is_some() {
+                route.validate_recipe_binding(&spec)?;
+            }
+        }
         Ok(CompiledRecipe {
             spec,
             cards,

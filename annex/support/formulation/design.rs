@@ -552,7 +552,7 @@ pub(crate) fn help_json() -> String {
         MAX_SLOTS,
         route::MAX_OPERATIONS,
         string(
-            "All process fields are preserved in a bounded annex declaration transcript. A transcript digest is not a ProcessRouteId. Core route and candidate identities are null when the current core codec cannot represent every field; exact recipe identity and conditional scientific kernels remain usable. Unsupported composition representations refuse. No molecular distribution, missing identity or scientific authority is invented."
+            "All process fields are preserved in the core route identity and a separate bounded source transcript. Complete stream declarations use the version-2 route codec; historically representable whole-feed routes keep version-1 identities. Stream topology and exact branch fractions are checked against the full recipe binding. A transcript digest remains distinct from a ProcessRouteId. Unsupported composition representations refuse. Commanded setpoints do not establish achieved material properties or scientific authority."
         )
     )
 }

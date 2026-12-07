@@ -57,6 +57,15 @@ BD-041 types (§31.1–§31.6):
   derivation-only `FinalAfterCo2Rows`.
 - `ProcessRoute`/`ProcessRouteId` (typed `Operation` steps; kind `route`) and `CandidateDesign` (formulation id,
   route id, no architecture at M0; kind `candidate`).
+  Legacy routes keep schema 1, their exact bytes and IDs. `ProcessRoute::with_inputs` builds schema 2 with a
+  `RouteInputs` whole-feed or explicit package-to-stream binding. `Operation::OnStream` retains the six action
+  families through `StreamAction`: mixing time/rpm, wet or dry film thickness, cure/post-cure profiles, foaming
+  time/absolute pressure, and cut dimensions. `EnvironmentProfile` retains every exact T/RH/time knot and its
+  `Linear` or `Previous` interpolation, including the terminal setpoint. `Split` requires positive exact mass
+  fractions summing to one; `Merge` consumes distinct live input streams. Output names cannot be reused.
+  `validate_recipe_binding` and recipe compilation check every explicit package, including zero-only packages;
+  named legacy mix inputs do not imply checked material-flow topology. These are commanded identities and
+  conservative branch rules, not achieved-state predictions or records of observed processing.
 - `RecipeDecl::bind_pu(&RecipePuContext)` compiles the original declaration and returns an immutable
   `BoundRecipePu` containing both the complete `CompiledRecipe` and `BoundPuBalance`. It retains card ranges,
   sources and labelled nominals, the original commanded amounts, and route/candidate identity. Gram recipes use
@@ -142,6 +151,8 @@ declared point, not proof of exact physical knowledge.
   bitwise (G-VV-CG3-07 formulation part); `FormulationId` and the index are invariant under slot order.
 - A datasheet nominal is used only when labelled as one; no midpoint is ever taken. Ranges travel with every value.
 - An opaque grade has an identity and no composition: nothing is inferred from a grade name.
+- Explicit stream routes never silently discard speed, pressure, dimensions, interpolation or branch fractions.
+  Legacy routes are never silently upgraded; schema-2 decoding rechecks stream existence and conservation.
 
 ## Error model
 
@@ -173,6 +184,7 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `IngredientCard::new` and its lookups; `pu_constants`, `conventional_weight_checks` | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `equivalents` conversions (each input occurs once, so the interval is the exact range) | `ExactValue` (interval endpoints exact) | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::from_toml`, `FormulationSpec::from_amounts`, `basis`, `ingredient_fractions`, `id`, `ProcessRoute`, `CandidateDesign` ids | `ExactValue` | n/a (exact) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `ProcessRoute::with_inputs`, `validate_recipe_binding`, schema-2 codec; `EnvironmentProfile` constructors | `ExactValue` (commanded topology and setpoints only) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
@@ -185,6 +197,8 @@ Synchronous, bounded kernels with no runtime and no I/O. Inputs are capped (64 r
 or up to 128 disjoint contributions behind validated 64-physical-slot recipes; 512 bytes per label), so every call
 finishes in bounded time; there is nothing to cancel mid-operation. A recipe document is capped at
 256 KiB, a recipe at 64 slots and a capsule at nesting depth 4.
+Legacy routes retain their 64-operation bound. Stream-bound routes allow at most 256 operations, 256 distinct
+stream names, 64 inputs or outputs per branch rule, and 256 knots per environment profile.
 Joint PCM segment enclosures permit at most 65,536 subdivisions; analytic endpoint and quadratic paths use one.
 
 ## Unsafe boundary
@@ -210,6 +224,11 @@ and explicit pphp reference semantics. These are synthetic controls, not measure
 material evidence, and are not claimed as full plan gate admission.
 
 `tests/pu_cli.rs` exercises the `pu` example's JSON interface, including its refusals.
+
+`tests/route_flow.rs` checks historical route bytes/IDs against an independent v1 encoder, detailed command and
+candidate sensitivity, exact split/merge flow, package coverage, zero-only packages, environment knots and codec
+refusals. The annex's shared formulation-adapter tests carry complete process declarations to these core IDs and
+preserve the separate source transcript; existing v1 whole-feed cure IDs remain unchanged.
 
 `tests/bound_pu_sites.rs` checks exact disjoint-site aggregation, exclusion conventions, retained source receipts,
 unchanged single-channel results, physical-slot attribution, bounded labels and the separate raw/recipe limits.
