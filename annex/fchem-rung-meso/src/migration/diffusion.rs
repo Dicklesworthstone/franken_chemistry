@@ -95,6 +95,29 @@ impl ConstantDiffusion {
         &self.source
     }
 
+    /// Check an exact query support without introducing rounding ambiguity at
+    /// a declared validity boundary. Geometry and mass declarations can supply
+    /// this support directly; no physical concentration range is widened.
+    pub fn validate_query_exact(
+        &self,
+        temperature_k: Rational,
+        concentration_kg_m3: RationalInterval,
+        state: &str,
+    ) -> Result<()> {
+        if state != self.state
+            || temperature_k < self.valid_temperature_k.lo()
+            || temperature_k > self.valid_temperature_k.hi()
+            || concentration_kg_m3.lo() < self.valid_concentration_kg_m3.lo()
+            || concentration_kg_m3.hi() > self.valid_concentration_kg_m3.hi()
+        {
+            return Err(domain(
+                "the transport temperature, concentration support or state exceeds the constant-D declaration",
+                "Supply mutual-D support covering the full [0, initial concentration] depletion range at the queried temperature and state; acquire concentration-resolved uptake data if that support is unknown.",
+            ));
+        }
+        Ok(())
+    }
+
     /// Check every queried state, including the full concentration depletion
     /// region. The inward endpoint comparison refuses ambiguous rounding at a
     /// declared validity edge instead of widening a physical support silently.

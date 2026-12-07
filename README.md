@@ -149,6 +149,14 @@ physical batch mass, and participating residual moisture and inactive slots need
 See [recipe-file model inputs](docs/implementation/SR0.md#use-a-recipe-file-in-the-network-and-foam-models) for runnable
 examples and the explicit whole-batch scope required by a recipe-file foaming route.
 
+The staged `migration` example now evaluates early-time release from named mobile
+bins into a perfect sink. It keeps chemical sol separate from additives, requires
+sourced mutual diffusion over temperature/concentration/state, and propagates an
+unknown bin split to constrained accumulation bounds. It reports per-bin mass
+transfer, fixed-domain swelling error and source assumptions as JSON. See
+[mobile-species migration](docs/implementation/SR0.md#mobile-species-migration)
+for a runnable two-diffusivity control and the model's applicability limits.
+
 ## What "implemented" means here
 
 A capability is *implemented* only when all seven items of plan §0.2 hold:

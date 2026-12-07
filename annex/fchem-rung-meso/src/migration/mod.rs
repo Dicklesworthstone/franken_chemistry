@@ -4,10 +4,14 @@
 //! constraint on those sources, never a substitute for their diffusivities.
 //! No result here is an extractables measurement, a tack verdict or an admission.
 
+pub mod accumulation;
 mod diffusion;
 pub mod inventory;
 mod kinematics;
 
+pub use accumulation::{
+    AccumulationResult, SinkExperiment, SpeciesAccumulation, accumulate, point_accumulation,
+};
 pub use diffusion::ConstantDiffusion;
 pub use inventory::{
     Face, MassLedger, MassTransfer, MobileOrigin, MobileSpecies, MobileSpeciesInventory, Reservoir,

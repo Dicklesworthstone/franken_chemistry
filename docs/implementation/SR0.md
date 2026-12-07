@@ -415,6 +415,69 @@ Six actual formula CLI processes and three actual recharge CLI processes additio
 independent Python JSON checks. These checks used the pinned nightly and exact FrankenSim Git revision; they are
 local kernel verification, not qualified rch/DSR, a complete journey receipt or scientific admission.
 
+### Mobile-species migration
+
+The staged `fchem-rung-meso::migration` module implements a conditional, nonreacting
+mass-bin screen from plan §16.4 / BD-353. Its source is a named mobile inventory:
+the chemical-network sol total constrains the chemical bins, while additives and
+previously entered external migrants are declared separately. Every bin retains
+its fragment/chemistry assumption and nonreacting premise. This does not identify
+soluble molecules from precursor names or turn chemical sol into measured
+extractables.
+
+For a homogeneous film of area A and thickness L with one perfect sink, the
+early-time model transfers `m_i * 2 sqrt(D_i t / pi) / L` from bulk to the sink.
+The result reports per-bin and total mass, surface accumulation in kg/m² and the
+remaining bulk amount. Coefficients must be explicitly Fick mutual diffusivities
+in the polymer-fixed frame on a mass-per-current-volume basis, with sourced
+support covering the entire depletion range, temperature and material state.
+
+This runnable GF-52 control uses equal masses of fast and slow bins:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example migration -- \
+  --film-mass-kg 1 --chemical-sol-mass-kg 0.05 0.05 --inventory-source 'illustrative GF-52 split' \
+  --area-m2 1 --thickness-m 0.01 --temperature-k 298 --time-s 1000 --state dry --face top \
+  --max-fourier-number 0.01 --fixed-domain 1 1 1 0 'nonswelling premise' \
+  --experiment-source 'one perfect sink premise' \
+  --diffusion-semantics fick-mutual polymer mass-per-current-volume \
+  --bin fast chemical-sol 0.025 0.025 0.0000000000001 0.0000000000001 illustrative 'fast D fixture' \
+  --bin-support fast 290 310 0 1000 dry 'constant D over depletion' \
+  --bin-assumption fast 'declared fast chemistry bin' 'no reaction touches fast bin' \
+  --bin slow chemical-sol 0.025 0.025 0.000000000000001 0.000000000000001 illustrative 'slow D fixture' \
+  --bin-support slow 290 310 0 1000 dry 'constant D over depletion' \
+  --bin-assumption slow 'declared slow chemistry bin' 'no reaction touches slow bin'
+```
+
+Its accumulated mass is 0.55 times that of the same total sol entirely in the
+fast bin, despite identical chemical sol fraction. To ask about an unknown split,
+change both bin mass pairs to `0 0.05`, keeping the shared chemical total at 0.05.
+The kernel optimizes over that continuous box-plus-total set and returns lower
+and upper accumulation, preserving the constraint. It recommends extract GPC or
+LC-MS to reduce the source ambiguity. Adding `--point` refuses this unresolved
+inventory; it never silently selects equal masses or an average diffusivity.
+
+Success, help and refusals are single JSON records; refusals exit 2. `--help`
+lists the complete schema. Output retains original and feasible mass supports,
+all sources and diffusion semantics, geometry, intake and sink faces, the shared
+total, and the explicit fixed-domain declaration. The numerical enclosures apply
+to the declared model. The reported kinematic error is separate and the selected
+Fourier cutoff is an early-time assumption, not a certified finite-film error.
+Unsupported times, depletion, swelling, state or diffusion semantics refuse.
+
+The exact `MassLedger` API also books sourced transfers across bulk, surface,
+wipe, counterface, external medium and vapour for a selected nonreacting bin.
+It conserves that bin's mass and cannot overdraw a reservoir. The sink model
+reports correlated bulk/sink intervals rather than pretending their endpoints
+are independent observations.
+
+Focused checks cover GF-52 at multiple times, identical-bin splitting, seeded
+admissible allocations, exact-zero release, conditional uncertainty, domain and
+kinematic boundaries, six-reservoir conservation and the CLI. Results remain
+Estimated/unadmitted. Finite-film PDE evolution, partitioning, incoming external
+flux, evaporation, reactions, moving domains and self-to-mutual conversions are
+outside this slice; no tack or service-life verdict is produced.
+
 ## Boundaries
 
 Exact arithmetic describes the encoded inputs. It cannot make an uncertain measurement exact, establish a material identity, or grant `Verified` / `Validated` authority. `fchem-admit` is the only admission path; it mints `Verified` only for model-free definitional enclosures, and K-OBS and K-PROMO deny everything at M0, so no measured or validated value can be admitted.

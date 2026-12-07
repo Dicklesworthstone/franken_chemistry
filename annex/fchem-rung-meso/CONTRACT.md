@@ -470,3 +470,38 @@ identity preservation, diffusion-kind/domain rejection, and the exact 1/3 and
 1/2 swelling controls. Rational bookkeeping is deterministic; physical declarations
 remain unverified and unadmitted. This implements bounded parts of BD-353 without
 closing its admission, diffusion-conversion, reaction or general transport gates.
+
+## Species-resolved early-time accumulation
+
+`migration::accumulate` evaluates `M_i/A = 2 c_i0 sqrt(D_i t / pi)` for a
+homogeneous film with one perfect absorbing face. Geometry, temperature, state,
+sink face, Fourier cutoff and fixed-domain kinematics are explicit inputs. The
+cutoff is a caller premise rather than a certified finite-film truncation error.
+Exact rational Fourier support is checked before outward numerical evaluation.
+The full depletion interval `[0, c_i0]` must lie in the sourced diffusion domain;
+exactly matching rational support edges are accepted without widening that
+domain. Negative time, an unsupported cutoff or release beyond the available
+mass refuses. Zero time and zero D give exactly zero transferred mass.
+
+Chemical-bin masses form a box intersected with the declared shared-total
+interval. Positive linear accumulation objectives attain extrema by filling
+available capacities in coefficient order. The implementation uses exact
+rational allocations with outward coefficient endpoints and interval sums;
+additives are independent. Remaining bulk is optimized with `1 - f` directly.
+Per-bin bulk and sink intervals share the same mass and transfer fraction, and
+must not be recombined as independent data. An unresolved inventory yields its
+extremal range and an extract GPC/LC-MS action; `point_accumulation` refuses it.
+
+The `migration` example exposes this calculation as bounded CLI inputs and one
+`fchem.migration.v1` JSON record. It retains all premises, input supports and
+sources, chemical-total coupling, per-bin results, numerical enclosures and the
+separate swelling error. Source documents remain unverified; no product,
+extractables, tack or lifetime authority is inferred.
+
+`migration_accumulation` and `migration_cli` verify GF-52's ratio 0.55 over early
+times, absolute analytical controls, identical-bin splitting, constrained extrema,
+256 seeded admissible allocations, zero limits and the domain/refusal paths.
+Square roots and interval reductions inherit the same-ISA numerical replay scope;
+cross-ISA qualification and full G-RUNG-51/52 admission remain open. No finite-film
+PDE, partitioning, reactions, evaporation, moving-domain evolution or self-D
+conversion is claimed.
