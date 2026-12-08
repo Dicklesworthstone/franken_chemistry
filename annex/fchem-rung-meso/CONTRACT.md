@@ -398,7 +398,7 @@ integration remain open.
 ## Coupled population and specimen-temperature subset
 
 `pcm_coupled::coupled_recharge` stages the common-temperature,
-instantaneous or fixed-duration linear-growth subset of §16.8 / FW-29.05–.06. A `CoupledPopulation`
+instantaneous and finite linear-growth subset of §16.8 / FW-29.05–.06. A `CoupledPopulation`
 retains original `CapsuleClass` identities, sourced point radii and rate cards,
 exact crystallization-energy shares, a separate full-specimen crystallization
 exotherm and the whole specimen's sensible heat capacity. Class shares sum
@@ -409,8 +409,15 @@ The explicit class law is
 `lambda_p(T) = lambda_p(T_ref) exp(-(T-T_ref)/theta_p)`, with positive sourced
 `theta_p` and full temperature/radius applicability domains. Survival follows
 `dS_p/dt = -lambda_p(T) S_p`; instantaneous growth gives `X_p = 1-S_p`.
-For a sourced linear growth duration `tau_p`, every nucleation cohort grows by
-`min(age/tau_p, 1)`. Survival, growing-capsule number fraction, unfinished material
+For a sourced linear growth duration `tau_p`, every cohort grows by
+`min(age/tau_p, 1)`. An optional `ExponentialGrowthClock` uses age in seconds
+at the reference growth speed: `du/dt = exp(-(T_specimen-T_ref)/theta_g)`.
+Growth has an independently sourced reference temperature and positive scale.
+The law must cover the whole common-temperature body domain. The solver freezes
+the clock speed at its implicit thermal midpoint, transforms cohort duration and
+birth density into clock time, and carries the unfinished distribution through
+all subsequent steps. Step doubling checks the clock path and nucleation history
+as well as endpoint fractions and heat. These are local numerical diagnostics. Survival, growing-capsule number fraction, unfinished material
 inside those capsules, and actual crystallized fraction remain distinct.
 The common temperature obeys
 `C dT/dt = G(T_b-T) + sum(Q_p dX_p/dt)`.
@@ -423,7 +430,7 @@ limit and a complete body domain strictly below the melting onset. The whole
 domain lies in each hazard card, and bath/current temperatures plus the
 conservative remaining-release envelope must fit. This is an explicit model
 premise, not a validated interface-resistance reduction. Prescribed-history
-thermal guards remain unchanged. Interval-valued inputs, temperature-varying
+thermal guards remain unchanged. Interval-valued inputs, undeclared temperature-dependent
 growth laws, remelting, appreciable internal resistance and undeclared state changes are not
 silently reduced to supported inputs.
 

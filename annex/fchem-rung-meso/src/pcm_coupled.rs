@@ -105,6 +105,14 @@ impl ExponentialTemperatureHazard {
         &self.assumption
     }
 }
+/// Growth speed multiplier exp(-(T - T_ref)/theta) over a class's declared
+/// sub-melting domain. At T_ref, the class grows over its reference duration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExponentialGrowthClock {
+    pub reference_temperature_k: QuantityInput,
+    pub temperature_scale_k: QuantityInput,
+    pub assumption: String,
+}
 /// The retained class's latent share allocates the supplied crystallization
 /// exotherm under the population's explicit allocation assumption. It is never
 /// inferred to be a number fraction, core-mass share or melting-capacity share.
@@ -112,6 +120,7 @@ impl ExponentialTemperatureHazard {
 pub struct CoupledClass {
     class: CapsuleClass,
     temperature_hazard: ExponentialTemperatureHazard,
+    growth_clock: Option<ExponentialGrowthClock>,
 }
 impl CoupledClass {
     pub fn new(
@@ -143,7 +152,30 @@ impl CoupledClass {
         Ok(Self {
             class,
             temperature_hazard,
+            growth_clock: None,
         })
+    }
+    /// Bind a separate temperature sensitivity for growth after nucleation.
+    pub fn with_growth_clock(mut self, clock: ExponentialGrowthClock) -> Result<Self> {
+        let GrowthLaw::Linear { valid_temperature_k, .. } = self.class.growth() else {
+            return Err(domain(
+                "an exponential growth clock requires a finite linear growth duration",
+                "Supply a sourced finite duration at the clock's reference temperature.",
+            ));
+        };
+        point(&clock.reference_temperature_k, "growth reference temperature", true)?;
+        point(&clock.temperature_scale_k, "growth temperature scale", true)?;
+        contains(
+            *valid_temperature_k,
+            clock.reference_temperature_k.bounds(),
+            "growth reference temperature",
+        )?;
+        label(&clock.assumption, "growth clock assumption")?;
+        self.growth_clock = Some(clock);
+        Ok(self)
+    }
+    pub fn growth_clock(&self) -> Option<&ExponentialGrowthClock> {
+        self.growth_clock.as_ref()
     }
     pub fn class(&self) -> &CapsuleClass {
         &self.class
@@ -513,6 +545,7 @@ struct NumericClass {
     energy: f64,
     weight: f64,
     growth_duration: Option<f64>,
+    growth_clock: Option<(f64, f64)>,
 }
 struct Prepared {
     classes: Vec<NumericClass>,
@@ -544,6 +577,10 @@ impl Prepared {
                 theta: number(entry.temperature_hazard.temperature_scale_k.bounds().lo()),
                 energy: number(population.class_crystallization_energy_j(index)?),
                 weight: number(class.latent_share()),
+                growth_clock: entry.growth_clock.as_ref().map(|clock| (
+                    number(clock.reference_temperature_k.bounds().lo()),
+                    number(clock.temperature_scale_k.bounds().lo()),
+                )),
                 growth_duration: match class.growth() {
                     GrowthLaw::Instantaneous => None,
                     GrowthLaw::Linear { duration_s, .. } => {
@@ -639,7 +676,9 @@ impl PositiveSum {
     }
 }
 /// First-nucleation density exp(-depth_at_start)*rate*exp(-rate*u),
-/// u in [0, duration]. At the current state the last birth has age age_at_end.
+/// u in [0, duration], measured in seconds at the reference growth speed.
+/// Rate is hazard per reference-growth second. The last birth's clock age is
+/// age_at_end. Keeping this coordinate preserves progress as specimen T varies.
 /// Trimming a matured prefix retains its exact conditional survival depth.
 #[derive(Clone)]
 struct Cohort {
@@ -727,8 +766,7 @@ fn carry_growth(cohorts: &[Cohort], dt: f64, tau: f64, work: &mut Work) -> Resul
         cohorts: retained,
     })
 }
-/// The current trial freezes only the nucleation hazard at its coupled midpoint.
-/// Births throughout that interval grow according to the original linear law.
+/// Births in a frozen midpoint trial, expressed in its linear growth clock.
 fn new_growth(depth: f64, rate: f64, dt: f64, tau: f64) -> GrowthCarry {
     let recent = dt.min(tau);
     let matured = dt - recent;
@@ -789,12 +827,14 @@ struct Step {
     /// The actual frozen rates, retained independently of rounded hazard-depth
     /// increments so the new birth-time history can participate in error control.
     rates: Vec<f64>,
+    clock_speeds: Vec<f64>,
     latent_solve_residual: f64,
     energy_residual: f64,
 }
 struct PopulationUpdate {
     depth: Vec<f64>,
     rates: Vec<f64>,
+    clock_speeds: Vec<f64>,
     crystals: Vec<PositiveSum>,
     pending: Vec<f64>,
     growing: Vec<f64>,
@@ -823,7 +863,7 @@ fn step(
         .enumerate()
         .map(|(index, c)| c.energy * old.uncrystallized(index))
         .sum();
-    // Growth of existing nuclei does not depend on the current trial hazard.
+    // Fixed-duration growth of existing nuclei is independent of trial temperature.
     // Compute it once before the scalar thermal root, and retain all unfinished
     // cohorts. Current births are integrated anew at each trial temperature.
     let carry = model
@@ -831,8 +871,8 @@ fn step(
         .iter()
         .enumerate()
         .map(|(index, class)| match class.growth_duration {
-            Some(tau) => carry_growth(&old.cohorts[index], dt, tau, work),
-            None => Ok(GrowthCarry::default()),
+            Some(tau) if class.growth_clock.is_none() => carry_growth(&old.cohorts[index], dt, tau, work),
+            _ => Ok(GrowthCarry::default()),
         })
         .collect::<Result<Vec<_>>>()?;
     // Conservative whole-release envelope covers every bisection query. A run
@@ -847,6 +887,7 @@ fn step(
         let mut update = PopulationUpdate {
             depth: Vec::with_capacity(model.classes.len()),
             rates: Vec::with_capacity(model.classes.len()),
+            clock_speeds: Vec::with_capacity(model.classes.len()),
             crystals: Vec::with_capacity(model.classes.len()),
             pending: Vec::with_capacity(model.classes.len()),
             growing: Vec::with_capacity(model.classes.len()),
@@ -872,15 +913,35 @@ fn step(
                     "a coupled integrated hazard left its physical range",
                 ));
             }
+            let speed = class.growth_clock.map_or(1.0, |(reference, scale)| {
+                (-(midpoint - reference) / scale).exp()
+            });
             let (increment, crystals, pending, growing, newborn) = if let Some(tau) =
                 class.growth_duration
             {
-                let birth = new_growth(*previous, rate, dt, tau);
-                let increment = carry[index].released + birth.released;
+                // At a frozen T, d(clock)/dt = speed. Transform both time and
+                // birth density to keep the probability of nucleation intact.
+                let clock_dt = dt * speed;
+                let clock_rate = rate / speed;
+                if !clock_dt.is_finite() || clock_dt <= 0.0 || !clock_rate.is_finite()
+                    || (clock_rate == 0.0 && rate > 0.0)
+                {
+                    return Err(numerical(
+                        "the growth clock or transformed birth density is outside numerical resolution",
+                    ));
+                }
+                let dynamic = if class.growth_clock.is_some() {
+                    Some(carry_growth(&old.cohorts[index], clock_dt, tau, work)?)
+                } else {
+                    None
+                };
+                let prior = dynamic.as_ref().unwrap_or(&carry[index]);
+                let mut birth = new_growth(*previous, clock_rate, clock_dt, tau);
+                let increment = prior.released + birth.released;
                 let mut crystals = old.crystals[index];
                 crystals.add(increment);
-                let pending = carry[index].pending + birth.pending;
-                let growing = carry[index].growing + birth.growing;
+                let pending = prior.pending + birth.pending;
+                let growing = prior.growing + birth.growing;
                 // Once the crystal fraction is appreciable relative to
                 // all nuclei, N-pending is well conditioned and prevents
                 // accumulated cohort roundoff from exceeding unit mass.
@@ -901,7 +962,14 @@ fn step(
                         "finite-growth survival, crystal and pending-cohort fractions failed their numerical balance",
                     ));
                 }
-                (increment, crystals, pending, growing, birth.cohorts)
+                let retained = if let Some(prior) = dynamic {
+                    let mut retained = prior.cohorts;
+                    retained.append(&mut birth.cohorts);
+                    retained
+                } else {
+                    birth.cohorts
+                };
+                (increment, crystals, pending, growing, retained)
             } else {
                 // This original instantaneous formula preserves tiny
                 // releases and the scalar root's complete-tail bracket.
@@ -916,6 +984,7 @@ fn step(
             released += class.energy * increment;
             update.depth.push(next);
             update.rates.push(rate);
+            update.clock_speeds.push(speed);
             update.crystals.push(crystals);
             update.pending.push(pending);
             update.growing.push(growing);
@@ -929,12 +998,12 @@ fn step(
     } else {
         // F(L)=L-sum(Q*dX(L)) is strictly increasing: theta>0 makes every
         // hazard decrease with midpoint T and T_mid increases with L. Growth
-        // of previous cohorts is fixed; earlier current births release no less
+        // of previous cohorts also slows or stays fixed; earlier births release no less
         // heat than later ones. The complete remaining inventory brackets it.
         let minimum_theta = model
             .classes
             .iter()
-            .map(|class| class.theta)
+            .map(|class| class.growth_clock.map_or(class.theta, |(_, scale)| class.theta.min(scale)))
             .fold(f64::INFINITY, f64::min);
         // |dS/dT| <= 1/(e*theta) over a step, so this also keeps the
         // inner-solve error below every class's local fraction tolerance.
@@ -1010,6 +1079,7 @@ fn step(
     Ok(Step {
         state,
         rates: update.rates,
+        clock_speeds: update.clock_speeds,
         latent_solve_residual: solve_residual,
         energy_residual: energy_residual.abs().max(cumulative.abs()),
     })
@@ -1184,6 +1254,19 @@ pub fn coupled_recharge(
                         )
                         / divisor;
                     match model.classes[index].growth_duration {
+                        Some(tau) if model.classes[index].growth_clock.is_some() => {
+                            // Full vs split clock paths are piecewise linear:
+                            // extrema of their difference occur at step bounds
+                            // or midpoint, including for nuclei born this step.
+                            let first = (half.clock_speeds[index] - full.clock_speeds[index])
+                                * (dt * 0.5) / tau;
+                            let second = (fine.clock_speeds[index] - full.clock_speeds[index])
+                                * (dt * 0.5) / tau;
+                            endpoint.max(first.abs()).max(second.abs()).max((first + second).abs())
+                                .max(retained_history_error(
+                                    state.depth[index], &full, &half, &fine, index, dt, dt,
+                                ))
+                        }
                         Some(tau) => endpoint.max(retained_history_error(
                             state.depth[index],
                             &full,

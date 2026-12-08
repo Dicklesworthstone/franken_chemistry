@@ -2,7 +2,7 @@ use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::pcm_coupled::{
     CommonTemperatureBody, CoupledBathStage, CoupledClass, CoupledControls, CoupledPopulation,
-    ExponentialTemperatureHazard, MAX_COUPLED_STAGES, MAX_COUPLED_WORK, coupled_recharge,
+    ExponentialGrowthClock, ExponentialTemperatureHazard, MAX_COUPLED_STAGES, MAX_COUPLED_WORK, coupled_recharge,
 };
 use fchem_rung_meso::pcm_population::{
     CapsuleClass, CapsulePopulation, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
@@ -1238,4 +1238,85 @@ fn finite_growth_after_maturation_matches_independent_delay_equation() {
         5e-6,
     );
     assert!(trace.energy_residual_j.abs() < 1e-8);
+}
+
+fn clock(reference: &str, scale: &str) -> ExponentialGrowthClock {
+    ExponentialGrowthClock {
+        reference_temperature_k: q(reference),
+        temperature_scale_k: q(scale),
+        assumption: "SYNTHETIC growth speed decreases with specimen temperature".into(),
+    }
+}
+
+#[test]
+fn constant_temperature_scales_growth_independently_of_nucleation() {
+    let entry = linear_class("growing", "1", "1/30", "20", "5")
+        .with_growth_clock(clock("293", "2")).unwrap();
+    let model = population(vec![entry], "0", "1", "295");
+    let result = coupled_recharge(
+        &model, &[stage("hold", "80", "295", "0")], growth_controls(),
+    ).unwrap();
+    let (s, x, growing) = linear_exact(1.0 / 30.0, 20.0 * 1.0_f64.exp(), 80.0);
+    let row = &result.final_trace().classes[0];
+    near(row.survival, s, 1e-13);
+    near(row.crystallized_fraction, x, 1e-12);
+    near(row.nucleated_growing_fraction, growing, 1e-12);
+}
+
+#[test]
+fn thermal_clock_matches_independent_adiabatic_time_integral_after_maturation() {
+    // With equal multipliers, the isothermal convolution in thermal-clock
+    // time u gives X(u) exactly. Physical time follows dt/du=exp(QX/(C theta)).
+    let duration = 15.0;
+    let rate = 1.0 / 30.0;
+    let rise = 5.0;
+    let theta = 2.0;
+    let physical_time = |u: f64| {
+        const N: usize = 4096;
+        let du = u / N as f64;
+        let integrand = |t| (rise * linear_exact(rate, duration, t).1 / theta).exp();
+        let mut sum = integrand(0.0) + integrand(u);
+        for i in 1..N {
+            sum += (if i % 2 == 0 { 2.0 } else { 4.0 }) * integrand(i as f64 * du);
+        }
+        du * sum / 3.0
+    };
+    let mut lo = 0.0;
+    let mut hi = 60.0;
+    for _ in 0..50 {
+        let mid = (hi + lo) / 2.0;
+        if physical_time(mid) < 60.0 { lo = mid; } else { hi = mid; }
+    }
+    assert!(lo > duration);
+    let expected = linear_exact(rate, duration, (hi + lo) * 0.5);
+    let entry = linear_class("growing", "1", "1/30", "15", "2")
+        .with_growth_clock(clock("295", "2")).unwrap();
+    let model = population(vec![entry], "5", "1", "295");
+    let result = coupled_recharge(
+        &model,
+        &[stage("first", "15", "295", "0"), stage("continued", "45", "295", "0")],
+        CoupledControls {
+            fraction_tolerance: 1e-4,
+            temperature_tolerance_k: 1e-4,
+            ..growth_controls()
+        },
+    ).unwrap();
+    let trace = result.final_trace();
+    near(trace.classes[0].survival, expected.0, 5e-5);
+    near(trace.crystallized_energy_fraction, expected.1, 5e-5);
+    near(trace.classes[0].nucleated_growing_fraction, expected.2, 5e-5);
+    near(trace.temperature_k, 295.0 + rise * expected.1, 3e-4);
+    near(trace.sensible_energy_change_j, trace.released_crystallization_energy_j, 1e-8);
+}
+
+#[test]
+fn thermal_growth_requires_a_sourced_positive_scale_and_an_in_domain_reference() {
+    let finite = linear_class("one", "1", "1/30", "15", "1");
+    assert!(finite.clone().with_growth_clock(clock("275", "2")).is_err());
+    assert!(finite.clone().with_growth_clock(clock("295", "0")).is_err());
+    let mut unsupported = clock("295", "1");
+    unsupported.temperature_scale_k = uncertain("1", "2");
+    assert!(finite.with_growth_clock(unsupported).is_err());
+    assert!(class("instant", "1", "0.000005", "1/30")
+        .with_growth_clock(clock("295", "2")).is_err());
 }
