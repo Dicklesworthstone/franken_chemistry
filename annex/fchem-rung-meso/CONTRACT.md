@@ -421,7 +421,12 @@ as well as endpoint fractions and heat. These are local numerical diagnostics.
 Each stage reports cumulative `effective_growth_time_s` per finite-growth class.
 This is the integrated specimen-temperature growth clock in equivalent seconds
 at the growth reference. Fixed growth returns physical elapsed seconds, and the
-instantaneous case returns null. Only accepted thermal steps advance the clock.
+instantaneous case returns null. A class with exactly zero hazard after the
+initial complete remelt keeps its full uncrystallized inventory and contributes
+zero heat. Its optional temperature-dependent clock stays unevaluated and is
+reported as null. For an active class, the local progress discrepancy is bounded
+by the nucleated population it can affect. Only accepted thermal steps advance
+the reported exposure; the fraction tolerance governs physical fractions.
 Survival, growing-capsule number fraction, unfinished material
 inside those capsules, and actual crystallized fraction remain distinct.
 The common temperature obeys

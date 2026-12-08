@@ -1322,3 +1322,57 @@ fn thermal_growth_requires_a_sourced_positive_scale_and_an_in_domain_reference()
     assert!(class("instant", "1", "0.000005", "1/30")
         .with_growth_clock(clock("295", "2")).is_err());
 }
+
+#[test]
+fn dormant_growth_clocks_preserve_exact_newton_cooling_and_unreleased_inventory() {
+    let numeric = CoupledControls {
+        maximum_step_s: 1.0,
+        minimum_step_s: 1.0,
+        temperature_tolerance_k: 1e-6,
+        fraction_tolerance: 1e-6,
+        ..controls()
+    };
+    // Cover the false refinement, a numerically unrepresentable unused
+    // speed, and nominal latent energy that this class cannot release.
+    for (reference, scale, energy) in [
+        ("295", "2", "0"),
+        ("310", "1/1000", "0"),
+        ("295", "2", "1000"),
+    ] {
+        let entry = linear_class("dormant", "1", "0", "20", "2")
+            .with_growth_clock(clock(reference, scale)).unwrap();
+        let model = population(vec![entry], energy, "1", "300");
+        let run = coupled_recharge(&model, &[stage("cool", "1", "290", "0.2")], numeric).unwrap();
+        let trace = run.final_trace();
+        near(trace.temperature_k, 290.0 + 10.0 * (-0.2_f64).exp(), 1e-12);
+        assert_eq!(trace.classes[0].effective_growth_time_s, None);
+        assert_eq!(trace.classes[0].survival, 1.0);
+        assert_eq!(trace.crystallized_energy_fraction, 0.0);
+        assert_eq!(trace.released_crystallization_energy_j, 0.0);
+        assert_eq!(trace.remaining_crystallization_energy_j, energy.parse::<f64>().unwrap());
+        assert_eq!(trace.diagnostics.attempted_steps, 1);
+        assert_eq!(trace.diagnostics.accepted_substeps, 2);
+    }
+}
+
+#[test]
+fn small_positive_hazard_retains_exposure_without_forcing_unobservable_fraction_precision() {
+    let entry = linear_class("slow", "1", "1/1000000000", "20", "2")
+        .with_growth_clock(clock("295", "2")).unwrap();
+    let model = population(vec![entry], "0", "1", "300");
+    let numeric = CoupledControls {
+        maximum_step_s: 1.0,
+        minimum_step_s: 1.0,
+        temperature_tolerance_k: 1e-6,
+        fraction_tolerance: 1e-6,
+        ..controls()
+    };
+    let run = coupled_recharge(&model, &[stage("cool", "1", "290", "0.2")], numeric).unwrap();
+    let trace = run.final_trace();
+    assert_eq!(trace.diagnostics.attempted_steps, 1);
+    let row = &trace.classes[0];
+    assert!(row.survival < 1.0 && row.crystallized_fraction > 0.0);
+    let exposure = row.effective_growth_time_s.unwrap();
+    let speed = |t: f64| (-(t - 295.0) / 2.0).exp();
+    assert!(speed(300.0) < exposure && exposure < speed(trace.temperature_k));
+}

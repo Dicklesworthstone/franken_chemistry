@@ -463,7 +463,8 @@ impl CoupledControls {
 pub struct CoupledClassTrace {
     pub name: String,
     /// Elapsed seconds at the reference growth speed for this thermal history.
-    /// Instantaneous growth has no finite growth clock.
+    /// Instantaneous growth and a temperature-sensitive class with identically
+    /// zero nucleation hazard have no evaluated growth clock.
     pub effective_growth_time_s: Option<f64>,
     /// Fraction of capsules that have never nucleated.
     pub survival: f64,
@@ -568,6 +569,15 @@ impl Prepared {
                     "a coupled reference hazard unexpectedly has non-point support",
                 ));
             }
+            // With a complete initial remelt and an identically zero hazard no
+            // crystal can ever grow, even in a changing bath. Keep the sourced
+            // class and its full inventory; omit its inactive numerical kinetics.
+            let growth_duration = match class.growth() {
+                GrowthLaw::Linear { duration_s, .. } if !rate.lo().is_zero() => {
+                    Some(point(duration_s, "linear crystal-growth duration", true)?)
+                }
+                _ => None,
+            };
             classes.push(NumericClass {
                 rate_at_reference: number(rate.lo()),
                 reference_temperature: number(
@@ -580,16 +590,13 @@ impl Prepared {
                 theta: number(entry.temperature_hazard.temperature_scale_k.bounds().lo()),
                 energy: number(population.class_crystallization_energy_j(index)?),
                 weight: number(class.latent_share()),
-                growth_clock: entry.growth_clock.as_ref().map(|clock| (
-                    number(clock.reference_temperature_k.bounds().lo()),
-                    number(clock.temperature_scale_k.bounds().lo()),
-                )),
-                growth_duration: match class.growth() {
-                    GrowthLaw::Instantaneous => None,
-                    GrowthLaw::Linear { duration_s, .. } => {
-                        Some(point(duration_s, "linear crystal-growth duration", true)?)
-                    }
-                },
+                growth_clock: entry.growth_clock.as_ref()
+                    .filter(|_| growth_duration.is_some())
+                    .map(|clock| (
+                        number(clock.reference_temperature_k.bounds().lo()),
+                        number(clock.temperature_scale_k.bounds().lo()),
+                    )),
+                growth_duration,
             });
         }
         let body = &population.body;
@@ -864,6 +871,7 @@ fn step(
         .classes
         .iter()
         .enumerate()
+        .filter(|(_, class)| class.rate_at_reference > 0.0)
         .map(|(index, c)| c.energy * old.uncrystallized(index))
         .sum();
     // Fixed-duration growth of existing nuclei is independent of trial temperature.
@@ -1006,6 +1014,7 @@ fn step(
         let minimum_theta = model
             .classes
             .iter()
+            .filter(|class| class.rate_at_reference > 0.0)
             .map(|class| class.growth_clock.map_or(class.theta, |(_, scale)| class.theta.min(scale)))
             .fold(f64::INFINITY, f64::min);
         // |dS/dT| <= 1/(e*theta) over a step, so this also keeps the
@@ -1268,7 +1277,14 @@ pub fn coupled_recharge(
                                 * (dt * 0.5) / tau;
                             let second = (fine.clock_speeds[index] - full.clock_speeds[index])
                                 * (dt * 0.5) / tau;
-                            endpoint.max(first.abs()).max(second.abs()).max((first + second).abs())
+                            // Progress changes can affect only nuclei. Its
+                            // capped linear growth map is 1-Lipschitz and
+                            // bounded by one. Keep the survival-history error
+                            // separate, since different births also change X.
+                            let clock_error = first.abs().max(second.abs())
+                                .max((first + second).abs()).min(1.0);
+                            let nucleated = fraction(*a).max(fraction(*b));
+                            endpoint.max(clock_error * nucleated)
                                 .max(retained_history_error(
                                     state.depth[index], &full, &half, &fine, index, dt, dt,
                                 ))
@@ -1346,9 +1362,11 @@ pub fn coupled_recharge(
             .enumerate()
             .map(|(index, ((entry, numeric), depth))| CoupledClassTrace {
                 name: entry.class.name().to_owned(),
-                effective_growth_time_s: numeric.growth_duration.map(|_| {
-                    if numeric.growth_clock.is_some() { growth_times[index].value() } else { number(elapsed) }
-                }),
+                effective_growth_time_s: match entry.class.growth() {
+                    GrowthLaw::Instantaneous => None,
+                    GrowthLaw::Linear { .. } if entry.growth_clock.is_none() => Some(number(elapsed)),
+                    GrowthLaw::Linear { .. } => numeric.growth_clock.map(|_| growth_times[index].value()),
+                },
                 survival: (-depth).exp(),
                 crystallized_fraction: state.crystallized(index),
                 uncrystallized_fraction: state.uncrystallized(index),
