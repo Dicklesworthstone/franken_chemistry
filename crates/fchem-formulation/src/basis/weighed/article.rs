@@ -2,6 +2,9 @@
 //! feed slot and one net weighing of the entire article share a calibration.
 //! Outward transfer is allowed; its mechanism and species remain unspecified.
 
+mod latent;
+pub use latent::{ArticleDscTransfer, ArticleLatentCapacity};
+
 use super::{WeighedFeed, corrected, invalid, require_source};
 use crate::{FormulationResult, Rational, RationalInterval};
 use std::collections::BTreeMap;

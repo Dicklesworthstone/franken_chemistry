@@ -198,3 +198,73 @@ fn article_binding_refuses_inconsistent_whole_batch_accounting() {
     record.retained_slots.insert("unweighed".into(), "declared".into());
     assert!(feed.finish_article(record).is_err());
 }
+
+#[test]
+fn retained_pcm_capacity_uses_its_identified_core_and_one_shared_article_balance() {
+    use fchem_formulation::basis::weighed::ArticleDscTransfer;
+    use fchem_formulation::{
+        CoreDscCard, DscBranch, DscMassBasis, DscScan, IngredientRef, LicenseTier,
+        QuantityInput, SpecRevisionRef,
+    };
+    let spec = RecipeDecl::from_toml(include_str!("data/recipes/illustrative-visco-pcm-b.toml"))
+        .unwrap().compile().unwrap().spec;
+    let mut input = record(&spec);
+    input.programmed_total_g = q("80");
+    input.indicated_g = spec.slots().keys().map(|name| (name.clone(), interval("10", "10"))).collect();
+    input.indicated_g.insert("mpcm".into(), interval("8", "10"));
+    let feed = WeighedFeed::bind(&spec, input).unwrap();
+    let mut record = article_record(&feed);
+    record.indicated_g = interval("50", "60");
+    record.retained_slots = BTreeMap::from([("mpcm".into(), "all capsule mass retained".into())]);
+    let article = feed.finish_article(record.clone()).unwrap();
+    let mut transfer = ArticleDscTransfer {
+        capsule_slot: "mpcm".into(),
+        branch: DscBranch::Melting,
+        core_retention_source: "synthetic intact core/shell premise".into(),
+        enthalpy_transfer_source: "synthetic complete second heating on card support".into(),
+    };
+    let IngredientRef::PcmSubassembly { core, shell, .. } = spec.slots()["mpcm"].ingredient() else {
+        panic!("fixture needs an identified capsule");
+    };
+    let make_card = |ingredient: &IngredientRef| CoreDscCard::new(
+        ingredient.clone(),
+        SpecRevisionRef::new(fs_blake3::hash_bytes(b"synthetic DSC"), "r1", LicenseTier::OpenRedistributable).unwrap(),
+        QuantityInput::measured(interval("180", "200"), "synthetic DSC control").unwrap(),
+        DscMassBasis::Core,
+        DscScan { branch: DscBranch::Melting, scan_rate_k_per_min: q("5"), cycle_index: 2, thermal_history: "second heating".into() },
+    ).unwrap();
+    let card = make_card(core);
+    let result = article.intact_core_capacity(&spec, &transfer, &card).unwrap();
+    assert_eq!(result.core_mass_g, interval("32/5", "189/10"));
+    assert_eq!(result.core_fraction, interval("8/75", "33/170"));
+    assert_eq!(result.total_j, interval("1152", "3780"));
+    assert_eq!(result.per_finished_g_j, interval("96/5", "660/17"));
+
+    let mut readings: BTreeMap<_, _> = spec.slots().keys().map(|name| (name.clone(), q("10"))).collect();
+    for mass in [q("8"), q("9"), q("10")] {
+        readings.insert("mpcm".into(), mass);
+        for scale in [q("1"), q("3/2"), q("2")] {
+            for offset in [q("0"), q("1/2"), q("1")] {
+                for final_reading in [q("50"), q("55"), q("60")] {
+                    let point = article.evaluate(&readings, final_reading, scale, offset).unwrap();
+                    for share in [q("4/5"), q("17/20"), q("9/10")] {
+                        for h in [q("180"), q("190"), q("200")] {
+                            let j = mass.checked_mul(scale).unwrap().checked_add(offset).unwrap()
+                                .checked_mul(share).unwrap().checked_mul(h).unwrap();
+                            assert!(result.total_j.contains(j));
+                            assert!(result.per_finished_g_j.contains(j.checked_div(point.article_mass_g).unwrap()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(article.intact_core_capacity(&spec, &transfer, &make_card(shell)).is_err());
+    transfer.branch = DscBranch::Crystallization;
+    assert!(article.intact_core_capacity(&spec, &transfer, &card).is_err());
+    transfer.branch = DscBranch::Melting;
+    record.retained_slots.clear();
+    assert!(feed.finish_article(record).unwrap().intact_core_capacity(&spec, &transfer, &card).is_err());
+    transfer.enthalpy_transfer_source.clear();
+    assert!(article.intact_core_capacity(&spec, &transfer, &card).is_err());
+}

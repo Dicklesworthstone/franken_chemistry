@@ -5,7 +5,7 @@
 mod article;
 mod pu_index;
 
-pub use article::{ArticleBounds, ArticlePoint, ArticleRecord, WeighedArticle};
+pub use article::{ArticleBounds, ArticleDscTransfer, ArticleLatentCapacity, ArticlePoint, ArticleRecord, WeighedArticle};
 pub use pu_index::WeighedPuIndex;
 
 use std::collections::BTreeMap;
