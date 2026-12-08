@@ -278,3 +278,37 @@ fn weighed_command_reports_achieved_pu_index_only_with_batch_chemistry() {
         assert!(!refusal.output.contains("\"achieved_index\":"));
     }
 }
+
+#[test]
+fn weighed_command_reconciles_a_whole_article_and_its_retained_components() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
+    let record = batch_record() + r#"
+[article]
+feed_source = "test batch 1"
+calibration_source = "test balance 2"
+source = "whole coating at checkpoint C"
+indicated_g = "5"
+[article.retained]
+catalyst = "synthetic retained tracer assumption"
+triol = "synthetic fully retained input mass"
+"#;
+    let run = |text: &str| cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
+    let out = run(&record);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains(r#""article":{"basis":"whole-finished-article","admitted":false"#));
+    assert!(out.output.contains(r#""unassigned_net_loss":{"lo":"99/100","hi":"101/100","unit":"g"}"#));
+    assert!(out.output.contains(r#""remainder_fraction_projection":{"lo":"3/5","hi":"3/5","unit":"1"}"#));
+    assert_eq!(out.output.matches(r#""fraction_projection":{"lo":"1/5","hi":"1/5""#).count(), 2);
+    for bad in [
+        record.replace("whole coating at checkpoint C", ""),
+        record.replace("feed_source = \"test batch 1\"", "feed_source = \"another batch\""),
+        record.replace("indicated_g = \"5\"", "indicated_g = \"7\""),
+        record.replace("indicated_g = \"5\"", "indicated_g = \"1\""),
+        record.replace("[article.retained]", "[article.unknown]"),
+    ] {
+        let failure = run(&bad);
+        assert_eq!(failure.exit_code, 2, "{}", failure.output);
+        assert!(failure.output.contains("FCHEM-DATA-COMPOSITION-ENCLOSURE"));
+        assert!(!failure.output.contains("\"unassigned_net_loss\""));
+    }
+}

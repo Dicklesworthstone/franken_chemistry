@@ -327,10 +327,35 @@ correction for every slot. It proves a positive lower bound for counted active-H
 The extrema cover the declared box of assay, residual moisture and indicated mass ranges. A sole shared scale
 cancels when residual moisture is zero. An additive offset or a separate moisture amount can affect the index.
 
+### Final article mass and retained input fractions
+
+An optional `[article]` in the same weighing document records one independent net weighing of the whole
+article after processing. It cites the same feed event and balance calibration. The model permits material to
+leave the batch, and each named retained slot needs a source supporting complete retention of its input mass.
+A weighed coupon, gross/tare subtraction, additions during processing or a different calibration require a
+different accounting model. A retained input mass can become part of a reaction product.
+
+```toml
+[article]
+feed_source = "synthetic weighing event A"
+calibration_source = "synthetic balance calibration B"
+source = "synthetic whole article after conditioning"
+indicated_g = ["8.8", "9.0"]
+[article.retained]
+filler = "synthetic nonvolatile filler retained in this article"
+```
+
+The `article` output gives corrected mass, unassigned net loss, retained slot fraction projections and the fraction
+of remaining article mass. No chemical identity is assigned to the loss. The bounds require a positive final mass,
+nonnegative loss and enough final material to accommodate all declared retained slots throughout the shared support.
+The remainder comes from bounding the retained group together. `WeighedArticle::evaluate` returns one closing
+composition at a selected set of readings and a common calibration. The method uses interval endpoints of the
+readings and shared offset/scale for the linear-fractional projections.
+
 **Known gaps.**
 
 Sourced atomic-weight admission (PU-CONV-1's O 15.999 and K 39.098 lie outside the pinned
 pack's intervals; `conventional_weight_checks`), `CandidateDesign` architecture (refused at M0), protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
-performance-gate receipts remain open. Reaction extents, losses and their coupling to weighed feed still need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
+performance-gate receipts remain open. Reaction extents, species-resolved losses and their coupling to weighed feed still need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
 derivation from the commanded feed (`derivation_only()`), not a realized composition or independent marginals.

@@ -1,4 +1,7 @@
 //! Read a batch record independently of the immutable recipe document.
+#[path = "weighed/article.rs"]
+mod article;
+
 use std::collections::BTreeMap;
 
 use fchem_formulation::basis::weighed::{BalanceCalibration, WeighedFeed, WeighingRecord};
@@ -92,6 +95,7 @@ pub(super) fn report(recipe_text: &str, record_text: &str) -> FormulationResult<
         offset_g: bounds(fields.remove("offset_g").as_ref(), "offset_g")?,
     };
     let programmed_total_g = take_string(&mut fields, "programmed_total_g")?.parse()?;
+    let article = fields.remove("article").map(article::parse).transpose()?;
     let pu = fields.remove("pu")
         .map(|value| pu_context(value, programmed_total_g, &origin))
         .transpose()?
@@ -127,6 +131,10 @@ pub(super) fn report(recipe_text: &str, record_text: &str) -> FormulationResult<
             quantity(record.indicated_g[&name], "g"), quantity(fraction, "1"),
         ));
     }
+    let article_json = match article {
+        Some(record) => article::render(&feed.finish_article(record)?),
+        None => String::new(),
+    };
     let pu_json = match pu.as_ref() {
         Some(batch) => {
             let achieved = feed.achieved_pu_index(batch.bound())?;
@@ -151,12 +159,12 @@ pub(super) fn report(recipe_text: &str, record_text: &str) -> FormulationResult<
             "\"calibration\":{{\"source\":{},\"scale\":{},\"offset\":{}}},",
             "\"support\":\"one shared scale and offset; box of net indications\",",
             "\"method\":\"exact-monotone-ratio-extrema\",\"residual_gap\":\"0\",",
-            "\"corrected_total\":{},\"slots\":[{}]{}}}"
+            "\"corrected_total\":{},\"slots\":[{}]{}{}}}"
         ),
         string(&origin), string(&record.source), string(&formulation.display()),
         string(&fs_blake3::hash_bytes(recipe_text.as_bytes()).to_hex()),
         string(&fs_blake3::hash_bytes(record_text.as_bytes()).to_hex()),
         string(&record.calibration.source), quantity(record.calibration.scale, "1"),
-        quantity(record.calibration.offset_g, "g"), quantity(feed.total_g(), "g"), slots.join(","), pu_json,
+        quantity(record.calibration.offset_g, "g"), quantity(feed.total_g(), "g"), slots.join(","), pu_json, article_json,
     ))
 }
