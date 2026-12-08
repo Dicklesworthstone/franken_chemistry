@@ -163,6 +163,12 @@ cohorts across bath changes. It requires sourced point inputs and keeps the exis
 prescribed-history guards. See the [coupled recharge guide](docs/implementation/COUPLED_RECHARGE.md) for a complete run,
 numerical controls and the limits of the model.
 
+`recipe_coupled_recharge` binds that thermal feedback to the actual recipe and conserved core inventory. It keeps
+separate crystallization and melting DSC records, derives total exotherm and sensible capacity from an explicitly
+selected physical realization, and reports available next-melt capacity after every bath stage. Original supports,
+material identities and distinct class allocations remain attached. See the
+[recipe coupled-recharge guide](docs/implementation/RECIPE_COUPLED_RECHARGE.md) for an editable, runnable control.
+
 The staged `migration` example evaluates release from named mobile bins into a
 perfect sink, with an early-time approximation or explicitly selected finite-slab
 depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires
@@ -221,6 +227,9 @@ admission is inferred. See the [runnable migrant-history guide](annex/fchem-dura
 An optional explicit bond-population mapping also connects booked A–B bond loss
 to the existing scission solver, reporting surviving connectivity, original-basis
 sol/strand statistics and reverse-gel status throughout the history.
+Authored `plateau` queries then estimate permanent affine and phantom shear on an explicitly declared damaged-state
+dry reference, with measured method-keyed Tg, temperature/frequency applicability and optional separately mapped
+retained mass. Each reference belongs to one physical-history checkpoint; stale cards refuse.
 
 ## What "implemented" means here
 

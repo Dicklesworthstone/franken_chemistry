@@ -12,6 +12,7 @@ pub mod film_migration;
 pub mod foam;
 pub mod migration;
 pub mod pcm_coupled;
+pub mod pcm_coupled_inventory;
 pub mod pcm_history;
 pub mod pcm_inventory;
 pub mod pcm_population;

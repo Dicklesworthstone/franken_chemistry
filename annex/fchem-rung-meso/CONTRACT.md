@@ -437,6 +437,56 @@ refinement, carried growth at bath changes, and stable tiny crystal/late tails.
 Full internal thermal states, temperature-dependent growth, empirical calibration and
 the complete FW-29/G-RUNG-61 admission gates remain open.
 
+## Recipe-bound coupled thermal and melting inventory
+
+`pcm_coupled_inventory::PcmRecipeThermalInventory` binds two separate
+`PcmLatentBudget` branches to one exact formulation, capsule stream and physical
+batch. The melting and crystallization records retain their own revision, core,
+scan rate, cycle and history. Original gas/composition/property supports survive
+beside the explicitly sourced `CoupledRecipePoint`; no nominal is chosen
+implicitly. A different gas model, capsule, recipe, scan or out-of-support
+selection refuses.
+
+The selected crystallization exotherm is conserved core mass times the selected
+crystallization DSC heat. The sensible heat capacity is selected final article
+mass times sourced sensible specific capacity, under a whole-article,
+constant-capacity premise. Both are `QuantityInput::derived`; a bound population
+must carry these exact inputs, so unrelated or stale typed totals cannot shadow
+the recipe. Melting DSC uncertainty remains in the later capacity projection.
+The thermal trajectory is conditional on its explicit physical selection; the
+original uncertain inputs are not claimed to have been propagated through it.
+
+Class melting shares are a separate exact allocation over the complete original
+coupled class set. They sum to one and have their own transfer premise. Each
+bath-stage trace supplies actual crystallized and complete uncrystallized
+fractions, including unfinished material in growing capsules. Their separately
+weighted projections report available/unrecharged melting capacity in J and
+J/g final article. The melting reference remains a common factor in the
+capacity residual; displayed marginal intervals are not independent states.
+These intervals retain melting DSC support and arithmetic rounding conditional
+on numerical fractions, not global trajectory or physical error bounds.
+
+`recipe_coupled_recharge` composes the shared authored foam/recipe and coupled
+parsers. It requires both DSC branches, an explicit physical selection, all
+class allocations and all thermal/numerical inputs. Shadow energy/capacity
+flags refuse. Foam point or joint-latent conditioning that this selected-point
+adapter cannot retain also refuses rather than disappearing. The JSON report
+retains the complete recipe, binding, both DSC cards, original supports,
+selected masses, derived thermal inputs, all growth declarations, thermal
+traces and next-melt capacities. Source authenticity, phase identity, integrity
+and cycling durability remain unestablished; status is Estimated/unadmitted
+with no grants.
+
+`pcm_coupled_inventory` checks independent mass arithmetic, unequal branch
+energies and class shares, no-feedback nucleation, batch scaling, complete
+allocation, identity/domain and shadow-input refusals. The authored
+`recipe_coupled_recharge_cli` control includes finite growth and independently
+checks the unrecharged capacity against a survival-only mutation, shared-input
+closure, source escaping and actual recipe loading. The native documented
+command is [recipe coupled recharge](../../docs/implementation/RECIPE_COUPLED_RECHARGE.md).
+This advances the conditional §16.8 integration without claiming the full
+BD-400/FW-29/G-RUNG-61 acceptance gates.
+
 ## Recipe-bound PCM recharge inventory
 
 `pcm_inventory::BoundPcmRecharge` connects the conserved foam-core inventory in

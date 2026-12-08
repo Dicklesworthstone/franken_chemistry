@@ -1,0 +1,403 @@
+//! Recipe-bound thermal feedback and the capacity available on a later melting scan.
+//!
+//! A selected physical realization is explicit and retained beside its original
+//! supports. Crystallization DSC supplies the exotherm; the separate melting DSC
+//! supplies the next-melt inventory. Neither is silently substituted for the other.
+//! The whole article's sensible capacity follows its final mass and a sourced
+//! specific capacity. Class melting shares are independent of exotherm shares.
+
+use std::collections::BTreeMap;
+
+use fchem_elements::molar_mass::outward as interval_enclosure;
+use fchem_elements::{Rational, RationalInterval, Result};
+use fchem_formulation::{
+    CoreDscCard, DscBranch, DscScan, FoamComposition, FoamGasSupport, FoamRealization,
+    LatentEnclosure, PcmLatentBudget, QuantityInput, SpecRevisionRef,
+};
+use fs_ivl::Interval;
+
+use crate::domain;
+use crate::pcm_coupled::{
+    CoupledBathStage, CoupledControls, CoupledPopulation, CoupledRecharge, coupled_recharge,
+};
+use crate::pcm_inventory::{AvailableMeltingCapacity, PopulationMaterialBinding};
+use crate::pcm_population::{finite, label};
+
+/// A declared evaluation within the original physical supports. A point is not
+/// the uncertainty of the recipe, and never replaces its original bounds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoupledRecipePoint {
+    pub escaped_co2_mass_g: Rational,
+    pub capsule_core_share: Rational,
+    pub crystallization_enthalpy_j_per_g_core: Rational,
+    pub sensible_heat_capacity_j_per_g_k: Rational,
+    pub source: String,
+}
+
+/// Applicability of the two separate DSC records to this population and cycle.
+/// Melting shares must identify every class, sum exactly to one and be declared
+/// independently of the population's crystallization-energy shares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoupledRecipeBinding {
+    pub melting: PopulationMaterialBinding,
+    pub crystallization_dsc: SpecRevisionRef,
+    pub crystallization_scan: DscScan,
+    pub crystallization_transfer_assumption: String,
+    pub sensible_capacity_assumption: String,
+    pub class_melting_shares: BTreeMap<String, Rational>,
+}
+
+/// Original recipe/DSC/supports plus one explicit conditional thermal inventory.
+///
+/// The selected gas loss and core loading are evaluated jointly. Melting DSC
+/// uncertainty is retained in the later capacity calculation; the thermal path
+/// is conditional on the selected crystallization heat and specific capacity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PcmRecipeThermalInventory {
+    gas: FoamGasSupport,
+    composition: FoamComposition,
+    melting_card: CoreDscCard,
+    crystallization_card: CoreDscCard,
+    specific_sensible_capacity_j_per_g_k: QuantityInput,
+    point: CoupledRecipePoint,
+    realization: FoamRealization,
+    original_melting_budget: LatentEnclosure,
+    original_crystallization_budget: LatentEnclosure,
+    selected_melting_budget: LatentEnclosure,
+    crystallization_energy_j: QuantityInput,
+    sensible_capacity_j_k: QuantityInput,
+    binding: CoupledRecipeBinding,
+}
+
+impl PcmRecipeThermalInventory {
+    pub fn from_budgets(
+        melting: &PcmLatentBudget<'_>,
+        crystallization: &PcmLatentBudget<'_>,
+        specific_sensible_capacity_j_per_g_k: QuantityInput,
+        point: CoupledRecipePoint,
+        binding: CoupledRecipeBinding,
+    ) -> Result<Self> {
+        let material = &binding.melting;
+        for (value, name) in [
+            (material.capsule_slot.as_str(), "bound capsule slot"),
+            (material.specimen_state.as_str(), "bound specimen state"),
+            (
+                material.transfer_assumption.as_str(),
+                "next-melt transfer assumption",
+            ),
+            (
+                binding.crystallization_transfer_assumption.as_str(),
+                "crystallization transfer assumption",
+            ),
+            (
+                binding.sensible_capacity_assumption.as_str(),
+                "whole-article sensible capacity assumption",
+            ),
+            (
+                point.source.as_str(),
+                "conditional physical realization source",
+            ),
+        ] {
+            label(value, name)?;
+        }
+        if melting.card().scan().branch != DscBranch::Melting
+            || crystallization.card().scan().branch != DscBranch::Crystallization
+        {
+            return Err(domain(
+                "coupled recipe recharge requires separate melting and crystallization DSC branches",
+                "Supply the core's melting reference for later absorption and a crystallization reference for released heat; an endotherm cannot substitute for the exotherm.",
+            ));
+        }
+        if melting.gas() != crystallization.gas()
+            || melting.composition() != crystallization.composition()
+        {
+            return Err(domain(
+                "the two DSC budgets do not describe the same original recipe and conserved capsule stream",
+                "Build both budgets from the same physical batch, gas-loss support, ordered core/shell and capsule slot.",
+            ));
+        }
+        let composition = FoamComposition::from_foam(melting.gas(), &material.capsule_slot)?;
+        if &composition != melting.composition()
+            || material.expected_formulation != composition.formulation_id()
+            || material.expected_capsule
+                != melting.gas().bound().formulation().slots()[&material.capsule_slot]
+                    .ingredient()
+                    .id()
+        {
+            return Err(domain(
+                "the coupled population binding does not match the full recipe and capsule identity",
+                "Bind the exact formulation, capsule slot, ordered core/shell and original core-share support used by both budgets.",
+            ));
+        }
+        if material.reference_dsc != *melting.card().record()
+            || material.reference_scan != *melting.card().scan()
+            || binding.crystallization_dsc != *crystallization.card().record()
+            || binding.crystallization_scan != *crystallization.card().scan()
+        {
+            return Err(domain(
+                "the coupled population binding does not match both DSC records and scan axes",
+                "Retain each record revision, branch, scan rate, reference cycle and history; declare transfer to the queried cycle separately.",
+            ));
+        }
+        crate::material_positive(
+            &specific_sensible_capacity_j_per_g_k,
+            "specific sensible heat capacity",
+        )?;
+        if !specific_sensible_capacity_j_per_g_k
+            .bounds()
+            .contains(point.sensible_heat_capacity_j_per_g_k)
+        {
+            return Err(domain(
+                "the selected specific sensible heat capacity lies outside its original support",
+                "Supply an explicitly declared selection within the sourced heat-capacity bounds; no midpoint or nominal is selected automatically.",
+            ));
+        }
+        let realization =
+            composition.evaluate(point.escaped_co2_mass_g, point.capsule_core_share)?;
+        let crystal = crystallization.evaluate(
+            point.escaped_co2_mass_g,
+            point.capsule_core_share,
+            point.crystallization_enthalpy_j_per_g_core,
+        )?;
+        let melt_lo = melting.evaluate(
+            point.escaped_co2_mass_g,
+            point.capsule_core_share,
+            melting.card().enthalpy_j_per_g_core().bounds().lo(),
+        )?;
+        let melt_hi = melting.evaluate(
+            point.escaped_co2_mass_g,
+            point.capsule_core_share,
+            melting.card().enthalpy_j_per_g_core().bounds().hi(),
+        )?;
+        let selected_melting_budget = LatentEnclosure {
+            total_batch_j: RationalInterval::new(melt_lo.total_batch_j, melt_hi.total_batch_j)?,
+            per_final_g_j: RationalInterval::new(melt_lo.per_final_g_j, melt_hi.per_final_g_j)?,
+        };
+        let crystallization_energy_j = QuantityInput::derived(
+            RationalInterval::point(crystal.total_batch_j),
+            "selected conserved core mass times separately bound crystallization DSC heat; original supports and selection retained in PcmRecipeThermalInventory",
+        )?;
+        let sensible_capacity_j_k = QuantityInput::derived(
+            RationalInterval::point(
+                realization
+                    .final_mass_g
+                    .checked_mul(point.sensible_heat_capacity_j_per_g_k)?,
+            ),
+            "selected final article mass times separately sourced sensible specific capacity; excludes latent heat and retains original supports in PcmRecipeThermalInventory",
+        )?;
+        Ok(Self {
+            gas: melting.gas().clone(),
+            composition,
+            melting_card: melting.card().clone(),
+            crystallization_card: crystallization.card().clone(),
+            specific_sensible_capacity_j_per_g_k,
+            point,
+            realization,
+            original_melting_budget: melting.enclosure()?,
+            original_crystallization_budget: crystallization.enclosure()?,
+            selected_melting_budget,
+            crystallization_energy_j,
+            sensible_capacity_j_k,
+            binding,
+        })
+    }
+
+    /// Connect the retained recipe to a prepared thermal population. Both energy
+    /// inputs must be the recipe-derived inputs, preventing independently typed
+    /// or stale total-energy/capacity values from silently taking precedence.
+    pub fn couple(&self, population: CoupledPopulation) -> Result<BoundCoupledPcmRecharge> {
+        if population.crystallization_energy_j() != &self.crystallization_energy_j
+            || population.body().sensible_heat_capacity_j_k() != &self.sensible_capacity_j_k
+        {
+            return Err(domain(
+                "the coupled population does not carry this recipe's derived exotherm and sensible capacity",
+                "Build the population with crystallization_energy_j() and sensible_capacity_j_k() from this retained inventory; separate typed totals cannot shadow the conserved recipe.",
+            ));
+        }
+        let shares = &self.binding.class_melting_shares;
+        if shares.len() != population.classes().len() {
+            return Err(domain(
+                "the next-melt allocation must cover every coupled class exactly once",
+                "Declare a separate melting-capacity share for each original class, including slow and zero-hazard classes.",
+            ));
+        }
+        let mut sum = Rational::ZERO;
+        for class in population.classes() {
+            let share = shares.get(class.class().name()).ok_or_else(|| domain(
+                "the melting allocation names a different class set than the coupled population",
+                "Use the exact retained class names; unknown and missing classes cannot be merged or renormalized.",
+            ))?;
+            if *share < Rational::ZERO || *share > Rational::ONE {
+                return Err(domain(
+                    "a class melting-capacity share is outside [0, 1]",
+                    "Supply nonnegative exact shares of the original full melting capacity.",
+                ));
+            }
+            sum = sum.checked_add(*share)?;
+        }
+        if sum != Rational::ONE {
+            return Err(domain(
+                "class melting-capacity shares do not sum exactly to one",
+                "Retain the whole original next-melt inventory; do not renormalize a truncated population.",
+            ));
+        }
+        Ok(BoundCoupledPcmRecharge {
+            inventory: self.clone(),
+            population,
+        })
+    }
+    pub fn gas(&self) -> &FoamGasSupport {
+        &self.gas
+    }
+    pub fn composition(&self) -> &FoamComposition {
+        &self.composition
+    }
+    pub fn melting_card(&self) -> &CoreDscCard {
+        &self.melting_card
+    }
+    pub fn crystallization_card(&self) -> &CoreDscCard {
+        &self.crystallization_card
+    }
+    pub fn specific_sensible_capacity_j_per_g_k(&self) -> &QuantityInput {
+        &self.specific_sensible_capacity_j_per_g_k
+    }
+    pub fn point(&self) -> &CoupledRecipePoint {
+        &self.point
+    }
+    pub fn realization(&self) -> FoamRealization {
+        self.realization
+    }
+    pub fn original_melting_budget(&self) -> LatentEnclosure {
+        self.original_melting_budget
+    }
+    pub fn original_crystallization_budget(&self) -> LatentEnclosure {
+        self.original_crystallization_budget
+    }
+    pub fn selected_melting_budget(&self) -> LatentEnclosure {
+        self.selected_melting_budget
+    }
+    pub fn crystallization_energy_j(&self) -> &QuantityInput {
+        &self.crystallization_energy_j
+    }
+    pub fn sensible_capacity_j_k(&self) -> &QuantityInput {
+        &self.sensible_capacity_j_k
+    }
+    pub fn binding(&self) -> &CoupledRecipeBinding {
+        &self.binding
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundCoupledPcmRecharge {
+    inventory: PcmRecipeThermalInventory,
+    population: CoupledPopulation,
+}
+impl BoundCoupledPcmRecharge {
+    pub fn inventory(&self) -> &PcmRecipeThermalInventory {
+        &self.inventory
+    }
+    pub fn population(&self) -> &CoupledPopulation {
+        &self.population
+    }
+
+    pub fn coupled_recharge(
+        &self,
+        stages: &[CoupledBathStage],
+        controls: CoupledControls,
+    ) -> Result<BoundCoupledRecharge> {
+        let recharge = coupled_recharge(&self.population, stages, controls)?;
+        let full = self.inventory.selected_melting_budget;
+        let mut capacities = Vec::with_capacity(recharge.traces().len());
+        for trace in recharge.traces() {
+            let mut recovered = Interval::point(0.0);
+            let mut unrecovered = Interval::point(0.0);
+            for class in &trace.classes {
+                let share = interval_enclosure(RationalInterval::point(
+                    self.inventory.binding.class_melting_shares[&class.name],
+                ))?;
+                recovered =
+                    finite(recovered + share * Interval::point(class.crystallized_fraction))?;
+                // Unlike survival, this includes the uncrystallized material
+                // within already nucleated, finite-growth capsules.
+                unrecovered =
+                    finite(unrecovered + share * Interval::point(class.uncrystallized_fraction))?;
+            }
+            let recovered = physical_fraction(recovered)?;
+            let unrecovered = physical_fraction(unrecovered)?;
+            let available_total_j = product(full.total_batch_j, recovered)?;
+            let unrecharged_total_j = product(full.total_batch_j, unrecovered)?;
+            capacities.push(AvailableMeltingCapacity {
+                available_total_j,
+                available_j_per_final_g: product(full.per_final_g_j, recovered)?,
+                unrecharged_total_j,
+                unrecharged_j_per_final_g: product(full.per_final_g_j, unrecovered)?,
+                // One DSC reference is shared by available and unrecharged
+                // capacity. Keep that common factor in the balance instead
+                // of treating its two displayed projections as independent.
+                capacity_balance_residual_j: finite(
+                    interval_enclosure(full.total_batch_j)?
+                        * (Interval::point(1.0) - recovered - unrecovered),
+                )?,
+            });
+        }
+        Ok(BoundCoupledRecharge {
+            bound: self.clone(),
+            recharge,
+            capacities,
+        })
+    }
+}
+fn physical_fraction(value: Interval) -> Result<Interval> {
+    finite(value)?
+        .intersect(Interval::new(0.0, 1.0))
+        .ok_or_else(|| {
+            domain(
+                "the numerical coupled melting fraction has left its physical range",
+                "Use supported numerical controls; no nonphysical capacity is returned.",
+            )
+        })
+}
+fn product(full: RationalInterval, fraction: Interval) -> Result<Interval> {
+    if full.hi().is_zero() || fraction.hi() == 0.0 {
+        return Ok(Interval::point(0.0));
+    }
+    let full = finite(interval_enclosure(full)?)?;
+    finite(full * fraction)?
+        .intersect(Interval::new(0.0, full.hi()))
+        .ok_or_else(|| {
+            domain(
+                "the coupled melting capacity has no overlap with its full inventory",
+                "Check the separately declared melting shares and DSC reference.",
+            )
+        })
+}
+
+/// Model-dependent capacities at every bath-stage end. Interval projections
+/// retain the supplied melting-enthalpy range and arithmetic rounding, but do
+/// not enclose the coupled trajectory's global numerical or model error.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoundCoupledRecharge {
+    bound: BoundCoupledPcmRecharge,
+    recharge: CoupledRecharge,
+    capacities: Vec<AvailableMeltingCapacity>,
+}
+impl BoundCoupledRecharge {
+    pub fn bound(&self) -> &BoundCoupledPcmRecharge {
+        &self.bound
+    }
+    pub fn recharge(&self) -> &CoupledRecharge {
+        &self.recharge
+    }
+    pub fn capacities(&self) -> &[AvailableMeltingCapacity] {
+        &self.capacities
+    }
+    pub fn final_capacity(&self) -> &AvailableMeltingCapacity {
+        &self.capacities[self.capacities.len() - 1]
+    }
+    pub const fn model_status(&self) -> &'static str {
+        "Estimated"
+    }
+    pub const fn admitted(&self) -> bool {
+        false
+    }
+}

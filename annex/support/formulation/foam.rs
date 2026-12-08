@@ -253,6 +253,15 @@ pub struct CompiledFoam {
     pub output: String,
 }
 
+/// Parse the shared, explicitly branch-labelled core DSC record grammar.
+/// Consumers retain this record and bind its ordered core to their own budget.
+pub fn parse_core_dsc(
+    arguments: &[String],
+    cursor: &mut usize,
+) -> Result<fchem_formulation::CoreDscCard> {
+    dsc::parse(arguments, cursor)
+}
+
 pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
     design::bounded_arguments(arguments)?;
     let options = FoamOptions::parse(arguments)?;

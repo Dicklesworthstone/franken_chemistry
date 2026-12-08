@@ -1,0 +1,365 @@
+#![forbid(unsafe_code)]
+//! Authored recipe → conserved thermal inventory → coupled recharge → next melt.
+#[allow(dead_code)]
+#[path = "../../support/formulation/foam.rs"]
+pub(crate) mod foam;
+pub(crate) use foam::bound_pu;
+#[allow(dead_code)]
+#[path = "coupled_recharge.rs"]
+mod coupled;
+#[allow(dead_code)]
+#[path = "thermal/json.rs"]
+mod json;
+
+use std::collections::BTreeMap;
+use std::process::ExitCode;
+
+use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take};
+use bound_pu::pu::quantity;
+use bound_pu::{set_once, sourced};
+use fchem_elements::{Rational, Result};
+use fchem_formulation::{CoreDscCard, DscBranch, IngredientId, PcmLatentBudget};
+use fchem_rung_meso::pcm_coupled_inventory::{
+    BoundCoupledRecharge, CoupledRecipeBinding, CoupledRecipePoint, PcmRecipeThermalInventory,
+};
+use fchem_rung_meso::pcm_inventory::{AvailableMeltingCapacity, PopulationMaterialBinding};
+use json::{interval_json, sourced_json};
+
+pub struct PreparedRecipeCoupled {
+    pub foam: foam::CompiledFoam,
+    pub result: BoundCoupledRecharge,
+    pub growth_declarations: BTreeMap<String, String>,
+}
+
+fn main() -> ExitCode {
+    let outcome = match design::process_arguments() {
+        Ok(arguments) => execute(&arguments),
+        Err(error) => design::refused(error),
+    };
+    println!("{}", outcome.output);
+    ExitCode::from(outcome.exit_code)
+}
+pub fn execute(arguments: &[String]) -> CliOutcome {
+    let result = (|| {
+        design::bounded_arguments(arguments)?;
+        if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
+            return Ok(help_json());
+        }
+        report(&prepare(arguments)?)
+    })();
+    match result {
+        Ok(output) => CliOutcome {
+            output,
+            exit_code: 0,
+        },
+        Err(error) => design::refused(error),
+    }
+}
+
+pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeCoupled> {
+    design::bounded_arguments(arguments)?;
+    let mut cursor = 0;
+    let mut material = None;
+    let mut physical_point = None;
+    let mut specific_capacity = None;
+    let mut capacity_assumption = None;
+    let mut crystal_assumption = None;
+    let mut crystal_card = None;
+    let mut shares = BTreeMap::new();
+    let mut coupled_arguments = Vec::new();
+    // Delimiters are recognized only at option boundaries. A quoted source
+    // equal to "--foam" or another flag is still an ordinary source string.
+    let foam_arguments = loop {
+        let flag = arguments
+            .get(cursor)
+            .ok_or_else(|| missing("--foam FOAM_ARGUMENTS"))?;
+        cursor += 1;
+        match flag.as_str() {
+            "--foam" => break &arguments[cursor..],
+            "--population-binding" => {
+                let f = take(arguments, &mut cursor, 5, flag)?;
+                set_once(
+                    &mut material,
+                    (
+                        f[0].clone(),
+                        IngredientId::from_display(&f[1])?,
+                        f[2].parse::<u32>()
+                            .map_err(|_| invalid("recharge cycle must fit u32"))?,
+                        f[3].clone(),
+                        f[4].clone(),
+                    ),
+                    flag,
+                )?;
+            }
+            "--physical-point" => {
+                let f = take(arguments, &mut cursor, 5, flag)?;
+                set_once(
+                    &mut physical_point,
+                    CoupledRecipePoint {
+                        escaped_co2_mass_g: f[0].parse()?,
+                        capsule_core_share: f[1].parse()?,
+                        crystallization_enthalpy_j_per_g_core: f[2].parse()?,
+                        sensible_heat_capacity_j_per_g_k: f[3].parse()?,
+                        source: f[4].clone(),
+                    },
+                    flag,
+                )?;
+            }
+            "--specific-sensible-capacity" => {
+                set_once(
+                    &mut specific_capacity,
+                    sourced(take(arguments, &mut cursor, 4, flag)?)?,
+                    flag,
+                )?;
+            }
+            "--sensible-capacity-assumption" | "--crystallization-transfer" => {
+                let target = if flag == "--sensible-capacity-assumption" {
+                    &mut capacity_assumption
+                } else {
+                    &mut crystal_assumption
+                };
+                set_once(
+                    target,
+                    take(arguments, &mut cursor, 1, flag)?[0].clone(),
+                    flag,
+                )?;
+            }
+            "--crystallization-dsc" => {
+                set_once(
+                    &mut crystal_card,
+                    foam::parse_core_dsc(arguments, &mut cursor)?,
+                    flag,
+                )?;
+            }
+            "--melting-share" => {
+                let f = take(arguments, &mut cursor, 2, flag)?;
+                if shares
+                    .insert(f[0].clone(), f[1].parse::<Rational>()?)
+                    .is_some()
+                {
+                    return Err(invalid("duplicate class melting-capacity share"));
+                }
+            }
+            "--heat-capacity-j-k" | "--crystallization-energy-j" => {
+                return Err(invalid(
+                    "the recipe derives total heat capacity and crystallization energy; independently authored totals cannot shadow its conserved inventory",
+                ));
+            }
+            _ => {
+                let count = match flag.as_str() {
+                    "--initial-temperature-k" | "--melting-onset-k" | "--relaxation-ratio" => 4,
+                    "--temperature-domain" => 2,
+                    "--relaxation-limit"
+                    | "--thermal-assumption"
+                    | "--energy-allocation"
+                    | "--initial-state"
+                    | "--growth" => 1,
+                    "--controls" => 6,
+                    "--class" => 7,
+                    "--hazard" => 15,
+                    "--volume-rate" | "--surface-rate" | "--nucleant-rate" => 5,
+                    "--stage" => 13,
+                    "--class-growth" => match arguments.get(cursor + 1).map(String::as_str) {
+                        Some("instantaneous") => 3,
+                        Some("linear") => 8,
+                        _ => {
+                            return Err(invalid(
+                                "class growth must explicitly name instantaneous or linear",
+                            ));
+                        }
+                    },
+                    _ => return Err(invalid(format!("unknown recipe-coupled option {flag:?}"))),
+                };
+                coupled_arguments.push(flag.clone());
+                coupled_arguments.extend_from_slice(take(arguments, &mut cursor, count, flag)?);
+            }
+        }
+    };
+    let foam = foam::compile_with_composition(foam_arguments)?;
+    if foam.selected_composition.is_some() || foam.has_joint_latent_conditioning {
+        return Err(invalid(
+            "recipe coupled recharge requires its own explicit --physical-point; move foam point selections to that declaration and retain original supports; correlated latent segments require a provider that carries their full joint conditioning",
+        ));
+    }
+    let (slot, capsule, cycle, state, transfer) =
+        material.ok_or_else(|| missing("--population-binding"))?;
+    let melting = foam
+        .dsc_card
+        .as_ref()
+        .ok_or_else(|| missing("--core-dsc melting reference within --foam"))?;
+    let crystal = crystal_card.ok_or_else(|| missing("--crystallization-dsc"))?;
+    let binding = CoupledRecipeBinding {
+        melting: PopulationMaterialBinding {
+            expected_formulation: foam.gas.bound().formulation().id(),
+            capsule_slot: slot.clone(),
+            expected_capsule: capsule,
+            reference_dsc: melting.record().clone(),
+            reference_scan: melting.scan().clone(),
+            recharge_cycle_index: cycle,
+            specimen_state: state,
+            transfer_assumption: transfer,
+        },
+        crystallization_dsc: crystal.record().clone(),
+        crystallization_scan: crystal.scan().clone(),
+        crystallization_transfer_assumption: crystal_assumption
+            .ok_or_else(|| missing("--crystallization-transfer"))?,
+        sensible_capacity_assumption: capacity_assumption
+            .ok_or_else(|| missing("--sensible-capacity-assumption"))?,
+        class_melting_shares: shares,
+    };
+    let inventory = PcmRecipeThermalInventory::from_budgets(
+        &PcmLatentBudget::from_foam(&foam.gas, &slot, melting.clone())?,
+        &PcmLatentBudget::from_foam(&foam.gas, &slot, crystal)?,
+        specific_capacity.ok_or_else(|| missing("--specific-sensible-capacity"))?,
+        physical_point.ok_or_else(|| missing("--physical-point"))?,
+        binding,
+    )?;
+    let prepared = coupled::prepare_with_energy_and_capacity(
+        &coupled_arguments,
+        inventory.crystallization_energy_j().clone(),
+        inventory.sensible_capacity_j_k().clone(),
+    )?;
+    let result = inventory
+        .couple(prepared.population)?
+        .coupled_recharge(&prepared.stages, prepared.controls)?;
+    Ok(PreparedRecipeCoupled {
+        foam,
+        result,
+        growth_declarations: prepared.growth_declarations,
+    })
+}
+
+fn dsc_json(card: &CoreDscCard) -> Result<String> {
+    Ok(format!(
+        r#"{{"core":{},"document_blake3":{},"revision":{},"declared_tier":{},"enthalpy":{},"branch":{},"scan_rate_k_per_min":{},"cycle_index":{},"thermal_history":{}}}"#,
+        design::ingredient_json(card.core())?,
+        string(&card.record().doc_hash().to_hex()),
+        string(card.record().revision()),
+        string(card.record().tier().display_name()),
+        sourced_json(card.enthalpy_j_per_g_core(), "J/g-core"),
+        string(match card.scan().branch {
+            DscBranch::Melting => "melting",
+            DscBranch::Crystallization => "crystallization",
+        }),
+        string(&card.scan().scan_rate_k_per_min.to_string()),
+        card.scan().cycle_index,
+        string(&card.scan().thermal_history),
+    ))
+}
+fn capacity_json(capacity: &AvailableMeltingCapacity) -> String {
+    format!(
+        r#"{{"available_total":{},"available_per_final_mass":{},"unrecharged_total":{},"unrecharged_per_final_mass":{},"capacity_balance_residual":{}}}"#,
+        interval_json(capacity.available_total_j, "J"),
+        interval_json(capacity.available_j_per_final_g, "J/g-final-article"),
+        interval_json(capacity.unrecharged_total_j, "J"),
+        interval_json(capacity.unrecharged_j_per_final_g, "J/g-final-article"),
+        interval_json(capacity.capacity_balance_residual_j, "J"),
+    )
+}
+pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
+    let result = &prepared.result;
+    let inventory = result.bound().inventory();
+    let binding = inventory.binding();
+    let point = inventory.point();
+    let material = &binding.melting;
+    let masses = inventory.realization();
+    let full = inventory.selected_melting_budget();
+    let shares = binding
+        .class_melting_shares
+        .iter()
+        .map(|(name, share)| {
+            format!(
+                r#"{{"name":{},"melting_capacity_share":{}}}"#,
+                string(name),
+                string(&share.to_string()),
+            )
+        })
+        .collect::<Vec<_>>();
+    let capacities = result
+        .recharge()
+        .traces()
+        .iter()
+        .zip(result.capacities())
+        .map(|(trace, capacity)| {
+            format!(
+                r#"{{"label":{},"elapsed_s":{},"next_melt_capacity":{}}}"#,
+                string(&trace.label),
+                string(&trace.elapsed_s.to_string()),
+                capacity_json(capacity),
+            )
+        })
+        .collect::<Vec<_>>();
+    Ok(format!(
+        concat!(
+            r#"{{"schema":"fchem.recipe-coupled-recharge.v1","ok":true,"authority":"unadmitted","admitted":false,"model_status":"Estimated","grants":[],"source_documents_verified":false,"#,
+            r#""scope":"conditional selected recipe realization with common-temperature population feedback and separately allocated next-melt capacity","foam":{},"#,
+            r#""binding":{{"formulation_id":{},"capsule_slot":{},"capsule_id":{},"recharge_cycle_index":{},"specimen_state":{},"melting_transfer":{},"crystallization_transfer":{},"sensible_capacity_assumption":{},"class_melting_shares":[{}]}},"#,
+            r#""melting_dsc":{},"crystallization_dsc":{},"specific_sensible_capacity":{},"#,
+            r#""selected_realization":{{"source":{},"original_supports_retained":true,"uncertainty_propagated_through_thermal_history":false,"escaped_co2_mass_g":{},"capsule_core_share":{},"crystallization_enthalpy_j_per_g_core":{},"specific_sensible_capacity_j_per_g_k":{},"final_mass_g":{},"core_mass_g":{},"shell_mass_g":{},"matrix_mass_g":{}}},"#,
+            r#""thermal_inventory":{{"crystallization_energy":{},"sensible_capacity":{},"selected_full_melting_capacity":{},"selected_full_melting_per_final_mass":{},"original_full_melting_capacity":{},"original_full_crystallization_energy":{}}},"#,
+            r#""coupled":{},"stage_capacities":[{}],"final_next_melt_capacity":{},"#,
+            r#""numerical_scope":"capacity intervals retain melting DSC support and arithmetic rounding conditional on numerical class fractions; they are not global numerical or physical uncertainty enclosures","#,
+            r#""capsule_state":{{"intact_shell_number_fraction":{{"lo":"0","hi":"1"}},"intact_shell_core_mass_fraction":{{"lo":"0","hi":"1"}},"integrity_status":"unidentified","conserved_core_is_a_model_assumption":true}},"#,
+            r#""scope_limits":{{"remelting":false,"leakage_or_damage":false,"internal_temperature_gradients":false,"phase_identification":false,"cycling_durability_prediction":false,"validated_product_prediction":false}}}}"#
+        ),
+        prepared.foam.output,
+        string(&material.expected_formulation.display()),
+        string(&material.capsule_slot),
+        string(&material.expected_capsule.display()),
+        material.recharge_cycle_index,
+        string(&material.specimen_state),
+        string(&material.transfer_assumption),
+        string(&binding.crystallization_transfer_assumption),
+        string(&binding.sensible_capacity_assumption),
+        shares.join(","),
+        dsc_json(inventory.melting_card())?,
+        dsc_json(inventory.crystallization_card())?,
+        sourced_json(inventory.specific_sensible_capacity_j_per_g_k(), "J/(g K)"),
+        string(&point.source),
+        string(&point.escaped_co2_mass_g.to_string()),
+        string(&point.capsule_core_share.to_string()),
+        string(&point.crystallization_enthalpy_j_per_g_core.to_string()),
+        string(&point.sensible_heat_capacity_j_per_g_k.to_string()),
+        string(&masses.final_mass_g.to_string()),
+        string(&masses.core_mass_g.to_string()),
+        string(&masses.shell_mass_g.to_string()),
+        string(&masses.matrix_mass_g.to_string()),
+        sourced_json(inventory.crystallization_energy_j(), "J"),
+        sourced_json(inventory.sensible_capacity_j_k(), "J/K"),
+        quantity(full.total_batch_j, "J"),
+        quantity(full.per_final_g_j, "J/g-final-article"),
+        quantity(inventory.original_melting_budget().total_batch_j, "J"),
+        quantity(
+            inventory.original_crystallization_budget().total_batch_j,
+            "J"
+        ),
+        coupled::report(result.recharge(), &prepared.growth_declarations),
+        capacities.join(","),
+        capacity_json(result.final_capacity()),
+    ))
+}
+fn help_json() -> String {
+    format!(r#"{{"schema":"fchem.recipe-coupled-recharge.help.v1","ok":true,"options":{},"notes":{},"coupled":{},"foam":{}}}"#,
+        strings([
+            "--population-binding CAPSULE_SLOT EXPECTED_CAPSULE_ID RECHARGE_CYCLE SPECIMEN_STATE MELTING_TRANSFER_ASSUMPTION",
+            "--crystallization-dsc BASIS ENTHALPY_LOW ENTHALPY_HIGH SOURCE REVISION DOC_BLAKE3 TIER crystallization SCAN_K_PER_MIN CYCLE HISTORY CORE_COMPONENT (same grammar as foam --core-dsc)",
+            "--crystallization-transfer ASSUMPTION",
+            "--specific-sensible-capacity LOW HIGH KIND SOURCE (J/(g K), sensible only, whole final article)",
+            "--sensible-capacity-assumption ASSUMPTION (whole final article and complete queried temperature domain)",
+            "--physical-point ESCAPED_CO2_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (explicit conditional selections within original supports)",
+            "--melting-share CLASS EXACT_SHARE (every coupled class, independent of exotherm shares, sum exactly to one)",
+            "Coupled options before --foam, excluding --crystallization-energy-j and --heat-capacity-j-k, which are derived from the recipe",
+            "--foam FOAM_ARGUMENTS --bound-pu --recipe FILE RECIPE_BINDING_ARGUMENTS (include separate --core-dsc melting reference)",
+        ].into_iter()),
+        strings([
+            "No default material, temperature, kinetics, physical point or numerical controls.",
+            "Original recipe, gas, DSC and sensible capacity supports remain beside the explicit selected realization.",
+            "Do not combine foam --point/--reaction-point/--joint-latent-segment with --physical-point; no extra conditioning is silently discarded.",
+            "Full exotherm is selected core mass times crystallization DSC heat; sensible capacity is selected final mass times selected sensible specific capacity.",
+            "The complete original class set persists across bath boundaries; class melting allocation is separately declared.",
+            "All predictions remain Estimated and unadmitted. DSC declarations do not establish capsule integrity, phase identity or cycling durability.",
+        ].into_iter()),
+        coupled::execute(&["--help".into()]).output,
+        foam::help_json(),
+    )
+}
