@@ -116,26 +116,7 @@ impl FailureSchedule {
                     }
                     weight = weight.checked_add(path.weight)?;
                     let failed = &path.failed[..count];
-                    let hit = match event {
-                        FailureEvent::First => failed.contains(&true),
-                        FailureEvent::Terminal => failed.last() == Some(&true),
-                        FailureEvent::Persistent { dwell_s } => {
-                            let mut start = None;
-                            let mut persisted = false;
-                            for (&is_failed, &time) in failed.iter().zip(times) {
-                                if is_failed {
-                                    let onset = *start.get_or_insert(time);
-                                    if time.checked_sub(onset)? >= dwell_s {
-                                        persisted = true;
-                                        break;
-                                    }
-                                } else {
-                                    start = None;
-                                }
-                            }
-                            persisted
-                        }
-                    };
+                    let hit = inspected_event(failed, &times[..count], event)?;
                     if hit { hit_weight = hit_weight.checked_add(path.weight)?; }
                 }
                 if weight != ONE { return Err(path_refusal("inspection path weights must sum to one")); }
@@ -239,4 +220,29 @@ impl FailureSchedule {
         }
         RationalInterval::new(low, high)
     }
+}
+
+/// The caller supplies the time prefix through the inspection horizon and
+/// matching indicators in chronological order, with a positive dwell if used.
+pub(crate) fn inspected_event(failed: &[bool], times: &[Rational], event: FailureEvent) -> Result<bool> {
+    Ok(match event {
+    FailureEvent::First => failed.contains(&true),
+    FailureEvent::Terminal => failed.last() == Some(&true),
+    FailureEvent::Persistent { dwell_s } => {
+        let mut start = None;
+        let mut persisted = false;
+        for (&is_failed, &time) in failed.iter().zip(times) {
+            if is_failed {
+                let onset = *start.get_or_insert(time);
+                if time.checked_sub(onset)? >= dwell_s {
+                    persisted = true;
+                    break;
+                }
+            } else {
+                start = None;
+            }
+        }
+        persisted
+    }
+    })
 }

@@ -15,6 +15,7 @@ mod mechanism;
 mod network_mechanics;
 mod network_scission;
 mod tack;
+pub mod tack_panel;
 mod transition;
 
 pub use fchem_elements::{Rational, Refusal, RefusalCode, Result};
