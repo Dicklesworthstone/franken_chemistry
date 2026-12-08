@@ -4,6 +4,7 @@ pub mod budget;
 pub mod cli;
 pub mod engine;
 pub mod output;
+pub mod spec;
 
 #[derive(Clone, Debug)]
 pub struct LabError {

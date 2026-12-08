@@ -30,6 +30,7 @@ pub struct Request {
     pub wall_s: u64,
     pub format: Format,
     pub argv: Vec<String>,
+    pub spec: Option<String>,
 }
 
 pub enum Action {
@@ -105,9 +106,9 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         return Err(LabError::usage("command exceeds bounded argument schema"));
     }
     let command = args[0].as_str();
-    if !matches!(command, "reactor" | "equilibrate") {
+    if !matches!(command, "reactor" | "equilibrate" | "titrate") {
         return Err(LabError::usage(
-            "supported commands are reactor and equilibrate",
+            "supported commands are reactor, equilibrate and titrate",
         ));
     }
     let mut req = Request {
@@ -139,11 +140,17 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
             Format::Json
         },
         argv: args.to_vec(),
+        spec: None,
     };
     let mut seen = BTreeSet::new();
     let mut i = 1;
     while i < args.len() {
         let flag = args[i].as_str();
+        if command == "titrate" && !matches!(flag, "--spec" | "--format" | "--budget-wall-s") {
+            return Err(LabError::usage(format!(
+                "{flag} is not supported by {command}; put model inputs in --spec"
+            )));
+        }
         if !seen.insert(flag) {
             return Err(LabError::usage(format!("duplicate flag {flag}")));
         }
@@ -168,6 +175,7 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
             .ok_or_else(|| LabError::usage(format!("missing value for {flag}")))?;
         i += 1;
         match flag {
+            "--spec" => req.spec = Some(value.clone()),
             "--mech" => req.mechanism = value.clone(),
             "--mix" => req.mixture = mixture(value)?,
             "--mode" => req.mode = value.clone(),
@@ -230,6 +238,17 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
             }
             _ => return Err(LabError::usage(format!("unknown flag {flag}"))),
         }
+    }
+    if command == "titrate" {
+        if req.spec.is_none() {
+            return Err(LabError::usage(
+                "titrate requires --spec JSON or --spec @PATH",
+            ));
+        }
+        return Ok(Action::Run(req));
+    }
+    if req.spec.is_some() {
+        return Err(LabError::usage("--spec is not supported by this command"));
     }
     if req.mixture.is_empty() {
         return Err(LabError::usage("--mix is required"));

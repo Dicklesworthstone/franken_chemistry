@@ -12,6 +12,8 @@ pub mod lab;
 pub mod mechanism_scaling;
 #[path = "../../examples/support/mini_json.rs"]
 pub mod mini_json;
+#[path = "../../examples/support/titration.rs"]
+pub mod titration;
 
 use lab::{
     LabError,
@@ -108,6 +110,12 @@ fn run(args: Vec<String>) -> i32 {
     let mut inputs = output::digest(args.join("\0").as_bytes());
     let result = match &request {
         Err(e) => Err(e.clone()),
+        Ok(r) if r.spec.is_some() => lab::spec::prepare(r).and_then(|prepared| {
+            inputs = prepared.input_digest(r);
+            let record = prepared.run(&budget)?;
+            budget.check()?;
+            Ok(record)
+        }),
         Ok(r) => engine::load(r).and_then(|loaded| {
             inputs = output::digest(
                 r.canonical(

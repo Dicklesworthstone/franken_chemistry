@@ -1,8 +1,8 @@
 # R003 thermochemistry workbench
 
 The standalone **r003-lab** binary exposes caller-authored equilibrium and reactor
-queries from the excluded probes/r003-thermochem workspace. This is a partial
-delivery of **FW-52.05** and **FW-52.10**. It does not open a main-workspace
+queries and dilute aqueous titration from the excluded probes/r003-thermochem
+workspace. This is a partial delivery of **FW-52.05**, **FW-52.07** and **FW-52.10**. It does not open a main-workspace
 milestone or admit a physical claim. Successful calculations are Estimated,
 with admitted=false, no operation grants and no measured-corpus write.
 
@@ -163,6 +163,47 @@ A confidence-interval request returns FCHEM-GYM-SENSITIVITY-NOT-STATISTICAL.
 No parameter covariance, statistical uncertainty, predictive validity or
 scientific admission is manufactured by finite differences.
 
+## Aqueous acid-base titration
+
+The `titrate` command exposes the existing charge-balance solver for acetate,
+closed dissolved carbonate and phosphate with NaOH. It returns the complete
+curve in one envelope, including every acid species, hydrogen, hydroxide,
+sodium, computed ionic strength and independent charge/inventory residuals.
+
+~~~sh
+cargo run --locked --bin r003-lab -- titrate \
+  --spec @specs/titration-phosphate.json --format json
+
+cargo run --locked --bin r003-lab -- titrate --spec \
+  '{"schema":"r003.titrate.v1","acid":"acetate","acid_m":0.01,"acid_ml":25,"base_m":0.01,"base_ml":[0,12.5,25,37.5]}' \
+  --format table
+~~~
+
+`--spec` accepts inline JSON or `@PATH`. A specification is bounded to 65,536
+UTF-8 bytes. Unknown fields, duplicate keys, duplicate titrant volumes and
+nonfinite numbers are refused. Concentrations are in **mol/L**, volumes in
+**mL**, and `base_ml` contains 1–1,001 points returned in ascending order.
+Stocks and titrant volumes may be zero; the acid-solution volume must be positive.
+
+The model is fixed at **298.15 K**, with ideal activities, additive volumes
+and complete NaOH dissociation. The optional `temperature_k` field may only
+contain 298.15. The result retains the source-pinned pKa and pKw constants;
+these do not carry empirical validation or calibrated parameter uncertainty.
+Carbonate uses the apparent dissolved CO2/H2CO3 first dissociation constant
+and a closed carbon inventory. Atmospheric gas exchange, precipitation and
+background electrolytes are outside this specification.
+
+Ionic strength is computed from all charged species, including the squared
+charges of multivalent ions. Any point above **0.05 mol/L** refuses the whole
+request with `FCHEM-CLM-OUT-OF-REGIME`. The user cannot override the computed
+ionic strength with an input field. All points must satisfy a charge residual
+below **1e-14 mol/L**; an unresolved point is never omitted from a successful curve.
+
+Equivalent JSON key order, numerical spelling, volume order and inline/file
+inputs produce the same scientific digest. The digest binds all stocks,
+volumes, constants, solver controls and the resource budget. The input file's
+location and display format do not change it.
+
 ## Replay, resource accounting and exits
 
 Results use the [frozen CLI envelope](../delivery/FW-51/fchem_envelope_v1.schema.json).
@@ -197,7 +238,8 @@ existing files are preserved, and computed output into chemdb is refused.
 
 ~~~sh
 cargo test --locked --test kinetics_analysis --test kinetics_sensitivity \
-  --test mechanism_scaling --test r003_lab_cli --test r003_lab_history
+  --test mechanism_scaling --test r003_lab_cli --test r003_lab_history \
+  --test r003_lab_spec
 ~~~
 
 The suites cover analytic production rates, reverse directions, unchanged
@@ -208,6 +250,6 @@ finite differences, censored and failed observations, JSON and real commands.
 The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
 carbon-path and NO sensitivity studies, performance qualification and rch/DSR
 evidence still need their own receipts. This CLI slice does not expose
-peninsula sweeps, flash, liquid mixing or condensed-phase ODE/titration workbenches.
+peninsula sweeps, flash, liquid mixing, cure or BZ oscillator workbenches.
 Those engines can join the same envelope without
 promoting this probe into the main workspace.

@@ -76,9 +76,26 @@ pub fn envelope(
             "Refused",
         ),
     };
-    let protocol = request.map_or_else(||"input validation".into(), |r| if r.command=="reactor" {
-        format!("adiabatic {} reactor to {} s; {} uniform intervals; delta-T ignition threshold 200 K",r.mode,r.end_time_s,r.samples)
-    } else {format!("ideal-gas {} equilibrium over the selected species bank",r.mode)});
+    let protocol = request.map_or_else(||"input validation".into(), |r| match r.command.as_str() {
+        "reactor" => format!("adiabatic {} reactor to {} s; {} uniform intervals; delta-T ignition threshold 200 K",r.mode,r.end_time_s,r.samples),
+        "titrate" => "closed acid/NaOH equilibrium at 298.15 K over the caller's declared titrant volumes".into(),
+        _ => format!("ideal-gas {} equilibrium over the selected species bank",r.mode),
+    });
+    let (population, regime, uncertainty, stopping) = if command == "titrate" {
+        (
+            "one caller-declared closed aqueous acid/NaOH mixture; no demonstrated predictive population",
+            "ideal activities at 298.15 K; computed ionic strength at most 0.05 mol/L; additive volumes; no background electrolyte, gas exchange or precipitation",
+            "charge and inventory residuals diagnose numerical closure; source-pinned equilibrium constants have no calibrated parameter covariance or confidence interval",
+            "all declared volumes must solve within the pH bracket and shared wall/memory budget; any unresolved or out-of-regime point refuses the request",
+        )
+    } else {
+        (
+            "one caller-declared ideal-gas mixture; no demonstrated predictive population",
+            "homogeneous ideal-gas source-supported thermodynamics; no condensed phases or spatial transport",
+            "numerical controls, output sampling and finite-difference diagnostics; no parameter covariance or calibrated confidence interval",
+            "fixed horizon or equilibrium solve, finite sample/channel caps and one shared wall/memory budget; solver failure is not no-ignition",
+        )
+    };
     object(&[
         ("schema", quoted("fchem.cli-envelope.v1")),
         ("provenance", quoted("off-graph-probe:r003-thermochem")),
@@ -118,31 +135,11 @@ pub fn envelope(
         (
             "five_explicits",
             object(&[
-                (
-                    "population",
-                    quoted(
-                        "one caller-declared ideal-gas mixture; no demonstrated predictive population",
-                    ),
-                ),
+                ("population", quoted(population)),
                 ("protocol", quoted(&protocol)),
-                (
-                    "regime",
-                    quoted(
-                        "homogeneous ideal-gas source-supported thermodynamics; no condensed phases or spatial transport",
-                    ),
-                ),
-                (
-                    "uncertainty",
-                    quoted(
-                        "numerical controls, output sampling and finite-difference diagnostics; no parameter covariance or calibrated confidence interval",
-                    ),
-                ),
-                (
-                    "stopping_policy",
-                    quoted(
-                        "fixed horizon or equilibrium solve, finite sample/channel caps and one shared wall/memory budget; solver failure is not no-ignition",
-                    ),
-                ),
+                ("regime", quoted(regime)),
+                ("uncertainty", quoted(uncertainty)),
+                ("stopping_policy", quoted(stopping)),
             ]),
         ),
         ("conservation_residuals", conservation),
@@ -173,6 +170,37 @@ pub fn help_json() -> String {
         (
             "commands",
             object(&[
+                (
+                    "titrate",
+                    object(&[
+                        (
+                            "input",
+                            quoted("--spec JSON or --spec @PATH; maximum 65536 UTF-8 bytes"),
+                        ),
+                        ("schema", quoted("r003.titrate.v1")),
+                        (
+                            "acid",
+                            array(&["acetate", "carbonate", "phosphate"].map(quoted)),
+                        ),
+                        (
+                            "required_fields",
+                            array(
+                                &["schema", "acid", "acid_m", "acid_ml", "base_m", "base_ml"]
+                                    .map(quoted),
+                            ),
+                        ),
+                        (
+                            "base_ml",
+                            quoted(
+                                "1..=1001 distinct nonnegative titrant volumes; returned in ascending order",
+                            ),
+                        ),
+                        (
+                            "temperature_k",
+                            quoted("optional; only 298.15 K is supported"),
+                        ),
+                    ]),
+                ),
                 (
                     "equilibrate",
                     object(&[(
@@ -258,7 +286,7 @@ pub fn help_json() -> String {
         ),
         (
             "not_yet_supported",
-            array(&["peninsula sweep", "flash", "mix", "cure", "bz", "titrate"].map(quoted)),
+            array(&["peninsula sweep", "flash", "mix", "cure", "bz"].map(quoted)),
         ),
     ])
 }
