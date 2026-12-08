@@ -1,5 +1,7 @@
 //! Parse the sourced branch transfer and reported DSC record for a retained article component.
 
+mod trace;
+
 use super::{bounds, invalid, take_string, ArticleCalorimetry};
 use crate::basis::weighed::ArticleDscTransfer;
 use crate::recipe::toml::Value;
@@ -51,7 +53,8 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
         "J/g-article" => DscMassBasis::FinalArticle,
         _ => return Err(invalid("unknown DSC heat normalization")),
     };
-    let enthalpy = bounds(dsc.remove("enthalpy").as_ref(), "article.latent.dsc.enthalpy")?;
+    let reported = dsc.remove("enthalpy");
+    let acquisition = dsc.remove("trace");
     let source = take_string(&mut dsc, "source")?;
     let document = take_string(&mut dsc, "document_blake3")?;
     let hash = document.strip_prefix("blake3:")
@@ -72,7 +75,15 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
     if let Some(key) = dsc.keys().next() {
         return Err(invalid(format!("unknown article.latent.dsc field {key:?}")));
     }
-    let card = CoreDscCard::new(core.as_ref().clone(), SpecRevisionRef::new(hash, &revision, tier)?,
-        QuantityInput::measured(enthalpy, &source)?, basis, scan)?;
+    let record = SpecRevisionRef::new(hash, &revision, tier)?;
+    let core = core.as_ref().clone();
+    let card = match (reported, acquisition) {
+        (Some(value), None) => {
+            let heat = bounds(Some(&value), "article.latent.dsc.enthalpy")?;
+            CoreDscCard::new(core, record, QuantityInput::measured(heat, &source)?, basis, scan)?
+        }
+        (None, Some(value)) => CoreDscCard::from_trace(core, record, &source, basis, scan, trace::parse(value)?)?,
+        _ => return Err(invalid("supply exactly one DSC source: a reported enthalpy or a trace acquisition")),
+    };
     Ok(ArticleCalorimetry { transfer, card })
 }

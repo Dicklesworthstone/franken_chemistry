@@ -371,6 +371,29 @@ thermal_history = "second heating after full crystallization"
     assert!(out.output.contains(r#""per_finished_mass":{"lo":"96/5","hi":"660/17","unit":"J/g-finished-article"}"#));
     assert!(out.output.contains("second heating after full crystallization"));
     assert!(out.output.contains(r#""core_mass_fraction_in_capsule":{"lo":"4/5","hi":"9/10""#));
+    let trace_doc = doc.replace("enthalpy = [\"180\", \"200\"]", "") + r#"
+[article.latent.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = "1"
+correction_gain = "1"
+window_correction_mj = "0"
+reduction_source = "synthetic instrument calibration, core mass and piecewise-linear baseline"
+samples = [["0","1","1"], ["10","16","2"], ["20","7","3"]]
+[article.latent.dsc.trace.tail]
+method = "first-order-return"
+source = "synthetic equilibrated onset and complete event input by 20 s"
+tau_s = ["5","10"]
+"#;
+    let from_trace = run(&trace_doc);
+    assert_eq!(from_trace.exit_code, 0, "{}", from_trace.output);
+    assert!(from_trace.output.contains(r#""window":{"lo":"160","hi":"160","unit":"J/g-core"}"#));
+    assert!(from_trace.output.contains(r#""omitted":{"lo":"20","hi":"40","unit":"J/g-core"}"#));
+    assert!(from_trace.output.contains(r#""origin":"derived""#));
+    assert!(from_trace.output.contains(r#""total":{"lo":"1152","hi":"3780","unit":"J/article"}"#));
+    let no_tail = trace_doc.split("[article.latent.dsc.trace.tail]").next().unwrap();
+    assert!(run(no_tail).output.contains("FCHEM-PROT-TAIL-UNBOUNDED"));
+    let doubled = trace_doc.replace("[article.latent.dsc.trace]", "enthalpy = \"190\"\n[article.latent.dsc.trace]");
+    assert_ne!(run(&doubled).exit_code, 0);
     let cooling = doc.replace("branch = \"melting\"", "branch = \"crystallization\"");
     assert_eq!(run(&cooling).exit_code, 0);
 
