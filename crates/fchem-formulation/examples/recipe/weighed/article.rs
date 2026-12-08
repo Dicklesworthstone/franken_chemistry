@@ -1,38 +1,6 @@
-//! The optional whole-article weighing in a batch record.
-use std::collections::BTreeMap;
-
-use fchem_formulation::FormulationResult;
-use fchem_formulation::basis::weighed::{ArticleRecord, WeighedArticle};
-use fchem_formulation::recipe::toml::Value;
-
-use super::{bounds, invalid, quantity, string, take_string};
-
-pub(super) fn parse(value: Value) -> FormulationResult<(ArticleRecord, Option<Value>)> {
-    let Value::Table(mut fields) = value else {
-        return Err(invalid("article requires a whole-article weighing table"));
-    };
-    let feed_source = take_string(&mut fields, "feed_source")?;
-    let calibration_source = take_string(&mut fields, "calibration_source")?;
-    let source = take_string(&mut fields, "source")?;
-    let indicated_g = bounds(fields.remove("indicated_g").as_ref(), "article.indicated_g")?;
-    let mut retained_slots = BTreeMap::new();
-    if let Some(value) = fields.remove("retained") {
-        let Value::Table(sources) = value else {
-            return Err(invalid("article.retained requires a table of retained slots and sources"));
-        };
-        for (name, source) in sources {
-            let Value::Str(source) = source else {
-                return Err(invalid(format!("retention of {name:?} requires a quoted source")));
-            };
-            retained_slots.insert(name, source);
-        }
-    }
-    let latent = fields.remove("latent");
-    if let Some(name) = fields.keys().next() {
-        return Err(invalid(format!("unknown article field {name:?}")));
-    }
-    Ok((ArticleRecord { feed_source, calibration_source, source, indicated_g, retained_slots }, latent))
-}
+//! Report the final article on the same balance as the feed.
+use fchem_formulation::basis::weighed::WeighedArticle;
+use super::{quantity, string};
 
 pub(super) fn render(article: &WeighedArticle<'_>, latent: &str) -> String {
     let record = article.record();
