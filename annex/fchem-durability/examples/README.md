@@ -287,4 +287,18 @@ Pass a UTF-8 file or `-` for stdin. The [withdrawal control](inputs/withdrawal.t
 
 Supply a complete baseline-corrected withdrawal with strictly increasing separation, starting and ending at or below zero force. Compression is negative and tension is positive. The sampled peak tensile force and the area under the positive part of the piecewise-linear force curve are each divided by the original contact area. Linear interpolation locates each zero crossing, including the transition out of compression. The command expects the caller to select the withdrawal segment and establish the baseline, separation and contact area before extraction.
 
-The control has a 2 N peak and 0.003 J tensile work on a 0.0001 m² footprint, yielding **20,000 Pa** and **30 J/m²**. The JSON record preserves the complete input, the declared origin and exact rational results. These describe the sampled curve under the declared interpolation. Instrument uncertainty, between-sample peaks and physical measurement provenance require separate evidence. The record carries no threshold verdict or grant.
+The control has a 2 N peak and 0.003 J tensile work on a 0.0001 m² footprint, yielding **20,000 Pa** and **30 J/m²**. The JSON record preserves the complete input, the declared origin and exact rational results. These describe the sampled curve under the declared interpolation. Optional instrument calibration bounds are supported below. Between-sample shape and physical measurement provenance require separate evidence. The record carries no threshold verdict or grant.
+
+To propagate a stated calibration support, append all five rows below to the control. Bounds use `low,high`; these example values are synthetic.
+
+```text
+calibration_source=synthetic calibration support
+baseline_offset_n=-0.5,0.5
+force_gain=0.9,1.1
+separation_gain=0.8,1.2
+area_support_m2=0.00009,0.00011
+```
+
+One baseline offset and one force gain apply to every force sample, with corrected tension equal to `force_gain × (recorded_force − baseline_offset_n)`. One travel gain multiplies all separation increments. The area interval describes the original contact area. Gains must be positive and span one, the offset must span zero, and the area bounds must be positive and include the nominal area. The complete trace must cover tensile onset and release over the entire supplied offset range.
+
+The command recomputes the tensile crossings at both extremes of the shared offset. It then bounds the peak and integral over the positive force, travel and area factors. The resulting `calibration_support` is a conservative range conditional on the stated inputs. It covers the supplied calibration box even if the factors are correlated; it carries no confidence probability. Omission of the five rows reports `calibration_support: null`. Sample-specific noise, compliance correction and unsampled force excursions lie outside this calculation.

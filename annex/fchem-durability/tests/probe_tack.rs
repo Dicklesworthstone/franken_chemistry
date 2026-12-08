@@ -91,3 +91,29 @@ fn invalid_method_area_and_missing_context_refuse() {
     input.checkpoint.clear();
     assert_eq!(input.reduce().unwrap_err().code, RefusalCode::MissingAxis);
 }
+
+#[test]
+fn shared_calibration_moves_both_zero_crossings_before_gain_and_area_scaling() {
+    use fchem_durability::TackCalibration;
+    use fchem_elements::RationalInterval;
+
+    let interval = |a, b| RationalInterval::new(q(a), q(b)).unwrap();
+    let input = trace(&[("0", "-2"), ("0.002", "2"), ("0.005", "-1")]);
+    let mut cal = TackCalibration {
+        baseline_offset_n: interval("-0.5", "0.5"),
+        force_gain: interval("0.9", "1.1"),
+        separation_gain: interval("0.8", "1.2"),
+        original_area_m2: interval("0.00009", "0.00011"),
+        source: "synthetic calibration box".into(),
+    };
+    // Slopes are +2 and -1 N/mm: raw tensile work = 0.75 * peak² N mm.
+    let result = input.reduce_with_calibration(&cal).unwrap();
+    assert_eq!(result.max_stress_pa, interval("135000/11", "275000/9"));
+    assert_eq!(result.work_j_m2, interval("243/22", "275/4"));
+    assert!(result.work_j_m2.contains(result.nominal.work_j_m2));
+    cal.baseline_offset_n = interval("-2", "0");
+    assert_eq!(input.reduce_with_calibration(&cal).unwrap_err().code, RefusalCode::ExtractUndefined);
+    cal.baseline_offset_n = interval("0", "0");
+    cal.force_gain = interval("0", "1");
+    assert!(input.reduce_with_calibration(&cal).is_err());
+}

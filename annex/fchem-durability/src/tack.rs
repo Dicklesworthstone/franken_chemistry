@@ -3,6 +3,7 @@
 //! Neither a measurement-event registration nor an acceptance decision is made here.
 
 use crate::{Rational, Refusal, RefusalCode, Result};
+use fchem_elements::RationalInterval;
 
 pub const MAX_TACK_SAMPLES: usize = 16_384;
 
@@ -122,42 +123,106 @@ impl ProbeTackTrace {
         if self.original_area_m2 <= Rational::ZERO {
             return Err(undefined("original contact area must be strictly positive"));
         }
-        if !(2..=MAX_TACK_SAMPLES).contains(&self.samples.len()) {
-            return Err(undefined("withdrawal requires between 2 and 16384 samples"));
-        }
-        if self.samples[0].tensile_force_n > Rational::ZERO
-            || self.samples[self.samples.len() - 1].tensile_force_n > Rational::ZERO
-        {
-            return Err(undefined("withdrawal omits a tensile onset or return to baseline"));
-        }
-        let mut peak = Rational::ZERO;
-        let mut work = Rational::ZERO;
-        for pair in self.samples.windows(2) {
-            let (a, b) = (pair[0], pair[1]);
-            if b.separation_m <= a.separation_m {
-                return Err(undefined("withdrawal separation must increase strictly"));
-            }
-            let high = a.tensile_force_n.max(b.tensile_force_n);
-            if high <= Rational::ZERO {
-                continue;
-            }
-            peak = peak.max(high);
-            let low = a.tensile_force_n.min(b.tensile_force_n);
-            let width = b.separation_m.checked_sub(a.separation_m)?;
-            let (tensile_width, force_sum) = if low.is_negative() {
-                let fraction = high.checked_div(high.checked_sub(low)?)?;
-                (width.checked_mul(fraction)?, high)
-            } else {
-                (width, high.checked_add(low)?)
-            };
-            work = work.checked_add(
-                force_sum.checked_div(Rational::integer(2))?.checked_mul(tensile_width)?,
-            )?;
-        }
+        let (peak, work) = tensile_curve(&self.samples, Rational::ZERO)?;
         Ok(TackReduction {
             trace: self,
             max_stress_pa: peak.checked_div(self.original_area_m2)?,
             work_j_m2: work.checked_div(self.original_area_m2)?,
         })
+    }
+}
+
+fn tensile_curve(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Result<(Rational, Rational)> {
+    if !(2..=MAX_TACK_SAMPLES).contains(&samples.len()) {
+        return Err(undefined("withdrawal requires between 2 and 16384 samples"));
+    }
+    if samples[0].tensile_force_n > baseline_offset_n
+        || samples[samples.len() - 1].tensile_force_n > baseline_offset_n
+    {
+        return Err(undefined("withdrawal omits a tensile onset or return to baseline"));
+    }
+    let mut peak = Rational::ZERO;
+    let mut work = Rational::ZERO;
+    for pair in samples.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if b.separation_m <= a.separation_m {
+            return Err(undefined("withdrawal separation must increase strictly"));
+        }
+        let high = a.tensile_force_n.max(b.tensile_force_n);
+        if high <= baseline_offset_n {
+            continue;
+        }
+        let high = high.checked_sub(baseline_offset_n)?;
+        peak = peak.max(high);
+        let low = a.tensile_force_n.min(b.tensile_force_n).checked_sub(baseline_offset_n)?;
+        let width = b.separation_m.checked_sub(a.separation_m)?;
+        let (tensile_width, force_sum) = if low.is_negative() {
+            let fraction = high.checked_div(high.checked_sub(low)?)?;
+            (width.checked_mul(fraction)?, high)
+        } else {
+            (width, high.checked_add(low)?)
+        };
+        work = work.checked_add(
+            force_sum.checked_div(Rational::integer(2))?.checked_mul(tensile_width)?,
+        )?;
+    }
+    Ok((peak, work))
+}
+
+/// Shared instrument calibration support for a sampled withdrawal. Each
+/// factor is constant across the trace. No independence assumption is needed
+/// for an outer enclosure over these intervals.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TackCalibration {
+    /// Corrected tensile force = force_gain × (recorded force − baseline offset).
+    pub baseline_offset_n: RationalInterval,
+    pub force_gain: RationalInterval,
+    /// Corrected separation increments = separation_gain × recorded increments.
+    pub separation_gain: RationalInterval,
+    pub original_area_m2: RationalInterval,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TackCalibrationReduction<'a> {
+    pub nominal: TackReduction<'a>,
+    pub calibration: &'a TackCalibration,
+    pub max_stress_pa: RationalInterval,
+    pub work_j_m2: RationalInterval,
+}
+
+impl ProbeTackTrace {
+    /// Enclose the sampled extraction over an authored calibration box.
+    /// At every separation the positive tensile part decreases monotonically
+    /// with baseline offset. Peak and integral therefore reach their extrema
+    /// on the two shared-offset traces, including changes of zero crossing.
+    pub fn reduce_with_calibration<'a>(
+        &'a self,
+        calibration: &'a TackCalibration,
+    ) -> Result<TackCalibrationReduction<'a>> {
+        let nominal = self.reduce()?;
+        let source = &calibration.source;
+        if source.trim().is_empty() || source.len() > 1024 || source.chars().any(char::is_control) {
+            return Err(missing("calibration_source"));
+        }
+        for gain in [calibration.force_gain, calibration.separation_gain] {
+            if gain.lo() <= Rational::ZERO || !gain.contains(Rational::ONE) {
+                return Err(undefined("calibration gains must be positive and contain one"));
+            }
+        }
+        if calibration.original_area_m2.lo() <= Rational::ZERO
+            || !calibration.original_area_m2.contains(self.original_area_m2)
+            || !calibration.baseline_offset_n.contains(Rational::ZERO)
+        {
+            return Err(undefined("area support must be positive and contain nominal area, and baseline-offset support must contain zero"));
+        }
+        let (peak_low, work_low) = tensile_curve(&self.samples, calibration.baseline_offset_n.hi())?;
+        let (peak_high, work_high) = tensile_curve(&self.samples, calibration.baseline_offset_n.lo())?;
+        let force_per_area = calibration.force_gain.checked_div(calibration.original_area_m2)?;
+        let max_stress_pa = RationalInterval::new(peak_low, peak_high)?.checked_mul(force_per_area)?;
+        let work_j_m2 = RationalInterval::new(work_low, work_high)?
+            .checked_mul(force_per_area)?
+            .checked_mul(calibration.separation_gain)?;
+        Ok(TackCalibrationReduction { nominal, calibration, max_stress_pa, work_j_m2 })
     }
 }

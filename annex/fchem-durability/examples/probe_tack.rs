@@ -2,8 +2,9 @@
 
 use fchem_durability::{
     MAX_TACK_SAMPLES, ProbeTackMethod, ProbeTackTrace, Rational, Refusal, RefusalCode, Result,
-    TackTraceOrigin, WithdrawalSample,
+    TackCalibration, TackTraceOrigin, WithdrawalSample,
 };
+use fchem_elements::RationalInterval;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -40,7 +41,16 @@ fn number(value: &str, field: &str) -> Result<Rational> {
     })
 }
 
-fn parse(document: &str) -> Result<ProbeTackTrace> {
+fn interval(value: &str, field: &str) -> Result<RationalInterval> {
+    let (lo, hi) = value.split_once(',').ok_or_else(|| invalid(format!("{field} needs low,high bounds")))?;
+    let (lo, hi) = (number(lo.trim(), field)?, number(hi.trim(), field)?);
+    if lo > hi {
+        return Err(invalid(format!("{field} bounds are reversed")));
+    }
+    RationalInterval::new(lo, hi)
+}
+
+fn parse(document: &str) -> Result<(ProbeTackTrace, Option<TackCalibration>)> {
     let mut fields = BTreeMap::new();
     let mut samples = Vec::new();
     for (index, line) in document.lines().enumerate() {
@@ -96,10 +106,21 @@ fn parse(document: &str) -> Result<ProbeTackTrace> {
         residue: take(&mut fields, "residue")?.into(),
         samples,
     };
+    let calibration = if let Some(source) = fields.remove("calibration_source") {
+        Some(TackCalibration {
+            source: source.into(),
+            baseline_offset_n: interval(take(&mut fields, "baseline_offset_n")?, "baseline_offset_n")?,
+            force_gain: interval(take(&mut fields, "force_gain")?, "force_gain")?,
+            separation_gain: interval(take(&mut fields, "separation_gain")?, "separation_gain")?,
+            original_area_m2: interval(take(&mut fields, "area_support_m2")?, "area_support_m2")?,
+        })
+    } else {
+        None
+    };
     if let Some(name) = fields.keys().next() {
         return Err(invalid(format!("unknown field {name}")));
     }
-    Ok(trace)
+    Ok((trace, calibration))
 }
 
 fn quoted(text: &str) -> String {
@@ -123,8 +144,21 @@ fn report(document: &str) -> Result<String> {
     if document.len() as u64 > MAX_INPUT_BYTES {
         return Err(invalid("trace document exceeds 1 MiB"));
     }
-    let trace = parse(document)?;
-    let result = trace.reduce()?;
+    let (trace, calibration) = parse(document)?;
+    let (result, support) = if let Some(input) = &calibration {
+        let bounded = trace.reduce_with_calibration(input)?;
+        let support = format!(
+            concat!(
+                "{{\"source\":{},\"max_stress_pa\":[\"{}\",\"{}\"],",
+                "\"work_j_m2\":[\"{}\",\"{}\"]}}"
+            ),
+            quoted(&input.source), bounded.max_stress_pa.lo(), bounded.max_stress_pa.hi(),
+            bounded.work_j_m2.lo(), bounded.work_j_m2.hi(),
+        );
+        (bounded.nominal, support)
+    } else {
+        (trace.reduce()?, String::from("null"))
+    };
     let origin = match trace.origin {
         TackTraceOrigin::DeclaredMeasurement => "declared-measurement",
         TackTraceOrigin::SyntheticControl => "synthetic-control",
@@ -134,10 +168,10 @@ fn report(document: &str) -> Result<String> {
             "{{\"protocol\":\"PROT-TACK-01\",\"origin\":{},\"specimen\":{},\"checkpoint\":{},",
             "\"probe_tack_max_stress_pa\":\"{}\",\"probe_tack_work_j_m2\":\"{}\",",
             "\"extraction\":\"piecewise-linear positive tension per original area\",",
-            "\"admitted\":false,\"grants\":[],\"trace_document\":{}}}"
+            "\"calibration_support\":{},\"admitted\":false,\"grants\":[],\"trace_document\":{}}}"
         ),
         quoted(origin), quoted(&trace.specimen), quoted(&trace.checkpoint),
-        result.max_stress_pa, result.work_j_m2, quoted(document),
+        result.max_stress_pa, result.work_j_m2, support, quoted(document),
     ))
 }
 
@@ -191,6 +225,14 @@ mod tests {
         assert!(record.contains("\"probe_tack_work_j_m2\":\"30\""));
         assert!(record.contains("\"origin\":\"synthetic-control\""));
         assert!(record.contains(&quoted(INPUT)));
+    }
+
+    #[test]
+    fn optional_calibration_is_complete_or_refused() {
+        let input = format!("{INPUT}\ncalibration_source=synthetic bounds\nbaseline_offset_n=-1/2,1/2\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n");
+        let record = report(&input).unwrap();
+        assert!(record.contains("\"work_j_m2\":[\"135/8\",\"375/8\"]"));
+        assert!(report(&input.replace("force_gain=1,1", "")).is_err());
     }
 
     #[test]
