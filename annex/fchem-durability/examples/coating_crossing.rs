@@ -4,7 +4,8 @@ use fchem_durability::crossing::{
     FailureEvent, FailureLaw, FailureSchedule, InspectionPath, InspectionRule,
     MAX_CHECKPOINTS, MAX_PATHS, path_refusal,
 };
-use fchem_durability::{Rational, Result};
+use fchem_durability::{Rational, RefusalCode, Result};
+use fchem_elements::RationalInterval;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Read};
@@ -16,13 +17,20 @@ use json::quoted;
 
 const MAX_BYTES: usize = 1024 * 1024;
 
+fn number(text: &str, name: &str) -> Result<Rational> {
+    text.parse().map_err(|err: fchem_durability::Refusal| {
+        if err.code == RefusalCode::Overflow { err }
+        else { path_refusal(format!("invalid exact number for {name}")) }
+    })
+}
+
 fn rationals(text: &str) -> Result<Vec<Rational>> {
     let mut values = Vec::new();
     for raw in text.split(',') {
         if values.len() == MAX_CHECKPOINTS {
             return Err(path_refusal("too many checkpoint values"));
         }
-        values.push(raw.trim().parse()?);
+        values.push(number(raw.trim(), "checkpoint value")?);
     }
     Ok(values)
 }
@@ -52,7 +60,7 @@ fn report(document: &str) -> Result<String> {
                 return Err(path_refusal("path indicators must be at most 256 ASCII zeroes or ones"));
             }
             paths.push(InspectionPath {
-                weight: weight.trim().parse()?,
+                weight: number(weight.trim(), "path weight")?,
                 failed: bits.bytes().map(|b| b == b'1').collect(),
             });
         } else if fields.insert(key, value).is_some() {
@@ -73,7 +81,7 @@ fn report(document: &str) -> Result<String> {
     let event = match event_name {
         "first" => FailureEvent::First,
         "terminal" => FailureEvent::Terminal,
-        "persistent" => FailureEvent::Persistent { dwell_s: take(&mut fields, "dwell_s")?.parse()? },
+        "persistent" => FailureEvent::Persistent { dwell_s: number(take(&mut fields, "dwell_s")?, "dwell_s")? },
         _ => return Err(path_refusal("event must be first, terminal or persistent")),
     };
     let rule_name = take(&mut fields, "rule")?;
@@ -88,28 +96,38 @@ fn report(document: &str) -> Result<String> {
         _ => return Err(path_refusal("absorbing must be true or false")),
     };
     let times_s = rationals(take(&mut fields, "times_s")?)?;
-    let horizon_s = take(&mut fields, "horizon_s")?.parse()?;
-    let maximum_horizon_s = take(&mut fields, "maximum_horizon_s")?.parse()?;
+    let horizon_s = number(take(&mut fields, "horizon_s")?, "horizon_s")?;
+    let maximum_horizon_s = number(take(&mut fields, "maximum_horizon_s")?, "maximum_horizon_s")?;
     let law_name = take(&mut fields, "law")?;
     let law = match law_name {
         "marginals" if paths.is_empty() => FailureLaw::Marginals(rationals(take(&mut fields, "probabilities")?)?),
         "weighted-inspections" => FailureLaw::WeightedInspections(paths),
         _ => return Err(path_refusal("use marginals with probabilities, or weighted-inspections with path rows")),
     };
+    let requested = fields.remove("answer").unwrap_or("support");
     if let Some(key) = fields.keys().next() { return Err(path_refusal(format!("unexpected field {key}"))); }
     let schedule = FailureSchedule { times_s, maximum_horizon_s, absorbing, law };
-    let support = schedule.probability(event, rule, horizon_s)?;
+    let support = match requested {
+        "support" => schedule.probability(event, rule, horizon_s)?,
+        "point" => RationalInterval::point(schedule.point_probability(event, rule, horizon_s)?),
+        _ => return Err(path_refusal("answer must be support or point")),
+    };
+    let dwell = match event {
+        FailureEvent::Persistent { dwell_s } => quoted(&dwell_s.to_string()),
+        _ => String::from("null"),
+    };
     Ok(format!(
         concat!(
             "{{\"population\":{},\"exposure_protocol\":{},\"endpoint_contract\":{},",
             "\"failure_definition\":{},\"law_source\":{},\"event\":{},\"rule\":{},",
             "\"absorbing\":{},\"horizon_s\":\"{}\",\"law\":{},",
+            "\"maximum_horizon_s\":\"{}\",\"dwell_s\":{},\"answer\":{},",
             "\"failure_probability\":{{\"lo\":\"{}\",\"hi\":\"{}\"}},",
             "\"authority\":\"unadmitted\",\"grants\":[],\"input_document\":{}}}"
         ),
         quoted(population), quoted(exposure), quoted(endpoint), quoted(failure),
         quoted(source), quoted(event_name), quoted(rule_name), absorbing, horizon_s,
-        quoted(law_name), support.lo(), support.hi(), quoted(document),
+        quoted(law_name), maximum_horizon_s, dwell, quoted(requested), support.lo(), support.hi(), quoted(document),
     ))
 }
 
@@ -166,6 +184,12 @@ mod tests {
             .collect::<Vec<_>>().join("\n").replace("law=weighted-inspections", "law=marginals\nprobabilities=0.1,0.1");
         let record = report(&marginals).unwrap();
         assert!(record.contains("\"failure_probability\":{\"lo\":\"1/10\",\"hi\":\"1/5\"}"));
+        let unresolved = report(&format!("{marginals}\nanswer=point")).unwrap_err();
+        assert_eq!(unresolved.code, RefusalCode::DurabilityPathLawUndeclared);
+        let exact = report(&format!("{marginals}\nanswer=point").replace("event=first", "event=terminal")).unwrap();
+        assert!(exact.contains("\"answer\":\"point\""));
+        assert_eq!(report(&marginals.replace("horizon_s=20", "horizon_s=two")).unwrap_err().code,
+            RefusalCode::DurabilityPathLawUndeclared);
         assert!(report(&format!("{marginals}\npath=1,00")).is_err());
         assert!(report(&format!("{marginals}\nunknown=1")).is_err());
         assert!(report(&marginals.replace("event=first", "event=persistent")).is_err());

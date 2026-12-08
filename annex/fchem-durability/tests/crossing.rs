@@ -110,3 +110,14 @@ fn refuses_malformed_and_out_of_horizon_requests() {
     s.times_s[1] = q("10");
     assert!(s.probability(First, Discrete, q("10")).is_err());
 }
+
+#[test]
+fn point_only_requires_identification_under_the_declared_path_rule() {
+    let s = schedule(&["0.1", "0.2"], false);
+    let error = s.point_probability(First, Discrete, q("20")).unwrap_err();
+    assert_eq!(error.code, RefusalCode::DurabilityPathLawUndeclared);
+    assert!(error.reason.contains("[1/5, 3/10]"));
+    assert_eq!(s.point_probability(Terminal, Discrete, q("20")).unwrap(), q("0.2"));
+    let all_failed = schedule(&["1", "0.3"], false);
+    assert_eq!(all_failed.point_probability(First, Discrete, q("20")).unwrap(), q("1"));
+}

@@ -144,6 +144,25 @@ impl FailureSchedule {
         }
     }
 
+    /// Satisfy an explicit point-probability request only when the declared
+    /// law and inspection rule identify the event probability at this horizon.
+    pub fn point_probability(
+        &self,
+        event: FailureEvent,
+        rule: InspectionRule,
+        horizon_s: Rational,
+    ) -> Result<Rational> {
+        let support = self.probability(event, rule, horizon_s)?;
+        if support.lo() == support.hi() {
+            Ok(support.lo())
+        } else {
+            Err(path_refusal(format!(
+                "the requested point probability is unidentified: event support is [{}, {}]",
+                support.lo(), support.hi(),
+            )))
+        }
+    }
+
     fn marginal_bounds(
         &self, p: &[Rational], event: FailureEvent, rule: InspectionRule,
         horizon: Rational, count: usize,
