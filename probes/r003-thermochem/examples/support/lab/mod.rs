@@ -3,6 +3,8 @@
 pub mod budget;
 pub mod cli;
 pub mod engine;
+pub mod flash_spec;
+pub mod liquid_spec;
 pub mod output;
 pub mod spec;
 

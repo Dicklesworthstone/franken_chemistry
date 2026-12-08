@@ -2,7 +2,7 @@ use super::{
     LabError,
     budget::Budget,
     cli::Request,
-    output::{array, number, object, quoted},
+    output::{array, number, object, quoted, residual},
 };
 use crate::{custom_mech, kinetics_analysis, kinetics_sensitivity, mechanism_scaling};
 use fs_gas::chemistry::isobaric;
@@ -824,14 +824,6 @@ fn state_json(
     ]))
 }
 
-fn residual(value: f64, unit: &str, tolerance: Option<f64>) -> String {
-    object(&[
-        ("value", number(value)),
-        ("unit", quoted(unit)),
-        ("tolerance", tolerance.map_or("null".into(), number)),
-    ])
-}
-
 fn hp_product_lower_bounds(maximum: f64) -> Vec<f64> {
     [1000.0, 600.0, 300.0]
         .into_iter()
@@ -1252,21 +1244,18 @@ pub fn equilibrate(
                 Some(EQUILIBRIUM_VOLUME_TOLERANCE),
             ),
         ));
-        conservation_fields.push((
-            "internal_energy_residual",
-            state.energy_residual().map_or("null".into(), |r| {
-                residual(r.value(), "J", Some(initial_total * 1e-5))
-            }),
-        ));
-        conservation_fields.push((
-            "entropy_residual",
-            state
-                .thermodynamic()
-                .entropy_residual_j_k()
-                .map_or("null".into(), |r| {
-                    residual(r, "J/K", Some(initial_total * 1e-7))
-                }),
-        ));
+        if let Some(r) = state.energy_residual() {
+            conservation_fields.push((
+                "internal_energy_residual",
+                residual(r.value(), "J", Some(initial_total * 1e-5)),
+            ));
+        }
+        if let Some(r) = state.thermodynamic().entropy_residual_j_k() {
+            conservation_fields.push((
+                "entropy_residual",
+                residual(r, "J/K", Some(initial_total * 1e-7)),
+            ));
+        }
     }
     let conservation = object(&conservation_fields);
     let mut rows = vec![

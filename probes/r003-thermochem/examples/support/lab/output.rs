@@ -33,6 +33,16 @@ pub fn digest(bytes: &[u8]) -> String {
     format!("b3:{}", fs_blake3::hash_bytes(bytes).to_hex())
 }
 
+/// The frozen envelope accepts only dimensional scalar residual records here.
+/// An inapplicable residual is omitted by the caller, never replaced with zero.
+pub fn residual(value: f64, unit: &str, tolerance: Option<f64>) -> String {
+    object(&[
+        ("value", number(value)),
+        ("unit", quoted(unit)),
+        ("tolerance", tolerance.map_or("null".into(), number)),
+    ])
+}
+
 pub const SCHEMA: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../docs/delivery/FW-51/fchem_envelope_v1.schema.json"
@@ -79,22 +89,35 @@ pub fn envelope(
     let protocol = request.map_or_else(||"input validation".into(), |r| match r.command.as_str() {
         "reactor" => format!("adiabatic {} reactor to {} s; {} uniform intervals; delta-T ignition threshold 200 K",r.mode,r.end_time_s,r.samples),
         "titrate" => "closed acid/NaOH equilibrium at 298.15 K over the caller's declared titrant volumes".into(),
+        "mix" => "equal-pressure non-electrolyte liquid model at the caller's temperature and composition; binary regular-solution coexistence where selected".into(),
+        "flash" => "Peng–Robinson fixed-temperature/pressure stability screen, followed by two-phase flash only when instability is witnessed".into(),
         _ => format!("ideal-gas {} equilibrium over the selected species bank",r.mode),
     });
-    let (population, regime, uncertainty, stopping) = if command == "titrate" {
-        (
+    let (population, regime, uncertainty, stopping) = match command {
+        "titrate" => (
             "one caller-declared closed aqueous acid/NaOH mixture; no demonstrated predictive population",
             "ideal activities at 298.15 K; computed ionic strength at most 0.05 mol/L; additive volumes; no background electrolyte, gas exchange or precipitation",
             "charge and inventory residuals diagnose numerical closure; source-pinned equilibrium constants have no calibrated parameter covariance or confidence interval",
             "all declared volumes must solve within the pH bracket and shared wall/memory budget; any unresolved or out-of-regime point refuses the request",
-        )
-    } else {
-        (
+        ),
+        "mix" => (
+            "one caller-declared liquid composition and parameter set; no demonstrated predictive population",
+            "NRTL/UNIQUAC or symmetric binary regular solution within caller-declared temperature support; no electrolytes, polymer network elasticity or pressure-dependent liquid law",
+            "thermodynamic identity and finite-difference diagnostics; NRTL/UNIQUAC local curvature does not establish global stability; no calibrated parameter covariance or confidence interval",
+            "bounded model evaluation and binary coexistence solve within one wall/memory budget; unresolved closure is refused",
+        ),
+        "flash" => (
+            "one caller-declared fluid mixture and Peng–Robinson parameter set; no demonstrated predictive population",
+            "caller-declared temperature and pressure support; explicit critical constants and binary interactions; no solids, reaction, electrolyte treatment or empirical validity grant",
+            "finite deterministic stability seeds, independent material/fugacity audits and near-critical resolution guards; no global-minimum certificate or calibrated confidence interval",
+            "bounded stability and flash iterations under the kernel cap and one shared wall/memory budget; a failed screen or trivial split is never accepted as a resolved phase equilibrium",
+        ),
+        _ => (
             "one caller-declared ideal-gas mixture; no demonstrated predictive population",
             "homogeneous ideal-gas source-supported thermodynamics; no condensed phases or spatial transport",
             "numerical controls, output sampling and finite-difference diagnostics; no parameter covariance or calibrated confidence interval",
             "fixed horizon or equilibrium solve, finite sample/channel caps and one shared wall/memory budget; solver failure is not no-ignition",
-        )
+        ),
     };
     object(&[
         ("schema", quoted("fchem.cli-envelope.v1")),
@@ -170,6 +193,115 @@ pub fn help_json() -> String {
         (
             "commands",
             object(&[
+                (
+                    "flash",
+                    object(&[
+                        (
+                            "input",
+                            quoted("--spec JSON or --spec @PATH; maximum 65536 UTF-8 bytes"),
+                        ),
+                        ("schema", quoted("r003.flash.v1")),
+                        (
+                            "required_fields",
+                            array(
+                                &[
+                                    "schema",
+                                    "components",
+                                    "temperature_k",
+                                    "pressure_pa",
+                                    "temperature_range_k",
+                                    "pressure_range_pa",
+                                    "binary_interaction",
+                                    "parameter_source",
+                                ]
+                                .map(quoted),
+                            ),
+                        ),
+                        (
+                            "component_fields",
+                            array(
+                                &[
+                                    "id",
+                                    "mole_fraction",
+                                    "critical_temperature_k",
+                                    "critical_pressure_pa",
+                                    "acentric_factor",
+                                    "molar_mass_kg_mol",
+                                ]
+                                .map(quoted),
+                            ),
+                        ),
+                        (
+                            "binary_interaction",
+                            quoted(
+                                "explicit symmetric NxN matrix in component order; zero diagonal",
+                            ),
+                        ),
+                        ("example", quoted("specs/flash-methane-ethane.json")),
+                    ]),
+                ),
+                (
+                    "mix",
+                    object(&[
+                        (
+                            "input",
+                            quoted("--spec JSON or --spec @PATH; maximum 65536 UTF-8 bytes"),
+                        ),
+                        ("schema", quoted("r003.mix.v1")),
+                        (
+                            "required_fields",
+                            array(
+                                &[
+                                    "schema",
+                                    "components",
+                                    "temperature_k",
+                                    "temperature_range_k",
+                                    "model",
+                                    "parameter_source",
+                                ]
+                                .map(quoted),
+                            ),
+                        ),
+                        (
+                            "component_fields",
+                            array(&["id", "mole_fraction"].map(quoted)),
+                        ),
+                        (
+                            "models",
+                            object(&[
+                                (
+                                    "nrtl",
+                                    quoted(
+                                        "a, b_k, alpha: explicit NxN matrices; tau_ij=a_ij+b_ij/T",
+                                    ),
+                                ),
+                                (
+                                    "uniquac",
+                                    quoted(
+                                        "a,b_k: NxN matrices; r,q: component vectors; optional q_prime; tau_ij=exp(a_ij+b_ij/T)",
+                                    ),
+                                ),
+                                (
+                                    "regular",
+                                    quoted(
+                                        "two components; chi_constant, chi_inverse_k; chi(T)=A+B/T; full binary coexistence",
+                                    ),
+                                ),
+                            ]),
+                        ),
+                        (
+                            "examples",
+                            array(
+                                &[
+                                    "specs/mix-nrtl.json",
+                                    "specs/mix-uniquac.json",
+                                    "specs/mix-regular.json",
+                                ]
+                                .map(quoted),
+                            ),
+                        ),
+                    ]),
+                ),
                 (
                     "titrate",
                     object(&[
@@ -286,7 +418,7 @@ pub fn help_json() -> String {
         ),
         (
             "not_yet_supported",
-            array(&["peninsula sweep", "flash", "mix", "cure", "bz"].map(quoted)),
+            array(&["peninsula sweep", "cure", "bz"].map(quoted)),
         ),
     ])
 }

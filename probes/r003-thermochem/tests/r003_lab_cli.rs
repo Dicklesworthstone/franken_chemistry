@@ -49,7 +49,9 @@ fn discovery_only_advertises_implemented_commands() {
     let commands = field(&value, "commands");
     assert!(commands.get("reactor").is_some());
     assert!(commands.get("equilibrate").is_some());
-    assert!(commands.get("flash").is_none());
+    assert!(commands.get("flash").is_some());
+    assert!(commands.get("mix").is_some());
+    assert!(commands.get("cure").is_none());
     let schema = invoke(&["--schema"]);
     assert!(schema.status.success());
     parse_json(std::str::from_utf8(&schema.stdout).unwrap()).unwrap();
@@ -429,7 +431,7 @@ fn uv_equilibrium_preserves_original_feed_energy_and_derived_volume() {
     closed_residual(&value, "internal_energy_residual");
     closed_residual(&value, "relative_volume_residual");
     let conservation = field(&value, "conservation_residuals");
-    assert_eq!(field(conservation, "entropy_residual"), &JsonValue::Null);
+    assert!(conservation.get("entropy_residual").is_none());
     assert_eq!(
         field(field(conservation, "enthalpy_change"), "tolerance"),
         &JsonValue::Null
@@ -471,12 +473,10 @@ fn sv_equilibrium_reuses_uv_entropy_for_expansion_and_return() {
     );
     closed_residual(&expanded, "entropy_residual");
     closed_residual(&expanded, "relative_volume_residual");
-    assert_eq!(
-        field(
-            field(&expanded, "conservation_residuals"),
-            "internal_energy_residual"
-        ),
-        &JsonValue::Null
+    assert!(
+        field(&expanded, "conservation_residuals")
+            .get("internal_energy_residual")
+            .is_none()
     );
     assert_eq!(
         field(

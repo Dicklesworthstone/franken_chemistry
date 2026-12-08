@@ -1,0 +1,19 @@
+{
+  "schema": "r003.mix.v1",
+  "parameter_source": "Synthetic mathematical UNIQUAC fixture authored for the R003 workbench; A, B and C do not identify real fluids, and no empirical applicability is asserted.",
+  "components": [
+    { "id": "A", "mole_fraction": 0.2 },
+    { "id": "B", "mole_fraction": 0.3 },
+    { "id": "C", "mole_fraction": 0.5 }
+  ],
+  "temperature_k": 310.0,
+  "temperature_range_k": [280.0, 400.0],
+  "model": {
+    "kind": "uniquac",
+    "a": [[0.0, -0.4, 0.1], [0.2, 0.0, -0.6], [0.4, -0.1, 0.0]],
+    "b_k": [[0.0, 80.0, -100.0], [-40.0, 0.0, 60.0], [30.0, 100.0, 0.0]],
+    "r": [1.0, 1.7, 2.1],
+    "q": [1.2, 1.5, 1.9],
+    "q_prime": [1.1, 1.4, 1.8]
+  }
+}

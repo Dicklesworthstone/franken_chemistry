@@ -1,8 +1,9 @@
 # R003 thermochemistry workbench
 
-The standalone **r003-lab** binary exposes caller-authored equilibrium and reactor
-queries and dilute aqueous titration from the excluded probes/r003-thermochem
-workspace. This is a partial delivery of **FW-52.05**, **FW-52.07** and **FW-52.10**. It does not open a main-workspace
+The standalone **r003-lab** binary exposes caller-authored gas equilibrium,
+reactors, real-gas flash, liquid mixing and dilute aqueous titration from the
+excluded probes/r003-thermochem workspace. This is a partial delivery of
+**FW-52.05**, **FW-52.06**, **FW-52.07** and **FW-52.10**. It does not open a main-workspace
 milestone or admit a physical claim. Successful calculations are Estimated,
 with admitted=false, no operation grants and no measured-corpus write.
 
@@ -163,6 +164,90 @@ A confidence-interval request returns FCHEM-GYM-SENSITIVITY-NOT-STATISTICAL.
 No parameter covariance, statistical uncertainty, predictive validity or
 scientific admission is manufactured by finite differences.
 
+## Real-gas vapor/liquid flash
+
+The `flash` command uses the pinned Peng–Robinson equation of state, tangent-plane
+stability screen and two-phase flash solver. The input contains explicit feed mole
+fractions, critical temperatures and pressures, acentric factors, molar masses,
+a complete symmetric binary-interaction matrix, and caller-declared temperature
+and pressure limits. There is no hidden property lookup or default interaction fit.
+
+~~~sh
+cargo run --locked --bin r003-lab -- flash \
+  --spec @specs/flash-methane-ethane.json --format json
+~~~
+
+The sample is the pinned upstream **methane/ethane regression case at 220 K and
+3 MPa**, with an equal-mole feed and a deliberately single-state declared domain.
+It tests a numerical model; it does not establish measured parameter accuracy or
+an empirical operating envelope. Its `parameter_source` records that distinction.
+
+Use `r003.flash.v1` as the specification schema. Each component requires `id`,
+`mole_fraction`, `critical_temperature_k`, `critical_pressure_pa`, `acentric_factor`
+and `molar_mass_kg_mol`. The full `binary_interaction` matrix follows the input
+component order, has a zero diagonal, and must be symmetric. The kernel sorts
+identities and permutes both matrix axes together. Non-simplex compositions,
+asymmetric matrices and states outside declared parameter support are refused.
+
+The result retains both Wilson-seeded tangent-plane searches and the instability
+witness used to start a flash. Independent fresh-EOS evaluations check phase
+compositions, material balance, Rachford–Rice closure, equal component fugacity,
+Gibbs-energy change and mechanical stiffness. Material and fugacity residuals
+must meet the reported **1e-10** audit tolerance. A split must be nontrivial;
+unresolved near-critical states produce a typed refusal.
+
+Two converged starts are a **finite stability screen**, not a global-minimum
+certificate. A screened homogeneous state has no invented vapor fraction or
+liquid/vapor label. Pure-fluid coexistence with equal-Gibbs roots is refused as
+`FCHEM-PHASE-PT-UNDERDETERMINED`: temperature and pressure alone do not determine
+the phase amounts. The kernel has bounded iterations and a cooperative 15-second
+cap in addition to the command's shared resource budget. Solids, electrolyte
+activity, reactive equilibrium and three-fluid-phase stability are outside this model.
+
+## Nonideal liquid mixtures and demixing
+
+The `mix` command exposes three models under `r003.mix.v1`:
+
+| Model | Declared parameters | Result |
+|---|---|---|
+| NRTL | Full `a`, `b_k`, `alpha` matrices; tau = a + b/T | Activities, excess thermodynamics, analytic derivatives and binary local stability |
+| UNIQUAC | Full `a`, `b_k` matrices; component `r`, `q`, optional `q_prime`; tau = exp(a + b/T) | The same properties with explicit molecular geometry parameters |
+| Symmetric binary regular solution | `chi_constant`, `chi_inverse_k`; chi(T) = A + B/T | Homogeneous properties plus actual binary liquid coexistence, molar phase fractions, binodal and spinodal |
+
+~~~sh
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-nrtl.json
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-uniquac.json
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-regular.json --format table
+~~~
+
+The examples are explicitly **synthetic mathematical fixtures** with abstract
+A/B/C component identities. They are not experimental parameters for named fluids.
+Every caller specifies the components and mole fractions, temperature, supported
+temperature interval, model object and parameter-source declaration. Matrices
+and geometry vectors follow component order and are permuted together during
+canonicalization. At most 16 components are accepted; the regular model is binary.
+
+The result contains activity coefficients, excess Gibbs energy/enthalpy/entropy,
+mixing quantities, and the available analytic temperature and composition
+derivatives. Euler, Gibbs–Duhem and analytic Gibbs–Helmholtz identities are checked
+before the result is returned. A separate central-temperature difference at two
+step sizes checks the enthalpy relation when the declared domain allows it.
+Boundary unavailability and numerical disagreement are reported explicitly.
+
+For a binary NRTL/UNIQUAC mixture, negative curvature identifies **local spinodal
+instability**. Positive curvature does not prove global stability. These models
+do not yet have a global liquid/liquid or azeotrope search in this workbench.
+The separate regular-solution owner does solve its full binary phase split;
+the adapter checks the lever rule, equal chemical potentials, common tangent
+and Gibbs-energy reduction. Phase fractions are fractions of **total moles**.
+A negative thermodynamic factor is never reported as a negative Fick diffusivity.
+
+These are equal-pressure non-electrolyte liquid models. They do not add polymer
+chain entropy, network elasticity, swelling or electrolyte corrections. A
+caller-supplied parameter-source label and validity interval do not grant
+empirical validation. The canonical identity includes the actual numerical
+policy, as well as all model parameters and source declarations.
+
 ## Aqueous acid-base titration
 
 The `titrate` command exposes the existing charge-balance solver for acetate,
@@ -214,7 +299,10 @@ change scientific input identity. Replacing a custom mechanism's file contents
 changes the digest even when its path stays the same.
 
 The envelope carries the compile-time source revision, replay arguments,
-Five Explicits, conservation residuals and resource accounting. An archive
+Five Explicits, conservation residuals and resource accounting. Each outer
+residual has a numeric value, unit and applicable tolerance. Inapplicable
+constraints are omitted; the detailed payload retains the complete diagnostic
+and model scope. An archive
 without Git metadata must supply an accurate FCHEM_GIT_REV when building;
 otherwise the command refuses to fabricate a source stamp.
 
@@ -239,7 +327,8 @@ existing files are preserved, and computed output into chemdb is refused.
 ~~~sh
 cargo test --locked --test kinetics_analysis --test kinetics_sensitivity \
   --test mechanism_scaling --test r003_lab_cli --test r003_lab_history \
-  --test r003_lab_spec
+  --test r003_lab_spec --test liquid_mix --test r003_lab_mix \
+  --test phase_flash --test r003_lab_flash
 ~~~
 
 The suites cover analytic production rates, reverse directions, unchanged
@@ -249,7 +338,8 @@ finite differences, censored and failed observations, JSON and real commands.
 
 The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
 carbon-path and NO sensitivity studies, performance qualification and rch/DSR
-evidence still need their own receipts. This CLI slice does not expose
-peninsula sweeps, flash, liquid mixing, cure or BZ oscillator workbenches.
+evidence still need their own receipts. FW-52.06 still requires its complete
+retrograde-condensation campaign and nonideal-liquid azeotrope/global LLE work.
+This CLI slice does not expose peninsula sweeps, cure or BZ oscillator workbenches.
 Those engines can join the same envelope without
 promoting this probe into the main workspace.

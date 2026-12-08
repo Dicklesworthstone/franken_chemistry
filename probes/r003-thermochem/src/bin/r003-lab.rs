@@ -8,10 +8,14 @@ pub mod kinetics_analysis;
 pub mod kinetics_sensitivity;
 #[path = "../../examples/support/lab/mod.rs"]
 pub mod lab;
+#[path = "../../examples/support/liquid_mix.rs"]
+pub mod liquid_mix;
 #[path = "../../examples/support/mechanism_scaling.rs"]
 pub mod mechanism_scaling;
 #[path = "../../examples/support/mini_json.rs"]
 pub mod mini_json;
+#[path = "../../examples/support/phase_flash.rs"]
+pub mod phase_flash;
 #[path = "../../examples/support/titration.rs"]
 pub mod titration;
 
@@ -166,7 +170,7 @@ fn run(args: Vec<String>) -> i32 {
                         "\nNumerical diagnostics only. No calibrated confidence interval or service-life claim."
                     );
                     println!(
-                        "Use --format json for complete species, reaction, flux and sensitivity records."
+                        "Use --format json for complete model inputs, resolved states and numerical diagnostics."
                     );
                 }
                 Err(e) => println!("{}\n{}\nRepair: {}", e.code, e.what, e.fix),

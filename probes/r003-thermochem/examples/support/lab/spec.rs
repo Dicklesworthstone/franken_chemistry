@@ -17,7 +17,13 @@ use std::io::Read;
 const MAX_SPEC_BYTES: usize = 65_536;
 
 pub struct Prepared {
-    titration: TitrationSpec,
+    model: PreparedModel,
+}
+
+enum PreparedModel {
+    Titration(TitrationSpec),
+    Liquid(super::liquid_spec::PreparedMix),
+    Flash(super::flash_spec::PreparedFlash),
 }
 
 #[derive(Clone)]
@@ -30,7 +36,7 @@ struct TitrationSpec {
     base_ml: Vec<f64>,
 }
 
-fn check_keys(value: &JsonValue, allowed: &[&str]) -> Result<(), LabError> {
+pub(super) fn check_keys(value: &JsonValue, allowed: &[&str]) -> Result<(), LabError> {
     let entries = value
         .as_obj()
         .ok_or_else(|| LabError::usage("specification must be a JSON object"))?;
@@ -44,19 +50,19 @@ fn check_keys(value: &JsonValue, allowed: &[&str]) -> Result<(), LabError> {
     Ok(())
 }
 
-fn required<'a>(value: &'a JsonValue, key: &str) -> Result<&'a JsonValue, LabError> {
+pub(super) fn required<'a>(value: &'a JsonValue, key: &str) -> Result<&'a JsonValue, LabError> {
     value
         .get(key)
         .ok_or_else(|| LabError::usage(format!("missing specification field {key}")))
 }
 
-fn text_field<'a>(value: &'a JsonValue, key: &str) -> Result<&'a str, LabError> {
+pub(super) fn text_field<'a>(value: &'a JsonValue, key: &str) -> Result<&'a str, LabError> {
     required(value, key)?
         .as_str()
         .ok_or_else(|| LabError::usage(format!("{key} must be a string")))
 }
 
-fn numeric(value: &JsonValue, key: &str) -> Result<f64, LabError> {
+pub(super) fn numeric(value: &JsonValue, key: &str) -> Result<f64, LabError> {
     required(value, key)?
         .as_f64()
         .filter(|v| v.is_finite())
@@ -64,7 +70,11 @@ fn numeric(value: &JsonValue, key: &str) -> Result<f64, LabError> {
         .ok_or_else(|| LabError::usage(format!("{key} must be a finite number")))
 }
 
-fn numeric_array(value: &JsonValue, key: &str, maximum: usize) -> Result<Vec<f64>, LabError> {
+pub(super) fn numeric_array(
+    value: &JsonValue,
+    key: &str,
+    maximum: usize,
+) -> Result<Vec<f64>, LabError> {
     let entries = required(value, key)?
         .as_arr()
         .ok_or_else(|| LabError::usage(format!("{key} must be an array")))?;
@@ -83,6 +93,28 @@ fn numeric_array(value: &JsonValue, key: &str, maximum: usize) -> Result<Vec<f64
                 .ok_or_else(|| LabError::usage(format!("{key} must contain finite numbers")))
         })
         .collect()
+}
+
+/// Stable full-precision JSON for already bounded parser values. Object order
+/// is representational; array order retains the model's declared meaning.
+pub(super) fn canonical_json(value: &JsonValue) -> String {
+    match value {
+        JsonValue::Null => "null".into(),
+        JsonValue::Bool(v) => v.to_string(),
+        JsonValue::Num(v) => number(if *v == 0.0 { 0.0 } else { *v }),
+        JsonValue::Str(v) => quoted(v),
+        JsonValue::Arr(v) => array(&v.iter().map(canonical_json).collect::<Vec<_>>()),
+        JsonValue::Obj(entries) => {
+            let mut fields = entries.iter().collect::<Vec<_>>();
+            fields.sort_by(|a, b| a.0.cmp(&b.0));
+            object(
+                &fields
+                    .into_iter()
+                    .map(|(k, v)| (k.as_str(), canonical_json(v)))
+                    .collect::<Vec<_>>(),
+            )
+        }
+    }
 }
 
 fn read_spec(raw: &str) -> Result<JsonValue, LabError> {
@@ -123,8 +155,19 @@ pub fn prepare(request: &Request) -> Result<Prepared, LabError> {
             .as_deref()
             .ok_or_else(|| LabError::usage("--spec is required"))?,
     )?;
-    if request.command != "titrate" {
-        return Err(LabError::usage("unsupported specification command"));
+    match request.command.as_str() {
+        "mix" => {
+            return Ok(Prepared {
+                model: PreparedModel::Liquid(super::liquid_spec::prepare(&value)?),
+            });
+        }
+        "flash" => {
+            return Ok(Prepared {
+                model: PreparedModel::Flash(super::flash_spec::prepare(&value)?),
+            });
+        }
+        "titrate" => {}
+        _ => return Err(LabError::usage("unsupported specification command")),
     }
     check_keys(
         &value,
@@ -184,12 +227,22 @@ pub fn prepare(request: &Request) -> Result<Prepared, LabError> {
     if spec.base_ml.windows(2).any(|pair| pair[0] == pair[1]) {
         return Err(LabError::usage("base_ml contains a duplicate volume"));
     }
-    Ok(Prepared { titration: spec })
+    Ok(Prepared {
+        model: PreparedModel::Titration(spec),
+    })
 }
 
 impl Prepared {
     pub fn input_digest(&self, request: &Request) -> String {
-        let spec = &self.titration;
+        let spec = match &self.model {
+            PreparedModel::Titration(spec) => spec,
+            PreparedModel::Liquid(prepared) => {
+                return specification_digest(request, &prepared.canonical);
+            }
+            PreparedModel::Flash(prepared) => {
+                return specification_digest(request, &prepared.canonical);
+            }
+        };
         let canonical = object(&[
             ("schema", quoted("r003-lab-spec-input.v1")),
             ("command", quoted(&request.command)),
@@ -227,7 +280,11 @@ impl Prepared {
     }
 
     pub fn run(&self, budget: &Budget) -> Result<ResultRecord, LabError> {
-        let spec = &self.titration;
+        let spec = match &self.model {
+            PreparedModel::Titration(spec) => spec,
+            PreparedModel::Liquid(prepared) => return prepared.run(budget),
+            PreparedModel::Flash(prepared) => return prepared.run(budget),
+        };
         let mut points = Vec::with_capacity(spec.base_ml.len());
         let mut maximum_charge = 0.0_f64;
         let mut maximum_acid_balance = 0.0_f64;
@@ -250,7 +307,7 @@ impl Prepared {
                 titration::titrate(spec.acid, spec.acid_m, spec.acid_ml, spec.base_m, *base_ml)
                     .map_err(|error| {
                         let code = match error {
-                        titration::Refusal::ChargeBalance => "FCHEM-NUM-SOLVER-FAILURE",
+                            titration::Refusal::ChargeBalance => "FCHEM-NUM-SOLVER-FAILURE",
                             _ => "FCHEM-CLM-OUT-OF-REGIME",
                         };
                         LabError::new(
@@ -306,11 +363,14 @@ impl Prepared {
             ));
         }
         let conservation = object(&[
-            ("maximum_absolute_charge_residual_m", object(&[
-                ("value", number(maximum_charge)),
-                ("unit", quoted("mol/L")),
-                ("tolerance", number(1e-14)),
-            ])),
+            (
+                "maximum_absolute_charge_residual_m",
+                object(&[
+                    ("value", number(maximum_charge)),
+                    ("unit", quoted("mol/L")),
+                    ("tolerance", number(1e-14)),
+                ]),
+            ),
             (
                 "maximum_absolute_acid_inventory_residual_m",
                 object(&[
@@ -385,4 +445,19 @@ impl Prepared {
             svg: None,
         })
     }
+}
+
+fn specification_digest(request: &Request, canonical: &str) -> String {
+    digest(
+        object(&[
+            ("schema", quoted("r003-lab-spec-input.v1")),
+            ("command", quoted(&request.command)),
+            ("frankensim_rev", quoted(FRANKENSIM_REV)),
+            ("specification", canonical.into()),
+            ("wall_s", request.wall_s.to_string()),
+            ("limit_rss_mib", "1024".into()),
+            ("limit_cores", "1".into()),
+        ])
+        .as_bytes(),
+    )
 }

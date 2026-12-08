@@ -106,9 +106,12 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         return Err(LabError::usage("command exceeds bounded argument schema"));
     }
     let command = args[0].as_str();
-    if !matches!(command, "reactor" | "equilibrate" | "titrate") {
+    if !matches!(
+        command,
+        "reactor" | "equilibrate" | "titrate" | "mix" | "flash"
+    ) {
         return Err(LabError::usage(
-            "supported commands are reactor, equilibrate and titrate",
+            "supported commands are reactor, equilibrate, titrate, mix and flash",
         ));
     }
     let mut req = Request {
@@ -146,7 +149,9 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
     let mut i = 1;
     while i < args.len() {
         let flag = args[i].as_str();
-        if command == "titrate" && !matches!(flag, "--spec" | "--format" | "--budget-wall-s") {
+        if matches!(command, "titrate" | "mix" | "flash")
+            && !matches!(flag, "--spec" | "--format" | "--budget-wall-s")
+        {
             return Err(LabError::usage(format!(
                 "{flag} is not supported by {command}; put model inputs in --spec"
             )));
@@ -239,11 +244,11 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
             _ => return Err(LabError::usage(format!("unknown flag {flag}"))),
         }
     }
-    if command == "titrate" {
+    if matches!(command, "titrate" | "mix" | "flash") {
         if req.spec.is_none() {
-            return Err(LabError::usage(
-                "titrate requires --spec JSON or --spec @PATH",
-            ));
+            return Err(LabError::usage(format!(
+                "{command} requires --spec JSON or --spec @PATH"
+            )));
         }
         return Ok(Action::Run(req));
     }
