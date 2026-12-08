@@ -274,3 +274,17 @@ binding and reaction contributions, and exact residuals for every affected
 species/location. A missing water binding is `null`, never an assumed zero. JSON rational
 values are strings to avoid precision loss. `git_rev` is `unknown` unless the
 build supplies `FCHEM_GIT_REV`; no revision is guessed.
+
+## Reduce a probe-tack withdrawal
+
+From the repository root, run the supplied synthetic control with
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability --example probe_tack -- annex/fchem-durability/examples/inputs/withdrawal.tack
+```
+
+Pass a UTF-8 file or `-` for stdin. The [withdrawal control](inputs/withdrawal.tack) lists every required field with its units. Use `origin=declared-measurement` for a trace the caller identifies as a physical acquisition, or `synthetic-control` for a constructed check. Supply the original contact area and its source, the baseline correction source, specimen and exposure checkpoint, and all eleven PROT-TACK-01 method axes. Record failure mode and residue as observations or `unknown`. The reduction uses neither field to infer a mechanism.
+
+Supply a complete baseline-corrected withdrawal with strictly increasing separation, starting and ending at or below zero force. Compression is negative and tension is positive. The sampled peak tensile force and the area under the positive part of the piecewise-linear force curve are each divided by the original contact area. Linear interpolation locates each zero crossing, including the transition out of compression. The command expects the caller to select the withdrawal segment and establish the baseline, separation and contact area before extraction.
+
+The control has a 2 N peak and 0.003 J tensile work on a 0.0001 m² footprint, yielding **20,000 Pa** and **30 J/m²**. The JSON record preserves the complete input, the declared origin and exact rational results. These describe the sampled curve under the declared interpolation. Instrument uncertainty, between-sample peaks and physical measurement provenance require separate evidence. The record carries no threshold verdict or grant.

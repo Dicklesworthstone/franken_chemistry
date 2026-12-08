@@ -1,0 +1,24 @@
+# Analytic control. Linear zero crossings at 1 mm and 4 mm.
+origin=synthetic-control
+specimen=square punch control
+checkpoint=after conditioning
+trace_source=authored piecewise-linear control
+baseline_source=zero force from analytic generator
+original_area_m2=1/10000
+area_source=10 mm square original contact footprint
+failure_mode=unknown
+residue=unknown
+probe_material=steel
+probe_geometry=10 mm square flat punch
+probe_surface_finish=polished
+contact_time_s=2
+contact_pressure_pa=10000
+debond_rate_m_s=1/1000
+temperature_k=298
+relative_humidity=1/2
+film_thickness_m=1/10000
+substrate=glass
+contamination=clean
+sample=0,-2
+sample=0.002,2
+sample=0.005,-1
