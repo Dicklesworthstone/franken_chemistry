@@ -658,6 +658,9 @@ are strictly `Estimated`, `grants = []`, zero writes to `data/chemdb/`):
   5-channel ablation, and `BE` vs `Sdirk2` parity `0.147%` (`h2o2_explosion_peninsula.rs`), and 53-species GRI-Mech 3.0
   kinetics, 309-channel reversible vs Gibbs equilibrium (`|ΔT| = 2.40 K`), `fs-bo` optimization, and custom mechanism
   loading (`gri30_reactor_lab.rs`, with upstream `350 K` `IsobaricReactor` Newton `StepFailure` disclosed verbatim).
+  The [R003 workbench](R003_LAB.md) adds caller-authored `r003-lab` equilibrium and reactor queries, conservative
+  reaction/element-flow analysis and local reaction-prefactor sensitivities (partial `FW-52.05` / `.10`). It retains
+  the off-graph, Estimated-only boundary; the full scientific acceptance studies remain open.
 - **`probes/r004-abinitio/` (`FW-54.01`–`.03`, `.11`, `docs/delivery/FW-54/log.jsonl` 4/4 PASS):** `#![forbid(unsafe_code)]`,
   zero C-FFI/PyO3 chemistry crates (`Cargo.lock` `b3:23339616…`), CWD salt `franken-chemistry-r004-abinitio-v1`. Provides
   Boys function (`max_rel_err = 3.153e-15`), 5 embedded `BSD-3-Clause` MolSSI BSE v1 JSON basis sets (`H..Ar`, `545`

@@ -1,0 +1,197 @@
+# R003 thermochemistry workbench
+
+The standalone **r003-lab** binary exposes caller-authored equilibrium and reactor
+queries from the excluded probes/r003-thermochem workspace. This is a partial
+delivery of **FW-52.05** and **FW-52.10**. It does not open a main-workspace
+milestone or admit a physical claim. Successful calculations are Estimated,
+with admitted=false, no operation grants and no measured-corpus write.
+
+## Run a query
+
+Use the pinned nightly and unchanged dependency revisions. Invoke Cargo from
+inside the probe directory so its .cargo/config.toml supplies the required
+dependency-graph salt:
+
+~~~sh
+cd probes/r003-thermochem
+cargo run --locked --bin r003-lab -- --help-json
+
+cargo run --locked --bin r003-lab -- equilibrate \
+  --mech gri30 --mix 'CH4:1,O2:2,N2:7.52' \
+  --mode hp --t-k 300 --p-pa 101325 --format json
+
+cargo run --locked --bin r003-lab -- reactor \
+  --mech ohmech --mix 'H2:2,O2:1,N2:7' \
+  --mode uv --t-k 1000 --p-pa 101325 --t-end-s 0.001 \
+  --samples 100 --rop --flux-element H --format json
+~~~
+
+The mixture contains strictly positive amounts **in moles**, with each species
+appearing once. The loader rejects missing species rather than interpreting a
+name as a formula. Permuting mixture pairs preserves the input digest and
+numerical calculation.
+
+| Command or option | Supported behavior |
+|---|---|
+| equilibrate --mode tp | Equilibrium at the declared temperature and pressure |
+| equilibrate --mode hp | Adiabatic equilibrium at the declared pressure and initial feed enthalpy |
+| reactor --mode uv | Homogeneous adiabatic constant-volume kinetics |
+| reactor --mode hp | Homogeneous adiabatic constant-pressure kinetics, with evolving volume |
+| --mech ohmech | Pinned Cantera H2/O2 bank, 300–3500 K |
+| --mech gri30 | Pinned GRI-Mech 3.0 bank, 300–3000 K |
+| --mech PATH.json | Existing R003 custom-mechanism schema over the GRI thermodynamic bank |
+| --rop | Initial/final net reaction and species rates, plus integrated channel contributions |
+| --flux-element ELEMENT | Conserved elemental attribution for C, H, O, N or Ar |
+| --flux-svg PATH | Also write a deterministic, self-contained SVG to a new output file |
+| --format table | Compact human-readable endpoint and scope summary |
+| --schema | Print the frozen fchem.cli-envelope.v1 JSON Schema |
+
+Equilibrium uses the selected **thermodynamic species bank**. It does not infer
+a pathway from the kinetic channel list. These are ideal-gas calculations,
+with no condensed phase or graphite and no real-gas high-pressure validation.
+GRI's 16 originally irreversible channels remain irreversible; its results
+do not assert universal detailed balance.
+
+Adiabatic equilibrium tries product-temperature lower bounds of 1000, 600 and
+300 K within the source interval, retaining the original feed temperature and
+enthalpy target. This follows the existing probe's warm-to-cold bracket policy
+for trace-species conditioning. The result names the bracket actually used;
+cold inert feeds can fall back to 300 K. All attempts share one resource budget.
+
+## Reaction production and elemental flows
+
+The analyzer consumes upstream signed net progress rates. It reports each
+species' signed channel contributions, positive and negative contribution sums,
+and the independently supplied upstream net production rate. These are **net
+reaction contributions**: separate forward/reverse turnover is unavailable
+through the upstream API.
+
+Volumetric rates are multiplied by each snapshot's actual volume before
+integration. This matters for constant-pressure trajectories, whose volume
+changes with composition and temperature. One prepared reactor workspace is
+reused over the output samples; the original total internal energy or enthalpy
+is retained across every segment.
+
+Every reactor result also includes the complete baseline trajectory on one
+canonical species axis: time, temperature, pressure, volume and species amounts
+for each sample. This exposes intermediate accumulation and radical transients
+without another solve. The declared sample limit bounds the history to 1,001
+rows. A reported peak is the largest sampled temperature, with its earliest
+sample time; it does not claim a continuously resolved maximum.
+
+The graph declares the **net-stoichiometric-proportional-attribution-v1**
+convention. Unchanged stoichiometric carriers are removed. When several species
+donate or receive the tracked element, transfer is attributed in proportion
+to their conserved stoichiometric atom counts. Negative net progress reverses
+the direction. Each node is checked against its elemental production rate.
+This establishes bookkeeping consistency. **Atom maps are not identified,
+and the graph is not evidence for a unique molecular mechanism.**
+
+Trajectory integrals use trapezoids on the declared output grid. The result
+retains the maximum sample interval and the difference between integrated
+production and actual endpoint amount change. That difference is a quadrature
+diagnostic, not an exact-conservation claim. Increase the sample count and
+compare results when a transient is sharp.
+
+## Local prefactor sensitivities
+
+For the 29-channel hydrogen mechanism, the sensitivity flag analyzes all
+channels by default. Select a smaller set with IDs printed in ROP output:
+
+~~~sh
+cargo run --locked --bin r003-lab -- reactor \
+  --mech ohmech --mix 'H2:2,O2:1,N2:7' \
+  --mode uv --t-k 1000 --p-pa 101325 --t-end-s 0.001 \
+  --samples 200 --sensitivity --reactions cantera-h2o2-r10 \
+  --quantity tau_ign --budget-wall-s 240 --format json
+~~~
+
+GRI/custom mechanisms require an explicit selection of at most 50 channels.
+Supported observables are **tau_ign**, **temperature_end**, **temperature_peak**,
+**x_co_end** and **x_no_end**. Absent species are refused before a baseline solve.
+
+The local derivative is estimated as:
+
+~~~text
+S = (Q(A*(1+eps)) - Q(A*(1-eps))) / (2*eps*Q(A))
+~~~
+
+It uses eps=0.01 and repeats at eps=0.005. Only finite values agreeing within
+5% of their maximum absolute sensitivity enter the ranking. Every row retains
+all four observations and both estimates.
+
+Each perturbation starts from the original mechanism. Reversible channels
+keep the thermodynamic reverse-rate relation. Falloff channels scale both
+low- and high-pressure Arrhenius prefactors, preserving their reduced pressure
+and broadening. This follows the
+[Cantera reaction sensitivity convention](https://www.cantera.org/3.2/cxx/d7/def/classCantera_1_1ReactorNet.html):
+a reaction multiplier affects its forward and corresponding reverse rate.
+
+| Status | Meaning |
+|---|---|
+| converged | Finite derivative passed the two-step check |
+| step_size_unstable | Finite values disagree between perturbation sizes |
+| CLIFF_DISCONTINUITY | Successful runs switch ignition status within the fixed horizon |
+| no_ignition_within_horizon | The criterion was not observed by the endpoint |
+| zero_observable | Logarithmic sensitivity is undefined |
+| evaluation_failed | Solver or source evaluation failed |
+| numerical_resolution | The normalized difference is not reliably representable |
+
+Ignition means a 200 K temperature rise, located by interpolation between
+output samples, with sampling resolution retained. This is not a continuous
+event timing certificate. Zero sampled sensitivity is not proof of physical
+insensitivity; temperature_end is an endpoint, and temperature_peak is the
+maximum on the declared sample grid. Refine the grid to check peak resolution.
+
+A confidence-interval request returns FCHEM-GYM-SENSITIVITY-NOT-STATISTICAL.
+No parameter covariance, statistical uncertainty, predictive validity or
+scientific admission is manufactured by finite differences.
+
+## Replay, resource accounting and exits
+
+Results use the [frozen CLI envelope](../delivery/FW-51/fchem_envelope_v1.schema.json).
+The digest binds canonical mixture amounts, complete numerical controls,
+selected channels, observation horizon/grid, model bytes or builtin identity,
+and the pinned FrankenSim revision. Display format and SVG destination do not
+change scientific input identity. Replacing a custom mechanism's file contents
+changes the digest even when its path stays the same.
+
+The envelope carries the compile-time source revision, replay arguments,
+Five Explicits, conservation residuals and resource accounting. An archive
+without Git metadata must supply an accurate FCHEM_GIT_REV when building;
+otherwise the command refuses to fabricate a source stamp.
+
+The probe requires Linux /proc/self/status for sampled peak RSS. It uses one
+thread, a 1 GiB sampled-memory ceiling and one wall budget shared by baseline,
+perturbations and reporting. The default is 240 seconds; the maximum is 3600.
+This is cooperative accounting, **not qualified OS containment**. Snapshot
+count, custom-file size and channel count are bounded separately.
+
+| Exit | Meaning |
+|---:|---|
+| 0 | Successful result, help or schema |
+| 1 | Usage or I/O error |
+| 2 | Typed physical, epistemic or numerical refusal |
+| 3 | Resource budget exhausted or exceeds machine law |
+
+JSON mode writes one envelope to stdout. An SVG destination must be new;
+existing files are preserved, and computed output into chemdb is refused.
+
+## Verification and remaining work
+
+~~~sh
+cargo test --locked --test kinetics_analysis --test kinetics_sensitivity \
+  --test mechanism_scaling --test r003_lab_cli --test r003_lab_history
+~~~
+
+The suites cover analytic production rates, reverse directions, unchanged
+carriers, variable-volume quadrature, atom balance, unchanged unselected
+reactions, both falloff limits, reversible/irreversible metadata, analytic
+finite differences, censored and failed observations, JSON and real commands.
+
+The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
+carbon-path and NO sensitivity studies, performance qualification and rch/DSR
+evidence still need their own receipts. This CLI slice does not expose
+peninsula sweeps, flash, liquid mixing, condensed-phase ODE/titration workbenches
+or UV/SV equilibrium. Those engines can join the same envelope without
+promoting this probe into the main workspace.
