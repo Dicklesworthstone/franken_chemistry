@@ -76,3 +76,35 @@ fn inserting_interpolated_samples_preserves_the_branch_integral() {
         assert_eq!(scan.integrate(DscBranch::Melting).unwrap().full_j_per_g, expected);
     }
 }
+
+#[test]
+fn paired_melting_scans_cancel_one_specimen_mass_and_gain_and_preserve_above_one() {
+    use fchem_formulation::basis::pcm_budget::repeat::{RestProtocol, paired_melt_recovery};
+    use fchem_formulation::{CoreDscCard, DscMassBasis, DscScan, IngredientRef, LicenseTier, SpecRevisionRef};
+    let core = IngredientRef::Molecule(fchem_molgraph::read_smiles("CCCC").unwrap().id().unwrap());
+    let scan = |height, cycle, mass| {
+        let mut t = trace();
+        t.correction_gain = interval(1, 2);
+        t.sample_mass_mg = mass;
+        t.samples = vec![sample(0, 0, 0), sample(1, height, 0), sample(2, 0, 0)];
+        t.tail = Some(DscTail::Bounded { indicated_mj: interval(0, 0), source: "compact synthetic peak".into() });
+        let id = SpecRevisionRef::new(fs_blake3::hash_bytes(b"both cycles in the same document"),
+            "r1", LicenseTier::OpenRedistributable).unwrap();
+        CoreDscCard::from_trace(core.clone(), id, "synthetic acquisition", DscMassBasis::Core,
+            DscScan { branch: DscBranch::Melting, cycle_index: cycle, scan_rate_k_per_min: R::integer(5),
+                thermal_history: format!("cycle {cycle}") }, t).unwrap()
+    };
+    let rest = RestProtocol { duration_s: R::integer(1200), temperature_k: interval(288, 292),
+        matching_source: "same sealed synthetic pan and gain".into(),
+        conditioning_source: "synthetic full reference and controlled rest".into() };
+    let reference = scan(4, 1, interval(1, 3));
+    let repeat = scan(3, 2, interval(1, 3));
+    assert_eq!(paired_melt_recovery(&reference, &repeat, &rest).unwrap().ratio,
+        I::point("3/4".parse().unwrap()));
+    let elevated = scan(5, 3, interval(1, 3));
+    assert_eq!(paired_melt_recovery(&reference, &elevated, &rest).unwrap().ratio,
+        I::point("5/4".parse().unwrap()));
+    assert!(paired_melt_recovery(&repeat, &reference, &rest).is_err());
+    assert!(paired_melt_recovery(&reference, &scan(3, 2, interval(1, 2)), &rest).is_err());
+    assert!(paired_melt_recovery(&scan(0, 1, interval(1, 3)), &repeat, &rest).is_err());
+}

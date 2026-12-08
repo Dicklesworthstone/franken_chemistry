@@ -51,6 +51,8 @@ pub struct DscIntegral {
     pub trapezoid_mj: Rational,
     pub window_j_per_g: RationalInterval,
     pub omitted_j_per_g: RationalInterval,
+    /// Full area before the common power correction and mass normalization.
+    pub full_indicated_mj: RationalInterval,
     pub full_j_per_g: RationalInterval,
 }
 
@@ -119,7 +121,8 @@ impl CoreDscTrace {
         // mW·s / mg = mJ / mg = J/g. Sum first to retain one shared
         // calibration and sample mass, even for an uncertain signed window.
         let multiplier = self.correction_gain.checked_div(self.sample_mass_mg)?;
-        let total = window.checked_add(tail)?.checked_mul(multiplier)?;
+        let full_indicated_mj = window.checked_add(tail)?;
+        let total = full_indicated_mj.checked_mul(multiplier)?;
         if total.lo() < Rational::ZERO {
             return Err(invalid("the full branch heat can be negative",
                 "Review the instrument sign convention, baseline, integration window and tail support."));
@@ -128,6 +131,7 @@ impl CoreDscTrace {
             trapezoid_mj: area,
             window_j_per_g: window.checked_mul(multiplier)?,
             omitted_j_per_g: tail.checked_mul(multiplier)?,
+            full_indicated_mj,
             full_j_per_g: total,
         })
     }

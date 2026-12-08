@@ -2,6 +2,7 @@
 //! harmonized from `origin/main` `ebdedd2`..`f099ec3`).
 
 pub mod joint;
+pub mod repeat;
 pub mod trace;
 
 pub use joint::{
