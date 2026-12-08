@@ -13,12 +13,15 @@ use fchem_durability::{
     DeclaredLaw, Direction, HistoryScissionSolution, InventoryAmount, InventoryEntry, Location,
     Mechanism, MigrantState, MigrantTransition, MobileSpeciesInventory, NetworkScissionMapping,
     PersistentChange, PhysicalTransfer, ReverseLaw, Species, SpeciesBasis, StoichiometricTerm,
-    TransitionLaws, TransitionReceipt, solve_history_scission,
+    TransitionLaws, TransitionReceipt, solve_history_plateau, solve_history_scission,
 };
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formula::Formula;
 use fchem_formulation::QuantityInput;
 use fchem_rung_network::{NetworkInput, NetworkRegime, NetworkSpecies, ReverseGelPoint};
+
+#[path = "migrant_ledger/plateau.rs"]
+mod plateau;
 
 pub const MAX_INPUT_BYTES: usize = 262_144;
 const MAX_LINES: usize = 4096;
@@ -112,6 +115,7 @@ struct DeclaredLaws {
 enum HistoryAction {
     Transition(MigrantTransition, Direction),
     ExtentLimit { id: String, mechanism: Mechanism },
+    Plateau { id: String, card: String },
 }
 
 struct Document {
@@ -119,6 +123,7 @@ struct Document {
     state: MigrantState,
     actions: Vec<HistoryAction>,
     network: Option<NetworkCoupling>,
+    plateau_cards: BTreeMap<String, plateau::Card>,
 }
 
 struct NetworkDeclaration {
@@ -165,6 +170,39 @@ pub fn execute_document(input: &str) -> CliOutcome {
     for (index, action) in document.actions.iter().enumerate() {
         let (transition, direction) = match action {
             HistoryAction::Transition(transition, direction) => (transition, direction),
+            HistoryAction::Plateau { id, card } => {
+                let result = (|| {
+                    let network = document
+                        .network
+                        .as_ref()
+                        .ok_or_else(|| invalid("plateau query needs a network declaration"))?;
+                    let declaration = document
+                        .plateau_cards
+                        .get(card)
+                        .ok_or_else(|| invalid(format!("unknown plateau card {card}")))?;
+                    let report = solve_history_plateau(
+                        &state,
+                        &network.initial,
+                        &network.mapping,
+                        &declaration.reference,
+                        &declaration.query,
+                    )?;
+                    plateau::report_json(&report)
+                })();
+                match result {
+                    Ok(report) => lines.push(envelope(
+                        &document.run, "plateau",
+                        &format!("{{\"query\":{},\"card\":{},\"action_index\":{},\"after_steps\":{},\"applied\":false,\"report\":{report}}}",
+                            string(id), string(card), index + 1, state.ledger().len()),
+                        started.elapsed().as_millis(),
+                    )),
+                    Err(error) => {
+                        lines.push(refused(error, Some(&document.run), None, Some(index + 1), started.elapsed().as_millis()).output);
+                        return CliOutcome { output: lines.join("\n"), exit_code: 2 };
+                    }
+                }
+                continue;
+            }
             HistoryAction::ExtentLimit { id, mechanism } => {
                 let limit = match mechanism.forward_extent_limit(state.inventory()) {
                     Ok(limit) => limit,
@@ -324,6 +362,7 @@ fn parse(input: &str) -> Result<Document> {
     let mut network_a = Vec::new();
     let mut network_b = Vec::new();
     let mut bond_population = None;
+    let mut plateau_declarations = plateau::Declarations::default();
     let mut actions = Vec::new();
     for (index, line) in input.lines().enumerate() {
         if index >= MAX_LINES || line.len() > MAX_LINE_BYTES {
@@ -358,7 +397,13 @@ fn parse(input: &str) -> Result<Document> {
                         "input exceeds the 512-action limit (transitions and queries)",
                     ));
                 }
-                let action = if fields[0] == "extent-limit" {
+                let action = if fields[0] == "plateau" {
+                    count(&fields, 3)?;
+                    HistoryAction::Plateau {
+                        id: fields[1].into(),
+                        card: fields[2].into(),
+                    }
+                } else if fields[0] == "extent-limit" {
                     count(&fields, 3)?;
                     HistoryAction::ExtentLimit {
                         id: fields[1].into(),
@@ -550,6 +595,7 @@ fn parse(input: &str) -> Result<Document> {
                         coefficient: fields[4].parse()?,
                     });
                 }
+                kind if kind.starts_with("plateau-") => plateau_declarations.parse(&fields)?,
                 _ => return Err(invalid(format!("unknown row kind {}", fields[0]))),
             }
             if species.len() > MAX_DECLARATIONS
@@ -615,11 +661,21 @@ fn parse(input: &str) -> Result<Document> {
             None
         }
     };
+    let plateau_cards =
+        plateau_declarations.finish(network.as_ref().map(|value| value.mapping.network()))?;
+    for action in &actions {
+        if let HistoryAction::Plateau { card, .. } = action {
+            if !plateau_cards.contains_key(card) {
+                return Err(invalid(format!("unknown plateau card {card}")));
+            }
+        }
+    }
     Ok(Document {
         run,
         state: MigrantState::new(inventory, water)?,
         actions,
         network,
+        plateau_cards,
     })
 }
 
@@ -637,6 +693,7 @@ fn is_action(kind: &str) -> bool {
             | "reaction"
             | "damage"
             | "extent-limit"
+            | "plateau"
     )
 }
 
@@ -1256,14 +1313,21 @@ water | WATER_SPECIES_ID
 network | NETWORK_ID | INITIAL_CONVERSION_A_EXACT_POINT | SOURCE
 network-a/network-b | POPULATION_NAME | FUNCTIONALITY_U32 | AMOUNT_MOL | MASS_G
 bond-population | formed-ab/precursor-internal/pendant | INTACT_GROUP_ID | MAPPING_SOURCE | UNIFORM_INDEPENDENT_PREMISE
+plateau-state | CARD_ID | NETWORK_ID | AFTER_PHYSICAL_STEPS | DAMAGED_PHASE_SCOPE | SOURCE | DRY_REFERENCE_PREMISE
+plateau-volume | CARD_ID | LOW_M3 | HIGH_M3 | KIND | SOURCE
+plateau-dry-mass | CARD_ID | LOW_G | HIGH_G | KIND | SOURCE | SAME_POPULATION_MAPPING
+plateau-domain | CARD_ID | LOW_K | HIGH_K | LOW_HZ | HIGH_HZ | SOURCE
+plateau-tg | CARD_ID | LOW_K | HIGH_K | MEASURED_METHOD | MEASUREMENT_SOURCE
+plateau-use | CARD_ID | LOW_K | HIGH_K | KIND | SOURCE | LOW_HZ | HIGH_HZ | POSITIVE_MARGIN_K
 law | LAW_ID | SOURCE | FORWARD_SEMANTICS
 reverse-law | LAW_ID | SOURCE | REVERSE_SEMANTICS
 irreversible | LAW_ID | REASON
 mechanism | MECHANISM_ID | SOURCE
 term | MECHANISM_ID | SPECIES | LOCATION | SIGNED_COEFFICIENT
 extent-limit | QUERY_ID | MECHANISM_ID
+plateau | QUERY_ID | CARD_ID
 sorption/desorption/extraction/wipe/counterface/surface-migration | STEP_ID | SPECIES | FROM | TO | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse
 evaporation | STEP_ID | SPECIES | FROM | vapour | mol/kg | AMOUNT | BOUNDARY | LAW_ID | forward/reverse | VOLATILITY_SOURCE | FACE_MASS_TRANSFER_SOURCE
 reaction/binding | STEP_ID | MECHANISM_ID | EXTENT_MOL | LAW_ID | forward/reverse
 damage | STEP_ID | crazing/extraction-voids/plasticizer-loss | DESCRIPTION | SOURCE | LAW_ID | forward/reverse
-Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. An extent-limit query reports the current maximum forward extent in the original coefficient scale and every tied species/location; it applies nothing, consumes no physical step and grants no reverse permission. An optional network requires both precursor families and one explicit bond-population mapping. Only uniformly independently deleted initially formed A-B edges are supported; precursor-internal and pendant mappings refuse. The intact group must occupy that named network and its initial mol must equal the exact initial formed A-B bond count. Original chemical conversion and precursor basis stay unchanged while occupied connectivity falls. No rates, exposure lifetimes, tack or modulus are predicted. Examples/inputs contains declared hydrolysis, cleaner extraction/drying and network-scission controls."#;
+Use exactly one reverse-law or irreversible row per law. Sorption/desorption require reverse laws; damage requires irreversibility. Declared reverse applies the opposite signed extent of the same transition. Reaction and binding extents are nonnegative mol before direction is applied. An extent-limit query reports the current maximum forward extent in the original coefficient scale and every tied species/location; it applies nothing, consumes no physical step and grants no reverse permission. An optional network requires both precursor families and one explicit bond-population mapping. Only uniformly independently deleted initially formed A-B edges are supported; precursor-internal and pendant mappings refuse. The intact group must occupy that named network and its initial mol must equal the exact initial formed A-B bond count. Original chemical conversion and precursor basis stay unchanged while occupied connectivity falls. An optional plateau card requires state, volume, domain, measured Tg and use rows; dry mass is optional and independently mapped. KIND is specification, measurement, illustrative or derived. All supplied cards are validated. A plateau query is read-only, requires its exact physical-history position, and reports only the existing permanent affine/phantom shear members on the declared damaged dry reference. Full temperature/frequency ranges must fit the declared applicability, and use temperature must be strictly above measured Tg plus margin. No rates, exposure lifetimes or tack are inferred. Examples/inputs includes network-plateau.ledger."#;

@@ -21,8 +21,9 @@ mass without receiving an invented chemical formula.
 
 `WaterView` borrows the inventory's declared neutral H2O entry. Uptake, transfer
 and hydrolysis therefore act on the same water amount. It holds no second water
-quantity. `MigrantState` provides this view; the broader `CoatingState` schema,
-network mechanical response and surface-response providers remain separate work.
+quantity. `MigrantState` provides this view; the broader `CoatingState` schema
+and surface-response providers remain separate work. Explicit checkpoint queries
+can couple a supported scission history to permanent network shear as described below.
 The selected water identity must be the only ordinary molecular H2O declaration,
 including zero-valued entries, so a renamed second water store cannot bypass it.
 
@@ -126,7 +127,41 @@ extracted sol. Seeded histories check reactions and transfers together.
 This supplies executable kernels toward INV-DUR-50 and G-DUR-50. It does not close
 the full BD-354 admission/ledger gate, qualify J-B-05, or promote the M2 schedule.
 Coupled transport/kinetics, empirical surface cards, measured rate-card domains,
-mechanical network-response coupling and full journey admission remain open.
+general mechanical response and full journey admission remain open.
+
+## Damaged-network plateau mechanics
+
+`solve_history_plateau` composes `solve_history_scission`, the surviving network's
+`NetworkDensity`, and `PlateauResponse`. No new material law is implemented.
+`DamagedNetworkReference` binds a named network and damaged family/phase to the
+completed physical-history step count, a sourced dry reference volume, an explicit
+same-state/population premise, and sourced temperature/frequency applicability.
+The measured method-keyed Tg and query must share that damaged phase scope.
+The existing plateau owner enforces a positive declared margin and a complete
+use-temperature band strictly above measured Tg plus that margin. The complete
+query support must also fit the authored applicability. A later physical step
+cannot silently reuse the old reference; a matching new declaration is required.
+These labels and positions preserve caller intent, not scientific authentication.
+
+The optional `RetainedNetworkMass` has its own source and same-state/population
+mapping. It is never derived from group formulas, cleavage extent or original
+precursor sol fractions. The existing density owner requires positive dry mass
+no greater than the initial precursor inventory; uptake needs another model.
+Without this optional mass, shear remains available while mass density and
+finite strand molar mass remain absent. Strand molar mass uses retained mass
+divided by effective strand moles directly, preserving cancellation of the
+shared volume. At reverse gel the permanent members vanish and the strand-mass
+status reports no network.
+
+`HistoryPlateauSolution` retains the complete scission report, damaged reference
+and existing plateau response. It is Estimated/unadmitted, supplies no grant,
+and leaves the chemical state untouched. The affine/phantom members are permanent
+shear on the declared dry reference; their spread is not a physical error bound.
+No entanglement, swollen tangent, full stress curve, tack acceptance or service
+life is inferred. Scission occupancy is never reinterpreted as chemical conversion
+for a cure-Tg law. The library and authored CLI controls cover an independent
+A3+B3 quarter-deletion `νRT` oracle, reverse gel, complete input supports,
+reference-state refusal, retained-mass provenance and unchanged chemical history.
 
 ## Booked bond cleavage to conditional network statistics
 

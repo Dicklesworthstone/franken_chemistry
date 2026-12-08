@@ -171,12 +171,83 @@ extracted mass, fragment composition, modulus, tack or lifetime. The chemistry
 inventory and the topology model share the explicit bond mapping; formula balance
 alone does not validate that mapping or the independent-deletion assumption.
 
+## Damaged-state permanent shear at an authored checkpoint
+
+`network-plateau.ledger` connects the preceding balanced cleavage history to the
+existing ideal-network plateau owner. It queries the intact state, one-quarter
+bond deletion and the reverse-gel boundary:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- --input annex/fchem-durability/examples/inputs/network-plateau.ledger
+```
+
+A card declares its network, completed physical-step count and damaged phase;
+its dry reference volume and method-keyed measured Tg must describe that state.
+The following card is usable after one physical transition:
+
+```text
+plateau-state | damaged | film | 1 | dry-damaged-phase | checkpoint record | same damaged dry participating population and history checkpoint
+plateau-volume | damaged | 1/1000 | 1/1000 | specification | declared dry reference volume
+plateau-domain | damaged | 290 | 320 | 1 | 10 | damaged-phase plateau applicability
+plateau-tg | damaged | 250 | 260 | DMA tan-delta peak | damaged-phase Tg measurement record
+plateau-use | damaged | 300 | 300 | specification | declared use temperature | 1 | 1 | 20
+```
+
+Put every card declaration before the first action. Insert
+`plateau | after-cleavage | damaged` after the corresponding physical transition.
+Queries do not book material or advance the physical-step count. A later reaction,
+transfer or persistent-damage event requires a card for the new checkpoint; a
+card for the wrong step or network refuses. Scope and source labels preserve an
+authored association, rather than authenticate a specimen or measurement.
+
+Volumes use m³, temperatures K, frequencies Hz, and the margin K. The use-temperature
+lower bound must be **strictly greater** than the measured Tg upper bound plus the
+margin. The complete query temperature and frequency supports must fit the
+declared applicability. Kinds are `specification`, `measurement`, `illustrative`
+or `derived`; Tg is always declared measured and carries its method and record.
+The bundled control's Tg records are synthetic fixtures exercising that contract,
+not laboratory observations. A missing Tg, applicability, source or reference
+premise refuses. Every card's required fields, sources, Tg margin and declared
+query support are validated at intake, including unused cards. History position
+and the density owner's mass-basis constraints are checked when queried.
+
+An optional independently sourced mass enables mass density and strand molar mass:
+
+```text
+plateau-dry-mass | damaged | 600 | 600 | specification | declared retained dry mass | same damaged dry participating population and reference state
+```
+
+The mass must be positive and cannot exceed the initial participating precursor
+mass under the existing density owner's no-uptake model. It is never computed
+from partial reacting-group formulas, cleavage extent or original-basis sol
+fraction. Omitting it yields `null` mass density and
+`missing-reference-mass` for strand molar mass while still allowing shear.
+At reverse gel, the permanent shear members are zero and strand molar mass is
+`no-network`, without division by zero or a fabricated finite value.
+
+Each `plateau` output records its query/card identity, action index, completed
+physical steps, the full reference and measured-Tg declarations, retained mass
+mapping when supplied, numerical density/shear intervals, and the complete
+ledger-to-scission topology report. The two permanent members are
+`G_affine = ν_e R T` and `G_phantom = (ν_e − μ_e) R T` on the declared dry volume.
+For the control at one-quarter deletion, the independent A3+B3 values are
+`ν_e V = 8/9 mol` and `(ν_e − μ_e) V = 8/27 mol`; at one-half deletion both vanish.
+Original chemical conversion remains one throughout. Scission occupancy is never
+passed to a cure-Tg law.
+
+These are conditional permanent shear responses. Their difference is not a
+physical uncertainty bound; this adapter adds no trapped-entanglement, swollen
+tangent, full stress curve, tack acceptance or lifetime model.
+
 ## Output and scientific scope
 
 Every output line carries `colour: "Estimated"`, `authority: "unadmitted"` and an
 empty grants array. Exact rational closure describes the supplied bookkeeping;
 it does not make the physical model exact or validate a mechanism. The command
-does not infer rates, exposure lifetime, tack, modulus or experimental observations.
+does not infer rates, exposure lifetime, tack or experimental observations. Permanent
+shear is reported only by an explicit damaged-state plateau query with its complete
+reference and measured-Tg premise.
 
 The first line retains the full input document. Transition receipts retain law
 sources, signed extents, per-location changes and element/charge closure. Every

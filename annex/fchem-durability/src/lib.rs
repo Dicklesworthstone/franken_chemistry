@@ -10,6 +10,7 @@
 mod inventory;
 mod ledger;
 mod mechanism;
+mod network_mechanics;
 mod network_scission;
 mod transition;
 
@@ -18,6 +19,7 @@ pub use fchem_formula::Formula;
 pub use inventory::*;
 pub use ledger::*;
 pub use mechanism::*;
+pub use network_mechanics::*;
 pub use network_scission::*;
 pub use transition::*;
 
