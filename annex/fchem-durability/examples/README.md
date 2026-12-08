@@ -302,3 +302,26 @@ area_support_m2=0.00009,0.00011
 One baseline offset and one force gain apply to every force sample, with corrected tension equal to `force_gain × (recorded_force − baseline_offset_n)`. One travel gain multiplies all separation increments. The area interval describes the original contact area. Gains must be positive and span one, the offset must span zero, and the area bounds must be positive and include the nominal area. The complete trace must cover tensile onset and release over the entire supplied offset range.
 
 The command recomputes the tensile crossings at both extremes of the shared offset. It then bounds the peak and integral over the positive force, travel and area factors. The resulting `calibration_support` is a conservative range conditional on the stated inputs. It covers the supplied calibration box even if the factors are correlated; it carries no confidence probability. Omission of the five rows reports `calibration_support: null`. Sample-specific noise, compliance correction and unsampled force excursions lie outside this calculation.
+
+## Evaluate a coating endpoint over exposure checkpoints
+
+The `coating_crossing` command evaluates an authored failure law for a named endpoint, population, exposure protocol and horizon. For example, a coated panel may exceed a probe-tack work threshold during a humid segment and recover on drying. The probability of ever exceeding the threshold can differ from the probability at the last inspection. Run the [synthetic panel](inputs/tack-crossing.exposure) from the repository root with
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability --example coating_crossing -- annex/fchem-durability/examples/inputs/tack-crossing.exposure
+```
+
+The example's two inspection states each have failure probability 0.10. Its explicit joint law yields 0.19 for `event=first`, 0.10 for `event=terminal`, and 0.01 for `event=persistent` with `dwell_s=10`. A `path=weight,bits` row gives the probability of an entire trajectory. Each bit records failure (1) or survival (0) at the corresponding inspection. Weights must be positive and sum to one. Weighted inspections require the discrete rule.
+
+To use failed-state marginals alone, replace the law and path rows with
+
+```text
+law=marginals
+probabilities=0.1,0.1
+```
+
+Under discrete inspection the same first-crossing probability then lies between 0.10 and 0.20. For discrete dwell, each contiguous window spanning the required elapsed time contributes its intersection bound. The union of those windows bounds the event. Irregularly spaced inspections use their actual times. Under `rule=continuous`, reversible endpoints can cross and recover between inspections; continuous first-crossing support can extend to one, and checkpoint marginals generally leave continuous dwell unresolved. A reversible terminal event off the observation grid has support [0,1].
+
+Select `absorbing=true` only when failure is permanent throughout the declared exposure. The runner checks all marginals for monotonicity or all weighted paths for recovery, including inspections beyond the query horizon. With absorbing continuous failure, persistence by a horizon is determined by failure at the horizon minus the dwell. Neighboring inspections bound that probability when the dwell onset falls between them.
+
+The UTF-8 file or stdin document (`-`) has a 1 MiB limit. The result includes the original document, law source, scoped endpoint and exact rational support. Each value is conditional on the caller's failure definition and input law. Calibration, prospective scoring, field transfer and cohort qualification require independent evidence.

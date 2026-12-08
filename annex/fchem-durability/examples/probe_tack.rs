@@ -6,7 +6,9 @@ use fchem_durability::{
 };
 use fchem_elements::RationalInterval;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+#[path = "support/json.rs"]
+mod json;
+use json::quoted;
 use std::fs::File;
 use std::io::{self, Read};
 use std::process::ExitCode;
@@ -121,23 +123,6 @@ fn parse(document: &str) -> Result<(ProbeTackTrace, Option<TackCalibration>)> {
         return Err(invalid(format!("unknown field {name}")));
     }
     Ok((trace, calibration))
-}
-
-fn quoted(text: &str) -> String {
-    let mut result = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => result.push_str("\\\""),
-            '\\' => result.push_str("\\\\"),
-            '\n' => result.push_str("\\n"),
-            '\r' => result.push_str("\\r"),
-            '\t' => result.push_str("\\t"),
-            c if c < ' ' => write!(result, "\\u{:04x}", c as u32).expect("String write"),
-            c => result.push(c),
-        }
-    }
-    result.push('"');
-    result
 }
 
 fn report(document: &str) -> Result<String> {

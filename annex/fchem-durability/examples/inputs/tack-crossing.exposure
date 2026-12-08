@@ -1,0 +1,17 @@
+# Synthetic coating endpoint forecast. The weights are an authored joint law.
+population=synthetic dry-film panel
+exposure_protocol=synthetic ordered humidity exposure and drying
+endpoint_contract=PROT-TACK-01 work on the declared same-method panel
+failure_definition=debond work above the synthetic threshold of 40 J/m2
+law_source=synthetic two-inspection independence control
+event=first
+rule=discrete
+absorbing=false
+times_s=10,20
+maximum_horizon_s=20
+horizon_s=20
+law=weighted-inspections
+path=0.81,00
+path=0.09,01
+path=0.09,10
+path=0.01,11
