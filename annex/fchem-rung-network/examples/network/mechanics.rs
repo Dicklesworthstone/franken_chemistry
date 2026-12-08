@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use super::bound_pu::design::{invalid, missing, refused, string, take};
 use super::bound_pu::pu::quantity;
 use super::bound_pu::{set_once, sourced};
+use super::deformation::DeformationQuery;
 use super::equilibrium::YoungQuery;
 use super::{ivl, sourced_json};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
@@ -27,6 +28,7 @@ pub(super) const HELP: &[&str] = &[
     "--frequency-hz LOW HIGH (positive frequency band for the reported plateau members)",
     "--tg-k LOW HIGH SOURCE METHOD FAMILY_OR_PHASE (method-keyed measured Tg band in kelvin)",
     "--plateau-margin-k MARGIN (positive margin; use-temperature lower endpoint must exceed Tg upper endpoint plus margin)",
+    "--deformed-shear MEMBER FAMILY_OR_PHASE FRAME CHECKPOINT SOURCE F11 F12 F13 F21 F22 F23 F31 F32 F33 (affine or phantom; dry-to-current gradient in the stated frame)",
     "--equilibrium-young MEMBER isotropic-dry K_LOW_PA K_HIGH_PA KIND SOURCE FAMILY_OR_PHASE TEMP_LOW_K TEMP_HIGH_K CONVERSION_LOW CONVERSION_HIGH (member: affine, phantom or trapped)",
     "--entanglement-plateau-pa LOW HIGH KIND SOURCE (precursor shear plateau already on the same dry network reference volume)",
     "--entanglement-h LOW HIGH KIND SOURCE (junction constraint factor in [0,1]: affine 0, phantom 1)",
@@ -46,6 +48,7 @@ pub(super) struct MechanicsOptions {
     margin: Option<Rational>,
     entanglement: EntanglementOptions,
     equilibrium: Option<Result<YoungQuery>>,
+    deformation: Option<Result<DeformationQuery>>,
 }
 
 impl MechanicsOptions {
@@ -92,6 +95,10 @@ impl MechanicsOptions {
                 let margin = &take(arguments, cursor, 1, flag)?[0];
                 set_once(&mut self.margin, margin.parse()?, flag)?;
             }
+            "--deformed-shear" => {
+                let fields = take(arguments, cursor, 14, flag)?;
+                set_once(&mut self.deformation, DeformationQuery::parse(fields), flag)?;
+            }
             "--equilibrium-young" => {
                 let fields = take(arguments, cursor, 11, flag)?;
                 set_once(&mut self.equilibrium, YoungQuery::parse(fields), flag)?;
@@ -113,7 +120,8 @@ impl MechanicsOptions {
             || self.tg.is_some()
             || self.margin.is_some()
             || entanglement.requested()
-            || self.equilibrium.is_some();
+            || self.equilibrium.is_some()
+            || self.deformation.is_some();
         let density = match (self.volume, self.mass) {
             (Some(volume), Some(mass)) => Some(NetworkDensity::from_solution_with_mass(
                 solution, volume, mass,
@@ -161,7 +169,10 @@ impl MechanicsOptions {
                         .unwrap_or_else(refused_json)
                 });
                 let (trapped, temporary) = entanglement.output(evaluated.as_ref());
-                plateau_json(&value, trapped, temporary, young)
+                let deformed = self.deformation.map(|query| {
+                    query.and_then(|q| q.output(&value)).unwrap_or_else(refused_json)
+                });
+                plateau_json(&value, trapped, temporary, young, deformed)
             }
             Err(error) => refused_json(error),
         };
@@ -229,7 +240,11 @@ fn plateau_json(
     trapped: String,
     temporary: String,
     young: Option<String>,
+    deformed: Option<String>,
 ) -> String {
+    let deformed = deformed.map_or_else(String::new, |record| {
+        format!(r#""deformed_shear":{record},"#)
+    });
     let young = young.map_or_else(String::new, |record| {
         format!(r#""equilibrium_young":{record},"#)
     });
@@ -242,7 +257,7 @@ fn plateau_json(
             r#""measured_tg":{{"temperature":{},"method":{},"family_or_phase":{}}},"#,
             r#""margin_k":{},"gas_constant_j_per_mol_k":"{}","#,
             r#""affine_permanent_shear":{},"phantom_permanent_shear":{},"#,
-            r#""temporary_entanglement":{},"trapped_entanglement":{},{}"#,
+            r#""temporary_entanglement":{},"trapped_entanglement":{},{}{}"#,
             r#""interpretation":"Conditional homogeneous ideal-model members on a caller-declared family/phase; their spread is not a physical error bound."}}"#
         ),
         string(query.scope()),
@@ -259,6 +274,7 @@ fn plateau_json(
         temporary,
         trapped,
         young,
+        deformed,
     )
 }
 

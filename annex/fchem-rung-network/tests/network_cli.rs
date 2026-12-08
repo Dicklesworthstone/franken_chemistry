@@ -570,3 +570,27 @@ fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
         assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
     }
 }
+
+#[test]
+fn deformed_shear_uses_the_labelled_prestate_on_the_recipe_bound_network() {
+    let mut flags = [
+        "--deformed-shear", "phantom", "synthetic uniform network", "lab XYZ",
+        "conditioned film", "measured dimensions", "1", "0", "0", "0", "1", "0", "0", "0", "3",
+    ];
+    let output = success(&add_options(entanglement_command("1"), &flags));
+    assert!(output.contains(r#""deformed_shear":{"status":"estimated""#));
+    assert!(output.contains(r#""dry_to_current_F":[["1","0","0"],["0","1","0"],["0","0","3"]],"J":"3""#));
+    assert!(output.contains(r#""frame":"lab XYZ","checkpoint":"conditioned film""#));
+    assert_eq!(output.matches(r#""displacement_axis":"#).count(), 6);
+    let pregel = success(&add_options(entanglement_command("0.5"), &flags));
+    assert_eq!(pregel.matches(r#""tangent":{"lo":0,"hi":0,"unit":"Pa"}"#).count(), 6);
+
+    for (index, invalid) in [(1, "trapped"), (2, "another phase"), (3, ""), (14, "-1")] {
+        let saved = flags[index];
+        flags[index] = invalid;
+        let record = success(&add_options(entanglement_command("1"), &flags));
+        assert!(record.contains(r#""deformed_shear":{"status":"refused""#), "{record}");
+        assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
+        flags[index] = saved;
+    }
+}

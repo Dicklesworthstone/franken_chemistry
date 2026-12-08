@@ -375,3 +375,37 @@ the entire input box. Pre-gel E is exactly zero, including for a melt with a lar
 relaxing amplitude. The numerical support describes the model only. The command keeps
 its original shear outputs beside the new estimate or its scoped refusal. A converted
 value has no grants and the command does not install a Maxwell material card.
+
+## Undrained simple shear at a declared film prestate
+
+Plan §12.3 and BD-350.06 define a current-configuration tangent at fixed solvent
+content. The network command accepts a dry-to-current deformation gradient in
+row-major order. For example, a film held at its original lateral dimensions
+and currently three times its dry thickness can use
+
+```text
+--deformed-shear phantom "coating phase" "lab XYZ" "conditioned film" "example thickness and lateral constraints" 1 0 0 0 1 0 0 0 3
+```
+
+The caller supplies the usual reference volume and plateau query. The phase
+must match, and the checkpoint, orthonormal reporting frame and gradient
+source must be named. This is the conditional response of the same Gaussian
+chemical network with its selected affine or phantom dry permanent modulus
+G₀. Changes in strand population, phase, temperature applicability, or
+constitutive law under swelling require separate evidence.
+
+At F and J = det(F) > 0, write B = FFᵀ. The material contribution to Cauchy
+stress is G₀B/J up to isotropic pressure. For an incremental spatial
+displacement gradient ∂uᵢ/∂xⱼ = γ, i ≠ j, the updated gradient is
+(I + γ eᵢ⊗eⱼ)F. Its determinant stays J. Differentiating σᵢⱼ gives G₀Bⱼⱼ/J.
+The JSON reports all six ordered planes in the named spatial frame, using
+one-based axis labels. Each includes the tangent, initial shear stress and
+the difference σⱼⱼ − σᵢᵢ. The latter two are independent of hydrostatic
+pressure. For the example, G₁₃ = 3G₀ and G₃₁ = G₀/3. Isotropic swelling to
+J=8 instead gives Gᵢⱼ=G₀/2 in every plane. A rotation applies to the rows
+of F before evaluation in the reporting frame.
+
+Geometry uses checked rationals; the dry-modulus enclosure propagates by
+outward interval multiplication. The gradient is a point declaration.
+The calculation does not infer equilibrium swelling, include solvent
+transport, or establish an empirical validity or admission claim.
