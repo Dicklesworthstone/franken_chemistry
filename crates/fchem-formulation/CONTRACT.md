@@ -188,6 +188,7 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `ProcessRoute::with_inputs`, `validate_recipe_binding`, schema-2 codec; `EnvironmentProfile` constructors | `ExactValue` (commanded topology and setpoints only) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `WeighedFeed::achieved_pu_index` | `CertifiedEnclosure` | `Proof` (monotone site, assay and reading bounds, positive active-H denominator and linear-fractional extrema at the four shared calibration corners) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
@@ -306,6 +307,25 @@ Origin accepts `illustrative` or the caller's `batch_record` declaration. The re
 sources, input document hashes, commanded slot masses, indicated grams, corrected total and fraction projections.
 The reported fractions apply to dispensed feed before reaction, transfer or gas loss. Physical validation and
 acceptance of the batch require separate evidence.
+
+For a polyurethane batch, add the following section to the weighing record. The section below fits the
+illustrative §31.5 coating. Residual water is a physically scoped amount already present in the weighed
+ingredients, additional to explicit water slots. Each excluded slot supplies its own rationale.
+
+```toml
+[pu]
+residual_water_g = ["0", "0.02"]
+residual_water_source = "illustrative moisture specification"
+[pu.inactive]
+solvent = "assumed to contribute no active H"
+catalyst = "assumed to contribute no active H"
+```
+
+The report carries the index based on commanded masses alongside the achieved index from corrected indications.
+`WeighedFeed::achieved_pu_index` uses the original assay ranges, acid convention and the same balance
+correction for every slot. It proves a positive lower bound for counted active-H equivalents before division.
+The extrema cover the declared box of assay, residual moisture and indicated mass ranges. A sole shared scale
+cancels when residual moisture is zero. An additive offset or a separate moisture amount can affect the index.
 
 **Known gaps.**
 

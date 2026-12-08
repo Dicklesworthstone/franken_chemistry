@@ -251,3 +251,30 @@ fn weighed_command_binds_the_record_and_preserves_common_scale() {
     }
     assert_eq!(cli::execute(&args(&["weighed", "-", "-"]), &mut io::empty()).exit_code, 2);
 }
+
+#[test]
+fn weighed_command_reports_achieved_pu_index_only_with_batch_chemistry() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
+    let record = batch_record();
+    let plain = cli::execute(&args(&["weighed", path, "-"]), &mut record.as_bytes());
+    assert_eq!(plain.exit_code, 0, "{}", plain.output);
+    assert!(!plain.output.contains("\"pu\":"));
+    let declared = format!(
+        "{record}\n[pu]\nresidual_water_g = \"0\"\nresidual_water_source = \"dry assumption\"\n[pu.inactive]\nsolvent = \"no active sites\"\ncatalyst = \"no active sites\"\n"
+    );
+    let report = cli::execute(&args(&["weighed", path, "-"]), &mut declared.as_bytes());
+    assert_eq!(report.exit_code, 0, "{}", report.output);
+    assert!(report.output.contains("\"method\":\"shared-calibration-linear-fractional-extrema\""));
+    assert!(report.output.contains("\"programmed_mass_index\":{"));
+    assert!(report.output.contains("\"achieved_index\":{"));
+    assert!(report.output.contains("\"admitted\":false"));
+    for invalid in [
+        declared.replace("residual_water_source", "undeclared_source"),
+        declared.replace("solvent = \"no active sites\"", "unexpected = \"no active sites\""),
+        declared.replace("residual_water_g = \"0\"", "residual_water_g = \"7\""),
+    ] {
+        let refusal = cli::execute(&args(&["weighed", path, "-"]), &mut invalid.as_bytes());
+        assert_eq!(refusal.exit_code, 2, "{}", refusal.output);
+        assert!(!refusal.output.contains("\"achieved_index\":"));
+    }
+}
