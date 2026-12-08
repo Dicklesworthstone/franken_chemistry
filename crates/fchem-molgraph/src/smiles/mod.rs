@@ -9,9 +9,11 @@
 //! Both directions share [`implicit_hydrogens`], so the writer emits an organic-subset atom
 //! exactly when the reader will recover the stored hydrogen count from it.
 
+mod canonical;
 mod read;
 mod write;
 
+pub use canonical::write_canonical_smiles;
 pub use read::{parse_smiles, read_smiles};
 pub use write::{AromaticForm, SmilesOutput, WriteError, write_smiles};
 

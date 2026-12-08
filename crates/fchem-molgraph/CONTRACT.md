@@ -6,7 +6,7 @@ L1, M0, crate 3 (Alembic, WP-01; BD-035, BD-036): Molecular graph, canonical BLA
 stereo/tautomer indeterminacy, OpenSMILES/PSMILES and SMARTS subset.
 
 This revision holds molecular graphs, the canonical BLAKE3 identity `MoleculeId`, valence, rings, aromaticity under one
-declared model, explicit stereo and tautomer/protonation indeterminacy, and an OpenSMILES reader and plain writer
+declared model, explicit stereo and tautomer/protonation indeterminacy, and an OpenSMILES reader with plain and canonical writers
 (§13.3). Its only `fchem-*` dependency is `fchem-formula`. FD-20 (`fnx-algorithms`) is not linked: rings use the §41.3
 in-house fallback. The `smarts` (BD-182) and `tautomer` families have no module yet.
 
@@ -46,6 +46,12 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
   refuse. `write_smiles(molecule, AromaticForm)` → plain,
   non-canonical text plus the atom order; it re-reads its own output and fails rather than emit a different graph.
   Writer output is never an identity.
+- `write_canonical_smiles(molecule, AromaticForm)` starts each component at its least canonical atom rank,
+  visits neighbours in ascending rank by depth-first traversal and assigns the least available positive ring
+  number. The ranks come from the stereo-aware certificate used for `MoleculeId`. The output atom order maps
+  written positions to input vertices. A Kekulé request chooses its matching after canonical labelling.
+  The perceived form returns an error if an aromatic element lacks a lowercase symbol.
+  Run `cargo run --locked -p fchem-molgraph --example canonical_smiles -- 'CCO' 'OCC'` for one SMILES per line.
 
 ## Invariants
 
@@ -69,7 +75,7 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
 | `FCHEM-IO-SMILES-SYNTAX` | text outside the OpenSMILES subset: grammar errors, unclosed rings or branches, atom classes, `@AL/@SP/@TB/@OH`, isotope 0, `%(nnn)`, text after whitespace, SMARTS-only tokens, unknown elements | correct the text at the reported byte; write plain OpenSMILES |
 | `FCHEM-IO-SMILES-VALENCE` | an atom outside its valence-table row, an element or charge with no row, an aromatic system the model cannot kekulize | state H, charge or bond orders explicitly; supply a Kekulé form or `[nH]` |
 | `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting directional marks at one double-bond end, a directional mark on a ring closure, chirality on an atom without four ligands | one configuration per element, or no marks (unspecified) |
-| `FCHEM-IO-GRAPH-SIZE-CAP` | more than 200 heavy atoms at `MoleculeId::of` | split into fragments or repeat units; the cap is a §46.4 budget |
+| `FCHEM-IO-GRAPH-SIZE-CAP` | more than 200 heavy atoms at `MoleculeId::of` or `write_canonical_smiles` | split into fragments or repeat units; the cap is a §46.4 budget |
 
 Each `Refusal` carries its code, reason, ranked `next_actions`, and the byte offset or atom. `GraphError` is a
 construction error of the builder API, and `WriteError` reports what plain SMILES cannot carry (a non-default
@@ -116,7 +122,7 @@ Each row names its gate, planted defect and the planted and honest tests (`file:
 | Gate | Planted defect | Planted tests | Honest tests |
 |---|---|---|---|
 | G-RUNG-01 | isotope-dropping writer; kekulizing writer (round-trip clause) | `g_rung_01_round_trip::g_rung_01_planted_isotope_dropping_writer_is_caught`, `g_rung_01_round_trip::g_rung_01_planted_kekulizing_writer_is_caught` | `g_rung_01_round_trip::g_rung_01_honest_round_trip_preserves_id_with_full_coverage` |
-| G-VV-CG3-01 | PD-27 ties broken by input order (colour refinement only) | `cg3_01_permutation::cg3_01_planted_pd27_input_order_tie_break_fails` | `cg3_01_permutation::cg3_01_honest_one_thousand_permutations_give_one_id` |
+| G-VV-CG3-01 | PD-27 ties broken by input order (colour refinement only) | `cg3_01_permutation::cg3_01_planted_pd27_input_order_tie_break_fails`, `canonical_smiles::input_order_writer_fails_the_permutation_control` | `cg3_01_permutation::cg3_01_honest_one_thousand_permutations_give_one_id`, `canonical_smiles::one_thousand_permutations_preserve_text_and_input_atom_mapping` |
 | G-VV-CG3-02 | PD-27 ties broken by input order | `cg3_02_completeness::cg3_02_planted_pd27_breaks_the_equivalence` | `cg3_02_completeness::cg3_02_honest_id_equality_matches_the_oracle`, `cg3_02_completeness::oracle_on_known_pairs` |
 | G-VV-CG3-11 | PD-541 aromatic vs Kekulé path giving distinct ids (PD-33, dropped end groups, is fchem-polymer's) | `src/perceive.rs::cg3_11_planted_pd541_unperceived_aromaticity_fails` | `cg3_11_paths::cg3_11_honest_every_path_gives_one_id` |
 | G-VV-CGX-04 | PD-47 an 8-byte prefix key | `src/id.rs` (compile_fail doctest: no From<[u8; 8]>), `cgx_04_full_width::cgx_04_planted_pd47_short_prefix_alias_is_reported` | `cgx_04_full_width::cgx_04_honest_last_byte_difference_stays_distinct`, `cgx_04_full_width::cgx_04_honest_shared_prefix_pairs_stay_distinct_on_every_key_path`, `cgx_04_full_width::cgx_04_public_api_has_no_sub_32_byte_key` |
@@ -133,7 +139,7 @@ stereo-pair fixtures; insert-time collision checks are fchem-registry's.
   `Validated`.
 - No FFI or process link to an external chemistry or ML tool (G-SUB-11 allows those only under `tests/oracles/`; this
   crate has none, and its CG3-02 oracle is plain Rust in `tests/support/oracle.rs`). RDKit is never linked (CGO-02).
-- Canonical SMILES output and SMARTS are BD-182's; mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's.
+- The SMARTS subset is pending (BD-182); mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's.
 - Rings: FD-20 `fnx-algorithms` is not linked (§41.3 fallback); the fnx-agreement items of BD-036.03 are not met.
 - Stereo: only tetrahedral centres and double bonds outside rings of size ≤ 7. Allene, atropisomer, square-planar
   and ring cis/trans (ring size < 8) specifications are not encoded and are reported `NotStereogenic`. An element
