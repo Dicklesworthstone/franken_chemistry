@@ -657,7 +657,7 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
         (
             "numerical_error_scope",
             string(
-                "local step-doubling estimates only; not certified truncation bounds or global error guarantees",
+                "local step-doubling estimates only; finite growth uses unscaled state and retained-survival-history discrepancies, instantaneous-only populations use endpoint discrepancies divided by three; not certified truncation bounds or global error guarantees",
             ),
         ),
         (

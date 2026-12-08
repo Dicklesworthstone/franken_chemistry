@@ -413,9 +413,14 @@ integrals under each frozen midpoint hazard, retaining old-cohort heat release
 even when later nucleation is suppressed. Mature cohorts are pruned; no growth
 state resets at a bath boundary. Boundary heat is independently integrated. The step and
 cumulative sensible/latent/boundary energy residuals must meet an explicit
-tolerance. Full-step versus two-half-step differences divided by three estimate
-local temperature, per-class survival and crystallization error; accepted states use the two half
-steps. The inner scalar solve respects all three tolerances. These are numerical
+tolerance. Instantaneous-only populations use full-step versus two-half-step
+differences divided by three to estimate local temperature and class errors.
+Finite-growth populations use unscaled differences, including growing and
+pending fractions, because maturation fronts need not have a smooth local
+error expansion. They also bound the discrepancy of the newly retained
+survival histories analytically over each half-step; endpoint agreement alone
+cannot establish an accurate distribution of future growth. Accepted states
+use the two half steps. The inner scalar solve respects all three tolerances. These are numerical
 estimates, not global error bounds or physical uncertainty enclosures. Work is
 bounded to 20,000,000 evaluations, 131,072 unfinished cohorts, 256 classes and 64 stages; unresolved precision,
 overflow or exhausted work refuses without returning partial success.
@@ -434,6 +439,9 @@ source preservation and escaping, mixed sourced growth laws, unsupported states 
 Finite-growth controls also compare the constant-hazard convolution against the
 existing isothermal kernel, early feedback against independent RK4, second-order
 refinement, carried growth at bath changes, and stable tiny crystal/late tails.
+The retained-history control plants a zero-exotherm Newton-cooling case whose
+endpoint fractions agree while its within-step survival history exceeds the
+requested tolerance, then checks refusal and successful refinement separately.
 Full internal thermal states, temperature-dependent growth, empirical calibration and
 the complete FW-29/G-RUNG-61 admission gates remain open.
 

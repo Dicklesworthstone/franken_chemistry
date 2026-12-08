@@ -786,11 +786,15 @@ fn heat_state(old: f64, bath: f64, capacity: f64, z: f64, latent: f64) -> f64 {
 }
 struct Step {
     state: State,
+    /// The actual frozen rates, retained independently of rounded hazard-depth
+    /// increments so the new birth-time history can participate in error control.
+    rates: Vec<f64>,
     latent_solve_residual: f64,
     energy_residual: f64,
 }
 struct PopulationUpdate {
     depth: Vec<f64>,
+    rates: Vec<f64>,
     crystals: Vec<PositiveSum>,
     pending: Vec<f64>,
     growing: Vec<f64>,
@@ -842,6 +846,7 @@ fn step(
         let mut released = 0.0;
         let mut update = PopulationUpdate {
             depth: Vec::with_capacity(model.classes.len()),
+            rates: Vec::with_capacity(model.classes.len()),
             crystals: Vec::with_capacity(model.classes.len()),
             pending: Vec::with_capacity(model.classes.len()),
             growing: Vec::with_capacity(model.classes.len()),
@@ -910,6 +915,7 @@ fn step(
             };
             released += class.energy * increment;
             update.depth.push(next);
+            update.rates.push(rate);
             update.crystals.push(crystals);
             update.pending.push(pending);
             update.growing.push(growing);
@@ -1003,14 +1009,77 @@ fn step(
     }
     Ok(Step {
         state,
+        rates: update.rates,
         latent_solve_residual: solve_residual,
         energy_residual: energy_residual.abs().max(cumulative.abs()),
     })
 }
+/// Supremum discrepancy between two frozen-rate survival histories on a local
+/// interval. Their difference has at most one interior stationary point. Both
+/// exp and expm1 forms preserve late surviving tails and tiny newly born mass.
+fn survival_history_error(
+    depth_a: f64,
+    rate_a: f64,
+    depth_b: f64,
+    rate_b: f64,
+    duration: f64,
+) -> f64 {
+    let difference = |time: f64| {
+        let a = depth_a + rate_a * time;
+        let b = depth_b + rate_b * time;
+        ((-a).exp() - (-b).exp())
+            .abs()
+            .max((fraction(a) - fraction(b)).abs())
+    };
+    let mut error = difference(0.0).max(difference(duration));
+    if rate_a > 0.0 && rate_b > 0.0 && rate_a != rate_b {
+        let stationary = (rate_a.ln() - rate_b.ln() - depth_a + depth_b) / (rate_a - rate_b);
+        if stationary.is_finite() && stationary > 0.0 && stationary < duration {
+            error = error.max(difference(stationary));
+        }
+    }
+    error
+}
+/// Check only the new survival history that can still drive growth after this
+/// step. Earlier, fully mature births have no remaining cohort memory. The two
+/// half steps and full step have common interval boundaries at h/2.
+fn retained_history_error(
+    old_depth: f64,
+    full: &Step,
+    half: &Step,
+    fine: &Step,
+    index: usize,
+    dt: f64,
+    tau: f64,
+) -> f64 {
+    let recent_start = (dt - tau).max(0.0);
+    let middle = dt * 0.5;
+    let full_rate = full.rates[index];
+    let mut error = 0.0_f64;
+    if recent_start < middle {
+        error = survival_history_error(
+            old_depth + full_rate * recent_start,
+            full_rate,
+            old_depth + half.rates[index] * recent_start,
+            half.rates[index],
+            middle - recent_start,
+        );
+    }
+    let start = recent_start.max(middle);
+    error.max(survival_history_error(
+        old_depth + full_rate * start,
+        full_rate,
+        half.state.depth[index] + fine.rates[index] * (start - middle),
+        fine.rates[index],
+        dt - start,
+    ))
+}
 /// Integrate chronological bath stages without resets or inventory changes.
-/// Every accepted trial commits two half steps. A full step supplies a
-/// second-order local error estimate divided by three; the estimate is not a
-/// rigorous global uncertainty bound. Every class participates in the norm.
+/// Every accepted trial commits two half steps. Instantaneous-only populations
+/// use a smooth second-order local estimate divided by three. Finite growth uses
+/// unscaled full/half discrepancies, including retained survival history: a
+/// maturation front need not have a smooth second-order local error expansion.
+/// These are local numerical estimates, never a rigorous global error bound.
 pub fn coupled_recharge(
     population: &CoupledPopulation,
     stages: &[CoupledBathStage],
@@ -1024,6 +1093,10 @@ pub fn coupled_recharge(
         ));
     }
     let model = Prepared::new(population)?;
+    let finite_growth = model
+        .classes
+        .iter()
+        .any(|class| class.growth_duration.is_some());
     let mut state = State {
         temperature: model.initial_temperature,
         depth: vec![0.0; model.classes.len()],
@@ -1079,7 +1152,12 @@ pub fn coupled_recharge(
                 controls,
                 &mut work,
             )?;
-            let temperature_error = (fine.state.temperature - full.state.temperature).abs() / 3.0;
+            let divisor = if finite_growth { 1.0 } else { 3.0 };
+            let temperature_error =
+                (fine.state.temperature - full.state.temperature).abs() / divisor;
+            if finite_growth {
+                work.spend(2 * model.classes.len() as u64)?;
+            }
             let fraction_error = fine
                 .state
                 .depth
@@ -1087,7 +1165,7 @@ pub fn coupled_recharge(
                 .zip(&full.state.depth)
                 .enumerate()
                 .map(|(index, (a, b))| {
-                    ((-a).exp() - (-b).exp())
+                    let endpoint = ((-a).exp() - (-b).exp())
                         .abs()
                         .max((fraction(*a) - fraction(*b)).abs())
                         .max(
@@ -1095,7 +1173,28 @@ pub fn coupled_recharge(
                         )
                         .max((fine.state.pending[index] - full.state.pending[index]).abs())
                         .max((fine.state.growing[index] - full.state.growing[index]).abs())
-                        / 3.0
+                        .max(
+                            (fine.state.uncrystallized(index) - full.state.uncrystallized(index))
+                                .abs(),
+                        )
+                        .max(
+                            ((fraction(*a) - fine.state.growing[index])
+                                - (fraction(*b) - full.state.growing[index]))
+                                .abs(),
+                        )
+                        / divisor;
+                    match model.classes[index].growth_duration {
+                        Some(tau) => endpoint.max(retained_history_error(
+                            state.depth[index],
+                            &full,
+                            &half,
+                            &fine,
+                            index,
+                            dt,
+                            tau,
+                        )),
+                        None => endpoint,
+                    }
                 })
                 .fold(0.0_f64, f64::max);
             if temperature_error <= controls.temperature_tolerance_k

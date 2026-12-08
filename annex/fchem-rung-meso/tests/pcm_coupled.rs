@@ -853,12 +853,15 @@ fn finite_growth_feedback_matches_independent_ode_and_closes_sensible_plus_laten
         "1",
         "295",
     );
-    let result = coupled_recharge(
-        &model,
-        &[stage("adiabatic", "60", "295", "0")],
-        growth_controls(),
-    )
-    .unwrap();
+    // The retained-history norm controls an entire birth-time interval rather
+    // than only the endpoint. Keep this declared local tolerance within the
+    // work allowance while retaining the independent 2e-6 accuracy checks below.
+    let numeric = CoupledControls {
+        fraction_tolerance: 1e-7,
+        ..growth_controls()
+    };
+    let result =
+        coupled_recharge(&model, &[stage("adiabatic", "60", "295", "0")], numeric).unwrap();
     let expected = finite_adiabatic_reference(5.0, 1.0 / 60.0, 120.0, 60.0);
     let trace = result.final_trace();
     let row = &trace.classes[0];
@@ -877,10 +880,7 @@ fn finite_growth_feedback_matches_independent_ode_and_closes_sensible_plus_laten
     );
     assert!(row.nucleated_uncrystallized_fraction > 0.2);
     assert!(row.uncrystallized_fraction > row.survival);
-    assert!(
-        trace.diagnostics.maximum_accepted_local_fraction_error
-            <= growth_controls().fraction_tolerance
-    );
+    assert!(trace.diagnostics.maximum_accepted_local_fraction_error <= numeric.fraction_tolerance);
     assert!(trace.energy_residual_j.abs() <= growth_controls().energy_tolerance_j);
 }
 
@@ -1086,4 +1086,156 @@ fn finite_growth_requires_point_duration_and_whole_temperature_domain_and_charge
     )
     .unwrap_err();
     assert!(refused.reason.contains("work allowance"));
+}
+
+#[test]
+fn retained_growth_history_controls_refinement_even_when_endpoint_fractions_agree() {
+    // Zero Q makes the driving temperature an independent exact Newton curve:
+    // T(t)=294+exp(-0.1t). Coarse and fine endpoint fractions agree while
+    // their birth-time distributions differ within the interval.
+    let rate = |time: f64| (1.0 - (-0.1 * time).exp()).exp() / 60.0;
+    let coarse = rate(0.5);
+    let first = rate(0.25);
+    let second = rate(0.75);
+    let coarse_survival = (-coarse).exp();
+    let fine_survival = (-0.5 * (first + second)).exp();
+    let early_crystal =
+        |rate: f64, duration: f64| (duration + (-rate * duration).exp_m1() / rate) / 1000.0;
+    let coarse_crystal = early_crystal(coarse, 1.0);
+    let fine_crystal = early_crystal(first, 0.5)
+        + 0.5 / 1000.0 * -(-first * 0.5).exp_m1()
+        + (-first * 0.5).exp() * early_crystal(second, 0.5);
+    let endpoint_discrepancy = (coarse_survival - fine_survival)
+        .abs()
+        .max((coarse_crystal - fine_crystal).abs())
+        .max(
+            ((1.0 - coarse_survival - coarse_crystal) - (1.0 - fine_survival - fine_crystal)).abs(),
+        );
+    let interior_discrepancy = ((-0.5 * coarse).exp() - (-0.5 * first).exp()).abs();
+    assert!(endpoint_discrepancy < 1e-6);
+    assert!(interior_discrepancy > 2e-4);
+    let numeric = CoupledControls {
+        maximum_step_s: 1.0,
+        minimum_step_s: 0.75,
+        fraction_tolerance: 1e-4,
+        ..controls()
+    };
+    let history = [stage("Newton cooling", "1", "294", "1/10")];
+    let long_growth = population(
+        vec![linear_class("one", "1", "1/60", "1000", "1")],
+        "0",
+        "1",
+        "295",
+    );
+    let failure = coupled_recharge(&long_growth, &history, numeric).unwrap_err();
+    assert!(failure.reason.contains("minimum step"), "{failure:?}");
+    let refined = coupled_recharge(
+        &long_growth,
+        &history,
+        CoupledControls {
+            minimum_step_s: 1e-6,
+            ..numeric
+        },
+    )
+    .unwrap();
+    assert!(refined.final_trace().diagnostics.accepted_substeps >= 4);
+    assert!(
+        refined
+            .final_trace()
+            .diagnostics
+            .maximum_accepted_local_fraction_error
+            <= 1e-4
+    );
+    near(
+        refined.final_trace().temperature_k,
+        294.0 + (-0.1_f64).exp(),
+        1e-12,
+    );
+    // Earlier births have completely matured when tau=0.1s. Only the final
+    // 0.1s of survival history remains able to change later latent release.
+    let short_growth = population(
+        vec![linear_class("one", "1", "1/60", "1/10", "1")],
+        "0",
+        "1",
+        "295",
+    );
+    let short = coupled_recharge(&short_growth, &history, numeric).unwrap();
+    assert_eq!(short.final_trace().diagnostics.accepted_substeps, 2);
+}
+// Independent method of steps: dH/dt=lambda_ref exp(-aX),
+// dX/dt=(S(t-tau)-S(t))/tau, with S(t<0)=1 and T=T0+aX.
+// RK4 plus a fine interpolation of *past survival*, with no cohort moments,
+// latent scalar solve or constant-power thermal update from the implementation.
+fn delayed_growth_reference(a: f64, rate: f64, tau: f64, end: f64, steps: usize) -> (f64, f64) {
+    let dt = end / steps as f64;
+    let mut history = vec![1.0_f64];
+    let mut depth = 0.0;
+    let mut crystal = 0.0;
+    for index in 0..steps {
+        let time = index as f64 * dt;
+        let delayed = |t: f64| {
+            if t <= 0.0 {
+                return 1.0;
+            }
+            let position = t / dt;
+            let low = (position.floor() as usize).min(history.len() - 1);
+            let high = (low + 1).min(history.len() - 1);
+            let weight = (position - low as f64).clamp(0.0, 1.0);
+            history[low] * (1.0 - weight) + history[high] * weight
+        };
+        let rhs =
+            |t: f64, h: f64, x: f64| (rate * (-a * x).exp(), (delayed(t - tau) - (-h).exp()) / tau);
+        let k1 = rhs(time, depth, crystal);
+        let k2 = rhs(
+            time + dt * 0.5,
+            depth + dt * k1.0 * 0.5,
+            crystal + dt * k1.1 * 0.5,
+        );
+        let k3 = rhs(
+            time + dt * 0.5,
+            depth + dt * k2.0 * 0.5,
+            crystal + dt * k2.1 * 0.5,
+        );
+        let k4 = rhs(time + dt, depth + dt * k3.0, crystal + dt * k3.1);
+        depth += dt * (k1.0 + 2.0 * k2.0 + 2.0 * k3.0 + k4.0) / 6.0;
+        crystal += dt * (k1.1 + 2.0 * k2.1 + 2.0 * k3.1 + k4.1) / 6.0;
+        history.push((-depth).exp());
+    }
+    (crystal, (-depth).exp())
+}
+
+#[test]
+fn finite_growth_after_maturation_matches_independent_delay_equation() {
+    let model = population(
+        vec![linear_class("one", "1", "1/60", "30", "1")],
+        "5",
+        "1",
+        "295",
+    );
+    let result = coupled_recharge(
+        &model,
+        &[
+            stage("before maturation", "30", "295", "0"),
+            stage("after maturation", "30", "295", "0"),
+        ],
+        CoupledControls {
+            fraction_tolerance: 1e-7,
+            ..growth_controls()
+        },
+    )
+    .unwrap();
+    let reference = delayed_growth_reference(5.0, 1.0 / 60.0, 30.0, 60.0, 40_000);
+    let coarser_reference = delayed_growth_reference(5.0, 1.0 / 60.0, 30.0, 60.0, 20_000);
+    near(reference.0, coarser_reference.0, 2e-9);
+    let trace = result.final_trace();
+    near(trace.crystallized_energy_fraction, reference.0, 5e-6);
+    near(trace.classes[0].survival, reference.1, 5e-6);
+    near(trace.temperature_k, 295.0 + 5.0 * reference.0, 3e-5);
+    assert!(trace.classes[0].nucleated_growing_fraction > 0.0);
+    near(
+        trace.classes[0].nucleated_uncrystallized_fraction,
+        0.0330156384,
+        5e-6,
+    );
+    assert!(trace.energy_residual_j.abs() < 1e-8);
 }

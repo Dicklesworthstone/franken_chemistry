@@ -218,8 +218,16 @@ C(T-T_0)-\sum_p Q_p X_p-Q_{\mathrm{boundary}}.
 \]
 
 A full step and two half steps supply local error estimates for temperature and
-the retained state of **every class**. Accepted states use the two half steps. The
-inner latent solve also respects the energy, temperature and fraction controls.
+the retained state of **every class**. Instantaneous-only populations divide
+endpoint discrepancies by three under their smooth second-order approximation.
+Finite-growth populations use unscaled discrepancies because maturation fronts
+need not have that smooth local error expansion. Their norm also checks the
+survival history of new births that remain capable of growing after the step,
+including any interior maximum of the full-versus-half difference. Endpoint
+agreement alone can hide a different birth-time distribution and therefore
+different later heat release. Fully matured history needs no such memory check.
+Accepted states use the two half steps. The inner latent solve also respects
+the energy, temperature and fraction controls.
 These binary64 estimates are not physical uncertainty enclosures, certified
 truncation bounds or global error guarantees. Cross-ISA replay is unqualified.
 
@@ -251,6 +259,9 @@ zero-hazard tails, tiny positive tails, energy closure, source domains and work
 limits. Finite-growth controls compare the retained birth-history convolution
 with analytic constant-hazard solutions, exercise ongoing growth across stage
 boundaries and distinguish growing capsule counts from uncrystallized inventory.
+A zero-exotherm Newton-cooling control detects inaccurate retained histories
+whose endpoint fractions agree, and a separate delay-equation control checks
+self-heating through the first maturation front.
 `tests/coupled_recharge_cli.rs` checks the actual input path, mixed growth laws,
 complete per-class declarations, uncertainty and domain refusals, source
 retention, composition of derived specimen values, shadow-input refusal and
