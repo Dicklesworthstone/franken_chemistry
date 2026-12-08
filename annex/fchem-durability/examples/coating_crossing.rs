@@ -11,6 +11,10 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::process::ExitCode;
 
+#[path = "support/tack_input.rs"]
+mod tack_input;
+#[path = "coating_crossing/panel.rs"]
+mod panel;
 #[path = "support/json.rs"]
 mod json;
 use json::quoted;
@@ -145,15 +149,22 @@ fn run(path: &str) -> Result<String> {
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "tack-panel") {
+        return emit(panel::run(&args[1..]));
+    }
     let [path] = args.as_slice() else {
-        eprintln!("usage: coating_crossing FILE|-");
+        eprintln!("usage: coating_crossing FILE|-  OR  coating_crossing tack-panel PANEL TRACE...");
         return ExitCode::from(2);
     };
     if path == "-h" || path == "--help" {
-        println!("usage: coating_crossing FILE|-\nCalculate first, persistent or terminal endpoint-failure probability under an authored exposure schedule.");
+        println!("usage: coating_crossing FILE|-\nCalculate first, persistent or terminal endpoint-failure probability under an authored exposure schedule.\n       coating_crossing tack-panel PANEL TRACE... evaluates calibrated instrumental tack on a finite specimen roster.");
         return ExitCode::SUCCESS;
     }
-    match run(path) {
+    emit(run(path))
+}
+
+fn emit(result: Result<String>) -> ExitCode {
+    match result {
         Ok(output) => { println!("{output}"); ExitCode::SUCCESS }
         Err(error) => {
             println!("{{\"refusal\":{},\"reason\":{},\"repair\":{}}}",
