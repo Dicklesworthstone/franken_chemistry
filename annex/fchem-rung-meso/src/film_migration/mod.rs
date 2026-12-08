@@ -6,6 +6,7 @@
 
 mod history;
 pub mod model;
+pub mod molar;
 mod run;
 pub mod solver;
 

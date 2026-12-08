@@ -282,6 +282,18 @@ admission gates remain open.
 
 ## Determinism class
 
+The separate `film_migration::molar` member carries exact declared cell and
+receiver **moles** with `ConcentrationBasis::MolesPerCurrentVolume`. Its
+`MolarTimeControl` and `MolarChainEvolution` reuse the conservative chain core
+behind the existing kg API. Public molar inputs/reports never reinterpret a
+mass-bin inventory or divide it by a nominal molecular weight. Molecular
+identity and complete reaction-checkpoint binding are owned by durability's
+`CheckpointTransport`; the numerical endpoint remains separate from its exact
+ledger. Constant sourced mutual diffusion, positive Gamma, passive boundaries,
+selected-scenario limits and local-error diagnostics follow the same fixed-film
+model restrictions. Independent cosine/equilibrium controls are in `molar_film`;
+see the [molar transport guide](../../docs/implementation/MOLAR_FILM.md).
+
 | Operation | Numerical semantics and bound provenance | Replay scope |
 |---|---|---|
 | `HazardCard::hazard_per_s` | Checked exact rational interval extrema of nonnegative radius and rate supports | Exact, cross-ISA |

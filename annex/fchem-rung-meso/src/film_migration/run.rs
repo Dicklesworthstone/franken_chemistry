@@ -105,7 +105,11 @@ pub(crate) fn numeric(value: Rational, label: &str) -> Result<f64> {
 
 /// Conductance in m³/s, with cell-to-face diffusion and the declared film-side
 /// transfer resistance in series. Called only for positive D and h.
-fn face_conductance(geometry: &FilmGeometry, d: Rational, h: Rational) -> Result<Rational> {
+pub(super) fn face_conductance(
+    geometry: &FilmGeometry,
+    d: Rational,
+    h: Rational,
+) -> Result<Rational> {
     let film_resistance = geometry
         .cell_width_m()
         .checked_div(Rational::integer(2).checked_mul(d)?)?;

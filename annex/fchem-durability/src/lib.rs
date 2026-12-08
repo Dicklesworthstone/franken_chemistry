@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+mod film_transport;
 mod inventory;
 mod ledger;
 mod mechanism;
@@ -16,6 +17,7 @@ mod transition;
 
 pub use fchem_elements::{Rational, Refusal, RefusalCode, Result};
 pub use fchem_formula::Formula;
+pub use film_transport::*;
 pub use inventory::*;
 pub use ledger::*;
 pub use mechanism::*;

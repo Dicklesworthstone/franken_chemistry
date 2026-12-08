@@ -25,6 +25,22 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
 Use `--input -` to read stdin and `--help` for the full row schema. No document is
 selected implicitly. The native command performs no network access.
 
+To transport remaining molecules and reaction products from the completed
+checkpoint, use the separate terminal `migrant_film` command:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_film -- \
+  --ledger annex/fchem-durability/examples/inputs/hydrolysis.ledger \
+  --transport annex/fchem-durability/examples/inputs/hydrolysis-film.transport
+```
+
+The [molar-film guide](../../../docs/implementation/MOLAR_FILM.md) describes its
+sourced geometry, diffusion, receiver and retained-inventory declarations. The
+accepted exact checkpoint remains unchanged beside the numerical transport;
+continuing reaction kinetics and exact-ledger continuation from floating
+endpoints are outside this member.
+
 ## Input format
 
 Rows use `|` separators. Whitespace around a field is removed, while spaces inside

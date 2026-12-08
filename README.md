@@ -231,6 +231,13 @@ Authored `plateau` queries then estimate permanent affine and phantom shear on a
 dry reference, with measured method-keyed Tg, temperature/frequency applicability and optional separately mapped
 retained mass. Each reference belongs to one physical-history checkpoint; stale cards refuse.
 
+`migrant_film` continues an accepted reaction checkpoint through passive finite-film transport in **moles**.
+Remaining reactants, products and the same water inventory keep their molecular identities; every excluded
+positive entry is explicitly retained. The command preserves the exact ledger beside its separate numerical
+profile and element/isotope audit. It neither invents molecular-weight conversions nor feeds numerical endpoints
+back into the exact ledger. See the [molar transport guide](docs/implementation/MOLAR_FILM.md) for the runnable
+hydrolysis/extraction example and complete sourced input format.
+
 ## What "implemented" means here
 
 A capability is *implemented* only when all seven items of plan §0.2 hold:

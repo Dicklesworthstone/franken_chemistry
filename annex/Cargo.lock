@@ -18,9 +18,11 @@ dependencies = [
 name = "fchem-durability"
 version = "0.1.0"
 dependencies = [
+ "fchem-claim",
  "fchem-elements",
  "fchem-formula",
  "fchem-formulation",
+ "fchem-rung-meso",
  "fchem-rung-network",
 ]
 

@@ -33,6 +33,16 @@ const MAX_DECLARATIONS: usize = 256;
 pub struct CliOutcome {
     pub output: String,
     pub exit_code: u8,
+    checkpoint: Option<MigrantState>,
+}
+
+impl CliOutcome {
+    /// The exact state from the same successful parser, query, transition and
+    /// optional topology-validation path that emitted this command's records.
+    /// Refusals and help never expose a partial checkpoint.
+    pub fn checkpoint(&self) -> Option<&MigrantState> {
+        self.checkpoint.as_ref()
+    }
 }
 
 fn main() -> ExitCode {
@@ -71,6 +81,7 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
                 string(HELP)
             ),
             exit_code: 0,
+            checkpoint: None,
         };
     }
     if arguments.len() != 2 || arguments[0] != "--input" || arguments[1].len() > 4096 {
@@ -198,7 +209,11 @@ pub fn execute_document(input: &str) -> CliOutcome {
                     )),
                     Err(error) => {
                         lines.push(refused(error, Some(&document.run), None, Some(index + 1), started.elapsed().as_millis()).output);
-                        return CliOutcome { output: lines.join("\n"), exit_code: 2 };
+                        return CliOutcome {
+                            output: lines.join("\n"),
+                            exit_code: 2,
+                            checkpoint: None,
+                        };
                     }
                 }
                 continue;
@@ -220,6 +235,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                         return CliOutcome {
                             output: lines.join("\n"),
                             exit_code: 2,
+                            checkpoint: None,
                         };
                     }
                 };
@@ -268,6 +284,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                 return CliOutcome {
                     output: lines.join("\n"),
                     exit_code: 2,
+                    checkpoint: None,
                 };
             }
         }
@@ -297,6 +314,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
                 return CliOutcome {
                     output: lines.join("\n"),
                     exit_code: 2,
+                    checkpoint: None,
                 };
             }
         };
@@ -328,6 +346,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
             return CliOutcome {
                 output: lines.join("\n"),
                 exit_code: 2,
+                checkpoint: None,
             };
         }
     };
@@ -344,6 +363,7 @@ pub fn execute_document(input: &str) -> CliOutcome {
     CliOutcome {
         output: lines.join("\n"),
         exit_code: 0,
+        checkpoint: Some(state),
     }
 }
 
@@ -1265,6 +1285,7 @@ fn refused(
             string(&error.reason)
         ),
         exit_code: 2,
+        checkpoint: None,
     }
 }
 

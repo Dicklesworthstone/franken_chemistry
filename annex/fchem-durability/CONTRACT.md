@@ -87,6 +87,42 @@ water depletion and unchanged state after query-only histories.
 
 ## Transactionality and reconciliation
 
+### Terminal molar transport from an accepted checkpoint
+
+`CheckpointTransport::new` binds the complete exact `MigrantState` to a
+`film_migration::molar::MolarFilmProblem`. Every mobile species must be a neutral
+molecule. Exact initial cell totals and mapped receiver amounts equal the
+checkpoint entries; a species/location cannot supply two face compartments.
+Every positive entry outside those compartments requires an explicit
+`RetainedLocation`, including bound groups, charged species, opaque mass bins
+and already used wipes. Formula, isotope, charge, water identity and persistent
+residue remain attached to the original checkpoint.
+
+`evolve` returns a separate numerical molar trajectory and complete-inventory
+species/element/isotope audits. The same conservative chain core serves kg and
+mol through typed public controls/reports; no molar-mass conversion is used.
+Neutral transport leaves retained charge and opaque masses unchanged. Numerical
+endpoints cannot become an exact ledger continuation. The caller declares no
+reaction/binding during transport and independent passive transport; no local
+rate law or electrochemical treatment is inferred.
+
+`migrant_film --ledger PATH|- --transport PATH|-` reuses the accepted ledger
+runner checkpoint, including its optional topology/plateau queries. Any prior
+refusal prevents transport. Its terminal JSON-lines record retains the sourced
+transport input, exact initial inventory, numerical profiles, receiver amounts,
+retained entries and audit diagnostics. The two inputs are individually bounded
+to 256 KiB, and only one may consume stdin. See the
+[complete guide](../../docs/implementation/MOLAR_FILM.md).
+
+`molar_film`, `film_transport` and `migrant_film_cli` exercise independent
+diffusion-mode convergence, finite-receiver equilibrium, booked hydrolysis,
+isotope and species identity, exact checkpoint coverage, retained water and
+residue, source preservation and failed-query boundaries. Existing kg solver
+controls exercise the shared numerical core. This is partial §16.4/§39.2 work;
+all physical results remain Estimated and unadmitted.
+
+### Exact reaction-history reconciliation
+
 `MigrantState::apply` returns a new state only after validating declarations,
 nonnegative remaining amounts, and exact element/charge/nonreacting-bin closure.
 The original survives any refusal. `apply_sequence` provides the same property
