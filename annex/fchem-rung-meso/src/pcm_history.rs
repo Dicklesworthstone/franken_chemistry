@@ -379,6 +379,10 @@ fn growing_fraction(
     class_name: &str,
     high: bool,
 ) -> Result<Interval> {
+    let fixed = segments
+        .iter()
+        .all(|stage| !stage.classes[class_name].stage_linear_growth);
+    let observation_time = history.times[segments.len()];
     let mut later_progress = Rational::ZERO;
     let mut total = Interval::point(0.0);
     for (index, stage) in segments.iter().enumerate().rev() {
@@ -390,11 +394,42 @@ fn growing_fraction(
         };
         let duration = corner(duration_s.bounds(), !high);
         let span = stage.duration_s.bounds().lo();
-        // Only births in the last 'recent' seconds are still growing at the
-        // observation time. Saturation avoids accumulating a large clock.
-        let until_full = Rational::ONE.checked_sub(later_progress)?.checked_mul(duration)?;
-        let recent = span.min(until_full);
-        let mature = span.checked_sub(recent)?;
+        // With one fixed law the physical age is already known exactly.
+        // Enclose age / duration in floating intervals only when multiplying:
+        // the rational quotient can overflow even when both inputs and the
+        // complete chronological history fit within the supported range.
+        let (mature, carried_progress) = if fixed {
+            let start = history.times[index];
+            let end = history.times[index + 1];
+            let cutoff = if observation_time > duration {
+                observation_time.checked_sub(duration)?
+            } else {
+                Rational::ZERO
+            };
+            let mature = cutoff.min(end).max(start).checked_sub(start)?;
+            let age = observation_time.checked_sub(end)?;
+            (
+                mature,
+                rational_enclosure(age) / rational_enclosure(duration),
+            )
+        } else {
+            let until_full = Rational::ONE
+                .checked_sub(later_progress)?
+                .checked_mul(duration)?;
+            let mature = span.checked_sub(span.min(until_full))?;
+            let carried = rational_enclosure(later_progress);
+            // Only an earlier birth can consume this update. The last stage can
+            // still advance existing nuclei even if its own hazard is zero.
+            if !history.cumulative[index][class_index].hi().is_zero() {
+                later_progress = if span >= until_full {
+                    Rational::ONE
+                } else {
+                    later_progress.checked_add(span.checked_div(duration)?)?
+                };
+            }
+            (mature, carried)
+        };
+        let recent = span.checked_sub(mature)?;
         let rate = corner(history.rates[index][class_index], high);
         if !rate.is_zero() {
             let depth = corner(history.cumulative[index][class_index], high);
@@ -409,16 +444,13 @@ fn growing_fraction(
                     rational_enclosure(recent),
                     rational_enclosure(duration),
                 )?;
-                let carried = rational_enclosure(later_progress) * fraction_at(rate, recent, None)?;
+                let carried = carried_progress * fraction_at(rate, recent, None)?;
                 total = total + attenuation(rational_enclosure(recent_depth))? * (early + carried);
             }
         }
-        // Even a stage with zero nucleation hazard advances earlier nuclei.
-        later_progress = if span >= until_full {
-            Rational::ONE
-        } else {
-            later_progress.checked_add(span.checked_div(duration)?)?
-        };
+        if history.cumulative[index][class_index].hi().is_zero() {
+            break;
+        }
     }
     probability(total)
 }

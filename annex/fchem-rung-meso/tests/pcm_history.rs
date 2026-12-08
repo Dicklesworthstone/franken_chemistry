@@ -737,3 +737,22 @@ fn stage_growth_cards_require_positive_sourced_durations_and_a_linear_population
     let stage = local_growth_stage("changed", "12", ("0", "0.01"), ("10", "20"));
     assert!(prescribed_recharge(&population(GrowthLaw::Instantaneous), &[stage]).is_err());
 }
+
+#[test]
+fn representable_fixed_holds_do_not_require_an_exact_normalized_growth_clock() {
+    // Half a second divided by this duration cannot be represented in the
+    // i128 denominator, even though the individual times and elapsed time fit.
+    let duration = i128::MAX.to_string();
+    let pop = population(growth(&duration, &duration));
+    let result = prescribed_recharge(
+        &pop,
+        &[
+            segment(&pop, "nucleate", "1", "1", "1"),
+            segment(&pop, "continue", "1/2", "0", "0"),
+        ],
+    )
+    .unwrap();
+    let fraction = result.final_trace().recovered_fraction;
+    assert!(fraction.lo() > 0.0);
+    assert!(fraction.hi() < 1e-37);
+}
