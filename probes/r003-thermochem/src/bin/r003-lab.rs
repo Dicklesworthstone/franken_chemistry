@@ -12,8 +12,12 @@ pub mod kinetics_analysis;
 pub mod kinetics_sensitivity;
 #[path = "../../examples/support/lab/mod.rs"]
 pub mod lab;
+#[path = "../../examples/support/liquid_equilibrium.rs"]
+pub mod liquid_equilibrium;
 #[path = "../../examples/support/liquid_mix.rs"]
 pub mod liquid_mix;
+#[path = "../../examples/support/liquid_vle.rs"]
+pub mod liquid_vle;
 #[path = "../../examples/support/mechanism_scaling.rs"]
 pub mod mechanism_scaling;
 #[path = "../../examples/support/mini_json.rs"]

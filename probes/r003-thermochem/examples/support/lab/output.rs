@@ -89,7 +89,7 @@ pub fn envelope(
     let protocol = request.map_or_else(||"input validation".into(), |r| match r.command.as_str() {
         "reactor" => format!("adiabatic {} reactor to {} s; {} uniform intervals; delta-T ignition threshold 200 K",r.mode,r.end_time_s,r.samples),
         "titrate" => "closed acid/NaOH equilibrium at 298.15 K over the caller's declared titrant volumes".into(),
-        "mix" => "equal-pressure non-electrolyte liquid model at the caller's temperature and composition; binary regular-solution coexistence where selected".into(),
+        "mix" => "non-electrolyte liquid properties at the caller's temperature and composition; optional binary NRTL/UNIQUAC liquid coexistence or isothermal modified-Raoult bubble/dew and azeotrope analysis".into(),
         "flash" => "Peng–Robinson fixed-temperature/pressure stability screen, followed by two-phase flash only when instability is witnessed".into(),
         "cure" => "caller-declared Kamal–Sourour / DiBenedetto lumped cure with a fixed-temperature mold; one retained BDF or Radau trajectory, gel and thermal-peak events".into(),
         "bz" => "dimensionless three-variable Oregonator over a declared finite horizon; BDF, Radau or their independent numerical comparison".into(),
@@ -115,10 +115,10 @@ pub fn envelope(
             "all declared volumes must solve within the pH bracket and shared wall/memory budget; any unresolved or out-of-regime point refuses the request",
         ),
         "mix" => (
-            "one caller-declared liquid composition and parameter set; no demonstrated predictive population",
-            "NRTL/UNIQUAC or symmetric binary regular solution within caller-declared temperature support; no electrolytes, polymer network elasticity or pressure-dependent liquid law",
-            "thermodynamic identity and finite-difference diagnostics; NRTL/UNIQUAC local curvature does not establish global stability; no calibrated parameter covariance or confidence interval",
-            "bounded model evaluation and binary coexistence solve within one wall/memory budget; unresolved closure is refused",
+            "one caller-declared liquid parameter set and requested composition queries; no demonstrated predictive population",
+            "NRTL/UNIQUAC or symmetric binary regular solution within caller-declared temperature support; optional ideal-vapor modified-Raoult analysis with explicit SI Antoine laws and pressure support; no electrolyte, polymer-network, real-gas vapor or Poynting correction",
+            "thermodynamic identity and finite-difference diagnostics; local curvature and finite common-tangent or root screens do not certify global stability or exhaustive root discovery; no calibrated parameter covariance or confidence interval",
+            "bounded model evaluations, phase searches and shared wall/memory budget; unresolved phase closure refuses and excluded vapor/liquid branches remain explicit",
         ),
         "flash" => (
             "one caller-declared fluid mixture and Peng–Robinson parameter set; no demonstrated predictive population",
@@ -403,12 +403,44 @@ pub fn help_json() -> String {
                             ]),
                         ),
                         (
+                            "phase_analysis",
+                            object(&[
+                                (
+                                    "scope",
+                                    quoted(
+                                        "optional; binary NRTL/UNIQUAC only; existing property queries retain their behavior and input identity",
+                                    ),
+                                ),
+                                (
+                                    "lle",
+                                    quoted(
+                                        "kind=lle; optional controls with screen_intervals (64..4096), max_root_iterations (16..256), max_evaluations (1..1000000), max_wall_seconds (positive, at most 15)",
+                                    ),
+                                ),
+                                (
+                                    "vle",
+                                    quoted(
+                                        "kind=vle; vapor_pressures (two species-bound SI Antoine records), pressure_range_pa [min,max], samples (3..1001); isothermal bubble/dew pairs and liquid-stability-screened azeotropes",
+                                    ),
+                                ),
+                                (
+                                    "vapor_pressure_record",
+                                    quoted(
+                                        "species, source, a, b_k, c_k, temperature_range_k; ln(Psat/Pa)=a-b_k/(T+c_k); no hidden unit conversion or parameter lookup",
+                                    ),
+                                ),
+                            ]),
+                        ),
+                        (
                             "examples",
                             array(
                                 &[
                                     "specs/mix-nrtl.json",
                                     "specs/mix-uniquac.json",
                                     "specs/mix-regular.json",
+                                    "specs/mix-nrtl-lle.json",
+                                    "specs/mix-uniquac-lle.json",
+                                    "specs/mix-nrtl-azeotrope.json",
                                 ]
                                 .map(quoted),
                             ),

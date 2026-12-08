@@ -16,6 +16,7 @@ pub struct PreparedMix {
     pub spec: LiquidMixSpec,
     pub parameter_source: String,
     pub canonical: String,
+    pub phase_analysis: Option<super::liquid_phase_spec::PreparedPhase>,
 }
 
 fn failure(error: liquid_mix::LiquidMixError) -> LabError {
@@ -92,6 +93,7 @@ pub fn prepare(value: &JsonValue) -> Result<PreparedMix, LabError> {
             "temperature_range_k",
             "model",
             "parameter_source",
+            "phase_analysis",
         ],
     )?;
     if text_field(value, "schema")? != "r003.mix.v1" {
@@ -170,7 +172,11 @@ pub fn prepare(value: &JsonValue) -> Result<PreparedMix, LabError> {
     }
     .canonicalized()
     .map_err(failure)?;
-    let canonical = object(&[
+    let phase_analysis = value
+        .get("phase_analysis")
+        .map(|input| super::liquid_phase_spec::prepare(input, &spec))
+        .transpose()?;
+    let mut canonical_fields = vec![
         ("schema", quoted("r003.mix.v1")),
         ("parameters", spec.canonical_json().map_err(failure)?),
         ("parameter_source", quoted(&parameter_source)),
@@ -178,11 +184,18 @@ pub fn prepare(value: &JsonValue) -> Result<PreparedMix, LabError> {
             "numerical_protocol",
             quoted("upstream-excess-gibbs-audits-and-binary-regular-coexistence-v1"),
         ),
-    ]);
+    ];
+    // Existing property-only requests retain their original scientific identity.
+    // Requested phase calculations bind their model, search and resource controls.
+    if let Some(phase) = &phase_analysis {
+        canonical_fields.push(("phase_analysis", phase.canonical_json()?));
+    }
+    let canonical = object(&canonical_fields);
     Ok(PreparedMix {
         spec,
         parameter_source,
         canonical,
+        phase_analysis,
     })
 }
 
@@ -248,8 +261,16 @@ impl PreparedMix {
                 }
             }
         }
+        let phase_result = self
+            .phase_analysis
+            .as_ref()
+            .map(|phase| phase.run(&self.spec, budget))
+            .transpose()?;
+        if let Some(phase) = &phase_result {
+            residuals.extend(phase.residuals.iter().cloned());
+        }
         let conservation = object(&residuals);
-        let payload = object(&[
+        let mut payload_fields = vec![
             ("specification", self.canonical.clone()),
             ("parameter_source", quoted(&self.parameter_source)),
             (
@@ -257,7 +278,11 @@ impl PreparedMix {
                 quoted("caller declaration; not independently validated or admitted"),
             ),
             ("analysis", report_json),
-        ]);
+        ];
+        if let Some(phase) = &phase_result {
+            payload_fields.push(("phase_analysis", phase.analysis.clone()));
+        }
+        let payload = object(&payload_fields);
         let mut rows = vec![
             ("Model".into(), format!("{} liquid solution", report.model)),
             ("Components".into(), self.spec.species.join(", ")),
@@ -310,10 +335,14 @@ impl PreparedMix {
                 ));
             }
         }
-        rows.push(("Scope".into(), match &self.spec.model {
-            LiquidModel::Regular { .. } => "Binary regular-solution coexistence and local stability".into(),
-            _ => "Homogeneous thermodynamics and binary local stability; no global LLE or azeotrope solver".into(),
-        }));
+        if let Some(phase) = phase_result {
+            rows.extend(phase.rows);
+        } else {
+            rows.push(("Scope".into(), match &self.spec.model {
+                LiquidModel::Regular { .. } => "Binary regular-solution coexistence and local stability".into(),
+                _ => "Homogeneous thermodynamics and binary local stability; phase_analysis was not requested".into(),
+            }));
+        }
         Ok(ResultRecord {
             payload,
             conservation,

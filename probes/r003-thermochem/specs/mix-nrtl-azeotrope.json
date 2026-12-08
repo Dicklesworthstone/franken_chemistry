@@ -1,0 +1,84 @@
+{
+  "schema": "r003.mix.v1",
+  "components": [
+    {
+      "id": "A",
+      "mole_fraction": 0.5
+    },
+    {
+      "id": "B",
+      "mole_fraction": 0.5
+    }
+  ],
+  "temperature_k": 300,
+  "temperature_range_k": [
+    300,
+    300
+  ],
+  "parameter_source": "Synthetic symmetric NRTL known-answer fixture for FW-52.06: alpha=0 and a_AB=a_BA=0.5 give reduced excess Gibbs x_A*x_B. A and B are mathematical components, not calibrated fluids.",
+  "model": {
+    "kind": "nrtl",
+    "a": [
+      [
+        0,
+        0.5
+      ],
+      [
+        0.5,
+        0
+      ]
+    ],
+    "b_k": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "alpha": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  "phase_analysis": {
+    "kind": "vle",
+    "pressure_range_pa": [
+      1000,
+      20000
+    ],
+    "samples": 101,
+    "vapor_pressures": [
+      {
+        "species": "A",
+        "source": "Synthetic SI Antoine fixture fixed to Psat=10000 Pa at 300 K; valid only at this declared temperature, not a measured vapor-pressure correlation.",
+        "a": 9.213673705309517,
+        "b_k": 1,
+        "c_k": 0,
+        "temperature_range_k": [
+          300,
+          300
+        ]
+      },
+      {
+        "species": "B",
+        "source": "Synthetic SI Antoine fixture fixed to Psat=10000 Pa at 300 K; valid only at this declared temperature, not a measured vapor-pressure correlation.",
+        "a": 9.213673705309517,
+        "b_k": 1,
+        "c_k": 0,
+        "temperature_range_k": [
+          300,
+          300
+        ]
+      }
+    ]
+  }
+}

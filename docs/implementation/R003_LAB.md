@@ -352,8 +352,8 @@ The `mix` command exposes three models under `r003.mix.v1`:
 
 | Model | Declared parameters | Result |
 |---|---|---|
-| NRTL | Full `a`, `b_k`, `alpha` matrices; tau = a + b/T | Activities, excess thermodynamics, analytic derivatives and binary local stability |
-| UNIQUAC | Full `a`, `b_k` matrices; component `r`, `q`, optional `q_prime`; tau = exp(a + b/T) | The same properties with explicit molecular geometry parameters |
+| NRTL | Full `a`, `b_k`, `alpha` matrices; tau = a + b/T | Activities, excess thermodynamics, analytic derivatives and binary local stability; optional binary LLE or VLE analysis |
+| UNIQUAC | Full `a`, `b_k` matrices; component `r`, `q`, optional `q_prime`; tau = exp(a + b/T) | The same properties and optional phase analyses with explicit molecular geometry parameters |
 | Symmetric binary regular solution | `chi_constant`, `chi_inverse_k`; chi(T) = A + B/T | Homogeneous properties plus actual binary liquid coexistence, molar phase fractions, binodal and spinodal |
 
 ~~~sh
@@ -377,8 +377,9 @@ step sizes checks the enthalpy relation when the declared domain allows it.
 Boundary unavailability and numerical disagreement are reported explicitly.
 
 For a binary NRTL/UNIQUAC mixture, negative curvature identifies **local spinodal
-instability**. Positive curvature does not prove global stability. These models
-do not yet have a global liquid/liquid or azeotrope search in this workbench.
+instability**. Positive curvature does not prove global stability. The optional
+`phase_analysis` object requests liquid coexistence or an isothermal vapor–liquid
+curve and azeotrope search using the same pinned excess-Gibbs potential.
 The separate regular-solution owner does solve its full binary phase split;
 the adapter checks the lever rule, equal chemical potentials, common tangent
 and Gibbs-energy reduction. Phase fractions are fractions of **total moles**.
@@ -389,6 +390,92 @@ chain entropy, network elasticity, swelling or electrolyte corrections. A
 caller-supplied parameter-source label and validity interval do not grant
 empirical validation. The canonical identity includes the actual numerical
 policy, as well as all model parameters and source declarations.
+
+### Binary liquid–liquid coexistence
+
+Add `"phase_analysis":{"kind":"lle"}` to a binary NRTL/UNIQUAC specification.
+The workbench screens the whole composition interval, locates common tangents,
+polishes both component chemical-potential equalities, and computes the actual
+phase amounts by the lever rule. It also reports spinodal crossings. A locally
+convex feed inside a discovered miscibility gap is classified as metastable and
+split into two liquids. Pure feeds and feeds outside the gap remain single phase
+while retaining the discovered tie lines for inspection.
+
+~~~sh
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-nrtl-lle.json --format table
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-uniquac-lle.json
+~~~
+
+The optional `controls` record has these defaults and bounds:
+
+| Field | Default | Accepted range |
+|---|---:|---|
+| `screen_intervals` | 512 | 64–4096 |
+| `max_root_iterations` | 100 | 16–256 |
+| `max_evaluations` | 50000 | 1–1000000 |
+| `max_wall_seconds` | 10 | Positive, at most 15 |
+
+The composition screen combines uniform and log-odds grids, includes pure
+endpoints, and repeats at twice the declared interval count. Fresh potential
+evaluations check that each polished tangent lies below the sampled liquid
+states. Chemical-potential, tangent and material-balance audits must close
+within `1e-10` in the reported dimensionless units. The Gibbs change must not
+increase beyond that tolerance. The report retains the sampled support distance,
+screen sizes, evaluation count and root iterations. Near-critical, trivial,
+overlapping or unresolved splits refuse rather than becoming usable phase
+inventories.
+
+These are **finite numerical screens, not global-minimum certificates**.
+Unsampled narrow features can remain. Every result remains `Estimated` and
+unadmitted. The chemical and common-tangent residuals for a single-phase feed
+are `null` and are omitted from the outer envelope's scalar residual records.
+The existing property-only command retains its original scientific input
+identity when `phase_analysis` is absent.
+
+### Isothermal vapor–liquid curves and azeotropes
+
+Use `phase_analysis.kind="vle"` with two species-bound `vapor_pressures`, a
+positive closed `pressure_range_pa`, and `samples` from 3 to 1001. Each vapor
+pressure record supplies `species`, `source`, `a`, `b_k`, `c_k`, and
+`temperature_range_k`. The exact Antoine convention is
+`ln(Psat / Pa) = a - b_k / (T + c_k)`, with temperature in kelvin. The pinned
+owner requires positive `b_k` and a nonsingular supported temperature interval.
+The command refuses temperature extrapolation or any retained bubble pressure
+outside the caller's declared pressure support.
+
+~~~sh
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-nrtl-azeotrope.json
+cargo run --locked --bin r003-lab -- mix --spec @specs/mix-nrtl-azeotrope.json --format table
+~~~
+
+The unchanged upstream modified-Raoult owner supplies the K-values. Each retained
+`x,y,P` record parameterizes both bubble pressure versus liquid composition and
+dew pressure versus vapor composition. This paired curve does not imply a
+single-valued inverse dew calculation. Fresh evaluations at the solved pressure
+audit component fugacity equality, the bubble sum and the vapor simplex.
+
+The isolated-azeotrope search solves equality of component relative volatilities
+and independently checks liquid/vapor composition equality. It uses a bounded
+composition scan, analytic derivative checks and strict root brackets. Pure
+endpoints and roots within `1e-8` of them are excluded. Equal-volatility continua
+and unresolved flat or coalescing roots refuse explicitly. Finding no root in
+the finite search is not a proof that none exists.
+
+The shared liquid coexistence screen is applied before accepting homogeneous
+VLE. Every requested curve point stays in the report; a demixing or unresolved
+point carries its stability classification and `equilibrium:null`. Azeotropic
+candidates within a two-liquid region, including locally convex metastable
+states, appear in `excluded_azeotropes`. Coexistence endpoints are retained as
+curve limits but cannot become homogeneous azeotrope claims. Heterogeneous
+three-phase equilibrium needs a separate treatment.
+
+The example is a synthetic NRTL reduction with `gE/RT = x(1-x)` and equal
+saturation pressures of 10000 Pa at 300 K. Its isolated azeotrope is at
+`x=y=0.5`, with pressure `10000*exp(0.25)` Pa. It checks the numerical model and
+does not supply experimental parameters for any fluid. Real-vapor fugacity,
+Poynting, electrolyte and polymer/network corrections are outside this model.
+All vapor-pressure sources, species bindings, domain limits and numerical
+controls are part of the canonical request identity.
 
 ## Aqueous acid-base titration
 
@@ -479,6 +566,7 @@ existing files are preserved, and computed output into chemdb is refused.
 cargo test --locked --test kinetics_analysis --test kinetics_sensitivity \
   --test mechanism_scaling --test r003_lab_cli --test r003_lab_history \
   --test r003_lab_spec --test liquid_mix --test r003_lab_mix \
+  --test liquid_equilibrium --test liquid_vle --test r003_lab_liquid_phase \
   --test phase_flash --test r003_lab_flash \
   --test condensed_runner --test cure --test oregonator --test r003_lab_condensed
 ~~~
@@ -491,11 +579,21 @@ Condensed-phase tests add analytic stiff trajectories, callback cancellation,
 gel timing, first- and second-order cure, adiabatic inventory, Newton cooling,
 signed heat transfer, energy-quadrature refinement, diffusion, coupled
 exotherms, actual oscillations and independent BDF/Radau comparisons.
+Liquid-phase tests add asymmetric NRTL and unequal-geometry UNIQUAC demixing,
+comparison against the independent regular-solution owner, locally convex
+metastable feeds, pure inventories, phase audits and near-critical refusals.
+VLE tests cover known positive/negative-deviation azeotropes, unequal saturation
+pressures, asymmetric owner models, demixing exclusions and shallow-root
+deduplication. Command tests exercise complete reports, source and component
+identity, model domains and bounded-work refusals.
 
 The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
 carbon-path and NO sensitivity studies, performance qualification and rch/DSR
 evidence still need their own receipts. FW-52.06 still requires its complete
-retrograde-condensation campaign and nonideal-liquid azeotrope/global LLE work.
+retrograde-condensation campaign, independent empirical phase fixtures and
+qualified evidence. The finite binary LLE/VLE searches do not certify global
+stability or root completeness and do not implement heterogeneous three-phase
+equilibrium or multicomponent coexistence.
 Peninsula sweeps remain outside this CLI slice. FW-52.07's full acceptance also
 requires its parameter/thickness campaign, quantitative Semenov and Hopf
 boundary studies, and qualified evidence. The cure example's independent

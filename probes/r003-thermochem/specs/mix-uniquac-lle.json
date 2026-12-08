@@ -1,0 +1,59 @@
+{
+  "schema": "r003.mix.v1",
+  "components": [
+    {
+      "id": "A",
+      "mole_fraction": 0.5
+    },
+    {
+      "id": "B",
+      "mole_fraction": 0.5
+    }
+  ],
+  "temperature_k": 310,
+  "temperature_range_k": [
+    280,
+    400
+  ],
+  "parameter_source": "Synthetic unequal-geometry UNIQUAC liquid-demixing fixture for FW-52.06; A and B are mathematical components, with no empirical calibration or applicability claim.",
+  "model": {
+    "kind": "uniquac",
+    "a": [
+      [
+        0,
+        -2.5
+      ],
+      [
+        -2,
+        0
+      ]
+    ],
+    "b_k": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "r": [
+      1.2,
+      2
+    ],
+    "q": [
+      1.1,
+      1.7
+    ]
+  },
+  "phase_analysis": {
+    "kind": "lle",
+    "controls": {
+      "screen_intervals": 512,
+      "max_root_iterations": 100,
+      "max_evaluations": 50000,
+      "max_wall_seconds": 10
+    }
+  }
+}

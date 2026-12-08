@@ -6,6 +6,7 @@ pub mod cli;
 pub mod cure_spec;
 pub mod engine;
 pub mod flash_spec;
+pub mod liquid_phase_spec;
 pub mod liquid_spec;
 pub mod output;
 pub mod spec;
