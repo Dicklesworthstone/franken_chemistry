@@ -1102,3 +1102,39 @@ total migrant and D = 1 m²/s. Equilibrium film mass is `1 / (1 + K)` kg:
 creates a wipe, retired material or an introduced charge. This is a computed
 control for the behavior in G-DUR-50(c) / BD-354.06; it supplies neither measured
 partition cards nor scientific admission and does not close that gate.
+
+## Independently sourced diffusion phases
+
+`TransportPhase` binds a new sourced constant mutual-D support to an explicit
+selected D, positive sourced Gamma support and selection source.
+`FilmHistory::change_transport` supplies one phase and both retained face
+conditions for every species, along with imposed temperature and the
+fixed-geometry premise. It retains cell/receiver amounts, original inventory,
+elapsed time, cumulative work, face transfers and wiped/retired/introduced
+ledgers. Geometry, material-state identity, receiver type/role and volume remain
+fixed. The active declarations change atomically after full validation.
+
+The new card must cover the new exact temperature and the complete retained
+concentration envelope, including each face's separate K_old/K_new factor.
+Changing D does not justify a narrower domain from numerical endpoint samples.
+Gamma remains a stability premise; it is never multiplied into a mutual D a
+second time. Unstated or unstable Gamma, out-of-support selections, incompatible
+state, unsupported domains and incomplete species/face maps refuse.
+
+The original problem keeps the original D/Gamma supports. `ConditionsChange`
+receipts additionally retain optional `previous_transport` and `transport`
+maps when a new transport phase is supplied. Ordinary `change_conditions`
+retains its existing unchanged-D contract and leaves those maps absent. The
+native `film_history` command emits `transport-change` for the new action and
+reports active transport cards beside the current boundaries. No D(T) relation,
+reaction kinetics, thermal expansion or heat flow is inferred between phases.
+
+`film_transport_history` checks the independent integrated-diffusion-time
+relation D1*t1+D2*t2, zero-D pauses and continuation, unchanged closed receiver
+partition equilibrium, speed changes, original-source preservation and atomic
+domain/coverage refusals. `film_transport_cli` replays the complete documented
+warm/immobile control and exercises the new grammar, declared supports and
+escaped sources; existing conditions-history controls cover the shared path.
+See [the runnable guide](../../docs/implementation/FILM_TRANSPORT_PHASES.md).
+This is an Estimated, unadmitted selected history, not a propagated uncertainty
+envelope or evidence for a material's temperature law.

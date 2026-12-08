@@ -16,7 +16,7 @@ pub use history::{
 };
 pub use model::{
     BulkProfile, ExternalFilmBin, FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir,
-    FilmSelection, FilmSpecies, RetainedBoundaryConditions, SelectedCoefficient,
+    FilmSelection, FilmSpecies, RetainedBoundaryConditions, SelectedCoefficient, TransportPhase,
 };
 pub use run::{FilmEvolution, SpeciesEvolution, evolve};
 pub use solver::TimeControl;

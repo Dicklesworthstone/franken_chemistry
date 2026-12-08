@@ -216,6 +216,10 @@ their actual contents through imposed temperature and partition-coefficient
 changes. Heating and cooling can redistribute material without retiring or
 recreating it; the original constant-D temperature/concentration domain still
 applies, and each excursion declares its fixed-geometry premise.
+For phases requiring different diffusion properties, `--change-transport` supplies a new sourced mutual-D
+support, explicit selection and positive Gamma declaration for every species. Actual film/receiver masses and
+all transfer ledgers persist; the new cards must cover the full retained concentration envelope. See the
+[transport-phase guide](docs/implementation/FILM_TRANSPORT_PHASES.md) for a runnable warm/immobile history.
 
 The staged `fchem-durability` kernel adds reactive migrant histories: exact molar
 hydrolysis/oxidation bookkeeping, network binding, six explicit mobile reservoirs,

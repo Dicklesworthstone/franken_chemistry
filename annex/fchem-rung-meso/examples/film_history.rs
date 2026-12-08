@@ -13,13 +13,15 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use design::{CliOutcome, missing, string, strings, take};
+use fchem_claim::slot::{AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::film_migration::solver::TimeControl;
 use fchem_rung_meso::film_migration::{
     FilmBoundary, FilmEvent, FilmHistory, RetainedBoundaryConditions, SelectedCoefficient,
+    TransportPhase,
 };
-use fchem_rung_meso::migration::Face;
+use fchem_rung_meso::migration::{ConstantDiffusion, Face};
 
 fn main() -> ExitCode {
     let outcome = match design::process_arguments() {
@@ -81,6 +83,13 @@ enum Action {
         source: String,
         fixed_geometry_premise: String,
     },
+    ChangeTransport {
+        temperature_k: Rational,
+        transport: BTreeMap<String, TransportPhase>,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    },
 }
 
 fn selected_coefficient(value: &str, source: &str) -> Result<SelectedCoefficient> {
@@ -95,14 +104,22 @@ fn selected_coefficient(value: &str, source: &str) -> Result<SelectedCoefficient
 fn conditions_block(
     arguments: &[String],
     cursor: &mut usize,
+    mut transport: Option<&mut BTreeMap<String, TransportPhase>>,
 ) -> Result<BTreeMap<String, [RetainedBoundaryConditions; 2]>> {
     let mut pairs = BTreeMap::<String, [Option<RetainedBoundaryConditions>; 2]>::new();
+    let end = if transport.is_some() {
+        "--end-transport"
+    } else {
+        "--end-conditions"
+    };
     loop {
         let flag = arguments.get(*cursor).ok_or_else(|| {
-            invalid("--change-conditions block is missing its --end-conditions terminator")
+            invalid(format!(
+                "retained conditions block is missing its {end} terminator"
+            ))
         })?;
         *cursor += 1;
-        if flag == "--end-conditions" {
+        if flag == end {
             if pairs.is_empty() {
                 return Err(invalid(
                     "--change-conditions requires both faces of every existing species",
@@ -120,6 +137,53 @@ fn conditions_block(
                     Ok((id, [substrate, top]))
                 })
                 .collect();
+        }
+        if flag == "--phase-diffusion" {
+            let phases = transport.as_deref_mut().ok_or_else(|| invalid(
+                "--phase-diffusion requires --change-transport, not an unchanged-D conditions block",
+            ))?;
+            let values = take(arguments, cursor, 17, flag)?;
+            let quantity = |lo: &str, hi: &str, kind: &str, source: &str| {
+                let bounds = RationalInterval::new(lo.parse()?, hi.parse()?)?;
+                match kind {
+                    "illustrative" => QuantityInput::illustrative(bounds, source),
+                    "specification" => QuantityInput::specified(bounds, source),
+                    "measurement" => QuantityInput::measured(bounds, source),
+                    _ => Err(invalid(
+                        "transport source kind must be illustrative, specification or measurement",
+                    )),
+                }
+            };
+            let spec = DiffusionSpec::new(
+                DiffusionKind::FickMutual,
+                FluxFrame::Polymer,
+                ConcentrationBasis::MassPerCurrentVolume,
+                ["T", "c", "state"]
+                    .map(|axis| AxisId::new(axis).expect("fixed supported axis"))
+                    .to_vec(),
+            )
+            .map_err(|error| invalid(error.reason))?;
+            let diffusion = ConstantDiffusion::new(
+                spec,
+                quantity(&values[1], &values[2], &values[4], &values[5])?,
+                RationalInterval::new(values[6].parse()?, values[7].parse()?)?,
+                RationalInterval::new(values[8].parse()?, values[9].parse()?)?,
+                values[10].clone(),
+                values[11].clone(),
+            )?;
+            let phase = TransportPhase::new(
+                diffusion,
+                values[3].parse()?,
+                quantity(&values[12], &values[13], &values[14], &values[15])?,
+                values[16].clone(),
+            )?;
+            if phases.insert(values[0].clone(), phase).is_some() {
+                return Err(invalid(format!(
+                    "transport phase repeats species {:?}",
+                    values[0]
+                )));
+            }
+            continue;
         }
         let count = match flag.as_str() {
             "--keep-sealed" | "--keep-sink" => 3,
@@ -248,9 +312,21 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
             }
             "--change-conditions" => {
                 let values = take(tail, &mut cursor, 3, flag)?;
-                let conditions = conditions_block(tail, &mut cursor)?;
+                let conditions = conditions_block(tail, &mut cursor, None)?;
                 actions.push(Action::ChangeConditions {
                     temperature_k: values[0].parse()?,
+                    conditions,
+                    source: values[1].clone(),
+                    fixed_geometry_premise: values[2].clone(),
+                });
+            }
+            "--change-transport" => {
+                let values = take(tail, &mut cursor, 3, flag)?;
+                let mut transport = BTreeMap::new();
+                let conditions = conditions_block(tail, &mut cursor, Some(&mut transport))?;
+                actions.push(Action::ChangeTransport {
+                    temperature_k: values[0].parse()?,
+                    transport,
                     conditions,
                     source: values[1].clone(),
                     fixed_geometry_premise: values[2].clone(),
@@ -282,6 +358,19 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
                 fixed_geometry_premise,
             } => history.change_conditions(
                 temperature_k,
+                conditions,
+                source,
+                fixed_geometry_premise,
+            )?,
+            Action::ChangeTransport {
+                temperature_k,
+                transport,
+                conditions,
+                source,
+                fixed_geometry_premise,
+            } => history.change_transport(
+                temperature_k,
+                transport,
                 conditions,
                 source,
                 fixed_geometry_premise,
@@ -370,6 +459,49 @@ fn boundary_pair_map(values: &BTreeMap<String, [FilmBoundary; 2]>) -> String {
     format!("{{{entries}}}")
 }
 
+fn transport_json(
+    diffusion: &ConstantDiffusion,
+    selected: Rational,
+    gamma: &QuantityInput,
+    source: &str,
+) -> String {
+    format!(
+        r#"{{"diffusion":{},"selected_diffusivity":{},"gamma":{{"lo":{},"hi":{},"input_kind":{},"source":{}}},"selection_source":{}}}"#,
+        film::diffusion(diffusion),
+        rational(selected, "m^2/s"),
+        string(&gamma.bounds().lo().to_string()),
+        string(&gamma.bounds().hi().to_string()),
+        string(&format!("{:?}", gamma.kind()).to_lowercase()),
+        string(gamma.source()),
+        string(source),
+    )
+}
+
+fn transport_map(values: Option<&BTreeMap<String, TransportPhase>>) -> String {
+    values.map_or_else(
+        || "null".to_owned(),
+        |values| {
+            let entries = values
+                .iter()
+                .map(|(id, phase)| {
+                    format!(
+                        "{}:{}",
+                        string(id),
+                        transport_json(
+                            phase.diffusion(),
+                            phase.diffusivity_m2_s(),
+                            phase.gamma(),
+                            phase.source()
+                        )
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("{{{entries}}}")
+        },
+    )
+}
+
 fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String {
     let active = history.active_problem();
     let active_boundaries = active
@@ -386,9 +518,24 @@ fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String 
         })
         .collect();
     let active_conditions = format!(
-        r#"{{"temperature":{},"boundaries":{}}}"#,
+        r#"{{"temperature":{},"boundaries":{},"transport":{{{}}}}}"#,
         rational(active.geometry().temperature_k(), "K"),
-        boundary_pair_map(&active_boundaries)
+        boundary_pair_map(&active_boundaries),
+        active
+            .species()
+            .iter()
+            .map(|species| format!(
+                "{}:{}",
+                string(species.id()),
+                transport_json(
+                    species.diffusion(),
+                    species.selection().diffusivity_m2_s,
+                    &species.selection().gamma,
+                    &species.selection().source
+                )
+            ))
+            .collect::<Vec<_>>()
+            .join(","),
     );
     let events = history.events().iter().map(|event| match event {
         FilmEvent::Advance(stage) => {
@@ -422,10 +569,12 @@ fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String 
             mass_map(event.retired_by_species_kg()), mass_map(event.introduced_by_species_kg())
         ),
         FilmEvent::ConditionsChange(event) => format!(
-            r#"{{"kind":"conditions-change","time":{},"previous_temperature":{},"temperature":{},"source":{},"fixed_geometry_premise":{},"previous_boundaries":{},"boundaries":{},"material_transfer":"none; every actual compartment and receiver mass is retained"}}"#,
+            r#"{{"kind":{},"time":{},"previous_temperature":{},"temperature":{},"source":{},"fixed_geometry_premise":{},"previous_boundaries":{},"boundaries":{},"previous_transport":{},"transport":{},"material_transfer":"none; every actual compartment and receiver mass is retained"}}"#,
+            string(if event.transport().is_some() { "transport-change" } else { "conditions-change" }),
             rational(event.time_s(), "s"), rational(event.previous_temperature_k(), "K"), rational(event.temperature_k(), "K"),
             string(event.source()), string(event.fixed_geometry_premise()),
-            boundary_pair_map(event.previous_boundaries()), boundary_pair_map(event.boundaries())
+            boundary_pair_map(event.previous_boundaries()), boundary_pair_map(event.boundaries()),
+            transport_map(event.previous_transport()), transport_map(event.transport()),
         ),
     }).collect::<Vec<_>>().join(",");
     let rows = history.species().iter().map(|row| format!(concat!(
@@ -464,6 +613,8 @@ fn help_json() -> String {
             "--advance DURATION_S",
             "--change-boundary FACE SOURCE --sealed/--sink/--reservoir/--evaporating ID FACE ... (one per existing species) --end-boundary",
             "--change-conditions TEMPERATURE_K SOURCE FIXED_GEOMETRY_PREMISE ... --end-conditions (both faces of every existing species)",
+            "--change-transport TEMPERATURE_K SOURCE FIXED_GEOMETRY_PREMISE ... --end-transport (a new phase and both retained faces for every existing species)",
+            "--phase-diffusion ID D_LOW D_HIGH D_SELECTED D_KIND D_SOURCE TMIN TMAX CMIN CMAX STATE CONSTANT_D_PREMISE GAMMA_LOW GAMMA_HIGH GAMMA_KIND GAMMA_SOURCE SELECTION_SOURCE (inside change-transport; D in m^2/s, c in kg/m^3)",
             "--keep-sealed ID FACE SOURCE; --keep-sink ID FACE SOURCE",
             "--retain-partition ID FACE K H_M_PER_S SOURCE; --retain-evaporating ID FACE H_M_PER_S SOURCE",
         ].into_iter()), base, strings([
@@ -476,6 +627,7 @@ fn help_json() -> String {
             "A conditions-change block retains every actual cell and receiver mass without wiping, retirement or new charge. Its per-face condition type must match the existing boundary; roles and finite volumes stay unchanged.",
             "Every conditions block explicitly supplies both faces of every species. K and h are sourced illustrative point declarations; a keep flag still requires its source. Duplicate, omitted or unknown species/faces refuse.",
             "The imposed kelvin value must stay inside every existing constant-D temperature support. D, gamma, physical state and mesh geometry remain fixed under the explicit geometry premise; this action infers no heating trajectory, Arrhenius law or swelling.",
+            "A transport-change block replaces D and Gamma with complete new sourced supports and an explicit D selection for every species. The new T/c/state domain must cover the whole retained concentration envelope, including K changes. Current masses, physical state, mesh, receiver type/volume and all ledgers remain unchanged; no D(T) relation is inferred between phases.",
             "Every removed species amount remains in the face-specific wiped ledger and in total mass accounting. Replacement and signed transport transfers are distinct.",
             "Reports retain the full initial finite-film record, ordered event receipts, cumulative time, physical states and numerical diagnostics.",
             "The core caps histories at 128 events, including the initial advance, and 100000 cumulative attempted steps. Splitting time into stages does not reset the work budget.",

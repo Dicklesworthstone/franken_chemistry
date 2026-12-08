@@ -424,6 +424,60 @@ pub struct FilmSelection {
     pub source: String,
 }
 
+/// A newly sourced constant-transport phase on the same fixed film and species.
+/// The selected mutual D is explicit within its own support. Gamma establishes
+/// the declared stable region; it is not multiplied into an already mutual D.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransportPhase {
+    diffusion: ConstantDiffusion,
+    diffusivity_m2_s: Rational,
+    gamma: QuantityInput,
+    source: String,
+}
+
+impl TransportPhase {
+    pub fn new(
+        diffusion: ConstantDiffusion,
+        diffusivity_m2_s: Rational,
+        gamma: QuantityInput,
+        source: String,
+    ) -> Result<Self> {
+        text_present(&source, "transport phase selection source")?;
+        validate_transport_values(&diffusion, diffusivity_m2_s, &gamma)?;
+        Ok(Self {
+            diffusion,
+            diffusivity_m2_s,
+            gamma,
+            source,
+        })
+    }
+    pub fn diffusion(&self) -> &ConstantDiffusion {
+        &self.diffusion
+    }
+    pub fn diffusivity_m2_s(&self) -> Rational {
+        self.diffusivity_m2_s
+    }
+    pub fn gamma(&self) -> &QuantityInput {
+        &self.gamma
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub(crate) fn from_species(species: &FilmSpecies) -> Self {
+        Self {
+            diffusion: species.diffusion.clone(),
+            diffusivity_m2_s: species.selection.diffusivity_m2_s,
+            gamma: species.selection.gamma.clone(),
+            source: species.selection.source.clone(),
+        }
+    }
+    fn apply(&self, selection: &mut FilmSelection) {
+        selection.diffusivity_m2_s = self.diffusivity_m2_s;
+        selection.gamma = self.gamma.clone();
+        selection.source = self.source.clone();
+    }
+}
+
 /// A species initially outside the film. It is separate from old inventory
 /// bins, whose masses are already in the bulk; no fictitious bulk uncertainty
 /// interval is introduced to permit an initially empty film.
@@ -675,6 +729,24 @@ impl FilmProblem {
         temperature_k: Rational,
         conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
     ) -> Result<Self> {
+        self.with_phase_conditions(temperature_k, conditions, None)
+    }
+
+    pub(crate) fn with_transport_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: &BTreeMap<String, TransportPhase>,
+    ) -> Result<Self> {
+        self.with_phase_conditions(temperature_k, conditions, Some(transport))
+    }
+
+    fn with_phase_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: Option<&BTreeMap<String, TransportPhase>>,
+    ) -> Result<Self> {
         if temperature_k <= Rational::ZERO {
             return Err(domain(
                 "imposed film temperature must be positive kelvin",
@@ -688,9 +760,21 @@ impl FilmProblem {
                 "a retained conditions change must cover exactly every existing film species and both of its faces",
             ));
         }
+        if transport.is_some_and(|phases| {
+            phases.keys().map(String::as_str).collect::<BTreeSet<_>>() != expected
+        }) {
+            return Err(unresolved(
+                "a transport phase must supply exactly every existing species, including external source-only bins",
+            ));
+        }
         let mut next = self.clone();
         let mut resolved = BTreeMap::new();
         for species in &mut next.species {
+            if let Some(transport) = transport {
+                let phase = &transport[species.id()];
+                species.diffusion = phase.diffusion.clone();
+                phase.apply(&mut species.selection);
+            }
             let requested = &conditions[species.id()];
             let previous = [&species.selection.substrate, &species.selection.top];
             let boundaries = [
@@ -733,10 +817,18 @@ impl FilmProblem {
             resolved.insert(species.id().to_owned(), boundaries);
         }
         for (id, selection) in &mut next.selections {
+            if let Some(transport) = transport {
+                transport[id].apply(selection);
+            }
             selection.substrate = resolved[id][0].clone();
             selection.top = resolved[id][1].clone();
         }
         for external in &mut next.external {
+            if let Some(transport) = transport {
+                let phase = &transport[&external.id];
+                external.diffusion = phase.diffusion.clone();
+                phase.apply(&mut external.selection);
+            }
             external.selection.substrate = resolved[&external.id][0].clone();
             external.selection.top = resolved[&external.id][1].clone();
         }
@@ -783,28 +875,7 @@ fn validate_selection(
     geometry: &FilmGeometry,
 ) -> Result<(Vec<Rational>, Rational)> {
     text_present(&selection.source, "film realization source")?;
-    if selection.diffusivity_m2_s < Rational::ZERO
-        || !diffusion
-            .d_m2_s()
-            .bounds()
-            .contains(selection.diffusivity_m2_s)
-    {
-        return Err(unresolved(
-            "the explicit mutual-D selection lies outside the species' original support",
-        ));
-    }
-    if selection.gamma.kind() == InputKind::Command {
-        return Err(unresolved(
-            "a commanded thermodynamic factor does not establish a sourced non-spinodal region",
-        ));
-    }
-    if selection.gamma.bounds().lo() <= Rational::ZERO {
-        return Err(Refusal::new(
-            RefusalCode::SpinodalUnregularized,
-            "the thermodynamic-factor support does not establish Gamma > 0 throughout the declared T/c/state region",
-            "Supply a sourced strictly positive thermodynamic-factor support over the complete trajectory domain. Uphill transport requires an admitted square-gradient chemical-potential model; ordinary Fick evolution cannot clip, negate or ignore the unstable support.",
-        ));
-    }
+    validate_transport_values(diffusion, selection.diffusivity_m2_s, &selection.gamma)?;
     selection.substrate.validate()?;
     selection.top.validate()?;
     let profile = selection.profile.resolve(geometry.cells())?;
@@ -821,4 +892,30 @@ fn validate_selection(
         geometry.state(),
     )?;
     Ok((profile, maximum))
+}
+
+fn validate_transport_values(
+    diffusion: &ConstantDiffusion,
+    diffusivity_m2_s: Rational,
+    gamma: &QuantityInput,
+) -> Result<()> {
+    if diffusivity_m2_s < Rational::ZERO || !diffusion.d_m2_s().bounds().contains(diffusivity_m2_s)
+    {
+        return Err(unresolved(
+            "the explicit mutual-D selection lies outside the species' original support",
+        ));
+    }
+    if gamma.kind() == InputKind::Command {
+        return Err(unresolved(
+            "a commanded thermodynamic factor does not establish a sourced non-spinodal region",
+        ));
+    }
+    if gamma.bounds().lo() <= Rational::ZERO {
+        return Err(Refusal::new(
+            RefusalCode::SpinodalUnregularized,
+            "the thermodynamic-factor support does not establish Gamma > 0 throughout the declared T/c/state region",
+            "Supply a sourced strictly positive thermodynamic-factor support over the complete trajectory domain. Uphill transport requires an admitted square-gradient chemical-potential model; ordinary Fick evolution cannot clip, negate or ignore the unstable support.",
+        ));
+    }
+    Ok(())
 }

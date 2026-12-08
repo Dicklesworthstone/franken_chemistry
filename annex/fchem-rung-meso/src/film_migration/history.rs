@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 
 use fchem_elements::{Rational, Result};
 
-use super::model::{FilmBoundary, FilmProblem, FilmReservoir, RetainedBoundaryConditions};
+use super::model::{
+    FilmBoundary, FilmProblem, FilmReservoir, RetainedBoundaryConditions, TransportPhase,
+};
 use super::run::{FilmEvolution, SpeciesEvolution, assemble, evolve_species, numeric};
 use super::solver::{CompensatedSum, TimeControl, sum};
 use crate::domain;
@@ -206,6 +208,8 @@ pub struct ConditionsChange {
     fixed_geometry_premise: String,
     previous_boundaries: BTreeMap<String, [FilmBoundary; 2]>,
     boundaries: BTreeMap<String, [FilmBoundary; 2]>,
+    previous_transport: Option<BTreeMap<String, TransportPhase>>,
+    transport: Option<BTreeMap<String, TransportPhase>>,
 }
 
 impl ConditionsChange {
@@ -231,6 +235,13 @@ impl ConditionsChange {
     }
     pub fn boundaries(&self) -> &BTreeMap<String, [FilmBoundary; 2]> {
         &self.boundaries
+    }
+    /// Present only for an explicitly declared transport-phase change.
+    pub fn previous_transport(&self) -> Option<&BTreeMap<String, TransportPhase>> {
+        self.previous_transport.as_ref()
+    }
+    pub fn transport(&self) -> Option<&BTreeMap<String, TransportPhase>> {
+        self.transport.as_ref()
     }
 }
 
@@ -667,15 +678,73 @@ impl FilmHistory {
         source: String,
         fixed_geometry_premise: String,
     ) -> Result<Self> {
+        self.change_phase(
+            temperature_k,
+            conditions,
+            None,
+            source,
+            fixed_geometry_premise,
+        )
+    }
+
+    /// Change independently sourced mutual diffusion and stable-phase support
+    /// along with imposed temperature and retained interface coefficients.
+    /// No Arrhenius law is inferred and no uncertain D is silently selected.
+    /// Every live amount, geometry, material-state identity, transfer ledger and
+    /// numerical audit persists. The new cards must cover the complete retained
+    /// concentration envelope, including repartitioning at both retained faces.
+    pub fn change_transport(
+        &self,
+        temperature_k: Rational,
+        transport: BTreeMap<String, TransportPhase>,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.change_phase(
+            temperature_k,
+            conditions,
+            Some(transport),
+            source,
+            fixed_geometry_premise,
+        )
+    }
+
+    fn change_phase(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: Option<BTreeMap<String, TransportPhase>>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
         self.check_event_budget()?;
         text_present(&source, "temperature/interface conditions source")?;
         text_present(
             &fixed_geometry_premise,
             "fixed-geometry temperature-excursion premise",
         )?;
-        let active_problem = self
-            .active_problem
-            .with_retained_conditions(temperature_k, &conditions)?;
+        let active_problem = match &transport {
+            Some(phases) => {
+                self.active_problem
+                    .with_transport_conditions(temperature_k, &conditions, phases)?
+            }
+            None => self
+                .active_problem
+                .with_retained_conditions(temperature_k, &conditions)?,
+        };
+        let previous_transport = transport.as_ref().map(|_| {
+            self.active_problem
+                .species()
+                .iter()
+                .map(|species| {
+                    (
+                        species.id().to_owned(),
+                        TransportPhase::from_species(species),
+                    )
+                })
+                .collect()
+        });
         let capture = |problem: &FilmProblem| {
             problem
                 .species()
@@ -705,6 +774,8 @@ impl FilmHistory {
                 fixed_geometry_premise,
                 previous_boundaries,
                 boundaries,
+                previous_transport,
+                transport,
             }));
         Ok(next)
     }

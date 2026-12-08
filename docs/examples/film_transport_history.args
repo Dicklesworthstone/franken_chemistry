@@ -1,0 +1,147 @@
+--film-mass-kg
+100
+--chemical-sol-mass-kg
+1
+1
+--inventory-source
+SYNTHETIC conserved inventory
+--diffusion-semantics
+fick-mutual
+polymer
+mass-per-current-volume
+--area-m2
+1
+--thickness-m
+1
+--cells
+8
+--temperature-k
+300
+--state
+dry
+--geometry-source
+SYNTHETIC unit volume film
+--fixed-domain
+1
+1
+1
+0
+SYNTHETIC no swelling
+--time-s
+0.5
+--time-control
+0.001
+0.1
+1e-12
+1e-8
+1e-12
+1e-12
+100000
+--bin
+migrant
+chemical-sol
+1
+1
+0.1
+0.1
+illustrative
+SYNTHETIC original mutual D
+--bin-support
+migrant
+290
+310
+0
+1000
+dry
+SYNTHETIC constant D over original domain
+--bin-assumption
+migrant
+SYNTHETIC one named migrant
+SYNTHETIC no reactions during transport
+--select
+migrant
+1
+0.1
+SYNTHETIC original selected physical case
+--stable-gamma
+migrant
+1
+1
+illustrative
+SYNTHETIC original stable phase
+--sealed
+migrant
+substrate
+SYNTHETIC sealed backing
+--sink
+migrant
+top
+external-medium
+SYNTHETIC perfect sink
+--history
+--change-transport
+330
+SYNTHETIC warm phase
+SYNTHETIC fixed geometry and same dry material state
+--phase-diffusion
+migrant
+0.3
+0.5
+0.4
+illustrative
+SYNTHETIC new warm mutual D support
+320
+340
+0
+1000
+dry
+SYNTHETIC warm constant-D domain
+1
+2
+illustrative
+SYNTHETIC warm stable Gamma support
+SYNTHETIC selected D=0.4 inside new support
+--keep-sealed
+migrant
+substrate
+same sealed backing
+--keep-sink
+migrant
+top
+same collecting sink
+--end-transport
+--advance
+1
+--change-transport
+300
+SYNTHETIC immobile phase
+SYNTHETIC fixed geometry and same material state
+--phase-diffusion
+migrant
+0
+0
+0
+illustrative
+SYNTHETIC zero mutual D control
+290
+310
+0
+1000
+dry
+SYNTHETIC independent immobile-phase domain
+1
+1
+illustrative
+SYNTHETIC positive Gamma in immobile phase
+SYNTHETIC selected zero D
+--keep-sealed
+migrant
+substrate
+same backing
+--keep-sink
+migrant
+top
+same sink
+--end-transport
+--advance
+2

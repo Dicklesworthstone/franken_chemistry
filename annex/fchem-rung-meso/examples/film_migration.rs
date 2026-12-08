@@ -365,7 +365,7 @@ pub fn boundary(value: &FilmBoundary) -> String {
     }
 }
 
-fn diffusion(value: &ConstantDiffusion) -> String {
+pub fn diffusion(value: &ConstantDiffusion) -> String {
     format!(
         r#"{{"semantics":{},"support":{},"temperature_support":{},"concentration_support":{},"state":{},"source":{}}}"#,
         string(&SlotSemantics::Diffusion(value.spec().clone()).to_text()),
