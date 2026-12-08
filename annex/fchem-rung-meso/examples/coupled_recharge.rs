@@ -53,24 +53,66 @@ struct HazardInput {
     radius_domain: RationalInterval,
     assumption: String,
 }
+struct GrowthInput {
+    law: GrowthLaw,
+    declaration: String,
+}
+/// Parsed authored population and history, before numerical integration.
+/// The population retains every quantity source; explicit instantaneous-growth
+/// declarations live here because that enum variant has no source field.
+#[derive(Debug, Clone)]
+pub struct PreparedCoupled {
+    pub population: CoupledPopulation,
+    pub stages: Vec<CoupledBathStage>,
+    pub controls: CoupledControls,
+    pub growth_declarations: BTreeMap<String, String>,
+}
 fn evaluate(arguments: &[String]) -> Result<String> {
     design::bounded_arguments(arguments)?;
     if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
         return Ok(help_json());
     }
+    let prepared = prepare(arguments)?;
+    let result = coupled_recharge(&prepared.population, &prepared.stages, prepared.controls)?;
+    Ok(report(&result, &prepared.growth_declarations))
+}
+/// Parse a fully authored diagnostic without running the coupled solver.
+pub fn prepare(arguments: &[String]) -> Result<PreparedCoupled> {
+    prepare_input(arguments, None)
+}
+/// Compose separately established specimen crystallization energy and sensible
+/// capacity with the same authored population/history grammar. The caller must
+/// establish those quantities' physical basis; this parser does not infer a
+/// crystallization exotherm from a melting card. Shadow CLI values are refused.
+pub fn prepare_with_energy_and_capacity(
+    arguments: &[String],
+    crystallization: QuantityInput,
+    capacity: QuantityInput,
+) -> Result<PreparedCoupled> {
+    prepare_input(arguments, Some((crystallization, capacity)))
+}
+fn prepare_input(
+    arguments: &[String],
+    specimen_inputs: Option<(QuantityInput, QuantityInput)>,
+) -> Result<PreparedCoupled> {
+    design::bounded_arguments(arguments)?;
+    let specimen_inputs_bound = specimen_inputs.is_some();
+    let (mut crystallization_energy, mut capacity) = match specimen_inputs {
+        Some((energy, capacity)) => (Some(energy), Some(capacity)),
+        None => (None, None),
+    };
     let mut cursor = 0;
-    let mut capacity = None;
     let mut initial = None;
     let mut temperature_domain = None;
     let mut melting = None;
     let mut relaxation = None;
     let mut relaxation_limit = None;
     let mut thermal_assumption = None;
-    let mut crystallization_energy = None;
     let mut allocation = None;
     let mut controls = None;
     let mut initial_state = None;
     let mut growth = None;
+    let mut class_growth = BTreeMap::new();
     let mut classes = BTreeMap::new();
     let mut hazards = BTreeMap::new();
     let mut volume = BTreeMap::new();
@@ -85,6 +127,16 @@ fn evaluate(arguments: &[String]) -> Result<String> {
             | "--melting-onset-k"
             | "--relaxation-ratio"
             | "--crystallization-energy-j" => {
+                if specimen_inputs_bound
+                    && matches!(
+                        flag.as_str(),
+                        "--heat-capacity-j-k" | "--crystallization-energy-j"
+                    )
+                {
+                    return Err(invalid(format!(
+                        "{flag} cannot override separately bound specimen energy or sensible capacity; remove the shadow input"
+                    )));
+                }
                 let target = match flag.as_str() {
                     "--heat-capacity-j-k" => &mut capacity,
                     "--initial-temperature-k" => &mut initial,
@@ -179,6 +231,40 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                 };
                 unique(target, &values[0], sourced(&values[1..5])?, flag)?;
             }
+            "--class-growth" => {
+                let class_and_law = take(arguments, &mut cursor, 2, flag)?;
+                let value = match class_and_law[1].as_str() {
+                    "instantaneous" => {
+                        let declaration = take(arguments, &mut cursor, 1, flag)?[0].clone();
+                        if declaration.trim().is_empty() {
+                            return Err(invalid(
+                                "--class-growth instantaneous requires a nonempty source or assumption",
+                            ));
+                        }
+                        GrowthInput {
+                            law: GrowthLaw::Instantaneous,
+                            declaration,
+                        }
+                    }
+                    "linear" => {
+                        let values = take(arguments, &mut cursor, 6, flag)?;
+                        let duration_s = sourced(&values[..4])?;
+                        GrowthInput {
+                            declaration: duration_s.source().to_owned(),
+                            law: GrowthLaw::Linear {
+                                duration_s,
+                                valid_temperature_k: range(&values[4..6])?,
+                            },
+                        }
+                    }
+                    _ => {
+                        return Err(invalid(
+                            "--class-growth requires instantaneous SOURCE or linear LO HI KIND SOURCE TMIN TMAX",
+                        ));
+                    }
+                };
+                unique(&mut class_growth, &class_and_law[0], value, flag)?;
+            }
             "--stage" => {
                 let values = take(arguments, &mut cursor, 13, flag)?;
                 stages.push(CoupledBathStage::new(
@@ -196,11 +282,20 @@ fn evaluate(arguments: &[String]) -> Result<String> {
             "this coupled model requires --initial-state fully-remelted; partial melting needs a retained-seed model",
         ));
     }
-    if growth.ok_or_else(|| missing("--growth"))? != "instantaneous" {
-        return Err(invalid(
-            "this coupled model requires --growth instantaneous; finite growth cannot be discarded",
-        ));
-    }
+    let per_class_growth = match growth.ok_or_else(|| missing("--growth"))?.as_str() {
+        "instantaneous" if class_growth.is_empty() => false,
+        "instantaneous" => {
+            return Err(invalid(
+                "--growth instantaneous cannot be mixed with --class-growth; use --growth per-class and declare every class explicitly",
+            ));
+        }
+        "per-class" => true,
+        _ => {
+            return Err(invalid(
+                "--growth requires instantaneous or per-class; finite growth requires a sourced duration and temperature domain for each class",
+            ));
+        }
+    };
     let body = CommonTemperatureBody::new(
         capacity.ok_or_else(|| missing("--heat-capacity-j-k"))?,
         initial.ok_or_else(|| missing("--initial-temperature-k"))?,
@@ -211,7 +306,19 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         thermal_assumption.ok_or_else(|| missing("--thermal-assumption"))?,
     )?;
     let mut coupled_classes = Vec::new();
+    let mut growth_declarations = BTreeMap::new();
     for (name, class) in classes {
+        let growth = if per_class_growth {
+            class_growth
+                .remove(&name)
+                .ok_or_else(|| invalid(format!("missing --class-growth for class {name:?}")))?
+        } else {
+            GrowthInput {
+                law: GrowthLaw::Instantaneous,
+                declaration: "explicit global --growth instantaneous assumption".into(),
+            }
+        };
+        growth_declarations.insert(name.clone(), growth.declaration);
         let hazard = hazards
             .remove(&name)
             .ok_or_else(|| invalid(format!("missing --hazard for class {name:?}")))?;
@@ -245,14 +352,19 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                 class.radius,
                 class.state,
                 card,
-                GrowthLaw::Instantaneous,
+                growth.law,
             )?,
             law,
         )?);
     }
-    if !hazards.is_empty() || !volume.is_empty() || !surface.is_empty() || !nucleant.is_empty() {
+    if !hazards.is_empty()
+        || !volume.is_empty()
+        || !surface.is_empty()
+        || !nucleant.is_empty()
+        || !class_growth.is_empty()
+    {
         return Err(invalid(
-            "a hazard or rate card names an undeclared class; no unused input is silently dropped",
+            "a hazard, rate or growth card names an undeclared class; no unused input is silently dropped",
         ));
     }
     let population = CoupledPopulation::new(
@@ -261,12 +373,12 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         allocation.ok_or_else(|| missing("--energy-allocation"))?,
         body,
     )?;
-    let result = coupled_recharge(
-        &population,
-        &stages,
-        controls.ok_or_else(|| missing("--controls"))?,
-    )?;
-    Ok(report(&result))
+    Ok(PreparedCoupled {
+        population,
+        stages,
+        controls: controls.ok_or_else(|| missing("--controls"))?,
+        growth_declarations,
+    })
 }
 fn object<const N: usize>(fields: [(&str, String); N]) -> String {
     format!(
@@ -304,7 +416,7 @@ fn input(value: &QuantityInput, unit: &str) -> String {
         ("source", string(value.source())),
     ])
 }
-fn report(result: &CoupledRecharge) -> String {
+pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, String>) -> String {
     let population = result.population();
     let body = population.body();
     let controls = result.controls();
@@ -333,7 +445,37 @@ fn report(result: &CoupledRecharge) -> String {
                 ),
                 ("radius", input(class.radius_m(), "m")),
                 ("state", string(class.state())),
-                ("growth", string("instantaneous")),
+                (
+                    "growth",
+                    string(match class.growth() {
+                        GrowthLaw::Instantaneous => "instantaneous",
+                        GrowthLaw::Linear { .. } => "linear",
+                    }),
+                ),
+                (
+                    "growth_duration",
+                    match class.growth() {
+                        GrowthLaw::Instantaneous => "null".into(),
+                        GrowthLaw::Linear { duration_s, .. } => input(duration_s, "s"),
+                    },
+                ),
+                (
+                    "growth_temperature_domain",
+                    match class.growth() {
+                        GrowthLaw::Instantaneous => "null".into(),
+                        GrowthLaw::Linear {
+                            valid_temperature_k,
+                            ..
+                        } => exact(*valid_temperature_k, "K"),
+                    },
+                ),
+                (
+                    "growth_declaration",
+                    growth_declarations
+                        .get(class.name())
+                        .map(|declaration| string(declaration))
+                        .unwrap_or_else(|| "null".into()),
+                ),
                 (
                     "reference_radius_m",
                     string(&hazard.reference_radius_m().to_string()),
@@ -405,8 +547,20 @@ fn report(result: &CoupledRecharge) -> String {
                             ("name", string(&class.name)),
                             ("survival", class.survival.to_string()),
                             (
+                                "nucleated_growing_fraction",
+                                class.nucleated_growing_fraction.to_string(),
+                            ),
+                            (
+                                "nucleated_uncrystallized_fraction",
+                                class.nucleated_uncrystallized_fraction.to_string(),
+                            ),
+                            (
                                 "crystallized_fraction",
                                 class.crystallized_fraction.to_string(),
+                            ),
+                            (
+                                "uncrystallized_fraction",
+                                class.uncrystallized_fraction.to_string(),
                             ),
                             (
                                 "full_crystallization_energy_j",
@@ -462,8 +616,41 @@ fn report(result: &CoupledRecharge) -> String {
         (
             "model",
             string(
-                "common-temperature population; exponential temperature-dependent hazards; instantaneous growth",
+                "common-temperature population; exponential temperature-dependent hazards; declared instantaneous or fixed-duration linear growth per class",
             ),
+        ),
+        (
+            "fraction_semantics",
+            object([
+                (
+                    "survival",
+                    string("fraction of original class that has never nucleated"),
+                ),
+                (
+                    "nucleated_growing_fraction",
+                    string(
+                        "fraction of original capsules that have nucleated but have not completed growth; not their remaining crystal or energy fraction",
+                    ),
+                ),
+                (
+                    "nucleated_uncrystallized_fraction",
+                    string(
+                        "remaining uncrystallized inventory within already nucleated capsules, divided by the original class inventory",
+                    ),
+                ),
+                (
+                    "crystallized_fraction",
+                    string(
+                        "crystallized fraction of the original class inventory; differs from 1-survival during finite growth",
+                    ),
+                ),
+                (
+                    "uncrystallized_fraction",
+                    string(
+                        "survival plus nucleated_uncrystallized_fraction; multiplies original class energy to give remaining crystallization energy",
+                    ),
+                ),
+            ]),
         ),
         ("initial_state", string("fully-remelted")),
         ("physical_uncertainty_enclosure", "false".into()),
@@ -527,7 +714,7 @@ fn report(result: &CoupledRecharge) -> String {
         (
             "limitations",
             string(
-                "No remelting, finite growth, internal temperature gradients, leakage, phase-path inference, shell-integrity inference, melting-capacity transfer or product admission. Original classes and crystallization energies are retained across every stage.",
+                "Linear growth uses one sourced, positive, constant duration over the whole declared body-temperature domain. No temperature-dependent growth duration, remelting, internal temperature gradients, leakage, phase-path inference, shell-integrity inference, melting-capacity transfer or product admission. Original classes, growing cohorts and crystallization energies are retained across every stage.",
             ),
         ),
     ])
@@ -538,7 +725,7 @@ fn help_json() -> String {
         ("example", string("coupled_recharge")),
         ("quantity_syntax", string("LO HI KIND SOURCE; kinds specification, measurement, illustrative; this solver requires LO=HI and never selects a nominal")),
         ("required", array([
-            "--initial-state fully-remelted", "--growth instantaneous",
+            "--initial-state fully-remelted", "--growth instantaneous|per-class",
             "--heat-capacity-j-k LO HI KIND SOURCE",
             "--initial-temperature-k LO HI KIND SOURCE",
             "--temperature-domain MIN_K MAX_K",
@@ -554,9 +741,11 @@ fn help_json() -> String {
             "--volume-rate NAME LO HI KIND SOURCE",
             "--surface-rate NAME LO HI KIND SOURCE",
             "--nucleant-rate NAME LO HI KIND SOURCE",
+            "--class-growth NAME instantaneous SOURCE (only with --growth per-class)",
+            "--class-growth NAME linear LO HI KIND SOURCE TMIN TMAX (only with --growth per-class)",
             "--stage LABEL DURATION_LO DURATION_HI KIND TIME_SOURCE BATH_LO BATH_HI KIND BATH_SOURCE G_LO G_HI KIND CONDUCTANCE_SOURCE",
         ].into_iter().map(string))),
-        ("scope", string("Every class requires all three reference rate components and its hazard law; chronological stages retain state. Specimen sensible C includes inert dilution. Q is a separately sourced crystallization exotherm, not melting DSC. All temperatures and the conservative remaining-release envelope must stay inside the declared strictly sub-melting domain.")),
+        ("scope", string("Every class requires all three reference rate components and its hazard law. Per-class growth requires exactly one explicit law for every class; global instantaneous growth cannot be mixed with per-class declarations. Linear duration must be a positive sourced point value, constant over a domain covering the whole body domain. Chronological stages retain survival and growing cohorts. Specimen sensible C includes inert dilution. Q is a separately sourced crystallization exotherm, not melting DSC. All temperatures and the conservative remaining-release envelope must stay inside the declared strictly sub-melting domain.")),
         ("model_status", string("Estimated")),
         ("admitted", "false".into()),
         ("grants", "[]".into()),

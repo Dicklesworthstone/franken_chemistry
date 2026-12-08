@@ -5,7 +5,8 @@ use fchem_rung_meso::pcm_coupled::{
     ExponentialTemperatureHazard, MAX_COUPLED_STAGES, MAX_COUPLED_WORK, coupled_recharge,
 };
 use fchem_rung_meso::pcm_population::{
-    CapsuleClass, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
+    CapsuleClass, CapsulePopulation, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
+    isothermal_recharge,
 };
 fn r(s: &str) -> Rational {
     s.parse().unwrap()
@@ -498,7 +499,7 @@ fn uncertain_inputs_and_unsourced_commands_are_refused_without_nominal_selection
     assert!(CoupledClass::new(uncertain_radius, temperature_law("1")).is_err());
 }
 #[test]
-fn finite_growth_duplicate_classes_and_incomplete_energy_shares_are_refused() {
+fn finite_growth_is_retained_while_duplicate_classes_and_incomplete_energy_shares_are_refused() {
     let base = raw_class("one", "1", "0.000005", "1/60");
     let growth = CapsuleClass::new(
         "one",
@@ -512,8 +513,8 @@ fn finite_growth_duplicate_classes_and_incomplete_energy_shares_are_refused() {
         },
     )
     .unwrap();
-    let error = CoupledClass::new(growth, temperature_law("1")).unwrap_err();
-    assert!(error.reason.contains("instantaneous growth"));
+    let coupled = CoupledClass::new(growth.clone(), temperature_law("1")).unwrap();
+    assert_eq!(coupled.class().growth(), growth.growth());
     assert!(
         CoupledPopulation::new(
             vec![
@@ -731,4 +732,358 @@ fn a_nearly_complete_class_keeps_its_positive_tail_and_bracketed_energy_release(
     assert!(trace.classes[0].remaining_crystallization_energy_j > 0.0);
     near(trace.sensible_energy_change_j, 0.001, 1e-9);
     assert!(trace.energy_residual_j.abs() < controls().energy_tolerance_j);
+}
+
+fn linear_class(name: &str, weight: &str, rate: &str, duration: &str, theta: &str) -> CoupledClass {
+    let base = raw_class(name, weight, "0.000005", rate);
+    let finite = CapsuleClass::new(
+        name,
+        r(weight),
+        base.radius_m().clone(),
+        base.state(),
+        base.hazard().clone(),
+        GrowthLaw::Linear {
+            duration_s: q(duration),
+            valid_temperature_k: bounds("280", "320"),
+        },
+    )
+    .unwrap();
+    CoupledClass::new(finite, temperature_law(theta)).unwrap()
+}
+fn growth_controls() -> CoupledControls {
+    CoupledControls {
+        maximum_step_s: 5.0,
+        temperature_tolerance_k: 1e-7,
+        fraction_tolerance: 1e-8,
+        maximum_work: MAX_COUPLED_WORK,
+        ..controls()
+    }
+}
+
+// Independent closed form: X is the convolution of first-nucleation density
+// lambda*exp(-lambda*u) with min((t-u)/tau, 1), not 1-exp(-lambda*t).
+fn linear_exact(rate: f64, duration: f64, time: f64) -> (f64, f64, f64) {
+    let survival = (-rate * time).exp();
+    let recent = time.min(duration);
+    let earlier_survival = (-rate * (time - recent)).exp();
+    let growing = earlier_survival * -(-rate * recent).exp_m1();
+    let crystal = if time <= duration {
+        (time + (-rate * time).exp_m1() / rate) / duration
+    } else {
+        1.0 - earlier_survival * -(-rate * duration).exp_m1() / (rate * duration)
+    };
+    (survival, crystal, growing)
+}
+
+#[test]
+fn finite_growth_matches_independent_convolution_and_existing_isothermal_population() {
+    let entry = linear_class("growing", "1", "1/30", "30", "1");
+    let population_ = CapsulePopulation::new(
+        vec![entry.class().clone()],
+        ThermalReduction::new(
+            DrivingTemperature::Core,
+            bounds("280", "320"),
+            bounds("0", "1000"),
+            q("0"),
+            q("0.001"),
+            r("0.01"),
+            r("0.01"),
+            "SYNTHETIC zero-feedback constant-temperature numerical comparison",
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let model = population(vec![entry], "0", "1", "295");
+    for time in ["2", "20", "30", "60", "600"] {
+        let result = coupled_recharge(
+            &model,
+            &[stage("constant", time, "295", "0")],
+            CoupledControls {
+                maximum_step_s: 17.0,
+                ..growth_controls()
+            },
+        )
+        .unwrap();
+        let row = &result.final_trace().classes[0];
+        let (survival, crystal, growing) = linear_exact(1.0 / 30.0, 30.0, time.parse().unwrap());
+        near(row.survival, survival, 3e-14);
+        near(row.crystallized_fraction, crystal, 3e-13);
+        near(row.nucleated_growing_fraction, growing, 3e-13);
+        near(row.uncrystallized_fraction, 1.0 - crystal, 3e-13);
+        near(
+            row.nucleated_uncrystallized_fraction + row.survival,
+            row.uncrystallized_fraction,
+            3e-14,
+        );
+        let existing = isothermal_recharge(&population_, q("295"), q(time)).unwrap();
+        let known = existing.recovered_fraction();
+        assert!(row.crystallized_fraction >= known.lo() - 3e-13);
+        assert!(row.crystallized_fraction <= known.hi() + 3e-13);
+        assert!(row.crystallized_fraction < 1.0 - row.survival);
+    }
+}
+
+// A separate fourth-order integration of the two early-time ODEs, before any
+// cohort can mature: H'=lambda_ref*exp(-a*X), X'=(1-exp(-H))/tau.
+// It does not use the coupled solver's heat step, root, or cohort quadrature.
+fn finite_adiabatic_reference(rise: f64, rate: f64, tau: f64, time: f64) -> (f64, f64) {
+    assert!(time <= tau);
+    let mut h = 0.0;
+    let mut x = 0.0;
+    const N: usize = 20_000;
+    let dt = time / N as f64;
+    let derivative =
+        |depth: f64, crystal: f64| (rate * (-rise * crystal).exp(), -(-depth).exp_m1() / tau);
+    for _ in 0..N {
+        let a = derivative(h, x);
+        let b = derivative(h + dt * a.0 / 2.0, x + dt * a.1 / 2.0);
+        let c = derivative(h + dt * b.0 / 2.0, x + dt * b.1 / 2.0);
+        let d = derivative(h + dt * c.0, x + dt * c.1);
+        h += dt * (a.0 + 2.0 * b.0 + 2.0 * c.0 + d.0) / 6.0;
+        x += dt * (a.1 + 2.0 * b.1 + 2.0 * c.1 + d.1) / 6.0;
+    }
+    ((-h).exp(), x)
+}
+
+#[test]
+fn finite_growth_feedback_matches_independent_ode_and_closes_sensible_plus_latent_energy() {
+    let model = population(
+        vec![linear_class("slow growth", "1", "1/60", "120", "1")],
+        "5",
+        "1",
+        "295",
+    );
+    let result = coupled_recharge(
+        &model,
+        &[stage("adiabatic", "60", "295", "0")],
+        growth_controls(),
+    )
+    .unwrap();
+    let expected = finite_adiabatic_reference(5.0, 1.0 / 60.0, 120.0, 60.0);
+    let trace = result.final_trace();
+    let row = &trace.classes[0];
+    near(row.survival, expected.0, 2e-6);
+    near(row.crystallized_fraction, expected.1, 2e-6);
+    near(trace.temperature_k, 295.0 + 5.0 * expected.1, 1e-5);
+    near(
+        trace.sensible_energy_change_j,
+        trace.released_crystallization_energy_j,
+        1e-8,
+    );
+    near(
+        trace.released_crystallization_energy_j + trace.remaining_crystallization_energy_j,
+        5.0,
+        1e-12,
+    );
+    assert!(row.nucleated_uncrystallized_fraction > 0.2);
+    assert!(row.uncrystallized_fraction > row.survival);
+    assert!(
+        trace.diagnostics.maximum_accepted_local_fraction_error
+            <= growth_controls().fraction_tolerance
+    );
+    assert!(trace.energy_residual_j.abs() <= growth_controls().energy_tolerance_j);
+}
+
+#[test]
+fn finite_growth_retains_second_order_feedback_convergence() {
+    let model = population(
+        vec![linear_class("one", "1", "1/60", "120", "1")],
+        "5",
+        "1",
+        "295",
+    );
+    let expected = finite_adiabatic_reference(5.0, 1.0 / 60.0, 120.0, 64.0);
+    let mut errors = Vec::new();
+    for maximum in [8.0, 4.0, 2.0] {
+        let result = coupled_recharge(
+            &model,
+            &[stage("hold", "64", "295", "0")],
+            CoupledControls {
+                maximum_step_s: maximum,
+                temperature_tolerance_k: 1.0,
+                fraction_tolerance: 1.0,
+                ..growth_controls()
+            },
+        )
+        .unwrap();
+        errors.push((result.final_trace().classes[0].crystallized_fraction - expected.1).abs());
+    }
+    assert!(errors[0] > 3.5 * errors[1], "{errors:?}");
+    assert!(errors[1] > 3.5 * errors[2], "{errors:?}");
+}
+
+#[test]
+fn finite_growth_crosses_bath_boundaries_without_renucleating_or_resetting_cohorts() {
+    let model = population(
+        vec![linear_class("one", "1", "1/30", "30", "1")],
+        "0",
+        "1",
+        "295",
+    );
+    let history = [
+        stage("first", "20", "295", "0"),
+        stage("second", "40", "295", "0"),
+    ];
+    let result = coupled_recharge(&model, &history, growth_controls()).unwrap();
+    let whole = coupled_recharge(
+        &model,
+        &[stage("whole", "60", "295", "0")],
+        growth_controls(),
+    )
+    .unwrap();
+    let first = &result.traces()[0].classes[0];
+    let last = &result.final_trace().classes[0];
+    near(
+        last.crystallized_fraction,
+        whole.final_trace().classes[0].crystallized_fraction,
+        2e-14,
+    );
+    near(last.survival, (-2.0_f64).exp(), 2e-14);
+    near(
+        last.nucleated_growing_fraction,
+        (-1.0_f64).exp() - (-2.0_f64).exp(),
+        2e-14,
+    );
+    assert!(last.crystallized_fraction > first.crystallized_fraction);
+    assert!(last.nucleated_uncrystallized_fraction < first.nucleated_uncrystallized_fraction);
+    assert_eq!(result.population(), &model);
+    assert_eq!(result.stages(), &history);
+}
+
+#[test]
+fn earlier_nuclei_keep_growing_when_a_hot_bath_suppresses_new_nucleation() {
+    let model = population(
+        vec![linear_class("one", "1", "1/30", "60", "1")],
+        "1/1000",
+        "1",
+        "295",
+    );
+    let result = coupled_recharge(
+        &model,
+        &[
+            stage("nucleate", "10", "295", "0"),
+            stage("warm", "60", "310", "1"),
+        ],
+        CoupledControls {
+            maximum_step_s: 0.25,
+            fraction_tolerance: 1e-7,
+            temperature_tolerance_k: 1e-6,
+            ..growth_controls()
+        },
+    )
+    .unwrap();
+    let first = &result.traces()[0].classes[0];
+    let last = &result.final_trace().classes[0];
+    assert!(last.survival < first.survival);
+    assert!(first.survival - last.survival < 0.005);
+    assert!(last.crystallized_fraction > first.crystallized_fraction + 0.2);
+    assert!(last.released_crystallization_energy_j > first.released_crystallization_energy_j);
+    assert!(last.nucleated_growing_fraction < 0.005);
+    assert!(result.final_trace().energy_residual_j.abs() < 1e-8);
+}
+
+#[test]
+fn finite_growth_preserves_tiny_initial_crystals_and_late_growing_tails() {
+    let tiny = population(
+        vec![linear_class("tiny", "1", "1/1000000000000", "30", "1")],
+        "0",
+        "1",
+        "295",
+    );
+    let early = coupled_recharge(
+        &tiny,
+        &[stage("early", "1/1000", "295", "0")],
+        growth_controls(),
+    )
+    .unwrap();
+    let row = &early.final_trace().classes[0];
+    assert!(row.crystallized_fraction > 0.0);
+    near(
+        row.crystallized_fraction / (1e-12 * 1e-6 / 60.0),
+        1.0,
+        1e-12,
+    );
+    assert!(row.nucleated_growing_fraction > row.crystallized_fraction);
+    assert!(row.nucleated_uncrystallized_fraction > 0.0);
+    let late = population(
+        vec![linear_class("late", "1", "1", "30", "1000000000000")],
+        "1/1000",
+        "1",
+        "295",
+    );
+    let late = coupled_recharge(
+        &late,
+        &[stage("late", "100", "295", "0")],
+        growth_controls(),
+    )
+    .unwrap();
+    let row = &late.final_trace().classes[0];
+    assert_eq!(row.crystallized_fraction, 1.0);
+    assert!(row.uncrystallized_fraction > 0.0);
+    assert!(row.nucleated_uncrystallized_fraction > 0.0);
+    assert!(row.remaining_crystallization_energy_j > 0.0);
+    let expected_tail = (-70.0_f64).exp() * -(-30.0_f64).exp_m1() / 30.0;
+    near(row.uncrystallized_fraction / expected_tail, 1.0, 1e-10);
+}
+
+#[test]
+fn finite_growth_requires_point_duration_and_whole_temperature_domain_and_charges_cohort_work() {
+    let base = raw_class("one", "1", "0.000005", "1/30");
+    let make = |duration, valid_temperature_k| {
+        CapsuleClass::new(
+            "one",
+            r("1"),
+            q("0.000005"),
+            "SYNTHETIC finite growth",
+            base.hazard().clone(),
+            GrowthLaw::Linear {
+                duration_s: duration,
+                valid_temperature_k,
+            },
+        )
+        .unwrap()
+    };
+    assert!(
+        CoupledClass::new(
+            make(uncertain("20", "30"), bounds("280", "320")),
+            temperature_law("1")
+        )
+        .is_err()
+    );
+    let narrow =
+        CoupledClass::new(make(q("30"), bounds("290", "300")), temperature_law("1")).unwrap();
+    let error = CoupledPopulation::new(
+        vec![narrow],
+        q("1"),
+        "SYNTHETIC allocation",
+        body("1", "295"),
+    )
+    .unwrap_err();
+    assert!(error.reason.contains("growth"));
+    let model = population(
+        vec![linear_class("one", "1", "1/30", "120", "1")],
+        "0",
+        "1",
+        "295",
+    );
+    let result = coupled_recharge(
+        &model,
+        &[stage("hold", "30", "295", "0")],
+        growth_controls(),
+    )
+    .unwrap();
+    assert!(
+        result.final_trace().diagnostics.work_evaluations
+            > 3 * result.final_trace().diagnostics.attempted_steps
+    );
+    let refused = coupled_recharge(
+        &model,
+        &[stage("hold", "30", "295", "0")],
+        CoupledControls {
+            maximum_work: 10,
+            ..growth_controls()
+        },
+    )
+    .unwrap_err();
+    assert!(refused.reason.contains("work allowance"));
 }

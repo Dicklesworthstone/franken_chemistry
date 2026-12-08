@@ -2,6 +2,10 @@
 #[allow(dead_code)]
 #[path = "../examples/coupled_recharge.rs"]
 mod cli;
+use fchem_elements::RationalInterval;
+use fchem_formulation::{InputKind, QuantityInput};
+use fchem_rung_meso::pcm_coupled::coupled_recharge;
+use fchem_rung_meso::pcm_population::GrowthLaw;
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|v| (*v).to_owned()).collect()
 }
@@ -135,13 +139,13 @@ fn numbers(output: &str, key: &str) -> Vec<f64> {
     let needle = format!("\"{key}\":");
     output
         .match_indices(&needle)
-        .map(|(index, _)| {
-            output[index + needle.len()..]
+        .filter_map(|(index, _)| {
+            let value = output[index + needle.len()..]
                 .split([',', '}'])
                 .next()
-                .unwrap()
-                .parse()
-                .unwrap()
+                .unwrap();
+            // The report also documents these fields' meanings in strings.
+            (!value.starts_with('"')).then(|| value.parse().unwrap())
         })
         .collect()
 }
@@ -247,7 +251,7 @@ fn coupled_cli_refuses_duplicate_unknown_and_unused_declarations() {
     refusal(unknown, "unknown option");
 }
 #[test]
-fn coupled_cli_refuses_uncertainty_partial_melting_finite_growth_and_insufficient_work() {
+fn coupled_cli_refuses_uncertainty_partial_melting_undeclared_growth_and_insufficient_work() {
     let mut uncertain = command();
     let index = at(&uncertain, "--heat-capacity-j-k");
     uncertain[index + 2] = "2".into();
@@ -264,6 +268,260 @@ fn coupled_cli_refuses_uncertainty_partial_melting_finite_growth_and_insufficien
     let index = at(&limited, "--controls");
     limited[index + 6] = "1".into();
     refusal(limited, "work allowance");
+}
+
+fn finite_isothermal_command() -> Vec<String> {
+    let mut args = command();
+    let index = at(&args, "--growth");
+    args[index + 1] = "per-class".into();
+    args.extend(words(&[
+        "--class-growth",
+        "one",
+        "linear",
+        "30",
+        "30",
+        "illustrative",
+        "SYNTHETIC measured-style growth duration; constant over the declared body domain",
+        "280",
+        "320",
+    ]));
+    let index = at(&args, "--crystallization-energy-j");
+    args[index + 1] = "0".into();
+    args[index + 2] = "0".into();
+    args[index + 4] = "SYNTHETIC zero-exotherm limit; not zero melting capacity".into();
+    let index = at(&args, "--volume-rate");
+    args[index + 2] = "1/30".into();
+    args[index + 3] = "1/30".into();
+    let stages = args
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| (value == "--stage").then_some(index))
+        .collect::<Vec<_>>();
+    for (index, duration) in stages.into_iter().zip(["20", "40"]) {
+        args[index + 2] = duration.into();
+        args[index + 3] = duration.into();
+        args[index + 6] = "295".into();
+        args[index + 7] = "295".into();
+        args[index + 10] = "0".into();
+        args[index + 11] = "0".into();
+    }
+    let index = at(&args, "--controls");
+    args[index + 1] = "3".into();
+    args[index + 3] = "0.000001".into();
+    args[index + 4] = "0.0000001".into();
+    args[index + 6] = "20000000".into();
+    args
+}
+
+fn add_identical_second_class(args: &mut Vec<String>) {
+    let index = at(args, "--class");
+    args[index + 2] = "1/2".into();
+    for (flag, count) in [
+        ("--class", 7),
+        ("--hazard", 15),
+        ("--volume-rate", 5),
+        ("--surface-rate", 5),
+        ("--nucleant-rate", 5),
+    ] {
+        let index = at(args, flag);
+        let mut second = args[index..index + count + 1].to_vec();
+        second[1] = "two".into();
+        args.extend(second);
+    }
+}
+
+#[test]
+fn finite_growth_cli_separates_induction_growth_and_crystals_across_stage_boundaries() {
+    let args = finite_isothermal_command();
+    let prepared = cli::prepare(&args).unwrap();
+    let GrowthLaw::Linear {
+        duration_s,
+        valid_temperature_k,
+    } = prepared.population.classes()[0].class().growth()
+    else {
+        panic!("the declared finite growth law was discarded");
+    };
+    assert_eq!(duration_s.bounds().lo().to_string(), "30");
+    assert_eq!(duration_s.kind(), InputKind::Illustrative);
+    assert_eq!(valid_temperature_k.lo().to_string(), "280");
+    assert_eq!(valid_temperature_k.hi().to_string(), "320");
+    assert_eq!(prepared.growth_declarations["one"], duration_s.source());
+    let result = cli::execute(&args);
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    assert!(result.output.contains("\"growth\":\"linear\""));
+    assert!(result.output.contains(
+        "\"growth_duration\":{\"quantity\":{\"lo\":\"30\",\"hi\":\"30\",\"unit\":\"s\"}"
+    ));
+    assert!(
+        result
+            .output
+            .contains("SYNTHETIC measured-style growth duration")
+    );
+    assert!(result.output.contains("\"model_status\":\"Estimated\""));
+    assert!(result.output.contains("\"admitted\":false"));
+    let survival = numbers(&result.output, "survival");
+    let growing = numbers(&result.output, "nucleated_growing_fraction");
+    let pending = numbers(&result.output, "nucleated_uncrystallized_fraction");
+    let crystal = numbers(&result.output, "crystallized_fraction");
+    let uncrystallized = numbers(&result.output, "uncrystallized_fraction");
+    assert_eq!(crystal.len(), 2);
+    let expected_survival = (-2.0_f64).exp();
+    let expected_growing = (-1.0_f64).exp() - expected_survival;
+    // Exact exponential-birth / linear-growth convolution at t=60, tau=30,
+    // lambda=1/30. Restarting at the 20 s boundary cannot reproduce this value.
+    assert!((crystal[1] - (1.0 - expected_growing)).abs() < 2e-6);
+    assert!((survival[1] - expected_survival).abs() < 2e-6);
+    assert!((growing[1] - expected_growing).abs() < 2e-6);
+    assert!((crystal[0] - ((-2.0_f64 / 3.0).exp() - 1.0 / 3.0)).abs() < 2e-6);
+    assert!(crystal[1] < 1.0 - survival[1] - 0.09);
+    for index in 0..2 {
+        assert!(growing[index] > pending[index]);
+        assert!((survival[index] + pending[index] - uncrystallized[index]).abs() < 2e-9);
+        assert!((crystal[index] + uncrystallized[index] - 1.0).abs() < 2e-9);
+    }
+    assert!(
+        numbers(&result.output, "temperature_k")
+            .iter()
+            .all(|temperature| (*temperature - 295.0).abs() < 1e-10)
+    );
+    println!(
+        "COUPLED_FINITE_ARGS_JSON=[{}]",
+        args.iter()
+            .map(|v| cli::bound_pu::design::string(v))
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+}
+
+#[test]
+fn mixed_class_growth_keeps_each_declared_law_and_the_complete_original_inventory() {
+    let mut args = finite_isothermal_command();
+    add_identical_second_class(&mut args);
+    args.extend(words(&[
+        "--class-growth",
+        "two",
+        "instantaneous",
+        "SYNTHETIC explicitly rapid growth for second class only",
+    ]));
+    let result = cli::execute(&args);
+    assert_eq!(result.exit_code, 0, "{}", result.output);
+    assert!(result.output.contains("\"growth\":\"linear\""));
+    assert!(result.output.contains("\"growth\":\"instantaneous\""));
+    assert!(
+        result
+            .output
+            .contains("SYNTHETIC explicitly rapid growth for second class only")
+    );
+    let growing = numbers(&result.output, "nucleated_growing_fraction");
+    let crystal = numbers(&result.output, "crystallized_fraction");
+    let survival = numbers(&result.output, "survival");
+    assert_eq!(growing.len(), 4);
+    assert!(growing[0] > 0.0 && growing[2] > 0.0);
+    assert_eq!(growing[1], 0.0);
+    assert_eq!(growing[3], 0.0);
+    assert!((survival[2] - survival[3]).abs() < 1e-10);
+    assert!((crystal[3] - (1.0 - (-2.0_f64).exp())).abs() < 2e-6);
+    let weighted = numbers(&result.output, "crystallized_energy_fraction");
+    assert!((weighted[1] - 0.5 * (crystal[2] + crystal[3])).abs() < 1e-10);
+    // Neither a missing second-class law nor a global fallback may silently
+    // assign instantaneous growth to an omitted class.
+    args.truncate(args.len() - 4);
+    refusal(args, "missing --class-growth");
+}
+
+#[test]
+fn finite_growth_cli_refuses_missing_sources_ambiguous_modes_unused_cards_and_unsupported_support()
+{
+    let finite = finite_isothermal_command();
+    let mut implicit = finite.clone();
+    remove(&mut implicit, "--class-growth", 8);
+    refusal(implicit, "missing --class-growth");
+    let mut mixed_mode = finite.clone();
+    let index = at(&mixed_mode, "--growth");
+    mixed_mode[index + 1] = "instantaneous".into();
+    refusal(mixed_mode, "cannot be mixed");
+    let mut duplicate = finite.clone();
+    duplicate.extend(words(&[
+        "--class-growth",
+        "one",
+        "instantaneous",
+        "explicit duplicate",
+    ]));
+    refusal(duplicate, "repeats class");
+    let mut unused = finite.clone();
+    unused.extend(words(&[
+        "--class-growth",
+        "absent",
+        "instantaneous",
+        "unbound assumption",
+    ]));
+    refusal(unused, "undeclared class");
+    let mut missing_source = finite.clone();
+    let index = at(&missing_source, "--class-growth");
+    missing_source[index + 6] = " ".into();
+    refusal(missing_source, "source");
+    let mut uncertain = finite.clone();
+    let index = at(&uncertain, "--class-growth");
+    uncertain[index + 4] = "31".into();
+    refusal(uncertain, "uncertain support");
+    let mut zero = finite.clone();
+    let index = at(&zero, "--class-growth");
+    zero[index + 3] = "0".into();
+    zero[index + 4] = "0".into();
+    refusal(zero, "positive");
+    let mut narrow = finite;
+    let index = at(&narrow, "--class-growth");
+    narrow[index + 7] = "294".into();
+    narrow[index + 8] = "296".into();
+    refusal(narrow, "FCHEM-RUNG-OUT-OF-DOMAIN");
+}
+
+fn derived(value: &str, source: &str) -> QuantityInput {
+    QuantityInput::derived(RationalInterval::point(value.parse().unwrap()), source).unwrap()
+}
+
+#[test]
+fn prepared_input_composes_derived_specimen_values_without_relabelling_or_shadow_inputs() {
+    let mut args = command();
+    remove(&mut args, "--heat-capacity-j-k", 4);
+    remove(&mut args, "--crystallization-energy-j", 4);
+    let energy = derived(
+        "5",
+        "SYNTHETIC separate crystallization assay times retained core mass",
+    );
+    let capacity = derived(
+        "1",
+        "SYNTHETIC sensible specific heat times whole specimen mass",
+    );
+    let prepared =
+        cli::prepare_with_energy_and_capacity(&args, energy.clone(), capacity.clone()).unwrap();
+    assert_eq!(prepared.population.crystallization_energy_j(), &energy);
+    assert_eq!(
+        prepared.population.body().sensible_heat_capacity_j_k(),
+        &capacity
+    );
+    let run = coupled_recharge(&prepared.population, &prepared.stages, prepared.controls).unwrap();
+    let output = cli::report(&run, &prepared.growth_declarations);
+    assert_eq!(output.matches("\"input_kind\":\"derived\"").count(), 2);
+    assert!(output.contains(energy.source()));
+    assert!(output.contains(capacity.source()));
+    assert!(output.contains("explicit global --growth instantaneous assumption"));
+    assert!((numbers(&output, "crystallized_energy_fraction")[0] - 0.3199).abs() < 0.0001);
+    for flag in ["--crystallization-energy-j", "--heat-capacity-j-k"] {
+        let mut shadow = args.clone();
+        shadow.extend(words(&[
+            flag,
+            "1",
+            "1",
+            "illustrative",
+            "stale authored total",
+        ]));
+        let error =
+            cli::prepare_with_energy_and_capacity(&shadow, energy.clone(), capacity.clone())
+                .unwrap_err();
+        assert!(error.reason.contains(flag), "{error:?}");
+        assert!(error.reason.contains("cannot override"), "{error:?}");
+    }
 }
 #[test]
 fn coupled_cli_keeps_quoted_backslash_and_newline_sources_json_escaped() {

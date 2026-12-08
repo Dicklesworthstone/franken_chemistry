@@ -377,7 +377,7 @@ integration remain open.
 ## Coupled population and specimen-temperature subset
 
 `pcm_coupled::coupled_recharge` stages the common-temperature,
-instantaneous-growth subset of §16.8 / FW-29.05–.06. A `CoupledPopulation`
+instantaneous or fixed-duration linear-growth subset of §16.8 / FW-29.05–.06. A `CoupledPopulation`
 retains original `CapsuleClass` identities, sourced point radii and rate cards,
 exact crystallization-energy shares, a separate full-specimen crystallization
 exotherm and the whole specimen's sensible heat capacity. Class shares sum
@@ -388,34 +388,41 @@ The explicit class law is
 `lambda_p(T) = lambda_p(T_ref) exp(-(T-T_ref)/theta_p)`, with positive sourced
 `theta_p` and full temperature/radius applicability domains. Survival follows
 `dS_p/dt = -lambda_p(T) S_p`; instantaneous growth gives `X_p = 1-S_p`.
+For a sourced linear growth duration `tau_p`, every nucleation cohort grows by
+`min(age/tau_p, 1)`. Survival, growing-capsule number fraction, unfinished material
+inside those capsules, and actual crystallized fraction remain distinct.
 The common temperature obeys
 `C dT/dt = G(T_b-T) + sum(Q_p dX_p/dt)`.
 Chronological stages change only bath temperature and conductance. They retain
-temperature, integrated hazard, class sources and every original energy share.
+temperature, integrated hazard, unfinished growth cohorts, class sources and
+every original energy share.
 
 Construction requires a sourced internal-relaxation premise below its declared
 limit and a complete body domain strictly below the melting onset. The whole
 domain lies in each hazard card, and bath/current temperatures plus the
 conservative remaining-release envelope must fit. This is an explicit model
 premise, not a validated interface-resistance reduction. Prescribed-history
-thermal guards remain unchanged. Interval-valued inputs, finite growth,
-remelting, appreciable internal resistance and undeclared state changes are not
+thermal guards remain unchanged. Interval-valued inputs, temperature-varying
+growth laws, remelting, appreciable internal resistance and undeclared state changes are not
 silently reduced to supported inputs.
 
 Each step solves a monotone bracketed latent-release equation, evaluates hazards
 at the analytic midpoint temperature, and uses stable incremental crystallization
-from integrated hazard. Boundary heat is independently integrated. The step and
+from integrated hazard. Finite-growth cohorts use exact exponential birth
+integrals under each frozen midpoint hazard, retaining old-cohort heat release
+even when later nucleation is suppressed. Mature cohorts are pruned; no growth
+state resets at a bath boundary. Boundary heat is independently integrated. The step and
 cumulative sensible/latent/boundary energy residuals must meet an explicit
 tolerance. Full-step versus two-half-step differences divided by three estimate
-local temperature and per-class fraction error; accepted states use the two half
+local temperature, per-class survival and crystallization error; accepted states use the two half
 steps. The inner scalar solve respects all three tolerances. These are numerical
 estimates, not global error bounds or physical uncertainty enclosures. Work is
-bounded to 20,000,000 evaluations, 256 classes and 64 stages; unresolved precision,
+bounded to 20,000,000 evaluations, 131,072 unfinished cohorts, 256 classes and 64 stages; unresolved precision,
 overflow or exhausted work refuses without returning partial success.
 
 The `coupled_recharge` example takes all material, class, thermal-history and
 numerical declarations explicitly. Its single JSON record retains sources,
-per-class survival and energy tails, per-stage temperatures, cumulative heat and
+per-class survival, growing-capsule/material fractions and energy tails, per-stage temperatures, cumulative heat and
 diagnostics, with `model_status: Estimated`, `admitted: false` and no grants.
 See the [runnable guide](../../docs/implementation/COUPLED_RECHARGE.md).
 
@@ -423,8 +430,11 @@ See the [runnable guide](../../docs/implementation/COUPLED_RECHARGE.md).
 quadrature, Newton cooling, second-order convergence, chronological memory,
 class/permutation/mass invariants, stable small and late tails, energy closure
 and typed domain/work refusals. `coupled_recharge_cli` exercises required inputs,
-source preservation and escaping, unsupported states and bounded dispatch.
-Full internal thermal states, finite-growth feedback, empirical calibration and
+source preservation and escaping, mixed sourced growth laws, unsupported states and bounded dispatch.
+Finite-growth controls also compare the constant-hazard convolution against the
+existing isothermal kernel, early feedback against independent RK4, second-order
+refinement, carried growth at bath changes, and stable tiny crystal/late tails.
+Full internal thermal states, temperature-dependent growth, empirical calibration and
 the complete FW-29/G-RUNG-61 admission gates remain open.
 
 ## Recipe-bound PCM recharge inventory

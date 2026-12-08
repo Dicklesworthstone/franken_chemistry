@@ -158,7 +158,8 @@ capsule identity, DSC reference and original mass basis remain attached. See the
 `coupled_recharge` advances an explicit capsule population with specimen temperature feedback from crystallization
 and finite heat transfer to chronological bath stages. It retains slow classes and the original crystallization
 exotherm, reports sensible/latent/boundary energy closure, and reproduces the plan's recalescence control. This
-experimental common-temperature, instantaneous-growth subset requires sourced point inputs and keeps the existing
+experimental common-temperature subset carries instantaneous or sourced finite linear growth, including growing
+cohorts across bath changes. It requires sourced point inputs and keeps the existing
 prescribed-history guards. See the [coupled recharge guide](docs/implementation/COUPLED_RECHARGE.md) for a complete run,
 numerical controls and the limits of the model.
 

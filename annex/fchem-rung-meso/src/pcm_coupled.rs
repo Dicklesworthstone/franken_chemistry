@@ -1,6 +1,6 @@
 //! Conditional population crystallization with finite specimen thermal feedback.
 //!
-//! Common-temperature, instantaneous-growth, initially fully remelted subset of
+//! Common-temperature, initially fully remelted subset of
 //! plan §16.8. Explicit exponential temperature laws modulate radius-scaled class
 //! hazards. A finite bath exchanges sensible heat. Crystallization releases its
 //! own declared energy, never a substituted melting DSC endotherm. Class identity,
@@ -8,14 +8,19 @@
 //!
 //! Sourced point inputs only: local step-doubling estimates are numerical
 //! diagnostics, not physical uncertainty enclosures or global error guarantees.
-//! Finite growth, internal gradients, remelting, leakage and population changes
-//! require other models. Existing prescribed-history guards are unchanged.
+//! Growth is instantaneous or linear over a fixed sourced duration. Nucleation
+//! cohorts carry their growth through every bath transition. Internal gradients,
+//! temperature-dependent growth, remelting, leakage and population changes need
+//! other models. Existing prescribed-history guards are unchanged.
 use crate::domain;
 use crate::pcm_population::{CapsuleClass, GrowthLaw, MAX_CLASSES, contains, label, sourced};
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::QuantityInput;
 pub const MAX_COUPLED_STAGES: usize = 64;
 pub const MAX_COUPLED_WORK: u64 = 20_000_000;
+/// Total retained class/birth-interval cohorts. Mature cohorts are discarded;
+/// this is a storage limit, not a licence to discard an unfinished cohort.
+pub const MAX_COUPLED_COHORTS: usize = 131_072;
 const MAX_SCALAR_ITERATIONS: usize = 80;
 fn number(value: Rational) -> f64 {
     value.numerator() as f64 / value.denominator() as f64
@@ -113,11 +118,8 @@ impl CoupledClass {
         class: CapsuleClass,
         temperature_hazard: ExponentialTemperatureHazard,
     ) -> Result<Self> {
-        if class.growth() != &GrowthLaw::Instantaneous {
-            return Err(domain(
-                "the coupled population subset supports instantaneous growth only",
-                "Supply an explicitly instantaneous-growth class or a coupled model carrying finite-growth cohorts; never discard the supplied growth law.",
-            ));
+        if let GrowthLaw::Linear { duration_s, .. } = class.growth() {
+            point(duration_s, "linear crystal-growth duration", true)?;
         }
         point(class.radius_m(), "coupled capsule radius", true)?;
         for (name, value) in [
@@ -295,6 +297,17 @@ impl CoupledPopulation {
                 body.valid_temperature_k,
                 "whole common-temperature body domain",
             )?;
+            if let GrowthLaw::Linear {
+                valid_temperature_k,
+                ..
+            } = class.class.growth()
+            {
+                contains(
+                    *valid_temperature_k,
+                    body.valid_temperature_k,
+                    "whole body domain for the fixed linear-growth law",
+                )?;
+            }
             crystallization_energy_j
                 .bounds()
                 .lo()
@@ -417,8 +430,19 @@ impl CoupledControls {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoupledClassTrace {
     pub name: String,
+    /// Fraction of capsules that have never nucleated.
     pub survival: f64,
+    /// Fraction of the class's crystallization energy already released.
     pub crystallized_fraction: f64,
+    /// Never-nucleated plus the still-uncrystallized part of growing capsules.
+    /// Computed directly, so a small remaining tail is not lost in 1-X.
+    pub uncrystallized_fraction: f64,
+    /// Fraction of capsules that have nucleated but have not finished growing.
+    /// This is a population fraction, not their remaining energy fraction.
+    pub nucleated_growing_fraction: f64,
+    /// Still-uncrystallized part of those growing capsules, on the class's
+    /// energy basis. Zero for instantaneous growth.
+    pub nucleated_uncrystallized_fraction: f64,
     pub full_crystallization_energy_j: f64,
     pub released_crystallization_energy_j: f64,
     pub remaining_crystallization_energy_j: f64,
@@ -488,6 +512,7 @@ struct NumericClass {
     theta: f64,
     energy: f64,
     weight: f64,
+    growth_duration: Option<f64>,
 }
 struct Prepared {
     classes: Vec<NumericClass>,
@@ -519,6 +544,12 @@ impl Prepared {
                 theta: number(entry.temperature_hazard.temperature_scale_k.bounds().lo()),
                 energy: number(population.class_crystallization_energy_j(index)?),
                 weight: number(class.latent_share()),
+                growth_duration: match class.growth() {
+                    GrowthLaw::Instantaneous => None,
+                    GrowthLaw::Linear { duration_s, .. } => {
+                        Some(point(duration_s, "linear crystal-growth duration", true)?)
+                    }
+                },
             });
         }
         let body = &population.body;
@@ -545,8 +576,8 @@ impl Prepared {
     fn released(&self, state: &State) -> f64 {
         self.classes
             .iter()
-            .zip(&state.depth)
-            .map(|(c, d)| c.energy * fraction(*d))
+            .enumerate()
+            .map(|(index, c)| c.energy * state.crystallized(index))
             .sum()
     }
     fn ledger(&self, state: &State) -> f64 {
@@ -561,7 +592,164 @@ struct State {
     /// Integrated hazard; exp(-depth) and -expm1(-depth) retain small tails and
     /// small crystallized fractions without repeatedly subtracting them from one.
     depth: Vec<f64>,
+    crystals: Vec<PositiveSum>,
+    /// Only cohorts that retain unfinished growth are kept. Their ages are
+    /// relative to the current state, avoiding subtraction of large absolute
+    /// times to recover a short growth duration.
+    cohorts: Vec<Vec<Cohort>>,
+    growing: Vec<f64>,
+    pending: Vec<f64>,
     boundary_heat: f64,
+}
+impl State {
+    fn crystallized(&self, index: usize) -> f64 {
+        // Only binary64 overshoot is intersected; evaluations check the full
+        // fraction balance before a state can reach this accessor.
+        self.crystals[index].value().min(1.0)
+    }
+    fn uncrystallized(&self, index: usize) -> f64 {
+        ((-self.depth[index]).exp() + self.pending[index]).min(1.0)
+    }
+}
+/// Compensated positive accumulation retains small newly crystallized amounts
+/// when a much larger part of the class has already crystallized.
+#[derive(Clone, Copy, Default)]
+struct PositiveSum {
+    sum: f64,
+    correction: f64,
+}
+impl PositiveSum {
+    fn from(value: f64) -> Self {
+        Self {
+            sum: value,
+            correction: 0.0,
+        }
+    }
+    fn add(&mut self, value: f64) {
+        let next = self.sum + value;
+        self.correction += if self.sum.abs() >= value.abs() {
+            (self.sum - next) + value
+        } else {
+            (value - next) + self.sum
+        };
+        self.sum = next;
+    }
+    fn value(self) -> f64 {
+        self.sum + self.correction
+    }
+}
+/// First-nucleation density exp(-depth_at_start)*rate*exp(-rate*u),
+/// u in [0, duration]. At the current state the last birth has age age_at_end.
+/// Trimming a matured prefix retains its exact conditional survival depth.
+#[derive(Clone)]
+struct Cohort {
+    duration: f64,
+    age_at_end: f64,
+    depth_at_start: f64,
+    rate: f64,
+}
+#[derive(Default)]
+struct GrowthCarry {
+    released: f64,
+    pending: f64,
+    growing: f64,
+    cohorts: Vec<Cohort>,
+}
+
+/// phi(z)-exp(-z) = integral_0^1 u*z*exp(-z*u) du. The series keeps
+/// the first birth-time moment positive and accurate for tiny nucleation.
+fn birth_moment(z: f64) -> f64 {
+    if z < 1e-3 {
+        z * (0.5
+            + z * (-1.0 / 3.0
+                + z * (1.0 / 8.0
+                    + z * (-1.0 / 30.0 + z * (1.0 / 144.0 + z * (-1.0 / 840.0 + z / 5760.0))))))
+    } else {
+        phi_and_loss(z).0 - (-z).exp()
+    }
+}
+fn births(depth: f64, rate: f64, duration: f64) -> f64 {
+    (-depth).exp() * fraction(rate * duration)
+}
+/// Birth mass, first birth-time moment/tau, and reversed moment/tau. Every
+/// expression is nonnegative; no near-unit crystallized fractions are subtracted.
+fn birth_integrals(depth: f64, rate: f64, duration: f64, tau: f64) -> (f64, f64, f64) {
+    let survival = (-depth).exp();
+    let z = rate * duration;
+    let scale = survival * (duration / tau);
+    (
+        survival * fraction(z),
+        scale * birth_moment(z),
+        scale * phi_and_loss(z).1,
+    )
+}
+fn carry_growth(cohorts: &[Cohort], dt: f64, tau: f64, work: &mut Work) -> Result<GrowthCarry> {
+    work.spend(cohorts.len() as u64)?;
+    let mut released = PositiveSum::default();
+    let mut pending = PositiveSum::default();
+    let mut growing = PositiveSum::default();
+    let mut retained = Vec::with_capacity(cohorts.len());
+    for cohort in cohorts {
+        let new_age = cohort.age_at_end + dt;
+        let retained_duration = (tau - new_age).max(0.0).min(cohort.duration);
+        let matured_duration = cohort.duration - retained_duration;
+        // The oldest births finish during this step. They release exactly the
+        // amount that was still uncrystallized at the preceding state.
+        if matured_duration > 0.0 {
+            let (mass, first_moment, _) =
+                birth_integrals(cohort.depth_at_start, cohort.rate, matured_duration, tau);
+            let old_remaining_at_start =
+                (1.0 - (cohort.age_at_end + cohort.duration) / tau).max(0.0);
+            released.add(old_remaining_at_start * mass + first_moment);
+        }
+        if retained_duration > 0.0 {
+            let next_depth = cohort.depth_at_start + cohort.rate * matured_duration;
+            let (mass, first_moment, _) =
+                birth_integrals(next_depth, cohort.rate, retained_duration, tau);
+            released.add((dt / tau) * mass);
+            let remaining_at_start = (1.0 - (new_age + retained_duration) / tau).max(0.0);
+            pending.add(remaining_at_start * mass + first_moment);
+            growing.add(mass);
+            if mass > 0.0 {
+                retained.push(Cohort {
+                    duration: retained_duration,
+                    age_at_end: new_age,
+                    depth_at_start: next_depth,
+                    rate: cohort.rate,
+                });
+            }
+        }
+    }
+    Ok(GrowthCarry {
+        released: released.value(),
+        pending: pending.value(),
+        growing: growing.value(),
+        cohorts: retained,
+    })
+}
+/// The current trial freezes only the nucleation hazard at its coupled midpoint.
+/// Births throughout that interval grow according to the original linear law.
+fn new_growth(depth: f64, rate: f64, dt: f64, tau: f64) -> GrowthCarry {
+    let recent = dt.min(tau);
+    let matured = dt - recent;
+    let recent_depth = depth + rate * matured;
+    let (mass, first_moment, reversed_moment) = birth_integrals(recent_depth, rate, recent, tau);
+    let pending = (1.0 - recent / tau) * mass + first_moment;
+    GrowthCarry {
+        released: births(depth, rate, matured) + reversed_moment,
+        pending,
+        growing: mass,
+        cohorts: if mass > 0.0 {
+            vec![Cohort {
+                duration: recent,
+                age_at_end: 0.0,
+                depth_at_start: recent_depth,
+                rate,
+            }]
+        } else {
+            Vec::new()
+        },
+    }
 }
 fn fraction(depth: f64) -> f64 {
     -(-depth).exp_m1()
@@ -601,6 +789,13 @@ struct Step {
     latent_solve_residual: f64,
     energy_residual: f64,
 }
+struct PopulationUpdate {
+    depth: Vec<f64>,
+    crystals: Vec<PositiveSum>,
+    pending: Vec<f64>,
+    growing: Vec<f64>,
+    newborn: Vec<Vec<Cohort>>,
+}
 #[allow(clippy::too_many_arguments)]
 fn step(
     model: &Prepared,
@@ -621,20 +816,38 @@ fn step(
     let remaining: f64 = model
         .classes
         .iter()
-        .zip(&old.depth)
-        .map(|(c, d)| c.energy * (-d).exp())
+        .enumerate()
+        .map(|(index, c)| c.energy * old.uncrystallized(index))
         .sum();
+    // Growth of existing nuclei does not depend on the current trial hazard.
+    // Compute it once before the scalar thermal root, and retain all unfinished
+    // cohorts. Current births are integrated anew at each trial temperature.
+    let carry = model
+        .classes
+        .iter()
+        .enumerate()
+        .map(|(index, class)| match class.growth_duration {
+            Some(tau) => carry_growth(&old.cohorts[index], dt, tau, work),
+            None => Ok(GrowthCarry::default()),
+        })
+        .collect::<Result<Vec<_>>>()?;
     // Conservative whole-release envelope covers every bisection query. A run
     // needing a tighter domain certificate must use a different domain reduction.
     model.check_temperature(old.temperature.min(bath))?;
     model.check_temperature(old.temperature.max(bath) + remaining / model.capacity)?;
-    let mut evaluate = |latent: f64| -> Result<(f64, Vec<f64>)> {
+    let mut evaluate = |latent: f64| -> Result<(f64, PopulationUpdate)> {
         work.spend(model.classes.len() as u64)?;
         let midpoint = heat_state(old.temperature, bath, model.capacity, z * 0.5, latent * 0.5);
         model.check_temperature(midpoint)?;
         let mut released = 0.0;
-        let mut depth = Vec::with_capacity(model.classes.len());
-        for (class, previous) in model.classes.iter().zip(&old.depth) {
+        let mut update = PopulationUpdate {
+            depth: Vec::with_capacity(model.classes.len()),
+            crystals: Vec::with_capacity(model.classes.len()),
+            pending: Vec::with_capacity(model.classes.len()),
+            growing: Vec::with_capacity(model.classes.len()),
+            newborn: Vec::with_capacity(model.classes.len()),
+        };
+        for (index, (class, previous)) in model.classes.iter().zip(&old.depth).enumerate() {
             let rate = if class.rate_at_reference == 0.0 {
                 0.0
             } else {
@@ -654,21 +867,64 @@ fn step(
                     "a coupled integrated hazard left its physical range",
                 ));
             }
-            // Subtracting two nearly-unit crystallized fractions can exceed
-            // the entire remaining tail after rounding. This equivalent form
-            // preserves both tiny releases and the scalar root's bracket.
-            released += class.energy * (-previous).exp() * -(-rate * dt).exp_m1();
-            depth.push(next);
+            let (increment, crystals, pending, growing, newborn) = if let Some(tau) =
+                class.growth_duration
+            {
+                let birth = new_growth(*previous, rate, dt, tau);
+                let increment = carry[index].released + birth.released;
+                let mut crystals = old.crystals[index];
+                crystals.add(increment);
+                let pending = carry[index].pending + birth.pending;
+                let growing = carry[index].growing + birth.growing;
+                // Once the crystal fraction is appreciable relative to
+                // all nuclei, N-pending is well conditioned and prevents
+                // accumulated cohort roundoff from exceeding unit mass.
+                // Earlier, positive increments retain tiny growing X.
+                if crystals.value() >= 0.25 * fraction(next) {
+                    crystals = PositiveSum::from(fraction(next) - pending);
+                }
+                let balance = crystals.value() + (-next).exp() + pending;
+                if !balance.is_finite()
+                    || crystals.value() < 0.0
+                    || crystals.value() > 1.0
+                    || pending < 0.0
+                    || growing < pending
+                    || growing > 1.0 + 64.0 * f64::EPSILON
+                    || (balance - 1.0).abs() > controls.fraction_tolerance
+                {
+                    return Err(numerical(
+                        "finite-growth survival, crystal and pending-cohort fractions failed their numerical balance",
+                    ));
+                }
+                (increment, crystals, pending, growing, birth.cohorts)
+            } else {
+                // This original instantaneous formula preserves tiny
+                // releases and the scalar root's complete-tail bracket.
+                (
+                    (-previous).exp() * -(-rate * dt).exp_m1(),
+                    PositiveSum::from(fraction(next)),
+                    0.0,
+                    0.0,
+                    Vec::new(),
+                )
+            };
+            released += class.energy * increment;
+            update.depth.push(next);
+            update.crystals.push(crystals);
+            update.pending.push(pending);
+            update.growing.push(growing);
+            update.newborn.push(newborn);
         }
-        Ok((released, depth))
+        Ok((released, update))
     };
-    let (at_zero, zero_depth) = evaluate(0.0)?;
-    let (latent, depth, solve_residual) = if at_zero == 0.0 {
-        (0.0, zero_depth, 0.0)
+    let (at_zero, zero_update) = evaluate(0.0)?;
+    let (latent, update, solve_residual) = if at_zero == 0.0 {
+        (0.0, zero_update, 0.0)
     } else {
         // F(L)=L-sum(Q*dX(L)) is strictly increasing: theta>0 makes every
-        // hazard decrease with midpoint T and T_mid increases with L. Its root
-        // is bracketed by zero and the complete remaining energy inventory.
+        // hazard decrease with midpoint T and T_mid increases with L. Growth
+        // of previous cohorts is fixed; earlier current births release no less
+        // heat than later ones. The complete remaining inventory brackets it.
         let minimum_theta = model
             .classes
             .iter()
@@ -685,10 +941,10 @@ fn step(
         let mut answer = None;
         for _ in 0..MAX_SCALAR_ITERATIONS {
             let trial = lo + (hi - lo) * 0.5;
-            let (actual, depth) = evaluate(trial)?;
+            let (actual, update) = evaluate(trial)?;
             let residual = trial - actual;
             if residual.abs() <= tolerance {
-                answer = Some((actual, depth, residual.abs()));
+                answer = Some((actual, update, residual.abs()));
                 break;
             }
             if trial == lo || trial == hi {
@@ -711,9 +967,27 @@ fn step(
     let (phi, phi_loss) = phi_and_loss(z);
     let boundary_heat = -conductance * dt * (old.temperature - bath) * phi - latent * phi_loss;
     let energy_residual = model.capacity * (temperature - old.temperature) - latent - boundary_heat;
+    let mut cohorts = Vec::with_capacity(model.classes.len());
+    let mut retained_count = 0usize;
+    for (prior, mut births) in carry.into_iter().zip(update.newborn) {
+        let mut retained = prior.cohorts;
+        retained.append(&mut births);
+        retained_count += retained.len();
+        if retained_count > MAX_COUPLED_COHORTS {
+            return Err(domain(
+                "coupled linear growth exceeds its retained-cohort storage allowance",
+                "Use a bounded supported history and numerical resolution; unfinished growth cohorts cannot be discarded or replaced by instantaneous crystallization.",
+            ));
+        }
+        cohorts.push(retained);
+    }
     let state = State {
         temperature,
-        depth,
+        depth: update.depth,
+        crystals: update.crystals,
+        pending: update.pending,
+        growing: update.growing,
+        cohorts,
         boundary_heat: old.boundary_heat + boundary_heat,
     };
     let cumulative = model.ledger(&state);
@@ -753,6 +1027,10 @@ pub fn coupled_recharge(
     let mut state = State {
         temperature: model.initial_temperature,
         depth: vec![0.0; model.classes.len()],
+        crystals: vec![PositiveSum::default(); model.classes.len()],
+        cohorts: vec![Vec::new(); model.classes.len()],
+        growing: vec![0.0; model.classes.len()],
+        pending: vec![0.0; model.classes.len()],
         boundary_heat: 0.0,
     };
     let mut work = Work {
@@ -807,10 +1085,16 @@ pub fn coupled_recharge(
                 .depth
                 .iter()
                 .zip(&full.state.depth)
-                .map(|(a, b)| {
+                .enumerate()
+                .map(|(index, (a, b))| {
                     ((-a).exp() - (-b).exp())
                         .abs()
                         .max((fraction(*a) - fraction(*b)).abs())
+                        .max(
+                            (fine.state.crystallized(index) - full.state.crystallized(index)).abs(),
+                        )
+                        .max((fine.state.pending[index] - full.state.pending[index]).abs())
+                        .max((fine.state.growing[index] - full.state.growing[index]).abs())
                         / 3.0
                 })
                 .fold(0.0_f64, f64::max);
@@ -862,26 +1146,30 @@ pub fn coupled_recharge(
             .iter()
             .zip(&model.classes)
             .zip(&state.depth)
-            .map(|((entry, numeric), depth)| CoupledClassTrace {
+            .enumerate()
+            .map(|(index, ((entry, numeric), depth))| CoupledClassTrace {
                 name: entry.class.name().to_owned(),
                 survival: (-depth).exp(),
-                crystallized_fraction: fraction(*depth),
+                crystallized_fraction: state.crystallized(index),
+                uncrystallized_fraction: state.uncrystallized(index),
+                nucleated_growing_fraction: state.growing[index],
+                nucleated_uncrystallized_fraction: state.pending[index],
                 full_crystallization_energy_j: numeric.energy,
-                released_crystallization_energy_j: numeric.energy * fraction(*depth),
-                remaining_crystallization_energy_j: numeric.energy * (-depth).exp(),
+                released_crystallization_energy_j: numeric.energy * state.crystallized(index),
+                remaining_crystallization_energy_j: numeric.energy * state.uncrystallized(index),
             })
             .collect::<Vec<_>>();
         let recovered: f64 = model
             .classes
             .iter()
-            .zip(&state.depth)
-            .map(|(c, d)| c.weight * fraction(*d))
+            .enumerate()
+            .map(|(index, c)| c.weight * state.crystallized(index))
             .sum();
         let tail: f64 = model
             .classes
             .iter()
-            .zip(&state.depth)
-            .map(|(c, d)| c.weight * (-d).exp())
+            .enumerate()
+            .map(|(index, c)| c.weight * state.uncrystallized(index))
             .sum();
         traces.push(CoupledTrace {
             label: stage.label.clone(),
@@ -894,8 +1182,8 @@ pub fn coupled_recharge(
             remaining_crystallization_energy_j: model
                 .classes
                 .iter()
-                .zip(&state.depth)
-                .map(|(c, d)| c.energy * (-d).exp())
+                .enumerate()
+                .map(|(index, c)| c.energy * state.uncrystallized(index))
                 .sum(),
             sensible_energy_change_j: model.capacity
                 * (state.temperature - model.initial_temperature),
