@@ -15,6 +15,7 @@ pub mod coupled;
 pub mod foam;
 pub mod pcm_budget;
 pub mod realized;
+pub mod weighed;
 
 use crate::equivalents::{ConversionReceipt, pu_constants, receipt};
 use crate::formulation::Role;
