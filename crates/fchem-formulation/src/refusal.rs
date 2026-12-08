@@ -36,7 +36,7 @@ impl FormulationCode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Core(code) => code.as_str(),
-            Self::DscTailUnbounded => "FCHEM-PROT-TAIL-UNBOUNDED",
+            Self::DscTailUnbounded => RefusalCode::DscTailUnbounded.as_str(),
             Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
             Self::CompositionEnclosure => "FCHEM-DATA-COMPOSITION-ENCLOSURE",
             Self::Io(code) => code,

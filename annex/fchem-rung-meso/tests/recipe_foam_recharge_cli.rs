@@ -718,6 +718,28 @@ thermal_history = "second heating after full crystallization"
     ] {
         assert!(out.output.contains(field), "missing {field}: {}", out.output);
     }
+    let acquisition = record.replace("enthalpy = [\"180\", \"200\"]", "") + r#"
+[article.latent.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = "1"
+correction_gain = "1"
+window_correction_mj = "0"
+reduction_source = "synthetic linear signal in the measured window"
+samples = [["0","0","0"], ["10","14","0"], ["20","4","0"]]
+"#;
+    let missing_tail = cli::execute_with_input(&args, &mut acquisition.as_bytes());
+    assert_eq!(missing_tail.exit_code, 2, "{}", missing_tail.output);
+    assert!(missing_tail.output.contains(r#""code":"FCHEM-PROT-TAIL-UNBOUNDED""#));
+    let complete = acquisition + r#"
+[article.latent.dsc.trace.tail]
+method = "first-order-return"
+tau_s = ["5","10"]
+source = "isolated, equilibrated synthetic response"
+"#;
+    let derived = cli::execute_with_input(&args, &mut complete.as_bytes());
+    assert_eq!(derived.exit_code, 0, "{}", derived.output);
+    assert!(derived.output.contains(r#""full_melting_capacity":{"lo":"1440","hi":"3600","unit":"J"}"#));
+    assert!(derived.output.contains(r#""elapsed_s":"120""#));
     for bad in [record.replace("branch = \"melting\"", "branch = \"crystallization\""),
                 record.replace("J/g-core", "J/g-capsule")] {
         let refusal = cli::execute_with_input(&args, &mut bad.as_bytes());

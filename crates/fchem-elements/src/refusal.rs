@@ -19,6 +19,8 @@ pub enum RefusalCode {
     MissingAxis,
     /// The declared protocol extraction is undefined on the supplied trace.
     ExtractUndefined,
+    /// A finite DSC window cannot support a full-branch magnitude without the omitted heat.
+    DscTailUnbounded,
     /// A conditional rung's declared model domain or input support is violated.
     NetworkDomain,
     PlateauPremise,
@@ -58,6 +60,7 @@ impl RefusalCode {
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+            Self::DscTailUnbounded => "FCHEM-PROT-TAIL-UNBOUNDED",
             Self::ExtractUndefined => "FCHEM-PROT-EXTRACT-UNDEFINED",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
             Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
