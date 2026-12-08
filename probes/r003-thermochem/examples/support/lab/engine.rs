@@ -10,9 +10,13 @@ use fs_gas::chemistry::{self, IsochoricKineticsMethod, IsochoricKineticsSolve};
 use fs_qty::chemistry::SpeciesId;
 use fs_qty::{Amount, Energy, Pressure, Temperature, Time, Volume};
 use fs_thermochem::UNIVERSAL_GAS_CONSTANT_J_PER_MOL_K as R;
+use fs_thermochem::equilibrium::composition::volume::{
+    EquilibriumInternalEnergySolveV1, EquilibriumVolumeEntropySolveV1, EquilibriumVolumeErrorV1,
+    EquilibriumVolumeSolveV1, IdealGasIsochoricEquilibriumV1,
+};
 use fs_thermochem::equilibrium::composition::{
-    CompositionEquilibriumErrorV1, EquilibriumEnthalpySolveV1, EquilibriumSolveV1,
-    IdealGasEquilibriumSolutionV1, IdealGasEquilibriumV1,
+    CompositionEquilibriumErrorV1, EquilibriumEnthalpySolveV1, EquilibriumExpansionErrorV1,
+    EquilibriumSolveV1, IdealGasEquilibriumSolutionV1, IdealGasEquilibriumV1,
 };
 use fs_thermochem::kinetics::IdealGasKineticsV1;
 use fs_thermochem::kinetics::{gri30, hydrogen};
@@ -866,6 +870,8 @@ fn equilibrate_hp_with_brackets(
     let mut last_error = None;
     for lower in hp_product_lower_bounds(maximum) {
         budget.check()?;
+        let mut cancellation = || budget.cancelled();
+        let cancelled: &mut dyn FnMut() -> bool = &mut cancellation;
         // The original feed temperature and enthalpy target never change.
         // A warm product bracket avoids an unnecessary cold equilibrium solve
         // with unrepresentable trace hydrocarbons. Cooler endpoints remain
@@ -881,7 +887,7 @@ fn equilibrate_hp_with_brackets(
                 enthalpy_tolerance_j: request.mixture.values().sum::<f64>() * 1e-5,
                 maximum_temperature_iterations: 200,
             },
-            || budget.cancelled(),
+            cancelled,
         );
         // Cancellation and shared resource exhaustion must stop the complete
         // request, never start another attempt with a fresh budget.
@@ -913,6 +919,143 @@ fn equilibrate_hp_with_brackets(
     ))
 }
 
+const EQUILIBRIUM_VOLUME_TOLERANCE: f64 = 1e-11;
+const EQUILIBRIUM_PRESSURE_ITERATIONS: usize = 128;
+
+fn volume_equilibrium_error(error: EquilibriumVolumeErrorV1) -> LabError {
+    use EquilibriumExpansionErrorV1 as X;
+    use EquilibriumVolumeErrorV1 as V;
+    match error {
+        V::Equilibrium(inner) | V::Response(X::Equilibrium(inner)) => equilibrium_error(inner),
+        V::VolumeNoConvergence { .. }
+        | V::InternalEnergyNoConvergence { .. }
+        | V::Response(X::EntropyNoConvergence { .. } | X::DerivativeResidual(_)) => LabError::new(
+            "FCHEM-NUM-SOLVER-FAILURE",
+            error.to_string(),
+            "Review the volume, composition and temperature convergence controls; no partial equilibrium endpoint is returned.",
+            2,
+        ),
+        _ => input_error(error),
+    }
+}
+
+fn retry_volume_bracket(error: &EquilibriumVolumeErrorV1) -> bool {
+    use CompositionEquilibriumErrorV1 as E;
+    use EquilibriumExpansionErrorV1 as X;
+    use EquilibriumVolumeErrorV1 as V;
+    match error {
+        V::Equilibrium(inner) | V::Response(X::Equilibrium(inner)) => matches!(
+            inner,
+            E::SingularSystem
+                | E::Arithmetic(_)
+                | E::NoConvergence { .. }
+                | E::EnthalpyNotBracketed { .. }
+                | E::EnthalpyNoConvergence { .. }
+        ),
+        V::VolumeNoConvergence { .. }
+        | V::InternalEnergyNotBracketed { .. }
+        | V::InternalEnergyNoConvergence { .. }
+        | V::Response(X::EntropyNotBracketed { .. } | X::EntropyNoConvergence { .. }) => true,
+        _ => false,
+    }
+}
+
+fn equilibrate_volume_with_brackets(
+    request: &Request,
+    eq: &IdealGasEquilibriumV1,
+    input: &[(SpeciesId, Amount)],
+    maximum: f64,
+    control: EquilibriumSolveV1,
+    budget: &Budget,
+) -> Result<(IdealGasIsochoricEquilibriumV1, f64), LabError> {
+    if !matches!(request.mode.as_str(), "uv" | "sv") {
+        return Err(LabError::usage(
+            "fixed-volume equilibrium mode must be uv or sv",
+        ));
+    }
+    let entropy_target = if request.mode == "sv" {
+        Some(
+            request
+                .entropy_j_k
+                .filter(|s| s.is_finite())
+                .ok_or_else(|| {
+                    LabError::usage("SV requires an explicit finite signed total entropy --s-j-k")
+                })?,
+        )
+    } else {
+        None
+    };
+    let initial_total = request.mixture.values().sum::<f64>();
+    let volume = initial_total * R * request.temperature_k / request.pressure_pa;
+    if !volume.is_finite() || volume <= 0.0 {
+        return Err(LabError::physics(
+            "derived fixed volume n_feed R T / P must be finite and positive",
+        ));
+    }
+    let volume_control = EquilibriumVolumeSolveV1 {
+        equilibrium: control,
+        relative_volume_tolerance: EQUILIBRIUM_VOLUME_TOLERANCE,
+        maximum_pressure_iterations: EQUILIBRIUM_PRESSURE_ITERATIONS,
+    };
+    let mut last_error = None;
+    for lower in hp_product_lower_bounds(maximum) {
+        budget.check()?;
+        // All equilibrium modes share one callback interface, avoiding repeated
+        // upstream generic instantiations while retaining the same live budget.
+        let mut cancellation = || budget.cancelled();
+        let cancelled: &mut dyn FnMut() -> bool = &mut cancellation;
+        let result = if let Some(entropy_target) = entropy_target {
+            eq.equilibrate_sv(
+                Volume::new(volume),
+                input,
+                entropy_target,
+                EquilibriumVolumeEntropySolveV1 {
+                    volume: volume_control,
+                    minimum_temperature_k: lower,
+                    maximum_temperature_k: maximum,
+                    entropy_tolerance_j_k: initial_total * 1e-7,
+                    maximum_temperature_iterations: 200,
+                },
+                cancelled,
+            )
+        } else {
+            // The original feed internal energy is evaluated at the inlet T.
+            // Warming the product bracket never preheats the reactants.
+            eq.equilibrate_uv(
+                Volume::new(volume),
+                input,
+                Temperature::new(request.temperature_k),
+                EquilibriumInternalEnergySolveV1 {
+                    volume: volume_control,
+                    minimum_temperature_k: lower,
+                    maximum_temperature_k: maximum,
+                    energy_tolerance_j: initial_total * 1e-5,
+                    maximum_temperature_iterations: 200,
+                },
+                cancelled,
+            )
+        };
+        budget.check()?;
+        match result {
+            Ok(solution) => return Ok((solution, lower)),
+            Err(error) => {
+                if !retry_volume_bracket(&error) {
+                    return Err(volume_equilibrium_error(error));
+                }
+                last_error = Some(error);
+            }
+        }
+    }
+    Err(last_error.map_or_else(
+        || {
+            LabError::physics(
+                "the source interval admits no fixed-volume product-temperature bracket",
+            )
+        },
+        volume_equilibrium_error,
+    ))
+}
+
 pub fn equilibrate(
     request: &Request,
     loaded: &Loaded,
@@ -929,18 +1072,22 @@ pub fn equilibrate(
         maximum_iterations: 1024,
         maximum_backtracks: 64,
     };
+    let initial_total = initial.iter().map(|n| n.value()).sum::<f64>();
+    let mut volume_solution = None;
     let (solution, hp_lower_bound) = if request.mode == "tp" {
+        let mut cancellation = || budget.cancelled();
+        let cancelled: &mut dyn FnMut() -> bool = &mut cancellation;
         let solution = eq
             .equilibrate_tp(
                 Temperature::new(request.temperature_k),
                 Pressure::new(request.pressure_pa),
                 &input,
                 control,
-                || budget.cancelled(),
+                cancelled,
             )
             .map_err(|e| budget.check().err().unwrap_or_else(|| equilibrium_error(e)))?;
         (solution, None)
-    } else {
+    } else if request.mode == "hp" {
         let (solution, lower) = equilibrate_hp_with_brackets(
             request,
             eq,
@@ -950,6 +1097,18 @@ pub fn equilibrate(
             budget,
         )?;
         (solution, Some(lower))
+    } else {
+        let (state, lower) = equilibrate_volume_with_brackets(
+            request,
+            eq,
+            &input,
+            loaded.maximum_temperature_k,
+            control,
+            budget,
+        )?;
+        let solution = state.equilibrium().clone();
+        volume_solution = Some((state, lower));
+        (solution, None)
     };
     let final_amounts: Vec<Amount> = solution.species().iter().map(|s| s.amount).collect();
     let temperature = solution.temperature().value();
@@ -978,8 +1137,36 @@ pub fn equilibrate(
             2,
         ));
     }
+    if let Some((state, _)) = &volume_solution {
+        let within = |value: f64, tolerance: f64| value.is_finite() && value.abs() <= tolerance;
+        let target_closed = if request.mode == "uv" {
+            state
+                .energy_residual()
+                .is_some_and(|r| within(r.value(), initial_total * 1e-5))
+        } else {
+            state
+                .thermodynamic()
+                .entropy_residual_j_k()
+                .is_some_and(|r| within(r, initial_total * 1e-7))
+        };
+        if !state.internal_energy().value().is_finite()
+            || !state.thermodynamic().entropy_j_k().is_finite()
+            || !within(
+                state.relative_volume_residual(),
+                EQUILIBRIUM_VOLUME_TOLERANCE,
+            )
+            || !target_closed
+        {
+            return Err(LabError::new(
+                "FCHEM-NUM-BALANCE",
+                "fixed-volume equilibrium does not close its declared energy or entropy and volume targets",
+                "Review numerical and source limits; an unconverged target cannot be published as a physical endpoint.",
+                2,
+            ));
+        }
+    }
     budget.check()?;
-    let payload = object(&[
+    let mut payload_fields = vec![
         (
             "solver_controls",
             solver_controls_json(request, loaded.maximum_temperature_k),
@@ -1016,8 +1203,29 @@ pub fn equilibrate(
                 ),
             ]),
         ),
-    ]);
-    let conservation = object(&[
+    ];
+    if let Some((state, lower)) = &volume_solution {
+        payload_fields.push(("volume_equilibrium", object(&[
+            ("declared_volume_m3", number(state.volume().value())),
+            ("volume_definition", quoted("n_feed R T_reference / P_reference; final pressure is solved")),
+            ("reference_amount_mol", number(initial_total)),
+            ("reference_temperature_k", number(request.temperature_k)),
+            ("reference_pressure_pa", number(request.pressure_pa)),
+            ("enthalpy_change_reference", quoted("Frozen declared feed at the reference temperature; this difference is not a heat or work prediction")),
+            ("internal_energy_j", number(state.internal_energy().value())),
+            ("target_internal_energy_j", state.target_internal_energy().map_or("null".into(), |u| number(u.value()))),
+            ("entropy_j_k", number(state.thermodynamic().entropy_j_k())),
+            ("target_entropy_j_k", request.entropy_j_k.map_or("null".into(), number)),
+            ("product_temperature_bracket_k", array(&[number(*lower), number(loaded.maximum_temperature_k)])),
+            ("constraint_semantics", quoted(if request.mode == "uv" {
+                "Original feed internal energy at the declared inlet temperature, volume and element inventory are conserved; pressure and entropy may change. This is an equilibrium endpoint without an ignition or finite-rate claim."
+            } else {
+                "Explicit total entropy, volume and element inventory are conserved. Declared T/P construct the volume; they do not specify the final T/P or a frozen-feed entropy. Internal energy may change; no irreversible combustion path is inferred."
+            })),
+        ])));
+    }
+    let payload = object(&payload_fields);
+    let mut conservation_fields = vec![
         (
             "maximum_element_residual",
             residual(residual_element, "1", Some(1e-12)),
@@ -1028,32 +1236,91 @@ pub fn equilibrate(
                 delta_h,
                 "J",
                 if request.mode == "hp" {
-                    Some(initial.iter().map(|n| n.value()).sum::<f64>() * 1e-5)
+                    Some(initial_total * 1e-5)
                 } else {
                     None
                 },
             ),
         ),
-    ]);
+    ];
+    if let Some((state, _)) = &volume_solution {
+        conservation_fields.push((
+            "relative_volume_residual",
+            residual(
+                state.relative_volume_residual(),
+                "1",
+                Some(EQUILIBRIUM_VOLUME_TOLERANCE),
+            ),
+        ));
+        conservation_fields.push((
+            "internal_energy_residual",
+            state.energy_residual().map_or("null".into(), |r| {
+                residual(r.value(), "J", Some(initial_total * 1e-5))
+            }),
+        ));
+        conservation_fields.push((
+            "entropy_residual",
+            state
+                .thermodynamic()
+                .entropy_residual_j_k()
+                .map_or("null".into(), |r| {
+                    residual(r, "J/K", Some(initial_total * 1e-7))
+                }),
+        ));
+    }
+    let conservation = object(&conservation_fields);
+    let mut rows = vec![
+        (
+            "Equilibrium temperature / K".into(),
+            temperature.to_string(),
+        ),
+        (
+            "Pressure / Pa".into(),
+            solution.pressure().value().to_string(),
+        ),
+        (
+            if request.mode == "sv" {
+                "Enthalpy vs declared feed reference / J"
+            } else {
+                "Enthalpy change / J"
+            }
+            .into(),
+            delta_h.to_string(),
+        ),
+        (
+            "Maximum element residual / 1".into(),
+            residual_element.to_string(),
+        ),
+    ];
+    if let Some((state, _)) = &volume_solution {
+        rows.push((
+            "Fixed volume / m^3".into(),
+            state.volume().value().to_string(),
+        ));
+        rows.push((
+            "Internal energy / J".into(),
+            state.internal_energy().value().to_string(),
+        ));
+        rows.push((
+            "Total entropy / J/K".into(),
+            state.thermodynamic().entropy_j_k().to_string(),
+        ));
+        if let Some(value) = state.energy_residual() {
+            rows.push((
+                "Internal-energy residual / J".into(),
+                value.value().to_string(),
+            ));
+        }
+        if let Some(value) = state.thermodynamic().entropy_residual_j_k() {
+            rows.push(("Entropy residual / J/K".into(), value.to_string()));
+        }
+    }
+    budget.check()?;
     Ok(ResultRecord {
         payload,
         conservation,
         svg: None,
-        rows: vec![
-            (
-                "Equilibrium temperature / K".into(),
-                temperature.to_string(),
-            ),
-            (
-                "Pressure / Pa".into(),
-                solution.pressure().value().to_string(),
-            ),
-            ("Enthalpy change / J".into(), delta_h.to_string()),
-            (
-                "Maximum element residual / 1".into(),
-                residual_element.to_string(),
-            ),
-        ],
+        rows,
     })
 }
 
@@ -1075,6 +1342,69 @@ fn reactor_error(error: chemistry::IsochoricKineticsError) -> LabError {
 
 pub fn solver_controls_json(request: &Request, maximum: f64) -> String {
     if request.command == "equilibrate" {
+        if matches!(request.mode.as_str(), "uv" | "sv") {
+            let total = request.mixture.values().sum::<f64>();
+            return object(&[
+                (
+                    "method",
+                    quoted(if request.mode == "uv" {
+                        "gibbs_uv"
+                    } else {
+                        "gibbs_sv"
+                    }),
+                ),
+                ("relative_balance_tolerance", "1e-12".into()),
+                ("dimensionless_potential_tolerance", "1e-10".into()),
+                ("maximum_iterations", "1024".into()),
+                ("maximum_backtracks", "64".into()),
+                ("source_minimum_temperature_k", "300".into()),
+                ("maximum_temperature_k", number(maximum)),
+                (
+                    "product_lower_bound_candidates_k",
+                    array(
+                        &hp_product_lower_bounds(maximum)
+                            .into_iter()
+                            .map(number)
+                            .collect::<Vec<_>>(),
+                    ),
+                ),
+                (
+                    "bracket_policy",
+                    quoted(
+                        "ordered warm-to-cold product brackets; unchanged energy or entropy target and fixed volume; retry only numerical convergence or unbracketed-target failures within one shared budget",
+                    ),
+                ),
+                (
+                    "volume_definition",
+                    quoted("n_feed R T_reference / P_reference; final pressure is solved"),
+                ),
+                (
+                    "relative_volume_tolerance",
+                    number(EQUILIBRIUM_VOLUME_TOLERANCE),
+                ),
+                (
+                    "maximum_pressure_iterations",
+                    EQUILIBRIUM_PRESSURE_ITERATIONS.to_string(),
+                ),
+                (
+                    "energy_tolerance_j",
+                    if request.mode == "uv" {
+                        number(total * 1e-5)
+                    } else {
+                        "null".into()
+                    },
+                ),
+                (
+                    "entropy_tolerance_j_k",
+                    if request.mode == "sv" {
+                        number(total * 1e-7)
+                    } else {
+                        "null".into()
+                    },
+                ),
+                ("maximum_temperature_iterations", "200".into()),
+            ]);
+        }
         return object(&[
             (
                 "method",

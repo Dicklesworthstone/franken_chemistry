@@ -35,6 +35,8 @@ numerical calculation.
 |---|---|
 | equilibrate --mode tp | Equilibrium at the declared temperature and pressure |
 | equilibrate --mode hp | Adiabatic equilibrium at the declared pressure and initial feed enthalpy |
+| equilibrate --mode uv | Equilibrium at the initial feed internal energy and fixed volume |
+| equilibrate --mode sv --s-j-k VALUE | Equilibrium at explicit total entropy in J/K and fixed volume |
 | reactor --mode uv | Homogeneous adiabatic constant-volume kinetics |
 | reactor --mode hp | Homogeneous adiabatic constant-pressure kinetics, with evolving volume |
 | --mech ohmech | Pinned Cantera H2/O2 bank, 300–3500 K |
@@ -57,6 +59,20 @@ Adiabatic equilibrium tries product-temperature lower bounds of 1000, 600 and
 enthalpy target. This follows the existing probe's warm-to-cold bracket policy
 for trace-species conditioning. The result names the bracket actually used;
 cold inert feeds can fall back to 300 K. All attempts share one resource budget.
+
+For UV and SV, volume is constructed as **n_feed × R × t_k / p_pa** from the
+declared mixture and reference temperature/pressure. UV conserves the original
+feed's internal energy. SV requires an explicit finite, signed total entropy
+through **--s-j-k**; it never substitutes the entropy of a silently equilibrated
+feed. In SV, the declared temperature and pressure construct volume and are not
+endpoint constraints. The endpoint pressure is solved in both modes.
+
+The `volume_equilibrium` record retains the actual internal energy and entropy,
+the fixed targets, volume construction and successful temperature bracket.
+Separate energy, entropy and volume residuals identify which quantities were
+constrained. Entropy returned by a UV calculation can be reused as the SV target;
+halving the same reference pressure doubles the constructed volume. These are
+thermodynamic endpoints, without an inferred kinetic or reversible process path.
 
 ## Reaction production and elemental flows
 
@@ -102,7 +118,7 @@ channels by default. Select a smaller set with IDs printed in ROP output:
 cargo run --locked --bin r003-lab -- reactor \
   --mech ohmech --mix 'H2:2,O2:1,N2:7' \
   --mode uv --t-k 1000 --p-pa 101325 --t-end-s 0.001 \
-  --samples 200 --sensitivity --reactions cantera-h2o2-r10 \
+  --samples 200 --sensitivity --reactions cantera-h2o2-r11 \
   --quantity tau_ign --budget-wall-s 240 --format json
 ~~~
 
@@ -192,6 +208,6 @@ finite differences, censored and failed observations, JSON and real commands.
 The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
 carbon-path and NO sensitivity studies, performance qualification and rch/DSR
 evidence still need their own receipts. This CLI slice does not expose
-peninsula sweeps, flash, liquid mixing, condensed-phase ODE/titration workbenches
-or UV/SV equilibrium. Those engines can join the same envelope without
+peninsula sweeps, flash, liquid mixing or condensed-phase ODE/titration workbenches.
+Those engines can join the same envelope without
 promoting this probe into the main workspace.

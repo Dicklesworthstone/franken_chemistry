@@ -175,7 +175,10 @@ pub fn help_json() -> String {
             object(&[
                 (
                     "equilibrate",
-                    object(&[("modes", array(&[quoted("tp"), quoted("hp")]))]),
+                    object(&[(
+                        "modes",
+                        array(&[quoted("tp"), quoted("hp"), quoted("uv"), quoted("sv")]),
+                    )]),
                 ),
                 (
                     "reactor",
@@ -224,6 +227,15 @@ pub fn help_json() -> String {
             ),
         ),
         (
+            "equilibrium_flags",
+            array(&[
+                quoted("--s-j-k TOTAL_ENTROPY (required only for sv; finite signed J/K)"),
+                quoted(
+                    "uv/sv volume is n_feed*R*t_k/p_pa; sv t_k/p_pa describe this construction, not endpoint targets",
+                ),
+            ]),
+        ),
+        (
             "reactor_flags",
             array(
                 &[
@@ -246,18 +258,7 @@ pub fn help_json() -> String {
         ),
         (
             "not_yet_supported",
-            array(
-                &[
-                    "peninsula sweep",
-                    "flash",
-                    "mix",
-                    "cure",
-                    "bz",
-                    "titrate",
-                    "equilibrium uv/sv",
-                ]
-                .map(quoted),
-            ),
+            array(&["peninsula sweep", "flash", "mix", "cure", "bz", "titrate"].map(quoted)),
         ),
     ])
 }

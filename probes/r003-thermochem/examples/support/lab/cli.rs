@@ -17,6 +17,7 @@ pub struct Request {
     pub mode: String,
     pub temperature_k: f64,
     pub pressure_pa: f64,
+    pub entropy_j_k: Option<f64>,
     pub end_time_s: f64,
     pub samples: usize,
     pub rop: bool,
@@ -35,6 +36,16 @@ pub enum Action {
     Help,
     Schema,
     Run(Request),
+}
+
+fn finite(text: &str, flag: &str) -> Result<f64, LabError> {
+    let value: f64 = text
+        .parse()
+        .map_err(|_| LabError::usage(format!("{flag}: expected a number")))?;
+    if !value.is_finite() {
+        return Err(LabError::usage(format!("{flag}: expected a finite number")));
+    }
+    Ok(value)
 }
 
 fn positive(text: &str, flag: &str) -> Result<f64, LabError> {
@@ -111,6 +122,7 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         mode: if command == "reactor" { "uv" } else { "hp" }.into(),
         temperature_k: if command == "reactor" { 1000.0 } else { 300.0 },
         pressure_pa: 101325.0,
+        entropy_j_k: None,
         end_time_s: 0.001,
         samples: 100,
         rop: false,
@@ -161,6 +173,7 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
             "--mode" => req.mode = value.clone(),
             "--t-k" => req.temperature_k = positive(value, flag)?,
             "--p-pa" => req.pressure_pa = positive(value, flag)?,
+            "--s-j-k" => req.entropy_j_k = Some(finite(value, flag)?),
             "--t-end-s" => req.end_time_s = positive(value, flag)?,
             "--samples" => {
                 req.samples = value
@@ -229,8 +242,8 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         }
         .into();
     } else {
-        if !matches!(req.mode.as_str(), "tp" | "hp") {
-            return Err(LabError::usage("this equilibrium slice supports tp and hp"));
+        if !matches!(req.mode.as_str(), "tp" | "hp" | "uv" | "sv") {
+            return Err(LabError::usage("equilibrium mode must be tp, hp, uv or sv"));
         }
         if seen.iter().any(|flag| {
             matches!(
@@ -248,6 +261,16 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         }) {
             return Err(LabError::usage("reactor-only flag passed to equilibrate"));
         }
+    }
+    if req.entropy_j_k.is_some() && (req.command != "equilibrate" || req.mode != "sv") {
+        return Err(LabError::usage(
+            "--s-j-k is only valid for equilibrate --mode sv",
+        ));
+    }
+    if req.command == "equilibrate" && req.mode == "sv" && req.entropy_j_k.is_none() {
+        return Err(LabError::usage(
+            "equilibrate --mode sv requires a finite total entropy --s-j-k in J/K",
+        ));
     }
     if req.flux_svg.is_some() && req.flux_element.is_none() {
         return Err(LabError::usage("--flux-svg requires --flux-element"));
@@ -291,6 +314,8 @@ impl Request {
             mechanism_digest.into(),
             self.temperature_k.to_string(),
             self.pressure_pa.to_string(),
+            self.entropy_j_k
+                .map_or("unset".into(), |value| value.to_string()),
             self.end_time_s.to_string(),
             self.samples.to_string(),
             self.rop.to_string(),

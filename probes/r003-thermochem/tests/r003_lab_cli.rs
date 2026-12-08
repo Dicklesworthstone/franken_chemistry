@@ -368,3 +368,224 @@ fn selected_sensitivity_runs_the_shared_reactor_and_retains_all_perturbations() 
     assert_eq!(field(&rows[0], "sensitivity").as_f64(), Some(0.0));
     assert_eq!(field(&rows[0], "perturbations").as_arr().unwrap().len(), 4);
 }
+
+fn volume_equilibrium(mode: &str, pressure: &str, entropy: Option<&str>) -> JsonValue {
+    let mut args = vec![
+        "equilibrate",
+        "--mech",
+        "gri30",
+        "--mix",
+        "CH4:1,O2:2,N2:7.52",
+        "--mode",
+        mode,
+        "--t-k",
+        "300",
+        "--p-pa",
+        pressure,
+    ];
+    if let Some(entropy) = entropy {
+        args.extend(["--s-j-k", entropy]);
+    }
+    let output = invoke(&args);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    record(&output)
+}
+
+fn finite_field(value: &JsonValue, key: &str) -> f64 {
+    let value = field(value, key).as_f64().expect(key);
+    assert!(value.is_finite());
+    value
+}
+
+fn closed_residual(value: &JsonValue, key: &str) {
+    let row = field(field(value, "conservation_residuals"), key);
+    let tolerance = finite_field(row, "tolerance");
+    assert!(tolerance > 0.0);
+    assert!(finite_field(row, "value").abs() <= tolerance);
+}
+
+#[test]
+fn uv_equilibrium_preserves_original_feed_energy_and_derived_volume() {
+    let value = volume_equilibrium("uv", "101325", None);
+    let payload = field(&value, "payload");
+    let state = field(payload, "state");
+    let volume = field(payload, "volume_equilibrium");
+    let temperature = finite_field(state, "temperature_k");
+    let pressure = finite_field(state, "pressure_pa");
+    // A rigid chamber heats and pressurizes; an HP call with a renamed label
+    // would fail both of these independent physical checks.
+    assert!((2500.0..2700.0).contains(&temperature));
+    assert!((8.0..10.0).contains(&(pressure / 101325.0)));
+    let declared_volume = finite_field(volume, "declared_volume_m3");
+    assert!((declared_volume / 0.2589730473515088 - 1.0).abs() < 1e-12);
+    assert!((finite_field(state, "volume_m3") / declared_volume - 1.0).abs() <= 1e-11);
+    assert!(finite_field(volume, "entropy_j_k") > 2700.0);
+    assert!(finite_field(volume, "target_internal_energy_j") < 0.0);
+    assert_eq!(field(volume, "target_entropy_j_k"), &JsonValue::Null);
+    closed_residual(&value, "internal_energy_residual");
+    closed_residual(&value, "relative_volume_residual");
+    let conservation = field(&value, "conservation_residuals");
+    assert_eq!(field(conservation, "entropy_residual"), &JsonValue::Null);
+    assert_eq!(
+        field(field(conservation, "enthalpy_change"), "tolerance"),
+        &JsonValue::Null
+    );
+    assert_eq!(field(&value, "claim_class").as_str(), Some("Estimated"));
+    assert_eq!(field(&value, "admitted").as_bool(), Some(false));
+}
+
+#[test]
+fn sv_equilibrium_reuses_uv_entropy_for_expansion_and_return() {
+    let uv = volume_equilibrium("uv", "101325", None);
+    let uv_payload = field(&uv, "payload");
+    let uv_state = field(uv_payload, "state");
+    let uv_volume = field(uv_payload, "volume_equilibrium");
+    let entropy = finite_field(uv_volume, "entropy_j_k").to_string();
+    // With fixed feed amounts and reference T, halving the declared reference
+    // pressure specifies twice the chamber volume. Final pressure is solved.
+    let expanded = volume_equilibrium("sv", "50662.5", Some(&entropy));
+    let payload = field(&expanded, "payload");
+    let state = field(payload, "state");
+    let volume = field(payload, "volume_equilibrium");
+    assert!(
+        (finite_field(volume, "declared_volume_m3")
+            / finite_field(uv_volume, "declared_volume_m3")
+            - 2.0)
+            .abs()
+            < 1e-12
+    );
+    assert!((2200.0..2400.0).contains(&finite_field(state, "temperature_k")));
+    assert!(finite_field(state, "temperature_k") < finite_field(uv_state, "temperature_k"));
+    assert!(finite_field(state, "pressure_pa") < 0.5 * finite_field(uv_state, "pressure_pa"));
+    assert_eq!(
+        field(volume, "target_entropy_j_k"),
+        field(uv_volume, "entropy_j_k")
+    );
+    assert_eq!(field(volume, "target_internal_energy_j"), &JsonValue::Null);
+    assert!(
+        finite_field(volume, "internal_energy_j") < finite_field(uv_volume, "internal_energy_j")
+    );
+    closed_residual(&expanded, "entropy_residual");
+    closed_residual(&expanded, "relative_volume_residual");
+    assert_eq!(
+        field(
+            field(&expanded, "conservation_residuals"),
+            "internal_energy_residual"
+        ),
+        &JsonValue::Null
+    );
+    assert_eq!(
+        field(
+            field(
+                field(&expanded, "conservation_residuals"),
+                "enthalpy_change"
+            ),
+            "tolerance"
+        ),
+        &JsonValue::Null
+    );
+
+    let returned = volume_equilibrium("sv", "101325", Some(&entropy));
+    let returned_state = field(field(&returned, "payload"), "state");
+    assert!(
+        (finite_field(returned_state, "temperature_k") / finite_field(uv_state, "temperature_k")
+            - 1.0)
+            .abs()
+            < 1e-8
+    );
+    assert!(
+        (finite_field(returned_state, "pressure_pa") / finite_field(uv_state, "pressure_pa") - 1.0)
+            .abs()
+            < 1e-8
+    );
+    assert_ne!(
+        field(&expanded, "inputs_blake3"),
+        field(&returned, "inputs_blake3")
+    );
+    closed_residual(&returned, "entropy_residual");
+}
+
+#[test]
+fn sv_cold_fallback_and_signed_entropy_refusals_are_distinct() {
+    let output = invoke(&[
+        "equilibrate",
+        "--mech",
+        "gri30",
+        "--mix",
+        "N2:1",
+        "--mode",
+        "sv",
+        "--t-k",
+        "300",
+        "--s-j-k",
+        "191.692080774599",
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let value = record(&output);
+    let payload = field(&value, "payload");
+    let state = field(payload, "state");
+    assert!((finite_field(state, "temperature_k") - 300.0).abs() < 1e-8);
+    assert!((finite_field(state, "pressure_pa") / 101325.0 - 1.0).abs() < 1e-10);
+    let bracket = field(
+        field(payload, "volume_equilibrium"),
+        "product_temperature_bracket_k",
+    )
+    .as_arr()
+    .unwrap();
+    assert_eq!(bracket[0].as_f64(), Some(300.0));
+    closed_residual(&value, "entropy_residual");
+    closed_residual(&value, "relative_volume_residual");
+
+    assert_refusal(
+        &[
+            "equilibrate",
+            "--mix",
+            "N2:1",
+            "--mode",
+            "sv",
+            "--s-j-k",
+            "-1e9",
+        ],
+        2,
+        "FCHEM-CLM-OUT-OF-REGIME",
+    );
+    assert_refusal(
+        &[
+            "equilibrate",
+            "--mix",
+            "N2:1",
+            "--mode",
+            "sv",
+            "--s-j-k",
+            "NaN",
+        ],
+        1,
+        "FCHEM-IO-SCHEMA-INVALID",
+    );
+    assert_refusal(
+        &["equilibrate", "--mix", "N2:1", "--mode", "sv"],
+        1,
+        "FCHEM-IO-SCHEMA-INVALID",
+    );
+    assert_refusal(
+        &[
+            "equilibrate",
+            "--mix",
+            "N2:1",
+            "--mode",
+            "uv",
+            "--s-j-k",
+            "191",
+        ],
+        1,
+        "FCHEM-IO-SCHEMA-INVALID",
+    );
+}
