@@ -594,3 +594,33 @@ fn deformed_shear_uses_the_labelled_prestate_on_the_recipe_bound_network() {
         flags[index] = saved;
     }
 }
+
+#[test]
+fn service_face_load_emits_labelled_nominal_and_current_stresses() {
+    let gradient = [
+        "--deformed-shear", "phantom", "synthetic uniform network", "lab XYZ",
+        "conditioned film", "synthetic thickness", "1","0","0","0","1","0","0","0","3",
+    ];
+    let base = add_options(entanglement_command("1"), &gradient);
+    let boundary = [
+        "--face-normal-stress", "0","0","1", "-20","-10","illustrative","service pressure","lab XYZ","conditioned film",
+    ];
+    let record = success(&add_options(base.clone(), &boundary));
+    assert!(record.contains(r#""loaded_stress":{"status":"estimated""#));
+    assert!(record.contains(r#""cauchy_per_current_area":[["#));
+    assert!(record.contains(r#""first_piola_per_dry_area":[["#));
+    assert!(record.contains(r#""traction_per_current_area":["#));
+    assert!(record.contains("service pressure"));
+
+    for (index, replacement) in [(8, "other frame"), (9, "other checkpoint"), (3, "0")] {
+        let mut invalid = boundary;
+        invalid[index] = replacement;
+        let record = success(&add_options(base.clone(), &invalid));
+        assert!(record.contains(r#""loaded_stress":{"status":"refused""#));
+        assert!(record.contains(r#""deformed_shear":{"status":"estimated""#));
+    }
+    let absent = success(&add_options(entanglement_command("1"), &boundary));
+    assert!(absent.contains(r#""deformed_shear":{"status":"refused""#));
+    assert!(absent.contains("--deformed-shear"));
+    assert!(!success(&base).contains("loaded_stress"));
+}

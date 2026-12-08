@@ -409,3 +409,34 @@ Geometry uses checked rationals; the dry-modulus enclosure propagates by
 outward interval multiplication. The gradient is a point declaration.
 The calculation does not infer equilibrium swelling, include solvent
 transport, or establish an empirical validity or admission claim.
+
+## Loaded film stress and substrate reaction
+
+Add a normal service load to a declared deformation with
+
+```text
+--face-normal-stress NX NY NZ LOW_PA HIGH_PA KIND SOURCE FRAME CHECKPOINT
+```
+
+The face normal is an outward direction in the current orthonormal reporting
+frame and can be supplied at any nonzero scale. Both frame and checkpoint
+must match the deformation. The applied scalar is the normal component of
+Cauchy stress, positive in tension. Zero gives a zero **normal** load.
+An oblique face can still carry shear traction, which appears in the output.
+
+For unit direction n, B = FFᵀ and β = n·B·n, the condition n·σ·n = t fixes
+σ = (G₀/J)(B − βI) + tI. The command reports the current Cauchy tensor, the
+first Piola–Kirchhoff tensor P = JσF⁻ᵀ (force per original dry area), and
+traction σn (force per current face area). P rows refer to spatial force and
+columns to dry reference face normals. The grouping of each component retains
+its shared dry modulus and applied-load supports. All values are conditional
+model estimates for the supplied prestate and imposed normal stress.
+
+For F = diag(1,1,J) with a normally unloaded top face, the signed in-plane
+Cauchy stress is G₀(1/J − J), and the nominal in-plane stress on the dry
+reference is G₀(1 − J²). Multiplying the latter by the original lateral
+face area gives the in-plane force transmitted across that face. At J=3,
+they are −8G₀/3 and −8G₀ respectively. Absolute stresses require the face
+load. The tangents and stress differences remain available independently.
+This operation uses a supplied deformation; an uptake or adhesion failure
+prediction needs its own material data and constitutive law.

@@ -1,9 +1,11 @@
 //! A declared deformation gradient and its six ordered simple-shear increments.
 
-use super::bound_pu::design::string;
-use super::ivl;
+use super::bound_pu::design::{refused, string};
+use super::bound_pu::sourced;
+use super::{ivl, sourced_json};
 use fchem_elements::{Rational, Refusal, RefusalCode, Result};
-use fchem_rung_network::deformation::{GaussianMember, NetworkPrestate};
+use fchem_rung_network::deformation::{DeformedNetwork, FaceNormalLoad, GaussianMember, NetworkPrestate};
+use fs_ivl::Interval;
 use fchem_rung_network::plateau::PlateauResponse;
 
 pub(super) struct DeformationQuery {
@@ -40,8 +42,15 @@ impl DeformationQuery {
         })
     }
 
-    pub(super) fn output(&self, plateau: &PlateauResponse) -> Result<String> {
+    pub(super) fn output(&self, plateau: &PlateauResponse, load: Option<Result<FaceNormalLoad>>) -> Result<String> {
         let response = self.prestate.apply(plateau, self.member)?;
+        let loaded = load.map_or_else(String::new, |load| {
+            let report = match load.and_then(|load| loaded_stress(&response, &load)) {
+                Ok(report) => report,
+                Err(error) => format!(r#"{{"status":"refused","refusal":{}}}"#, refused(error).output),
+            };
+            format!(r#","loaded_stress":{report}"#)
+        });
         let member = match self.member {
             GaussianMember::Affine => "affine",
             GaussianMember::Phantom => "phantom",
@@ -73,11 +82,42 @@ impl DeformationQuery {
                 r#"{{"status":"estimated","authority":"unadmitted","grants":[],"#,
                 r#""model":"Gaussian permanent network","protocol":"undrained spatial simple shear","#,
                 r#""volume_basis":"current","member":{},"family_or_phase":{},"frame":{},"#,
-                r#""checkpoint":{},"source":{},"dry_to_current_F":[{}],"J":{},"planes":[{}]}}"#
+                r#""checkpoint":{},"source":{},"dry_to_current_F":[{}],"J":{},"planes":[{}]{}}}"#
             ),
             string(member), string(&self.prestate.scope), string(&self.prestate.frame),
             string(&self.prestate.checkpoint), string(&self.prestate.source),
-            gradient.join(","), string(&response.jacobian().to_string()), planes.join(","),
+            gradient.join(","), string(&response.jacobian().to_string()), planes.join(","), loaded,
         ))
     }
+}
+
+pub(super) fn parse_face_load(fields: &[String]) -> Result<FaceNormalLoad> {
+    Ok(FaceNormalLoad {
+        outward: [fields[0].parse()?, fields[1].parse()?, fields[2].parse()?],
+        normal_stress_pa: sourced(&fields[3..7])?,
+        frame: fields[7].clone(),
+        checkpoint: fields[8].clone(),
+    })
+}
+
+fn stress_row(row: [Interval; 3]) -> String {
+    format!("[{}]", row.map(|entry| ivl(entry, "Pa")).join(","))
+}
+
+fn loaded_stress(response: &DeformedNetwork<'_>, load: &FaceNormalLoad) -> Result<String> {
+    let result = response.under_normal_load(load)?;
+    let normal = load.outward.map(|v| string(&v.to_string()));
+    Ok(format!(
+        concat!(
+            r#"{{"status":"estimated","authority":"unadmitted","grants":[],"#,
+            r#""outward_direction":[{}],"frame":{},"checkpoint":{},"#,
+            r#""normal_stress_tension_positive":{},"cauchy_per_current_area":[{}],"#,
+            r#""first_piola_per_dry_area":[{}],"traction_per_current_area":{}}}"#
+        ),
+        normal.join(","), string(&load.frame), string(&load.checkpoint),
+        sourced_json(&load.normal_stress_pa, "Pa"),
+        result.cauchy_pa.map(stress_row).join(","),
+        result.first_piola_pa.map(stress_row).join(","),
+        stress_row(result.face_traction_pa),
+    ))
 }
