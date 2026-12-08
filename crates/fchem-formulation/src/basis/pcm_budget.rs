@@ -2,6 +2,7 @@
 //! harmonized from `origin/main` `ebdedd2`..`f099ec3`).
 
 pub mod joint;
+pub mod trace;
 
 pub use joint::{
     JointLatentEnclosure, JointLatentPoint, LatentQuantityEnclosure, PcmJointState,
@@ -44,6 +45,7 @@ pub struct CoreDscCard {
     record: SpecRevisionRef,
     enthalpy_j_per_g_core: QuantityInput,
     scan: DscScan,
+    extraction: Option<Box<(trace::CoreDscTrace, trace::DscIntegral)>>,
 }
 
 impl CoreDscCard {
@@ -54,12 +56,7 @@ impl CoreDscCard {
         basis: DscMassBasis,
         scan: DscScan,
     ) -> Result<Self> {
-        if basis != DscMassBasis::Core {
-            return Err(invalid(
-                "the DSC transition magnitude must be normalized per gram of core",
-                "Supply the identified core's DSC record on the core mass basis before applying the capsule core loading.",
-            ));
-        }
+        Self::require_core_basis(basis)?;
         if enthalpy_j_per_g.kind() != InputKind::Measurement {
             return Err(Refusal::new(
                 RefusalCode::UnstatedUncertainty,
@@ -67,6 +64,36 @@ impl CoreDscCard {
                 "Provide the measured full-transition heat magnitude in J/g core from the referenced scan.",
             ));
         }
+        Self::build(core, record, enthalpy_j_per_g, scan, None)
+    }
+
+    /// Reduce the identified acquisition without changing a derived integral into
+    /// a supplied measurement. The returned card retains the full trace and budget.
+    pub fn from_trace(
+        core: IngredientRef, record: SpecRevisionRef, source: &str, basis: DscMassBasis,
+        scan: DscScan, trace: trace::CoreDscTrace,
+    ) -> crate::FormulationResult<Self> {
+        Self::require_core_basis(basis)?;
+        let integral = trace.integrate(scan.branch)?;
+        let heat = QuantityInput::derived(integral.full_j_per_g, source)?;
+        Ok(Self::build(core, record, heat, scan, Some(Box::new((trace, integral))))?)
+    }
+
+    fn require_core_basis(basis: DscMassBasis) -> Result<()> {
+        if basis != DscMassBasis::Core {
+            return Err(invalid(
+                "the DSC transition magnitude must be normalized per gram of core",
+                "Supply the identified core's DSC record on the core mass basis before applying the capsule core loading.",
+            ));
+        }
+        Ok(())
+    }
+
+    fn build(
+        core: IngredientRef, record: SpecRevisionRef, enthalpy_j_per_g: QuantityInput,
+        scan: DscScan,
+        extraction: Option<Box<(trace::CoreDscTrace, trace::DscIntegral)>>,
+    ) -> Result<Self> {
         nonnegative(
             enthalpy_j_per_g.bounds().lo(),
             "DSC transition heat magnitude",
@@ -84,9 +111,13 @@ impl CoreDscCard {
             record,
             enthalpy_j_per_g_core: enthalpy_j_per_g,
             scan,
+            extraction,
         })
     }
 
+    pub fn extraction(&self) -> Option<&(trace::CoreDscTrace, trace::DscIntegral)> {
+        self.extraction.as_deref()
+    }
     pub fn core(&self) -> &IngredientRef {
         &self.core
     }
