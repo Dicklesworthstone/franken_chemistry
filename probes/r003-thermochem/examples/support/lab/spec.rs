@@ -24,6 +24,8 @@ enum PreparedModel {
     Titration(TitrationSpec),
     Liquid(super::liquid_spec::PreparedMix),
     Flash(super::flash_spec::PreparedFlash),
+    Cure(super::cure_spec::PreparedCure),
+    Bz(super::bz_spec::PreparedBz),
 }
 
 #[derive(Clone)]
@@ -156,6 +158,16 @@ pub fn prepare(request: &Request) -> Result<Prepared, LabError> {
             .ok_or_else(|| LabError::usage("--spec is required"))?,
     )?;
     match request.command.as_str() {
+        "cure" => {
+            return Ok(Prepared {
+                model: PreparedModel::Cure(super::cure_spec::prepare(&value)?),
+            });
+        }
+        "bz" => {
+            return Ok(Prepared {
+                model: PreparedModel::Bz(super::bz_spec::prepare(&value)?),
+            });
+        }
         "mix" => {
             return Ok(Prepared {
                 model: PreparedModel::Liquid(super::liquid_spec::prepare(&value)?),
@@ -242,6 +254,12 @@ impl Prepared {
             PreparedModel::Flash(prepared) => {
                 return specification_digest(request, &prepared.canonical);
             }
+            PreparedModel::Cure(prepared) => {
+                return specification_digest(request, &prepared.canonical);
+            }
+            PreparedModel::Bz(prepared) => {
+                return specification_digest(request, &prepared.canonical);
+            }
         };
         let canonical = object(&[
             ("schema", quoted("r003-lab-spec-input.v1")),
@@ -284,6 +302,8 @@ impl Prepared {
             PreparedModel::Titration(spec) => spec,
             PreparedModel::Liquid(prepared) => return prepared.run(budget),
             PreparedModel::Flash(prepared) => return prepared.run(budget),
+            PreparedModel::Cure(prepared) => return prepared.run(budget),
+            PreparedModel::Bz(prepared) => return prepared.run(budget),
         };
         let mut points = Vec::with_capacity(spec.base_ml.len());
         let mut maximum_charge = 0.0_f64;

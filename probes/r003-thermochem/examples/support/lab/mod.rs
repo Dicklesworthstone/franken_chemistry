@@ -1,7 +1,9 @@
 //! Shared implementation of the staged r003-lab executable (FW-52.05/.10).
 //! This module never grants admission and never writes the measured corpus.
 pub mod budget;
+pub mod bz_spec;
 pub mod cli;
+pub mod cure_spec;
 pub mod engine;
 pub mod flash_spec;
 pub mod liquid_spec;

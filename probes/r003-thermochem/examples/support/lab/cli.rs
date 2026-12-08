@@ -108,10 +108,10 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
     let command = args[0].as_str();
     if !matches!(
         command,
-        "reactor" | "equilibrate" | "titrate" | "mix" | "flash"
+        "reactor" | "equilibrate" | "titrate" | "mix" | "flash" | "cure" | "bz"
     ) {
         return Err(LabError::usage(
-            "supported commands are reactor, equilibrate, titrate, mix and flash",
+            "supported commands are reactor, equilibrate, titrate, mix, flash, cure and bz",
         ));
     }
     let mut req = Request {
@@ -146,11 +146,13 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         spec: None,
     };
     let mut seen = BTreeSet::new();
+    let mut bz_f = None;
     let mut i = 1;
     while i < args.len() {
         let flag = args[i].as_str();
-        if matches!(command, "titrate" | "mix" | "flash")
+        if matches!(command, "titrate" | "mix" | "flash" | "cure" | "bz")
             && !matches!(flag, "--spec" | "--format" | "--budget-wall-s")
+            && !(command == "bz" && flag == "--f")
         {
             return Err(LabError::usage(format!(
                 "{flag} is not supported by {command}; put model inputs in --spec"
@@ -181,6 +183,7 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
         i += 1;
         match flag {
             "--spec" => req.spec = Some(value.clone()),
+            "--f" if command == "bz" => bz_f = Some(positive(value, flag)?),
             "--mech" => req.mechanism = value.clone(),
             "--mix" => req.mixture = mixture(value)?,
             "--mode" => req.mode = value.clone(),
@@ -244,7 +247,18 @@ pub fn parse(args: &[String]) -> Result<Action, LabError> {
             _ => return Err(LabError::usage(format!("unknown flag {flag}"))),
         }
     }
-    if matches!(command, "titrate" | "mix" | "flash") {
+    if command == "bz" {
+        if let Some(f) = bz_f {
+            if req.spec.is_some() {
+                return Err(LabError::usage("bz accepts either --f or --spec, not both"));
+            }
+            req.spec = Some(super::bz_spec::default_spec(f));
+        }
+        if req.spec.is_none() {
+            return Err(LabError::usage("bz requires --f F or --spec JSON/@PATH"));
+        }
+    }
+    if matches!(command, "titrate" | "mix" | "flash" | "cure" | "bz") {
         if req.spec.is_none() {
             return Err(LabError::usage(format!(
                 "{command} requires --spec JSON or --spec @PATH"

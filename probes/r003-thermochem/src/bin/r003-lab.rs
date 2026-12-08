@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 //! User-authored thermochemistry queries with explicit unadmitted claims (FW-52.05/.10).
+#[path = "../../examples/support/condensed_runner.rs"]
+pub mod condensed_runner;
+#[path = "../../examples/support/cure.rs"]
+pub mod cure;
 #[path = "../../examples/support/custom_mech.rs"]
 pub mod custom_mech;
 #[path = "../../examples/support/kinetics_analysis.rs"]
@@ -14,6 +18,8 @@ pub mod liquid_mix;
 pub mod mechanism_scaling;
 #[path = "../../examples/support/mini_json.rs"]
 pub mod mini_json;
+#[path = "../../examples/support/oregonator.rs"]
+pub mod oregonator;
 #[path = "../../examples/support/phase_flash.rs"]
 pub mod phase_flash;
 #[path = "../../examples/support/titration.rs"]

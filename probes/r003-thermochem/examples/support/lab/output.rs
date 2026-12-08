@@ -91,9 +91,23 @@ pub fn envelope(
         "titrate" => "closed acid/NaOH equilibrium at 298.15 K over the caller's declared titrant volumes".into(),
         "mix" => "equal-pressure non-electrolyte liquid model at the caller's temperature and composition; binary regular-solution coexistence where selected".into(),
         "flash" => "Peng–Robinson fixed-temperature/pressure stability screen, followed by two-phase flash only when instability is witnessed".into(),
+        "cure" => "caller-declared Kamal–Sourour / DiBenedetto lumped cure with a fixed-temperature mold; one retained BDF or Radau trajectory, gel and thermal-peak events".into(),
+        "bz" => "dimensionless three-variable Oregonator over a declared finite horizon; BDF, Radau or their independent numerical comparison".into(),
         _ => format!("ideal-gas {} equilibrium over the selected species bank",r.mode),
     });
     let (population, regime, uncertainty, stopping) = match command {
+        "cure" => (
+            "one caller-declared uniform specimen and parameter set; no demonstrated predictive material population",
+            "closed incompressible constant-pressure 0-D cure; constant density, heat capacity and nonnegative exothermic enthalpy; fixed mold temperature; n at least 1; optional declared reciprocal-rate diffusion policy; no spatial gradients or phase change",
+            "independent dense-history heat-loss quadrature and refinement diagnostic; event localization and sampled peaks do not certify trajectory accuracy or a global maximum; no calibrated parameter covariance, safety or scorch limit",
+            "one solver history to the declared horizon with bounded samples, events, accepted steps and actual RHS calls plus shared wall/memory caps; invalid states and incomplete trajectories refuse the request",
+        ),
+        "bz" => (
+            "one caller-declared dimensionless reduced oscillator; no calibrated chemical concentrations or demonstrated predictive population",
+            "three-variable Oregonator with explicit epsilon, epsilon_prime, q and f; nonnegative scaled state variables; dimensionless tau; no declared closed mass or energy inventory",
+            "at least five consistent observed cycles are required for the sustained-oscillation label; local linear stability and cross-solver agreement do not establish a Hopf bifurcation or a global limit cycle",
+            "fixed observation horizon with finite state/history/event caps and cumulative work limits for comparisons; failed or short unresolved trajectories are never relabeled steady or oscillatory",
+        ),
         "titrate" => (
             "one caller-declared closed aqueous acid/NaOH mixture; no demonstrated predictive population",
             "ideal activities at 298.15 K; computed ionic strength at most 0.05 mol/L; additive volumes; no background electrolyte, gas exchange or precipitation",
@@ -193,6 +207,105 @@ pub fn help_json() -> String {
         (
             "commands",
             object(&[
+                (
+                    "cure",
+                    object(&[
+                        (
+                            "input",
+                            quoted("--spec JSON or --spec @PATH; maximum 65536 UTF-8 bytes"),
+                        ),
+                        ("schema", quoted("r003.cure.v1")),
+                        (
+                            "required_fields",
+                            array(
+                                &[
+                                    "schema",
+                                    "parameter_source",
+                                    "temperature_range_k",
+                                    "initial_conversion",
+                                    "initial_temperature_k",
+                                    "gel_conversion",
+                                    "kinetics",
+                                    "thermal",
+                                    "glass_transition",
+                                    "diffusion",
+                                    "solver",
+                                ]
+                                .map(quoted),
+                            ),
+                        ),
+                        (
+                            "kinetics",
+                            quoted(
+                                "primary and autocatalytic Arrhenius channels with pre_exponential_per_s and activation_energy_j_per_mol; m >= 0, n >= 1",
+                            ),
+                        ),
+                        (
+                            "thermal",
+                            quoted(
+                                "density_kg_per_m3, heat_capacity_j_per_kg_k, reaction_enthalpy_j_per_kg (positive full-conversion heat per total kg), heat_transfer_w_per_m3_k (UA/V), mold_temperature_k",
+                            ),
+                        ),
+                        (
+                            "glass_transition",
+                            quoted("uncured_tg_k, fully_cured_tg_k, lambda in (0,1]"),
+                        ),
+                        (
+                            "diffusion",
+                            quoted(
+                                "kind disabled, or rabinowitch-exponential-mobility with rate_at_tg_per_s and transition_width_k",
+                            ),
+                        ),
+                        (
+                            "solver",
+                            quoted(
+                                "method bdf|radau, end_time_s, samples 3..5001, rtol, atol [hazard, thermal_coordinate_K], max_step_s, max_accepted_steps, max_rhs_evaluations, max_wall_seconds",
+                            ),
+                        ),
+                        ("example", quoted("specs/cure-exotherm.json")),
+                    ]),
+                ),
+                (
+                    "bz",
+                    object(&[
+                        (
+                            "input",
+                            quoted(
+                                "--f F or --spec JSON/@PATH; the two forms are mutually exclusive",
+                            ),
+                        ),
+                        ("schema", quoted("r003.bz.v1")),
+                        (
+                            "required_fields",
+                            array(
+                                &[
+                                    "schema",
+                                    "method",
+                                    "f",
+                                    "epsilon",
+                                    "epsilon_prime",
+                                    "q",
+                                    "end_tau",
+                                    "samples",
+                                    "rtol",
+                                    "atol",
+                                    "max_step_tau",
+                                ]
+                                .map(quoted),
+                            ),
+                        ),
+                        ("methods", array(&["bdf", "radau", "compare"].map(quoted))),
+                        (
+                            "initial",
+                            quoted(
+                                "optional null for deterministic positive fixed-point x*1.01 perturbation, or explicit [x,y,z]",
+                            ),
+                        ),
+                        ("time_unit", quoted("dimensionless tau; never seconds")),
+                        ("default_specification", super::bz_spec::default_spec(1.0)),
+                        ("example", quoted("specs/bz-oscillation.json")),
+                    ]),
+                ),
                 (
                     "flash",
                     object(&[
@@ -416,9 +529,6 @@ pub fn help_json() -> String {
                 ("resource_cap", "3".into()),
             ]),
         ),
-        (
-            "not_yet_supported",
-            array(&["peninsula sweep", "cure", "bz"].map(quoted)),
-        ),
+        ("not_yet_supported", array(&["peninsula sweep"].map(quoted))),
     ])
 }

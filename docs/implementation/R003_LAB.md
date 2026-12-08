@@ -1,7 +1,8 @@
 # R003 thermochemistry workbench
 
 The standalone **r003-lab** binary exposes caller-authored gas equilibrium,
-reactors, real-gas flash, liquid mixing and dilute aqueous titration from the
+reactors, real-gas flash, liquid mixing, polymer cure, the Oregonator oscillator
+and dilute aqueous titration from the
 excluded probes/r003-thermochem workspace. This is a partial delivery of
 **FW-52.05**, **FW-52.06**, **FW-52.07** and **FW-52.10**. It does not open a main-workspace
 milestone or admit a physical claim. Successful calculations are Estimated,
@@ -164,6 +165,147 @@ A confidence-interval request returns FCHEM-GYM-SENSITIVITY-NOT-STATISTICAL.
 No parameter covariance, statistical uncertainty, predictive validity or
 scientific admission is manufactured by finite differences.
 
+## Cure, exotherm and heat removal
+
+The `cure` command evaluates a caller-declared, uniform-temperature specimen
+with Kamal–Sourour kinetics, a DiBenedetto glass-transition relation, and heat
+transfer to a fixed-temperature mold. It uses the pinned `fsci-integrate` BDF
+or Radau solver. One solver retains its integration history across all output
+samples, gel observations and thermal-peak events.
+
+~~~sh
+cargo run --locked --bin r003-lab -- cure \
+  --spec @specs/cure-exotherm.json --format json
+~~~
+
+The supplied `r003.cure.v1` example is an **authored mathematical fixture**.
+Its constants are not a material calibration, DSC measurement or operating
+limit. The specification requires a printable `parameter_source`, an explicit
+`temperature_range_k`, initial conversion and temperature, a gel-conversion
+threshold, and the following model records:
+
+| Record | Meaning |
+|---|---|
+| `kinetics.primary`, `kinetics.autocatalytic` | Each declares an Arrhenius `pre_exponential_per_s` and `activation_energy_j_per_mol` |
+| `kinetics.m`, `kinetics.n` | Autocatalytic and depletion exponents; m ≥ 0 and n ≥ 1 |
+| `thermal.density_kg_per_m3`, `heat_capacity_j_per_kg_k` | Positive constant bulk properties |
+| `thermal.reaction_enthalpy_j_per_kg` | Nonnegative heat released per total specimen kg for conversion from zero to one |
+| `thermal.heat_transfer_w_per_m3_k` | Volumetric conductance **UA/V**, in W/(m³ K) |
+| `thermal.mold_temperature_k` | Fixed mold temperature within the declared domain |
+| `glass_transition` | `uncured_tg_k`, `fully_cured_tg_k`, and DiBenedetto `lambda` in (0,1] |
+| `diffusion` | Explicitly disabled, or the caller-declared mobility policy described below |
+
+The model equations are:
+
+~~~text
+alpha_dot = (k1(T) + k2(T)*alpha^m) * (1-alpha)^n * f_diff
+rho*cp*T_dot = rho*DeltaH*alpha_dot - (UA/V)*(T-T_mold)
+~~~
+
+The initial remaining heat is **rho × DeltaH × (1 − alpha_initial)**. This
+original inventory stays fixed as the reference throughout the trajectory.
+A logarithmic remaining-conversion coordinate avoids clipping the state or
+recreating consumed reactant. The current formulation requires n ≥ 1;
+finite-time exhaustion with n < 1 is outside its domain. To obtain the
+first-order k1-only analytic control, set the autocatalytic prefactor to zero
+and n to one. Setting m to zero leaves **both** kinetic channels active.
+
+To enable the explicit diffusion policy, replace the example's `diffusion`
+record with, for example:
+
+~~~json
+{"kind":"rabinowitch-exponential-mobility","rate_at_tg_per_s":0.01,"transition_width_k":10}
+~~~
+
+These two numbers are illustrative declared parameters. The mobility rate is
+`k_d = rate_at_tg * exp((T − Tg)/transition_width)`, combined with the chemical
+coefficient as `k_eff = 1/(1/k_chemical + 1/k_d)`. This is a named phenomenological
+policy, without an implied empirical vitrification law or material validation.
+
+The `solver` record declares `method` (`bdf` or `radau`), `end_time_s`,
+`samples` (3–5,001, including both endpoints), `rtol`, `atol`, `max_step_s`,
+`max_accepted_steps`, `max_rhs_evaluations` and `max_wall_seconds`.
+`atol` contains exactly **two** positive values: the dimensionless cumulative
+reaction-hazard tolerance, then the thermal-energy coordinate tolerance in K.
+The solver's local tolerance is not a bound on peak temperature or gel time.
+
+The payload contains the complete declared output trajectory: conversion,
+temperature, Tg, cure rate, signed heat loss and remaining reaction energy.
+Gel time is located using a rising conversion crossing. The reported peak is
+the maximum among endpoints, a four-times-denser internal sample grid, and
+bracketed falling-temperature-derivative roots. Its location type, sample
+spacing and event-localization tolerance remain visible. Multiple extrema
+inside a single accepted step can be missed; use `max_step_s` refinement to
+investigate a sharp transient. An unreached gel threshold remains unreached.
+
+Energy reporting separates three things:
+
+1. The thermal-coordinate energy balance, which is enforced algebraically.
+2. An **independent composite-Simpson integration** of heat transferred to the
+   mold, evaluated on the denser temperature history.
+3. The difference between nested quadrature grids, which diagnoses resolution
+   but is not an error bound.
+
+Heat transferred to a hotter specimen is negative heat *to* the mold. The
+payload and outer dimensional residuals retain that sign. For the supplied
+401-sample synthetic example, BDF gives a gel time near **65.0932 s**, a peak
+near **528.4531 K at 66.1660 s**, and a temperature near **387.1476 K** at 1,000 s.
+Independent BDF/Radau peaks differ by about **3.1e-7 K**. The independent energy
+residual on this coarse audit grid is about **2.53e4 J/m³**, or **8.44e-5** of the
+initial reaction inventory; it is reported directly and is not replaced with
+the approximately **3e-8 J/m³** algebraic closure residual. These are numerical
+fixture results, with no measured material or safe-thickness claim.
+
+## Oregonator chemical oscillations
+
+The `bz` command runs the dimensionless three-variable Oregonator. The concise
+form expands to an explicit specification shown by `--help-json`:
+
+~~~sh
+cargo run --locked --bin r003-lab -- bz --f 1 --format table
+cargo run --locked --bin r003-lab -- bz --f 0.3 --format json
+cargo run --locked --bin r003-lab -- bz \
+  --spec @specs/bz-oscillation.json --format json
+~~~
+
+The last example requests **two independent trajectories**, BDF and Radau.
+In `r003.bz.v1`, `method` is `bdf`, `radau` or `compare`; all numerical inputs
+are explicit. Defaults use epsilon=0.01, epsilon_prime=0.0001, q=0.0008,
+a horizon of 100 dimensionless tau units, and 2,001 output samples. Time is
+**dimensionless tau**, not seconds. An absent or null `initial` starts at the
+positive fixed point with x increased by 1%; an explicit `[x,y,z]` selects
+another initial condition. Initial-condition dependence is part of the model.
+
+~~~text
+epsilon*x_dot       = q*y - x*y + x*(1-x)
+epsilon_prime*y_dot = -q*y - x*y + f*z
+z_dot               = x-z
+~~~
+
+The report contains both the trajectory and local Routh–Hurwitz stability
+diagnostics for the positive equilibrium. Falling x-dot roots locate peaks
+using the retained solver's dense output. A sustained-oscillation observation
+requires at least **five consecutive cycles** with relative period spread and
+peak-height spread each at most **0.5%**, plus a nonvanishing tail amplitude.
+A steady-approach observation requires a small tail amplitude, small scaled
+derivatives and proximity to the fixed point. Other successful finite
+trajectories are labeled unresolved; numerical failures are refusals.
+
+For the default f=1 example, both methods observe **14 stable tail cycles**.
+The BDF period is approximately **5.23713063 tau**, the Radau period
+**5.23713096 tau**, and their relative difference is **6.26e-8**. The f=0.3 and
+f=3 examples approach steady states and have no reported period. These
+observations and the local stability calculation do not prove a Hopf boundary,
+global limit cycle or physical excitation threshold.
+
+Comparison requires the oscillatory periods to agree within 0.5%, or both
+steady endpoints to meet the reported numerical comparison rule. Unresolved
+or inconsistent comparisons refuse. Both solves share one cumulative
+20-second, 100,000-accepted-step and one-million-actual-RHS allowance, in
+addition to the CLI's shared budget. The second method's remaining controls
+are visible in its report. The reduced model declares no closed elemental or
+energy inventory, so the outer conservation-residual object is empty.
+
 ## Real-gas vapor/liquid flash
 
 The `flash` command uses the pinned Peng–Robinson equation of state, tangent-plane
@@ -294,7 +436,9 @@ location and display format do not change it.
 Results use the [frozen CLI envelope](../delivery/FW-51/fchem_envelope_v1.schema.json).
 The digest binds canonical mixture amounts, complete numerical controls,
 selected channels, observation horizon/grid, model bytes or builtin identity,
-and the pinned FrankenSim revision. Display format and SVG destination do not
+and the pinned numerical owner revisions. Cure and BZ bind the FrankenSciPy
+revision and their complete model/event protocol in the payload specification.
+Display format and SVG destination do not
 change scientific input identity. Replacing a custom mechanism's file contents
 changes the digest even when its path stays the same.
 
@@ -312,6 +456,13 @@ perturbations and reporting. The default is 240 seconds; the maximum is 3600.
 This is cooperative accounting, **not qualified OS containment**. Snapshot
 count, custom-file size and channel count are bounded separately.
 
+The condensed-phase runner additionally bounds accepted steps, actual RHS
+calls (including Jacobian evaluations), dense samples and events. It stops
+inside solver callbacks on cancellation or a work cap. This adapter requires
+an unwind-enabled Rust build; a `panic=abort` build returns a typed unsupported
+refusal before launching integration. Unrelated programming panics retain
+their normal semantics.
+
 | Exit | Meaning |
 |---:|---|
 | 0 | Successful result, help or schema |
@@ -328,18 +479,26 @@ existing files are preserved, and computed output into chemdb is refused.
 cargo test --locked --test kinetics_analysis --test kinetics_sensitivity \
   --test mechanism_scaling --test r003_lab_cli --test r003_lab_history \
   --test r003_lab_spec --test liquid_mix --test r003_lab_mix \
-  --test phase_flash --test r003_lab_flash
+  --test phase_flash --test r003_lab_flash \
+  --test condensed_runner --test cure --test oregonator --test r003_lab_condensed
 ~~~
 
 The suites cover analytic production rates, reverse directions, unchanged
 carriers, variable-volume quadrature, atom balance, unchanged unselected
 reactions, both falloff limits, reversible/irreversible metadata, analytic
 finite differences, censored and failed observations, JSON and real commands.
+Condensed-phase tests add analytic stiff trajectories, callback cancellation,
+gel timing, first- and second-order cure, adiabatic inventory, Newton cooling,
+signed heat transfer, energy-quadrature refinement, diffusion, coupled
+exotherms, actual oscillations and independent BDF/Radau comparisons.
 
 The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
 carbon-path and NO sensitivity studies, performance qualification and rch/DSR
 evidence still need their own receipts. FW-52.06 still requires its complete
 retrograde-condensation campaign and nonideal-liquid azeotrope/global LLE work.
-This CLI slice does not expose peninsula sweeps, cure or BZ oscillator workbenches.
-Those engines can join the same envelope without
-promoting this probe into the main workspace.
+Peninsula sweeps remain outside this CLI slice. FW-52.07's full acceptance also
+requires its parameter/thickness campaign, quantitative Semenov and Hopf
+boundary studies, and qualified evidence. The cure example's independent
+energy residual does not meet a blanket 1e-6 J/m³ criterion; the report retains
+the actual residual and refinement diagnostic. The new commands do not promote
+the probe into the main workspace or close those broader acceptance criteria.
