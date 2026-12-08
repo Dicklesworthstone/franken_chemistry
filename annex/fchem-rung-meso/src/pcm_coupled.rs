@@ -8,10 +8,10 @@
 //!
 //! Sourced point inputs only: local step-doubling estimates are numerical
 //! diagnostics, not physical uncertainty enclosures or global error guarantees.
-//! Growth is instantaneous or linear over a fixed sourced duration. Nucleation
-//! cohorts carry their growth through every bath transition. Internal gradients,
-//! temperature-dependent growth, remelting, leakage and population changes need
-//! other models. Existing prescribed-history guards are unchanged.
+//! Linear growth advances in physical seconds or in equivalent seconds at a
+//! sourced reference temperature. Every nucleus carries its progress through
+//! bath transitions and latent self-heating. This common-temperature model
+//! covers sub-melting histories of a conserved capsule population.
 use crate::domain;
 use crate::pcm_population::{CapsuleClass, GrowthLaw, MAX_CLASSES, contains, label, sourced};
 use fchem_elements::{Rational, RationalInterval, Result};
@@ -462,6 +462,9 @@ impl CoupledControls {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoupledClassTrace {
     pub name: String,
+    /// Elapsed seconds at the reference growth speed for this thermal history.
+    /// Instantaneous growth has no finite growth clock.
+    pub effective_growth_time_s: Option<f64>,
     /// Fraction of capsules that have never nucleated.
     pub survival: f64,
     /// Fraction of the class's crystallization energy already released.
@@ -1181,6 +1184,9 @@ pub fn coupled_recharge(
         maximum: controls.maximum_work,
     };
     let mut diagnostics = CoupledDiagnostics::default();
+    // Accumulate clock exposure only on accepted half steps. Rejected trials
+    // and bisection evaluations must never advance the reported history.
+    let mut growth_times = vec![PositiveSum::default(); model.classes.len()];
     let mut elapsed = Rational::ZERO;
     let mut traces = Vec::with_capacity(stages.len());
     for stage in stages {
@@ -1298,6 +1304,15 @@ pub fn coupled_recharge(
                     .maximum_absolute_energy_residual_j
                     .max(half.energy_residual)
                     .max(fine.energy_residual);
+                for (index, clock) in growth_times.iter_mut().enumerate() {
+                    if model.classes[index].growth_clock.is_some() {
+                        clock.add((dt * 0.5) * half.clock_speeds[index]);
+                        clock.add((dt * 0.5) * fine.clock_speeds[index]);
+                        if !clock.value().is_finite() {
+                            return Err(numerical("cumulative growth-clock time exceeds finite numerical resolution"));
+                        }
+                    }
+                }
                 state = fine.state;
                 local_time = if dt == duration - local_time {
                     duration
@@ -1331,6 +1346,9 @@ pub fn coupled_recharge(
             .enumerate()
             .map(|(index, ((entry, numeric), depth))| CoupledClassTrace {
                 name: entry.class.name().to_owned(),
+                effective_growth_time_s: numeric.growth_duration.map(|_| {
+                    if numeric.growth_clock.is_some() { growth_times[index].value() } else { number(elapsed) }
+                }),
                 survival: (-depth).exp(),
                 crystallized_fraction: state.crystallized(index),
                 uncrystallized_fraction: state.uncrystallized(index),

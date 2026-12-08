@@ -417,7 +417,12 @@ The law must cover the whole common-temperature body domain. The solver freezes
 the clock speed at its implicit thermal midpoint, transforms cohort duration and
 birth density into clock time, and carries the unfinished distribution through
 all subsequent steps. Step doubling checks the clock path and nucleation history
-as well as endpoint fractions and heat. These are local numerical diagnostics. Survival, growing-capsule number fraction, unfinished material
+as well as endpoint fractions and heat. These are local numerical diagnostics.
+Each stage reports cumulative `effective_growth_time_s` per finite-growth class.
+This is the integrated specimen-temperature growth clock in equivalent seconds
+at the growth reference. Fixed growth returns physical elapsed seconds, and the
+instantaneous case returns null. Only accepted thermal steps advance the clock.
+Survival, growing-capsule number fraction, unfinished material
 inside those capsules, and actual crystallized fraction remain distinct.
 The common temperature obeys
 `C dT/dt = G(T_b-T) + sum(Q_p dX_p/dt)`.

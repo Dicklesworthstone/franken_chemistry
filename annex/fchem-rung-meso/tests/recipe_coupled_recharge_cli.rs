@@ -182,6 +182,10 @@ fn recipe_growth_clock_changes_released_heat_and_available_melting_capacity() {
     let scaled = cli::prepare(&args).unwrap();
     let original = &baseline.result.recharge().traces()[0];
     let changed = &scaled.result.recharge().traces()[0];
+    let baseline_time = original.classes[0].effective_growth_time_s.unwrap();
+    let changed_time = changed.classes[0].effective_growth_time_s.unwrap();
+    assert_eq!(baseline_time, 60.0);
+    assert!(changed_time > 0.0 && changed_time < baseline_time);
     assert!(changed.temperature_k < original.temperature_k);
     assert!(changed.released_crystallization_energy_j < original.released_crystallization_energy_j);
     assert!(scaled.result.capacities()[0].available_total_j.lo()

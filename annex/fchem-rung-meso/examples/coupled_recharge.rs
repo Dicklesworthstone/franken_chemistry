@@ -576,6 +576,12 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
                             ("name", string(&class.name)),
                             ("survival", class.survival.to_string()),
                             (
+                                "effective_growth_time_s",
+                                class.effective_growth_time_s.map_or_else(
+                                    || "null".to_owned(), |seconds| seconds.to_string(),
+                                ),
+                            ),
+                            (
                                 "nucleated_growing_fraction",
                                 class.nucleated_growing_fraction.to_string(),
                             ),

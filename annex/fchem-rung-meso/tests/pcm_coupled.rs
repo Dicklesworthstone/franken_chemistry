@@ -1261,6 +1261,7 @@ fn constant_temperature_scales_growth_independently_of_nucleation() {
     near(row.survival, s, 1e-13);
     near(row.crystallized_fraction, x, 1e-12);
     near(row.nucleated_growing_fraction, growing, 1e-12);
+    near(row.effective_growth_time_s.unwrap(), 80.0 * (-1.0_f64).exp(), 1e-12);
 }
 
 #[test]
@@ -1302,6 +1303,7 @@ fn thermal_clock_matches_independent_adiabatic_time_integral_after_maturation() 
         },
     ).unwrap();
     let trace = result.final_trace();
+    near(trace.classes[0].effective_growth_time_s.unwrap(), (hi + lo) * 0.5, 0.005);
     near(trace.classes[0].survival, expected.0, 5e-5);
     near(trace.crystallized_energy_fraction, expected.1, 5e-5);
     near(trace.classes[0].nucleated_growing_fraction, expected.2, 5e-5);
