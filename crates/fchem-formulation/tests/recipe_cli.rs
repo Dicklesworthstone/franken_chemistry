@@ -390,6 +390,11 @@ tau_s = ["5","10"]
     assert!(from_trace.output.contains(r#""omitted":{"lo":"20","hi":"40","unit":"J/g-core"}"#));
     assert!(from_trace.output.contains(r#""origin":"derived""#));
     assert!(from_trace.output.contains(r#""total":{"lo":"1152","hi":"3780","unit":"J/article"}"#));
+    let terminal_uncertainty = trace_doc.replace("tau_s = [\"5\",\"10\"]",
+        "tau_s = \"10\"\nterminal_correction_mw = [\"-1\",\"1\"]");
+    let terminal = run(&terminal_uncertainty);
+    assert_eq!(terminal.exit_code, 0, "{}", terminal.output);
+    assert!(terminal.output.contains(r#""omitted":{"lo":"30","hi":"50","unit":"J/g-core"}"#));
     let first = trace_doc.replace("tau_s = [\"5\",\"10\"]", "tau_s = \"5\"")
         .replace("correction_gain = \"1\"", "correction_gain = [\"1\",\"2\"]")
         .replace("sample_mass_mg = \"1\"", "sample_mass_mg = [\"1\",\"3\"]");

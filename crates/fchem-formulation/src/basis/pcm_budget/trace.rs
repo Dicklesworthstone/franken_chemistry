@@ -30,6 +30,13 @@ pub enum DscTail {
     /// has ended at the last reading and the remaining indicated excess decays
     /// exponentially to the declared baseline with this time constant.
     FirstOrderReturn { tau_s: RationalInterval, source: String },
+    /// The source also bounds true-minus-indicated branch-oriented residual
+    /// power at the last reading. This is independent of the window area correction.
+    FirstOrderReturnWithEndpointError {
+        tau_s: RationalInterval,
+        terminal_correction_mw: RationalInterval,
+        source: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +79,21 @@ impl CoreDscTrace {
         })
     }
 
+    fn first_order_tail(
+        &self, branch: DscBranch, tau_s: RationalInterval, correction_mw: RationalInterval, source: &str,
+    ) -> FormulationResult<RationalInterval> {
+        label(source, "DSC first-order response, terminal residual and event-support source")?;
+        positive_bounds(tau_s, "DSC response time constant (s)")?;
+        let first = self.power(&self.samples[0], branch)?;
+        let last_reading = self.power(&self.samples[self.samples.len() - 1], branch)?;
+        let terminal = RationalInterval::point(last_reading).checked_add(correction_mw)?;
+        if first != Rational::ZERO || terminal.lo() < Rational::ZERO {
+            return Err(invalid("DSC trace or terminal power support is incompatible with the isolated first-order return",
+                "Start at the equilibrated baseline and support a nonnegative isolated branch residual at the end, or bound both tails independently."));
+        }
+        Ok(terminal.checked_mul(tau_s)?)
+    }
+
     /// Corrected full-transition magnitude, conditional on the declared branch,
     /// time interpolation, gain, sample mass, and omitted heat. Opposite-signed
     /// excursions within the trace are retained in the integral.
@@ -107,15 +129,10 @@ impl CoreDscTrace {
                 *indicated_mj
             }
             Some(DscTail::FirstOrderReturn { tau_s, source }) => {
-                label(source, "DSC first-order response and event-support source")?;
-                positive_bounds(*tau_s, "DSC response time constant (s)")?;
-                let first = self.power(&self.samples[0], branch)?;
-                let last = self.power(&self.samples[self.samples.len() - 1], branch)?;
-                if first != Rational::ZERO || last < Rational::ZERO {
-                    return Err(invalid("DSC trace is incompatible with the declared isolated first-order return",
-                        "Start at the equilibrated baseline and finish with a nonnegative isolated branch residual, or use independently bounded tails."));
-                }
-                RationalInterval::point(last).checked_mul(*tau_s)?
+                self.first_order_tail(branch, *tau_s, RationalInterval::point(Rational::ZERO), source)?
+            }
+            Some(DscTail::FirstOrderReturnWithEndpointError { tau_s, terminal_correction_mw, source }) => {
+                self.first_order_tail(branch, *tau_s, *terminal_correction_mw, source)?
             }
         };
         // mW·s / mg = mJ / mg = J/g. Sum first to retain one shared

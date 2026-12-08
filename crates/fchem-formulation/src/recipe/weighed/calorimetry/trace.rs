@@ -22,10 +22,15 @@ fn tail(value: Value) -> FormulationResult<DscTail> {
             indicated_mj: bounds(fields.remove("indicated_mj").as_ref(), "omitted heat in mJ")?,
             source,
         },
-        "first-order-return" => DscTail::FirstOrderReturn {
-            tau_s: bounds(fields.remove("tau_s").as_ref(), "time constant in seconds")?,
-            source,
-        },
+        "first-order-return" => {
+            let tau_s = bounds(fields.remove("tau_s").as_ref(), "time constant in seconds")?;
+            match fields.remove("terminal_correction_mw") {
+                Some(value) => DscTail::FirstOrderReturnWithEndpointError {
+                    tau_s, terminal_correction_mw: bounds(Some(&value), "terminal power correction in mW")?, source,
+                },
+                None => DscTail::FirstOrderReturn { tau_s, source },
+            }
+        }
         _ => return Err(invalid("DSC tail method must be bounded or first-order-return")),
     };
     no_extra(&fields, "dsc.trace.tail")?;

@@ -421,7 +421,12 @@ The gain and sample mass apply once to the sum of window and omitted heat.
 
 For the first-order return, the source must support an equilibrated pre-event instrument, a complete
 input event by the final reading and exponential decay of the baseline-subtracted residual. The area
-remaining after the last reading is the residual power times the time constant. If another response
+remaining after the last reading is the residual power times the time constant. Supply
+`terminal_correction_mw` as an interval of true-minus-indicated branch-oriented power if the
+final excess power has baseline or measurement uncertainty. This endpoint correction changes the
+tail and is separate from the area correction inside the window. Its omission declares an exact
+terminal residual on the indicated scale. The tail source must support this declaration.
+For a 4 mW residual, a correction of −1 to +1 mW and a 10 s time constant give a 30–50 mJ tail. If another response
 applies, select `method = "bounded"` and supply `indicated_mj` with a source covering *both* sides of
 the window. Missing support for omitted heat returns `FCHEM-PROT-TAIL-UNBOUNDED`. Completely
 unobserved earlier transitions, coalescing peaks and different thermal histories require independent

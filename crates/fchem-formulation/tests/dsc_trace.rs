@@ -108,3 +108,21 @@ fn paired_melting_scans_cancel_one_specimen_mass_and_gain_and_preserve_above_one
     assert!(paired_melt_recovery(&reference, &scan(3, 2, interval(1, 2)), &rest).is_err());
     assert!(paired_melt_recovery(&scan(0, 1, interval(1, 3)), &repeat, &rest).is_err());
 }
+
+#[test]
+fn terminal_power_uncertainty_reaches_the_tail_separately_from_window_area() {
+    let mut scan = trace();
+    scan.tail = Some(DscTail::FirstOrderReturnWithEndpointError {
+        tau_s: interval(10, 10), terminal_correction_mw: interval(-1, 1),
+        source: "synthetic last-reading baseline budget".into(),
+    });
+    let heat = scan.integrate(DscBranch::Melting).unwrap();
+    assert_eq!(heat.window_j_per_g, interval(160, 160));
+    assert_eq!(heat.omitted_j_per_g, interval(30, 50));
+    assert_eq!(heat.full_j_per_g, interval(190, 210));
+    scan.tail = Some(DscTail::FirstOrderReturnWithEndpointError {
+        tau_s: interval(10, 10), terminal_correction_mw: interval(-5, 1),
+        source: "terminal residual can have the wrong sign".into(),
+    });
+    assert!(scan.integrate(DscBranch::Melting).is_err());
+}
