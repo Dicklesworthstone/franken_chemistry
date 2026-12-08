@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod crossing;
 mod film_transport;
 mod inventory;
 mod ledger;
