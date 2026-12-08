@@ -18,13 +18,13 @@ pub struct BalanceCalibration {
     pub offset_g: RationalInterval,
 }
 
-/// All readings come from one batch record and one calibration. For relative recipes
-/// the programmed batch size is mandatory. Gram recipes already specify their batch size.
+/// All readings come from one batch record and one calibration. The original batch command must
+/// specify its total in grams. A formulation ID can be shared by proportional recipes.
 #[derive(Clone, Debug)]
 pub struct WeighingRecord {
     pub formulation: FormulationId,
     pub source: String,
-    pub programmed_total_g: Option<Rational>,
+    pub programmed_total_g: Rational,
     pub calibration: BalanceCalibration,
     pub indicated_g: BTreeMap<String, RationalInterval>,
 }
@@ -72,22 +72,25 @@ impl WeighedFeed {
         if cal.scale.lo() <= Rational::ZERO {
             return Err(invalid("calibration scale can be nonpositive", "Supply a strictly positive scale support."));
         }
-        let programmed_g = match (recipe.entry_basis(), record.programmed_total_g) {
-            (BasisDecl::MassGrams, supplied) => {
-                if supplied.is_some() && supplied != recipe.basis_total(FEED) {
-                    return Err(invalid("programmed mass differs from the gram recipe",
-                        "Use its exact commanded total or omit the redundant batch size."));
+        let total = record.programmed_total_g;
+        if total <= Rational::ZERO {
+            return Err(invalid("nonpositive programmed batch mass",
+                "Supply the original programmed batch total independently of the balance readings."));
+        }
+        let programmed_g = match recipe.entry_basis() {
+            BasisDecl::MassGrams => {
+                if Some(total) != recipe.basis_total(FEED) {
+                    return Err(invalid("weighing record and gram recipe have different programmed batch sizes",
+                        "Use the gram recipe issued for this batch, including its original programmed total."));
                 }
                 recipe.amounts().clone()
             }
-            (_, Some(total)) if total > Rational::ZERO => {
+            _ => {
                 let feed = recipe.basis(FEED).ok_or_else(|| invalid("absent feed basis", "Compile the complete recipe."))?;
                 feed.fractions().iter().map(|(name, fraction)| {
                     Ok((name.clone(), fraction.checked_mul(total)?))
                 }).collect::<FormulationResult<BTreeMap<_, _>>>()?
             }
-            _ => return Err(invalid("relative recipe has no positive programmed batch mass",
-                "Supply the programmed batch total in grams independently of the balance readings.")),
         };
         let mut total_indicated_g = RationalInterval::point(Rational::ZERO);
         for (name, reading) in &record.indicated_g {

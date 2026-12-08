@@ -267,11 +267,50 @@ has none for these gates), so no gate is claimed met.
 No output is a measured batch property, a prediction interval, or a `Verified` or `Validated` claim, and none
 qualifies a recipe for production.
 
+### Weighed batch feed (§31.8, partial BD-554)
+
+`basis::weighed::WeighedFeed::bind` pairs a compiled recipe with separately recorded net balance indications.
+The weighing record binds the formulation ID and the absolute programmed batch total. A gram recipe must match
+that total. For relative recipes the programmed slot masses equal the commanded feed fractions times that total.
+A single calibration rectangle covers all slots, with corrected mass in grams equal to scale times net indication
+plus offset, once per independently dispensed slot. Cumulative readings and gross/tare pairs require a different
+measurement model. Individual indication intervals form a box conditional on the same calibration. No probability
+law or covariance estimate is inferred.
+
+`evaluate` returns one jointly feasible set of masses and fractions. `fraction_bounds` gives exact individual
+projections. For each projection, monotonicity selects opposite reading endpoints for the slot and its complement.
+The remaining ratio is monotone or constant in offset divided by scale, so its attainable extreme endpoints suffice.
+The constructor checks the smallest corrected mass per slot and requires a strictly positive lower bound for
+the corrected total throughout the support.
+
+Run `cargo run --locked -p fchem-formulation --example recipe -- weighed RECIPE.toml WEIGHING.toml`.
+Either document may come from standard input via `-`. The weighing document uses the existing bounded TOML reader.
+The following two-slot example shows its shape. Replace the ID with the full ID printed by the recipe command
+and provide the batch's programmed total and every slot's indication or indicated range.
+
+```toml
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "<full formulation ID from the issued recipe>"
+programmed_total_g = "10"
+source = "synthetic weighing event A"
+calibration_source = "synthetic balance calibration B"
+scale = ["0.99", "1.01"]
+offset_g = "0"
+[indicated_g]
+binder = "3"
+filler = ["6.9", "7.1"]
+```
+
+Origin accepts `illustrative` or the caller's `batch_record` declaration. The report retains the calibration,
+sources, input document hashes, commanded slot masses, indicated grams, corrected total and fraction projections.
+The reported fractions apply to dispensed feed before reaction, transfer or gas loss. Physical validation and
+acceptance of the batch require separate evidence.
+
 **Known gaps.**
 
 Sourced atomic-weight admission (PU-CONV-1's O 15.999 and K 39.098 lie outside the pinned
 pack's intervals; `conventional_weight_checks`), `CandidateDesign` architecture (refused at M0), protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
-performance-gate receipts remain open. Measured masses, reaction extents and
-losses need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
+performance-gate receipts remain open. Reaction extents, losses and their coupling to weighed feed still need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
 derivation from the commanded feed (`derivation_only()`), not a realized composition or independent marginals.

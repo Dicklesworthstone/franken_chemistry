@@ -30,7 +30,7 @@ fn record(recipe: &FormulationSpec) -> WeighingRecord {
             scale: interval("1", "2"),
             offset_g: interval("0", "1"),
         },
-        programmed_total_g: None,
+        programmed_total_g: q("10"),
         indicated_g: BTreeMap::from([
             ("solvent".into(), interval("2", "3")),
             ("catalyst".into(), interval("6", "8")),
@@ -48,7 +48,7 @@ fn shared_calibration_returns_sharp_bounds_and_feasible_joint_points() {
     assert_eq!(bounds["catalyst"], interval("7/11", "4/5"));
     assert_eq!(feed.programmed_g(), recipe.amounts());
 
-    // Independent direct normalization at 11^4 interior and boundary realizations.
+    // Direct normalization at 11^4 interior and boundary realizations.
     for i in 0..=10 {
         for j in 0..=10 {
             let a = Rational::new(20 + i, 10).unwrap();
@@ -59,7 +59,11 @@ fn shared_calibration_returns_sharp_bounds_and_feasible_joint_points() {
                     let scale = Rational::new(10+k, 10).unwrap();
                     let offset = Rational::new(l, 10).unwrap();
                     let point = feed.evaluate(&readings, scale, offset).unwrap();
-                    let total = point.mass_g["solvent"].checked_add(point.mass_g["catalyst"]).unwrap();
+                    let total = a.checked_add(b).unwrap().checked_mul(scale).unwrap()
+                        .checked_add(offset.checked_mul(q("2")).unwrap()).unwrap();
+                    let expected_a = a.checked_mul(scale).unwrap().checked_add(offset).unwrap();
+                    assert_eq!(point.mass_g["solvent"], expected_a);
+                    assert_eq!(point.fractions["solvent"], expected_a.checked_div(total).unwrap());
                     assert_eq!(total, point.total_g);
                     assert_eq!(point.fractions["solvent"].checked_add(point.fractions["catalyst"]).unwrap(), Rational::ONE);
                     for (slot, fraction) in &point.fractions {
@@ -75,8 +79,7 @@ fn shared_calibration_returns_sharp_bounds_and_feasible_joint_points() {
 fn relative_commands_are_scaled_separately_and_a_common_scale_cancels() {
     let recipe = recipe(BasisDecl::MassFraction, "1/4", "3/4");
     let mut input = record(&recipe);
-    assert!(WeighedFeed::bind(&recipe, input.clone()).is_err());
-    input.programmed_total_g = Some(q("12"));
+    input.programmed_total_g = q("12");
     input.calibration.offset_g = interval("0", "0");
     input.indicated_g.insert("solvent".into(), interval("2", "2"));
     input.indicated_g.insert("catalyst".into(), interval("8", "8"));
@@ -109,6 +112,15 @@ fn mismatched_records_and_nonphysical_supports_refuse() {
     input.calibration.scale = interval("0", "1");
     refuses(input);
     let mut input = record(&recipe);
-    input.programmed_total_g = Some(q("9"));
+    input.programmed_total_g = q("9");
     refuses(input);
+}
+
+#[test]
+fn proportional_gram_commands_cannot_share_a_weighing_record() {
+    let small = recipe(BasisDecl::MassGrams, "3", "7");
+    let large = recipe(BasisDecl::MassGrams, "30", "70");
+    assert_eq!(small.id(), large.id());
+    assert!(WeighedFeed::bind(&small, record(&small)).is_ok());
+    assert!(WeighedFeed::bind(&large, record(&small)).is_err());
 }

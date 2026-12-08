@@ -5,6 +5,8 @@
 
 #[path = "recipe/report.rs"]
 mod report;
+#[path = "recipe/weighed.rs"]
+mod weighed;
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -34,46 +36,55 @@ fn main() -> ExitCode {
 
 /// Read one bounded file or standard-input document. Help does not consume input.
 pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
-    if args.len() != 1 || args[0].len() > 4096 {
-        return refused(invalid(
-            "expected one recipe path, `-` for stdin, or --help",
-        ));
+    if args.iter().any(|arg| arg.len() > 4096) {
+        return refused(invalid("a recipe argument exceeds 4096 bytes"));
     }
-    match args[0].as_str() {
-        "--help" | "-h" => CliOutcome {
-            output: report::help(),
-            exit_code: 0,
-        },
-        "-" => read_document(stdin),
-        name if name.starts_with('-') => {
-            refused(invalid(format!("unknown recipe option {name:?}")))
+    if let [mode, recipe, record] = args {
+        if mode == "weighed" {
+            if recipe == "-" && record == "-" {
+                return refused(invalid("only one input may use standard input"));
+            }
+            let result = read_path(recipe, stdin).and_then(|recipe_text| {
+                let record_text = read_path(record, stdin)?;
+                weighed::report(&recipe_text, &record_text)
+            });
+            return match result {
+                Ok(output) => CliOutcome { output, exit_code: 0 },
+                Err(error) => refused(error),
+            };
         }
-        name => match File::open(name) {
-            Ok(file) => read_document(file),
-            Err(error) => refused(invalid(format!("cannot open recipe {name:?}: {error}"))),
-        },
+    }
+    let [path] = args else {
+        return refused(invalid("expected one recipe path, weighed RECIPE RECORD, or --help"));
+    };
+    if path == "--help" || path == "-h" {
+        return CliOutcome { output: report::help(), exit_code: 0 };
+    }
+    match read_path(path, stdin) {
+        Ok(text) => execute_document(&text),
+        Err(error) => refused(error),
     }
 }
 
-fn read_document(reader: impl Read) -> CliOutcome {
+fn read_path(name: &str, stdin: &mut impl Read) -> Result<String, FormulationRefusal> {
+    match name {
+        "-" => read_document(stdin),
+        name if name.starts_with('-') => Err(invalid(format!("unknown recipe option {name:?}"))),
+        name => {
+            let file = File::open(name).map_err(|error| invalid(format!("cannot open input {name:?}: {error}")))?;
+            read_document(file)
+        }
+    }
+}
+
+fn read_document(reader: impl Read) -> Result<String, FormulationRefusal> {
     let mut bytes = Vec::new();
-    // Bound the read itself, not just the parser: a large file or stream cannot
-    // allocate unbounded memory before MAX_DOCUMENT_BYTES is checked.
-    if let Err(error) = reader
-        .take((MAX_DOCUMENT_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-    {
-        return refused(invalid(format!("cannot read recipe: {error}")));
-    }
+    reader.take((MAX_DOCUMENT_BYTES + 1) as u64).read_to_end(&mut bytes)
+        .map_err(|error| invalid(format!("cannot read input: {error}")))?;
     if bytes.len() > MAX_DOCUMENT_BYTES {
-        return refused(invalid(format!(
-            "recipe document exceeds {MAX_DOCUMENT_BYTES} bytes"
-        )));
+        return Err(invalid(format!("input document exceeds {MAX_DOCUMENT_BYTES} bytes")));
     }
-    match std::str::from_utf8(&bytes) {
-        Ok(text) => execute_document(text),
-        Err(error) => refused(invalid(format!("recipe is not UTF-8: {error}"))),
-    }
+    String::from_utf8(bytes).map_err(|error| invalid(format!("input is not UTF-8: {error}")))
 }
 
 /// Compile exactly the same document accepted by the public recipe API.
@@ -95,7 +106,7 @@ fn invalid(reason: impl Into<String>) -> FormulationRefusal {
     FormulationRefusal::new(
         FormulationCode::Core(RefusalCode::CompositionUnclosed),
         reason,
-        "Supply one UTF-8 fchem.recipe.v1 file (at most 256 KiB), or `-` for standard input; use --help for usage.",
+        "Supply a UTF-8 recipe, optionally with a separate weighing record. Use --help for usage.",
     )
 }
 

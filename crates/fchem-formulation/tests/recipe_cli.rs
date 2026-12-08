@@ -207,3 +207,47 @@ fn missing_file_and_user_labels_are_escaped_without_corrupting_json_lines() {
     assert!(out.output.contains("illustrative-\\\"r1\\\\source"));
     assert!(!out.output.contains('\n'));
 }
+
+fn batch_record() -> String {
+    let recipe = RecipeDecl::from_toml(COATING).unwrap().compile().unwrap();
+    let mut text = format!(
+        concat!(
+            "schema = \"fchem.weighing.v1\"\norigin = \"illustrative\"\n",
+            "formulation_id = \"{}\"\nprogrammed_total_g = \"{}\"\n",
+            "source = \"test batch 1\"\ncalibration_source = \"test balance 2\"\n",
+            "scale = [\"0.99\", \"1.01\"]\noffset_g = \"0\"\n[indicated_g]\n"
+        ),
+        recipe.spec.id().display(), recipe.spec.basis_total("feed").unwrap(),
+    );
+    for name in recipe.spec.slots().keys() {
+        text.push_str(&format!("{name} = \"1\"\n"));
+    }
+    text
+}
+
+#[test]
+fn weighed_command_binds_the_record_and_preserves_common_scale() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
+    let text = batch_record();
+    let out = cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains("\"schema\":\"fchem.weighed-feed.v1\""));
+    assert!(out.output.contains("\"admitted\":false"));
+    assert!(out.output.contains("\"corrected_total\":{\"lo\":\"297/50\",\"hi\":\"303/50\",\"unit\":\"g\"}"));
+    assert_eq!(out.output.matches("\"fraction_projection\":{\"lo\":\"1/6\",\"hi\":\"1/6\"").count(), 6);
+    assert!(out.output.contains("\"programmed_g\":\"70\""));
+    assert!(!out.output.contains('\n'));
+
+    for bad in [
+        text.replace("programmed_total_g =", "wrong_field ="),
+        text.replace("offset_g = \"0\"", "offset_g = \"-2\""),
+        text.replace("triol = \"1\"", "extra = \"1\""),
+        text.replace("calibration_source", "uncited_calibration"),
+        text.replace("origin = \"illustrative\"", "origin = \"verified\""),
+    ] {
+        let out = cli::execute(&args(&["weighed", path, "-"]), &mut bad.as_bytes());
+        assert_eq!(out.exit_code, 2, "{}", out.output);
+        assert!(out.output.contains("\"ok\":false"));
+    }
+    assert_eq!(cli::execute(&args(&["weighed", "-", "-"]), &mut io::empty()).exit_code, 2);
+}
