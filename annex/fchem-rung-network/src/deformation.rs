@@ -5,6 +5,10 @@
 //! pressure cancels from shear stress and normal stress differences. A spatial
 //! increment F' = (I + γ e_i ⊗ e_j) F with i ≠ j leaves J unchanged.
 
+mod load;
+
+pub use load::{FaceNormalLoad, LoadedNetworkStress};
+
 use fchem_elements::{Rational, Result};
 use fs_ivl::Interval;
 

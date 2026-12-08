@@ -349,3 +349,64 @@ fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
         assert_eq!(bad.apply(&response, GaussianMember::Affine).unwrap_err().code, RefusalCode::RungSlotSemantics);
     }
 }
+
+#[test]
+fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
+    use fchem_rung_network::deformation::{FaceNormalLoad, GaussianMember, NetworkPrestate};
+
+    let solution = solve(&fixture("1", "1")).unwrap();
+    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let response = PlateauResponse::from_density(density, query()).unwrap();
+    let state = |rows: [[&str; 3]; 3]| NetworkPrestate {
+        scope: query().scope().to_owned(),
+        frame: "lab xyz".into(),
+        checkpoint: "conditioned film".into(),
+        source: "synthetic geometry".into(),
+        gradient: rows.map(|row| row.map(q)),
+    };
+    let film = state([["1","0","0"], ["0","1","0"], ["0","0","3"]]);
+    let model = film.apply(&response, GaussianMember::Phantom).unwrap();
+    let mut load = FaceNormalLoad {
+        frame: "lab xyz".into(),
+        checkpoint: "conditioned film".into(),
+        outward: [q("0"), q("0"), q("2")],
+        normal_stress_pa: QuantityInput::specified(range("-120", "-80"), "external pressure").unwrap(),
+    };
+    let g = 8.314_462_618_153_24 * 300.0;
+    let stress = model.under_normal_load(&load).unwrap();
+    for t in [-120.0, -80.0] {
+        assert!(stress.cauchy_pa[0][0].contains(t - 8.0 * g / 3.0));
+        assert!(stress.first_piola_pa[0][0].contains(3.0 * t - 8.0 * g));
+        assert!(stress.cauchy_pa[2][2].contains(t));
+        assert!(stress.first_piola_pa[2][2].contains(t));
+        assert!(stress.face_traction_pa[2].contains(t));
+    }
+    assert_eq!(stress.face_traction_pa[0].hi(), 0.0);
+
+    // A sheared state and oblique face have nonzero tangential traction. Only
+    // the normal component is prescribed. P·Fᵀ = Jσ in every component.
+    let sheared = state([["1","1","0"], ["0","1","0"], ["0","0","2"]]);
+    let model = sheared.apply(&response, GaussianMember::Phantom).unwrap();
+    load.outward = [q("3"), q("4"), q("0")];
+    load.normal_stress_pa = QuantityInput::measured(range("17", "17"), "normal load cell").unwrap();
+    let oblique = model.under_normal_load(&load).unwrap();
+    let t = oblique.face_traction_pa;
+    assert!((0.6 * t[0].midpoint() + 0.8 * t[1].midpoint() - 17.0).abs() < 1e-8);
+    assert!((0.8 * t[0].midpoint() - 0.6 * t[1].midpoint()).abs() > 1.0);
+    let f = [[1.0,1.0,0.0], [0.0,1.0,0.0], [0.0,0.0,2.0]];
+    for i in 0..3 {
+        for j in 0..3 {
+            let pullback: f64 = (0..3).map(|k| oblique.first_piola_pa[i][k].midpoint() * f[j][k]).sum();
+            assert!((pullback - 2.0 * oblique.cauchy_pa[i][j].midpoint()).abs() < 1e-8);
+        }
+    }
+    load.outward = [q("-6"), q("-8"), q("0")];
+    let reverse = model.under_normal_load(&load).unwrap();
+    assert_eq!(reverse.cauchy_pa, oblique.cauchy_pa);
+    assert!((reverse.face_traction_pa[0].midpoint() + t[0].midpoint()).abs() < 1e-8);
+    load.outward = [Rational::ZERO; 3];
+    assert!(model.under_normal_load(&load).is_err());
+    load.outward[2] = Rational::ONE;
+    load.checkpoint = "different checkpoint".into();
+    assert!(model.under_normal_load(&load).is_err());
+}
