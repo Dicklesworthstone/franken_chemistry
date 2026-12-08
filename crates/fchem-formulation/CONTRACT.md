@@ -389,3 +389,72 @@ thermal_history = "second heating after full crystallization"
 ```
 
 With a separate capsule indication of 8–10 g, a 50–60 g article indication, scale 1–2, offset 0–1 g, core loading 0.80–0.90, and core integral 180–200 J/g, the synthetic control yields **1,152–3,780 J/article** and **96/5–660/17 J/g-finished-article**. For the normalized result, the article's coupled retained-fraction projection is multiplied by the core share and core enthalpy. This keeps the same calibration in both weighings. These are conditional coordinate bounds over the declared box, with no measured article capacity or admission grant inferred.
+
+
+### Calorimeter trace to retained article energy
+
+A core scan can supply raw time, signed heat flow and baseline in place of the precomputed
+`article.latent.dsc.enthalpy`. Keep the core identity, record digest, scan branch, rate, cycle,
+history and transfer declarations. Add the following tables to that DSC record.
+
+```toml
+[article.latent.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = "1"
+correction_gain = "1"
+window_correction_mj = "0"
+reduction_source = "synthetic calibration, weighed core sample and linear signal between readings"
+samples = [["0","1","1"], ["10","16","2"], ["20","7","3"]]
+[article.latent.dsc.trace.tail]
+method = "first-order-return"
+tau_s = ["5","10"]
+source = "synthetic isolated transition, initial equilibrium and zero event input after 20 s"
+```
+
+Each row contains seconds, indicated mW and baseline mW. Time must increase.
+The indicated excess power is oriented to the branch using the declared endotherm or exotherm sign.
+Signed trapezoids integrate the observations across the stated window.
+The signed `window_correction_mj` includes any uncertainty in baseline subtraction, time sampling and
+interpolation, on the indicated branch-oriented scale. Zero asserts exact interpolation and baseline
+for this control. `correction_gain` is true power per indicated excess power.
+The gain and sample mass apply once to the sum of window and omitted heat.
+
+For the first-order return, the source must support an equilibrated pre-event instrument, a complete
+input event by the final reading and exponential decay of the baseline-subtracted residual. The area
+remaining after the last reading is the residual power times the time constant. If another response
+applies, select `method = "bounded"` and supply `indicated_mj` with a source covering *both* sides of
+the window. Missing support for omitted heat returns `FCHEM-PROT-TAIL-UNBOUNDED`. Completely
+unobserved earlier transitions, coalescing peaks and different thermal histories require independent
+evidence before selecting a full-branch heat.
+
+The example's 160 mJ window and residual 20–40 mJ on a 1 mg core give 180–200 J/g core. JSON reports
+the window, omitted part and full integral separately. The typed card retains the complete trace,
+calibration and reduction. Its heat has derived origin. A weighing document can use this same
+reduction for the article report and subsequent recharge calculations without re-entering the
+measured inventory or treating the derived integral as an independent measurement.
+
+### Measured melting heat after a documented rest
+
+For a rest-and-repeat comparison of a core aliquot, include a reference melting trace in
+`article.latent.dsc`. Add a later melting acquisition under `article.latent.repeat.dsc`,
+with the same complete DSC fields and nested `trace` and `trace.tail` tables. The parent specifies
+the elapsed rest and supported specimen temperature.
+
+```toml
+[article.latent.repeat]
+duration_s = "1800"
+temperature_k = ["289","291"]
+matching_source = "same sealed core aliquot, mass and instrument power calibration in both cycles"
+conditioning_source = "reference fully crystallized, completely melted, then rested before reheating"
+```
+
+The `rest_repeat` result is the ratio of repeat to reference integrated melting heat for this
+acquisition sequence. Both scans must use the same core, heating rate, sample-mass support and
+gain support, with a later cycle index and a strictly positive reference heat throughout its
+support. Both must bound their omitted tails. The operator supplies the evidence for one
+unchanged aliquot and calibration, as matching numerical ranges alone do not establish that.
+Each trace keeps its own baseline, window correction and tail support. The ratio uses the
+indicated full areas, which cancels the common gain and mass exactly. For 180 and 90 indicated
+mJ this gives 1/2 even with a common gain of 1–2 and mass of 1–3 mg. Bounds above one remain
+visible. This observation characterizes the core scan and rest sequence. Transferring it to
+a foam article's cooling history requires separate evidence.

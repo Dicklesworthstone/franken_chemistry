@@ -15,7 +15,7 @@ fn branch_name(branch: DscBranch) -> &'static str {
 pub(super) fn render(input: &ArticleCalorimetry, spec: &FormulationSpec, article: &WeighedArticle<'_>)
     -> FormulationResult<String>
 {
-    let ArticleCalorimetry { transfer, card } = input;
+    let ArticleCalorimetry { transfer, card, repeat } = input;
     let capacity = article.intact_core_capacity(spec, transfer, card)?;
     let ingredient = spec.slots()[&transfer.capsule_slot].ingredient();
     let fchem_formulation::IngredientRef::PcmSubassembly { core_mass_fraction, .. } = ingredient else {
@@ -29,7 +29,47 @@ pub(super) fn render(input: &ArticleCalorimetry, spec: &FormulationSpec, article
     let tier_text = card.record().tier().display_name();
     let scan_branch = branch_name(card.scan().branch);
     let requested = branch_name(transfer.branch);
-    let extraction = card.extraction().map(|(trace, budget)| {
+    let extraction = extraction_json(card);
+    let recovery = repeat.as_ref().map(|pair| {
+        let later = &pair.card;
+        format!(
+            concat!(
+                r#","rest_repeat":{{"observable":"paired core melting heat ratio","origin":"derived","admitted":false,"#,
+                r#""duration":{},"specimen_temperature":{},"matching_source":{},"conditioning_source":{},"#,
+                r#""cycle_index":{},"thermal_history":{},"source":{},"document_blake3":{},"revision":{},"tier":{},"#,
+                r#""reference_indicated_heat":{},"repeat_indicated_heat":{},"repeat_over_reference":{}{} }}"#
+            ),
+            quantity(fchem_formulation::RationalInterval::point(pair.protocol.duration_s), "s"),
+            quantity(pair.protocol.temperature_k, "K"), string(&pair.protocol.matching_source),
+            string(&pair.protocol.conditioning_source), later.scan().cycle_index,
+            string(&later.scan().thermal_history), string(later.enthalpy_j_per_g_core().source()),
+            string(&format!("blake3:{}", later.record().doc_hash().to_hex())),
+            string(later.record().revision()), string(later.record().tier().display_name()),
+            quantity(pair.recovery.reference_indicated_mj, "mJ"), quantity(pair.recovery.repeat_indicated_mj, "mJ"),
+            quantity(pair.recovery.ratio, "1"), extraction_json(later),
+        )
+    }).unwrap_or_default();
+    Ok(format!(
+        concat!(
+            r#","latent_capacity":{{"status":"Estimated","authority":"unadmitted","grants":[],"#,
+            r#""observable":"full-transition heat magnitude of retained capsule slot","capsule_slot":{},"#,
+            r#""core_ingredient_id":{},"branch":{},"core_retention_source":{},"enthalpy_transfer_source":{},"#,
+            r#""core_mass_fraction_in_capsule":{},"dsc":{{"basis":"J/g-core","source":{},"enthalpy":{},"#,
+            r#""document_blake3":{},"revision":{},"tier":{},"branch":{},"scan_rate_k_per_min":"{}","cycle_index":{},"thermal_history":{}{}}},"#,
+            r#""retained_core_mass":{},"core_fraction_in_article":{},"total":{},"per_finished_mass":{}{}}}"#
+        ),
+        string(&transfer.capsule_slot), string(&core_id), string(requested),
+        string(&transfer.core_retention_source), string(&transfer.enthalpy_transfer_source),
+        quantity(*core_mass_fraction, "1"), string(source), quantity(enthalpy, "J/g-core"),
+        string(&document), string(revision), string(tier_text), string(scan_branch),
+        card.scan().scan_rate_k_per_min, card.scan().cycle_index, string(&card.scan().thermal_history), extraction,
+        quantity(capacity.core_mass_g, "g"), quantity(capacity.core_fraction, "1"),
+        quantity(capacity.total_j, "J/article"), quantity(capacity.per_finished_g_j, "J/g-finished-article"), recovery,
+    ))
+}
+
+fn extraction_json(card: &fchem_formulation::CoreDscCard) -> String {
+    card.extraction().map(|(trace, budget)| {
         let (method, parameter, tail_source) = match trace.tail.as_ref().expect("integrated scan has tail support") {
             DscTail::Bounded { indicated_mj, source } =>
                 ("bounded", quantity(*indicated_mj, "mJ"), source),
@@ -54,22 +94,5 @@ pub(super) fn render(input: &ArticleCalorimetry, spec: &FormulationSpec, article
             quantity(budget.window_j_per_g, "J/g-core"), string(method), parameter, string(tail_source),
             quantity(budget.omitted_j_per_g, "J/g-core"), quantity(budget.full_j_per_g, "J/g-core"),
         )
-    }).unwrap_or_default();
-    Ok(format!(
-        concat!(
-            r#","latent_capacity":{{"status":"Estimated","authority":"unadmitted","grants":[],"#,
-            r#""observable":"full-transition heat magnitude of retained capsule slot","capsule_slot":{},"#,
-            r#""core_ingredient_id":{},"branch":{},"core_retention_source":{},"enthalpy_transfer_source":{},"#,
-            r#""core_mass_fraction_in_capsule":{},"dsc":{{"basis":"J/g-core","source":{},"enthalpy":{},"#,
-            r#""document_blake3":{},"revision":{},"tier":{},"branch":{},"scan_rate_k_per_min":"{}","cycle_index":{},"thermal_history":{}{}}},"#,
-            r#""retained_core_mass":{},"core_fraction_in_article":{},"total":{},"per_finished_mass":{}}}"#
-        ),
-        string(&transfer.capsule_slot), string(&core_id), string(requested),
-        string(&transfer.core_retention_source), string(&transfer.enthalpy_transfer_source),
-        quantity(*core_mass_fraction, "1"), string(source), quantity(enthalpy, "J/g-core"),
-        string(&document), string(revision), string(tier_text), string(scan_branch),
-        card.scan().scan_rate_k_per_min, card.scan().cycle_index, string(&card.scan().thermal_history), extraction,
-        quantity(capacity.core_mass_g, "g"), quantity(capacity.core_fraction, "1"),
-        quantity(capacity.total_j, "J/article"), quantity(capacity.per_finished_g_j, "J/g-finished-article"),
-    ))
+    }).unwrap_or_default()
 }

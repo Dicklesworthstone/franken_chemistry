@@ -14,6 +14,7 @@ use crate::{
 
 use crate::basis::weighed::{ArticleRecord, ArticleDscTransfer};
 use crate::{CoreDscCard, FormulationSpec};
+use crate::basis::pcm_budget::repeat::{RestProtocol, PairedMeltRecovery};
 use super::BoundRecipePu;
 use self::calorimetry::parse_calorimetry;
 
@@ -22,6 +23,15 @@ use self::calorimetry::parse_calorimetry;
 pub struct ArticleCalorimetry {
     pub transfer: ArticleDscTransfer,
     pub card: CoreDscCard,
+    pub repeat: Option<RestedScan>,
+}
+
+/// A later heating cycle on the same core aliquot after a declared rest.
+#[derive(Debug, Clone)]
+pub struct RestedScan {
+    pub card: CoreDscCard,
+    pub protocol: RestProtocol,
+    pub recovery: PairedMeltRecovery,
 }
 
 #[derive(Debug, Clone)]

@@ -390,6 +390,27 @@ tau_s = ["5","10"]
     assert!(from_trace.output.contains(r#""omitted":{"lo":"20","hi":"40","unit":"J/g-core"}"#));
     assert!(from_trace.output.contains(r#""origin":"derived""#));
     assert!(from_trace.output.contains(r#""total":{"lo":"1152","hi":"3780","unit":"J/article"}"#));
+    let first = trace_doc.replace("tau_s = [\"5\",\"10\"]", "tau_s = \"5\"")
+        .replace("correction_gain = \"1\"", "correction_gain = [\"1\",\"2\"]")
+        .replace("sample_mass_mg = \"1\"", "sample_mass_mg = [\"1\",\"3\"]");
+    let (_, scan_fields) = first.split_once("[article.latent.dsc]").unwrap();
+    let second = scan_fields.replace("article.latent.dsc.", "article.latent.repeat.dsc.")
+        .replace("cycle_index = \"2\"", "cycle_index = \"3\"")
+        .replace("second heating after full crystallization", "third heating after the specified rest")
+        .replace("[\"10\",\"16\",\"2\"]", "[\"10\",\"9\",\"2\"]")
+        .replace("[\"20\",\"7\",\"3\"]", "[\"20\",\"5\",\"3\"]");
+    let pair = first + r#"
+[article.latent.repeat]
+duration_s = "1800"
+temperature_k = ["289","291"]
+matching_source = "one sealed core aliquot on the same weighing and power calibration"
+conditioning_source = "full first melt then 30 min at specimen temperature before reheating"
+[article.latent.repeat.dsc]"# + &second;
+    let paired = run(&pair);
+    assert_eq!(paired.exit_code, 0, "{}", paired.output);
+    assert!(paired.output.contains(r#""repeat_over_reference":{"lo":"1/2","hi":"1/2","unit":"1"}"#));
+    let wrong_cycle = pair.replace("cycle_index = \"3\"", "cycle_index = \"1\"");
+    assert_ne!(run(&wrong_cycle).exit_code, 0);
     let no_tail = trace_doc.split("[article.latent.dsc.trace.tail]").next().unwrap();
     assert!(run(no_tail).output.contains("FCHEM-PROT-TAIL-UNBOUNDED"));
     let doubled = trace_doc.replace("[article.latent.dsc.trace]", "enthalpy = \"190\"\n[article.latent.dsc.trace]");

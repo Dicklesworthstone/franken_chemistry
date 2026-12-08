@@ -10,6 +10,9 @@ use crate::{
     IngredientRef, LicenseTier, QuantityInput, SpecRevisionRef,
 };
 use fs_blake3::ContentHash;
+use std::collections::BTreeMap;
+use super::RestedScan;
+use crate::basis::pcm_budget::repeat::{RestProtocol, paired_melt_recovery};
 
 fn branch(value: &str) -> FormulationResult<DscBranch> {
     match value {
@@ -32,18 +35,44 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
         core_retention_source: take_string(&mut fields, "core_retention_source")?,
         enthalpy_transfer_source: take_string(&mut fields, "enthalpy_transfer_source")?,
     };
-    let Some(Value::Table(mut dsc)) = fields.remove("dsc") else {
+    let Some(Value::Table(dsc)) = fields.remove("dsc") else {
         return Err(invalid("article.latent.dsc requires an independent core DSC record"));
     };
+    let repeat = fields.remove("repeat");
     if let Some(key) = fields.keys().next() {
         return Err(invalid(format!("unknown article.latent field {key:?}")));
     }
-    let core_id = take_string(&mut dsc, "core_ingredient_id")?;
     let slot = spec.slots().get(&transfer.capsule_slot)
         .ok_or_else(|| invalid("capsule_slot is absent from the weighed recipe"))?;
     let IngredientRef::PcmSubassembly { core, .. } = slot.ingredient() else {
         return Err(invalid("selected ingredient is not a core/shell capsule"));
     };
+    let card = read_card(dsc, core)?;
+    let repeat = repeat.map(|value| -> FormulationResult<_> {
+        let Value::Table(mut pair) = value else {
+            return Err(invalid("article.latent.repeat requires a rest protocol and a second scan"));
+        };
+        let protocol = RestProtocol {
+            duration_s: take_string(&mut pair, "duration_s")?.parse()?,
+            temperature_k: bounds(pair.remove("temperature_k").as_ref(), "repeat.temperature_k")?,
+            matching_source: take_string(&mut pair, "matching_source")?,
+            conditioning_source: take_string(&mut pair, "conditioning_source")?,
+        };
+        let Some(Value::Table(dsc)) = pair.remove("dsc") else {
+            return Err(invalid("article.latent.repeat.dsc requires the later core acquisition"));
+        };
+        if let Some(key) = pair.keys().next() {
+            return Err(invalid(format!("unknown article.latent.repeat field {key:?}")));
+        }
+        let later = read_card(dsc, core)?;
+        let recovery = paired_melt_recovery(&card, &later, &protocol)?;
+        Ok(RestedScan { card: later, protocol, recovery })
+    }).transpose()?;
+    Ok(ArticleCalorimetry { transfer, card, repeat })
+}
+
+fn read_card(mut dsc: BTreeMap<String, Value>, core: &IngredientRef) -> FormulationResult<CoreDscCard> {
+    let core_id = take_string(&mut dsc, "core_ingredient_id")?;
     if core.id().display() != core_id {
         return Err(invalid("core_ingredient_id on the DSC record differs from the retained capsule core"));
     }
@@ -76,7 +105,7 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
         return Err(invalid(format!("unknown article.latent.dsc field {key:?}")));
     }
     let record = SpecRevisionRef::new(hash, &revision, tier)?;
-    let core = core.as_ref().clone();
+    let core = core.clone();
     let card = match (reported, acquisition) {
         (Some(value), None) => {
             let heat = bounds(Some(&value), "article.latent.dsc.enthalpy")?;
@@ -85,5 +114,5 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
         (None, Some(value)) => CoreDscCard::from_trace(core, record, &source, basis, scan, trace::parse(value)?)?,
         _ => return Err(invalid("supply exactly one DSC source: a reported enthalpy or a trace acquisition")),
     };
-    Ok(ArticleCalorimetry { transfer, card })
+    Ok(card)
 }
