@@ -1,5 +1,7 @@
 # Synthetic triangular withdrawal on a previously untouched 10 mm square site.
 origin=synthetic-control
+exposure_protocol=synthetic wet exposure followed by drying
+probe_site=right
 specimen=A
 checkpoint=dry
 trace_source=A/dry

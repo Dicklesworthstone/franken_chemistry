@@ -16,12 +16,13 @@ struct Withdrawal {
     document: String,
     trace: ProbeTackTrace,
     calibration: TackCalibration,
+    location: Option<tack_input::AcquisitionLocation>,
 }
 
 fn withdrawal(document: String) -> Result<Withdrawal> {
-    let (trace, cal) = tack_input::parse(&document)?;
+    let (trace, cal, location) = tack_input::parse(&document)?;
     let calibration = cal.ok_or_else(|| path_refusal("a panel withdrawal must declare its calibration support; nominal values alone cannot identify a threshold crossing"))?;
-    Ok(Withdrawal { document, trace, calibration })
+    Ok(Withdrawal { document, trace, calibration, location })
 }
 
 fn columns<const N: usize>(value: &str) -> Result<[&str; N]> {
@@ -111,7 +112,16 @@ fn inspect(manifest: &str, withdrawals: &[Withdrawal]) -> Result<String> {
                 Binding::Trace { site, source } => {
                     let doc = remaining.remove(source)
                         .ok_or_else(|| path_refusal(format!("missing or reused withdrawal {source:?}")))?;
-                    TackVisit::Withdrawal { site, trace: &doc.trace, calibration: &doc.calibration }
+                    match &doc.location {
+                        Some(location) => TackVisit::RecordedWithdrawal {
+                            planned_site: site,
+                            recorded_site: &location.probe_site,
+                            recorded_exposure_protocol: &location.exposure_protocol,
+                            trace: &doc.trace,
+                            calibration: &doc.calibration,
+                        },
+                        None => TackVisit::Withdrawal { site, trace: &doc.trace, calibration: &doc.calibration },
+                    }
                 }
             });
         }
@@ -203,6 +213,24 @@ mod tests {
             let result = inspect(&MANIFEST.replace("event=first", query), &docs).unwrap();
             assert!(result.contains(r#""certain_count":0,"possible_count":1"#));
         }
+    }
+
+    #[test]
+    fn measured_acquisitions_must_independently_match_the_planned_site_and_exposure() {
+        let manifest = MANIFEST.replace("origin=synthetic-control", "origin=declared-measurement");
+        let declared = |text: &str| withdrawal(text.replace("origin=synthetic-control", "origin=declared-measurement")).unwrap();
+        let mut docs = vec![declared(A_WET), declared(A_DRY), declared(B_WET)];
+        assert!(inspect(&manifest, &docs).is_ok());
+
+        // Renaming the second site in the schedule cannot repair a reused physical site.
+        docs[1] = declared(&A_DRY.replace("probe_site=right", "probe_site=left"));
+        assert!(inspect(&manifest, &docs).is_err());
+        docs[1] = declared(&A_DRY.replace("exposure_protocol=synthetic wet exposure followed by drying", "exposure_protocol=another humidity program"));
+        assert!(inspect(&manifest, &docs).is_err());
+        let unlabeled = A_DRY.lines().filter(|l| !l.starts_with("probe_site=") && !l.starts_with("exposure_protocol=")).collect::<Vec<_>>().join("\n");
+        docs[1] = declared(&unlabeled);
+        assert!(inspect(&manifest, &docs).is_err());
+        assert!(withdrawal(A_DRY.replace("probe_site=right\n", "")).is_err());
     }
 
     #[test]

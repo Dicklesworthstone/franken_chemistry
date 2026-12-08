@@ -21,7 +21,16 @@ pub struct Checkpoint<'a> {
 }
 
 pub enum TackVisit<'a> {
+    /// Legacy synthetic control with a site declared only in the roster.
     Withdrawal { site: &'a str, trace: &'a ProbeTackTrace, calibration: &'a TackCalibration },
+    /// The acquisition record supplies its own site and exposure protocol.
+    RecordedWithdrawal {
+        planned_site: &'a str,
+        recorded_site: &'a str,
+        recorded_exposure_protocol: &'a str,
+        trace: &'a ProbeTackTrace,
+        calibration: &'a TackCalibration,
+    },
     Missing { reason: &'a str },
 }
 
@@ -66,6 +75,29 @@ fn label(text: &str, field: &str) -> Result<()> {
         return Err(path_refusal(format!("invalid {field} label")));
     }
     Ok(())
+}
+
+impl<'a> TackVisit<'a> {
+    fn acquisition(&self, protocol: &str) -> Result<Option<(&'a str, &'a ProbeTackTrace, &'a TackCalibration)>> {
+        match self {
+            Self::Missing { reason } => {
+                label(reason, "missing inspection reason")?;
+                Ok(None)
+            }
+            Self::Withdrawal { site, trace, calibration } => {
+                if trace.origin == TackTraceOrigin::DeclaredMeasurement {
+                    return Err(path_refusal("a declared measurement needs a probe site and exposure protocol recorded with the acquisition"));
+                }
+                Ok(Some((*site, *trace, *calibration)))
+            }
+            Self::RecordedWithdrawal { planned_site, recorded_site, recorded_exposure_protocol, trace, calibration } => {
+                if planned_site != recorded_site || *recorded_exposure_protocol != protocol {
+                    return Err(path_refusal("recorded probe site or exposure protocol disagrees with the planned visit"));
+                }
+                Ok(Some((*recorded_site, *trace, *calibration)))
+            }
+        }
+    }
 }
 
 impl TackPanel<'_> {
@@ -115,17 +147,14 @@ impl TackPanel<'_> {
             let mut supports = Vec::with_capacity(times.len());
             let (mut low, mut high) = (Vec::with_capacity(through), Vec::with_capacity(through));
             for (c, visit) in self.checkpoints.iter().zip(&unit.visits) {
-                let support = match visit {
-                    TackVisit::Missing { reason } => {
-                        label(reason, "missing inspection reason")?;
-                        None
-                    }
-                    TackVisit::Withdrawal { site, trace, calibration } => {
+                let support = match visit.acquisition(self.exposure_protocol)? {
+                    None => None,
+                    Some((site, trace, calibration)) => {
                         label(site, "probe site")?;
                         if trace.specimen != unit.specimen || trace.checkpoint != c.label || trace.origin != self.origin {
                             return Err(path_refusal("withdrawal specimen, checkpoint or acquisition origin differs from the panel binding"));
                         }
-                        if !sites.insert(*site) || !acquisitions.insert(trace.trace_source.as_str()) {
+                        if !sites.insert(site) || !acquisitions.insert(trace.trace_source.as_str()) {
                             return Err(path_refusal("each withdrawal needs a distinct fresh site on its specimen and a unique acquisition reference"));
                         }
                         if method.is_some_and(|previous| previous != &trace.method) {

@@ -19,7 +19,10 @@ fn report(document: &str) -> Result<String> {
     if document.len() as u64 > MAX_INPUT_BYTES {
         return Err(invalid("trace document exceeds 1 MiB"));
     }
-    let (trace, calibration) = parse(document)?;
+    let (trace, calibration, location) = parse(document)?;
+    let location = location.map_or_else(String::new, |location| format!(
+        r#""probe_site":{},"exposure_protocol":{},"#, quoted(&location.probe_site), quoted(&location.exposure_protocol),
+    ));
     let (result, support) = if let Some(input) = &calibration {
         let bounded = trace.reduce_with_calibration(input)?;
         let support = format!(
@@ -42,11 +45,11 @@ fn report(document: &str) -> Result<String> {
         concat!(
             "{{\"protocol\":\"PROT-TACK-01\",\"origin\":{},\"specimen\":{},\"checkpoint\":{},",
             "\"probe_tack_max_stress_pa\":\"{}\",\"probe_tack_work_j_m2\":\"{}\",",
-            "\"extraction\":\"piecewise-linear positive tension per original area\",",
+            "{}\"extraction\":\"piecewise-linear positive tension per original area\",",
             "\"calibration_support\":{},\"admitted\":false,\"grants\":[],\"trace_document\":{}}}"
         ),
         quoted(origin), quoted(&trace.specimen), quoted(&trace.checkpoint),
-        result.max_stress_pa, result.work_j_m2, support, quoted(document),
+        result.max_stress_pa, result.work_j_m2, location, support, quoted(document),
     ))
 }
 

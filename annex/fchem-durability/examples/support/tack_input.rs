@@ -40,7 +40,12 @@ fn interval(value: &str, field: &str) -> Result<RationalInterval> {
     RationalInterval::new(lo, hi)
 }
 
-pub(super) fn parse(document: &str) -> Result<(ProbeTackTrace, Option<TackCalibration>)> {
+pub(super) struct AcquisitionLocation {
+    pub(super) probe_site: String,
+    pub(super) exposure_protocol: String,
+}
+
+pub(super) fn parse(document: &str) -> Result<(ProbeTackTrace, Option<TackCalibration>, Option<AcquisitionLocation>)> {
     let mut fields = BTreeMap::new();
     let mut samples = Vec::new();
     for (index, line) in document.lines().enumerate() {
@@ -107,8 +112,15 @@ pub(super) fn parse(document: &str) -> Result<(ProbeTackTrace, Option<TackCalibr
     } else {
         None
     };
+    let location = match (fields.remove("probe_site"), fields.remove("exposure_protocol")) {
+        (None, None) => None,
+        (Some(site), Some(protocol)) if [site, protocol].iter().all(|v| !v.trim().is_empty() && v.len() <= 1024 && !v.chars().any(char::is_control)) => {
+            Some(AcquisitionLocation { probe_site: site.into(), exposure_protocol: protocol.into() })
+        }
+        _ => return Err(invalid("probe_site and exposure_protocol must be supplied together as nonblank acquisition labels")),
+    };
     if let Some(name) = fields.keys().next() {
         return Err(invalid(format!("unknown field {name}")));
     }
-    Ok((trace, calibration))
+    Ok((trace, calibration, location))
 }
