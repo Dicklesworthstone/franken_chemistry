@@ -233,10 +233,29 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     lower_capacity[i+6] = "8".into();
     let hotter = run(&lower_capacity);
     assert_eq!(hotter.exit_code,0,"{}",hotter.output);
-    let temperature = |report: &str| -> f64 {
-        report.split_once(r#""temperature_k":"#).unwrap().1.split(',').next().unwrap().parse().unwrap()
+    let stage_numbers = |report: &str, field: &str| -> Vec<f64> {
+        let marker = format!(r#""{field}":"#);
+        report.split(marker.as_str()).skip(1).map(|entry| {
+            entry.split(',').next().unwrap().parse().unwrap()
+        }).collect()
     };
-    assert!(temperature(&hotter.output) > temperature(&out.output));
+    // Constant growth permits a separate delay-equation reference:
+    // dS/dt = -lambda(T) S, dF/dt = [S(max(0,t-tau))-S(t)]/tau.
+    // Integrate these equations with C dT/dt = Q d(F_large+F_small)/(2 dt)
+    // - H(T-T_bath). RK4 with 0.025 s steps resolves both stages, including
+    // the first cohorts reaching maturity partway through the cooled hold.
+    for (report, kelvin, released_j) in [
+        (&out.output, [295.20513430, 295.14935223], [153.85072, 423.16627]),
+        (&hotter.output, [295.25490996, 295.17520575], [152.94597, 418.66740]),
+    ] {
+        let temperatures = stage_numbers(report, "temperature_k");
+        let heat = stage_numbers(report, "released_crystallization_energy_j");
+        assert_eq!((temperatures.len(), heat.len()), (2, 2));
+        for stage in 0..2 {
+            assert!((temperatures[stage] - kelvin[stage]).abs() < 1e-4);
+            assert!((heat[stage] - released_j[stage]).abs() < 0.05);
+        }
+    }
     for (flag,offset,value) in [
         ("--balance-point",1,"0.9"),("--balance-point",2,"1"),("--balance-point",3,"51"),
         ("--balance-point",4,"0.99"),("--balance-point",5,"120"),("--balance-point",6,"20"),
