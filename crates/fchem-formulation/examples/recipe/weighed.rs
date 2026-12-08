@@ -1,6 +1,8 @@
 //! Read a batch record independently of the immutable recipe document.
 #[path = "weighed/article.rs"]
 mod article;
+#[path = "weighed/latent.rs"]
+mod latent;
 
 use std::collections::BTreeMap;
 
@@ -132,7 +134,12 @@ pub(super) fn report(recipe_text: &str, record_text: &str) -> FormulationResult<
         ));
     }
     let article_json = match article {
-        Some(record) => article::render(&feed.finish_article(record)?),
+        Some((record, latent_record)) => {
+            let finished = feed.finish_article(record)?;
+            let latent = latent_record.map(|input| latent::render(input, spec, &finished))
+                .transpose()?.unwrap_or_default();
+            article::render(&finished, &latent)
+        }
         None => String::new(),
     };
     let pu_json = match pu.as_ref() {

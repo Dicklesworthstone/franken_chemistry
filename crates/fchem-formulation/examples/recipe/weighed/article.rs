@@ -7,7 +7,7 @@ use fchem_formulation::recipe::toml::Value;
 
 use super::{bounds, invalid, quantity, string, take_string};
 
-pub(super) fn parse(value: Value) -> FormulationResult<ArticleRecord> {
+pub(super) fn parse(value: Value) -> FormulationResult<(ArticleRecord, Option<Value>)> {
     let Value::Table(mut fields) = value else {
         return Err(invalid("article requires a whole-article weighing table"));
     };
@@ -27,13 +27,14 @@ pub(super) fn parse(value: Value) -> FormulationResult<ArticleRecord> {
             retained_slots.insert(name, source);
         }
     }
+    let latent = fields.remove("latent");
     if let Some(name) = fields.keys().next() {
         return Err(invalid(format!("unknown article field {name:?}")));
     }
-    Ok(ArticleRecord { feed_source, calibration_source, source, indicated_g, retained_slots })
+    Ok((ArticleRecord { feed_source, calibration_source, source, indicated_g, retained_slots }, latent))
 }
 
-pub(super) fn render(article: &WeighedArticle<'_>) -> String {
+pub(super) fn render(article: &WeighedArticle<'_>, latent: &str) -> String {
     let record = article.record();
     let bounds = article.bounds();
     let retained = bounds.retained_fractions.iter().map(|(name, fraction)| {
@@ -48,10 +49,10 @@ pub(super) fn render(article: &WeighedArticle<'_>) -> String {
             "\"method\":\"shared-calibration-loss-and-retention-extrema\",\"residual_gap\":\"0\",",
             "\"source\":{},\"feed_source\":{},\"calibration_source\":{},\"indicated\":{},",
             "\"corrected_mass\":{},\"unassigned_net_loss\":{},\"retained\":[{}],",
-            "\"remainder_fraction_projection\":{}}}"
+            "\"remainder_fraction_projection\":{}{}}}"
         ),
         string(&record.source), string(&record.feed_source), string(&record.calibration_source),
         quantity(record.indicated_g, "g"), quantity(bounds.article_mass_g, "g"),
-        quantity(bounds.net_loss_g, "g"), retained, quantity(bounds.remainder_fraction, "1"),
+        quantity(bounds.net_loss_g, "g"), retained, quantity(bounds.remainder_fraction, "1"), latent,
     )
 }

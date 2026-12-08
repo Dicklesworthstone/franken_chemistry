@@ -359,3 +359,33 @@ pack's intervals; `conventional_weight_checks`), `CandidateDesign` architecture 
 coverage, alias detection when one physical ingredient is entered under different labels, and
 performance-gate receipts remain open. Reaction extents, species-resolved losses and their coupling to weighed feed still need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
 derivation from the commanded feed (`derivation_only()`), not a realized composition or independent marginals.
+
+### DSC heat capacity of a retained PCM capsule population
+
+The optional `article.latent` table on a `fchem.weighing.v1` record selects one retained capsule slot and one DSC branch. The outputs are the full-transition latent energy magnitude contributed by **that slot** in J/article and J/g of the whole finished article. Other capsule populations, sensible heat, partial transitions, recharge kinetics and use-temperature history are outside the integral.
+
+The parent article must declare complete slot retention. `core_retention_source` separately states that the core survives at its recipe core/shell mass share at this checkpoint. `enthalpy_transfer_source` identifies the premise for applying the measured core's full branch integral at the declared scan, cycle, thermal history and all supported loadings, with additive heat. Each is a sourced caller declaration. The DSC core ingredient ID (including a grade's specification revision), scan branch and J/g-core basis must match. The command reuses `CoreDscCard` and its validation of a positive scan rate, nonnegative measured enthalpy and identified record.
+
+Append the following fields after an article table retaining the capsule slot. The independent DSC record must supply its core ingredient ID and its own document digest. The recipe report displays the ordered core ID at the capsule ingredient's `subassembly.core.id`.
+
+```toml
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "reference to intact core and unchanged core/shell loading"
+enthalpy_transfer_source = "reference to full-transition transfer on the same second heating scan"
+[article.latent.dsc]
+core_ingredient_id = "<fchem:ingredient:... from the DSC record>"
+document_blake3 = "<blake3:... of the DSC record>"
+revision = "r1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "DSC scan reference"
+enthalpy = ["180", "200"]
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after full crystallization"
+```
+
+With a separate capsule indication of 8–10 g, a 50–60 g article indication, scale 1–2, offset 0–1 g, core loading 0.80–0.90, and core integral 180–200 J/g, the synthetic control yields **1,152–3,780 J/article** and **96/5–660/17 J/g-finished-article**. For the normalized result, the article's coupled retained-fraction projection is multiplied by the core share and core enthalpy. This keeps the same calibration in both weighings. These are conditional coordinate bounds over the declared box, with no measured article capacity or admission grant inferred.

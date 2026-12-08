@@ -312,3 +312,78 @@ triol = "synthetic fully retained input mass"
         assert!(!failure.output.contains("\"unassigned_net_loss\""));
     }
 }
+
+#[test]
+fn weighed_pcm_record_reports_scan_specific_capacity_on_the_finished_article() {
+    use fchem_formulation::IngredientRef;
+
+    let spec = RecipeDecl::from_toml(FOAM).unwrap().compile().unwrap().spec;
+    let IngredientRef::PcmSubassembly { core, shell, .. } = spec.slots()["mpcm"].ingredient() else {
+        panic!("expected the control's core/shell population");
+    };
+    let doc = format!(r#"schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "{}"
+programmed_total_g = "80"
+source = "synthetic batch"
+calibration_source = "shared test scale"
+scale = ["1", "2"]
+offset_g = ["0", "1"]
+[indicated_g]
+polyol_a = "10"
+polyol_b = "10"
+water = "10"
+deoa = "10"
+surfactant = "10"
+catalysts = "10"
+mpcm = ["8", "10"]
+pmdi = "10"
+[article]
+feed_source = "synthetic batch"
+calibration_source = "shared test scale"
+source = "entire finished specimen"
+indicated_g = ["50", "60"]
+[article.retained]
+mpcm = "assumed complete retention in control"
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "synthetic intact core and unchanged loading"
+enthalpy_transfer_source = "synthetic complete second heating; same additive heat at all loadings"
+[article.latent.dsc]
+core_ingredient_id = "{}"
+document_blake3 = "blake3:{}"
+revision = "synthetic-r1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "synthetic measurement-format control"
+enthalpy = ["180", "200"]
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after full crystallization"
+"#, spec.id().display(), core.id().display(), fs_blake3::hash_bytes(b"synthetic scan").to_hex());
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-visco-pcm-b.toml");
+    let run = |text: &str| cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
+    let out = run(&doc);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains(r#""total":{"lo":"1152","hi":"3780","unit":"J/article"}"#));
+    assert!(out.output.contains(r#""per_finished_mass":{"lo":"96/5","hi":"660/17","unit":"J/g-finished-article"}"#));
+    assert!(out.output.contains("second heating after full crystallization"));
+    assert!(out.output.contains(r#""core_mass_fraction_in_capsule":{"lo":"4/5","hi":"9/10""#));
+    let cooling = doc.replace("branch = \"melting\"", "branch = \"crystallization\"");
+    assert_eq!(run(&cooling).exit_code, 0);
+
+    for invalid in [
+        doc.replacen("branch = \"melting\"", "branch = \"crystallization\"", 1),
+        doc.replace(&core.id().display(), &shell.id().display()),
+        doc.replace("mpcm = \"assumed complete retention in control\"", ""),
+        doc.replace("basis = \"J/g-core\"", "basis = \"J/g-capsule\""),
+        doc.replace("core_retention_source =", "unknown_source ="),
+        doc.replace("synthetic complete second heating; same additive heat at all loadings", ""),
+    ] {
+        let out = run(&invalid);
+        assert_eq!(out.exit_code, 2, "{}", out.output);
+        assert!(!out.output.contains("\"latent_capacity\":"));
+    }
+}
