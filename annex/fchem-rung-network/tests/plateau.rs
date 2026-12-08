@@ -296,3 +296,56 @@ fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
     assert!(bulk(scope, temps, conversions, "0", "100").is_err());
     assert!(EquilibriumBulk::isotropic_dry(scope, temps, conversions, QuantityInput::command(q("2"))).is_err());
 }
+
+#[test]
+fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
+    use fchem_rung_network::deformation::{GaussianMember, NetworkPrestate};
+
+    let solution = solve(&fixture("1", "1")).unwrap();
+    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let response = PlateauResponse::from_density(density, query()).unwrap();
+    let state = |rows: [[&str; 3]; 3]| NetworkPrestate {
+        scope: query().scope().to_owned(),
+        frame: "laboratory XYZ".into(),
+        checkpoint: "after conditioning".into(),
+        source: "synthetic imposed gradient".into(),
+        gradient: rows.map(|row| row.map(q)),
+    };
+    let rt = 8.314_462_618_153_24 * 300.0;
+    let iso = state([["2","0","0"],["0","2","0"],["0","0","2"]]);
+    let iso = iso.apply(&response, GaussianMember::Phantom).unwrap();
+    assert_eq!(iso.jacobian(), q("8"));
+    let g12 = iso.simple_shear(0, 1).unwrap().tangent_pa;
+    assert!(g12.contains(0.5 * rt));
+    assert!(!g12.contains(rt / 8.0));
+
+    let film = state([["1","0","0"],["0","1","0"],["0","0","3"]]);
+    let g0 = 3.0 * rt;
+    let film = film.apply(&response, GaussianMember::Affine).unwrap();
+    let xz = film.simple_shear(0, 2).unwrap();
+    let zx = film.simple_shear(2, 0).unwrap();
+    assert!(xz.tangent_pa.contains(3.0 * g0));
+    assert!(zx.tangent_pa.contains(g0 / 3.0));
+    assert!(xz.normal_stress_difference_pa.contains(8.0 * g0 / 3.0));
+    assert!(zx.normal_stress_difference_pa.contains(-8.0 * g0 / 3.0));
+    assert_eq!(xz.initial_shear_stress_pa.hi(), 0.0);
+
+    // Rotate the same film about y with cos=4/5, sin=3/5. Its volume is
+    // invariant, but its xz response in the laboratory frame changes.
+    let rotated = state([["4/5","0","9/5"],["0","1","0"],["-3/5","0","12/5"]]);
+    let rotated = rotated.apply(&response, GaussianMember::Affine).unwrap();
+    assert_eq!(rotated.jacobian(), q("3"));
+    let xz = rotated.simple_shear(0, 2).unwrap();
+    assert!(xz.tangent_pa.contains(g0 * 51.0 / 25.0));
+    assert!(xz.initial_shear_stress_pa.contains(g0 * 32.0 / 25.0));
+    assert!(rotated.simple_shear(1, 1).is_err());
+    assert!(rotated.simple_shear(3, 1).is_err());
+
+    for bad in [
+        state([["0","0","0"],["0","1","0"],["0","0","1"]]),
+        state([["-1","0","0"],["0","1","0"],["0","0","1"]]),
+        NetworkPrestate { scope: "other phase".into(), ..rotated.prestate().clone() },
+    ] {
+        assert_eq!(bad.apply(&response, GaussianMember::Affine).unwrap_err().code, RefusalCode::RungSlotSemantics);
+    }
+}

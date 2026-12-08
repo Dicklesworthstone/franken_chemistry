@@ -6,6 +6,7 @@
 //! determine the branching statistics. Gram masses determine species sol shares.
 
 pub mod bound;
+pub mod deformation;
 pub mod entanglement;
 pub mod equilibrium;
 pub mod gel;
