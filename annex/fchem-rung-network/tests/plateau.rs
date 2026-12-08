@@ -241,3 +241,58 @@ fn invalid_reference_volume_and_frequency_refuse() {
         .is_err()
     );
 }
+
+#[test]
+fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
+    use fchem_rung_network::equilibrium::{EquilibriumBulk, PermanentMember};
+
+    let bulk = |scope, temps, conversions, low, high| {
+        EquilibriumBulk::isotropic_dry(
+            scope,
+            temps,
+            conversions,
+            QuantityInput::specified(range(low, high), "synthetic relaxed bulk modulus").unwrap(),
+        )
+    };
+    let scope = "synthetic uniform network";
+    let temps = range("299", "301");
+    let conversions = range("0", "1");
+    let compressible = bulk(scope, temps, conversions, "2000", "4000").unwrap();
+    let response = |lo, hi| {
+        let solution = solve(&fixture(lo, hi)).unwrap();
+        let density =
+            NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+        PlateauResponse::from_density(density, query()).unwrap()
+    };
+    let full = response("1", "1");
+    let rt = 8.314_462_618_153_24 * 300.0;
+    for (member, shear) in [
+        (PermanentMember::Affine(&full), 3.0 * rt),
+        (PermanentMember::Phantom(&full), rt),
+    ] {
+        let band = compressible.young_pa(member).unwrap();
+        let expected = |k| 9.0 * k * shear / (3.0 * k + shear);
+        assert!(band.contains(expected(2000.0)));
+        assert!(band.contains(expected(4000.0)));
+        assert!((band.lo() - expected(2000.0)).abs() < 1e-7);
+        assert!((band.hi() - expected(4000.0)).abs() < 1e-7);
+        assert!(band.hi() < 3.0 * shear);
+    }
+    let no_gel = response("0", "0.4");
+    let zero = compressible.young_pa(PermanentMember::Affine(&no_gel)).unwrap();
+    assert_eq!((zero.lo(), zero.hi()), (0.0, 0.0));
+    let crossing = response("0.4", "1");
+    let mixed = compressible.young_pa(PermanentMember::Affine(&crossing)).unwrap();
+    assert_eq!(mixed.lo(), 0.0);
+    assert!(mixed.hi() > 0.0);
+    for unsupported in [
+        bulk("other phase", temps, conversions, "2", "4"),
+        bulk(scope, range("301", "305"), conversions, "2", "4"),
+        bulk(scope, temps, range("0", "0.9"), "2", "4"),
+    ] {
+        let refusal = unsupported.unwrap().young_pa(PermanentMember::Affine(&full)).unwrap_err();
+        assert_eq!(refusal.code, RefusalCode::RungSlotSemantics);
+    }
+    assert!(bulk(scope, temps, conversions, "0", "100").is_err());
+    assert!(EquilibriumBulk::isotropic_dry(scope, temps, conversions, QuantityInput::command(q("2"))).is_err());
+}

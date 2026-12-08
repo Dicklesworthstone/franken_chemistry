@@ -7,6 +7,7 @@
 
 pub mod bound;
 pub mod entanglement;
+pub mod equilibrium;
 pub mod gel;
 pub mod input;
 pub mod plateau;
