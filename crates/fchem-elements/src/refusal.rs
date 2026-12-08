@@ -17,6 +17,8 @@ pub enum RefusalCode {
     NonFinite,
     UnstatedUncertainty,
     MissingAxis,
+    /// The declared protocol extraction is undefined on the supplied trace.
+    ExtractUndefined,
     /// A conditional rung's declared model domain or input support is violated.
     NetworkDomain,
     PlateauPremise,
@@ -54,6 +56,7 @@ impl RefusalCode {
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+            Self::ExtractUndefined => "FCHEM-PROT-EXTRACT-UNDEFINED",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
             Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
             Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",

@@ -13,6 +13,7 @@ mod ledger;
 mod mechanism;
 mod network_mechanics;
 mod network_scission;
+mod tack;
 mod transition;
 
 pub use fchem_elements::{Rational, Refusal, RefusalCode, Result};
@@ -23,6 +24,7 @@ pub use ledger::*;
 pub use mechanism::*;
 pub use network_mechanics::*;
 pub use network_scission::*;
+pub use tack::*;
 pub use transition::*;
 
 pub(crate) fn undeclared(reason: impl Into<String>) -> Refusal {
