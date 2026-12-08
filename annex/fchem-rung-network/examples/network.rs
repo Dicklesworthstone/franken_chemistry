@@ -5,6 +5,8 @@
 #[allow(dead_code)]
 #[path = "../../support/formulation/bound_pu.rs"]
 pub(crate) mod bound_pu;
+#[path = "network/equilibrium.rs"]
+mod equilibrium;
 #[path = "network/mechanics.rs"]
 mod mechanics;
 #[path = "../../support/network.rs"]

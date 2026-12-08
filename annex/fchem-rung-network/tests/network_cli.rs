@@ -534,3 +534,39 @@ fn incomplete_selective_duplicate_or_invalid_scission_declarations_refuse() {
     let help = success(&words(&["--help"]));
     assert!(help.contains("--scission-model uniform-independent-ab"));
 }
+
+#[test]
+fn equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration() {
+    let mut flags = [
+        "--equilibrium-young", "affine", "isotropic-dry", "100000", "200000",
+        "illustrative", "synthetic relaxed bulk", "synthetic uniform network",
+        "295", "305", "0", "1",
+    ];
+    for member in ["affine", "phantom", "trapped"] {
+        flags[1] = member;
+        let above = success(&add_options(entanglement_command("1"), &flags));
+        assert!(above.contains(r#""equilibrium_young":{"status":"estimated""#));
+        assert!(above.contains(&format!(r#""member":"{member}","symmetry":"isotropic""#)));
+        assert!(above.contains(r#""source":"synthetic relaxed bulk""#));
+        assert!(above.contains(r#""young_modulus":{"lo":"#));
+        let below = success(&add_options(entanglement_command("0.5"), &flags));
+        assert!(below.contains(r#""young_modulus":{"lo":0,"hi":0,"unit":"Pa"}"#));
+    }
+    // The untrapped finite-frequency amplitude is positive below gel.
+    // Substituting it for the permanent term must refuse.
+    flags[1] = "temporary";
+    let bad = success(&add_options(entanglement_command("0.5"), &flags));
+    assert!(bad.contains(r#""equilibrium_young":{"status":"refused""#));
+    assert!(bad.contains("FCHEM-RUNG-SLOT-SEMANTICS"));
+    assert!(bad.contains(r#""trapped_entanglement":{"status":"estimated""#));
+
+    flags[1] = "affine";
+    for (index, invalid) in [(2, "cellular"), (7, "different phase"), (8, "301"), (11, "0.5")] {
+        let mut invalid_flags = flags;
+        invalid_flags[index] = invalid;
+        let record = success(&add_options(entanglement_command("1"), &invalid_flags));
+        assert!(record.contains(r#""equilibrium_young":{"status":"refused""#));
+        assert!(record.contains("FCHEM-RUNG-SLOT-SEMANTICS"));
+        assert!(record.contains(r#""affine_permanent_shear":{"lo":"#));
+    }
+}

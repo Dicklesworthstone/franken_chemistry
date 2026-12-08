@@ -351,3 +351,27 @@ controls, an 81-case interior parameter grid, tight uncertainty limits, overlapp
 equal endpoint bands, source preservation, invalid supports, method/scope mismatches,
 and rejection of every predicted Tg by the measured plateau premise. `tests/cure_tg_cli.rs`
 exercises the command, exact JSON values, provenance, bounded intake and refusal paths.
+
+## Equilibrium Young's modulus of the dry network
+
+Plan §12.3 and BD-350.04 define the elastic conversion for a homogeneous isotropic
+material. The optional network flag selects one permanent model member and supplies
+a positive, sourced relaxed bulk modulus, in pascals, for the same dry state:
+
+```text
+--equilibrium-young MEMBER isotropic-dry K_LOW_PA K_HIGH_PA KIND SOURCE FAMILY_OR_PHASE TEMP_LOW_K TEMP_HIGH_K CONVERSION_LOW CONVERSION_HIGH
+```
+
+`MEMBER` selects `affine`, `phantom` or `trapped`. The trapped choice also requires
+the linear-precursor declarations above. The declared bulk record covers the whole
+temperature and family-A conversion supports of the network query. Scope, temperature
+and conversion checks run even below gel. The caller declares homogeneous isotropy
+and the shared dry reference state.
+
+The returned equilibrium uniaxial modulus is `E = 9KG / (3K + G)`. This function
+increases in both positive bulk modulus and nonnegative permanent shear modulus, so
+outward interval arithmetic at the lower and upper corners encloses the model over
+the entire input box. Pre-gel E is exactly zero, including for a melt with a large
+relaxing amplitude. The numerical support describes the model only. The command keeps
+its original shear outputs beside the new estimate or its scoped refusal. A converted
+value has no grants and the command does not install a Maxwell material card.
