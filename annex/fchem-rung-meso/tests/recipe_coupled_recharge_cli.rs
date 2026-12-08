@@ -235,8 +235,11 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     assert_eq!(hotter.exit_code,0,"{}",hotter.output);
     let stage_numbers = |report: &str, field: &str| -> Vec<f64> {
         let marker = format!(r#""{field}":"#);
-        report.split(marker.as_str()).skip(1).map(|entry| {
-            entry.split(',').next().unwrap().parse().unwrap()
+        let coupled = report.split_once(r#""coupled":"#).unwrap().1
+            .split_once(r#","stage_capacities":"#).unwrap().0;
+        coupled.split(r#""elapsed_s":"#).skip(1).map(|stage| {
+            let value = stage.split_once(marker.as_str()).unwrap().1;
+            value.split(',').next().unwrap().parse().unwrap()
         }).collect()
     };
     // Constant growth permits a separate delay-equation reference:
