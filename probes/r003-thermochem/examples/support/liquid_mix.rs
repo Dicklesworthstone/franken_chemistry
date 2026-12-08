@@ -128,6 +128,203 @@ pub struct LiquidMixSpec {
     pub model: LiquidModel,
 }
 
+/// One canonical construction path for the pinned asymmetric liquid owners.
+/// This enum only dispatches their existing trait; it adds no activity law.
+#[derive(Clone, Debug)]
+pub enum PreparedExcessModel {
+    Nrtl(NrtlModelV1),
+    Uniquac(UniquacModelV1),
+}
+
+impl PreparedExcessModel {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Nrtl(_) => "nrtl",
+            Self::Uniquac(_) => "uniquac",
+        }
+    }
+}
+
+impl ExcessGibbsModelV1 for PreparedExcessModel {
+    fn species(&self) -> &[SpeciesId] {
+        match self {
+            Self::Nrtl(model) => model.species(),
+            Self::Uniquac(model) => model.species(),
+        }
+    }
+    fn temperature_domain(&self) -> [Temperature; 2] {
+        match self {
+            Self::Nrtl(model) => ExcessGibbsModelV1::temperature_domain(model),
+            Self::Uniquac(model) => ExcessGibbsModelV1::temperature_domain(model),
+        }
+    }
+    fn evaluate(
+        &self,
+        temperature: Temperature,
+        mole_fractions: &[f64],
+    ) -> Result<ExcessGibbsEvaluationV1, ExcessGibbsErrorV1> {
+        match self {
+            Self::Nrtl(model) => model.evaluate(temperature, mole_fractions),
+            Self::Uniquac(model) => model.evaluate(temperature, mole_fractions),
+        }
+    }
+}
+
+/// Sort components and both parameter axes before constructing the owner.
+/// Vapor-pressure sources paired with this model must use this canonical axis.
+pub fn prepare_excess_model(spec: &LiquidMixSpec) -> Result<PreparedExcessModel, LiquidMixError> {
+    let canonical = spec.canonicalized()?;
+    let ids = canonical
+        .species
+        .iter()
+        .map(|s| SpeciesId::new(s).expect("validated identity"))
+        .collect::<Vec<_>>();
+    let [minimum, maximum] = canonical.temperature_range_k.map(Temperature::new);
+    match &canonical.model {
+        LiquidModel::Nrtl { a, b_k, alpha } => {
+            NrtlModelV1::new(ids, a.clone(), b_k.clone(), alpha.clone(), minimum, maximum)
+                .map(PreparedExcessModel::Nrtl)
+                .map_err(excess_error)
+        }
+        LiquidModel::Uniquac {
+            a,
+            b_k,
+            r,
+            q,
+            q_prime,
+        } => {
+            let components = ids
+                .into_iter()
+                .enumerate()
+                .map(|(i, id)| {
+                    UniquacComponentV1::modified(
+                        id,
+                        r[i],
+                        q[i],
+                        q_prime.as_ref().map_or(q[i], |v| v[i]),
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(excess_error)?;
+            UniquacModelV1::new(components, a.clone(), b_k.clone(), minimum, maximum)
+                .map(PreparedExcessModel::Uniquac)
+                .map_err(excess_error)
+        }
+        LiquidModel::Regular { .. } => Err(error(
+            DOMAIN,
+            "the asymmetric excess-Gibbs adapter supports NRTL and UNIQUAC; use the existing regular-solution owner for a regular model",
+        )),
+    }
+}
+
+/// Prepared binary potential in canonical component order, reused by liquid
+/// coexistence and vapor/liquid calculations. Ideal mixing is common arithmetic;
+/// excess Gibbs energy and all activity derivatives come from the pinned owner.
+#[derive(Clone, Debug)]
+pub struct BinaryLiquid {
+    pub spec: LiquidMixSpec,
+    model: PreparedExcessModel,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BinaryLiquidPoint {
+    pub x: f64,
+    pub ln_gamma: [f64; 2],
+    pub g_mix_over_rt: f64,
+    pub chemical_potentials_over_rt: [Option<f64>; 2],
+    pub dg_dx_over_rt: Option<f64>,
+    pub d2g_dx2_over_rt: Option<f64>,
+    pub thermodynamic_factor: f64,
+}
+
+impl BinaryLiquid {
+    pub fn new(spec: &LiquidMixSpec) -> Result<Self, LiquidMixError> {
+        let canonical = spec.canonicalized()?;
+        if canonical.species.len() != 2 {
+            return Err(error(
+                DOMAIN,
+                "binary phase analysis requires exactly two liquid components",
+            ));
+        }
+        let model = prepare_excess_model(&canonical)?;
+        Ok(Self {
+            spec: canonical,
+            model,
+        })
+    }
+
+    pub fn at(&self, x: f64) -> Result<BinaryLiquidPoint, LiquidMixError> {
+        if !x.is_finite() || !(0.0..=1.0).contains(&x) {
+            return Err(error(DOMAIN, "binary composition must lie in [0,1]"));
+        }
+        let x = zero(x);
+        let y = 1.0 - x;
+        let e = self
+            .model
+            .evaluate(Temperature::new(self.spec.temperature_k), &[x, y])
+            .map_err(excess_error)?;
+        let gamma = [
+            e.ln_activity_coefficients()[0],
+            e.ln_activity_coefficients()[1],
+        ];
+        let g_mix_over_rt = ideal_reduced_gibbs(&[x, y]) + e.reduced_excess_gibbs();
+        let chemical_potentials_over_rt = [
+            (x > 0.0).then(|| ln(x) + gamma[0]),
+            (y > 0.0).then(|| ln(y) + gamma[1]),
+        ];
+        let jacobian = e.d_ln_gamma_dx();
+        let interaction = x * y * (jacobian[0] - jacobian[1] - jacobian[2] + jacobian[3]);
+        let thermodynamic_factor = 1.0 + interaction;
+        let dg_dx_over_rt = chemical_potentials_over_rt[0]
+            .zip(chemical_potentials_over_rt[1])
+            .map(|(a, b)| a - b);
+        let d2g_dx2_over_rt = if x > 0.0 && y > 0.0 {
+            Some(thermodynamic_factor / x / y)
+        } else {
+            None
+        };
+        if !g_mix_over_rt.is_finite()
+            || !thermodynamic_factor.is_finite()
+            || gamma.iter().any(|v| !v.is_finite())
+            || chemical_potentials_over_rt
+                .iter()
+                .chain([&dg_dx_over_rt, &d2g_dx2_over_rt])
+                .any(|v| v.is_some_and(|n| !n.is_finite()))
+        {
+            return Err(error(
+                NONFINITE,
+                "binary liquid potential or derivative cannot be represented",
+            ));
+        }
+        let euler = x * gamma[0] + y * gamma[1] - e.reduced_excess_gibbs();
+        audit(
+            euler
+                / (x * gamma[0])
+                    .abs()
+                    .max((y * gamma[1]).abs())
+                    .max(e.reduced_excess_gibbs().abs())
+                    .max(1.0),
+            "binary Euler homogeneity",
+        )?;
+        for (j, residual) in e.gibbs_duhem_column_residuals().iter().enumerate() {
+            let scale = (x * jacobian[j])
+                .abs()
+                .max((y * jacobian[2 + j]).abs())
+                .max(1.0);
+            audit(residual / scale, "binary Gibbs-Duhem columns")?;
+        }
+        Ok(BinaryLiquidPoint {
+            x,
+            ln_gamma: gamma,
+            g_mix_over_rt,
+            chemical_potentials_over_rt,
+            dg_dx_over_rt,
+            d2g_dx2_over_rt,
+            thermodynamic_factor,
+        })
+    }
+}
+
 fn finite_slice(values: &[f64], count: usize) -> bool {
     values.len() == count && values.iter().all(|x| x.is_finite())
 }
@@ -387,35 +584,9 @@ pub fn evaluate(
         .collect();
     let [minimum, maximum] = canonical.temperature_range_k.map(Temperature::new);
     let result = match &canonical.model {
-        LiquidModel::Nrtl { a, b_k, alpha } => {
-            let model =
-                NrtlModelV1::new(ids, a.clone(), b_k.clone(), alpha.clone(), minimum, maximum)
-                    .map_err(excess_error)?;
-            evaluate_excess(&canonical, "nrtl", &model, &mut cancelled)
-        }
-        LiquidModel::Uniquac {
-            a,
-            b_k,
-            r,
-            q,
-            q_prime,
-        } => {
-            let components = ids
-                .into_iter()
-                .enumerate()
-                .map(|(i, id)| {
-                    UniquacComponentV1::modified(
-                        id,
-                        r[i],
-                        q[i],
-                        q_prime.as_ref().map_or(q[i], |v| v[i]),
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(excess_error)?;
-            let model = UniquacModelV1::new(components, a.clone(), b_k.clone(), minimum, maximum)
-                .map_err(excess_error)?;
-            evaluate_excess(&canonical, "uniquac", &model, &mut cancelled)
+        LiquidModel::Nrtl { .. } | LiquidModel::Uniquac { .. } => {
+            let model = prepare_excess_model(&canonical)?;
+            evaluate_excess(&canonical, model.name(), &model, &mut cancelled)
         }
         LiquidModel::Regular {
             chi_constant,
