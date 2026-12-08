@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use fchem_formulation::basis::weighed::{BalanceCalibration, WeighedFeed, WeighingRecord};
+use fchem_formulation::basis::weighed::{ArticleRecord, BalanceCalibration, WeighedFeed, WeighingRecord};
 use fchem_formulation::{BasisDecl, FormulationCode, FormulationId, FormulationSpec, Rational,
     RationalInterval, RecipeDecl};
 
@@ -123,4 +123,78 @@ fn proportional_gram_commands_cannot_share_a_weighing_record() {
     assert_eq!(small.id(), large.id());
     assert!(WeighedFeed::bind(&small, record(&small)).is_ok());
     assert!(WeighedFeed::bind(&large, record(&small)).is_err());
+}
+
+fn article_record(feed: &WeighedFeed) -> ArticleRecord {
+    ArticleRecord {
+        feed_source: feed.record().source.clone(),
+        calibration_source: feed.record().calibration.source.clone(),
+        source: "finished test article after conditioning".into(),
+        indicated_g: interval("6", "7"),
+        retained_slots: BTreeMap::from([("catalyst".into(), "declared whole-slot retention".into())]),
+    }
+}
+
+#[test]
+fn article_loss_and_fractions_share_one_balance_at_both_weighings() {
+    let recipe = recipe(BasisDecl::MassGrams, "7", "3");
+    let mut input = record(&recipe);
+    input.indicated_g = BTreeMap::from([
+        ("solvent".into(), interval("6", "8")),
+        ("catalyst".into(), interval("2", "3")),
+    ]);
+    let feed = WeighedFeed::bind(&recipe, input).unwrap();
+    let result = feed.finish_article(article_record(&feed)).unwrap();
+    let bounds = result.bounds();
+    assert_eq!(bounds.article_mass_g, interval("6", "15"));
+    assert_eq!(bounds.net_loss_g, interval("1", "11"));
+    assert_eq!(bounds.retained_fractions["catalyst"], interval("2/7", "4/7"));
+    assert_eq!(bounds.remainder_fraction, interval("3/7", "5/7"));
+
+    for a in [q("6"), q("7"), q("8")] {
+        for b in [q("2"), q("5/2"), q("3")] {
+            let feed_readings = BTreeMap::from([("solvent".into(), a), ("catalyst".into(), b)]);
+            for article in [q("6"), q("13/2"), q("7")] {
+                for scale in [q("1"), q("3/2"), q("2")] {
+                    for offset in [q("0"), q("1/2"), q("1")] {
+                        let p = result.evaluate(&feed_readings, article, scale, offset).unwrap();
+                        let final_g = article.checked_mul(scale).unwrap().checked_add(offset).unwrap();
+                        let retained_g = b.checked_mul(scale).unwrap().checked_add(offset).unwrap();
+                        let feed_g = a.checked_mul(scale).unwrap().checked_add(offset).unwrap()
+                            .checked_add(retained_g).unwrap();
+                        assert_eq!(p.net_loss_g, feed_g.checked_sub(final_g).unwrap());
+                        assert!(bounds.net_loss_g.contains(p.net_loss_g));
+                        assert_eq!(p.retained_fractions["catalyst"], retained_g.checked_div(final_g).unwrap());
+                        assert!(bounds.retained_fractions["catalyst"].contains(p.retained_fractions["catalyst"]));
+                        assert_eq!(p.remainder_fraction.checked_add(p.retained_fractions["catalyst"]).unwrap(), Rational::ONE);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn article_binding_refuses_inconsistent_whole_batch_accounting() {
+    let recipe = recipe(BasisDecl::MassGrams, "3", "7");
+    let feed = WeighedFeed::bind(&recipe, record(&recipe)).unwrap();
+    let mut record = article_record(&feed);
+    // Catalyst reading extends to 8; an article as light as 6 cannot retain it all.
+    assert!(feed.finish_article(record.clone()).is_err());
+    record.retained_slots.clear();
+    assert!(feed.finish_article(record.clone()).is_ok());
+    let mut wrong = record.clone();
+    wrong.feed_source = "different batch".into();
+    assert!(feed.finish_article(wrong).is_err());
+    let mut wrong = record.clone();
+    wrong.calibration_source = "different balance".into();
+    assert!(feed.finish_article(wrong).is_err());
+    let mut wrong = record.clone();
+    wrong.indicated_g = interval("8", "9");
+    assert!(feed.finish_article(wrong).is_err());
+    let mut wrong = record.clone();
+    wrong.indicated_g = interval("0", "8");
+    assert!(feed.finish_article(wrong).is_err());
+    record.retained_slots.insert("unweighed".into(), "declared".into());
+    assert!(feed.finish_article(record).is_err());
 }

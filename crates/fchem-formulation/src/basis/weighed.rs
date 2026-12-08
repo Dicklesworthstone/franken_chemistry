@@ -2,8 +2,10 @@
 //! apply to all net readings, each from a separate weighing. Reading intervals are
 //! a declared box conditional on that calibration. There is no probability law.
 
+mod article;
 mod pu_index;
 
+pub use article::{ArticleBounds, ArticlePoint, ArticleRecord, WeighedArticle};
 pub use pu_index::WeighedPuIndex;
 
 use std::collections::BTreeMap;
