@@ -23,7 +23,7 @@ definitional_kinds = ["interval-source-fact", "algebraic-identity"]
 default_refusal_gate = "G-GYM-03"
 # Rule 12's model-free allow-list (§49.1 `declared_color`): the only numerical images that may declare
 # `verified-enclosure`, and only with `Exact` or `Enclosure` (BD-059.06; committed beside the map).
-model_free_images = ["sr0-ciaaw-pack", "sr0-exact-simplex"]
+model_free_images = ["sr0-ciaaw-pack", "sr0-exact-simplex", "sr0-pu-conv-1"]
 
 # Proposition kinds (§48.12 first table). One branch per upstream class the kind may adopt ("none" included).
 [[branch]]
@@ -241,6 +241,13 @@ id = "algebraic-identity/sr0-exact-simplex"
 kind = "algebraic-identity"
 image = "sr0-exact-simplex"
 floor = ["G-VV-CG0-04"]
+provider = []
+
+[[keyed]]
+id = "algebraic-identity/sr0-pu-conv-1"
+kind = "algebraic-identity"
+image = "sr0-pu-conv-1"
+floor = ["G-DATA-15", "G-ID-92", "G-VV-CG0-04"]
 provider = []
 
 [[keyed]]

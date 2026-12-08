@@ -255,9 +255,26 @@ pub fn check_reported(
 
 /// The `fchem-claims.json` rows `recipe.toml` names for the index and the balance (`None` when it names none).
 fn rows(recipe_toml: &[u8]) -> Result<(Option<String>, Option<String>), String> {
+    let read_row = |field: &str, expected: &str| -> Result<Option<String>, String> {
+        let row = super::cards::root_string(recipe_toml, "recipe.toml", field)?;
+        if let Some(actual) = &row
+            && actual != expected
+        {
+            return Err(format!(
+                "recipe.toml: {field} must name {expected}, found {actual}"
+            ));
+        }
+        Ok(row)
+    };
     Ok((
-        super::cards::root_string(recipe_toml, "recipe.toml", "index_claims_row")?,
-        super::cards::root_string(recipe_toml, "recipe.toml", "equivalents_claims_row")?,
+        read_row(
+            "index_claims_row",
+            "formulation/sr0-pu-conv-1/commanded-isocyanate-index",
+        )?,
+        read_row(
+            "equivalents_claims_row",
+            "formulation/sr0-pu-conv-1/active-hydrogen-equivalents",
+        )?,
     ))
 }
 

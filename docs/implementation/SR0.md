@@ -384,6 +384,15 @@ the first two recorded red receipts, as their `expected/` tables predict:
 - J-B-01: identity green; stoichiometry is `Verified` through K-VER but withheld for the same missing claims rows;
   later stages `Absent`.
 
+A custom copy of J-B-01 can print the nominal commanded index and active-hydrogen balance. Set these root keys in its `recipe.toml`.
+
+```toml
+index_claims_row = "formulation/sr0-pu-conv-1/commanded-isocyanate-index"
+equivalents_claims_row = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents"
+```
+
+Each key enables one quantity. Both values are conditional on PU-CONV-1 and the recipe’s declared card values. The runner records those conditions alongside the numbers. The checked-in J-B-01 bundle omits both keys.
+
 J-B-02's transcript, recorded at eb8c665, is the first green receipt. The owner's question "won't turn sticky over
 time" is a structured requirement file, and its honest M0 answer is a typed refusal, `FCHEM-DUR-SERVICE-LIFE`, whose
 fix is a measurement plan citing registered protocol ids; K-OBS and K-PROMO are asked and both deny. A green J-B-02
