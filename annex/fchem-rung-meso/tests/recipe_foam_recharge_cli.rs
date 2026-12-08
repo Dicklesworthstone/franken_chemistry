@@ -616,3 +616,40 @@ fn synthetic_invocation_is_complete_and_replayable() {
         cli::bound_pu::design::strings(args.iter().map(String::as_str))
     );
 }
+
+#[test]
+fn class_specific_stage_growth_changes_only_the_selected_class_and_its_latent_inventory() {
+    let mut args = command();
+    let baseline = cli::prepare(&args).unwrap();
+    let override_card = words(&[
+        "--stage-growth-linear", "cool", "large", "10", "10", "illustrative",
+        "SYNTHETIC cold-stage large-class growth", "293", "295",
+    ]);
+    insert_before(&mut args, "--foam", override_card.clone());
+    let with_growth = cli::prepare(&args).unwrap();
+    let before = baseline.result.recharge().final_trace();
+    let after = with_growth.result.recharge().final_trace();
+    assert_eq!(before.classes[1].name, "small");
+    assert_eq!(before.classes[1], after.classes[1]);
+    assert!(after.classes[0].crystallized_fraction.lo() > before.classes[0].crystallized_fraction.hi());
+    assert_eq!(before.never_nucleated_fraction, after.never_nucleated_fraction);
+    assert!(with_growth.result.final_capacity().available_total_j.lo()
+        > baseline.result.final_capacity().available_total_j.lo());
+    let report = cli::execute(&args);
+    assert_eq!(report.exit_code, 0, "{}", report.output);
+    assert!(report.output.contains(r#""declaration":"SYNTHETIC cold-stage large-class growth""#));
+    insert_before(&mut args, "--foam", override_card);
+    assert!(refusal(&args).contains("duplicate stage/class growth duration"));
+}
+
+#[test]
+fn stage_growth_override_rejects_unknown_keys_and_an_uncovered_stage_temperature() {
+    for (stage, class, t_hi) in [("other", "large", "295"), ("cool", "other", "295"), ("cool", "large", "293")] {
+        let mut args = command();
+        insert_before(&mut args, "--foam", words(&[
+            "--stage-growth-linear", stage, class, "1", "3", "illustrative",
+            "SYNTHETIC declared local rate", "290", t_hi,
+        ]));
+        refusal(&args);
+    }
+}

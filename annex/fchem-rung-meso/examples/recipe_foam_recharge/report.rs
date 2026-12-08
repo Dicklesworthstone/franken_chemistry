@@ -21,7 +21,7 @@ fn growth_json(growth: &GrowthLaw, declaration: &str) -> String {
             r#"{{"kind":"linear","duration":{},"temperature_domain":{},"declaration":{}}}"#,
             sourced_json(duration_s, "s"),
             quantity(*valid_temperature_k, "K"),
-            string(declaration),
+            string(duration_s.source()),
         ),
     }
 }
@@ -127,7 +127,7 @@ pub(super) fn output_json(prepared: &PreparedRecharge) -> Result<String> {
             "class shares partition the full melting capacity of the one identified conserved capsule stream; they are not capsule number fractions",
             "the melting DSC reference applies to every class and to the declared recharge cycle only under the explicit transfer assumption",
             "per-stage sourced hazard cards cover the entire declared temperature and radius support; no interpolation or implicit missing contribution",
-            "each class retains one growth law and its source across all chronological stages; growing cohorts are never reset",
+            "each finite-growth class carries fractional progress through all stages using its sourced duration at each stage",
             "the declared thermal reduction bounds cover the whole history and every stage transition at the actual operating boundary",
             "available next-melt capacity excludes sensible heat; its balance is bookkeeping, not a comparison with a crystallization DSC exotherm",
             "joint recipe and gas-loss inputs remain shared; displayed marginal intervals must not be recombined as independent physical states",
@@ -147,7 +147,8 @@ pub(super) fn help_json() -> String {
         strings([
             "--population-binding CAPSULE_SLOT EXPECTED_CAPSULE_ID RECHARGE_CYCLE SPECIMEN_STATE MELTING_CAPACITY_TRANSFER_ASSUMPTION",
             "--class NAME LATENT_CAPACITY_SHARE RADIUS_LO_M RADIUS_HI_M KIND SOURCE STATE (repeatable; exact positive shares sum to one)",
-            "--growth-linear CLASS SECONDS_LO SECONDS_HI KIND SOURCE TEMP_LO_K TEMP_HI_K (one fixed law per class)",
+            "--growth-linear CLASS SECONDS_LO SECONDS_HI KIND SOURCE TEMP_LO_K TEMP_HI_K (default finite law for this class)",
+            "--stage-growth-linear STAGE CLASS SECONDS_LO SECONDS_HI KIND SOURCE TEMP_LO_K TEMP_HI_K (override for one stage/class with carried progress)",
             "--growth-instantaneous CLASS APPROXIMATION_SOURCE (alternative to finite growth, explicit for each class)",
             "--stage LABEL SECONDS_LO SECONDS_HI KIND SOURCE TEMP_LO_K TEMP_HI_K KIND SOURCE (repeatable in chronological order; duration bounds must be equal and positive)",
             "--hazard STAGE CLASS REFERENCE_RADIUS_M TEMP_LO_K TEMP_HI_K RADIUS_LO_M RADIUS_HI_M VOLUME_LO_PER_S VOLUME_HI_PER_S KIND SOURCE SURFACE_LO_PER_S SURFACE_HI_PER_S KIND SOURCE NUCLEANT_LO_PER_S NUCLEANT_HI_PER_S KIND SOURCE (exactly one per stage/class)",

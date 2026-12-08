@@ -84,6 +84,7 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
     let mut relaxation = None;
     let mut classes = BTreeMap::new();
     let mut growth = BTreeMap::new();
+    let mut stage_growth = BTreeMap::new();
     let mut stages = Vec::new();
     let mut stage_names = BTreeSet::new();
     let mut hazards = BTreeMap::new();
@@ -158,6 +159,18 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                     }
                 };
                 unique(&mut growth, fields[0].clone(), value, "class growth law")?;
+            }
+            "--stage-growth-linear" => {
+                if stage_growth.len() == MAX_HISTORY_CELLS {
+                    return Err(invalid("stage growth cards exceed the class-stage envelope"));
+                }
+                let fields = take(arguments, &mut cursor, 8, flag)?;
+                unique(
+                    &mut stage_growth,
+                    (fields[0].clone(), fields[1].clone()),
+                    (sourced(&fields[2..6])?, range(&fields[6..8])?),
+                    "stage/class growth duration",
+                )?;
             }
             "--stage" => {
                 if stages.len() == MAX_HISTORY_STAGES {
@@ -304,8 +317,9 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                 .classes()
                 .iter()
                 .map(|class| {
+                    let key = (stage.name.clone(), class.name().to_owned());
                     let card = hazards
-                        .get(&(stage.name.clone(), class.name().to_owned()))
+                        .get(&key)
                         .ok_or_else(|| {
                             missing(&format!(
                                 "--hazard for stage {:?}, class {:?}",
@@ -313,10 +327,13 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                                 class.name()
                             ))
                         })?;
-                    Ok((
-                        class.name().to_owned(),
-                        HistoryKinetics::new(card.clone(), class.growth().clone()),
-                    ))
+                    let kinetics = match stage_growth.remove(&key) {
+                        Some((duration, domain)) => HistoryKinetics::with_stage_linear_growth(
+                            card.clone(), duration, domain,
+                        )?,
+                        None => HistoryKinetics::new(card.clone(), class.growth().clone()),
+                    };
+                    Ok((class.name().to_owned(), kinetics))
                 })
                 .collect::<Result<Vec<_>>>()?;
             HistorySegment::new(
@@ -328,6 +345,9 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
             )
         })
         .collect::<Result<Vec<_>>>()?;
+    if !stage_growth.is_empty() {
+        return Err(invalid("a growth card names an unknown stage or population class"));
+    }
     Ok(Parsed {
         population,
         segments,

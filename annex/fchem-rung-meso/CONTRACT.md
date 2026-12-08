@@ -371,7 +371,9 @@ Run the native, memory-safe illustrative history journey with
 Its default is a 60 s warm stage followed by a 60 s cool stage, with different
 declared hazards and a fixed 90 s growth duration. Repeated
 `--stage LABEL EXACT_SECONDS TEMP_LO_K TEMP_HI_K RATE_LO_PER_S RATE_HI_PER_S SOURCE`
-options replace those defaults in chronological order. `--instantaneous`,
+options replace those defaults in chronological order. A stage-specific
+`--stage-growth LABEL SECONDS_LO SECONDS_HI SOURCE` supplies a local growth
+duration while retaining progress of all earlier nuclei. `--instantaneous`,
 `--surface`, `--growth-seconds LO HI SOURCE` and
 `--latent-capacity-j LO HI SOURCE` expose the assumptions explicitly. The journey
 uses the same two synthetic size classes as the single-hold control. Every
@@ -587,8 +589,10 @@ or fixture kinetics enter this path. The complete expected capsule identity, que
 transfer assumption are explicit inputs. A mismatched capsule, core or melting scan refuses.
 
 Exact positive class shares partition the full melting capacity and sum to one; they are not capsule-number
-fractions. Each class requires a sourced radius and a fixed finite-growth law or explicit instantaneous-growth
-approximation. Every chronological stage requires one sourced hazard card per class, with all volume, surface and
+fractions. Each class requires a sourced radius and a default finite-growth law or explicit instantaneous-growth
+approximation. A finite-growth class accepts a local rate through
+`--stage-growth-linear STAGE CLASS SECONDS_LO SECONDS_HI KIND SOURCE TEMP_LO_K TEMP_HI_K`. Each override
+applies to the named stage and class, covers its entire temperature support and retains its own source in the report. Every chronological stage requires one sourced hazard card per class, with all volume, surface and
 nucleant contributions declared, including zero contributions. The thermal-reduction envelope and its sourced
 feedback/relaxation bounds cover the entire history and its transitions. Existing bounded history kernels enforce
 stage timing, applicability domains and work limits, and carry growing cohorts across stage boundaries.
