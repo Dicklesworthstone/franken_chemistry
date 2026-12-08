@@ -157,6 +157,7 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeCoupled> {
                     "--controls" => 6,
                     "--class" => 7,
                     "--hazard" => 15,
+                    "--growth-clock" => 10,
                     "--volume-rate" | "--surface-rate" | "--nucleant-rate" => 5,
                     "--stage" => 13,
                     "--class-growth" => match arguments.get(cursor + 1).map(String::as_str) {

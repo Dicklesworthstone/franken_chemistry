@@ -9,7 +9,7 @@ use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 use fchem_rung_meso::pcm_coupled::{
     CommonTemperatureBody, CoupledBathStage, CoupledClass, CoupledControls, CoupledPopulation,
-    CoupledRecharge, ExponentialTemperatureHazard, coupled_recharge,
+    CoupledRecharge, ExponentialGrowthClock, ExponentialTemperatureHazard, coupled_recharge,
 };
 use fchem_rung_meso::pcm_population::{CapsuleClass, GrowthLaw, HazardCard};
 use std::collections::BTreeMap;
@@ -113,6 +113,7 @@ fn prepare_input(
     let mut initial_state = None;
     let mut growth = None;
     let mut class_growth = BTreeMap::new();
+    let mut growth_clocks = BTreeMap::new();
     let mut classes = BTreeMap::new();
     let mut hazards = BTreeMap::new();
     let mut volume = BTreeMap::new();
@@ -231,6 +232,19 @@ fn prepare_input(
                 };
                 unique(target, &values[0], sourced(&values[1..5])?, flag)?;
             }
+            "--growth-clock" => {
+                let values = take(arguments, &mut cursor, 10, flag)?;
+                unique(
+                    &mut growth_clocks,
+                    &values[0],
+                    ExponentialGrowthClock {
+                        reference_temperature_k: sourced(&values[1..5])?,
+                        temperature_scale_k: sourced(&values[5..9])?,
+                        assumption: values[9].clone(),
+                    },
+                    flag,
+                )?;
+            }
             "--class-growth" => {
                 let class_and_law = take(arguments, &mut cursor, 2, flag)?;
                 let value = match class_and_law[1].as_str() {
@@ -345,7 +359,8 @@ fn prepare_input(
             hazard.temperature_domain,
             hazard.assumption,
         )?;
-        coupled_classes.push(CoupledClass::new(
+        let clock = growth_clocks.remove(&name);
+        let entry = CoupledClass::new(
             CapsuleClass::new(
                 name,
                 class.share,
@@ -355,13 +370,18 @@ fn prepare_input(
                 growth.law,
             )?,
             law,
-        )?);
+        )?;
+        coupled_classes.push(match clock {
+            Some(clock) => entry.with_growth_clock(clock)?,
+            None => entry,
+        });
     }
     if !hazards.is_empty()
         || !volume.is_empty()
         || !surface.is_empty()
         || !nucleant.is_empty()
         || !class_growth.is_empty()
+        || !growth_clocks.is_empty()
     {
         return Err(invalid(
             "a hazard, rate or growth card names an undeclared class; no unused input is silently dropped",
@@ -468,6 +488,15 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
                             ..
                         } => exact(*valid_temperature_k, "K"),
                     },
+                ),
+                (
+                    "growth_clock",
+                    entry.growth_clock().map_or_else(|| "null".to_owned(), |clock| object([
+                        ("law", string("exp(-(T_specimen-T_ref)/theta_growth)")),
+                        ("reference_temperature", input(&clock.reference_temperature_k, "K")),
+                        ("temperature_scale", input(&clock.temperature_scale_k, "K")),
+                        ("assumption", string(&clock.assumption)),
+                    ])),
                 ),
                 (
                     "growth_declaration",
@@ -616,7 +645,7 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
         (
             "model",
             string(
-                "common-temperature population; exponential temperature-dependent hazards; declared instantaneous or fixed-duration linear growth per class",
+                "common-temperature population; exponential temperature-dependent hazards; instantaneous or finite linear growth per class with optional specimen-temperature growth clock",
             ),
         ),
         (
@@ -657,7 +686,7 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
         (
             "numerical_error_scope",
             string(
-                "local step-doubling estimates only; finite growth uses unscaled state and retained-survival-history discrepancies, instantaneous-only populations use endpoint discrepancies divided by three; not certified truncation bounds or global error guarantees",
+                "local step-doubling estimates only; finite growth uses unscaled state and retained-survival-history discrepancies and any declared growth-clock change, instantaneous-only populations use endpoint discrepancies divided by three; not certified truncation bounds or global error guarantees",
             ),
         ),
         (
@@ -714,7 +743,7 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
         (
             "limitations",
             string(
-                "Linear growth uses one sourced, positive, constant duration over the whole declared body-temperature domain. No temperature-dependent growth duration, remelting, internal temperature gradients, leakage, phase-path inference, shell-integrity inference, melting-capacity transfer or product admission. Original classes, growing cohorts and crystallization energies are retained across every stage.",
+                "Finite growth uses a sourced reference duration. The optional exponential growth clock slows as the specimen warms over its declared sub-melting domain. Remelting, internal temperature gradients, leakage, phase-path inference and product admission are outside this model. Original classes, growing cohorts and crystallization energies are retained across every stage.",
             ),
         ),
     ])
@@ -743,9 +772,10 @@ fn help_json() -> String {
             "--nucleant-rate NAME LO HI KIND SOURCE",
             "--class-growth NAME instantaneous SOURCE (only with --growth per-class)",
             "--class-growth NAME linear LO HI KIND SOURCE TMIN TMAX (only with --growth per-class)",
+            "--growth-clock NAME TREF_LO_K TREF_HI_K KIND SOURCE THETA_LO_K THETA_HI_K KIND SOURCE ASSUMPTION (optional for finite growth)",
             "--stage LABEL DURATION_LO DURATION_HI KIND TIME_SOURCE BATH_LO BATH_HI KIND BATH_SOURCE G_LO G_HI KIND CONDUCTANCE_SOURCE",
         ].into_iter().map(string))),
-        ("scope", string("Every class requires all three reference rate components and its hazard law. Per-class growth requires exactly one explicit law for every class; global instantaneous growth cannot be mixed with per-class declarations. Linear duration must be a positive sourced point value, constant over a domain covering the whole body domain. Chronological stages retain survival and growing cohorts. Specimen sensible C includes inert dilution. Q is a separately sourced crystallization exotherm, not melting DSC. All temperatures and the conservative remaining-release envelope must stay inside the declared strictly sub-melting domain.")),
+        ("scope", string("Every class requires all three reference rate components and its hazard law. Per-class growth requires exactly one explicit law for every class; global instantaneous growth cannot be mixed with per-class declarations. Linear growth needs a positive sourced duration at its reference temperature. An optional growth-clock card specifies a separate growth scale in kelvin. The class growth domain must cover the whole body domain. Chronological stages retain survival and growing cohorts. Specimen sensible C includes inert dilution. Q is a separately sourced crystallization exotherm, not melting DSC. All temperatures and the conservative remaining-release envelope must stay inside the declared strictly sub-melting domain.")),
         ("model_status", string("Estimated")),
         ("admitted", "false".into()),
         ("grants", "[]".into()),

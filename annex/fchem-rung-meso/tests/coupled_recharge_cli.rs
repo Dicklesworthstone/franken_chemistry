@@ -537,3 +537,23 @@ fn coupled_cli_keeps_quoted_backslash_and_newline_sources_json_escaped() {
     );
     assert!(!result.output.contains('\n'));
 }
+
+#[test]
+fn optional_growth_clock_rejects_unused_duplicate_and_incompatible_class_cards() {
+    let card = words(&[
+        "--growth-clock", "one", "295", "295", "illustrative", "reference",
+        "2", "2", "illustrative", "growth scale", "SYNTHETIC thermal clock",
+    ]);
+    let mut unknown = finite_isothermal_command();
+    let mut other = card.clone();
+    other[1] = "unknown".to_owned();
+    unknown.extend(other);
+    refusal(unknown, "undeclared class");
+    let mut duplicate = finite_isothermal_command();
+    duplicate.extend(card.clone());
+    duplicate.extend(card.clone());
+    refusal(duplicate, "repeats class");
+    let mut instantaneous = command();
+    instantaneous.extend(card);
+    refusal(instantaneous, "finite linear growth duration");
+}

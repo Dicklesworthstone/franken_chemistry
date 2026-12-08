@@ -470,7 +470,7 @@ refinement, carried growth at bath changes, and stable tiny crystal/late tails.
 The retained-history control plants a zero-exotherm Newton-cooling case whose
 endpoint fractions agree while its within-step survival history exceeds the
 requested tolerance, then checks refusal and successful refinement separately.
-Full internal thermal states, temperature-dependent growth, empirical calibration and
+Full internal thermal states, general growth-rate curves, empirical calibration and
 the complete FW-29/G-RUNG-61 admission gates remain open.
 
 ## Recipe-bound coupled thermal and melting inventory
@@ -503,7 +503,10 @@ These intervals retain melting DSC support and arithmetic rounding conditional
 on numerical fractions, not global trajectory or physical error bounds.
 
 `recipe_coupled_recharge` composes the shared authored foam/recipe and coupled
-parsers. It requires both DSC branches, an explicit physical selection, all
+parsers. Both commands accept
+`--growth-clock NAME TREF_LO_K TREF_HI_K KIND SOURCE THETA_LO_K THETA_HI_K KIND SOURCE ASSUMPTION`
+for a finite-growth class. Each quantity must be a sourced point. The full JSON
+record retains the separate growth and hazard parameters. The recipe path requires both DSC branches, an explicit physical selection, all
 class allocations and all thermal/numerical inputs. Shadow energy/capacity
 flags refuse. Foam point or joint-latent conditioning that this selected-point
 adapter cannot retain also refuses rather than disappearing. The JSON report

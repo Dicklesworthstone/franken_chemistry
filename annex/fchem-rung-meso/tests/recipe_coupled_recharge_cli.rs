@@ -164,3 +164,31 @@ fn only_user_authored_inputs_run_and_help_explains_conditional_scope() {
     assert!(help.output.contains("--class-growth"));
     assert!(help.output.contains("--melting-share"));
 }
+
+#[test]
+fn recipe_growth_clock_changes_released_heat_and_available_melting_capacity() {
+    let mut args = fixture::command();
+    let control = at(&args, "--controls");
+    args[control + 3] = "0.0001".into();
+    args[control + 4] = "0.0001".into();
+    let baseline = cli::prepare(&args).unwrap();
+    let i = at(&args, "--foam");
+    args.splice(i..i, [
+        "--growth-clock", "large",
+        "290", "290", "illustrative", "SYNTHETIC growth reference temperature",
+        "5", "5", "illustrative", "SYNTHETIC independent growth scale",
+        "SYNTHETIC large-class growth slows as the specimen warms",
+    ].map(str::to_owned));
+    let scaled = cli::prepare(&args).unwrap();
+    let original = &baseline.result.recharge().traces()[0];
+    let changed = &scaled.result.recharge().traces()[0];
+    assert!(changed.temperature_k < original.temperature_k);
+    assert!(changed.released_crystallization_energy_j < original.released_crystallization_energy_j);
+    assert!(scaled.result.capacities()[0].available_total_j.lo()
+        < baseline.result.capacities()[0].available_total_j.lo());
+    assert!(changed.energy_residual_j.abs() < 1e-5);
+    let output = cli::report(&scaled).unwrap();
+    assert!(output.contains("SYNTHETIC independent growth scale"));
+    assert!(output.contains("SYNTHETIC large-class growth slows as the specimen warms"));
+    assert!(output.contains("exp(-(T_specimen-T_ref)/theta_growth)"));
+}
