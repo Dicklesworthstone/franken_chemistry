@@ -43,7 +43,7 @@ pub struct PopulationMaterialBinding {
 }
 
 impl PopulationMaterialBinding {
-    fn check(
+    pub(crate) fn check(
         &self,
         formulation: FormulationId,
         capsule: IngredientId,
