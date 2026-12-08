@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+#[path = "support/weighed_record.rs"]
+mod weighed_record;
 #[allow(dead_code)]
 #[path = "../examples/recipe_coupled_recharge.rs"]
 mod cli;
@@ -195,4 +197,57 @@ fn recipe_growth_clock_changes_released_heat_and_available_melting_capacity() {
     assert!(output.contains("SYNTHETIC independent growth scale"));
     assert!(output.contains("SYNTHETIC large-class growth slows as the specimen warms"));
     assert!(output.contains("exp(-(T_specimen-T_ref)/theta_growth)"));
+}
+
+#[test]
+fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
+    let mut args = fixture::command();
+    let recipe = args[at(&args, "--recipe") + 1].clone();
+    let record = weighed_record::record(&std::fs::read_to_string(&recipe).unwrap());
+    args.truncate(at(&args, "--foam"));
+    let i = at(&args, "--physical-point");
+    args.splice(i..i+6, ["--balance-point","1.5","0","50","0.85","100","10","synthetic joint weighing selection"].map(str::to_owned));
+    for name in ["polyol_a","polyol_b","water","deoa","surfactant","catalysts","mpcm","pmdi"] {
+        args.extend(["--feed-reading",name,"10"].map(str::to_owned));
+    }
+    args.extend(["--weighed-article".into(),recipe,"-".into()]);
+    let run = |args: &[String]| cli::execute_with_input(args,&mut record.as_bytes());
+    let out = run(&args);
+    assert_eq!(out.exit_code,0,"{}",out.output);
+    for value in [
+        "fchem.weighed-article-coupled-recharge.v1",r#""article_mass_g":"75","core_mass_g":"51/4""#,
+        r#""full_melting":{"lo":"2295","hi":"2550","unit":"J"}"#,
+        r#""full_melting":{"lo":"1440","hi":"3600","unit":"J"}"#,
+        r#""full_melting_per_finished_mass":{"lo":"144/5","hi":"36","unit":"J/g-final-article"}"#,
+        r#""full_melting_per_finished_mass":{"lo":"153/5","hi":"34","unit":"J/g-final-article"}"#,
+        r#""lo":"1275","hi":"1275","unit":"J""#, r#""lo":"750","hi":"750","unit":"J/K""#,
+        "released_crystallization_energy", "stage_capacities", "final_next_melt_capacity",
+        r#""uncertainty_propagated_through_thermal_history":false"#,
+    ] {
+        assert!(out.output.contains(value),"missing {value}: {}",out.output);
+    }
+    // Both class shares remain fixed. Changing the selected sensible heat changes
+    // the observed self-heating in the first insulated hold, even on the same weighing.
+    let mut lower_capacity = args.clone();
+    let i = at(&lower_capacity,"--balance-point");
+    lower_capacity[i+6] = "8".into();
+    let hotter = run(&lower_capacity);
+    assert_eq!(hotter.exit_code,0,"{}",hotter.output);
+    let temperature = |report: &str| -> f64 {
+        report.split_once(r#""temperature_k":"#).unwrap().1.split(',').next().unwrap().parse().unwrap()
+    };
+    assert!(temperature(&hotter.output) > temperature(&out.output));
+    for (flag,offset,value) in [
+        ("--balance-point",1,"0.9"),("--balance-point",2,"1"),("--balance-point",3,"51"),
+        ("--balance-point",4,"0.99"),("--balance-point",5,"120"),("--balance-point",6,"20"),
+        ("--feed-reading",2,"11"),("--crystallization-dsc",8,"melting"),
+    ] {
+        let mut bad = args.clone();
+        let at = at(&bad,flag) + offset;
+        bad[at] = value.into();
+        assert_eq!(run(&bad).exit_code,2,"accepted invalid selection {flag} {offset} {value}");
+    }
+    let i = at(&args,"--feed-reading");
+    args.drain(i..i+3);
+    assert_eq!(run(&args).exit_code,2);
 }

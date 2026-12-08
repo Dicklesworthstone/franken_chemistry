@@ -20,6 +20,8 @@ mod json;
 mod report;
 #[path = "recipe_foam_recharge/weighed.rs"]
 mod weighed;
+#[path = "thermal/documents.rs"]
+mod documents;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;

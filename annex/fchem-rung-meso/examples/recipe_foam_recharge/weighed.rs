@@ -1,43 +1,20 @@
 //! Evaluate recharge from a recipe and its final whole-article weighing.
-use std::fs::File;
 use std::io::Read;
 
-use super::bound_pu::design::{formulation_error, invalid, string};
+use super::bound_pu::design::{formulation_error, string};
 use super::bound_pu::pu::quantity;
 use super::{input, report};
 use super::json::{interval_json, sourced_json};
 use fchem_elements::Result;
 use fchem_formulation::{RationalInterval, RecipeDecl};
-use fchem_formulation::recipe::toml::MAX_DOCUMENT_BYTES;
 use fchem_formulation::recipe::weighed::WeighedLatentInput;
 use fchem_rung_meso::pcm_inventory::PopulationMaterialBinding;
 use fchem_rung_meso::pcm_inventory::weighed::WeighedHistoryRecharge;
 
-fn document(path: &str, stdin: &mut impl Read) -> Result<String> {
-    let mut file;
-    let reader: &mut dyn Read = if path == "-" {
-        stdin
-    } else {
-        file = File::open(path).map_err(|e| invalid(format!("cannot open {path:?}: {e}")))?;
-        &mut file
-    };
-    let mut bytes = Vec::new();
-    reader.take((MAX_DOCUMENT_BYTES + 1) as u64).read_to_end(&mut bytes)
-        .map_err(|e| invalid(format!("cannot read {path:?}: {e}")))?;
-    if bytes.len() > MAX_DOCUMENT_BYTES {
-        return Err(invalid(format!("input {path:?} exceeds {MAX_DOCUMENT_BYTES} bytes")));
-    }
-    String::from_utf8(bytes).map_err(|e| invalid(format!("input {path:?} is not UTF-8: {e}")))
-}
-
 pub(super) fn run(
     parsed: input::Parsed<'_>, recipe: &str, record: &str, stdin: &mut impl Read,
 ) -> Result<String> {
-    if recipe == "-" && record == "-" {
-        return Err(invalid("only one of the recipe and weighing record may use standard input"));
-    }
-    let recipe_bytes = document(recipe, stdin)?;
-    let record_bytes = document(record, stdin)?;
+    let (recipe_bytes, record_bytes) = super::documents::read_pair(recipe, record, stdin)?;
     let declared = RecipeDecl::from_toml(&recipe_bytes).map_err(formulation_error)?;
     let data = WeighedLatentInput::from_toml(&declared, &record_bytes).map_err(formulation_error)?;
     let article = data.feed.finish_article(data.article.clone()).map_err(formulation_error)?;
