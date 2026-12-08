@@ -18,6 +18,8 @@ mod input;
 mod json;
 #[path = "recipe_foam_recharge/report.rs"]
 mod report;
+#[path = "recipe_foam_recharge/weighed.rs"]
+mod weighed;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -47,12 +49,20 @@ fn main() -> ExitCode {
 }
 
 pub fn execute(arguments: &[String]) -> CliOutcome {
+    execute_with_input(arguments, &mut std::io::stdin().lock())
+}
+
+pub fn execute_with_input(arguments: &[String], stdin: &mut impl std::io::Read) -> CliOutcome {
     let result = (|| {
         design::bounded_arguments(arguments)?;
         if arguments.len() == 1 && matches!(arguments[0].as_str(), "--help" | "-h") {
             return Ok(report::help_json());
         }
-        report::output_json(&prepare(arguments)?)
+        let parsed = input::parse(arguments)?;
+        match parsed.inventory {
+            input::InventoryInput::Foam(tail) => report::output_json(&prepare_foam(parsed, tail)?),
+            input::InventoryInput::Weighed { recipe, record } => weighed::run(parsed, recipe, record, stdin),
+        }
     })();
     match result {
         Ok(output) => CliOutcome {
@@ -66,7 +76,14 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
 pub fn prepare(arguments: &[String]) -> Result<PreparedRecharge> {
     design::bounded_arguments(arguments)?;
     let parsed = input::parse(arguments)?;
-    let foam = foam::compile_with_composition(parsed.foam_arguments)?;
+    let input::InventoryInput::Foam(tail) = parsed.inventory else {
+        return Err(design::invalid("a modeled foam inventory requires --foam"));
+    };
+    prepare_foam(parsed, tail)
+}
+
+fn prepare_foam(parsed: input::Parsed<'_>, tail: &[String]) -> Result<PreparedRecharge> {
+    let foam = foam::compile_with_composition(tail)?;
     if foam.selected_composition.is_some() || foam.has_joint_latent_conditioning {
         return Err(Refusal::new(
             RefusalCode::NetworkDomain,

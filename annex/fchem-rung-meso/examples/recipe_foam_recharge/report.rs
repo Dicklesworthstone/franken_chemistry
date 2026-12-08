@@ -38,7 +38,7 @@ fn hazard_json(card: &HazardCard) -> String {
     )
 }
 
-fn thermal_json(thermal: &ThermalReduction) -> String {
+pub(super) fn thermal_json(thermal: &ThermalReduction) -> String {
     format!(
         r#"{{"driving_temperature":{},"temperature_domain":{},"cumulative_hold_domain":{},"feedback_ratio":{},"relaxation_ratio":{},"max_feedback_ratio":{},"max_relaxation_ratio":{},"declaration":{}}}"#,
         string(thermal.driving_temperature().as_str()),
@@ -52,7 +52,7 @@ fn thermal_json(thermal: &ThermalReduction) -> String {
     )
 }
 
-fn capacity_json(capacity: &AvailableMeltingCapacity) -> String {
+pub(super) fn capacity_json(capacity: &AvailableMeltingCapacity) -> String {
     format!(
         r#"{{"available_total":{},"available_per_final_mass":{},"unrecharged_total":{},"unrecharged_per_final_mass":{},"capacity_balance_residual":{}}}"#,
         interval_json(capacity.available_total_j, "J"),
@@ -63,25 +63,25 @@ fn capacity_json(capacity: &AvailableMeltingCapacity) -> String {
     )
 }
 
-pub(super) fn output_json(prepared: &PreparedRecharge) -> Result<String> {
-    let result = &prepared.result;
-    let inventory = result.inventory();
-    let binding = inventory.binding();
-    let full = inventory.full_melting_budget();
-    let composition = inventory.composition();
-    let population = inventory.population().classes().iter().map(|class| {
-        let full_class = full.total_batch_j.checked_mul(RationalInterval::point(class.latent_share()))?;
+pub(super) fn history_json(
+    recharge: &fchem_rung_meso::pcm_history::HistoryRecharge,
+    capacities: &[AvailableMeltingCapacity],
+    full_total_j: RationalInterval,
+    declarations: &std::collections::BTreeMap<String, String>,
+) -> Result<(String, String)> {
+    let population = recharge.population().classes().iter().map(|class| {
+        let full_class = full_total_j.checked_mul(RationalInterval::point(class.latent_share()))?;
         Ok(format!(
             r#"{{"name":{},"latent_capacity_share":{},"full_melting_capacity":{},"radius":{},"state":{},"initial_hazard_card":{},"growth":{}}}"#,
             string(class.name()), string(&class.latent_share().to_string()), quantity(full_class, "J"),
             sourced_json(class.radius_m(), "m"), string(class.state()), hazard_json(class.hazard()),
-            growth_json(class.growth(), &prepared.growth_declarations[class.name()]),
+            growth_json(class.growth(), &declarations[class.name()]),
         ))
     }).collect::<Result<Vec<_>>>()?;
-    let stages = result.recharge().segments().iter().zip(result.recharge().traces()).zip(result.capacities()).map(|((stage, trace), capacity)| {
+    let stages = recharge.segments().iter().zip(recharge.traces()).zip(capacities).map(|((stage, trace), capacity)| {
         let cards = stage.classes().iter().map(|(name, card)| format!(
             r#"{{"name":{},"hazard_card":{},"growth":{}}}"#,
-            string(name), hazard_json(card.hazard()), growth_json(card.growth(), &prepared.growth_declarations[name]),
+            string(name), hazard_json(card.hazard()), growth_json(card.growth(), &declarations[name]),
         )).collect::<Vec<_>>();
         let classes = trace.classes.iter().map(|class| format!(
             r#"{{"name":{},"hazard":{},"cumulative_hazard":{},"survival":{},"crystallized_fraction":{},"uncrystallized_fraction":{}}}"#,
@@ -100,6 +100,18 @@ pub(super) fn output_json(prepared: &PreparedRecharge) -> Result<String> {
             interval_json(trace.never_nucleated_fraction, "1"), capacity_json(capacity),
         )
     }).collect::<Vec<_>>();
+    Ok((population.join(","), stages.join(",")))
+}
+
+pub(super) fn output_json(prepared: &PreparedRecharge) -> Result<String> {
+    let result = &prepared.result;
+    let inventory = result.inventory();
+    let binding = inventory.binding();
+    let full = inventory.full_melting_budget();
+    let composition = inventory.composition();
+    let (population, stages) = history_json(
+        result.recharge(), result.capacities(), full.total_batch_j, &prepared.growth_declarations,
+    )?;
     let final_trace = result.recharge().final_trace();
     Ok(format!(
         concat!(
@@ -133,7 +145,7 @@ pub(super) fn output_json(prepared: &PreparedRecharge) -> Result<String> {
             "joint recipe and gas-loss inputs remain shared; displayed marginal intervals must not be recombined as independent physical states",
             "source kinds are caller declarations; measurements and thermal-reduction assertions are not authenticated by this command",
         ].into_iter()),
-        thermal_json(inventory.population().thermal()), population.join(","), stages.join(","),
+        thermal_json(inventory.population().thermal()), population, stages,
         string(&final_trace.elapsed_s.to_string()), interval_json(final_trace.recovered_fraction, "1"),
         interval_json(final_trace.uncrystallized_fraction, "1"), interval_json(final_trace.never_nucleated_fraction, "1"),
         capacity_json(result.final_capacity()), interval_json(final_trace.recovered_fraction, "1"), interval_json(final_trace.recovered_fraction, "1"),
@@ -155,6 +167,7 @@ pub(super) fn help_json() -> String {
             "--thermal-reduction furnace|pan|matrix|shell|core TEMP_LO_K TEMP_HI_K CUMULATIVE_SECONDS_LO CUMULATIVE_SECONDS_HI MAX_FEEDBACK MAX_RELAXATION DECLARATION (one declared envelope for the whole history, including transitions)",
             "--feedback-ratio LO HI KIND SOURCE",
             "--relaxation-ratio LO HI KIND SOURCE",
+            "--weighed-article RECIPE.toml WEIGHING.toml (final argument group; either file may be - for standard input; uses the article melting DSC transfer)",
             "--foam FOAM_ARGUMENTS --bound-pu --recipe FILE RECIPE_BINDING_ARGUMENTS (same shared recipe/foam grammar, with a matching full-transition --core-dsc melting card)",
         ].into_iter()),
         strings([

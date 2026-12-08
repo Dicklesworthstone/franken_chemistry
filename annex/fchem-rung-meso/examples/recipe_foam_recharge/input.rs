@@ -22,12 +22,18 @@ pub(super) struct MaterialBinding {
     pub transfer_assumption: String,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum InventoryInput<'a> {
+    Foam(&'a [String]),
+    Weighed { recipe: &'a str, record: &'a str },
+}
+
 pub(super) struct Parsed<'a> {
     pub population: CapsulePopulation,
     pub segments: Vec<HistorySegment>,
     pub binding: MaterialBinding,
     pub growth_declarations: BTreeMap<String, String>,
-    pub foam_arguments: &'a [String],
+    pub inventory: InventoryInput<'a>,
 }
 
 struct ClassInput {
@@ -90,13 +96,20 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
     let mut hazards = BTreeMap::new();
     // Consume the delimiter only at an option boundary: a source named --foam
     // remains a source. The shared adapter owns the entire remaining tail.
-    let foam_arguments = loop {
+    let inventory = loop {
         let flag = arguments
             .get(cursor)
-            .ok_or_else(|| missing("--foam FOAM_ARGUMENTS"))?;
+            .ok_or_else(|| missing("--foam FOAM_ARGUMENTS or --weighed-article RECIPE RECORD"))?;
         cursor += 1;
         match flag.as_str() {
-            "--foam" => break &arguments[cursor..],
+            "--foam" => break InventoryInput::Foam(&arguments[cursor..]),
+            "--weighed-article" => {
+                let fields = take(arguments, &mut cursor, 2, flag)?;
+                if cursor != arguments.len() {
+                    return Err(invalid("--weighed-article requires exactly two final file paths"));
+                }
+                break InventoryInput::Weighed { recipe: &fields[0], record: &fields[1] };
+            }
             "--population-binding" => {
                 let fields = take(arguments, &mut cursor, 5, flag)?;
                 label(&fields[0], "capsule slot")?;
@@ -353,6 +366,6 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
         segments,
         binding,
         growth_declarations,
-        foam_arguments,
+        inventory,
     })
 }

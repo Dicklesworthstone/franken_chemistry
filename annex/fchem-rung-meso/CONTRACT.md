@@ -629,6 +629,27 @@ capacity arithmetic, physical scaling, gas-loss denominators, carried growth, un
 complete declarations and these refusal paths. The [usage guide](../../docs/implementation/RECIPE_RECHARGE.md)
 includes the complete synthetic input used for process-level verification.
 
+### Weighed finished articles
+
+For a weighed batch, terminate the same prescribed-history command with
+`--weighed-article RECIPE.toml WEIGHING.toml`. Either path may be `-` for
+one standard-input document. Use the `fchem.weighing.v1` article record
+with feed and calibration sources, a whole-article weighing, a declared
+retained capsule slot, and its core-normalized melting DSC transfer.
+The population binding names the same capsule identity and specimen state.
+Every stage reports available and unrecharged J per article and J per gram
+of that finished article. J/g uses the shared calibration projection of
+retained core fraction; total J uses corrected core mass. The calculation
+preserves input ranges and makes no selection of point-valued thermal inventory.
+
+For example, if 20 indicated g of capsules remain in an 80 indicated g article,
+a common zero-offset balance scale from 1 to 2 cancels from the loading ratio.
+With a core fraction of 0.7–0.8 and 180–190 J/g-core, the full transition spans
+2520–6080 J and 31.5–38 J/g-finished-article. At each hold both capacities
+scale by the population's recovered melting fraction. The checkpoint weighing
+does not establish core retention, shell integrity or the transfer of a DSC
+scan to that hold; the authored declarations remain in the result.
+
 ## Nonreacting mobile inventory and diffusion support
 
 `migration::MobileSpeciesInventory` records named, explicitly assumed nonreacting

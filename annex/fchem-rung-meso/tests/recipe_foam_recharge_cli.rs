@@ -653,3 +653,75 @@ fn stage_growth_override_rejects_unknown_keys_and_an_uncovered_stage_temperature
         refusal(&args);
     }
 }
+
+#[test]
+fn weighed_article_inputs_reach_the_chronological_recharge_command() {
+    use fchem_formulation::IngredientRef;
+    let mut args = command();
+    let recipe_path = args[at(&args, "--recipe") + 1].clone();
+    args.truncate(at(&args, "--foam"));
+    args.extend(["--weighed-article".into(), recipe_path, "-".into()]);
+    let spec = RecipeDecl::from_toml(RECIPE).unwrap().compile().unwrap().spec;
+    let IngredientRef::PcmSubassembly { core, .. } = spec.slots()["mpcm"].ingredient() else {
+        panic!("expected a capsule in the foam control");
+    };
+    let record = format!(r#"schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "{}"
+programmed_total_g = "80"
+source = "synthetic feed record"
+calibration_source = "synthetic balance"
+scale = ["1", "2"]
+offset_g = "0"
+[indicated_g]
+polyol_a = "10"
+polyol_b = "10"
+water = "10"
+deoa = "10"
+surfactant = "10"
+catalysts = "10"
+mpcm = "10"
+pmdi = "10"
+[article]
+feed_source = "synthetic feed record"
+calibration_source = "synthetic balance"
+source = "whole pad after conditioning"
+indicated_g = "50"
+[article.retained]
+mpcm = "synthetic complete capsule retention"
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "synthetic conserved core loading"
+enthalpy_transfer_source = "synthetic complete melting scan"
+[article.latent.dsc]
+core_ingredient_id = "{}"
+document_blake3 = "blake3:{}"
+revision = "synthetic r1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "synthetic measurement-format control"
+enthalpy = ["180", "200"]
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after full crystallization"
+"#, spec.id().display(), core.id().display(), "aa".repeat(32));
+    let out = cli::execute_with_input(&args, &mut record.as_bytes());
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert_eq!(out.output.lines().count(), 1);
+    for field in [
+        "fchem.weighed-article-recharge.v1", "whole pad after conditioning",
+        r#""full_melting_capacity":{"lo":"1440","hi":"3600","unit":"J"}"#,
+        r#""full_melting_capacity_per_final_mass":{"lo":"144/5","hi":"36","unit":"J/g-final-article"}"#,
+        r#""elapsed_s":"120""#, r#""capsule_integrity":"unidentified""#,
+    ] {
+        assert!(out.output.contains(field), "missing {field}: {}", out.output);
+    }
+    for bad in [record.replace("branch = \"melting\"", "branch = \"crystallization\""),
+                record.replace("J/g-core", "J/g-capsule")] {
+        let refusal = cli::execute_with_input(&args, &mut bad.as_bytes());
+        assert_eq!(refusal.exit_code, 2, "{}", refusal.output);
+        assert!(!refusal.output.contains("next_melt_capacity"));
+    }
+}
