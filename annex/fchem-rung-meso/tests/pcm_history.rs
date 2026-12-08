@@ -652,3 +652,88 @@ fn stage_and_work_caps_precede_integration_and_elapsed_overflow_is_typed() {
         prescribed_recharge(&huge_pop, &[make("first", &maximum), make("next", "1")]).unwrap_err();
     assert_eq!(error.code, RefusalCode::Overflow);
 }
+
+fn local_growth_stage(
+    name: &str,
+    seconds: &str,
+    rates: (&str, &str),
+    durations: (&str, &str),
+) -> HistorySegment {
+    let temperature = bounds("290", "300");
+    let kinetics = HistoryKinetics::with_stage_linear_growth(
+        card(rates.0, rates.1),
+        q(durations.0, durations.1),
+        temperature,
+    )
+    .unwrap();
+    HistorySegment::new(
+        name,
+        q("295", "295"),
+        q(seconds, seconds),
+        thermal(),
+        vec![("a".into(), kinetics)],
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_faster_zero_hazard_hold_finishes_existing_nuclei_without_creating_new_ones() {
+    let pop = population(growth("120", "120"));
+    let first = segment(&pop, "nucleate", "40", "0.02", "0.02");
+    let fast = local_growth_stage("grow", "20", ("0", "0"), ("20", "20"));
+    let slow = local_growth_stage("grow", "20", ("0", "0"), ("100", "100"));
+    let completed = prescribed_recharge(&pop, &[first.clone(), fast]).unwrap();
+    let partial = prescribed_recharge(&pop, &[first, slow]).unwrap();
+    let probability = -(-0.8_f64).exp_m1();
+    encloses(completed.final_trace().recovered_fraction, probability);
+    assert!(partial.final_trace().recovered_fraction.hi() < probability / 2.0);
+    assert_eq!(
+        completed.final_trace().never_nucleated_fraction,
+        partial.final_trace().never_nucleated_fraction,
+    );
+}
+
+#[test]
+fn stage_rate_ranges_enclose_independent_birth_time_quadrature_with_partial_maturation() {
+    let pop = population(growth("60", "60"));
+    let ranged = [
+        local_growth_stage("warm", "40", ("0.01", "0.04"), ("60", "90")),
+        local_growth_stage("cool", "16", ("0.02", "0.05"), ("20", "40")),
+    ];
+    let interval = prescribed_recharge(&pop, &ranged).unwrap().final_trace().recovered_fraction;
+    // Independent midpoint integration over birth time, with no analytic split
+    // at saturation. The exact birth probabilities are computed in each bin.
+    let oracle = |h1: f64, h2: f64, d1: f64, d2: f64| {
+        let mut sum = 0.0;
+        let mut prior_depth: f64 = 0.0;
+        for (duration, rate, growth, subsequent) in
+            [(40.0, h1, d1, 16.0 / d2), (16.0, h2, d2, 0.0)]
+        {
+            let dt = duration / 65_536.0;
+            for bin in 0..65_536 {
+                let start = f64::from(bin) * dt;
+                let probability = (-prior_depth - rate * start).exp() * -(-rate * dt).exp_m1();
+                let progress = ((duration - start - dt / 2.0) / growth + subsequent).min(1.0);
+                sum += probability * progress;
+            }
+            prior_depth += rate * duration;
+        }
+        sum
+    };
+    let lower = oracle(0.01, 0.02, 90.0, 40.0);
+    let upper = oracle(0.04, 0.05, 60.0, 20.0);
+    assert!((interval.lo() - lower).abs() < 1e-9);
+    assert!((interval.hi() - upper).abs() < 1e-9);
+    encloses(interval, oracle(0.025, 0.035, 75.0, 30.0));
+}
+
+#[test]
+fn stage_growth_cards_require_positive_sourced_durations_and_a_linear_population() {
+    for duration in [q("0", "2"), QuantityInput::command(r("2"))] {
+        assert!(HistoryKinetics::with_stage_linear_growth(
+            card("0", "0"), duration, bounds("290", "300")
+        ).is_err());
+    }
+    let stage = local_growth_stage("changed", "12", ("0", "0.01"), ("10", "20"));
+    assert!(prescribed_recharge(&population(GrowthLaw::Instantaneous), &[stage]).is_err());
+}

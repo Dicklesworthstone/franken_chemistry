@@ -346,15 +346,22 @@ segment. Thermal ratio bounds must satisfy their declared tolerances, including
 the prescribed boundary transitions; these remain caller declarations without
 an empirical admission grant. No temperature interpolation, temperature feedback,
 remelting, leakage, phase-path inference or local enthalpy solver is introduced.
-One fixed growth law, including its duration support, source and temperature
-domain, must be retained for each class throughout the history. Changing growth
-memory is outside this subset and refuses instead of resetting the clock.
+By default each stage must retain its class's population growth law and source.
+`HistoryKinetics::with_stage_linear_growth` allows a sourced full-growth
+duration specific to a stage's declared temperature domain. Each nucleus
+accumulates fractional progress as the integral of dt/τ over its remaining
+history, capped at one. A backward pass splits each birth stage at the time
+where the later stages' progress would complete that cohort. This keeps the
+analytic enclosure, including for stages with zero new nucleation. All lower
+hazards and slower growth give the lower enclosure, with the reverse corner
+giving the upper enclosure. Changing between instantaneous and finite growth
+remains outside this model.
 
 Durations are positive sourced point values. Uncertain durations are refused
 because they need a joint boundary-uncertainty treatment. There are at most 64
 stages and 4096 class-stage cells; the latter also bounds the quadratic carried
-cohort work. Missing/extra/duplicate class cards, repeated stage labels, growth
-changes, unsupported thermal locations, unsupported full-domain queries and
+cohort work. Missing/extra/duplicate class cards, repeated stage labels, implicit growth
+law changes, unsupported thermal locations, unsupported full-domain queries and
 resource excess return typed refusals. Checked rational overflow returns
 `FCHEM-NUM-OVERFLOW`. Evaluation is all-or-nothing: no successful partial trace
 is returned after a later unsupported stage.
