@@ -469,7 +469,7 @@ fn bd_600_01_and_02_schema_loader_all_18_kinds_and_rejections() {
     assert_eq!(live_spec.gates.len(), 264, "190 §50 + 74 §48 CG gates");
     assert_eq!(live_spec.kills.len(), 82, "82 §51.1 kills incl. tombstone");
     assert_eq!(live_spec.open_items.len(), 134, "§53.1 + §53.2 OPEN items");
-    assert_eq!(live_spec.adrs.len(), 80, "Appendix J ADRs (74 + ADR-121..123 + ADR-124..126)");
+    assert_eq!(live_spec.adrs.len(), 81, "Appendix J ADRs (74 + ADR-121..123 + ADR-124..127)");
     assert_eq!(
         live_spec.refusal_codes.len(),
         254,
@@ -481,7 +481,7 @@ fn bd_600_01_and_02_schema_loader_all_18_kinds_and_rejections() {
     assert_eq!(live_spec.beads.len(), 258, "§56.2-§56.5 beads");
     let total_edges: usize = live_spec.beads.iter().map(|b| b.edges.len()).sum();
     assert_eq!(total_edges, 694, "§56 exact dependency edges");
-    assert_eq!(live_spec.total_records(), 1225);
+    assert_eq!(live_spec.total_records(), 1226);
     let kw3 = live_spec
         .kills
         .iter()

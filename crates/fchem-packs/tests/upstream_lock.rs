@@ -10,16 +10,15 @@
 //! `data/matdb/` tree digest unchanged, the committed census binds that digest, local staging passes, and the NL-03
 //! lint over the sealed corpus has no finding.
 //!
-//! Green does NOT prove: parity with FrankenSim's xtask compiler (no pinned binary exists, BD-181; every pack is
-//! `parity-unverified` and G-DATA-05 stays red), that the BD-181 owned clone's tracked files are unchanged (the clone
-//! does not exist; the guard hashes the pinned cargo checkout's `data/matdb/`), or `check-substrate`'s path guard
-//! (BD-019 has not landed: logged `Unavailable`, never PASS).
+//! Green does NOT prove: parity with FrankenSim's xtask compiler (BD-181 / ADR-127 pinned the binary and six §32.5
+//! siblings in `upstream.lock`, while every seed-v1 Tg pack remains `parity-unverified` and G-DATA-05 stays red until
+//! M1 BD-127), or `check-substrate`'s path guard (tested in `xtask/tests/g_sub_04.rs`).
 
 mod support;
 
 use fchem_packs::Rule;
 use fchem_packs::import::lock::{
-    self, DEFAULT_NOTES, LOCK_FILE, LockChange, Lockfile, XtaskPin, matdb_tree, tree_digest,
+    self, LOCK_FILE, LockChange, Lockfile, XtaskPin, matdb_tree, tree_digest,
 };
 use fchem_packs::import::{self, Parity, SEED_TG_PACKS};
 use fchem_packs::licence::LicenseTier;
@@ -49,10 +48,6 @@ fn committed() -> (String, Lockfile) {
     (text, lock)
 }
 
-fn notes() -> Vec<String> {
-    DEFAULT_NOTES.iter().map(|n| (*n).to_owned()).collect()
-}
-
 fn ws_arg(path: &Path) -> &str {
     path.to_str().expect("utf-8 path")
 }
@@ -78,20 +73,30 @@ fn upstream_lock_matches_the_import_and_a_rerun_gives_identical_hashes() {
     let fs = frankensim();
     let (text, locked) = committed();
     assert_eq!(locked.frankensim_rev, import::FRANKENSIM_REV);
-    assert_eq!(
-        locked.xtask,
-        XtaskPin::Unbuilt,
-        "no pinned binary exists (BD-181)"
+    assert!(
+        matches!(locked.xtask, XtaskPin::Pinned(_)),
+        "BD-181 pins the built FrankenSim xtask binary BLAKE3 in upstream.lock"
     );
+    assert_eq!(
+        locked.clones.len(),
+        6,
+        "BD-181 records all six §32.5 sibling clones with reasons and §41.5 hashes"
+    );
+    let _v1 = locked
+        .pinned()
+        .expect("a pinned lock yields a valid v1 UpstreamLock");
     let mut ids: Vec<&str> = SEED_TG_PACKS.iter().map(|p| p.0).collect();
     ids.sort_unstable();
     let listed: Vec<&str> = locked.packs.iter().map(|p| p.pack_id.as_str()).collect();
     assert_eq!(listed, ids, "upstream.lock lists every consumed pack");
-    let fresh = lock::default_lock(&fs, notes()).expect("the lock regenerates");
+    let fresh = lock::default_lock(&fs, locked.notes.clone())
+        .expect("the lock regenerates")
+        .with_pin(locked.xtask, locked.clones.clone())
+        .expect("pinned lock canonical");
     assert_eq!(
         fresh.encode(),
         text,
-        "stage upstream-lock: expected the committed lock, observed a different regeneration (rerun `fchem-pack upstream-lock --write`)"
+        "stage upstream-lock: expected the committed lock, observed a different regeneration"
     );
     let first = lock::import_default(&locked, &fs).expect("the import matches the lock");
     let second = lock::import_default(&locked, &fs).expect("the rerun matches the lock");
@@ -221,19 +226,45 @@ fn planted_lock_mismatches_refuse() {
             .render(),
     );
     // The pinned compile never runs on a lock without a pinned binary.
+    let unbuilt = locked
+        .clone()
+        .with_pin(XtaskPin::Unbuilt, Vec::new())
+        .expect("unbuilt lock canonical");
+    let unbuilt_text = unbuilt.encode();
     let refusal = expect_rule(
         "import-upstream/unpinned",
         Rule::UpstreamBinary,
-        locked.pinned(),
+        unbuilt.pinned(),
     );
     lines.push(
         Line::check("BD-056.01", "import-upstream/unpinned-binary", started)
-            .input("upstream_lock", b3(text.as_bytes()))
+            .input("upstream_lock", b3(unbuilt_text.as_bytes()))
             .refused(&refusal)
             .render(),
     );
+    // The default direct-read importer never accepts a parity-pinned pack even when xtask_binary is pinned.
+    let mut pinned_pack_lock = locked.clone();
+    pinned_pack_lock.packs[0].parity = Parity::Pinned;
+    let refusal = expect_rule(
+        "import-upstream/parity-pinned-on-default-importer",
+        Rule::UpstreamBinary,
+        lock::import_default(&pinned_pack_lock, &fs),
+    );
+    lines.push(
+        Line::check("BD-056.01", "import-upstream/parity-pinned-default", started)
+            .input("upstream_lock", b3(pinned_pack_lock.encode().as_bytes()))
+            .refused(&refusal)
+            .render(),
+    );
+    // `fchem-pack upstream-lock --print` preserves the pinned binary and all 6 clone lines byte-for-byte.
+    let (code, printed, err) = fchem_pack(&["upstream-lock", "--print", "--root", ws_arg(&workspace())]);
+    assert_eq!(code, Some(0), "upstream-lock --print: {printed}{err}");
+    assert_eq!(
+        printed, text,
+        "upstream-lock --print must preserve pinned xtask_binary, clone rows, and notes byte-for-byte"
+    );
     // Non-canonical or dishonest lock text.
-    let pinned_parity = text.replacen("\tparity-unverified\n", "\tparity-pinned\n", 1);
+    let pinned_parity = unbuilt_text.replacen("\tparity-unverified\n", "\tparity-pinned\n", 1);
     let fchem_pack_line = text.replacen(
         "pack\tglass-borosilicate",
         "pack\tfchem-glass-borosilicate",
@@ -244,11 +275,37 @@ fn planted_lock_mismatches_refuse() {
         l.packs.swap(0, 1);
         l.encode()
     };
+    let clones_reordered = {
+        let mut l = locked.clone();
+        l.clones.swap(0, 1);
+        l.encode()
+    };
+    let clone_missing_reason = {
+        let mut l = locked.clone();
+        l.clones[0].reason.clear();
+        l.encode()
+    };
+    let clone_bad_rev = {
+        let mut l = locked.clone();
+        l.clones[0].rev = "not-a-40-hex-rev".to_owned();
+        l.encode()
+    };
+    let clone_after_pack = {
+        let clone_line = text
+            .lines()
+            .find(|l| l.starts_with("clone\t"))
+            .expect("clone line");
+        format!("{text}{clone_line}\n")
+    };
     for (stage, planted) in [
         ("trailing-blank-line", format!("{text}\n")),
         ("parity-pinned-without-binary", pinned_parity),
         ("fchem-pack-consumed-upstream", fchem_pack_line),
         ("packs-out-of-order", reordered),
+        ("clones-out-of-order", clones_reordered),
+        ("clone-missing-reason", clone_missing_reason),
+        ("clone-bad-rev", clone_bad_rev),
+        ("clone-after-pack", clone_after_pack),
         (
             "no-source-digests",
             text.lines()
@@ -451,12 +508,12 @@ fn nl03_import_leaves_matdb_unchanged_and_a_frankensim_target_refuses() {
             .extra("output", json_str(out.trim_end()))
             .render(),
     );
-    // check-substrate (BD-019) has not landed: unavailable at HEAD, never recorded PASS.
+    // check-substrate (BD-019) is landed and tested in xtask/tests/g_sub_04.rs; fchem-packs itself does not invoke it.
     let mut unavailable = Line::check("BD-056.02", "nl-03/check-substrate", started)
         .input("matdb_tree", b3_of(&digest.digest))
         .extra(
             "reason",
-            json_str("BD-019 has not landed at HEAD; enforced at BD-019 and CI/M0 exit (§56.0 rule 2; D1P-012)"),
+            json_str("BD-019 check-substrate is landed and tested in xtask/tests/g_sub_04.rs (not invoked directly by fchem-packs)"),
         );
     unavailable.outcome = "Unavailable";
     lines.push(unavailable.render());

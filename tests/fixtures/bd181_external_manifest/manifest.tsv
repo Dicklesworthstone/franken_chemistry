@@ -1,0 +1,6 @@
+frankensim.matdb-manifest.v1
+pack_id	fchem-bd181-external-smoke
+redistribution	permitted	Synthetic BD-181.04 external-manifest compile smoke test fixture (no measured material claim)
+citation	FrankenChemistry BD-181.04 external manifest compile smoke fixture (synthetic; plan §32.5)
+license	CC0-1.0
+source	primary	properties.tsv	material-tsv-v1

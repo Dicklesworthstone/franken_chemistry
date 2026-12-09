@@ -34,17 +34,17 @@ pub const CHEMREG_DIR: &str = "data/chemreg";
 pub const OPEN_OWN_03_DEFAULT: &str = "A local sealed `data/chemdb`, a destination-agnostic emitter (ADR-019) and a \
                                        replicated licence gate (C022); nothing under `frankensim/data/matdb/` (NL-03)";
 
-/// The open items the M0 seal stands on: (id, default in force, owner).
+/// The open items and ratified defaults the M0 seal stands on: (id, status/default in force, owner).
 pub const OPENS: [(&str, &str, &str); 7] = [
     (
         "OPEN-OWN-03",
-        "the §53.2 default (see [open_own_03]); deadline month 2 (G-WEDGE-00)",
+        "ratified on the §53.2 default by ADR-124 (custody: cooperative, revocable; see [open_own_03])",
         "BD-071",
     ),
     (
         "OPEN-DATA-10",
-        "the four seed-v1 Tg packs read directly, parity-unverified; none staged upstream; G-DATA-05 red",
-        "BD-181 (pinned binary), BD-052/BD-127 (G-DATA-05)",
+        "closed by ADR-127 (BD-181 pinned xtask binary built); M0 seed-v1 Tg packs stay parity-unverified until BD-127 (G-DATA-05 red)",
+        "BD-181 (closed), BD-052/BD-127 (G-DATA-05)",
     ),
     (
         "OPEN-DATA-06",
@@ -53,23 +53,23 @@ pub const OPENS: [(&str, &str, &str); 7] = [
     ),
     (
         "BD-181 owned clone and pinned xtask binary",
-        "absent at HEAD: upstream.lock records `xtask_binary unbuilt BD-181`; the import reads the cargo checkout of the pinned rev",
+        "built and pinned in upstream.lock (xtask_binary b3:<hex> + 6 §32.5 sibling clone hashes); M0 Tg packs still read directly until BD-127",
         "BD-181",
     ),
     (
         "check-substrate (BD-019)",
-        "absent at HEAD: the NL-03 shared-tree path guard is unavailable; enforced at BD-019 and CI/M0 exit (§56.0 rule 2; D1P-012)",
-        "BD-019",
+        "landed and closed in BD-019 (xtask check-substrate + check-runtime-identity: g_sub_04 6/6, g_sub_liveness 14/14, runtime_identity 7/7 PASS)",
+        "BD-019 (closed)",
     ),
     (
         "check-corpus-licenses not-live slots",
-        "(9) and (10) not live (BD-550); the CI record not live (docs/delivery/CI.md absent, BD-003); never recorded PASS",
+        "all 13/13 slots live (BD-550 checks 9 and 10 live; docs/delivery/CI.md committed under BD-003; not_live = [])",
         "BD-550, BD-003",
     ),
     (
         "OPEN-OWN-13 (c)",
-        "T-FACTS tables quarantined (§53.2 default; the plan scopes (c) to van Krevelen and Bicerano, while \
-         data/chemreg/source-register.toml also lists it against fsri-materials)",
+        "T-FACTS tables quarantined (ratified on §53.2 default by ADR-124, custody: cooperative; the plan scopes (c) to \
+         van Krevelen and Bicerano, while data/chemreg/source-register.toml also lists it against fsri-materials)",
         "BD-071",
     ),
 ];
@@ -240,6 +240,8 @@ pub fn build(workspace: &Path, census_file: &str, meta: &RecordMeta) -> Result<S
         "parity = {}",
         quote(if parities.iter().all(|p| *p == "parity-unverified") {
             "parity-unverified (every pack)"
+        } else if !parities.is_empty() && parities.iter().all(|p| *p == "parity-pinned") {
+            "parity-pinned (every pack)"
         } else {
             "mixed"
         })
@@ -306,7 +308,7 @@ pub fn build(workspace: &Path, census_file: &str, meta: &RecordMeta) -> Result<S
         w,
         "check_substrate = {}",
         quote(
-            "unavailable at HEAD (BD-019 has not landed); enforced at BD-019 and CI/M0 exit (§56.0 rule 2; D1P-012)"
+            "landed and closed in BD-019 (xtask check-substrate verified in xtask/tests/g_sub_04.rs and g_sub_liveness.rs; not invoked directly by fchem-packs)"
         )
     );
     let _ = writeln!(w, "\n[open_own_03]");
@@ -315,8 +317,8 @@ pub fn build(workspace: &Path, census_file: &str, meta: &RecordMeta) -> Result<S
         w,
         "statement = {}",
         quote(&format!(
-            "On {}, OPEN-OWN-03 is unanswered and its default governs at this seal: {OPEN_OWN_03_DEFAULT}. BD-071 \
-             owns the ruling; deadline month 2 (G-WEDGE-00).",
+            "On {}, OPEN-OWN-03 is ratified on its §53.2 default by ADR-124 (custody: cooperative, revocable by owner): \
+             {OPEN_OWN_03_DEFAULT}. BD-071 records the disposition.",
             meta.date
         ))
     );

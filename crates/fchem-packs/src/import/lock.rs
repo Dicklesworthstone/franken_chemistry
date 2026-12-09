@@ -1,17 +1,16 @@
 //! `upstream.lock` and the import without a fork (plan §32.5, §32.10; INV-DATA-05; NL-03; ADR-012, ADR-019;
 //! OPEN-DATA-06, OPEN-DATA-10; BD-056.01, BD-056.02).
 //!
-//! [`Lockfile`] (`fchem.upstream-lock.v2`, provisional: BD-181 owns the final format) lists the FrankenSim revision
-//! and, per consumed pack, `(pack_id, compiled content hash)`, the pack's parity and the BLAKE3 of each source file
-//! read. It records which import arm produced the hashes:
+//! [`Lockfile`] (`fchem.upstream-lock.v2`, finalized by BD-181 / ADR-127) lists the FrankenSim revision, the
+//! pinned FrankenSim `xtask` binary BLAKE3, the six §32.5 sibling clones (each with its §41.5 `deps_clone_blake3`,
+//! 40-hex commit, and selection reason), and per consumed pack `(pack_id, compiled content hash)`, parity, and source
+//! file BLAKE3 digests. It records which import arm produced the hashes:
 //!
-//! - `xtask_binary b3:<hex>`: the pinned arm. Every pack is `parity-pinned`; [`Lockfile::pinned`] gives the v1
-//!   [`UpstreamLock`] that [`super::compile_upstream`] runs (binary BLAKE3 checked before execution, absolute paths,
-//!   output under `cache/upstream/<rev>/`).
-//! - `xtask_binary unbuilt BD-181`: the OPEN-DATA-10 default while BD-181's pinned binary does not exist. Every pack
-//!   is one of the four seed-v1 Tg packs read directly through `NormalizedPack::new` by this crate's reader
-//!   ([`super::read_seed_pack`]), flagged `parity-unverified`; G-DATA-05 stays red and nothing is staged upstream
-//!   (OPEN-DATA-06: eligibility computed only).
+//! - `xtask_binary b3:<hex>`: the pinned FrankenSim `xtask` binary (BD-181 / ADR-127). Individual packs may be
+//!   `parity-pinned` (once M1 BD-127 proves compile parity and [`Lockfile::pinned`] drives [`super::compile_upstream`])
+//!   or `parity-unverified` (M0 direct-read Tg subset via [`super::read_seed_pack`] while G-DATA-05 stays red).
+//! - `xtask_binary unbuilt BD-181`: the pre-BD-181 OPEN-DATA-10 fallback when no pinned binary exists; every pack must
+//!   be `parity-unverified` and [`Lockfile::pinned`] refuses with [`Rule::UpstreamBinary`].
 //!
 //! [`import_default`] re-reads every locked pack and refuses ([`Rule::UpstreamHash`]) a pack whose compiled content
 //! hash or any source digest differs from the lock, a pack outside the default's four, and a lock at another
@@ -43,12 +42,12 @@ pub const BINARY_OWNER: &str = "BD-181";
 pub const MATDB_DIR: &str = "data/matdb";
 const TREE_DOMAIN: &str = "org.franken-chemistry.packs.upstream-tree.v1";
 
-/// The header the committed lock carries.
+/// The fallback header for freshly generated locks when no committed `upstream.lock` header exists.
 pub const DEFAULT_NOTES: [&str; 6] = [
-    "# upstream.lock (BD-056.01; plan §32.5, §32.10; ADR-012, ADR-019). Provisional v2 format: BD-181 owns the final one.",
-    "# OPEN-DATA-10 default: no pinned xtask binary exists yet (BD-181), so the four seed-v1 Tg packs are read directly",
-    "# through NormalizedPack::new, parity-unverified; G-DATA-05 stays red; nothing is staged upstream (OPEN-DATA-06).",
-    "# pack lines: (pack_id, compiled content hash, parity); source lines: the BLAKE3 of each file the pack was read from.",
+    "# upstream.lock (BD-056.01, finalized by BD-181.05; plan §32.5, §32.10, §41.5; ADR-012, ADR-019, ADR-127).",
+    "# M0 seed-v1 Tg packs are read directly through NormalizedPack::new, parity-unverified; G-DATA-05 stays red",
+    "# until M1 BD-127; nothing is staged upstream (OPEN-OWN-03, OPEN-DATA-06, NL-03).",
+    "# clone lines: (name, §41.5 deps_clone_blake3, 40-hex rev, selection reason); pack/source lines: BLAKE3 digests.",
     "# Consumed by reference only (UpstreamPackRef); nothing is copied into data/chemdb (INV-DATA-05).",
     "# Written by `fchem-pack upstream-lock --write`; `fchem-pack upstream-lock` re-imports and refuses any mismatch.",
 ];
@@ -79,6 +78,18 @@ pub struct ConsumedPack {
     pub sources: Vec<LockedSource>,
 }
 
+/// One §32.5 sibling clone recorded in `upstream.lock` (BD-181.05; §41.5 `deps_clone_blake3`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LockedClone {
+    pub name: String,
+    /// §41.5 `deps_clone_blake3` tracked-file digest (`fchem-deps-clone-v1`).
+    pub blake3: [u8; 32],
+    /// 40-character lowercase hex git commit SHA.
+    pub rev: String,
+    /// Human-readable reason the §32.5 revision was chosen (single line, no tabs).
+    pub reason: String,
+}
+
 /// `upstream.lock`, v2.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lockfile {
@@ -86,6 +97,8 @@ pub struct Lockfile {
     pub notes: Vec<String>,
     pub frankensim_rev: String,
     pub xtask: XtaskPin,
+    /// Optional §32.5 sibling clones beside `.deps/frankensim` (BD-181.05).
+    pub clones: Vec<LockedClone>,
     pub packs: Vec<ConsumedPack>,
 }
 
@@ -130,6 +143,15 @@ impl Lockfile {
         match self.xtask {
             XtaskPin::Unbuilt => out.push_str(&format!("xtask_binary\tunbuilt\t{BINARY_OWNER}\n")),
             XtaskPin::Pinned(h) => out.push_str(&format!("xtask_binary\tb3:{}\n", hex(&h))),
+        }
+        for c in &self.clones {
+            out.push_str(&format!(
+                "clone\t{}\tb3:{}\t{}\t{}\n",
+                c.name,
+                hex(&c.blake3),
+                c.rev,
+                c.reason
+            ));
         }
         for p in &self.packs {
             out.push_str(&format!(
@@ -180,10 +202,42 @@ impl Lockfile {
             }
             _ => return Err(bad("no xtask_binary line")),
         };
+        let mut clones: Vec<LockedClone> = Vec::new();
         let mut packs: Vec<ConsumedPack> = Vec::new();
         for line in lines {
             let c: Vec<&str> = line.split('\t').collect();
             match c[..] {
+                ["clone", name, hash, clone_rev, reason] => {
+                    if !packs.is_empty() {
+                        return Err(bad(format!(
+                            "clone {name} must appear before pack lines in canonical form"
+                        )));
+                    }
+                    if !is_upstream_id(name) {
+                        return Err(bad(format!("clone name {name:?} is not a valid identifier")));
+                    }
+                    if clones.last().is_some_and(|prev| prev.name.as_str() >= name) {
+                        return Err(bad(format!("clone {name} is out of order or repeated")));
+                    }
+                    let blake3 = hash
+                        .strip_prefix("b3:")
+                        .and_then(parse_hex32)
+                        .ok_or_else(|| bad(format!("clone {name}: digest {hash:?}")))?;
+                    if !is_rev(clone_rev) {
+                        return Err(bad(format!(
+                            "clone {name}: rev {clone_rev:?} is not 40 lowercase hex digits"
+                        )));
+                    }
+                    if reason.trim().is_empty() || reason.contains(['\n', '\r']) {
+                        return Err(bad(format!("clone {name}: missing or multiline reason")));
+                    }
+                    clones.push(LockedClone {
+                        name: name.to_owned(),
+                        blake3,
+                        rev: clone_rev.to_owned(),
+                        reason: reason.to_owned(),
+                    });
+                }
                 ["pack", id, hash, parity] => {
                     if !is_upstream_id(id) {
                         return Err(bad(format!("pack id {id:?} is not an xtask identifier")));
@@ -234,23 +288,14 @@ impl Lockfile {
             }
         }
         for p in &packs {
-            let allowed = match xtask {
-                XtaskPin::Unbuilt => Parity::Unverified,
-                XtaskPin::Pinned(_) => Parity::Pinned,
-            };
-            if p.parity != allowed {
+            if xtask == XtaskPin::Unbuilt && p.parity != Parity::Unverified {
                 return Err(bad(format!(
-                    "{} is {} but the xtask binary is {}",
+                    "{} is {} but the xtask binary is unbuilt",
                     p.pack_id,
                     p.parity.as_str(),
-                    if xtask == XtaskPin::Unbuilt {
-                        "unbuilt"
-                    } else {
-                        "pinned"
-                    }
                 )));
             }
-            if xtask == XtaskPin::Unbuilt && p.sources.is_empty() {
+            if p.parity == Parity::Unverified && p.sources.is_empty() {
                 return Err(bad(format!(
                     "{} is read directly but names no source digest",
                     p.pack_id
@@ -261,6 +306,7 @@ impl Lockfile {
             notes,
             frankensim_rev: rev.to_owned(),
             xtask,
+            clones,
             packs,
         };
         if lock.encode() != text {
@@ -303,6 +349,14 @@ impl Lockfile {
         }
     }
 
+    /// Return a canonically validated copy carrying the given `xtask` binary pin and §32.5 sibling clones.
+    pub fn with_pin(mut self, xtask: XtaskPin, mut clones: Vec<LockedClone>) -> Result<Self> {
+        clones.sort_by(|a, b| a.name.cmp(&b.name));
+        self.xtask = xtask;
+        self.clones = clones;
+        Self::parse(&self.encode())
+    }
+
     /// The `UpstreamPackRef` of every consumed pack: how a record or card names it (never a copy; INV-DATA-05).
     pub fn refs(&self) -> Vec<UpstreamPackRef> {
         self.packs
@@ -339,6 +393,7 @@ pub fn default_lock(frankensim: &Path, notes: Vec<String>) -> Result<Lockfile> {
         notes,
         frankensim_rev: FRANKENSIM_REV.to_owned(),
         xtask: XtaskPin::Unbuilt,
+        clones: Vec::new(),
         packs,
     };
     // The notes are the caller's: refuse any that would not survive a parse.
@@ -360,13 +415,18 @@ pub struct ImportRecord {
     pub sources: Vec<LockedSource>,
 }
 
-/// Import every locked pack under the OPEN-DATA-10 default (unbuilt binary), refusing any disagreement with the lock.
+/// Import every `parity-unverified` locked pack via the direct M0 seed-v1 Tg reader, refusing any disagreement with
+/// the lock and refusing any `parity-pinned` pack (which must import through [`import_pinned`]).
 pub fn import_default(lock: &Lockfile, frankensim: &Path) -> Result<Vec<ImportRecord>> {
-    if lock.xtask != XtaskPin::Unbuilt {
+    if let Some(pinned_pack) = lock.packs.iter().find(|p| p.parity != Parity::Unverified) {
         return Err(Refusal::new(
             Rule::UpstreamBinary,
-            "upstream.lock pins an xtask binary; its packs import through the pinned compile",
-            "run `fchem-pack import-upstream` with the pinned binary (BD-181)",
+            format!(
+                "upstream.lock marks {} {}; its pack imports through the pinned compile",
+                pinned_pack.pack_id,
+                pinned_pack.parity.as_str()
+            ),
+            "run `fchem-pack import-upstream` with the pinned binary (BD-181 / BD-127)",
         ));
     }
     if lock.frankensim_rev != FRANKENSIM_REV {
@@ -602,6 +662,7 @@ pub enum LockChange {
         old: XtaskPin,
         new: XtaskPin,
     },
+    ClonesChanged,
     Added(String),
     Removed(String),
     Rehashed {
@@ -633,6 +694,9 @@ pub fn diff(old: &Lockfile, new: &Lockfile) -> Vec<LockChange> {
             old: old.xtask,
             new: new.xtask,
         });
+    }
+    if old.clones != new.clones {
+        out.push(LockChange::ClonesChanged);
     }
     for p in &old.packs {
         match new.pack(&p.pack_id) {

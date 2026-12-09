@@ -1,0 +1,4 @@
+frankensim.matdb-source.v1
+observation	bd181-smoke-obs-1	BD-181 external smoke synthetic solid	Synthetic fixture for BD-181.04 external absolute-path compile smoke check	Synthetic non-physical smoke value; never enters measured corpus (NL-01/NL-05)
+scalar	density	bd181-smoke-obs-1	density	1000	kg/m3	constant
+uncertainty	density	unstated	-	-	-	-

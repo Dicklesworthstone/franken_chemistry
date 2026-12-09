@@ -469,15 +469,34 @@ fn upstream_lock(args: &Args) -> Result<()> {
     let root = args.root()?;
     let fs = frankensim(&root)?;
     let tree = lock::matdb_tree(&fs);
-    let notes = lock::DEFAULT_NOTES
-        .iter()
-        .map(|n| (*n).to_owned())
-        .collect();
+    let lock_path = root.join(LOCK_FILE);
+    let existing = if lock_path.exists() {
+        Some(Lockfile::load(&lock_path)?)
+    } else {
+        None
+    };
+    let notes = existing
+        .as_ref()
+        .filter(|l| !l.notes.is_empty())
+        .map(|l| l.notes.clone())
+        .unwrap_or_else(|| {
+            lock::DEFAULT_NOTES
+                .iter()
+                .map(|n| (*n).to_owned())
+                .collect()
+        });
     let (fresh, before) = lock::guarded(&tree, || lock::default_lock(&fs, notes))?;
+    let fresh = match existing.as_ref() {
+        Some(locked) => fresh.with_pin(locked.xtask, locked.clones.clone())?,
+        None => fresh,
+    };
     if print_or_write(args, &root, LOCK_FILE, &fresh.encode())? {
         return Ok(());
     }
-    let locked = Lockfile::load(&root.join(LOCK_FILE))?;
+    let locked = match existing {
+        Some(locked) => locked,
+        None => Lockfile::load(&lock_path)?,
+    };
     let (imported, after) = lock::guarded(&tree, || lock::import_default(&locked, &fs))?;
     for r in &imported {
         println!(

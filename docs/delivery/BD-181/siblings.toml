@@ -1,0 +1,75 @@
+# BD-181.01: §32.5 sibling clones beside .deps/frankensim (plan §32.5, §41.5; WP-23, week 1).
+# Note: The five non-asupersync siblings (frankensqlite, frankenscipy, franken_networkx, franken_numpy,
+# frankentorch) serve ONLY to satisfy FrankenSim's workspace load for building xtask; they are NOT the
+# FD-17/19/20/21/22 pins in franken-stack.lock.
+# [U] Untested: whether FrankenSim's sibling-using workspace members compile against these revisions is
+# NOT tested (not required by xtask, whose normal+build closure is sibling-free; §32.5).
+schema = "fchem.bd181-siblings.v1"
+bead = "BD-181.01"
+recorded_at = "2026-12-09T18:07:06.609635Z"
+repo_git_rev = "2af28635f920b11aed6953ed23691198c69d3936"
+hash_encoding = "§41.5 deps_clone_blake3 (fchem-deps-clone-v1 over sorted git ls-files)"
+sibling_member_compile_tested = false
+
+[[clone]]
+name = "frankensim"
+role = "pinned_upstream_host"
+rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+deps_clone_blake3 = "b3:a9ae9579a1ce203dbcfa531fce992fe6d8d852f77385115941e09c65354d7dc8"
+tracked_files = 27652
+workspace_load_only = false
+reason = "FD-01 pinned FrankenSim week-1 revision hosting xtask (§32.5, franken-stack.lock)"
+
+[[clone]]
+name = "asupersync"
+role = "sibling_fd16"
+rev = "9c64d5d890577de8d5ae414adf8250c14bc196bd"
+deps_clone_blake3 = "b3:f8d9bdff090e01eeb9a50bdac6cccac2d58c614b023eac911967353ba1312940"
+tracked_files = 21046
+workspace_load_only = false
+reason = "FD-16 pinned asupersync 0.7.0 runtime (§32.5, franken-stack.lock)"
+
+[[clone]]
+name = "frankensqlite"
+role = "sibling_workspace_load_only"
+rev = "2fd94f0f7a7525f4676f46830df2226406b5f74c"
+deps_clone_blake3 = "b3:fb808b8daa2519a5fa9554d257823f985e04a2b50e425d3f8376bff3b1ed153b"
+tracked_files = 3533
+workspace_load_only = true
+reason = "frankensqlite's asupersync requirement admits 0.7.0 (moves to 0.7.0 at 2fd94f0f7, 0.5.1; workspace load only, not FD-17 pin)"
+
+[[clone]]
+name = "frankenscipy"
+role = "sibling_workspace_load_only"
+rev = "44c93c16bd84d52537acf47c56c698d46f344635"
+deps_clone_blake3 = "b3:10fc6b89491cc14c9b48ff66373008f5831f4df3a1e642c29b538456a17084f3"
+tracked_files = 8629
+workspace_load_only = true
+reason = "frankenscipy 0.4.0 for FrankenSim's nine =0.4.0 dev edges (§32.5; workspace load only, not FD-19/20/21/22 pin)"
+
+[[clone]]
+name = "franken_networkx"
+role = "sibling_workspace_load_only"
+rev = "ab73033517f47250ac9477148fc055f148e838b0"
+deps_clone_blake3 = "b3:361758e3728bed96fd35420120f8f4bee37298fd394ceeff7b78bf5a30d959c1"
+tracked_files = 71728
+workspace_load_only = true
+reason = "FrankenSim constellation.lock head (workspace load only, not FD-17/19/20/21/22 pin)"
+
+[[clone]]
+name = "franken_numpy"
+role = "sibling_workspace_load_only"
+rev = "9b6b5828317dbeda36a6a9e53c8fa754527f0d0c"
+deps_clone_blake3 = "b3:9d0122cd648e7cd62486cca79a50826eb7e28f3101ec6c57fc8b9c1415a16594"
+tracked_files = 4885
+workspace_load_only = true
+reason = "FrankenSim constellation.lock head (workspace load only, not FD-17/19/20/21/22 pin)"
+
+[[clone]]
+name = "frankentorch"
+role = "sibling_workspace_load_only"
+rev = "74df606bd5f1440d109deea115a0ab1bdf4cfd1b"
+deps_clone_blake3 = "b3:4509a647f21a7a47a5a975283620a5c6ae84550ab4c5f307ffae31c01825f053"
+tracked_files = 4964
+workspace_load_only = true
+reason = "FrankenSim constellation.lock head (workspace load only, not FD-17/19/20/21/22 pin)"

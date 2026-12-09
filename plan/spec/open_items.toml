@@ -514,7 +514,7 @@ resolution_path = "§35.2 (same question as OPEN-CLM-01)"
 [[open_item]]
 id = "OPEN-DATA-10"
 owner = "data lead"
-deadline = "Week 1; G-DATA-05, G-ID-02"
+deadline = "Week 1; G-DATA-05, G-ID-02; closed_by: ADR-127"
 fail_closed_default = "fchem-pack compiles alone, and reads the four seed-v1 Tg packs' declared properties.tsv subset directly into NormalizedPack::new so G-ID-02 can run; packs flagged parity-unverified; G-DATA-05 red; none staged upstream (R2 review)"
 resolution_path = "The week-1 xtask build in .deps/frankensim with its siblings"
 
