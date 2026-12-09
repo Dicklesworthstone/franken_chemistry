@@ -1,0 +1,15 @@
+fchem.composite-manifest.v1
+pack_id	fchem-pu-ijms23147904
+kind	material-tsv-v1
+origin	Measured
+role	observation
+wire_version	1
+compiled_hash	ed8e0d7fc9bf15cc3d654db9a5f271a431d07e0be7311ccf0bbf0a2fe5dd6993
+supersedes	-
+consumer	fs-matdb material card (J-B-01 CC-BY-4.0 sucrose-crosslinked PU DMA anchor)
+part	compiled	pack.bin	fs-matdb.normalized-pack	mandatory	b3:6acd82f5e1ed0a57884bfd0ad3a9e991032c7bde78ffa1571aa42f93629db52a
+part	manifest	manifest.tsv	material-tsv-v1	mandatory	b3:dde1e83bf8b084b4f86cc80ea3cd2c668a54a6ffa4d020ceba6fea9055eaf97b
+part	provenance_ext	provenance_ext.bin	fchem.provenance-ext.v1	mandatory	b3:e1a64a35b0fafd9abb28700369b55802d84f086f458d664d4c48afe26343fc7a
+part	rights_ext	rights_ext.tsv	fchem.rights-ext.v1	mandatory	b3:4d76bdc5ef81d290d8a0f6c54fb81ecf168024f6429284982a4f34082ec7f4c0
+part	sidecar	sidecar.tsv	fchem.sidecar.v1	mandatory	b3:f77475e947ef0f5d9b282f7df932db92402025c59bc61f83249b04592f82c648
+part	source	properties.tsv	material-tsv-v1	mandatory	b3:e418e612def0503873589ca75a32cea5716c80fad9fd11d72cbe27daa7b83f23

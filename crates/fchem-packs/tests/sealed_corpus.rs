@@ -121,7 +121,7 @@ fn committed_seals_recompute_from_the_tree() {
     chemreg_times.remove(0);
     let (code, out, err) = fchem_pack(&["seal", "--root", root_arg(&ws)]);
     assert_eq!(code, Some(0), "fchem-pack seal: {out}{err}");
-    assert!(out.contains("data/chemdb: 0 packs, SEAL agrees\n"), "{out}");
+    assert!(out.contains("data/chemdb: 4 packs, SEAL agrees\n"), "{out}");
     // The M1 partitions are absent: no SEAL is checked, and none is claimed to agree.
     for absent in ["data/chemdb/models", "data/chemdb/sharealike"] {
         assert!(
@@ -130,7 +130,7 @@ fn committed_seals_recompute_from_the_tree() {
         );
     }
     assert!(
-        out.contains("data/chemreg: 5 records, 59 files, SEAL agrees"),
+        out.contains("data/chemreg: 5 records, 63 files, SEAL agrees"),
         "{out}"
     );
     let (chemdb_digest, chemreg_digest) = digests.expect("ran");
@@ -268,7 +268,7 @@ fn planted_licence_check_failure_writes_no_seal() {
         root_arg(&path),
     ]);
     assert_eq!(code, Some(0), "{out}{err}");
-    assert!(out.contains("data/chemdb: 1 packs, wrote"), "{out}");
+    assert!(out.contains("data/chemdb: 5 packs, wrote"), "{out}");
     let after = seals(&ws);
     assert_ne!(after.0, before.0, "the appended pack moves the chemdb seal");
     assert_eq!(after.1, before.1, "the registry did not change");

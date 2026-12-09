@@ -1,0 +1,6 @@
+frankensim.matdb-manifest.v1
+pack_id	fchem-pcm-ma11101896
+redistribution	permitted	CC-BY-4.0 attribution required (https://creativecommons.org/licenses/by/4.0/)
+citation	Gama, N. V.; Amaral, C.; Silva, T.; Vicente, R.; Coutinho, J. A. P.; Barros-Timmons, A.; Ferreira, A. (2018) Thermal Energy Storage and Mechanical Performance of Crude Glycerol Polyurethane Composite Foams Containing Phase Change Materials and Expandable Graphite. Materials 11(10), 1896. https://doi.org/10.3390/ma11101896 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)
+license	CC-BY-4.0
+source	primary	properties.tsv	material-tsv-v1

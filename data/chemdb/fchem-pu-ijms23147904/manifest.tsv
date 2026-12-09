@@ -1,0 +1,6 @@
+frankensim.matdb-manifest.v1
+pack_id	fchem-pu-ijms23147904
+redistribution	permitted	CC-BY-4.0 attribution required (https://creativecommons.org/licenses/by/4.0/)
+citation	Kordovan, M. A.; Hegedus, C.; Czifrak, K.; Lakatos, C.; Kalman-Szabo, I.; Daroczi, L.; Zsuga, M.; Keki, S. (2022) Novel Polyurethane Scaffolds Containing Sucrose Crosslinker for Dental Application. Int. J. Mol. Sci. 23(14), 7904. https://doi.org/10.3390/ijms23147904 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)
+license	CC-BY-4.0
+source	primary	properties.tsv	material-tsv-v1

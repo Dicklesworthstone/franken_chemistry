@@ -1,0 +1,205 @@
+frankensim.matdb-source.v1
+observation	obs-1	PCM	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-2	PUF	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-3	PUF	specific_heat_text_citing_TableS1	PMC6212961 main text citing Table S1; SD unreported
+observation	obs-4	PUF	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-5	PUF-EG0.50	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-6	PUF-EG0.50	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-7	PUF-EG0.75	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-8	PUF-EG0.75	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-9	PUF-EG1.00	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-10	PUF-EG1.00	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-11	PUF-EG1.00-PCM5.0	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-12	PUF-EG1.00-PCM5.0	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-13	PUF-EG1.00-PCM5.0	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-14	PUF-EG1.25	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-15	PUF-EG1.25	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-16	PUF-EG1.50	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-17	PUF-EG1.50	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-18	PUF-PCM10.0	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-19	PUF-PCM10.0	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-20	PUF-PCM10.0	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-21	PUF-PCM2.5	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-22	PUF-PCM2.5	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-23	PUF-PCM2.5	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-24	PUF-PCM5.0	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-25	PUF-PCM5.0	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-26	PUF-PCM5.0	specific_heat_text_citing_TableS1	PMC6212961 main text citing Table S1; SD unreported
+observation	obs-27	PUF-PCM5.0	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+observation	obs-28	PUF-PCM7.5	DSC_PerkinElmer_Diamond_5K_per_min	PMC6212961 Table 2; 15-30 C heating scan at 5 C/min; base/middle/top avg
+observation	obs-29	PUF-PCM7.5	KD2_Pro_transient_probe	PMC6212961 Table 3; Decagon KD2 Pro internal sensor, 8 min stabilization gap
+observation	obs-30	PUF-PCM7.5	uniaxial_compression_foam	PMC6212961 Table 3; density & compressive mechanical testing
+scalar	claim-1	obs-30	bulk_density	103.0	m^-3*kg	tabulated
+uncertainty	claim-1	absolute	6.0	m^-3*kg	0.682689492137086	1
+scalar	claim-2	obs-13	bulk_density	115.4	m^-3*kg	tabulated
+uncertainty	claim-2	absolute	5.8	m^-3*kg	0.682689492137086	1
+scalar	claim-3	obs-20	bulk_density	118.2	m^-3*kg	tabulated
+uncertainty	claim-3	absolute	7.9	m^-3*kg	0.682689492137086	1
+scalar	claim-4	obs-4	bulk_density	43.8	m^-3*kg	tabulated
+uncertainty	claim-4	absolute	1.4	m^-3*kg	0.682689492137086	1
+scalar	claim-5	obs-6	bulk_density	74.0	m^-3*kg	tabulated
+uncertainty	claim-5	absolute	3.7	m^-3*kg	0.682689492137086	1
+scalar	claim-6	obs-23	bulk_density	81.8	m^-3*kg	tabulated
+uncertainty	claim-6	absolute	2.9	m^-3*kg	0.682689492137086	1
+scalar	claim-7	obs-8	bulk_density	84.2	m^-3*kg	tabulated
+uncertainty	claim-7	absolute	2.6	m^-3*kg	0.682689492137086	1
+scalar	claim-8	obs-15	bulk_density	84.8	m^-3*kg	tabulated
+uncertainty	claim-8	absolute	4.6	m^-3*kg	0.682689492137086	1
+scalar	claim-9	obs-27	bulk_density	91.9	m^-3*kg	tabulated
+uncertainty	claim-9	absolute	4.0	m^-3*kg	0.682689492137086	1
+scalar	claim-10	obs-10	bulk_density	92.9	m^-3*kg	tabulated
+uncertainty	claim-10	absolute	3.9	m^-3*kg	0.682689492137086	1
+scalar	claim-11	obs-17	bulk_density	99.3	m^-3*kg	tabulated
+uncertainty	claim-11	absolute	5.0	m^-3*kg	0.682689492137086	1
+scalar	claim-12	obs-8	compressive_stress_10pct	114000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-12	absolute	7000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-13	obs-10	compressive_stress_10pct	144000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-13	absolute	8000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-14	obs-23	compressive_stress_10pct	144000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-14	absolute	8000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-15	obs-15	compressive_stress_10pct	152000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-15	absolute	8000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-16	obs-17	compressive_stress_10pct	162000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-16	absolute	8000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-17	obs-27	compressive_stress_10pct	167000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-17	absolute	11000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-18	obs-30	compressive_stress_10pct	175000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-18	absolute	12000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-19	obs-13	compressive_stress_10pct	193000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-19	absolute	11000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-20	obs-20	compressive_stress_10pct	193000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-20	absolute	12000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-21	obs-4	compressive_stress_10pct	55000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-21	absolute	2000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-22	obs-6	compressive_stress_10pct	95000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-22	absolute	4000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-23	obs-4	compressive_toughness	15560.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-23	absolute	1371.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-24	obs-6	compressive_toughness	29313.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-24	absolute	1344.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-25	obs-8	compressive_toughness	34500.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-25	absolute	2027.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-26	obs-23	compressive_toughness	40280.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-26	absolute	2132.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-27	obs-10	compressive_toughness	40640.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-27	absolute	1754.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-28	obs-15	compressive_toughness	42775.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-28	absolute	2814.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-29	obs-17	compressive_toughness	45075.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-29	absolute	4738.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-30	obs-27	compressive_toughness	47467.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-30	absolute	2605.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-31	obs-30	compressive_toughness	51960.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-31	absolute	7412.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-32	obs-13	compressive_toughness	58856.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-32	absolute	2163.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-33	obs-20	compressive_toughness	59983.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-33	absolute	3068.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-34	obs-6	compressive_young_modulus	1334000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-34	absolute	43000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-35	obs-8	compressive_young_modulus	1541000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-35	absolute	59000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-36	obs-23	compressive_young_modulus	1729000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-36	absolute	57000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-37	obs-10	compressive_young_modulus	1739000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-37	absolute	74000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-38	obs-15	compressive_young_modulus	1812000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-38	absolute	66000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-39	obs-17	compressive_young_modulus	1875000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-39	absolute	89000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-40	obs-27	compressive_young_modulus	2079000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-40	absolute	91000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-41	obs-30	compressive_young_modulus	2312000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-41	absolute	85000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-42	obs-13	compressive_young_modulus	2765000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-42	absolute	113000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-43	obs-20	compressive_young_modulus	2771000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-43	absolute	117000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-44	obs-4	compressive_young_modulus	643000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-44	absolute	27000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-45	obs-1	latent_heat_melting_dsc	103389.1	m^2*s^-2	tabulated
+uncertainty	claim-45	unstated	-	-	-	-
+scalar	claim-46	obs-18	latent_heat_melting_dsc	10381.1	m^2*s^-2	tabulated
+uncertainty	claim-46	absolute	344.8	m^2*s^-2	0.682689492137086	1
+scalar	claim-47	obs-21	latent_heat_melting_dsc	2598.9	m^2*s^-2	tabulated
+uncertainty	claim-47	absolute	141.5	m^2*s^-2	0.682689492137086	1
+scalar	claim-48	obs-11	latent_heat_melting_dsc	5149.9	m^2*s^-2	tabulated
+uncertainty	claim-48	absolute	482.09999999999997	m^2*s^-2	0.682689492137086	1
+scalar	claim-49	obs-24	latent_heat_melting_dsc	5242.0	m^2*s^-2	tabulated
+uncertainty	claim-49	absolute	126.6	m^2*s^-2	0.682689492137086	1
+scalar	claim-50	obs-28	latent_heat_melting_dsc	7617.7	m^2*s^-2	tabulated
+uncertainty	claim-50	absolute	209.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-51	obs-28	melting_end_temperature_dsc	299.28	K	tabulated
+uncertainty	claim-51	unstated	-	-	-	-
+scalar	claim-52	obs-21	melting_end_temperature_dsc	299.31	K	tabulated
+uncertainty	claim-52	unstated	-	-	-	-
+scalar	claim-53	obs-24	melting_end_temperature_dsc	299.63	K	tabulated
+uncertainty	claim-53	unstated	-	-	-	-
+scalar	claim-54	obs-18	melting_end_temperature_dsc	299.89	K	tabulated
+uncertainty	claim-54	unstated	-	-	-	-
+scalar	claim-55	obs-11	melting_end_temperature_dsc	299.95	K	tabulated
+uncertainty	claim-55	unstated	-	-	-	-
+scalar	claim-56	obs-1	melting_end_temperature_dsc	300.66	K	tabulated
+uncertainty	claim-56	unstated	-	-	-	-
+scalar	claim-57	obs-24	melting_onset_temperature_dsc	296.72	K	tabulated
+uncertainty	claim-57	unstated	-	-	-	-
+scalar	claim-58	obs-28	melting_onset_temperature_dsc	296.92	K	tabulated
+uncertainty	claim-58	unstated	-	-	-	-
+scalar	claim-59	obs-1	melting_onset_temperature_dsc	297.02	K	tabulated
+uncertainty	claim-59	unstated	-	-	-	-
+scalar	claim-60	obs-21	melting_onset_temperature_dsc	297.1	K	tabulated
+uncertainty	claim-60	unstated	-	-	-	-
+scalar	claim-61	obs-18	melting_onset_temperature_dsc	297.26	K	tabulated
+uncertainty	claim-61	unstated	-	-	-	-
+scalar	claim-62	obs-11	melting_onset_temperature_dsc	297.44	K	tabulated
+uncertainty	claim-62	unstated	-	-	-	-
+scalar	claim-63	obs-21	melting_peak_temperature_dsc	298.46	K	tabulated
+uncertainty	claim-63	unstated	-	-	-	-
+scalar	claim-64	obs-24	melting_peak_temperature_dsc	298.49	K	tabulated
+uncertainty	claim-64	unstated	-	-	-	-
+scalar	claim-65	obs-28	melting_peak_temperature_dsc	298.56	K	tabulated
+uncertainty	claim-65	unstated	-	-	-	-
+scalar	claim-66	obs-18	melting_peak_temperature_dsc	298.93	K	tabulated
+uncertainty	claim-66	unstated	-	-	-	-
+scalar	claim-67	obs-11	melting_peak_temperature_dsc	299.06	K	tabulated
+uncertainty	claim-67	unstated	-	-	-	-
+scalar	claim-68	obs-1	melting_peak_temperature_dsc	299.31	K	tabulated
+uncertainty	claim-68	unstated	-	-	-	-
+scalar	claim-69	obs-21	pcm_mass_fraction_dsc_eq4	0.025	1	tabulated
+uncertainty	claim-69	absolute	0.001	1	0.682689492137086	1
+scalar	claim-70	obs-11	pcm_mass_fraction_dsc_eq4	0.05	1	tabulated
+uncertainty	claim-70	absolute	0.005	1	0.682689492137086	1
+scalar	claim-71	obs-24	pcm_mass_fraction_dsc_eq4	0.051	1	tabulated
+uncertainty	claim-71	absolute	0.001	1	0.682689492137086	1
+scalar	claim-72	obs-28	pcm_mass_fraction_dsc_eq4	0.07400000000000001	1	tabulated
+uncertainty	claim-72	absolute	0.002	1	0.682689492137086	1
+scalar	claim-73	obs-18	pcm_mass_fraction_dsc_eq4	0.1	1	tabulated
+uncertainty	claim-73	absolute	0.003	1	0.682689492137086	1
+scalar	claim-74	obs-1	pcm_mass_fraction_dsc_eq4	1.0	1	tabulated
+uncertainty	claim-74	unstated	-	-	-	-
+scalar	claim-75	obs-26	specific_heat_capacity_sensible	1620.0	m^2*s^-2*K^-1	tabulated
+uncertainty	claim-75	unstated	-	-	-	-
+scalar	claim-76	obs-3	specific_heat_capacity_sensible	833.0	m^2*s^-2*K^-1	tabulated
+uncertainty	claim-76	unstated	-	-	-	-
+scalar	claim-77	obs-2	thermal_conductivity_kd2pro	0.035	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-77	absolute	0.002	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-78	obs-22	thermal_conductivity_kd2pro	0.036	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-78	absolute	0.001	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-79	obs-25	thermal_conductivity_kd2pro	0.037	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-79	absolute	0.002	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-80	obs-29	thermal_conductivity_kd2pro	0.038	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-80	absolute	0.003	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-81	obs-19	thermal_conductivity_kd2pro	0.039	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-81	absolute	0.001	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-82	obs-5	thermal_conductivity_kd2pro	0.039	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-82	absolute	0.001	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-83	obs-7	thermal_conductivity_kd2pro	0.04	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-83	absolute	0.001	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-84	obs-14	thermal_conductivity_kd2pro	0.042	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-84	absolute	0.001	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-85	obs-9	thermal_conductivity_kd2pro	0.042	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-85	absolute	0.001	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-86	obs-16	thermal_conductivity_kd2pro	0.043	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-86	absolute	0.002	m*kg*s^-3*K^-1	0.682689492137086	1
+scalar	claim-87	obs-12	thermal_conductivity_kd2pro	0.044	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-87	absolute	0.002	m*kg*s^-3*K^-1	0.682689492137086	1

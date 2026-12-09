@@ -1,0 +1,4 @@
+fchem.provenance-ext.v1
+chain	*
+root	lab-acquisition	b3:ed5571e7f189bb37de35a4c778b4d53c38e5bf2de08e925e1fc4bfed1cd5b785	DOI 10.3390/polym13081255 (PMC8069015) CC-BY-4.0 VoR measured publication
+step	observable-extraction	b3:043594e9f0c4b9f4c8a29f527a140273c8e74fb5a68896efac87e27c14c506fe	Two-curator material-tsv-v1 transcription (FW-50.03/04 + subagent 2b91487a)

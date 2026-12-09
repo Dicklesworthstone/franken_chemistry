@@ -1,0 +1,15 @@
+fchem.composite-manifest.v1
+pack_id	fchem-pcm-polym13121987
+kind	material-tsv-v1
+origin	Measured
+role	observation
+wire_version	1
+compiled_hash	d2b23da2ff3a21875668b6f9edcbc84de7663ad6442416661f409675b7640716
+supersedes	-
+consumer	fs-matdb material card (J-A-01 CC-BY-4.0 recycled-PE/paraffin foam anchor)
+part	compiled	pack.bin	fs-matdb.normalized-pack	mandatory	b3:5e2ed03bde977be12ff1cd0d9cbc7787ebfb7e8f59783823cfe346fa737d19f2
+part	manifest	manifest.tsv	material-tsv-v1	mandatory	b3:a90969452980c9106d61d62b4428d016d3e4a1cda2b746ea5c5dd0307a0570f9
+part	provenance_ext	provenance_ext.bin	fchem.provenance-ext.v1	mandatory	b3:a8d27fae509d759e7c02999ff87bfe450dd03b017dd6dd74810047eaf2be520b
+part	rights_ext	rights_ext.tsv	fchem.rights-ext.v1	mandatory	b3:4d76bdc5ef81d290d8a0f6c54fb81ecf168024f6429284982a4f34082ec7f4c0
+part	sidecar	sidecar.tsv	fchem.sidecar.v1	mandatory	b3:e5bdd3bea5e726bc7cb9cc5dd2069a5cb6e6478a4df0ab81a625fab99b980b7d
+part	source	properties.tsv	material-tsv-v1	mandatory	b3:285318a4e65ab5a5af01a0938b4207dcb5d6683c380a636fb3a63d89d1caecaf

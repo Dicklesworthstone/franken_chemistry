@@ -1,0 +1,6 @@
+frankensim.matdb-manifest.v1
+pack_id	fchem-pcm-polym13121987
+redistribution	permitted	CC-BY-4.0 attribution required (https://creativecommons.org/licenses/by/4.0/)
+citation	Sobolciak, P.; Mrlik, M.; Popelka, A.; Minarik, A.; Ilcikova, M.; Srnec, P.; Nogellova, Z.; Ouederni, M.; Krupa, I. (2021) Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends. Polymers 13(12), 1987. https://doi.org/10.3390/polym13121987 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)
+license	CC-BY-4.0
+source	primary	properties.tsv	material-tsv-v1

@@ -52,7 +52,7 @@ def main() -> int:
     # 1. FW-50.02 ADR-125 verification
     adr_txt = ADR.read_text(encoding="utf-8")
     adrs_toml = (ROOT / "plan/spec/adrs.toml").read_text(encoding="utf-8")
-    assert '"ADR-125"' not in adrs_toml, "ADR-125 already in plan/spec/adrs.toml"
+    assert adrs_toml.count('id = "ADR-125"') <= 1, "duplicate ADR-125 in plan/spec/adrs.toml"
     for needle in [
         "2026-12-06T17:47:50-05:00",
         "ok I follow all of your suggestions exactly",

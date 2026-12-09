@@ -1,0 +1,249 @@
+frankensim.matdb-source.v1
+observation	obs-1	SUPUR-1	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-2	SUPUR-1	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-3	SUPUR-1	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-4	SUPUR-1	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-5	SUPUR-10	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-6	SUPUR-10	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-7	SUPUR-10	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-8	SUPUR-2	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-9	SUPUR-2	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-10	SUPUR-2	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-11	SUPUR-2	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-12	SUPUR-3	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-13	SUPUR-3	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-14	SUPUR-3	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-15	SUPUR-3	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-16	SUPUR-4	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-17	SUPUR-4	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-18	SUPUR-4	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-19	SUPUR-4	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-20	SUPUR-5	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-21	SUPUR-5	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PEG600/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-22	SUPUR-5	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PEG600/HDI+sucrose(10:1); mean +/- SD
+observation	obs-23	SUPUR-6	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-24	SUPUR-6	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-25	SUPUR-6	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-26	SUPUR-6	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-27	SUPUR-7	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-28	SUPUR-7	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-29	SUPUR-7	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-30	SUPUR-7	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-31	SUPUR-8	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-32	SUPUR-8	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-33	SUPUR-8	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-34	SUPUR-8	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+observation	obs-35	SUPUR-9	DMA_Metravib_25_10Hz_3K_per_min	PMC9319899 Table 4; tension mode 10 Hz (NOTE: 10 Hz, NOT 1 Hz!), 3 C/min, -30..150 C, 0.1 mm dyn disp
+observation	obs-36	SUPUR-9	DSC_Q2000_10K_per_min_onset	PMC9319899 Table 3; onset Tg/Tm at 10 C/min N2 (heat/cool/heat); SD unreported
+observation	obs-37	SUPUR-9	toluene_swelling_295K	PMC9319899 Table 1; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); toluene at 295 K; SD unreported
+observation	obs-38	SUPUR-9	uniaxial_tensile_film	PMC9319899 Table 2; solid film PCD2000/PLAD1000/HDI+sucrose(10:1); mean +/- SD
+scalar	claim-1	obs-17	Tg_DSC_onset	218.05	K	tabulated
+uncertainty	claim-1	unstated	-	-	-	-
+scalar	claim-2	obs-20	Tg_DSC_onset	218.55	K	tabulated
+uncertainty	claim-2	unstated	-	-	-	-
+scalar	claim-3	obs-24	Tg_DSC_onset	218.85	K	tabulated
+uncertainty	claim-3	unstated	-	-	-	-
+scalar	claim-4	obs-13	Tg_DSC_onset	219.05	K	tabulated
+uncertainty	claim-4	unstated	-	-	-	-
+scalar	claim-5	obs-9	Tg_DSC_onset	219.05	K	tabulated
+uncertainty	claim-5	unstated	-	-	-	-
+scalar	claim-6	obs-2	Tg_DSC_onset	219.35	K	tabulated
+uncertainty	claim-6	unstated	-	-	-	-
+scalar	claim-7	obs-28	Tg_DSC_onset	220.45	K	tabulated
+uncertainty	claim-7	unstated	-	-	-	-
+scalar	claim-8	obs-32	Tg_DSC_onset	224.65	K	tabulated
+uncertainty	claim-8	unstated	-	-	-	-
+scalar	claim-9	obs-36	Tg_DSC_onset	231.85	K	tabulated
+uncertainty	claim-9	unstated	-	-	-	-
+scalar	claim-10	obs-5	Tg_DSC_onset	235.55	K	tabulated
+uncertainty	claim-10	unstated	-	-	-	-
+scalar	claim-11	obs-17	Tm_DSC_onset	287.55	K	tabulated
+uncertainty	claim-11	unstated	-	-	-	-
+scalar	claim-12	obs-20	Tm_DSC_onset	288.25	K	tabulated
+uncertainty	claim-12	unstated	-	-	-	-
+scalar	claim-13	obs-13	Tm_DSC_onset	290.45	K	tabulated
+uncertainty	claim-13	unstated	-	-	-	-
+scalar	claim-14	obs-9	Tm_DSC_onset	290.45	K	tabulated
+uncertainty	claim-14	unstated	-	-	-	-
+scalar	claim-15	obs-2	Tm_DSC_onset	291.25	K	tabulated
+uncertainty	claim-15	unstated	-	-	-	-
+scalar	claim-16	obs-24	Tm_DSC_onset	295.85	K	tabulated
+uncertainty	claim-16	unstated	-	-	-	-
+scalar	claim-17	obs-28	Tm_DSC_onset	298.15	K	tabulated
+uncertainty	claim-17	unstated	-	-	-	-
+scalar	claim-18	obs-18	bulk_density	1090.0	m^-3*kg	tabulated
+uncertainty	claim-18	unstated	-	-	-	-
+scalar	claim-19	obs-25	bulk_density	1140.0	m^-3*kg	tabulated
+uncertainty	claim-19	unstated	-	-	-	-
+scalar	claim-20	obs-14	bulk_density	1150.0	m^-3*kg	tabulated
+uncertainty	claim-20	unstated	-	-	-	-
+scalar	claim-21	obs-10	bulk_density	1160.0	m^-3*kg	tabulated
+uncertainty	claim-21	unstated	-	-	-	-
+scalar	claim-22	obs-33	bulk_density	1160.0	m^-3*kg	tabulated
+uncertainty	claim-22	unstated	-	-	-	-
+scalar	claim-23	obs-29	bulk_density	1180.0	m^-3*kg	tabulated
+uncertainty	claim-23	unstated	-	-	-	-
+scalar	claim-24	obs-37	bulk_density	1180.0	m^-3*kg	tabulated
+uncertainty	claim-24	unstated	-	-	-	-
+scalar	claim-25	obs-6	bulk_density	1180.0	m^-3*kg	tabulated
+uncertainty	claim-25	unstated	-	-	-	-
+scalar	claim-26	obs-3	bulk_density	1230.0	m^-3*kg	tabulated
+uncertainty	claim-26	unstated	-	-	-	-
+scalar	claim-27	obs-21	bulk_density	970.0	m^-3*kg	tabulated
+uncertainty	claim-27	unstated	-	-	-	-
+scalar	claim-28	obs-27	crosslink_density_dma_10Hz_affine	1900.0	m^-3*mol	tabulated
+uncertainty	claim-28	unstated	-	-	-	-
+scalar	claim-29	obs-35	crosslink_density_dma_10Hz_affine	1900.0	m^-3*mol	tabulated
+uncertainty	claim-29	unstated	-	-	-	-
+scalar	claim-30	obs-31	crosslink_density_dma_10Hz_affine	2400.0	m^-3*mol	tabulated
+uncertainty	claim-30	unstated	-	-	-	-
+scalar	claim-31	obs-23	crosslink_density_dma_10Hz_affine	3100.0	m^-3*mol	tabulated
+uncertainty	claim-31	unstated	-	-	-	-
+scalar	claim-32	obs-16	crosslink_density_dma_10Hz_affine	3200.0	m^-3*mol	tabulated
+uncertainty	claim-32	unstated	-	-	-	-
+scalar	claim-33	obs-12	crosslink_density_dma_10Hz_affine	3300.0	m^-3*mol	tabulated
+uncertainty	claim-33	unstated	-	-	-	-
+scalar	claim-34	obs-8	crosslink_density_dma_10Hz_affine	3800.0	m^-3*mol	tabulated
+uncertainty	claim-34	unstated	-	-	-	-
+scalar	claim-35	obs-1	crosslink_density_dma_10Hz_affine	3900.0	m^-3*mol	tabulated
+uncertainty	claim-35	unstated	-	-	-	-
+scalar	claim-36	obs-37	crosslink_density_flory_rehner_toluene	1500.0	m^-3*mol	tabulated
+uncertainty	claim-36	unstated	-	-	-	-
+scalar	claim-37	obs-33	crosslink_density_flory_rehner_toluene	1700.0	m^-3*mol	tabulated
+uncertainty	claim-37	unstated	-	-	-	-
+scalar	claim-38	obs-29	crosslink_density_flory_rehner_toluene	1800.0	m^-3*mol	tabulated
+uncertainty	claim-38	unstated	-	-	-	-
+scalar	claim-39	obs-21	crosslink_density_flory_rehner_toluene	2100.0	m^-3*mol	tabulated
+uncertainty	claim-39	unstated	-	-	-	-
+scalar	claim-40	obs-25	crosslink_density_flory_rehner_toluene	2100.0	m^-3*mol	tabulated
+uncertainty	claim-40	unstated	-	-	-	-
+scalar	claim-41	obs-6	crosslink_density_flory_rehner_toluene	2100.0	m^-3*mol	tabulated
+uncertainty	claim-41	unstated	-	-	-	-
+scalar	claim-42	obs-3	crosslink_density_flory_rehner_toluene	2200.0	m^-3*mol	tabulated
+uncertainty	claim-42	unstated	-	-	-	-
+scalar	claim-43	obs-14	crosslink_density_flory_rehner_toluene	2500.0	m^-3*mol	tabulated
+uncertainty	claim-43	unstated	-	-	-	-
+scalar	claim-44	obs-10	crosslink_density_flory_rehner_toluene	2600.0	m^-3*mol	tabulated
+uncertainty	claim-44	unstated	-	-	-	-
+scalar	claim-45	obs-18	crosslink_density_flory_rehner_toluene	2700.0	m^-3*mol	tabulated
+uncertainty	claim-45	unstated	-	-	-	-
+scalar	claim-46	obs-3	degree_of_swelling_toluene_295K	1.72	1	tabulated
+uncertainty	claim-46	unstated	-	-	-	-
+scalar	claim-47	obs-10	degree_of_swelling_toluene_295K	1.74	1	tabulated
+uncertainty	claim-47	unstated	-	-	-	-
+scalar	claim-48	obs-14	degree_of_swelling_toluene_295K	1.8	1	tabulated
+uncertainty	claim-48	unstated	-	-	-	-
+scalar	claim-49	obs-18	degree_of_swelling_toluene_295K	1.88	1	tabulated
+uncertainty	claim-49	unstated	-	-	-	-
+scalar	claim-50	obs-25	degree_of_swelling_toluene_295K	1.88	1	tabulated
+uncertainty	claim-50	unstated	-	-	-	-
+scalar	claim-51	obs-29	degree_of_swelling_toluene_295K	2.13	1	tabulated
+uncertainty	claim-51	unstated	-	-	-	-
+scalar	claim-52	obs-33	degree_of_swelling_toluene_295K	2.16	1	tabulated
+uncertainty	claim-52	unstated	-	-	-	-
+scalar	claim-53	obs-37	degree_of_swelling_toluene_295K	2.25	1	tabulated
+uncertainty	claim-53	unstated	-	-	-	-
+scalar	claim-54	obs-6	degree_of_swelling_toluene_295K	2.27	1	tabulated
+uncertainty	claim-54	unstated	-	-	-	-
+scalar	claim-55	obs-21	degree_of_swelling_toluene_295K	2.36	1	tabulated
+uncertainty	claim-55	unstated	-	-	-	-
+scalar	claim-56	obs-6	gel_content_toluene_pct	0.748	1	tabulated
+uncertainty	claim-56	unstated	-	-	-	-
+scalar	claim-57	obs-29	gel_content_toluene_pct	0.855	1	tabulated
+uncertainty	claim-57	unstated	-	-	-	-
+scalar	claim-58	obs-37	gel_content_toluene_pct	0.8640000000000001	1	tabulated
+uncertainty	claim-58	unstated	-	-	-	-
+scalar	claim-59	obs-33	gel_content_toluene_pct	0.8840000000000001	1	tabulated
+uncertainty	claim-59	unstated	-	-	-	-
+scalar	claim-60	obs-21	gel_content_toluene_pct	0.9059999999999999	1	tabulated
+uncertainty	claim-60	unstated	-	-	-	-
+scalar	claim-61	obs-18	gel_content_toluene_pct	0.923	1	tabulated
+uncertainty	claim-61	unstated	-	-	-	-
+scalar	claim-62	obs-14	gel_content_toluene_pct	0.951	1	tabulated
+uncertainty	claim-62	unstated	-	-	-	-
+scalar	claim-63	obs-10	gel_content_toluene_pct	0.958	1	tabulated
+uncertainty	claim-63	unstated	-	-	-	-
+scalar	claim-64	obs-25	gel_content_toluene_pct	0.9690000000000001	1	tabulated
+uncertainty	claim-64	unstated	-	-	-	-
+scalar	claim-65	obs-3	gel_content_toluene_pct	0.9770000000000001	1	tabulated
+uncertainty	claim-65	unstated	-	-	-	-
+scalar	claim-66	obs-37	swollen_polymer_volume_fraction	0.357	1	tabulated
+uncertainty	claim-66	unstated	-	-	-	-
+scalar	claim-67	obs-33	swollen_polymer_volume_fraction	0.373	1	tabulated
+uncertainty	claim-67	unstated	-	-	-	-
+scalar	claim-68	obs-29	swollen_polymer_volume_fraction	0.386	1	tabulated
+uncertainty	claim-68	unstated	-	-	-	-
+scalar	claim-69	obs-21	swollen_polymer_volume_fraction	0.411	1	tabulated
+uncertainty	claim-69	unstated	-	-	-	-
+scalar	claim-70	obs-25	swollen_polymer_volume_fraction	0.412	1	tabulated
+uncertainty	claim-70	unstated	-	-	-	-
+scalar	claim-71	obs-6	swollen_polymer_volume_fraction	0.416	1	tabulated
+uncertainty	claim-71	unstated	-	-	-	-
+scalar	claim-72	obs-3	swollen_polymer_volume_fraction	0.42	1	tabulated
+uncertainty	claim-72	unstated	-	-	-	-
+scalar	claim-73	obs-14	swollen_polymer_volume_fraction	0.442	1	tabulated
+uncertainty	claim-73	unstated	-	-	-	-
+scalar	claim-74	obs-10	swollen_polymer_volume_fraction	0.452	1	tabulated
+uncertainty	claim-74	unstated	-	-	-	-
+scalar	claim-75	obs-18	swollen_polymer_volume_fraction	0.459	1	tabulated
+uncertainty	claim-75	unstated	-	-	-	-
+scalar	claim-76	obs-38	tensile_strength_break	10000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-76	absolute	1300000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-77	obs-19	tensile_strength_break	16000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-77	absolute	1800000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-78	obs-30	tensile_strength_break	17000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-78	absolute	500000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-79	obs-34	tensile_strength_break	17000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-79	absolute	700000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-80	obs-15	tensile_strength_break	22000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-80	absolute	2000000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-81	obs-4	tensile_strength_break	23000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-81	absolute	500000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-82	obs-11	tensile_strength_break	26000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-82	absolute	2900000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-83	obs-26	tensile_strength_break	27000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-83	absolute	800000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-84	obs-22	tensile_strength_break	5000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-84	absolute	500000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-85	obs-7	tensile_strength_break	7000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-85	absolute	1500000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-86	obs-7	tensile_young_modulus	1300000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-86	absolute	100000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-87	obs-38	tensile_young_modulus	1700000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-87	absolute	200000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-88	obs-19	tensile_young_modulus	2600000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-88	absolute	500000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-89	obs-34	tensile_young_modulus	2900000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-89	absolute	100000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-90	obs-30	tensile_young_modulus	3100000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-90	absolute	100000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-91	obs-4	tensile_young_modulus	3800000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-91	absolute	100000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-92	obs-22	tensile_young_modulus	44000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-92	absolute	5500000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-93	obs-15	tensile_young_modulus	4500000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-93	absolute	300000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-94	obs-11	tensile_young_modulus	4600000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-94	absolute	600000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-95	obs-26	tensile_young_modulus	6900000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-95	absolute	100000.0	m^-1*kg*s^-2	0.682689492137086	1
+scalar	claim-96	obs-22	ultimate_elongation_pct	0.1	1	tabulated
+uncertainty	claim-96	absolute	0.06	1	0.682689492137086	1
+scalar	claim-97	obs-30	ultimate_elongation_pct	10.200000000000001	1	tabulated
+uncertainty	claim-97	absolute	0.26	1	0.682689492137086	1
+scalar	claim-98	obs-34	ultimate_elongation_pct	10.47	1	tabulated
+uncertainty	claim-98	absolute	0.18	1	0.682689492137086	1
+scalar	claim-99	obs-7	ultimate_elongation_pct	10.950000000000001	1	tabulated
+uncertainty	claim-99	absolute	0.48	1	0.682689492137086	1
+scalar	claim-100	obs-26	ultimate_elongation_pct	8.290000000000001	1	tabulated
+uncertainty	claim-100	absolute	0.11	1	0.682689492137086	1
+scalar	claim-101	obs-19	ultimate_elongation_pct	9.05	1	tabulated
+uncertainty	claim-101	absolute	0.16	1	0.682689492137086	1
+scalar	claim-102	obs-4	ultimate_elongation_pct	9.19	1	tabulated
+uncertainty	claim-102	absolute	0.11	1	0.682689492137086	1
+scalar	claim-103	obs-15	ultimate_elongation_pct	9.21	1	tabulated
+uncertainty	claim-103	absolute	0.37	1	0.682689492137086	1
+scalar	claim-104	obs-38	ultimate_elongation_pct	9.35	1	tabulated
+uncertainty	claim-104	absolute	0.46	1	0.682689492137086	1
+scalar	claim-105	obs-11	ultimate_elongation_pct	9.88	1	tabulated
+uncertainty	claim-105	absolute	0.63	1	0.682689492137086	1

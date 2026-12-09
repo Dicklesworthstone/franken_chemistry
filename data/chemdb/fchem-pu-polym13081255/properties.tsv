@@ -1,0 +1,191 @@
+frankensim.matdb-source.v1
+observation	obs-1	D1	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-2	D1	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-3	D1	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-4	D1	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-5	D1	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-6	D1	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-7	D2	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-8	D2	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-9	D2	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-10	D2	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-11	D2	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-12	D2	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-13	L1	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-14	L1	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-15	L1	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-16	L1	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-17	L1	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-18	L1	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-19	L2	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-20	L2	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-21	L2	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-22	L2	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-23	L2	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-24	L2	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-25	T1	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-26	T1	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-27	T1	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-28	T1	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-29	T1	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-30	T1	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+observation	obs-31	T2	DMA_Metravib_25_1Hz_3K_per_min	PMC8069015 Table 3 fn b; uniaxial tension 1 Hz, 3 C/min, -110 to 100 C, fixed 1e-5 m strain
+observation	obs-32	T2	DSC_Netzsch_DSC200F3_mid	PMC8069015 Table 3 fn a; N2 40 mL/min; middle values (distinct from DMA Talpha per GOAL-03)
+observation	obs-33	T2	ShoreA_Sauter_HDD100_1	PMC8069015 Table 4; RT, mean +/- SD of 3 measures, 0.1 ShA precision
+observation	obs-34	T2	TGA_Netzsch_STA449F1	PMC8069015 Table 3; 50 mL/min Ar or air flow
+observation	obs-35	T2	THF_swelling_24h	PMC8069015 Table 4; ~50 mg triplicate immersion in THF 24 h
+observation	obs-36	T2	rheology_multi_freq_gelation	PMC8069015 Table 2; G'/G'' crossover at 1, 2.6, 7 Hz
+scalar	claim-1	obs-7	Eprime_DMA_Talpha_minus50	1100000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-1	unstated	-	-	-	-
+scalar	claim-2	obs-25	Eprime_DMA_Talpha_minus50	1300000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-2	unstated	-	-	-	-
+scalar	claim-3	obs-31	Eprime_DMA_Talpha_minus50	1400000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-3	unstated	-	-	-	-
+scalar	claim-4	obs-19	Eprime_DMA_Talpha_minus50	2200000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-4	unstated	-	-	-	-
+scalar	claim-5	obs-1	Eprime_DMA_Talpha_minus50	860000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-5	unstated	-	-	-	-
+scalar	claim-6	obs-13	Eprime_DMA_Talpha_minus50	930000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-6	unstated	-	-	-	-
+scalar	claim-7	obs-31	Eprime_DMA_Talpha_plus50	1200000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-7	unstated	-	-	-	-
+scalar	claim-8	obs-25	Eprime_DMA_Talpha_plus50	1400000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-8	unstated	-	-	-	-
+scalar	claim-9	obs-13	Eprime_DMA_Talpha_plus50	1700000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-9	unstated	-	-	-	-
+scalar	claim-10	obs-19	Eprime_DMA_Talpha_plus50	2000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-10	unstated	-	-	-	-
+scalar	claim-11	obs-1	Eprime_DMA_Talpha_plus50	21000000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-11	unstated	-	-	-	-
+scalar	claim-12	obs-7	Eprime_DMA_Talpha_plus50	6300000.0	m^-1*kg*s^-2	tabulated
+uncertainty	claim-12	unstated	-	-	-	-
+scalar	claim-13	obs-5	GC_pct	0.75	1	tabulated
+uncertainty	claim-13	unstated	-	-	-	-
+scalar	claim-14	obs-29	GC_pct	0.92	1	tabulated
+uncertainty	claim-14	unstated	-	-	-	-
+scalar	claim-15	obs-17	GC_pct	0.9400000000000001	1	tabulated
+uncertainty	claim-15	unstated	-	-	-	-
+scalar	claim-16	obs-35	GC_pct	0.9400000000000001	1	tabulated
+uncertainty	claim-16	unstated	-	-	-	-
+scalar	claim-17	obs-23	GC_pct	0.96	1	tabulated
+uncertainty	claim-17	unstated	-	-	-	-
+scalar	claim-18	obs-11	GC_pct	0.98	1	tabulated
+uncertainty	claim-18	unstated	-	-	-	-
+scalar	claim-19	obs-11	SI_THF_pct	1.07	1	tabulated
+uncertainty	claim-19	unstated	-	-	-	-
+scalar	claim-20	obs-23	SI_THF_pct	2.66	1	tabulated
+uncertainty	claim-20	unstated	-	-	-	-
+scalar	claim-21	obs-5	SI_THF_pct	2.75	1	tabulated
+uncertainty	claim-21	unstated	-	-	-	-
+scalar	claim-22	obs-17	SI_THF_pct	3.5300000000000002	1	tabulated
+uncertainty	claim-22	unstated	-	-	-	-
+scalar	claim-23	obs-29	SI_THF_pct	4.03	1	tabulated
+uncertainty	claim-23	unstated	-	-	-	-
+scalar	claim-24	obs-35	SI_THF_pct	4.2	1	tabulated
+uncertainty	claim-24	unstated	-	-	-	-
+scalar	claim-25	obs-15	ShoreA	38.0	1	tabulated
+uncertainty	claim-25	absolute	0.2	1	0.682689492137086	1
+scalar	claim-26	obs-33	ShoreA	41.2	1	tabulated
+uncertainty	claim-26	absolute	1.0	1	0.682689492137086	1
+scalar	claim-27	obs-27	ShoreA	49.4	1	tabulated
+uncertainty	claim-27	absolute	0.4	1	0.682689492137086	1
+scalar	claim-28	obs-21	ShoreA	57.1	1	tabulated
+uncertainty	claim-28	absolute	3.0	1	0.682689492137086	1
+scalar	claim-29	obs-3	ShoreA	57.3	1	tabulated
+uncertainty	claim-29	absolute	1.0	1	0.682689492137086	1
+scalar	claim-30	obs-9	ShoreA	85.2	1	tabulated
+uncertainty	claim-30	absolute	1.2	1	0.682689492137086	1
+scalar	claim-31	obs-25	Talpha_DMA_1Hz	243.15	K	tabulated
+uncertainty	claim-31	unstated	-	-	-	-
+scalar	claim-32	obs-31	Talpha_DMA_1Hz	250.15	K	tabulated
+uncertainty	claim-32	unstated	-	-	-	-
+scalar	claim-33	obs-1	Talpha_DMA_1Hz	256.15	K	tabulated
+uncertainty	claim-33	unstated	-	-	-	-
+scalar	claim-34	obs-13	Talpha_DMA_1Hz	259.15	K	tabulated
+uncertainty	claim-34	unstated	-	-	-	-
+scalar	claim-35	obs-19	Talpha_DMA_1Hz	280.15	K	tabulated
+uncertainty	claim-35	unstated	-	-	-	-
+scalar	claim-36	obs-7	Talpha_DMA_1Hz	306.15	K	tabulated
+uncertainty	claim-36	unstated	-	-	-	-
+scalar	claim-37	obs-32	Tg_DSC_mid	232.15	K	tabulated
+uncertainty	claim-37	unstated	-	-	-	-
+scalar	claim-38	obs-26	Tg_DSC_mid	235.15	K	tabulated
+uncertainty	claim-38	unstated	-	-	-	-
+scalar	claim-39	obs-2	Tg_DSC_mid	241.15	K	tabulated
+uncertainty	claim-39	unstated	-	-	-	-
+scalar	claim-40	obs-14	Tg_DSC_mid	246.15	K	tabulated
+uncertainty	claim-40	unstated	-	-	-	-
+scalar	claim-41	obs-20	Tg_DSC_mid	261.15	K	tabulated
+uncertainty	claim-41	unstated	-	-	-	-
+scalar	claim-42	obs-8	Tg_DSC_mid	294.15	K	tabulated
+uncertainty	claim-42	unstated	-	-	-	-
+scalar	claim-43	obs-31	crosslink_density_dma_affine	160.0	m^-3*mol	tabulated
+uncertainty	claim-43	unstated	-	-	-	-
+scalar	claim-44	obs-25	crosslink_density_dma_affine	192.0	m^-3*mol	tabulated
+uncertainty	claim-44	unstated	-	-	-	-
+scalar	claim-45	obs-13	crosslink_density_dma_affine	221.0	m^-3*mol	tabulated
+uncertainty	claim-45	unstated	-	-	-	-
+scalar	claim-46	obs-19	crosslink_density_dma_affine	243.0	m^-3*mol	tabulated
+uncertainty	claim-46	unstated	-	-	-	-
+scalar	claim-47	obs-7	crosslink_density_dma_affine	710.0	m^-3*mol	tabulated
+uncertainty	claim-47	unstated	-	-	-	-
+scalar	claim-48	obs-30	gelation_time_rheology_avg	19980.0	s	tabulated
+uncertainty	claim-48	absolute	420.0	s	0.682689492137086	1
+scalar	claim-49	obs-12	gelation_time_rheology_avg	2100.0	s	tabulated
+uncertainty	claim-49	absolute	180.0	s	0.682689492137086	1
+scalar	claim-50	obs-24	gelation_time_rheology_avg	25500.0	s	tabulated
+uncertainty	claim-50	absolute	5580.0	s	0.682689492137086	1
+scalar	claim-51	obs-36	gelation_time_rheology_avg	5040.0	s	tabulated
+uncertainty	claim-51	absolute	240.0	s	0.682689492137086	1
+scalar	claim-52	obs-6	gelation_time_rheology_avg	6420.0	s	tabulated
+uncertainty	claim-52	absolute	60.0	s	0.682689492137086	1
+scalar	claim-53	obs-18	gelation_time_rheology_avg	8520.0	s	tabulated
+uncertainty	claim-53	absolute	120.0	s	0.682689492137086	1
+scalar	claim-54	obs-16	tga_char_800C_air	0.0	1	tabulated
+uncertainty	claim-54	unstated	-	-	-	-
+scalar	claim-55	obs-22	tga_char_800C_air	0.0	1	tabulated
+uncertainty	claim-55	unstated	-	-	-	-
+scalar	claim-56	obs-28	tga_char_800C_air	0.0	1	tabulated
+uncertainty	claim-56	unstated	-	-	-	-
+scalar	claim-57	obs-34	tga_char_800C_air	0.0	1	tabulated
+uncertainty	claim-57	unstated	-	-	-	-
+scalar	claim-58	obs-4	tga_char_800C_air	0.0	1	tabulated
+uncertainty	claim-58	unstated	-	-	-	-
+scalar	claim-59	obs-10	tga_char_800C_air	0.01	1	tabulated
+uncertainty	claim-59	unstated	-	-	-	-
+scalar	claim-60	obs-28	tga_char_800C_argon	0.0	1	tabulated
+uncertainty	claim-60	unstated	-	-	-	-
+scalar	claim-61	obs-34	tga_char_800C_argon	0.0	1	tabulated
+uncertainty	claim-61	unstated	-	-	-	-
+scalar	claim-62	obs-4	tga_char_800C_argon	0.0	1	tabulated
+uncertainty	claim-62	unstated	-	-	-	-
+scalar	claim-63	obs-16	tga_char_800C_argon	0.01	1	tabulated
+uncertainty	claim-63	unstated	-	-	-	-
+scalar	claim-64	obs-22	tga_char_800C_argon	0.02	1	tabulated
+uncertainty	claim-64	unstated	-	-	-	-
+scalar	claim-65	obs-10	tga_char_800C_argon	0.04	1	tabulated
+uncertainty	claim-65	unstated	-	-	-	-
+scalar	claim-66	obs-22	tga_td5_air	561.15	K	tabulated
+uncertainty	claim-66	unstated	-	-	-	-
+scalar	claim-67	obs-34	tga_td5_air	563.15	K	tabulated
+uncertainty	claim-67	unstated	-	-	-	-
+scalar	claim-68	obs-28	tga_td5_air	570.15	K	tabulated
+uncertainty	claim-68	unstated	-	-	-	-
+scalar	claim-69	obs-16	tga_td5_air	590.15	K	tabulated
+uncertainty	claim-69	unstated	-	-	-	-
+scalar	claim-70	obs-10	tga_td5_air	592.15	K	tabulated
+uncertainty	claim-70	unstated	-	-	-	-
+scalar	claim-71	obs-4	tga_td5_air	605.15	K	tabulated
+uncertainty	claim-71	unstated	-	-	-	-
+scalar	claim-72	obs-34	tga_td5_argon	565.15	K	tabulated
+uncertainty	claim-72	unstated	-	-	-	-
+scalar	claim-73	obs-22	tga_td5_argon	572.15	K	tabulated
+uncertainty	claim-73	unstated	-	-	-	-
+scalar	claim-74	obs-28	tga_td5_argon	576.15	K	tabulated
+uncertainty	claim-74	unstated	-	-	-	-
+scalar	claim-75	obs-10	tga_td5_argon	588.15	K	tabulated
+uncertainty	claim-75	unstated	-	-	-	-
+scalar	claim-76	obs-16	tga_td5_argon	589.15	K	tabulated
+uncertainty	claim-76	unstated	-	-	-	-
+scalar	claim-77	obs-4	tga_td5_argon	599.15	K	tabulated
+uncertainty	claim-77	unstated	-	-	-	-

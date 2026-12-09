@@ -1,0 +1,6 @@
+fchem.sidecar.v1
+origin	Measured
+role	observation
+wire_version	1
+consumer	fs-matdb material card (J-B-01 CC-BY-4.0 sucrose-crosslinked PU DMA anchor)
+input_selection	-

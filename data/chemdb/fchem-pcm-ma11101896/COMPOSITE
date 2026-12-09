@@ -1,0 +1,15 @@
+fchem.composite-manifest.v1
+pack_id	fchem-pcm-ma11101896
+kind	material-tsv-v1
+origin	Measured
+role	observation
+wire_version	1
+compiled_hash	6468d56556d66bd35540eb63c6a0898511c313de3b16963ddd4f730064bf6315
+supersedes	-
+consumer	fs-matdb material card (J-A-01 CC-BY-4.0 PCM foam anchor)
+part	compiled	pack.bin	fs-matdb.normalized-pack	mandatory	b3:9218b0028b70f7c7a7f4edb8305f9f832d18b5823619492c5f57113436da9d84
+part	manifest	manifest.tsv	material-tsv-v1	mandatory	b3:b0c021de2585e41d9e7022d6b2a4591069d616c7868078b6bac8b85c92e3f72f
+part	provenance_ext	provenance_ext.bin	fchem.provenance-ext.v1	mandatory	b3:1c0322f138148cc26a2ccd729dfdfd5b6a538765a46df330f94d0a3136497363
+part	rights_ext	rights_ext.tsv	fchem.rights-ext.v1	mandatory	b3:4d76bdc5ef81d290d8a0f6c54fb81ecf168024f6429284982a4f34082ec7f4c0
+part	sidecar	sidecar.tsv	fchem.sidecar.v1	mandatory	b3:40e656b70428351ea326ee71652045b1a836911b0ae01459c1c68159731ec1a2
+part	source	properties.tsv	material-tsv-v1	mandatory	b3:b65483036aed8c9ef060b606347010ef6752ddf16e6d54750c8ab4f94adcbd6a

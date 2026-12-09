@@ -3,25 +3,25 @@
 # seal-record` (tests/sealed_corpus.rs) recomputes every digest below from the tree and rejects a mismatch.
 schema = "fchem.seal-record.v1"
 bead = "BD-056"
-date = "2026-12-01"
-computed_at_git_rev = "b8eb84a6b476896278925d06a5300cf48af94a51"
-corpus = "empty: no pack is two-key curated, NL-05-rooted, licence-cleared and consumer-bearing at M0, and no FrankenSim pack may be copied in (INV-DATA-05); the honest M0 corpus is the empty sealed partition"
+date = "2026-12-09"
+computed_at_git_rev = "832d09651ce74c7d398cbfd716d268e52a01e090"
+corpus = "non-empty"
 
 [chemdb]
 partition = "data/chemdb"
-packs = 0
-seal = "b3:aa38fe7890571775c35baa7a9dc6167473bb5615507377d9766e2b2dbe88aa75"
-seal_file = "b3:d384554d6c61c3f83d4b10d6764e3d7e59b7ac101707a7481a94b30bb13100b0"
+packs = 4
+seal = "b3:38207b744708c50bb2d7ca91d62a990358c1b0b54126fe2c4c6aa88f10206703"
+seal_file = "b3:414a219dff434cf4cf3aca5c6c65f282c1d644753c3d1b652d96dc8b20cc01e2"
 other_partitions = "data/chemdb/models and data/chemdb/sharealike absent: no SEAL (BD-557, M1)"
 
 [chemreg]
 root = "data/chemreg"
 records = 5
-files = 59
+files = 63
 store_seal = "b3:411365ac9bd422810e3ead7ecb7f377d60c2f228c74e558838b3eb9cd43ff341"
 key_registry = "b3:b4c083c748c5defa16f78033a042f7fbb5a569106b3bd00b0757d6603d633e8c"
-seal = "b3:27b125192a4dc3fef929d63542ca1e250699e1c0ec2ae2537f5ee444b8db0ad4"
-seal_file = "b3:247a2b2116e43f94ba855aa32c4921f82e003fe94a50f27ea0a619cae4279f3d"
+seal = "b3:2bb1444985c0e670f238efb4662b30cb88ae14a5cc88e760b356f00c65cfdbc3"
+seal_file = "b3:8bd95b46f35faee18c2e97423d9d02a66ad01eb57bef91435e92407bb817d83a"
 
 [upstream]
 lock = "b3:0524d39c8eef528627280b3c0bf1837781d26f7d02dd2db4bda317b9d4d85d54"
@@ -39,9 +39,9 @@ frankensim_rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
 
 [licence_check]
 receipt_file = "docs/delivery/BD-056/corpus-licences.receipt"
-receipt = "b3:9e08c89df5f0058e386ff158e6e262cc2c441bb819c3394ed073ffd7acc2c053"
+receipt = "b3:03b3fe3e4e6667ddfad7d34b34052f8867182fdc7dc3dc1dce875983bc5b407f"
 verdict = "PASS"
-corpus = "b3:037dfdd9b12be6821f28c7b83bf1dc94330ef38f42682b89dfb9ac35a36d3c4c"
+corpus = "b3:ed74523e5aab2858605c81bd681edbd1e9153949a059b8409956eb74e8812ecf"
 findings = 0
 not_live = []
 
@@ -49,12 +49,12 @@ not_live = []
 matdb_tree = "b3:6ca294785b53abaa93eb3f5dc5ccf25ee53964a3cf8904be7d78b459411936e0"
 import = "the matdb tree digest is equal before and after the import (tests/upstream_lock.rs)"
 corpus_licences_check_5 = "NL-02 fchem- pack ids; NL-03 nothing under frankensim/data/matdb/: in the PASS receipt above"
-fchem_pack_lint = "NL-03 lint over 0 sealed packs: no finding"
+fchem_pack_lint = "NL-03 lint over 4 sealed packs: no finding"
 check_substrate = "unavailable at HEAD (BD-019 has not landed); enforced at BD-019 and CI/M0 exit (§56.0 rule 2; D1P-012)"
 
 [open_own_03]
-date = "2026-12-01"
-statement = "On 2026-12-01, OPEN-OWN-03 is unanswered and its default governs at this seal: A local sealed `data/chemdb`, a destination-agnostic emitter (ADR-019) and a replicated licence gate (C022); nothing under `frankensim/data/matdb/` (NL-03). BD-071 owns the ruling; deadline month 2 (G-WEDGE-00)."
+date = "2026-12-09"
+statement = "On 2026-12-09, OPEN-OWN-03 is unanswered and its default governs at this seal: A local sealed `data/chemdb`, a destination-agnostic emitter (ADR-019) and a replicated licence gate (C022); nothing under `frankensim/data/matdb/` (NL-03). BD-071 owns the ruling; deadline month 2 (G-WEDGE-00)."
 owner = "BD-071"
 
 [[open]]

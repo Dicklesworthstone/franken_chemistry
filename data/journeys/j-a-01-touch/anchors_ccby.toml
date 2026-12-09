@@ -1,0 +1,28 @@
+# Additive CC-BY-4.0 sealed corpus anchor bindings for J-A-01 (FW-50.05).
+# Existing `known-answer` and `real-anchor` (FSRI T-FACTS) profiles in `journey.toml` are preserved verbatim.
+schema_version = "fchem.journey-anchors.v1"
+journey_id = "J-A-01"
+role = "anchor-binding"
+tier = "T-OPEN"
+licence = "CC-BY-4.0"
+custody = "cooperative"
+
+[[anchor]]
+pack_id = "fchem-pcm-ma11101896"
+doi = "10.3390/ma11101896"
+pmcid = "PMC6212961"
+rights_record_id = "b3:a0d71ddb4fd520b925fc5db13e671d5263b4749bdceab19c2dfa80e969ba4609"
+claims = 87
+observations = 30
+stage_consumers = ["identity", "latent_budget", "initial_touch", "sustained_absorption"]
+open_anomalies = ["PUF-PCM5.0.cp_apparent: FCHEM-CLM-ANOMALY-OPEN (excluded; see docs/delivery/FW-50/ANOMALIES.md)"]
+
+[[anchor]]
+pack_id = "fchem-pcm-polym13121987"
+doi = "10.3390/polym13121987"
+pmcid = "PMC8235355"
+rights_record_id = "b3:1b1e96ebbb2f4df1ce917b3173c1ed4cf3c27be215fa382210ee6307a0aae060"
+claims = 75
+observations = 17
+stage_consumers = ["identity", "latent_budget", "initial_touch", "sustained_absorption"]
+open_anomalies = []

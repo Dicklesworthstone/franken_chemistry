@@ -1,0 +1,168 @@
+frankensim.matdb-source.v1
+observation	obs-1	LLDPE	specific_density_and_gel_content	PMC8235355 Table 3; unfoamed recycled LLDPE matrix control
+observation	obs-2	P05	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-3	P05	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-4	P05	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-5	P1	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-6	P1	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-7	P1	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-8	PW05	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-9	PW05	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=before_leakage_table6; SD unreported
+observation	obs-10	PW05	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-11	PW05	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-12	PW05afterL	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=after_leakage_table6; SD unreported
+observation	obs-13	PW1	DSC_PerkinElmer_8500_10K_per_min	PMC8235355 Table 5; fresh as-prepared state; SD shown in brackets
+observation	obs-14	PW1	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=before_leakage_table6; SD unreported
+observation	obs-15	PW1	HotDisk_2500_TPS_and_DSC8500_cp	PMC8235355 Table 4; Hot Disk 2500 TPS (3 mm, 5-15 mW) & DSC 8500 sapphire 3-step cp (2 C/min); SD unreported
+observation	obs-16	PW1	specific_density_and_gel_content	PMC8235355 Table 3; fresh as-prepared foam
+observation	obs-17	PW1afterL	DSC_PerkinElmer_8500_leakage_checkpoint	PMC8235355 Table 6; ExposureHistory=after_leakage_table6; SD unreported
+scalar	claim-1	obs-4	bulk_density	128.0	m^-3*kg	tabulated
+uncertainty	claim-1	unstated	-	-	-	-
+scalar	claim-2	obs-7	bulk_density	143.0	m^-3*kg	tabulated
+uncertainty	claim-2	unstated	-	-	-	-
+scalar	claim-3	obs-11	bulk_density	80.0	m^-3*kg	tabulated
+uncertainty	claim-3	unstated	-	-	-	-
+scalar	claim-4	obs-16	bulk_density	84.0	m^-3*kg	tabulated
+uncertainty	claim-4	unstated	-	-	-	-
+scalar	claim-5	obs-1	bulk_density	941.0	m^-3*kg	tabulated
+uncertainty	claim-5	unstated	-	-	-	-
+scalar	claim-6	obs-11	gel_content_wt	0.439	1	tabulated
+uncertainty	claim-6	absolute	0.008	1	0.682689492137086	1
+scalar	claim-7	obs-16	gel_content_wt	0.5970000000000001	1	tabulated
+uncertainty	claim-7	absolute	0.001	1	0.682689492137086	1
+scalar	claim-8	obs-4	gel_content_wt	0.76	1	tabulated
+uncertainty	claim-8	absolute	0.01	1	0.682689492137086	1
+scalar	claim-9	obs-7	gel_content_wt	0.841	1	tabulated
+uncertainty	claim-9	absolute	0.004	1	0.682689492137086	1
+scalar	claim-10	obs-5	lldpe_crystallization_enthalpy_dsc	115000.0	m^2*s^-2	tabulated
+uncertainty	claim-10	absolute	1600.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-11	obs-2	lldpe_crystallization_enthalpy_dsc	116800.0	m^2*s^-2	tabulated
+uncertainty	claim-11	absolute	4200.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-12	obs-8	lldpe_crystallization_enthalpy_dsc	80900.0	m^2*s^-2	tabulated
+uncertainty	claim-12	absolute	100.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-13	obs-13	lldpe_crystallization_enthalpy_dsc	82700.0	m^2*s^-2	tabulated
+uncertainty	claim-13	absolute	3800.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-14	obs-13	lldpe_crystallization_temperature_dsc	383.35	K	tabulated
+uncertainty	claim-14	absolute	0.6	K	0.682689492137086	1
+scalar	claim-15	obs-8	lldpe_crystallization_temperature_dsc	385.55	K	tabulated
+uncertainty	claim-15	absolute	0.6	K	0.682689492137086	1
+scalar	claim-16	obs-5	lldpe_crystallization_temperature_dsc	387.55	K	tabulated
+uncertainty	claim-16	absolute	1.1	K	0.682689492137086	1
+scalar	claim-17	obs-2	lldpe_crystallization_temperature_dsc	389.65	K	tabulated
+uncertainty	claim-17	absolute	0.6	K	0.682689492137086	1
+scalar	claim-18	obs-2	lldpe_melting_enthalpy_dsc	113100.0	m^2*s^-2	tabulated
+uncertainty	claim-18	absolute	3800.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-19	obs-5	lldpe_melting_enthalpy_dsc	114400.0	m^2*s^-2	tabulated
+uncertainty	claim-19	absolute	2700.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-20	obs-8	lldpe_melting_enthalpy_dsc	80800.0	m^2*s^-2	tabulated
+uncertainty	claim-20	absolute	3400.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-21	obs-13	lldpe_melting_enthalpy_dsc	81100.0	m^2*s^-2	tabulated
+uncertainty	claim-21	absolute	4000.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-22	obs-13	lldpe_melting_temperature_dsc	390.35	K	tabulated
+uncertainty	claim-22	absolute	0.5	K	0.682689492137086	1
+scalar	claim-23	obs-8	lldpe_melting_temperature_dsc	394.75	K	tabulated
+uncertainty	claim-23	absolute	0.6	K	0.682689492137086	1
+scalar	claim-24	obs-5	lldpe_melting_temperature_dsc	399.95	K	tabulated
+uncertainty	claim-24	absolute	0.4	K	0.682689492137086	1
+scalar	claim-25	obs-2	lldpe_melting_temperature_dsc	401.35	K	tabulated
+uncertainty	claim-25	absolute	0.7	K	0.682689492137086	1
+scalar	claim-26	obs-13	paraffin_crystallization_enthalpy_dsc	23300.0	m^2*s^-2	tabulated
+uncertainty	claim-26	absolute	100.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-27	obs-8	paraffin_crystallization_enthalpy_dsc	24700.0	m^2*s^-2	tabulated
+uncertainty	claim-27	absolute	200.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-28	obs-8	paraffin_crystallization_temperature_dsc	310.25	K	tabulated
+uncertainty	claim-28	absolute	0.4	K	0.682689492137086	1
+scalar	claim-29	obs-13	paraffin_crystallization_temperature_dsc	311.55	K	tabulated
+uncertainty	claim-29	absolute	0.1	K	0.682689492137086	1
+scalar	claim-30	obs-13	paraffin_melting_enthalpy_dsc	22400.0	m^2*s^-2	tabulated
+uncertainty	claim-30	absolute	1100.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-31	obs-8	paraffin_melting_enthalpy_dsc	25100.0	m^2*s^-2	tabulated
+uncertainty	claim-31	absolute	1100.0	m^2*s^-2	0.682689492137086	1
+scalar	claim-32	obs-13	paraffin_melting_temperature_dsc	315.85	K	tabulated
+uncertainty	claim-32	absolute	0.4	K	0.682689492137086	1
+scalar	claim-33	obs-8	paraffin_melting_temperature_dsc	316.05	K	tabulated
+uncertainty	claim-33	absolute	0.4	K	0.682689492137086	1
+scalar	claim-34	obs-12	paraffin_solid_liquid_cryst_enthalpy_dsc	13500.0	m^2*s^-2	tabulated
+uncertainty	claim-34	unstated	-	-	-	-
+scalar	claim-35	obs-17	paraffin_solid_liquid_cryst_enthalpy_dsc	15000.0	m^2*s^-2	tabulated
+uncertainty	claim-35	unstated	-	-	-	-
+scalar	claim-36	obs-9	paraffin_solid_liquid_cryst_enthalpy_dsc	19700.0	m^2*s^-2	tabulated
+uncertainty	claim-36	unstated	-	-	-	-
+scalar	claim-37	obs-14	paraffin_solid_liquid_cryst_enthalpy_dsc	19900.0	m^2*s^-2	tabulated
+uncertainty	claim-37	unstated	-	-	-	-
+scalar	claim-38	obs-17	paraffin_solid_liquid_cryst_temp_dsc	309.45	K	tabulated
+uncertainty	claim-38	unstated	-	-	-	-
+scalar	claim-39	obs-14	paraffin_solid_liquid_cryst_temp_dsc	309.75	K	tabulated
+uncertainty	claim-39	unstated	-	-	-	-
+scalar	claim-40	obs-9	paraffin_solid_liquid_cryst_temp_dsc	309.85	K	tabulated
+uncertainty	claim-40	unstated	-	-	-	-
+scalar	claim-41	obs-12	paraffin_solid_liquid_cryst_temp_dsc	310.05	K	tabulated
+uncertainty	claim-41	unstated	-	-	-	-
+scalar	claim-42	obs-12	paraffin_solid_liquid_melting_enthalpy_dsc	14000.0	m^2*s^-2	tabulated
+uncertainty	claim-42	unstated	-	-	-	-
+scalar	claim-43	obs-17	paraffin_solid_liquid_melting_enthalpy_dsc	14800.0	m^2*s^-2	tabulated
+uncertainty	claim-43	unstated	-	-	-	-
+scalar	claim-44	obs-14	paraffin_solid_liquid_melting_enthalpy_dsc	19500.0	m^2*s^-2	tabulated
+uncertainty	claim-44	unstated	-	-	-	-
+scalar	claim-45	obs-9	paraffin_solid_liquid_melting_enthalpy_dsc	20600.0	m^2*s^-2	tabulated
+uncertainty	claim-45	unstated	-	-	-	-
+scalar	claim-46	obs-17	paraffin_solid_liquid_melting_temp_dsc	312.85	K	tabulated
+uncertainty	claim-46	unstated	-	-	-	-
+scalar	claim-47	obs-14	paraffin_solid_liquid_melting_temp_dsc	313.05	K	tabulated
+uncertainty	claim-47	unstated	-	-	-	-
+scalar	claim-48	obs-12	paraffin_solid_liquid_melting_temp_dsc	313.25	K	tabulated
+uncertainty	claim-48	unstated	-	-	-	-
+scalar	claim-49	obs-9	paraffin_solid_liquid_melting_temp_dsc	314.55	K	tabulated
+uncertainty	claim-49	unstated	-	-	-	-
+scalar	claim-50	obs-12	paraffin_solid_solid_enthalpy_cool_dsc	600.0	m^2*s^-2	tabulated
+uncertainty	claim-50	unstated	-	-	-	-
+scalar	claim-51	obs-17	paraffin_solid_solid_enthalpy_cool_dsc	800.0	m^2*s^-2	tabulated
+uncertainty	claim-51	unstated	-	-	-	-
+scalar	claim-52	obs-14	paraffin_solid_solid_enthalpy_cool_dsc	900.0	m^2*s^-2	tabulated
+uncertainty	claim-52	unstated	-	-	-	-
+scalar	claim-53	obs-12	paraffin_solid_solid_enthalpy_heat_dsc	800.0	m^2*s^-2	tabulated
+uncertainty	claim-53	unstated	-	-	-	-
+scalar	claim-54	obs-17	paraffin_solid_solid_enthalpy_heat_dsc	900.0	m^2*s^-2	tabulated
+uncertainty	claim-54	unstated	-	-	-	-
+scalar	claim-55	obs-14	paraffin_solid_solid_temp_cool_dsc	285.15	K	tabulated
+uncertainty	claim-55	unstated	-	-	-	-
+scalar	claim-56	obs-17	paraffin_solid_solid_temp_cool_dsc	285.55	K	tabulated
+uncertainty	claim-56	unstated	-	-	-	-
+scalar	claim-57	obs-12	paraffin_solid_solid_temp_cool_dsc	286.15	K	tabulated
+uncertainty	claim-57	unstated	-	-	-	-
+scalar	claim-58	obs-17	paraffin_solid_solid_temp_heat_dsc	289.25	K	tabulated
+uncertainty	claim-58	unstated	-	-	-	-
+scalar	claim-59	obs-12	paraffin_solid_solid_temp_heat_dsc	289.75	K	tabulated
+uncertainty	claim-59	unstated	-	-	-	-
+scalar	claim-60	obs-7	pore_volume_fraction	0.836	1	tabulated
+uncertainty	claim-60	unstated	-	-	-	-
+scalar	claim-61	obs-4	pore_volume_fraction	0.841	1	tabulated
+uncertainty	claim-61	unstated	-	-	-	-
+scalar	claim-62	obs-11	pore_volume_fraction	0.85	1	tabulated
+uncertainty	claim-62	unstated	-	-	-	-
+scalar	claim-63	obs-16	pore_volume_fraction	0.868	1	tabulated
+uncertainty	claim-63	unstated	-	-	-	-
+scalar	claim-64	obs-3	specific_heat_capacity_dsc_sapphire	1240.0	m^2*s^-2*K^-1	tabulated
+uncertainty	claim-64	unstated	-	-	-	-
+scalar	claim-65	obs-6	specific_heat_capacity_dsc_sapphire	1310.0	m^2*s^-2*K^-1	tabulated
+uncertainty	claim-65	unstated	-	-	-	-
+scalar	claim-66	obs-10	specific_heat_capacity_dsc_sapphire	1720.0	m^2*s^-2*K^-1	tabulated
+uncertainty	claim-66	unstated	-	-	-	-
+scalar	claim-67	obs-15	specific_heat_capacity_dsc_sapphire	2920.0	m^2*s^-2*K^-1	tabulated
+uncertainty	claim-67	unstated	-	-	-	-
+scalar	claim-68	obs-10	thermal_conductivity_tps	0.054	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-68	unstated	-	-	-	-
+scalar	claim-69	obs-15	thermal_conductivity_tps	0.066	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-69	unstated	-	-	-	-
+scalar	claim-70	obs-3	thermal_conductivity_tps	0.073	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-70	unstated	-	-	-	-
+scalar	claim-71	obs-6	thermal_conductivity_tps	0.086	m*kg*s^-3*K^-1	tabulated
+uncertainty	claim-71	unstated	-	-	-	-
+scalar	claim-72	obs-15	thermal_diffusivity_tps	2.69e-7	m^2*s^-1	tabulated
+uncertainty	claim-72	unstated	-	-	-	-
+scalar	claim-73	obs-10	thermal_diffusivity_tps	3.93e-7	m^2*s^-1	tabulated
+uncertainty	claim-73	unstated	-	-	-	-
+scalar	claim-74	obs-6	thermal_diffusivity_tps	4.59e-7	m^2*s^-1	tabulated
+uncertainty	claim-74	unstated	-	-	-	-
+scalar	claim-75	obs-3	thermal_diffusivity_tps	4.6e-7	m^2*s^-1	tabulated
+uncertainty	claim-75	unstated	-	-	-	-

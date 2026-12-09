@@ -1,0 +1,28 @@
+# Additive CC-BY-4.0 sealed corpus anchor bindings for J-B-01 (FW-50.05).
+# Existing illustrative PU network cards and recipe in `journey.toml` are preserved verbatim.
+schema_version = "fchem.journey-anchors.v1"
+journey_id = "J-B-01"
+role = "anchor-binding"
+tier = "T-OPEN"
+licence = "CC-BY-4.0"
+custody = "cooperative"
+
+[[anchor]]
+pack_id = "fchem-pu-polym13081255"
+doi = "10.3390/polym13081255"
+pmcid = "PMC8069015"
+rights_record_id = "b3:7c2f9ad68b437aca1720d64d339b1062a5b360945180fed7e31b02854ba3a1e8"
+claims = 77
+observations = 36
+stage_consumers = ["identity", "stoichiometry", "network", "plateau_eligibility"]
+open_anomalies = ["D1.nu_affine_dma: FCHEM-CLM-ANOMALY-OPEN (paper lists n.d.; omitted from pack and affine regressions)"]
+
+[[anchor]]
+pack_id = "fchem-pu-ijms23147904"
+doi = "10.3390/ijms23147904"
+pmcid = "PMC9319899"
+rights_record_id = "b3:7b826e9aed2ba702790684a7db17d17796d7adcbfc734fc53f67e8427773b518"
+claims = 105
+observations = 38
+stage_consumers = ["identity", "stoichiometry", "network", "plateau_eligibility"]
+open_anomalies = []

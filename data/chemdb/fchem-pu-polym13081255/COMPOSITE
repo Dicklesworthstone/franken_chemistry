@@ -1,0 +1,15 @@
+fchem.composite-manifest.v1
+pack_id	fchem-pu-polym13081255
+kind	material-tsv-v1
+origin	Measured
+role	observation
+wire_version	1
+compiled_hash	c53ec153b03aad7e888e5e8715d219365a95002948b6e7d644ac4dea84895f77
+supersedes	-
+consumer	fs-matdb material card (J-B-01 CC-BY-4.0 bio-PU thermoset network anchor)
+part	compiled	pack.bin	fs-matdb.normalized-pack	mandatory	b3:ff13c200eb556b5840ee55d305b6b9118a009e197ce7f3a1e9cc817d29e12cfe
+part	manifest	manifest.tsv	material-tsv-v1	mandatory	b3:a8379ab401a1b208c346da20f1c8e345e40be52d098c19eb7d706ac2ad27eb74
+part	provenance_ext	provenance_ext.bin	fchem.provenance-ext.v1	mandatory	b3:560ba095209b02a9cf96ead0c88d1e469a9f6f900c90ac0df65153c5ffddb7b7
+part	rights_ext	rights_ext.tsv	fchem.rights-ext.v1	mandatory	b3:4d76bdc5ef81d290d8a0f6c54fb81ecf168024f6429284982a4f34082ec7f4c0
+part	sidecar	sidecar.tsv	fchem.sidecar.v1	mandatory	b3:3d56c1f7f4a3e7827bdb76f6ea42f5f2a570e27d95d25ad94a867a9db650c7f1
+part	source	properties.tsv	material-tsv-v1	mandatory	b3:9f43736a1635f8b949de01b85fee4405ac20d7e8be70883e142188494256caf5
