@@ -68,4 +68,4 @@ Under explicit owner Rule-0 delegation (`2026-12-09T04:17:14Z`), all six Priorit
   2. [x] Append `ADR-124`, `ADR-125`, and `ADR-126` rows to `plan/spec/adrs.toml`, update `plan/spec/open_items.toml`, and update `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` + `plan/rendered/`.
   3. [x] Run `check_plan_ids.py`, `check_beads_dag.py`, `xtask plan check`, and `xtask check-log`.
   4. [x] Close `BD-003.01` and `FW-50.01` (plus ratified `BD-070`/`BD-071`/`BD-550.11` children as unblocked).
-  5. [ ] Commit cleanly to `main` and mirror to `master` / `origin/main` / `origin/master` (Item #2 Option A, `0` deleted files; executed in the immediately following commit wave).
+  5. [x] Committed cleanly to `main` (logical commits `c557373..ee0e595`, harmonized with `origin/main` `17a5e1a` at `ac4612180a41def1b3e0403b757bae8fefb7c033`), CAS-mirrored to `master`, and pushed non-force to `origin/main` and `origin/master` (Item #2 Option A, `0` deleted files).

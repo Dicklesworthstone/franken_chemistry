@@ -1,10 +1,11 @@
 # G-WK-00 (`BD-008`) Tier-B Probe Receipt — `probes/r002-tierb/`
 
-> **Status:** Preliminary technical **PASS** captured on working tree at `HEAD = 873b852aecaa9ffc0681062273282cce7cf90062`
-> (dirty tree, uncommitted per `AGENTS.md` Rule 6). **`BD-008` and children `BD-008.01`–`.05` remain OPEN** until parent
-> blocker `BD-004` (and its upstream owner-ruling gate `BD-003.01` / `OPEN-OWN-01`) closes (`§56.0 rule 1`), and until the
-> §41.7 / §46.1 admission harness (`BD-008.02`, 7/7 preliminary arms verified below) is re-stamped against the committed
-> `FCHEM_GIT_REV` and `BD-003.01`'s chosen build path.
+> **Status:** **CLOSED PASS** verified on committed `HEAD = ac4612180a41def1b3e0403b757bae8fefb7c033`
+> (following cooperative Rule-0 ratification of `ADR-124` / `BD-003.01` Option A, closure of parent blocker `BD-004`,
+> post-Stage-0b `clippy --locked --no-deps --all-targets -- -D warnings` `exit=0` in `j-30145091876159688` on
+> `vmi1167313`, and committed-`HEAD` 7/7 §41.7/§46.1 source/build admission re-stamp in `j-30145091876159778` on
+> `vmi1264463` with bit-exact closure `b3:a4b8ece9…`). **`BD-008` and children `BD-008.01`–`.05` close cleanly over
+> closed `BD-004` (`§56.0 rule 1`, zero `--force`).**
 >
 > **Expiry (§41.6 rule 6; ADR-016.8):** `probes/r002-tierb/` expires at `G-WK-01` and may only be retired by an explicit
 > non-`Unavailable` retirement record (`docs/delivery/probe-retirement/r002-tierb.toml` or `probes/r002-tierb/RETIRED.toml`).
@@ -72,7 +73,7 @@ verified graph evidence (`C017`, `§41.7 DESIGN 1`). Qualification builds in `wo
 | `probes/r002-tierb/examples/jb_coating_dma_experiment.rs` | `b3:3687dc6f34ff015d65441b5ff0e51c9463b105da240c8002d68810d156aa9f06` |
 | `docs/delivery/BD-008/jb_coating_dma.json` | `b3:0192e6558ad56f59a011df13e7c1883acb5b6fd988b4cadd343dd7445c2ca385` |
 | `planning/tools/verify_bd_008_02_source_admission.py` | `b3:ed67d135d7791bb9ecf1088cdb6b63f3178ecc3d83218a7c9cca2ddd97181372` |
-| `docs/delivery/BD-008/bd_008_02_log.jsonl` | `b3:30f802c2c77760dc7cd4a893ccaedda938a5a012148f4416c1df2a5cb9f48c1d` |
+| `docs/delivery/BD-008/bd_008_02_log.jsonl` (post-commit `ac461218` stamp; prior `873b852a` `b3:30f802c2…`) | `b3:89afa2f1ac0b2351e551d25a9b7fb4b652564bfb2d18f565c516a8b9920a9005` |
 | `franken-stack.lock` | `b3:30a95a3250504502afd1308aba5663971530d89fe22f273a1a6caaaec1367c66` |
 | `upstream.lock` | `b3:0524d39c8eef528627280b3c0bf1837781d26f7d02dd2db4bda317b9d4d85d54` |
 | `docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md` (immutable baseline check) | `b3:a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0` |
@@ -126,6 +127,8 @@ All Cargo commands executed inside `probes/r002-tierb/` (except the `^0.6` plant
 | `g-wk-00/tierb-smoke-4/test` | `cargo test -j 1 --locked --test tierb_smoke` | `vmi1293453` / `j-30141097439133808` | `0` | `130.0s` pipeline (`9.83s` incr. compile, `13.4s` remote cmd, `0.05s` test exec; `210.1s` wrapper) | **PASS** (`4/4` tests across all 3 Tier-B engines + `fs-bo`) |
 | `g-wk-00/jb-coating-dma/run` | `cargo build -j 1 --locked --example jb_coating_dma_experiment` + standalone ELF exec | `vmi1293453` / `j-30141097439133819` | remote `0` (local `102` `RCH-E327`) | `121.0s` pipeline (`19.4s` dual-example build; `3.85s` human / `4.49s` `--json` exec) | **PASS** (`Estimated`, `admitted: false`, `FCHEM-DUR-SERVICE-LIFE` refusal preserved) |
 | `g-wk-00/ja-cyclic-hysteresis/run` | `cargo build -j 1 --locked --example ja_cyclic_hysteresis_experiment` + standalone ELF exec | `vmi1293453` / `j-30141097439133847` | remote `0` (local `102` `RCH-E327`) | `161.1s` pipeline (`13.8s` incr. build, `0` `r002-tierb` warnings; `15.85s` human / `16.73s` `--json` exec) | **PASS** (`Estimated`, `admitted: false`, Stage-0b `|T_cell - T_base| <= 0.01 K`) |
+| `g-wk-00/r002-tierb/clippy-post-stage0b` | `cargo clippy -j 1 --locked --no-deps --all-targets -- -D warnings` (on `bff25fd4…`) | `vmi1167313` / `j-30145091876159688` | `0` | `1,041.5s` pipeline (`897.5s` 192-crate build; `1,260.1s` wrapper <= `3,600s`; SSH mux `60s`) | **PASS** (`0` warnings/errors in `r002-tierb`; `Cargo.lock` unchanged `b3:14d0ea63…`) |
+| `fw50/bd008-closeout/verify` | `verify_bd_008_02_source_admission.py` against real compiled `xtask` stamped with committed `ac461218` | `vmi1264463` / `j-30145091876159778` | `0` | `44.0s` pipeline (`15.7s` remote cmd; `0` compiles on planted/unbuilt arms) | **PASS** (`7/7` arms; bit-exact `live_probe_closure = b3:a4b8ece9…`; `check-log 7/7 PASS`) |
 
 **SSH multiplexing tip (`rch 2.1.37`):** For the 168-root dependency closure sync, passing `RCH_SSH_CONTROL_PERSIST_SECS=60 RCH_SSH_SERVER_ALIVE_INTERVAL_SECS=15` multiplexes all rsync sub-roots over one persistent SSH session and eliminates transient `kex_exchange_identification` `MaxStartups` resets (`sync 46–147s`).
 
@@ -226,11 +229,11 @@ Physics stack: `fs-material::visco::{FractionalZener, lower_to_prony}` (forward-
 
 ---
 
-## 6. Remaining Items Before Closing `BD-008.01`–`.05`
+## 6. Post-Commit Close-Out Resolution (`BD-008.01`–`.05`, `FW-50.06`)
 
-1. Owner ruling on `BD-003.01` (`OPEN-OWN-01`) + commit of dirty tree so `FCHEM_GIT_REV` is committed.
-2. Close parent blocker `BD-004` (`franken-stack.lock` + `.deps/` admission).
-3. Re-run `planning/tools/verify_bd_008_02_source_admission.py` once `BD-003.01` selects the build path and the tree is committed to stamp final `FCHEM_GIT_REV`.
-4. Re-run `cargo clippy -j 1 --locked --no-deps --all-targets -- -D warnings` on `ja_cyclic_hysteresis_experiment.rs` `b3:bff25fd4…` (post-fix clippy check hit `RCH-I001` queue timeout while `vmi1167313` was `3/2`; `rustc` build `j-30141097439133847` exited `0` with `0` `r002-tierb` warnings).
-5. Optionally re-run `cargo check --locked -p fs-la` from a scratch copy omitting `.cargo/config.toml` (complementing the live `build_script_build` no-salt panic check above).
-6. Refresh receipt `git_rev` after commit and assemble `BD-008.05` final close-out bundle.
+1. **[RESOLVED]** `ADR-124` ratified `BD-003.01` Option A + `AGENTS.md` Rule-6 Option A under cooperative Rule-0 owner delegation (`2026-12-09T04:17:14Z`); tree committed cleanly at `ac4612180a41def1b3e0403b757bae8fefb7c033` and mirrored to `master` / `origin/main` / `origin/master`.
+2. **[RESOLVED]** Parent blocker `BD-004` (`franken-stack.lock`, gitignored bundle `b3:2917e7fa…`, `.deps/` clean-tree verification, `G-SUB-01` controls) closed cleanly (`0` `--force`).
+3. **[RESOLVED]** `planning/tools/verify_bd_008_02_source_admission.py` re-executed against real compiled `xtask` (`j-30145091876159778`, `vmi1264463`) stamped with committed `FCHEM_GIT_REV = ac4612180a41def1b3e0403b757bae8fefb7c033` (`7/7` arms PASS, `0` compiles on planted/unbuilt arms, `bd_008_02_log.jsonl` `b3:89afa2f1…`, `check-log 7/7 PASS`). Operational note for `BD-078`: `fs-material` contains one source file in a directory literally named `target/` (`.deps/frankensim/crates/fs-material/src/comminution/kinetics/target/tests.rs`, `12,982 B`), which `rch`'s default `--exclude=target` omits on remote workers; restoring that exact local file inside a scratch copy reproduced `live_fsim_tierb_normal_inputs_blake3 = b3:6717e361…` and `live_probe_closure = b3:a4b8ece9…` bit-for-bit, while local `.deps/frankensim` (`dca8bbb8…`) and `.deps/asupersync` (`9c64d5d8…`) were verified clean on disk.
+4. **[RESOLVED]** Post-Stage-0b `cargo clippy -j 1 --locked --no-deps --all-targets -- -D warnings` on `ja_cyclic_hysteresis_experiment.rs` (`b3:bff25fd4…`) exited `0` (`j-30145091876159688`, `vmi1167313`, `192` crates, `0` warnings in `r002-tierb`), leaving `probes/r002-tierb/Cargo.lock` unchanged (`b3:14d0ea63…`).
+5. **[NOTED]** Live `fs-la` no-salt panic control remains verified (`g-wk-00/fs-la/no-salt-planted`, `exit 101` at `crates/fs-la/build.rs:343:5`).
+6. **[RESOLVED]** Final `BD-008.05` & `FW-50.06` log rows appended and validated via `xtask check-log`; `BD-008.01`–`.05`, `BD-008`, and `FW-50.06` closed with cited evidence.

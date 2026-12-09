@@ -696,10 +696,7 @@ off-graph probe workspaces remain excluded from root `Cargo.toml` (all computed 
   honestly refused `FCHEM-RUNG-MLIP-OOD` on midpoint force RMSE `0.816–4.001 eV/Å > 0.50 eV/Å`, `0` OOD leaks,
   `status = CAMPAIGN_REQUIRED` under `OPEN-OWN-02`).
 
-Under cooperative Rule-0 owner delegation (`ADR-124`, `ADR-125`, `ADR-126`; `custody: cooperative`, revocable), `FW-50.01`,
-`BD-003`–`BD-007`, `BD-009`, `BD-010`, `BD-070`, `BD-139`, `BD-071.01`–`.06`, `BD-550.11`, and `FW-50.05` (first **4** real
-two-curator `CC-BY-4.0` literature packs sealed in `data/chemdb/`: `344` verified claims, `121` observations, `0` quarantined
-bytes) are closed, advancing the tracker to **161** closed beads of 3,107 (`FW-50.06`/`BD-008`, `BD-181`, and `BD-016` next).
+Under cooperative Rule-0 owner delegation (`ADR-124`, `ADR-125`, `ADR-126`; `custody: cooperative`, revocable), **Epic `FW-50`** (`7/7` children, `docs/delivery/FW-50/CLOSEOUT_RECEIPT.md`), `BD-003`–`BD-010` (including **`BD-008` / `G-WK-00`** on committed `ac461218`), `BD-070`, `BD-139`, `BD-071.01`–`.06`, and `BD-550.11` are closed — including the first **4** real two-curator `CC-BY-4.0` literature packs sealed in `data/chemdb/` (`344` verified claims, `121` observations, `0` quarantined bytes) — advancing the tracker to **170** closed beads of 3,107 (`BD-181` is the sole remaining Week-1 bead ahead of `BD-016`).
 
 ## Boundaries
 
