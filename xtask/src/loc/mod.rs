@@ -486,6 +486,16 @@ pub fn current_git_rev(root: &Path) -> String {
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .filter(|s| !s.is_empty())
+        .or_else(|| {
+            std::env::var("FCHEM_GIT_REV")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| {
+                    s.len() == 40
+                        && s.bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                })
+        })
         .unwrap_or_else(|| "unavailable".into())
 }
 
