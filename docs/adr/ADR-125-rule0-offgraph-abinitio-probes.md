@@ -1,6 +1,6 @@
 # ADR-125 — Rule-0 Authorization for Off-Graph Barbell Probes & `ADR-016.8` Live-Probe Cap Amendment
 
-- **Status:** **`ACCEPTED`** — Ratified under `AGENTS.md` Rule 0 owner directives (`2026-12-06T17:47:50-05:00`, `2026-12-06T18:57:17-05:00`, and `2026-12-08T23:17:14-05:00` / `2026-12-09T04:17:14Z` `"YOU can sign off FOR ME and act AS THE OWNER, got it??"`); registered in `plan/spec/adrs.toml` and `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` Appendices J & K alongside `ADR-124`.
+- **Status:** **`ACCEPTED`** — Ratified under `AGENTS.md` Rule 0 owner directives (`2026-12-06T17:47:50-05:00`, `2026-12-06T18:57:17-05:00`, and `2026-12-08T23:17:14-05:00` / `2026-12-09T04:17:14Z` `"YOU can sign off FOR ME and act AS THE OWNER, got it??"`, `custody: cooperative`, revocable by owner at any time); registered in `plan/spec/adrs.toml` and `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` Appendices J & K alongside `ADR-124`.
 - **Date recorded:** 2026-12-06
 - **Owner bead:** `FW-50.02` (`fc-fw-50-unblock-chemdb-adr-5uflt.2`, parent `FW-50`, label `track:barbell-4w`)
 - **Affected plan decisions / sections:** `§4.2` (`NONGOAL-04`, `NONGOAL-06`, `NONGOAL-09`), `§6.0`, `§18.1` (`D-014`, `G-RUNG-08`, `BET-11`), `§18.3` (`NL-07`, `G-RUNG-12`), `§33` (`KILL-DATA-05`), `§41.6` (rule 6 probe expiry), `§44.1` (`ADR-016.8`, `G-SUB-05`).

@@ -70,12 +70,14 @@ def verify_log_monotonic(log_path: str) -> tuple[bool, list[str], int]:
 
 def verify_beads_closed(beads_path: str) -> tuple[bool, list[str]]:
     required_closed = [
+        "fc-fw-50-unblock-chemdb-adr-5uflt",
         "fc-fw-50-unblock-chemdb-adr-5uflt.1",
         "fc-fw-50-unblock-chemdb-adr-5uflt.2",
         "fc-fw-50-unblock-chemdb-adr-5uflt.3",
         "fc-fw-50-unblock-chemdb-adr-5uflt.4",
         "fc-fw-50-unblock-chemdb-adr-5uflt.5",
         "fc-fw-50-unblock-chemdb-adr-5uflt.6",
+        "fc-fw-50-unblock-chemdb-adr-5uflt.7",
         "fc-bd-008-7ly",
         "fc-bd-008-7ly.1",
         "fc-bd-008-7ly.2",
@@ -113,7 +115,7 @@ def main() -> int:
     flipped = "0" if good_h[-1] != "0" else "1"
     bad_h = good_h[:-1] + flipped
     bad_txt = orig_txt.replace(good_h, bad_h, 1)
-    scratch_base = os.environ.get("BIG_SCRATCH") or tempfile.gettempdir()
+    scratch_base = os.environ.get("BIG_SCRATCH") or os.path.join(REPO, "target", "tmp")
     os.makedirs(scratch_base, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         "w", prefix="fw50_closeout_neg_", suffix=".md", dir=scratch_base, delete=False, encoding="utf-8"
@@ -140,17 +142,20 @@ def main() -> int:
         for e in errs_b:
             sys.stderr.write(f"FAIL sibling closure: {e}\n")
         return 1
-    print("PASS sibling closures: FW-50.01..06, BD-008.01..05, BD-008, BD-004, BD-003 all closed")
+    print("PASS sibling closures: FW-50 (epic + .01..07), BD-008 (epic + .01..05), BD-004, BD-003 all closed")
 
-    # 5. Zero deleted files in working tree
+    # 5. Zero deleted files in working tree and committed wave (832d0965..HEAD)
     deleted = subprocess.check_output(
         ["git", "-C", REPO, "status", "--porcelain=v1"]
     ).decode().splitlines()
     del_lines = [l for l in deleted if len(l) >= 2 and "D" in l[:2]]
-    if del_lines:
-        sys.stderr.write(f"FAIL deleted files detected: {del_lines}\n")
+    committed_del = subprocess.check_output(
+        ["git", "-C", REPO, "diff", "--diff-filter=D", "--name-only", "832d09651ce74c7d398cbfd716d268e52a01e090..HEAD"]
+    ).decode().splitlines()
+    if del_lines or committed_del:
+        sys.stderr.write(f"FAIL deleted files detected: wt={del_lines} committed={committed_del}\n")
         return 1
-    print("PASS non-deletion: deleted_files == 0")
+    print("PASS non-deletion: deleted_files == 0 (working tree + 832d0965..HEAD)")
     return 0
 
 

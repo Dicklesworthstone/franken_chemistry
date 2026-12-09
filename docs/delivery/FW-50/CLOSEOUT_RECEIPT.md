@@ -41,13 +41,13 @@ Every row below is verified byte-for-byte by `docs/delivery/FW-50/verify_fw50_cl
 | Artifact | BLAKE3 | Purpose |
 |---|---|---|
 | `docs/adr/ADR-124-bd-003-01-canonical-branch.md` | `b3:1a0ccaf1610652e5d4fc9b517082f4641d86f2ec4bdb5c67518f171e2cfeb59f` | ADR-124 ACCEPTED (BD-003.01 Option A, Rule-6 Option A, M0 OPEN-OWN defaults; custody: cooperative) |
-| `docs/adr/ADR-125-rule0-offgraph-abinitio-probes.md` | `b3:80b5563ef51b2cf4d38695e343772948cf94e9a2d2fff1b31c800f20bb31d327` | ADR-125 ACCEPTED (Rule-0 off-graph Barbell probes, max_live 2->5) |
+| `docs/adr/ADR-125-rule0-offgraph-abinitio-probes.md` | `b3:e765a0557a12bcaca1fa051c5eda7c02492c3a9318d5217c3ba900c3d3ebed6c` | ADR-125 ACCEPTED (Rule-0 off-graph Barbell probes, max_live 2->5) |
 | `docs/adr/ADR-126-month6-open-own-defaults.md` | `b3:000f8dd85f359d757a06dc50cc5a3ec94f4439b3c546ca1a6ab5cb3b055faf32` | ADR-126 ACCEPTED (Month-3 OPEN-OWN-06 & Month-6 OPEN-OWN defaults; OPEN-OWN-13(a)/40..43 open) |
 | `plan/spec/adrs.toml` | `b3:b16c24f8a19408fde03fa31e7f1d932223ff04bd87cfd48cb11b1aef13a23a78` | 80 registered ADRs (ADR-124..126 added) |
-| `plan/spec/open_items.toml` | `b3:a803cc1f3b5ad01237f3405d753eb546449fed21246fa73632324dbd6746f5ca` | 134 OPEN items (15 OPEN-OWN-* closed by ADR-124/126; 5 remain open) |
+| `plan/spec/open_items.toml` | `b3:a803cc1f3b5ad01237f3405d753eb546449fed21246fa73632324dbd6746f5ca` | 134 OPEN items (13 full OPEN-OWN-* rows + OPEN-OWN-13(b–f) closed by ADR-124/126; OPEN-OWN-01 earlier by ADR-120; 5 remain open) |
 | `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` | `b3:7c4f200d2ac73b73d63c2ae77573709a4614057874a35f7875fc898bcc4eea41` | Specification synchronized (App. J/K, §53.2; check_plan_ids + check_beads_dag ALL OK) |
 | `registries/schedule.toml` | `b3:0aede4d4d030ab9426a214b1b17d718802410610ee5fdb7c725ee548d3059ce5` | live_probes = 5/5 (max_live = 5 per ADR-125) |
-| `docs/delivery/CI.md` | `b3:b067670aada4a575739b870fcefe937cc5e29c7f458f5ebf59c184d79fce1921` | Option-A integration, CAS merge rule, and ac461218 merge log |
+| `docs/delivery/CI.md` | `b3:d5fbb2cd2436637a9ac29742b75af332317f9f12d87c162865ef64ef2e83e4e0` | Option-A integration, CAS merge rule, and ac461218 merge log |
 | `data/chemdb/SEAL` | `b3:414a219dff434cf4cf3aca5c6c65f282c1d644753c3d1b652d96dc8b20cc01e2` | Sealed data/chemdb/ (4 T-OPEN packs, 344 verified claims, 121 obs; inner seal b3:38207b744708...) |
 | `data/chemreg/SEAL` | `b3:8bd95b46f35faee18c2e97423d9d02a66ad01eb57bef91435e92407bb817d83a` | Sealed data/chemreg/ (5 records, 63 files; inner seal b3:2bb1444985c0...) |
 | `data/chemreg/rights/fchem-pcm-ma11101896.toml` | `b3:6d3e582093ffee85f012aaebeb483ded84bef5b65dfe6c9007c46f1f4d2ff405` | Two-curator RightsRecord T-OPEN (10.3390/ma11101896, PMC6212961, 87 claims, 30 obs) |
@@ -64,9 +64,9 @@ Every row below is verified byte-for-byte by `docs/delivery/FW-50/verify_fw50_cl
 | `docs/delivery/BD-056/seal_record.toml` | `b3:aeaeb4bbc6b85a4c2478aef1192dc8b5bd217bc05e1f38ec672828a64d7517a2` | Corpus seal record indexing 4 packs & two-curator provenance |
 | `docs/delivery/FW-50/ANOMALIES.md` | `b3:6d801eaaf9e358e468fd3dc817ea4876d6cf85fc98f3a1bb216a72978692c18a` | D1 anomaly exclusion (PUF-PCM5.0.cp_apparent 5242 J/kg/K prose typo -> FCHEM-CLM-ANOMALY-OPEN) |
 | `crates/fchem-packs/tests/fw50_emit_ccby_packs.rs` | `b3:af7c5762b848b5d5ac5ae3c3f9f1a02c57ba4b3a6f899da61b46b05b2fa3c092` | Unconditional byte-identity + NL-01/T-QUARANTINE negative test suite |
-| `docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md` | `b3:e4dea5a0559cd38f6cf76c4eed423029a8b4bd9df1b9ac8439b2f2b417fd7081` | BD-008 / G-WK-00 CLOSED PASS receipt on committed ac461218 |
+| `docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md` | `b3:8819a5fb3cf2f35c54e6c9db92f59b8bb7084b346ef0903d10f269cc13475331` | BD-008 / G-WK-00 CLOSED PASS receipt on committed ac461218 |
 | `docs/delivery/BD-008/bd_008_02_log.jsonl` | `b3:89afa2f1ac0b2351e551d25a9b7fb4b652564bfb2d18f565c516a8b9920a9005` | BD-008.02 7/7 arms PASS on committed ac461218 (j-30145091876159778) |
-| `docs/delivery/BD-008/log.jsonl` | `b3:fc5ce5d5c9ef0ecfb0c2caeabee3df37386b2d8bbe22b205834d886b8acf36d2` | BD-008 16-row log including j-30145091876159688 clippy & close-out |
+| `docs/delivery/BD-008/log.jsonl` | `b3:5a67ce9c3b3cdd9b7b1a708ab0858e6926fbf5ab99c43ad8bed2ef2e3e650c6d` | BD-008 16-row log including j-30145091876159688 clippy & close-out |
 | `probes/r002-tierb/Cargo.lock` | `b3:14d0ea63e7a9a6c0848ee3a1400e33e67314ef938225b80f640e961ccaad2d89` | Immutable G-WK-00 lockfile (unchanged across all --locked commands) |
 | `probes/r002-tierb/examples/ja_cyclic_hysteresis_experiment.rs` | `b3:bff25fd41b73a673f79a3453d21cbc785ff1b1b7385dbdccedacf6e9cf13d097` | Stage-0b equilibrated J-A experiment verified clippy -D warnings exit=0 |
 | `docs/delivery/BD-014_CROSSLINKED_PU_SERIES.md` | `b3:a2ef76dd2889f3bdd7e99c189c01d374e8b46ac9c79c8d246d4a32de0acd43f0` | Immutable BD-014 baseline (unmodified) |

@@ -132,9 +132,9 @@ All Cargo commands executed inside `probes/r002-tierb/` (except the `^0.6` plant
 
 **SSH multiplexing tip (`rch 2.1.37`):** For the 168-root dependency closure sync, passing `RCH_SSH_CONTROL_PERSIST_SECS=60 RCH_SSH_SERVER_ALIVE_INTERVAL_SECS=15` multiplexes all rsync sub-roots over one persistent SSH session and eliminates transient `kex_exchange_identification` `MaxStartups` resets (`sync 46–147s`).
 
-### 4.1 `BD-008.02` §41.7 Source & §46.1 Build Admission Harness (7/7 Preliminary Arms)
+### 4.1 `BD-008.02` §41.7 Source & §46.1 Build Admission Harness (7/7 Post-Commit Verified Arms)
 
-Executed via `planning/tools/verify_bd_008_02_source_admission.py` into an isolated scratch tree (`bd_008_02_run_1796567602`, retained per Rule 1); log validated by `./target/debug/xtask check-log docs/delivery/BD-008/bd_008_02_log.jsonl` (`7/7` lines, `0` findings):
+Executed via `planning/tools/verify_bd_008_02_source_admission.py` first in an isolated local Darwin scratch tree (`bd_008_02_run_1796567602` on `873b852a`, retained per Rule 1) and re-stamped on committed `ac461218` against real compiled `xtask` (`j-30145091876159778` on `vmi1264463`, `bd_008_02_log.jsonl` `b3:89afa2f1…`); validated by `xtask check-log docs/delivery/BD-008/bd_008_02_log.jsonl` (`7/7` lines, `0` findings):
 
 - `r002/source-admission/missing-revision/planted` → `Unavailable` (`0` compiles; `deadbeef…` absent, never falls back to branch `HEAD`).
 - `r002/source-admission/missing-revision/honest` → `PASS`.

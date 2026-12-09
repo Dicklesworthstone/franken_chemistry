@@ -635,10 +635,11 @@ exited `0` on `nightly-2026-08-31` (answering `OPEN-SUB-02` without dual-toolcha
 unchanged (`b3:14d0ea63...`), with `G-SUB-02` honest (`1` `asupersync`, `47` unique `fs-*`) and planted `^0.6` (`2`
 `asupersync`) arms plus the `fs-la` no-salt panic control verified. An off-graph virtual chemistry example
 (`examples/pcm_touch_experiment.rs`), `examples/ja_cyclic_hysteresis_experiment.rs`, `examples/jb_coating_dma_experiment.rs`,
-and `tests/tierb_smoke.rs` (`4/4` in `0.05 s`, `j-30141097439133808`; `clippy --no-deps --all-targets -- -D warnings` exit `0`
-on `vmi1167313`, `j-30141097439133802`) ran live on `vmi1293453`, plus all **7/7** `BD-008.02` §41.7/§46.1 probe source- and
-build-admission arms (`planning/tools/verify_bd_008_02_source_admission.py`, `docs/delivery/BD-008/bd_008_02_log.jsonl`,
-`live_probe_closure = b3:a4b8ece9…`, `check-log` `7/7` PASS; `log.jsonl` `14/14` PASS). The three live experiments cover:
+and `tests/tierb_smoke.rs` (`4/4` in `0.05 s`, `j-30141097439133808`; post-Stage-0b `clippy --no-deps --all-targets -- -D warnings`
+exit `0` on `vmi1167313`, `j-30145091876159688`, 192 crates) ran live on `vmi1293453`/`vmi1167313`, plus all **7/7**
+`BD-008.02` §41.7/§46.1 probe source- and build-admission arms (`planning/tools/verify_bd_008_02_source_admission.py`,
+`docs/delivery/BD-008/bd_008_02_log.jsonl` `b3:89afa2f1…` stamped at committed `ac461218` via `j-30145091876159778`,
+`live_probe_closure = b3:a4b8ece9…`, `check-log` `7/7` PASS; `log.jsonl` `16/16` PASS). The three live experiments cover:
 (1) `pcm_touch_experiment`: `fchem-elements::Rational`, `PcmComposite` (`dT/dH = 0`), `ImplicitConductionChain`
 (`|res| ≤ 4.55e-13 J`, Carslaw–Jaeger `-0.26%` at `30 s`), and `fs-bo::minimize` (24 PDE solves, EI `#19` lifting `Q120s`
 `16.20 → 28.69 kJ/m²`) over CC-BY-4.0 `10.3390/ma11101896` & `10.3390/polym13121987`;
@@ -653,7 +654,8 @@ identically across all 8 sweep rows), dead-band retention `74.5%` (`PW1`) / `66.
 all 3 negative controls refused, hypothetical scission Dahlquist screen, `fs-bo` (`#3`, `loss 6.776 → 0.876`, aged-50% `2.52×`),
 and explicit `FCHEM-DUR-SERVICE-LIFE` refusal (`J-B-02`). All outputs are strictly `Estimated` (`admitted: false`, zero
 writes to `data/chemdb/`). See `docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md` (including the 3 virtual-workspace root
-files omitted by `rch` sync); `BD-008.*` stays open pending parent blocker `BD-004` (`BD-003.01`).
+files omitted by `rch` sync and the `comminution/kinetics/target/tests.rs` exclude note); `BD-008` (`BD-008.01`–`.05`,
+`G-WK-00`) is **CLOSED PASS** over closed `BD-004` on committed `ac461218`.
 
 ## Off-graph Barbell probes (`probes/r003-thermochem/`, `fchem-oed-probe`, `probes/r004-abinitio/`, `probes/r005-mlip-scout/`, ADR-125)
 
@@ -704,4 +706,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), including harmonized M0 additions (`fchem_formula::stoichiometry::balance_reaction`, `Molecule::formula`, and `fchem-formulation` `pu::bound`/`basis::foam`/`basis::pcm_budget`/`basis::realized` modules plus the separately runnable staged `annex/` workspace), while their close-out items (gate evidence, ledger, DSR, full rustdoc `check-substrate`) remain open. BD-004, BD-006, BD-019, BD-020, BD-023 to BD-026, BD-027 (.01 to .03, .05, .06 and .04's `CI.md`), BD-030, BD-039, BD-048, BD-053 to BD-056, BD-059 to BD-062, BD-064 to BD-067, BD-602 and BD-604 have landed their functional items too, and BD-068 part of its own (.01, .02 and .06 to .09), with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; J-B-02's refusal receipt is the only green journey receipt. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Bead coverage is partial: week-1 foundation beads `BD-003`–`BD-010`, `BD-070`, `BD-139`, `BD-071.01`–`.06`, and `BD-550.11` (plus Barbell epics `FW-50`, `FW-54`, `FW-55`) are closed; all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), including harmonized M0 additions (`fchem_formula::stoichiometry::balance_reaction`, `Molecule::formula`, and `fchem-formulation` `pu::bound`/`basis::foam`/`basis::pcm_budget`/`basis::realized` modules plus the separately runnable staged `annex/` workspace), while their close-out items (gate evidence, ledger, DSR, full rustdoc `check-substrate`) remain open. BD-019, BD-020, BD-023 to BD-026, BD-027 (.01 to .03, .05, .06 and .04's `CI.md`), BD-030, BD-039, BD-048, BD-053 to BD-056, BD-059 to BD-062, BD-064 to BD-067, BD-602 and BD-604 have landed their functional items too, and BD-068 part of its own (.01, .02 and .06 to .09), with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; J-B-02's refusal receipt is the only green journey receipt. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
