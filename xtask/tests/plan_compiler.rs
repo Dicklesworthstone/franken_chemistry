@@ -22,7 +22,8 @@ use xtask::plan::check::{CompilerCheck, compile_plan, gate_rendered_50_0_status}
 use xtask::plan::evaluate::{HostCoverageManifest, PhaseExitStatus, RecordedArm, evaluate_phases};
 use xtask::plan::parse::{load_spec_dir, parse_spec_sources};
 use xtask::plan::render::{
-    render_canonical_spec, render_registers, verify_rendered_dir, write_rendered_bundle,
+    render_canonical_spec, render_m0_exit_record_form, render_registers, verify_rendered_dir,
+    write_rendered_bundle,
 };
 use xtask::plan::spec::{
     AdrRecord, AllowedClaimEffectRecord, BeadEdge, BeadRecord, BranchConditionRecord,
@@ -1638,4 +1639,141 @@ recorded_measurement = true
         .render()
         .unwrap();
     assert_valid_56_0_line(&l9);
+}
+
+#[test]
+fn bd_600_12_m0_exit_record_form_and_coercion_refusals() {
+    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let spec = load_spec_dir(&repo_root.join("plan/spec")).expect("load live spec");
+    let bm = repo_root.join("docs/delivery/branch_manifest.toml");
+    let claims = repo_root.join("fchem-claims.json");
+    let rev = "e13d2721fa41fbbf1623175bba3a724bd8d51001";
+
+    let f1 = render_m0_exit_record_form(&spec, Some(&bm), Some(&claims), rev)
+        .expect("live M0 exit record form renders");
+    let f2 = render_m0_exit_record_form(&spec, Some(&bm), Some(&claims), rev)
+        .expect("second render deterministic");
+    assert_eq!(f1, f2, "M0 exit record form must be deterministic");
+    assert_eq!(f1.selected_branch, "ordinary");
+    assert_eq!(f1.selected_branch_id, "BRANCH-ORDINARY");
+    assert_eq!(f1.section_37_5_rows, 9);
+    assert_eq!(f1.section_54_2_gates, 5);
+    assert_eq!(f1.section_48_14_m0_gates, 29);
+    assert_eq!(f1.met_count, 0, "unrecorded gates must never coerce to CriterionMet");
+    assert_eq!(f1.pending_count, 9 + 5 + 29);
+    assert!(f1.markdown.contains("G-VV-CG5-02"));
+    assert!(f1.markdown.contains("Row 9"));
+
+    // Planted coercion controls (§50.3 / §50.0): desk_check, missing digest, passing planted arm.
+    let tmp = ScratchDir::new("bd600_12");
+    let desk_claims = tmp.join("desk.json");
+    std::fs::write(
+        &desk_claims,
+        format!(
+            "{{\"gate_evidence\":{{\"G-VV-CG0-01\":{{\"commit\":\"{rev}\",\"artefact_digest\":\"b3:{}\",\"method\":\"desk_check\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"declared_outcome\":\"CriterionMet\"}}}}}}",
+            "0".repeat(64)
+        ),
+    )
+    .unwrap();
+    let err = render_m0_exit_record_form(&spec, Some(&bm), Some(&desk_claims), rev)
+        .expect_err("desk_check claiming CriterionMet must refuse");
+    assert!(err.contains("FCHEM-VV-GATE-COERCION"), "err={err}");
+
+    let bad_digest_claims = tmp.join("bad_digest.json");
+    std::fs::write(
+        &bad_digest_claims,
+        format!(
+            "{{\"gate_evidence\":{{\"G-VV-CG0-01\":{{\"commit\":\"{rev}\",\"artefact_digest\":\"not-b3\",\"method\":\"ci_test\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"declared_outcome\":\"PASS\"}}}}}}"
+        ),
+    )
+    .unwrap();
+    let err = render_m0_exit_record_form(&spec, Some(&bm), Some(&bad_digest_claims), rev)
+        .expect_err("missing b3 digest claiming PASS must refuse");
+    assert!(err.contains("FCHEM-VV-GATE-COERCION"), "err={err}");
+
+    let passing_plant_claims = tmp.join("passing_plant.json");
+    std::fs::write(
+        &passing_plant_claims,
+        format!(
+            "{{\"gate_evidence\":{{\"G-VV-CG0-01\":{{\"commit\":\"{rev}\",\"artefact_digest\":\"b3:{}\",\"method\":\"ci_test\",\"planted_outcome\":\"PASS\",\"honest_outcome\":\"PASS\",\"declared_outcome\":\"CriterionMet\"}}}}}}",
+            "a".repeat(64)
+        ),
+    )
+    .unwrap();
+    let err = render_m0_exit_record_form(&spec, Some(&bm), Some(&passing_plant_claims), rev)
+        .expect_err("passing planted arm claiming CriterionMet must refuse");
+    assert!(err.contains("FCHEM-VV-GATE-COERCION"), "err={err}");
+
+    // Valid measured closing-revision record using BD-063's `"outcome":"PASS"` key renders CriterionMet
+    // while every other gate strictly remains Pending.
+    let measured_claims = tmp.join("measured.json");
+    std::fs::write(
+        &measured_claims,
+        format!(
+            "{{\"gate_evidence\":{{\"G-VV-CG0-01\":{{\"commit\":\"{rev}\",\"artefact_digest\":\"b3:{}\",\"method\":\"measured\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"outcome\":\"PASS\"}}}}}}",
+            "c".repeat(64)
+        ),
+    )
+    .unwrap();
+    let measured_form = render_m0_exit_record_form(&spec, Some(&bm), Some(&measured_claims), rev)
+        .expect("valid measured record renders CriterionMet");
+    assert_eq!(measured_form.met_count, 1);
+    assert_eq!(measured_form.pending_count, 9 + 5 + 29 - 1);
+
+    // Stale commit record must downgrade to Pending, never CriterionMet.
+    let stale_claims = tmp.join("stale.json");
+    std::fs::write(
+        &stale_claims,
+        format!(
+            "{{\"gate_evidence\":{{\"G-VV-CG0-01\":{{\"commit\":\"{}\",\"artefact_digest\":\"b3:{}\",\"method\":\"ci_test\",\"planted_outcome\":\"FAIL\",\"honest_outcome\":\"PASS\",\"declared_outcome\":\"CriterionMet\"}}}}}}",
+            "1".repeat(40),
+            "b".repeat(64)
+        ),
+    )
+    .unwrap();
+    let stale_form = render_m0_exit_record_form(&spec, Some(&bm), Some(&stale_claims), rev)
+        .expect("stale record renders honestly as Pending");
+    assert_eq!(stale_form.met_count, 0);
+    assert_eq!(stale_form.pending_count, 9 + 5 + 29);
+
+    // CLI e2e with §56.0 JSON-lines log (`bead = BD-600.12`).
+    let form_out = tmp.join("m0_exit_form.md");
+    let log_out = tmp.join("bd600_12.jsonl");
+    let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .current_dir(repo_root)
+        .env("FCHEM_GIT_REV", rev)
+        .env("FCHEM_RUN_ID", "bd600-12-test")
+        .args([
+            "plan",
+            "render",
+            "--m0-exit-form",
+            form_out.to_str().unwrap(),
+            "--branch-manifest",
+            bm.to_str().unwrap(),
+            "--claims",
+            claims.to_str().unwrap(),
+            "--log",
+            log_out.to_str().unwrap(),
+            "--json",
+        ])
+        .output()
+        .expect("spawn xtask plan render --m0-exit-form");
+    assert!(
+        out.status.success(),
+        "CLI m0-exit-form failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let written = std::fs::read_to_string(&form_out).unwrap();
+    assert_eq!(written, f1.markdown);
+    let log_text = std::fs::read_to_string(&log_out).unwrap();
+    let log_line = log_text.trim();
+    assert!(log_line.contains("\"bead\":\"BD-600.12\""));
+    assert!(log_line.contains("\"journey\":null"));
+    assert!(log_line.contains("\"colour\":null"));
+    assert!(log_line.contains("\"grants\":[]"));
+    assert!(
+        validate_log_line(1, log_line).is_empty(),
+        "BD-600.12 log line must pass check-log: {log_line}"
+    );
 }

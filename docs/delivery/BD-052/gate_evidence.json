@@ -1,0 +1,26 @@
+{
+  "bead": "BD-052",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-packs",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-DATA-01",
+      "honest_outcome": "PASS",
+      "planted_defect": "LAUNDER rung output as material-tsv-v1 scalar",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-packs/tests/g_data_01.rs",
+      "test_file_blake3": "b3:bf32459f23be2f766947df9660b0395b86e1ae5cc4692bdd9e2129986ceb0aab"
+    },
+    {
+      "gate_id": "G-VV-CG3-04",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-29 kcal read as kJ in pack path",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-packs/tests/cg3_04.rs",
+      "test_file_blake3": "b3:4dfb87a8a12b9e3f45babfd1b2b2af8d253b72485bc3d8d9a1dafed3c6c7b386"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

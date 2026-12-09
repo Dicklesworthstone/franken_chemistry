@@ -1,0 +1,26 @@
+{
+  "bead": "BD-048",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-claim",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-RUNG-09",
+      "honest_outcome": "PASS",
+      "planted_defect": "orphan output type in slot registry",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/check_slots.rs",
+      "test_file_blake3": "b3:a53c183e4a6b6084ed482390cc2360acb05fd8fcb95b1ceeeb40cded8f476f64"
+    },
+    {
+      "gate_id": "G-VV-CGX-06-arm1",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-49 arm 1 state-sensitive slot None subject",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-claim/tests/cgx_06_pd49_arm1.rs",
+      "test_file_blake3": "b3:fb49f3382a7a8cbf1b0ba0eb4539c858b2adab23df1a522a6f79e14ae66a85f3"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

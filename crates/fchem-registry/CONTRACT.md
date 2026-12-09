@@ -184,10 +184,10 @@ on the §45.4 `OPEN-SUB-102` single-ISA branch.
 
 | Operation | Numerical semantics | Bound provenance | Replay scope | Stochastic estimand | Portability |
 |---|---|---|---|---|---|
-| `NormalizationId::new`, `Normalization::new`, `EquivalenceClass::{declared, canonical_graph, id}`, `NormalizationReceipt::{from_smiles, declared, id}`, accessors and codecs | ExactValue | Proof | cross-isa | none | declared; single-ISA policy above; local tests are not rch admission evidence |
-| `GraphInvariantProof::verify`, `check_transport` | ExactValue | Proof | cross-isa | none | declared; same single-ISA restriction |
-| `EquivalenceMapping::{new, id}`, accessors and codec; `FormulationConcept::{new, id}`, accessors and codec; `FormulationReencoding` accessors and codec | ExactValue | Proof | cross-isa | none | declared; same single-ISA restriction; attribution is not scientific proof |
-| `FormulationLineage::{new, register_mapping, append, recipe}`, accessors | ExactValue | Proof | cross-isa | none | declared; same single-ISA restriction; no claim transport |
+| `NormalizationId::new`, `Normalization::new`, `EquivalenceClass::{declared, canonical_graph, id}`, `NormalizationReceipt::{from_smiles, declared, id}`, accessors and codecs | ExactValue | Proof | cross-isa | none | shown: rch x86_64 Linux workers; single-ISA policy above |
+| `GraphInvariantProof::verify`, `check_transport` | ExactValue | Proof | cross-isa | none | shown: rch x86_64 Linux workers; single-ISA restriction above |
+| `EquivalenceMapping::{new, id}`, accessors and codec; `FormulationConcept::{new, id}`, accessors and codec; `FormulationReencoding` accessors and codec | ExactValue | Proof | cross-isa | none | shown: rch x86_64 Linux workers; single-ISA restriction; attribution is not scientific proof |
+| `FormulationLineage::{new, register_mapping, append, recipe}`, accessors | ExactValue | Proof | cross-isa | none | shown: rch x86_64 Linux workers; single-ISA restriction; no claim transport |
 | `RecordStore::new`, `insert`, `get`, `encoding`, `contains`, `lookup_text`, `len`, `is_empty` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `RecordStore::seal`, `StoreSeal::as_bytes`, `to_hex` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `RecordStore::record_upstream_key`, `resolve_upstream_key`; `UpstreamKey::new`, `source`, `compiled`, its codec | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |

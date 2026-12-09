@@ -1,0 +1,18 @@
+{
+  "bead": "BD-450",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-claim",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-CLM-70",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-171 permission hierarchy/bias/threshold/compile-fail",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/chem_claims_rule8_grants.rs",
+      "test_file_blake3": "b3:2ddd8453962bbaec10cc1b34ae0eb2a7530fb88eca7a5be6ef3aaad2422df495"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

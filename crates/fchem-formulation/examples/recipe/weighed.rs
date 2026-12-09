@@ -57,7 +57,7 @@ pub(super) fn report(recipe_text: &str, record_text: &str) -> FormulationResult<
             "\"method\":\"exact-monotone-ratio-extrema\",\"residual_gap\":\"0\",",
             "\"corrected_total\":{},\"slots\":[{}]{}{}}}"
         ),
-        string(&origin), string(&record.source), string(&formulation.display()),
+        string(&origin), string(&record.source), string(&record.formulation.display()),
         string(&fs_blake3::hash_bytes(recipe_text.as_bytes()).to_hex()),
         string(&fs_blake3::hash_bytes(record_text.as_bytes()).to_hex()),
         string(&record.calibration.source), quantity(record.calibration.scale, "1"),

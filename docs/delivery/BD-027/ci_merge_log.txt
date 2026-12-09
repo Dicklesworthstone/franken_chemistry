@@ -1,0 +1,108 @@
+PASS        [lane] registry                         0.0 s  pass
+PASS        [lane] config                           0.0 s  pass
+PASS        check-schedule                          0.6 s  pass  arms 5/5 planted, 5/5 honest
+PASS        check-scope                             0.4 s  pass  arms 1/1 planted, 1/1 honest
+PASS        loc                                     0.1 s  pass  arms 2/2 planted, 2/2 honest
+PASS        check-contracts                         0.4 s  pass  arms 3/3 planted, 3/3 honest
+PASS        check-layers                            0.5 s  pass  arms 1/1 planted, 1/1 honest
+PASS        journey-schema-lint                     0.5 s  pass  arms 3/3 planted, 3/3 honest
+PASS        check-chem-claims                       0.7 s  pass  arms 3/3 planted, 3/3 honest
+PASS        check-slots                             0.0 s  pass  arms 3/3 planted, 1/1 honest
+PASS        check-oracles                           0.1 s  pass  arms 1/1 planted, 1/1 honest
+PASS        check-det-lints                         3.0 s  pass  arms 3/3 planted, 1/1 honest
+PASS        check-cargo-env                         0.0 s  pass  arms 2/2 planted, 1/1 honest
+PASS        check-color                           223.5 s  pass  arms 4/4 planted, 2/2 honest
+PASS        check-substrate                       317.0 s  pass  arms 3/3 planted, 2/2 honest
+PASS        check-runtime-identity                  1.2 s  pass  arms 2/2 planted, 2/2 honest
+PASS        check-maturity                          0.1 s  pass  arms 2/2 planted, 2/2 honest
+PASS        no-github-actions                       0.0 s  pass  arms 3/3 planted, 3/3 honest
+PASS        check-licenses                          3.0 s  pass  arms 1/1 planted, 1/1 honest
+PASS        check-journey-coverage                  0.4 s  pass  arms 2/2 planted, 3/3 honest
+PASS        plan-check                              0.2 s  pass  arms 5/5 planted, 5/5 honest
+PASS        plan-schedule                           0.7 s  pass  arms 3/3 planted, 3/3 honest
+PASS        check-leads                             0.0 s  pass  arms 1/1 planted, 2/2 honest
+PASS        check-gates                             0.1 s  pass  arms 3/3 planted, 4/4 honest
+PASS        check-durability-horizon                0.0 s  pass  arms 2/2 planted, 2/2 honest
+FAIL        check-corpus-licenses                   0.1 s  exit 1  arms 3/3 planted, 2/2 honest
+      | FAIL check-corpus-licenses (G-DATA-06): live checks fail, findings=2, not live: 
+      |   [     harness] PASS              cases=44    findings=0    inputs readable; no hard-reject source registered (§33.2)
+      |   [           1] PASS              cases=32    findings=0    tier matches licence-map.toml on the verbatim string (INV-DATA-08/-09)
+      |   [           2] FAIL              cases=4     findings=1    no T-QUARANTINE bytes in git or packs, by path and hash; NL-11
+      |   [           3] PASS              cases=4     findings=0    no T-SHAREALIKE co-packed with T-OPEN; own partition and seal
+      |   [           4] PASS              cases=0     findings=0    T-FACTS <= 32 claims per source document (per corpus)
+      |   [           5] PASS              cases=4     findings=0    NL-02 fchem- pack ids; NL-03 nothing under frankensim/data/matdb/
+      |   [           6] PASS              cases=4     findings=0    citations non-blank; CC-BY attribution reaches derived packs
+      |   [           7] PASS              cases=0     findings=0    oracle fixtures carry tool, version, input hash, convention vector
+      |   [           8] PASS              cases=0     findings=0    no corpus marked evidence without its lineage audit (INV-DATA-10)
+      |   [           9] PASS              cases=72    findings=0    RightsRecord on every record and artefact; uses within grants (§33.7)
+      |   [          10] PASS              cases=72    findings=0    no restricted evidence/ payload reachable from a published artefact
+      |   [kill-data-05] FAIL              cases=0     findings=1    KILL-DATA-05: no listed GPL/ASL/proprietary artefact in the repo or CI
+      |   [   ci-record] PASS              cases=1     findings=0    CI record: no GitHub Actions workflow; CI.md triggers (§47.6 rule 1)
+      |   FAIL check-corpus-licenses/2/git-unavailable <tracked files>: expected a tracked-file listing (git ls-files -z, or --tracked-list); observed none: the by-path and by-hash arms cannot run, so check (2) fails closed
+      |   FAIL check-corpus-licenses/kill-data-05/git-unavailable <tracked files>: expected no KILL-DATA-05 artefact in the repo or CI (§51.1); observed no tracked-file listing: the name, hash, SPDX and vendored arms cannot run (fail closed)
+FAIL        check-non-deletion                      0.0 s  exit 2  arms 1/1 planted, 1/1 honest
+      | error: git rev-parse --verify --quiet HEAD^{commit} failed: fatal: not a git repository (or any of the parent directories): .git
+FAIL        check-tolerances                        0.0 s  exit 2  arms 2/2 planted, 2/2 honest
+      | error: git rev-parse --verify --quiet HEAD^{commit} failed: fatal: not a git repository (or any of the parent directories): .git
+FAIL        check-closures                          0.0 s  exit 2  arms 2/2 planted, 1/1 honest
+      | error: failed to read `/data/projects/franken_chemistry/.beads/issues.jsonl`: No such file or directory (os error 2)
+FAIL        check-ratchet                           0.1 s  exit 2  arms 2/2 planted, 2/2 honest
+      | error: git rev-parse --verify --quiet HEAD^{commit} failed: fatal: not a git repository (or any of the parent directories): .git
+FAIL        journeys                               39.4 s  exit 1  arms 2/2 planted, 2/2 honest
+      | PASS journey J-B-02 receipt /tmp/fchem_ci_merge/ledger/journeys/J-B-02/98282b2222fb843c35153e9415f1485bde2000824b2649b8ef1f3bfb06e28d89.e13d2721fa41.json b3:e7104d826ecc9e2f633d348525de0d6840d5016a5cb466c0ef14579e00192a30
+      | FAIL journey J-A-01/known-answer receipt /tmp/fchem_ci_merge/ledger/journeys/J-A-01/a7517ce1b0835fc1a893feb1ace32477736fdf7f7534cf936ac9ff420194561d.known-answer.e13d2721fa41.json b3:00c4f75a298e913183c8233358f5006db4ee3f571a2916eee24b2ac08b80d775
+      |   - J-A-01 stage latent_budget: verdict red (number `latent_heat_budget_j_kg` has no fchem-claims.json row (§37.3); withheld)
+      | FAIL journey J-A-01/real-anchor receipt /tmp/fchem_ci_merge/ledger/journeys/J-A-01/a7517ce1b0835fc1a893feb1ace32477736fdf7f7534cf936ac9ff420194561d.real-anchor.e13d2721fa41.json b3:42231f2b349c880595661497c7214635ea35e87b45e704bab7702c8316f859f3
+      |   - J-A-01 stage identity: verdict red (failed: card `fsri-memory-foam-pad-unconditioned-2022` (pack `fchem-matrix-fsri-memory-foam-pad-2022`) does not resolve under the data/chemdb seal: uncatalogued [§32.8 outside the seal]: fchem-matrix-fsri-memory-foam-pad-2022 is not sealed in data/chemdb (repair: emit and place the pack, then reseal; a card cites only sealed packs))
+      |   - J-A-01 stage identity: Failed (card `fsri-memory-foam-pad-unconditioned-2022` (pack `fchem-matrix-fsri-memory-foam-pad-2022`) does not resolve under the data/chemdb seal: uncatalogued [§32.8 outside the seal]: fchem-matrix-fsri-memory-foam-pad-2022 is not sealed in data/chemdb (repair: emit and place the pack, then reseal; a card cites only sealed packs))
+      |   - J-A-01 stage recipe: verdict red (failed: inputs not available: ["formulation_id"])
+      |   - J-A-01 stage recipe: Failed (inputs not available: ["formulation_id"])
+      |   - J-A-01 stage latent_budget: verdict red (failed: inputs not available: ["w_pcm", "formulation_id"])
+      |   - J-A-01 stage latent_budget: Failed (inputs not available: ["w_pcm", "formulation_id"])
+      | FAIL journey J-B-01 receipt /tmp/fchem_ci_merge/ledger/journeys/J-B-01/4cc808b425cbaf573cced79452d4578f521ba836c6f1544615eb32aa31df506e.e13d2721fa41.json b3:444222a6f1558f5c3cb1722198760bd889fe99c48bf3f1b5e97ea84894a16173
+      |   - J-B-01 stage stoichiometry: verdict red (number `nco_oh_index` has no fchem-claims.json row (§37.3); withheld; number `exact_equivalents_balance` has no fchem-claims.json row (§37.3); withheld)
+      | red or not run: J-A-01/known-answer, J-A-01/real-anchor, J-B-01
+FAIL        check-stack-lock                        4.7 s  exit 1  arms 1/1 planted, 1/1 honest
+      |   stack-lock/lock-rev-mismatch [probe:r004-abinitio] `fs-obs`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r004-abinitio] `fs-qty`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r004-abinitio] `fs-rand`: row `FD-18` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r004-abinitio] `fs-thermochem`: row `FD-04` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `asupersync`: row `FD-16` pins `git+https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd` and Cargo.lock has `path`, but `.deps/asupersync` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-blake3`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-evidence`: row `FD-02` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-ivl`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-matdb`: row `FD-03` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-math`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-obs`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-qty`: row `FD-01` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-rand`: row `FD-18` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/lock-rev-mismatch [probe:r005-mlip-scout] `fs-thermochem`: row `FD-04` pins `git+https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16` and Cargo.lock has `path`, but `.deps/frankensim` HEAD and manifest_path could not be verified against pin
+      |   stack-lock/integrity [*] `upstream.lock:asupersync`: `.deps/asupersync` sibling clone is not a git repository
+      |   stack-lock/integrity [*] `upstream.lock:franken_networkx`: `.deps/franken_networkx` sibling clone is not a git repository
+      |   stack-lock/integrity [*] `upstream.lock:franken_numpy`: `.deps/franken_numpy` sibling clone is not a git repository
+      |   stack-lock/integrity [*] `upstream.lock:frankenscipy`: `.deps/frankenscipy` sibling clone is not a git repository
+      |   stack-lock/integrity [*] `upstream.lock:frankensqlite`: `.deps/frankensqlite` sibling clone is not a git repository
+      |   stack-lock/integrity [*] `upstream.lock:frankentorch`: `.deps/frankentorch` sibling clone is not a git repository
+FAIL        bundle-check                            0.1 s  exit 1  arms 1/1 planted, 1/1 honest
+      |   UNAVAILABLE [FACT] E016: Primary upstream object (frankensim/data/matdb/kitchen-v1/ (118 packs) at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E017: Primary upstream object (frankensim/crates/fs-matdb/CONTRACT.md at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E018: Primary upstream object (frankensim/xtask/src/matdb_pack/{catalog,constitutive}.rs at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E019: Primary upstream object (frankensim/crates/fs-material/ contracts and modules at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E020: Primary upstream object (frankensim/crates/fs-thermochem/CONTRACT.md and src/ at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E021: Primary upstream object (frankensim/crates/fs-qty/CONTRACT.md:292 and src/{chemistry,semantic}.rs at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E022: Primary upstream object (frankensim/crates/fs-evidence/ at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E026: Primary upstream object (cross-repo ripgrep across sibling franken* and asupersync workspaces (local developer tree)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E027: Primary upstream object (frankensim/crates/ listing (fs-opt, fs-bo, fs-voi, fs-surrogate, fs-uq) at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E028: Primary upstream object (frankensim/COMPREHENSIVE_PLAN_FOR_COMMERCIAL_KITCHEN_DIGITAL_TWINS.md at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E029: Primary upstream object (frankensim/COMPREHENSIVE_PLAN_FOR_INDISTINGUISHABLE_INSTRUMENTS.md at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E033: Primary upstream object (franken_robotics/COMPREHENSIVE_PLAN_FOR_FRANKEN_ROBOTICS.md §23-§24 (sibling repository not bundled)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E034: Primary upstream object (asupersync/README.md and asupersync_plan_v4.md (sibling repository not yet pinned under .deps/ by BD-004)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [FACT] E035: Primary upstream object (suite repository READMEs (frankenscipy, frankensqlite, franken_networkx, franken_numpy, frankentorch)) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   UNAVAILABLE [HYPOTHESIS] E039: External copyrighted textbook (Gibson & Ashby, Cellular Solids, 2nd ed., 1997) was not retrieved and cannot be excerpted into git (§33.7); MOR_CASE.md marks E039 EXTERNAL-UNVERIFIED.
+      |   UNAVAILABLE [FACT] E046: Primary upstream object (ripgrep across frankensim/*.md and frankensim/docs at local-only commit 6383b27a) is absent from this repository and from GitHub origin; BD-004.01 authorized git bundle / sibling pin is not yet materialized (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   FAIL [bundle/unknown-object-id] case-01-butanediol-enclosure: unknown git commit object `873b852aecaa9ffc0681062273282cce7cf90062` (never falls back to HEAD)
+      |   UNAVAILABLE [FACT] case-02-xtask-closure-probe: FrankenSim local-only commit 93cb0d8678 (12-crate xtask closure probe, §32.5) is absent from GitHub origin and BD-004.01's authorized git bundle has not been materialized yet (blocked on BD-003.01 -> BD-004). Never silently substituted from HEAD or author $HOME.
+      |   FAIL [bundle/unknown-object-id] case-03-power-08-10: unknown git commit object `873b852aecaa9ffc0681062273282cce7cf90062` (never falls back to HEAD)
+      |   UNAVAILABLE [FACT] case-04-licence-census-28: Upstream raw 873 seed-v1 manifests at FrankenSim local-only commits fc82b4ab2e and 93cb0d8678 are absent from GitHub origin and BD-004.01's authorized git bundle has not been materialized yet (blocked on BD-003.01 -> BD-004). In-repo curated table data/chemreg/licence-map.toml (blob 549cb1fc97aeb1c733110a513211f30a91b9fd2e) cross-checks 28 distinct strings summing to 873 packs, but never substitutes for scanning raw upstream manifests.
+FAIL ci --lane merge: 8 failed: bundle-check, check-closures, check-corpus-licenses, check-non-deletion, check-ratchet, check-stack-lock, check-tolerances, journeys
+log docs/delivery/BD-027/ci_merge.jsonl lines 207 blake3 46547bf0657c00ac84a351e5c4cea78143c6b91899c4116705a155825b55e37e

@@ -1,0 +1,19 @@
+{
+  "bead": "BD-561",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "xtask",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-DATA-95",
+      "honest_outcome": "PASS",
+      "planted_defect": "lead counted before pass / split Palle films",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/g_data_95_leads.rs",
+      "test_file_blake3": "b3:2d6c68dae4f562457e52ed08c0d49dc5f1b88dd4658a597fa860a3edb2af0521"
+    }
+  ],
+  "note": "BD-561.05 corresponding-author emails stay honestly QUEUED (never auto-sent); BD-561.08 and BD-561 stay open until owner sends.",
+  "rch_job": "j-30145446194184682-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

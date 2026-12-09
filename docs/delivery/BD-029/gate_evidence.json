@@ -1,0 +1,25 @@
+{
+  "bead": "BD-029",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-runtime",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CG4-01",
+      "honest_arm": "crates/fchem-runtime/tests/lab_cg4_01.rs::cg4_01_honest_m0_tree_passes_the_12_fed_oracles",
+      "honest_outcome": "PASS",
+      "planted_arm": "crates/fchem-runtime/tests/lab_cg4_01.rs::cg4_01_planted_pd34_fails_under_the_injection_runner",
+      "planted_defect": "PD-34 (task outliving region)",
+      "planted_outcome": "FAIL",
+      "test_file_blake3": "b3:5c0a1a14eca9dd852511127f11fb7e6cad4c5366a09f5c50728780707ebde304"
+    }
+  ],
+  "hand_offs": [
+    "BD-602 (ResourceContract)",
+    "BD-030 (envelope enforcement)",
+    "BD-183 (child-process watchdog)",
+    "BD-606/BD-607 (production arms)"
+  ],
+  "rch_job": "j-30145446194184652-vmi1149989",
+  "schema": "fchem.gate-arm-record.v1"
+}

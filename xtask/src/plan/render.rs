@@ -12,10 +12,10 @@ use std::fmt::{self, Write as _};
 use std::path::Path;
 
 use crate::journey::b3;
-use crate::json::format_json_string as jstr;
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 use crate::plan::check::gate_rendered_50_0_status;
 use crate::plan::spec::{EdgeKind, PlanSpec};
-use crate::registry_toml::format_toml_string as tstr;
+use crate::registry_toml::{TomlValue, format_toml_string as tstr, parse_toml};
 
 /// Complete deterministic rendered bundle of all 14 §56.7 item 6 registers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1081,4 +1081,404 @@ fn first_differing_line(expected: &str, actual: &str) -> usize {
             _ => return line_no,
         }
     }
+}
+
+/// Rendered M0 exit record form (§37.5 rows 1–9, §54.2 acceptance, §48.14 29 M0 gates; BD-600.12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct M0ExitForm {
+    pub markdown: String,
+    pub blake3: String,
+    pub spec_blake3: String,
+    pub branch_manifest_blake3: Option<String>,
+    pub claims_blake3: Option<String>,
+    pub selected_branch: String,
+    pub selected_branch_id: String,
+    pub section_37_5_rows: usize,
+    pub section_54_2_gates: usize,
+    pub section_48_14_m0_gates: usize,
+    pub met_count: usize,
+    pub pending_count: usize,
+    pub not_applicable_count: usize,
+    pub not_met_count: usize,
+}
+
+#[derive(Debug, Clone)]
+struct RecordedDisposition {
+    disposition: String,
+    source: String,
+}
+
+fn is_hex_n(s: &str, len: usize) -> bool {
+    s.len() == len
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn parse_claims_gate_evidence(
+    claims_path: &Path,
+    closing_rev: &str,
+) -> Result<(String, BTreeMap<String, RecordedDisposition>), String> {
+    let raw = std::fs::read_to_string(claims_path)
+        .map_err(|e| format!("read `{}` failed: {e}", claims_path.display()))?;
+    let digest = b3::digest(raw.as_bytes());
+    let root = parse_json_strict(&raw)
+        .map_err(|e| format!("parse `{}` failed: {e}", claims_path.display()))?;
+    let Some(obj) = root.as_object() else {
+        return Err(format!(
+            "`{}` top-level value must be a JSON object",
+            claims_path.display()
+        ));
+    };
+    let mut map = BTreeMap::new();
+    let Some(ge_val) = obj.get("gate_evidence") else {
+        return Ok((digest, map));
+    };
+    let Some(ge) = ge_val.as_object() else {
+        return Err(format!(
+            "`{}` `gate_evidence` must be a JSON object",
+            claims_path.display()
+        ));
+    };
+    for (gate_id, rec_val) in ge {
+        let Some(rec) = rec_val.as_object() else {
+            return Err(format!(
+                "FCHEM-VV-GATE-COERCION: `gate_evidence.{gate_id}` must be an object"
+            ));
+        };
+        let declared = rec
+            .get("outcome")
+            .or_else(|| rec.get("declared_outcome"))
+            .and_then(JsonValue::as_str)
+            .unwrap_or("Pending");
+        let commit = rec.get("commit").and_then(JsonValue::as_str).unwrap_or("");
+        let artefact = rec
+            .get("artefact_digest")
+            .and_then(JsonValue::as_str)
+            .unwrap_or("");
+        let method = rec.get("method").and_then(JsonValue::as_str).unwrap_or("");
+        let planted = rec
+            .get("planted_outcome")
+            .and_then(JsonValue::as_str)
+            .unwrap_or("PENDING");
+        let honest = rec
+            .get("honest_outcome")
+            .and_then(JsonValue::as_str)
+            .unwrap_or("PENDING");
+        let claims_met = matches!(declared, "PASS" | "CriterionMet");
+        if claims_met {
+            if method == "desk_check" {
+                return Err(format!(
+                    "FCHEM-VV-GATE-COERCION: gate `{gate_id}` cannot coerce desk_check to CriterionMet (§50.0)"
+                ));
+            }
+            if !is_hex_n(commit, 40)
+                || !artefact
+                    .strip_prefix("b3:")
+                    .is_some_and(|h| is_hex_n(h, 64))
+            {
+                return Err(format!(
+                    "FCHEM-VV-GATE-COERCION: gate `{gate_id}` declares `{declared}` without valid 40-hex commit and b3:64-hex artefact_digest (§50.3)"
+                ));
+            }
+            if planted == "PASS" || matches!(honest, "FAIL" | "PENDING") || planted == "PENDING" {
+                return Err(format!(
+                    "FCHEM-VV-GATE-COERCION: gate `{gate_id}` declares `{declared}` with planted={planted}, honest={honest} (§50.3)"
+                ));
+            }
+        }
+        let disp = if method == "desk_check" {
+            if matches!(declared, "FAIL" | "CriterionNotMet") || honest == "FAIL" {
+                "CriterionNotMet"
+            } else {
+                "Pending"
+            }
+        } else if is_hex_n(closing_rev, 40) && !commit.is_empty() && commit != closing_rev {
+            "Pending"
+        } else {
+            match declared {
+                "PASS" | "CriterionMet" => "CriterionMet",
+                "FAIL" | "CriterionNotMet" => "CriterionNotMet",
+                "NotApplicable" => "NotApplicable",
+                "PENDING" | "Pending" => "Pending",
+                other => {
+                    return Err(format!(
+                        "FCHEM-VV-GATE-COERCION: gate `{gate_id}` has unknown declared_outcome `{other}`"
+                    ));
+                }
+            }
+        };
+        map.insert(
+            gate_id.clone(),
+            RecordedDisposition {
+                disposition: disp.to_owned(),
+                source: format!("fchem-claims.json@{commit} ({artefact})"),
+            },
+        );
+    }
+    Ok((digest, map))
+}
+
+fn parse_branch_manifest(
+    path: &Path,
+) -> Result<(String, String, String, String, String, bool), String> {
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| format!("read branch manifest `{}` failed: {e}", path.display()))?;
+    let digest = b3::digest(raw.as_bytes());
+    let doc = parse_toml(&raw)
+        .map_err(|e| format!("parse branch manifest `{}` failed: {e}", path.display()))?;
+    let sel = doc
+        .get("selection")
+        .and_then(TomlValue::as_table)
+        .ok_or_else(|| format!("branch manifest `{}` missing `[selection]`", path.display()))?;
+    let get_s = |k: &str| -> Result<String, String> {
+        sel.get(k)
+            .and_then(TomlValue::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                format!(
+                    "branch manifest `{}` missing `[selection].{k}`",
+                    path.display()
+                )
+            })
+    };
+    let branch = get_s("selected_branch")?;
+    let branch_id = get_s("selected_branch_id")?;
+    let g_wk_00 = get_s("g_wk_00_outcome")?;
+    let receipt = get_s("g_wk_00_receipt")?;
+    let unbuilt = sel
+        .get("worker_unbuilt_branch_active")
+        .and_then(TomlValue::as_bool)
+        .ok_or_else(|| {
+            format!(
+                "branch manifest `{}` missing bool `[selection].worker_unbuilt_branch_active`",
+                path.display()
+            )
+        })?;
+    Ok((digest, branch, branch_id, g_wk_00, receipt, unbuilt))
+}
+
+/// Render the deterministic M0 exit record form from `plan/spec/` (`BD-600.12`).
+///
+/// Covers §37.5 rows 1–9 (`G-WEDGE-00`), §54.2 M0 acceptance gates, and the 29 M0 CG gates of
+/// §48.14, paired with the selected branch from BD-016's `branch_manifest.toml`. Gates without a
+/// closing-revision record strictly render `Pending` and never coerce to `CriterionMet` (§50.3).
+///
+/// # Errors
+/// Fails closed if `M0` or `G-WEDGE-00` is missing, the §48.14 M0 CG gate count is not 29, the
+/// branch manifest is malformed, or any recorded disposition attempts §50.3 coercion.
+pub fn render_m0_exit_record_form(
+    spec: &PlanSpec,
+    branch_manifest: Option<&Path>,
+    claims_path: Option<&Path>,
+    closing_rev: &str,
+) -> Result<M0ExitForm, String> {
+    let mut canon = spec.clone();
+    canon.canonicalize();
+    let spec_blake3 = hash_file_map(&render_canonical_spec(&canon));
+
+    let m0 = canon
+        .phase_tables
+        .iter()
+        .find(|p| p.id == "M0")
+        .ok_or_else(|| "plan/spec missing `M0` phase_table".to_owned())?;
+    let wedge_rows: Vec<&str> = m0
+        .summary_obligations
+        .iter()
+        .find(|o| o.gate_id == "G-WEDGE-00")
+        .map(|o| o.rows.iter().map(String::as_str).collect())
+        .unwrap_or_default();
+    if wedge_rows.len() != 9 {
+        return Err(format!(
+            "M0 §37.5 G-WEDGE-00 must declare 9 rows, found {}",
+            wedge_rows.len()
+        ));
+    }
+    let m0_cg_gates: Vec<_> = canon
+        .gates
+        .iter()
+        .filter(|g| {
+            g.section.starts_with("§48") && (g.phase == "M0" || g.phase.starts_with("M0 "))
+        })
+        .collect();
+    if m0_cg_gates.len() != 29 {
+        return Err(format!(
+            "§48.14 M0 CG gate count must equal 29, found {}",
+            m0_cg_gates.len()
+        ));
+    }
+
+    let (branch_manifest_blake3, selected_branch, selected_branch_id, g_wk_00, wk_receipt, unbuilt) =
+        match branch_manifest {
+            Some(p) => {
+                let (d, b, bid, g, r, u) = parse_branch_manifest(p)?;
+                (Some(d), b, bid, g, r, u)
+            }
+            None => (
+                None,
+                "unselected".to_owned(),
+                "NONE".to_owned(),
+                "Pending".to_owned(),
+                "unrecorded".to_owned(),
+                false,
+            ),
+        };
+
+    let mut recorded: BTreeMap<String, RecordedDisposition> = BTreeMap::new();
+    for sr in &canon.status_records {
+        let disp = sr.test_disposition.as_str();
+        if disp == "CriterionMet" && sr.evidence.trim().is_empty() {
+            return Err(format!(
+                "FCHEM-VV-GATE-COERCION: status_record `{}` claims CriterionMet with empty evidence",
+                sr.id
+            ));
+        }
+        recorded.insert(
+            sr.subject_id.clone(),
+            RecordedDisposition {
+                disposition: disp.to_owned(),
+                source: format!("plan/spec/status_records.toml ({})", sr.id),
+            },
+        );
+    }
+    let claims_blake3 = match claims_path {
+        Some(p) => {
+            let (d, cmap) = parse_claims_gate_evidence(p, closing_rev)?;
+            for (k, v) in cmap {
+                recorded.insert(k, v);
+            }
+            Some(d)
+        }
+        None => None,
+    };
+
+    let (mut met_count, mut pending_count, mut na_count, mut not_met_count) = (0usize, 0, 0, 0);
+    let mut bump = |disp: &str| match disp {
+        "CriterionMet" => met_count += 1,
+        "NotApplicable" => na_count += 1,
+        "CriterionNotMet" => not_met_count += 1,
+        _ => pending_count += 1,
+    };
+
+    let gate_map: BTreeMap<&str, _> = canon.gates.iter().map(|g| (g.id.as_str(), g)).collect();
+    let mut md = String::new();
+    let _ = writeln!(
+        md,
+        "<!-- generated by xtask plan render --m0-exit-form; schema=fchem.m0-exit-record-form.v1; spec_blake3={spec_blake3} -->"
+    );
+    let _ = writeln!(md, "# M0 Exit Record Form (`G-WEDGE-00` · BD-600.12)\n");
+    let _ = writeln!(
+        md,
+        "- **Closing revision:** `{closing_rev}`\n\
+         - **Spec BLAKE3:** `{spec_blake3}`\n\
+         - **Selected branch (BD-016):** `{selected_branch}` (`{selected_branch_id}`, `G-WK-00 = {g_wk_00}`, `worker_unbuilt_branch_active = {unbuilt}`)\n\
+         - **Branch manifest BLAKE3:** `{}`\n\
+         - **Claims registry BLAKE3:** `{}`\n\
+         - **Scope notice:** Form and current dispositions only (BD-600.12). Gates without a closing-revision record render `Pending` and never coerce to `CriterionMet` (§50.3, §54.0 rule 7). Activating the 29 M0 gates and publishing all 74 CG rows belongs to `BD-063`; the completed M0 exit record belongs to `BD-075`.\n",
+        branch_manifest_blake3.as_deref().unwrap_or("none"),
+        claims_blake3.as_deref().unwrap_or("none"),
+    );
+
+    let _ = writeln!(md, "## 1. Selected Branch (`docs/delivery/branch_manifest.toml`)\n");
+    let _ = writeln!(md, "| Field | Value |\n|---|---|");
+    let _ = writeln!(md, "| selected_branch | `{selected_branch}` |");
+    let _ = writeln!(md, "| selected_branch_id | `{selected_branch_id}` |");
+    let _ = writeln!(md, "| g_wk_00_outcome | `{g_wk_00}` |");
+    let _ = writeln!(md, "| g_wk_00_receipt | `{}` |", md_cell(&wk_receipt));
+    let _ = writeln!(md, "| worker_unbuilt_branch_active | `{unbuilt}` |\n");
+
+    let _ = writeln!(md, "## 2. §37.5 `G-WEDGE-00` Exit Rows (Rows 1–9)\n");
+    let _ = writeln!(md, "| Row | Criterion (§37.5 / `plan/spec/phase_tables.toml`) | Disposition | Evidence |\n|---|---|---|---|");
+    for (idx, row_text) in wedge_rows.iter().enumerate() {
+        let key = format!("G-WEDGE-00/row-{}", idx + 1);
+        let (disp, src) = match recorded.get(&key) {
+            Some(r) => (r.disposition.as_str(), r.source.as_str()),
+            None => ("Pending", "unrecorded at closing revision"),
+        };
+        bump(disp);
+        let _ = writeln!(
+            md,
+            "| Row {} | {} | `{}` | {} |",
+            idx + 1,
+            md_cell(row_text),
+            disp,
+            md_cell(src)
+        );
+    }
+
+    let _ = writeln!(md, "\n## 3. §54.2 M0 Acceptance Gates (count: {})\n", m0.acceptance_gates.len());
+    let _ = writeln!(md, "| Gate | Owner | Disposition | Evidence | Fallback |\n|---|---|---|---|---|");
+    for gid in &m0.acceptance_gates {
+        let g = gate_map.get(gid.as_str());
+        let owner = g.map_or("unlisted", |x| x.owner_crate.as_str());
+        let fallback = g.map_or("none", |x| x.fallback.as_str());
+        let (disp, src) = match recorded.get(gid) {
+            Some(r) => (r.disposition.as_str(), r.source.as_str()),
+            None => ("Pending", "unrecorded at closing revision"),
+        };
+        bump(disp);
+        let _ = writeln!(
+            md,
+            "| `{}` | {} | `{}` | {} | {} |",
+            md_cell(gid),
+            md_cell(owner),
+            disp,
+            md_cell(src),
+            md_cell(fallback)
+        );
+    }
+
+    let _ = writeln!(md, "\n## 4. §48.14 The 29 M0 CG Gates (count: {})\n", m0_cg_gates.len());
+    let _ = writeln!(md, "| Gate | Section | Phase | Owner | Disposition | Evidence |\n|---|---|---|---|---|---|");
+    for g in &m0_cg_gates {
+        let (disp, src) = match recorded.get(&g.id) {
+            Some(r) => (r.disposition.as_str(), r.source.as_str()),
+            None => ("Pending", "unrecorded at closing revision"),
+        };
+        bump(disp);
+        let _ = writeln!(
+            md,
+            "| `{}` | {} | {} | {} | `{}` | {} |",
+            md_cell(&g.id),
+            md_cell(&g.section),
+            md_cell(&g.phase),
+            md_cell(&g.owner_crate),
+            disp,
+            md_cell(src)
+        );
+    }
+
+    let _ = writeln!(md, "\n## 5. Disposition Summary (§50.3 Non-Coercion Check)\n");
+    let _ = writeln!(
+        md,
+        "- **Section 37.5 rows:** `{}`\n\
+         - **Section 54.2 acceptance gates:** `{}`\n\
+         - **Section 48.14 M0 CG gates:** `{}`\n\
+         - **CriterionMet:** `{met_count}`\n\
+         - **Pending:** `{pending_count}`\n\
+         - **NotApplicable:** `{na_count}`\n\
+         - **CriterionNotMet:** `{not_met_count}`\n\
+         - **Coercions to CriterionMet:** `0` (enforced fail-closed)\n",
+        wedge_rows.len(),
+        m0.acceptance_gates.len(),
+        m0_cg_gates.len(),
+    );
+
+    let blake3 = b3::digest(md.as_bytes());
+    Ok(M0ExitForm {
+        markdown: md,
+        blake3,
+        spec_blake3,
+        branch_manifest_blake3,
+        claims_blake3,
+        selected_branch,
+        selected_branch_id,
+        section_37_5_rows: wedge_rows.len(),
+        section_54_2_gates: m0.acceptance_gates.len(),
+        section_48_14_m0_gates: m0_cg_gates.len(),
+        met_count,
+        pending_count,
+        not_applicable_count: na_count,
+        not_met_count,
+    })
 }

@@ -1,0 +1,52 @@
+{
+  "bead": "BD-036",
+  "benchmark": {
+    "p50_ms_200_heavy": 0.838756,
+    "record": "docs/delivery/bench/BD-036_15_canonical_identity.json",
+    "record_blake3": "b3:d33d55b2f2f26f5e131bfaff6dab5cb232ac922a1e85009442fe83b90d204d33",
+    "target_met": true,
+    "target_ms": 1.0
+  },
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-molgraph",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-RUNG-01-round-trip",
+      "honest_outcome": "PASS",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-molgraph/tests/g_rung_01_round_trip.rs",
+      "test_file_blake3": "b3:81b3677f4cf1a2cf4e9e6d1d0c6b5c84fb8e0a56ff6a81a27a8620c08d94a1d1"
+    },
+    {
+      "gate_id": "G-VV-CG3-01",
+      "honest_outcome": "PASS",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-molgraph/tests/cg3_01_permutation.rs",
+      "test_file_blake3": "b3:8a4915ebd7979ef6222e2302b465985021bd280a0f9c41dbc921b60f9eaa5c33"
+    },
+    {
+      "gate_id": "G-VV-CG3-02",
+      "honest_outcome": "PASS",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-molgraph/tests/cg3_02_completeness.rs",
+      "test_file_blake3": "b3:4e79b521605c2fa06dfb316d5acfee774db87c6166410ba0639119e00eed61ec"
+    },
+    {
+      "gate_id": "G-VV-CG3-11",
+      "honest_outcome": "PASS",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-molgraph/tests/cg3_11_paths.rs",
+      "test_file_blake3": "b3:63ca4d1638aee85973736eadfa7447ac815ed0e98d232b64f24db1aa35ced1ec"
+    },
+    {
+      "gate_id": "G-VV-CGX-04",
+      "honest_outcome": "PASS",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-molgraph/tests/cgx_04_full_width.rs",
+      "test_file_blake3": "b3:183755929170f4ac296b228af10fae0c00bd5231b92b84e26d1c41e34be54699"
+    }
+  ],
+  "rch_job": "j-30145446194184652-vmi1149989",
+  "schema": "fchem.gate-arm-record.v1"
+}

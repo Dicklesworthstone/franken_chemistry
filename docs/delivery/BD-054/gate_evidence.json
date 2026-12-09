@@ -1,0 +1,18 @@
+{
+  "bead": "BD-054",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "xtask",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-DATA-06",
+      "honest_outcome": "PASS",
+      "planted_defect": "4 planted quarantine/sharealike/facts/kill packs",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/g_data_06.rs",
+      "test_file_blake3": "b3:b12ada2aa5c39848e2a1117509dfb609597614d1d62fd3d2907464b21c0a665b"
+    }
+  ],
+  "rch_job": "j-30145446194184682-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

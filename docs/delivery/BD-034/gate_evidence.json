@@ -1,0 +1,28 @@
+{
+  "bead": "BD-034",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-formula",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CG0-01",
+      "honest_arm": "crates/fchem-formula/tests/cg0_01.rs",
+      "honest_outcome": "PASS",
+      "planted_arm": "crates/fchem-formula/tests/cg0_01.rs",
+      "planted_defect": "PD-13 (urethane step missing one H)",
+      "planted_outcome": "FAIL",
+      "test_file_blake3": "b3:932d4f273b2596307f34e29ab830a880f0589666c6a0aac60d2e40b6f5540c30"
+    },
+    {
+      "gate_id": "G-VV-CG3-01",
+      "honest_arm": "crates/fchem-formula/tests/cg3_01.rs::cg3_01_honest_outputs_are_bitwise_identical_over_1000_permutations",
+      "honest_outcome": "PASS",
+      "planted_arm": "crates/fchem-formula/tests/cg3_01.rs::cg3_01_planted_pd540_order_dependent_builder_is_detected",
+      "planted_defect": "PD-540 (order-dependent ElementalMatrix/SpeciesId)",
+      "planted_outcome": "FAIL",
+      "test_file_blake3": "b3:93e0a6fb540d92a83238fe294bfb71d49f5438e60bf2ac40be50284c7b4aef29"
+    }
+  ],
+  "rch_job": "j-30145446194184652-vmi1149989",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -1,0 +1,49 @@
+{
+  "bead": "BD-041",
+  "benchmark": {
+    "blake3": "b3:6f28f287cfae31418b7ad873446e4c1705e44fb0ac1ca4f97f900f4acad3956d",
+    "p50_us": 10.71,
+    "record": "docs/delivery/bench/BD-041_closure.json",
+    "target_met": true,
+    "target_us": 20.0
+  },
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-formulation",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CG0-03",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-542 (negative/clipped ingredient amount)",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-formulation/tests/gates.rs",
+      "test_file_blake3": "b3:62d921be9d8dd6d0b139661a4e4e931b1d64b1da48374d949baed73c22f32f16"
+    },
+    {
+      "gate_id": "G-VV-CG0-04",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-09 (f64 simplex [0.7, 0.2, 0.1])",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-formulation/tests/gates.rs",
+      "test_file_blake3": "b3:62d921be9d8dd6d0b139661a4e4e931b1d64b1da48374d949baed73c22f32f16"
+    },
+    {
+      "gate_id": "G-VV-CG3-07",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-31 (Gibbs paradox skipped identity merge)",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-formulation/tests/gates.rs",
+      "test_file_blake3": "b3:62d921be9d8dd6d0b139661a4e4e931b1d64b1da48374d949baed73c22f32f16"
+    },
+    {
+      "gate_id": "G-DATA-15",
+      "honest_outcome": "PASS",
+      "planted_defect": "PU-CONV-1 planted recipes",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-formulation/tests/g_data_15.rs",
+      "test_file_blake3": "b3:0277ebf1ea1382bd1ece66367a78dcaa3c4c8b53bbc3a6eafa2e3f35934d6f7a"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

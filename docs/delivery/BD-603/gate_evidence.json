@@ -1,0 +1,19 @@
+{
+  "bead": "BD-603",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "xtask",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-SUB-103-scratch",
+      "honest_outcome": "PASS",
+      "planted_defect": "13 DSR qualification & CAS integration plants in scratch bare repos",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/g_sub_103_dsr.rs",
+      "test_file_blake3": "b3:9982e1abdf46158eb398fbb5d64a9d64726ae53d295b79a0e6a25236f2e7e54a"
+    }
+  ],
+  "note": "BD-603.09 (real bare main integration) & BD-603.10 & BD-603 stay honestly OPEN because origin is GitHub with no local protected bare main authority.",
+  "rch_job": "j-30145446194184682-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

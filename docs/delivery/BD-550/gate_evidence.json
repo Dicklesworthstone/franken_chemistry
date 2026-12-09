@@ -1,0 +1,18 @@
+{
+  "bead": "BD-550",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-packs",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-DATA-93",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-446 L20 in-process NC & KILL-DATA-90 arms (a)-(h)",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-packs/tests/g_data_93.rs",
+      "test_file_blake3": "b3:eea259bb60fef70c5e44d0e8aea08aa61bfed407103fc5af0a8895447ab26274"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

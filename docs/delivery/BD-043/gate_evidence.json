@@ -1,0 +1,26 @@
+{
+  "bead": "BD-043",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-registry",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-ID-05",
+      "honest_outcome": "PASS",
+      "planted_defect": "short provenance_prefix join",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-registry/tests/g_id_05.rs",
+      "test_file_blake3": "b3:c99979e6b0f59773278283cdd65a9e4e1290f320505d2740d567cc449f3626c0"
+    },
+    {
+      "gate_id": "G-WEDGE-00-row3",
+      "honest_outcome": "PASS",
+      "planted_defect": "matdb pack round-trip drift",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-registry/tests/matdb_pack_round_trip.rs",
+      "test_file_blake3": "b3:98836e7553cb20cc5f37971978ba068b23989e27b8806472882417ec3a2d633a"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

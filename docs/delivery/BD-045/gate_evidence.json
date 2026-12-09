@@ -1,0 +1,26 @@
+{
+  "bead": "BD-045",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-specimen",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-ID-01",
+      "honest_outcome": "PASS",
+      "planted_defect": "A-4 additive-dose order conflation",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-specimen/tests/g_id_01_order.rs",
+      "test_file_blake3": "b3:405f303472796d28b234cb2642f20cf013b58c1a3986dfb831602f43c8cc4403"
+    },
+    {
+      "gate_id": "G-ID-06",
+      "honest_outcome": "PASS",
+      "planted_defect": "specimen cut altering MaterialStateId",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-specimen/tests/g_id_06_state.rs",
+      "test_file_blake3": "b3:5c087b48a2936a7e36d24325176db9d29e5337383acc6e0f68a92c10d28a68bf"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

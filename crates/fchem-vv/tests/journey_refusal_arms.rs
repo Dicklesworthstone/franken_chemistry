@@ -218,14 +218,19 @@ fn arm_plan_ids_planted_unregistered_id_is_red() {
     let base = files();
     let f = edit(
         &edit(
-            &base,
+            &edit(
+                &base,
+                "protocols.toml",
+                "id = \"PROT-TACK-01\"",
+                "id = \"PROT-TACK-02\"",
+            ),
             "protocols.toml",
-            "id = \"PROT-TACK-01\"",
-            "id = \"PROT-TACK-02\"",
+            "protocols = [\"PROT-TACK-01\"]",
+            "protocols = [\"PROT-TACK-02\"]",
         ),
-        "protocols.toml",
-        "protocols = [\"PROT-TACK-01\"]",
-        "protocols = [\"PROT-TACK-02\"]",
+        "fixtures/requirement_subject.toml",
+        "protocol = \"PROT-TACK-01\"",
+        "protocol = \"PROT-TACK-02\"",
     );
     let receipt = run_with(&f, &library());
     let plan = stage(&receipt, "measurement_plan");

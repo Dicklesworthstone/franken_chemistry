@@ -1,0 +1,26 @@
+{
+  "bead": "BD-047",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-claim",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-CLM-02",
+      "honest_outcome": "PASS",
+      "planted_defect": "A-2 caller-minted Color::Validated",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-claim/tests/g_clm_02.rs",
+      "test_file_blake3": "b3:68619334de376aee9a75e134a22a8ade259889b2af79e079fcfb3975746f15f8"
+    },
+    {
+      "gate_id": "G-CLM-03",
+      "honest_outcome": "PASS",
+      "planted_defect": "10^5 provenance DAG weakest-axis composition",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-claim/tests/admission_door_guard.rs",
+      "test_file_blake3": "b3:4f32a75f48aab9ff79ed0c9808d555e2a98e79fb5439c843198b651767a60820"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

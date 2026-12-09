@@ -1,0 +1,1 @@
+check-stack-lock exit=1

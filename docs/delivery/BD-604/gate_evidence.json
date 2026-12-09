@@ -1,0 +1,18 @@
+{
+  "bead": "BD-604",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-elements",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-103",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-483 empirical-only enclosure & crate-level determinism class",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-vv/tests/g_vv_103.rs",
+      "test_file_blake3": "b3:897f8320025fcb31ce0239bae6abadbfef7c37b95c2ef8cd9cae36164380b828"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

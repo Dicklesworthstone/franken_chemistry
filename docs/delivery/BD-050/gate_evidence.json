@@ -1,0 +1,26 @@
+{
+  "bead": "BD-050",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-admit",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-CLM-04",
+      "honest_outcome": "PASS",
+      "planted_defect": "L2-L7 forgery + L12 handle transfer/revocation",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-admit/tests/g_clm_04_forgeries.rs",
+      "test_file_blake3": "b3:7088aecab22da69d619fd128b5f9c33b628a4470c8fd7c1caf1c5b3096fc3d73"
+    },
+    {
+      "gate_id": "G-WEDGE-00-row6",
+      "honest_outcome": "PASS",
+      "planted_defect": "A-1/A-2 unverified admission",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-admit/tests/a2_raw_color.rs",
+      "test_file_blake3": "b3:6a81d224fca950b7f18123ad7d7a22729ca3eb79a14527af91e436e16593fd3c"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -1,0 +1,19 @@
+{
+  "bead": "BD-030",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-runtime",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CG4-05",
+      "honest_arm": "crates/fchem-runtime/tests/cg4_05.rs",
+      "honest_outcome": "PASS",
+      "planted_arm": "crates/fchem-runtime/tests/cg4_05.rs",
+      "planted_defect": "PD-38 (retry not charged to lineage)",
+      "planted_outcome": "FAIL",
+      "test_file_blake3": "b3:3a2c90f4032676a0944611c3e57c448ed22c89c58e11aa863500f4697e07d2a8"
+    }
+  ],
+  "rch_job": "j-30145446194184652-vmi1149989",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -1,0 +1,26 @@
+{
+  "bead": "BD-053",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-packs",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-DATA-02",
+      "honest_outcome": "PASS",
+      "planted_defect": "A-9 run/virtual/shadow-rooted chemdb chain",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-packs/tests/g_data_02.rs",
+      "test_file_blake3": "b3:30cd083dd7786dae4e75a5eb04be73b3d41ab4c4c18b0b2c077b0f756926b861"
+    },
+    {
+      "gate_id": "G-VV-CG0-09",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-18/PD-412 inconsistent h vs c_p in SI & cal",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-packs/tests/cg0_09_lint.rs",
+      "test_file_blake3": "b3:92957470494d5770bdd25a678c318a452df9c307d07b57f767ad35e543fb503c"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -1,0 +1,19 @@
+{
+  "bead": "BD-032",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-elements",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CG3-04",
+      "honest_arm": "crates/fchem-elements/tests/cg3_04.rs",
+      "honest_outcome": "PASS",
+      "planted_arm": "crates/fchem-elements/tests/cg3_04.rs",
+      "planted_defect": "PD-29 (unit confusion g/mol vs kg/mol & midpoint substitution)",
+      "planted_outcome": "FAIL",
+      "test_file_blake3": "b3:f894a806c5d4fa13c1ed5fa38da4ac8c0e55eeb2d1a3e60b7ed9bf4b2915bfee"
+    }
+  ],
+  "rch_job": "j-30145446194184652-vmi1149989",
+  "schema": "fchem.gate-arm-record.v1"
+}

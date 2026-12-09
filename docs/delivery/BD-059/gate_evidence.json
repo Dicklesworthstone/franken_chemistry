@@ -1,0 +1,26 @@
+{
+  "bead": "BD-059",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "xtask",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CGR-01",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-52/PD-450/PD-253 claims registry rules",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/cgr_01.rs",
+      "test_file_blake3": "b3:9272d8cdac9f6839e04597672266ef6d0e0ac7e46e1436a634a93dae1b4869db"
+    },
+    {
+      "gate_id": "G-VV-CGR-02",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-53 hold-out fraction below 25%",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/cgr_02.rs",
+      "test_file_blake3": "b3:ba6b71219dc929bc5da0725f1565944a216413719a8487f7578c9192873c9902"
+    }
+  ],
+  "rch_job": "j-30145446194184682-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -1,0 +1,34 @@
+{
+  "bead": "BD-060",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "xtask",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CGR-05",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-56/PD-451/PD-452 tolerance ratchet",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/cgr_05.rs",
+      "test_file_blake3": "b3:dfc44b498e4c62b575680aacf24e511fcdcb61bb083c005167c0c7e2ed8f5606"
+    },
+    {
+      "gate_id": "G-VV-CGR-07",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-58 deleted gate id / registry row",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/cgr_07.rs",
+      "test_file_blake3": "b3:3f64da2b965058ed484e48b35fac38813f21b5c8847639752617f205fd164d8b"
+    },
+    {
+      "gate_id": "G-VV-CGR-08",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-59 generic or shared close reason",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/cgr_08.rs",
+      "test_file_blake3": "b3:6a515952d5972e2cd534022e3787c1e2cdbd3ebd84587e8f36b556a7c483ecaa"
+    }
+  ],
+  "rch_job": "j-30145446194184682-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -2,9 +2,12 @@
 # Patterns intentionally omit trailing slashes so both rsync and GNU tar match.
 .ee
 .mor
+.beads/.br_history
+.beads/beads.base.jsonl
 .beads/*.db
-.beads/*.db-wal
-.beads/*.db-shm
+.beads/*.db-*
+.beads/*.db.*
+COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY*.pdf
 cache
 evidence
 quarantine

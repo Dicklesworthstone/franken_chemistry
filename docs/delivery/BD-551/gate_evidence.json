@@ -1,0 +1,18 @@
+{
+  "bead": "BD-551",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-admit",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-ID-92",
+      "honest_outcome": "PASS",
+      "planted_defect": "isotope convention bypass / batch value",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-admit/tests/g_id_92.rs",
+      "test_file_blake3": "b3:217898c65274709526e446296b3323ee1d83d43476b7527f85cf930658b29418"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

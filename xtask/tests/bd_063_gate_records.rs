@@ -90,7 +90,7 @@ fn bd_063_honest_workspace_and_full_synthetic_m0_bundle() {
     assert_eq!(rep.g_rung_01, GateDisposition::Pending);
 
     // Emit §56.0 non-journey JSON lines: 1 (BD-063.01) + 1 (BD-063.05) + 45 (BD-063.06) + 1 (BD-063.08) = 48 lines.
-    assert_eq!(rep.wedge_1_tally, Some((0, 5)));
+    assert_eq!(rep.wedge_1_tally, Some((0, 7)));
     let lines = rep.log_lines(started).expect("log_lines");
     assert_eq!(lines.len(), 48);
     assert!(lines[0].contains("\"bead\":\"BD-063.01\"") && lines[0].contains("\"outcome\":\"PENDING\""));
@@ -454,10 +454,10 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
     let claims_raw = std::fs::read_to_string(root.join(CLAIMS_PATH)).unwrap();
     let reg = Registry::parse(&claims_raw).unwrap();
 
-    // 1. Committed frozen manifest passes integrity and honestly reports 0/5 green (KILL-VV-01 fired).
+    // 1. Committed frozen manifest passes integrity and honestly reports 0/7 green (KILL-VV-01 fired).
     let committed_raw = std::fs::read_to_string(root.join(WEDGE_1_MANIFEST_PATH)).unwrap();
     let live_tally = tally_manifest(&reg, &committed_raw).expect("committed wedge manifest valid");
-    assert_eq!(live_tally.kill_vv_01.denominator, 5);
+    assert_eq!(live_tally.kill_vv_01.denominator, 7);
     assert_eq!(live_tally.kill_vv_01.green_count, 0);
     assert!(live_tally.kill_vv_01.fired);
     assert_eq!(live_tally.kill_vv_01.test_disposition, "CriterionNotMet");
@@ -467,11 +467,11 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
 
     // 2. Deterministic freeze matches committed manifest byte-for-byte on same date/input.
     let keys = select_wedge_1_keys(&reg);
-    assert_eq!(keys.len(), 5);
-    let (json_a, dig_a) = freeze_manifest(&reg, &claims_raw, &keys, "2026-12-05").unwrap();
+    assert_eq!(keys.len(), 7);
+    let (json_a, dig_a) = freeze_manifest(&reg, &claims_raw, &keys, "2026-12-09").unwrap();
     let mut reversed = keys.clone();
     reversed.reverse();
-    let (json_b, dig_b) = freeze_manifest(&reg, &claims_raw, &reversed, "2026-12-05").unwrap();
+    let (json_b, dig_b) = freeze_manifest(&reg, &claims_raw, &reversed, "2026-12-09").unwrap();
     assert_eq!(json_a, json_b);
     assert_eq!(dig_a, dig_b);
     assert_eq!(json_a, committed_raw);
@@ -491,7 +491,7 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
         )
         .is_err()
     );
-    assert!(tally_manifest(&reg, &committed_raw.replacen("\"denominator\": 5", "\"denominator\": 4", 1)).is_err());
+    assert!(tally_manifest(&reg, &committed_raw.replacen("\"denominator\": 7", "\"denominator\": 6", 1)).is_err());
     assert!(tally_manifest(&reg, &committed_raw.replacen(": \"frozen\"", ": \"mutable\"", 1)).is_err());
     // Reject newline/non-canonical key injection in parse_manifest (blocks keys_digest collision).
     let bad_nl_key = format!(
@@ -509,27 +509,27 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
     std::fs::create_dir_all(ws.join("docs/delivery")).unwrap();
     std::fs::write(
         ws.join(WEDGE_1_MANIFEST_PATH),
-        committed_raw.replacen("\"denominator\": 5", "\"denominator\": 9", 1),
+        committed_raw.replacen("\"denominator\": 7", "\"denominator\": 9", 1),
     )
     .unwrap();
     let rw = evaluate_workspace(&ws, &GateCheckOptions::default()).unwrap();
     assert!(rw.findings.iter().any(|f| f.area == "wedge-manifest" && f.rule == "invalid-wedge-manifest"));
 
-    // 5. Exact integer >= 50% boundary (2/5 fails, 3/5 passes; 1/2 passes; 1/3 fails).
+    // 5. Exact integer >= 50% boundary (3/7 fails, 4/7 passes; 1/2 passes; 1/3 fails).
     let mut reg_mod = reg.clone();
     for (idx, k) in keys.iter().enumerate() {
         let row = reg_mod.rows.iter_mut().find(|r| r.key.to_string() == *k).unwrap();
-        row.gate = if idx < 2 { GateState::Green } else { GateState::Ungated };
+        row.gate = if idx < 3 { GateState::Green } else { GateState::Ungated };
     }
-    let t2 = tally_manifest(&reg_mod, &committed_raw).unwrap();
-    assert!(t2.kill_vv_01.fired, "2/5 < 50% must fire KILL-VV-01");
-    let third = reg_mod.rows.iter_mut().find(|r| r.key.to_string() == keys[2]).unwrap();
-    third.gate = GateState::Green;
     let t3 = tally_manifest(&reg_mod, &committed_raw).unwrap();
-    assert!(!t3.kill_vv_01.fired, "3/5 >= 50% must lift KILL-VV-01");
-    assert_eq!(t3.kill_vv_01.test_disposition, "CriterionMet");
-    assert_eq!(t3.kill_vv_01.portfolio_action, "Continue");
-    assert!(t3.kill_vv_01.reentry_criterion.is_none());
+    assert!(t3.kill_vv_01.fired, "3/7 < 50% must fire KILL-VV-01");
+    let fourth = reg_mod.rows.iter_mut().find(|r| r.key.to_string() == keys[3]).unwrap();
+    fourth.gate = GateState::Green;
+    let t4 = tally_manifest(&reg_mod, &committed_raw).unwrap();
+    assert!(!t4.kill_vv_01.fired, "4/7 >= 50% must lift KILL-VV-01");
+    assert_eq!(t4.kill_vv_01.test_disposition, "CriterionMet");
+    assert_eq!(t4.kill_vv_01.portfolio_action, "Continue");
+    assert!(t4.kill_vv_01.reentry_criterion.is_none());
 
     let (m2, _) = freeze_manifest(&reg_mod, &claims_raw, &keys[0..2], "2026-12-05").unwrap();
     let mut reg_half = reg.clone();

@@ -1,0 +1,18 @@
+{
+  "bead": "BD-552",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-registry",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-ID-90",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-444/PD-445 conflation, migration & equivalence transport",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-registry/tests/equivalence_mapping.rs",
+      "test_file_blake3": "b3:b597ebd1182d9235b17a880176cda08ef39286280721fca6e5900ed9e1036774"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}

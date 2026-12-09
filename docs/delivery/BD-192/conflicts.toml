@@ -1,0 +1,17 @@
+# Open asupersync / nightly-toolchain conflicts at Week-2 record date (BD-192.02; KILL-WEDGE-01).
+schema = "fchem.bd192-conflicts.v1"
+record_date = "2026-12-09"
+threshold_working_days = 10
+
+# Recorded honestly: `.deps/frankensim/Cargo.lock` failed `--locked` (exit 101) under
+# `nightly-2026-08-31` during BD-181 due to upstream workspace/constellation drift at
+# dca8bbb841e4; mitigated for BD-181 via scratch re-resolution + cached xtask binary (ADR-127)
+# and tracked for upstream fix in docs/delivery/UPSTREAM_ASKS.toml.
+[[conflict]]
+id = "CONF-2026-12-09-01"
+kind = "lock-disagreement"
+component = "frankensim (dca8bbb841e4 Cargo.lock vs --locked on nightly-2026-08-31)"
+open_date = "2026-12-09"
+status = "open-mitigated"
+artefact = "docs/adr/ADR-127-open-data-10-frankensim-xtask-smoke.md"
+note = "Main workspace, tests/admission-smoke, and probes/r002-tierb all resolve --locked with singleton asupersync 0.7.0; only upstream .deps/frankensim/Cargo.lock requires upstream refresh before --locked passes inside .deps/frankensim."

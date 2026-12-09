@@ -16,8 +16,11 @@ pub mod status;
 
 use std::fmt::Write as _;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
+use crate::journey::b3;
+use crate::journey::run_log::{RunLine, git_rev};
 use crate::json::format_json_string as jstr;
 use crate::plan::capacity::{CapacityRegistry, classify_spec_edges};
 use crate::plan::check::compile_plan;
@@ -25,7 +28,8 @@ use crate::plan::consequences::{check_record_scopes, query_consequences};
 use crate::plan::evaluate::{HostCoverageManifest, evaluate_phases};
 use crate::plan::parse::{load_spec_dir, load_spec_dir_with_mode};
 use crate::plan::render::{
-    render_canonical_spec, render_registers, verify_rendered_dir, write_rendered_bundle,
+    render_canonical_spec, render_m0_exit_record_form, render_registers, verify_rendered_dir,
+    write_rendered_bundle,
 };
 use crate::plan::scheduler::{SchedulePolicy, generate_schedule_report};
 use crate::{emit, next_arg, next_path};
@@ -50,11 +54,16 @@ Options (check):
   -h, --help             Show this help and exit 0
 
 Options (render):
-  --spec DIR           Typed spec directory (default: `plan/spec`)
-  --out-dir DIR        Output directory for generated registers (default: `plan/rendered`)
-  --canonical-spec     Also emit canonicalized TOML spec files under `<out-dir>/spec/`
-  --json               Emit JSON summary (spec_blake3, bundle_blake3, file count)
-  -h, --help           Show this help and exit 0
+  --spec DIR               Typed spec directory (default: `plan/spec`)
+  --out-dir DIR            Output directory for generated registers (default: `plan/rendered`)
+  --canonical-spec         Also emit canonicalized TOML spec files under `<out-dir>/spec/`
+  --m0-exit-form PATH      Render the M0 exit record form (§37.5, §54.2, §48.14; BD-600.12) to PATH
+  --branch-manifest PATH   BD-016 branch manifest TOML (default: `docs/delivery/branch_manifest.toml` if present)
+  --claims PATH            Claims registry JSON for recorded gate_evidence (default: `fchem-claims.json` if present)
+  --log PATH               Write §56.0 non-journey JSON-lines log (`bead = BD-600.12`)
+  --include-content        Include rendered `markdown` and `log_line` strings in `--json` output
+  --json                   Emit JSON summary (spec_blake3, bundle_blake3, file count)
+  -h, --help               Show this help and exit 0
 
 Options (schedule):
   --spec DIR               Typed spec directory (default: `plan/spec`)
@@ -246,10 +255,39 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
     Ok(emit(ok, &text, &json, json_mode, out, err))
 }
 
+fn collect_spec_file_digests(spec_dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut entries: Vec<(String, PathBuf)> = Vec::new();
+    for entry in std::fs::read_dir(spec_dir)
+        .map_err(|e| format!("read_dir `{}` failed: {e}", spec_dir.display()))?
+    {
+        let entry = entry.map_err(|e| format!("dir entry `{}` failed: {e}", spec_dir.display()))?;
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) == Some("toml")
+            && let Some(name) = path.file_name().and_then(|s| s.to_str())
+        {
+            entries.push((format!("spec/{name}"), path));
+        }
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = Vec::with_capacity(entries.len());
+    for (label, path) in entries {
+        let bytes = std::fs::read(&path)
+            .map_err(|e| format!("read `{}` failed: {e}", path.display()))?;
+        out.push((label, b3::digest(&bytes)));
+    }
+    Ok(out)
+}
+
 fn run_render(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
+    let started = Instant::now();
     let mut spec_dir = PathBuf::from("plan/spec");
     let mut out_dir = PathBuf::from("plan/rendered");
     let mut canonical_spec = false;
+    let mut m0_exit_form: Option<PathBuf> = None;
+    let mut branch_manifest: Option<PathBuf> = None;
+    let mut claims_path: Option<PathBuf> = None;
+    let mut log_path: Option<PathBuf> = None;
+    let mut include_content = false;
     let mut json_mode = false;
     let mut i = 0;
 
@@ -277,6 +315,14 @@ fn run_render(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resu
                     out_dir = p;
                 }
             }
+            "--m0-exit-form" => m0_exit_form = next_path(args, &mut i, "--m0-exit-form")?,
+            "--branch-manifest" => branch_manifest = next_path(args, &mut i, "--branch-manifest")?,
+            "--claims" => claims_path = next_path(args, &mut i, "--claims")?,
+            "--log" => log_path = next_path(args, &mut i, "--log")?,
+            "--include-content" => {
+                include_content = true;
+                i += 1;
+            }
             other => {
                 return Err(format!(
                     "unknown option `{other}` for `plan render`\n\n{PLAN_USE}"
@@ -296,6 +342,90 @@ fn run_render(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resu
             out,
             err,
         ));
+    }
+
+    if let Some(form_out) = m0_exit_form {
+        let default_bm = PathBuf::from("docs/delivery/branch_manifest.toml");
+        let bm_opt = branch_manifest.or_else(|| default_bm.exists().then_some(default_bm));
+        let default_cl = PathBuf::from("fchem-claims.json");
+        let cl_opt = claims_path.or_else(|| default_cl.exists().then_some(default_cl));
+        let rev = git_rev();
+        let form =
+            render_m0_exit_record_form(&spec, bm_opt.as_deref(), cl_opt.as_deref(), &rev)?;
+        if let Some(parent) = form_out.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("mkdir `{}` failed: {e}", parent.display()))?;
+        }
+        std::fs::write(&form_out, form.markdown.as_bytes())
+            .map_err(|e| format!("write `{}` failed: {e}", form_out.display()))?;
+        let mut emitted_log_line: Option<String> = None;
+        if let Some(lp) = log_path {
+            if let Some(parent) = lp.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("mkdir `{}` failed: {e}", parent.display()))?;
+            }
+            let mut rl = RunLine::check("BD-600.12", "m0-exit-record-form", started)
+                .outcome("PASS")
+                .extra("selected_branch", jstr(&form.selected_branch))
+                .extra("m0_exit_form_blake3", jstr(&form.blake3))
+                .extra("pending_count", form.pending_count.to_string())
+                .extra("met_count", form.met_count.to_string());
+            for (k, v) in collect_spec_file_digests(&spec_dir)? {
+                rl = rl.input(&k, v);
+            }
+            if let Some(ref bmd) = form.branch_manifest_blake3 {
+                rl = rl.input("branch_manifest", bmd.clone());
+            }
+            if let Some(ref cld) = form.claims_blake3 {
+                rl = rl.input("fchem_claims", cld.clone());
+            }
+            let line = rl.render()?;
+            std::fs::write(&lp, format!("{line}\n"))
+                .map_err(|e| format!("write `{}` failed: {e}", lp.display()))?;
+            emitted_log_line = Some(line);
+        }
+        let text = format!(
+            "PASS plan render --m0-exit-form: wrote `{}` (branch={}, rows37_5={}, acc54_2={}, cg48_14={}, met={}, pending={}, blake3={})\n",
+            form_out.display(),
+            form.selected_branch,
+            form.section_37_5_rows,
+            form.section_54_2_gates,
+            form.section_48_14_m0_gates,
+            form.met_count,
+            form.pending_count,
+            form.blake3
+        );
+        let content_fields = if include_content {
+            format!(
+                ",\"markdown\":{},\"log_line\":{}",
+                jstr(&form.markdown),
+                emitted_log_line
+                    .as_deref()
+                    .map_or_else(|| "null".to_owned(), jstr)
+            )
+        } else {
+            String::new()
+        };
+        let json = format!(
+            "{{\"ok\":true,\"path\":{},\"blake3\":{},\"spec_blake3\":{},\"selected_branch\":{},\"section_37_5_rows\":{},\"section_54_2_gates\":{},\"section_48_14_m0_gates\":{},\"met_count\":{},\"pending_count\":{},\"not_applicable_count\":{},\"not_met_count\":{}{}}}",
+            jstr(&form_out.display().to_string()),
+            jstr(&form.blake3),
+            jstr(&form.spec_blake3),
+            jstr(&form.selected_branch),
+            form.section_37_5_rows,
+            form.section_54_2_gates,
+            form.section_48_14_m0_gates,
+            form.met_count,
+            form.pending_count,
+            form.not_applicable_count,
+            form.not_met_count,
+            content_fields
+        );
+        return Ok(emit(true, &text, &json, json_mode, out, err));
     }
 
     let bundle = render_registers(&spec);

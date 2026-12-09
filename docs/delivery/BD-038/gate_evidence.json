@@ -1,0 +1,26 @@
+{
+  "bead": "BD-038",
+  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "crate": "fchem-polymer",
+  "date": "2026-12-09",
+  "gates": [
+    {
+      "gate_id": "G-VV-CG0-12",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-21 (dispersity < 1)",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-polymer/tests/cg0_12.rs",
+      "test_file_blake3": "b3:e382ca60482d7592cb6214f799532c25acc9e3b55035d1ee5604273827b73146"
+    },
+    {
+      "gate_id": "G-VV-CG0-01",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-14 (Mn as integer)",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-polymer/tests/cg0_01_polymer.rs",
+      "test_file_blake3": "b3:6aebb9d21685bb73df6c9eed8d2a7eeb5b2271be763077fe3276de56ca271130"
+    }
+  ],
+  "rch_job": "j-30145446194184731-vmi1264463",
+  "schema": "fchem.gate-arm-record.v1"
+}
