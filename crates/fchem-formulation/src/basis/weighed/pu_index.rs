@@ -54,10 +54,10 @@ fn capacity_per_gram(
     if let Some(oh) = inputs.hydroxyl.get(name) {
         capacity = eq_oh(Rational::ONE, oh)?.value;
     }
-    if inputs.acid_convention == AcidConvention::CountActiveHydrogen {
-        if let Some(acid) = inputs.acids.get(name) {
-            capacity = capacity.checked_add(eq_cooh(Rational::ONE, acid)?.value)?;
-        }
+    if inputs.acid_convention == AcidConvention::CountActiveHydrogen
+        && let Some(acid) = inputs.acids.get(name)
+    {
+        capacity = capacity.checked_add(eq_cooh(Rational::ONE, acid)?.value)?;
     }
     Ok(capacity)
 }

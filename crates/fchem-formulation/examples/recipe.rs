@@ -39,20 +39,20 @@ pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
     if args.iter().any(|arg| arg.len() > 4096) {
         return refused(invalid("a recipe argument exceeds 4096 bytes"));
     }
-    if let [mode, recipe, record] = args {
-        if mode == "weighed" {
-            if recipe == "-" && record == "-" {
-                return refused(invalid("only one input may use standard input"));
-            }
-            let result = read_path(recipe, stdin).and_then(|recipe_text| {
-                let record_text = read_path(record, stdin)?;
-                weighed::report(&recipe_text, &record_text)
-            });
-            return match result {
-                Ok(output) => CliOutcome { output, exit_code: 0 },
-                Err(error) => refused(error),
-            };
+    if let [mode, recipe, record] = args
+        && mode == "weighed"
+    {
+        if recipe == "-" && record == "-" {
+            return refused(invalid("only one input may use standard input"));
         }
+        let result = read_path(recipe, stdin).and_then(|recipe_text| {
+            let record_text = read_path(record, stdin)?;
+            weighed::report(&recipe_text, &record_text)
+        });
+        return match result {
+            Ok(output) => CliOutcome { output, exit_code: 0 },
+            Err(error) => refused(error),
+        };
     }
     let [path] = args else {
         return refused(invalid("expected one recipe path, weighed RECIPE RECORD, or --help"));
