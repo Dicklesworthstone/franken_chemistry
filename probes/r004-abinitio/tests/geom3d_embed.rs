@@ -442,4 +442,56 @@ fn planted_negatives_refuse_with_exact_codes() {
     // Unsupported element Z = 35 (Br) refused cleanly.
     let err_br = embed_smiles("CBr", strict_cfg).expect_err("Br outside H..Ar");
     assert_eq!(err_br.code, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+
+    // Pass-1 audit regressions: fail closed on malformed/conflicting XYZ charge/spin/parity & huge n_atoms.
+    let bad_charge = "1\nunit=bohr charge=abc\nH 0.0 0.0 0.0\n";
+    assert_eq!(read_xyz(bad_charge, None).unwrap_err().code, "FCHEM-IO-XYZ-SYNTAX");
+    let bad_mult = "1\nunit=bohr multiplicity=0\nH 0.0 0.0 0.0\n";
+    assert_eq!(read_xyz(bad_mult, None).unwrap_err().code, "FCHEM-IO-XYZ-SYNTAX");
+    let conflict_spin = "1\nunit=bohr spin_2s=1 multiplicity=1\nH 0.0 0.0 0.0\n";
+    assert_eq!(read_xyz(conflict_spin, None).unwrap_err().code, "FCHEM-IO-XYZ-SYNTAX");
+    let neg_elec = "1\nunit=bohr charge=2 spin_2s=0\nH 0.0 0.0 0.0\n";
+    assert_eq!(read_xyz(neg_elec, None).unwrap_err().code, "FCHEM-IO-XYZ-SYNTAX");
+    let bad_parity = "3\nunit=bohr charge=0 spin_2s=1\nO 0.0 0.0 0.0\nH 1.4 1.1 0.0\nH -1.4 1.1 0.0\n";
+    assert_eq!(read_xyz(bad_parity, None).unwrap_err().code, "FCHEM-IO-XYZ-SYNTAX");
+    let huge_n = "999999999\nunit=bohr\nH 0.0 0.0 0.0\n";
+    assert_eq!(read_xyz(huge_n, None).unwrap_err().code, "FCHEM-IO-XYZ-SYNTAX");
+    let bad_cfg = EmbedConfig {
+        rmsd_threshold_ang: -0.1,
+        ..strict_cfg
+    };
+    assert_eq!(
+        embed_smiles("C", bad_cfg).unwrap_err().code,
+        "FCHEM-GEOM-INVALID-CONFIG"
+    );
+
+    // Pass-1 audit regressions: hypervalent S/P hybridization & endocyclic ring double bonds.
+    let so2 = embed_smiles("O=S=O", strict_cfg).expect("bent SO2 must embed");
+    let oso_deg = so2.angle_deg(0, 1, 2);
+    assert!(
+        (108.0..=132.0).contains(&oso_deg),
+        "SO2 must be bent sp2 (~119°), got {oso_deg:.2}°"
+    );
+    let sulfone = embed_smiles("CS(=O)(=O)C", strict_cfg).expect("tetrahedral dimethyl sulfone");
+    let csc_deg = sulfone.angle_deg(0, 1, 4);
+    assert!(
+        (95.0..=125.0).contains(&csc_deg),
+        "CS(=O)(=O)C must be tetrahedral (~109.5°), got {csc_deg:.2}°"
+    );
+    let h3po4 = embed_smiles("OP(=O)(O)O", strict_cfg).expect("tetrahedral H3PO4");
+    assert!(h3po4.penalty < 1e-3, "H3PO4 penalty too large: {}", h3po4.penalty);
+    let dmso = embed_smiles("CS(=O)C", strict_cfg).expect("pyramidal DMSO");
+    assert!(dmso.penalty < 1e-3, "DMSO penalty too large: {}", dmso.penalty);
+    let cyclohexene = embed_smiles("C1=CCCCC1", strict_cfg).expect("cyclohexene");
+    assert!(
+        cyclohexene.penalty < 1e-2,
+        "cyclohexene endocyclic double bond penalty={}",
+        cyclohexene.penalty
+    );
+    let cyclopentene = embed_smiles("C1=CCCC1", strict_cfg).expect("cyclopentene");
+    assert!(
+        cyclopentene.penalty < 1e-2,
+        "cyclopentene endocyclic double bond penalty={}",
+        cyclopentene.penalty
+    );
 }

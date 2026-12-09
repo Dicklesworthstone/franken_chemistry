@@ -92,3 +92,6 @@ pub const HARTREE_TO_K: f64 = HARTREE_TO_J / KB;
 
 /// `1 E_h` in spectroscopic wavenumbers `cm^-1` (`HARTREE_TO_J / (100.0 * H_PLANCK * C_LIGHT)`).
 pub const HARTREE_TO_CM_INV: f64 = HARTREE_TO_J / (100.0 * H_PLANCK * C_LIGHT);
+
+/// Atomic unit of electric dipole moment `e * a_0` in Debye (`1 D = 10^-21 / c` C·m) — CODATA 2022.
+pub const AU_TO_DEBYE: f64 = E_CHARGE * BOHR_TO_M * C_LIGHT * 1.0e21;

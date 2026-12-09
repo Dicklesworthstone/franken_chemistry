@@ -1,0 +1,249 @@
+{
+  "schema": "fchem.r004.grad_opt_aimd.v1",
+  "epistemic": "Estimated",
+  "provenance": "off-graph-probe:r004-abinitio",
+  "admitted": false,
+  "grants": [],
+  "writes_to_chemdb": false,
+  "harmonic_caveat": "Harmonic rigid-rotor / quadratic-PES approximation (Estimated only); omits anharmonicity, mode-mode coupling, and finite-temperature broadening.",
+  "pyscf_grad_parity": [
+    {
+      "id": "h2o__rhf_sto3g",
+      "method": "rhf",
+      "abs_de_eh": 5.684342e-14,
+      "max_dg_eh_bohr": 2.743081e-10,
+      "tsum": 2.711e-15,
+      "torque": 4.536e-15
+    },
+    {
+      "id": "d2o__rhf_sto3g",
+      "method": "rhf",
+      "abs_de_eh": 5.684342e-14,
+      "max_dg_eh_bohr": 2.743081e-10,
+      "tsum": 2.711e-15,
+      "torque": 4.536e-15
+    },
+    {
+      "id": "oh__rhf_sto3g",
+      "method": "uhf",
+      "abs_de_eh": 7.105427e-14,
+      "max_dg_eh_bohr": 1.081818e-09,
+      "tsum": 4.066e-31,
+      "torque": 7.004e-16
+    },
+    {
+      "id": "hcn__rhf_sto3g",
+      "method": "rhf",
+      "abs_de_eh": 2.557954e-13,
+      "max_dg_eh_bohr": 1.7356e-09,
+      "tsum": 3.109e-15,
+      "torque": 1.634e-15
+    },
+    {
+      "id": "hcooh__rhf_sto3g",
+      "method": "rhf",
+      "abs_de_eh": 3.410605e-13,
+      "max_dg_eh_bohr": 3.680728e-08,
+      "tsum": 8.006e-16,
+      "torque": 1.173e-10
+    },
+    {
+      "id": "ch3cl__rhf_sto3g",
+      "method": "rhf",
+      "abs_de_eh": 9.094947e-13,
+      "max_dg_eh_bohr": 1.747606e-09,
+      "tsum": 4.573e-14,
+      "torque": 8.685e-12
+    },
+    {
+      "id": "h2o__pbe_def2svp",
+      "method": "rks-pbe",
+      "abs_de_eh": 1.095793e-07,
+      "max_dg_eh_bohr": 1.102952e-06,
+      "tsum": 2.24e-15,
+      "torque": 2.639e-16
+    },
+    {
+      "id": "d2o__pbe_def2svp",
+      "method": "rks-pbe",
+      "abs_de_eh": 1.095793e-07,
+      "max_dg_eh_bohr": 1.102952e-06,
+      "tsum": 2.24e-15,
+      "torque": 2.639e-16
+    },
+    {
+      "id": "oh__pbe_def2svp",
+      "method": "uks-pbe",
+      "abs_de_eh": 4.411055e-07,
+      "max_dg_eh_bohr": 1.617981e-07,
+      "tsum": 1.323e-30,
+      "torque": 1.497e-16
+    },
+    {
+      "id": "hcn__pbe_def2svp",
+      "method": "rks-pbe",
+      "abs_de_eh": 5.244191e-08,
+      "max_dg_eh_bohr": 1.036338e-06,
+      "tsum": 9.714e-15,
+      "torque": 9.801e-16
+    },
+    {
+      "id": "hcooh__pbe_def2svp",
+      "method": "rks-pbe",
+      "abs_de_eh": 5.630005e-08,
+      "max_dg_eh_bohr": 2.8504e-06,
+      "tsum": 4.649e-14,
+      "torque": 1.143e-06
+    },
+    {
+      "id": "ch3cl__pbe_def2svp",
+      "method": "rks-pbe",
+      "abs_de_eh": 6.173059e-08,
+      "max_dg_eh_bohr": 1.350998e-06,
+      "tsum": 3.297e-14,
+      "torque": 2.648e-08
+    }
+  ],
+  "optimizations_pbe_def2svp": [
+    {
+      "species": "H2O",
+      "linear_expected": false,
+      "steps": 6,
+      "evals": 7,
+      "e_init_eh": -76.2718812649,
+      "e_final_eh": -76.2725826404,
+      "max_grad": 7.799e-07,
+      "rms_grad": 3.364e-07
+    },
+    {
+      "species": "CH4",
+      "linear_expected": false,
+      "steps": 3,
+      "evals": 4,
+      "e_init_eh": -40.4147414673,
+      "e_final_eh": -40.4150941877,
+      "max_grad": 6.59e-07,
+      "rms_grad": 5.894e-07
+    },
+    {
+      "species": "HCN",
+      "linear_expected": true,
+      "steps": 3,
+      "evals": 6,
+      "e_init_eh": -93.2378308865,
+      "e_final_eh": -93.2379569305,
+      "max_grad": 1.126e-07,
+      "rms_grad": 4.712e-08
+    },
+    {
+      "species": "HNC",
+      "linear_expected": true,
+      "steps": 4,
+      "evals": 7,
+      "e_init_eh": -93.2144501996,
+      "e_final_eh": -93.2144632558,
+      "max_grad": 5.26e-07,
+      "rms_grad": 2.287e-07
+    },
+    {
+      "species": "HCOOH",
+      "linear_expected": false,
+      "steps": 12,
+      "evals": 14,
+      "e_init_eh": -189.4060821448,
+      "e_final_eh": -189.4124225502,
+      "max_grad": 1.751e-05,
+      "rms_grad": 7.184e-06
+    },
+    {
+      "species": "CO",
+      "linear_expected": true,
+      "steps": 3,
+      "evals": 6,
+      "e_init_eh": -113.0991302855,
+      "e_final_eh": -113.0994325514,
+      "max_grad": 1.282e-06,
+      "rms_grad": 7.399e-07
+    },
+    {
+      "species": "CO2",
+      "linear_expected": true,
+      "steps": 3,
+      "evals": 5,
+      "e_init_eh": -188.2560441355,
+      "e_final_eh": -188.256506147,
+      "max_grad": 6.643e-08,
+      "rms_grad": 3.131e-08
+    },
+    {
+      "species": "HF",
+      "linear_expected": true,
+      "steps": 3,
+      "evals": 5,
+      "e_init_eh": -100.2540084707,
+      "e_final_eh": -100.2540996424,
+      "max_grad": 1.324e-07,
+      "rms_grad": 7.644e-08
+    },
+    {
+      "species": "CH3Cl",
+      "linear_expected": false,
+      "steps": 6,
+      "evals": 7,
+      "e_init_eh": -499.6799560515,
+      "e_final_eh": -499.680107666,
+      "max_grad": 2.005e-05,
+      "rms_grad": 6.525e-06
+    }
+  ],
+  "frequencies_cm_inv": {
+    "h2o_pbe_def2svp": [
+      1608.6628891608827,
+      3691.1456641923596,
+      3790.44890317078
+    ],
+    "d2o_pbe_def2svp": [
+      1176.5583580145988,
+      2662.6775695131078,
+      2774.391092210217
+    ],
+    "h2o_d2o_stretch_ratios": [
+      1.386253,
+      1.366227
+    ],
+    "hcn_pbe_def2svp": [
+      731.9241443956469,
+      731.9241503260871,
+      2137.634019879285,
+      3377.1292946221815
+    ],
+    "co2_pbe_def2svp": [
+      624.2452531072278,
+      624.2452540057075,
+      1338.871001514897,
+      2421.277377601828
+    ],
+    "h2o_rhf_sto3g": [
+      2170.000238086036,
+      4140.082718705659,
+      4391.137830048629
+    ],
+    "h2o_rhf_sto3g_max_ref_diff": 0.048064
+  },
+  "nve_aimd_h2o_pbe_sto3g": {
+    "dt_fs": 0.25,
+    "n_steps": 200,
+    "total_fs": 50,
+    "seed": 20261207,
+    "n_internal_dof": 3,
+    "e_tot_initial_eh": -75.237126431407,
+    "e_tot_final_eh": -75.23712051231,
+    "max_abs_delta_e_eh": 1.031936e-05,
+    "rms_delta_e_eh": 5.399007e-06,
+    "drift_slope_eh_per_fs": -1.166258e-10,
+    "mean_temp_k": 150.8295,
+    "max_com_drift_bohr": 2.156e-14,
+    "max_ang_mom_norm_au": 3.89e-05
+  },
+  "elapsed_s": 246.88
+}

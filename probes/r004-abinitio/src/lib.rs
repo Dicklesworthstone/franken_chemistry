@@ -12,22 +12,17 @@
 
 pub mod basis;
 pub mod boys;
+pub mod dft;
 pub mod geom3d;
+pub mod grad;
+pub mod integrals;
+pub mod neb;
 pub mod oracle;
+pub mod scf;
 pub mod units;
 
-/// Planned submodule owned by `FW-54.04` (Obara–Saika 1e & 2e molecular integrals).
-pub mod integrals {}
-/// Planned submodule owned by `FW-54.05` (RHF / UHF SCF + DIIS).
-pub mod scf {}
-/// Planned submodule owned by `FW-54.06` (Lebedev/Euler–Maclaurin grids + SVWN/PBE/B3LYP DFT).
-pub mod dft {}
-/// Planned submodule owned by `FW-54.07` (analytic gradients, BFGS optimization, Hessian/freqs).
-pub mod grad {}
-/// Planned submodule owned by `FW-54.08` (CI-NEB / dimer transition-state search + IRC).
-pub mod neb {}
-/// Planned submodule owned by `FW-54.09` (RRHO stat-mech -> NASA-9 + TST Arrhenius -> `fs-gas`).
-pub mod thermo_compile {}
+/// RRHO / Grimme (2012) quasi-RRHO stat-mech -> NASA-9 + Eyring TST Arrhenius -> `fs-gas` (`FW-54.09`).
+pub mod thermo_compile;
 
 /// Fixed epistemic provenance tag emitted by every `r004-abinitio` artifact.
 pub const PROVENANCE_TAG: &str = "off-graph-probe:r004-abinitio";

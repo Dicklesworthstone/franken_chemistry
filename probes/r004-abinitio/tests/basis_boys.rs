@@ -530,4 +530,25 @@ fn basis_planted_negatives_refuse_fail_closed() {
     let err_neg_exp = parse_bse_json(bad_json, AngularConvention::Cart, "b3:0".to_owned())
         .expect_err("must refuse negative exponent");
     assert_eq!(err_neg_exp.code, "FCHEM-RUNG-BASIS-CORRUPT");
+
+    // Pass-1 audit regressions: strict RFC 8259 JSON number + sorted per-atom shell ordering + huge T Boys.
+    let bad_num_json = r#"{"name":"x","version":"1","extra":1..2,"molssi_bse_schema":{"schema_version":"0.1"},"elements":{}}"#;
+    assert_eq!(
+        parse_bse_json(bad_num_json, AngularConvention::Cart, "b3:0".to_owned())
+            .unwrap_err()
+            .code,
+        "FCHEM-RUNG-BASIS-CORRUPT"
+    );
+    let p631p = load_basis(BasisName::Pople631PlusGStar).expect("6-31+G*");
+    let f_ams: Vec<usize> = p631p
+        .element(9)
+        .expect("F")
+        .shells
+        .iter()
+        .map(|s| s.angular_momentum)
+        .collect();
+    assert_eq!(f_ams, vec![0, 0, 0, 0, 1, 1, 1, 2], "PySCF canonical shell order");
+    let huge_f0 = boys_scalar(0, 1e308).expect("finite f0 at 1e308 without subnormal loss");
+    let exact_huge_f0 = 0.5 * PI.sqrt() / 1e154;
+    assert!((huge_f0 - exact_huge_f0).abs() / exact_huge_f0 < 1e-15);
 }

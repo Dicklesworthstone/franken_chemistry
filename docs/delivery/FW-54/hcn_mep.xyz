@@ -1,0 +1,35 @@
+3
+HCN_to_HNC_PBE_def2SVP frame=0 energy_eh=-93.2379257463 epistemic=Estimated unit=angstrom
+H     -0.0000000000     0.0000000000    -1.1138559133
+C      0.0000000000    -0.0000000000    -0.0266918966
+N     -0.0000000000     0.0000000000     1.1405478099
+3
+HCN_to_HNC_PBE_def2SVP frame=1 energy_eh=-93.2268720889 epistemic=Estimated unit=angstrom
+H      0.2933693836    -0.0000000000    -1.0971424426
+C      0.0513382790    -0.0000000000     0.0291927150
+N     -0.3447076626     0.0000000000     1.0679497276
+3
+HCN_to_HNC_PBE_def2SVP frame=2 energy_eh=-93.2144284145 epistemic=Estimated unit=angstrom
+H      0.7095834466     0.0000000000    -0.7416739488
+C     -0.2091030137     0.0000000000    -0.2181529154
+N     -0.5004804329    -0.0000000000     0.9598268643
+3
+HCN_to_HNC_PBE_def2SVP frame=3 energy_eh=-93.1648207807 epistemic=Estimated unit=angstrom
+H      0.5813161323    -0.0000000000    -0.4700201524
+C     -0.6660232120     0.0000000000    -0.2503495928
+N      0.0847070797    -0.0000000000     0.7203697453
+3
+HCN_to_HNC_PBE_def2SVP frame=4 energy_eh=-93.1920545338 epistemic=Estimated unit=angstrom
+H      1.0403216356    -0.0000000000     0.2201898153
+C     -1.1440321425     0.0000000000    -0.2777619011
+N      0.1037105069    -0.0000000000     0.0575720858
+3
+HCN_to_HNC_PBE_def2SVP frame=5 energy_eh=-93.1897290820 epistemic=Estimated unit=angstrom
+H      0.6397015267     0.0000000000     0.8417735171
+C     -0.7600819185    -0.0000000000    -0.8959874472
+N      0.1203803918     0.0000000000     0.0542139301
+3
+HCN_to_HNC_PBE_def2SVP frame=6 energy_eh=-93.2144225406 epistemic=Estimated unit=angstrom
+H      0.0000000000     0.0000000000     1.0697179752
+C     -0.0000000000     0.0000000000    -1.1269467871
+N      0.0000000000    -0.0000000000     0.0572288119

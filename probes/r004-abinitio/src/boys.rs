@@ -75,8 +75,9 @@ impl fmt::Display for BoysError {
 
 impl std::error::Error for BoysError {}
 
-/// Switching threshold `T_switch(m_max)` ensuring `(2 * m_max - 1) / (2 * T) < 0.65`
-/// and `exp(-T) << 2 * T * F_{m_max}(T)` on the upward branch (`< 1e-15` cancellation loss).
+/// Switching threshold `T_switch(m_max)` keeping upward recursion well-conditioned
+/// (`(2 * m_max - 1) / (2 * T) <= 0.81` across `m_max = 0..=64`, verified `< 4e-15` relative error
+/// against 50-digit `mpmath` with `-exp(-T)` retained).
 ///
 /// - For `m_max <= 15`: `30.0`.
 /// - For `m_max == 20`: `35.0`.
@@ -133,7 +134,7 @@ pub fn boys_array(m_max: usize, t: f64, out: &mut [f64]) -> Result<(), BoysError
             denom += 2.0;
             term *= two_t / denom;
             let next = sum + term;
-            if term <= sum * (f64::EPSILON * 0.25) {
+            if denom > two_t && term <= sum * (f64::EPSILON * 0.25) {
                 sum = next;
                 break;
             }
@@ -156,7 +157,8 @@ pub fn boys_array(m_max: usize, t: f64, out: &mut [f64]) -> Result<(), BoysError
         } else {
             fsci_special::erf_scalar(t.sqrt())
         };
-        out[0] = 0.5 * (PI / t).sqrt() * erf_val;
+        // Compute sqrt(pi) / sqrt(t) rather than sqrt(pi / t) to avoid subnormal loss near f64::MAX.
+        out[0] = 0.5 * PI.sqrt() / t.sqrt() * erf_val;
         for m in 1..=m_max {
             out[m] = ((2 * m - 1) as f64 * out[m - 1] - exp_neg_t) * inv_2t;
         }

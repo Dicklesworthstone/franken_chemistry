@@ -680,6 +680,10 @@ pub fn parse_bse_json(
                 });
             }
         }
+        // Stably sort split shells by ascending angular momentum (s, p, d, ...) to match
+        // PySCF / libcint canonical per-atom shell ordering (notably Pople split-valence SP sets
+        // such as 6-31G* and 6-31+G*).
+        shells.sort_by_key(|s| s.angular_momentum);
         let mut references = Vec::new();
         if let Some(refs_val) = e_obj.get("references") {
             for rv in refs_val.as_array(&ctx_e)? {
@@ -1038,7 +1042,10 @@ impl<'a> JsonParser<'a> {
     }
 
     fn parse_hex4(&mut self) -> Result<u32, BasisRefusal> {
-        let end = self.pos + 4;
+        let end = self
+            .pos
+            .checked_add(4)
+            .ok_or_else(|| corrupt("truncated \\uXXXX escape".to_owned()))?;
         let slice = self
             .src
             .get(self.pos..end)
@@ -1054,15 +1061,41 @@ impl<'a> JsonParser<'a> {
         if self.peek() == Some(b'-') {
             self.pos += 1;
         }
-        while let Some(b) = self.peek() {
-            if matches!(b, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-') {
+        match self.peek() {
+            Some(b'0') => self.pos += 1,
+            Some(b'1'..=b'9') => {
+                while matches!(self.peek(), Some(b'0'..=b'9')) {
+                    self.pos += 1;
+                }
+            }
+            _ => return Err(corrupt(format!("invalid JSON number at offset {start}"))),
+        }
+        if self.peek() == Some(b'.') {
+            self.pos += 1;
+            if !matches!(self.peek(), Some(b'0'..=b'9')) {
+                return Err(corrupt(format!(
+                    "missing fraction digits in JSON number at offset {}",
+                    self.pos
+                )));
+            }
+            while matches!(self.peek(), Some(b'0'..=b'9')) {
                 self.pos += 1;
-            } else {
-                break;
             }
         }
-        if self.pos == start {
-            return Err(corrupt(format!("empty JSON number at offset {start}")));
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.pos += 1;
+            if matches!(self.peek(), Some(b'+' | b'-')) {
+                self.pos += 1;
+            }
+            if !matches!(self.peek(), Some(b'0'..=b'9')) {
+                return Err(corrupt(format!(
+                    "missing exponent digits in JSON number at offset {}",
+                    self.pos
+                )));
+            }
+            while matches!(self.peek(), Some(b'0'..=b'9')) {
+                self.pos += 1;
+            }
         }
         Ok(self.src[start..self.pos].to_owned())
     }

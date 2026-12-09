@@ -546,6 +546,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "fchem-claim"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-formulation",
+ "fchem-specimen",
+ "fs-blake3",
+ "fs-evidence",
+ "fs-qty",
+]
+
+[[package]]
 name = "fchem-elements"
 version = "0.1.0"
 dependencies = [
@@ -563,11 +575,64 @@ dependencies = [
 ]
 
 [[package]]
+name = "fchem-formulation"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-molgraph",
+ "fchem-polymer",
+ "fs-blake3",
+]
+
+[[package]]
 name = "fchem-molgraph"
 version = "0.1.0"
 dependencies = [
  "fchem-formula",
  "fs-blake3",
+]
+
+[[package]]
+name = "fchem-packs"
+version = "0.1.0"
+dependencies = [
+ "fchem-claim",
+ "fchem-registry",
+ "fs-blake3",
+ "fs-evidence",
+ "fs-matdb",
+ "fs-math",
+ "fs-qty",
+]
+
+[[package]]
+name = "fchem-polymer"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-molgraph",
+]
+
+[[package]]
+name = "fchem-registry"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-formulation",
+ "fchem-molgraph",
+ "fchem-polymer",
+ "fs-blake3",
+ "fs-matdb",
+]
+
+[[package]]
+name = "fchem-specimen"
+version = "0.1.0"
+dependencies = [
+ "fchem-elements",
+ "fchem-registry",
+ "fs-blake3",
+ "fs-matdb",
 ]
 
 [[package]]
@@ -1616,10 +1681,14 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 name = "r004-abinitio"
 version = "0.1.0"
 dependencies = [
+ "fchem-claim",
  "fchem-elements",
  "fchem-molgraph",
+ "fchem-packs",
  "fs-blake3",
+ "fs-evidence",
  "fs-gas",
+ "fs-matdb",
  "fs-math",
  "fs-qty",
  "fs-thermochem",

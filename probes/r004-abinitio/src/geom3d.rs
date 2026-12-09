@@ -50,6 +50,9 @@ pub const MAX_SUPPORTED_Z: u8 = 18;
 /// Default heavy-atom RMSD pruning threshold [Å].
 pub const DEFAULT_RMSD_THRESHOLD_ANG: f64 = 0.25;
 
+/// Upper bound on atoms admitted from a single XYZ / extXYZ record (prevents OOM on bogus headers).
+pub const MAX_XYZ_ATOMS: usize = 10_000;
+
 /// Single-bond covalent radii [Å], indexed by atomic number `Z` (`0` unused, `1..=18`).
 /// Source: Pyykkö & Atsumi (2009), *Chem. Eur. J.* 15, 186–197.
 const R_COV_1_ANG: [f64; 19] = [
@@ -412,6 +415,27 @@ impl Geometry3d {
             symbols.push(sym);
             coords_bohr.push([xyz[0] * scale, xyz[1] * scale, xyz[2] * scale]);
         }
+        let total_z: i64 = atomic_numbers.iter().map(|&z| i64::from(z)).sum();
+        let n_elec = total_z - i64::from(charge);
+        if n_elec < 0 {
+            return Err(Geom3dRefusal {
+                code: "FCHEM-IO-XYZ-SYNTAX",
+                message: format!(
+                    "impossible negative electron count: total_Z={total_z}, charge={charge} -> n_elec={n_elec}"
+                ),
+                remediation: "Adjust molecular charge so total_Z - charge >= 0.",
+            });
+        }
+        let n_elec_u = n_elec as u64;
+        if u64::from(spin_2s) > n_elec_u || !(n_elec_u - u64::from(spin_2s)).is_multiple_of(2) {
+            return Err(Geom3dRefusal {
+                code: "FCHEM-IO-XYZ-SYNTAX",
+                message: format!(
+                    "incompatible spin_2s={spin_2s} for n_elec={n_elec_u} (require spin_2s <= n_elec and equal parity)"
+                ),
+                remediation: "Set spin_2s (2S = multiplicity - 1) consistent with electron parity.",
+            });
+        }
         Ok(Self {
             atomic_numbers,
             symbols,
@@ -746,9 +770,11 @@ pub fn expand_molecule(mol: &Molecule, strict_stereo: bool) -> Result<ExpandedGr
         ring_is_aromatic.push(is_arom);
     }
 
-    // Infer sp / sp2 / sp3 hybridization per atom (including amide N conjugation).
+    // Infer sp / sp2 / sp3 hybridization per atom (handling hypervalent S/P and amide N).
     let mut hybridization = vec![Hybridization::Sp3; n];
     for i in 0..n {
+        let deg = adjacency[i].len();
+        let zi = atomic_numbers[i];
         let n_triple = adjacency[i]
             .iter()
             .filter(|(_, o)| *o == BondOrder::Triple)
@@ -761,9 +787,22 @@ pub fn expand_molecule(mol: &Molecule, strict_stereo: bool) -> Result<ExpandedGr
             .iter()
             .filter(|(_, o)| *o == BondOrder::Aromatic)
             .count();
-        hybridization[i] = if n_triple > 0 || n_double >= 2 {
+        hybridization[i] = if deg >= 4 {
+            // 4-coordinate centers (incl. sulfones R2SO2, H2SO4, H3PO4, POCl3) are tetrahedral sp3.
+            Hybridization::Sp3
+        } else if n_triple > 0 {
             Hybridization::Sp
-        } else if n_arom > 0 || n_double == 1 {
+        } else if n_double >= 2 {
+            // Cumulated linear sp (CO2, CS2, allene, ketene, isocyanate, N2O) vs bent SO2 / planar SO3.
+            if deg <= 2 && matches!(zi, 4 | 5 | 6 | 7 | 14) {
+                Hybridization::Sp
+            } else {
+                Hybridization::Sp2
+            }
+        } else if (n_arom > 0 || n_double == 1)
+            && !(zi == 16 && formal_charges[i] == 0 && deg == 3 && n_double == 1)
+        {
+            // Exclude neutral pyramidal sulfoxides (R2S=O) which retain a lone pair (~106°).
             Hybridization::Sp2
         } else {
             Hybridization::Sp3
@@ -923,8 +962,10 @@ pub fn build_distance_bounds(graph: &ExpandedGraph) -> Result<DistanceBounds, Ge
                             3 => (60.0, 2.0, 40.0),
                             4 => (88.5, 3.0, 35.0),
                             5 if is_arom => (108.0, 1.5, 35.0),
+                            5 if hyb == Hybridization::Sp2 => (111.5, 4.0, 25.0),
                             5 => (104.5, 4.0, 25.0),
                             6 if is_arom => (120.0, 0.8, 40.0),
+                            6 if hyb == Hybridization::Sp2 => (122.0, 4.0, 28.0),
                             6 => (109.4712, 2.5, 28.0),
                             _ => (112.0, 5.0, 20.0),
                         }
@@ -996,8 +1037,26 @@ pub fn build_distance_bounds(graph: &ExpandedGraph) -> Result<DistanceBounds, Ge
                     bounds.tighten(i, l, (d_cis - 0.02).max(1.3), d_cis + 0.02, 25.0);
                     continue;
                 }
-                // Non-aromatic 6-ring (e.g. cyclohexane): encourage puckered chair torsion (~55-62°)!
-                if let Some((6, false)) = smallest_shared_ring(graph, &[i, j, k, l]) {
+                // Endocyclic double bond inside a small/medium ring (rsz <= 7, e.g. cyclopentene, cyclohexene):
+                // test membership against the SAME ring slice so fused equal-size rings sharing j=k
+                // do not assign contradictory cis bounds, and never override explicit double-bond stereo.
+                if b.order == BondOrder::Double
+                    && double_bond_relation(graph, i, j, k, l).is_none()
+                    && let Some((ring, false)) = smallest_shared_ring_slice(graph, &[j, k])
+                    && ring.len() <= 7
+                {
+                    let i_in_ring = ring.contains(&i);
+                    let l_in_ring = ring.contains(&l);
+                    let target = if i_in_ring == l_in_ring { d_cis } else { d_trans };
+                    bounds.tighten(i, l, (target - 0.04).max(1.3), target + 0.04, 24.0);
+                    continue;
+                }
+                // Non-aromatic saturated 6-ring bond (e.g. cyclohexane): encourage puckered chair torsion (~48-64°).
+                if b.order == BondOrder::Single
+                    && graph.hybridization[j] == Hybridization::Sp3
+                    && graph.hybridization[k] == Hybridization::Sp3
+                    && let Some((6, false)) = smallest_shared_ring(graph, &[i, j, k, l])
+                {
                     let d_puck_lo = torsion_distance(d_ij, d_jk, d_kl, cos_a, cos_b, 48.0_f64.to_radians());
                     let d_puck_hi = torsion_distance(d_ij, d_jk, d_kl, cos_a, cos_b, 64.0_f64.to_radians());
                     let lo = d_puck_lo.min(d_puck_hi);
@@ -1115,6 +1174,16 @@ pub fn embed_conformers(mol: &Molecule, config: EmbedConfig) -> Result<Vec<Geome
             remediation: "Choose max_conformers between 1 and 32.",
         });
     }
+    if !config.rmsd_threshold_ang.is_finite() || config.rmsd_threshold_ang < 0.0 {
+        return Err(Geom3dRefusal {
+            code: "FCHEM-GEOM-INVALID-CONFIG",
+            message: format!(
+                "rmsd_threshold_ang={} must be finite and >= 0.0",
+                config.rmsd_threshold_ang
+            ),
+            remediation: "Provide a finite non-negative heavy-atom RMSD threshold in Angstrom.",
+        });
+    }
     let graph = expand_molecule(mol, config.strict_stereo)?;
     embed_expanded_conformers(&graph, config)
 }
@@ -1127,7 +1196,34 @@ pub fn embed_expanded_conformers(
     graph: &ExpandedGraph,
     config: EmbedConfig,
 ) -> Result<Vec<Geometry3d>, Geom3dRefusal> {
+    if config.max_conformers == 0 || config.max_conformers > 32 {
+        return Err(Geom3dRefusal {
+            code: "FCHEM-GEOM-INVALID-CONFIG",
+            message: format!(
+                "max_conformers={} must be in 1..=32",
+                config.max_conformers
+            ),
+            remediation: "Choose max_conformers between 1 and 32.",
+        });
+    }
+    if !config.rmsd_threshold_ang.is_finite() || config.rmsd_threshold_ang < 0.0 {
+        return Err(Geom3dRefusal {
+            code: "FCHEM-GEOM-INVALID-CONFIG",
+            message: format!(
+                "rmsd_threshold_ang={} must be finite and >= 0.0",
+                config.rmsd_threshold_ang
+            ),
+            remediation: "Provide a finite non-negative heavy-atom RMSD threshold in Angstrom.",
+        });
+    }
     let n = graph.n_atoms();
+    if n == 0 {
+        return Err(Geom3dRefusal {
+            code: "FCHEM-IO-XYZ-SYNTAX",
+            message: "cannot embed empty molecular graph (0 atoms)".to_owned(),
+            remediation: "Provide at least one atom.",
+        });
+    }
     let bounds = build_distance_bounds(graph)?;
 
     // Trivial 1-atom and 2-atom closed-form embeddings.
@@ -1275,9 +1371,18 @@ fn kabsch_align_subset(p: &[[f64; 3]], q: &[[f64; 3]]) -> Result<KabschFit, Geom
         }
     }
     let raw_r = mat3_mul(v, ut);
-    let sign = if det3(raw_r) < 0.0 { -1.0 } else { 1.0 };
-    for row in &mut v {
-        row[2] *= sign;
+    if det3(raw_r) < 0.0 {
+        // Flip the singular vector corresponding to the smallest singular value (Kabsch / Umeyama).
+        let min_col = res
+            .s
+            .iter()
+            .take(3)
+            .enumerate()
+            .min_by(|a, b| a.1.total_cmp(b.1))
+            .map_or(2, |(idx, _)| idx);
+        for row in &mut v {
+            row[min_col] = -row[min_col];
+        }
     }
     let rot = mat3_mul(v, ut);
     let mut sq = 0.0_f64;
@@ -1371,11 +1476,11 @@ pub fn read_xyz(text: &str, unit_override: Option<LengthUnit>) -> Result<Geometr
         message: format!("invalid XYZ atom count header '{count_line}'"),
         remediation: "Line 1 must be a positive integer atom count.",
     })?;
-    if n_atoms == 0 {
+    if n_atoms == 0 || n_atoms > MAX_XYZ_ATOMS {
         return Err(Geom3dRefusal {
             code: "FCHEM-IO-XYZ-SYNTAX",
-            message: "XYZ atom count must be >= 1".to_owned(),
-            remediation: "Provide at least one atom.",
+            message: format!("XYZ atom count {n_atoms} must be in 1..={MAX_XYZ_ATOMS}"),
+            remediation: "Provide a valid positive atom count within MAX_XYZ_ATOMS.",
         });
     }
     let comment = lines.next().ok_or_else(|| Geom3dRefusal {
@@ -1411,7 +1516,7 @@ pub fn read_xyz(text: &str, unit_override: Option<LengthUnit>) -> Result<Geometr
         }
     };
 
-    let mut atoms = Vec::with_capacity(n_atoms);
+    let mut atoms = Vec::with_capacity(n_atoms.min(1024));
     for row in 0..n_atoms {
         let line = lines.next().ok_or_else(|| Geom3dRefusal {
             code: "FCHEM-IO-XYZ-SYNTAX",
@@ -1483,17 +1588,65 @@ fn parse_xyz_comment(comment: &str) -> Result<XyzHeaderMeta, Geom3dRefusal> {
                     unit = Some(parsed);
                 }
                 "charge" => {
-                    charge = v.parse::<i32>().ok();
+                    let parsed = v.parse::<i32>().map_err(|_| Geom3dRefusal {
+                        code: "FCHEM-IO-XYZ-SYNTAX",
+                        message: format!("invalid XYZ header charge='{v}' (expected integer)"),
+                        remediation: "Supply an integer total molecular charge, e.g. charge=0 or charge=-1.",
+                    })?;
+                    if let Some(prev) = charge
+                        && prev != parsed
+                    {
+                        return Err(Geom3dRefusal {
+                            code: "FCHEM-IO-XYZ-SYNTAX",
+                            message: format!("conflicting XYZ charge tags: {prev} vs {parsed}"),
+                            remediation: "Specify exactly one charge=<int> tag in the XYZ header.",
+                        });
+                    }
+                    charge = Some(parsed);
                 }
                 "spin_2s" | "spin" => {
-                    spin_2s = v.parse::<u32>().ok();
+                    let parsed = v.parse::<u32>().map_err(|_| Geom3dRefusal {
+                        code: "FCHEM-IO-XYZ-SYNTAX",
+                        message: format!("invalid XYZ header {k}='{v}' (expected non-negative integer 2S)"),
+                        remediation: "Supply spin_2s=<u32> (number of unpaired electrons 2S).",
+                    })?;
+                    if let Some(prev) = spin_2s
+                        && prev != parsed
+                    {
+                        return Err(Geom3dRefusal {
+                            code: "FCHEM-IO-XYZ-SYNTAX",
+                            message: format!("conflicting XYZ spin tags: spin_2s={prev} vs {parsed}"),
+                            remediation: "Ensure spin_2s and multiplicity tags agree (multiplicity = spin_2s + 1).",
+                        });
+                    }
+                    spin_2s = Some(parsed);
                 }
                 "multiplicity" | "mult" => {
-                    if let Ok(m) = v.parse::<u32>()
-                        && m >= 1
-                    {
-                        spin_2s = Some(m - 1);
+                    let m = v.parse::<u32>().map_err(|_| Geom3dRefusal {
+                        code: "FCHEM-IO-XYZ-SYNTAX",
+                        message: format!("invalid XYZ header {k}='{v}' (expected integer >= 1)"),
+                        remediation: "Supply spin multiplicity 2S + 1 >= 1.",
+                    })?;
+                    if m == 0 {
+                        return Err(Geom3dRefusal {
+                            code: "FCHEM-IO-XYZ-SYNTAX",
+                            message: "XYZ header spin multiplicity must be >= 1".to_owned(),
+                            remediation: "Set multiplicity = 2S + 1 (1=singlet, 2=doublet, 3=triplet).",
+                        });
                     }
+                    let parsed = m - 1;
+                    if let Some(prev) = spin_2s
+                        && prev != parsed
+                    {
+                        return Err(Geom3dRefusal {
+                            code: "FCHEM-IO-XYZ-SYNTAX",
+                            message: format!(
+                                "conflicting XYZ spin tags: spin_2s={prev} vs multiplicity={m} (2S={parsed})"
+                            ),
+                            remediation: "Ensure spin_2s and multiplicity tags agree (multiplicity = spin_2s + 1).",
+                        });
+                    }
+                    spin_2s = Some(parsed);
                 }
                 _ => {}
             }
@@ -1536,17 +1689,23 @@ fn split_extxyz_tokens(s: &str) -> Vec<&str> {
 // Internal distance-geometry helpers
 // ============================================================================
 
-fn smallest_shared_ring(graph: &ExpandedGraph, verts: &[usize]) -> Option<(usize, bool)> {
-    let mut best: Option<(usize, bool)> = None;
+fn smallest_shared_ring_slice<'a>(
+    graph: &'a ExpandedGraph,
+    verts: &[usize],
+) -> Option<(&'a [usize], bool)> {
+    let mut best: Option<(&'a [usize], bool)> = None;
     for (ring, &is_arom) in graph.rings.iter().zip(graph.ring_is_aromatic.iter()) {
-        if verts.iter().all(|v| ring.contains(v)) {
-            let sz = ring.len();
-            if best.is_none_or(|(bsz, _)| sz < bsz) {
-                best = Some((sz, is_arom));
-            }
+        if verts.iter().all(|v| ring.contains(v))
+            && best.is_none_or(|(br, _)| ring.len() < br.len())
+        {
+            best = Some((ring.as_slice(), is_arom));
         }
     }
     best
+}
+
+fn smallest_shared_ring(graph: &ExpandedGraph, verts: &[usize]) -> Option<(usize, bool)> {
+    smallest_shared_ring_slice(graph, verts).map(|(r, a)| (r.len(), a))
 }
 
 fn law_of_cosines(a: f64, b: f64, theta_rad: f64) -> f64 {
