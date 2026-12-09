@@ -1,0 +1,404 @@
+{
+  "admitted": false,
+  "candidates": [
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 4.93855012,
+        "offending_atom_index": 2,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:e72da2b6798ddb4d84d51cc13dbadf247c1a6b986a03c66b90d30c4f5791fca2",
+        "snapshot_label": "reactant"
+      },
+      "admitted": false,
+      "candidate_id": "hcn_hnc_isom",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 3,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "|dE_mlip - dE_dft| = 40.978 kJ/mol > 25.000 kJ/mol",
+        "force_rmse = 3.6085 eV/A > 0.5000 eV/A (snapshot='reactant')",
+        "max_atom_force_err = 4.9386 eV/A > 1.0000 eV/A on atom 2 (N, snapshot='reactant')"
+      ],
+      "spin_2s": 0,
+      "spin_route": "RksSinglet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 40.97777262,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 61.68263432,
+        "delta_e_rxn_mlip_kj_mol": 102.66040694,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 200.76564725,
+        "midpoint_barrier_mlip_kj_mol": 282.62775793,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 4.93855012,
+        "worst_atom_index": 2,
+        "worst_atom_snapshot": "reactant",
+        "worst_atom_symbol": "N",
+        "worst_force_rmse_ev_ang": 3.6084661,
+        "worst_rmse_snapshot": "reactant"
+      },
+      "stage_b": {
+        "dft_hessian_evals": 18,
+        "dft_irc_evals": 121,
+        "dft_prfo_converged": true,
+        "dft_prfo_evals": 22,
+        "irc_confirmed": true,
+        "mlip_neb_converged": false,
+        "mlip_neb_evals": 607,
+        "rmsd_mlip_vs_dft_ts_bohr": 0.06011183,
+        "ts_dft_energy_eh": -93.16403745,
+        "ts_dft_imag_freq_cm_inv": -1077.11969929,
+        "ts_dft_max_abs_grad": 6.477e-05,
+        "ts_dft_n_imag": 1
+      },
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 4.93855012,
+        "offending_atom_index": 2,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:ccf280a1f050930af6f7460067ea42b265a1a5834154c3d05d74f117e81586fd",
+        "snapshot_label": "reactant"
+      },
+      "admitted": false,
+      "candidate_id": "hcn_hnc_planted_fault_atom0_1p5_ev_ang",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 3,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "|dE_mlip - dE_dft| = 40.978 kJ/mol > 25.000 kJ/mol",
+        "force_rmse = 3.6753 eV/A > 0.5000 eV/A (snapshot='midpoint')",
+        "max_atom_force_err = 4.9386 eV/A > 1.0000 eV/A on atom 2 (N, snapshot='reactant')"
+      ],
+      "spin_2s": 0,
+      "spin_route": "RksSinglet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 40.97777262,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 61.68263432,
+        "delta_e_rxn_mlip_kj_mol": 102.66040694,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 200.76564725,
+        "midpoint_barrier_mlip_kj_mol": 282.62775793,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 4.93855012,
+        "worst_atom_index": 2,
+        "worst_atom_snapshot": "reactant",
+        "worst_atom_symbol": "N",
+        "worst_force_rmse_ev_ang": 3.67533355,
+        "worst_rmse_snapshot": "midpoint"
+      },
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 1.60085245,
+        "offending_atom_index": 0,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:9e9bb955de1b3e0286b8c5bf5487251ba3df9f9580f956cacdb8f604e73f7b2d",
+        "snapshot_label": "product"
+      },
+      "admitted": false,
+      "candidate_id": "h2o_bend_clean_baseline",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 3,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "force_rmse = 1.3709 eV/A > 0.5000 eV/A (snapshot='product')",
+        "max_atom_force_err = 1.6009 eV/A > 1.0000 eV/A on atom 0 (O, snapshot='product')"
+      ],
+      "spin_2s": 0,
+      "spin_route": "RksSinglet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 0.0,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 0.0,
+        "delta_e_rxn_mlip_kj_mol": 0.0,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 0.28417134,
+        "midpoint_barrier_mlip_kj_mol": 0.21556135,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 1.60085245,
+        "worst_atom_index": 0,
+        "worst_atom_snapshot": "product",
+        "worst_atom_symbol": "O",
+        "worst_force_rmse_ev_ang": 1.37090532,
+        "worst_rmse_snapshot": "product"
+      },
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 1.94877035,
+        "offending_atom_index": 1,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:6bb3fd80b22469ef69ae9e44443255dea5730096e0dbc64633722ad41f613e08",
+        "snapshot_label": "midpoint"
+      },
+      "admitted": false,
+      "candidate_id": "h2o_planted_fault_atom1_1p5_ev_ang",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 3,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "force_rmse = 1.6092 eV/A > 0.5000 eV/A (snapshot='midpoint')",
+        "max_atom_force_err = 1.9488 eV/A > 1.0000 eV/A on atom 1 (H, snapshot='midpoint')"
+      ],
+      "spin_2s": 0,
+      "spin_route": "RksSinglet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 0.0,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 0.0,
+        "delta_e_rxn_mlip_kj_mol": 0.0,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 0.28417134,
+        "midpoint_barrier_mlip_kj_mol": 0.21556135,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 1.94877035,
+        "worst_atom_index": 1,
+        "worst_atom_snapshot": "midpoint",
+        "worst_atom_symbol": "H",
+        "worst_force_rmse_ev_ang": 1.60919686,
+        "worst_rmse_snapshot": "midpoint"
+      },
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 9.90268812,
+        "offending_atom_index": 0,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:4b09d7b92616e4a7f862efb633221adc8fbc08871503a6382b2c7a90ab342bd4",
+        "snapshot_label": "midpoint"
+      },
+      "admitted": false,
+      "candidate_id": "hcooh_dehydration_stage_a",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 5,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "|dE_mlip - dE_dft| = 34.848 kJ/mol > 25.000 kJ/mol",
+        "force_rmse = 8.0526 eV/A > 0.5000 eV/A (snapshot='midpoint')",
+        "max_atom_force_err = 9.9027 eV/A > 1.0000 eV/A on atom 0 (C, snapshot='midpoint')"
+      ],
+      "spin_2s": 0,
+      "spin_route": "RksSinglet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 34.84751237,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 147.7791643,
+        "delta_e_rxn_mlip_kj_mol": 112.93165193,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 595.35710122,
+        "midpoint_barrier_mlip_kj_mol": 735.49482598,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 9.90268812,
+        "worst_atom_index": 0,
+        "worst_atom_snapshot": "midpoint",
+        "worst_atom_symbol": "C",
+        "worst_force_rmse_ev_ang": 8.05260969,
+        "worst_rmse_snapshot": "midpoint"
+      },
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 2.72144075,
+        "offending_atom_index": 1,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:ccf180c649b5d62aa6c1a9dfb84970d425c6c650ee4a5bcc452b31b48ef0bee9",
+        "snapshot_label": "reactant"
+      },
+      "admitted": false,
+      "candidate_id": "nanoreactor_ch2o_h2o_live_frames",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 7,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "|dE_mlip - dE_dft| = 34.590 kJ/mol > 25.000 kJ/mol",
+        "force_rmse = 1.8426 eV/A > 0.5000 eV/A (snapshot='reactant')",
+        "max_atom_force_err = 2.7214 eV/A > 1.0000 eV/A on atom 1 (O, snapshot='reactant')"
+      ],
+      "spin_2s": 0,
+      "spin_route": "RksSinglet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 34.59032852,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 55.460037,
+        "delta_e_rxn_mlip_kj_mol": 20.86970848,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 53.41133494,
+        "midpoint_barrier_mlip_kj_mol": 17.07967411,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 2.72144075,
+        "worst_atom_index": 1,
+        "worst_atom_snapshot": "reactant",
+        "worst_atom_symbol": "O",
+        "worst_force_rmse_ev_ang": 1.8426465,
+        "worst_rmse_snapshot": "reactant"
+      },
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": null,
+        "offending_atom_index": 0,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:8070b63677748d993c1489445de08f3ca0bec22ea6f9ff958ec34c232255f8e5",
+        "snapshot_label": "reactant"
+      },
+      "admitted": false,
+      "candidate_id": "oh_radical_open_shell_aimnet2",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 2,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "odd/invalid electron count 9 cannot form a closed-shell singlet (2S+1 = 1)"
+      ],
+      "spin_2s": 1,
+      "spin_route": "UksDoublet",
+      "stage_a": null,
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [
+        "odd electron count (N_e=9): auto-routed DFT from RKS to UKS doublet (2S+1=2); higher spin states (quartet/sextet) not yet tested",
+        "MLIP refused reactant snapshot (FCHEM-RUNG-MLIP-OOD: odd/invalid electron count 9 cannot form a closed-shell singlet (2S+1 = 1) (remedy: Route odd-electron radicals to unrestricted DFT (UKS in r004-abinitio).)); DFT still available"
+      ],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": {
+        "max_atom_force_err_ev_ang": 1.62613497,
+        "offending_atom_index": 1,
+        "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+        "snapshot_blake3": "b3:35f508d4c9250c678e2ca7c8fba6342edf9243ad2962b5afbb1dd1febd8e1bff",
+        "snapshot_label": "midpoint"
+      },
+      "admitted": false,
+      "candidate_id": "oh_radical_uks_dft_route",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 2,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+      "refusal_reasons": [
+        "force_rmse = 1.6261 eV/A > 0.5000 eV/A (snapshot='midpoint')",
+        "max_atom_force_err = 1.6261 eV/A > 1.0000 eV/A on atom 1 (H, snapshot='midpoint')"
+      ],
+      "spin_2s": 1,
+      "spin_route": "UksDoublet",
+      "stage_a": {
+        "abs_delta_delta_e_kj_mol": 0.0,
+        "barrier_sign_flip": false,
+        "delta_e_rxn_dft_kj_mol": 0.0,
+        "delta_e_rxn_mlip_kj_mol": 0.0,
+        "dft_evals": 3,
+        "midpoint_barrier_dft_kj_mol": 2.90802094,
+        "midpoint_barrier_mlip_kj_mol": 0.0,
+        "mlip_evals": 3,
+        "worst_atom_force_err_ev_ang": 1.62613497,
+        "worst_atom_index": 1,
+        "worst_atom_snapshot": "midpoint",
+        "worst_atom_symbol": "H",
+        "worst_force_rmse_ev_ang": 1.62613497,
+        "worst_rmse_snapshot": "midpoint"
+      },
+      "stage_b": null,
+      "status_tag": "FCHEM-RUNG-MLIP-OOD",
+      "verdict": "RefusedMlipOod",
+      "warnings": [
+        "odd electron count (N_e=9): auto-routed DFT from RKS to UKS doublet (2S+1=2); higher spin states (quartet/sextet) not yet tested"
+      ],
+      "writes_to_chemdb": false
+    },
+    {
+      "active_learning_snapshot": null,
+      "admitted": false,
+      "candidate_id": "oversized_17_atom_cluster",
+      "charge": 0,
+      "claim_class": "Estimated",
+      "n_atoms": 17,
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "refusal_code": "FCHEM-RUNG-BUDGET",
+      "refusal_reasons": [
+        "cluster size N_atom=17 exceeds max_dft_atoms=16 (RULE 1.1 budget cap)"
+      ],
+      "spin_2s": 1,
+      "spin_route": "UksDoublet",
+      "stage_a": null,
+      "stage_b": null,
+      "status_tag": "DFT_BUDGET_DEFERRED",
+      "verdict": "DeferredBudget",
+      "warnings": [
+        "odd electron count (N_e=17): auto-routed DFT from RKS to UKS doublet (2S+1=2); higher spin states (quartet/sextet) not yet tested"
+      ],
+      "writes_to_chemdb": false
+    }
+  ],
+  "claim_class": "Estimated",
+  "dft_method": "pbe/def2-svp(sph,Medium)",
+  "elapsed_s": 451.431,
+  "fw_bead": "FW-55.04",
+  "grants": [],
+  "hcn_speedup": {
+    "blind_dft_neb_evals": 232,
+    "blind_dft_prfo_evals": 41,
+    "blind_dft_total_search_evals": 273,
+    "dft_search_eval_speedup": 12.4091,
+    "mlip_neb_evals": 607,
+    "mlip_seeded_dft_prfo_evals": 22,
+    "ts_energy_diff_eh": 3.182961449966e-08
+  },
+  "mlip_weights_blake3": "b3:a3d4db4e787f73d65067be0776692022601e1808af6d509f11cbc52cf694480b",
+  "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+  "schema": "fchem.fw55.mlip_dft_sandwich.v1",
+  "stage": "fw55/mlip-dft-sandwich/run",
+  "thresholds": {
+    "barrier_sign_flip_floor_kj_mol": 2,
+    "max_abs_delta_delta_e_kj_mol": 25,
+    "max_atom_force_err_ev_ang": 1,
+    "max_dft_atoms": 16,
+    "max_force_rmse_ev_ang": 0.5
+  },
+  "writes_to_chemdb": false
+}

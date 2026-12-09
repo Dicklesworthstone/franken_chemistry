@@ -1282,7 +1282,7 @@ mod tests {
         assert!(!parsed.harness.is_probe);
         assert!(!parsed.harness.is_row_crate);
         assert_eq!(parsed.probes.max_live, 5);
-        assert_eq!(parsed.probes.entries.len(), 4);
+        assert_eq!(parsed.probes.entries.len(), 5);
     }
 
     #[test]

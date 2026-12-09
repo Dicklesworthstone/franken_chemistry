@@ -1,0 +1,587 @@
+{
+  "schema": "fchem.fw55.denovo_discovery_benchmark.v1",
+  "fw_bead": "FW-55.05",
+  "stage": "fw55/denovo-benchmark/run",
+  "claim_class": "Estimated",
+  "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+  "admitted": false,
+  "grants": [],
+  "writes_to_chemdb": false,
+  "mlip_weights_blake3": "b3:a3d4db4e787f73d65067be0776692022601e1808af6d509f11cbc52cf694480b",
+  "stage_a_dft_method": "pbe/def2-svp(sph,Coarse)",
+  "compile_dft_method": "pbe/sto-3g(cart,Medium)",
+  "no_preprogrammed_products": true,
+  "replay_bitwise_equal": true,
+  "replay_trace_digest": "b3:95f468cef71739df988bc46f5d402f19b2df7d00aab4326c5d5707616ae66d64",
+  "chemdb_before_blake3": "b3:4dfeed82959c7ffe6fc19d6941e4ef630f2fb432b627bf662437624711d7bbf5",
+  "chemdb_after_blake3": "b3:4dfeed82959c7ffe6fc19d6941e4ef630f2fb432b627bf662437624711d7bbf5",
+  "chemdb_files": 1,
+  "chemdb_bytes": 124,
+  "elapsed_s": 1173.165,
+  "totals": {
+    "raw_events": 14,
+    "emergent_molecules": 9,
+    "screened_dft": 9,
+    "passed_dft_screen": 0,
+    "refused_mlip_ood": 9,
+    "confirmed_ts": 0,
+    "compiled_nasa9_cards": 0
+  },
+  "soups": [
+    {
+      "soup_id": "soup_a_miller_urey",
+      "claim_class": "Estimated",
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "admitted": false,
+      "writes_to_chemdb": false,
+      "gas_phase_caveat": "High-T gas-phase non-solvated spherical-piston nanoreactor compression scout (Wang et al. 2014 regime); all emergent events are HIGH_T_HYPOTHESIS_REQUIRES_NEB_DFT and strictly Estimated.",
+      "discovery_status": "CAMPAIGN_REQUIRED",
+      "precursors": [
+        {
+          "name": "H2O",
+          "smiles": "O",
+          "count": 2
+        },
+        {
+          "name": "NH3",
+          "smiles": "N",
+          "count": 2
+        },
+        {
+          "name": "CH4",
+          "smiles": "C",
+          "count": 1
+        },
+        {
+          "name": "CO",
+          "smiles": "[C-]#[O+]",
+          "count": 2
+        },
+        {
+          "name": "H2",
+          "smiles": "[H][H]",
+          "count": 2
+        }
+      ],
+      "total_atoms": 27,
+      "target_temp_k": 3000.0,
+      "mean_temp_k": 3833.17,
+      "r_outer_ang": 4.2,
+      "r_inner_ang": 3.0,
+      "seed": 550501,
+      "steps_executed": 1200,
+      "termination": "Completed",
+      "min_distance_seen_ang": 0.6041,
+      "max_force_seen_ev_ang": 38.9395,
+      "hills_deposited": 60,
+      "inventory_checked_frames": 151,
+      "trace_digest": "b3:203b6c80e9e272509482249b008152ddd464904c6a719bdefe0319446f1f75cb",
+      "ledger": {
+        "n_raw_events": 5,
+        "n_unique_molecules": 7,
+        "n_emergent_molecules": 2,
+        "n_unique_reactions": 4,
+        "n_screened_dft": 4,
+        "n_passed_dft_screen": 0,
+        "n_refused_mlip_ood": 4,
+        "n_deferred_budget": 0,
+        "ood_rejection_rate": 1.0,
+        "n_mlip_survivor_confirmed_ts": 0,
+        "n_pure_dft_reopt_confirmed_ts": 0,
+        "n_confirmed_ts": 0,
+        "n_compiled_nasa9_cards": 0
+      },
+      "mlip_screened_mechanism_ids": [],
+      "ood_excluded_ids": [
+        "soup_a_miller_urey__ev002",
+        "soup_a_miller_urey__ev003",
+        "soup_a_miller_urey__ev000",
+        "soup_a_miller_urey__ev001"
+      ],
+      "species_catalog": [
+        {
+          "canonical_id": "fchem:molecule:67fba5fb3bdd11d6ba36dfa7dc5efea2eecb844b406529bf27b81871a729604b",
+          "kind": "MolGraphMoleculeId",
+          "formula": "H2O",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 2,
+          "frames_observed": 151
+        },
+        {
+          "canonical_id": "fchem:molecule:81a182dd2ccbb931bcdcb4bd8454d2618d4b64e919ccb0f23419e397b2f251e3",
+          "kind": "MolGraphMoleculeId",
+          "formula": "H2",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 2,
+          "frames_observed": 151
+        },
+        {
+          "canonical_id": "fchem:molecule:b164e9f238806852677984074bc7593707c6be46d82bebc109aee5befe3ee04f",
+          "kind": "MolGraphMoleculeId",
+          "formula": "CO",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 2,
+          "frames_observed": 151
+        },
+        {
+          "canonical_id": "fchem:molecule:d876358c5f6ba914ff212d05b31f9f30e700ed2cc377c675661889e228304dc0",
+          "kind": "MolGraphMoleculeId",
+          "formula": "CH4",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 1,
+          "frames_observed": 151
+        },
+        {
+          "canonical_id": "fchem:molecule:ed4fbb624b9c282d94931483fb601cfe5b1112a161506e1faf13ecc7e68c571c",
+          "kind": "MolGraphMoleculeId",
+          "formula": "H3N",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 2,
+          "frames_observed": 151
+        },
+        {
+          "canonical_id": "fchem:molecule:8d2e61b399f7321f78d6b6459b32c8a750ef4694bd33087abe69bad316746499",
+          "kind": "MolGraphMoleculeId",
+          "formula": "CH3NO",
+          "first_seen_step": 72,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 14
+        },
+        {
+          "canonical_id": "rad-b3:59c08e1d9c84066e037cf753f8921a830ad6740973391c142de20c5424a19cf9",
+          "kind": "RadicalOrHypervalent",
+          "formula": "H",
+          "first_seen_step": 760,
+          "emergent": true,
+          "max_count": 2,
+          "frames_observed": 47
+        }
+      ],
+      "screened_events": [
+        {
+          "candidate_id": "soup_a_miller_urey__ev002",
+          "reaction_key": "fchem:molecule:81a182dd2ccbb931bcdcb4bd8454d2618d4b64e919ccb0f23419e397b2f251e3 -> rad-b3:59c08e1d9c84066e037cf753f8921a830ad6740973391c142de20c5424a19cf9 + rad-b3:59c08e1d9c84066e037cf753f8921a830ad6740973391c142de20c5424a19cf9",
+          "before_formulas": "H2",
+          "after_formulas": "H + H",
+          "first_step": 760,
+          "occurrence_count": 2,
+          "participant_atoms": 2,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": -0.492096398,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 0.154016433,
+          "worst_force_rmse_ev_ang": 0.836820813,
+          "worst_atom_force_err_ev_ang": 0.836820813,
+          "worst_atom_symbol": "H",
+          "active_learning_blake3": "b3:3cf3d75d3f5f2eea83c580931f4df165dfd9e75730216771acf8b05a2067af3c",
+          "event_digest": "b3:c1097ca4a2bbc5b5667e8306b6f0f8f67e4fcf55b33da5fb2e0c7787010ca885"
+        },
+        {
+          "candidate_id": "soup_a_miller_urey__ev003",
+          "reaction_key": "rad-b3:59c08e1d9c84066e037cf753f8921a830ad6740973391c142de20c5424a19cf9 + rad-b3:59c08e1d9c84066e037cf753f8921a830ad6740973391c142de20c5424a19cf9 -> fchem:molecule:81a182dd2ccbb931bcdcb4bd8454d2618d4b64e919ccb0f23419e397b2f251e3",
+          "before_formulas": "H + H",
+          "after_formulas": "H2",
+          "first_step": 968,
+          "occurrence_count": 1,
+          "participant_atoms": 2,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": 0.0489031914,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 0.0673454562,
+          "worst_force_rmse_ev_ang": 0.816423262,
+          "worst_atom_force_err_ev_ang": 0.816423262,
+          "worst_atom_symbol": "H",
+          "active_learning_blake3": "b3:d70b812698c3c38b7ce86e6297ada8d78e66de7660d9a45157608c387b652b0c",
+          "event_digest": "b3:6a32341f1f609c0dab6c624ead4e61378179351be8dbae8695e95e9b1015b4e1"
+        },
+        {
+          "candidate_id": "soup_a_miller_urey__ev000",
+          "reaction_key": "fchem:molecule:b164e9f238806852677984074bc7593707c6be46d82bebc109aee5befe3ee04f + fchem:molecule:ed4fbb624b9c282d94931483fb601cfe5b1112a161506e1faf13ecc7e68c571c -> fchem:molecule:8d2e61b399f7321f78d6b6459b32c8a750ef4694bd33087abe69bad316746499",
+          "before_formulas": "CO + H3N",
+          "after_formulas": "CH3NO",
+          "first_step": 72,
+          "occurrence_count": 1,
+          "participant_atoms": 6,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": -2.81096787,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 18.5803016,
+          "worst_force_rmse_ev_ang": 4.00064262,
+          "worst_atom_force_err_ev_ang": 6.96844814,
+          "worst_atom_symbol": "C",
+          "active_learning_blake3": "b3:a7890549c7242065ade32d471dce3bf4373edfa20eddb6be35def417c5b0374b",
+          "event_digest": "b3:e315740ed3e9ed290a39adcaa07cb8be5d404175ea2161f199a0c669cf01f917"
+        },
+        {
+          "candidate_id": "soup_a_miller_urey__ev001",
+          "reaction_key": "fchem:molecule:8d2e61b399f7321f78d6b6459b32c8a750ef4694bd33087abe69bad316746499 -> fchem:molecule:b164e9f238806852677984074bc7593707c6be46d82bebc109aee5befe3ee04f + fchem:molecule:ed4fbb624b9c282d94931483fb601cfe5b1112a161506e1faf13ecc7e68c571c",
+          "before_formulas": "CH3NO",
+          "after_formulas": "CO + H3N",
+          "first_step": 184,
+          "occurrence_count": 1,
+          "participant_atoms": 6,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": -1.84498285,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 20.1002107,
+          "worst_force_rmse_ev_ang": 3.91773721,
+          "worst_atom_force_err_ev_ang": 6.79205486,
+          "worst_atom_symbol": "C",
+          "active_learning_blake3": "b3:7e5f1b3249566e094b646be6e1a0aa85d72152b4d4fb1735e730da56071bde4f",
+          "event_digest": "b3:24ab1f8a78511b1b237ad01c492cea41fdfd75c53c7337904c1ab03c4a92c18b"
+        }
+      ],
+      "compiled_pathways": []
+    },
+    {
+      "soup_id": "soup_b_formose",
+      "claim_class": "Estimated",
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "admitted": false,
+      "writes_to_chemdb": false,
+      "gas_phase_caveat": "High-T gas-phase non-solvated spherical-piston nanoreactor compression scout (Wang et al. 2014 regime); all emergent events are HIGH_T_HYPOTHESIS_REQUIRES_NEB_DFT and strictly Estimated.",
+      "discovery_status": "CAMPAIGN_REQUIRED",
+      "precursors": [
+        {
+          "name": "CH2O",
+          "smiles": "C=O",
+          "count": 3
+        },
+        {
+          "name": "H2O",
+          "smiles": "O",
+          "count": 2
+        }
+      ],
+      "total_atoms": 18,
+      "target_temp_k": 3200.0,
+      "mean_temp_k": 4192.81,
+      "r_outer_ang": 3.6,
+      "r_inner_ang": 2.55,
+      "seed": 550502,
+      "steps_executed": 1600,
+      "termination": "Completed",
+      "min_distance_seen_ang": 0.7827,
+      "max_force_seen_ev_ang": 34.654,
+      "hills_deposited": 106,
+      "inventory_checked_frames": 201,
+      "trace_digest": "b3:7dbedb7a9293c90628dda3ae68ea4bac80985b2171f586176a69577dab7ed05e",
+      "ledger": {
+        "n_raw_events": 3,
+        "n_unique_molecules": 5,
+        "n_emergent_molecules": 2,
+        "n_unique_reactions": 3,
+        "n_screened_dft": 3,
+        "n_passed_dft_screen": 0,
+        "n_refused_mlip_ood": 3,
+        "n_deferred_budget": 0,
+        "ood_rejection_rate": 1.0,
+        "n_mlip_survivor_confirmed_ts": 0,
+        "n_pure_dft_reopt_confirmed_ts": 0,
+        "n_confirmed_ts": 0,
+        "n_compiled_nasa9_cards": 0
+      },
+      "mlip_screened_mechanism_ids": [],
+      "ood_excluded_ids": [
+        "soup_b_formose__ev001",
+        "soup_b_formose__ev002",
+        "soup_b_formose__ev000"
+      ],
+      "species_catalog": [
+        {
+          "canonical_id": "fchem:molecule:67fba5fb3bdd11d6ba36dfa7dc5efea2eecb844b406529bf27b81871a729604b",
+          "kind": "MolGraphMoleculeId",
+          "formula": "H2O",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 2,
+          "frames_observed": 201
+        },
+        {
+          "canonical_id": "fchem:molecule:c2bb45801dbc636f17795da1c7db1f8c9e7ecf73c87ae9f7a7c1e10ddde2661b",
+          "kind": "MolGraphMoleculeId",
+          "formula": "CH2O",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 3,
+          "frames_observed": 201
+        },
+        {
+          "canonical_id": "rad-b3:c5e180791c507cd5cc7e41a4c72456f6352a92ca66433e854636edef36fa3c98",
+          "kind": "RadicalOrHypervalent",
+          "formula": "C2H4O2",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 1,
+          "frames_observed": 7
+        },
+        {
+          "canonical_id": "fchem:molecule:bff3fdb4c5f37b59bc4a33e95ae563fec9d7693c6a40b7f00e7be4b69bb51620",
+          "kind": "MolGraphMoleculeId",
+          "formula": "CH4O2",
+          "first_seen_step": 1360,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 8
+        },
+        {
+          "canonical_id": "fchem:molecule:dfef99e451f97bf7a47d396e72100c1f9aeb6372f9104c5c16296e97363366e9",
+          "kind": "MolGraphMoleculeId",
+          "formula": "CH4O2",
+          "first_seen_step": 1424,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 23
+        }
+      ],
+      "screened_events": [
+        {
+          "candidate_id": "soup_b_formose__ev001",
+          "reaction_key": "fchem:molecule:67fba5fb3bdd11d6ba36dfa7dc5efea2eecb844b406529bf27b81871a729604b + fchem:molecule:c2bb45801dbc636f17795da1c7db1f8c9e7ecf73c87ae9f7a7c1e10ddde2661b -> fchem:molecule:bff3fdb4c5f37b59bc4a33e95ae563fec9d7693c6a40b7f00e7be4b69bb51620",
+          "before_formulas": "H2O + CH2O",
+          "after_formulas": "CH4O2",
+          "first_step": 1360,
+          "occurrence_count": 1,
+          "participant_atoms": 7,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": 0.0198033222,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 0.660420825,
+          "worst_force_rmse_ev_ang": 1.22546388,
+          "worst_atom_force_err_ev_ang": 1.75891726,
+          "worst_atom_symbol": "O",
+          "active_learning_blake3": "b3:e8eb55cebc4c7147aefdf2d92dd9a368bbd3e4620c892b454b39a99439a12110",
+          "event_digest": "b3:336b4ef45bc67cacd779abfb66e64aaccaaef5b7c3f4cd1c54e7c47f2d70fa88"
+        },
+        {
+          "candidate_id": "soup_b_formose__ev002",
+          "reaction_key": "fchem:molecule:bff3fdb4c5f37b59bc4a33e95ae563fec9d7693c6a40b7f00e7be4b69bb51620 -> fchem:molecule:dfef99e451f97bf7a47d396e72100c1f9aeb6372f9104c5c16296e97363366e9",
+          "before_formulas": "CH4O2",
+          "after_formulas": "CH4O2",
+          "first_step": 1424,
+          "occurrence_count": 1,
+          "participant_atoms": 7,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": -0.296379383,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 0.2563246,
+          "worst_force_rmse_ev_ang": 1.45299927,
+          "worst_atom_force_err_ev_ang": 2.0181467,
+          "worst_atom_symbol": "C",
+          "active_learning_blake3": "b3:3bb78afd8281850a4b7870728bd48482add955252c0ee3fc05105d4c3fbd9414",
+          "event_digest": "b3:d3105656beaf308b120ec72a5ce74772f2d03e8d565a411c95f475143d57272c"
+        },
+        {
+          "candidate_id": "soup_b_formose__ev000",
+          "reaction_key": "rad-b3:c5e180791c507cd5cc7e41a4c72456f6352a92ca66433e854636edef36fa3c98 -> fchem:molecule:c2bb45801dbc636f17795da1c7db1f8c9e7ecf73c87ae9f7a7c1e10ddde2661b + fchem:molecule:c2bb45801dbc636f17795da1c7db1f8c9e7ecf73c87ae9f7a7c1e10ddde2661b",
+          "before_formulas": "C2H4O2",
+          "after_formulas": "CH2O + CH2O",
+          "first_step": 56,
+          "occurrence_count": 1,
+          "participant_atoms": 8,
+          "before_endpoint_relaxed": true,
+          "after_endpoint_relaxed": true,
+          "mlip_delta_e_ev": -0.0638754606,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": 3.19667132,
+          "worst_force_rmse_ev_ang": 1.2149925,
+          "worst_atom_force_err_ev_ang": 1.508444,
+          "worst_atom_symbol": "H",
+          "active_learning_blake3": "b3:3fc5b57895437d9d3f401d34f9e3e83d1117a10e5368191705eb8b7f1c793b41",
+          "event_digest": "b3:8bd7c2947d12e899843b8680e7b8b62b74b18adea9dbf1cac8cbe2ab671797e5"
+        }
+      ],
+      "compiled_pathways": []
+    },
+    {
+      "soup_id": "soup_c_jb_urethane",
+      "claim_class": "Estimated",
+      "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+      "admitted": false,
+      "writes_to_chemdb": false,
+      "gas_phase_caveat": "High-T gas-phase non-solvated spherical-piston nanoreactor compression scout (Wang et al. 2014 regime); all emergent events are HIGH_T_HYPOTHESIS_REQUIRES_NEB_DFT and strictly Estimated.",
+      "discovery_status": "CAMPAIGN_REQUIRED",
+      "precursors": [
+        {
+          "name": "MeCarbamate",
+          "smiles": "COC(=O)N",
+          "count": 1
+        },
+        {
+          "name": "H2O",
+          "smiles": "O",
+          "count": 1
+        }
+      ],
+      "total_atoms": 13,
+      "target_temp_k": 2800.0,
+      "mean_temp_k": 3318.61,
+      "r_outer_ang": 3.6,
+      "r_inner_ang": 2.55,
+      "seed": 550503,
+      "steps_executed": 1400,
+      "termination": "Completed",
+      "min_distance_seen_ang": 0.8366,
+      "max_force_seen_ev_ang": 22.7046,
+      "hills_deposited": 70,
+      "inventory_checked_frames": 176,
+      "trace_digest": "b3:7116984a6ca5d411667c374021961ed73e7bb1afb35db037a051f2f0c390de26",
+      "ledger": {
+        "n_raw_events": 6,
+        "n_unique_molecules": 7,
+        "n_emergent_molecules": 5,
+        "n_unique_reactions": 5,
+        "n_screened_dft": 2,
+        "n_passed_dft_screen": 0,
+        "n_refused_mlip_ood": 2,
+        "n_deferred_budget": 0,
+        "ood_rejection_rate": 1.0,
+        "n_mlip_survivor_confirmed_ts": 0,
+        "n_pure_dft_reopt_confirmed_ts": 0,
+        "n_confirmed_ts": 0,
+        "n_compiled_nasa9_cards": 0
+      },
+      "mlip_screened_mechanism_ids": [],
+      "ood_excluded_ids": [
+        "soup_c_jb_urethane__ev001",
+        "soup_c_jb_urethane__ev002"
+      ],
+      "species_catalog": [
+        {
+          "canonical_id": "fchem:molecule:67fba5fb3bdd11d6ba36dfa7dc5efea2eecb844b406529bf27b81871a729604b",
+          "kind": "MolGraphMoleculeId",
+          "formula": "H2O",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 1,
+          "frames_observed": 176
+        },
+        {
+          "canonical_id": "fchem:molecule:7dcd43da060ff814755b523bb2e3b72fc49cfd1d97a1d8dc4dcc131d221af2fb",
+          "kind": "MolGraphMoleculeId",
+          "formula": "C2H5NO2",
+          "first_seen_step": 0,
+          "emergent": false,
+          "max_count": 1,
+          "frames_observed": 146
+        },
+        {
+          "canonical_id": "rad-b3:9bfb68dfe011fddb86bd502802119b676868bffbbe83c4090a6d38c511e63658",
+          "kind": "RadicalOrHypervalent",
+          "formula": "CH2NO",
+          "first_seen_step": 728,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 29
+        },
+        {
+          "canonical_id": "rad-b3:bdc2187e980ffc1f79b2e2e3efc611fe75f05157d9af6cdcf127b168afbf678f",
+          "kind": "RadicalOrHypervalent",
+          "formula": "CH3O",
+          "first_seen_step": 728,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 24
+        },
+        {
+          "canonical_id": "rad-b3:6131b20f1ac107a6ea0dd6bac1ec253d8dcf12690e8310c4b674551ba4dd960c",
+          "kind": "RadicalOrHypervalent",
+          "formula": "O",
+          "first_seen_step": 864,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 5
+        },
+        {
+          "canonical_id": "rad-b3:f8dc09618fb98a8cfa838247dbb89cfe4cadc453eb41cc7fbbcfaab32a4517a4",
+          "kind": "RadicalOrHypervalent",
+          "formula": "CH3",
+          "first_seen_step": 864,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 6
+        },
+        {
+          "canonical_id": "rad-b3:9d8fd6f77e9962fefadfcbbf4f7770724a9312e48f7e3b3a71ddce7cb351048e",
+          "kind": "RadicalOrHypervalent",
+          "formula": "CH2NO2",
+          "first_seen_step": 904,
+          "emergent": true,
+          "max_count": 1,
+          "frames_observed": 1
+        }
+      ],
+      "screened_events": [
+        {
+          "candidate_id": "soup_c_jb_urethane__ev001",
+          "reaction_key": "rad-b3:bdc2187e980ffc1f79b2e2e3efc611fe75f05157d9af6cdcf127b168afbf678f -> rad-b3:6131b20f1ac107a6ea0dd6bac1ec253d8dcf12690e8310c4b674551ba4dd960c + rad-b3:f8dc09618fb98a8cfa838247dbb89cfe4cadc453eb41cc7fbbcfaab32a4517a4",
+          "before_formulas": "CH3O",
+          "after_formulas": "O + CH3",
+          "first_step": 864,
+          "occurrence_count": 1,
+          "participant_atoms": 5,
+          "before_endpoint_relaxed": false,
+          "after_endpoint_relaxed": false,
+          "mlip_delta_e_ev": 0.147206321,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": null,
+          "worst_force_rmse_ev_ang": null,
+          "worst_atom_force_err_ev_ang": null,
+          "worst_atom_symbol": null,
+          "active_learning_blake3": "b3:2d83db8faa3fc1c31ac15383c6ade3f61c5c23d69cef8c6a30963d6a5812b3ad",
+          "event_digest": "b3:312a069df9f2d77afaa8867fcbc188778b1e871391ad9b9adeede4143eb19145"
+        },
+        {
+          "candidate_id": "soup_c_jb_urethane__ev002",
+          "reaction_key": "rad-b3:6131b20f1ac107a6ea0dd6bac1ec253d8dcf12690e8310c4b674551ba4dd960c + rad-b3:9bfb68dfe011fddb86bd502802119b676868bffbbe83c4090a6d38c511e63658 -> rad-b3:9d8fd6f77e9962fefadfcbbf4f7770724a9312e48f7e3b3a71ddce7cb351048e",
+          "before_formulas": "O + CH2NO",
+          "after_formulas": "CH2NO2",
+          "first_step": 904,
+          "occurrence_count": 1,
+          "participant_atoms": 6,
+          "before_endpoint_relaxed": false,
+          "after_endpoint_relaxed": false,
+          "mlip_delta_e_ev": -0.0230345684,
+          "verdict": "RefusedMlipOod",
+          "refusal_code": "FCHEM-RUNG-MLIP-OOD",
+          "included_in_mlip_screened_mechanism": false,
+          "abs_ddE_kj_mol": null,
+          "worst_force_rmse_ev_ang": null,
+          "worst_atom_force_err_ev_ang": null,
+          "worst_atom_symbol": null,
+          "active_learning_blake3": "b3:0de1d0822ae8d78caf9d26b4c42edfe132653123f7987a159a31f1cb59cbf644",
+          "event_digest": "b3:0718407cc5a371fe98b4ad1450af3993d1d3f0f55af083c27015150adeee03d3"
+        }
+      ],
+      "compiled_pathways": []
+    }
+  ]
+}

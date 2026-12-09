@@ -1,0 +1,71 @@
+{
+  "schema": "fchem.fw55.nanoreactor_summary.v1",
+  "fw_bead": "FW-55.03",
+  "claim_class": "Estimated",
+  "provenance": "off-graph-probe:r005-mlip-scout:aimnet2-rxn",
+  "hypothesis_status": "HIGH_T_HYPOTHESIS_REQUIRES_NEB_DFT",
+  "admitted": false,
+  "writes_to_chemdb": false,
+  "weights_blake3": "b3:a3d4db4e787f73d65067be0776692022601e1808af6d509f11cbc52cf694480b",
+  "precursor_box": "2 CH2O + 2 H2O (14 atoms)",
+  "n_atoms": 14,
+  "min_initial_clearance_ang": 2.4952,
+  "n_steps": 2000,
+  "dt_fs": 0.25,
+  "total_time_fs": 500.0,
+  "target_temp_k": 2400.0,
+  "mean_temp_k": 2677.57,
+  "piston": {
+    "r_outer_ang": 4.4,
+    "r_inner_ang": 3.1,
+    "ratio": 0.7045,
+    "period_fs": 100.0,
+    "k_wall_ev_per_ang2": 4.0
+  },
+  "metadynamics": {
+    "cv": "C-O_coord",
+    "r0_ang": 1.85,
+    "sigma": 0.18,
+    "hill_height_ev": 0.25,
+    "stride_steps": 25,
+    "delta_temp_k": 3000.0,
+    "hills_deposited": 80
+  },
+  "hysteresis": {
+    "form_scale": 1.2,
+    "break_scale": 1.35,
+    "min_lifetime_fs": 25.0,
+    "perception_stride": 10
+  },
+  "inventory_checked_frames": 201,
+  "min_distance_seen_ang": 0.8387,
+  "max_force_seen_ev_ang": 12.6563,
+  "trace_digest": "b3:0a611d117af08d1b823fcc2d7b45af4c8aa345d2c865a9482706bf61843f9b95",
+  "replay_bitwise_equal": true,
+  "planted_negatives": {
+    "cold_50k_events": 0,
+    "overlap_0p30A_brake": "MLIP_COLLAPSE",
+    "argon_2000k_events": 0
+  },
+  "unique_species_count": 2,
+  "species_catalog": [
+    {
+      "canonical_id": "fchem:molecule:67fba5fb3bdd11d6ba36dfa7dc5efea2eecb844b406529bf27b81871a729604b",
+      "kind": "MolGraphMoleculeId",
+      "formula": "H2O",
+      "first_seen_step": 0,
+      "max_count": 2,
+      "frames_observed": 201
+    },
+    {
+      "canonical_id": "fchem:molecule:c2bb45801dbc636f17795da1c7db1f8c9e7ecf73c87ae9f7a7c1e10ddde2661b",
+      "kind": "MolGraphMoleculeId",
+      "formula": "CH2O",
+      "first_seen_step": 0,
+      "max_count": 2,
+      "frames_observed": 201
+    }
+  ],
+  "discovered_events_count": 0,
+  "events": []
+}

@@ -1,0 +1,27 @@
+# Offline dev-only MLIP oracle reference fixture manifest (FW-55.02; G-VV-CGO-01; ADR-125).
+# ZERO runtime dependency (NONGOAL-04). Weights remain strictly out of git under cache/upstream/mlip/.
+# All entries carry epistemic_role = "offline_dev_oracle_only" and NEVER enter data/chemdb/.
+
+schema = "fchem.r005.oracle_manifest.v1"
+epistemic_role = "offline_dev_oracle_only"
+generator_script = "probes/r005-mlip-scout/scripts/gen_aimnet2_oracles.py"
+generator_blake3 = "b3:a2a99543ac6de44679569b90f839f5a3db16302d3886b811d9ec1b29c5a003b5"
+model_family = "isayevlab/aimnet2-rxn"
+model_member = "aimnet2_rxn_0"
+model_license = "MIT"
+weights_out_of_git_path = "cache/upstream/mlip/aimnet2-rxn/ensemble_0.safetensors"
+weights_blake3 = "b3:a3d4db4e787f73d65067be0776692022601e1808af6d509f11cbc52cf694480b"
+torch_version = "2.15.0"
+torch_license = "BSD-3-Clause"
+safetensors_version = "0.8.0"
+safetensors_license = "Apache-2.0"
+total_fixture_bytes = 28796
+max_allowed_bytes = 1048576
+
+[[fixture]]
+file = "aimnet2_rxn_ref.json"
+tool = "pytorch-autograd"
+tool_version = "2.15.0"
+tool_license = "BSD-3-Clause"
+bytes = 28796
+blake3 = "b3:ae94ecd6b40834cd7bdd36d5a0cb8ccb2ea6cbbf6492277ca81dfb905ee020f2"

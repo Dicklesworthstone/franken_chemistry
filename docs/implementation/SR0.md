@@ -626,26 +626,46 @@ and explicit `FCHEM-DUR-SERVICE-LIFE` refusal (`J-B-02`). All outputs are strict
 writes to `data/chemdb/`). See `docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md` (including the 3 virtual-workspace root
 files omitted by `rch` sync); `BD-008.*` stays open pending parent blocker `BD-004` (`BD-003.01`).
 
-## Off-graph Barbell probes (`probes/r003-thermochem/`, `probes/r004-abinitio/`, ADR-125)
+## Off-graph Barbell probes (`probes/r003-thermochem/`, `fchem-oed-probe`, `probes/r004-abinitio/`, `probes/r005-mlip-scout/`, ADR-125)
 
-Under `docs/adr/ADR-125-rule0-offgraph-abinitio-probes.md` (`registries/schedule.toml` `max_live = 5`, live `4/5`), two
-additional standalone off-graph probe workspaces remain outside the root workspace dependency graph (all computed outputs
-are strictly `Estimated`, `grants = []`, zero writes to `data/chemdb/`):
+Under `docs/adr/ADR-125-rule0-offgraph-abinitio-probes.md` (`registries/schedule.toml` `max_live = 5`, live `5/5`), standalone
+off-graph probe workspaces remain excluded from root `Cargo.toml` (all computed outputs are strictly `Estimated`,
+`admitted: false`, `grants: []`, zero writes to `data/chemdb/`):
 
-- **`probes/r003-thermochem/` (`FW-52.01`–`.04`, `docs/delivery/FW-52/log.jsonl` 4/4 PASS):** Single `asupersync` `0.7.0`
-  (`Cargo.lock` `b3:9e72626f…`), CWD salt `franken-chemistry-r003-thermochem-v1`. Runnable examples cover Gibbs
-  equilibration (`gibbs_equilibrate_lab.rs`), the 120-point `H2/O2` explosion peninsula Z-curve with third-body shifts,
-  5-channel ablation, and `BE` vs `Sdirk2` parity `0.147%` (`h2o2_explosion_peninsula.rs`), and 53-species GRI-Mech 3.0
-  kinetics, 309-channel reversible vs Gibbs equilibrium (`|ΔT| = 2.40 K`), `fs-bo` optimization, and custom mechanism
-  loading (`gri30_reactor_lab.rs`, with upstream `350 K` `IsobaricReactor` Newton `StepFailure` disclosed verbatim).
-- **`probes/r004-abinitio/` (`FW-54.01`–`.03`, `.11`, `docs/delivery/FW-54/log.jsonl` 4/4 PASS):** `#![forbid(unsafe_code)]`,
-  zero C-FFI/PyO3 chemistry crates (`Cargo.lock` `b3:23339616…`), CWD salt `franken-chemistry-r004-abinitio-v1`. Provides
-  Boys function (`max_rel_err = 3.153e-15`), 5 embedded `BSD-3-Clause` MolSSI BSE v1 JSON basis sets (`H..Ar`, `545`
-  shells / `1,177` components), Crippen–Havel 3D embedding (`20/20` benchmark, explicit-unit XYZ/extXYZ, `SO(3)` Kabsch),
-  and 5 frozen offline dev-only oracle packs (`979,380 B`, `PySCF 2.15.0` `Apache-2.0` + `mpmath 1.4.1` `BSD-3-Clause`,
-  zero ORCA/LGPL, zero runtime `src/` imports). Companion contract packs live under `docs/delivery/FW-{50,51,53,55}/`
-  (MLIP weights stay strictly out of git under `cache/upstream/mlip/`). Tracker stands at **71** closed beads of 3,107
-  (`FW-50.01` / `ADR-124` remains open pending owner Option A/B ruling).
+- **`probes/r003-thermochem/` (`FW-52.01`–`.07`, `FW-52.08`/`.09` awaiting `FW-50.01`):** Single `asupersync` `0.7.0`, CWD
+  salt `franken-chemistry-r003-thermochem-v1`. Runnable lab examples plus standalone `r003-lab` JSON-lines CLI cover Gibbs
+  equilibration, 120-point `H2/O2` explosion peninsula Z-curve (`BE` vs `Sdirk2` parity `0.147%`), 53-species GRI-Mech 3.0
+  kinetics (`309` channels, `|ΔT| = 2.40 K` vs Gibbs), ROP/sensitivity & SVG flux diagrams, multiphase equilibria, and
+  condensed-phase ODE curing/oxidation (`docs/delivery/FW-52/log.jsonl`).
+- **OED & mechanism discrimination (`FW-53.01`–`.05`, `FW-53.06`/`.07` awaiting `FW-50.01`):** `docs/delivery/FW-53/log.jsonl`
+  (`6/6` PASS), `validate_oed_schemas.py` PASS, exact `d = 3` Gauss–Legendre Bayesian evidence (`err = 2.842e-14`), EIG
+  selector, and J-B coating / `H2/O2` mechanism discrimination audits.
+- **`probes/r004-abinitio/` (`FW-54` COMPLETE — `FW-54.01`–`.12`, `docs/delivery/FW-54/CLOSEOUT_RECEIPT.md`, `log.jsonl` 12/12 PASS):**
+  `#![forbid(unsafe_code)]`, zero chemistry C/Fortran/Python FFI (`Cargo.lock`, `263` packages, single `asupersync 0.7.0`),
+  CWD salt `franken-chemistry-r004-abinitio-v1`. Pure-Rust Boys `F_m(T)` (`max_rel_err = 3.153e-15`), 5 embedded `BSD-3-Clause`
+  MolSSI BSE v1 basis sets (`H..Ar`, `545` shells), 3-D distance-geometry embedding (`20/20`), Obara–Saika 1e/2e integrals
+  (`max_err_eri <= 3.62e-14 Ha`), RHF/UHF SCF (`9.09e-13 Ha` over 23 PySCF fixtures), RKS/UKS KS-DFT (`SVWN5`, `PBE`, `PBE0`
+  + `D3(BJ)`, `4.78e-8 Ha` Fine / `1.23e-6 Ha` Medium over 63 PySCF fixtures, `<S²> <= 1.73e-7`), analytic nuclear gradients
+  with Becke weight derivatives (`ablation 0.7662 → 1.24e-9 Ha/Bohr`, PySCF `<= 2.85e-6`), BFGS/Hessian/NVE AIMD, CI-NEB +
+  P-RFO + `±IRC` transition states (`ΔE <= 2.2e-7 Ha` vs PySCF on `HCN`, `H2+F`, `F-+CH3Cl`), RRHO/Grimme-2012 → 2-region
+  `C¹` `NASA-9` (`seam <= 1.42e-14`) + Eyring TST compiler executing 5 live reactions in `fs-gas` (honest `GRI-3.0` MAE
+  `S° = 0.22 J/(mol·K)`, `ΔH_f° = 63.06 kJ/mol`), and standalone `r004-abinitio` JSON-lines CLI (`21/21` `fchem.cli-envelope.v1`
+  envelopes, `0` schema errors, `2 ms` `C40` `FCHEM-RUNG-BUDGET` preflight). Offline dev-only PySCF/mpmath oracle packs total
+  `1,007,644 B` (`0.961 MiB <= 5 MiB`, zero ORCA fixtures, zero runtime `src/` imports).
+- **`probes/r005-mlip-scout/` (`FW-55` COMPLETE — `FW-55.01`–`.06`, `docs/delivery/FW-55/CLOSEOUT_RECEIPT.md`, `log.jsonl` 7/7 PASS):**
+  `#![forbid(unsafe_code)]`, zero FFI, zero Python pickle (`258` packages, single `asupersync 0.7.0`), native `.safetensors`
+  MIT `isayevlab/aimnet2-rxn` (`ensemble_0.safetensors`, `b3:a3d4db4e…`, strictly out of git under `cache/upstream/mlip/`,
+  single-curator draft `RightsRecord` in `T-QUARANTINE` pending second curator). Delivers conservative `F = -∇E` forward+force
+  inference (`max|ΔE/atom| = 4.44e-15 eV`, `max|ΔF| = 3.34e-13 eV/Å`, `18.4–289.4 ms/step` 1t for `10–150` atoms, peak RSS
+  `80.6 MiB`), high-T spherical-piston nanoreactor + generic CN metadynamics, MLIP-to-DFT epistemic sandwich (`12.41×` DFT
+  search speedup on `HCN`, `|ΔE_ts| = 3.18e-8 Ha`, `NL-07` `FCHEM-RUNG-MLIP-OOD` gate), and 3-soup unscripted *de novo*
+  discovery benchmark (`14` raw events, `9` emergent species incl. `CH3NO`, 2× `CH4O2` isomers, and J-B urethane cleavage
+  fragments; `9/9` Stage-A DFT screened honestly refused `FCHEM-RUNG-MLIP-OOD`, `0` OOD leaks, `status = CAMPAIGN_REQUIRED`
+  under `OPEN-OWN-02`).
+
+Every remaining open `track:barbell-4w` item (`FW-50`, `FW-51`, `FW-52.08`/`.09`, `FW-53.06`/`.07`) awaits owner-signed
+`FW-50.01` (`OPEN-OWN-*`) rulings; tracker stands at **94** closed beads of 3,107 (`FW-54` 12/12 and `FW-55` 6/6 complete
+with parent epics closed in `.beads/issues.jsonl`).
 
 ## Boundaries
 

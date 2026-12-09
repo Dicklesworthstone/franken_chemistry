@@ -1,0 +1,51 @@
+# Standalone off-graph Barbell pure-Rust conservative MLIP & nanoreactor scout probe (FW-55.02; ADR-125; plan §43.1).
+# Excluded from the root Cargo workspace (`Cargo.toml` exclude = [..., "probes", ...]).
+# Expires at G-RUNG-08 (retired by an explicit non-Unavailable TOML record). Never a dependency of any workspace crate.
+#
+# Clean-room licence rule (§18.1, NONGOAL-04, ADR-125):
+#   - `#![forbid(unsafe_code)]`, zero C/C++/Fortran/ONNX/Python FFI.
+#   - Weights stay strictly out of git under `cache/upstream/mlip/` and are BLAKE3-verified before loading.
+#   - Outputs are strictly `Estimated` (`admitted: false, grants: [], writes_to_chemdb: false`).
+#
+# WORKING-DIRECTORY RULE (§41.7, BD-008.01):
+#   Every Cargo command for this probe MUST be run from inside `probes/r005-mlip-scout/`,
+#   NEVER via `--manifest-path` from outside, because Cargo reads `.cargo/config.toml` from the CWD.
+
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "r005-mlip-scout"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+description = "Off-graph Barbell R005 clean-room pure-Rust conservative MLIP (AIMNet2-rxn, MIT) & nanoreactor scout probe (Estimated only, zero FFI)."
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+fs-blake3 = { path = "../../.deps/frankensim/crates/fs-blake3" }
+fs-qty = { path = "../../.deps/frankensim/crates/fs-qty" }
+fs-thermochem = { path = "../../.deps/frankensim/crates/fs-thermochem" }
+fs-gas = { path = "../../.deps/frankensim/crates/fs-gas" }
+fsci-special = { path = "../../.deps/frankenscipy/crates/fsci-special" }
+fchem-elements = { path = "../../crates/fchem-elements" }
+fchem-molgraph = { path = "../../crates/fchem-molgraph" }
+r004-abinitio = { path = "../r004-abinitio" }
+
+# §43.1 canonical workspace-root patches: keep exactly one `asupersync` (G-SUB-02)
+# and one package per Tier-A `fs-*` name.
+[patch.crates-io]
+asupersync = { path = "../../.deps/asupersync" }
+
+[patch."https://github.com/Dicklesworthstone/frankensim"]
+fs-qty = { path = "../../.deps/frankensim/crates/fs-qty" }
+fs-blake3 = { path = "../../.deps/frankensim/crates/fs-blake3" }
+fs-obs = { path = "../../.deps/frankensim/crates/fs-obs" }
+fs-ivl = { path = "../../.deps/frankensim/crates/fs-ivl" }
+fs-math = { path = "../../.deps/frankensim/crates/fs-math" }
+fs-evidence = { path = "../../.deps/frankensim/crates/fs-evidence" }
+fs-matdb = { path = "../../.deps/frankensim/crates/fs-matdb" }

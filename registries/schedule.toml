@@ -115,6 +115,15 @@ expires_at = "G-RUNG-08"
 adr = "ADR-125"
 note = "Barbell off-graph clean-room pure-Rust ab initio quantum engine & RRHO/TST compiler probe (#![forbid(unsafe_code)], zero C-FFI, ORCA banned even as oracle); retires by explicit TOML record at G-RUNG-08 (§41.6 rule 6)"
 
+[[probe]]
+id = "r005-mlip-scout"
+path = "probes/r005-mlip-scout"
+status = "live"
+bet_or_gate = "G-RUNG-08; FW-55"
+expires_at = "G-RUNG-08"
+adr = "ADR-125"
+note = "Barbell off-graph clean-room pure-Rust conservative MLIP inference & nanoreactor scout probe (#![forbid(unsafe_code)], zero C/Python/ONNX FFI, MIT aimnet2-rxn out-of-git weights); retires by explicit TOML record at G-RUNG-08 (§41.6 rule 6)"
+
 # Excluded admission harness (§44.1; BD-005, BD-007): neither a probe nor a row crate; never a dependency.
 [harness]
 path = "tests/admission-smoke"

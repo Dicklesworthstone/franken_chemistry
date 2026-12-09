@@ -1,0 +1,4 @@
+# Probe-scoped build environment for `probes/r005-mlip-scout/` (FW-55.02; ADR-125).
+# Cargo loads this file only when invoked with CWD inside `probes/r005-mlip-scout/`.
+[env]
+FRANKENSIM_DEPGRAPH_SALT = "franken-chemistry-r005-mlip-scout-v1"
