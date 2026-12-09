@@ -90,7 +90,7 @@ pub fn envelope(
         "reactor" => format!("adiabatic {} reactor to {} s; {} uniform intervals; delta-T ignition threshold 200 K",r.mode,r.end_time_s,r.samples),
         "titrate" => "closed acid/NaOH equilibrium at 298.15 K over the caller's declared titrant volumes".into(),
         "mix" => "non-electrolyte liquid properties at the caller's temperature and composition; optional binary NRTL/UNIQUAC liquid coexistence or isothermal modified-Raoult bubble/dew and azeotrope analysis".into(),
-        "flash" => "Peng–Robinson fixed-temperature/pressure stability screen, followed by two-phase flash only when instability is witnessed".into(),
+        "flash" => "Peng–Robinson stability-screened flash at fixed temperature and feed; one pressure state or an optional monotone pressure path with phase-transition brackets and liquid-dropout witnesses".into(),
         "cure" => "caller-declared Kamal–Sourour / DiBenedetto lumped cure with a fixed-temperature mold; one retained BDF or Radau trajectory, gel and thermal-peak events".into(),
         "bz" => "dimensionless three-variable Oregonator over a declared finite horizon; BDF, Radau or their independent numerical comparison".into(),
         _ => format!("ideal-gas {} equilibrium over the selected species bank",r.mode),
@@ -123,8 +123,8 @@ pub fn envelope(
         "flash" => (
             "one caller-declared fluid mixture and Peng–Robinson parameter set; no demonstrated predictive population",
             "caller-declared temperature and pressure support; explicit critical constants and binary interactions; no solids, reaction, electrolyte treatment or empirical validity grant",
-            "finite deterministic stability seeds, independent material/fugacity audits and near-critical resolution guards; no global-minimum certificate or calibrated confidence interval",
-            "bounded stability and flash iterations under the kernel cap and one shared wall/memory budget; a failed screen or trivial split is never accepted as a resolved phase equilibrium",
+            "finite deterministic stability seeds, independent material/fugacity audits and near-critical resolution guards; sampled pressure transitions do not locate a mixture critical locus or certify a complete phase envelope; no calibrated confidence interval",
+            "bounded stability and flash iterations under the kernel cap and one shared wall/memory budget; unresolved path states remain explicit and interrupt phase inference; a failed screen or trivial split is never accepted as a resolved phase equilibrium",
         ),
         _ => (
             "one caller-declared ideal-gas mixture; no demonstrated predictive population",
@@ -351,6 +351,36 @@ pub fn help_json() -> String {
                             ),
                         ),
                         ("example", quoted("specs/flash-methane-ethane.json")),
+                        (
+                            "pressure_path",
+                            object(&[
+                                (
+                                    "scope",
+                                    quoted(
+                                        "optional isothermal queries at unchanged feed; pressure_pa equals the first requested pressure",
+                                    ),
+                                ),
+                                (
+                                    "pressures_pa",
+                                    quoted(
+                                        "3..128 finite positive strictly monotone pressures inside pressure_range_pa; order is preserved",
+                                    ),
+                                ),
+                                (
+                                    "controls",
+                                    quoted(
+                                        "optional max_evaluations (1..512, default256), boundary_refinements (0..32, default8), max_wall_seconds (positive, at most15, default15)",
+                                    ),
+                                ),
+                                (
+                                    "interpretation",
+                                    quoted(
+                                        "finite phase-transition brackets and liquid-dropout turns; homogeneous fractions remain unassigned; unresolved states interrupt inference",
+                                    ),
+                                ),
+                                ("example", quoted("specs/flash-retrograde-path.json")),
+                            ]),
+                        ),
                     ]),
                 ),
                 (

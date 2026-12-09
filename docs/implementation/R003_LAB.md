@@ -346,6 +346,71 @@ the phase amounts. The kernel has bounded iterations and a cooperative 15-second
 cap in addition to the command's shared resource budget. Solids, electrolyte
 activity, reactive equilibrium and three-fluid-phase stability are outside this model.
 
+### Isothermal pressure paths and liquid dropout
+
+An optional `pressure_path` extends the same `r003.flash.v1` specification into a
+bounded sequence of pressure queries. Every state uses the original feed and
+temperature. This is a set of independent equilibrium calculations, not a
+kinetic depressurization trajectory or a process that removes a phase and
+changes the remaining composition.
+
+~~~sh
+cargo run --locked --bin r003-lab -- flash \
+  --spec @specs/flash-retrograde-path.json --format table
+~~~
+
+The path has an explicit `pressures_pa` array containing 3–128 finite positive
+pressures, all within `pressure_range_pa`. They must be strictly increasing or
+strictly decreasing; order is retained in the result and bound into the input
+identity. The top-level `pressure_pa` must equal the first requested pressure.
+Component ordering, both interaction-matrix axes, source declarations, support
+limits and all path controls are canonicalized together. Omitting the path
+preserves the existing single-state input identity.
+
+The optional `pressure_path.controls` object accepts:
+
+| Field | Default | Bounds and meaning |
+|---|---:|---|
+| `max_evaluations` | 256 | 1–512 total PT queries, including requested, refined and failed queries |
+| `boundary_refinements` | 8 | 0–32 extra queries per witnessed phase-count transition |
+| `max_wall_seconds` | 15 | Positive, at most 15; shared across the whole path |
+
+For adjacent resolved samples with different phase counts, the path refines
+their pressure bracket using geometric midpoints and fresh independent flash
+calculations. It returns the endpoint pressures and phase counts, relative
+bracket width, refinement count and stopping reason. The fixed relative
+pressure target is `1e-5`; reaching an iteration cap or an unresolved midpoint
+does not claim that target was reached. A finite bracket is not a proof of a
+unique exact boundary, absence of hidden transitions, or a complete phase
+envelope. Endpoints are classified by phase count rather than being assigned an
+unsupported bubble/dew label.
+
+Every requested and refined point remains in the JSON, with its provenance
+index and either the full audited flash result or a typed refusal. A physical
+or numerical failure in an otherwise usable path produces
+`sampling_status="partial_unresolved"`. It interrupts phase inference; it is
+never counted as a homogeneous state. If all requested states are unresolved,
+the command refuses the request. Cancellation or exhaustion of the shared
+work allowance also refuses the whole request. Aggregate residuals cover
+resolved calculations only, with inapplicable fugacity/phase-split residuals
+left absent from the outer envelope.
+
+Liquid-dropout witnesses use three actual two-phase states at descending
+pressures whose liquid mole fraction rises and then falls by more than `1e-8`.
+The selected witness stays inside one contiguous sampled two-phase segment.
+Homogeneous or unresolved samples break that segment. The witness records
+point indices, all three pressures and phase fractions, and the observed rise
+and fall. A homogeneous state's liquid fraction remains `null`, not zero.
+
+The supplied numerical fixture uses the existing pinned methane/ethane test
+constants, an equal-mole feed, zero binary interaction and 267.5 K. Its 12
+requested pressures cover 7–5 MPa. The calculated liquid fraction rises from
+approximately `0.0831549` at 6.7 MPa to `0.1447961` at 6.5 MPa, then falls to
+`0.0819001` at 6.0 MPa. The requested endpoints are screened homogeneous states.
+This is an observed finite liquid-dropout turn in the PR model. The calculation
+does not locate the mixture critical temperature or cricondentherm, establish
+measured-fluid accuracy, or authorize extrapolation beyond its declared inputs.
+
 ## Nonideal liquid mixtures and demixing
 
 The `mix` command exposes three models under `r003.mix.v1`:
@@ -567,7 +632,7 @@ cargo test --locked --test kinetics_analysis --test kinetics_sensitivity \
   --test mechanism_scaling --test r003_lab_cli --test r003_lab_history \
   --test r003_lab_spec --test liquid_mix --test r003_lab_mix \
   --test liquid_equilibrium --test liquid_vle --test r003_lab_liquid_phase \
-  --test phase_flash --test r003_lab_flash \
+  --test phase_flash --test phase_path --test r003_lab_flash --test r003_lab_phase_path \
   --test condensed_runner --test cure --test oregonator --test r003_lab_condensed
 ~~~
 
@@ -586,12 +651,18 @@ VLE tests cover known positive/negative-deviation azeotropes, unequal saturation
 pressures, asymmetric owner models, demixing exclusions and shallow-root
 deduplication. Command tests exercise complete reports, source and component
 identity, model domains and bounded-work refusals.
+Pressure-path tests add a calculated liquid-dropout turn, reversed pressure
+order, real transition refinement, explicit pure-fluid PT underdetermination,
+homogeneous states with unassigned phase amounts, shared refinement budgets,
+and the command's partial-result and refusal semantics.
 
 The full beads stay open. Required near-second-limit H2/O2 ranking, CH4
 carbon-path and NO sensitivity studies, performance qualification and rch/DSR
 evidence still need their own receipts. FW-52.06 still requires its complete
-retrograde-condensation campaign, independent empirical phase fixtures and
-qualified evidence. The finite binary LLE/VLE searches do not certify global
+critical-locus and cricondentherm qualification for its full retrograde campaign,
+independent empirical phase fixtures and qualified evidence. Finite PR pressure
+paths now expose observed liquid-dropout turns and sampled transition brackets.
+The finite binary LLE/VLE searches do not certify global
 stability or root completeness and do not implement heterogeneous three-phase
 equilibrium or multicomponent coexistence.
 Peninsula sweeps remain outside this CLI slice. FW-52.07's full acceptance also

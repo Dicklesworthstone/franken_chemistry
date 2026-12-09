@@ -9,6 +9,7 @@ pub mod flash_spec;
 pub mod liquid_phase_spec;
 pub mod liquid_spec;
 pub mod output;
+pub mod phase_path_spec;
 pub mod spec;
 
 #[derive(Clone, Debug)]

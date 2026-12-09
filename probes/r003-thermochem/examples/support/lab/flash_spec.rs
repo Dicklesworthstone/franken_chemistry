@@ -16,6 +16,7 @@ use crate::{
 pub struct PreparedFlash {
     pub spec: FlashSpec,
     pub canonical: String,
+    pub pressure_path: Option<crate::phase_path::PressurePathSpec>,
 }
 
 fn failure(error: phase_flash::FlashError) -> LabError {
@@ -43,6 +44,7 @@ pub fn prepare(value: &JsonValue) -> Result<PreparedFlash, LabError> {
             "pressure_range_pa",
             "binary_interaction",
             "parameter_source",
+            "pressure_path",
         ],
     )?;
     if text_field(value, "schema")? != "r003.flash.v1" {
@@ -87,13 +89,27 @@ pub fn prepare(value: &JsonValue) -> Result<PreparedFlash, LabError> {
     }
     .canonicalized()
     .map_err(failure)?;
-    let canonical = spec.canonical_json().map_err(failure)?;
-    Ok(PreparedFlash { spec, canonical })
+    let pressure_path = value
+        .get("pressure_path")
+        .map(|path| super::phase_path_spec::prepare(path, &spec))
+        .transpose()?;
+    let canonical = match &pressure_path {
+        Some(path) => path.canonical_json().map_err(failure)?,
+        None => spec.canonical_json().map_err(failure)?,
+    };
+    Ok(PreparedFlash {
+        spec,
+        canonical,
+        pressure_path,
+    })
 }
 
 impl PreparedFlash {
     pub fn run(&self, budget: &Budget) -> Result<ResultRecord, LabError> {
         budget.check()?;
+        if let Some(path) = &self.pressure_path {
+            return super::phase_path_spec::run(path, &self.canonical, budget);
+        }
         let report = phase_flash::evaluate(&self.spec, || budget.cancelled()).map_err(failure)?;
         budget.check()?;
         let analysis = report.to_json();

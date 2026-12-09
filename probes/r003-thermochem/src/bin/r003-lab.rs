@@ -26,6 +26,8 @@ pub mod mini_json;
 pub mod oregonator;
 #[path = "../../examples/support/phase_flash.rs"]
 pub mod phase_flash;
+#[path = "../../examples/support/phase_path.rs"]
+pub mod phase_path;
 #[path = "../../examples/support/titration.rs"]
 pub mod titration;
 
