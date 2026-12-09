@@ -1,0 +1,178 @@
+{
+  "bead": "BD-016.01",
+  "gate_evidence": {
+    "G-SUB-01": {
+      "artefact": "docs/delivery/DEPENDENCY_ADMISSION.md",
+      "artefact_digest": "b3:3fbf28c575c711d9c18e3d3a1a2c4847693cba88d06cf01f1c0661d1f91365c2",
+      "commit": "c3c49f1644643144c8754dabf8491c4df015ad77",
+      "date": "2026-12-07",
+      "honest": {
+        "outcome": "PASS",
+        "summary": "cargo check -j 1 --tests --locked on tests/admission-smoke/ PASS (rch j-30138198403319226, vmi1264463, 70 crates, 122.5s); harness Cargo.lock unchanged; bundle restore matches live .deps/frankensim tree a9a12d07ade1."
+      },
+      "last_run": {
+        "candidate_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "dependency_digest": "b3:21b67a56db1233d53b691b01e01f00587fa367563e8ded90415bf6dc9661b81d",
+        "fixture_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "gate_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "outcomes": {
+          "honest": "PASS",
+          "planted": "all_caught"
+        },
+        "policy_hash": "b3:56327c19c80e966dfd5e0b22293a584cc2db1dfdef95fc6c0c6f2de47078f3f1",
+        "run_env": {
+          "containment": "build-containment: cooperative-exception (ADR-120)",
+          "toolchain": "nightly-2026-08-31",
+          "worker": "vmi1264463 via rch"
+        },
+        "scope": "week1/tests/admission-smoke (tier-a-smoke + runtime-smoke)",
+        "tolerance_hash": "b3:30a95a3250504502afd1308aba5663971530d89fe22f273a1a6caaaec1367c66"
+      },
+      "planted": {
+        "controls": [
+          "g-sub-01/lock-planted-fails (exit 101)",
+          "source-admission/missing-revision/planted (Unavailable)",
+          "source-admission/wrong-blob/planted (FAIL)",
+          "source-admission/changed-input/planted (FAIL despite compile)",
+          "g-sub-01/planted-bogus-commit-and-corrupt-bundle (rc 128 & 1)"
+        ],
+        "outcome": "FAIL_AS_REQUIRED"
+      },
+      "supporting_artefacts": {
+        "docs/delivery/BD-004/source_admission.md": "b3:ff68fa68cfbe8d2193b7fad25293a6b13c7035162398539de8d8356a2862e9b3",
+        "docs/delivery/BD-005.03/log.jsonl": "b3:fdfd1e959720f4981f3078a843ec1d7e874c1f91ab24a952998d9bb467d93c35",
+        "tests/admission-smoke/Cargo.lock": "b3:21b67a56db1233d53b691b01e01f00587fa367563e8ded90415bf6dc9661b81d"
+      },
+      "value": "PASS"
+    },
+    "G-SUB-02": {
+      "artefact": "docs/delivery/BD-006/log.jsonl",
+      "artefact_digest": "b3:e9c5beb5de655d0e896fc7adcfc0d6e1d79af091250c1a9c811f9ac262e49dcf",
+      "commit": "c3c49f1644643144c8754dabf8491c4df015ad77",
+      "date": "2026-12-07",
+      "honest": {
+        "outcome": "PASS",
+        "summary": "Harness (tests/admission-smoke), main (.), and probe (probes/r002-tierb) each resolve to exactly 1 asupersync 0.7.0 (FD-16 rev 9c64d5d89057); tier-a-smoke closure has 0 asupersync; 0 duplicate fs-* crates."
+      },
+      "last_run": {
+        "candidate_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "dependency_digest": "b3:5d93a799e496d195172fea9571c5e200301de89f41bc34623e0a4774d4304320",
+        "fixture_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "gate_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "outcomes": {
+          "honest": "PASS",
+          "planted": "all_caught"
+        },
+        "policy_hash": "b3:d5fbb2cd2436637a9ac29742b75af332317f9f12d87c162865ef64ef2e83e4e0",
+        "run_env": {
+          "checker": "xtask check-runtime-identity + check-substrate",
+          "containment": "build-containment: cooperative-exception (ADR-120)",
+          "toolchain": "nightly-2026-08-31"
+        },
+        "scope": "week1/harness + main + probes/r002-tierb (BD-006 + BD-008.04)",
+        "tolerance_hash": "b3:30a95a3250504502afd1308aba5663971530d89fe22f273a1a6caaaec1367c66"
+      },
+      "planted": {
+        "controls": [
+          "g-sub-02/runtime-identity/planted (asupersync@0.6.2 -> rc 1, runtime-identity/id)",
+          "g-sub-02/asupersync-count/planted (^0.6 alongside 0.7.0 -> rc 1, singleton/asupersync-count)",
+          "g-sub-02/tier-a-closure/planted (asupersync in tier-a-smoke -> rc 1, singleton/closure)",
+          "g-sub-02/fs-split/planted (git-vs-path fs-blake3 -> rc 1, singleton/fs-duplicate)"
+        ],
+        "outcome": "FAIL_AS_REQUIRED"
+      },
+      "supporting_artefacts": {
+        "docs/delivery/BD-008/log.jsonl": "b3:5a67ce9c3b3cdd9b7b1a708ab0858e6926fbf5ab99c43ad8bed2ef2e3e650c6d",
+        "registries/runtime-identity.toml": "b3:5d93a799e496d195172fea9571c5e200301de89f41bc34623e0a4774d4304320"
+      },
+      "value": "PASS"
+    },
+    "G-SUB-03": {
+      "artefact": "docs/delivery/BD-005_BD-010/log.jsonl",
+      "artefact_digest": "b3:6b1e105236d276a4adf472bc07042ee7f5ed1a9619b3771309e5b2edd0d9850a",
+      "commit": "c3c49f1644643144c8754dabf8491c4df015ad77",
+      "date": "2026-12-07",
+      "honest": {
+        "outcome": "PASS",
+        "summary": "All 7 V0 crates have 0 asupersync and 0 external registry crates; 10 FD row hashes armed in franken-stack.lock; twice-generated V0 rustdoc-JSON public-item TSV (3,880 items) 100% byte-identical; xtask upstream-audit reports 0 drift."
+      },
+      "last_run": {
+        "candidate_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "dependency_digest": "b3:ff4d1f80a206414472433a9663aa542242350b1d4cff3587e282896482c27df3",
+        "fixture_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "gate_rev": "c3c49f1644643144c8754dabf8491c4df015ad77",
+        "outcomes": {
+          "honest": "PASS",
+          "planted": "all_caught"
+        },
+        "policy_hash": "b3:30a95a3250504502afd1308aba5663971530d89fe22f273a1a6caaaec1367c66",
+        "run_env": {
+          "containment": "build-containment: cooperative-exception (ADR-120)",
+          "harness": "tests/admission-smoke via rch",
+          "toolchain": "nightly-2026-08-31"
+        },
+        "scope": "week1/V0 closure + source hashes + rustdoc-JSON baseline (BD-010)",
+        "tolerance_hash": "b3:94fbe9f66629504861f9cefa51de337eff5ea820d63013f016790db9fede24a5"
+      },
+      "planted": {
+        "controls": [
+          "g-sub-03/closure/planted-registry-in-v0 (caught)",
+          "BD-010.02 planted 1-byte source tamper on fs-qty (caught)",
+          "BD-010.02 \u00a741.5 path-boundary separation arm (caught)",
+          "BD-010.03 planted 1-byte rustdoc baseline mismatch (caught)"
+        ],
+        "outcome": "FAIL_AS_REQUIRED"
+      },
+      "supporting_artefacts": {
+        "docs/delivery/BD-010.03/rustdoc_digests.toml": "b3:bf82d21b4f5298e34db9e7831d70f481285b78b697a6f6dae5c3350547da880b",
+        "docs/delivery/v0_rustdoc_baseline.tsv": "b3:94fbe9f66629504861f9cefa51de337eff5ea820d63013f016790db9fede24a5",
+        "docs/delivery/v0_source_hashes.toml": "b3:ff4d1f80a206414472433a9663aa542242350b1d4cff3587e282896482c27df3"
+      },
+      "value": "PASS"
+    },
+    "G-WK-00": {
+      "artefact": "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md",
+      "artefact_digest": "b3:8819a5fb3cf2f35c54e6c9db92f59b8bb7084b346ef0903d10f269cc13475331",
+      "commit": "2af28635f920b11aed6953ed23691198c69d3936",
+      "date": "2026-12-09",
+      "honest": {
+        "outcome": "PASS",
+        "summary": "probes/r002-tierb/ built & passed 4/4 tests + 3 physics experiments on nightly-2026-08-31 (47 fs-* crates, 1 asupersync 0.7.0, 0 dup fs-*); clippy -D warnings PASS (j-30145091876159688); committed-HEAD re-stamp PASS at ac461218 (j-30145091876159778); Cargo.lock unchanged."
+      },
+      "last_run": {
+        "candidate_rev": "2af28635f920b11aed6953ed23691198c69d3936",
+        "dependency_digest": "b3:14d0ea63e7a9a6c0848ee3a1400e33e67314ef938225b80f640e961ccaad2d89",
+        "fixture_rev": "2af28635f920b11aed6953ed23691198c69d3936",
+        "gate_rev": "2af28635f920b11aed6953ed23691198c69d3936",
+        "outcomes": {
+          "honest": "PASS",
+          "planted": "all_caught"
+        },
+        "policy_hash": "b3:56327c19c80e966dfd5e0b22293a584cc2db1dfdef95fc6c0c6f2de47078f3f1",
+        "run_env": {
+          "containment": "build-containment: cooperative-exception (ADR-120)",
+          "toolchain": "nightly-2026-08-31",
+          "worker": "vmi1264463 / vmi1167313 via rch"
+        },
+        "scope": "week1/probes/r002-tierb (fs-material + fs-thermal + fs-bo Tier-B probe)",
+        "tolerance_hash": "b3:30a95a3250504502afd1308aba5663971530d89fe22f273a1a6caaaec1367c66"
+      },
+      "planted": {
+        "controls": [
+          "BD-008.02 3 source-admission planted controls (missing-rev, wrong-blob, changed-input -> refused)",
+          "BD-008.04 planted probe singleton violation (caught)"
+        ],
+        "outcome": "FAIL_AS_REQUIRED"
+      },
+      "supporting_artefacts": {
+        "docs/delivery/BD-008/bd_008_02_log.jsonl": "b3:89afa2f1ac0b2351e551d25a9b7fb4b652564bfb2d18f565c516a8b9920a9005",
+        "docs/delivery/BD-008/log.jsonl": "b3:5a67ce9c3b3cdd9b7b1a708ab0858e6926fbf5ab99c43ad8bed2ef2e3e650c6d",
+        "probes/r002-tierb/Cargo.lock": "b3:14d0ea63e7a9a6c0848ee3a1400e33e67314ef938225b80f640e961ccaad2d89"
+      },
+      "value": "PASS"
+    }
+  },
+  "recorded_at": "2026-12-09T18:16:13.828862Z",
+  "repo_head": "2af28635f920b11aed6953ed23691198c69d3936",
+  "schema": "fchem.week1-gate-evidence.v1"
+}

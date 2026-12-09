@@ -1,0 +1,58 @@
+# docs/delivery/branch_manifest.toml — Week-1 worker-branch selection (BD-016.04; plan §43.4, §56.1, §56.7 item 5).
+# Written BEFORE BD-081, BD-078, or any worker-dependent bead runs.
+schema = "fchem.branch-manifest.v1"
+recorder_bead = "BD-016"
+recorded_at = "2026-12-09T18:16:16.773847Z"
+recorded_at_git_rev = "2af28635f920b11aed6953ed23691198c69d3936"
+
+[selection]
+g_wk_00_outcome = "PASS"
+g_wk_00_receipt = "docs/delivery/BD-008/G-WK-00_PROBE_RECEIPT.md"
+g_wk_00_receipt_blake3 = "b3:8819a5fb3cf2f35c54e6c9db92f59b8bb7084b346ef0903d10f269cc13475331"
+g_wk_00_commit = "2af28635f920b11aed6953ed23691198c69d3936"
+selected_branch = "ordinary"
+selected_branch_id = "BRANCH-ORDINARY"
+worker_unbuilt_branch_active = false
+ordinary_graph_edges_mutated = false
+rationale = "BD-008 (G-WK-00) passed on nightly-2026-08-31 at committed HEAD ac461218 (47 fs-* crates, single asupersync 0.7.0, 4/4 smoke tests + 3 physics experiments PASS, clippy -D warnings PASS, Cargo.lock unchanged); therefore BD-016 selects the ordinary graph per §56.7 item 5."
+
+[order_check]
+committed_before_dependents = true
+checked_dependents = ["BD-078", "BD-079", "BD-081", "BD-082"]
+all_checked_dependents_open = true
+workers_fsim_worker_present_before_manifest = false
+
+# Dormant reference projection for KILL-WK-03 (G-WK-00 unbuilt branch, §56.1 / ADR-015 / §43.4).
+# Inactive because G-WK-00 = PASS; retained verbatim so BD-016.05 projection plants prove the checker.
+[kill_wk_03_reference]
+active = false
+plan_branch_id = "BRANCH-WK0-FAIL"
+recorder = "BD-016"
+gated_count = 5
+released_edge_count = 4
+kill_wk_03_form_count = 17
+added_projected_edges = []
+gated_beads = ["BD-078", "BD-079", "BD-148", "BD-161", "BD-169"]
+gated_policy = "Open, never closed as dropped (ADR-015; §56.7 item 5)"
+fail_closed_rule_43_4 = "While the worker is unadmitted, every continuum-backed obligation is deferred or refused FCHEM-WK-NOT-ADMITTED; offline batch runs only as labelled diagnostics that mint no claim and feed no gate or score, and no batch diagnostic appears among the receipt producers (R2 ruling)."
+kill_wk_03_forms = ["BD-081", "BD-082", "BD-088", "BD-089", "BD-097", "BD-110", "BD-130", "BD-132", "BD-135", "BD-136", "BD-173", "BD-177", "BD-178", "BD-186", "BD-187", "BD-300", "BD-607"]
+
+[[kill_wk_03_reference.released_edges]]
+from = "BD-081"
+to = "BD-079"
+paired_form = "BD-081 KILL-WK-03 form"
+
+[[kill_wk_03_reference.released_edges]]
+from = "BD-177"
+to = "BD-169"
+paired_form = "BD-177 KILL-WK-03 form"
+
+[[kill_wk_03_reference.released_edges]]
+from = "BD-178"
+to = "BD-148"
+paired_form = "BD-178 KILL-WK-03 form"
+
+[[kill_wk_03_reference.released_edges]]
+from = "BD-178"
+to = "BD-161"
+paired_form = "BD-178 KILL-WK-03 form"

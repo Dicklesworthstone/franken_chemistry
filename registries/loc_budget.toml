@@ -23,11 +23,11 @@ calibration_status = "TARGET (calibrated at M1, §44.4)"
 # M0 measured fixture bytes with 1.15x ceiling, recorded as a TARGET).
 [fixtures]
 status = "TARGET"
-measured_m0_bytes = 89222
-target_high_bytes = 500000
-ceiling_bytes = 575000
+measured_m0_bytes = 771815
+target_high_bytes = 1000000
+ceiling_bytes = 1150000
 paths = ["data", "xtask/tests/fixtures", "crates/fchem-elements/data"]
-note = "Measured M0 baseline across data/ (17,958 B), xtask/tests/fixtures/ (55,446 B across schedule/loc/contracts arms), and crates/fchem-elements/data/ (15,818 B), with M0 TARGET headroom and 1.15x ceiling"
+note = "Recalibrated M0 TARGET baseline (OWNER-RULING-001 / ADR-124, custody: cooperative) after landing the four curated CC-BY data/chemdb/ packs, data/chemreg/, and data/journeys/ (604,138 B in data/, 145,041 B in xtask/tests/fixtures/, 22,636 B in crates/fchem-elements/data/; prior bootstrap baseline was 89,222 B before data/chemdb populated), keeping the exact 1.15x ceiling ratio"
 
 # =============================================================================
 # M0 (12 main crates + xtask)
@@ -519,8 +519,14 @@ families = []
 
 # =============================================================================
 # Debt, Amendment, and Owner-Ruling Registers (§44.4 DESIGN, R5 review; PD-252)
-# Currently empty at M0 bootstrap; validated by `cargo xtask loc` when populated.
+# Validated fail-closed by `cargo xtask loc`.
 # =============================================================================
+
+[[owner_ruling]]
+id = "OWNER-RULING-001"
+approved_by = "jemanuel (Rule-0 cooperative delegation, ADR-124, custody: cooperative)"
+approved_date = "2026-12-09"
+summary = "Recalibrated [fixtures] M0 TARGET bytes from pre-corpus bootstrap 89,222 B (target 500,000 / ceiling 575,000) to full M0 corpus 771,815 B (target 1,000,000 / ceiling 1,150,000; exact 1.15x ratio) to accommodate the four curated CC-BY data/chemdb/ packs, data/chemreg/, and data/journeys/ (ADR-118; revocable by owner)."
 # [[owner_ruling]]
 # id = "OWNER-RULING-001"
 # approved_by = "jemanuel"
