@@ -1,0 +1,353 @@
+{
+  "bead": "FW-52.07",
+  "benchmark_a_cure": {
+    "adiabatic_dt_ad_err_k": 2.84217094304e-13,
+    "analytic_isothermal_alpha_err": 1.569466778761e-11,
+    "analytic_isothermal_max_dt_k": 0.0,
+    "bdf_vs_radau_80mm_t_peak_diff_k": 3.973533023327e-05,
+    "max_abs_energy_res_j_m3": 1.117825831898e-06,
+    "semenov_thickness_sweep": [
+      {
+        "alpha_final": 0.886394287586,
+        "max_abs_energy_res_j_m3": 4.118305696466e-07,
+        "max_dt_k": 2.065891671317,
+        "steps": 782,
+        "t_gel_s": 1313.2549598782,
+        "t_peak_k": 365.215891671317,
+        "tg_final_k": 390.098144571893,
+        "thickness_mm": 2.0,
+        "ua_over_v_w_m3_k": 101538.46153846155
+      },
+      {
+        "alpha_final": 0.890469427399,
+        "max_abs_energy_res_j_m3": 7.648282007722e-07,
+        "max_dt_k": 9.574343602501,
+        "steps": 761,
+        "t_gel_s": 945.338224748382,
+        "t_peak_k": 372.724343602501,
+        "tg_final_k": 391.360471660207,
+        "thickness_mm": 5.0,
+        "ua_over_v_w_m3_k": 33000.0
+      },
+      {
+        "alpha_final": 0.997891951168,
+        "max_abs_energy_res_j_m3": 1.058992893377e-06,
+        "max_dt_k": 140.30002733994,
+        "steps": 1576,
+        "t_gel_s": 372.979943943231,
+        "t_peak_k": 503.45002733994,
+        "tg_final_k": 429.158947442547,
+        "thickness_mm": 10.0,
+        "ua_over_v_w_m3_k": 12571.428571428572
+      },
+      {
+        "alpha_final": 0.999956926224,
+        "max_abs_energy_res_j_m3": 1.117825831898e-06,
+        "max_dt_k": 184.210898246087,
+        "steps": 1413,
+        "t_gel_s": 281.411086020447,
+        "t_peak_k": 547.360898246087,
+        "tg_final_k": 429.982771396671,
+        "thickness_mm": 20.0,
+        "ua_over_v_w_m3_k": 4258.064516129032
+      },
+      {
+        "alpha_final": 0.999995458732,
+        "max_abs_energy_res_j_m3": 3.529976311256e-07,
+        "max_dt_k": 193.769418574096,
+        "steps": 1109,
+        "t_gel_s": 261.793181597643,
+        "t_peak_k": 556.919418574096,
+        "tg_final_k": 429.998183502959,
+        "thickness_mm": 35.0,
+        "ua_over_v_w_m3_k": 1639.751552795031
+      },
+      {
+        "alpha_final": 0.999998843938,
+        "max_abs_energy_res_j_m3": 5.294964466884e-07,
+        "max_dt_k": 196.509167267405,
+        "steps": 1014,
+        "t_gel_s": 256.552329412927,
+        "t_peak_k": 559.659167267405,
+        "tg_final_k": 429.999537575745,
+        "thickness_mm": 50.0,
+        "ua_over_v_w_m3_k": 865.573770491803
+      },
+      {
+        "alpha_final": 0.999999807023,
+        "max_abs_energy_res_j_m3": 5.294964466884e-07,
+        "max_dt_k": 198.360567645139,
+        "steps": 958,
+        "t_gel_s": 253.269322228903,
+        "t_peak_k": 561.510567645139,
+        "tg_final_k": 429.999922809063,
+        "thickness_mm": 80.0,
+        "ua_over_v_w_m3_k": 362.637362637363
+      }
+    ]
+  },
+  "benchmark_b_oregonator": {
+    "bdf_vs_radau_period_rel_diff": 3.304817962986e-08,
+    "explicit_rk45_control": {
+      "capped_or_rejected": true,
+      "steps_used": 1200,
+      "t_reached_of_10": 0.549137792897
+    },
+    "parameters": {
+      "eps": 0.01,
+      "eps_p": 0.0001,
+      "hopf_f1_approx": 0.507,
+      "hopf_f2_approx": 2.39,
+      "q": 0.0008
+    },
+    "runs": [
+      {
+        "amplitude_cv_rel": null,
+        "f": 0.3,
+        "final_x": 0.70068426339,
+        "mean_peak_x": null,
+        "mean_period": null,
+        "nfev": 1645,
+        "njev": 25,
+        "peak_count_post_transient": 0,
+        "period_cv_rel": null,
+        "regime": "steady_low_f",
+        "solver": "BDF",
+        "steps": 568
+      },
+      {
+        "amplitude_cv_rel": 5.254810678504e-06,
+        "f": 1.0,
+        "final_x": 0.00080668832,
+        "mean_peak_x": 0.948175386879,
+        "mean_period": 5.237131119723,
+        "nfev": 54918,
+        "njev": 1161,
+        "peak_count_post_transient": 15,
+        "period_cv_rel": 1.997866709615e-06,
+        "regime": "limit_cycle_oscillatory",
+        "solver": "BDF",
+        "steps": 17174
+      },
+      {
+        "amplitude_cv_rel": 2.403561862058e-06,
+        "f": 1.0,
+        "final_x": 0.000806688329,
+        "mean_peak_x": 0.94817793554,
+        "mean_period": 5.237130946646,
+        "nfev": 151379,
+        "njev": 7555,
+        "peak_count_post_transient": 15,
+        "period_cv_rel": 6.340191642519e-07,
+        "regime": "limit_cycle_oscillatory",
+        "solver": "Radau",
+        "steps": 17490
+      },
+      {
+        "amplitude_cv_rel": null,
+        "f": 3.0,
+        "final_x": 0.001598083831,
+        "mean_peak_x": null,
+        "mean_period": null,
+        "nfev": 1785,
+        "njev": 30,
+        "peak_count_post_transient": 0,
+        "period_cv_rel": null,
+        "regime": "excitable_steady_high_f",
+        "solver": "BDF",
+        "steps": 690
+      }
+    ]
+  },
+  "benchmark_c_aqueous_titration": {
+    "ch3cooh_0_01m": {
+      "max_res_m": 3.469446951954e-18,
+      "ph_eq": 8.376828623265,
+      "ph_half_eq": 4.759025562168,
+      "pka": 4.756
+    },
+    "h2co3_0_005m": {
+      "max_res_m": 1.734723475977e-18,
+      "ph_eq1": 8.330703203113,
+      "ph_half_eq1": 6.351009927697,
+      "pkas": [
+        6.351,
+        10.329
+      ]
+    },
+    "h3po4_c_acid_m": 0.005,
+    "h3po4_curve": [
+      {
+        "alphas": [
+          0.322598488145,
+          0.677388834935,
+          1.267691973234e-05,
+          1.795516691774e-15
+        ],
+        "c_base_m": 0.0,
+        "charge_residual_m": 0.0,
+        "equiv": 0.0,
+        "ionic_strength_m": 0.003387134331,
+        "ph": 2.470175706366
+      },
+      {
+        "alphas": [
+          0.257278401042,
+          0.742702490465,
+          1.910849277445e-05,
+          3.720814206382e-15
+        ],
+        "c_base_m": 0.00125,
+        "charge_residual_m": 3.035766082959e-18,
+        "equiv": 0.25,
+        "ionic_strength_m": 0.003713799084,
+        "ph": 2.608411552232
+      },
+      {
+        "alphas": [
+          0.182492037258,
+          0.817475326106,
+          3.263663593658e-05,
+          9.861344267733e-15
+        ],
+        "c_base_m": 0.0025,
+        "charge_residual_m": 0.0,
+        "equiv": 0.5,
+        "ionic_strength_m": 0.004087866186,
+        "ph": 2.799230733724
+      },
+      {
+        "alphas": [
+          0.097096713748,
+          0.902828468276,
+          7.481797653803e-05,
+          4.692525831434e-14
+        ],
+        "c_base_m": 0.00375,
+        "charge_residual_m": 1.734723475977e-18,
+        "equiv": 0.75,
+        "ionic_strength_m": 0.004515264624,
+        "ph": 3.116400713536
+      },
+      {
+        "alphas": [
+          0.00190196102,
+          0.993473051246,
+          0.004624987571,
+          1.629540088127e-10
+        ],
+        "c_base_m": 0.005,
+        "charge_residual_m": 0.0,
+        "equiv": 1.0,
+        "ionic_strength_m": 0.005036740814,
+        "ph": 4.865954478971
+      },
+      {
+        "alphas": [
+          2.004586388528e-05,
+          0.749933110707,
+          0.250046212445,
+          6.309835427829e-07
+        ],
+        "c_base_m": 0.00625,
+        "charge_residual_m": 8.673617379884e-19,
+        "equiv": 1.25,
+        "ionic_strength_m": 0.007500430636,
+        "ph": 6.720997751696
+      },
+      {
+        "alphas": [
+          4.456701430004e-06,
+          0.500013960646,
+          0.49997779893,
+          3.783722786131e-06
+        ],
+        "c_base_m": 0.0075,
+        "charge_residual_m": 8.673617379884e-19,
+        "equiv": 1.5,
+        "ionic_strength_m": 0.010000009142,
+        "ph": 7.197968590073
+      },
+      {
+        "alphas": [
+          7.43465610198e-07,
+          0.250106557017,
+          0.749875683675,
+          1.701584277499e-05
+        ],
+        "c_base_m": 0.00875,
+        "charge_residual_m": 1.734723475977e-18,
+        "equiv": 1.75,
+        "ionic_strength_m": 0.012499654798,
+        "ph": 7.674864193168
+      },
+      {
+        "alphas": [
+          3.501053130508e-10,
+          0.006244218697,
+          0.99256169136,
+          0.001194089593
+        ],
+        "c_base_m": 0.01,
+        "charge_residual_m": 0.0,
+        "equiv": 2.0,
+        "ionic_strength_m": 0.014980720199,
+        "ph": 9.399279403894
+      },
+      {
+        "alphas": [
+          4.852469977311e-14,
+          7.04185923463e-05,
+          0.910776511158,
+          0.08915307025
+        ],
+        "c_base_m": 0.0125,
+        "charge_residual_m": 3.469446951954e-18,
+        "equiv": 2.5,
+        "ionic_strength_m": 0.018391178614,
+        "ph": 11.309724482313
+      },
+      {
+        "alphas": [
+          1.07827526881e-14,
+          3.176851526407e-05,
+          0.834188487185,
+          0.1657797443
+        ],
+        "c_base_m": 0.015,
+        "charge_residual_m": 6.938893903907e-18,
+        "equiv": 3.0,
+        "ionic_strength_m": 0.021657638603,
+        "ph": 11.617267273681
+      }
+    ],
+    "h3po4_max_charge_residual_m": 6.938893903907e-18,
+    "h3po4_pkas": [
+      2.148,
+      7.198,
+      12.319
+    ],
+    "max_ideal_ionic_strength_m": 0.05,
+    "pkw": 13.997,
+    "temperature_k": 298.15
+  },
+  "disclosures": [
+    "ADR-010: local probe rate algebra serves pre-M2 prototyping only; production promotion (FW-52.08 / BD-302) resolves OPEN-RUNG-10.",
+    "Aqueous titration assumes ideal unit ion activities at T = 298.15 K (25 C, pKw = 13.997) and refuses I > 0.05 mol/L with FCHEM-CLM-OUT-OF-REGIME."
+  ],
+  "elapsed_s": 0.052540828,
+  "epistemic": {
+    "admitted": false,
+    "grants": [],
+    "label": "Estimated",
+    "writes_to_chemdb": false
+  },
+  "planted_negatives": {
+    "alpha0_gt_1": "FCHEM-IO-SCHEMA-INVALID",
+    "alpha0_lt_0": "FCHEM-IO-SCHEMA-INVALID",
+    "high_ionic_strength_0_5m": "FCHEM-CLM-OUT-OF-REGIME",
+    "negative_concentration": "FCHEM-IO-SCHEMA-INVALID",
+    "zero_delta_h_isothermal_max_dt_k": 0.0
+  },
+  "schema": "fchem.condensed_ode_report.v1"
+}

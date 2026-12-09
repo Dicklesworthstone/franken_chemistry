@@ -1,0 +1,132 @@
+{
+  "schema": "fchem.fw53.jb_discrimination_audit.v1",
+  "fw_bead": "FW-53.04",
+  "claim_class": "Estimated",
+  "provenance": "off-graph-probe:r003-thermochem:fchem-oed-probe",
+  "admitted": false,
+  "writes_to_chemdb": false,
+  "synthetic_data": true,
+  "baseline_anchor": "10.3390/polym13081255 L2 (E_r=2.0 MPa, T_alpha=7C, GC=96%)",
+  "realistic_noise_sigma": {
+    "dma_e_prime_mpa": 0.1,
+    "gel_content_pct": 1,
+    "mass_loss_pct": 0.2
+  },
+  "trials_per_mechanism": 100,
+  "total_trials": 300,
+  "budget_experiments": 3,
+  "bf_threshold": 10,
+  "confusion_rows": [
+    "M_hyd",
+    "M_mig",
+    "M_uv"
+  ],
+  "confusion_cols": [
+    "M_hyd",
+    "M_mig",
+    "M_uv",
+    "Indeterminate"
+  ],
+  "eig": {
+    "power": 1.0,
+    "fp_rate": 0.0,
+    "indeterminate_rate": 0.0,
+    "mean_log_score": 0.0,
+    "mean_brier_score": 0.0,
+    "confusion_matrix": [
+      [
+        100,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        100,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        100,
+        0
+      ]
+    ],
+    "dark_control_trials": 277,
+    "dark_omitted_while_undecided": 0,
+    "contrast_pair_trials": 298
+  },
+  "null0_random": {
+    "power": 0.74,
+    "fp_rate": 0.0,
+    "indeterminate_rate": 0.26,
+    "mean_log_score": 0.167078,
+    "mean_brier_score": 0.10815,
+    "confusion_matrix": [
+      [
+        75,
+        0,
+        0,
+        25
+      ],
+      [
+        0,
+        84,
+        0,
+        16
+      ],
+      [
+        0,
+        0,
+        63,
+        37
+      ]
+    ]
+  },
+  "null1_single_t_humid_eprime": {
+    "power": 0.626667,
+    "fp_rate": 0.006667,
+    "indeterminate_rate": 0.366667,
+    "mean_log_score": 0.24496,
+    "mean_brier_score": 0.158683,
+    "confusion_matrix": [
+      [
+        44,
+        1,
+        0,
+        55
+      ],
+      [
+        1,
+        44,
+        0,
+        55
+      ],
+      [
+        0,
+        0,
+        100,
+        0
+      ]
+    ]
+  },
+  "paired_z_stats": {
+    "log_vs_null0": 9.124,
+    "log_vs_null1": 8.867,
+    "brier_vs_null0": 8.301,
+    "brier_vs_null1": 7.75,
+    "p_lt_0_01_threshold_z": 2.576
+  },
+  "protocol_selection_counts": {
+    "dry_uv_60C_28d__dm_pct": 300,
+    "dry_uv_60C_28d__GC_pct": 165,
+    "humid_dark_60C_28d__GC_pct": 139,
+    "humid_dark_60C_28d__E_prime_32C": 90,
+    "dry_uv_60C_28d__E_prime_32C": 64,
+    "humid_uv_60C_28d__GC_pct": 53,
+    "humid_dark_60C_28d__dm_pct": 48,
+    "dry_dark_60C_28d__dm_pct": 32,
+    "dry_dark_60C_28d__E_prime_32C": 9
+  }
+}

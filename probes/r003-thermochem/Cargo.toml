@@ -9,7 +9,7 @@
 
 [workspace]
 resolver = "3"
-members = ["."]
+members = [".", "crates/fchem-oed-probe"]
 
 [package]
 name = "r003-thermochem"
@@ -34,6 +34,7 @@ fsci-runtime = { path = "../../.deps/frankenscipy/crates/fsci-runtime" }
 
 [dev-dependencies]
 fchem-elements = { path = "../../crates/fchem-elements" }
+fchem-oed-probe = { path = "crates/fchem-oed-probe" }
 fchem-packs = { path = "../../crates/fchem-packs" }
 
 # §43.1 canonical workspace-root patches: keep exactly one `asupersync` (G-SUB-02)

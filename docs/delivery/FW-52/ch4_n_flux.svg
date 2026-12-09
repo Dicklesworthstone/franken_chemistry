@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1004" width="1180" height="1004" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+  <defs>
+    <marker id="arrow-major" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#0f4c81"/>
+    </marker>
+    <marker id="arrow-minor" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1180" height="1004" fill="#f8fafc"/>
+  <rect x="18" y="14" width="1144" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="36" y="40" font-size="18" font-weight="bold" fill="#0f172a">GRI-Mech 3.0 Nitrogen (N) Net Atom-Flux Graph — Thermal &amp; Prompt NOx</text>
+  <text x="36" y="62" font-size="12" fill="#475569">phi=0.60, T0=1600 K, p=10 atm, isobaric adiabatic [0, 1.2 ms], 53 species / 325 channels (16 irreversible)</text>
+  <text x="1144" y="40" text-anchor="end" font-size="11" font-weight="bold" fill="#9a3412">EPISTEMIC: ESTIMATED (admitted=false)</text>
+  <text x="1144" y="62" text-anchor="end" font-size="11" fill="#0f766e">Kirchhoff max rel err: 3.96e-16 | max edge: 9.523e-2 mol-N</text>
+  <path d="M 160.0 525.0 C 520.4 525.0, 657.6 179.6, 1018.0 179.6" fill="none" stroke="#0f4c81" stroke-width="7.00" stroke-opacity="0.88" marker-end="url(#arrow-major)"/>
+  <rect x="566.0" y="335.3" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="589.0" y="346.3" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f4c81">100.0%</text>
+  <path d="M 645.0 222.8 C 801.7 222.8, 861.3 179.6, 1018.0 179.6" fill="none" stroke="#0f4c81" stroke-width="6.96" stroke-opacity="0.88" marker-end="url(#arrow-major)"/>
+  <rect x="808.5" y="184.2" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="831.5" y="195.2" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f4c81">98.5%</text>
+  <path d="M 160.0 525.0 C 316.7 525.0, 376.3 222.8, 533.0 222.8" fill="none" stroke="#0f4c81" stroke-width="6.96" stroke-opacity="0.88" marker-end="url(#arrow-major)"/>
+  <rect x="323.5" y="356.9" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="346.5" y="367.9" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f4c81">98.5%</text>
+  <path d="M 160.0 525.0 C 316.7 525.0, 376.3 424.2, 533.0 424.2" fill="none" stroke="#64748b" stroke-width="3.25" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="323.5" y="457.6" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="346.5" y="468.6" text-anchor="middle" font-size="10" font-weight="normal" fill="#64748b">12.5%</text>
+  <path d="M 645.0 424.2 C 801.7 424.2, 861.3 179.6, 1018.0 179.6" fill="none" stroke="#64748b" stroke-width="2.86" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="808.5" y="284.9" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="831.5" y="295.9" text-anchor="middle" font-size="10" font-weight="normal" fill="#64748b">8.2%</text>
+  <path d="M 1048.0 271.7 C 1004.6 251.0, 1004.6 223.3, 1048.0 202.6" fill="none" stroke="#64748b" stroke-width="2.65" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="994.3" y="226.1" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="1017.3" y="237.1" text-anchor="middle" font-size="10" font-weight="normal" fill="#64748b">6.3%</text>
+  <path d="M 645.0 625.8 C 801.7 625.8, 861.3 294.7, 1018.0 294.7" fill="none" stroke="#64748b" stroke-width="2.64" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="808.5" y="443.2" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="831.5" y="454.2" text-anchor="middle" font-size="10" font-weight="normal" fill="#64748b">6.1%</text>
+  <path d="M 160.0 525.0 C 316.7 525.0, 376.3 827.2, 533.0 827.2" fill="none" stroke="#64748b" stroke-width="2.41" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="323.5" y="659.1" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="346.5" y="670.1" text-anchor="middle" font-size="10" font-weight="normal" fill="#64748b">4.3%</text>
+  <path d="M 617.0 447.2 C 674.2 493.9, 674.2 556.1, 617.0 602.8" fill="none" stroke="#64748b" stroke-width="2.39" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="636.1" y="514.0" width="46" height="15" rx="3" fill="#f8fafc" fill-opacity="0.88"/>
+  <text x="659.1" y="525.0" text-anchor="middle" font-size="10" font-weight="normal" fill="#64748b">4.2%</text>
+  <path d="M 563.0 804.2 C 505.8 757.6, 505.8 695.4, 563.0 648.8" fill="none" stroke="#64748b" stroke-width="2.05" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <path d="M 645.0 827.2 C 801.7 827.2, 861.3 179.6, 1018.0 179.6" fill="none" stroke="#64748b" stroke-width="2.05" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <path d="M 645.0 625.8 C 801.7 625.8, 861.3 179.6, 1018.0 179.6" fill="none" stroke="#64748b" stroke-width="1.95" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <path d="M 160.0 525.0 C 316.7 525.0, 376.3 625.8, 533.0 625.8" fill="none" stroke="#64748b" stroke-width="1.93" stroke-opacity="0.55" marker-end="url(#arrow-minor)"/>
+  <rect x="1021.0" y="156.6" width="108.0" height="46.0" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.8"/>
+  <text x="1075.0" y="177.6" text-anchor="middle" font-size="13" font-weight="bold" fill="#064e3b">NO</text>
+  <text x="1075.0" y="193.6" text-anchor="middle" font-size="9.5" fill="#475569">2.06e-1 mol</text>
+  <rect x="51.0" y="502.0" width="108.0" height="46.0" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="105.0" y="523.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e3a8a">N2</text>
+  <text x="105.0" y="539.0" text-anchor="middle" font-size="9.5" fill="#475569">2.07e-1 mol</text>
+  <rect x="536.0" y="199.8" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="590.0" y="220.8" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">N</text>
+  <text x="590.0" y="236.8" text-anchor="middle" font-size="9.5" fill="#475569">9.38e-2 mol</text>
+  <rect x="536.0" y="401.2" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="590.0" y="422.2" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">N2O</text>
+  <text x="590.0" y="438.2" text-anchor="middle" font-size="9.5" fill="#475569">1.19e-2 mol</text>
+  <rect x="536.0" y="602.8" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="590.0" y="623.8" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">NH</text>
+  <text x="590.0" y="639.8" text-anchor="middle" font-size="9.5" fill="#475569">7.59e-3 mol</text>
+  <rect x="1021.0" y="271.7" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="1075.0" y="292.7" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">HNO</text>
+  <text x="1075.0" y="308.7" text-anchor="middle" font-size="9.5" fill="#475569">5.98e-3 mol</text>
+  <rect x="536.0" y="804.2" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="590.0" y="825.2" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">NNH</text>
+  <text x="590.0" y="841.2" text-anchor="middle" font-size="9.5" fill="#475569">4.14e-3 mol</text>
+  <rect x="1021.0" y="386.9" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="1075.0" y="407.9" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">NH2</text>
+  <text x="1075.0" y="423.9" text-anchor="middle" font-size="9.5" fill="#475569">1.48e-4 mol</text>
+  <rect x="1021.0" y="502.0" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="1075.0" y="523.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">NO2</text>
+  <text x="1075.0" y="539.0" text-anchor="middle" font-size="9.5" fill="#475569">2.91e-4 mol</text>
+  <rect x="1021.0" y="617.1" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="1075.0" y="638.1" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">HCN</text>
+  <text x="1075.0" y="654.1" text-anchor="middle" font-size="9.5" fill="#475569">4.93e-5 mol</text>
+  <rect x="1021.0" y="732.3" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="1075.0" y="753.3" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">NCO</text>
+  <text x="1075.0" y="769.3" text-anchor="middle" font-size="9.5" fill="#475569">3.17e-5 mol</text>
+  <rect x="1021.0" y="847.4" width="108.0" height="46.0" rx="8" fill="#ffffff" stroke="#334155" stroke-width="1.8"/>
+  <text x="1075.0" y="868.4" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">CN</text>
+  <text x="1075.0" y="884.4" text-anchor="middle" font-size="9.5" fill="#475569">9.92e-6 mol</text>
+  <text x="24" y="978.0" font-size="10.5" fill="#475569">Blue=net source | White=intermediate | Green=net sink | Edge %=share of max net N-atom transfer | Window [0.00e0, 1.20e-3] s | Zero Graphviz (deterministic SVG)</text>
+</svg>

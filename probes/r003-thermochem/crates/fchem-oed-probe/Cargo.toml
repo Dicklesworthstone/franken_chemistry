@@ -1,0 +1,20 @@
+# Standalone pre-M2 OED & Bayesian model comparison library (`FW-53.02`; plan §10, §28A, GOAL-45).
+# Member of `probes/r003-thermochem` workspace (root `Cargo.toml` untouched; `r003-thermochem/src/lib.rs` stays empty).
+# Strictly `Cx`-free and `#![forbid(unsafe_code)]`; lifted into `crates/fchem-gym/` at `FW-53.06`.
+
+[package]
+name = "fchem-oed-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../../../LICENSE"
+description = "Deterministic pure-Rust Bayesian marginal likelihood, Bayes factors, PPC misspecification checks, censored-LOQ likelihoods, proper scoring, and PreAnalysisSeal digests (Estimated only)."
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+fs-blake3 = { path = "../../../../.deps/frankensim/crates/fs-blake3" }
+fs-bo = { path = "../../../../.deps/frankensim/crates/fs-bo" }
+fs-voi = { path = "../../../../.deps/frankensim/crates/fs-voi" }
+fsci-special = { path = "../../../../.deps/frankenscipy/crates/fsci-special" }

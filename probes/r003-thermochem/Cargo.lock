@@ -593,6 +593,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fchem-oed-probe"
+version = "0.1.0"
+dependencies = [
+ "fs-blake3",
+ "fs-bo",
+ "fs-voi",
+ "fsci-special",
+]
+
+[[package]]
 name = "fchem-packs"
 version = "0.1.0"
 dependencies = [
@@ -1077,6 +1087,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-voi"
+version = "0.0.1"
+dependencies = [
+ "fs-evidence",
+ "fs-math",
+]
+
+[[package]]
 name = "fsci-fft"
 version = "0.4.0"
 dependencies = [
@@ -1134,6 +1152,15 @@ dependencies = [
  "rayon",
  "sha2 0.10.9",
  "thiserror",
+]
+
+[[package]]
+name = "fsci-special"
+version = "0.4.0"
+dependencies = [
+ "fsci-integrate",
+ "fsci-linalg",
+ "fsci-runtime",
 ]
 
 [[package]]
@@ -1746,6 +1773,7 @@ name = "r003-thermochem"
 version = "0.1.0"
 dependencies = [
  "fchem-elements",
+ "fchem-oed-probe",
  "fchem-packs",
  "fs-blake3",
  "fs-bo",

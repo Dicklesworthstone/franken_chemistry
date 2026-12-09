@@ -102,11 +102,11 @@ pub fn convert_arrhenius_to_si(
             let scale = 1e-6_f64.powi(exp_i32);
             let a_si = a * scale;
             let ea_si = ea * CAL_TH_TO_J;
-            if !a_si.is_finite() || !ea_si.is_finite() {
+            if !a_si.is_finite() || !ea_si.is_finite() || (a > 0.0 && a_si == 0.0) {
                 return Err(CustomMechError::new(
                     "FCHEM-CLM-INVALID-AMOUNT",
-                    "overflow during CGS->SI Arrhenius conversion",
-                    "Verify pre-exponential A and activation energy Ea magnitudes.",
+                    "overflow or underflow during CGS->SI Arrhenius conversion",
+                    "Verify pre-exponential A, reaction order, and activation energy Ea magnitudes.",
                 ));
             }
             Ok((a_si, b, ea_si))
@@ -286,10 +286,16 @@ fn parse_efficiencies(
     known_species: &[SpeciesId],
     rxn_id: &str,
 ) -> Result<ThirdBodyEfficienciesV1, CustomMechError> {
-    let default_eff = obj
-        .get("default")
-        .and_then(JsonValue::as_f64)
-        .unwrap_or(1.0);
+    let default_eff = match obj.get("default") {
+        None => 1.0,
+        Some(v) => v.as_f64().ok_or_else(|| {
+            CustomMechError::new(
+                "FCHEM-CLM-INVALID-AMOUNT",
+                format!("reaction '{rxn_id}' third-body 'default' efficiency must be numeric"),
+                "Supply a finite nonnegative float for 'default' collider efficiency.",
+            )
+        })?,
+    };
     let mut overrides = Vec::new();
     if let Some(ov_val) = obj.get("efficiencies") {
         let entries = ov_val.as_obj().ok_or_else(|| {
@@ -355,15 +361,25 @@ pub fn load_custom_mechanism_json(
                 "Provide an alphanumeric mechanism_id (1..=128 chars).",
             )
         })?;
-    let mech_version = root
-        .get("mechanism_version")
-        .and_then(JsonValue::as_f64)
-        .unwrap_or(1.0);
-    if !mech_version.is_finite() || mech_version < 1.0 || mech_version.fract() != 0.0 {
+    let mech_version = match root.get("mechanism_version") {
+        None => 1.0,
+        Some(v) => v.as_f64().ok_or_else(|| {
+            CustomMechError::new(
+                "FCHEM-IO-SCHEMA-INVALID",
+                "optional field 'mechanism_version' must be a positive integer number",
+                "Provide positive integer mechanism_version in 1..=u32::MAX.",
+            )
+        })?,
+    };
+    if !mech_version.is_finite()
+        || mech_version < 1.0
+        || mech_version > f64::from(u32::MAX)
+        || mech_version.fract() != 0.0
+    {
         return Err(CustomMechError::new(
             "FCHEM-IO-SCHEMA-INVALID",
             format!("invalid mechanism_version {mech_version}"),
-            "Provide positive integer mechanism_version >= 1.",
+            "Provide positive integer mechanism_version in 1..=u32::MAX.",
         ));
     }
 
@@ -390,10 +406,16 @@ pub fn load_custom_mechanism_json(
         }
     };
 
-    let rel_mass_tol = root
-        .get("relative_mass_tolerance")
-        .and_then(JsonValue::as_f64)
-        .unwrap_or(1e-12);
+    let rel_mass_tol = match root.get("relative_mass_tolerance") {
+        None => 1e-12,
+        Some(v) => v.as_f64().ok_or_else(|| {
+            CustomMechError::new(
+                "FCHEM-IO-SCHEMA-INVALID",
+                "optional field 'relative_mass_tolerance' must be a positive number",
+                "Supply a finite positive relative_mass_tolerance (e.g. 1e-12).",
+            )
+        })?,
+    };
     let rxn_arr = root
         .get("reactions")
         .and_then(JsonValue::as_arr)
@@ -467,7 +489,15 @@ pub fn load_custom_mechanism_json(
         )?;
         check_exact_stoichiometry(bank, id_str, &reactants, &products)?;
 
-        let base_order: u32 = reactants.iter().map(|(_, nu)| *nu).sum();
+        let base_order: u32 = reactants.iter().try_fold(0u32, |acc, &(_, nu)| {
+            acc.checked_add(nu).ok_or_else(|| {
+                CustomMechError::new(
+                    "FCHEM-CLM-INVALID-AMOUNT",
+                    format!("reaction '{id_str}' total reactant order overflow"),
+                    "Keep elementary reaction order <= 32.",
+                )
+            })
+        })?;
         let arr_val = item.get("arrhenius").ok_or_else(|| {
             CustomMechError::new(
                 "FCHEM-IO-SCHEMA-INVALID",
@@ -476,10 +506,16 @@ pub fn load_custom_mechanism_json(
             )
         })?;
         let (a, b, ea) = parse_arrhenius_obj(arr_val, id_str)?;
-        let reversible = item
-            .get("reversible")
-            .and_then(JsonValue::as_bool)
-            .unwrap_or(true);
+        let reversible = match item.get("reversible") {
+            None => true,
+            Some(v) => v.as_bool().ok_or_else(|| {
+                CustomMechError::new(
+                    "FCHEM-IO-SCHEMA-INVALID",
+                    format!("reaction '{id_str}' field 'reversible' must be a JSON boolean"),
+                    "Use literal true or false (not a string).",
+                )
+            })?,
+        };
 
         let (forward_order, pressure_dep) = match item.get("pressure_dependence") {
             None => (base_order, PressureDependenceV1::Independent),
@@ -527,7 +563,16 @@ pub fn load_custom_mechanism_json(
                             let t1 = pd.get("t1_k").and_then(JsonValue::as_f64).ok_or_else(|| {
                                 CustomMechError::new("FCHEM-IO-SCHEMA-INVALID", format!("reaction '{id_str}' troe missing t1_k"), "Supply t1_k > 0.")
                             })?;
-                            let t2 = pd.get("t2_k").and_then(JsonValue::as_f64).map(Temperature::new);
+                            let t2 = match pd.get("t2_k") {
+                                None | Some(JsonValue::Null) => None,
+                                Some(v) => Some(Temperature::new(v.as_f64().ok_or_else(|| {
+                                    CustomMechError::new(
+                                        "FCHEM-IO-SCHEMA-INVALID",
+                                        format!("reaction '{id_str}' troe 't2_k' must be numeric or null"),
+                                        "Supply numeric t2_k > 0 or omit/set null.",
+                                    )
+                                })?)),
+                            };
                             let troe = TroeFalloffV1::new(
                                 alpha,
                                 Temperature::new(t3),
@@ -588,6 +633,23 @@ pub fn load_custom_mechanism_json(
     }
 
     let count = reactions.len();
+    if !(0.0..=1e-6).contains(&rel_mass_tol) || !rel_mass_tol.is_finite() {
+        return Err(CustomMechError::new(
+            "FCHEM-IO-SCHEMA-INVALID",
+            format!("relative_mass_tolerance {rel_mass_tol} outside admitted [0.0, 1e-6]"),
+            "Supply relative_mass_tolerance in [0.0, 1e-6].",
+        ));
+    }
+    let mut seen_ids = std::collections::BTreeSet::new();
+    for r in &reactions {
+        if !seen_ids.insert(r.reaction().as_str()) {
+            return Err(CustomMechError::new(
+                "FCHEM-IO-SCHEMA-INVALID",
+                format!("duplicate reaction id '{}' in mechanism '{mech_id}'", r.reaction().as_str()),
+                "Assign a unique reaction id to every elementary reaction.",
+            ));
+        }
+    }
     let mechanism = IdealGasKineticsV1::new(
         bank.clone(),
         mech_id,
@@ -596,10 +658,19 @@ pub fn load_custom_mechanism_json(
         rel_mass_tol,
     )
     .map_err(|e| {
+        let msg = e.to_string();
+        let code = if msg.to_ascii_lowercase().contains("mass")
+            || msg.to_ascii_lowercase().contains("balance")
+            || msg.to_ascii_lowercase().contains("charge")
+        {
+            "FCHEM-ID-COMPOSITION-UNCLOSED"
+        } else {
+            "FCHEM-IO-SCHEMA-INVALID"
+        };
         CustomMechError::new(
-            "FCHEM-ID-COMPOSITION-UNCLOSED",
-            format!("IdealGasKineticsV1 rejected mechanism '{mech_id}': {e}"),
-            "Check unique reaction IDs, stoichiometry, and molecular mass consistency.",
+            code,
+            format!("IdealGasKineticsV1 rejected mechanism '{mech_id}': {msg}"),
+            "Check unique reaction IDs, mechanism identifier syntax, stoichiometry, and molecular mass consistency.",
         )
     })?;
     Ok(LoadedCustomMechanism {

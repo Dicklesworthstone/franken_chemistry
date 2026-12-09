@@ -1,0 +1,146 @@
+{
+  "schema": "fchem.fw53.cure_h2o2_discrimination.v1",
+  "fw_bead": "FW-53.05",
+  "claim_class": "Estimated",
+  "provenance": "off-graph-probe:r003-thermochem:fchem-oed-probe",
+  "admitted": false,
+  "writes_to_chemdb": false,
+  "synthetic_data": true,
+  "b1_cure_dsc": {
+    "solver": "fsci-integrate::BdfSolver",
+    "nth_order_iso_tpeak_s": 0.0,
+    "kamal_iso_tpeak_s": 573.53,
+    "kamal_iso_alpha_peak": 0.3832,
+    "top_protocol": "iso_110C__q0_over_qmax",
+    "top_is_isothermal": true,
+    "top_iso_eig_bits": 1.193689,
+    "max_dynamic_ramp_eig_bits": 0.206962,
+    "single_noisy_ramp_foil": "FCHEM-DUR-UNPOWERED-DETECTOR",
+    "single_matched_ramp_foil": "FCHEM-GYM-UNOBSERVABLE",
+    "trials": 60,
+    "budget": 2,
+    "iso_selected_trials": 60,
+    "eig_correct": 56,
+    "mean_log": {
+      "eig": 0.135131,
+      "null0": 0.302894,
+      "null1_ramps": 0.96563
+    },
+    "mean_brier": {
+      "eig": 0.082803,
+      "null0": 0.195227,
+      "null1_ramps": 0.595584
+    },
+    "z_log_vs_null0": 2.267,
+    "z_log_vs_null1": 10.515
+  },
+  "b2_h2o2_falloff": {
+    "solver": "fs-gas::IsochoricReactor(Sdirk2,cantera_h2o2)",
+    "top_protocol": "T760K_p6000Pa",
+    "top_abs_sens_ho2": 5.5,
+    "sens_rank_of_12": 1,
+    "in_top_quartile": true,
+    "top_eig_bits": 0.999999,
+    "trials": 20,
+    "budget": 2,
+    "eig_correct": 20,
+    "mean_log": {
+      "eig": 0.0,
+      "null0": 0.43605,
+      "null1_high_t": 0.64212
+    },
+    "mean_brier": {
+      "eig": 0.0,
+      "null0": 0.295338,
+      "null1_high_t": 0.44998
+    },
+    "z_log_vs_null0": 6.066,
+    "z_log_vs_null1": 17.163,
+    "grid": [
+      {
+        "id": "T1250K_p3000Pa",
+        "temp_k": 1250,
+        "p_pa": 3000,
+        "abs_sens_ho2": 0.3952,
+        "eig_bits": 0.042414
+      },
+      {
+        "id": "T1250K_p6000Pa",
+        "temp_k": 1250,
+        "p_pa": 6000,
+        "abs_sens_ho2": 0.3109,
+        "eig_bits": 0.029888
+      },
+      {
+        "id": "T1150K_p3000Pa",
+        "temp_k": 1150,
+        "p_pa": 3000,
+        "abs_sens_ho2": 0.2949,
+        "eig_bits": 0.02884
+      },
+      {
+        "id": "T1150K_p6000Pa",
+        "temp_k": 1150,
+        "p_pa": 6000,
+        "abs_sens_ho2": 0.2408,
+        "eig_bits": 0.015557
+      },
+      {
+        "id": "T1050K_p3000Pa",
+        "temp_k": 1050,
+        "p_pa": 3000,
+        "abs_sens_ho2": 0.1895,
+        "eig_bits": 0.012768
+      },
+      {
+        "id": "T1050K_p6000Pa",
+        "temp_k": 1050,
+        "p_pa": 6000,
+        "abs_sens_ho2": 0.1235,
+        "eig_bits": 0.004792
+      },
+      {
+        "id": "T950K_p3000Pa",
+        "temp_k": 950,
+        "p_pa": 3000,
+        "abs_sens_ho2": 0.0804,
+        "eig_bits": 0.002365
+      },
+      {
+        "id": "T950K_p6000Pa",
+        "temp_k": 950,
+        "p_pa": 6000,
+        "abs_sens_ho2": 0.0413,
+        "eig_bits": 0.000131
+      },
+      {
+        "id": "T850K_p4000Pa",
+        "temp_k": 850,
+        "p_pa": 4000,
+        "abs_sens_ho2": 0.094,
+        "eig_bits": 0.002884
+      },
+      {
+        "id": "T810K_p5000Pa",
+        "temp_k": 810,
+        "p_pa": 5000,
+        "abs_sens_ho2": 0.3577,
+        "eig_bits": 0.045626
+      },
+      {
+        "id": "T780K_p5500Pa",
+        "temp_k": 780,
+        "p_pa": 5500,
+        "abs_sens_ho2": 1.0254,
+        "eig_bits": 0.380356
+      },
+      {
+        "id": "T760K_p6000Pa",
+        "temp_k": 760,
+        "p_pa": 6000,
+        "abs_sens_ho2": 5.5,
+        "eig_bits": 0.999999
+      }
+    ]
+  }
+}

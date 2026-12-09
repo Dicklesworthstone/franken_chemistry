@@ -1,0 +1,125 @@
+{
+  "schema": "fchem.fw53.bayes_evidence_report.v1",
+  "fw_bead": "FW-53.02",
+  "fw_id": "fc-fw-53-mechanism-discrim-oed-2mxy7.2",
+  "crate": "fchem-oed-probe",
+  "crate_path": "probes/r003-thermochem/crates/fchem-oed-probe",
+  "claim_class": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "writes_to_chemdb": false,
+  "rch_job_id": "j-30143996625945128",
+  "worker": "vmi1227854",
+  "clippy_before_test": true,
+  "clippy_exit_code": 0,
+  "clippy_elapsed_s": 5.24,
+  "tests_passed": 7,
+  "tests_failed": 0,
+  "test_elapsed_s": 2.66,
+  "conjugate_analytic_parity": [
+    {
+      "dim": 1,
+      "method": "gauss_legendre_tensor",
+      "exact": -9.749861640039,
+      "est": -9.749861640039,
+      "abs_err": 0.0,
+      "se": 0.0,
+      "ess": null,
+      "ess_note": "deterministic_quadrature_infinite",
+      "tol": 1e-06,
+      "pass": true
+    },
+    {
+      "dim": 2,
+      "method": "gauss_legendre_tensor",
+      "exact": -10.009273852085,
+      "est": -10.009273852085,
+      "abs_err": 1.776e-15,
+      "se": 0.0,
+      "ess": null,
+      "ess_note": "deterministic_quadrature_infinite",
+      "tol": 1e-06,
+      "pass": true
+    },
+    {
+      "dim": 3,
+      "method": "gauss_legendre_tensor",
+      "exact": -10.146722178547,
+      "est": -10.146722178547,
+      "abs_err": 2.842e-14,
+      "se": 0.0,
+      "ess": null,
+      "ess_note": "deterministic_quadrature_infinite",
+      "tol": 1e-06,
+      "pass": true
+    },
+    {
+      "dim": 6,
+      "method": "tempered_smc_adaptive",
+      "exact": -14.363603077517,
+      "est": -14.366522585227,
+      "abs_err": 0.00292,
+      "se": 0.005209,
+      "abs_err_over_se": 0.5606,
+      "ess": 29485.6,
+      "n_temps": 8,
+      "tol": 0.005,
+      "max_se_mult": 2.0,
+      "pass": true
+    },
+    {
+      "dim": 12,
+      "method": "tempered_smc_adaptive",
+      "exact": -28.476029924388,
+      "est": -28.510309566937,
+      "abs_err": 0.03428,
+      "se": 0.01243,
+      "abs_err_over_se": 2.7578,
+      "ess": 29459.8,
+      "n_temps": 16,
+      "tol": 0.05,
+      "max_se_mult": 3.0,
+      "pass": true
+    }
+  ],
+  "occams_razor": {
+    "winner": "M_linear_1p",
+    "loser": "M_poly_4p",
+    "log10_bf": 5.831357,
+    "p_linear": 0.99999853,
+    "z1_abs_err": 1.42e-13,
+    "z4_abs_err": 0.000995,
+    "pass": true
+  },
+  "sequential_vs_batch_coherence": {
+    "max_p_diff": 1.665e-16,
+    "max_log_z_diff": 4.441e-16,
+    "permutation_bitwise_identical": true,
+    "pass": true
+  },
+  "pre_analysis_seal_parity": {
+    "fixture": "jb_3mech",
+    "expected_blake3": "b3:00d6c06dc88e939f46ecdea1030673b0e67e87216a1eb714060093ff3cf5f353",
+    "matched_byte_for_byte": true,
+    "pre_seal_ingest_refusal_code": "FCHEM-GYM-PRESEAL-INGEST"
+  },
+  "planted_negatives": {
+    "pn1_all_models_misspecified": {
+      "refusal_code": "FCHEM-DUR-MECHANISM-CHANGE",
+      "flag": "ALL_MODELS_MISSPECIFIED",
+      "max_z": 100.0,
+      "pass": true
+    },
+    "pn2_identical_hypotheses": {
+      "abs_log10_bf": 0.0,
+      "verdict": "Indeterminate",
+      "pass": true
+    },
+    "pn3_collapsed_ess": {
+      "ess": 1.0,
+      "verdict": "Refused",
+      "pass": true
+    },
+    "se_overlap_refused": true
+  }
+}

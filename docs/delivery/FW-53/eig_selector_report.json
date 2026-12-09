@@ -1,0 +1,112 @@
+{
+  "schema": "fchem.fw53.eig_selector_report.v1",
+  "fw_bead": "FW-53.03",
+  "fw_id": "fc-fw-53-mechanism-discrim-oed-2mxy7.3",
+  "crate": "fchem-oed-probe",
+  "module": "fchem_oed_probe::eig",
+  "claim_class": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "writes_to_chemdb": false,
+  "voi_gate_status": "GATED_ADVISORY_PRE_G_GYM_08",
+  "rch_job_id": "j-30143996625945128",
+  "worker": "vmi1227854",
+  "clippy_before_test": true,
+  "clippy_exit_code": 0,
+  "clippy_elapsed_s": 5.24,
+  "tests_passed": {
+    "bayes_oed": 7,
+    "eig_selector": 5,
+    "total": 12
+  },
+  "test_elapsed_s": {
+    "bayes_oed": 2.66,
+    "eig_selector": 0.84
+  },
+  "two_gaussian_asymptotics": [
+    {
+      "snr": 0.0,
+      "eig_nats": 0.0,
+      "eig_bits": 0.0
+    },
+    {
+      "snr": 0.01,
+      "eig_nats": 1.2499844e-05,
+      "eig_bits": 1.8033463e-05
+    },
+    {
+      "snr": 0.1,
+      "eig_nats": 0.001248440096,
+      "eig_bits": 0.001801118335
+    },
+    {
+      "snr": 0.5,
+      "eig_nats": 0.030311300521,
+      "eig_bits": 0.043729962944
+    },
+    {
+      "snr": 1.0,
+      "eig_nats": 0.111421482185,
+      "eig_bits": 0.160747219796
+    },
+    {
+      "snr": 2.0,
+      "eig_nats": 0.336830594245,
+      "eig_bits": 0.485943827937
+    },
+    {
+      "snr": 4.0,
+      "eig_nats": 0.632654331004,
+      "eig_bits": 0.912727265936
+    },
+    {
+      "snr": 8.0,
+      "eig_nats": 0.693059609091,
+      "eig_bits": 0.999873661076
+    },
+    {
+      "snr": 14.0,
+      "eig_nats": 0.693147180555,
+      "eig_bits": 0.999999999993
+    }
+  ],
+  "bounds_and_blackwell": {
+    "randomized_checks": 200,
+    "blackwell_strict_monotonic_checked": 120,
+    "blackwell_min_gain_nats": 0.0001947,
+    "max_nats_bits_identity_err": 1.11e-16,
+    "uncensored_bits": 0.7889,
+    "censored_below_loq_bits": 0.7501
+  },
+  "selectors": {
+    "discrete": {
+      "best_id": "proto_t4_1.20s",
+      "best_eig_bits": 1.4849,
+      "best_bits_per_cost": 1.2583,
+      "null0_bits_per_cost": 0.6294,
+      "null1_bits_per_cost": 1.1756,
+      "fs_voi_finite_evsi": 56.09
+    },
+    "continuous_fs_bo_crn": {
+      "best_eig_bits": 1.0,
+      "null0_random_bits": 0.2181,
+      "null1_ofat_bits": 0.0361
+    },
+    "greedy_q3_batch": {
+      "cumulative_eig_bits": 1.3661,
+      "selected": [
+        "t1.2_copyA",
+        "t1.2_copyB",
+        "t2.8"
+      ]
+    }
+  },
+  "planted_negatives_and_governance": {
+    "pn1_overlap": "FCHEM-GYM-UNOBSERVABLE",
+    "pn2_missing_null": "FCHEM-GYM-NULL-MISSING",
+    "pn3_noise_dominated": "FCHEM-DUR-UNPOWERED-DETECTOR",
+    "cost_as_acceptance": "FCHEM-GYM-COST-AS-ACCEPTANCE",
+    "baseline_input_leak": "FCHEM-GYM-BASELINE-INPUT-LEAK",
+    "pre_g_gym_08_gate": "FCHEM-GYM-VOI-GATED"
+  }
+}

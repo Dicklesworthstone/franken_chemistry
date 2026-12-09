@@ -60,6 +60,7 @@ impl JsonValue {
 
 pub fn parse_json(input: &str) -> Result<JsonValue, String> {
     let mut parser = Parser {
+        src: input,
         bytes: input.as_bytes(),
         pos: 0,
     };
@@ -73,6 +74,7 @@ pub fn parse_json(input: &str) -> Result<JsonValue, String> {
 }
 
 struct Parser<'a> {
+    src: &'a str,
     bytes: &'a [u8],
     pos: usize,
 }
@@ -118,19 +120,40 @@ impl Parser<'_> {
         }
     }
 
+    fn parse_hex4(&mut self) -> Result<u32, String> {
+        let end = self
+            .pos
+            .checked_add(4)
+            .ok_or_else(|| "truncated \\u escape".to_owned())?;
+        let hex = self
+            .src
+            .get(self.pos..end)
+            .ok_or_else(|| "truncated \\u escape".to_owned())?;
+        if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(format!("invalid \\u escape '{hex}'"));
+        }
+        let code =
+            u32::from_str_radix(hex, 16).map_err(|_| format!("invalid \\u escape '{hex}'"))?;
+        self.pos = end;
+        Ok(code)
+    }
+
     fn parse_string(&mut self) -> Result<String, String> {
         if self.peek() != Some(b'"') {
             return Err(format!("expected '\"' at offset {}", self.pos));
         }
         self.pos += 1;
         let mut out = String::new();
+        let mut chunk_start = self.pos;
         while self.pos < self.bytes.len() {
             let b = self.bytes[self.pos];
             if b == b'"' {
+                out.push_str(&self.src[chunk_start..self.pos]);
                 self.pos += 1;
                 return Ok(out);
             }
             if b == b'\\' {
+                out.push_str(&self.src[chunk_start..self.pos]);
                 self.pos += 1;
                 let esc = *self
                     .bytes
@@ -147,28 +170,30 @@ impl Parser<'_> {
                     b'r' => out.push('\r'),
                     b't' => out.push('\t'),
                     b'u' => {
-                        if self.pos + 4 > self.bytes.len() {
-                            return Err("truncated \\u escape".to_owned());
+                        let code = self.parse_hex4()?;
+                        if (0xD800..=0xDBFF).contains(&code) {
+                            self.expect_lit(b"\\u")?;
+                            let lo = self.parse_hex4()?;
+                            if !(0xDC00..=0xDFFF).contains(&lo) {
+                                return Err("invalid UTF-16 surrogate pair".to_owned());
+                            }
+                            let combined = 0x10000 + (((code - 0xD800) << 10) | (lo - 0xDC00));
+                            let ch = char::from_u32(combined)
+                                .ok_or_else(|| format!("invalid Unicode scalar 0x{combined:06x}"))?;
+                            out.push(ch);
+                        } else {
+                            let ch = char::from_u32(code)
+                                .ok_or_else(|| format!("invalid Unicode scalar 0x{code:04x}"))?;
+                            out.push(ch);
                         }
-                        let hex = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])
-                            .map_err(|e| e.to_string())?;
-                        let code = u32::from_str_radix(hex, 16)
-                            .map_err(|_| format!("invalid \\u escape '{hex}'"))?;
-                        self.pos += 4;
-                        let ch = char::from_u32(code)
-                            .ok_or_else(|| format!("invalid Unicode scalar 0x{code:04x}"))?;
-                        out.push(ch);
                     }
                     other => return Err(format!("unsupported escape '\\{}'", other as char)),
                 }
+                chunk_start = self.pos;
             } else if b < 0x20 {
                 return Err(format!("unescaped control byte 0x{b:02x}"));
             } else {
-                let s = std::str::from_utf8(&self.bytes[self.pos..])
-                    .map_err(|e| format!("invalid UTF-8: {e}"))?;
-                let ch = s.chars().next().ok_or_else(|| "empty utf8".to_owned())?;
-                out.push(ch);
-                self.pos += ch.len_utf8();
+                self.pos += 1;
             }
         }
         Err("unterminated JSON string".to_owned())
