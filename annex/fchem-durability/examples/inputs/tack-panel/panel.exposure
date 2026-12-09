@@ -1,0 +1,19 @@
+# Synthetic two-specimen control. The wet and dry checkpoints refer to exposure
+# history; PROT-TACK-01 measurement conditions are the same for all withdrawals.
+exposure_protocol=synthetic wet exposure followed by drying
+site_sampling_premise=matched fresh sites within each specimen with no disturbance of later sites
+origin=synthetic-control
+endpoint=probe_tack_work
+threshold=20
+unit=J/m2
+threshold_source=synthetic panel limit
+event=first
+horizon_s=20
+checkpoint=10|wet
+checkpoint=20|dry
+specimen=A
+specimen=B
+visit=A|wet|left|A/wet
+visit=A|dry|right|A/dry
+visit=B|wet|left|B/wet
+missing=B|dry|post-drying acquisition unavailable

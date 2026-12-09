@@ -279,6 +279,98 @@ impl FilmBoundary {
     }
 }
 
+/// Fresh coefficient declarations for the same physical receiver or collector.
+/// Variant, reservoir role, volume, and material are retained; this type has no
+/// amount field and cannot remove a receiver or introduce a new charge.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RetainedBoundaryConditions {
+    Sealed {
+        source: String,
+    },
+    PerfectSink {
+        source: String,
+    },
+    Evaporating {
+        transfer_m_s: SelectedCoefficient,
+        source: String,
+    },
+    Partition {
+        partition: SelectedCoefficient,
+        transfer_m_s: SelectedCoefficient,
+        source: String,
+    },
+}
+
+impl RetainedBoundaryConditions {
+    pub fn source(&self) -> &str {
+        match self {
+            Self::Sealed { source }
+            | Self::PerfectSink { source }
+            | Self::Evaporating { source, .. }
+            | Self::Partition { source, .. } => source,
+        }
+    }
+
+    fn resolve(&self, previous: &FilmBoundary) -> Result<FilmBoundary> {
+        text_present(self.source(), "retained boundary-condition source")?;
+        let boundary = match (self, previous) {
+            (Self::Sealed { source }, FilmBoundary::Sealed { .. }) => FilmBoundary::Sealed {
+                source: source.clone(),
+            },
+            (Self::PerfectSink { source }, FilmBoundary::PerfectSink { reservoir, .. }) => {
+                FilmBoundary::PerfectSink {
+                    reservoir: *reservoir,
+                    source: source.clone(),
+                }
+            }
+            (
+                Self::Evaporating {
+                    transfer_m_s,
+                    source,
+                },
+                FilmBoundary::Evaporating {
+                    ambient_concentration_kg_m3,
+                    ..
+                },
+            ) => FilmBoundary::Evaporating {
+                transfer_m_s: transfer_m_s.clone(),
+                ambient_concentration_kg_m3: *ambient_concentration_kg_m3,
+                source: source.clone(),
+            },
+            (
+                Self::Partition {
+                    partition,
+                    transfer_m_s,
+                    source,
+                },
+                FilmBoundary::Partition {
+                    reservoir,
+                    volume_m3,
+                    initial_mass_kg,
+                    ..
+                },
+            ) => FilmBoundary::Partition {
+                reservoir: *reservoir,
+                volume_m3: *volume_m3,
+                // This remains the source declaration, not the live amount.
+                // The conditions-change history operation preserves live mass.
+                initial_mass_kg: *initial_mass_kg,
+                partition: partition.clone(),
+                transfer_m_s: transfer_m_s.clone(),
+                source: source.clone(),
+            },
+            _ => {
+                return Err(domain(
+                    "retained conditions must match the currently active boundary type at each face",
+                    "Supply coefficients for the same sealed, perfect-sink, evaporating, or partition boundary. Use an explicit boundary change to retire an old receiver and introduce a different environment.",
+                ));
+            }
+        };
+        boundary.validate()?;
+        Ok(boundary)
+    }
+}
+
 /// Exact initial masses in the film. `Uniform` is the total film species mass;
 /// `Cells` contains control-volume masses, not point concentrations.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -332,6 +424,60 @@ pub struct FilmSelection {
     pub source: String,
 }
 
+/// A newly sourced constant-transport phase on the same fixed film and species.
+/// The selected mutual D is explicit within its own support. Gamma establishes
+/// the declared stable region; it is not multiplied into an already mutual D.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransportPhase {
+    diffusion: ConstantDiffusion,
+    diffusivity_m2_s: Rational,
+    gamma: QuantityInput,
+    source: String,
+}
+
+impl TransportPhase {
+    pub fn new(
+        diffusion: ConstantDiffusion,
+        diffusivity_m2_s: Rational,
+        gamma: QuantityInput,
+        source: String,
+    ) -> Result<Self> {
+        text_present(&source, "transport phase selection source")?;
+        validate_transport_values(&diffusion, diffusivity_m2_s, &gamma)?;
+        Ok(Self {
+            diffusion,
+            diffusivity_m2_s,
+            gamma,
+            source,
+        })
+    }
+    pub fn diffusion(&self) -> &ConstantDiffusion {
+        &self.diffusion
+    }
+    pub fn diffusivity_m2_s(&self) -> Rational {
+        self.diffusivity_m2_s
+    }
+    pub fn gamma(&self) -> &QuantityInput {
+        &self.gamma
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub(crate) fn from_species(species: &FilmSpecies) -> Self {
+        Self {
+            diffusion: species.diffusion.clone(),
+            diffusivity_m2_s: species.selection.diffusivity_m2_s,
+            gamma: species.selection.gamma.clone(),
+            source: species.selection.source.clone(),
+        }
+    }
+    fn apply(&self, selection: &mut FilmSelection) {
+        selection.diffusivity_m2_s = self.diffusivity_m2_s;
+        selection.gamma = self.gamma.clone();
+        selection.source = self.source.clone();
+    }
+}
+
 /// A species initially outside the film. It is separate from old inventory
 /// bins, whose masses are already in the bulk; no fictitious bulk uncertainty
 /// interval is introduced to permit an initially empty film.
@@ -372,8 +518,10 @@ impl FilmSpecies {
     pub fn selection(&self) -> &FilmSelection {
         &self.selection
     }
-    /// For source-only external bins the face identifies future intake; use
-    /// `is_external_source_only` to distinguish them from already entered mass.
+    /// For source-only external bins the face identifies the original intake;
+    /// later history boundary changes book their own introduced charges and
+    /// faces. Use `is_external_source_only` to distinguish the original source
+    /// declaration from bins that were already present inside the film.
     pub fn origin(&self) -> MobileOrigin {
         self.origin
     }
@@ -519,6 +667,175 @@ impl FilmProblem {
         })
     }
 
+    /// Change one face's sourced transport declarations for continuation of a
+    /// live history. Original profiles, inventory constraints, diffusion,
+    /// stability, geometry and source provenance remain intact. The history
+    /// separately retires the old receiver masses and introduces the new
+    /// declared charge; this method neither reconstructs nor resets the film.
+    pub(crate) fn with_face_boundaries(
+        &self,
+        face: Face,
+        boundaries: &BTreeMap<String, FilmBoundary>,
+    ) -> Result<Self> {
+        let expected: BTreeSet<&str> = self.species.iter().map(|bin| bin.id()).collect();
+        let supplied: BTreeSet<&str> = boundaries.keys().map(String::as_str).collect();
+        if expected != supplied {
+            return Err(unresolved(
+                "a boundary change must cover exactly every existing film species, including external source-only bins",
+            ));
+        }
+        let mut next = self.clone();
+        for species in &mut next.species {
+            let boundary = &boundaries[species.id()];
+            boundary.validate()?;
+            // A passive fixed-coefficient phase cannot exceed the maximum of
+            // its previous concentration envelope and the fresh reservoir's
+            // film-equivalent concentration. Keep that exact envelope across
+            // phases instead of treating floating evolved profiles as exact
+            // initial physical measurements or forgetting a prior exposure.
+            let maximum = species
+                .maximum_concentration_kg_m3
+                .max(boundary.initial_film_equivalent_concentration_kg_m3()?);
+            species.diffusion.validate_query_exact(
+                self.geometry.temperature_k(),
+                RationalInterval::new(Rational::ZERO, maximum)?,
+                self.geometry.state(),
+            )?;
+            species.maximum_concentration_kg_m3 = maximum;
+            set_face_boundary(&mut species.selection, face, boundary.clone());
+        }
+        // Keep all three views of a source declaration synchronized. Calling
+        // from_inventory here would incorrectly reapply t=0 source-only and
+        // inventory-support rules to an already evolved physical film.
+        for (id, selection) in &mut next.selections {
+            set_face_boundary(selection, face, boundaries[id].clone());
+        }
+        for external in &mut next.external {
+            set_face_boundary(
+                &mut external.selection,
+                face,
+                boundaries[&external.id].clone(),
+            );
+        }
+        Ok(next)
+    }
+
+    /// Retain all compartments while imposing a new uniform temperature and
+    /// declared interface coefficients. The existing constant-D and positive
+    /// Gamma premises must cover the new T/c region; no D(T), thermal geometry,
+    /// or material-state change is inferred. Original profiles stay provenance.
+    pub(crate) fn with_retained_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+    ) -> Result<Self> {
+        self.with_phase_conditions(temperature_k, conditions, None)
+    }
+
+    pub(crate) fn with_transport_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: &BTreeMap<String, TransportPhase>,
+    ) -> Result<Self> {
+        self.with_phase_conditions(temperature_k, conditions, Some(transport))
+    }
+
+    fn with_phase_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: &BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: Option<&BTreeMap<String, TransportPhase>>,
+    ) -> Result<Self> {
+        if temperature_k <= Rational::ZERO {
+            return Err(domain(
+                "imposed film temperature must be positive kelvin",
+                "Declare a positive uniform temperature inside every species' existing constant-diffusion domain.",
+            ));
+        }
+        let expected: BTreeSet<&str> = self.species.iter().map(|bin| bin.id()).collect();
+        let supplied: BTreeSet<&str> = conditions.keys().map(String::as_str).collect();
+        if expected != supplied {
+            return Err(unresolved(
+                "a retained conditions change must cover exactly every existing film species and both of its faces",
+            ));
+        }
+        if transport.is_some_and(|phases| {
+            phases.keys().map(String::as_str).collect::<BTreeSet<_>>() != expected
+        }) {
+            return Err(unresolved(
+                "a transport phase must supply exactly every existing species, including external source-only bins",
+            ));
+        }
+        let mut next = self.clone();
+        let mut resolved = BTreeMap::new();
+        for species in &mut next.species {
+            if let Some(transport) = transport {
+                let phase = &transport[species.id()];
+                species.diffusion = phase.diffusion.clone();
+                phase.apply(&mut species.selection);
+            }
+            let requested = &conditions[species.id()];
+            let previous = [&species.selection.substrate, &species.selection.top];
+            let boundaries = [
+                requested[0].resolve(previous[0])?,
+                requested[1].resolve(previous[1])?,
+            ];
+            let prior_maximum = species.maximum_concentration_kg_m3;
+            let mut maximum = prior_maximum;
+            for (old, new) in previous.into_iter().zip(&boundaries) {
+                if let (
+                    FilmBoundary::Partition {
+                        partition: old_partition,
+                        ..
+                    },
+                    FilmBoundary::Partition {
+                        partition: new_partition,
+                        ..
+                    },
+                ) = (old, new)
+                {
+                    // At unchanged volume, retained receiver concentration on
+                    // the new film basis is bounded by old_max * K_old/K_new.
+                    // Use the same prior envelope independently for each face,
+                    // not a product of unrelated face ratios. No floating live
+                    // amount is recast as an exact physical concentration.
+                    let ratio = old_partition
+                        .selected()
+                        .checked_div(new_partition.selected())?;
+                    maximum = maximum.max(prior_maximum.checked_mul(ratio)?);
+                }
+            }
+            species.diffusion.validate_query_exact(
+                temperature_k,
+                RationalInterval::new(Rational::ZERO, maximum)?,
+                self.geometry.state(),
+            )?;
+            species.maximum_concentration_kg_m3 = maximum;
+            species.selection.substrate = boundaries[0].clone();
+            species.selection.top = boundaries[1].clone();
+            resolved.insert(species.id().to_owned(), boundaries);
+        }
+        for (id, selection) in &mut next.selections {
+            if let Some(transport) = transport {
+                transport[id].apply(selection);
+            }
+            selection.substrate = resolved[id][0].clone();
+            selection.top = resolved[id][1].clone();
+        }
+        for external in &mut next.external {
+            if let Some(transport) = transport {
+                let phase = &transport[&external.id];
+                external.diffusion = phase.diffusion.clone();
+                phase.apply(&mut external.selection);
+            }
+            external.selection.substrate = resolved[&external.id][0].clone();
+            external.selection.top = resolved[&external.id][1].clone();
+        }
+        next.geometry.temperature_k = temperature_k;
+        Ok(next)
+    }
+
     pub fn inventory(&self) -> &MobileSpeciesInventory {
         &self.inventory
     }
@@ -539,6 +856,13 @@ impl FilmProblem {
     }
 }
 
+fn set_face_boundary(selection: &mut FilmSelection, face: Face, boundary: FilmBoundary) {
+    match face {
+        Face::Substrate => selection.substrate = boundary,
+        Face::Top => selection.top = boundary,
+    }
+}
+
 fn sum_masses(masses: &[Rational]) -> Result<Rational> {
     masses
         .iter()
@@ -551,28 +875,7 @@ fn validate_selection(
     geometry: &FilmGeometry,
 ) -> Result<(Vec<Rational>, Rational)> {
     text_present(&selection.source, "film realization source")?;
-    if selection.diffusivity_m2_s < Rational::ZERO
-        || !diffusion
-            .d_m2_s()
-            .bounds()
-            .contains(selection.diffusivity_m2_s)
-    {
-        return Err(unresolved(
-            "the explicit mutual-D selection lies outside the species' original support",
-        ));
-    }
-    if selection.gamma.kind() == InputKind::Command {
-        return Err(unresolved(
-            "a commanded thermodynamic factor does not establish a sourced non-spinodal region",
-        ));
-    }
-    if selection.gamma.bounds().lo() <= Rational::ZERO {
-        return Err(Refusal::new(
-            RefusalCode::SpinodalUnregularized,
-            "the thermodynamic-factor support does not establish Gamma > 0 throughout the declared T/c/state region",
-            "Supply a sourced strictly positive thermodynamic-factor support over the complete trajectory domain. Uphill transport requires an admitted square-gradient chemical-potential model; ordinary Fick evolution cannot clip, negate or ignore the unstable support.",
-        ));
-    }
+    validate_transport_values(diffusion, selection.diffusivity_m2_s, &selection.gamma)?;
     selection.substrate.validate()?;
     selection.top.validate()?;
     let profile = selection.profile.resolve(geometry.cells())?;
@@ -589,4 +892,30 @@ fn validate_selection(
         geometry.state(),
     )?;
     Ok((profile, maximum))
+}
+
+fn validate_transport_values(
+    diffusion: &ConstantDiffusion,
+    diffusivity_m2_s: Rational,
+    gamma: &QuantityInput,
+) -> Result<()> {
+    if diffusivity_m2_s < Rational::ZERO || !diffusion.d_m2_s().bounds().contains(diffusivity_m2_s)
+    {
+        return Err(unresolved(
+            "the explicit mutual-D selection lies outside the species' original support",
+        ));
+    }
+    if gamma.kind() == InputKind::Command {
+        return Err(unresolved(
+            "a commanded thermodynamic factor does not establish a sourced non-spinodal region",
+        ));
+    }
+    if gamma.bounds().lo() <= Rational::ZERO {
+        return Err(Refusal::new(
+            RefusalCode::SpinodalUnregularized,
+            "the thermodynamic-factor support does not establish Gamma > 0 throughout the declared T/c/state region",
+            "Supply a sourced strictly positive thermodynamic-factor support over the complete trajectory domain. Uphill transport requires an admitted square-gradient chemical-potential model; ordinary Fick evolution cannot clip, negate or ignore the unstable support.",
+        ));
+    }
+    Ok(())
 }

@@ -1,0 +1,17 @@
+[package]
+name = "fchem-durability"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+fchem-claim.workspace = true
+fchem-elements.workspace = true
+fchem-formula.workspace = true
+fchem-formulation.workspace = true
+fchem-rung-network = { path = "../fchem-rung-network" }
+fchem-rung-meso = { path = "../fchem-rung-meso" }
+
+[lints]
+workspace = true

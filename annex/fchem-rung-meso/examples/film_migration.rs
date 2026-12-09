@@ -102,6 +102,47 @@ fn point_coefficient(value: Rational, source: &str) -> Result<SelectedCoefficien
     )
 }
 
+/// Parse one shared finite-film boundary declaration. The caller owns duplicate
+/// and complete-map checks; a non-boundary flag leaves the cursor unchanged.
+pub fn consume_boundary(
+    flag: &str,
+    arguments: &[String],
+    cursor: &mut usize,
+) -> Result<Option<(String, Face, FilmBoundary)>> {
+    let count = match flag {
+        "--sealed" => 3,
+        "--sink" => 4,
+        "--reservoir" => 8,
+        "--evaporating" => 5,
+        _ => return Ok(None),
+    };
+    let values = take(arguments, cursor, count, flag)?;
+    let boundary = match flag {
+        "--sealed" => FilmBoundary::Sealed {
+            source: values[2].clone(),
+        },
+        "--sink" => FilmBoundary::PerfectSink {
+            reservoir: reservoir(&values[2])?,
+            source: values[3].clone(),
+        },
+        "--reservoir" => FilmBoundary::Partition {
+            reservoir: reservoir(&values[2])?,
+            volume_m3: values[3].parse()?,
+            initial_mass_kg: values[4].parse()?,
+            partition: point_coefficient(values[5].parse()?, &values[7])?,
+            transfer_m_s: point_coefficient(values[6].parse()?, &values[7])?,
+            source: values[7].clone(),
+        },
+        "--evaporating" => FilmBoundary::Evaporating {
+            transfer_m_s: point_coefficient(values[2].parse()?, &values[4])?,
+            ambient_concentration_kg_m3: values[3].parse()?,
+            source: values[4].clone(),
+        },
+        _ => return Err(invalid("unsupported boundary declaration")),
+    };
+    Ok(Some((values[0].clone(), face(&values[1])?, boundary)))
+}
+
 fn selection(
     id: &str,
     points: &mut BTreeMap<String, (Rational, Rational, String)>,
@@ -151,6 +192,10 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
         if inventory_args.consume_external(flag, arguments, &mut cursor)?
             || inventory_args.consume(flag, arguments, &mut cursor)?
         {
+            continue;
+        }
+        if let Some((id, face, boundary)) = consume_boundary(flag, arguments, &mut cursor)? {
+            insert(&mut boundaries, (id, face), boundary, flag)?;
             continue;
         }
         match flag.as_str() {
@@ -220,58 +265,6 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
                 let values = take(arguments, &mut cursor, 5, flag)?;
                 insert(&mut gamma, values[0].clone(), sourced(&values[1..5])?, flag)?;
             }
-            "--sealed" => {
-                let values = take(arguments, &mut cursor, 3, flag)?;
-                insert(
-                    &mut boundaries,
-                    (values[0].clone(), face(&values[1])?),
-                    FilmBoundary::Sealed {
-                        source: values[2].clone(),
-                    },
-                    flag,
-                )?;
-            }
-            "--sink" => {
-                let values = take(arguments, &mut cursor, 4, flag)?;
-                insert(
-                    &mut boundaries,
-                    (values[0].clone(), face(&values[1])?),
-                    FilmBoundary::PerfectSink {
-                        reservoir: reservoir(&values[2])?,
-                        source: values[3].clone(),
-                    },
-                    flag,
-                )?;
-            }
-            "--reservoir" => {
-                let values = take(arguments, &mut cursor, 8, flag)?;
-                insert(
-                    &mut boundaries,
-                    (values[0].clone(), face(&values[1])?),
-                    FilmBoundary::Partition {
-                        reservoir: reservoir(&values[2])?,
-                        volume_m3: values[3].parse()?,
-                        initial_mass_kg: values[4].parse()?,
-                        partition: point_coefficient(values[5].parse()?, &values[7])?,
-                        transfer_m_s: point_coefficient(values[6].parse()?, &values[7])?,
-                        source: values[7].clone(),
-                    },
-                    flag,
-                )?;
-            }
-            "--evaporating" => {
-                let values = take(arguments, &mut cursor, 5, flag)?;
-                insert(
-                    &mut boundaries,
-                    (values[0].clone(), face(&values[1])?),
-                    FilmBoundary::Evaporating {
-                        transfer_m_s: point_coefficient(values[2].parse()?, &values[4])?,
-                        ambient_concentration_kg_m3: values[3].parse()?,
-                        source: values[4].clone(),
-                    },
-                    flag,
-                )?;
-            }
             _ => return Err(invalid(format!("unknown finite-film option {flag:?}"))),
         }
     }
@@ -333,7 +326,7 @@ fn coefficient(value: &SelectedCoefficient, unit: &str) -> String {
     )
 }
 
-fn boundary(value: &FilmBoundary) -> String {
+pub fn boundary(value: &FilmBoundary) -> String {
     match value {
         FilmBoundary::Sealed { source } => {
             format!(r#"{{"kind":"sealed","source":{}}}"#, string(source))
@@ -372,7 +365,7 @@ fn boundary(value: &FilmBoundary) -> String {
     }
 }
 
-fn diffusion(value: &ConstantDiffusion) -> String {
+pub fn diffusion(value: &ConstantDiffusion) -> String {
     format!(
         r#"{{"semantics":{},"support":{},"temperature_support":{},"concentration_support":{},"state":{},"source":{}}}"#,
         string(&SlotSemantics::Diffusion(value.spec().clone()).to_text()),

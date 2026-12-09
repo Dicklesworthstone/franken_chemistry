@@ -13,7 +13,9 @@ use fchem_rung_meso::migration::{ConstantDiffusion, FixedDomain};
 use fchem_rung_network::bound::{
     BoundNetwork, FunctionalityProfile, NetworkBinding, WaterNetworkModel, compile_bound_network,
 };
-use fchem_rung_network::{NetworkSolution, solve};
+use fchem_rung_network::{
+    NetworkSolution, RandomBondScission, ScissionSolution, solve, solve_scission,
+};
 
 const COATING: &str =
     include_str!("../../../crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml");
@@ -122,6 +124,18 @@ fn assignments(solution: &NetworkSolution) -> BTreeMap<String, NetworkMobileAssi
 
 fn film_mass(bound: &BoundNetwork) -> Rational {
     bound.pu().batch_mass_g().checked_div(r("1000")).unwrap()
+}
+
+fn damaged(bound: &BoundNetwork, lo: &str, hi: &str) -> ScissionSolution {
+    solve_scission(
+        bound.input(),
+        &RandomBondScission::uniform_independent_ab(
+            QuantityInput::illustrative(bounds(lo, hi), "independently declared bond loss")
+                .unwrap(),
+        )
+        .unwrap(),
+    )
+    .unwrap()
 }
 
 fn addon() -> MobileSpecies {
@@ -402,4 +416,216 @@ fn recipe_network_bins_reach_the_sink_with_the_per_bin_diffusivities() {
     assert_eq!(result.inventory(), bridge.inventory());
     assert_eq!(result.species().len(), bridge.inventory().species().len());
     assert!(!result.admitted());
+}
+
+#[test]
+fn zero_scission_preserves_inventory_while_retaining_the_original_and_damage_sources() {
+    let (bound, solution) = fixture("0.95", "1");
+    let original = NetworkMobileInventory::from_network(
+        &bound,
+        &solution,
+        film_mass(&bound),
+        assignments(&solution),
+        vec![addon()],
+        "same physical inventory source",
+    )
+    .unwrap();
+    let scission = damaged(&bound, "0", "0");
+    let unchanged = NetworkMobileInventory::from_scission(
+        &bound,
+        &scission,
+        film_mass(&bound),
+        assignments(&solution),
+        vec![addon()],
+        "same physical inventory source",
+    )
+    .unwrap();
+    assert!(original.scission().is_none());
+    assert_eq!(unchanged.scission(), Some(&scission));
+    assert_eq!(unchanged.bound(), original.bound());
+    assert_eq!(unchanged.inventory(), original.inventory());
+    assert_eq!(unchanged.assignments(), original.assignments());
+    assert_eq!(unchanged.declared_non_sol(), original.declared_non_sol());
+    assert_eq!(unchanged.solution(), scission.surviving_network());
+    assert_eq!(scission.initial(), bound.input());
+    assert_eq!(
+        scission.initial().conversion_a().source(),
+        "declared conversion support"
+    );
+    assert_eq!(
+        scission.scission().fraction().source(),
+        "independently declared bond loss"
+    );
+}
+
+#[test]
+fn complete_scission_releases_all_original_precursor_mass_without_diluting_the_basis() {
+    let (bound, solution) = fixture("0.95", "1");
+    let scission = damaged(&bound, "1", "1");
+    let assignment = assignments(&solution);
+    let released = NetworkMobileInventory::from_scission(
+        &bound,
+        &scission,
+        film_mass(&bound),
+        assignment.clone(),
+        vec![addon()],
+        "all bonds deleted; every original precursor retained",
+    )
+    .unwrap();
+    let participating = bound.input().total_mass_g().checked_div(r("1000")).unwrap();
+    assert!(
+        released
+            .inventory()
+            .chemical_sol_mass_kg()
+            .contains(participating)
+    );
+    assert_eq!(
+        released.inventory().chemical_sol_mass_kg().hi(),
+        participating
+    );
+    assert_eq!(released.inventory().film_mass_kg(), film_mass(&bound));
+    assert_eq!(released.bound().pu(), bound.pu());
+    assert_eq!(released.bound().excluded_mass_g(), bound.excluded_mass_g());
+    assert_eq!(released.declared_non_sol(), &[addon()]);
+    let mut original_mass = Rational::ZERO;
+    for precursor in bound.input().a().iter().chain(bound.input().b()) {
+        let mass = precursor.mass_g().checked_div(r("1000")).unwrap();
+        original_mass = original_mass.checked_add(mass).unwrap();
+        let bin = released
+            .inventory()
+            .species()
+            .iter()
+            .find(|bin| bin.id() == assignment[precursor.name()].bin_id())
+            .unwrap();
+        assert_eq!(bin.origin(), MobileOrigin::ChemicalSol);
+        assert!(bin.bulk_mass_kg().contains(mass));
+        assert_eq!(bin.bulk_mass_kg().hi(), mass);
+    }
+    assert_eq!(original_mass, participating);
+    assert!(participating < film_mass(&bound));
+    assert_eq!(released.bound().water_mass_g(), r("0.06"));
+    assert_eq!(scission.occupied_bond_probability_a(), bounds("0", "0"));
+    assert_eq!(
+        scission.initial().conversion_a().bounds(),
+        bounds("0.95", "1")
+    );
+    assert_eq!(released.model_status(), "Estimated");
+    assert!(!released.admitted());
+}
+
+#[test]
+fn increasing_scission_releases_more_sol_and_its_support_retains_all_declared_endpoints() {
+    let (bound, solution) = fixture("1", "1");
+    let make = |lo, hi| {
+        NetworkMobileInventory::from_scission(
+            &bound,
+            &damaged(&bound, lo, hi),
+            film_mass(&bound),
+            assignments(&solution),
+            vec![],
+            "common conserved batch with varied damage",
+        )
+        .unwrap()
+    };
+    let lower = make("0.1", "0.1");
+    let higher = make("0.2", "0.2");
+    let supported = make("0.1", "0.2");
+    assert!(
+        lower.inventory().chemical_sol_mass_kg().hi()
+            < higher.inventory().chemical_sol_mass_kg().lo()
+    );
+    let outer = supported.inventory().chemical_sol_mass_kg();
+    for endpoint in [&lower, &higher] {
+        let mass = endpoint.inventory().chemical_sol_mass_kg();
+        assert!(outer.contains(mass.lo()) && outer.contains(mass.hi()));
+        assert_eq!(endpoint.bound().input(), bound.input());
+        for bin in endpoint.inventory().species() {
+            let ranged = supported
+                .inventory()
+                .species()
+                .iter()
+                .find(|candidate| candidate.id() == bin.id())
+                .unwrap();
+            assert!(ranged.bulk_mass_kg().contains(bin.bulk_mass_kg().lo()));
+            assert!(ranged.bulk_mass_kg().contains(bin.bulk_mass_kg().hi()));
+        }
+    }
+    assert!(supported.inventory().is_underidentified());
+    assert_eq!(supported.solution().conversion_a(), bounds("0.8", "0.9"));
+    assert_eq!(
+        supported.bound().input().conversion_a().bounds(),
+        bounds("1", "1")
+    );
+}
+
+#[test]
+fn damaged_inventory_requires_the_original_binding_even_when_surviving_states_match() {
+    let (bound, solution) = fixture("0.95", "1");
+    let (other, _) = fixture("0.8", "1");
+    let correct = damaged(&bound, "1", "1");
+    let wrong = damaged(&other, "1", "1");
+    // Complete deletion erases connectivity differences, but not provenance.
+    assert_eq!(correct.surviving_network(), wrong.surviving_network());
+    let error = NetworkMobileInventory::from_scission(
+        &bound,
+        &wrong,
+        film_mass(&bound),
+        assignments(&solution),
+        vec![],
+        "wrong original state",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, RefusalCode::SourceUnresolved);
+    assert!(
+        error
+            .reason
+            .contains("retained original PU/network binding")
+    );
+    // The old constructor must not silently accept a damaged state as a new
+    // chemical-conversion realization of the original recipe.
+    assert!(
+        NetworkMobileInventory::from_network(
+            &bound,
+            correct.surviving_network(),
+            film_mass(&bound),
+            assignments(&solution),
+            vec![],
+            "erased damage source",
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn scission_cannot_bypass_complete_mappings_or_retained_precursor_capacity() {
+    let (bound, solution) = fixture("0.95", "1");
+    let scission = damaged(&bound, "0.1", "0.2");
+    let mut missing = assignments(&solution);
+    missing.remove("participating-water");
+    let error = NetworkMobileInventory::from_scission(
+        &bound,
+        &scission,
+        film_mass(&bound),
+        missing,
+        vec![],
+        "missing water mapping",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, RefusalCode::SourceUnresolved);
+    assert!(error.reason.contains("exactly one explicit"));
+    let error = NetworkMobileInventory::from_scission(
+        &bound,
+        &scission,
+        bound.input().total_mass_g().checked_div(r("2000")).unwrap(),
+        assignments(&solution),
+        vec![],
+        "unbooked precursor loss",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, RefusalCode::SourceUnresolved);
+    assert!(
+        error
+            .reason
+            .contains("conserved participating precursor mass")
+    );
 }

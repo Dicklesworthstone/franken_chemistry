@@ -1,0 +1,49 @@
+# Synthetic declared reacting-group bookkeeping and ideal A3+B3 topology control.
+# Mapping every intact group to one initially formed A-B edge is an explicit premise.
+# This is not a degradation rate, hydrolysis mechanism validation or lifetime prediction.
+schema | fchem.migrant-ledger.v1
+run | declared-network-edge-cleavage
+bound | intact-urethane | CHNO2 | film | declared urethane reacting-group composition; host backbones excluded consistently
+bound | amine-end | NH2 | film | declared bound amine reacting-group composition after cleavage
+bound | hydroxyl-end | OH | film | declared bound hydroxyl reacting-group composition after cleavage
+molecule | water | H2O | illustrative reacting water inventory
+molecule | carbon-dioxide | CO2 | declared free carbon dioxide reaction product
+amount | intact-urethane | network:film | mol | 3
+amount | water | bulk | mol | 3
+water | water
+network | film | 1 | specified point conversion of the illustrative initial A3+B3 precursor network
+network-a | A3 | 3 | 1 | 300
+network-b | B3 | 3 | 1 | 600
+bond-population | formed-ab | intact-urethane | explicit one-to-one mapping of these 3 mol groups to all initially formed A-B edges | same original precursor batch; non-overlapping census of all initially formed A-B edges; every edge has the same independent deletion probability; bound products are terminal remnants with no new connectivity; no selective or internal cleavage
+law | cleavage | illustrative supplied cleavage extent; no kinetics inferred | consume one intact group and one water to create one amine end, one hydroxyl end and one carbon dioxide
+irreversible | cleavage | this control declares edge deletion only, with no network rebinding
+mechanism | declared-urethane-cleavage | balanced reacting-group bookkeeping with explicitly declared topology mapping
+term | declared-urethane-cleavage | intact-urethane | network:film | -1
+term | declared-urethane-cleavage | water | bulk | -1
+term | declared-urethane-cleavage | amine-end | network:film | 1
+term | declared-urethane-cleavage | hydroxyl-end | network:film | 1
+term | declared-urethane-cleavage | carbon-dioxide | bulk | 1
+
+# Synthetic reference cards illustrate independent state-specific declarations.
+plateau-state | original | film | 0 | dry-film-original | synthetic checkpoint reference original | same damaged dry participating phase at this history position; volume and Tg are separately supplied; no swelling or mass inference
+plateau-volume | original | 1/1000 | 1/1000 | illustrative | synthetic dry-volume control at original
+plateau-domain | original | 290 | 320 | 1 | 10 | synthetic plateau applicability for original
+plateau-tg | original | 250 | 260 | DMA tan-delta peak | synthetic measured-input Tg fixture at original; not a laboratory observation
+plateau-use | original | 300 | 300 | specification | authored use temperature | 1 | 1 | 20
+plateau-state | quarter-cleaved | film | 1 | dry-film-quarter-cleaved | synthetic checkpoint reference quarter-cleaved | same damaged dry participating phase at this history position; volume and Tg are separately supplied; no swelling or mass inference
+plateau-volume | quarter-cleaved | 1/1000 | 1/1000 | illustrative | synthetic dry-volume control at quarter-cleaved
+plateau-domain | quarter-cleaved | 290 | 320 | 1 | 10 | synthetic plateau applicability for quarter-cleaved
+plateau-tg | quarter-cleaved | 250 | 260 | DMA tan-delta peak | synthetic measured-input Tg fixture at quarter-cleaved; not a laboratory observation
+plateau-use | quarter-cleaved | 300 | 300 | specification | authored use temperature | 1 | 1 | 20
+plateau-dry-mass | quarter-cleaved | 600 | 600 | illustrative | independently declared synthetic dry mass | same damaged participating phase; not computed from group masses or precursor sol
+plateau-state | reverse-gel | film | 2 | dry-film-reverse-gel | synthetic checkpoint reference reverse-gel | same damaged dry participating phase at this history position; volume and Tg are separately supplied; no swelling or mass inference
+plateau-volume | reverse-gel | 1/1000 | 1/1000 | illustrative | synthetic dry-volume control at reverse-gel
+plateau-domain | reverse-gel | 290 | 320 | 1 | 10 | synthetic plateau applicability for reverse-gel
+plateau-tg | reverse-gel | 250 | 260 | DMA tan-delta peak | synthetic measured-input Tg fixture at reverse-gel; not a laboratory observation
+plateau-use | reverse-gel | 300 | 300 | specification | authored use temperature | 1 | 1 | 20
+
+plateau | before-cleavage | original
+reaction | first-quarter-cleaved | declared-urethane-cleavage | 3/4 | cleavage | forward
+plateau | after-quarter-cleavage | quarter-cleaved
+reaction | reverse-gel-boundary | declared-urethane-cleavage | 3/4 | cleavage | forward
+plateau | at-reverse-gel | reverse-gel

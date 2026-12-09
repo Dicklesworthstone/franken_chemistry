@@ -101,7 +101,10 @@ then drives branching, while the separate mass allocation drives the sol invento
 Each isocyanate population must contain enough mass for its own declared NCO groups.
 
 Residual water is attributed to the ingredient slots that carry it, with exact closure to
-the selected participating water amount. Its mass is removed from those carrier populations
+the selected participating water amount. A ranged residual-water support requires an explicit
+per-slot selection, including a zero attribution when selecting its dry endpoint. Only an
+exactly zero support may omit attribution; the compiler never silently selects dry chemistry
+from a moisture interval. Its mass is removed from those carrier populations
 before network masses are formed. Positive participating water requires the explicit
 ideal bifunctional-linker assumption. This A2 representation preserves precursor mass;
 it models neither CO2 release nor a measured cured mass. Solvent, catalyst and other
@@ -348,3 +351,92 @@ controls, an 81-case interior parameter grid, tight uncertainty limits, overlapp
 equal endpoint bands, source preservation, invalid supports, method/scope mismatches,
 and rejection of every predicted Tg by the measured plateau premise. `tests/cure_tg_cli.rs`
 exercises the command, exact JSON values, provenance, bounded intake and refusal paths.
+
+## Equilibrium Young's modulus of the dry network
+
+Plan §12.3 and BD-350.04 define the elastic conversion for a homogeneous isotropic
+material. The optional network flag selects one permanent model member and supplies
+a positive, sourced relaxed bulk modulus, in pascals, for the same dry state:
+
+```text
+--equilibrium-young MEMBER isotropic-dry K_LOW_PA K_HIGH_PA KIND SOURCE FAMILY_OR_PHASE TEMP_LOW_K TEMP_HIGH_K CONVERSION_LOW CONVERSION_HIGH
+```
+
+`MEMBER` selects `affine`, `phantom` or `trapped`. The trapped choice also requires
+the linear-precursor declarations above. The declared bulk record covers the whole
+temperature and family-A conversion supports of the network query. Scope, temperature
+and conversion checks run even below gel. The caller declares homogeneous isotropy
+and the shared dry reference state.
+
+The returned equilibrium uniaxial modulus is `E = 9KG / (3K + G)`. This function
+increases in both positive bulk modulus and nonnegative permanent shear modulus, so
+outward interval arithmetic at the lower and upper corners encloses the model over
+the entire input box. Pre-gel E is exactly zero, including for a melt with a large
+relaxing amplitude. The numerical support describes the model only. The command keeps
+its original shear outputs beside the new estimate or its scoped refusal. A converted
+value has no grants and the command does not install a Maxwell material card.
+
+## Undrained simple shear at a declared film prestate
+
+Plan §12.3 and BD-350.06 define a current-configuration tangent at fixed solvent
+content. The network command accepts a dry-to-current deformation gradient in
+row-major order. For example, a film held at its original lateral dimensions
+and currently three times its dry thickness can use
+
+```text
+--deformed-shear phantom "coating phase" "lab XYZ" "conditioned film" "example thickness and lateral constraints" 1 0 0 0 1 0 0 0 3
+```
+
+The caller supplies the usual reference volume and plateau query. The phase
+must match, and the checkpoint, orthonormal reporting frame and gradient
+source must be named. This is the conditional response of the same Gaussian
+chemical network with its selected affine or phantom dry permanent modulus
+G₀. Changes in strand population, phase, temperature applicability, or
+constitutive law under swelling require separate evidence.
+
+At F and J = det(F) > 0, write B = FFᵀ. The material contribution to Cauchy
+stress is G₀B/J up to isotropic pressure. For an incremental spatial
+displacement gradient ∂uᵢ/∂xⱼ = γ, i ≠ j, the updated gradient is
+(I + γ eᵢ⊗eⱼ)F. Its determinant stays J. Differentiating σᵢⱼ gives G₀Bⱼⱼ/J.
+The JSON reports all six ordered planes in the named spatial frame, using
+one-based axis labels. Each includes the tangent, initial shear stress and
+the difference σⱼⱼ − σᵢᵢ. The latter two are independent of hydrostatic
+pressure. For the example, G₁₃ = 3G₀ and G₃₁ = G₀/3. Isotropic swelling to
+J=8 instead gives Gᵢⱼ=G₀/2 in every plane. A rotation applies to the rows
+of F before evaluation in the reporting frame.
+
+Geometry uses checked rationals; the dry-modulus enclosure propagates by
+outward interval multiplication. The gradient is a point declaration.
+The calculation does not infer equilibrium swelling, include solvent
+transport, or establish an empirical validity or admission claim.
+
+## Loaded film stress and substrate reaction
+
+Add a normal service load to a declared deformation with
+
+```text
+--face-normal-stress NX NY NZ LOW_PA HIGH_PA KIND SOURCE FRAME CHECKPOINT
+```
+
+The face normal is an outward direction in the current orthonormal reporting
+frame and can be supplied at any nonzero scale. Both frame and checkpoint
+must match the deformation. The applied scalar is the normal component of
+Cauchy stress, positive in tension. Zero gives a zero **normal** load.
+An oblique face can still carry shear traction, which appears in the output.
+
+For unit direction n, B = FFᵀ and β = n·B·n, the condition n·σ·n = t fixes
+σ = (G₀/J)(B − βI) + tI. The command reports the current Cauchy tensor, the
+first Piola–Kirchhoff tensor P = JσF⁻ᵀ (force per original dry area), and
+traction σn (force per current face area). P rows refer to spatial force and
+columns to dry reference face normals. The grouping of each component retains
+its shared dry modulus and applied-load supports. All values are conditional
+model estimates for the supplied prestate and imposed normal stress.
+
+For F = diag(1,1,J) with a normally unloaded top face, the signed in-plane
+Cauchy stress is G₀(1/J − J), and the nominal in-plane stress on the dry
+reference is G₀(1 − J²). Multiplying the latter by the original lateral
+face area gives the in-plane force transmitted across that face. At J=3,
+they are −8G₀/3 and −8G₀ respectively. Absolute stresses require the face
+load. The tangents and stress differences remain available independently.
+This operation uses a supplied deformation; an uptake or adhesion failure
+prediction needs its own material data and constitutive law.

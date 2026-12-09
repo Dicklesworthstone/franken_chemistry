@@ -70,7 +70,7 @@ fn rule_6_the_seed_rows_each_pass_their_kinds_floor() {
         fail.push(format!("live check: {v}"));
     }
     log("bd059_05_seed_floor.jsonl", &lines);
-    assert_eq!(reg.rows.len(), 14);
+    assert_eq!(reg.rows.len(), 16);
     assert!(fail.is_empty(), "{}", fail.join("\n"));
 }
 

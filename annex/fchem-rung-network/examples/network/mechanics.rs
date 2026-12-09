@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 use super::bound_pu::design::{invalid, missing, refused, string, take};
 use super::bound_pu::pu::quantity;
 use super::bound_pu::{set_once, sourced};
+use super::deformation::{DeformationQuery, parse_face_load};
+use fchem_rung_network::deformation::FaceNormalLoad;
+use super::equilibrium::YoungQuery;
 use super::{ivl, sourced_json};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
@@ -26,6 +29,9 @@ pub(super) const HELP: &[&str] = &[
     "--frequency-hz LOW HIGH (positive frequency band for the reported plateau members)",
     "--tg-k LOW HIGH SOURCE METHOD FAMILY_OR_PHASE (method-keyed measured Tg band in kelvin)",
     "--plateau-margin-k MARGIN (positive margin; use-temperature lower endpoint must exceed Tg upper endpoint plus margin)",
+    "--face-normal-stress NX NY NZ LOW_PA HIGH_PA KIND SOURCE FRAME CHECKPOINT (with --deformed-shear; signed force per current face area, tension positive)",
+    "--deformed-shear MEMBER FAMILY_OR_PHASE FRAME CHECKPOINT SOURCE F11 F12 F13 F21 F22 F23 F31 F32 F33 (affine or phantom; dry-to-current gradient in the stated frame)",
+    "--equilibrium-young MEMBER isotropic-dry K_LOW_PA K_HIGH_PA KIND SOURCE FAMILY_OR_PHASE TEMP_LOW_K TEMP_HIGH_K CONVERSION_LOW CONVERSION_HIGH (member: affine, phantom or trapped)",
     "--entanglement-plateau-pa LOW HIGH KIND SOURCE (precursor shear plateau already on the same dry network reference volume)",
     "--entanglement-h LOW HIGH KIND SOURCE (junction constraint factor in [0,1]: affine 0, phantom 1)",
     "--entanglement-reference FAMILY_OR_PHASE METHOD TEMP_LOW_K TEMP_HIGH_K FREQ_LOW_HZ FREQ_HIGH_HZ (source validity bands)",
@@ -43,6 +49,9 @@ pub(super) struct MechanicsOptions {
     tg: Option<Result<MeasuredTg>>,
     margin: Option<Rational>,
     entanglement: EntanglementOptions,
+    equilibrium: Option<Result<YoungQuery>>,
+    deformation: Option<Result<DeformationQuery>>,
+    face_load: Option<Result<FaceNormalLoad>>,
 }
 
 impl MechanicsOptions {
@@ -89,6 +98,18 @@ impl MechanicsOptions {
                 let margin = &take(arguments, cursor, 1, flag)?[0];
                 set_once(&mut self.margin, margin.parse()?, flag)?;
             }
+            "--face-normal-stress" => {
+                let fields = take(arguments, cursor, 9, flag)?;
+                set_once(&mut self.face_load, parse_face_load(fields), flag)?;
+            }
+            "--deformed-shear" => {
+                let fields = take(arguments, cursor, 14, flag)?;
+                set_once(&mut self.deformation, DeformationQuery::parse(fields), flag)?;
+            }
+            "--equilibrium-young" => {
+                let fields = take(arguments, cursor, 11, flag)?;
+                set_once(&mut self.equilibrium, YoungQuery::parse(fields), flag)?;
+            }
             _ => return self.entanglement.parse(flag, arguments, cursor),
         }
         Ok(true)
@@ -105,7 +126,10 @@ impl MechanicsOptions {
             || self.frequency.is_some()
             || self.tg.is_some()
             || self.margin.is_some()
-            || entanglement.requested();
+            || entanglement.requested()
+            || self.equilibrium.is_some()
+            || self.deformation.is_some()
+            || self.face_load.is_some();
         let density = match (self.volume, self.mass) {
             (Some(volume), Some(mass)) => Some(NetworkDensity::from_solution_with_mass(
                 solution, volume, mass,
@@ -145,8 +169,22 @@ impl MechanicsOptions {
         };
         let plateau_json = match response() {
             Ok(value) => {
-                let (trapped, temporary) = entanglement.output(solution, &value, bound);
-                plateau_json(&value, trapped, temporary)
+                let evaluated = entanglement
+                    .requested()
+                    .then(|| entanglement.evaluate(solution, &value, bound));
+                let young = self.equilibrium.map(|query| {
+                    query.and_then(|q| q.output(&value, evaluated.as_ref()))
+                        .unwrap_or_else(refused_json)
+                });
+                let (trapped, temporary) = entanglement.output(evaluated.as_ref());
+                let deformed = match (self.deformation, self.face_load) {
+                    (Some(query), load) => Some(
+                        query.and_then(|q| q.output(&value, load)).unwrap_or_else(refused_json)
+                    ),
+                    (None, Some(_)) => Some(refused_json(missing("--deformed-shear"))),
+                    (None, None) => None,
+                };
+                plateau_json(&value, trapped, temporary, young, deformed)
             }
             Err(error) => refused_json(error),
         };
@@ -209,7 +247,19 @@ fn density_json(value: &NetworkDensity) -> String {
     )
 }
 
-fn plateau_json(value: &PlateauResponse, trapped: String, temporary: String) -> String {
+fn plateau_json(
+    value: &PlateauResponse,
+    trapped: String,
+    temporary: String,
+    young: Option<String>,
+    deformed: Option<String>,
+) -> String {
+    let deformed = deformed.map_or_else(String::new, |record| {
+        format!(r#""deformed_shear":{record},"#)
+    });
+    let young = young.map_or_else(String::new, |record| {
+        format!(r#""equilibrium_young":{record},"#)
+    });
     let query = value.query();
     let tg = query.tg();
     format!(
@@ -219,7 +269,7 @@ fn plateau_json(value: &PlateauResponse, trapped: String, temporary: String) -> 
             r#""measured_tg":{{"temperature":{},"method":{},"family_or_phase":{}}},"#,
             r#""margin_k":{},"gas_constant_j_per_mol_k":"{}","#,
             r#""affine_permanent_shear":{},"phantom_permanent_shear":{},"#,
-            r#""temporary_entanglement":{},"trapped_entanglement":{},"#,
+            r#""temporary_entanglement":{},"trapped_entanglement":{},{}{}"#,
             r#""interpretation":"Conditional homogeneous ideal-model members on a caller-declared family/phase; their spread is not a physical error bound."}}"#
         ),
         string(query.scope()),
@@ -235,6 +285,8 @@ fn plateau_json(value: &PlateauResponse, trapped: String, temporary: String) -> 
         ivl(value.phantom_permanent_shear_pa(), "Pa"),
         temporary,
         trapped,
+        young,
+        deformed,
     )
 }
 
@@ -359,12 +411,10 @@ impl EntanglementOptions {
     }
 
     fn output(
-        self,
-        solution: &NetworkSolution,
-        chemical: &PlateauResponse,
-        bound: &BoundNetwork,
+        &self,
+        evaluated: Option<&Result<EntangledPlateauResponse>>,
     ) -> (String, String) {
-        if !self.requested() {
+        let Some(evaluated) = evaluated else {
             return (
                 absent(
                     "Supply an explicit linear-precursor trapping model and sourced entanglement parameters.",
@@ -373,16 +423,16 @@ impl EntanglementOptions {
                     "Supply the precursor plateau and trapping declaration to separate its relaxing amplitude.",
                 ),
             );
-        }
-        match self.evaluate(solution, chemical, bound) {
+        };
+        match evaluated {
             Ok(value) => {
                 let temporary = format!(
                     r#"{{"status":"estimated","authority":"unadmitted","shear_amplitude":{},"interpretation":"Relaxing amplitude in the declared precursor-plateau band; relaxation spectrum unspecified, no equilibrium contribution."}}"#,
                     ivl(value.temporary_shear_pa(), "Pa"),
                 );
-                (entanglement_json(&value, &self.linear_slots), temporary)
+                (entanglement_json(value, &self.linear_slots), temporary)
             }
-            Err(error) => (refused_json(error.clone()), refused_json(error)),
+            Err(error) => (refused_json(error.clone()), refused_json(error.clone())),
         }
     }
 }

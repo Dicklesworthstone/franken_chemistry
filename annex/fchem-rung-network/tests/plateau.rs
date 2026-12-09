@@ -241,3 +241,172 @@ fn invalid_reference_volume_and_frequency_refuse() {
         .is_err()
     );
 }
+
+#[test]
+fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
+    use fchem_rung_network::equilibrium::{EquilibriumBulk, PermanentMember};
+
+    let bulk = |scope, temps, conversions, low, high| {
+        EquilibriumBulk::isotropic_dry(
+            scope,
+            temps,
+            conversions,
+            QuantityInput::specified(range(low, high), "synthetic relaxed bulk modulus").unwrap(),
+        )
+    };
+    let scope = "synthetic uniform network";
+    let temps = range("299", "301");
+    let conversions = range("0", "1");
+    let compressible = bulk(scope, temps, conversions, "2000", "4000").unwrap();
+    let response = |lo, hi| {
+        let solution = solve(&fixture(lo, hi)).unwrap();
+        let density =
+            NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+        PlateauResponse::from_density(density, query()).unwrap()
+    };
+    let full = response("1", "1");
+    let rt = 8.314_462_618_153_24 * 300.0;
+    for (member, shear) in [
+        (PermanentMember::Affine(&full), 3.0 * rt),
+        (PermanentMember::Phantom(&full), rt),
+    ] {
+        let band = compressible.young_pa(member).unwrap();
+        let expected = |k| 9.0 * k * shear / (3.0 * k + shear);
+        assert!(band.contains(expected(2000.0)));
+        assert!(band.contains(expected(4000.0)));
+        assert!((band.lo() - expected(2000.0)).abs() < 1e-7);
+        assert!((band.hi() - expected(4000.0)).abs() < 1e-7);
+        assert!(band.hi() < 3.0 * shear);
+    }
+    let no_gel = response("0", "0.4");
+    let zero = compressible.young_pa(PermanentMember::Affine(&no_gel)).unwrap();
+    assert_eq!((zero.lo(), zero.hi()), (0.0, 0.0));
+    let crossing = response("0.4", "1");
+    let mixed = compressible.young_pa(PermanentMember::Affine(&crossing)).unwrap();
+    assert_eq!(mixed.lo(), 0.0);
+    assert!(mixed.hi() > 0.0);
+    for unsupported in [
+        bulk("other phase", temps, conversions, "2", "4"),
+        bulk(scope, range("301", "305"), conversions, "2", "4"),
+        bulk(scope, temps, range("0", "0.9"), "2", "4"),
+    ] {
+        let refusal = unsupported.unwrap().young_pa(PermanentMember::Affine(&full)).unwrap_err();
+        assert_eq!(refusal.code, RefusalCode::RungSlotSemantics);
+    }
+    assert!(bulk(scope, temps, conversions, "0", "100").is_err());
+    assert!(EquilibriumBulk::isotropic_dry(scope, temps, conversions, QuantityInput::command(q("2"))).is_err());
+}
+
+#[test]
+fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
+    use fchem_rung_network::deformation::{GaussianMember, NetworkPrestate};
+
+    let solution = solve(&fixture("1", "1")).unwrap();
+    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let response = PlateauResponse::from_density(density, query()).unwrap();
+    let state = |rows: [[&str; 3]; 3]| NetworkPrestate {
+        scope: query().scope().to_owned(),
+        frame: "laboratory XYZ".into(),
+        checkpoint: "after conditioning".into(),
+        source: "synthetic imposed gradient".into(),
+        gradient: rows.map(|row| row.map(q)),
+    };
+    let rt = 8.314_462_618_153_24 * 300.0;
+    let iso = state([["2","0","0"],["0","2","0"],["0","0","2"]]);
+    let iso = iso.apply(&response, GaussianMember::Phantom).unwrap();
+    assert_eq!(iso.jacobian(), q("8"));
+    let g12 = iso.simple_shear(0, 1).unwrap().tangent_pa;
+    assert!(g12.contains(0.5 * rt));
+    assert!(!g12.contains(rt / 8.0));
+
+    let film = state([["1","0","0"],["0","1","0"],["0","0","3"]]);
+    let g0 = 3.0 * rt;
+    let film = film.apply(&response, GaussianMember::Affine).unwrap();
+    let xz = film.simple_shear(0, 2).unwrap();
+    let zx = film.simple_shear(2, 0).unwrap();
+    assert!(xz.tangent_pa.contains(3.0 * g0));
+    assert!(zx.tangent_pa.contains(g0 / 3.0));
+    assert!(xz.normal_stress_difference_pa.contains(8.0 * g0 / 3.0));
+    assert!(zx.normal_stress_difference_pa.contains(-8.0 * g0 / 3.0));
+    assert_eq!(xz.initial_shear_stress_pa.hi(), 0.0);
+
+    // Rotate the same film about y with cos=4/5, sin=3/5. Its volume is
+    // invariant, but its xz response in the laboratory frame changes.
+    let rotated = state([["4/5","0","9/5"],["0","1","0"],["-3/5","0","12/5"]]);
+    let rotated = rotated.apply(&response, GaussianMember::Affine).unwrap();
+    assert_eq!(rotated.jacobian(), q("3"));
+    let xz = rotated.simple_shear(0, 2).unwrap();
+    assert!(xz.tangent_pa.contains(g0 * 51.0 / 25.0));
+    assert!(xz.initial_shear_stress_pa.contains(g0 * 32.0 / 25.0));
+    assert!(rotated.simple_shear(1, 1).is_err());
+    assert!(rotated.simple_shear(3, 1).is_err());
+
+    for bad in [
+        state([["0","0","0"],["0","1","0"],["0","0","1"]]),
+        state([["-1","0","0"],["0","1","0"],["0","0","1"]]),
+        NetworkPrestate { scope: "other phase".into(), ..rotated.prestate().clone() },
+    ] {
+        assert_eq!(bad.apply(&response, GaussianMember::Affine).unwrap_err().code, RefusalCode::RungSlotSemantics);
+    }
+}
+
+#[test]
+fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
+    use fchem_rung_network::deformation::{FaceNormalLoad, GaussianMember, NetworkPrestate};
+
+    let solution = solve(&fixture("1", "1")).unwrap();
+    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let response = PlateauResponse::from_density(density, query()).unwrap();
+    let state = |rows: [[&str; 3]; 3]| NetworkPrestate {
+        scope: query().scope().to_owned(),
+        frame: "lab xyz".into(),
+        checkpoint: "conditioned film".into(),
+        source: "synthetic geometry".into(),
+        gradient: rows.map(|row| row.map(q)),
+    };
+    let film = state([["1","0","0"], ["0","1","0"], ["0","0","3"]]);
+    let model = film.apply(&response, GaussianMember::Phantom).unwrap();
+    let mut load = FaceNormalLoad {
+        frame: "lab xyz".into(),
+        checkpoint: "conditioned film".into(),
+        outward: [q("0"), q("0"), q("2")],
+        normal_stress_pa: QuantityInput::specified(range("-120", "-80"), "external pressure").unwrap(),
+    };
+    let g = 8.314_462_618_153_24 * 300.0;
+    let stress = model.under_normal_load(&load).unwrap();
+    for t in [-120.0, -80.0] {
+        assert!(stress.cauchy_pa[0][0].contains(t - 8.0 * g / 3.0));
+        assert!(stress.first_piola_pa[0][0].contains(3.0 * t - 8.0 * g));
+        assert!(stress.cauchy_pa[2][2].contains(t));
+        assert!(stress.first_piola_pa[2][2].contains(t));
+        assert!(stress.face_traction_pa[2].contains(t));
+    }
+    assert_eq!(stress.face_traction_pa[0].hi(), 0.0);
+
+    // A sheared state and oblique face have nonzero tangential traction. Only
+    // the normal component is prescribed. P·Fᵀ = Jσ in every component.
+    let sheared = state([["1","1","0"], ["0","1","0"], ["0","0","2"]]);
+    let model = sheared.apply(&response, GaussianMember::Phantom).unwrap();
+    load.outward = [q("3"), q("4"), q("0")];
+    load.normal_stress_pa = QuantityInput::measured(range("17", "17"), "normal load cell").unwrap();
+    let oblique = model.under_normal_load(&load).unwrap();
+    let t = oblique.face_traction_pa;
+    assert!((0.6 * t[0].midpoint() + 0.8 * t[1].midpoint() - 17.0).abs() < 1e-8);
+    assert!((0.8 * t[0].midpoint() - 0.6 * t[1].midpoint()).abs() > 1.0);
+    let f = [[1.0,1.0,0.0], [0.0,1.0,0.0], [0.0,0.0,2.0]];
+    for i in 0..3 {
+        for j in 0..3 {
+            let pullback: f64 = (0..3).map(|k| oblique.first_piola_pa[i][k].midpoint() * f[j][k]).sum();
+            assert!((pullback - 2.0 * oblique.cauchy_pa[i][j].midpoint()).abs() < 1e-8);
+        }
+    }
+    load.outward = [q("-6"), q("-8"), q("0")];
+    let reverse = model.under_normal_load(&load).unwrap();
+    assert_eq!(reverse.cauchy_pa, oblique.cauchy_pa);
+    assert!((reverse.face_traction_pa[0].midpoint() + t[0].midpoint()).abs() < 1e-8);
+    load.outward = [Rational::ZERO; 3];
+    assert!(model.under_normal_load(&load).is_err());
+    load.outward[2] = Rational::ONE;
+    load.checkpoint = "different checkpoint".into();
+    assert!(model.under_normal_load(&load).is_err());
+}

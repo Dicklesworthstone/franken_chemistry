@@ -188,6 +188,7 @@ workers), so the declared replay scope is `same-isa` until a second-ISA run exis
 | `ProcessRoute::with_inputs`, `validate_recipe_binding`, schema-2 codec; `EnvironmentProfile` constructors | `ExactValue` (commanded topology and setpoints only) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::compile` range balance and achieved-index range; `final_after_co2_rows` | `CertifiedEnclosure` | `Proof` (checked rational interval arithmetic encloses every combination; may be wider than the attainable range) | `same-isa` | `none` | x86-64 Linux (rch workers) |
 | `compile_bound_pu`, `FoamGasSupport`, `FoamComposition`, `PcmLatentBudget`, `CoupledMassFraction` | `CertifiedEnclosure` | `Proof` (exact rational monotone-extrema and subdivision enclosures) | `same-isa` | `none` | x86-64 Linux (rch workers) |
+| `WeighedFeed::achieved_pu_index` | `CertifiedEnclosure` | `Proof` (monotone site, assay and reading bounds, positive active-H denominator and linear-fractional extrema at the four shared calibration corners) | `same-isa` | `none` | x86-64 Linux |
 | `RecipeDecl::bind_pu` | `CertifiedEnclosure` (conditional on the retained assay and moisture declarations) | `Proof` (exact batch scaling and the shared bound-PU kernel; original commands and full input ranges retained) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::evaluate` | `ExactValue` (conditional on one declared segment coordinate) | n/a (exact) | `same-isa` | `none` | x86-64 Linux |
 | `PcmLatentSegment::enclosure`; `CoupledMassFraction` constant-denominator quadratic path | `CertifiedEnclosure` | `Proof` (affine positive-denominator minimum; exact rational stationary-point extrema or interval subdivision, with residual gap) | `same-isa` | `none` | x86-64 Linux |
@@ -267,11 +268,198 @@ has none for these gates), so no gate is claimed met.
 No output is a measured batch property, a prediction interval, or a `Verified` or `Validated` claim, and none
 qualifies a recipe for production.
 
+### Weighed batch feed (§31.8, partial BD-554)
+
+`basis::weighed::WeighedFeed::bind` pairs a compiled recipe with separately recorded net balance indications.
+The weighing record binds the formulation ID and the absolute programmed batch total. A gram recipe must match
+that total. For relative recipes the programmed slot masses equal the commanded feed fractions times that total.
+A single calibration rectangle covers all slots, with corrected mass in grams equal to scale times net indication
+plus offset, once per independently dispensed slot. Cumulative readings and gross/tare pairs require a different
+measurement model. Individual indication intervals form a box conditional on the same calibration. No probability
+law or covariance estimate is inferred.
+
+`evaluate` returns one jointly feasible set of masses and fractions. `fraction_bounds` gives exact individual
+projections. For each projection, monotonicity selects opposite reading endpoints for the slot and its complement.
+The remaining ratio is monotone or constant in offset divided by scale, so its attainable extreme endpoints suffice.
+The constructor checks the smallest corrected mass per slot and requires a strictly positive lower bound for
+the corrected total throughout the support.
+
+Run `cargo run --locked -p fchem-formulation --example recipe -- weighed RECIPE.toml WEIGHING.toml`.
+Either document may come from standard input via `-`. The weighing document uses the existing bounded TOML reader.
+The following two-slot example shows its shape. Replace the ID with the full ID printed by the recipe command
+and provide the batch's programmed total and every slot's indication or indicated range.
+
+```toml
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "<full formulation ID from the issued recipe>"
+programmed_total_g = "10"
+source = "synthetic weighing event A"
+calibration_source = "synthetic balance calibration B"
+scale = ["0.99", "1.01"]
+offset_g = "0"
+[indicated_g]
+binder = "3"
+filler = ["6.9", "7.1"]
+```
+
+Origin accepts `illustrative` or the caller's `batch_record` declaration. The report retains the calibration,
+sources, input document hashes, commanded slot masses, indicated grams, corrected total and fraction projections.
+The reported fractions apply to dispensed feed before reaction, transfer or gas loss. Physical validation and
+acceptance of the batch require separate evidence.
+
+For a polyurethane batch, add the following section to the weighing record. The section below fits the
+illustrative §31.5 coating. Residual water is a physically scoped amount already present in the weighed
+ingredients, additional to explicit water slots. Each excluded slot supplies its own rationale.
+
+```toml
+[pu]
+residual_water_g = ["0", "0.02"]
+residual_water_source = "illustrative moisture specification"
+[pu.inactive]
+solvent = "assumed to contribute no active H"
+catalyst = "assumed to contribute no active H"
+```
+
+The report carries the index based on commanded masses alongside the achieved index from corrected indications.
+`WeighedFeed::achieved_pu_index` uses the original assay ranges, acid convention and the same balance
+correction for every slot. It proves a positive lower bound for counted active-H equivalents before division.
+The extrema cover the declared box of assay, residual moisture and indicated mass ranges. A sole shared scale
+cancels when residual moisture is zero. An additive offset or a separate moisture amount can affect the index.
+
+### Final article mass and retained input fractions
+
+An optional `[article]` in the same weighing document records one independent net weighing of the whole
+article after processing. It cites the same feed event and balance calibration. The model permits material to
+leave the batch, and each named retained slot needs a source supporting complete retention of its input mass.
+A weighed coupon, gross/tare subtraction, additions during processing or a different calibration require a
+different accounting model. A retained input mass can become part of a reaction product.
+
+```toml
+[article]
+feed_source = "synthetic weighing event A"
+calibration_source = "synthetic balance calibration B"
+source = "synthetic whole article after conditioning"
+indicated_g = ["8.8", "9.0"]
+[article.retained]
+filler = "synthetic nonvolatile filler retained in this article"
+```
+
+The `article` output gives corrected mass, unassigned net loss, retained slot fraction projections and the fraction
+of remaining article mass. No chemical identity is assigned to the loss. The bounds require a positive final mass,
+nonnegative loss and enough final material to accommodate all declared retained slots throughout the shared support.
+The remainder comes from bounding the retained group together. `WeighedArticle::evaluate` returns one closing
+composition at a selected set of readings and a common calibration. The method uses interval endpoints of the
+readings and shared offset/scale for the linear-fractional projections.
+
 **Known gaps.**
 
 Sourced atomic-weight admission (PU-CONV-1's O 15.999 and K 39.098 lie outside the pinned
 pack's intervals; `conventional_weight_checks`), `CandidateDesign` architecture (refused at M0), protocol and claim passport integration, full conversion-kind
 coverage, alias detection when one physical ingredient is entered under different labels, and
-performance-gate receipts remain open. Measured masses, reaction extents and
-losses need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
+performance-gate receipts remain open. Reaction extents, species-resolved losses and their coupling to weighed feed still need BD-554's joint `RealizedComposition`; the `final-after-co2` rows here are a
 derivation from the commanded feed (`derivation_only()`), not a realized composition or independent marginals.
+
+### DSC heat capacity of a retained PCM capsule population
+
+The optional `article.latent` table on a `fchem.weighing.v1` record selects one retained capsule slot and one DSC branch. The outputs are the full-transition latent energy magnitude contributed by **that slot** in J/article and J/g of the whole finished article. Other capsule populations, sensible heat, partial transitions, recharge kinetics and use-temperature history are outside the integral.
+
+The parent article must declare complete slot retention. `core_retention_source` separately states that the core survives at its recipe core/shell mass share at this checkpoint. `enthalpy_transfer_source` identifies the premise for applying the measured core's full branch integral at the declared scan, cycle, thermal history and all supported loadings, with additive heat. Each is a sourced caller declaration. The DSC core ingredient ID (including a grade's specification revision), scan branch and J/g-core basis must match. The command reuses `CoreDscCard` and its validation of a positive scan rate, nonnegative measured enthalpy and identified record.
+
+Append the following fields after an article table retaining the capsule slot. The independent DSC record must supply its core ingredient ID and its own document digest. The recipe report displays the ordered core ID at the capsule ingredient's `subassembly.core.id`.
+
+```toml
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "reference to intact core and unchanged core/shell loading"
+enthalpy_transfer_source = "reference to full-transition transfer on the same second heating scan"
+[article.latent.dsc]
+core_ingredient_id = "<fchem:ingredient:... from the DSC record>"
+document_blake3 = "<blake3:... of the DSC record>"
+revision = "r1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "DSC scan reference"
+enthalpy = ["180", "200"]
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after full crystallization"
+```
+
+With a separate capsule indication of 8–10 g, a 50–60 g article indication, scale 1–2, offset 0–1 g, core loading 0.80–0.90, and core integral 180–200 J/g, the synthetic control yields **1,152–3,780 J/article** and **96/5–660/17 J/g-finished-article**. For the normalized result, the article's coupled retained-fraction projection is multiplied by the core share and core enthalpy. This keeps the same calibration in both weighings. These are conditional coordinate bounds over the declared box, with no measured article capacity or admission grant inferred.
+
+
+### Calorimeter trace to retained article energy
+
+A core scan can supply raw time, signed heat flow and baseline in place of the precomputed
+`article.latent.dsc.enthalpy`. Keep the core identity, record digest, scan branch, rate, cycle,
+history and transfer declarations. Add the following tables to that DSC record.
+
+```toml
+[article.latent.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = "1"
+correction_gain = "1"
+window_correction_mj = "0"
+reduction_source = "synthetic calibration, weighed core sample and linear signal between readings"
+samples = [["0","1","1"], ["10","16","2"], ["20","7","3"]]
+[article.latent.dsc.trace.tail]
+method = "first-order-return"
+tau_s = ["5","10"]
+source = "synthetic isolated transition, initial equilibrium and zero event input after 20 s"
+```
+
+Each row contains seconds, indicated mW and baseline mW. Time must increase.
+The indicated excess power is oriented to the branch using the declared endotherm or exotherm sign.
+Signed trapezoids integrate the observations across the stated window.
+The signed `window_correction_mj` includes any uncertainty in baseline subtraction, time sampling and
+interpolation, on the indicated branch-oriented scale. Zero asserts exact interpolation and baseline
+for this control. `correction_gain` is true power per indicated excess power.
+The gain and sample mass apply once to the sum of window and omitted heat.
+
+For the first-order return, the source must support an equilibrated pre-event instrument, a complete
+input event by the final reading and exponential decay of the baseline-subtracted residual. The area
+remaining after the last reading is the residual power times the time constant. Supply
+`terminal_correction_mw` as an interval of true-minus-indicated branch-oriented power if the
+final excess power has baseline or measurement uncertainty. This endpoint correction changes the
+tail and is separate from the area correction inside the window. Its omission declares an exact
+terminal residual on the indicated scale. The tail source must support this declaration.
+For a 4 mW residual, a correction of −1 to +1 mW and a 10 s time constant give a 30–50 mJ tail. If another response
+applies, select `method = "bounded"` and supply `indicated_mj` with a source covering *both* sides of
+the window. Missing support for omitted heat returns `FCHEM-PROT-TAIL-UNBOUNDED`. Completely
+unobserved earlier transitions, coalescing peaks and different thermal histories require independent
+evidence before selecting a full-branch heat.
+
+The example's 160 mJ window and residual 20–40 mJ on a 1 mg core give 180–200 J/g core. JSON reports
+the window, omitted part and full integral separately. The typed card retains the complete trace,
+calibration and reduction. Its heat has derived origin. A weighing document can use this same
+reduction for the article report and subsequent recharge calculations without re-entering the
+measured inventory or treating the derived integral as an independent measurement.
+
+### Measured melting heat after a documented rest
+
+For a rest-and-repeat comparison of a core aliquot, include a reference melting trace in
+`article.latent.dsc`. Add a later melting acquisition under `article.latent.repeat.dsc`,
+with the same complete DSC fields and nested `trace` and `trace.tail` tables. The parent specifies
+the elapsed rest and supported specimen temperature.
+
+```toml
+[article.latent.repeat]
+duration_s = "1800"
+temperature_k = ["289","291"]
+matching_source = "same sealed core aliquot, mass and instrument power calibration in both cycles"
+conditioning_source = "reference fully crystallized, completely melted, then rested before reheating"
+```
+
+The `rest_repeat` result is the ratio of repeat to reference integrated melting heat for this
+acquisition sequence. Both scans must use the same core, heating rate, sample-mass support and
+gain support, with a later cycle index and a strictly positive reference heat throughout its
+support. Both must bound their omitted tails. The operator supplies the evidence for one
+unchanged aliquot and calibration, as matching numerical ranges alone do not establish that.
+Each trace keeps its own baseline, window correction and tail support. The ratio uses the
+indicated full areas, which cancels the common gain and mass exactly. For 180 and 90 indicated
+mJ this gives 1/2 even with a common gain of 1–2 and mass of 1–3 mg. Bounds above one remain
+visible. This observation characterizes the core scan and rest sequence. Transferring it to
+a foam article's cooling history requires separate evidence.

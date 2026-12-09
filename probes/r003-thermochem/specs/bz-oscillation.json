@@ -1,0 +1,14 @@
+{
+  "schema": "r003.bz.v1",
+  "method": "compare",
+  "f": 1,
+  "epsilon": 0.01,
+  "epsilon_prime": 0.0001,
+  "q": 0.0008,
+  "end_tau": 100,
+  "samples": 2001,
+  "rtol": 1e-7,
+  "atol": 1e-10,
+  "max_step_tau": 0.05,
+  "initial": null
+}

@@ -1,0 +1,185 @@
+# Recipe-bound PCM recharge with thermal feedback
+
+`recipe_coupled_recharge` connects an authored formulation, its conserved PCM
+core, separately identified crystallization and melting DSC records, and a
+population thermal history. It computes heat released during recharge and the
+capacity available to absorb heat on a later melting scan. A single command
+retains the recipe, capsule identity, original material supports, explicit
+physical selection, class sources, bath history and numerical diagnostics.
+
+This is an **Estimated, unadmitted calculation conditional on the selected
+physical realization**. It combines the existing common-temperature solver with
+recipe accounting. It neither propagates the full physical uncertainty through
+the nonlinear thermal history nor establishes experimental validation, intact
+shells, phase identity or cycling durability.
+
+## Run the authored synthetic control
+
+The argument file
+[`recipe_coupled_recharge_args.json`](../examples/recipe_coupled_recharge_args.json)
+is an editable JSON array of command arguments. It names the actual illustrative
+recipe file and provides every physical, thermal, population and numerical
+input. JSON is only a convenient way to preserve spaces and source strings;
+the command itself accepts the same ordinary argument list.
+
+From the repository root:
+
+```sh
+python3 - <<'PY'
+import json
+import subprocess
+from pathlib import Path
+
+args = json.loads(Path('docs/examples/recipe_coupled_recharge_args.json').read_text())
+subprocess.run([
+    'cargo', 'run', '--locked', '--manifest-path', 'annex/Cargo.toml',
+    '-p', 'fchem-rung-meso', '--example', 'recipe_coupled_recharge', '--',
+    *args,
+], check=True)
+PY
+```
+
+Every material and kinetic value in this control is explicitly synthetic. The
+DSC records exercise the caller-declared measurement-card API; no physical DSC
+measurement was acquired or authenticated. Success emits one valid JSON record
+with schema `fchem.recipe-coupled-recharge.v1`. Typed refusals exit 2.
+
+The physical batch is the recipe's complete final article after its declared
+CO2 loss. The control selects zero escaped CO2, a capsule core share of 0.85,
+a crystallization heat of 100 J/g core and a sensible specific capacity of
+10 J/(g K). The original supports remain present: core share [0.8, 0.9],
+crystallization heat [90, 110] J/g core, and sensible capacity [8, 12] J/(g K).
+There is no automatic midpoint or nominal selection.
+
+Independent mass and energy accounting gives:
+
+| Quantity | Synthetic control |
+|---|---:|
+| Conserved capsule mass | 15 g |
+| Selected core mass | 12.75 g |
+| Selected shell mass | 2.25 g |
+| Full crystallization exotherm | 1,275 J |
+| Separate melting DSC reference | [180, 190] J/g core |
+| Full later-melting capacity at this selected core loading | [2,295, 2,422.5] J |
+| Sensible heat capacity | Selected final article mass × 10 J/(g K) |
+
+The two size classes carry equal shares of the crystallization energy but have
+separately declared melting shares of 1/4 and 3/4. They have fixed linear growth
+durations of 90 s and 120 s. The first stage is adiabatic for 60 s; the next
+continues for 60 s against a cooler bath with finite conductance. In the executed
+control, available next-melt capacity rises from approximately [142.53, 150.45] J
+to [398.75, 420.91] J. These are synthetic model results, not material measurements.
+The original class state and unfinished growth persist between the stages.
+
+## Bind the two calorimetric branches independently
+
+Before `--foam`, supply:
+
+```text
+--population-binding CAPSULE_SLOT EXPECTED_CAPSULE_ID RECHARGE_CYCLE SPECIMEN_STATE MELTING_TRANSFER_ASSUMPTION
+--crystallization-dsc J/g-core LOW HIGH SOURCE REVISION DOC_BLAKE3 TIER crystallization SCAN_K_PER_MIN CYCLE HISTORY CORE_COMPONENT
+--crystallization-transfer ASSUMPTION
+--specific-sensible-capacity LOW HIGH KIND SOURCE
+--sensible-capacity-assumption ASSUMPTION
+--physical-point ESCAPED_CO2_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE
+--melting-share CLASS EXACT_SHARE
+```
+
+`--melting-share` appears exactly once for every coupled class. Its shares sum
+exactly to one, independently of the crystallization-energy shares in `--class`.
+The melting-transfer assumption declares why those classes and the queried
+cycle may use the supplied full-transition melting reference. The separate
+crystallization-transfer assumption declares applicability of the exotherm
+throughout the sub-melting history. Neither transfer is inferred from the other.
+
+After `--foam`, use the existing strict recipe/PU/foam grammar, including a
+separate `--core-dsc` **melting** reference. Both cards must describe the ordered
+core of the same capsule, including its specification revision. The binding
+checks the full recipe and capsule identity, both DSC revisions, branch, scan
+rate, reference cycle and history. A stale capsule ID or wrong DSC branch
+refuses before a trajectory is produced.
+
+The complete common-temperature body domain is also the declared applicability
+of the constant sensible capacity. The sensible-capacity assumption must name
+the whole final article, including inert shell, matrix and retained gas. Latent
+heat is accounted separately and must not be folded into this input.
+
+A physical selection is evaluated inside the original joint composition support.
+Crystallization heat and sensible capacity selections must lie within their
+original property bounds. The original objects and exact selections remain in
+the result. Foam-level `--point`, `--reaction-point` and
+`--joint-latent-segment` refuse in this adapter: those are different conditioning
+requests and cannot be silently discarded or combined with `--physical-point`.
+
+## Supply the complete coupled history
+
+All class, temperature-law, growth, bath and numerical flags use the same grammar
+as [`coupled_recharge`](COUPLED_RECHARGE.md), placed before `--foam`. In particular,
+finite growth uses `--growth per-class` and a sourced `--class-growth` declaration
+for every class. Missing slow classes or growth cards are never normalized away.
+
+Two standalone flags are forbidden here:
+
+- `--crystallization-energy-j`: the recipe derives this as selected conserved
+  core mass × the selected crystallization DSC heat.
+- `--heat-capacity-j-k`: the recipe derives this as selected final article mass ×
+  the selected sensible specific capacity.
+
+The derived inputs have `Derived` origin, retain their recipe calculation, and
+must match the values used by the coupled population. Independently typed totals
+cannot shadow the original inventory.
+
+The current thermal solver supports sourced point radii, hazard coefficients,
+reference temperatures, temperature scales, growth durations and bath controls.
+Finite growth is linear over one constant duration valid throughout the body
+domain. The initial population is fully remelted; the complete history stays
+below the declared melting onset. Internal thermal gradients, later remelting,
+leakage, damage, population changes and temperature-dependent growth require
+other providers.
+
+## Read the result
+
+The `foam` record retains the original recipe, route, gas-loss support,
+composition and melting DSC input. `selected_realization` contains exact selected
+values and all four physical masses. `thermal_inventory` shows the derived
+exotherm and sensible capacity alongside the original and selected latent
+budgets. `melting_dsc`, `crystallization_dsc` and `binding` preserve both records
+and their distinct applicability declarations.
+
+`coupled` contains the original classes, temperature laws, growth sources,
+numerical controls and chronological thermal traces. Each `stage_capacities`
+entry maps the corresponding class fractions into the separate next-melt
+inventory, in total J and J/g final article. Available capacity is
+
+\[
+Q_{\mathrm{melt}}\sum_p w^{\mathrm{melt}}_p X_p.
+\]
+
+Unrecharged capacity includes both never-nucleated material and the unfinished
+part of already growing capsules. It uses each class's complete uncrystallized
+fraction, not survival alone. The common melting DSC reference remains a shared
+factor in the capacity-balance residual; two displayed interval projections
+must not be treated as independent physical realizations.
+
+Capacity intervals retain the melting DSC support and arithmetic rounding,
+conditional on the computed class fractions. They are **not** global numerical
+error bounds or full physical uncertainty enclosures. The thermal solver reports
+local step-doubling estimates and independent sensible/latent/boundary energy
+residuals separately. There are no scientific operation grants.
+
+## Library path and verification
+
+`pcm_coupled_inventory::PcmRecipeThermalInventory::from_budgets` retains the
+original inputs and validates the selected inventory. Its derived energy and
+capacity inputs can prepare a `CoupledPopulation`; `couple` refuses unrelated
+or stale totals. `BoundCoupledPcmRecharge::coupled_recharge` returns the complete
+thermal result and a capacity record for every bath-stage end.
+
+Focused tests cover independent mass arithmetic; separate exotherm and melting
+weights; the no-feedback analytical limit; batch scaling; wrong recipe/capsule
+and scan identities; out-of-support selections; incomplete allocations; and
+shadow-input refusal. The authored finite-growth command checks unrecharged
+capacity independently, including material still growing, retains flag-like and
+escaped sources, and runs the actual recipe file. Existing instantaneous,
+finite-growth and prescribed-history checks remain separate. No admission bead
+or full G-RUNG-61 qualification is claimed by these tests.

@@ -1,0 +1,27 @@
+{
+  "schema": "r003.flash.v1",
+  "temperature_k": 220.0,
+  "pressure_pa": 3000000.0,
+  "temperature_range_k": [220.0, 220.0],
+  "pressure_range_pa": [3000000.0, 3000000.0],
+  "parameter_source": "Caller-encoded regression fixture from frankensim dca8bbb841e4f1303660983800cd6b8f6343fa16, crates/fs-thermochem/src/eos/peng_robinson/flash.rs tests. The single-state domain is caller-declared; parameters are not admitted measured evidence.",
+  "components": [
+    {
+      "id": "CH4",
+      "mole_fraction": 0.5,
+      "critical_temperature_k": 190.564,
+      "critical_pressure_pa": 4599200.0,
+      "acentric_factor": 0.01142,
+      "molar_mass_kg_mol": 0.01604246
+    },
+    {
+      "id": "C2H6",
+      "mole_fraction": 0.5,
+      "critical_temperature_k": 305.322,
+      "critical_pressure_pa": 4872200.0,
+      "acentric_factor": 0.0995,
+      "molar_mass_kg_mol": 0.03006904
+    }
+  ],
+  "binary_interaction": [[0.0, 0.0], [0.0, 0.0]]
+}

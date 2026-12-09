@@ -384,6 +384,15 @@ the first two recorded red receipts, as their `expected/` tables predict:
 - J-B-01: identity green; stoichiometry is `Verified` through K-VER but withheld for the same missing claims rows;
   later stages `Absent`.
 
+A custom copy of J-B-01 can print the nominal commanded index and active-hydrogen balance. Set these root keys in its `recipe.toml`.
+
+```toml
+index_claims_row = "formulation/sr0-pu-conv-1/commanded-isocyanate-index"
+equivalents_claims_row = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents"
+```
+
+Each key enables one quantity. Both values are conditional on PU-CONV-1 and the recipe’s declared card values. The runner records those conditions alongside the numbers. The checked-in J-B-01 bundle omits both keys.
+
 J-B-02's transcript, recorded at eb8c665, is the first green receipt. The owner's question "won't turn sticky over
 time" is a structured requirement file, and its honest M0 answer is a typed refusal, `FCHEM-DUR-SERVICE-LIFE`, whose
 fix is a measurement plan citing registered protocol ids; K-OBS and K-PROMO are asked and both deny. A green J-B-02
@@ -416,6 +425,12 @@ of final article. The `j0_foam_recharge` example is explicitly synthetic. Its ou
 capacity under the reference protocol, not crystallization heat, contact cooling or an integrity measurement.
 Exact zero-hold and zero-hazard population endpoints remain zero rather than acquiring a positive subnormal
 capacity through outward accumulation.
+
+`recipe_foam_recharge` now exposes that complete path for user-supplied strict recipe files through the existing
+foam adapter. It binds explicit population classes to the full capsule identity and DSC scan, requires sourced
+hazard cards for every class/stage, and preserves chronological growth and the original latent inventory. Selected
+composition points and correlated latent conditioning refuse until the consumer can retain that conditioning.
+See [recipe-driven chronological recharge](RECIPE_RECHARGE.md) for the input contract and a complete synthetic run.
 
 See [the annex usage guide](../../annex/README.md) for commands and model scope. The full annex workspace
 `--all-targets` run passed 292 test executions across 38 binaries, including shared adapter tests compiled into
@@ -555,6 +570,20 @@ binding, every precursor-to-bin assignment, diffusion domains, network and film
 mass bases, and per-bin transport results. This is a conditional control rather
 than a qualified migration prediction for the recipe's real processed coating.
 
+`recipe_network_migration` accepts arbitrary supported strict recipe files or stdin through the same physical
+PU/network binding. It requires the whole retained-batch premise, uses the original batch mass for the film, and
+uses participating precursor mass for network sol. Stable slot/functionality selectors map every precursor;
+participating water needs its own sourced mapping. Each positive network-excluded slot must be assigned a mobile
+mass support or an explicitly immobile remainder, with their coupled sum equal to that slot's retained mass.
+Chemically inactive solvent or catalyst therefore cannot disappear from the transport accounting.
+
+The command supports both sink models, preserves original property support and explicit equivalent selections,
+and refuses a point query when inventory is underidentified. The route is retained without inferring conversion.
+See [user-recipe network and migration](RECIPE_MIGRATION.md) for a complete runnable synthetic input, output fields
+and physical scope. Focused controls cover recipe/route/source retention, mixed-functionality selectors, water,
+ratio-recipe scaling, excluded-slot closure, transport domains and typed refusals. File and stdin process runs
+produce the same scientific payload, and every process emits a single strict JSON record.
+
 #### Finite-film profiles and receiving reservoirs
 
 The staged `film_migration` library and example extend transport beyond the
@@ -632,12 +661,15 @@ Under `docs/adr/ADR-125-rule0-offgraph-abinitio-probes.md` (`registries/schedule
 off-graph probe workspaces remain excluded from root `Cargo.toml` (all computed outputs are strictly `Estimated`,
 `admitted: false`, `grants: []`, zero writes to `data/chemdb/`):
 
-- **`probes/r003-thermochem/` (`FW-52.01`–`.07`, `FW-52.08`/`.09` awaiting `FW-50.01`):** Single `asupersync` `0.7.0`, CWD
-  salt `franken-chemistry-r003-thermochem-v1`. Runnable lab examples plus standalone `r003-lab` JSON-lines CLI cover Gibbs
+- **`probes/r003-thermochem/` (`FW-52.01`–`.07`, `.10`; `FW-52.08`/`.09` remaining):** Single `asupersync` `0.7.0`, CWD
+  salt `franken-chemistry-r003-thermochem-v1`. Runnable lab examples plus the [R003 workbench](R003_LAB.md) (`r003-lab`,
+  covering caller-authored equilibrium, Peng–Robinson flash & retrograde pressure paths, NRTL/UNIQUAC liquid
+  coexistence/azeotropes, dilute aqueous titration, BZ/cure condensed trajectories, conservative reaction/element-flow
+  analysis, and local prefactor sensitivities) and companion `fchem.cli-envelope.v1` CLI (`r003-lab-fw52`) cover Gibbs
   equilibration, 120-point `H2/O2` explosion peninsula Z-curve (`BE` vs `Sdirk2` parity `0.147%`), 53-species GRI-Mech 3.0
   kinetics (`309` channels, `|ΔT| = 2.40 K` vs Gibbs), ROP/sensitivity & SVG flux diagrams, multiphase equilibria, and
   condensed-phase ODE curing/oxidation (`docs/delivery/FW-52/log.jsonl`).
-- **OED & mechanism discrimination (`FW-53.01`–`.05`, `FW-53.06`/`.07` awaiting `FW-50.01`):** `docs/delivery/FW-53/log.jsonl`
+- **OED & mechanism discrimination (`FW-53.01`–`.05`, `FW-53.06`/`.07` remaining):** `docs/delivery/FW-53/log.jsonl`
   (`6/6` PASS), `validate_oed_schemas.py` PASS, exact `d = 3` Gauss–Legendre Bayesian evidence (`err = 2.842e-14`), EIG
   selector, and J-B coating / `H2/O2` mechanism discrimination audits.
 - **`probes/r004-abinitio/` (`FW-54` COMPLETE — `FW-54.01`–`.12`, `docs/delivery/FW-54/CLOSEOUT_RECEIPT.md`, `log.jsonl` 12/12 PASS):**
@@ -652,20 +684,22 @@ off-graph probe workspaces remain excluded from root `Cargo.toml` (all computed 
   `S° = 0.22 J/(mol·K)`, `ΔH_f° = 63.06 kJ/mol`), and standalone `r004-abinitio` JSON-lines CLI (`21/21` `fchem.cli-envelope.v1`
   envelopes, `0` schema errors, `2 ms` `C40` `FCHEM-RUNG-BUDGET` preflight). Offline dev-only PySCF/mpmath oracle packs total
   `1,007,644 B` (`0.961 MiB <= 5 MiB`, zero ORCA fixtures, zero runtime `src/` imports).
-- **`probes/r005-mlip-scout/` (`FW-55` COMPLETE — `FW-55.01`–`.06`, `docs/delivery/FW-55/CLOSEOUT_RECEIPT.md`, `log.jsonl` 7/7 PASS):**
+- **`probes/r005-mlip-scout/` (`FW-55` COMPLETE — `FW-55.01`–`.06`, `docs/delivery/FW-55/CLOSEOUT_RECEIPT.md`, `log.jsonl` 8/8 PASS):**
   `#![forbid(unsafe_code)]`, zero FFI, zero Python pickle (`258` packages, single `asupersync 0.7.0`), native `.safetensors`
   MIT `isayevlab/aimnet2-rxn` (`ensemble_0.safetensors`, `b3:a3d4db4e…`, strictly out of git under `cache/upstream/mlip/`,
   single-curator draft `RightsRecord` in `T-QUARANTINE` pending second curator). Delivers conservative `F = -∇E` forward+force
   inference (`max|ΔE/atom| = 4.44e-15 eV`, `max|ΔF| = 3.34e-13 eV/Å`, `18.4–289.4 ms/step` 1t for `10–150` atoms, peak RSS
   `80.6 MiB`), high-T spherical-piston nanoreactor + generic CN metadynamics, MLIP-to-DFT epistemic sandwich (`12.41×` DFT
   search speedup on `HCN`, `|ΔE_ts| = 3.18e-8 Ha`, `NL-07` `FCHEM-RUNG-MLIP-OOD` gate), and 3-soup unscripted *de novo*
-  discovery benchmark (`14` raw events, `9` emergent species incl. `CH3NO`, 2× `CH4O2` isomers, and J-B urethane cleavage
-  fragments; `9/9` Stage-A DFT screened honestly refused `FCHEM-RUNG-MLIP-OOD`, `0` OOD leaks, `status = CAMPAIGN_REQUIRED`
-  under `OPEN-OWN-02`).
+  discovery benchmark with 80-step endpoint relaxation (`14` raw events, `9` emergent species incl. `CH3NO`, 2× `CH4O2` isomers,
+  and J-B urethane cleavage fragments; `7/7` even-electron reactions pass `|ΔΔE| <= 25 kJ/mol`, while all `9/9` remain
+  honestly refused `FCHEM-RUNG-MLIP-OOD` on midpoint force RMSE `0.816–4.001 eV/Å > 0.50 eV/Å`, `0` OOD leaks,
+  `status = CAMPAIGN_REQUIRED` under `OPEN-OWN-02`).
 
-Every remaining open `track:barbell-4w` item (`FW-50`, `FW-51`, `FW-52.08`/`.09`, `FW-53.06`/`.07`) awaits owner-signed
-`FW-50.01` (`OPEN-OWN-*`) rulings; tracker stands at **94** closed beads of 3,107 (`FW-54` 12/12 and `FW-55` 6/6 complete
-with parent epics closed in `.beads/issues.jsonl`).
+Under cooperative Rule-0 owner delegation (`ADR-124`, `ADR-125`, `ADR-126`; `custody: cooperative`, revocable), `FW-50.01`,
+`BD-003`–`BD-007`, `BD-009`, `BD-010`, `BD-070`, `BD-139`, `BD-071.01`–`.06`, `BD-550.11`, and `FW-50.05` (first **4** real
+two-curator `CC-BY-4.0` literature packs sealed in `data/chemdb/`: `344` verified claims, `121` observations, `0` quarantined
+bytes) are closed, advancing the tracker to **161** closed beads of 3,107 (`FW-50.06`/`BD-008`, `BD-181`, and `BD-016` next).
 
 ## Boundaries
 

@@ -242,6 +242,8 @@ text_enum!(
         MassPerCurrentVolume => "mass-per-current-volume",
         MassFraction => "mass-fraction",
         VolumeFraction => "volume-fraction",
+        /// mol/m³ of current volume; no molecular-weight conversion is implied.
+        MolesPerCurrentVolume => "moles-per-current-volume",
     }
 );
 

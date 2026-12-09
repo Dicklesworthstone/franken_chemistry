@@ -1,0 +1,35 @@
+{
+  "schema": "r003.flash.v1",
+  "temperature_k": 267.5,
+  "pressure_pa": 7000000,
+  "temperature_range_k": [267.5, 267.5],
+  "pressure_range_pa": [5000000, 7000000],
+  "parameter_source": "Caller-encoded numerical fixture using CH4/C2H6 constants from frankensim dca8bbb841e4f1303660983800cd6b8f6343fa16, crates/fs-thermochem/src/eos/peng_robinson/flash.rs tests. Equal-mole feed, zero binary interaction and pressure support are authored test assumptions. This finite liquid-dropout path does not establish empirical validity or locate the mixture critical point or cricondentherm.",
+  "components": [
+    {
+      "id": "CH4",
+      "mole_fraction": 0.5,
+      "critical_temperature_k": 190.564,
+      "critical_pressure_pa": 4599200,
+      "acentric_factor": 0.01142,
+      "molar_mass_kg_mol": 0.01604246
+    },
+    {
+      "id": "C2H6",
+      "mole_fraction": 0.5,
+      "critical_temperature_k": 305.322,
+      "critical_pressure_pa": 4872200,
+      "acentric_factor": 0.0995,
+      "molar_mass_kg_mol": 0.03006904
+    }
+  ],
+  "binary_interaction": [[0, 0], [0, 0]],
+  "pressure_path": {
+    "pressures_pa": [7000000, 6800000, 6750000, 6700000, 6600000, 6550000, 6500000, 6450000, 6300000, 6000000, 5500000, 5000000],
+    "controls": {
+      "max_evaluations": 256,
+      "boundary_refinements": 8,
+      "max_wall_seconds": 15
+    }
+  }
+}

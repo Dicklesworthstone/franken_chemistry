@@ -1,0 +1,17 @@
+# Explicit transfers across all six reservoirs. No sorption or evaporation rate inferred.
+schema | fchem.migrant-ledger.v1
+run | declared-six-reservoir-transfer-control
+molecule | water | H2O | illustrative molecular water inventory
+amount | water | medium | mol | 1
+water | water
+law | contact | supplied contact extent | transfer the declared amount from the named source to destination
+reverse-law | contact | supplied reverse contact extent | return the declared amount to the original source
+law | removal | supplied removal extent | retain removed material in the named external reservoir
+irreversible | removal | no return transfer is declared in this control
+sorption | sorb | water | medium | bulk | mol | 1/2 | exposed film contact | contact | forward
+desorption | desorb | water | bulk | medium | mol | 1/10 | exposed film contact | contact | forward
+surface-migration | bloom | water | bulk | surface | mol | 1/5 | bulk to exposed surface | contact | forward
+wipe | wipe | water | surface | wipe | mol | 1/20 | exposed surface wipe | removal | forward
+counterface | counterface | water | surface | counterface | mol | 1/20 | exposed surface counterface | removal | forward
+extraction | extract | water | bulk | medium | mol | 1/20 | exposed film contacting medium | removal | forward
+evaporation | evaporate | water | bulk | vapour | mol | 1/20 | exposed film drying | removal | forward | illustrative water volatility declaration | supplied evaporation extent under declared drying boundary

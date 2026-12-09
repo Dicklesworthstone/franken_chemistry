@@ -41,7 +41,10 @@ pub use refusal::{
     FCHEM_IO_SMILES_VALENCE, IoCode, Refusal,
 };
 pub use rings::{Ring, RingInfo, perceive_rings};
-pub use smiles::{AromaticForm, SmilesOutput, WriteError, parse_smiles, read_smiles, write_smiles};
+pub use smiles::{
+    AromaticForm, SmilesOutput, WriteError, parse_smiles, read_smiles, write_canonical_smiles,
+    write_smiles,
+};
 pub use stereo::{StereoAssignment, StereoElement, StereoState};
 pub use valence::{VALENCE_TABLE_TEXT, ValenceRow, ValenceTable, check_valence, valence_table};
 

@@ -24,6 +24,7 @@
 pub mod bound;
 mod file;
 pub mod toml;
+pub mod weighed;
 
 use crate::MAX_SLOTS;
 use crate::basis::{BasisStep, derive_bases};

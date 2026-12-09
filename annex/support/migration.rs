@@ -70,7 +70,7 @@ fn mobile_origin(value: &str) -> Result<MobileOrigin> {
     }
 }
 
-fn diffusion_spec(values: &[String]) -> Result<DiffusionSpec> {
+pub fn diffusion_spec(values: &[String]) -> Result<DiffusionSpec> {
     let kind = match values[0].as_str() {
         "self-tracer" => DiffusionKind::SelfTracer,
         "maxwell-stefan" => DiffusionKind::MaxwellStefan,

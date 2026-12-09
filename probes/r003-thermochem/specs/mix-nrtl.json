@@ -1,0 +1,17 @@
+{
+  "schema": "r003.mix.v1",
+  "parameter_source": "Synthetic mathematical NRTL fixture authored for the R003 workbench; A, B and C do not identify real fluids, and no empirical applicability is asserted.",
+  "components": [
+    { "id": "A", "mole_fraction": 0.2 },
+    { "id": "B", "mole_fraction": 0.3 },
+    { "id": "C", "mole_fraction": 0.5 }
+  ],
+  "temperature_k": 310.0,
+  "temperature_range_k": [280.0, 400.0],
+  "model": {
+    "kind": "nrtl",
+    "a": [[0.0, 0.3, -0.2], [0.7, 0.0, 0.5], [-0.1, 0.9, 0.0]],
+    "b_k": [[0.0, 120.0, -50.0], [-80.0, 0.0, 200.0], [60.0, -100.0, 0.0]],
+    "alpha": [[0.0, 0.2, 0.3], [0.2, 0.0, 0.25], [0.3, 0.25, 0.0]]
+  }
+}

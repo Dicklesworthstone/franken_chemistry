@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["fchem-rung-network", "fchem-rung-meso"]
+members = ["fchem-rung-network", "fchem-rung-meso", "fchem-durability"]
 
 # This workspace exercises the staged kernels without opening the root
 # workspace's M1/M2 schedule rows or granting scientific admission.
@@ -13,6 +13,7 @@ repository = "https://github.com/Dicklesworthstone/franken_chemistry"
 [workspace.dependencies]
 fchem-claim = { path = "../crates/fchem-claim" }
 fchem-elements = { path = "../crates/fchem-elements" }
+fchem-formula = { path = "../crates/fchem-formula" }
 fchem-formulation = { path = "../crates/fchem-formulation" }
 fchem-molgraph = { path = "../crates/fchem-molgraph" }
 fchem-polymer = { path = "../crates/fchem-polymer" }

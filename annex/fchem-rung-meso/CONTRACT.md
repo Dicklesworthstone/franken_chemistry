@@ -282,6 +282,18 @@ admission gates remain open.
 
 ## Determinism class
 
+The separate `film_migration::molar` member carries exact declared cell and
+receiver **moles** with `ConcentrationBasis::MolesPerCurrentVolume`. Its
+`MolarTimeControl` and `MolarChainEvolution` reuse the conservative chain core
+behind the existing kg API. Public molar inputs/reports never reinterpret a
+mass-bin inventory or divide it by a nominal molecular weight. Molecular
+identity and complete reaction-checkpoint binding are owned by durability's
+`CheckpointTransport`; the numerical endpoint remains separate from its exact
+ledger. Constant sourced mutual diffusion, positive Gamma, passive boundaries,
+selected-scenario limits and local-error diagnostics follow the same fixed-film
+model restrictions. Independent cosine/equilibrium controls are in `molar_film`;
+see the [molar transport guide](../../docs/implementation/MOLAR_FILM.md).
+
 | Operation | Numerical semantics and bound provenance | Replay scope |
 |---|---|---|
 | `HazardCard::hazard_per_s` | Checked exact rational interval extrema of nonnegative radius and rate supports | Exact, cross-ISA |
@@ -289,6 +301,7 @@ admission gates remain open.
 | `PopulationRecharge::latent_ledger` | Outward interval products and residual over the conditional population capacity; no observed exotherm comparison | Same-ISA replay tested |
 | `BoundPcmRecharge::from_budget` | Exact identity/scan binding and checked rational full-transition budget; no evidence authentication | Exact, cross-ISA |
 | `BoundPcmRecharge::{isothermal_recharge,prescribed_recharge}` | Existing population enclosures multiplied by the bound melting inventory; exact zero endpoints retained; no thermal-energy or discrepancy bound | Same-ISA numerical replay; cross-ISA not qualified here |
+| `pcm_coupled::coupled_recharge` | Binary64 implicit latent-release root, analytic constant-mean-power heat update and local step-doubling estimates; explicit step/cumulative energy tolerances; no physical uncertainty or global error enclosure | Same-ISA controls; cross-ISA replay unqualified |
 
 The small-argument convolution uses the alternating series
 `x/2 - x²/6 + x³/24 - ...` through degree 12 for 0≤x<1/4. Its next positive
@@ -333,15 +346,22 @@ segment. Thermal ratio bounds must satisfy their declared tolerances, including
 the prescribed boundary transitions; these remain caller declarations without
 an empirical admission grant. No temperature interpolation, temperature feedback,
 remelting, leakage, phase-path inference or local enthalpy solver is introduced.
-One fixed growth law, including its duration support, source and temperature
-domain, must be retained for each class throughout the history. Changing growth
-memory is outside this subset and refuses instead of resetting the clock.
+By default each stage must retain its class's population growth law and source.
+`HistoryKinetics::with_stage_linear_growth` allows a sourced full-growth
+duration specific to a stage's declared temperature domain. Each nucleus
+accumulates fractional progress as the integral of dt/τ over its remaining
+history, capped at one. A backward pass splits each birth stage at the time
+where the later stages' progress would complete that cohort. This keeps the
+analytic enclosure, including for stages with zero new nucleation. All lower
+hazards and slower growth give the lower enclosure, with the reverse corner
+giving the upper enclosure. Changing between instantaneous and finite growth
+remains outside this model.
 
 Durations are positive sourced point values. Uncertain durations are refused
 because they need a joint boundary-uncertainty treatment. There are at most 64
 stages and 4096 class-stage cells; the latter also bounds the quadratic carried
-cohort work. Missing/extra/duplicate class cards, repeated stage labels, growth
-changes, unsupported thermal locations, unsupported full-domain queries and
+cohort work. Missing/extra/duplicate class cards, repeated stage labels, implicit growth
+law changes, unsupported thermal locations, unsupported full-domain queries and
 resource excess return typed refusals. Checked rational overflow returns
 `FCHEM-NUM-OVERFLOW`. Evaluation is all-or-nothing: no successful partial trace
 is returned after a later unsupported stage.
@@ -351,7 +371,9 @@ Run the native, memory-safe illustrative history journey with
 Its default is a 60 s warm stage followed by a 60 s cool stage, with different
 declared hazards and a fixed 90 s growth duration. Repeated
 `--stage LABEL EXACT_SECONDS TEMP_LO_K TEMP_HI_K RATE_LO_PER_S RATE_HI_PER_S SOURCE`
-options replace those defaults in chronological order. `--instantaneous`,
+options replace those defaults in chronological order. A stage-specific
+`--stage-growth LABEL SECONDS_LO SECONDS_HI SOURCE` supplies a local growth
+duration while retaining progress of all earlier nuclei. `--instantaneous`,
 `--surface`, `--growth-seconds LO HI SOURCE` and
 `--latent-capacity-j LO HI SOURCE` expose the assumptions explicitly. The journey
 uses the same two synthetic size classes as the single-hold control. Every
@@ -372,6 +394,147 @@ Estimated/unadmitted; physical recharge claims remain Indeterminate. Integrity,
 retained-core reservoirs, cycle correlations and scalar/spatial admission are
 not identified. Full BD-400 acceptance gates and general coupled thermal/history
 integration remain open.
+
+## Coupled population and specimen-temperature subset
+
+`pcm_coupled::coupled_recharge` stages the common-temperature,
+instantaneous and finite linear-growth subset of §16.8 / FW-29.05–.06. A `CoupledPopulation`
+retains original `CapsuleClass` identities, sourced point radii and rate cards,
+exact crystallization-energy shares, a separate full-specimen crystallization
+exotherm and the whole specimen's sensible heat capacity. Class shares sum
+exactly to one; inert shell and matrix belong in sensible capacity. The exotherm
+is not inferred from a melting DSC card or `BoundPcmRecharge`.
+
+The explicit class law is
+`lambda_p(T) = lambda_p(T_ref) exp(-(T-T_ref)/theta_p)`, with positive sourced
+`theta_p` and full temperature/radius applicability domains. Survival follows
+`dS_p/dt = -lambda_p(T) S_p`; instantaneous growth gives `X_p = 1-S_p`.
+For a sourced linear growth duration `tau_p`, every cohort grows by
+`min(age/tau_p, 1)`. An optional `ExponentialGrowthClock` uses age in seconds
+at the reference growth speed: `du/dt = exp(-(T_specimen-T_ref)/theta_g)`.
+Growth has an independently sourced reference temperature and positive scale.
+The law must cover the whole common-temperature body domain. The solver freezes
+the clock speed at its implicit thermal midpoint, transforms cohort duration and
+birth density into clock time, and carries the unfinished distribution through
+all subsequent steps. Step doubling checks the clock path and nucleation history
+as well as endpoint fractions and heat. These are local numerical diagnostics.
+Each stage reports cumulative `effective_growth_time_s` per finite-growth class.
+This is the integrated specimen-temperature growth clock in equivalent seconds
+at the growth reference. Fixed growth returns physical elapsed seconds, and the
+instantaneous case returns null. A class with exactly zero hazard after the
+initial complete remelt keeps its full uncrystallized inventory and contributes
+zero heat. Its optional temperature-dependent clock stays unevaluated and is
+reported as null. For an active class, the local progress discrepancy is bounded
+by the nucleated population it can affect. Only accepted thermal steps advance
+the reported exposure; the fraction tolerance governs physical fractions.
+Survival, growing-capsule number fraction, unfinished material
+inside those capsules, and actual crystallized fraction remain distinct.
+The common temperature obeys
+`C dT/dt = G(T_b-T) + sum(Q_p dX_p/dt)`.
+Chronological stages change only bath temperature and conductance. They retain
+temperature, integrated hazard, unfinished growth cohorts, class sources and
+every original energy share.
+
+Construction requires a sourced internal-relaxation premise below its declared
+limit and a complete body domain strictly below the melting onset. The whole
+domain lies in each hazard card, and bath/current temperatures plus the
+conservative remaining-release envelope must fit. This is an explicit model
+premise, not a validated interface-resistance reduction. Prescribed-history
+thermal guards remain unchanged. Interval-valued inputs, undeclared temperature-dependent
+growth laws, remelting, appreciable internal resistance and undeclared state changes are not
+silently reduced to supported inputs.
+
+Each step solves a monotone bracketed latent-release equation, evaluates hazards
+at the analytic midpoint temperature, and uses stable incremental crystallization
+from integrated hazard. Finite-growth cohorts use exact exponential birth
+integrals under each frozen midpoint hazard, retaining old-cohort heat release
+even when later nucleation is suppressed. Mature cohorts are pruned; no growth
+state resets at a bath boundary. Boundary heat is independently integrated. The step and
+cumulative sensible/latent/boundary energy residuals must meet an explicit
+tolerance. Instantaneous-only populations use full-step versus two-half-step
+differences divided by three to estimate local temperature and class errors.
+Finite-growth populations use unscaled differences, including growing and
+pending fractions, because maturation fronts need not have a smooth local
+error expansion. They also bound the discrepancy of the newly retained
+survival histories analytically over each half-step; endpoint agreement alone
+cannot establish an accurate distribution of future growth. Accepted states
+use the two half steps. The inner scalar solve respects all three tolerances. These are numerical
+estimates, not global error bounds or physical uncertainty enclosures. Work is
+bounded to 20,000,000 evaluations, 131,072 unfinished cohorts, 256 classes and 64 stages; unresolved precision,
+overflow or exhausted work refuses without returning partial success.
+
+The `coupled_recharge` example takes all material, class, thermal-history and
+numerical declarations explicitly. Its single JSON record retains sources,
+per-class survival, growing-capsule/material fractions and energy tails, per-stage temperatures, cumulative heat and
+diagnostics, with `model_status: Estimated`, `admitted: false` and no grants.
+See the [runnable guide](../../docs/implementation/COUPLED_RECHARGE.md).
+
+`pcm_coupled` tests the 0.6321/0.5713/0.3199 recalescence controls against independent
+quadrature, Newton cooling, second-order convergence, chronological memory,
+class/permutation/mass invariants, stable small and late tails, energy closure
+and typed domain/work refusals. `coupled_recharge_cli` exercises required inputs,
+source preservation and escaping, mixed sourced growth laws, unsupported states and bounded dispatch.
+Finite-growth controls also compare the constant-hazard convolution against the
+existing isothermal kernel, early feedback against independent RK4, second-order
+refinement, carried growth at bath changes, and stable tiny crystal/late tails.
+The retained-history control plants a zero-exotherm Newton-cooling case whose
+endpoint fractions agree while its within-step survival history exceeds the
+requested tolerance, then checks refusal and successful refinement separately.
+Full internal thermal states, general growth-rate curves, empirical calibration and
+the complete FW-29/G-RUNG-61 admission gates remain open.
+
+## Recipe-bound coupled thermal and melting inventory
+
+`pcm_coupled_inventory::PcmRecipeThermalInventory` binds two separate
+`PcmLatentBudget` branches to one exact formulation, capsule stream and physical
+batch. The melting and crystallization records retain their own revision, core,
+scan rate, cycle and history. Original gas/composition/property supports survive
+beside the explicitly sourced `CoupledRecipePoint`; no nominal is chosen
+implicitly. A different gas model, capsule, recipe, scan or out-of-support
+selection refuses.
+
+The selected crystallization exotherm is conserved core mass times the selected
+crystallization DSC heat. The sensible heat capacity is selected final article
+mass times sourced sensible specific capacity, under a whole-article,
+constant-capacity premise. Both are `QuantityInput::derived`; a bound population
+must carry these exact inputs, so unrelated or stale typed totals cannot shadow
+the recipe. Melting DSC uncertainty remains in the later capacity projection.
+The thermal trajectory is conditional on its explicit physical selection; the
+original uncertain inputs are not claimed to have been propagated through it.
+
+Class melting shares are a separate exact allocation over the complete original
+coupled class set. They sum to one and have their own transfer premise. Each
+bath-stage trace supplies actual crystallized and complete uncrystallized
+fractions, including unfinished material in growing capsules. Their separately
+weighted projections report available/unrecharged melting capacity in J and
+J/g final article. The melting reference remains a common factor in the
+capacity residual; displayed marginal intervals are not independent states.
+These intervals retain melting DSC support and arithmetic rounding conditional
+on numerical fractions, not global trajectory or physical error bounds.
+
+`recipe_coupled_recharge` composes the shared authored foam/recipe and coupled
+parsers. Both commands accept
+`--growth-clock NAME TREF_LO_K TREF_HI_K KIND SOURCE THETA_LO_K THETA_HI_K KIND SOURCE ASSUMPTION`
+for a finite-growth class. Each quantity must be a sourced point. The full JSON
+record retains the separate growth and hazard parameters. The recipe path requires both DSC branches, an explicit physical selection, all
+class allocations and all thermal/numerical inputs. Shadow energy/capacity
+flags refuse. Foam point or joint-latent conditioning that this selected-point
+adapter cannot retain also refuses rather than disappearing. The JSON report
+retains the complete recipe, binding, both DSC cards, original supports,
+selected masses, derived thermal inputs, all growth declarations, thermal
+traces and next-melt capacities. Source authenticity, phase identity, integrity
+and cycling durability remain unestablished; status is Estimated/unadmitted
+with no grants.
+
+`pcm_coupled_inventory` checks independent mass arithmetic, unequal branch
+energies and class shares, no-feedback nucleation, batch scaling, complete
+allocation, identity/domain and shadow-input refusals. The authored
+`recipe_coupled_recharge_cli` control includes finite growth and independently
+checks the unrecharged capacity against a survival-only mutation, shared-input
+closure, source escaping and actual recipe loading. The native documented
+command is [recipe coupled recharge](../../docs/implementation/RECIPE_COUPLED_RECHARGE.md).
+This advances the conditional §16.8 integration without claiming the full
+BD-400/FW-29/G-RUNG-61 acceptance gates.
 
 ## Recipe-bound PCM recharge inventory
 
@@ -436,6 +599,56 @@ material/record/scan mismatch refusals, crystallization-branch refusal, source
 preservation and bounded native CLI dispatch. The new operations inherit the
 population kernels' same-ISA numerical replay scope; neither cross-ISA qualification
 nor full BD-145, BD-169 or BD-400 scientific admission is asserted.
+
+### User-recipe chronological recharge
+
+`recipe_foam_recharge` accepts the shared strict recipe/PU/foam grammar after `--foam`, retaining the original
+`FoamGasSupport`, full `CoreDscCard`, recipe report and route identity. It constructs `PcmLatentBudget` from that
+conserved inventory and binds explicit classes through `BoundPcmRecharge::from_budget`; no scalar capacity override
+or fixture kinetics enter this path. The complete expected capsule identity, queried cycle, specimen state and
+transfer assumption are explicit inputs. A mismatched capsule, core or melting scan refuses.
+
+Exact positive class shares partition the full melting capacity and sum to one; they are not capsule-number
+fractions. Each class requires a sourced radius and a default finite-growth law or explicit instantaneous-growth
+approximation. A finite-growth class accepts a local rate through
+`--stage-growth-linear STAGE CLASS SECONDS_LO SECONDS_HI KIND SOURCE TEMP_LO_K TEMP_HI_K`. Each override
+applies to the named stage and class, covers its entire temperature support and retains its own source in the report. Every chronological stage requires one sourced hazard card per class, with all volume, surface and
+nucleant contributions declared, including zero contributions. The thermal-reduction envelope and its sourced
+feedback/relaxation bounds cover the entire history and its transitions. Existing bounded history kernels enforce
+stage timing, applicability domains and work limits, and carry growing cohorts across stage boundaries.
+
+The JSON report retains the complete foam record, all kinetic cards, per-class survival, stage-end recovered and
+uncrystallized fractions, and available/unrecharged capacity in total J and J/g of the final article. CO2 loss changes
+the final-article denominator while the original capsule-core inventory remains conserved. Shell and matrix mass do
+not become latent capacity. Source declarations are not authenticated observations; all model results remain
+Estimated/unadmitted, capsule integrity remains unidentified, and no heat-flow or durability verdict is produced.
+
+Selected composition points and correlated latent segments refuse explicitly rather than dropping their extra
+conditioning. `recipe_foam_recharge_cli` exercises actual recipe input, source/identity retention, independent
+capacity arithmetic, physical scaling, gas-loss denominators, carried growth, uncertain kinetics, retained tails,
+complete declarations and these refusal paths. The [usage guide](../../docs/implementation/RECIPE_RECHARGE.md)
+includes the complete synthetic input used for process-level verification.
+
+### Weighed finished articles
+
+For a weighed batch, terminate the same prescribed-history command with
+`--weighed-article RECIPE.toml WEIGHING.toml`. Either path may be `-` for
+one standard-input document. Use the `fchem.weighing.v1` article record
+with feed and calibration sources, a whole-article weighing, a declared
+retained capsule slot, and its core-normalized melting DSC transfer.
+The population binding names the same capsule identity and specimen state.
+Every stage reports available and unrecharged J per article and J per gram
+of that finished article. J/g uses the shared calibration projection of
+retained core fraction; total J uses corrected core mass. The calculation
+preserves input ranges and makes no selection of point-valued thermal inventory.
+
+For example, if 20 indicated g of capsules remain in an 80 indicated g article,
+a common zero-offset balance scale from 1 to 2 cancels from the loading ratio.
+With a core fraction of 0.7–0.8 and 180–190 J/g-core, the full transition spans
+2520–6080 J and 31.5–38 J/g-finished-article. At each hold both capacities
+scale by the population's recovered melting fraction. The checkpoint weighing
+does not establish core retention, shell integrity or the transfer of a DSC
+scan to that hold; the authored declarations remain in the result.
 
 ## Nonreacting mobile inventory and diffusion support
 
@@ -598,6 +811,65 @@ identity; `--time` changes the transport query. The route is retained but not
 executed, and excluded solvent/catalyst mobility is explicitly outside this
 synthetic control. Its tests cover identities, mass and area scaling, time
 dependence, exact-zero transfer, bounded input and model-domain refusals.
+
+### User-recipe network and migration
+
+`recipe_network_migration` composes the shared strict recipe/PU parser, shared network declarations,
+`compile_bound_network`, `solve`, `NetworkMobileInventory::from_network` and the existing sink calculation.
+It accepts a recipe file or one bounded UTF-8 document on stdin. Original ingredient cards, formulation/candidate
+identities, typed process route, selected equivalent-count realization and physical PU batch remain attached.
+Conversion is an independent sourced input; recording a route does not execute it. Original property ranges are
+retained, but a selected equivalent realization does not propagate the full property-box uncertainty.
+Uncertain residual moisture likewise requires explicit ingredient attribution, including when selecting its
+zero endpoint; an omitted attribution cannot silently choose dry network chemistry.
+
+`--film-basis retained-batch SOURCE` explicitly declares that the entire physical batch remains in the film.
+The film reference is the original PU batch in kg, while network sol shares use participating precursor mass.
+There is no automatic solvent loss, CO2 escape, drying or aliquot rescaling. Each generated precursor, including
+water and zero-sol populations, requires an explicit transport assignment. Recipe slot plus functionality selects
+mixed populations without relying on generated indices. Every bin needs typed mutual-D support over the full
+queried temperature/concentration/state domain, a fragment-attribution assumption and a nonreacting premise.
+
+Every positive network-excluded physical slot must be accounted for. `--excluded-bin` declares a mobile mass
+support in grams bounded above by that slot's retained mass. Any potentially positive remainder requires
+`--immobile-remainder` with an explicit source; a fully immobile slot requires that declaration too. The output
+retains the exact coupled relationship `retained = mobile + immobile remainder`. Declaring PU chemical inactivity
+alone never establishes transport immobility. Excluded-slot mobile bins remain separate from chemical sol.
+
+The `fchem.recipe-network-migration.v1` JSON report retains all bindings, sources, network shares, complete film
+accounting, constrained mobile inventory and per-bin/total transfer, remaining mobile mass and accumulation per
+area. The supported models are the existing early-time and finite-slab perfect-sink members. An underidentified
+inventory keeps its bounds and assay recommendation; `--point` refuses it. All model results remain Estimated,
+unadmitted and without grants. No moving-domain, influx, reaction, product prediction or tack verdict is inferred.
+
+`recipe_network_migration_cli` checks actual recipe input, physical scale and identity invariance, source retention,
+mixed-functionality and water assignments, excluded-slot closure, shared uncertainty and refusal paths. Native
+process checks cover equivalent file/stdin payloads, escaped sources, help and typed refusal. The
+[usage guide](../../docs/implementation/RECIPE_MIGRATION.md) includes the complete synthetic coating control.
+
+### Declared scission to mobile inventory
+
+`NetworkMobileInventory::from_scission` consumes the existing complete `ScissionSolution`, checks that its original
+network input equals the retained `BoundNetwork` input, and uses its surviving network's sol shares in the same
+conserved inventory builder as `from_network`. The bridge keeps one authoritative original or damaged network
+state. `scission()` exposes the complete declaration and result; `solution()` is the connectivity state used for
+transport. After scission, that solution's conversion fields mean occupied-bond probabilities, while the original
+chemical conversion remains unchanged in `bound()` and `scission().initial()`.
+
+The source model uniformly and independently deletes initially formed A–B bonds. It creates no new bonds, reaction
+products or mass loss and leaves each precursor's physical mass intact. Assignments still cover every original
+precursor, and the fragment approximation and sourced diffusivity explicitly apply to the post-scission state.
+Both original conversion and scission support remain attached; precursor boxes plus the shared sol total relax
+their correlated image without selecting a midpoint or asserting statistical independence of the inputs.
+
+`recipe_network_migration` accepts the paired flags `--scission LOW HIGH KIND SOURCE` and
+`--scission-model uniform-independent-ab`. The report distinguishes original conversion, surviving occupancy,
+damage support, original gel point and reverse-gel threshold. This is a supplied damage-state sensitivity, with
+no service-time law, continuing degradation during transport, hydrolysis kinetics or empirical admission.
+
+Bridge and CLI controls check zero-damage equivalence, the complete-scission mass limit, the independent A3/B3
+sol fraction 1/27 at occupied probability 3/4, damage-support enclosure, precursor/film mass and identity retention,
+the early-time transport formula, and incorrect-binding or missing-declaration refusals.
 
 ## Conservative finite-chain transient
 
@@ -768,3 +1040,153 @@ analytical missing film mass appears in the vapour compartment. Four mesh levels
 check second-order convergence of both concentrations and escaped mass. Further
 tests check the sink limit, zero D, face reversal, provenance and ambient-domain
 refusals, and cumulative vapour through subsequent history segments.
+
+## Chronological exposure-boundary changes
+
+`FilmHistory::change_boundary` switches one face's contacting environment while
+retaining the live film profile, elapsed time, diffusion realization, geometry,
+temperature, species identities and cumulative signed film-interface transfers.
+It requires a sourced, complete map of new boundaries for every existing species
+on that face. Sealed, finite partition, perfect-sink and effective evaporation
+boundaries use the same validated declarations as the initial film problem.
+
+The action closes every old boundary compartment and moves its entire current
+amount to a separate per-face **retired** ledger. A newly introduced finite
+receiver contributes its explicitly declared initial species charge to an
+**introduced** ledger. A sealed/sink/evaporating replacement adds zero charge.
+Old sink or vapour collections remain retired; they never become the charge of
+a later liquid receiver. Receipts retain both old and new roles and sources,
+so a retired liquid is not silently relabelled vapour. Retirement and introduced
+charge are distinct from wipes and from transport across the film interface.
+
+For each species, the history closes:
+
+```text
+current film + current boundary compartments + wiped + retired
+    = original accounted amount + introduced charges
+```
+
+Each boundary node also reconciles cumulative signed transport, wipes, retirement
+and introduced mass against its original amount. Historical numerical-error
+maxima, the 128-event cap and the cumulative 100000-attempt budget persist across
+exposure changes. Failed validation or accounting leaves the old state intact.
+
+The original input remains available as `problem()`; `active_problem()` is the
+current phase configuration, retaining the original exact profile declaration.
+Continue it through `advance`, which uses the actual numerical profile. It is
+not a reconstructed exact initial-value problem. The provider's original
+concentration domain still limits every film cell. New receiver concentrations
+must fit it; a monotone passive concentration envelope keeps the prior domain
+premise. Numerical endpoint capacity follows the actual live total after refills,
+without treating floating solver states as new exact physical measurements.
+
+For a species named `migrant` initially contacting a finite top receiver, append
+this tail to the initial `film_history` inputs to detach the liquid and dry the
+existing wet profile:
+
+```sh
+--history \
+  --change-boundary top 'detach cleaner bath and expose to dry gas' \
+    --evaporating migrant top 0.01 0 'declared effective film-side evaporation coefficient' \
+  --end-boundary \
+  --advance 100
+```
+
+Add one boundary declaration per existing species inside the block; every inner
+face must match the block's face. A `--reservoir` declaration can instead attach
+a fresh, explicitly charged medium. Even an unchanged role/volume is a complete
+replacement in this operation. Partial same-volume clean-carrier renewal remains
+`--replace-receiver`. These are nonreacting, constant-D, fixed-geometry scenarios;
+reaction coupling, thermal gradients, changing material-state tags and swelling
+remain outside this transport member.
+
+## Temperature changes with retained receivers
+
+`FilmHistory::change_conditions` changes the imposed uniform temperature and
+explicit partition/transfer coefficients while retaining the same physical film
+and receivers. Every live cell and boundary amount, signed cumulative transfer,
+wipe, retired amount, introduced charge and numerical audit remains unchanged
+at the instant of the change. Species, boundary variants, receiver roles and
+volumes, material-state tag, mesh, selected diffusivities and positive Gamma
+supports also remain fixed. New amounts and replacement receivers belong to
+`change_boundary`, which books their material movement separately.
+
+The caller supplies a `RetainedBoundaryConditions` declaration for both faces
+of every species, a source for the imposed conditions and a separate premise
+supporting the fixed geometry through this excursion. Each retained-boundary
+variant must match the active boundary. Partition and transfer coefficients
+retain their sources and explicit selections; no temperature law is fitted or
+inferred. The new temperature must lie inside every existing constant-D
+declaration's temperature domain. This models successive imposed isothermal
+segments, without solving heat flow or thermal expansion.
+
+Changing K can raise a receiver's film-equivalent concentration even though its
+mass does not change. For each retained finite receiver, the exact passive
+envelope therefore includes `C_previous * K_previous / K_new`, together with
+`C_previous`. The maximum across both faces must still fit the original
+diffusion concentration domain. This conservative envelope may refuse a narrow
+provider after repeated cycles; no floating solver amount is promoted to an
+exact physical input to evade that limit. Interior numerical concentration caps
+are unchanged. Invalid or incomplete changes leave the preceding history intact.
+
+`ConditionsChange` receipts retain old/new temperatures and complete boundary
+declarations, the elapsed time, sources and fixed-geometry premise. JSON keeps
+the original input, current `result.active_conditions` and every ordered
+`conditions-change` event. For a single `migrant` with sealed backing and a
+finite top receiver, a synthetic temperature excursion can use this history
+tail when the original diffusion support includes both 300 and 310 K:
+
+```sh
+--history \
+  --change-conditions 310 'synthetic warm condition' 'fixed volumes over 300-310 K' \
+    --keep-sealed migrant substrate 'same sealed backing' \
+    --retain-partition migrant top 4 4 'synthetic warm K and h' \
+  --end-conditions --advance 32 \
+  --change-conditions 300 'restore initial condition' 'same fixed-volume premise' \
+    --keep-sealed migrant substrate 'same sealed backing' \
+    --retain-partition migrant top 1 4 'restore initial K and h' \
+  --end-conditions --advance 32
+```
+
+The independent closed-system control uses 1 m³ each of film and liquid, 1 kg
+total migrant and D = 1 m²/s. Equilibrium film mass is `1 / (1 + K)` kg:
+0.5 kg at K = 1, 0.2 kg at K = 4, then 0.5 kg after returning. Neither switch
+creates a wipe, retired material or an introduced charge. This is a computed
+control for the behavior in G-DUR-50(c) / BD-354.06; it supplies neither measured
+partition cards nor scientific admission and does not close that gate.
+
+## Independently sourced diffusion phases
+
+`TransportPhase` binds a new sourced constant mutual-D support to an explicit
+selected D, positive sourced Gamma support and selection source.
+`FilmHistory::change_transport` supplies one phase and both retained face
+conditions for every species, along with imposed temperature and the
+fixed-geometry premise. It retains cell/receiver amounts, original inventory,
+elapsed time, cumulative work, face transfers and wiped/retired/introduced
+ledgers. Geometry, material-state identity, receiver type/role and volume remain
+fixed. The active declarations change atomically after full validation.
+
+The new card must cover the new exact temperature and the complete retained
+concentration envelope, including each face's separate K_old/K_new factor.
+Changing D does not justify a narrower domain from numerical endpoint samples.
+Gamma remains a stability premise; it is never multiplied into a mutual D a
+second time. Unstated or unstable Gamma, out-of-support selections, incompatible
+state, unsupported domains and incomplete species/face maps refuse.
+
+The original problem keeps the original D/Gamma supports. `ConditionsChange`
+receipts additionally retain optional `previous_transport` and `transport`
+maps when a new transport phase is supplied. Ordinary `change_conditions`
+retains its existing unchanged-D contract and leaves those maps absent. The
+native `film_history` command emits `transport-change` for the new action and
+reports active transport cards beside the current boundaries. No D(T) relation,
+reaction kinetics, thermal expansion or heat flow is inferred between phases.
+
+`film_transport_history` checks the independent integrated-diffusion-time
+relation D1*t1+D2*t2, zero-D pauses and continuation, unchanged closed receiver
+partition equilibrium, speed changes, original-source preservation and atomic
+domain/coverage refusals. `film_transport_cli` replays the complete documented
+warm/immobile control and exercises the new grammar, declared supports and
+escaped sources; existing conditions-history controls cover the shared path.
+See [the runnable guide](../../docs/implementation/FILM_TRANSPORT_PHASES.md).
+This is an Estimated, unadmitted selected history, not a propagated uncertainty
+envelope or evidence for a material's temperature law.

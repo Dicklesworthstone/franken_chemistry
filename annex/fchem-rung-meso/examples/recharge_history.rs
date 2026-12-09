@@ -10,6 +10,7 @@ pub(crate) mod bound_pu;
 #[path = "thermal/json.rs"]
 mod json;
 
+use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use bound_pu::design::{self, CliOutcome, invalid, string, strings, take};
@@ -110,6 +111,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let mut stages = Vec::new();
     let mut surface = None;
     let mut growth = None;
+    let mut stage_growth = BTreeMap::new();
     let mut capacity = None;
     while let Some(flag) = arguments.get(cursor) {
         cursor += 1;
@@ -121,6 +123,13 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     )));
                 }
                 stages.push(stage_input(take(arguments, &mut cursor, 7, flag)?)?);
+            }
+            "--stage-growth" => {
+                let fields = take(arguments, &mut cursor, 4, flag)?;
+                let duration = illustrative(&fields[1], &fields[2], &fields[3])?;
+                if stage_growth.insert(fields[0].clone(), duration).is_some() {
+                    return Err(invalid("duplicate stage growth duration"));
+                }
             }
             "--surface" => set_once(&mut surface, true, flag)?,
             "--instantaneous" => set_once(&mut growth, GrowthLaw::Instantaneous, "growth law")?,
@@ -198,6 +207,14 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     let mut history = Vec::with_capacity(stages.len());
     for stage in &stages {
         let hazard = hazard(stage, surface)?;
+        let kinetics = match stage_growth.remove(&stage.name) {
+            Some(duration) => HistoryKinetics::with_stage_linear_growth(
+                hazard,
+                duration,
+                stage.temperature.bounds(),
+            )?,
+            None => HistoryKinetics::new(hazard, growth.clone()),
+        };
         history.push(HistorySegment::new(
             stage.name.clone(),
             stage.temperature.clone(),
@@ -206,14 +223,12 @@ fn evaluate(arguments: &[String]) -> Result<String> {
             population
                 .classes()
                 .iter()
-                .map(|class| {
-                    (
-                        class.name().to_owned(),
-                        HistoryKinetics::new(hazard.clone(), class.growth().clone()),
-                    )
-                })
+                .map(|class| (class.name().to_owned(), kinetics.clone()))
                 .collect(),
         )?);
+    }
+    if !stage_growth.is_empty() {
+        return Err(invalid("growth duration names an unknown history stage"));
     }
     let result = prescribed_recharge(&population, &history)?;
     let capacity = match capacity {
@@ -321,7 +336,7 @@ fn output_json(result: &HistoryRecharge, capacity: &QuantityInput) -> Result<Str
         strings([
             "one initial complete remelt; no remelting, leakage or class changes within the history",
             "per-stage source cards cover the full declared temperature support; no interpolation between cards",
-            "fixed sourced linear-growth duration per class across all stages; no growth reset at boundaries",
+            "fractional growth progress carries across stages at each explicitly declared growth rate",
             "prescribed core temperature including stage transitions; thermal feedback and relaxation are caller declarations",
             "all journey parameters are illustrative; real sourced populations use the typed library API",
             "latent bookkeeping excludes sensible heat and is not measured DSC agreement",
@@ -340,7 +355,8 @@ fn help_json() -> String {
         strings([
             "--stage LABEL EXACT_SECONDS TEMP_LO_K TEMP_HI_K RATE_LO_PER_S RATE_HI_PER_S SOURCE (repeatable, chronological; replaces both defaults)",
             "--surface (use surface rather than volume reference-rate scaling)",
-            "--growth-seconds LO HI SOURCE (one fixed sourced law for the entire history)",
+            "--growth-seconds LO HI SOURCE (default finite growth duration)",
+            "--stage-growth LABEL SECONDS_LO SECONDS_HI SOURCE (override for one stage; carries existing nuclei)",
             "--instantaneous (alternative to finite growth)",
             "--latent-capacity-j LO HI SOURCE",
         ].into_iter()),
@@ -348,7 +364,7 @@ fn help_json() -> String {
             "Each supplied stage temperature interval explicitly declares that stage rate card's validity support.",
             "The library supports different sourced kinetics per population class; this journey shares each illustrative stage card.",
             "Class state, capacity and growing nuclei carry across stages. A stage is not a new remelt cycle.",
-            "Thermal feedback, growth changes and uncertain stage durations are unsupported, never silently approximated.",
+            "Thermal feedback, switches between finite and instantaneous growth, and uncertain stage durations are unsupported, never silently approximated.",
         ].into_iter()),
     )
 }

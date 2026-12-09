@@ -149,6 +149,26 @@ physical batch mass, and participating residual moisture and inactive slots need
 See [recipe-file model inputs](docs/implementation/SR0.md#use-a-recipe-file-in-the-network-and-foam-models) for runnable
 examples and the explicit whole-batch scope required by a recipe-file foaming route.
 
+`recipe_foam_recharge` extends those user-supplied recipes through conserved PCM inventory and an ordered recharge
+history. It accepts explicit population classes, sourced kinetics and thermal-reduction bounds, carries growing
+cohorts across stages, and reports available next-melt capacity in J and J/g of final article. The complete recipe,
+capsule identity, DSC reference and original mass basis remain attached. See the
+[recipe recharge guide](docs/implementation/RECIPE_RECHARGE.md) for a runnable synthetic control and input contracts.
+
+`coupled_recharge` advances an explicit capsule population with specimen temperature feedback from crystallization
+and finite heat transfer to chronological bath stages. It retains slow classes and the original crystallization
+exotherm, reports sensible/latent/boundary energy closure, and reproduces the plan's recalescence control. This
+experimental common-temperature subset carries instantaneous or sourced finite linear growth, including growing
+cohorts across bath changes. It requires sourced point inputs and keeps the existing
+prescribed-history guards. See the [coupled recharge guide](docs/implementation/COUPLED_RECHARGE.md) for a complete run,
+numerical controls and the limits of the model.
+
+`recipe_coupled_recharge` binds that thermal feedback to the actual recipe and conserved core inventory. It keeps
+separate crystallization and melting DSC records, derives total exotherm and sensible capacity from an explicitly
+selected physical realization, and reports available next-melt capacity after every bath stage. Original supports,
+material identities and distinct class allocations remain attached. See the
+[recipe coupled-recharge guide](docs/implementation/RECIPE_COUPLED_RECHARGE.md) for an editable, runnable control.
+
 The staged `migration` example evaluates release from named mobile bins into a
 perfect sink, with an early-time approximation or explicitly selected finite-slab
 depletion model (`--model finite-slab`). It keeps chemical sol separate from additives, requires
@@ -165,6 +185,15 @@ through depletion. Detailed process declarations now carry core route/candidate
 identities, including mixing setpoints, foam pressure, package feeds and split/merge
 topology. They describe commanded actions; achieved state remains a separate claim.
 
+`recipe_network_migration` exposes that complete chain for user-supplied recipe files or stdin. It preserves the
+physical batch and network binding, requires a transport mapping for every precursor population, and accounts for
+each excluded ingredient as mobile material or an explicitly immobile remainder. Both early-time and finite-slab
+models retain the original uncertainty and shared sol constraint. See the
+[recipe migration guide](docs/implementation/RECIPE_MIGRATION.md) for a complete synthetic coating run and the
+explicit retained-batch, transport-domain and mass-accounting contracts.
+An optional sourced random-scission declaration now carries damaged-network sol into the same migration path.
+Original chemical conversion, surviving bond occupancy and the full precursor inventory stay separate and visible.
+
 The staged `film_migration` example now evolves finite-film concentration profiles
 with explicit boundaries on both faces. It supports finite partition reservoirs,
 back-transfer and externally supplied species entering an initially empty film.
@@ -178,6 +207,40 @@ ledgers. Its JSON retains the original input report and every event receipt.
 An explicit film-side evaporation coefficient and zero ambient concentration
 also support finite surface resistance and cumulative vapour accounting through
 `--evaporating`; the solver does not infer material volatility.
+Histories can also switch exposure boundaries in explicit `--change-boundary`
+blocks: detach a cleaner bath, attach a newly charged medium, seal a face or
+begin evaporation while preserving the actual film profile. Retired receivers,
+old sink/vapour collections and introduced charges remain separately accounted.
+An explicit `--change-conditions` block instead keeps the same receivers and
+their actual contents through imposed temperature and partition-coefficient
+changes. Heating and cooling can redistribute material without retiring or
+recreating it; the original constant-D temperature/concentration domain still
+applies, and each excursion declares its fixed-geometry premise.
+For phases requiring different diffusion properties, `--change-transport` supplies a new sourced mutual-D
+support, explicit selection and positive Gamma declaration for every species. Actual film/receiver masses and
+all transfer ledgers persist; the new cards must cover the full retained concentration envelope. See the
+[transport-phase guide](docs/implementation/FILM_TRANSPORT_PHASES.md) for a runnable warm/immobile history.
+
+The staged `fchem-durability` kernel adds reactive migrant histories: exact molar
+hydrolysis/oxidation bookkeeping, network binding, six explicit mobile reservoirs,
+one authoritative water inventory, and persistent extraction/damage records.
+The `migrant_ledger` example accepts an inventory and ordered transitions from a
+file or stdin and emits JSON-lines receipts with complete balances. Forward and
+reverse laws and reaction extents are explicit inputs; no kinetics or scientific
+admission is inferred. See the [runnable migrant-history guide](annex/fchem-durability/examples/README.md).
+An optional explicit bond-population mapping also connects booked A–B bond loss
+to the existing scission solver, reporting surviving connectivity, original-basis
+sol/strand statistics and reverse-gel status throughout the history.
+Authored `plateau` queries then estimate permanent affine and phantom shear on an explicitly declared damaged-state
+dry reference, with measured method-keyed Tg, temperature/frequency applicability and optional separately mapped
+retained mass. Each reference belongs to one physical-history checkpoint; stale cards refuse.
+
+`migrant_film` continues an accepted reaction checkpoint through passive finite-film transport in **moles**.
+Remaining reactants, products and the same water inventory keep their molecular identities; every excluded
+positive entry is explicitly retained. The command preserves the exact ledger beside its separate numerical
+profile and element/isotope audit. It neither invents molecular-weight conversions nor feeds numerical endpoints
+back into the exact ledger. See the [molar transport guide](docs/implementation/MOLAR_FILM.md) for the runnable
+hydrolysis/extraction example and complete sourced input format.
 
 ## What "implemented" means here
 

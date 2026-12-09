@@ -1,4 +1,4 @@
-//! Sequential film evolution and sourced replacement of finite receivers.
+//! Sequential film evolution, receiver replacement and exposure-boundary changes.
 //!
 //! Film profiles and receiver charges persist between segments. Replacement
 //! removes a declared fraction of a well-mixed receiver and supplies the same
@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 
 use fchem_elements::{Rational, Result};
 
-use super::model::{FilmBoundary, FilmProblem, FilmReservoir};
+use super::model::{
+    FilmBoundary, FilmProblem, FilmReservoir, RetainedBoundaryConditions, TransportPhase,
+};
 use super::run::{FilmEvolution, SpeciesEvolution, assemble, evolve_species, numeric};
 use super::solver::{CompensatedSum, TimeControl, sum};
 use crate::domain;
@@ -26,6 +28,8 @@ pub struct HistorySpecies {
     current_mass_kg: Vec<f64>,
     edge_transfers_kg: Vec<CompensatedSum>,
     wiped_by_face_kg: [CompensatedSum; 2],
+    retired_by_face_kg: [CompensatedSum; 2],
+    introduced_by_face_kg: [CompensatedSum; 2],
     initial_accounted_mass_kg: f64,
 }
 
@@ -48,15 +52,35 @@ impl HistorySpecies {
     pub fn wiped_mass_kg(&self) -> f64 {
         sum(self.wiped_by_face_kg())
     }
+    /// Material detached/collected when an old boundary is replaced. Its
+    /// original receiver role is retained in the boundary-change receipt.
+    pub fn retired_by_face_kg(&self) -> [f64; 2] {
+        self.retired_by_face_kg.map(CompensatedSum::value)
+    }
+    pub fn retired_mass_kg(&self) -> f64 {
+        sum(self.retired_by_face_kg())
+    }
+    /// Explicit new charges brought in by boundary changes, excluding the
+    /// original problem's receiver charges. This is not a film-interface flux.
+    pub fn introduced_by_face_kg(&self) -> [f64; 2] {
+        self.introduced_by_face_kg.map(CompensatedSum::value)
+    }
+    pub fn introduced_mass_kg(&self) -> f64 {
+        sum(self.introduced_by_face_kg())
+    }
     pub fn initial_accounted_mass_kg(&self) -> f64 {
         self.initial_accounted_mass_kg
+    }
+    pub fn expected_accounted_mass_kg(&self) -> f64 {
+        sum(std::iter::once(self.initial_accounted_mass_kg).chain(self.introduced_by_face_kg()))
     }
     pub fn accounted_mass_kg(&self) -> f64 {
         sum(self
             .current_mass_kg
             .iter()
             .copied()
-            .chain(self.wiped_by_face_kg()))
+            .chain(self.wiped_by_face_kg())
+            .chain(self.retired_by_face_kg()))
     }
     /// Signed cumulative transfer out of the film, substrate then top.
     /// Wiping a receiver does not itself contribute a film-interface flux.
@@ -67,18 +91,18 @@ impl HistorySpecies {
         ]
     }
     pub fn mass_balance_relative_error(&self) -> f64 {
-        if self.initial_accounted_mass_kg == 0.0 {
+        let expected = self.expected_accounted_mass_kg();
+        if expected == 0.0 {
             return if self.accounted_mass_kg() == 0.0 {
                 0.0
             } else {
                 f64::INFINITY
             };
         }
-        (self.accounted_mass_kg() - self.initial_accounted_mass_kg).abs()
-            / self.initial_accounted_mass_kg
+        (self.accounted_mass_kg() - expected).abs() / expected
     }
     fn node_balance_relative_error(&self) -> f64 {
-        let total = self.initial_accounted_mass_kg;
+        let total = self.expected_accounted_mass_kg();
         if total == 0.0 {
             return self.mass_balance_relative_error();
         }
@@ -102,12 +126,27 @@ impl HistorySpecies {
                 } else {
                     0.0
                 };
+                let (retired, introduced) = if node == 0 {
+                    (
+                        self.retired_by_face_kg[0].value(),
+                        self.introduced_by_face_kg[0].value(),
+                    )
+                } else if node == self.current_mass_kg.len() - 1 {
+                    (
+                        self.retired_by_face_kg[1].value(),
+                        self.introduced_by_face_kg[1].value(),
+                    )
+                } else {
+                    (0.0, 0.0)
+                };
                 let residual = sum([
                     self.current_mass_kg[node] / total,
                     -self.original_mass_kg[node] / total,
                     -incoming / total,
                     outgoing / total,
                     wiped / total,
+                    retired / total,
+                    -introduced / total,
                 ])
                 .abs();
                 if residual.is_finite() {
@@ -117,6 +156,92 @@ impl HistorySpecies {
                 }
             })
             .fold(0.0, f64::max)
+    }
+}
+
+/// An instantaneous change of contacting environment at one physical face.
+/// Every old boundary inventory is retained as retired material, including
+/// previously collected sink/vapour mass. New charges are separately sourced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundaryChange {
+    time_s: Rational,
+    face: Face,
+    source: String,
+    previous_boundaries: BTreeMap<String, FilmBoundary>,
+    boundaries: BTreeMap<String, FilmBoundary>,
+    retired_by_species_kg: BTreeMap<String, f64>,
+    introduced_by_species_kg: BTreeMap<String, f64>,
+}
+
+impl BoundaryChange {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn face(&self) -> Face {
+        self.face
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn previous_boundaries(&self) -> &BTreeMap<String, FilmBoundary> {
+        &self.previous_boundaries
+    }
+    pub fn boundaries(&self) -> &BTreeMap<String, FilmBoundary> {
+        &self.boundaries
+    }
+    pub fn retired_by_species_kg(&self) -> &BTreeMap<String, f64> {
+        &self.retired_by_species_kg
+    }
+    pub fn introduced_by_species_kg(&self) -> &BTreeMap<String, f64> {
+        &self.introduced_by_species_kg
+    }
+}
+
+/// A sourced uniform-temperature/interface-coefficient change on retained
+/// physical compartments. No amount is transferred, removed, or introduced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConditionsChange {
+    time_s: Rational,
+    previous_temperature_k: Rational,
+    temperature_k: Rational,
+    source: String,
+    fixed_geometry_premise: String,
+    previous_boundaries: BTreeMap<String, [FilmBoundary; 2]>,
+    boundaries: BTreeMap<String, [FilmBoundary; 2]>,
+    previous_transport: Option<BTreeMap<String, TransportPhase>>,
+    transport: Option<BTreeMap<String, TransportPhase>>,
+}
+
+impl ConditionsChange {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn previous_temperature_k(&self) -> Rational {
+        self.previous_temperature_k
+    }
+    pub fn temperature_k(&self) -> Rational {
+        self.temperature_k
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn fixed_geometry_premise(&self) -> &str {
+        &self.fixed_geometry_premise
+    }
+    /// Boundary order is substrate, then top. Initial-charge fields remain
+    /// historical declarations; actual receiver amounts are retained live.
+    pub fn previous_boundaries(&self) -> &BTreeMap<String, [FilmBoundary; 2]> {
+        &self.previous_boundaries
+    }
+    pub fn boundaries(&self) -> &BTreeMap<String, [FilmBoundary; 2]> {
+        &self.boundaries
+    }
+    /// Present only for an explicitly declared transport-phase change.
+    pub fn previous_transport(&self) -> Option<&BTreeMap<String, TransportPhase>> {
+        self.previous_transport.as_ref()
+    }
+    pub fn transport(&self) -> Option<&BTreeMap<String, TransportPhase>> {
+        self.transport.as_ref()
     }
 }
 
@@ -174,14 +299,18 @@ impl ReceiverReplacement {
 pub enum FilmEvent {
     Advance(FilmAdvance),
     ReceiverReplacement(ReceiverReplacement),
+    BoundaryChange(BoundaryChange),
+    ConditionsChange(ConditionsChange),
 }
 
-/// Immutable history on the original fixed geometry and sourced coefficients.
+/// Immutable history on the original fixed mesh and sourced constant diffusion.
 /// Each successful action returns the complete new state; refusal leaves the
-/// caller's prior state intact. No reaction or incoming refill charge is inferred.
+/// caller's prior state intact. New boundary charges are explicit; no reaction,
+/// refill composition or diffusion law is inferred.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FilmHistory {
     problem: FilmProblem,
+    active_problem: FilmProblem,
     elapsed_s: Rational,
     species: Vec<HistorySpecies>,
     events: Vec<FilmEvent>,
@@ -205,11 +334,14 @@ impl FilmHistory {
                     edge_transfers_kg: vec![CompensatedSum::default(); initial.len() - 1],
                     current_mass_kg: initial,
                     wiped_by_face_kg: [CompensatedSum::default(); 2],
+                    retired_by_face_kg: [CompensatedSum::default(); 2],
+                    introduced_by_face_kg: [CompensatedSum::default(); 2],
                 })
             })
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             problem: problem.clone(),
+            active_problem: problem.clone(),
             elapsed_s: Rational::ZERO,
             species,
             events: vec![],
@@ -236,6 +368,11 @@ impl FilmHistory {
 
     pub fn problem(&self) -> &FilmProblem {
         &self.problem
+    }
+    /// The latest temperature and boundary configuration; the original input remains in
+    /// `problem()`. Its original profile is never used to reset live masses.
+    pub fn active_problem(&self) -> &FilmProblem {
+        &self.active_problem
     }
     pub fn elapsed_s(&self) -> Rational {
         self.elapsed_s
@@ -283,9 +420,9 @@ impl FilmHistory {
             .max_attempts()
             .min(MAX_HISTORY_ATTEMPTS - self.attempted_steps);
         let mut results = Vec::with_capacity(self.species.len());
-        for (declaration, state) in self.problem.species().iter().zip(&self.species) {
+        for (declaration, state) in self.active_problem.species().iter().zip(&self.species) {
             results.push(evolve_species(
-                &self.problem,
+                &self.active_problem,
                 declaration,
                 Some(&state.current_mass_kg),
                 seconds,
@@ -316,10 +453,11 @@ impl FilmHistory {
                     "Continue the same history without replacing its original inventory or receiver charge.",
                 ));
             }
-            let scale = if state.initial_accounted_mass_kg == 0.0 {
+            let expected = state.expected_accounted_mass_kg();
+            let scale = if expected == 0.0 {
                 0.0
             } else {
-                sum(state.current_mass_kg.iter().copied()) / state.initial_accounted_mass_kg
+                sum(state.current_mass_kg.iter().copied()) / expected
             };
             // Retain a conservative residual diagnostic for the intermediate
             // accepted states too: original-ledger residual before this segment
@@ -384,7 +522,7 @@ impl FilmHistory {
             Face::Top => 1,
         };
         let mut common: Option<(FilmReservoir, Rational)> = None;
-        for species in self.problem.species() {
+        for species in self.active_problem.species() {
             let boundary = match face {
                 Face::Substrate => &species.selection().substrate,
                 Face::Top => &species.selection().top,
@@ -444,6 +582,204 @@ impl FilmHistory {
         Ok(next)
     }
 
+    /// Switch one face's exposure without resetting the evolved film profile.
+    ///
+    /// Supply exactly one new boundary for every existing species. This action
+    /// closes each old receiver/collector and retires its whole current amount;
+    /// a new finite receiver then introduces its explicitly declared charge.
+    /// Even when the role/volume is unchanged this is a complete replacement,
+    /// not a rate change on a retained receiver. Use `replace_receiver` for
+    /// partial removal with clean same-volume carrier.
+    ///
+    /// Geometry, temperature, state, diffusion, species identities, elapsed
+    /// time and cumulative transport flux remain attached to the same history.
+    /// Refusal never changes the caller's previous state.
+    pub fn change_boundary(
+        &self,
+        face: Face,
+        boundaries: BTreeMap<String, FilmBoundary>,
+        source: String,
+    ) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "exposure boundary-change source")?;
+        let active_problem = self
+            .active_problem
+            .with_face_boundaries(face, &boundaries)?;
+        let previous_boundaries = self
+            .active_problem
+            .species()
+            .iter()
+            .map(|species| {
+                let boundary = match face {
+                    Face::Substrate => &species.selection().substrate,
+                    Face::Top => &species.selection().top,
+                };
+                (species.id().to_owned(), boundary.clone())
+            })
+            .collect();
+        let introduced_by_species_kg = boundaries
+            .iter()
+            .map(|(id, boundary)| {
+                Ok((
+                    id.clone(),
+                    numeric(boundary.initial_mass_kg(), "new boundary receiver charge")?,
+                ))
+            })
+            .collect::<Result<BTreeMap<_, _>>>()?;
+        let face_index = match face {
+            Face::Substrate => 0,
+            Face::Top => 1,
+        };
+        let mut next = self.clone();
+        let mut retired_by_species_kg = BTreeMap::new();
+        for state in &mut next.species {
+            let node = if face_index == 0 {
+                0
+            } else {
+                state.current_mass_kg.len() - 1
+            };
+            let old_mass = state.current_mass_kg[node];
+            let new_mass = *introduced_by_species_kg.get(&state.id).ok_or_else(|| domain(
+                "a boundary change omitted an existing species charge",
+                "Declare exactly one boundary, including sealed or zero-charge boundaries, for every species.",
+            ))?;
+            state.retired_by_face_kg[face_index].add(old_mass);
+            state.introduced_by_face_kg[face_index].add(new_mass);
+            state.current_mass_kg[node] = new_mass;
+            retired_by_species_kg.insert(state.id.clone(), old_mass);
+        }
+        next.active_problem = active_problem;
+        next.audit()?;
+        next.events.push(FilmEvent::BoundaryChange(BoundaryChange {
+            time_s: self.elapsed_s,
+            face,
+            source,
+            previous_boundaries,
+            boundaries,
+            retired_by_species_kg,
+            introduced_by_species_kg,
+        }));
+        Ok(next)
+    }
+
+    /// Impose a sourced uniform temperature and interface coefficients without
+    /// replacing any physical receiver. The two conditions per species are in
+    /// substrate/top order and must match the active boundary variants.
+    ///
+    /// Live profiles, receiver masses, fluxes, all transfer ledgers, elapsed
+    /// time, and work counters are unchanged. The existing constant-D and Gamma
+    /// declarations must cover the new condition; dimensions and material state
+    /// remain fixed under the supplied approximation premise. Temperature is an
+    /// imposed isothermal condition, not a calculated heating trajectory.
+    pub fn change_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.change_phase(
+            temperature_k,
+            conditions,
+            None,
+            source,
+            fixed_geometry_premise,
+        )
+    }
+
+    /// Change independently sourced mutual diffusion and stable-phase support
+    /// along with imposed temperature and retained interface coefficients.
+    /// No Arrhenius law is inferred and no uncertain D is silently selected.
+    /// Every live amount, geometry, material-state identity, transfer ledger and
+    /// numerical audit persists. The new cards must cover the complete retained
+    /// concentration envelope, including repartitioning at both retained faces.
+    pub fn change_transport(
+        &self,
+        temperature_k: Rational,
+        transport: BTreeMap<String, TransportPhase>,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.change_phase(
+            temperature_k,
+            conditions,
+            Some(transport),
+            source,
+            fixed_geometry_premise,
+        )
+    }
+
+    fn change_phase(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: Option<BTreeMap<String, TransportPhase>>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "temperature/interface conditions source")?;
+        text_present(
+            &fixed_geometry_premise,
+            "fixed-geometry temperature-excursion premise",
+        )?;
+        let active_problem = match &transport {
+            Some(phases) => {
+                self.active_problem
+                    .with_transport_conditions(temperature_k, &conditions, phases)?
+            }
+            None => self
+                .active_problem
+                .with_retained_conditions(temperature_k, &conditions)?,
+        };
+        let previous_transport = transport.as_ref().map(|_| {
+            self.active_problem
+                .species()
+                .iter()
+                .map(|species| {
+                    (
+                        species.id().to_owned(),
+                        TransportPhase::from_species(species),
+                    )
+                })
+                .collect()
+        });
+        let capture = |problem: &FilmProblem| {
+            problem
+                .species()
+                .iter()
+                .map(|species| {
+                    (
+                        species.id().to_owned(),
+                        [
+                            species.selection().substrate.clone(),
+                            species.selection().top.clone(),
+                        ],
+                    )
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        let previous_boundaries = capture(&self.active_problem);
+        let boundaries = capture(&active_problem);
+        let mut next = self.clone();
+        next.active_problem = active_problem;
+        next.audit()?;
+        next.events
+            .push(FilmEvent::ConditionsChange(ConditionsChange {
+                time_s: self.elapsed_s,
+                previous_temperature_k: self.active_problem.geometry().temperature_k(),
+                temperature_k,
+                source,
+                fixed_geometry_premise,
+                previous_boundaries,
+                boundaries,
+                previous_transport,
+                transport,
+            }));
+        Ok(next)
+    }
+
     fn audit(&mut self) -> Result<()> {
         for state in &self.species {
             let total_error = state.mass_balance_relative_error();
@@ -454,6 +790,8 @@ impl FilmHistory {
                     .current_mass_kg
                     .iter()
                     .chain(state.wiped_by_face_kg().iter())
+                    .chain(state.retired_by_face_kg().iter())
+                    .chain(state.introduced_by_face_kg().iter())
                     .any(|mass| !mass.is_finite() || *mass < 0.0)
             {
                 return Err(domain(
@@ -470,7 +808,7 @@ impl FilmHistory {
             || self.max_node_balance_relative_error > self.mass_balance_relative_tolerance
         {
             return Err(domain(
-                "film history no longer closes against its original per-species mass and transfer ledger",
+                "film history no longer closes against its original inventory, introduced charges and per-species transfer/removal ledger",
                 "Use a more resolved numerical history; cumulative mass drift is not reset at segment or wipe boundaries.",
             ));
         }

@@ -19,10 +19,10 @@ use mini_json::{JsonValue, parse_json};
 static RUN_SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn run_bin(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_r003-lab"))
+    Command::new(env!("CARGO_BIN_EXE_r003-lab-fw52"))
         .args(args)
         .output()
-        .expect("spawn r003-lab binary")
+        .expect("spawn r003-lab-fw52 binary")
 }
 
 fn code_of(out: &Output) -> i32 {

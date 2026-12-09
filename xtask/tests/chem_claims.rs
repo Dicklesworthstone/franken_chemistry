@@ -384,6 +384,8 @@ fn bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state() {
         "formulation/sr0-exact-simplex/composition-closure",
         "species-thermo/nasa9-bridge/cp-h-s-consistency",
         "reaction-network/gibbs-derived-reverse/cycle-affinity",
+        "formulation/sr0-pu-conv-1/commanded-isocyanate-index",
+        "formulation/sr0-pu-conv-1/active-hydrogen-equivalents",
         "molgraph/sr0-canonical-label/structure-identity",
         "pu-network/sr1b-macosko-miller-ideal/sol-fraction",
         "viscoelastic/prony-wlf/storage-modulus-1hz",
@@ -398,7 +400,7 @@ fn bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state() {
     assert_eq!(
         keys,
         seeds.iter().map(|s| (*s).to_owned()).collect(),
-        "the 13 §49.4 seed rows plus the J0-network plateau row"
+        "the §49.4 seeds and J0-network plateau and stoichiometry rows"
     );
     emit(
         Path::new(env!("CARGO_TARGET_TMPDIR")),
@@ -420,6 +422,20 @@ fn seed_row(key: &str) -> Row {
         .into_iter()
         .find(|r| r.key.to_string() == key)
         .expect("seed row")
+}
+
+#[test]
+fn pu_arithmetic_does_not_authorize_an_unrelated_quantity() {
+    let mut reg =
+        Registry::parse(&std::fs::read_to_string(root().join("fchem-claims.json")).unwrap())
+            .unwrap();
+    let row = reg
+        .rows
+        .iter_mut()
+        .find(|r| r.key.qoi == "commanded-isocyanate-index")
+        .unwrap();
+    row.key.qoi = "measured-batch-index".into();
+    assert!(check::check(&reg, "b3:planted", &live_context()).has_rule("rule-12"));
 }
 
 #[test]
@@ -547,12 +563,12 @@ fn check_chem_claims_rules_fail_planted_rows_and_pass_the_seed_rows() {
         .iter()
         .filter(|r| MODEL_FREE_IMAGES.contains(&r.key.numerical_image.as_str()))
         .collect();
-    let ok = mf.len() == 2
+    let ok = mf.len() == 4
         && mf.iter().all(|r| {
             r.null_arms.is_empty() && r.declared_color == DeclaredColor::VerifiedEnclosure
         });
     if !ok {
-        fail.push("model-free enclosure rows are not the two allow-listed images".into());
+        fail.push("model-free enclosure rows are not the allow-listed images".into());
     }
     lines.push(line(
         "BD-059.06",
@@ -592,7 +608,7 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
         .find(|l| l.trim_start().starts_with("NOT checked:"))
         .unwrap_or("");
     assert!(
-        stdout.contains("rows=14")
+        stdout.contains("rows=16")
             && not_line.contains("rule-8-composed-nl07 (BD-450.07)")
             && not_line.contains("rule-13-null-r-dr-x2-08 (BD-154.04)")
             && not_line.contains("a PASS is not G-VV-CGR-01 green")
@@ -602,7 +618,7 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
                 .lines()
                 .filter(|l| l.trim_start().starts_with("tally "))
                 .count()
-                == 14,
+                == 16,
         "{stdout}"
     );
     for decided in [

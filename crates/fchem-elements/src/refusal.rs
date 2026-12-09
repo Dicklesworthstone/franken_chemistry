@@ -17,6 +17,10 @@ pub enum RefusalCode {
     NonFinite,
     UnstatedUncertainty,
     MissingAxis,
+    /// The declared protocol extraction is undefined on the supplied trace.
+    ExtractUndefined,
+    /// A finite DSC window cannot support a full-branch magnitude without the omitted heat.
+    DscTailUnbounded,
     /// A conditional rung's declared model domain or input support is violated.
     NetworkDomain,
     PlateauPremise,
@@ -29,6 +33,10 @@ pub enum RefusalCode {
     TransportKinematics,
     /// A nonpositive thermodynamic factor cannot drive an ordinary Fick transient.
     SpinodalUnregularized,
+    /// A migrant transition lacks declared laws or leaves an unexplained inventory delta (§39.2).
+    DurabilityTransitionUndeclared,
+    /// A crossing request conflicts with or exceeds its temporal path law (§9.7).
+    DurabilityPathLawUndeclared,
     ScaleSeparation,
     CellularEndpoint,
     CapsuleIntegrity,
@@ -52,6 +60,8 @@ impl RefusalCode {
             Self::Overflow => "FCHEM-NUM-OVERFLOW",
             Self::NonFinite => "FCHEM-NUM-NONFINITE",
             Self::UnstatedUncertainty => "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+            Self::DscTailUnbounded => "FCHEM-PROT-TAIL-UNBOUNDED",
+            Self::ExtractUndefined => "FCHEM-PROT-EXTRACT-UNDEFINED",
             Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
             Self::NetworkDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
             Self::PlateauPremise => "FCHEM-RUNG-PLATEAU-PREMISE",
@@ -60,6 +70,8 @@ impl RefusalCode {
             Self::DiffusionKind => "FCHEM-RUNG-DIFFUSION-KIND",
             Self::TransportKinematics => "FCHEM-RUNG-TRANSPORT-KINEMATICS",
             Self::SpinodalUnregularized => "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
+            Self::DurabilityTransitionUndeclared => "FCHEM-DUR-TRANSITION-UNDECLARED",
+            Self::DurabilityPathLawUndeclared => "FCHEM-DUR-PATH-LAW-UNDECLARED",
             Self::ScaleSeparation => "FCHEM-PROT-SCALE-SEPARATION",
             Self::CellularEndpoint => "FCHEM-RUNG-ENDPOINT",
             Self::CapsuleIntegrity => "FCHEM-PROT-CAPSULE-INTEGRITY",

@@ -1,0 +1,15 @@
+{
+  "schema": "r003.mix.v1",
+  "parameter_source": "Synthetic symmetric regular-solution fixture authored for the R003 workbench; chi(310 K)=3, with abstract equal-size components A and B; no real-fluid or polymer-network applicability is asserted.",
+  "components": [
+    { "id": "A", "mole_fraction": 0.5 },
+    { "id": "B", "mole_fraction": 0.5 }
+  ],
+  "temperature_k": 310.0,
+  "temperature_range_k": [280.0, 400.0],
+  "model": {
+    "kind": "regular",
+    "chi_constant": 1.2,
+    "chi_inverse_k": 558.0
+  }
+}

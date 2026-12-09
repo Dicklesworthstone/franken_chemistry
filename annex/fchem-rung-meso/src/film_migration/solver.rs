@@ -1,10 +1,13 @@
 //! Conservative numerical evolution of a nonreacting, finite chain of amounts.
 //!
 //! This is the numerical layer of the conditional film model. A directed edge
-//! exchanges mass between adjacent nodes; reservoirs are nodes, including an
+//! exchanges amounts between adjacent nodes; reservoirs are nodes, including an
 //! absorbing endpoint whose reverse rate is zero. The generator has zero column
 //! sums. It does not supply diffusion semantics, physical sources, partition
 //! coefficients, a stable-phase premise, or endpoint admission.
+//! The shared core is unit-neutral. Public kg and mol wrappers keep their amounts,
+//! absolute tolerances, transfers and reports on one explicitly selected basis;
+//! no molecular-weight conversion or second integration algorithm is involved.
 //!
 //! Crank--Nicolson is solved with a tridiagonal elimination. Each attempted
 //! advance compares one full step with two half steps and accepts the latter.
@@ -87,8 +90,8 @@ pub struct TimeControl {
     max_step_s: f64,
     min_step_s: f64,
     relative_tolerance: f64,
-    absolute_tolerance_kg: f64,
-    mass_balance_relative_tolerance: f64,
+    absolute_tolerance: f64,
+    balance_relative_tolerance: f64,
     max_attempts: u32,
 }
 
@@ -99,8 +102,8 @@ impl TimeControl {
         max_step_s: f64,
         min_step_s: f64,
         relative_tolerance: f64,
-        absolute_tolerance_kg: f64,
-        mass_balance_relative_tolerance: f64,
+        absolute_tolerance: f64,
+        balance_relative_tolerance: f64,
         max_attempts: u32,
     ) -> Result<Self> {
         if [
@@ -108,20 +111,20 @@ impl TimeControl {
             max_step_s,
             min_step_s,
             relative_tolerance,
-            absolute_tolerance_kg,
-            mass_balance_relative_tolerance,
+            absolute_tolerance,
+            balance_relative_tolerance,
         ]
         .iter()
         .any(|value| !value.is_finite() || *value <= 0.0)
             || min_step_s > initial_step_s
             || initial_step_s > max_step_s
             || relative_tolerance > 1.0
-            || mass_balance_relative_tolerance > MAX_MASS_BALANCE_TOLERANCE
+            || balance_relative_tolerance > MAX_MASS_BALANCE_TOLERANCE
             || max_attempts == 0
             || max_attempts > MAX_ATTEMPTS
         {
             return Err(refusal(
-                "time controls require finite positive values, min_step <= initial_step <= max_step, relative_tolerance <= 1, mass_balance_relative_tolerance <= 1e-12, and 1..=100000 attempts",
+                "time controls require finite positive values, min_step <= initial_step <= max_step, relative_tolerance <= 1, balance_relative_tolerance <= 1e-12, and 1..=100000 attempts",
             ));
         }
         Ok(Self {
@@ -129,8 +132,8 @@ impl TimeControl {
             max_step_s,
             min_step_s,
             relative_tolerance,
-            absolute_tolerance_kg,
-            mass_balance_relative_tolerance,
+            absolute_tolerance,
+            balance_relative_tolerance,
             max_attempts,
         })
     }
@@ -148,10 +151,10 @@ impl TimeControl {
         self.relative_tolerance
     }
     pub fn absolute_tolerance_kg(&self) -> f64 {
-        self.absolute_tolerance_kg
+        self.absolute_tolerance
     }
     pub fn mass_balance_relative_tolerance(&self) -> f64 {
-        self.mass_balance_relative_tolerance
+        self.balance_relative_tolerance
     }
     pub fn max_attempts(&self) -> u32 {
         self.max_attempts
@@ -161,9 +164,9 @@ impl TimeControl {
 /// Approximate chain evolution with the numerical and transfer audits retained.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChainEvolution {
-    initial_mass_kg: Vec<f64>,
-    final_mass_kg: Vec<f64>,
-    edge_transfers_kg: Vec<f64>,
+    initial_amount: Vec<f64>,
+    final_amount: Vec<f64>,
+    edge_transfers: Vec<f64>,
     elapsed_s: f64,
     accepted_steps: u32,
     attempted_steps: u32,
@@ -171,22 +174,22 @@ pub struct ChainEvolution {
     bounds_rejections: u32,
     error_rejections: u32,
     mass_balance_rejections: u32,
-    max_mass_balance_relative_error: f64,
+    max_balance_relative_error: f64,
     max_node_balance_relative_error: f64,
-    accumulated_local_error_estimate_kg: f64,
+    accumulated_local_error_estimate: f64,
     maximum_accepted_step_s: f64,
 }
 
 impl ChainEvolution {
     pub fn initial_mass_kg(&self) -> &[f64] {
-        &self.initial_mass_kg
+        &self.initial_amount
     }
     pub fn final_mass_kg(&self) -> &[f64] {
-        &self.final_mass_kg
+        &self.final_amount
     }
     /// Signed cumulative mass transfer on each edge, positive from j to j+1.
     pub fn edge_transfers_kg(&self) -> &[f64] {
-        &self.edge_transfers_kg
+        &self.edge_transfers
     }
     pub fn elapsed_s(&self) -> f64 {
         self.elapsed_s
@@ -219,7 +222,7 @@ impl ChainEvolution {
     }
     /// Worst total-mass residual among the states audited in accepted advances.
     pub fn max_mass_balance_relative_error(&self) -> f64 {
-        self.max_mass_balance_relative_error
+        self.max_balance_relative_error
     }
     /// Worst node/edge-ledger residual, divided by the initial total mass.
     pub fn max_node_balance_relative_error(&self) -> f64 {
@@ -229,10 +232,129 @@ impl ChainEvolution {
     ///
     /// This is a local temporal error estimate, not a rigorous total-error bound.
     pub fn accumulated_local_error_estimate_kg(&self) -> f64 {
-        self.accumulated_local_error_estimate_kg
+        self.accumulated_local_error_estimate
     }
     pub fn maximum_accepted_step_s(&self) -> f64 {
         self.maximum_accepted_step_s
+    }
+}
+
+/// Time controls for molar transport. The absolute tolerance is in mol.
+/// The private numeric settings are shared with the kg wrapper; no public
+/// mass-labelled control or result is exposed by this molar API.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarTimeControl {
+    numeric: TimeControl,
+}
+
+impl MolarTimeControl {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        initial_step_s: f64,
+        max_step_s: f64,
+        min_step_s: f64,
+        relative_tolerance: f64,
+        absolute_tolerance_mol: f64,
+        amount_balance_relative_tolerance: f64,
+        max_attempts: u32,
+    ) -> Result<Self> {
+        Ok(Self {
+            numeric: TimeControl::new(
+                initial_step_s,
+                max_step_s,
+                min_step_s,
+                relative_tolerance,
+                absolute_tolerance_mol,
+                amount_balance_relative_tolerance,
+                max_attempts,
+            )?,
+        })
+    }
+
+    pub fn initial_step_s(&self) -> f64 {
+        self.numeric.initial_step_s
+    }
+    pub fn max_step_s(&self) -> f64 {
+        self.numeric.max_step_s
+    }
+    pub fn min_step_s(&self) -> f64 {
+        self.numeric.min_step_s
+    }
+    pub fn relative_tolerance(&self) -> f64 {
+        self.numeric.relative_tolerance
+    }
+    pub fn absolute_tolerance_mol(&self) -> f64 {
+        self.numeric.absolute_tolerance
+    }
+    pub fn amount_balance_relative_tolerance(&self) -> f64 {
+        self.numeric.balance_relative_tolerance
+    }
+    pub fn max_attempts(&self) -> u32 {
+        self.numeric.max_attempts
+    }
+
+    pub(crate) fn with_attempts(&self, attempts: u32) -> Result<Self> {
+        Self::new(
+            self.initial_step_s(),
+            self.max_step_s(),
+            self.min_step_s(),
+            self.relative_tolerance(),
+            self.absolute_tolerance_mol(),
+            self.amount_balance_relative_tolerance(),
+            attempts,
+        )
+    }
+}
+
+/// Numerical chain amounts and transfers in mol, with the same conservative
+/// integration and rejection audit as the existing kg entry point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarChainEvolution {
+    numeric: ChainEvolution,
+}
+
+impl MolarChainEvolution {
+    pub fn initial_amount_mol(&self) -> &[f64] {
+        &self.numeric.initial_amount
+    }
+    pub fn final_amount_mol(&self) -> &[f64] {
+        &self.numeric.final_amount
+    }
+    pub fn edge_transfers_mol(&self) -> &[f64] {
+        &self.numeric.edge_transfers
+    }
+    pub fn elapsed_s(&self) -> f64 {
+        self.numeric.elapsed_s
+    }
+    pub fn accepted_steps(&self) -> u32 {
+        self.numeric.accepted_steps
+    }
+    pub fn attempted_steps(&self) -> u32 {
+        self.numeric.attempted_steps
+    }
+    pub fn positivity_rejections(&self) -> u32 {
+        self.numeric.positivity_rejections
+    }
+    pub fn bounds_rejections(&self) -> u32 {
+        self.numeric.bounds_rejections
+    }
+    pub fn error_rejections(&self) -> u32 {
+        self.numeric.error_rejections
+    }
+    pub fn amount_balance_rejections(&self) -> u32 {
+        self.numeric.mass_balance_rejections
+    }
+    pub fn max_amount_balance_relative_error(&self) -> f64 {
+        self.numeric.max_balance_relative_error
+    }
+    pub fn max_node_balance_relative_error(&self) -> f64 {
+        self.numeric.max_node_balance_relative_error
+    }
+    pub fn accumulated_local_error_estimate_mol(&self) -> f64 {
+        self.numeric.accumulated_local_error_estimate
+    }
+    pub fn maximum_accepted_step_s(&self) -> f64 {
+        self.numeric.maximum_accepted_step_s
     }
 }
 
@@ -289,7 +411,7 @@ impl Rejection {
 
 struct Step {
     mass_kg: Vec<f64>,
-    edge_transfers_kg: Vec<f64>,
+    edge_transfers: Vec<f64>,
 }
 
 /// Solve (I - dt Q/2)m_new = (I + dt Q/2)m_old. Each edge supplies
@@ -359,7 +481,7 @@ fn cn_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<
     }
     Ok(Step {
         mass_kg: mass,
-        edge_transfers_kg: edge_transfers,
+        edge_transfers: edge_transfers,
     })
 }
 
@@ -373,14 +495,14 @@ fn trial(
     rates: &ChainRates,
     old: &[f64],
     step_s: f64,
-    upper_mass_kg: Option<&[f64]>,
+    upper_amount: Option<&[f64]>,
 ) -> std::result::Result<Trial, Rejection> {
     let full = cn_step(rates, old, step_s)?;
-    check_upper_bounds(&full.mass_kg, upper_mass_kg)?;
+    check_upper_bounds(&full.mass_kg, upper_amount)?;
     let first_half = cn_step(rates, old, step_s * 0.5)?;
-    check_upper_bounds(&first_half.mass_kg, upper_mass_kg)?;
+    check_upper_bounds(&first_half.mass_kg, upper_amount)?;
     let second_half = cn_step(rates, &first_half.mass_kg, step_s * 0.5)?;
-    check_upper_bounds(&second_half.mass_kg, upper_mass_kg)?;
+    check_upper_bounds(&second_half.mass_kg, upper_amount)?;
     Ok(Trial {
         full,
         first_half,
@@ -390,9 +512,9 @@ fn trial(
 
 fn check_upper_bounds(
     mass: &[f64],
-    upper_mass_kg: Option<&[f64]>,
+    upper_amount: Option<&[f64]>,
 ) -> std::result::Result<(), Rejection> {
-    if upper_mass_kg.is_some_and(|bounds| mass.iter().zip(bounds).any(|(m, bound)| m > bound)) {
+    if upper_amount.is_some_and(|bounds| mass.iter().zip(bounds).any(|(m, bound)| m > bound)) {
         return Err(Rejection::UpperBound);
     }
     Ok(())
@@ -466,11 +588,11 @@ fn smaller_step(
 /// monotone update for every possible initial state at the same large timestep.
 pub fn integrate(
     rates: &ChainRates,
-    initial_mass_kg: &[f64],
+    initial_amount: &[f64],
     duration_s: f64,
     control: &TimeControl,
 ) -> Result<ChainEvolution> {
-    integrate_inner(rates, initial_mass_kg, duration_s, control, None)
+    integrate_inner(rates, initial_amount, duration_s, control, None)
 }
 
 /// Integrate while also enforcing declared per-node upper mass bounds.
@@ -482,57 +604,88 @@ pub fn integrate(
 /// here are floating-point applicability checks, not interval enclosures.
 pub fn integrate_with_upper_bounds(
     rates: &ChainRates,
-    initial_mass_kg: &[f64],
+    initial_amount: &[f64],
     duration_s: f64,
     control: &TimeControl,
-    upper_mass_kg: &[f64],
+    upper_amount: &[f64],
 ) -> Result<ChainEvolution> {
-    if upper_mass_kg.len() != rates.node_count()
-        || upper_mass_kg.iter().any(|x| !x.is_finite() || *x < 0.0)
-        || initial_mass_kg
+    integrate_bounded(rates, initial_amount, duration_s, control, upper_amount)
+}
+
+/// Evolve molar amounts with explicit molar applicability bounds. Every trial
+/// uses the same positivity, local-error and conservative-transfer checks.
+pub fn integrate_molar_with_upper_bounds(
+    rates: &ChainRates,
+    initial_amount_mol: &[f64],
+    duration_s: f64,
+    control: &MolarTimeControl,
+    upper_amount_mol: &[f64],
+) -> Result<MolarChainEvolution> {
+    integrate_bounded(
+        rates,
+        initial_amount_mol,
+        duration_s,
+        &control.numeric,
+        upper_amount_mol,
+    )
+    .map(|numeric| MolarChainEvolution { numeric })
+}
+
+fn integrate_bounded(
+    rates: &ChainRates,
+    initial_amount: &[f64],
+    duration_s: f64,
+    control: &TimeControl,
+    upper_amount: &[f64],
+) -> Result<ChainEvolution> {
+    if upper_amount.len() != rates.node_count()
+        || upper_amount.iter().any(|x| !x.is_finite() || *x < 0.0)
+        || initial_amount
             .iter()
-            .zip(upper_mass_kg)
+            .zip(upper_amount)
             .any(|(mass, bound)| mass > bound)
     {
         return Err(refusal(
-            "per-node upper mass bounds must be finite, nonnegative, match the chain, and contain every initial mass",
+            "per-node upper amount bounds must be finite, nonnegative, match the chain, and contain every initial amount",
         ));
     }
     integrate_inner(
         rates,
-        initial_mass_kg,
+        initial_amount,
         duration_s,
         control,
-        Some(upper_mass_kg),
+        Some(upper_amount),
     )
 }
 
+// Shared amount-unit-neutral core. Public wrappers select kg or mol for every
+// amount, absolute tolerance, upper bound and returned transfer together.
 fn integrate_inner(
     rates: &ChainRates,
-    initial_mass_kg: &[f64],
+    initial_amount: &[f64],
     duration_s: f64,
     control: &TimeControl,
-    upper_mass_kg: Option<&[f64]>,
+    upper_amount: Option<&[f64]>,
 ) -> Result<ChainEvolution> {
-    if initial_mass_kg.len() != rates.node_count()
-        || initial_mass_kg.iter().any(|x| !x.is_finite() || *x < 0.0)
+    if initial_amount.len() != rates.node_count()
+        || initial_amount.iter().any(|x| !x.is_finite() || *x < 0.0)
         || !duration_s.is_finite()
         || duration_s < 0.0
     {
         return Err(refusal(
-            "chain integration requires one finite nonnegative mass per node and a finite nonnegative duration",
+            "chain integration requires one finite nonnegative amount per node and a finite nonnegative duration",
         ));
     }
-    let initial_total = sum(initial_mass_kg.iter().copied());
+    let initial_total = sum(initial_amount.iter().copied());
     if !initial_total.is_finite() {
         return Err(refusal(
             "the initial total mass exceeds the finite numerical domain",
         ));
     }
     let mut result = ChainEvolution {
-        initial_mass_kg: initial_mass_kg.to_vec(),
-        final_mass_kg: initial_mass_kg.to_vec(),
-        edge_transfers_kg: vec![0.0; rates.node_count() - 1],
+        initial_amount: initial_amount.to_vec(),
+        final_amount: initial_amount.to_vec(),
+        edge_transfers: vec![0.0; rates.node_count() - 1],
         elapsed_s: 0.0,
         accepted_steps: 0,
         attempted_steps: 0,
@@ -540,9 +693,9 @@ fn integrate_inner(
         bounds_rejections: 0,
         error_rejections: 0,
         mass_balance_rejections: 0,
-        max_mass_balance_relative_error: 0.0,
+        max_balance_relative_error: 0.0,
         max_node_balance_relative_error: 0.0,
-        accumulated_local_error_estimate_kg: 0.0,
+        accumulated_local_error_estimate: 0.0,
         maximum_accepted_step_s: 0.0,
     };
     if duration_s == 0.0
@@ -577,7 +730,7 @@ fn integrate_inner(
             ));
         }
         result.attempted_steps += 1;
-        let candidate = match trial(rates, &result.final_mass_kg, step, upper_mass_kg) {
+        let candidate = match trial(rates, &result.final_amount, step, upper_amount) {
             Ok(candidate) => candidate,
             Err(rejection) => {
                 next_step = smaller_step(&mut result, step, control, rejection)?;
@@ -589,8 +742,8 @@ fn integrate_inner(
         for node in 0..rates.node_count() {
             let estimate =
                 (candidate.second_half.mass_kg[node] - candidate.full.mass_kg[node]).abs() / 3.0;
-            let scale = result.final_mass_kg[node].max(candidate.second_half.mass_kg[node]);
-            let tolerance = control.absolute_tolerance_kg + control.relative_tolerance * scale;
+            let scale = result.final_amount[node].max(candidate.second_half.mass_kg[node]);
+            let tolerance = control.absolute_tolerance + control.relative_tolerance * scale;
             if !estimate.is_finite() || !tolerance.is_finite() || tolerance <= 0.0 {
                 return Err(refusal(
                     "the requested local-error scale exceeds the finite numerical domain",
@@ -624,30 +777,30 @@ fn integrate_inner(
         let mut next_transfers = transfers.clone();
         for (total, value) in next_transfers
             .iter_mut()
-            .zip(&candidate.first_half.edge_transfers_kg)
+            .zip(&candidate.first_half.edge_transfers)
         {
             total.add(*value);
         }
         let first_node_residual = node_residual(
             &candidate.first_half.mass_kg,
-            initial_mass_kg,
+            initial_amount,
             &next_transfers,
             initial_total,
         );
         for (total, value) in next_transfers
             .iter_mut()
-            .zip(&candidate.second_half.edge_transfers_kg)
+            .zip(&candidate.second_half.edge_transfers)
         {
             total.add(*value);
         }
         let max_node_residual = first_node_residual.max(node_residual(
             &candidate.second_half.mass_kg,
-            initial_mass_kg,
+            initial_amount,
             &next_transfers,
             initial_total,
         ));
-        if max_mass_residual > control.mass_balance_relative_tolerance
-            || max_node_residual > control.mass_balance_relative_tolerance
+        if max_mass_residual > control.balance_relative_tolerance
+            || max_node_residual > control.balance_relative_tolerance
         {
             next_step = smaller_step(&mut result, step, control, Rejection::MassBalance)?;
             continue;
@@ -659,12 +812,11 @@ fn integrate_inner(
             ));
         }
         transfers = next_transfers;
-        result.final_mass_kg = candidate.second_half.mass_kg;
+        result.final_amount = candidate.second_half.mass_kg;
         result.accepted_steps += 1;
         result.maximum_accepted_step_s = result.maximum_accepted_step_s.max(step);
-        result.max_mass_balance_relative_error = result
-            .max_mass_balance_relative_error
-            .max(max_mass_residual);
+        result.max_balance_relative_error =
+            result.max_balance_relative_error.max(max_mass_residual);
         result.max_node_balance_relative_error = result
             .max_node_balance_relative_error
             .max(max_node_residual);
@@ -687,7 +839,7 @@ fn integrate_inner(
             step
         };
     }
-    result.edge_transfers_kg = transfers.into_iter().map(CompensatedSum::value).collect();
-    result.accumulated_local_error_estimate_kg = local_error_sum.value();
+    result.edge_transfers = transfers.into_iter().map(CompensatedSum::value).collect();
+    result.accumulated_local_error_estimate = local_error_sum.value();
     Ok(result)
 }

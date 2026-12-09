@@ -50,6 +50,8 @@ pub enum WriteError {
     TooManyOpenRings,
     /// A count or label outside the SMILES ranges (hydrogens > 9, isotope > 999).
     NotRepresentable { atom: usize, reason: String },
+    /// The input exceeds the size cap for canonical SMILES.
+    Canonicalization(Refusal),
     /// The Kekulé assignment for the Kekulé form failed.
     Kekule(Refusal),
     /// The written text did not read back to the same graph (an internal defect).
@@ -69,6 +71,7 @@ impl fmt::Display for WriteError {
             WriteError::NotRepresentable { atom, reason } => {
                 write!(f, "atom {atom} is not representable: {reason}")
             }
+            WriteError::Canonicalization(refusal) => write!(f, "{refusal}"),
             WriteError::Kekule(refusal) => write!(f, "Kekulé form failed: {refusal}"),
             WriteError::SelfCheck(reason) => {
                 write!(f, "written SMILES failed its read-back: {reason}")
@@ -81,30 +84,39 @@ impl std::error::Error for WriteError {}
 
 /// Write a perceived molecule as SMILES.
 pub fn write_smiles(molecule: &Molecule, form: AromaticForm) -> Result<SmilesOutput, WriteError> {
-    if molecule.graph().indeterminacy() != Indeterminacy::default() {
+    let graph = molecule.graph();
+    if graph.indeterminacy() != Indeterminacy::default() {
         return Err(WriteError::IndeterminacyNotRepresentable);
     }
-    let graph = molecule.graph();
-    let lowercase_ok = graph.bonds().iter().all(|bond| {
-        bond.order != BondOrder::Aromatic
-            || [bond.a, bond.b].iter().all(|&v| {
-                graph.vertices()[v]
-                    .atom()
-                    .is_some_and(|atom| has_lowercase_symbol(atom.atomic_number()))
-            })
-    });
-    let written = if form == AromaticForm::Kekule || !lowercase_ok {
-        molecule.kekule_graph().map_err(WriteError::Kekule)?
+    if form == AromaticForm::Kekule || unspellable_aromatic_vertex(graph).is_some() {
+        write_checked(&molecule.kekule_graph().map_err(WriteError::Kekule)?)
     } else {
-        graph.clone()
-    };
-    let output = Writer::new(&written).write()?;
+        write_checked(graph)
+    }
+}
+
+/// First aromatic vertex with no lowercase SMILES symbol.
+pub(super) fn unspellable_aromatic_vertex(graph: &MolGraph) -> Option<usize> {
+    graph
+        .bonds()
+        .iter()
+        .filter(|bond| bond.order == BondOrder::Aromatic)
+        .flat_map(|bond| [bond.a, bond.b])
+        .find(|&v| {
+            !graph.vertices()[v]
+                .atom()
+                .is_some_and(|a| has_lowercase_symbol(a.atomic_number()))
+        })
+}
+
+pub(super) fn write_checked(written: &MolGraph) -> Result<SmilesOutput, WriteError> {
+    let output = Writer::new(written).write()?;
     let parsed = parse_smiles(&output.text)
         .map_err(|refusal| WriteError::SelfCheck(format!("{} on {:?}", refusal, output.text)))?;
     let relabeled = parsed
         .relabeled(&output.atom_order)
         .map_err(|e| WriteError::SelfCheck(e.to_string()))?;
-    if relabeled != written {
+    if &relabeled != written {
         return Err(WriteError::SelfCheck(format!(
             "{:?} reads back to a different graph",
             output.text

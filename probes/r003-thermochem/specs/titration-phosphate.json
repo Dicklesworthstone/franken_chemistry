@@ -1,0 +1,9 @@
+{
+  "schema": "r003.titrate.v1",
+  "acid": "phosphate",
+  "temperature_k": 298.15,
+  "acid_m": 0.01,
+  "acid_ml": 25.0,
+  "base_m": 0.01,
+  "base_ml": [0.0, 12.5, 25.0, 37.5, 50.0, 62.5, 75.0, 87.5]
+}

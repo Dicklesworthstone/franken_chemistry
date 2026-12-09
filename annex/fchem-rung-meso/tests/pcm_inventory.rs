@@ -427,3 +427,110 @@ fn zero_hazard_population_and_history_have_exactly_zero_available_inventory() {
         );
     }
 }
+
+#[test]
+fn weighed_article_recharge_preserves_whole_article_mass_and_shared_scale() {
+    use fchem_formulation::basis::weighed::{
+        ArticleDscTransfer, ArticleRecord, BalanceCalibration, WeighedFeed, WeighingRecord,
+    };
+    use fchem_rung_meso::pcm_inventory::weighed::WeighedHistoryRecharge;
+    use std::collections::BTreeMap;
+
+    let f = control();
+    let recipe = f.gas.bound().formulation();
+    let mut readings: BTreeMap<_, _> = recipe
+        .amounts()
+        .iter()
+        .map(|(name, mass)| (name.clone(), RationalInterval::point(*mass)))
+        .collect();
+    // The physical capsule feed differs from the programmed 30 g.
+    readings.insert("pcm".into(), bounds("20", "20"));
+    let feed = WeighedFeed::bind(
+        recipe,
+        WeighingRecord {
+            formulation: recipe.id(),
+            source: "illustrative feed A".into(),
+            programmed_total_g: r("100"),
+            indicated_g: readings,
+            calibration: BalanceCalibration {
+                source: "illustrative calibration A".into(),
+                scale: bounds("1", "2"),
+                offset_g: bounds("0", "0"),
+            },
+        },
+    )
+    .unwrap();
+    let article = feed
+        .finish_article(ArticleRecord {
+            feed_source: "illustrative feed A".into(),
+            calibration_source: "illustrative calibration A".into(),
+            source: "illustrative finished article A".into(),
+            indicated_g: bounds("80", "80"),
+            retained_slots: BTreeMap::from([(
+                "pcm".into(),
+                "illustrative complete capsule retention".into(),
+            )]),
+        })
+        .unwrap();
+    let transfer = ArticleDscTransfer {
+        branch: DscBranch::Melting,
+        capsule_slot: "pcm".into(),
+        core_retention_source: "illustrative conserved core".into(),
+        enthalpy_transfer_source: "illustrative complete melting scan".into(),
+    };
+    let stage = |label, t| {
+        HistorySegment::new(
+            label,
+            q("295"),
+            q(t),
+            f.population.thermal().clone(),
+            f.population
+                .classes()
+                .iter()
+                .map(|c| {
+                    (
+                        c.name().to_owned(),
+                        HistoryKinetics::new(c.hazard().clone(), c.growth().clone()),
+                    )
+                })
+                .collect(),
+        )
+        .unwrap()
+    };
+    let stages = [stage("first", "60"), stage("later", "540")];
+    let run = WeighedHistoryRecharge::from_article(
+        recipe,
+        &article,
+        &transfer,
+        &f.dsc,
+        &f.population,
+        f.binding.clone(),
+        &stages,
+    )
+    .unwrap();
+    // Total energy carries the scale; 20 / 80 and thus J/g do not.
+    assert_eq!(run.full_capacity().total_j, bounds("2520", "6080"));
+    assert_eq!(run.full_capacity().per_finished_g_j, bounds("31.5", "38"));
+    assert_eq!(run.recharge().segments(), &stages);
+    for (cap, time) in run.capacities().iter().zip([60.0, 600.0]) {
+        let x = recovered(time);
+        assert!((cap.available_j_per_final_g.lo() - 31.5 * x).abs() < 1e-8);
+        assert!((cap.available_j_per_final_g.hi() - 38.0 * x).abs() < 1e-8);
+        assert!((cap.unrecharged_total_j.lo() - 2520.0 * (1.0 - x)).abs() < 1e-7);
+        encloses(cap.capacity_balance_residual_j, 0.0);
+    }
+    let mut stale = f.binding.clone();
+    stale.capsule_slot = "water".into();
+    assert!(
+        WeighedHistoryRecharge::from_article(
+            recipe,
+            &article,
+            &transfer,
+            &f.dsc,
+            &f.population,
+            stale,
+            &stages
+        )
+        .is_err()
+    );
+}

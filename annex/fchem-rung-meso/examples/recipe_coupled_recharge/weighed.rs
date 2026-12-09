@@ -1,0 +1,51 @@
+//! Report the joint weighing selection and the conditional temperature and next-melt history.
+use super::{capacity_json, coupled, dsc_json, quantity, shares_json, sourced_json, stages_json, string};
+use fchem_elements::{RationalInterval, Result};
+use fchem_rung_meso::pcm_coupled::CoupledRecharge;
+use fchem_rung_meso::pcm_coupled_inventory::weighed::WeighedThermalInventory;
+use fchem_rung_meso::pcm_inventory::AvailableMeltingCapacity;
+use std::collections::BTreeMap;
+
+pub(super) fn report(
+    recipe: &str, weighing: &str,
+    inventory: &WeighedThermalInventory, trajectory: &CoupledRecharge, capacities: &[AvailableMeltingCapacity], growth: &BTreeMap<String, String>,
+) -> Result<String> {
+    let input = inventory.input();
+    let binding = inventory.binding();
+    let material = &binding.melting;
+    let point = inventory.point();
+    let original = inventory.full_melting();
+    let selected = inventory.selected_melting();
+    let batches = input.feed.record();
+    let readings = point.indicated_feed_g.iter().map(|(slot, reading)| {
+        format!(r#"{}:{{"selected_g":{},"indicated_support":{}}}"#,string(slot),string(&reading.to_string()),quantity(batches.indicated_g[slot],"g"))
+    }).collect::<Vec<_>>().join(",");
+    let last = capacities.last().ok_or_else(|| super::invalid("missing coupled stage capacity"))?;
+    Ok(format!(concat!(
+        r#"{{"schema":"fchem.weighed-article-coupled-recharge.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"source_documents_verified":false,"#,
+        r#""recipe_blake3":{},"weighing_record_blake3":{},"origin":{},"formulation_id":{},"capsule_slot":{},"capsule_id":{},"#,
+        r#""weighing":{{"feed_source":{},"calibration_source":{},"article_checkpoint":{},"programmed_total":{},"indicated_article":{},"scale":{},"offset":{},"retained_capsule_source":{},"core_retention_source":{},"melting_enthalpy_transfer":{}}},"#,
+        r#""binding":{{"specimen_state":{},"recharge_cycle_index":{},"melting_transfer":{},"crystallization_transfer":{},"sensible_capacity_assumption":{},"class_melting_shares":[{}]}},"#,
+        r#""melting_dsc":{},"crystallization_dsc":{},"specific_sensible_capacity":{},"#,
+        r#""selected_realization":{{"source":{},"uncertainty_propagated_through_thermal_history":false,"feed_readings":{{{}}},"scale":{},"offset_g":{},"indicated_article_g":{},"capsule_core_share":{},"crystallization_j_per_g_core":{},"sensible_j_per_g_k":{},"article_mass_g":{},"core_mass_g":{}}},"#,
+        r#""original_inventory":{{"capsule_core_share":{},"article_mass":{},"core_mass":{},"core_fraction":{},"full_melting":{},"full_melting_per_finished_mass":{},"full_crystallization":{},"full_crystallization_per_finished_mass":{}}},"#,
+        r#""selected_inventory":{{"crystallization_energy":{},"sensible_capacity":{},"full_melting":{},"full_melting_per_finished_mass":{}}},"#,
+        r#""coupled":{},"stage_capacities":[{}],"final_next_melt_capacity":{},"capsule_integrity":"unidentified","retention_is_a_sourced_assumption":true}}"#),
+        string(&fs_blake3::hash_bytes(recipe.as_bytes()).to_hex()),string(&fs_blake3::hash_bytes(weighing.as_bytes()).to_hex()),
+        string(&input.origin),string(&input.compiled.id().display()),string(&material.capsule_slot),string(&material.expected_capsule.display()),
+        string(&batches.source),string(&batches.calibration.source),string(&input.article.source),quantity(RationalInterval::point(batches.programmed_total_g),"g"),
+        quantity(input.article.indicated_g,"g"),quantity(batches.calibration.scale,"1"),quantity(batches.calibration.offset_g,"g"),
+        string(&input.article.retained_slots[&material.capsule_slot]),string(&input.transfer.core_retention_source),string(&input.transfer.enthalpy_transfer_source),
+        string(&material.specimen_state),material.recharge_cycle_index,string(&material.transfer_assumption),string(&binding.crystallization_transfer_assumption),
+        string(&binding.sensible_capacity_assumption),shares_json(&binding.class_melting_shares),
+        dsc_json(&input.card)?,dsc_json(inventory.crystallization_card())?,sourced_json(inventory.specific_sensible_capacity(),"J/(g K)"),
+        string(&point.source),readings,string(&point.scale.to_string()),string(&point.offset_g.to_string()),string(&point.indicated_article_g.to_string()),
+        string(&point.capsule_core_share.to_string()),string(&point.crystallization_j_per_g_core.to_string()),string(&point.sensible_j_per_g_k.to_string()),
+        string(&inventory.article_point().article_mass_g.to_string()),string(&inventory.core_mass_g().to_string()),
+        quantity(inventory.core_share_support(),"1"),quantity(inventory.article_bounds().article_mass_g,"g"),quantity(original.core_mass_g,"g"),quantity(original.core_fraction,"1"),
+        quantity(original.total_j,"J"),quantity(original.per_finished_g_j,"J/g-final-article"),quantity(inventory.full_crystallization().total_j,"J"),
+        quantity(inventory.full_crystallization().per_finished_g_j,"J/g-final-article"),
+        sourced_json(inventory.crystallization_energy_j(),"J"),sourced_json(inventory.sensible_capacity_j_k(),"J/K"),quantity(selected.total_batch_j,"J"),
+        quantity(selected.per_final_g_j,"J/g-final-article"),coupled::report(trajectory,growth),stages_json(trajectory,capacities),capacity_json(last)
+    ))
+}

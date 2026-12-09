@@ -282,7 +282,7 @@ fn cgr_01_honest_rule6_seed_rows_pass_their_floor() {
     arm(
         "rule6-map",
         false,
-        bad.is_empty() && reg.rows.len() == 14,
+        bad.is_empty() && reg.rows.len() == 16,
         "seed",
         format!("{bad:?}"),
     );
@@ -501,9 +501,13 @@ fn cgr_01_honest_pd253_string_enums_pass() {
 
 #[test]
 fn cgr_01_the_committed_registry_passes_with_its_undecided_rows_listed() {
-    let v = check::check(&seed_registry(), "b3:seed", &live_context());
+    let reg = seed_registry();
     let ctx: Context = live_context();
-    let ok = v.is_ok() && v.tallies.len() == 14 && !v.undecided.is_empty() && ctx.floor.is_some();
+    let v = check::check(&reg, "b3:seed", &ctx);
+    let ok = v.is_ok()
+        && v.tallies.len() == reg.rows.len()
+        && !v.undecided.is_empty()
+        && ctx.floor.is_some();
     arm(
         "committed-registry",
         false,

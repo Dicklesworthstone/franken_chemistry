@@ -29,8 +29,8 @@ use super::receipts::{self, ReceiptEnv};
 use super::structural::{self, FreezeRecord, OwnerDet, Rule4};
 use crate::json::format_json_string as jstr;
 
-/// Numerical images on rule 12's model-free allow-list (atomic-weight intervals, exact simplex ratios).
-pub const MODEL_FREE_IMAGES: [&str; 2] = ["sr0-ciaaw-pack", "sr0-exact-simplex"];
+/// Numerical images on rule 12's model-free allow-list (atomic weights, exact simplex and PU stoichiometric arithmetic).
+pub const MODEL_FREE_IMAGES: [&str; 3] = ["sr0-ciaaw-pack", "sr0-exact-simplex", "sr0-pu-conv-1"];
 /// Clauses no input can decide yet, with the bead that supplies the input. Never counted a pass.
 pub const NOT_CHECKED: [(&str, &str); 2] = [
     // §49.3 rule 8: a composed row lists only uses every load-bearing input supports; no field names a row's inputs.
@@ -258,6 +258,15 @@ impl fmt::Display for ClaimsVerdict {
 }
 
 fn model_free_enclosure(r: &Row) -> bool {
+    if r.key.numerical_image == "sr0-pu-conv-1" {
+        return r.key.subject_family == "formulation"
+            && r.proposition_kind == PropositionKind::AlgebraicIdentity
+            && r.numerical_kind == NumericalKind::Exact
+            && matches!(
+                r.key.qoi.as_str(),
+                "commanded-isocyanate-index" | "active-hydrogen-equivalents"
+            );
+    }
     MODEL_FREE_IMAGES.contains(&r.key.numerical_image.as_str())
         && matches!(
             r.numerical_kind,

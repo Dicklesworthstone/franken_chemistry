@@ -119,6 +119,7 @@ pub(crate) fn missing(field: &str) -> Refusal {
 pub(crate) fn formulation_error(error: FormulationRefusal) -> Refusal {
     let code = match error.code {
         FormulationCode::Core(code) => code,
+        FormulationCode::DscTailUnbounded => RefusalCode::DscTailUnbounded,
         _ => RefusalCode::CompositionUnclosed,
     };
     Refusal {

@@ -20,6 +20,8 @@ pub enum FormulationCode {
     /// ingredient whose composition is not resolved (an opaque grade, or a composition held only as a ledger
     /// hypothesis).
     UnknownComposition,
+    /// A finite DSC window has no support for the omitted heat (plan §48.6).
+    DscTailUnbounded,
     /// `FCHEM-DATA-COMPOSITION-ENCLOSURE` (§29.6 DATA row, owner `fchem-formulation`): a fraction requested over a
     /// denominator whose lower bound is not strictly positive. The joint `RealizedComposition` that owns it at large is
     /// BD-554's; here it guards the §31.6 derivation rows (`basis::final_after_co2_rows`).
@@ -34,6 +36,7 @@ impl FormulationCode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Core(code) => code.as_str(),
+            Self::DscTailUnbounded => RefusalCode::DscTailUnbounded.as_str(),
             Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
             Self::CompositionEnclosure => "FCHEM-DATA-COMPOSITION-ENCLOSURE",
             Self::Io(code) => code,

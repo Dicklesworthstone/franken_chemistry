@@ -11,7 +11,7 @@ use fchem_formulation::{
     RationalInterval, RecipeDecl,
 };
 
-fn string(value: &str) -> String {
+pub(super) fn string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
     for ch in value.chars() {
@@ -42,11 +42,11 @@ fn optional(value: Option<&str>) -> String {
     value.map(string).unwrap_or_else(|| "null".to_owned())
 }
 
-fn rational(value: Rational) -> String {
+pub(super) fn rational(value: Rational) -> String {
     string(&value.to_string())
 }
 
-fn quantity(value: RationalInterval, unit: &str) -> String {
+pub(super) fn quantity(value: RationalInterval, unit: &str) -> String {
     format!(
         "{{\"lo\":{},\"hi\":{},\"unit\":{}}}",
         rational(value.lo()),
@@ -569,6 +569,8 @@ pub fn help() -> String {
         "{{\"schema\":\"fchem.recipe.help.v1\",\"usage\":{}}}",
         strings([
             "cargo run --locked -p fchem-formulation --example recipe -- RECIPE.toml",
+            "cargo run --locked -p fchem-formulation --example recipe -- weighed RECIPE.toml WEIGHING.toml",
+            "The weighed command accepts a fchem.weighing.v1 batch document and returns joint-calibration feed fraction projections. Either path may be - for stdin. To also enclose the achieved PU index, add a [pu] table with residual_water_g, residual_water_source and a [pu.inactive] table mapping nonreactive slots to exclusion rationales.",
             "Use - instead of a path to read standard input. One UTF-8 document, at most 256 KiB.",
             "Input: the strict fchem.recipe.v1 TOML subset. Quoted exact amounts, explicit water accounting, labelled nominal values and full datasheet ranges.",
             "Output: one fchem.recipe.report.v1 JSON line with exact rational strings, ingredient/formulation/route/candidate identities, commanded bases, nominal and range balances, achieved index and conversion receipts.",

@@ -2,9 +2,10 @@
 
 `annex/` is excluded from the root Cargo workspace (`Cargo.toml` `exclude = [..., "annex"]`) while M0 closes and M1/M2 remain gated under `registries/schedule.toml`.
 
-Contains accretive crates harmonized from `origin/main` (`2f66c09`) ahead of their scheduled milestone opening:
+Contains staged crates ahead of their scheduled milestone opening:
 - `fchem-rung-network/`: M1 (`G-WEDGE-00` opens M1; minimal closed-form step-growth network statistics, gel point, Miller–Macosko recursion, scission, DiBenedetto Tg, plateau shear, `j0_network`).
 - `fchem-rung-meso/`: M2 (`G-WEDGE-01` opens M2; two-phase conductivity bounds, thermal contact effusivity diagnostics, cellular scaling, foam thermal diagnostics, isothermal & multi-stage capsule PCM recharge).
+- `fchem-durability/`: M2 (declared-extent reactive migrant inventories, bound network groups, ten transition kinds, exact water/reaction/transfer accounting and persistent damage records; BD-354 remains partial).
 
 Note: M0 accretive capabilities from `origin/main` (`fchem-formula` exact rational reaction solver & isotope conservation; `fchem-molgraph` `Molecule::formula` projection; `fchem-formulation` foam/PCM/bound-PU kernels) live directly inside the active M0 crates under `crates/`.
 
@@ -35,8 +36,18 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Conversion-dependent glass transition | `cure_tg` | Sourced DiBenedetto endpoint parameters and a declared single-phase applicability domain |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
-| Recipe-bound available PCM melting capacity | `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | Full formulation/capsule/DSC binding, total J and J/g final article, with the original inventory retained across stages |
+| Population crystallization with thermal feedback | `coupled_recharge`, `pcm_coupled::coupled_recharge` | Experimental common-temperature subset with instantaneous or sourced finite linear growth; separate nucleation/growth states, retained cohorts across bath changes, sourced exotherm and sensible capacity, finite bath conductance and numerical energy audit |
+| Recipe-bound coupled recharge and next-melt capacity | `recipe_coupled_recharge`, `pcm_coupled_inventory::PcmRecipeThermalInventory` | Separate crystallization/melting DSC records; explicit selected realization retains original supports; conserved core exotherm, whole-article sensible capacity and independently allocated next-melt capacity |
+| Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
+| User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
+| Wetting, receiver changes and subsequent drying | `film_history` with `--change-boundary` blocks | Actual film profile and flux history retained; retired liquid/sink/vapour material and introduced receiver charges close separately on both faces |
+| Temperature cycles with the same contacting receivers | `film_history` with `--change-conditions` blocks | Imposed uniform temperature and sourced K/h changes preserve live amounts; complete face/species declarations, original constant-D domain and explicit fixed-geometry premise |
+| Temperature histories with independently sourced diffusion phases | `film_history` with `--change-transport` blocks | New D/Gamma supports and explicit selections, both retained faces, whole-trajectory domain checks, unchanged physical inventory and cumulative ledgers |
+| Reactive migrant histories from a file or stdin | `migrant_ledger --input PATH|-` | Exact molar reactions and binding, six free reservoirs plus bound groups, one water inventory, explicit laws/reversibility, separate persistent damage and full JSON-lines balances |
+| Reaction checkpoint to molecular film transport | `migrant_film --ledger PATH|- --transport PATH|-` | Exact checkpoint binding, neutral molecular diffusion in mol, finite receivers, explicitly retained material and numerical species/element/isotope balances |
+| Booked bond loss to surviving network statistics | `migrant_ledger` with explicit `network` and `bond-population` declarations | One bound group per initially formed A–B edge, uniform independent deletion, exact census binding, original-precursor sol/strand statistics and reverse-gel threshold |
+| Booked cleavage to damaged-state permanent shear | `migrant_ledger` with `plateau` cards/queries | Checkpoint-bound dry reference, measured Tg and applicability, existing affine/phantom network mechanics, optional explicitly mapped retained mass; no automatic lifetime or tack |
 
 `network --help` describes the entanglement declarations; the network
 [contract](fchem-rung-network/CONTRACT.md#trapped-entanglements-and-relaxing-response)
@@ -44,6 +55,41 @@ states the equations and reference-volume requirements. The meso
 [contract](fchem-rung-meso/CONTRACT.md) describes each thermal and recharge model.
 The built-in journeys are illustrative or explicitly synthetic controls, not
 acquired measurements or qualified recipes.
+
+The [coupled recharge guide](../docs/implementation/COUPLED_RECHARGE.md) supplies
+an explicit synthetic recalescence and cooling history. This stages part of the
+M3 thermal-feedback research lane without opening its schedule or admission
+gates. Its crystallization exotherm is a separately sourced input; the existing
+recipe-bound melting capacity is not silently reused as released heat.
+
+## Reactive migrant histories
+
+Run a user-authored inventory and ordered transitions with the staged durability
+command. For example, this declared hydrolysis control consumes 0.2 mmol of
+ester and water, then transfers 0.05 mmol of the acid product to a wipe:
+
+```sh
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_ledger -- \
+  --input annex/fchem-durability/examples/inputs/hydrolysis.ledger
+```
+
+The [input guide](fchem-durability/examples/README.md) documents the file/stdin
+format and includes cleaner extraction followed by drying, reversible network
+binding, and all six mobile reservoirs. Each JSON line preserves the declared
+sources, laws, direction, exact extent and resulting inventory; the final record
+includes separate transfer/binding/reaction balance rows and persistent residue.
+Extents are supplied inputs, not predicted kinetics. The [durability contract](fchem-durability/CONTRACT.md)
+states the conservation rules, limits and remaining coupling/admission work.
+
+An optional network declaration connects the booked loss of explicitly mapped
+initial A–B bonds to the existing scission solver. The
+`network-scission.ledger` example follows two hydrolysis extents through the
+conditional reverse-gel point while retaining water and all reaction products.
+It requires an exact initial bond census and an explicit uniform-independent
+deletion premise. Precursor-internal or pendant cleavage, binding, repair and
+unclassified changes to the mapped network refuse. Network sol shares retain
+the original precursor mass basis; they do not establish actual extractables.
 
 ## Shared recipe and process adapters
 

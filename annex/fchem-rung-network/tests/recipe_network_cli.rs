@@ -343,6 +343,40 @@ fn every_positive_unassayed_slot_and_additional_moisture_need_explicit_accountin
 }
 
 #[test]
+fn uncertain_recipe_moisture_cannot_silently_select_the_dry_endpoint() {
+    let mut ranged = command();
+    let index = ranged
+        .iter()
+        .position(|flag| flag == "--residual-water-g")
+        .unwrap();
+    ranged[index + 2] = "0.1".into();
+    ranged[index + 4] = "declared uncertain additional moisture".into();
+    refused(&ranged, "explicit per-slot residual-water selection");
+
+    let dry = success(&prepend(
+        &["--residual-water", "solvent", "0"],
+        ranged.clone(),
+    ));
+    assert!(dry.contains(r#""attributed_residual_water_g":{"solvent":"0"}"#));
+    assert!(dry.contains(r#""participating_water_mass_g":"3/50""#));
+    assert!(dry.contains("declared uncertain additional moisture"));
+
+    let wet = success(&prepend(
+        &["--residual-water", "solvent", "0.05"],
+        ranged.clone(),
+    ));
+    assert!(wet.contains(r#""attributed_residual_water_g":{"solvent":"1/20"}"#));
+    assert!(wet.contains(r#""participating_water_mass_g":"11/100""#));
+    assert!(wet.contains(r#""excluded_feed_mass_g":{"catalyst":"1/20","solvent":"799/20"}"#));
+    assert!(wet.contains(&format!(r#""batch_mass_g":"{BATCH_MASS}""#)));
+
+    refused(
+        &prepend(&["--residual-water", "solvent", "0.2"], ranged),
+        "outside the bound PU water support",
+    );
+}
+
+#[test]
 fn recipe_mode_refuses_manual_chemistry_and_a_second_design_source() {
     let overrides: &[&[&str]] = &[
         &[

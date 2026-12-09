@@ -207,3 +207,232 @@ fn missing_file_and_user_labels_are_escaped_without_corrupting_json_lines() {
     assert!(out.output.contains("illustrative-\\\"r1\\\\source"));
     assert!(!out.output.contains('\n'));
 }
+
+fn batch_record() -> String {
+    let recipe = RecipeDecl::from_toml(COATING).unwrap().compile().unwrap();
+    let mut text = format!(
+        concat!(
+            "schema = \"fchem.weighing.v1\"\norigin = \"illustrative\"\n",
+            "formulation_id = \"{}\"\nprogrammed_total_g = \"{}\"\n",
+            "source = \"test batch 1\"\ncalibration_source = \"test balance 2\"\n",
+            "scale = [\"0.99\", \"1.01\"]\noffset_g = \"0\"\n[indicated_g]\n"
+        ),
+        recipe.spec.id().display(), recipe.spec.basis_total("feed").unwrap(),
+    );
+    for name in recipe.spec.slots().keys() {
+        text.push_str(&format!("{name} = \"1\"\n"));
+    }
+    text
+}
+
+#[test]
+fn weighed_command_binds_the_record_and_preserves_common_scale() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
+    let text = batch_record();
+    let out = cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains("\"schema\":\"fchem.weighed-feed.v1\""));
+    assert!(out.output.contains("\"admitted\":false"));
+    assert!(out.output.contains("\"corrected_total\":{\"lo\":\"297/50\",\"hi\":\"303/50\",\"unit\":\"g\"}"));
+    assert_eq!(out.output.matches("\"fraction_projection\":{\"lo\":\"1/6\",\"hi\":\"1/6\"").count(), 6);
+    assert!(out.output.contains("\"programmed_g\":\"70\""));
+    assert!(!out.output.contains('\n'));
+
+    for bad in [
+        text.replace("programmed_total_g =", "wrong_field ="),
+        text.replace("offset_g = \"0\"", "offset_g = \"-2\""),
+        text.replace("triol = \"1\"", "extra = \"1\""),
+        text.replace("calibration_source", "uncited_calibration"),
+        text.replace("origin = \"illustrative\"", "origin = \"verified\""),
+    ] {
+        let out = cli::execute(&args(&["weighed", path, "-"]), &mut bad.as_bytes());
+        assert_eq!(out.exit_code, 2, "{}", out.output);
+        assert!(out.output.contains("\"ok\":false"));
+    }
+    assert_eq!(cli::execute(&args(&["weighed", "-", "-"]), &mut io::empty()).exit_code, 2);
+}
+
+#[test]
+fn weighed_command_reports_achieved_pu_index_only_with_batch_chemistry() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
+    let record = batch_record();
+    let plain = cli::execute(&args(&["weighed", path, "-"]), &mut record.as_bytes());
+    assert_eq!(plain.exit_code, 0, "{}", plain.output);
+    assert!(!plain.output.contains("\"pu\":"));
+    let declared = format!(
+        "{record}\n[pu]\nresidual_water_g = \"0\"\nresidual_water_source = \"dry assumption\"\n[pu.inactive]\nsolvent = \"no active sites\"\ncatalyst = \"no active sites\"\n"
+    );
+    let report = cli::execute(&args(&["weighed", path, "-"]), &mut declared.as_bytes());
+    assert_eq!(report.exit_code, 0, "{}", report.output);
+    assert!(report.output.contains("\"method\":\"shared-calibration-linear-fractional-extrema\""));
+    assert!(report.output.contains("\"programmed_mass_index\":{"));
+    assert!(report.output.contains("\"achieved_index\":{"));
+    assert!(report.output.contains("\"admitted\":false"));
+    for invalid in [
+        declared.replace("residual_water_source", "undeclared_source"),
+        declared.replace("solvent = \"no active sites\"", "unexpected = \"no active sites\""),
+        declared.replace("residual_water_g = \"0\"", "residual_water_g = \"7\""),
+    ] {
+        let refusal = cli::execute(&args(&["weighed", path, "-"]), &mut invalid.as_bytes());
+        assert_eq!(refusal.exit_code, 2, "{}", refusal.output);
+        assert!(!refusal.output.contains("\"achieved_index\":"));
+    }
+}
+
+#[test]
+fn weighed_command_reconciles_a_whole_article_and_its_retained_components() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-2k-pu-a.toml");
+    let record = batch_record() + r#"
+[article]
+feed_source = "test batch 1"
+calibration_source = "test balance 2"
+source = "whole coating at checkpoint C"
+indicated_g = "5"
+[article.retained]
+catalyst = "synthetic retained tracer assumption"
+triol = "synthetic fully retained input mass"
+"#;
+    let run = |text: &str| cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
+    let out = run(&record);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains(r#""article":{"basis":"whole-finished-article","admitted":false"#));
+    assert!(out.output.contains(r#""unassigned_net_loss":{"lo":"99/100","hi":"101/100","unit":"g"}"#));
+    assert!(out.output.contains(r#""remainder_fraction_projection":{"lo":"3/5","hi":"3/5","unit":"1"}"#));
+    assert_eq!(out.output.matches(r#""fraction_projection":{"lo":"1/5","hi":"1/5""#).count(), 2);
+    for bad in [
+        record.replace("whole coating at checkpoint C", ""),
+        record.replace("feed_source = \"test batch 1\"", "feed_source = \"another batch\""),
+        record.replace("indicated_g = \"5\"", "indicated_g = \"7\""),
+        record.replace("indicated_g = \"5\"", "indicated_g = \"1\""),
+        record.replace("[article.retained]", "[article.unknown]"),
+    ] {
+        let failure = run(&bad);
+        assert_eq!(failure.exit_code, 2, "{}", failure.output);
+        assert!(failure.output.contains("FCHEM-DATA-COMPOSITION-ENCLOSURE"));
+        assert!(!failure.output.contains("\"unassigned_net_loss\""));
+    }
+}
+
+#[test]
+fn weighed_pcm_record_reports_scan_specific_capacity_on_the_finished_article() {
+    use fchem_formulation::IngredientRef;
+
+    let spec = RecipeDecl::from_toml(FOAM).unwrap().compile().unwrap().spec;
+    let IngredientRef::PcmSubassembly { core, shell, .. } = spec.slots()["mpcm"].ingredient() else {
+        panic!("expected the control's core/shell population");
+    };
+    let doc = format!(r#"schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "{}"
+programmed_total_g = "80"
+source = "synthetic batch"
+calibration_source = "shared test scale"
+scale = ["1", "2"]
+offset_g = ["0", "1"]
+[indicated_g]
+polyol_a = "10"
+polyol_b = "10"
+water = "10"
+deoa = "10"
+surfactant = "10"
+catalysts = "10"
+mpcm = ["8", "10"]
+pmdi = "10"
+[article]
+feed_source = "synthetic batch"
+calibration_source = "shared test scale"
+source = "entire finished specimen"
+indicated_g = ["50", "60"]
+[article.retained]
+mpcm = "assumed complete retention in control"
+[article.latent]
+capsule_slot = "mpcm"
+branch = "melting"
+core_retention_source = "synthetic intact core and unchanged loading"
+enthalpy_transfer_source = "synthetic complete second heating; same additive heat at all loadings"
+[article.latent.dsc]
+core_ingredient_id = "{}"
+document_blake3 = "blake3:{}"
+revision = "synthetic-r1"
+tier = "T-OPEN"
+basis = "J/g-core"
+source = "synthetic measurement-format control"
+enthalpy = ["180", "200"]
+branch = "melting"
+scan_rate_k_per_min = "5"
+cycle_index = "2"
+thermal_history = "second heating after full crystallization"
+"#, spec.id().display(), core.id().display(), fs_blake3::hash_bytes(b"synthetic scan").to_hex());
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recipes/illustrative-visco-pcm-b.toml");
+    let run = |text: &str| cli::execute(&args(&["weighed", path, "-"]), &mut text.as_bytes());
+    let out = run(&doc);
+    assert_eq!(out.exit_code, 0, "{}", out.output);
+    assert!(out.output.contains(r#""total":{"lo":"1152","hi":"3780","unit":"J/article"}"#));
+    assert!(out.output.contains(r#""per_finished_mass":{"lo":"96/5","hi":"660/17","unit":"J/g-finished-article"}"#));
+    assert!(out.output.contains("second heating after full crystallization"));
+    assert!(out.output.contains(r#""core_mass_fraction_in_capsule":{"lo":"4/5","hi":"9/10""#));
+    let trace_doc = doc.replace("enthalpy = [\"180\", \"200\"]", "") + r#"
+[article.latent.dsc.trace]
+sign_convention = "endotherm-positive"
+sample_mass_mg = "1"
+correction_gain = "1"
+window_correction_mj = "0"
+reduction_source = "synthetic instrument calibration, core mass and piecewise-linear baseline"
+samples = [["0","1","1"], ["10","16","2"], ["20","7","3"]]
+[article.latent.dsc.trace.tail]
+method = "first-order-return"
+source = "synthetic equilibrated onset and complete event input by 20 s"
+tau_s = ["5","10"]
+"#;
+    let from_trace = run(&trace_doc);
+    assert_eq!(from_trace.exit_code, 0, "{}", from_trace.output);
+    assert!(from_trace.output.contains(r#""window":{"lo":"160","hi":"160","unit":"J/g-core"}"#));
+    assert!(from_trace.output.contains(r#""omitted":{"lo":"20","hi":"40","unit":"J/g-core"}"#));
+    assert!(from_trace.output.contains(r#""origin":"derived""#));
+    assert!(from_trace.output.contains(r#""total":{"lo":"1152","hi":"3780","unit":"J/article"}"#));
+    let terminal_uncertainty = trace_doc.replace("tau_s = [\"5\",\"10\"]",
+        "tau_s = \"10\"\nterminal_correction_mw = [\"-1\",\"1\"]");
+    let terminal = run(&terminal_uncertainty);
+    assert_eq!(terminal.exit_code, 0, "{}", terminal.output);
+    assert!(terminal.output.contains(r#""omitted":{"lo":"30","hi":"50","unit":"J/g-core"}"#));
+    let first = trace_doc.replace("tau_s = [\"5\",\"10\"]", "tau_s = \"5\"")
+        .replace("correction_gain = \"1\"", "correction_gain = [\"1\",\"2\"]")
+        .replace("sample_mass_mg = \"1\"", "sample_mass_mg = [\"1\",\"3\"]");
+    let (_, scan_fields) = first.split_once("[article.latent.dsc]").unwrap();
+    let second = scan_fields.replace("article.latent.dsc.", "article.latent.repeat.dsc.")
+        .replace("cycle_index = \"2\"", "cycle_index = \"3\"")
+        .replace("second heating after full crystallization", "third heating after the specified rest")
+        .replace("[\"10\",\"16\",\"2\"]", "[\"10\",\"9\",\"2\"]")
+        .replace("[\"20\",\"7\",\"3\"]", "[\"20\",\"5\",\"3\"]");
+    let pair = first + r#"
+[article.latent.repeat]
+duration_s = "1800"
+temperature_k = ["289","291"]
+matching_source = "one sealed core aliquot on the same weighing and power calibration"
+conditioning_source = "full first melt then 30 min at specimen temperature before reheating"
+[article.latent.repeat.dsc]"# + &second;
+    let paired = run(&pair);
+    assert_eq!(paired.exit_code, 0, "{}", paired.output);
+    assert!(paired.output.contains(r#""repeat_over_reference":{"lo":"1/2","hi":"1/2","unit":"1"}"#));
+    let wrong_cycle = pair.replace("cycle_index = \"3\"", "cycle_index = \"1\"");
+    assert_ne!(run(&wrong_cycle).exit_code, 0);
+    let no_tail = trace_doc.split("[article.latent.dsc.trace.tail]").next().unwrap();
+    assert!(run(no_tail).output.contains("FCHEM-PROT-TAIL-UNBOUNDED"));
+    let doubled = trace_doc.replace("[article.latent.dsc.trace]", "enthalpy = \"190\"\n[article.latent.dsc.trace]");
+    assert_ne!(run(&doubled).exit_code, 0);
+    let cooling = doc.replace("branch = \"melting\"", "branch = \"crystallization\"");
+    assert_eq!(run(&cooling).exit_code, 0);
+
+    for invalid in [
+        doc.replacen("branch = \"melting\"", "branch = \"crystallization\"", 1),
+        doc.replace(&core.id().display(), &shell.id().display()),
+        doc.replace("mpcm = \"assumed complete retention in control\"", ""),
+        doc.replace("basis = \"J/g-core\"", "basis = \"J/g-capsule\""),
+        doc.replace("core_retention_source =", "unknown_source ="),
+        doc.replace("synthetic complete second heating; same additive heat at all loadings", ""),
+    ] {
+        let out = run(&invalid);
+        assert_eq!(out.exit_code, 2, "{}", out.output);
+        assert!(!out.output.contains("\"latent_capacity\":"));
+    }
+}

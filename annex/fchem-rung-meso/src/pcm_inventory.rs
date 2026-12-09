@@ -6,6 +6,8 @@
 //! recovered class is an explicit caller-declared transfer assumption. No
 //! integrity, retained-core measurement, heat-flow prediction or grant follows.
 
+pub mod weighed;
+
 use fchem_elements::molar_mass::outward as interval_enclosure;
 use fchem_elements::{RationalInterval, Result};
 use fchem_formulation::{
@@ -40,6 +42,47 @@ pub struct PopulationMaterialBinding {
     pub transfer_assumption: String,
 }
 
+impl PopulationMaterialBinding {
+    pub(crate) fn check(
+        &self,
+        formulation: FormulationId,
+        capsule: IngredientId,
+        card: &CoreDscCard,
+    ) -> Result<()> {
+        label(&self.capsule_slot, "bound PCM capsule slot")?;
+        label(&self.specimen_state, "bound PCM specimen state")?;
+        label(
+            &self.transfer_assumption,
+            "PCM melting-capacity transfer assumption",
+        )?;
+        if card.scan().branch != DscBranch::Melting {
+            return Err(domain(
+                "available next-touch melting capacity requires the melting branch of the core DSC card",
+                "Supply a full-transition melting scan for this core; crystallization heat is a separate observable and cannot replace the melting reference.",
+            ));
+        }
+        if self.expected_formulation != formulation {
+            return Err(domain(
+                "the population binding names a different formulation than the PCM inventory",
+                "Bind the population to the exact recipe whose conserved core mass supplies this latent budget.",
+            ));
+        }
+        if self.expected_capsule != capsule {
+            return Err(domain(
+                "the population binding names a different core, shell or core-share support",
+                "Provide a population for the complete identified PCM subassembly, including the same core and shell specification revisions.",
+            ));
+        }
+        if self.reference_dsc != *card.record() || self.reference_scan != *card.scan() {
+            return Err(domain(
+                "the population binding does not match the melting reference record and scan axes",
+                "Use the same full DSC record, revision, branch, scan rate, reference cycle and thermal history; declare any transfer to the queried recharge cycle separately.",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// The complete recipe/gas/DSC inputs and the bound population.
 ///
 /// Construction checks identity and declared applicability, not the empirical
@@ -61,41 +104,14 @@ impl BoundPcmRecharge {
         population: CapsulePopulation,
         binding: PopulationMaterialBinding,
     ) -> Result<Self> {
-        label(&binding.capsule_slot, "bound PCM capsule slot")?;
-        label(&binding.specimen_state, "bound PCM specimen state")?;
-        label(
-            &binding.transfer_assumption,
-            "PCM melting-capacity transfer assumption",
-        )?;
-        if budget.card().scan().branch != DscBranch::Melting {
-            return Err(domain(
-                "available next-touch melting capacity requires the melting branch of the core DSC card",
-                "Supply a full-transition melting scan for this core; crystallization heat is a separate observable and cannot replace the melting reference.",
-            ));
-        }
-        if binding.expected_formulation != budget.composition().formulation_id() {
-            return Err(domain(
-                "the population binding names a different formulation than the PCM inventory",
-                "Bind the population to the exact recipe whose conserved core mass supplies this latent budget.",
-            ));
-        }
         let composition = FoamComposition::from_foam(budget.gas(), &binding.capsule_slot)?;
         let capsule =
             budget.gas().bound().formulation().slots()[&binding.capsule_slot].ingredient();
-        if binding.expected_capsule != capsule.id() {
-            return Err(domain(
-                "the population binding names a different core, shell or core-share support",
-                "Provide a population for the complete identified PCM subassembly, including the same core and shell specification revisions.",
-            ));
-        }
-        if binding.reference_dsc != *budget.card().record()
-            || binding.reference_scan != *budget.card().scan()
-        {
-            return Err(domain(
-                "the population binding does not match the melting reference record and scan axes",
-                "Use the same full DSC record, revision, branch, scan rate, reference cycle and thermal history; declare any transfer to the queried recharge cycle separately.",
-            ));
-        }
+        binding.check(
+            budget.composition().formulation_id(),
+            capsule.id(),
+            budget.card(),
+        )?;
         if &composition != budget.composition() {
             return Err(domain(
                 "the capsule selection and latent budget have different joint mass supports",
@@ -173,18 +189,12 @@ impl BoundPcmRecharge {
         recovered: Interval,
         unrecovered: Interval,
     ) -> Result<AvailableMeltingCapacity> {
-        let full = self.full_melting_budget;
-        let available_total_j = capacity_product(full.total_batch_j, recovered)?;
-        let unrecharged_total_j = capacity_product(full.total_batch_j, unrecovered)?;
-        Ok(AvailableMeltingCapacity {
-            available_total_j,
-            available_j_per_final_g: capacity_product(full.per_final_g_j, recovered)?,
-            unrecharged_total_j,
-            unrecharged_j_per_final_g: capacity_product(full.per_final_g_j, unrecovered)?,
-            capacity_balance_residual_j: finite(
-                interval_enclosure(full.total_batch_j)? - available_total_j - unrecharged_total_j,
-            )?,
-        })
+        AvailableMeltingCapacity::project(
+            self.full_melting_budget.total_batch_j,
+            self.full_melting_budget.per_final_g_j,
+            recovered,
+            unrecovered,
+        )
     }
 }
 
@@ -206,9 +216,30 @@ fn capacity_product(capacity: RationalInterval, fraction: Interval) -> Result<In
         })
 }
 
+impl AvailableMeltingCapacity {
+    fn project(
+        total_j: RationalInterval,
+        per_finished_g_j: RationalInterval,
+        recovered: Interval,
+        unrecovered: Interval,
+    ) -> Result<Self> {
+        let available_total_j = capacity_product(total_j, recovered)?;
+        let unrecharged_total_j = capacity_product(total_j, unrecovered)?;
+        Ok(AvailableMeltingCapacity {
+            available_total_j,
+            available_j_per_final_g: capacity_product(per_finished_g_j, recovered)?,
+            unrecharged_total_j,
+            unrecharged_j_per_final_g: capacity_product(per_finished_g_j, unrecovered)?,
+            capacity_balance_residual_j: finite(
+                interval_enclosure(total_j)? - available_total_j - unrecharged_total_j,
+            )?,
+        })
+    }
+}
+
 /// Conditional capacity to absorb latent heat on a later complete melting scan.
 ///
-/// The mass basis is the final article after the declared CO2 loss, before any
+/// The mass basis is the finished article of the bound inventory, before any
 /// unmodelled leakage or damage. Total joules and joules per final gram are
 /// separate projections of the original joint inventory. Their independently
 /// displayed bounds are not independently selectable physical states.

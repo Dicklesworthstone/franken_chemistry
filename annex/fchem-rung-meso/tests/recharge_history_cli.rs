@@ -160,6 +160,9 @@ fn invalid_history_refuses_before_emitting_any_success_record() {
         ],
         vec!["--growth-seconds", "0", "0", "source"],
         vec!["--instantaneous", "--growth-seconds", "30", "30", "source"],
+        vec!["--stage-growth", "unknown", "30", "30", "source"],
+        vec!["--stage-growth", "warm", "0", "0", "source"],
+        vec!["--instantaneous", "--stage-growth", "cool", "30", "30", "source"],
         vec!["--surface", "--surface"],
         vec!["--stage", "truncated"],
         vec!["--unknown"],
@@ -205,4 +208,15 @@ fn stage_and_argument_limits_and_help_remain_bounded_json() {
     assert_eq!(help.exit_code, 0);
     assert!(help.output.contains("fchem.recharge-history.help.v1"));
     assert!(!help.output.contains('\n'));
+}
+
+#[test]
+fn stage_growth_option_changes_recharge_but_preserves_nucleation_and_chronology() {
+    let baseline = success(&[]);
+    let faster = success(&["--stage-growth", "cool", "10", "10", "cold-stage control"]);
+    assert!(faster.contains("cold-stage control"));
+    let recovered = "recovered_latent_fraction";
+    assert!(interval(final_record(&faster), recovered).0 > interval(final_record(&baseline), recovered).1);
+    let survival = "never_nucleated_latent_fraction";
+    assert_eq!(interval(final_record(&faster), survival), interval(final_record(&baseline), survival));
 }

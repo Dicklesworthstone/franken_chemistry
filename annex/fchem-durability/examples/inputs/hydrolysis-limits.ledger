@@ -1,0 +1,24 @@
+# Synthetic bookkeeping control from §39.2 / BD-354; no rate or lifetime claim.
+schema | fchem.migrant-ledger.v1
+run | declared-hydrolysis-availability-control
+molecule | ester | C4H8O2 | illustrative ethyl acetate molecular inventory
+molecule | water | H2O | illustrative water molecular inventory
+molecule | acid | C2H4O2 | illustrative acetic acid molecular inventory
+molecule | alcohol | C2H6O | illustrative ethanol molecular inventory
+amount | ester | bulk | mol | 1/1000
+amount | water | bulk | mol | 1/2000
+water | water
+law | hydrolysis | illustrative declared extent; not inferred kinetics | consume one ester and one water per mol extent; create one acid and one alcohol
+irreversible | hydrolysis | no reverse esterification booked in this control
+law | wipe | illustrative declared transfer | move the supplied acid amount from film to a retained wipe reservoir
+irreversible | wipe | the used wipe is retained outside the film
+mechanism | ester-hydrolysis | declared balanced ethyl acetate hydrolysis; no mechanism validation claim
+term | ester-hydrolysis | ester | bulk | -1
+term | ester-hydrolysis | water | bulk | -1
+term | ester-hydrolysis | acid | bulk | 1
+term | ester-hydrolysis | alcohol | bulk | 1
+extent-limit | before-hydrolysis | ester-hydrolysis
+reaction | hydrolyse | ester-hydrolysis | 1/5000 | hydrolysis | forward
+extent-limit | after-hydrolysis | ester-hydrolysis
+wipe | acid-wipe | acid | bulk | wipe | mol | 1/20000 | exposed film face | wipe | forward
+extent-limit | after-wipe | ester-hydrolysis

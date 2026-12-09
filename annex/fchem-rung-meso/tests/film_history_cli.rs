@@ -4,7 +4,7 @@
 #[path = "../examples/film_history.rs"]
 mod history_cli;
 
-use fchem_rung_meso::film_migration::FilmEvent;
+use fchem_rung_meso::film_migration::{FilmBoundary, FilmEvent, FilmReservoir};
 
 fn append(arguments: &mut Vec<String>, values: &[&str]) {
     arguments.extend(values.iter().map(|value| (*value).to_owned()));
@@ -292,6 +292,372 @@ fn replacing_the_original_external_source_causes_reverse_transfer_without_refill
 }
 
 #[test]
+fn solvent_uptake_then_exposed_drying_preserves_profile_and_retires_old_medium() {
+    let mut arguments = base();
+    replace(&mut arguments, "--chemical-sol-mass-kg", 1, "0");
+    replace(&mut arguments, "--chemical-sol-mass-kg", 2, "0");
+    append(
+        &mut arguments,
+        &[
+            "--external-bin",
+            "migrant",
+            "top",
+            "0.1",
+            "0.1",
+            "illustrative",
+            "synthetic incoming solvent D",
+        ],
+    );
+    support(&mut arguments, "0");
+    append(
+        &mut arguments,
+        &[
+            "--sealed",
+            "migrant",
+            "substrate",
+            "sealed backing",
+            "--reservoir",
+            "migrant",
+            "top",
+            "external-medium",
+            "1",
+            "0.05",
+            "1",
+            "0.3",
+            "finite solvent bath",
+            "--history",
+            "--change-boundary",
+            "top",
+            "remove solvent bath and expose the same film to dry ambient",
+            "--evaporating",
+            "migrant",
+            "top",
+            "0.3",
+            "0",
+            "declared effective film-side evaporation under zero ambient concentration",
+            "--end-boundary",
+            "--advance",
+            "100",
+        ],
+    );
+    let (history, _) = history_cli::prepare(&arguments).unwrap();
+    assert_eq!(history.elapsed_s().to_string(), "110");
+    let FilmEvent::Advance(uptake) = &history.events()[0] else {
+        panic!("initial uptake")
+    };
+    let FilmEvent::BoundaryChange(change) = &history.events()[1] else {
+        panic!("exposure change")
+    };
+    let FilmEvent::Advance(drying) = &history.events()[2] else {
+        panic!("drying stage")
+    };
+    assert!(uptake.species()[0].face_net_transfers_kg()[1] < 0.0);
+    assert!(drying.species()[0].face_net_transfers_kg()[1] > 0.0);
+    assert_eq!(change.time_s().to_string(), "10");
+    assert!(matches!(
+        change.previous_boundaries()["migrant"],
+        FilmBoundary::Partition {
+            reservoir: FilmReservoir::ExternalMedium,
+            ..
+        }
+    ));
+    assert!(matches!(
+        change.boundaries()["migrant"],
+        FilmBoundary::Evaporating { .. }
+    ));
+    assert!(
+        (change.retired_by_species_kg()["migrant"] - uptake.species()[0].top_mass_kg()).abs()
+            < 1e-14
+    );
+    assert_eq!(change.introduced_by_species_kg()["migrant"], 0.0);
+    assert_eq!(
+        uptake.species()[0].final_cell_masses_kg(),
+        drying.species()[0].initial_cell_masses_kg()
+    );
+    let wet_mass = uptake.species()[0]
+        .final_cell_masses_kg()
+        .iter()
+        .sum::<f64>();
+    let row = &history.species()[0];
+    assert!(row.cell_masses_kg().iter().sum::<f64>() < wet_mass / 10.0);
+    assert!(row.top_mass_kg() > 0.0);
+    assert_eq!(row.wiped_mass_kg(), 0.0);
+    assert_eq!(row.introduced_mass_kg(), 0.0);
+    assert!((row.retired_mass_kg() - change.retired_by_species_kg()["migrant"]).abs() < 1e-14);
+    assert!((row.accounted_mass_kg() - 0.05).abs() < 1e-13);
+    assert!(row.mass_balance_relative_error() <= 1e-12);
+    let output = success(&arguments);
+    assert!(output.contains(r#""kind":"boundary-change""#));
+    assert!(output.contains(r#""previous_boundaries":{"migrant":{"kind":"finite-partition-reservoir","destination":"external-medium""#));
+    assert!(output.contains(r#""boundaries":{"migrant":{"kind":"linear-evaporation""#));
+    assert!(output.contains(r#""retired_by_species_kg""#));
+    assert!(output.contains(r#""expected_accounted_mass_kg":0.05"#));
+}
+
+#[test]
+fn new_loaded_receiver_introduces_only_its_explicit_charge_and_can_drive_ingress() {
+    let mut arguments = outgoing();
+    append(
+        &mut arguments,
+        &[
+            "--history",
+            "--change-boundary",
+            "top",
+            "replace old counterface by a separately charged contacting bath",
+            "--reservoir",
+            "migrant",
+            "top",
+            "external-medium",
+            "2",
+            "0.2",
+            "1",
+            "0.5",
+            "explicit new bath charge",
+            "--end-boundary",
+            "--advance",
+            "10",
+        ],
+    );
+    let (history, _) = history_cli::prepare(&arguments).unwrap();
+    let FilmEvent::Advance(before) = &history.events()[0] else {
+        panic!("initial transfer")
+    };
+    let FilmEvent::BoundaryChange(change) = &history.events()[1] else {
+        panic!("new bath")
+    };
+    let FilmEvent::Advance(after) = &history.events()[2] else {
+        panic!("continued ingress")
+    };
+    assert_eq!(change.introduced_by_species_kg()["migrant"], 0.2);
+    assert!(
+        (change.retired_by_species_kg()["migrant"] - before.species()[0].top_mass_kg()).abs()
+            < 1e-14
+    );
+    assert_eq!(
+        before.species()[0].final_cell_masses_kg(),
+        after.species()[0].initial_cell_masses_kg()
+    );
+    assert!(after.species()[0].face_net_transfers_kg()[1] < 0.0);
+    let row = &history.species()[0];
+    assert_eq!(row.introduced_by_face_kg(), [0.0, 0.2]);
+    assert!((row.expected_accounted_mass_kg() - 0.25).abs() < 1e-15);
+    assert!((row.accounted_mass_kg() - 0.25).abs() < 1e-13);
+    assert!(
+        row.cell_masses_kg().iter().sum::<f64>()
+            > before.species()[0]
+                .final_cell_masses_kg()
+                .iter()
+                .sum::<f64>()
+    );
+    let output = success(&arguments);
+    assert!(output.contains(r#""introduced_by_species_kg":{"migrant":0.2}"#));
+    assert!(output.contains(r#""introduced_mass_kg":0.2"#));
+    assert!(output.contains(r#""expected_accounted_mass_kg":0.25"#));
+}
+
+#[test]
+fn used_sink_retirement_then_sealing_and_clean_receiver_cannot_reinject_escaped_mass() {
+    let mut arguments = outgoing();
+    remove(&mut arguments, "--reservoir", 8);
+    append(
+        &mut arguments,
+        &[
+            "--sink",
+            "migrant",
+            "top",
+            "external-medium",
+            "initial perfect sink",
+            "--history",
+            "--change-boundary",
+            "top",
+            "remove used sink and seal face",
+            "--sealed",
+            "migrant",
+            "top",
+            "sealed rest",
+            "--end-boundary",
+            "--advance",
+            "5",
+            "--change-boundary",
+            "top",
+            "contact a newly clean finite receiver",
+            "--reservoir",
+            "migrant",
+            "top",
+            "external-medium",
+            "1",
+            "0",
+            "1",
+            "0.3",
+            "new uncharged receiver",
+            "--end-boundary",
+            "--advance",
+            "5",
+        ],
+    );
+    let (history, _) = history_cli::prepare(&arguments).unwrap();
+    assert_eq!(history.events().len(), 5);
+    let FilmEvent::Advance(initial) = &history.events()[0] else {
+        panic!("initial sink exposure")
+    };
+    let FilmEvent::BoundaryChange(sealed) = &history.events()[1] else {
+        panic!("seal face")
+    };
+    let FilmEvent::Advance(rest) = &history.events()[2] else {
+        panic!("sealed rest")
+    };
+    let FilmEvent::BoundaryChange(contact) = &history.events()[3] else {
+        panic!("new contact")
+    };
+    let FilmEvent::Advance(after) = &history.events()[4] else {
+        panic!("new receiver exposure")
+    };
+    assert_eq!(
+        sealed.retired_by_species_kg()["migrant"],
+        initial.species()[0].top_mass_kg()
+    );
+    assert!(sealed.retired_by_species_kg()["migrant"] > 0.0);
+    assert_eq!(rest.species()[0].top_mass_kg(), 0.0);
+    assert_eq!(rest.species()[0].face_net_transfers_kg()[1], 0.0);
+    assert_eq!(contact.retired_by_species_kg()["migrant"], 0.0);
+    assert_eq!(contact.introduced_by_species_kg()["migrant"], 0.0);
+    assert_eq!(
+        rest.species()[0].final_cell_masses_kg(),
+        after.species()[0].initial_cell_masses_kg()
+    );
+    assert!(after.species()[0].face_net_transfers_kg()[1] > 0.0);
+    let row = &history.species()[0];
+    assert_eq!(row.introduced_mass_kg(), 0.0);
+    assert_eq!(row.retired_mass_kg(), initial.species()[0].top_mass_kg());
+    assert!(
+        row.cell_masses_kg().iter().sum::<f64>()
+            < initial.species()[0]
+                .final_cell_masses_kg()
+                .iter()
+                .sum::<f64>()
+    );
+    assert!((row.accounted_mass_kg() - 0.05).abs() < 1e-13);
+    success(&arguments);
+}
+
+#[test]
+fn boundary_blocks_reject_partial_duplicate_mismatched_and_unterminated_changes() {
+    for tail in [
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "empty change",
+            "--end-boundary",
+        ],
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "duplicate change",
+            "--sealed",
+            "migrant",
+            "top",
+            "one",
+            "--sealed",
+            "migrant",
+            "top",
+            "two",
+            "--end-boundary",
+        ],
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "wrong face",
+            "--sealed",
+            "migrant",
+            "substrate",
+            "wrong inner face",
+            "--end-boundary",
+        ],
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "missing terminator",
+            "--sealed",
+            "migrant",
+            "top",
+            "sealed",
+        ],
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "nested action",
+            "--advance",
+            "1",
+            "--end-boundary",
+        ],
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "unknown species",
+            "--sealed",
+            "ghost",
+            "top",
+            "unknown declaration",
+            "--end-boundary",
+        ],
+        vec![
+            "--history",
+            "--change-boundary",
+            "top",
+            "",
+            "--sealed",
+            "migrant",
+            "top",
+            "missing event source",
+            "--end-boundary",
+        ],
+    ] {
+        let mut arguments = outgoing();
+        append(&mut arguments, &tail);
+        refused(&arguments);
+    }
+    let mut two_species = outgoing();
+    replace(&mut two_species, "--chemical-sol-mass-kg", 1, "0.1");
+    replace(&mut two_species, "--chemical-sol-mass-kg", 2, "0.1");
+    let start = two_species
+        .iter()
+        .position(|value| value == "--bin")
+        .unwrap();
+    let second = two_species[start..]
+        .iter()
+        .map(|value| {
+            if value == "migrant" {
+                "second".into()
+            } else {
+                value.clone()
+            }
+        })
+        .collect::<Vec<String>>();
+    two_species.extend(second);
+    append(
+        &mut two_species,
+        &[
+            "--history",
+            "--change-boundary",
+            "top",
+            "incomplete two-species map",
+            "--sealed",
+            "migrant",
+            "top",
+            "second species omitted",
+            "--end-boundary",
+        ],
+    );
+    refused(&two_species);
+}
+
+#[test]
 fn history_requires_ordered_actions_and_rejects_unsupported_or_unsourced_replacement() {
     let arguments = outgoing();
     assert!(refused(&arguments).contains("FCHEM-ID-MISSING-AXIS"));
@@ -367,6 +733,9 @@ fn history_help_and_total_input_envelope_include_the_tail() {
             .contains("--replace-receiver FACE FRACTION SOURCE")
     );
     assert!(outcome.output.contains("same-volume carrier"));
+    assert!(outcome.output.contains("--change-boundary FACE SOURCE"));
+    assert!(outcome.output.contains("--end-boundary"));
+    assert!(outcome.output.contains("original plus introduced mass"));
     let mut arguments = outgoing();
     append(&mut arguments, &["--history"]);
     arguments.extend((0..4096).map(|_| "--advance".to_owned()));

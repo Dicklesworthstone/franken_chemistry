@@ -243,9 +243,23 @@ fn evaluate(arguments: &[String]) -> Result<String> {
 
 /// The same validated command evaluated once for downstream thermal consumers.
 pub struct CompiledFoam {
+    /// Retain the original physical batch and joint gas-loss support for downstream consumers.
+    pub gas: FoamGasSupport,
     pub composition: FoamComposition,
+    pub dsc_card: Option<fchem_formulation::basis::pcm_budget::CoreDscCard>,
+    /// A consumer must use this conditioning or explicitly refuse it, never silently drop it.
+    pub has_joint_latent_conditioning: bool,
     pub selected_composition: Option<(Rational, Rational)>,
     pub output: String,
+}
+
+/// Parse the shared, explicitly branch-labelled core DSC record grammar.
+/// Consumers retain this record and bind its ordered core to their own budget.
+pub fn parse_core_dsc(
+    arguments: &[String],
+    cursor: &mut usize,
+) -> Result<fchem_formulation::CoreDscCard> {
+    dsc::parse(arguments, cursor)
 }
 
 pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
@@ -307,6 +321,8 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
         .as_ref()
         .zip(options.point_enthalpy)
         .map(|(article, enthalpy)| (article.escaped_g, article.core_share, enthalpy));
+    let dsc_card = options.dsc.clone();
+    let has_joint_latent_conditioning = options.joint_latent.is_some();
     let latent_budget = match options.dsc {
         Some(card) => dsc::output(&gas, slot, card, calorimetry_point, options.joint_latent)?,
         None => "null".into(),
@@ -324,6 +340,9 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
         point.as_ref().map_or_else(|| "null".into(), point_json),
     );
     Ok(CompiledFoam {
+        gas,
+        dsc_card,
+        has_joint_latent_conditioning,
         selected_composition: point
             .as_ref()
             .map(|point| (point.escaped_g, point.core_share)),

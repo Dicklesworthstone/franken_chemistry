@@ -6,13 +6,17 @@
 
 mod history;
 pub mod model;
+pub mod molar;
 mod run;
 pub mod solver;
 
-pub use history::{FilmAdvance, FilmEvent, FilmHistory, HistorySpecies, ReceiverReplacement};
+pub use history::{
+    BoundaryChange, ConditionsChange, FilmAdvance, FilmEvent, FilmHistory, HistorySpecies,
+    ReceiverReplacement,
+};
 pub use model::{
     BulkProfile, ExternalFilmBin, FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir,
-    FilmSelection, FilmSpecies, SelectedCoefficient,
+    FilmSelection, FilmSpecies, RetainedBoundaryConditions, SelectedCoefficient, TransportPhase,
 };
 pub use run::{FilmEvolution, SpeciesEvolution, evolve};
 pub use solver::TimeControl;

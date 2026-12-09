@@ -3,8 +3,8 @@
 //! A complete remelt occurs only before the first stage. Stage boundaries do not
 //! reset surviving capsules or already nucleated cohorts. Each stage supplies its
 //! own sourced hazard cards and prescribed-temperature reduction. Linear growth
-//! uses one fixed sourced duration per class for the entire history; changing
-//! growth laws, remelting and thermal feedback require a different model.
+//! carries fractional progress across stages. A class uses its fixed population
+//! duration unless a stage explicitly declares a local linear-growth duration.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,18 +25,45 @@ pub const MAX_HISTORY_STAGES: usize = 64;
 /// Together with the stage cap, bounds the quadratic cohort-convolution work.
 pub const MAX_HISTORY_CELLS: usize = 4096;
 
-/// One class's declaration for a stage. The growth law must exactly match the
-/// population's law, including duration support, source and temperature domain.
+/// One class's declaration for a stage. By default its growth law must match
+/// the population's law. A stage-specific linear rate requires an explicit card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryKinetics {
     hazard: HazardCard,
     growth: GrowthLaw,
+    stage_linear_growth: bool,
 }
 
 impl HistoryKinetics {
     pub fn new(hazard: HazardCard, growth: GrowthLaw) -> Self {
-        Self { hazard, growth }
+        Self {
+            hazard,
+            growth,
+            stage_linear_growth: false,
+        }
     }
+
+    /// A sourced full-growth duration at this stage's temperature. Each
+    /// nucleated cohort gains dt / duration_s until its progress reaches one.
+    /// This declaration applies to nuclei carried in as well as newly formed.
+    pub fn with_stage_linear_growth(
+        hazard: HazardCard,
+        duration_s: QuantityInput,
+        valid_temperature_k: RationalInterval,
+    ) -> Result<Self> {
+        sourced(&duration_s, "stage linear growth duration")?;
+        positive_range(duration_s.bounds(), "stage linear growth duration")?;
+        positive_range(valid_temperature_k, "stage growth temperature domain")?;
+        Ok(Self {
+            hazard,
+            growth: GrowthLaw::Linear {
+                duration_s,
+                valid_temperature_k,
+            },
+            stage_linear_growth: true,
+        })
+    }
+
     pub fn hazard(&self) -> &HazardCard {
         &self.hazard
     }
@@ -288,14 +315,20 @@ fn prepare(population: &CapsulePopulation, segments: &[HistorySegment]) -> Resul
         let mut next = Vec::with_capacity(population.classes().len());
         for (class_index, class) in population.classes().iter().enumerate() {
             let card = &stage.classes[class.name()];
-            if card.growth() != class.growth() {
+            if card.stage_linear_growth && matches!(class.growth(), GrowthLaw::Instantaneous) {
+                return Err(domain(
+                    "a stage-specific duration requires a population class with linear growth",
+                    "Declare a finite linear growth model for the class across the history.",
+                ));
+            }
+            if !card.stage_linear_growth && card.growth() != class.growth() {
                 return Err(domain(
                     format!(
                         "stage {:?} changes the growth law or source for class {:?}",
                         stage.label(),
                         class.name()
                     ),
-                    "Retain one sourced growth-duration support and temperature domain for each class over the entire history; temperature-dependent growth memory is outside this subset.",
+                    "Use the population growth law or explicitly supply a stage-specific linear growth duration.",
                 ));
             }
             contains(
@@ -336,54 +369,87 @@ fn corner(value: RationalInterval, high: bool) -> Rational {
     if high { value.hi() } else { value.lo() }
 }
 
-/// Integrate every earlier nucleation cohort at the requested stage end. For a
-/// segment [a,b], split at t-τ. Mature nuclei contribute their entire survival
-/// loss. Recent nuclei contribute the linear-growth integral plus the growth
-/// accumulated after b. Zero-hazard later stages still grow earlier cohorts.
+/// Walk backward through the stages. At the end of an earlier stage, every
+/// nucleus will receive the same subsequent linear progress, capped at one.
+/// This splits that earlier stage into mature and still-growing birth times.
 fn growing_fraction(
     history: &PreparedHistory,
+    segments: &[HistorySegment],
     class_index: usize,
-    stage_end: usize,
-    duration: Rational,
-    high_rates: bool,
+    class_name: &str,
+    high: bool,
 ) -> Result<Interval> {
-    let time = history.times[stage_end];
-    let cutoff = if time > duration {
-        time.checked_sub(duration)?
-    } else {
-        Rational::ZERO
-    };
+    let fixed = segments
+        .iter()
+        .all(|stage| !stage.classes[class_name].stage_linear_growth);
+    let observation_time = history.times[segments.len()];
+    let mut later_progress = Rational::ZERO;
     let mut total = Interval::point(0.0);
-    for stage in 0..stage_end {
-        let rate = corner(history.rates[stage][class_index], high_rates);
-        if rate.is_zero() {
-            continue;
-        }
-        let start = history.times[stage];
-        let end = history.times[stage + 1];
-        let span = end.checked_sub(start)?;
-        let mature = if cutoff > start {
-            cutoff.min(end).checked_sub(start)?
-        } else {
-            Rational::ZERO
+    for (index, stage) in segments.iter().enumerate().rev() {
+        let GrowthLaw::Linear { duration_s, .. } = stage.classes[class_name].growth() else {
+            return Err(domain(
+                "a finite-growth history contains an instantaneous stage",
+                "Supply a linear growth law for this class at every stage.",
+            ));
         };
-        let depth = corner(history.cumulative[stage][class_index], high_rates);
-        if !mature.is_zero() {
-            total =
-                total + attenuation(rational_enclosure(depth))? * fraction_at(rate, mature, None)?;
-        }
+        let duration = corner(duration_s.bounds(), !high);
+        let span = stage.duration_s.bounds().lo();
+        // With one fixed law the physical age is already known exactly.
+        // Enclose age / duration in floating intervals only when multiplying:
+        // the rational quotient can overflow even when both inputs and the
+        // complete chronological history fit within the supported range.
+        let (mature, carried_progress) = if fixed {
+            let start = history.times[index];
+            let end = history.times[index + 1];
+            let cutoff = if observation_time > duration {
+                observation_time.checked_sub(duration)?
+            } else {
+                Rational::ZERO
+            };
+            let mature = cutoff.min(end).max(start).checked_sub(start)?;
+            let age = observation_time.checked_sub(end)?;
+            (
+                mature,
+                rational_enclosure(age) / rational_enclosure(duration),
+            )
+        } else {
+            let until_full = Rational::ONE
+                .checked_sub(later_progress)?
+                .checked_mul(duration)?;
+            let mature = span.checked_sub(span.min(until_full))?;
+            let carried = rational_enclosure(later_progress);
+            // Only an earlier birth can consume this update. The last stage can
+            // still advance existing nuclei even if its own hazard is zero.
+            if !history.cumulative[index][class_index].hi().is_zero() {
+                later_progress = if span >= until_full {
+                    Rational::ONE
+                } else {
+                    later_progress.checked_add(span.checked_div(duration)?)?
+                };
+            }
+            (mature, carried)
+        };
         let recent = span.checked_sub(mature)?;
-        if !recent.is_zero() {
-            let recent_depth = depth.checked_add(rate.checked_mul(mature)?)?;
-            let age = time.checked_sub(end)?;
-            let early = linear_early(
-                rational_enclosure(rate),
-                rational_enclosure(recent),
-                rational_enclosure(duration),
-            )?;
-            let carried = rational_enclosure(age) / rational_enclosure(duration)
-                * fraction_at(rate, recent, None)?;
-            total = total + attenuation(rational_enclosure(recent_depth))? * (early + carried);
+        let rate = corner(history.rates[index][class_index], high);
+        if !rate.is_zero() {
+            let depth = corner(history.cumulative[index][class_index], high);
+            if !mature.is_zero() {
+                total = total
+                    + attenuation(rational_enclosure(depth))? * fraction_at(rate, mature, None)?;
+            }
+            if !recent.is_zero() {
+                let recent_depth = depth.checked_add(rate.checked_mul(mature)?)?;
+                let early = linear_early(
+                    rational_enclosure(rate),
+                    rational_enclosure(recent),
+                    rational_enclosure(duration),
+                )?;
+                let carried = carried_progress * fraction_at(rate, recent, None)?;
+                total = total + attenuation(rational_enclosure(recent_depth))? * (early + carried);
+            }
+        }
+        if history.cumulative[index][class_index].hi().is_zero() {
+            break;
         }
     }
     probability(total)
@@ -392,9 +458,9 @@ fn growing_fraction(
 /// Integrate a bounded prescribed history after one initial complete remelt.
 ///
 /// Every stage's rate support must cover its complete temperature support.
-/// Growth continues across every boundary under the same sourced class law.
-/// Full-support extrema use all lower rates with the largest growth duration,
-/// and all upper rates with the smallest duration. This follows stochastic
+/// Growth progress continues across every boundary at the declared local rate.
+/// Full-support extrema use all lower hazards with the largest stage durations,
+/// and all upper hazards with the smallest durations. This follows stochastic
 /// ordering of first-nucleation time, not independent sums of stage fractions.
 pub fn prescribed_recharge(
     population: &CapsulePopulation,
@@ -415,22 +481,12 @@ pub fn prescribed_recharge(
                 probability(attenuation(interval_enclosure(depth))?)?
             };
             let fraction = match class.growth() {
+                _ if depth.hi().is_zero() => Interval::point(0.0),
                 GrowthLaw::Instantaneous => complement(survival)?,
-                GrowthLaw::Linear { duration_s, .. } => {
-                    let low = growing_fraction(
-                        &history,
-                        class_index,
-                        end,
-                        duration_s.bounds().hi(),
-                        false,
-                    )?;
-                    let high = growing_fraction(
-                        &history,
-                        class_index,
-                        end,
-                        duration_s.bounds().lo(),
-                        true,
-                    )?;
+                GrowthLaw::Linear { .. } => {
+                    let stages = &segments[..end];
+                    let low = growing_fraction(&history, stages, class_index, class.name(), false)?;
+                    let high = growing_fraction(&history, stages, class_index, class.name(), true)?;
                     probability(Interval::new(low.lo(), high.hi()))?
                 }
             };

@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::enclosure::rational_enclosure;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_rung_network::ScissionSolution;
 use fchem_rung_network::bound::BoundNetwork;
 use fchem_rung_network::recursion::NetworkSolution;
 use fs_ivl::Interval;
@@ -159,12 +160,29 @@ fn mass_support(
     RationalInterval::new(lo, hi)
 }
 
+#[derive(Debug, Clone, PartialEq)]
+enum NetworkState {
+    Original(NetworkSolution),
+    AfterScission(ScissionSolution),
+}
+
+impl NetworkState {
+    fn solution(&self) -> &NetworkSolution {
+        match self {
+            Self::Original(solution) => solution,
+            Self::AfterScission(scission) => scission.surviving_network(),
+        }
+    }
+}
+
 /// Immutable bridge retaining the entire recipe-bound network calculation,
-/// assignments and separate declared supplements alongside the usable inventory.
+/// optional sourced scission result, assignments and separate declared
+/// supplements alongside the usable inventory. Damage changes connectivity,
+/// never the original conversion declaration or conserved precursor masses.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NetworkMobileInventory {
     bound: BoundNetwork,
-    solution: NetworkSolution,
+    state: NetworkState,
     assignments: BTreeMap<String, NetworkMobileAssignment>,
     declared_non_sol: Vec<MobileSpecies>,
     inventory: MobileSpeciesInventory,
@@ -184,6 +202,52 @@ impl NetworkMobileInventory {
                 "the supplied network solution does not belong to this retained PU/network binding",
             ));
         }
+        Self::from_state(
+            bound,
+            NetworkState::Original(solution.clone()),
+            film_mass_kg,
+            assignments,
+            declared_non_sol,
+            source,
+        )
+    }
+
+    /// Use the sol inventory after declared uniform independent A-B bond
+    /// deletion. The original chemical-conversion declaration must match the
+    /// retained PU/network binding exactly. Precursor molecules remain intact;
+    /// no reaction stoichiometry, mass loss or degradation kinetics is inferred.
+    pub fn from_scission(
+        bound: &BoundNetwork,
+        scission: &ScissionSolution,
+        film_mass_kg: Rational,
+        assignments: BTreeMap<String, NetworkMobileAssignment>,
+        declared_non_sol: Vec<MobileSpecies>,
+        source: impl Into<String>,
+    ) -> Result<Self> {
+        if scission.initial() != bound.input() {
+            return Err(source_unresolved(
+                "the supplied scission result does not belong to this retained original PU/network binding",
+            ));
+        }
+        Self::from_state(
+            bound,
+            NetworkState::AfterScission(scission.clone()),
+            film_mass_kg,
+            assignments,
+            declared_non_sol,
+            source,
+        )
+    }
+
+    fn from_state(
+        bound: &BoundNetwork,
+        state: NetworkState,
+        film_mass_kg: Rational,
+        assignments: BTreeMap<String, NetworkMobileAssignment>,
+        declared_non_sol: Vec<MobileSpecies>,
+        source: impl Into<String>,
+    ) -> Result<Self> {
+        let solution = state.solution();
         let participating_mass_kg = solution
             .total_mass_g()
             .checked_div(Rational::integer(1000))?;
@@ -258,7 +322,7 @@ impl NetworkMobileInventory {
         let inventory = MobileSpeciesInventory::new(film_mass_kg, total, species, source)?;
         Ok(Self {
             bound: bound.clone(),
-            solution: solution.clone(),
+            state,
             assignments,
             declared_non_sol,
             inventory,
@@ -268,8 +332,17 @@ impl NetworkMobileInventory {
     pub fn bound(&self) -> &BoundNetwork {
         &self.bound
     }
+    /// The network used to construct the mobile inventory. After scission,
+    /// its conversion fields are surviving occupied-bond probabilities; the
+    /// original chemical conversion is retained in `bound()` and `scission()`.
     pub fn solution(&self) -> &NetworkSolution {
-        &self.solution
+        self.state.solution()
+    }
+    pub fn scission(&self) -> Option<&ScissionSolution> {
+        match &self.state {
+            NetworkState::Original(_) => None,
+            NetworkState::AfterScission(scission) => Some(scission),
+        }
     }
     pub fn assignments(&self) -> &BTreeMap<String, NetworkMobileAssignment> {
         &self.assignments
