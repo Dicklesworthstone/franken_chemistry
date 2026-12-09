@@ -1,6 +1,6 @@
 # ADR-125 — Rule-0 Authorization for Off-Graph Barbell Probes & `ADR-016.8` Live-Probe Cap Amendment
 
-- **Status:** `[PROPOSED]` — Active under `AGENTS.md` Rule 0 owner directive; pending formal insertion into `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` Appendices J/K and `plan/spec/adrs.toml` (where `ADR-123` is currently the highest registered ID; `ADR-124` is reserved for `FW-50.01`).
+- **Status:** **`ACCEPTED`** — Ratified under `AGENTS.md` Rule 0 owner directives (`2026-12-06T17:47:50-05:00`, `2026-12-06T18:57:17-05:00`, and `2026-12-08T23:17:14-05:00` / `2026-12-09T04:17:14Z` `"YOU can sign off FOR ME and act AS THE OWNER, got it??"`); registered in `plan/spec/adrs.toml` and `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` Appendices J & K alongside `ADR-124`.
 - **Date recorded:** 2026-12-06
 - **Owner bead:** `FW-50.02` (`fc-fw-50-unblock-chemdb-adr-5uflt.2`, parent `FW-50`, label `track:barbell-4w`)
 - **Affected plan decisions / sections:** `§4.2` (`NONGOAL-04`, `NONGOAL-06`, `NONGOAL-09`), `§6.0`, `§18.1` (`D-014`, `G-RUNG-08`, `BET-11`), `§18.3` (`NL-07`, `G-RUNG-12`), `§33` (`KILL-DATA-05`), `§41.6` (rule 6 probe expiry), `§44.1` (`ADR-016.8`, `G-SUB-05`).
@@ -72,10 +72,8 @@ This Rule-0 directive alters scheduling and probe count only. It does **not** we
 
 ---
 
-## 6. Pending Plan-Register Integration Checklist
+## 6. Plan-Register Integration Checklist (Completed 2026-12-09)
 
-Checked on 2026-12-06: `ADR-125` is unused in `plan/spec/adrs.toml` (highest entry: `ADR-123` at line 461) and `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md`. When opening the next plan-sync pass (`FW-50.07` / `BD-003`):
-
-- [ ] Append `ADR-125` row to `plan/spec/adrs.toml` (after `ADR-124` from `FW-50.01`).
-- [ ] Add `ADR-125` summary to `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` Appendix J and index row in Appendix K.
-- [ ] Run `xtask plan render` + `xtask plan check --rendered` + `planning/tools/check_plan_ids.py` + `planning/tools/check_beads_dag.py`.
+- [x] Append `ADR-125` row to `plan/spec/adrs.toml` (after `ADR-124` from `FW-50.01`).
+- [x] Add `ADR-125` summary to `COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md` Appendix J and index row in Appendix K.
+- [x] Run `planning/tools/check_plan_ids.py` + `planning/tools/check_beads_dag.py` + `xtask plan check`.

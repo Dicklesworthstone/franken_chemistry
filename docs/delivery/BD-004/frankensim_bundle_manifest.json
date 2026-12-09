@@ -1,0 +1,97 @@
+{
+  "bundle_blake3": "b3:2917e7fa5b332b8e4329c2ef26ad7cadc5dd9010139d79df65d35f8193809922",
+  "bundle_path_gitignored": "cache/upstream/frankensim-cited-revs.bundle",
+  "bundle_size_bytes": 292374816,
+  "commits": [
+    {
+      "cited_tokens": [
+        "08e9195c"
+      ],
+      "full": "08e9195c6faea3363377b7fdfb6d6b07f5b552f3"
+    },
+    {
+      "cited_tokens": [
+        "30e9e625ff"
+      ],
+      "full": "30e9e625ff07b603ecde89999a50d1530dd257b7"
+    },
+    {
+      "cited_tokens": [
+        "3e579e7e03"
+      ],
+      "full": "3e579e7e03823a3a4c242c20b771618d6455a76c"
+    },
+    {
+      "cited_tokens": [
+        "40fe38f418"
+      ],
+      "full": "40fe38f418d363fa3687e6505385ee85da150fdc"
+    },
+    {
+      "cited_tokens": [
+        "6383b27",
+        "6383b27a"
+      ],
+      "full": "6383b27aa389f21f22eff1c40b6be670f1a8d264"
+    },
+    {
+      "cited_tokens": [
+        "819d36bd96"
+      ],
+      "full": "819d36bd96a13087f08802f16c4de0148db36554"
+    },
+    {
+      "cited_tokens": [
+        "93cb0d8678"
+      ],
+      "full": "93cb0d8678d2dcfe5db39238bd9127cdaa588a76"
+    },
+    {
+      "cited_tokens": [
+        "b21249bd88"
+      ],
+      "full": "b21249bd88ad1b731d44ec0ce71e5e5bdb65692d"
+    },
+    {
+      "cited_tokens": [
+        "b46da54755"
+      ],
+      "full": "b46da54755056bb3fb7fa9539b01d81882d29a8c"
+    },
+    {
+      "cited_tokens": [
+        "d2a44387"
+      ],
+      "full": "d2a44387089500ae334b5d3cae340c60f41d8f08"
+    },
+    {
+      "cited_tokens": [
+        "d505dd70",
+        "d505dd70f0"
+      ],
+      "full": "d505dd70f0db36648a1aa12a4acb08b7278a0ccc"
+    },
+    {
+      "cited_tokens": [
+        "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+      ],
+      "full": "dca8bbb841e4f1303660983800cd6b8f6343fa16"
+    },
+    {
+      "cited_tokens": [
+        "f3656d0ebd"
+      ],
+      "full": "f3656d0ebd26b53dd218cde2bf2c74ff294810a0"
+    },
+    {
+      "cited_tokens": [
+        "fc82b4a",
+        "fc82b4ab2e"
+      ],
+      "full": "fc82b4ab2ecdd38a47aab309cd0e8321953a50dc"
+    }
+  ],
+  "pinned_head": "dca8bbb841e4f1303660983800cd6b8f6343fa16",
+  "r7_floor_count": 10,
+  "ts_utc": "2026-12-09T04:56:31Z"
+}

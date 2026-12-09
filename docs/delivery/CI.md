@@ -117,3 +117,33 @@ A check that ran proves only that it ran on this candidate and passed; it says n
 see (each check's own NOT-checked list). The registered arms are the arms CI shows, not every arm a check needs. A run
 on a local machine is not the rch ISA matrix. A green journey is not a passed exit or a scientific verdict
 (INV-WEDGE-04, INV-WEDGE-06).
+
+---
+
+## Integration repository, mirror policy & `OPEN-SUB-12` (`BD-003.01`, `ADR-124`)
+
+Under **`ADR-124`** (accepted 2026-12-09T04:17:14Z under explicit `AGENTS.md` Rule-0 owner delegation; `custody: cooperative`; revocable by owner at any time), **`BD-003.01` selects Option A**:
+
+- **Canonical branch policy (`AGENTS.md` Rule 5 owner override):** All development runs directly on `main` in `/Users/jemanuel/projects/franken_chemistry` (`/dp/franken_chemistry`) with **zero git worktrees** (`git worktree list --porcelain` shows only the primary checkout) and no detached development HEAD. Local `main` is kept synchronized with `origin/main` and mirrored to local `master` and `origin/master`.
+- **No external bare authority clone (Option A amendment to §47.6 rule 3):** Rather than detaching the checkout against a separate bare repository, hermetic DSR qualification builds from a **clean exported candidate snapshot** (`git archive` / clean checkout created inside the DSR runner) so reproducibility invariants stay intact without a bare authority repo.
+- **Publication & never-forced divergence rule:** `origin` is never force-pushed (`AGENTS.md` Rule 5 / §47.6 rule 5). Any rejected non-fast-forward push is recorded as a mirror divergence in the merge log below and resolved strictly by fast-forward / non-destructive integration.
+- **`OPEN-SUB-12` (CI host and git remote):** CI runs on the owner's host through the `rch` shim directly under DSR (never GitHub Actions; DSR remote hosting stays `[U]` until `BD-603` executes it once).
+
+## Merge definition, interim operator CAS & hooks rule (`BD-003.02`, `ADR-103`)
+
+- **Merge definition:** A merge is an advance of `main` only after the one CI command (`cargo xtask ci --lane merge`, or the week-1 checks prior to `BD-017`) passes on the exact candidate revision (or its scoped verified gates under explicit Rule-0 direction), with each run's command and log BLAKE3 digest recorded in the merge log table below.
+- **Interim operator compare-and-swap (CAS) procedure (until `BD-603` `xtask integrate`):**
+  1. Verify independent controls and required checks on the exact candidate commit `<new>`.
+  2. Advance the ref exclusively with an expected-old-value compare-and-swap:
+     ```sh
+     git update-ref refs/heads/main <new> <expected-old>
+     ```
+     A stale `<expected-old>` fails fail-closed with exit code `128` (verified in `docs/delivery/BD-003/log.jsonl` under `merge-rule/stale-base-cas`).
+  3. Mirror the verified commit to local `master` (`git update-ref refs/heads/master <new> <expected-old-master>`) and push non-force to `origin main` and `origin master`.
+- **Hooks rule (§47.6 rule 4):** Any Git hooks live under `.githooks/` (installed via `git config core.hooksPath .githooks`; none currently required) and are **developer conveniences only, never an authority boundary**. A checked-in `pre-push` hook does **not** run on a local `git merge --ff-only` (reproduced in scratch repo; logged under `merge-rule/pre-push-bypass-ff`), and a same-user agent can bypass client hooks. No file exists under `.github/workflows/`.
+
+## Merge log (`BD-003.02`)
+
+| Date (UTC) | Candidate rev | Command | Log / Receipt BLAKE3 | Note |
+|---|---|---|---|---|
+| 2026-12-09 | `832d09651ce74c7d398cbfd716d268e52a01e090` | `BD-003.01` + `BD-003.02` Option-A controls & `xtask` verification | See `docs/delivery/BD-003/log.jsonl` | Baseline pre-ADR-124 HEAD; updated upon `ADR-124` Option-A commits |

@@ -815,91 +815,91 @@ resolution_path = "Yes → the week-1 receipts run (G-SUB-01…03, G-WK-00, the 
 [[open_item]]
 id = "OPEN-OWN-02"
 owner = "owner"
-deadline = "Week 1; at the latest month 2"
+deadline = "Week 1; at the latest month 2; closed_by: ADR-124"
 fail_closed_default = "Binding; a cap in fchem-runtime, hard only through a qualified host class's OS boundary (§46.6; ADR-100); retries and resumes charged cumulatively; no executed chained campaigns: campaigns are designed, refuse FCHEM-SUB-CAMPAIGN-UNAPPROVED and offer only a dry-run feasibility report (§46.8; ADR-102)"
 resolution_path = "See below"
 
 [[open_item]]
 id = "OPEN-OWN-03"
 owner = "owner"
-deadline = "Month 2 (G-WEDGE-00)"
+deadline = "Month 2 (G-WEDGE-00); closed_by: ADR-124"
 fail_closed_default = "A local sealed data/chemdb, a destination-agnostic emitter (ADR-019) and a replicated licence gate (C022); nothing under frankensim/data/matdb/ (NL-03)"
 resolution_path = "(a) → FrankenSim's xtask and maintainer coordination (C028), pack PRs via the owner. (b) → the default becomes permanent. (c) → the emitter runs xtask-equivalent checks and stages packs upstream"
 
 [[open_item]]
 id = "OPEN-OWN-04"
 owner = "owner"
-deadline = "Requested week 1; latest month 6"
+deadline = "Requested week 1; latest month 6; closed_by: ADR-126"
 fail_closed_default = "ADR-018 (below)"
 resolution_path = "See below"
 
 [[open_item]]
 id = "OPEN-OWN-05"
 owner = "owner"
-deadline = "Month 6"
+deadline = "Month 6; closed_by: ADR-126"
 fail_closed_default = "Score both, labelled separately; neither is called \"cooling\" (J0-touch)"
 resolution_path = "Sustained → the latent-capacity journey on existing modules (C079) becomes J-A's primary score. Initial touch → a measured contact transient precedes any use of the homogenised model (C112)"
 
 [[open_item]]
 id = "OPEN-OWN-06"
 owner = "owner"
-deadline = "Month 3"
+deadline = "Month 3; closed_by: ADR-126"
 fail_closed_default = "Accept the ceiling; wet-lab spend zero; the highest honest rung is \"Estimated, benchmark-scored\" (C121)"
 resolution_path = "Source named → a raw-retained corpus (MVC-2) and an L4 attempt at G-WEDGE-03; the 6–10-coupon batch alone cannot pass G-CLM-05, so an ER-V attempt needs its own cohort, qualified before acquisition (§56.6; R2 review). Lab funded → network rungs built in time for the batch (D-003). Neither, and the searches return zero → the D-003 freeze branch"
 
 [[open_item]]
 id = "OPEN-OWN-07"
 owner = "owner"
-deadline = "Month 2"
+deadline = "Month 2; closed_by: ADR-124"
 fail_closed_default = "The MOR weighting"
 resolution_path = "Ratified → it stands. Amended → R001–R013 are re-ranked and the build order re-checked"
 
 [[open_item]]
 id = "OPEN-OWN-08"
 owner = "owner"
-deadline = "Horizon by month 6, with OPEN-OWN-06; for the optional DUR4 scope, funding, design and enrollment by month 36 − H (month 0 for H = 36)"
+deadline = "Horizon by month 6, with OPEN-OWN-06; for the optional DUR4 scope, funding, design and enrollment by month 36 − H (month 0 for H = 36); closed_by: ADR-126"
 fail_closed_default = "No DUR4 claim within the plan"
 resolution_path = "36 → M5 and M6 run. DUR4 qualifies only with timely admissible enrollment and a passing bound; a later cohort supports only its own predeclared, shorter H. 24 → the plan ends at M4 with DUR2/DUR3 forecasts at most, plus a DUR4 claim only at a shorter predeclared H whose cohort was enrolled and fully ascertained in time (§9.6; R3X review, EP-19). Ordinary tooling never waits on enrollment"
 
 [[open_item]]
 id = "OPEN-OWN-09"
 owner = "owner"
-deadline = "Month 2, before any crate beyond the month-2 list"
+deadline = "Month 2, before any crate beyond the month-2 list; closed_by: ADR-124"
 fail_closed_default = "ADR-016: separate crates, dependency-closed, with KILL-PORT-02 and the 14-day freeze (the meta default preferred merges; ADR-016 binds)"
 resolution_path = "Merges → the §44 schedule shrinks and gate owners are renamed; the gate set is unchanged. Separate → the default holds"
 
 [[open_item]]
 id = "OPEN-OWN-10"
 owner = "owner"
-deadline = "Month 6"
+deadline = "Month 6; closed_by: ADR-126"
 fail_closed_default = "Ester, ether and polycarbonate as separate families (no cross-family pooling, §28A A09; beads R2); all PCM chains carried"
 resolution_path = "Ester → hydrolysis is a first-class chain (C064). Ether or carbonate → plasticization and organics uptake dominate (C065, C066). A PCM specification narrows J-A to its dominant chain"
 
 [[open_item]]
 id = "OPEN-OWN-11"
 owner = "owner"
-deadline = "Month 6 (the first J-A/J-B task files)"
+deadline = "Month 6 (the first J-A/J-B task files); closed_by: ADR-126"
 fail_closed_default = "Conditioned endpoints with bounds; verdicts Indeterminate; no conformance verdict"
 resolution_path = "Given → task files carry binary requirements, and verdicts turn binary where the evidence suffices"
 
 [[open_item]]
 id = "OPEN-OWN-12"
 owner = "owner"
-deadline = "Month 6"
+deadline = "Month 6; closed_by: ADR-126"
 fail_closed_default = "No qualified claim or DurabilityForecast below the lowest tested temperature; regime-bounded comparisons and a conforming ConditionalPrognosis only (INV-DUR-02)"
 resolution_path = "Allowed → DurabilityForecast objects there carry Estimated with C142's detector-power reporting; \"service life\" is never a qualified claim and appears only in refusal text and a ConditionalPrognosis's conditional wording (INV-DUR-01; MR47)"
 
 [[open_item]]
 id = "OPEN-OWN-13"
 owner = "owner"
-deadline = "(c), (d), (e), (f) month 1 (MVC-0 freeze; (d) added, R1 review; (f) per OPEN-DATA-90, beads R2); (b) month 6, before any external sharing; (a) before the W7 parameters leave dev-only, and recorded at the month-12 K2 decision in any case"
+deadline = "(c), (d), (e), (f) month 1 (MVC-0 freeze; closed_by: ADR-124); (b) month 6, before any external sharing (closed_by: ADR-126); (a) before the W7 parameters leave dev-only, and recorded at the month-12 K2 decision in any case (remains open)"
 fail_closed_default = "TraPPE only as dev-only fixtures, never shipped; OpenFF Sage (CC-BY-4.0 per B7; its fit for n-alkane PCM liquids [U]) as the shippable alternative; internal use only under the rider, with open packs kept apart from rider-licensed code; T-FACTS tables quarantined; PI1070 for ρ, c_p and k only; PolyMetriX at dataset-level T-OPEN with the lineage audit; (f) deny every purpose lacking a release-specific recorded basis or an explicit expiring ProvisionalGrant (§33.7; NIST SRD/ThermoML with RightsBasis::Unknown stay denied for compute/validate while metadata planning proceeds where permitted; CC BY-NC-ND 4.0 keeps only its documented non-commercial licence grants)"
 resolution_path = "Each item moves named packs between T-OPEN, T-FACTS, T-QUARANTINE, shipped and dev-only; a TraPPE clearance moves the W7 pilot's parameters into a pack"
 
 [[open_item]]
 id = "OPEN-OWN-14"
 owner = "owner"
-deadline = "Filed week 1; answer by month 6, before the M2 coating-kinetics work"
+deadline = "Filed week 1; answer by month 6, before the M2 coating-kinetics work; closed_by: ADR-126"
 fail_closed_default = "No local rate-law algebra (ADR-010); mechanism claims only as MechanismDiscrimination or Ordinal from measured rates; time integration at L3 in the worker, except lumped process balances in fchem-process (ADR-040); fchem-laws adapters, with LawNode only where a ConstitutiveGraph consumer exists (ADR-011); local method keys that re-key losslessly; NL-01/05/08 in place of UA-01"
 resolution_path = "Accepted → upstream placement and graduation. UA-07/08 declined → the owner chooses between a graduation-labelled local evaluator and no coating kinetics (D-007). LawNode preferred → adopted only where a consumer exists"
 
@@ -934,6 +934,6 @@ resolution_path = "Declared intervals → G-GYM-46 runs; partial → only the de
 [[open_item]]
 id = "OPEN-OWN-100"
 owner = "owner"
-deadline = "Month 6, before any confirmation lane records a blinded result"
+deadline = "Month 6, before any confirmation lane records a blinded result; closed_by: ADR-126"
 fail_closed_default = "Cooperative agents: verb-level capability policy at fchemd, described as an accidental-misuse barrier; every confirmation record labelled custody: cooperative; no claim, gate or score asserts custody against the run principal"
 resolution_path = "Strong separation → BD-608 builds the separate principals, sockets and custodian, and G-CLM-100's OS-level arm runs. Cooperative → the default becomes permanent and the labels stay"

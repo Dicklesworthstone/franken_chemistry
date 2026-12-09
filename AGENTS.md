@@ -42,7 +42,8 @@ Every run, builds and tests included, stays within **≤ 16 GiB, ≤ 8 cores and
 cumulatively (plan Part 0, rule 9; §46). It is enforced by cooperative and sampled caps everywhere, and as a hard
 limit only by the OS execution boundary of a qualified host class, whose receipt states which limit was enforced
 (§46.6). Larger runs, and the budgeted campaigns designed in §46.8, need the owner's written approval (OPEN-OWN-02).
-Default: binding, no chains.
+Governing ruling (`ADR-124`, `OPEN-OWN-02`, 2026-12-09T04:17:14Z; `custody: cooperative`, revocable by owner): binding,
+no chains (fail-closed default ratified; unapproved chained campaigns refuse `FCHEM-SUB-CAMPAIGN-UNAPPROVED`).
 
 ---
 
