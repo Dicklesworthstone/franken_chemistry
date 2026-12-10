@@ -10,10 +10,14 @@
 pub mod b3;
 pub mod budget;
 pub mod checkpoint;
+pub mod csvr;
+pub mod ensemble_stats;
 pub mod lj;
 pub mod log;
+pub mod mc_barostat;
 pub mod neighbour;
 pub mod params;
+pub mod receipt;
 pub mod stage;
 pub mod system;
 pub mod verlet;

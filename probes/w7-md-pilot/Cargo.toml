@@ -25,3 +25,6 @@ description = "Std-only pure-Rust f64 W7 united-atom n-alkane MD pilot engine (B
 
 [lints]
 workspace = true
+
+[profile.test]
+opt-level = 2
