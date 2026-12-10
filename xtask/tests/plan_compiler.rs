@@ -1647,7 +1647,18 @@ fn bd_600_12_m0_exit_record_form_and_coercion_refusals() {
     let spec = load_spec_dir(&repo_root.join("plan/spec")).expect("load live spec");
     let bm = repo_root.join("docs/delivery/branch_manifest.toml");
     let claims = repo_root.join("fchem-claims.json");
-    let rev = "e13d2721fa41fbbf1623175bba3a724bd8d51001";
+    let claims_raw = std::fs::read_to_string(&claims).expect("read fchem-claims.json");
+    let claims_json = parse_json(&claims_raw).expect("parse fchem-claims.json");
+    let rev = claims_json
+        .as_object()
+        .and_then(|o| o.get("gate_evidence"))
+        .and_then(|v| v.as_object())
+        .and_then(|ge| ge.get("G-VV-CG0-01"))
+        .and_then(|v| v.as_object())
+        .and_then(|g| g.get("commit"))
+        .and_then(|v| v.as_str())
+        .expect("fchem-claims.json gate_evidence.G-VV-CG0-01.commit");
+    assert_eq!(rev.len(), 40, "recorded gate_evidence commit must be 40-hex");
 
     let f1 = render_m0_exit_record_form(&spec, Some(&bm), Some(&claims), rev)
         .expect("live M0 exit record form renders");
@@ -1659,10 +1670,16 @@ fn bd_600_12_m0_exit_record_form_and_coercion_refusals() {
     assert_eq!(f1.section_37_5_rows, 9);
     assert_eq!(f1.section_54_2_gates, 5);
     assert_eq!(f1.section_48_14_m0_gates, 29);
-    assert_eq!(f1.met_count, 0, "unrecorded gates must never coerce to CriterionMet");
-    assert_eq!(f1.pending_count, 9 + 5 + 29);
+    assert_eq!(f1.met_count, 30, "all 29 §48.14 M0 gates + §54.2 G-VV-CG5-02 recorded at candidate rev");
+    assert_eq!(f1.pending_count, 9 + 4);
     assert!(f1.markdown.contains("G-VV-CG5-02"));
     assert!(f1.markdown.contains("Row 9"));
+
+    // Without gate_evidence, unrecorded gates must strictly remain Pending (never coerced).
+    let f_empty = render_m0_exit_record_form(&spec, Some(&bm), None, rev)
+        .expect("unrecorded form renders honestly as Pending");
+    assert_eq!(f_empty.met_count, 0, "unrecorded gates must never coerce to CriterionMet");
+    assert_eq!(f_empty.pending_count, 9 + 5 + 29);
 
     // Planted coercion controls (§50.3 / §50.0): desk_check, missing digest, passing planted arm.
     let tmp = ScratchDir::new("bd600_12");

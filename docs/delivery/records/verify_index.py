@@ -7,7 +7,7 @@ Verifies docs/delivery/records/INDEX.md and every indexed record under docs/deli
   - No record with method=desk_check or missing (value, artefact_digest, commit, date) claims PASS (§50.0).
   - No PASS record bound to a different candidate commit (unless matching execution-input digest) passes (§49.3 rule 2).
 
-Run `--test` to execute the three planted-defect arms + honest control in an isolated temp directory.
+Run `--test` to execute the four planted-defect arms + honest control in an isolated temp directory.
 """
 import argparse
 import datetime
@@ -26,7 +26,8 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def b3_file(path: pathlib.Path) -> str:
-    out = subprocess.check_output(["/opt/homebrew/bin/b3sum", "--no-names", str(path)], text=True)
+    b3_bin = shutil.which("b3sum") or "/opt/homebrew/bin/b3sum"
+    out = subprocess.check_output([b3_bin, "--no-names", str(path)], text=True)
     return "b3:" + out.strip()
 
 
@@ -90,9 +91,15 @@ def verify_index(repo_root: pathlib.Path, index_rel: str, expected_commit: str) 
             continue
 
         fields = parse_record_fields(rec_path.read_text())
-        outcome = fields.get("outcome", row["outcome"])
+        rec_outcome = fields.get("outcome", "")
+        rec_commit = fields.get("commit", "")
+        if rec_outcome != row["outcome"]:
+            findings.append(f"[{rid}] index-row-mismatch: index outcome=`{row['outcome']}` != record `{rec_outcome}`")
+        if rec_commit != row["commit"]:
+            findings.append(f"[{rid}] index-row-mismatch: index commit=`{row['commit']}` != record `{rec_commit}`")
+        outcome = rec_outcome or row["outcome"]
         method = fields.get("method", "").lower()
-        commit = fields.get("commit", row["commit"])
+        commit = rec_commit or row["commit"]
         date = fields.get("date", "")
         artefact_path = fields.get("artefact", "")
         artefact_digest = fields.get("artefact_digest", "")
@@ -119,6 +126,18 @@ def verify_index(repo_root: pathlib.Path, index_rel: str, expected_commit: str) 
                         findings.append(
                             f"[{rid}] artefact-digest-mismatch: declared={artefact_digest} actual={actual_art_b3}"
                         )
+                    elif ap.suffix == ".json":
+                        try:
+                            art_obj = json.loads(ap.read_text())
+                        except Exception as exc:
+                            findings.append(f"[{rid}] artefact-bad-json: `{artefact_path}`: {exc}")
+                        else:
+                            if isinstance(art_obj, dict) and "commit" in art_obj:
+                                art_commit = art_obj.get("commit")
+                                if not isinstance(art_commit, str) or not HEX40_RE.match(art_commit) or art_commit != expected_commit:
+                                    findings.append(
+                                        f"[{rid}] artefact-stale-commit: `{artefact_path}` internal commit=`{art_commit}` != expected `{expected_commit}` (§49.3 rule 2)"
+                                    )
         checked.append({"id": rid, "path": rel, "digest": actual_b3, "outcome": outcome})
 
     return len(findings) == 0, findings, checked
@@ -206,6 +225,35 @@ class TestDeliveryIndexArms(unittest.TestCase):
         ok2, findings2, _ = verify_index(td, "docs/delivery/records/INDEX.md", rev)
         self.assertFalse(ok2)
         self.assertTrue(any("artefact-digest-mismatch" in f for f in findings2), findings2)
+
+    def test_planted_stale_json_internal_commit_fails(self):
+        td, rev, _ = self._make_scratch()
+        stale_commit = "c" * 40
+        art = td / "docs/delivery/sample_artefact.json"
+        art.write_text(json.dumps({"ok": True, "commit": stale_commit}) + "\n")
+        art_b3 = b3_file(art)
+        rec = td / "docs/delivery/records/G-TEST-01.md"
+        rec.write_text(
+            "# G-TEST-01\n\n"
+            "- **Outcome:** `PASS`\n"
+            "- **Method:** `measured`\n"
+            "- **Value:** `100% pass (3/3)`\n"
+            "- **Artefact:** `docs/delivery/sample_artefact.json`\n"
+            f"- **Artefact Digest:** `{art_b3}`\n"
+            f"- **Commit:** `{rev}`\n"
+            "- **Date:** `2026-12-09`\n"
+        )
+        rec_b3 = b3_file(rec)
+        idx = td / "docs/delivery/records/INDEX.md"
+        idx.write_text(
+            "# Delivery Records Digest Index\n\n"
+            "| Record ID | Path | BLAKE3 Digest | Commit | Outcome |\n"
+            "|---|---|---|---|---|\n"
+            f"| `G-TEST-01` | `docs/delivery/records/G-TEST-01.md` | `{rec_b3}` | `{rev}` | `PASS` |\n"
+        )
+        ok, findings, _ = verify_index(td, "docs/delivery/records/INDEX.md", rev)
+        self.assertFalse(ok)
+        self.assertTrue(any("artefact-stale-commit" in f for f in findings), findings)
 
 
 def main():

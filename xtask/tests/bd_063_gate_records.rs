@@ -77,7 +77,7 @@ fn full_m0_claims_json(m0_ids: &[String], rev: &str, cg5_02_cross: &str, bundle_
 #[test]
 fn bd_063_honest_workspace_and_full_synthetic_m0_bundle() {
     let started = Instant::now();
-    // 1. Real workspace: 74 rows (29+18+17+10), cross-file parity passes, 0/29 recorded honestly.
+    // 1. Real workspace: 74 rows (29+18+17+10), cross-file parity passes, 29/29 M0 gates + G-RUNG-01 CriterionMet.
     let rep = evaluate_workspace(&repo_root(), &GateCheckOptions::default()).expect("eval");
     assert!(rep.is_ok(), "{}", rep.render_text());
     assert_eq!(rep.total_rows, EXPECTED_TOTAL);
@@ -85,20 +85,20 @@ fn bd_063_honest_workspace_and_full_synthetic_m0_bundle() {
     assert_eq!(rep.phase_counts["M1"], EXPECTED_M1);
     assert_eq!(rep.phase_counts["M2"], EXPECTED_M2);
     assert_eq!(rep.phase_counts["M3"], EXPECTED_M3);
-    assert_eq!(rep.m0_met, 0);
-    assert_eq!(rep.m0_pending, EXPECTED_M0);
-    assert_eq!(rep.g_rung_01, GateDisposition::Pending);
+    assert_eq!(rep.m0_met, EXPECTED_M0);
+    assert_eq!(rep.m0_pending, 0);
+    assert_eq!(rep.g_rung_01, GateDisposition::CriterionMet);
 
     // Emit §56.0 non-journey JSON lines: 1 (BD-063.01) + 1 (BD-063.05) + 45 (BD-063.06) + 1 (BD-063.08) = 48 lines.
     assert_eq!(rep.wedge_1_tally, Some((0, 7)));
     let lines = rep.log_lines(started).expect("log_lines");
     assert_eq!(lines.len(), 48);
-    assert!(lines[0].contains("\"bead\":\"BD-063.01\"") && lines[0].contains("\"outcome\":\"PENDING\""));
-    assert!(lines[1].contains("\"bead\":\"BD-063.05\"") && lines[1].contains("\"outcome\":\"PENDING\""));
+    assert!(lines[0].contains("\"bead\":\"BD-063.01\"") && lines[0].contains("\"outcome\":\"PASS\""));
+    assert!(lines[1].contains("\"bead\":\"BD-063.05\"") && lines[1].contains("\"outcome\":\"PASS\""));
     assert!(lines[2..47].iter().all(|l| l.contains("\"bead\":\"BD-063.06\"") && l.contains("\"outcome\":\"PASS\"")));
     assert!(lines[47].contains("\"bead\":\"BD-063.08\"") && lines[47].contains("\"stage\":\"wedge-1-manifest\"") && lines[47].contains("\"outcome\":\"PASS\""));
 
-    // Real workspace under --strict-m0 MUST fail honestly because the 29 gates are Pending.
+    // Real workspace under --strict-m0 on single-isa passes with 29/29 M0 gates + G-RUNG-01 met.
     let strict_real = evaluate_workspace(
         &repo_root(),
         &GateCheckOptions {
@@ -108,8 +108,31 @@ fn bd_063_honest_workspace_and_full_synthetic_m0_bundle() {
         },
     )
     .expect("strict eval");
-    assert!(!strict_real.is_ok());
-    assert_eq!(strict_real.findings.iter().filter(|f| f.rule == "m0-gate-pending").count(), 29);
+    assert!(strict_real.is_ok(), "{}", strict_real.render_text());
+
+    // Scratch workspace with empty gate_evidence MUST remain 0/29 Pending and fail --strict-m0 honestly.
+    let ws_empty = scratch_ws("empty_pending");
+    std::fs::write(
+        ws_empty.join(CLAIMS_PATH),
+        "{\"schema\":\"franken-chemistry-claims-v1\",\"owner\":\"fchem-vv\",\"restrictions\":{\"string-enum-flags\":\"test\"},\"rows\":[]}",
+    )
+    .unwrap();
+    let empty_rep = evaluate_workspace(&ws_empty, &GateCheckOptions::default()).expect("empty eval");
+    assert!(empty_rep.is_ok(), "{}", empty_rep.render_text());
+    assert_eq!(empty_rep.m0_met, 0);
+    assert_eq!(empty_rep.m0_pending, EXPECTED_M0);
+    assert_eq!(empty_rep.g_rung_01, GateDisposition::Pending);
+    let strict_empty = evaluate_workspace(
+        &ws_empty,
+        &GateCheckOptions {
+            target_rev: None,
+            branch: IsaBranch::SingleIsa,
+            strict_m0: true,
+        },
+    )
+    .expect("strict empty eval");
+    assert!(!strict_empty.is_ok());
+    assert_eq!(strict_empty.findings.iter().filter(|f| f.rule == "m0-gate-pending").count(), 29);
 
     // 2. Full synthetic 29-gate HEAD-bound record set passes --strict-m0 on single-isa & dual-isa.
     let m0_ids: Vec<String> = rep
