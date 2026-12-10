@@ -26,7 +26,7 @@ use self::classify::{ClassifyInput, DiffClass, classify_diff};
 use self::diff::{V0Diff, V0Digests, diff_digests, regenerate_in_scratch};
 use self::fetch::{
     FetchFailure, ObservedCommit, default_scratch_dir, fetch_into_scratch, git_diff_between,
-    snapshot_locks, validate_full_rev, verify_locks_unchanged,
+    snapshot_locks, stage_constellation_siblings, validate_full_rev, verify_locks_unchanged,
 };
 
 pub const BEAD: &str = "BD-605";
@@ -102,7 +102,7 @@ impl Default for AuditOpts {
 
 const CLI_USE: &str = "Usage: cargo xtask upstream-audit [--repo-root PATH] [--stack-lock PATH] \
 [--baseline PATH] [--candidate PATH] [--extract-rustdoc CRATE=JSON]... [--project NAME=REMOTE]... [--fetch-all] \
-[--scratch-root PATH] [--beads-dir PATH] [--out PATH] [--log PATH] [--json] [-h|--help]\n";
+[--scratch-root PATH] [--beads-dir PATH] [--br-bin PATH] [--out PATH] [--log PATH] [--json] [-h|--help]\n";
 
 fn split_eq(s: &str, flag: &str) -> Result<(String, String), String> {
     let (k, v) = s
@@ -159,6 +159,9 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Au
             }
             "--beads-dir" => {
                 opts.beads_dir = crate::next_path(args, &mut i, "--beads-dir")?;
+            }
+            "--br-bin" => {
+                opts.br_bin = crate::next_path(args, &mut i, "--br-bin")?;
             }
             "--out" => {
                 opts.out_report = crate::next_path(args, &mut i, "--out")?;
@@ -353,13 +356,17 @@ pub fn run_audit(opts: &AuditOpts) -> AuditVerdict {
                         };
                     let v0_diff = if let Some(base) = &baseline {
                         let scoped_base = base.filter_crates(crates);
+                        let v0_crates = scoped_base.crate_names();
                         let cand_res = if let Some(ov) = &candidate_override {
                             Ok(ov.filter_crates(crates))
                         } else if obs.commit_rev == *pinned_rev {
                             Ok(scoped_base.clone())
+                        } else if v0_crates.is_empty() {
+                            Ok(V0Digests::default())
                         } else {
-                            regenerate_in_scratch(&scratch_dir, crates)
-                                .map(|d| d.filter_crates(crates))
+                            stage_constellation_siblings(&scratch_dir)
+                                .and_then(|_| regenerate_in_scratch(&scratch_dir, &v0_crates))
+                                .map(|d| d.filter_crates(&v0_crates))
                         };
                         match cand_res {
                             Ok(cand) => diff_digests(&scoped_base, &cand),
@@ -591,8 +598,39 @@ pub fn run_cli(
             .unwrap_or_else(|| opts.repo_root.join(STACK_LOCK));
         let in_hash =
             std::fs::read(&stack_path).map_or_else(|_| b3::digest(b"missing"), |b| b3::digest(&b));
+        for proj in &v.projects {
+            let obs_json = proj
+                .observed
+                .as_ref()
+                .map_or_else(|| "null".to_owned(), |o| jstr(&o.commit_rev));
+            let beads_json = format!(
+                "[{}]",
+                proj.created_beads
+                    .iter()
+                    .map(|b| jstr(&b.bead_id))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            let proj_ok = proj.fetch_failure.is_none() && v.is_ok();
+            lines.push(
+                RunLine::check(
+                    "BD-605.07",
+                    format!("upstream-audit/e2e/{}", proj.project),
+                    started,
+                )
+                .input("franken-stack.lock", in_hash.clone())
+                .outcome(if proj_ok { "PASS" } else { "FAIL" })
+                .extra("pinned_rev", jstr(&proj.pinned_rev))
+                .extra("observed_rev", obs_json)
+                .extra("v0_added", proj.v0_diff.added.len().to_string())
+                .extra("v0_removed", proj.v0_diff.removed.len().to_string())
+                .extra("v0_changed", proj.v0_diff.changed.len().to_string())
+                .extra("created_beads", beads_json)
+                .render()?,
+            );
+        }
         lines.push(
-            RunLine::check(BEAD, "upstream-audit", started)
+            RunLine::check("BD-605.07", "upstream-audit", started)
                 .input("franken-stack.lock", in_hash)
                 .outcome(if v.is_ok() { "PASS" } else { "FAIL" })
                 .render()?,

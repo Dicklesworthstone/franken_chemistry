@@ -1,9 +1,11 @@
 //! V0 rustdoc-JSON public-item digest extraction and diffing (BD-605.03; §41.6 rule 3(b)).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
 
+use crate::check_stack_lock::integrity::find_clone_crates;
 use crate::journey::b3;
 use crate::json::{JsonValue, format_json_string, parse_json};
 
@@ -40,6 +42,17 @@ impl V0Digests {
             }
         }
         out
+    }
+
+    /// Return the sorted distinct crate names represented in this digest table.
+    #[must_use]
+    pub fn crate_names(&self) -> Vec<String> {
+        self.items
+            .keys()
+            .map(|(krate, _)| krate.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
     }
 
     /// Parse a TSV baseline (`crate\titem_path\tkind\tsignature_digest`, `#` comments skipped).
@@ -452,43 +465,186 @@ pub fn extract_from_rustdoc_json(crate_name: &str, json_text: &str) -> Result<V0
     Ok(out)
 }
 
+fn is_upstream_lock_skew(stderr: &str) -> bool {
+    (stderr.contains("cannot update the lock file") || stderr.contains("needs to be updated"))
+        && stderr.contains("--locked")
+}
+
+fn run_locked_rustdoc_for_crate(
+    work_dir: &Path,
+    manifest_path: Option<&Path>,
+    target_dir: &Path,
+    pkg: &str,
+) -> Result<V0Digests, (String, bool)> {
+    let mut cmd = Command::new("cargo");
+    cmd.current_dir(work_dir)
+        .args(["rustdoc", "-j", "1", "-p", pkg, "--lib", "--locked"]);
+    if let Some(mp) = manifest_path {
+        cmd.arg("--manifest-path").arg(mp);
+    }
+    let out = cmd
+        .arg("--target-dir")
+        .arg(target_dir)
+        .args(["--", "-Z", "unstable-options", "--output-format", "json"])
+        .output()
+        .map_err(|e| (format!("cargo rustdoc spawn failed for `{pkg}`: {e}"), false))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+        let lock_skew = is_upstream_lock_skew(&stderr);
+        return Err((format!("cargo rustdoc failed for `{pkg}`: {stderr}"), lock_skew));
+    }
+    let doc_file = target_dir
+        .join("doc")
+        .join(format!("{}.json", pkg.replace('-', "_")));
+    let json_text = std::fs::read_to_string(&doc_file).map_err(|e| {
+        (
+            format!(
+                "rustdoc JSON `{}` unreadable for `{pkg}`: {e}",
+                doc_file.display()
+            ),
+            false,
+        )
+    })?;
+    extract_from_rustdoc_json(pkg, &json_text).map_err(|e| (e, false))
+}
+
+/// Regenerate V0 rustdoc-JSON digests via an isolated ephemeral V0-only harness strictly inside
+/// scratch (never `.deps/` and never mutating `scratch_dir/Cargo.lock` or any repo lock) when an
+/// upstream workspace's committed `Cargo.lock` has documented workspace-wide sibling skew (§32.5).
+fn regenerate_via_v0_scratch_harness(
+    scratch_dir: &Path,
+    crates: &[String],
+) -> Result<V0Digests, String> {
+    if scratch_dir.components().any(|c| c.as_os_str() == ".deps") {
+        return Err(format!(
+            "refusing V0 audit harness under `.deps/`: `{}`",
+            scratch_dir.display()
+        ));
+    }
+    let scratch_parent = scratch_dir.parent().ok_or_else(|| {
+        format!(
+            "scratch directory `{}` has no parent for V0 audit harness",
+            scratch_dir.display()
+        )
+    })?;
+    if scratch_parent
+        .components()
+        .any(|c| c.as_os_str() == ".deps")
+    {
+        return Err(format!(
+            "refusing V0 audit harness inside `.deps/`: `{}`",
+            scratch_parent.display()
+        ));
+    }
+    let crate_map = find_clone_crates(scratch_dir);
+    let mut manifest = String::from(
+        "[workspace]\nresolver = \"3\"\nmembers = [\".\"]\n\n\
+         [package]\nname = \"fchem-v0-audit-harness\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n\
+         [dependencies]\n",
+    );
+    for pkg in crates {
+        let crate_dir = crate_map.get(pkg).ok_or_else(|| {
+            format!(
+                "V0 crate `{pkg}` not found in scratch clone `{}`",
+                scratch_dir.display()
+            )
+        })?;
+        let escaped = crate_dir
+            .to_string_lossy()
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"");
+        let _ = writeln!(manifest, "{pkg} = {{ path = \"{escaped}\" }}");
+    }
+
+    let leaf = scratch_dir
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("upstream");
+    let tag = &b3::hex(&b3::hash(manifest.as_bytes()))[..12];
+    let harness_dir = scratch_parent.join(format!(".audit-v0-harness-{leaf}-{tag}"));
+    if harness_dir.components().any(|c| c.as_os_str() == ".deps") {
+        return Err(format!(
+            "refusing V0 audit harness inside `.deps/`: `{}`",
+            harness_dir.display()
+        ));
+    }
+    std::fs::create_dir_all(harness_dir.join("src")).map_err(|e| {
+        format!(
+            "create V0 audit harness `{}` failed: {e}",
+            harness_dir.display()
+        )
+    })?;
+    let manifest_path = harness_dir.join("Cargo.toml");
+    std::fs::write(&manifest_path, &manifest).map_err(|e| {
+        format!(
+            "write V0 audit harness manifest `{}` failed: {e}",
+            manifest_path.display()
+        )
+    })?;
+    std::fs::write(harness_dir.join("src/lib.rs"), "")
+        .map_err(|e| format!("write V0 audit harness lib.rs failed: {e}"))?;
+
+    if !harness_dir.join("Cargo.lock").is_file() {
+        let offline = Command::new("cargo")
+            .current_dir(&harness_dir)
+            .args(["generate-lockfile", "--offline", "--manifest-path"])
+            .arg(&manifest_path)
+            .output()
+            .map_err(|e| format!("cargo generate-lockfile spawn failed: {e}"))?;
+        if !offline.status.success() {
+            let online = Command::new("cargo")
+                .current_dir(&harness_dir)
+                .args(["generate-lockfile", "--manifest-path"])
+                .arg(&manifest_path)
+                .output()
+                .map_err(|e| format!("cargo generate-lockfile spawn failed: {e}"))?;
+            if !online.status.success() {
+                return Err(format!(
+                    "cargo generate-lockfile failed for V0 audit harness: {}",
+                    String::from_utf8_lossy(&online.stderr).trim()
+                ));
+            }
+        }
+    }
+
+    let target_dir = harness_dir.join("target");
+    let mut combined = V0Digests::default();
+    for pkg in crates {
+        let extracted =
+            run_locked_rustdoc_for_crate(&harness_dir, Some(&manifest_path), &target_dir, pkg)
+                .map_err(|(e, _)| e)?;
+        for item in extracted.items.into_values() {
+            combined.insert(item);
+        }
+    }
+    Ok(combined)
+}
+
 /// Regenerate V0 rustdoc-JSON public-item digests in `scratch_dir` via plain `cargo rustdoc`
 /// (`--locked -- -Z unstable-options --output-format json`, never bare `rustdoc`; BD-605.03).
 ///
 /// Uses an explicit `--target-dir` inside `scratch_dir` so custom `CARGO_TARGET_DIR` settings
-/// (e.g. `$BUILD_SSD`) never break locating the emitted JSON.
+/// (e.g. `$BUILD_SSD`) never break locating the emitted JSON. If the upstream workspace's own
+/// committed `Cargo.lock` refuses `--locked` due to unrelated sibling/workspace skew (§32.5),
+/// isolates only the requested V0 crates in an ephemeral scratch harness without mutating
+/// `scratch_dir/Cargo.lock` or any repository lock.
 ///
 /// # Errors
 /// Fails if `cargo rustdoc` exits non-zero or the emitted JSON cannot be read/parsed.
 pub fn regenerate_in_scratch(scratch_dir: &Path, crates: &[String]) -> Result<V0Digests, String> {
     let target_dir = scratch_dir.join(".audit-target");
     let mut combined = V0Digests::default();
-    for pkg in crates {
-        let out = Command::new("cargo")
-            .current_dir(scratch_dir)
-            .args(["rustdoc", "-j", "1", "-p", pkg, "--locked", "--target-dir"])
-            .arg(&target_dir)
-            .args(["--", "-Z", "unstable-options", "--output-format", "json"])
-            .output()
-            .map_err(|e| format!("cargo rustdoc spawn failed for `{pkg}`: {e}"))?;
-        if !out.status.success() {
-            return Err(format!(
-                "cargo rustdoc failed for `{pkg}`: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
-        let doc_file = target_dir
-            .join("doc")
-            .join(format!("{}.json", pkg.replace('-', "_")));
-        let json_text = std::fs::read_to_string(&doc_file).map_err(|e| {
-            format!(
-                "rustdoc JSON `{}` unreadable for `{pkg}`: {e}",
-                doc_file.display()
-            )
-        })?;
-        let extracted = extract_from_rustdoc_json(pkg, &json_text)?;
-        for item in extracted.items.into_values() {
-            combined.insert(item);
+    for (idx, pkg) in crates.iter().enumerate() {
+        match run_locked_rustdoc_for_crate(scratch_dir, None, &target_dir, pkg) {
+            Ok(extracted) => {
+                for item in extracted.items.into_values() {
+                    combined.insert(item);
+                }
+            }
+            Err((_, true)) if idx == 0 => {
+                return regenerate_via_v0_scratch_harness(scratch_dir, crates);
+            }
+            Err((e, _)) => return Err(e),
         }
     }
     Ok(combined)
@@ -660,6 +816,27 @@ mod tests {
             from_methods.len(),
             2,
             "From<u32> and From<u64> must not collide"
+        );
+    }
+
+    #[test]
+    fn upstream_lock_skew_detector_and_deps_guard_behave_honestly() {
+        assert!(is_upstream_lock_skew(
+            "error: cannot update the lock file /tmp/fchem-frankensim/Cargo.lock because --locked was passed"
+        ));
+        assert!(is_upstream_lock_skew(
+            "error: the lock file Cargo.lock needs to be updated but --locked was passed"
+        ));
+        assert!(!is_upstream_lock_skew(
+            "error[E0425]: cannot find value `foo` in this scope"
+        ));
+        assert!(
+            regenerate_via_v0_scratch_harness(
+                Path::new("/tmp/repo/.deps/frankensim"),
+                &["fs-qty".to_owned()],
+            )
+            .is_err(),
+            "V0 scratch harness must refuse `.deps/` paths"
         );
     }
 }

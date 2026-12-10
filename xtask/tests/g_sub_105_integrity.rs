@@ -18,7 +18,9 @@ use xtask::check_substrate::meta::SubMeta;
 use xtask::upstream_audit::bead::{CandidateChange, create_qualification_bead_with};
 use xtask::upstream_audit::classify::DiffClass;
 use xtask::upstream_audit::diff::{PublicItemDigest, V0Digests};
-use xtask::upstream_audit::fetch::{snapshot_locks, verify_locks_unchanged};
+use xtask::upstream_audit::fetch::{
+    parse_constellation_lock, snapshot_locks, stage_constellation_siblings, verify_locks_unchanged,
+};
 use xtask::upstream_audit::{AuditOpts, run_audit};
 
 struct ScratchDir(PathBuf);
@@ -842,6 +844,123 @@ fn g_sub_105_hardening_regressions() {
         DiffClass::ALL.into_iter().collect::<BTreeSet<_>>(),
         "failed git diff on changed commit must fail closed to all five classes"
     );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn g_sub_105_constellation_sibling_staging_and_v0_crate_scoping() {
+    let root = scratch_dir("constellation");
+
+    // 1. Fixture sibling repository staged strictly into `<scratch_parent>/<lib>` at exact pin.
+    let sibling_origin = root.join("origin-sibling");
+    let sib_rev_1 = init_sample_repo(&sibling_origin, "pub fn sib() -> u64 { 1 }\n");
+    std::fs::write(
+        sibling_origin.join("crates/fs-qty/src/lib.rs"),
+        "pub fn sib() -> u64 { 2 }\n",
+    )
+    .unwrap();
+    git(&sibling_origin, &["add", "."]);
+    git(&sibling_origin, &["commit", "--quiet", "-m", "advance"]);
+
+    let scratch_parent = root.join("scratch-parent");
+    let scratch_fsim = scratch_parent.join("fchem-frankensim");
+    std::fs::create_dir_all(&scratch_fsim).unwrap();
+    std::fs::write(
+        scratch_fsim.join("constellation.lock"),
+        format!(
+            "{{\"schema\":\"frankensim-constellation-lock-v2\",\"libraries\":[{{\"lib\":\"mock-sibling\",\"git_head\":\"{sib_rev_1}\",\"remote\":\"{}\"}}]}}",
+            sibling_origin.display()
+        ),
+    )
+    .unwrap();
+
+    let staged = stage_constellation_siblings(&scratch_fsim).expect("stage sibling");
+    assert_eq!(staged, vec!["mock-sibling".to_owned()]);
+    let staged_dir = scratch_parent.join("mock-sibling");
+    assert_eq!(git(&staged_dir, &["rev-parse", "HEAD"]), sib_rev_1);
+
+    // Idempotent second call keeps exact HEAD.
+    let staged_again = stage_constellation_siblings(&scratch_fsim).expect("idempotent stage");
+    assert_eq!(staged_again, vec!["mock-sibling".to_owned()]);
+
+    // 2. Planted: path traversal or `.deps` sibling names and `.deps` scratch root fail closed.
+    let bad_traversal = parse_constellation_lock(&format!(
+        "{{\"libraries\":[{{\"lib\":\"../escape\",\"git_head\":\"{sib_rev_1}\",\"remote\":\"https://example.invalid/x.git\"}}]}}"
+    ));
+    assert!(bad_traversal.is_err(), "traversal sibling name must fail");
+    let bad_deps_name = parse_constellation_lock(&format!(
+        "{{\"libraries\":[{{\"lib\":\".deps\",\"git_head\":\"{sib_rev_1}\",\"remote\":\"https://example.invalid/x.git\"}}]}}"
+    ));
+    assert!(bad_deps_name.is_err(), "`.deps` sibling name must fail");
+    let deps_scratch = root.join(".deps/fchem-frankensim");
+    std::fs::create_dir_all(&deps_scratch).unwrap();
+    assert!(
+        stage_constellation_siblings(&deps_scratch).is_err(),
+        "staging inside `.deps/` must fail closed"
+    );
+
+    // 3. V0 crate scoping: a project with 0 crates in `v0_baseline.tsv` skips rustdoc cleanly
+    // (no spurious v0_added items or rustdoc failures) while preserving lock immutability.
+    let upstream_asu = root.join("up-asu-unbaselined");
+    let asu_rev_1 = init_sample_repo(&upstream_asu, "pub fn cx() -> u64 { 1 }\n");
+    std::fs::write(
+        upstream_asu.join("crates/fs-qty/src/lib.rs"),
+        "pub fn cx() -> u64 { 2 }\n",
+    )
+    .unwrap();
+    git(&upstream_asu, &["add", "."]);
+    git(&upstream_asu, &["commit", "--quiet", "-m", "v2"]);
+    let asu_rev_2 = git(&upstream_asu, &["rev-parse", "HEAD"]);
+    assert_ne!(asu_rev_1, asu_rev_2);
+
+    let ws_root = root.join("ws-scoping");
+    std::fs::create_dir_all(&ws_root).unwrap();
+    let fsim_rev = "1111111111111111111111111111111111111111";
+    std::fs::write(
+        ws_root.join("franken-stack.lock"),
+        stack_toml_for(fsim_rev, &asu_rev_1, None, None)
+            .replace("cccccccccccccccccccccccccccccccccccccccc", &asu_rev_2),
+    )
+    .unwrap();
+    std::fs::write(
+        ws_root.join("Cargo.lock"),
+        lock_with_frankensim_and_asupersync(fsim_rev, &asu_rev_1),
+    )
+    .unwrap();
+
+    // Baseline contains ONLY `fs-qty`, NOT `asupersync`.
+    let mut base_digests = V0Digests::default();
+    base_digests.insert(PublicItemDigest {
+        crate_name: "fs-qty".into(),
+        item_path: "fs_qty::qty".into(),
+        kind: "function".into(),
+        signature_digest: "b3:1111".into(),
+    });
+    assert_eq!(base_digests.crate_names(), vec!["fs-qty".to_owned()]);
+    let base_tsv = root.join("v0_fs_qty_only.tsv");
+    std::fs::write(&base_tsv, base_digests.render_tsv()).unwrap();
+
+    let locks_before = snapshot_locks(&ws_root);
+    let mut asu_proj = BTreeMap::new();
+    asu_proj.insert(
+        "asupersync".into(),
+        upstream_asu.to_string_lossy().into_owned(),
+    );
+    let verdict = run_audit(&AuditOpts {
+        repo_root: ws_root.clone(),
+        baseline_tsv: Some(base_tsv),
+        projects: asu_proj,
+        scratch_root: Some(root.join("scratch-unbaselined")),
+        ..AuditOpts::default()
+    });
+    assert!(
+        verdict.is_ok(),
+        "unbaselined project must skip rustdoc cleanly: {:?}",
+        verdict.errors
+    );
+    assert!(verdict.projects.iter().all(|p| p.v0_diff.is_empty()));
+    assert!(verify_locks_unchanged(&locks_before, &snapshot_locks(&ws_root)).is_ok());
 
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -322,6 +322,13 @@ fn check_lock_packages(
 }
 
 fn check_confinement(ws: &str, meta: &SubMeta, rows: &[FdRow], out: &mut Vec<Finding>) {
+    // Off-graph probe and admission-smoke workspaces are excluded from the root Cargo workspace
+    // and are not governed by `main`'s `confined_to` or `worker`'s `worker_confined_to` lists
+    // (ADR-125, §41.6). Rev pinning, shared-rev agreement (G-SUB-105(c)), `.deps/` integrity
+    // (G-SUB-105(a)), and lock immutability still run on them.
+    if ws.starts_with("probe:") || ws.starts_with("smoke:") {
+        return;
+    }
     for member in meta.members() {
         if !member.name.starts_with("fchem-") {
             continue;

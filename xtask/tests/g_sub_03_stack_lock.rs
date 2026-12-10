@@ -600,3 +600,154 @@ version = "0.7.0"
         main_path.findings
     );
 }
+
+#[test]
+fn g_sub_03_probe_fchem_member_exempt_from_main_confinement_not_rev_pin() {
+    let probe_lock = br#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+[[package]]
+name = "fsci-integrate"
+version = "0.5.2"
+"#;
+    let probe_pkgs = [
+        mk_pkg_at(
+            "p-oed",
+            "fchem-oed-probe",
+            "/repo/probes/r003-thermochem/crates/fchem-oed-probe/Cargo.toml",
+        ),
+        mk_pkg_at(
+            "p-qty",
+            "fs-qty",
+            "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml",
+        ),
+        mk_pkg_at(
+            "p-fsci",
+            "fsci-integrate",
+            "/repo/.deps/frankenscipy/crates/fsci-integrate/Cargo.toml",
+        ),
+    ];
+    let probe_nodes = [
+        (
+            "p-oed",
+            vec![
+                mk_edge("fs_qty", "p-qty", &[None]),
+                mk_edge("fsci_integrate", "p-fsci", &[None]),
+            ],
+        ),
+        ("p-qty", vec![]),
+        ("p-fsci", vec![]),
+    ];
+    let probe_meta = SubMeta::parse(&format!(
+        r#"{{"workspace_root":"/repo/probes/r003-thermochem","target_directory":"/repo/probes/r003-thermochem/target","workspace_members":["p-oed"],"packages":[{}],"resolve":{{"nodes":[{}]}}}}"#,
+        probe_pkgs.join(","),
+        probe_nodes
+            .iter()
+            .map(|(id, es)| format!(r#"{{"id":"{id}","deps":[{}]}}"#, es.join(",")))
+            .collect::<Vec<_>>()
+            .join(",")
+    ))
+    .expect("valid probe SubMeta");
+
+    let mut good_heads = BTreeMap::new();
+    good_heads.insert("frankensim".to_owned(), "aaaa1111".to_owned());
+    good_heads.insert("frankenscipy".to_owned(), "cccc3333".to_owned());
+
+    // 1. Honest: off-graph probe member named `fchem-oed-probe` is exempt from `main` confinement
+    // when its `.deps/` path pins match `franken-stack.lock`.
+    let honest = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: Some("frankensim_rev\taaaa1111\n".to_owned()),
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r003-thermochem".to_owned(),
+            meta: Ok(probe_meta.clone()),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads.clone(),
+        }],
+    });
+    assert!(
+        honest.is_ok(),
+        "off-graph probe `fchem-oed-probe` with valid .deps pins must pass: {:?}",
+        honest.findings
+    );
+
+    // 2. Planted: the same `fchem-oed-probe -> fs-qty` edge inside `main` MUST still fail Confinement.
+    let main_meta = mk_meta(
+        &["p-oed"],
+        &[
+            mk_pkg("p-oed", "fchem-oed-probe", None),
+            mk_pkg(
+                "p-qty",
+                "fs-qty",
+                Some("git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"),
+            ),
+        ],
+        &[
+            ("p-oed", vec![mk_edge("fs_qty", "p-qty", &[None])]),
+            ("p-qty", vec![]),
+        ],
+    );
+    let main_lock = br#"
+version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1111"
+"#;
+    let main_breach = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: None,
+        workspaces: vec![WorkspaceLockInput {
+            name: "main".to_owned(),
+            meta: Ok(main_meta),
+            lock_before: Some(main_lock.to_vec()),
+            lock_after: Some(main_lock.to_vec()),
+            base_lock: None,
+            deps_heads: good_heads,
+        }],
+    });
+    assert!(
+        main_breach
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::Confinement && f.subject == "fchem-oed-probe -> fs-qty"),
+        "`main` workspace crate `fchem-oed-probe` must still fail confinement: {:?}",
+        main_breach.findings
+    );
+
+    // 3. Planted: rev mismatch on `probe:r003-thermochem` still fails DepsHead + LockRevMismatch.
+    let mut bad_heads = BTreeMap::new();
+    bad_heads.insert("frankensim".to_owned(), "deadbeef".to_owned());
+    bad_heads.insert("frankenscipy".to_owned(), "cccc3333".to_owned());
+    let rev_breach = evaluate(&StackLockInput {
+        stack_text: Ok(STACK_TOML.to_owned()),
+        base_stack_text: None,
+        bump_pr: false,
+        upstream_lock: None,
+        workspaces: vec![WorkspaceLockInput {
+            name: "probe:r003-thermochem".to_owned(),
+            meta: Ok(probe_meta),
+            lock_before: Some(probe_lock.to_vec()),
+            lock_after: Some(probe_lock.to_vec()),
+            base_lock: None,
+            deps_heads: bad_heads,
+        }],
+    });
+    assert!(
+        rev_breach.findings.iter().any(|f| f.rule == Rule::DepsHead)
+            && rev_breach
+                .findings
+                .iter()
+                .any(|f| f.rule == Rule::LockRevMismatch),
+        "probe rev mismatch must still fail closed: {:?}",
+        rev_breach.findings
+    );
+}

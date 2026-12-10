@@ -9,6 +9,7 @@ use crate::check_stack_lock::integrity::hash_deps_clone_dir;
 use crate::check_stack_lock::shared_rev::discover_admission_and_active_probes;
 use crate::check_stack_lock::{STACK_LOCK, UPSTREAM_LOCK};
 use crate::journey::b3;
+use crate::json::{JsonValue, parse_json};
 
 /// Validated upstream observation from a scratch clone (never `.deps/`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,6 +287,220 @@ pub fn git_diff_between(
         });
     }
     Ok(out)
+}
+
+/// One sibling repository entry declared in an upstream `constellation.lock`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConstellationSibling {
+    pub lib: String,
+    pub git_head: String,
+    pub remote: String,
+}
+
+fn validate_sibling_name(name: &str) -> Result<(), String> {
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name == ".deps"
+        || name.contains('/')
+        || name.contains('\\')
+    {
+        return Err(format!(
+            "refusing unsafe constellation sibling name `{name}`"
+        ));
+    }
+    Ok(())
+}
+
+/// Parse sibling `(lib, git_head, remote)` entries from an upstream `constellation.lock` JSON.
+///
+/// # Errors
+/// Fails on malformed JSON, missing fields, unsafe sibling names, or non-40-hex commits.
+pub fn parse_constellation_lock(raw: &str) -> Result<Vec<ConstellationSibling>, String> {
+    let parsed = parse_json(raw).map_err(|e| format!("constellation.lock JSON invalid: {e}"))?;
+    let libs = parsed
+        .as_object()
+        .and_then(|m| m.get("libraries"))
+        .and_then(JsonValue::as_array)
+        .ok_or_else(|| "constellation.lock missing `libraries` array".to_owned())?;
+    let mut out = Vec::with_capacity(libs.len());
+    for (idx, item) in libs.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("constellation.lock libraries[{idx}] must be an object"))?;
+        let lib = obj
+            .get("lib")
+            .and_then(JsonValue::as_str)
+            .ok_or_else(|| format!("constellation.lock libraries[{idx}] missing `lib`"))?;
+        validate_sibling_name(lib)?;
+        let git_head = obj
+            .get("git_head")
+            .and_then(JsonValue::as_str)
+            .ok_or_else(|| format!("constellation.lock libraries[{idx}] missing `git_head`"))?;
+        validate_full_rev(git_head)?;
+        let remote = obj
+            .get("remote")
+            .and_then(JsonValue::as_str)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("constellation.lock libraries[{idx}] missing `remote`"))?;
+        out.push(ConstellationSibling {
+            lib: lib.to_owned(),
+            git_head: git_head.to_owned(),
+            remote: remote.to_owned(),
+        });
+    }
+    Ok(out)
+}
+
+fn git_head_rev(repo_dir: &Path) -> Option<String> {
+    let out = Command::new("git")
+        .args(["-C"])
+        .arg(repo_dir)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+/// Stage sibling repositories declared by `<scratch_dir>/constellation.lock` into
+/// `<scratch_parent>/<lib>` at their exact `git_head` commits so `cargo rustdoc --locked`
+/// can resolve workspace path dependencies like `../frankenscipy` strictly inside scratch
+/// (never touching `.deps/`).
+///
+/// Returns the staged sibling names (empty when `constellation.lock` is absent).
+///
+/// # Errors
+/// Fails if `scratch_dir` is under `.deps/`, `constellation.lock` is malformed, or a sibling
+/// repository cannot be fetched and checked out at its exact `git_head`.
+pub fn stage_constellation_siblings(scratch_dir: &Path) -> Result<Vec<String>, String> {
+    if scratch_dir.components().any(|c| c.as_os_str() == ".deps") {
+        return Err(format!(
+            "refusing to stage constellation siblings under `.deps/`: `{}`",
+            scratch_dir.display()
+        ));
+    }
+    let lock_path = scratch_dir.join("constellation.lock");
+    if !lock_path.is_file() {
+        return Ok(Vec::new());
+    }
+    let raw = std::fs::read_to_string(&lock_path)
+        .map_err(|e| format!("`{}` unreadable: {e}", lock_path.display()))?;
+    let siblings = parse_constellation_lock(&raw)?;
+    let scratch_parent = scratch_dir.parent().ok_or_else(|| {
+        format!(
+            "scratch directory `{}` has no parent for constellation siblings",
+            scratch_dir.display()
+        )
+    })?;
+    if scratch_parent
+        .components()
+        .any(|c| c.as_os_str() == ".deps")
+    {
+        return Err(format!(
+            "refusing to stage constellation siblings inside `.deps/`: `{}`",
+            scratch_parent.display()
+        ));
+    }
+
+    let mut staged = Vec::with_capacity(siblings.len());
+    for sib in &siblings {
+        let sib_dir = scratch_parent.join(&sib.lib);
+        if sib_dir.components().any(|c| c.as_os_str() == ".deps") {
+            return Err(format!(
+                "refusing sibling clone inside `.deps/`: `{}`",
+                sib_dir.display()
+            ));
+        }
+        if sib_dir.join(".git").exists()
+            && git_head_rev(&sib_dir).as_deref() == Some(sib.git_head.as_str())
+        {
+            staged.push(sib.lib.clone());
+            continue;
+        }
+        if !sib_dir.join(".git").exists() {
+            std::fs::create_dir_all(&sib_dir).map_err(|e| {
+                format!(
+                    "create sibling scratch dir `{}` failed: {e}",
+                    sib_dir.display()
+                )
+            })?;
+            let init = Command::new("git")
+                .args(["init", "--quiet"])
+                .arg(&sib_dir)
+                .output()
+                .map_err(|e| format!("git init sibling `{}` failed: {e}", sib.lib))?;
+            if !init.status.success() {
+                return Err(format!(
+                    "git init sibling `{}` failed: {}",
+                    sib.lib,
+                    String::from_utf8_lossy(&init.stderr).trim()
+                ));
+            }
+        }
+        // Prefer fast single-commit shallow fetch; fall back to full-branch fetch for remotes
+        // (including local `file://` fixtures) that disallow shallow SHA fetches.
+        let shallow = Command::new("git")
+            .args(["-C"])
+            .arg(&sib_dir)
+            .args(["fetch", "--quiet", "--depth=1", &sib.remote, &sib.git_head])
+            .output()
+            .map_err(|e| format!("git fetch sibling `{}` spawn failed: {e}", sib.lib))?;
+        if !shallow.status.success() {
+            let full = Command::new("git")
+                .args(["-C"])
+                .arg(&sib_dir)
+                .args([
+                    "fetch",
+                    "--quiet",
+                    &sib.remote,
+                    "+refs/heads/*:refs/remotes/origin/*",
+                ])
+                .output()
+                .map_err(|e| format!("git fetch sibling `{}` spawn failed: {e}", sib.lib))?;
+            if !full.status.success() {
+                let plain = Command::new("git")
+                    .args(["-C"])
+                    .arg(&sib_dir)
+                    .args(["fetch", "--quiet", &sib.remote])
+                    .output()
+                    .map_err(|e| format!("git fetch sibling `{}` spawn failed: {e}", sib.lib))?;
+                if !plain.status.success() {
+                    return Err(format!(
+                        "git fetch sibling `{}` from `{}` failed: {}",
+                        sib.lib,
+                        sib.remote,
+                        String::from_utf8_lossy(&plain.stderr).trim()
+                    ));
+                }
+            }
+        }
+        let co = Command::new("git")
+            .args(["-C"])
+            .arg(&sib_dir)
+            .args(["checkout", "--quiet", "--force", "--detach", &sib.git_head])
+            .output()
+            .map_err(|e| format!("git checkout sibling `{}` spawn failed: {e}", sib.lib))?;
+        if !co.status.success() {
+            return Err(format!(
+                "git checkout sibling `{}` at `{}` failed: {}",
+                sib.lib,
+                sib.git_head,
+                String::from_utf8_lossy(&co.stderr).trim()
+            ));
+        }
+        let actual = git_head_rev(&sib_dir).unwrap_or_default();
+        if actual != sib.git_head {
+            return Err(format!(
+                "staged sibling `{}` HEAD `{actual}` != constellation.lock `{}`",
+                sib.lib, sib.git_head
+            ));
+        }
+        staged.push(sib.lib.clone());
+    }
+    staged.sort();
+    Ok(staged)
 }
 
 #[cfg(test)]

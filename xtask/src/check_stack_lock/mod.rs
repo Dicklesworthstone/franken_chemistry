@@ -540,23 +540,85 @@ pub fn run_cli(
             .stack_text
             .as_ref()
             .map_or_else(|_| digest(b"missing"), |t| digest(t.as_bytes()));
-        lines.push(
-            RunLine::check(BEAD, "check-stack-lock", started)
-                .input("franken-stack.lock", in_hash)
-                .outcome(if v.is_ok() { "PASS" } else { "FAIL" })
-                .extra(
-                    "findings",
-                    format!(
-                        "[{}]",
-                        v.findings
-                            .iter()
-                            .map(|f| jstr(&f.to_string()))
-                            .collect::<Vec<_>>()
-                            .join(",")
-                    ),
-                )
-                .render()?,
-        );
+        let ws_lock_inputs: Vec<(String, String)> = input
+            .workspaces
+            .iter()
+            .map(|ws| {
+                let h = ws
+                    .lock_after
+                    .as_deref()
+                    .or(ws.lock_before.as_deref())
+                    .map_or_else(|| digest(b"missing"), digest);
+                (format!("lock:{}", ws.name), h)
+            })
+            .collect();
+        let rule_stages: [(&str, &str, &[eval::Rule]); 6] = [
+            ("BD-020.02", "check-stack-lock/workspaces", &[eval::Rule::Format]),
+            (
+                "BD-020.03",
+                "check-stack-lock/sources-and-heads",
+                &[
+                    eval::Rule::RevLessSource,
+                    eval::Rule::LockRevMismatch,
+                    eval::Rule::DepsHead,
+                    eval::Rule::SharedRevDrift,
+                ],
+            ),
+            (
+                "BD-020.04",
+                "check-stack-lock/siblings-and-integrity",
+                &[eval::Rule::UpstreamLock, eval::Rule::Integrity],
+            ),
+            (
+                "BD-020.05",
+                "check-stack-lock/confinement",
+                &[eval::Rule::Confinement],
+            ),
+            (
+                "BD-020.06",
+                "check-stack-lock/lock-immutability",
+                &[eval::Rule::LockChanged],
+            ),
+            (
+                "BD-020.07",
+                "check-stack-lock/lock-changes",
+                &[eval::Rule::LockDrift],
+            ),
+        ];
+        for (child_bead, stage, rules) in rule_stages {
+            let matching: Vec<String> = v
+                .findings
+                .iter()
+                .filter(|f| rules.contains(&f.rule))
+                .map(|f| jstr(&f.to_string()))
+                .collect();
+            let mut rl = RunLine::check(child_bead, stage, started)
+                .input("franken-stack.lock", in_hash.clone())
+                .outcome(if matching.is_empty() { "PASS" } else { "FAIL" })
+                .extra("findings", format!("[{}]", matching.join(",")));
+            for (k, h) in &ws_lock_inputs {
+                rl = rl.input(k, h.clone());
+            }
+            lines.push(rl.render()?);
+        }
+        let mut summary = RunLine::check("BD-020.08", "check-stack-lock", started)
+            .input("franken-stack.lock", in_hash)
+            .outcome(if v.is_ok() { "PASS" } else { "FAIL" })
+            .extra(
+                "findings",
+                format!(
+                    "[{}]",
+                    v.findings
+                        .iter()
+                        .map(|f| jstr(&f.to_string()))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            );
+        for (k, h) in &ws_lock_inputs {
+            summary = summary.input(k, h.clone());
+        }
+        lines.push(summary.render()?);
         crate::check_substrate::write_lines(p, &lines)?;
     }
     let ok = v.is_ok();
