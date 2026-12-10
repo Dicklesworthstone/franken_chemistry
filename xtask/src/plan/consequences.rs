@@ -164,6 +164,17 @@ fn check_inline_status_fields(
                 ),
             });
         }
+    } else if let Some(c) = eff_conc
+        && c != ScientificConclusion::Inconclusive
+    {
+        violations.push(ScopeViolation {
+            record_kind: kind.to_owned(),
+            record_id: id.to_owned(),
+            detail: format!(
+                "{kind} `{id}` declares non-default `scientific_conclusion = {}` without a linked `status_id` carrying observed evidence (§54.0 rule 7)",
+                c.as_str()
+            ),
+        });
     }
     (eff_disp, eff_conc, eff_act)
 }
@@ -226,11 +237,13 @@ pub fn check_record_statuses(spec: &PlanSpec) -> Vec<ScopeViolation> {
             k.status_id.as_deref(),
         );
         if let Some(d) = disp {
-            let fired = !matches!(
+            let fired = matches!(
                 d,
-                TestDisposition::Pending
-                    | TestDisposition::NotApplicable
-                    | TestDisposition::Superseded
+                TestDisposition::CriterionNotMet
+                    | TestDisposition::Underpowered
+                    | TestDisposition::Unavailable
+                    | TestDisposition::AwaitingAcquisition
+                    | TestDisposition::OperationallyBlocked
             );
             if let Err(err) = validate_kill_policy_action(
                 &k.id,
@@ -271,7 +284,7 @@ pub fn check_record_statuses(spec: &PlanSpec) -> Vec<ScopeViolation> {
 /// Pure-Rust cross-ISA deterministic `exp(-u)` for `u >= 0.0` (zero platform-libm calls; CG5-03).
 ///
 /// Uses Cody-Waite range reduction `u = k*ln(2) + r` (`|r| <= ln(2)/2`), a 13-term Horner Taylor
-/// polynomial (`|err| < 2e-15` relative), and exact IEEE-754 exponent scaling `2^(-k)`.
+/// polynomial (`|err| < 3e-14` relative over `[0, 709)`), and exact IEEE-754 exponent scaling `2^(-k)`.
 #[must_use]
 fn det_exp_neg(u: f64) -> f64 {
     if u <= 0.0 {
@@ -305,6 +318,9 @@ fn det_exp_neg(u: f64) -> f64 {
 /// `Φ(-x) = 1 - Φ(x)`, zero platform-libm calls per CG5-03).
 #[must_use]
 pub fn standard_normal_cdf(x: f64) -> f64 {
+    if x == 0.0 {
+        return 0.5;
+    }
     let z = x / std::f64::consts::SQRT_2;
     let sign = if z < 0.0 { -1.0 } else { 1.0 };
     let az = z.abs();
@@ -1285,7 +1301,9 @@ pub fn validate_g_vv_101_gate_record(
                     continue;
                 };
                 let arm_id = req_str(arm, "arm_id", &ctx, &mut errs);
-                seen_arms.insert(arm_id.clone());
+                if !arm_id.is_empty() && !seen_arms.insert(arm_id.clone()) {
+                    errs.push(format!("{ctx}: duplicate arm_id `{arm_id}`"));
+                }
                 for (dir, expected_outcome) in [("planted", "FAIL"), ("honest", "PASS")] {
                     let dctx = format!("{ctx}({arm_id}).{dir}");
                     match arm.get(dir).and_then(JsonValue::as_object) {

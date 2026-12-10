@@ -1310,6 +1310,31 @@ portfolio_action = "Inconclusive"
         "fired kill with no policy and Continue action must fail check_record_statuses"
     );
 
+    // Unfired `CriterionMet` kill with no registered policy: Continue passes, Stop fails (SM-1 B1).
+    let mut passed_kill_continue = month3_scoped_spec();
+    passed_kill_continue.kills[0].registered_policy = None;
+    passed_kill_continue.kills[0].test_disposition = Some(TestDisposition::CriterionMet);
+    passed_kill_continue.kills[0].portfolio_action = Some(PortfolioAction::Continue);
+    assert!(
+        check_record_statuses(&passed_kill_continue).is_empty(),
+        "unfired CriterionMet kill with Continue action must pass check_record_statuses: {:?}",
+        check_record_statuses(&passed_kill_continue)
+    );
+    let mut passed_kill_stop = passed_kill_continue.clone();
+    passed_kill_stop.kills[0].portfolio_action = Some(PortfolioAction::Stop);
+    assert!(
+        !check_record_statuses(&passed_kill_stop).is_empty(),
+        "unfired CriterionMet kill with no policy and Stop action must fail check_record_statuses"
+    );
+
+    // Inline non-default scientific_conclusion without linked StatusRecord evidence -> rejected.
+    let mut unsupported_conc = month3_scoped_spec();
+    unsupported_conc.gates[0].scientific_conclusion = Some(ScientificConclusion::Disproven);
+    assert!(
+        !check_record_statuses(&unsupported_conc).is_empty(),
+        "inline Disproven without linked status_id evidence must fail check_record_statuses"
+    );
+
     // 7. Property (§56.0 rule 3): 1,000-case seeded random status-record parser property drawing
     //    0, 1, or 2 values per field from the three closed lists and cross-field lists.
     const SEED: u64 = 0xBD61_0002_1000_ED21;
@@ -2057,6 +2082,9 @@ fn bd_610_05_five_unit_graphs_immutability_and_1000_seeded_closure_mono_det() {
             "seed_determinism",
             b3::digest(format!("seed={SEED_DET:#x};cases={CASES}").as_bytes()),
         )
+        .extra("seed_closure_hex", format!("\"{SEED_CLOSURE:#x}\""))
+        .extra("seed_monotonicity_hex", format!("\"{SEED_MONO:#x}\""))
+        .extra("seed_determinism_hex", format!("\"{SEED_DET:#x}\""))
         .extra("case_count_per_property", CASES.to_string())
         .outcome("PASS")
         .render()
@@ -2271,10 +2299,17 @@ fn bd_610_08_rule7_63_arm_recomputed_figures_and_1000_seeded_upward_shift() {
     let rec_m10_planted = StatusRecord {
         scientific_conclusion: ScientificConclusion::Inconclusive,
         conclusion_rule: None,
-        ..rec_m10_honest
+        ..rec_m10_honest.clone()
     };
     if validate_superiority_status_assignment(&twin_m10, &rec_m10_planted).is_ok() {
         panic!("planted defect not detected (CGR-06): false Inconclusive on -0.10 twin passed");
+    }
+    let rec_m10_planted_continue = StatusRecord {
+        portfolio_action: PortfolioAction::Continue,
+        ..rec_m10_honest
+    };
+    if validate_superiority_status_assignment(&twin_m10, &rec_m10_planted_continue).is_ok() {
+        panic!("planted defect not detected (CGR-06): false Continue on -0.10 twin passed");
     }
 
     // Property (§56.0 rule 3): 1,000-case seeded upward-shift metamorphic property.
@@ -2700,6 +2735,17 @@ fn bd_610_11_gate_record_schema_and_stale_candidate_binding_check() {
     assert!(
         validate_g_vv_101_gate_record(&incomplete, cand_rev).is_err(),
         "record missing required G-VV-101 arm must fail schema check"
+    );
+
+    // Duplicate arm_id in `arms` -> schema error.
+    let dup_arms = format!(
+        "{{\"schema\":\"fchem.gate-arm-record.v1\",\"gate_id\":\"G-VV-101\",\"bead\":\"BD-610\",\"commit\":\"{cand_rev}\",\"date\":\"2026-12-10\",\"fchem_ledger\":\"{BD610_LEDGER_MARKER}\",\"last_run\":{{\"commit\":\"{cand_rev}\",\"date\":\"2026-12-10\",\"gate_rev\":\"{cand_rev}\",\"fixture_rev\":\"b3:1111\",\"policy_blake3\":\"b3:2222\",\"scope\":\"plan/spec/ scoped consequences (G-VV-101)\",\"run_env\":\"rch Linux x86_64 RULE 1.1\",\"outcome\":\"PASS\"}},\"arms\":[{},{}]}}",
+        arms_json.join(","),
+        build_arm("pu-series-removal")
+    );
+    assert!(
+        validate_g_vv_101_gate_record(&dup_arms, cand_rev).is_err(),
+        "record with duplicate arm_id must fail schema check"
     );
 
     // If committed `docs/delivery/BD-610/gate_evidence.json` exists on disk, verify its schema
