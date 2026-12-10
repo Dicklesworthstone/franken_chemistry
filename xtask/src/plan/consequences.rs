@@ -268,8 +268,41 @@ pub fn check_record_statuses(spec: &PlanSpec) -> Vec<ScopeViolation> {
     violations
 }
 
-/// Standard normal cumulative distribution function `Φ(x)` (std-only Abramowitz-Stegun 7.1.26,
-/// uniform error `<= 1.5e-7`, exact `Φ(0) = 0.5`, exact symmetry `Φ(-x) = 1 - Φ(x)`).
+/// Pure-Rust cross-ISA deterministic `exp(-u)` for `u >= 0.0` (zero platform-libm calls; CG5-03).
+///
+/// Uses Cody-Waite range reduction `u = k*ln(2) + r` (`|r| <= ln(2)/2`), a 13-term Horner Taylor
+/// polynomial (`|err| < 2e-15` relative), and exact IEEE-754 exponent scaling `2^(-k)`.
+#[must_use]
+fn det_exp_neg(u: f64) -> f64 {
+    if u <= 0.0 {
+        return 1.0;
+    }
+    if u >= 745.0 {
+        return 0.0;
+    }
+    // Exact split: LN2_HI has its low 11 mantissa bits zeroed so `k * LN2_HI` is exact for k <= 1075.
+    const LN2_HI: f64 = f64::from_bits(0x3fe6_2e42_fee0_0000);
+    const LN2_LO: f64 = 1.908_214_697_365_906_4e-10;
+    let k = (u * std::f64::consts::LOG2_E + 0.5) as u32;
+    let kf = f64::from(k);
+    let r = -((u - kf * LN2_HI) - kf * LN2_LO);
+    let mut p = 1.0;
+    for n in (1_u32..=13).rev() {
+        p = 1.0 + r * p / f64::from(n);
+    }
+    let scale = if k <= 1022 {
+        f64::from_bits(u64::from(1023 - k) << 52)
+    } else {
+        let half = f64::from_bits(511_u64 << 52);
+        let rem = f64::from_bits(u64::from(1023 - (k - 512)) << 52);
+        half * rem
+    };
+    p * scale
+}
+
+/// Standard normal cumulative distribution function `Φ(x)` (std-only cross-ISA deterministic
+/// Abramowitz-Stegun 7.1.26, uniform error `<= 1.5e-7`, exact `Φ(0) = 0.5`, exact symmetry
+/// `Φ(-x) = 1 - Φ(x)`, zero platform-libm calls per CG5-03).
 #[must_use]
 pub fn standard_normal_cdf(x: f64) -> f64 {
     let z = x / std::f64::consts::SQRT_2;
@@ -280,7 +313,7 @@ pub fn standard_normal_cdf(x: f64) -> f64 {
         * (0.254_829_592
             + t * (-0.284_496_736
                 + t * (1.421_413_741 + t * (-1.453_152_027 + t * 1.061_405_429))));
-    let erf_abs = 1.0 - poly * (-az * az).exp();
+    let erf_abs = 1.0 - poly * det_exp_neg(az * az);
     0.5 * (1.0 + sign * erf_abs)
 }
 
