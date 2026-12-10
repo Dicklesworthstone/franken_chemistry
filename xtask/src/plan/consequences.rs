@@ -9,13 +9,15 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
+use std::path::Path;
 
-use crate::json::format_json_string as jstr;
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 use crate::plan::spec::{EdgeKind, PlanSpec};
 use crate::plan::status::{
     PortfolioAction, ScientificConclusion, StatusRecord, StatusScope, TestDisposition,
-    validate_status_record,
+    validate_kill_policy_action, validate_status_record,
 };
+use crate::registry_toml::parse_toml;
 
 /// Two-sided 95% normal quantile (`z_{0.975}`, matching one-sided `α = 0.025`).
 pub const Z_ALPHA_0_025: f64 = 1.959_963_984_540_054;
@@ -83,6 +85,368 @@ pub fn check_record_scopes(spec: &PlanSpec) -> Vec<ScopeViolation> {
     }
     violations.sort();
     violations
+}
+
+type InlineStatusTuple = (
+    Option<TestDisposition>,
+    Option<ScientificConclusion>,
+    Option<PortfolioAction>,
+);
+
+fn check_inline_status_fields(
+    status_by_id: &BTreeMap<&str, &StatusRecord>,
+    violations: &mut Vec<ScopeViolation>,
+    kind: &str,
+    id: &str,
+    inline: InlineStatusTuple,
+    status_id: Option<&str>,
+) -> InlineStatusTuple {
+    let (disp, conc, act) = inline;
+    let linked = status_id.and_then(|sid| status_by_id.get(sid).copied());
+    let eff_disp = disp.or_else(|| linked.map(|s| s.test_disposition));
+    let eff_conc = conc.or_else(|| linked.map(|s| s.scientific_conclusion));
+    let eff_act = act.or_else(|| linked.map(|s| s.portfolio_action));
+    for (field, present) in [
+        ("test_disposition", eff_disp.is_some()),
+        ("scientific_conclusion", eff_conc.is_some()),
+        ("portfolio_action", eff_act.is_some()),
+    ] {
+        if !present {
+            violations.push(ScopeViolation {
+                record_kind: kind.to_owned(),
+                record_id: id.to_owned(),
+                detail: format!(
+                    "{kind} `{id}` missing required §54.0 rule 7 status field `{field}`"
+                ),
+            });
+        }
+    }
+    if let Some(sr) = linked {
+        if let Some(d) = disp
+            && d != sr.test_disposition
+        {
+            violations.push(ScopeViolation {
+                record_kind: kind.to_owned(),
+                record_id: id.to_owned(),
+                detail: format!(
+                    "{kind} `{id}` inline `test_disposition` (`{}`) conflicts with status_id `{}` (`{}`)",
+                    d.as_str(),
+                    sr.id,
+                    sr.test_disposition.as_str()
+                ),
+            });
+        }
+        if let Some(c) = conc
+            && c != sr.scientific_conclusion
+        {
+            violations.push(ScopeViolation {
+                record_kind: kind.to_owned(),
+                record_id: id.to_owned(),
+                detail: format!(
+                    "{kind} `{id}` inline `scientific_conclusion` (`{}`) conflicts with status_id `{}` (`{}`)",
+                    c.as_str(),
+                    sr.id,
+                    sr.scientific_conclusion.as_str()
+                ),
+            });
+        }
+        if let Some(a) = act
+            && a != sr.portfolio_action
+        {
+            violations.push(ScopeViolation {
+                record_kind: kind.to_owned(),
+                record_id: id.to_owned(),
+                detail: format!(
+                    "{kind} `{id}` inline `portfolio_action` (`{}`) conflicts with status_id `{}` (`{}`)",
+                    a.as_str(),
+                    sr.id,
+                    sr.portfolio_action.as_str()
+                ),
+            });
+        }
+    }
+    (eff_disp, eff_conc, eff_act)
+}
+
+/// Verify that every gate, kill, and branch_condition record in `spec` carries all three §54.0
+/// rule 7 status fields (`test_disposition`, `scientific_conclusion`, `portfolio_action`),
+/// respects unmeasured-gate non-coercion, and obeys the kill fallback-as-policy rule (`BD-610.02`).
+#[must_use]
+pub fn check_record_statuses(spec: &PlanSpec) -> Vec<ScopeViolation> {
+    let status_by_id: BTreeMap<&str, &StatusRecord> = spec
+        .status_records
+        .iter()
+        .map(|s| (s.id.as_str(), s))
+        .collect();
+    let mut violations = Vec::new();
+
+    for g in &spec.gates {
+        let (disp, _, _) = check_inline_status_fields(
+            &status_by_id,
+            &mut violations,
+            "gate",
+            &g.id,
+            (
+                g.test_disposition,
+                g.scientific_conclusion,
+                g.portfolio_action,
+            ),
+            g.status_id.as_deref(),
+        );
+        if disp == Some(TestDisposition::CriterionMet) {
+            let has_evidence = g
+                .status_id
+                .as_deref()
+                .and_then(|sid| status_by_id.get(sid))
+                .is_some_and(|sr| !sr.evidence.trim().is_empty());
+            if !has_evidence {
+                violations.push(ScopeViolation {
+                    record_kind: "gate".to_owned(),
+                    record_id: g.id.clone(),
+                    detail: format!(
+                        "gate `{}` declares `test_disposition = CriterionMet` without a recorded measurement (§50.5 / §54.0 rule 7)",
+                        g.id
+                    ),
+                });
+            }
+        }
+    }
+
+    for k in &spec.kills {
+        let (disp, _, act) = check_inline_status_fields(
+            &status_by_id,
+            &mut violations,
+            "kill",
+            &k.id,
+            (
+                k.test_disposition,
+                k.scientific_conclusion,
+                k.portfolio_action,
+            ),
+            k.status_id.as_deref(),
+        );
+        if let Some(d) = disp {
+            let fired = !matches!(
+                d,
+                TestDisposition::Pending
+                    | TestDisposition::NotApplicable
+                    | TestDisposition::Superseded
+            );
+            if let Err(err) = validate_kill_policy_action(
+                &k.id,
+                k.fallback_action,
+                k.reentry_criteria.as_deref(),
+                k.registered_policy.as_deref(),
+                fired,
+                act,
+            ) {
+                violations.push(ScopeViolation {
+                    record_kind: "kill".to_owned(),
+                    record_id: k.id.clone(),
+                    detail: err,
+                });
+            }
+        }
+    }
+
+    for b in &spec.branch_conditions {
+        let _ = check_inline_status_fields(
+            &status_by_id,
+            &mut violations,
+            "branch_condition",
+            &b.id,
+            (
+                b.test_disposition,
+                b.scientific_conclusion,
+                b.portfolio_action,
+            ),
+            None,
+        );
+    }
+
+    violations.sort();
+    violations
+}
+
+/// Standard normal cumulative distribution function `Φ(x)` (std-only Abramowitz-Stegun 7.1.26,
+/// uniform error `<= 1.5e-7`, exact `Φ(0) = 0.5`, exact symmetry `Φ(-x) = 1 - Φ(x)`).
+#[must_use]
+pub fn standard_normal_cdf(x: f64) -> f64 {
+    let z = x / std::f64::consts::SQRT_2;
+    let sign = if z < 0.0 { -1.0 } else { 1.0 };
+    let az = z.abs();
+    let t = 1.0 / (1.0 + 0.327_591_1 * az);
+    let poly = t
+        * (0.254_829_592
+            + t * (-0.284_496_736
+                + t * (1.421_413_741 + t * (-1.453_152_027 + t * 1.061_405_429))));
+    let erf_abs = 1.0 - poly * (-az * az).exp();
+    0.5 * (1.0 + sign * erf_abs)
+}
+
+/// Recomputed §54.0 rule 7 two-arm superiority design metrics (`BD-610.08`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SuperiorityDesignMetrics {
+    pub standard_error: f64,
+    pub power_at_true_effect: f64,
+    pub no_benefit_fire_prob_at_true: f64,
+    pub no_benefit_fire_prob_at_min: f64,
+}
+
+/// Recompute exact SE, planned power at `true_effect`, and `EvidenceOfNoMaterialBenefit` firing
+/// probabilities at `true_effect` and at `min_useful_effect` (`BD-610.08`; §54.0 rule 7).
+///
+/// # Errors
+/// Fails on invalid `sigma`, `n_per_arm`, or `z_critical`.
+pub fn superiority_design_metrics(
+    sigma: f64,
+    n_per_arm: u64,
+    true_effect: f64,
+    min_useful_effect: f64,
+    z_critical: f64,
+) -> Result<SuperiorityDesignMetrics, String> {
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(format!("sigma must be finite and > 0, got {sigma}"));
+    }
+    if n_per_arm == 0 {
+        return Err("n_per_arm must be >= 1".to_owned());
+    }
+    if !true_effect.is_finite() || !min_useful_effect.is_finite() || !z_critical.is_finite() {
+        return Err("design parameters must be finite".to_owned());
+    }
+    let se = (2.0 * sigma * sigma / (n_per_arm as f64)).sqrt();
+    let power_at_true_effect = standard_normal_cdf(true_effect / se - z_critical);
+    let no_benefit_fire_prob_at_true =
+        standard_normal_cdf((min_useful_effect - true_effect) / se - z_critical);
+    let no_benefit_fire_prob_at_min = standard_normal_cdf(-z_critical);
+    Ok(SuperiorityDesignMetrics {
+        standard_error: se,
+        power_at_true_effect,
+        no_benefit_fire_prob_at_true,
+        no_benefit_fire_prob_at_min,
+    })
+}
+
+/// Validate that a [`StatusRecord`] matches all three exact categorical fields implied by an
+/// evaluated [`SuperiorityTrialOutcome`] using its unrounded interval endpoints (`BD-610.08`).
+///
+/// # Errors
+/// Fails if any of `test_disposition`, `scientific_conclusion`, or `portfolio_action` diverges
+/// from the outcome or fails §54.0 rule 7 status validation.
+pub fn validate_superiority_status_assignment(
+    outcome: &SuperiorityTrialOutcome,
+    rec: &StatusRecord,
+) -> Result<(), String> {
+    validate_status_record(rec)?;
+    if rec.test_disposition != outcome.test_disposition {
+        return Err(format!(
+            "status `{}`: test_disposition mismatch (expected `{}`, got `{}`)",
+            rec.id,
+            outcome.test_disposition.as_str(),
+            rec.test_disposition.as_str()
+        ));
+    }
+    if rec.scientific_conclusion != outcome.scientific_conclusion {
+        return Err(format!(
+            "status `{}`: scientific_conclusion mismatch (expected `{}`, got `{}`; unrounded ci_upper={:.6}, min_useful_effect={:.6})",
+            rec.id,
+            outcome.scientific_conclusion.as_str(),
+            rec.scientific_conclusion.as_str(),
+            outcome.ci_upper,
+            outcome.min_useful_effect
+        ));
+    }
+    if rec.portfolio_action != outcome.portfolio_action {
+        return Err(format!(
+            "status `{}`: portfolio_action mismatch (expected `{}`, got `{}`)",
+            rec.id,
+            outcome.portfolio_action.as_str(),
+            rec.portfolio_action.as_str()
+        ));
+    }
+    Ok(())
+}
+
+/// Condition evidence paired with a [`ScientificConclusion`] under §54.0 rule 7 (`BD-610.03`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConclusionEvidence {
+    pub registered_bound_present: bool,
+    pub observed_upper_bound: Option<f64>,
+    pub min_useful_effect: f64,
+    pub planned_power_only: bool,
+    pub witnessed_violation: bool,
+    pub registered_refuting_rule: bool,
+    pub refuting_observation_made: bool,
+}
+
+/// Enforce §54.0 rule 7 conclusion conditions (`BD-610.03`):
+/// - `Inconclusive`: always accepted (default).
+/// - `EvidenceOfNoMaterialBenefit`: accepted iff a registered bound is present with a finite
+///   observed upper bound strictly below `min_useful_effect` (never planned power alone).
+/// - `CounterexampleFound`: accepted iff `witnessed_violation` is true.
+/// - `Disproven`: accepted iff both `registered_refuting_rule` and `refuting_observation_made`
+///   are true.
+///
+/// # Errors
+/// Names the conclusion and missing condition on refusal.
+pub fn validate_conclusion_evidence(
+    conclusion: ScientificConclusion,
+    ev: &ConclusionEvidence,
+) -> Result<(), String> {
+    match conclusion {
+        ScientificConclusion::Inconclusive => Ok(()),
+        ScientificConclusion::EvidenceOfNoMaterialBenefit => {
+            if ev.planned_power_only {
+                return Err(
+                    "PD-458: `EvidenceOfNoMaterialBenefit` cannot be inferred from planned power alone"
+                        .to_owned(),
+                );
+            }
+            if !ev.registered_bound_present {
+                return Err(
+                    "§54.0 rule 7: `EvidenceOfNoMaterialBenefit` requires a registered equivalence/upper-effect/futility bound"
+                        .to_owned(),
+                );
+            }
+            match ev.observed_upper_bound {
+                Some(u)
+                    if u.is_finite()
+                        && ev.min_useful_effect.is_finite()
+                        && u < ev.min_useful_effect =>
+                {
+                    Ok(())
+                }
+                Some(u) => Err(format!(
+                    "§54.0 rule 7: `EvidenceOfNoMaterialBenefit` requires observed upper bound ({u:.4}) < min_useful_effect ({:.4})",
+                    ev.min_useful_effect
+                )),
+                None => Err(
+                    "§54.0 rule 7: `EvidenceOfNoMaterialBenefit` requires an observed upper bound"
+                        .to_owned(),
+                ),
+            }
+        }
+        ScientificConclusion::CounterexampleFound => {
+            if ev.witnessed_violation {
+                Ok(())
+            } else {
+                Err(
+                    "§54.0 rule 7: `CounterexampleFound` requires a witnessed deterministic/universal violation"
+                        .to_owned(),
+                )
+            }
+        }
+        ScientificConclusion::Disproven => {
+            if ev.registered_refuting_rule && ev.refuting_observation_made {
+                Ok(())
+            } else {
+                Err(
+                    "§54.0 rule 7: `Disproven` requires both a registered refuting rule naming the scoped hypothesis and the refuting observation recorded"
+                        .to_owned(),
+                )
+            }
+        }
+    }
 }
 
 /// Evaluated §54.0 rule 7 two-arm superiority trial outcome (`BD-610.03`, `BD-610.08`).
@@ -227,6 +591,45 @@ impl StatusMapPolicy {
             requires_registered_observed_bound_for_no_benefit: true,
             requires_named_refuting_observation_for_disproven: true,
         }
+    }
+
+    /// Load a [`StatusMapPolicy`] from a TOML file (`BD-610.03`, `BD-610.09`).
+    ///
+    /// # Errors
+    /// Fails on I/O, TOML syntax, or missing/non-boolean policy keys.
+    pub fn load_toml(path: &Path) -> Result<Self, String> {
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| format!("read status map `{}` failed: {e}", path.display()))?;
+        let root = parse_toml(&raw)
+            .map_err(|e| format!("parse status map `{}` failed: {e}", path.display()))?;
+        let tbl = root
+            .get("status_map")
+            .and_then(crate::registry_toml::TomlValue::as_table)
+            .unwrap_or(&root);
+        let req_bool = |key: &str| -> Result<bool, String> {
+            tbl.get(key)
+                .and_then(crate::registry_toml::TomlValue::as_bool)
+                .ok_or_else(|| {
+                    format!(
+                        "status map `{}` missing boolean field `{key}`",
+                        path.display()
+                    )
+                })
+        };
+        Ok(Self {
+            maps_every_criterion_not_met_to_disproven: req_bool(
+                "maps_every_criterion_not_met_to_disproven",
+            )?,
+            infers_no_benefit_from_planned_power_alone: req_bool(
+                "infers_no_benefit_from_planned_power_alone",
+            )?,
+            requires_registered_observed_bound_for_no_benefit: req_bool(
+                "requires_registered_observed_bound_for_no_benefit",
+            )?,
+            requires_named_refuting_observation_for_disproven: req_bool(
+                "requires_named_refuting_observation_for_disproven",
+            )?,
+        })
     }
 }
 
@@ -577,10 +980,17 @@ impl fmt::Display for ConsequenceReport {
 }
 
 /// Propagate `event` strictly along evidence dependencies in `spec` (`BD-610.05`; `G-VV-101`).
+///
+/// Accepts both bare record/dataset/law IDs (e.g. `DS-PU-SERIES`, `LAW-VISCO-WLF`) and prefixed
+/// §54.0 event tokens (`dataset:<id>`, `law:<id>`).
 #[must_use]
 pub fn query_consequences(spec: &PlanSpec, event: &str) -> ConsequenceReport {
+    let canonical_event = event
+        .strip_prefix("dataset:")
+        .or_else(|| event.strip_prefix("law:"))
+        .unwrap_or(event);
     let graph = EvidenceGraph::from_spec(spec);
-    let closure = graph.forward_closure(event);
+    let closure = graph.forward_closure(canonical_event);
 
     let status_by_id: BTreeMap<&str, &StatusRecord> = spec
         .status_records
@@ -685,7 +1095,9 @@ pub fn query_consequences(spec: &PlanSpec, event: &str) -> ConsequenceReport {
     let mut unaffected_beads: Vec<String> = spec
         .beads
         .iter()
-        .filter(|b| b.id != event && !affected_ids.contains(b.id.as_str()))
+        .filter(|b| {
+            b.id != event && b.id != canonical_event && !affected_ids.contains(b.id.as_str())
+        })
         .map(|b| b.id.clone())
         .collect();
     unaffected_beads.sort();
@@ -727,4 +1139,168 @@ pub fn validate_scoped_propagation(
         }
     }
     Ok(())
+}
+
+/// Required G-VV-101 arms (each must appear in both planted=`FAIL` and honest=`PASS` directions).
+pub const REQUIRED_G_VV_101_ARMS: &[&str] = &[
+    "pu-series-removal",
+    "single-law-failure",
+    "rule7-fixture-020",
+    "rule7-twin-neg010",
+    "pd15-counterexample",
+    "pd458-status-map",
+];
+
+/// Required §50.0 / D1P-025 ledger-ingestion marker on the BD-610.11 G-VV-101 gate record.
+pub const BD610_LEDGER_MARKER: &str =
+    "ingested into fchem-ledger at BD-142 (§50.0; D1P-025, no BD-084 wait)";
+
+/// Candidate-binding outcome of validating a BD-610.11 G-VV-101 `gate_evidence` record (§50.0).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateRecordBinding {
+    CurrentPass {
+        bound_rev: String,
+        arm_count: usize,
+    },
+    StalePending {
+        bound_rev: String,
+        candidate_rev: String,
+        reason: String,
+    },
+}
+
+/// Validate a BD-610.11 candidate-bound `docs/delivery/` `gate_evidence` JSON record (BD-063 form)
+/// against `candidate_rev` (`§50.0`; `§49.3 rule 2`).
+///
+/// # Errors
+/// Returns every schema defect (missing arm, single-direction arm, missing value/artefact/commit/
+/// date, missing `last_run` fields, or missing `fchem_ledger` D1P-025 marker).
+pub fn validate_g_vv_101_gate_record(
+    json_text: &str,
+    candidate_rev: &str,
+) -> Result<GateRecordBinding, Vec<String>> {
+    let val = parse_json_strict(json_text).map_err(|e| vec![format!("invalid JSON: {e}")])?;
+    let Some(root) = val.as_object() else {
+        return Err(vec!["gate_evidence record must be a JSON object".to_owned()]);
+    };
+    let mut errs = Vec::new();
+    let req_str = |obj: &BTreeMap<String, JsonValue>, key: &str, ctx: &str, errs: &mut Vec<String>| -> String {
+        match obj.get(key).and_then(JsonValue::as_str) {
+            Some(s) if !s.trim().is_empty() => s.to_owned(),
+            _ => {
+                errs.push(format!("{ctx}: missing non-empty string `{key}`"));
+                String::new()
+            }
+        }
+    };
+
+    let schema = req_str(root, "schema", "root", &mut errs);
+    if schema != "fchem.gate-arm-record.v1" {
+        errs.push(format!(
+            "root: schema must be `fchem.gate-arm-record.v1`, got `{schema}`"
+        ));
+    }
+    let gate_id = req_str(root, "gate_id", "root", &mut errs);
+    if gate_id != "G-VV-101" {
+        errs.push(format!("root: gate_id must be `G-VV-101`, got `{gate_id}`"));
+    }
+    let commit = req_str(root, "commit", "root", &mut errs);
+    if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+        errs.push(format!(
+            "root: commit must be 40-char hex git revision, got `{commit}`"
+        ));
+    }
+    let _date = req_str(root, "date", "root", &mut errs);
+    let ledger = req_str(root, "fchem_ledger", "root", &mut errs);
+    if !ledger.contains(BD610_LEDGER_MARKER) {
+        errs.push(format!(
+            "root: `fchem_ledger` must contain `{BD610_LEDGER_MARKER}`"
+        ));
+    }
+
+    let mut last_run_rev = commit.clone();
+    match root.get("last_run").and_then(JsonValue::as_object) {
+        None => errs.push("root: missing required `last_run` execution receipt object".to_owned()),
+        Some(lr) => {
+            last_run_rev = req_str(lr, "commit", "last_run", &mut errs);
+            let _ = req_str(lr, "date", "last_run", &mut errs);
+            let _ = req_str(lr, "gate_rev", "last_run", &mut errs);
+            let _ = req_str(lr, "fixture_rev", "last_run", &mut errs);
+            let _ = req_str(lr, "policy_blake3", "last_run", &mut errs);
+            let _ = req_str(lr, "scope", "last_run", &mut errs);
+            let _ = req_str(lr, "run_env", "last_run", &mut errs);
+            let out = req_str(lr, "outcome", "last_run", &mut errs);
+            if out != "PASS" {
+                errs.push(format!("last_run: outcome must be `PASS`, got `{out}`"));
+            }
+            if last_run_rev != commit {
+                errs.push(format!(
+                    "last_run: commit `{last_run_rev}` disagrees with root commit `{commit}`"
+                ));
+            }
+        }
+    }
+
+    let mut seen_arms: BTreeSet<String> = BTreeSet::new();
+    match root.get("arms").and_then(JsonValue::as_array) {
+        None => errs.push("root: missing required `arms` array".to_owned()),
+        Some(arms) => {
+            for (idx, arm_val) in arms.iter().enumerate() {
+                let ctx = format!("arms[{idx}]");
+                let Some(arm) = arm_val.as_object() else {
+                    errs.push(format!("{ctx}: must be a JSON object"));
+                    continue;
+                };
+                let arm_id = req_str(arm, "arm_id", &ctx, &mut errs);
+                seen_arms.insert(arm_id.clone());
+                for (dir, expected_outcome) in [("planted", "FAIL"), ("honest", "PASS")] {
+                    let dctx = format!("{ctx}({arm_id}).{dir}");
+                    match arm.get(dir).and_then(JsonValue::as_object) {
+                        None => errs.push(format!(
+                            "{dctx}: missing required `{dir}` direction object"
+                        )),
+                        Some(dobj) => {
+                            let outcome = req_str(dobj, "outcome", &dctx, &mut errs);
+                            if outcome != expected_outcome {
+                                errs.push(format!(
+                                    "{dctx}: expected outcome `{expected_outcome}`, got `{outcome}`"
+                                ));
+                            }
+                            let _ = req_str(dobj, "value", &dctx, &mut errs);
+                            let _ = req_str(dobj, "artefact", &dctx, &mut errs);
+                            let dc = req_str(dobj, "commit", &dctx, &mut errs);
+                            if dc != commit {
+                                errs.push(format!(
+                                    "{dctx}: commit `{dc}` disagrees with record commit `{commit}`"
+                                ));
+                            }
+                            let _ = req_str(dobj, "date", &dctx, &mut errs);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for &req in REQUIRED_G_VV_101_ARMS {
+        if !seen_arms.contains(req) {
+            errs.push(format!("root: missing required G-VV-101 arm `{req}`"));
+        }
+    }
+
+    if !errs.is_empty() {
+        return Err(errs);
+    }
+    if last_run_rev != candidate_rev {
+        return Ok(GateRecordBinding::StalePending {
+            bound_rev: last_run_rev.clone(),
+            candidate_rev: candidate_rev.to_owned(),
+            reason: format!(
+                "gate_evidence bound to `{last_run_rev}`, not candidate `{candidate_rev}`; gate stays PENDING (§50.0)"
+            ),
+        });
+    }
+    Ok(GateRecordBinding::CurrentPass {
+        bound_rev: last_run_rev,
+        arm_count: seen_arms.len(),
+    })
 }

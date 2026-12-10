@@ -24,7 +24,10 @@ use crate::journey::run_log::{RunLine, git_rev};
 use crate::json::format_json_string as jstr;
 use crate::plan::capacity::{CapacityRegistry, classify_spec_edges};
 use crate::plan::check::compile_plan;
-use crate::plan::consequences::{check_record_scopes, query_consequences};
+use crate::plan::consequences::{
+    StatusMapPolicy, check_record_scopes, check_record_statuses, query_consequences,
+    validate_status_map_policy,
+};
 use crate::plan::evaluate::{HostCoverageManifest, evaluate_phases};
 use crate::plan::parse::{load_spec_dir, load_spec_dir_with_mode};
 use crate::plan::render::{
@@ -47,7 +50,8 @@ Options (check):
   --spec DIR             Typed spec directory (default: `plan/spec`)
   --manifest PATH        Host-coverage TOML manifest for G-VV-100 phase evaluation
   --consequences EVENT   Propagate EVENT only along evidence dependencies (G-VV-101; BD-610)
-  --require-scope        Require six-field §54.0 rule 7 scope on every gate, kill, and branch
+  --require-scope        Require six-field scope and three-field rule-7 status on gates/kills/branches
+  --status-map PATH      Validate a §54.0 rule-7 status-map policy TOML against PD-458 (G-VV-101)
   --rendered             Verify rendered registers in `--rendered-dir` match fresh render
   --rendered-dir DIR     Directory holding committed rendered tables (default: `plan/rendered`)
   --json                 Emit JSON report
@@ -102,6 +106,7 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
     let mut manifest_path: Option<PathBuf> = None;
     let mut consequences_event: Option<String> = None;
     let mut require_scope = false;
+    let mut status_map_path: Option<PathBuf> = None;
     let mut check_rendered = false;
     let mut rendered_dir = PathBuf::from("plan/rendered");
     let mut json_mode = false;
@@ -121,6 +126,7 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
                 require_scope = true;
                 i += 1;
             }
+            "--status-map" => status_map_path = next_path(args, &mut i, "--status-map")?,
             "--rendered" => {
                 check_rendered = true;
                 i += 1;
@@ -156,9 +162,22 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
     let spec = load_spec_dir_with_mode(&spec_dir, true).map_err(|e| e.to_string())?;
     let compile = compile_plan(&spec);
     let scope_violations = if require_scope {
-        Some(check_record_scopes(&spec))
+        let mut all = check_record_scopes(&spec);
+        all.extend(check_record_statuses(&spec));
+        all.sort();
+        Some(all)
     } else {
         None
+    };
+    let status_map_violations = match status_map_path {
+        Some(ref smp) => {
+            let policy = StatusMapPolicy::load_toml(smp)?;
+            match validate_status_map_policy(&policy) {
+                Ok(()) => Some(Vec::new()),
+                Err(errs) => Some(errs),
+            }
+        }
+        None => None,
     };
     let eval = match manifest_path {
         Some(ref mp) => {
@@ -178,6 +197,7 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
 
     let ok = compile.is_ok()
         && scope_violations.as_ref().is_none_or(Vec::is_empty)
+        && status_map_violations.as_ref().is_none_or(Vec::is_empty)
         && eval.as_ref().is_none_or(|e| !e.has_blocking_violations())
         && rendered_diffs.as_ref().is_none_or(Vec::is_empty);
 
@@ -192,6 +212,23 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
             let _ = writeln!(text, "FAIL G-VV-101/scope: {} scope finding(s)", sv.len());
             for v in sv {
                 let _ = writeln!(text, "  {v}");
+            }
+        }
+    }
+    if let Some(ref smv) = status_map_violations {
+        if smv.is_empty() {
+            let _ = writeln!(
+                text,
+                "PASS G-VV-101/status-map: status map conforms to §54.0 rule 7 (PD-458 clear)"
+            );
+        } else {
+            let _ = writeln!(
+                text,
+                "FAIL G-VV-101/status-map: {} PD-458 finding(s)",
+                smv.len()
+            );
+            for v in smv {
+                let _ = writeln!(text, "  FAIL [G-VV-101/PD-458] {v}");
             }
         }
     }
@@ -243,11 +280,19 @@ fn run_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Resul
             format!("[{}]", items.join(","))
         }
     };
+    let status_map_json = match status_map_violations {
+        None => "null".to_owned(),
+        Some(ref smv) => {
+            let items: Vec<String> = smv.iter().map(|s| jstr(s)).collect();
+            format!("[{}]", items.join(","))
+        }
+    };
     let json = format!(
-        "{{\"ok\":{},\"compile\":{},\"scope_violations\":{},\"evaluation\":{},\"consequences\":{},\"rendered_diffs\":{}}}",
+        "{{\"ok\":{},\"compile\":{},\"scope_violations\":{},\"status_map_violations\":{},\"evaluation\":{},\"consequences\":{},\"rendered_diffs\":{}}}",
         ok,
         compile.to_json(),
         scope_json,
+        status_map_json,
         eval_json,
         csq_json,
         diffs_json

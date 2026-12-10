@@ -671,6 +671,9 @@ fn fixture_spec_and_capacity() -> (PlanSpec, CapacityRegistry) {
         claimed_outcome_override: None,
         scope: None,
         evidence_deps: vec![],
+        test_disposition: None,
+        scientific_conclusion: None,
+        portfolio_action: None,
     });
     spec.phase_tables.push(PhaseTableRecord {
         id: "M0".into(),

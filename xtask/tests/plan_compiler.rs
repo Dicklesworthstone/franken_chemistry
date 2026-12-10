@@ -138,6 +138,9 @@ fn complete_honest_spec() -> PlanSpec {
                 claimed_outcome_override: None,
                 scope: Some(sample_scope()),
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             },
             GateRecord {
                 id: "G-VV-CG5-02".into(),
@@ -165,6 +168,9 @@ fn complete_honest_spec() -> PlanSpec {
                 claimed_outcome_override: None,
                 scope: Some(sample_scope()),
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             },
         ],
         kills: vec![
@@ -181,6 +187,9 @@ fn complete_honest_spec() -> PlanSpec {
                 status_id: None,
                 scope: Some(sample_scope()),
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             },
             KillRecord {
                 id: "KILL-WEDGE-03".into(),
@@ -195,6 +204,9 @@ fn complete_honest_spec() -> PlanSpec {
                 status_id: None,
                 scope: Some(sample_scope()),
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             },
         ],
         open_items: vec![OpenItemRecord {
@@ -250,6 +262,9 @@ fn complete_honest_spec() -> PlanSpec {
                 defers_arms: vec!["cross-isa".into()],
                 scope: Some(sample_scope()),
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             },
             BranchConditionRecord {
                 id: "BRANCH-DUAL-ISA".into(),
@@ -265,6 +280,9 @@ fn complete_honest_spec() -> PlanSpec {
                 defers_arms: vec![],
                 scope: Some(sample_scope()),
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             },
         ],
         status_records: vec![
@@ -1255,6 +1273,9 @@ fn bd_600_07_and_11_g_vv_100_evaluator_and_200_seeded_metamorphic() {
                 claimed_outcome_override: None,
                 scope: None,
                 evidence_deps: vec![],
+                test_disposition: None,
+                scientific_conclusion: None,
+                portfolio_action: None,
             });
         }
         let m1 = HostCoverageManifest {
@@ -1443,6 +1464,9 @@ fn bd_600_08_and_09_render_determinism_200_seeded_roundtrip_regen_and_cli() {
                     status_id: None,
                     scope: None,
                     evidence_deps: vec![],
+                    test_disposition: None,
+                    scientific_conclusion: None,
+                    portfolio_action: None,
                 });
             }
             _ => {

@@ -12,6 +12,9 @@ incompatible_with = ["BRANCH-DUAL-ISA"]
 activates_obligations = ["G-WEDGE-00", "G-VV-CG5-02", "G-VV-100", "G-VV-102", "G-PORT-102"]
 defers_arms = ["cross-isa"]
 scope = { hypothesis = "Single-ISA host execution without second ISA host", operation = "cargo xtask plan check", material_family = "all-flagship-families", observable = "deterministic-replay-digest", domain = "M0-M1-single-isa", intended_use = "phase-exit-qualification" }
+test_disposition = "Pending"
+scientific_conclusion = "Inconclusive"
+portfolio_action = "Continue"
 
 [[branch_condition]]
 id = "BRANCH-DUAL-ISA"
@@ -24,6 +27,9 @@ allows_empty_workspace_compile = false
 incompatible_with = ["BRANCH-SINGLE-ISA"]
 activates_obligations = ["G-WEDGE-00", "G-VV-CG5-02", "G-VV-100", "G-VV-102", "G-PORT-102"]
 scope = { hypothesis = "Dual-ISA cross-architecture replay coverage", operation = "cargo xtask plan check", material_family = "all-flagship-families", observable = "deterministic-replay-digest", domain = "M0-M1-dual-isa", intended_use = "phase-exit-qualification" }
+test_disposition = "Pending"
+scientific_conclusion = "Inconclusive"
+portfolio_action = "Continue"
 
 [[branch_condition]]
 id = "BRANCH-WK0-FAIL"
@@ -36,6 +42,9 @@ allows_empty_workspace_compile = false
 incompatible_with = ["BRANCH-WK1-MISS"]
 activates_obligations = ["G-WEDGE-00", "G-WEDGE-01"]
 scope = { hypothesis = "Fail-closed worker-free execution after G-WK-00 failure", operation = "xtask plan schedule", material_family = "pcm-viscoelastic-foam", observable = "thermal-latent-response", domain = "M1-M2-worker-free", intended_use = "tooling-only-exit" }
+test_disposition = "Pending"
+scientific_conclusion = "Inconclusive"
+portfolio_action = "Continue"
 
 [[branch_condition]]
 id = "BRANCH-WK1-MISS"
@@ -48,6 +57,9 @@ allows_empty_workspace_compile = false
 incompatible_with = ["BRANCH-WK0-FAIL"]
 activates_obligations = ["G-WEDGE-00", "G-WEDGE-01"]
 scope = { hypothesis = "Fail-closed worker-free execution under no qualified Linux runner", operation = "xtask plan schedule", material_family = "pcm-viscoelastic-foam", observable = "execution-resource-envelope", domain = "M1-M2-no-runner", intended_use = "tooling-only-exit" }
+test_disposition = "Pending"
+scientific_conclusion = "Inconclusive"
+portfolio_action = "Continue"
 
 [[branch_condition]]
 id = "BRANCH-D003-SCOPED"
@@ -60,3 +72,6 @@ allows_empty_workspace_compile = false
 activates_obligations = ["G-WEDGE-02", "G-VV-101"]
 scope = { hypothesis = "Scoped D-003 data branch when PU series is absent at month 3", operation = "xtask plan check --consequences DS-PU-SERIES", material_family = "crosslinked-pu-coating", observable = "network-gel-and-plateau-properties", domain = "M2-scoped-freeze", intended_use = "scoped-re-dating" }
 evidence_deps = ["DS-PU-SERIES"]
+test_disposition = "Pending"
+scientific_conclusion = "Inconclusive"
+portfolio_action = "Continue"

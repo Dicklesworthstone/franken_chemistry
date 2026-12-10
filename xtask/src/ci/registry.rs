@@ -777,6 +777,26 @@ pub const REGISTRY: &[Entry] = &[
                 "bd_610_06_07_10_pu_series_single_law_and_month3_cli_e2e",
                 Both,
             ),
+            x(
+                "g_vv_101_consequences",
+                "bd_610_06_pu_series_removal_honest_and_planted_adjacency_arms",
+                Both,
+            ),
+            x(
+                "g_vv_101_consequences",
+                "bd_610_07_single_law_failure_honest_and_planted_overreach_arms",
+                Both,
+            ),
+            x(
+                "g_vv_101_consequences",
+                "bd_610_08_rule7_63_arm_recomputed_figures_and_1000_seeded_upward_shift",
+                Both,
+            ),
+            x(
+                "g_vv_101_consequences",
+                "bd_610_09_pd15_counterexample_and_pd458_cli_status_map_arms",
+                Both,
+            ),
         ],
     ),
     xtask(

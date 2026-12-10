@@ -267,6 +267,12 @@ struct RecCtx<'a> {
     table: &'a BTreeMap<String, TomlValue>,
 }
 
+type OptInlineStatus = (
+    Option<TestDisposition>,
+    Option<ScientificConclusion>,
+    Option<PortfolioAction>,
+);
+
 impl<'a> RecCtx<'a> {
     fn err(&self, field: &str, msg: impl Into<String>) -> ParseError {
         ParseError::new(
@@ -436,12 +442,40 @@ impl<'a> RecCtx<'a> {
             Some(tbl) => parse_scope_table(self, tbl).map(Some),
         }
     }
+
+    fn opt_inline_status(&self) -> Result<OptInlineStatus, ParseError> {
+        let disp = match self.opt_str("test_disposition")? {
+            None => None,
+            Some(raw) => {
+                Some(TestDisposition::parse(&raw).map_err(|e| self.err("test_disposition", e))?)
+            }
+        };
+        let conc = match self.opt_str("scientific_conclusion")? {
+            None => None,
+            Some(raw) => Some(
+                ScientificConclusion::parse(&raw)
+                    .map_err(|e| self.err("scientific_conclusion", e))?,
+            ),
+        };
+        let act = match self.opt_str("portfolio_action")? {
+            None => None,
+            Some(raw) => {
+                Some(PortfolioAction::parse(&raw).map_err(|e| self.err("portfolio_action", e))?)
+            }
+        };
+        Ok((disp, conc, act))
+    }
 }
 
 fn parse_scope_table(
     ctx: &RecCtx<'_>,
     scope_tbl: &BTreeMap<String, TomlValue>,
 ) -> Result<StatusScope, ParseError> {
+    let rec_id = ctx
+        .table
+        .get("id")
+        .and_then(TomlValue::as_str)
+        .unwrap_or("<unnamed>");
     let allowed_scope = [
         "hypothesis",
         "operation",
@@ -452,7 +486,10 @@ fn parse_scope_table(
     ];
     for k in scope_tbl.keys() {
         if !allowed_scope.contains(&k.as_str()) {
-            return Err(ctx.err("scope", format!("unknown scope field `{k}`")));
+            return Err(ctx.err(
+                "scope",
+                format!("record `{rec_id}` has unknown scope field `{k}`"),
+            ));
         }
     }
     let scope_str = |k: &str| -> Result<String, ParseError> {
@@ -461,7 +498,12 @@ fn parse_scope_table(
             .and_then(TomlValue::as_str)
             .filter(|s| !s.trim().is_empty())
             .map(str::to_owned)
-            .ok_or_else(|| ctx.err("scope", format!("missing or empty `scope.{k}`")))
+            .ok_or_else(|| {
+                ctx.err(
+                    "scope",
+                    format!("record `{rec_id}` missing or empty `scope.{k}`"),
+                )
+            })
     };
     Ok(StatusScope {
         hypothesis: scope_str("hypothesis")?,
@@ -757,6 +799,9 @@ fn parse_gate(ctx: &RecCtx<'_>) -> Result<GateRecord, ParseError> {
         "claimed_outcome_override",
         "scope",
         "evidence_deps",
+        "test_disposition",
+        "scientific_conclusion",
+        "portfolio_action",
     ])?;
     let required_arms = ctx.opt_str_vec("required_arms")?;
     let cross_isa_arms = ctx.opt_str_vec("cross_isa_arms")?;
@@ -768,6 +813,7 @@ fn parse_gate(ctx: &RecCtx<'_>) -> Result<GateRecord, ParseError> {
             ));
         }
     }
+    let (test_disposition, scientific_conclusion, portfolio_action) = ctx.opt_inline_status()?;
     Ok(GateRecord {
         id: ctx.req_non_empty_str("id")?,
         family: ctx.req_non_empty_str("family")?,
@@ -794,6 +840,9 @@ fn parse_gate(ctx: &RecCtx<'_>) -> Result<GateRecord, ParseError> {
         claimed_outcome_override: ctx.opt_str("claimed_outcome_override")?,
         scope: ctx.opt_scope()?,
         evidence_deps: ctx.opt_str_vec("evidence_deps")?,
+        test_disposition,
+        scientific_conclusion,
+        portfolio_action,
     })
 }
 
@@ -811,10 +860,14 @@ fn parse_kill(ctx: &RecCtx<'_>) -> Result<KillRecord, ParseError> {
         "status_id",
         "scope",
         "evidence_deps",
+        "test_disposition",
+        "scientific_conclusion",
+        "portfolio_action",
     ])?;
     let fb_raw = ctx.req_non_empty_str("fallback_action")?;
     let fallback_action =
         FallbackAction::parse(&fb_raw).map_err(|e| ctx.err("fallback_action", e))?;
+    let (test_disposition, scientific_conclusion, portfolio_action) = ctx.opt_inline_status()?;
     Ok(KillRecord {
         id: ctx.req_non_empty_str("id")?,
         family: ctx.req_non_empty_str("family")?,
@@ -828,6 +881,9 @@ fn parse_kill(ctx: &RecCtx<'_>) -> Result<KillRecord, ParseError> {
         status_id: ctx.opt_str("status_id")?,
         scope: ctx.opt_scope()?,
         evidence_deps: ctx.opt_str_vec("evidence_deps")?,
+        test_disposition,
+        scientific_conclusion,
+        portfolio_action,
     })
 }
 
@@ -935,7 +991,11 @@ fn parse_branch_condition(ctx: &RecCtx<'_>) -> Result<BranchConditionRecord, Par
         "defers_arms",
         "scope",
         "evidence_deps",
+        "test_disposition",
+        "scientific_conclusion",
+        "portfolio_action",
     ])?;
+    let (test_disposition, scientific_conclusion, portfolio_action) = ctx.opt_inline_status()?;
     Ok(BranchConditionRecord {
         id: ctx.req_non_empty_str("id")?,
         name: ctx.req_non_empty_str("name")?,
@@ -950,6 +1010,9 @@ fn parse_branch_condition(ctx: &RecCtx<'_>) -> Result<BranchConditionRecord, Par
         defers_arms: ctx.opt_str_vec("defers_arms")?,
         scope: ctx.opt_scope()?,
         evidence_deps: ctx.opt_str_vec("evidence_deps")?,
+        test_disposition,
+        scientific_conclusion,
+        portfolio_action,
     })
 }
 

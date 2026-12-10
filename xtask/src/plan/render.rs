@@ -210,6 +210,15 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         if !r.evidence_deps.is_empty() {
             let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
         }
+        if let Some(d) = r.test_disposition {
+            let _ = writeln!(s, "test_disposition = {}", tstr(d.as_str()));
+        }
+        if let Some(c) = r.scientific_conclusion {
+            let _ = writeln!(s, "scientific_conclusion = {}", tstr(c.as_str()));
+        }
+        if let Some(a) = r.portfolio_action {
+            let _ = writeln!(s, "portfolio_action = {}", tstr(a.as_str()));
+        }
     }
     out.insert("gates.toml".to_owned(), s);
 
@@ -240,6 +249,15 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         }
         if !r.evidence_deps.is_empty() {
             let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
+        }
+        if let Some(d) = r.test_disposition {
+            let _ = writeln!(s, "test_disposition = {}", tstr(d.as_str()));
+        }
+        if let Some(c) = r.scientific_conclusion {
+            let _ = writeln!(s, "scientific_conclusion = {}", tstr(c.as_str()));
+        }
+        if let Some(a) = r.portfolio_action {
+            let _ = writeln!(s, "portfolio_action = {}", tstr(a.as_str()));
         }
     }
     out.insert("kills.toml".to_owned(), s);
@@ -352,6 +370,15 @@ pub fn render_canonical_spec(spec: &PlanSpec) -> BTreeMap<String, String> {
         }
         if !r.evidence_deps.is_empty() {
             let _ = writeln!(s, "evidence_deps = {}", fmt_str_array(&r.evidence_deps));
+        }
+        if let Some(d) = r.test_disposition {
+            let _ = writeln!(s, "test_disposition = {}", tstr(d.as_str()));
+        }
+        if let Some(c) = r.scientific_conclusion {
+            let _ = writeln!(s, "scientific_conclusion = {}", tstr(c.as_str()));
+        }
+        if let Some(a) = r.portfolio_action {
+            let _ = writeln!(s, "portfolio_action = {}", tstr(a.as_str()));
         }
     }
     out.insert("branch_conditions.toml".to_owned(), s);

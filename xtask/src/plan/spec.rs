@@ -1,7 +1,10 @@
 //! Typed data model for all 18 `plan/spec/` normative record kinds (BD-600.01, BD-600.02;
 //! §56.7 item 6; ADR-113, ADR-117).
 
-use crate::plan::status::{FallbackAction, StatusRecord, StatusScope};
+use crate::plan::status::{
+    FallbackAction, PortfolioAction, ScientificConclusion, StatusRecord, StatusScope,
+    TestDisposition,
+};
 
 /// Closed §54.16 bead-edge kind enum (`{science, policy, resource}`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -117,6 +120,9 @@ pub struct GateRecord {
     pub claimed_outcome_override: Option<String>,
     pub scope: Option<StatusScope>,
     pub evidence_deps: Vec<String>,
+    pub test_disposition: Option<TestDisposition>,
+    pub scientific_conclusion: Option<ScientificConclusion>,
+    pub portfolio_action: Option<PortfolioAction>,
 }
 
 /// 3. Normative kill record (`plan/spec/kills.toml`; IDs never deleted, tombstones keep `superseded_by`).
@@ -134,6 +140,9 @@ pub struct KillRecord {
     pub status_id: Option<String>,
     pub scope: Option<StatusScope>,
     pub evidence_deps: Vec<String>,
+    pub test_disposition: Option<TestDisposition>,
+    pub scientific_conclusion: Option<ScientificConclusion>,
+    pub portfolio_action: Option<PortfolioAction>,
 }
 
 /// 4. Normative OPEN item record (`plan/spec/open_items.toml`).
@@ -185,6 +194,9 @@ pub struct BranchConditionRecord {
     pub defers_arms: Vec<String>,
     pub scope: Option<StatusScope>,
     pub evidence_deps: Vec<String>,
+    pub test_disposition: Option<TestDisposition>,
+    pub scientific_conclusion: Option<ScientificConclusion>,
+    pub portfolio_action: Option<PortfolioAction>,
 }
 
 /// 9. Normative allowed claim effect (`plan/spec/allowed_claim_effects.toml`).

@@ -195,6 +195,15 @@ pub fn validate_status_record_with_field(rec: &StatusRecord) -> Result<(), (&'st
                         ),
                     ));
                 }
+                if rec.evidence.trim().is_empty() {
+                    return Err((
+                        "evidence",
+                        format!(
+                            "status `{}`: `MEASURED-MISS` requires a non-empty recorded measurement in `evidence` (§56.7 item 5)",
+                            rec.id
+                        ),
+                    ));
+                }
             }
             KillRecordKind::UnmeasuredKilled => {
                 let valid = matches!(
@@ -232,7 +241,9 @@ pub fn validate_status_record_with_field(rec: &StatusRecord) -> Result<(), (&'st
                 ));
             }
             let lower = rule.to_ascii_lowercase();
-            if lower.contains("power calculation") && !lower.contains("observed") {
+            if (lower.contains("power calculation") || lower.contains("planned power"))
+                && !lower.contains("observed")
+            {
                 return Err((
                     "conclusion_rule",
                     format!(
@@ -342,6 +353,42 @@ pub fn resolve_kill_action(
         );
     }
     Ok(fallback_action.into_portfolio_action())
+}
+
+/// Validate a kill's recorded [`PortfolioAction`] when no registered decision policy exists
+/// (§54.0 rule 7 fallback-as-policy; `BD-610.02`):
+/// - Fired kills without a registered policy must record their §51.1 fallback's action
+///   (`Stop`, or `Shelve` with non-empty `reentry_criteria`); `Continue` or `None` is rejected.
+/// - Unfired kills without a registered policy must record `Continue`; `Stop`/`Shelve`/`None`
+///   is rejected.
+///
+/// # Errors
+/// Returns a message naming the kill ID, `portfolio_action`, and expected action.
+pub fn validate_kill_policy_action(
+    kill_id: &str,
+    fallback_action: FallbackAction,
+    reentry_criteria: Option<&str>,
+    registered_policy: Option<&str>,
+    fired: bool,
+    recorded_action: Option<PortfolioAction>,
+) -> Result<(), String> {
+    let Some(actual) = recorded_action else {
+        return Err(format!(
+            "kill `{kill_id}`: missing `portfolio_action` (empty action is rejected under §54.0 rule 7)"
+        ));
+    };
+    if registered_policy.is_some_and(|p| !p.trim().is_empty()) {
+        return Ok(());
+    }
+    let expected = resolve_kill_action(fallback_action, reentry_criteria, None, None, fired)?;
+    if actual != expected {
+        return Err(format!(
+            "kill `{kill_id}` (no registered policy, fired={fired}): `portfolio_action` must be `{}` from §51.1 fallback, got `{}`",
+            expected.as_str(),
+            actual.as_str()
+        ));
+    }
+    Ok(())
 }
 
 /// Render §50.0's `PASS` / `PENDING` / disposition label directly from §54.0 rule 7's
