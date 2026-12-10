@@ -15,23 +15,27 @@ pub const FCHEM_IO_SMILES_VALENCE: &str = "FCHEM-IO-SMILES-VALENCE";
 pub const FCHEM_IO_SMILES_STEREO_AMBIG: &str = "FCHEM-IO-SMILES-STEREO-AMBIG";
 /// `FCHEM-IO-GRAPH-SIZE-CAP`: molecule above the canonicalization heavy-atom cap.
 pub const FCHEM_IO_GRAPH_SIZE_CAP: &str = "FCHEM-IO-GRAPH-SIZE-CAP";
+/// `FCHEM-IO-SMARTS-UNSUPPORTED`: SMARTS token, construct or recursion depth outside the declared subset (§13.3, BD-182).
+pub const FCHEM_IO_SMARTS_UNSUPPORTED: &str = "FCHEM-IO-SMARTS-UNSUPPORTED";
 
-/// The four §29.6 IO-row codes this crate emits.
+/// The five §29.6 IO-row codes this crate emits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum IoCode {
     SmilesSyntax,
     SmilesValence,
     SmilesStereoAmbig,
     GraphSizeCap,
+    SmartsUnsupported,
 }
 
 impl IoCode {
     /// Every code this crate can return.
-    pub const ALL: [IoCode; 4] = [
+    pub const ALL: [IoCode; 5] = [
         IoCode::SmilesSyntax,
         IoCode::SmilesValence,
         IoCode::SmilesStereoAmbig,
         IoCode::GraphSizeCap,
+        IoCode::SmartsUnsupported,
     ];
 
     /// The canonical catalogue spelling.
@@ -41,6 +45,7 @@ impl IoCode {
             IoCode::SmilesValence => FCHEM_IO_SMILES_VALENCE,
             IoCode::SmilesStereoAmbig => FCHEM_IO_SMILES_STEREO_AMBIG,
             IoCode::GraphSizeCap => FCHEM_IO_GRAPH_SIZE_CAP,
+            IoCode::SmartsUnsupported => FCHEM_IO_SMARTS_UNSUPPORTED,
         }
     }
 }
@@ -117,6 +122,21 @@ impl Refusal {
                 "Raising the cap needs a §46.4 budget decision; it is never raised per call.".to_string(),
             ],
             offset: None,
+            atom: None,
+        }
+    }
+
+    pub(crate) fn smarts_unsupported(offset: usize, reason: impl Into<String>) -> Self {
+        Self {
+            code: IoCode::SmartsUnsupported,
+            reason: reason.into(),
+            next_actions: vec![
+                format!(
+                    "Rewrite the pattern at byte {offset} using only the declared SMARTS subset in crates/fchem-molgraph/CONTRACT.md."
+                ),
+                "Out-of-subset tokens (component grouping, reaction maps, atom-map classes, non-tetrahedral/permissive chirality, directional bonds) and recursion beyond MAX_RECURSION_DEPTH are refused without repair.".to_string(),
+            ],
+            offset: Some(offset),
             atom: None,
         }
     }

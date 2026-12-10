@@ -6,9 +6,10 @@ L1, M0, crate 3 (Alembic, WP-01; BD-035, BD-036): Molecular graph, canonical BLA
 stereo/tautomer indeterminacy, OpenSMILES/PSMILES and SMARTS subset.
 
 This revision holds molecular graphs, the canonical BLAKE3 identity `MoleculeId`, valence, rings, aromaticity under one
-declared model, explicit stereo and tautomer/protonation indeterminacy, and an OpenSMILES reader with plain and canonical writers
-(§13.3). Its only `fchem-*` dependency is `fchem-formula`. FD-20 (`fnx-algorithms`) is not linked: rings use the §41.3
-in-house fallback. The `smarts` (BD-182) and `tautomer` families have no module yet.
+declared model, explicit stereo and tautomer/protonation indeterminacy, an OpenSMILES reader with plain and canonical writers
+(§13.3), and the declared SMARTS subset parser, printer and substructure matcher (`fchem.smarts-subset.v1`, BD-182). Its only
+`fchem-*` dependency is `fchem-formula`. FD-20 (`fnx-algorithms`) is not linked: rings use the §41.3 in-house fallback. The
+`tautomer` family has no module yet.
 
 Journey step served: `J-B-01 / J0-network stoichiometry stage` (first receipt, §44.2 row 3);
 `tests/e2e_j0_network_identity.rs` runs its `identity` stage on bead-owned ingredient stand-ins.
@@ -52,6 +53,26 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
   written positions to input vertices. A Kekulé request chooses its matching after canonical labelling.
   The perceived form returns an error if an aromatic element lacks a lowercase symbol.
   Run `cargo run --locked -p fchem-molgraph --example canonical_smiles -- 'CCO' 'OCC'` for one SMILES per line.
+- `parse_smarts` / `SmartsPattern::parse` / `SmartsPattern::to_smarts` and `match_smarts` / `SmartsPattern::matches`
+  (BD-182, `SMARTS_SUBSET_ID = "fchem.smarts-subset.v1"`, `MAX_RECURSION_DEPTH = 8`, `MAX_QUERY_ATOMS = 200`):
+  - **Enumerated atom primitives:** wildcard `*` (any element atom), aliphatic `A`, aromatic `a`, aliphatic organic/periodic
+    symbols (`B, C, N, O, P, S, F, Cl, Br, I` bare or any element symbol inside `[...]`), aromatic organic symbols (`b, c, n, o, p, s`),
+    atomic number `#0` (attachment site `*`) through `#118`, total hydrogen count `H<n>` (`H` after another primitive = `H1`;
+    standalone leading `[H]`/`[H+]`/`[2H]` = element H `#1`), implicit/counted hydrogen count `h` (`>=1`) / `h<n>`,
+    graph degree `D<n>`, total connectivity `X<n>` (`degree + hydrogens`), Kekulé total valence `v<n>`, formal charge `+`/`-`/`+<n>`/`-<n>`/`++`/`--`/`+0`,
+    isotope mass `1..=999`, canonical ring membership `R` / `R0` / `R<n>` (Vismara relevant-cycle count, permutation-invariant),
+    smallest ring size `r` / `r<n>` (`n >= 3`), ring-bond count `x` / `x<n>`, tetrahedral chirality `@` / `@@` (matches ONLY
+    `StereoState::Specified` with matching ligand parity; never matches `UnspecifiedPossible` or `NotStereogenic`, INV-RUNG-08),
+    and depth-bounded recursive environments `$(...)` up to `MAX_RECURSION_DEPTH = 8`.
+  - **Enumerated bond primitives:** implicit (single or aromatic), `-` (single), `=` (double), `#` (triple), `$` (quadruple),
+    `:` (aromatic), `~` (any), `@` (ring bond).
+  - **Boolean precedence (atom and bond expressions):** `!` (NOT) > `&` / juxtaposition (high-precedence AND) > `,` (OR) > `;` (low-precedence AND);
+    disconnected top-level `.` and single-digit ring closures `1..9`.
+  - **Refused out-of-subset constructs (`FCHEM-IO-SMARTS-UNSUPPORTED`):** component-level grouping `(A).(B)`, reaction maps `>`/`>>`,
+    atom-map classes `:n`, permissive or non-tetrahedral chirality (`@?`, `@@?`, `@TH`, `@AL`, `@SP`, `@TB`, `@OH`), directional bonds `/` / `\`,
+    multi-digit ring closures `%nn`, ring `0`, unenumerated tokens (`Q`, `z`, `Z`, `^`, whitespace, non-ASCII), and recursion depth `> 8`.
+  - `MatchSummary` returns both `embeddings: Vec<SmartsMatch>` (`embedding_count()`) and `unique_atom_sets: Vec<Vec<usize>>`
+    (`unique_match_count()`) under `AROMATICITY_MODEL` and `H_CONVENTION`, carrying no colour, grant or physical property (INV-RUNG-07).
 
 ## Invariants
 
@@ -76,6 +97,7 @@ Module families: [aromaticity, canon, encoding, graph, id, matching, perceive, r
 | `FCHEM-IO-SMILES-VALENCE` | an atom outside its valence-table row, an element or charge with no row, an aromatic system the model cannot kekulize | state H, charge or bond orders explicitly; supply a Kekulé form or `[nH]` |
 | `FCHEM-IO-SMILES-STEREO-AMBIG` | conflicting directional marks at one double-bond end, a directional mark on a ring closure, chirality on an atom without four ligands | one configuration per element, or no marks (unspecified) |
 | `FCHEM-IO-GRAPH-SIZE-CAP` | more than 200 heavy atoms at `MoleculeId::of` or `write_canonical_smiles` | split into fragments or repeat units; the cap is a §46.4 budget |
+| `FCHEM-IO-SMARTS-UNSUPPORTED` | SMARTS token, syntax error, out-of-subset construct (component grouping, reaction `>`, atom map `:n`, `@?`/`@AL`/`@SP`/`@TB`/`@OH`, directional `/`/`\`, `%nn`), or `$(...)` recursion depth > `MAX_RECURSION_DEPTH` (8) | rewrite the pattern at the reported byte offset using the declared `fchem.smarts-subset.v1` grammar |
 
 Each `Refusal` carries its code, reason, ranked `next_actions`, and the byte offset or atom. `GraphError` is a
 construction error of the builder API, and `WriteError` reports what plain SMILES cannot carry (a non-default
@@ -98,6 +120,9 @@ BD-604's, so these rows are text.
 | `MoleculeId::of`, `Molecule::id`, `display`, `pack_safe`, `FromStr` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `read_smiles`, `parse_smiles` | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 | `write_smiles` (BD-036.08) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `write_canonical_smiles` (BD-182.05) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `parse_smarts`, `SmartsPattern::parse`, `SmartsPattern::to_smarts` (BD-182.01) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
+| `match_smarts`, `SmartsPattern::matches` (BD-182.02) | ExactValue | none | cross-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -122,7 +147,7 @@ Each row names its gate, planted defect and the planted and honest tests (`file:
 | Gate | Planted defect | Planted tests | Honest tests |
 |---|---|---|---|
 | G-RUNG-01 | isotope-dropping writer; kekulizing writer (round-trip clause) | `g_rung_01_round_trip::g_rung_01_planted_isotope_dropping_writer_is_caught`, `g_rung_01_round_trip::g_rung_01_planted_kekulizing_writer_is_caught` | `g_rung_01_round_trip::g_rung_01_honest_round_trip_preserves_id_with_full_coverage` |
-| G-VV-CG3-01 | PD-27 ties broken by input order (colour refinement only) | `cg3_01_permutation::cg3_01_planted_pd27_input_order_tie_break_fails`, `canonical_smiles::input_order_writer_fails_the_permutation_control` | `cg3_01_permutation::cg3_01_honest_one_thousand_permutations_give_one_id`, `canonical_smiles::one_thousand_permutations_preserve_text_and_input_atom_mapping` |
+| G-VV-CG3-01 | PD-27 ties broken by input order (colour refinement only) | `cg3_01_permutation::cg3_01_planted_pd27_input_order_tie_break_fails`, `canonical_smiles::input_order_writer_fails_the_permutation_control`, `cg3_01_canonical_smiles::cg3_01_canonical_smiles_planted_pd27_input_order_tie_break_fails` | `cg3_01_permutation::cg3_01_honest_one_thousand_permutations_give_one_id`, `canonical_smiles::one_thousand_permutations_preserve_text_and_input_atom_mapping`, `cg3_01_canonical_smiles::cg3_01_canonical_smiles_honest_1000_permutations_byte_identical` |
 | G-VV-CG3-02 | PD-27 ties broken by input order | `cg3_02_completeness::cg3_02_planted_pd27_breaks_the_equivalence` | `cg3_02_completeness::cg3_02_honest_id_equality_matches_the_oracle`, `cg3_02_completeness::oracle_on_known_pairs` |
 | G-VV-CG3-11 | PD-541 aromatic vs Kekulé path giving distinct ids (PD-33, dropped end groups, is fchem-polymer's) | `src/perceive.rs::cg3_11_planted_pd541_unperceived_aromaticity_fails` | `cg3_11_paths::cg3_11_honest_every_path_gives_one_id` |
 | G-VV-CGX-04 | PD-47 an 8-byte prefix key | `src/id.rs` (compile_fail doctest: no From<[u8; 8]>), `cgx_04_full_width::cgx_04_planted_pd47_short_prefix_alias_is_reported` | `cgx_04_full_width::cgx_04_honest_last_byte_difference_stays_distinct`, `cgx_04_full_width::cgx_04_honest_shared_prefix_pairs_stay_distinct_on_every_key_path`, `cgx_04_full_width::cgx_04_public_api_has_no_sub_32_byte_key` |
@@ -139,7 +164,7 @@ stereo-pair fixtures; insert-time collision checks are fchem-registry's.
   `Validated`.
 - No FFI or process link to an external chemistry or ML tool (G-SUB-11 allows those only under `tests/oracles/`; this
   crate has none, and its CG3-02 oracle is plain Rust in `tests/support/oracle.rs`). RDKit is never linked (CGO-02).
-- The SMARTS subset is pending (BD-182); mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's.
+- The SMARTS subset (`fchem.smarts-subset.v1`, BD-182) is structure-only matching carrying no colour, grant or property claim (INV-RUNG-07); mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's.
 - Rings: FD-20 `fnx-algorithms` is not linked (§41.3 fallback); the fnx-agreement items of BD-036.03 are not met.
 - Stereo: only tetrahedral centres and double bonds outside rings of size ≤ 7. Allene, atropisomer, square-planar
   and ring cis/trans (ring size < 8) specifications are not encoded and are reported `NotStereogenic`. An element

@@ -15,13 +15,16 @@
 //! cumulenes, double bonds in small rings) are not encoded in v1.
 //!
 //! **Specified elements.** A specification that changes nothing (flipping it gives a
-//! graph isomorphic to the original, stereo included) is dropped and the element reported
-//! `NotStereogenic`. Dropping runs in rounds, each removing at once every specification
-//! that is meaningless given the current set, so the result does not depend on input
-//! order. A specification whose ligands lie in pairwise distinct cells of the stereo-free
-//! equitable partition is kept without the flip test: any isomorphism maps the element to
-//! one in its orbit, and some power of it fixes the element and, the ligands being in
-//! distinct orbits, each ligand, so it preserves the configuration and cannot undo a flip.
+//! graph isomorphic to the original, stereo included) is dropped so the element re-enters
+//! the unspecified pool (becoming `NotStereogenic` when genuinely achiral, or
+//! `UnspecifiedPossible` when part of an unresolved conditionally stereogenic pair such
+//! as 1,4-dimethylcyclohexane with only one centre marked). Dropping runs in rounds, each
+//! removing at once every specification that is meaningless given the current set, so the
+//! result does not depend on input order. A specification whose ligands lie in pairwise
+//! distinct cells of the stereo-free equitable partition is kept without the flip test:
+//! any isomorphism maps the element to one in its orbit, and some power of it fixes the
+//! element and, the ligands being in distinct orbits, each ligand, so it preserves the
+//! configuration and cannot undo a flip.
 //!
 //! **Unspecified elements.** Distinct ligand cells (as above) give `UnspecifiedPossible`.
 //! Otherwise the element is configured alone, then with each other unresolved candidate of
@@ -461,7 +464,6 @@ pub(crate) fn classify(graph: &MolGraph) -> Classified {
         for index in drop {
             specified.remove(&index);
             set_slot(&mut work_settings, &all[index], Setting::State(0));
-            states.insert(index, StereoState::NotStereogenic);
         }
     }
     for index in specified.keys() {

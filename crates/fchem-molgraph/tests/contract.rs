@@ -156,3 +156,68 @@ fn planted_contract_defects_fail_the_read_back() {
             .contains("Cancellation behavior")
     );
 }
+
+mod support;
+
+fn check_determinism_rows(contract: &str) -> Result<(), String> {
+    let section = contract
+        .split("## Determinism class")
+        .nth(1)
+        .ok_or("no ## Determinism class section")?;
+    let section = section.split("\n## ").next().unwrap_or(section);
+    for op in ["parse_smarts", "match_smarts", "write_canonical_smiles"] {
+        let row = section
+            .lines()
+            .find(|line| line.starts_with('|') && line.contains(op))
+            .ok_or_else(|| format!("missing ## Determinism class row for `{op}`"))?;
+        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+        if cells.len() < 7 || cells[2] != "ExactValue" || cells[4] != "cross-isa" {
+            return Err(format!(
+                "`{op}` determinism row must declare ExactValue and cross-isa; found: {row}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn determinism_class_table_covers_all_bd182_operations() {
+    use std::time::Instant;
+    use support::{Log, input_digest};
+
+    let mut log = Log::new("bd182_07_determinism_rows.jsonl", "BD-182.07");
+    let started = Instant::now();
+    let text = contract();
+    check_determinism_rows(&text).unwrap();
+
+    // Planted check: removing or downgrading a row fails.
+    let dropped: String = text
+        .lines()
+        .filter(|l| !l.contains("parse_smarts"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(
+        check_determinism_rows(&dropped)
+            .unwrap_err()
+            .contains("parse_smarts")
+    );
+    let downgraded = text.replace(
+        "| `match_smarts`, `SmartsPattern::matches` (BD-182.02) | ExactValue | none | cross-isa |",
+        "| `match_smarts`, `SmartsPattern::matches` (BD-182.02) | ExactValue | none | same-isa |",
+    );
+    assert!(
+        check_determinism_rows(&downgraded)
+            .unwrap_err()
+            .contains("match_smarts")
+    );
+
+    log.record(
+        "determinism-rows",
+        vec![("contract".to_owned(), input_digest(&text))],
+        Vec::new(),
+        "PASS",
+        None,
+        started,
+    );
+    log.emit();
+}

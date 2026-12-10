@@ -114,3 +114,137 @@ fn writer_errors_name_the_input_vertex() {
     let error = write_canonical_smiles(&molecule, AromaticForm::Perceived).unwrap_err();
     assert!(matches!(error, WriteError::NotRepresentable { atom, .. } if atom == labelled));
 }
+
+#[test]
+fn property_1000_seeded_canonical_smiles_roundtrip_and_smiles_codes_unchanged() {
+    use std::time::Instant;
+    use support::generator::{ALL_CLASSES, GenConfig, SizeMode, case_seed, generate};
+    use support::{Input, Log, input_digest, json_str};
+
+    const CASES: usize = 1_000;
+    let seed = master_seed(0xBD18_2005);
+    let mut log = Log::new("canonical_smiles_roundtrip.jsonl", "BD-182.05");
+    let started = Instant::now();
+
+    // Confirm existing OpenSMILES refusal codes are completely unchanged (BD-182.05 Done-when).
+    assert_eq!(read_smiles("C(C").unwrap_err().code, IoCode::SmilesSyntax);
+    assert_eq!(read_smiles("[CH5]").unwrap_err().code, IoCode::SmilesValence);
+    assert_eq!(
+        read_smiles("F/C(\\F)=C/F").unwrap_err().code,
+        IoCode::SmilesStereoAmbig
+    );
+
+    let mut roundtripped = 0usize;
+    let mut non_representable = 0usize;
+    for case in 0..CASES {
+        let class = ALL_CLASSES[case % ALL_CLASSES.len()];
+        let generated = generate(
+            case_seed(seed, case),
+            &GenConfig {
+                size: SizeMode::AtMost(24),
+                forced: Some(class),
+            },
+        );
+        let mol = Molecule::perceive(generated.graph).unwrap();
+        let expected_id = mol.id().unwrap();
+        match write_canonical_smiles(&mol, AromaticForm::Perceived) {
+            Ok(out) => {
+                let decoded = read_smiles(&out.text).unwrap_or_else(|e| {
+                    panic!(
+                        "seed={seed} case={case} class={} canonical SMILES {:?} failed re-read: {e}",
+                        class.name(),
+                        out.text
+                    )
+                });
+                let decoded_id = decoded.id().unwrap();
+                assert_eq!(
+                    decoded_id,
+                    expected_id,
+                    "seed={seed} case={case} class={} round-trip MoleculeId mismatch on {:?} (orig_atoms={}, dec_atoms={})",
+                    class.name(),
+                    out.text,
+                    mol.graph().vertex_count(),
+                    decoded.graph().vertex_count()
+                );
+                roundtripped += 1;
+            }
+            Err(
+                WriteError::IndeterminacyNotRepresentable
+                | WriteError::StereoNotExpressible { .. }
+                | WriteError::NotRepresentable { .. },
+            ) => {
+                non_representable += 1;
+            }
+            Err(other) => {
+                panic!(
+                    "seed={seed} case={case} class={} unexpected write error: {other}",
+                    class.name()
+                );
+            }
+        }
+    }
+    assert!(
+        roundtripped >= 700,
+        "expected majority of 1,000 generated graphs to round-trip canonically; got {roundtripped}"
+    );
+    log.record(
+        "canonical-smiles/property-roundtrip",
+        vec![
+            ("seed".to_owned(), Input::Seed(seed)),
+            (
+                "sizing".to_owned(),
+                input_digest(&format!("seed={seed};cases={CASES}")),
+            ),
+        ],
+        vec![
+            ("cases".to_owned(), CASES.to_string()),
+            ("roundtripped".to_owned(), roundtripped.to_string()),
+            ("non_representable".to_owned(), non_representable.to_string()),
+            ("generator".to_owned(), json_str("all-12-molgraph-classes")),
+        ],
+        "PASS",
+        None,
+        started,
+    );
+    log.emit();
+}
+
+#[test]
+fn partial_ring_spec_drops_to_unspecified_possible_and_roundtrips() {
+    use fchem_molgraph::StereoState;
+
+    // 1,4-dimethylcyclohexane with only one centre marked '@' specifies neither cis nor trans;
+    // dropping the meaningless '@' must leave both centres UnspecifiedPossible (matching the
+    // unmarked graph) so MoleculeId and canonical SMILES round-trip agree identically.
+    let partial = read_smiles("C[C@H]1CCC(C)CC1").unwrap();
+    let unmarked = read_smiles("CC1CCC(C)CC1").unwrap();
+    let partial_states: Vec<StereoState> = partial
+        .stereo_elements()
+        .unwrap()
+        .into_iter()
+        .map(|a| a.state)
+        .collect();
+    let unmarked_states: Vec<StereoState> = unmarked
+        .stereo_elements()
+        .unwrap()
+        .into_iter()
+        .map(|a| a.state)
+        .collect();
+    assert_eq!(
+        partial_states,
+        vec![
+            StereoState::UnspecifiedPossible,
+            StereoState::UnspecifiedPossible
+        ]
+    );
+    assert_eq!(partial_states, unmarked_states);
+    assert_eq!(partial.id().unwrap(), unmarked.id().unwrap());
+
+    let canonical = write_canonical_smiles(&partial, AromaticForm::Perceived).unwrap();
+    let unmarked_canonical = write_canonical_smiles(&unmarked, AromaticForm::Perceived).unwrap();
+    assert_eq!(canonical.text, unmarked_canonical.text);
+    assert_eq!(
+        read_smiles(&canonical.text).unwrap().id().unwrap(),
+        partial.id().unwrap()
+    );
+}

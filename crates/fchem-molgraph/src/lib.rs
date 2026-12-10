@@ -22,6 +22,7 @@ mod matching;
 mod perceive;
 mod refusal;
 mod rings;
+pub mod smarts;
 pub mod smiles;
 mod stereo;
 mod valence;
@@ -37,10 +38,15 @@ pub use id::{
 };
 pub use perceive::Molecule;
 pub use refusal::{
-    FCHEM_IO_GRAPH_SIZE_CAP, FCHEM_IO_SMILES_STEREO_AMBIG, FCHEM_IO_SMILES_SYNTAX,
-    FCHEM_IO_SMILES_VALENCE, IoCode, Refusal,
+    FCHEM_IO_GRAPH_SIZE_CAP, FCHEM_IO_SMARTS_UNSUPPORTED, FCHEM_IO_SMILES_STEREO_AMBIG,
+    FCHEM_IO_SMILES_SYNTAX, FCHEM_IO_SMILES_VALENCE, IoCode, Refusal,
 };
 pub use rings::{Ring, RingInfo, perceive_rings};
+pub use smarts::{
+    AtomExpr, AtomPrimitive, BondExpr, BondPrimitive, ElementAromaticity, MAX_QUERY_ATOMS,
+    MAX_RECURSION_DEPTH, MatchSummary, QueryAtom, QueryBond, SMARTS_SUBSET_ID, SmartsMatch,
+    SmartsPattern, match_smarts, parse_smarts,
+};
 pub use smiles::{
     AromaticForm, SmilesOutput, WriteError, parse_smiles, read_smiles, write_canonical_smiles,
     write_smiles,
