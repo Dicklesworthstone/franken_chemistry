@@ -1,8 +1,8 @@
 {
   "bead": "BD-029",
-  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
   "crate": "fchem-runtime",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "gates": [
     {
       "gate_id": "G-VV-CG4-01",
@@ -20,6 +20,6 @@
     "BD-183 (child-process watchdog)",
     "BD-606/BD-607 (production arms)"
   ],
-  "rch_job": "j-30145446194184652-vmi1149989",
+  "rch_job": "j-30145446194185050-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

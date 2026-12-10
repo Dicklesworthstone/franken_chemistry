@@ -1,8 +1,8 @@
 {
   "bead": "BD-060",
-  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
   "crate": "xtask",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "gates": [
     {
       "gate_id": "G-VV-CGR-05",
@@ -29,6 +29,6 @@
       "test_file_blake3": "b3:6a515952d5972e2cd534022e3787c1e2cdbd3ebd84587e8f36b556a7c483ecaa"
     }
   ],
-  "rch_job": "j-30145446194184682-vmi1264463",
+  "rch_job": "j-30145446194185050-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

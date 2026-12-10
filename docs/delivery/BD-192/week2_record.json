@@ -1,1 +1,88 @@
-{"gate_id":"G-WEDGE-00-row5","value_ms":36902,"value_s":36.902,"artefact":"docs/delivery/BD-069/build_time.jsonl","commit":"unavailable","date":"2026-12-09T23:03:17Z","host_class":"rch-x86_64-linux","host_isa":"x86_64","toolchain":"nightly-2026-08-31","edit_set":["crates/fchem-elements/src/lib.rs","crates/fchem-specimen/src/lib.rs"],"run_count":5,"rch_sync_ms":null,"rch_compile_ms":null,"outcome_log":"PASS","kill_wedge_01":{"kill_id":"KILL-WEDGE-01","band":"TARGET-MET","fired":false,"test_disposition":"CriterionMet","scientific_conclusion":"Inconclusive","portfolio_action":"Continue","fallback":null,"detail":"incremental test build 36902 ms <= 60000 ms (TARGET met)"}}
+{
+  "bead": "BD-192",
+  "build_time": {
+    "artefact": "docs/delivery/BD-069/build_time_record.json",
+    "artefact_digest": "b3:a4f5d9abcd493cb0a8382af27c0cc4691fc6221a699e6000242d57b1f4ea370b",
+    "host_class": "rch-x86_64-linux",
+    "toolchain": "nightly-2026-08-31",
+    "value_ms": 35105,
+    "value_s": 35.105
+  },
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+  "conflicts": {
+    "artefact": "docs/delivery/BD-192/conflicts.toml",
+    "artefact_digest": "b3:674482bf160cf09b28745556fdc17b1b3d4f2d7a54dbc24b1ab8deb7ea9ca891",
+    "conflicts": [
+      {
+        "artefact": "docs/adr/ADR-127-open-data-10-frankensim-xtask-smoke.md",
+        "component": "frankensim (dca8bbb841e4 Cargo.lock vs --locked on nightly-2026-08-31)",
+        "id": "CONF-2026-12-09-01",
+        "kind": "lock-disagreement",
+        "note": "Main workspace, tests/admission-smoke, and probes/r002-tierb all resolve --locked with singleton asupersync 0.7.0; only upstream .deps/frankensim/Cargo.lock requires upstream refresh before --locked passes inside .deps/frankensim.",
+        "open_date": "2026-12-09",
+        "open_working_days": 0,
+        "status": "open-mitigated"
+      }
+    ],
+    "max_working_days": 0,
+    "record_date": "2026-12-09",
+    "status": "MEASURED"
+  },
+  "date": "2026-12-10",
+  "engineering_drag": {
+    "artefact": "docs/delivery/hours.log.md",
+    "artefact_digest": "b3:25eaaa61d9da3782a9fdbf431c0c72260d17e3679c0b41c2f1d4e9287a0ab499",
+    "drag_pct": 8.1282,
+    "fsim_hours": 4.69,
+    "rows": 58,
+    "status": "MEASURED",
+    "total_hours": 57.7
+  },
+  "kill_wedge_01": {
+    "fallback": null,
+    "fired": false,
+    "kill_id": "KILL-WEDGE-01",
+    "portfolio_action": "Continue",
+    "reason": "all KILL-WEDGE-01 triggers below kill thresholds",
+    "scientific_conclusion": "Inconclusive",
+    "scope": {
+      "domain": "M0-substrate-and-identity",
+      "hypothesis": "Consuming FrankenSim stays below KILL-WEDGE-01 drag, build-time, and conflict thresholds",
+      "intended_use": "qualification-and-decision-gating",
+      "material_family": "all-flagship-families",
+      "observable": "incremental-build-wall-s-and-engineering-drag",
+      "operation": "week-2-drag-and-build-check"
+    },
+    "status": "PASS",
+    "test_disposition": "CriterionMet",
+    "triggers_fired": []
+  },
+  "rch_job": "j-30145446194185050-vmi1227854",
+  "risk_04": {
+    "asupersync_singleton_main": {
+      "count": 1,
+      "ids": [
+        "asupersync@0.7.0 (rev 9c64d5d890577de8d5ae414adf8250c14bc196bd)"
+      ],
+      "past": false,
+      "status": "MEASURED"
+    },
+    "sibling_shim_share": {
+      "past": false,
+      "shim_pct": 0.0,
+      "shims": 0,
+      "status": "MEASURED",
+      "threshold_pct": 20.0,
+      "total_m0_crates": 12
+    }
+  },
+  "schema": "fchem.bd192-week2-record.v1",
+  "scope": {
+    "domain": "M0-substrate-and-identity",
+    "hypothesis": "Consuming FrankenSim stays below KILL-WEDGE-01 drag, build-time, and conflict thresholds",
+    "intended_use": "qualification-and-decision-gating",
+    "material_family": "all-flagship-families",
+    "observable": "incremental-build-wall-s-and-engineering-drag",
+    "operation": "week-2-drag-and-build-check"
+  }
+}

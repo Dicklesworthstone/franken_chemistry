@@ -1,8 +1,8 @@
 {
   "bead": "BD-450",
-  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
   "crate": "fchem-claim",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "gates": [
     {
       "gate_id": "G-CLM-70",
@@ -13,6 +13,6 @@
       "test_file_blake3": "b3:2ddd8453962bbaec10cc1b34ae0eb2a7530fb88eca7a5be6ef3aaad2422df495"
     }
   ],
-  "rch_job": "j-30145446194184731-vmi1264463",
+  "rch_job": "j-30145446194185050-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

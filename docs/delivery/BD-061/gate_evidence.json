@@ -1,0 +1,42 @@
+{
+  "bead": "BD-061",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+  "crate": "fchem-vv",
+  "date": "2026-12-10",
+  "gates": [
+    {
+      "gate_id": "G-VV-CGO-01",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-60 runtime oracle link",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/cgo_01.rs",
+      "test_file_blake3": "b3:89ed1607a7ef429e23ce341e14d3785b79840a24ae9edbd5bd673614ca6d95a6"
+    },
+    {
+      "gate_id": "G-VV-CGO-02",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-61 malformed/unattributed external oracle fixture",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-vv/tests/cgo_02.rs",
+      "test_file_blake3": "b3:057b9e4e79fb5de0264d04140617649aa8c1766a90662bdd9a2c688871057e56"
+    },
+    {
+      "gate_id": "G-VV-CGO-03",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-62 self-signed parameter transcription",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-vv/tests/cgo_03.rs",
+      "test_file_blake3": "b3:c55138d7dec4f2c532f0641be648f948f3c963d4c7a6052d7852760798edc333"
+    },
+    {
+      "gate_id": "G-VV-CGO-04",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-63 oracle disagreement raising tolerance",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-vv/tests/cgo_04.rs",
+      "test_file_blake3": "b3:7d83aac838975b499361d8cbb95a21c4d6101d0038648f1f149f8784f7f55223"
+    }
+  ],
+  "rch_job": "j-30145446194185050-vmi1227854",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -7,9 +7,9 @@
     "target_met": true,
     "target_ms": 1.0
   },
-  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
   "crate": "fchem-molgraph",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "gates": [
     {
       "gate_id": "G-RUNG-01-round-trip",
@@ -47,6 +47,6 @@
       "test_file_blake3": "b3:183755929170f4ac296b228af10fae0c00bd5231b92b84e26d1c41e34be54699"
     }
   ],
-  "rch_job": "j-30145446194184652-vmi1149989",
+  "rch_job": "j-30145446194185050-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

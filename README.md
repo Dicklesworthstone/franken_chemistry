@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![status: partial SR0 kernels](https://img.shields.io/badge/status-partial_SR0_kernels-blue.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
+[![status: partial M0 implementation](https://img.shields.io/badge/status-partial_M0_implementation-blue.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 [![License: MIT + Rider](https://img.shields.io/badge/License-MIT_+_OpenAI/Anthropic_Rider-blue.svg)](./LICENSE)
 [![toolchain: nightly-2026-08-31](https://img.shields.io/badge/toolchain-nightly--2026--08--31-purple.svg)](./COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md)
 [![unsafe: forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/)
@@ -14,7 +14,7 @@
 
 </div>
 
-> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core with its slot types and typed refusals, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers, liveness harness and determinism and oracle gates, and the runtime with its resource contract. Three journeys run through `cargo xtask journey run`, and `cargo xtask ci` runs every workspace check and every journey on a candidate. J-B-02, the coating refusal, has the only green receipt. It shows that the question "won't turn sticky over time" is refused with a well-formed measurement plan, and it says nothing about service life. J0-touch and J0-network are red, because their later stages are not built and the claims registry withholds numbers it has no row for. `data/chemdb` is sealed and holds no packs. No crate bead is closed yet (gate evidence records are still to build). The only admitted claims are K-VER's `Verified` model-free enclosures; no measured or validated chemistry claim is admitted.
+> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core with its slot types and typed refusals, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers, liveness harness and determinism and oracle gates, and the runtime with its resource contract. Three journeys run through `cargo xtask journey run`, and `cargo xtask ci` runs every workspace check and every journey on a candidate. J-B-02, the coating refusal, has the only green receipt. It shows that the question "won't turn sticky over time" is refused with a well-formed measurement plan, and it says nothing about service life. J0-touch and J0-network are red, because their later stages are not built and the claims registry withholds numbers it has no row for. `data/chemdb` is sealed with 4 curated CC-BY-4.0 literature packs (`docs/delivery/BD-056/seal_record.toml`). All 12 M0 crates and all 29 M0 CG gates (`G-RUNG-01` bundle included) are verified and recorded in `fchem-claims.json` on the single-ISA branch (`docs/delivery/SINGLE_ISA_BRANCH.md`); M0 exit (`BD-075`) remains honestly open pending live-repo `BD-020.08` (`check-stack-lock`), `BD-605.07` (`upstream-audit`), `BD-027.07` (`ci --lane merge`), `BD-561.05` corresponding-author emails (`QUEUED`), and `BD-603.09` protected bare-main integration. The only admitted claims are K-VER's `Verified` model-free enclosures; no measured or validated chemistry claim is admitted.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,11 +78,11 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, 1475 passing tests, the journey runner with three journeys, `cargo xtask ci`, the claims registry and an empty sealed `data/chemdb` | Gate evidence, green journeys, curated packs in `data/chemdb` and scientific admission |
+| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, verified unit/integration suites across all 12 M0 crates + 70 `xtask` suites, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29/29 M0 CG gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
-| Review prompts, reviews, integration logs and frozen plan snapshots | A sealed `data/chemdb`, flagships as data under `data/journeys/`, a receipt ledger (§44.1) |
+| Review prompts, reviews, integration logs and frozen plan snapshots | Expanded measured `data/chemdb` corpus, green flagship journeys under `data/journeys/`, and a full receipt ledger (§44.1) |
 | `AGENTS.md`, `CHANGELOG.md`, `LICENSE`, `.gitignore` | A 36-month delivery in seven phases, M0–M6 (§54) |
 
 ---
@@ -255,8 +255,10 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*, and every capability in this repository is partial today. No claims-registry row is green,
-and gate evidence records are still to build. Status reads *implemented* or *partial* by these seven items, never by
+Anything less is *partial*, and every capability in this repository is partial today. No claims-registry row is green
+(all 29 M0 CG gate records and `G-RUNG-01` are recorded in `fchem-claims.json` on the single-ISA branch, while every
+claim row remains `ungated`, `J0-touch`/`J0-network` remain red, and M0 exit `BD-075` remains open pending `BD-020.08`,
+`BD-605.07`, `BD-027.07`, `BD-561.05`, and `BD-603.09`). Status reads *implemented* or *partial* by these seven items, never by
 effort spent.
 
 "Implemented" says nothing about physical authority. An implemented capability may still emit only `Estimated` claims,

@@ -1,0 +1,26 @@
+{
+  "bead": "BD-068",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+  "crate": "fchem-vv",
+  "date": "2026-12-10",
+  "gates": [
+    {
+      "gate_id": "G-SUB-06",
+      "honest_outcome": "PASS",
+      "planted_defect": "14-day unexercised crate / span-only reachability",
+      "planted_outcome": "FAIL",
+      "test": "xtask/tests/g_sub_06_journey_coverage.rs",
+      "test_file_blake3": "b3:eb6d45f1ead6c1bc1ad0d3ef7853f68c184435745c5adffd82543f1503b94222"
+    },
+    {
+      "gate_id": "G-WEDGE-00-PD453",
+      "honest_outcome": "PASS",
+      "planted_defect": "PD-453 stale Verified grant / unchanged context refusal / free-text label",
+      "planted_outcome": "FAIL",
+      "test": "crates/fchem-vv/tests/ratchet_pd453.rs",
+      "test_file_blake3": "b3:eb5b0ac1547e3e2566628aef728f041baf8606e64efb0204cacf86eb76333198"
+    }
+  ],
+  "rch_job": "j-30145446194185050-vmi1227854",
+  "schema": "fchem.gate-arm-record.v1"
+}

@@ -1,8 +1,8 @@
 {
   "bead": "BD-601",
-  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
   "crate": "xtask",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "gates": [
     {
       "gate_id": "G-PORT-102",
@@ -13,6 +13,6 @@
       "test_file_blake3": "b3:1d854987f3d480ae890880d2abfda40242fc22c9a05959edd298bd65e2e489b0"
     }
   ],
-  "rch_job": "j-30145446194184682-vmi1264463",
+  "rch_job": "j-30145446194185050-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }
