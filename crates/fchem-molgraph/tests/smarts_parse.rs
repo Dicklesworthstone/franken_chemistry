@@ -209,6 +209,19 @@ fn recursion_depth_bound_enforced_exactly() {
     let err = parse_smarts(&too_deep)
         .expect_err("depth MAX_RECURSION_DEPTH + 1 must refuse FCHEM-IO-SMARTS-UNSUPPORTED");
     assert_eq!(err.code, IoCode::SmartsUnsupported);
+
+    // Excessive '!' negation nesting refuses without stack overflow.
+    let many_bangs = format!("[{}C]", "!".repeat(10_000));
+    let bang_err = parse_smarts(&many_bangs)
+        .expect_err("10,000 consecutive '!' must refuse FCHEM-IO-SMARTS-UNSUPPORTED");
+    assert_eq!(bang_err.code, IoCode::SmartsUnsupported);
+
+    // Cumulative MAX_QUERY_ATOMS holds across nested $(...) environments (not just per level).
+    let inner_100 = "C".repeat(100);
+    let cumulative_over = format!("[C;$({inner_100});$({inner_100})]");
+    let cap_err = parse_smarts(&cumulative_over)
+        .expect_err("201 cumulative query atoms across $(...) must refuse FCHEM-IO-SMARTS-UNSUPPORTED");
+    assert_eq!(cap_err.code, IoCode::SmartsUnsupported);
 }
 
 #[test]

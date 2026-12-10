@@ -17,7 +17,7 @@ use crate::aromaticity::kekulize;
 use crate::graph::{BondOrder, Chirality, Ligand, MolGraph, TetrahedralSpec, Vertex};
 use crate::id::SIZE_CAP_HEAVY_ATOMS;
 use crate::perceive::Molecule;
-use crate::rings::{RingInfo, heavy_adjacency, perceive_rings};
+use crate::rings::{RingInfo, perceive_rings};
 use crate::stereo::{StereoElement, StereoState, classify};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -142,210 +142,213 @@ impl<'a> MatchContext<'a> {
     }
 }
 
-/// Compute strictly permutation-invariant `smallest_ring_size` and Vismara relevant-cycle
-/// membership counts for every vertex of `graph`.
+/// Compute strictly permutation-invariant `smallest_ring_size` and Vismara (1997)
+/// relevant-cycle membership counts for every vertex of `graph`.
+///
+/// By Vismara's Theorem 2, every relevant cycle of length `L` passing through a ring vertex
+/// `r` belongs to a unique prototype family anchored at `r`:
+/// - Odd (`L = 2d + 1`): a ring edge `(u, w)` with `dist_r[u] == dist_r[w] == d`;
+/// - Even (`L = 2d`, `d >= 2`): an antipodal vertex `x` with `dist_r[x] == d` and an
+///   unordered pair of distinct shortest-path predecessors `{p, q}` of `x`.
+///
+/// All shortest-path pairs in one family lie in the same coset modulo `span_GF2(cycles < L)`,
+/// so a single representative per family decides relevance of the entire family; when
+/// relevant, every shortest-path pair in that family is provably internally disjoint and
+/// contributes a distinct simple relevant cycle through `r`, giving exact count
+/// `ways_r[u] * ways_r[w]` (odd) or `ways_r[p] * ways_r[q]` (even) with zero dependence on
+/// input vertex order, MCB tie-breaking, or path-enumeration caps.
 fn compute_canonical_ring_metrics(graph: &MolGraph, rings: &RingInfo) -> (Vec<Option<u8>>, Vec<u8>) {
     let n = graph.vertex_count();
     let m = graph.bonds().len();
     let mut smallest = vec![None; n];
     let mut rel_count = vec![0u8; n];
-    if rings.basis_size() == 0 {
+    let target_rank = rings.basis_size();
+    if target_rank == 0 {
         return (smallest, rel_count);
     }
 
-    let adj = heavy_adjacency(graph);
-    let mut candidate_cycles: BTreeSet<Vec<usize>> = BTreeSet::new();
-
-    // Seed with the minimum cycle basis itself so no basis cycle can ever be missed.
-    for ring in rings.basis() {
-        let mut edges = ring.bonds.clone();
-        edges.sort_unstable();
-        candidate_cycles.insert(edges);
+    // Build ring-only adjacency directly from non-bridge ring bonds (a bridge edge cannot lie
+    // on any simple cycle or shorten any path within a 2-edge-connected component).
+    let mut ring_adj: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
+    let mut ring_edges: Vec<(usize, usize, usize)> = Vec::new();
+    for (edge_idx, bond) in graph.bonds().iter().enumerate() {
+        if rings.is_ring_bond(edge_idx) {
+            ring_edges.push((bond.a, bond.b, edge_idx));
+            ring_adj[bond.a].push((bond.b, edge_idx));
+            ring_adj[bond.b].push((bond.a, edge_idx));
+        }
     }
 
-    // For every ring bond e = (u, w), find shortest distance without e and enumerate all
-    // shortest simple paths (up to symmetric cap) so tied MCB cycles (e.g. cubane faces,
-    // adamantane 6-rings) are all included symmetrically regardless of vertex numbering.
-    for (edge_idx, bond) in graph.bonds().iter().enumerate() {
-        if !rings.is_ring_bond(edge_idx) {
-            continue;
-        }
-        let u = bond.a;
-        let w = bond.b;
-        let dist_u = bfs_excluding_edge(&adj, u, edge_idx);
-        let d = dist_u[w];
-        if d == usize::MAX {
-            continue;
-        }
-        let cycle_len = d + 1;
-        let len_u8 = u8::try_from(cycle_len).unwrap_or(u8::MAX);
-        for v in [u, w] {
-            smallest[v] = Some(smallest[v].map_or(len_u8, |cur| cur.min(len_u8)));
-        }
+    struct RootDag {
+        root: usize,
+        rep_parent: Vec<Option<(usize, usize)>>,
+    }
 
-        let dist_w = bfs_excluding_edge(&adj, w, edge_idx);
-        // Count shortest paths u -> w via DP on the shortest-path DAG.
-        let mut by_layer: Vec<Vec<usize>> = vec![Vec::new(); d + 1];
-        for v in 0..n {
-            if dist_u[v] <= d && dist_w[v] <= d && dist_u[v] + dist_w[v] == d {
-                by_layer[dist_u[v]].push(v);
-            }
+    enum FamilyKind {
+        Odd { u: usize, w: usize, edge_idx: usize },
+        Even { p: usize, e_p: usize, q: usize, e_q: usize },
+    }
+
+    struct CandidateFamily {
+        dag_idx: usize,
+        kind: FamilyKind,
+        multiplicity: u64,
+    }
+
+    let mut dags: Vec<RootDag> = Vec::new();
+    let mut by_len: BTreeMap<usize, Vec<CandidateFamily>> = BTreeMap::new();
+
+    for root in 0..n {
+        if !rings.is_ring_atom(root) {
+            continue;
         }
-        let mut ways = vec![0usize; n];
-        ways[u] = 1;
-        for (layer, nodes) in by_layer.iter().enumerate().take(d) {
-            for &x in nodes {
-                let wx = ways[x];
-                if wx == 0 {
-                    continue;
-                }
-                for &(y, b) in &adj[x] {
-                    if b != edge_idx && dist_u[y] == layer + 1 && dist_u[y] + dist_w[y] == d {
-                        ways[y] = ways[y].saturating_add(wx);
+        let deg_r = ring_adj[root].len();
+        let use_mask = deg_r <= 64;
+
+        let mut dist = vec![usize::MAX; n];
+        let mut ways = vec![0u64; n];
+        let mut first_step_mask = vec![0u64; n];
+        let mut preds: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
+        let mut rep_parent: Vec<Option<(usize, usize)>> = vec![None; n];
+        let mut queue = VecDeque::new();
+
+        dist[root] = 0;
+        ways[root] = 1;
+        queue.push_back(root);
+
+        while let Some(v) = queue.pop_front() {
+            let next_d = dist[v] + 1;
+            for (nbr_slot, &(w, b)) in ring_adj[v].iter().enumerate() {
+                if dist[w] == usize::MAX {
+                    dist[w] = next_d;
+                    rep_parent[w] = Some((v, b));
+                    preds[w].push((v, b));
+                    ways[w] = ways[v];
+                    if use_mask {
+                        first_step_mask[w] = if v == root {
+                            1u64 << nbr_slot
+                        } else {
+                            first_step_mask[v]
+                        };
+                    }
+                    queue.push_back(w);
+                } else if dist[w] == next_d {
+                    preds[w].push((v, b));
+                    ways[w] = ways[w].saturating_add(ways[v]);
+                    if use_mask {
+                        first_step_mask[w] |= if v == root {
+                            1u64 << nbr_slot
+                        } else {
+                            first_step_mask[v]
+                        };
                     }
                 }
             }
         }
 
-        if ways[w] <= 128 {
-            let mut path_edges = Vec::with_capacity(cycle_len);
-            path_edges.push(edge_idx);
-            let mut path_verts = Vec::with_capacity(cycle_len);
-            path_verts.push(u);
-            let mut collector = ShortestPathCollector {
-                adj: &adj,
-                target: w,
-                skip_edge: edge_idx,
-                d,
-                dist_u: &dist_u,
-                dist_w: &dist_w,
-                path_edges,
-                path_verts,
-                smallest: &mut smallest,
-                out: &mut candidate_cycles,
-            };
-            collector.dfs(u);
+        let dag_idx = dags.len();
+        dags.push(RootDag { root, rep_parent });
+
+        // Odd prototype families: ring edge `(u, w)` with `dist[u] == dist[w] >= 1` (`L = 2d + 1`).
+        for &(u, w, edge_idx) in &ring_edges {
+            let du = dist[u];
+            if du != usize::MAX && du >= 1 && du == dist[w] {
+                if use_mask && (first_step_mask[u] & first_step_mask[w]) != 0 {
+                    continue;
+                }
+                let len = 2 * du + 1;
+                let multiplicity = ways[u].saturating_mul(ways[w]);
+                by_len.entry(len).or_default().push(CandidateFamily {
+                    dag_idx,
+                    kind: FamilyKind::Odd { u, w, edge_idx },
+                    multiplicity,
+                });
+            }
+        }
+
+        // Even prototype families: antipodal `x` (`dist[x] >= 2`) with unordered pred pairs `{p, q}`.
+        for x in 0..n {
+            let dx = dist[x];
+            if dx == usize::MAX || dx < 2 || preds[x].len() < 2 {
+                continue;
+            }
+            let len = 2 * dx;
+            let px = &preds[x];
+            for i in 0..px.len() {
+                let (p, e_p) = px[i];
+                for &(q, e_q) in &px[(i + 1)..] {
+                    if use_mask && (first_step_mask[p] & first_step_mask[q]) != 0 {
+                        continue;
+                    }
+                    let multiplicity = ways[p].saturating_mul(ways[q]);
+                    by_len.entry(len).or_default().push(CandidateFamily {
+                        dag_idx,
+                        kind: FamilyKind::Even { p, e_p, q, e_q },
+                        multiplicity,
+                    });
+                }
+            }
         }
     }
 
-    // Also run per-vertex shortest cycle update for any ring atom whose smallest cycle wasn't
-    // already updated (guaranteed covered by its incident ring bonds above, since every ring
-    // atom has at least two incident ring bonds).
-    // Filter candidates by Vismara relevance: a cycle C of length L is relevant iff it is NOT
-    // in the GF(2) span of strictly shorter cycles (< L).
-    let mut by_len: BTreeMap<usize, Vec<Vec<usize>>> = BTreeMap::new();
-    for edges in candidate_cycles {
-        by_len.entry(edges.len()).or_default().push(edges);
-    }
-
     let words = m.div_ceil(64);
-    let mut basis_pivots: Vec<(usize, Vec<u64>)> = Vec::new();
-    let mut relevant_cycles: Vec<Vec<usize>> = Vec::new();
+    let mut basis_pivots: Vec<(usize, Vec<u64>)> = Vec::with_capacity(target_rank);
 
-    for (_len, group) in by_len {
-        let mut group_vecs: Vec<(Vec<usize>, Vec<u64>)> = Vec::with_capacity(group.len());
-        // First pass: test EVERY cycle of length L against ONLY strictly shorter cycles (< L)!
-        for edges in group {
+    let xor_path_to_root = |bits: &mut [u64], dag: &RootDag, mut cur: usize| {
+        while cur != dag.root {
+            let (prev, edge_idx) = dag.rep_parent[cur]
+                .expect("reachable ring vertex has shortest-path predecessor");
+            bits[edge_idx / 64] ^= 1u64 << (edge_idx % 64);
+            cur = prev;
+        }
+    };
+
+    for (len, families) in by_len {
+        let len_u8 = u8::try_from(len).unwrap_or(u8::MAX);
+        let mut relevant_vecs: Vec<Vec<u64>> = Vec::new();
+
+        // Pass 1: test EVERY length-`len` family against ONLY strictly shorter cycles (`< len`).
+        for fam in &families {
+            let dag = &dags[fam.dag_idx];
             let mut bits = vec![0u64; words];
-            for &e in &edges {
-                bits[e / 64] |= 1u64 << (e % 64);
+            match fam.kind {
+                FamilyKind::Odd { u, w, edge_idx } => {
+                    bits[edge_idx / 64] ^= 1u64 << (edge_idx % 64);
+                    xor_path_to_root(&mut bits, dag, u);
+                    xor_path_to_root(&mut bits, dag, w);
+                }
+                FamilyKind::Even { p, e_p, q, e_q } => {
+                    bits[e_p / 64] ^= 1u64 << (e_p % 64);
+                    bits[e_q / 64] ^= 1u64 << (e_q % 64);
+                    xor_path_to_root(&mut bits, dag, p);
+                    xor_path_to_root(&mut bits, dag, q);
+                }
             }
             let mut reduced = bits.clone();
             reduce_gf2(&mut reduced, &basis_pivots);
             if reduced.iter().any(|&w| w != 0) {
-                relevant_cycles.push(edges.clone());
-                group_vecs.push((edges, bits));
+                let r = dag.root;
+                let add = u8::try_from(fam.multiplicity.min(u64::from(u8::MAX))).unwrap_or(u8::MAX);
+                rel_count[r] = rel_count[r].saturating_add(add);
+                smallest[r] = Some(smallest[r].map_or(len_u8, |cur| cur.min(len_u8)));
+                relevant_vecs.push(bits);
             }
         }
-        // Second pass: insert the length-L relevant cycles into the GF(2) span for lengths > L.
-        for (_, mut bits) in group_vecs {
+
+        // Pass 2: insert length-`len` relevant cycle vectors into the GF(2) span for lengths `> len`.
+        for mut bits in relevant_vecs {
             reduce_gf2(&mut bits, &basis_pivots);
             if let Some(pivot) = first_set_bit(&bits) {
                 basis_pivots.push((pivot, bits));
             }
         }
-    }
 
-    // Count distinct relevant cycles containing each vertex.
-    let mut seen_vert = vec![false; n];
-    for edges in &relevant_cycles {
-        let mut verts = Vec::with_capacity(edges.len());
-        for &e in edges {
-            let b = graph.bonds()[e];
-            for v in [b.a, b.b] {
-                if !seen_vert[v] {
-                    seen_vert[v] = true;
-                    verts.push(v);
-                }
-            }
-        }
-        let len_u8 = u8::try_from(edges.len()).unwrap_or(u8::MAX);
-        for v in verts {
-            seen_vert[v] = false;
-            rel_count[v] = rel_count[v].saturating_add(1);
-            smallest[v] = Some(smallest[v].map_or(len_u8, |cur| cur.min(len_u8)));
+        if basis_pivots.len() >= target_rank {
+            break;
         }
     }
 
     (smallest, rel_count)
-}
-
-fn bfs_excluding_edge(adj: &[Vec<(usize, usize)>], start: usize, skip_edge: usize) -> Vec<usize> {
-    let mut dist = vec![usize::MAX; adj.len()];
-    let mut queue = VecDeque::new();
-    dist[start] = 0;
-    queue.push_back(start);
-    while let Some(v) = queue.pop_front() {
-        let next_d = dist[v] + 1;
-        for &(w, b) in &adj[v] {
-            if b != skip_edge && dist[w] == usize::MAX {
-                dist[w] = next_d;
-                queue.push_back(w);
-            }
-        }
-    }
-    dist
-}
-
-struct ShortestPathCollector<'a> {
-    adj: &'a [Vec<(usize, usize)>],
-    target: usize,
-    skip_edge: usize,
-    d: usize,
-    dist_u: &'a [usize],
-    dist_w: &'a [usize],
-    path_edges: Vec<usize>,
-    path_verts: Vec<usize>,
-    smallest: &'a mut [Option<u8>],
-    out: &'a mut BTreeSet<Vec<usize>>,
-}
-
-impl ShortestPathCollector<'_> {
-    fn dfs(&mut self, cur: usize) {
-        if cur == self.target {
-            let mut sorted = self.path_edges.clone();
-            sorted.sort_unstable();
-            let len_u8 = u8::try_from(sorted.len()).unwrap_or(u8::MAX);
-            for &v in &self.path_verts {
-                self.smallest[v] = Some(self.smallest[v].map_or(len_u8, |c| c.min(len_u8)));
-            }
-            self.out.insert(sorted);
-            return;
-        }
-        let next_layer = self.dist_u[cur] + 1;
-        for &(nbr, b) in &self.adj[cur] {
-            if b != self.skip_edge
-                && self.dist_u[nbr] == next_layer
-                && self.dist_u[nbr] + self.dist_w[nbr] == self.d
-            {
-                self.path_edges.push(b);
-                self.path_verts.push(nbr);
-                self.dfs(nbr);
-                self.path_verts.pop();
-                self.path_edges.pop();
-            }
-        }
-    }
 }
 
 fn reduce_gf2(bits: &mut [u64], basis: &[(usize, Vec<u64>)]) {

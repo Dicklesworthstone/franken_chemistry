@@ -104,6 +104,9 @@ fn metamorphic_1000_seeded_atom_renumbering_invariance() {
     // Include cubane and chiral fixtures alongside generated graphs across all 12 classes.
     let fixed_molecules: Vec<Molecule> = [
         "C12C3C4C1C5C2C3C45",
+        "C12C3C4C5C1C6C5C4C3C26",
+        "N12C3C4C5C1C6C5C4C3C26",
+        "C12C3C4C5C6C1C7C6C5C4C3C27",
         "c1ccc2ccccc2c1",
         "F[C@H](Cl)Br",
         "FC(Cl)Br",
@@ -162,4 +165,74 @@ fn metamorphic_1000_seeded_atom_renumbering_invariance() {
         started,
     );
     log.emit();
+}
+
+#[test]
+fn vismara_cage_and_macrocycle_renumbering_invariance() {
+    let seed = master_seed(0xBD18_2003 ^ 0xCA6E);
+    let mut rng = Rng::new(seed);
+
+    // Explicit SM-1 regression counterexamples: aza-pentaprismane and 1-fluoropentaprismane
+    // in isomorphic top-vs-bottom atom numberings.
+    let aza_top = read_smiles("N12C3C4C5C1C6C5C4C3C26").unwrap();
+    let aza_bot = read_smiles("C12C3C4C5C1C6C5C4C3N26").unwrap();
+    assert_eq!(aza_top.id().unwrap(), aza_bot.id().unwrap());
+    for sm in ["[N;R3]", "[N;R2]", "[R3]", "[R2]", "[r4]"] {
+        let pat = parse_smarts(sm).unwrap();
+        let a = match_smarts(&aza_top, &pat);
+        let b = match_smarts(&aza_bot, &pat);
+        assert_eq!(
+            (a.embedding_count(), a.unique_match_count()),
+            (b.embedding_count(), b.unique_match_count()),
+            "aza-pentaprismane mismatch on {sm}"
+        );
+    }
+    assert_eq!(match_smarts(&aza_top, &parse_smarts("[N;R3]").unwrap()).embedding_count(), 1);
+    assert_eq!(match_smarts(&aza_bot, &parse_smarts("[N;R3]").unwrap()).embedding_count(), 1);
+
+    let f_top = read_smiles("FC12C3C4C5C1C6C5C4C3C26").unwrap();
+    let f_bot = read_smiles("C12C3C4C5C1C6C5C4C3C26F").unwrap();
+    assert_eq!(f_top.id().unwrap(), f_bot.id().unwrap());
+    let cf_r3 = parse_smarts("[C;R3]F").unwrap();
+    assert_eq!(match_smarts(&f_top, &cf_r3).embedding_count(), 1);
+    assert_eq!(match_smarts(&f_bot, &cf_r3).embedding_count(), 1);
+
+    // Random permutations across pentaprismane, aza-pentaprismane, hexaprismane, and the
+    // 256-relevant-macrocycle 8-square ring.
+    let cages = [
+        ("pentaprismane", "C12C3C4C5C1C6C5C4C3C26"),
+        ("aza-pentaprismane", "N12C3C4C5C1C6C5C4C3C26"),
+        ("hexaprismane", "C12C3C4C5C6C1C7C6C5C4C3C27"),
+        (
+            "macrocycle-8-squares",
+            "C91CC(C1)C2CC(C2)C3CC(C3)C4CC(C4)C5CC(C5)C6CC(C6)C7CC(C7)C8CC9(C8)",
+        ),
+    ];
+    let pats: Vec<(&str, SmartsPattern)> = ["[R3]", "[R2]", "[R129]", "[R255]", "[N;R3]", "[r4]"]
+        .into_iter()
+        .map(|s| (s, parse_smarts(s).unwrap()))
+        .collect();
+
+    for (name, smi) in cages {
+        let base = read_smiles(smi).unwrap();
+        let baseline: Vec<(usize, usize)> = pats
+            .iter()
+            .map(|(_, p)| {
+                let m = match_smarts(&base, p);
+                (m.embedding_count(), m.unique_match_count())
+            })
+            .collect();
+        for trial in 0..50 {
+            let perm = rng.permutation(base.graph().vertex_count());
+            let relabeled = Molecule::perceive(base.graph().relabeled(&perm).unwrap()).unwrap();
+            for ((pat_s, pat), &exp) in pats.iter().zip(baseline.iter()) {
+                let got = match_smarts(&relabeled, pat);
+                assert_eq!(
+                    (got.embedding_count(), got.unique_match_count()),
+                    exp,
+                    "seed={seed} cage={name} trial={trial} pat={pat_s} perm={perm:?}"
+                );
+            }
+        }
+    }
 }

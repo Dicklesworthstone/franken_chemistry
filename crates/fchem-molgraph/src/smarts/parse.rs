@@ -12,6 +12,8 @@ use crate::graph::{Chirality, parse_element};
 use crate::refusal::Refusal;
 use std::collections::BTreeSet;
 
+const MAX_NEGATION_DEPTH: usize = 16;
+
 pub(crate) fn parse_smarts(input: &str) -> Result<SmartsPattern, Refusal> {
     if input.is_empty() {
         return Err(Refusal::smarts_unsupported(
@@ -19,10 +21,12 @@ pub(crate) fn parse_smarts(input: &str) -> Result<SmartsPattern, Refusal> {
             "empty SMARTS pattern is not allowed",
         ));
     }
+    let mut total_atoms = 0usize;
     let mut parser = Parser {
         bytes: input.as_bytes(),
         pos: 0,
         depth: 0,
+        total_atoms: &mut total_atoms,
     };
     let pat = parser.parse_pattern(false)?;
     if parser.pos < parser.bytes.len() {
@@ -49,13 +53,14 @@ struct OpenRing {
     slot_idx: usize,
 }
 
-struct Parser<'a> {
+struct Parser<'a, 'b> {
     bytes: &'a [u8],
     pos: usize,
     depth: usize,
+    total_atoms: &'b mut usize,
 }
 
-impl<'a> Parser<'a> {
+impl Parser<'_, '_> {
     fn peek(&self) -> Option<u8> {
         self.bytes.get(self.pos).copied()
     }
@@ -250,12 +255,13 @@ impl<'a> Parser<'a> {
                 }
                 b'[' | b'*' | b'A' | b'a' | b'B' | b'C' | b'N' | b'O' | b'P' | b'S' | b'F'
                 | b'I' | b'b' | b'c' | b'n' | b'o' | b'p' | b's' => {
-                    if atoms.len() >= MAX_QUERY_ATOMS {
+                    if *self.total_atoms >= MAX_QUERY_ATOMS {
                         return Err(self.err(
                             self.pos,
                             format!("SMARTS pattern exceeds maximum of {MAX_QUERY_ATOMS} query atoms"),
                         ));
                     }
+                    *self.total_atoms += 1;
                     let (expr, atom_depth, has_h_slot) = self.parse_atom()?;
                     max_depth = max_depth.max(atom_depth);
                     let idx = atoms.len();
@@ -378,12 +384,22 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_bond_not(&mut self) -> Result<BondExpr, Refusal> {
-        if self.peek() == Some(b'!') {
+        let mut negs = 0usize;
+        while self.peek() == Some(b'!') {
             self.pos += 1;
-            let inner = self.parse_bond_not()?;
-            return Ok(BondExpr::Not(Box::new(inner)));
+            negs += 1;
+            if negs > MAX_NEGATION_DEPTH {
+                return Err(self.err(
+                    self.pos - 1,
+                    format!("bond negation nesting exceeds limit {MAX_NEGATION_DEPTH}"),
+                ));
+            }
         }
-        self.parse_bond_prim()
+        let mut expr = self.parse_bond_prim()?;
+        for _ in 0..negs {
+            expr = BondExpr::Not(Box::new(expr));
+        }
+        Ok(expr)
     }
 
     fn parse_bond_prim(&mut self) -> Result<BondExpr, Refusal> {
@@ -589,12 +605,22 @@ impl<'a> Parser<'a> {
         max_depth: &mut usize,
         is_term_start: bool,
     ) -> Result<AtomExpr, Refusal> {
-        if self.peek() == Some(b'!') {
+        let mut negs = 0usize;
+        while self.peek() == Some(b'!') {
             self.pos += 1;
-            let inner = self.parse_atom_not(max_depth, false)?;
-            return Ok(AtomExpr::Not(Box::new(inner)));
+            negs += 1;
+            if negs > MAX_NEGATION_DEPTH {
+                return Err(self.err(
+                    self.pos - 1,
+                    format!("atom negation nesting exceeds limit {MAX_NEGATION_DEPTH}"),
+                ));
+            }
         }
-        self.parse_atom_prim(max_depth, is_term_start)
+        let mut expr = self.parse_atom_prim(max_depth, is_term_start && negs == 0)?;
+        for _ in 0..negs {
+            expr = AtomExpr::Not(Box::new(expr));
+        }
+        Ok(expr)
     }
 
     fn parse_atom_prim(
@@ -647,6 +673,7 @@ impl<'a> Parser<'a> {
                 bytes: self.bytes,
                 pos: self.pos,
                 depth: self.depth + 1,
+                total_atoms: self.total_atoms,
             };
             let inner_pat = inner_parser.parse_pattern(true)?;
             self.pos = inner_parser.pos;

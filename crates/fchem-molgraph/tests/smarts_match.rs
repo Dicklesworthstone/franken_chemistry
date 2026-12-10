@@ -92,6 +92,28 @@ fn unit_tests_every_primitive_matching_and_non_matching() {
         ("smallest-ring-r6-match", "C1CCCCC1", "[r6]", 6, 6),
         ("ring-bond-count-x3-naphthalene", "c1ccc2ccccc2c1", "[x3]", 2, 2),
         ("cubane-canonical-R3", "C12C3C4C1C5C2C3C45", "[R3;r4]", 8, 8),
+        // Vismara (1997) cages with tied higher-length relevant cycles (pentaprismane, hexaprismane, aza-pentaprismane)
+        ("pentaprismane-all-R3", "C12C3C4C5C1C6C5C4C3C26", "[R3;r4]", 10, 10),
+        ("pentaprismane-no-R2", "C12C3C4C5C1C6C5C4C3C26", "[R2]", 0, 0),
+        ("hexaprismane-all-R3", "C12C3C4C5C6C1C7C6C5C4C3C27", "[R3;r4]", 12, 12),
+        ("hexaprismane-no-R2", "C12C3C4C5C6C1C7C6C5C4C3C27", "[R2]", 0, 0),
+        ("aza-pentaprismane-N-top-R3", "N12C3C4C5C1C6C5C4C3C26", "[N;R3]", 1, 1),
+        ("aza-pentaprismane-N-bot-R3", "C12C3C4C5C1C6C5C4C3N26", "[N;R3]", 1, 1),
+        // 8 four-rings in a macrocycle (2^8 = 256 tied relevant macrocycles: exact DP without path-cap cutoff)
+        (
+            "macrocycle-8-squares-bridgeheads-R255",
+            "C91CC(C1)C2CC(C2)C3CC(C3)C4CC(C4)C5CC(C5)C6CC(C6)C7CC(C7)C8CC9(C8)",
+            "[R255]",
+            16,
+            16,
+        ),
+        (
+            "macrocycle-8-squares-sides-R129",
+            "C91CC(C1)C2CC(C2)C3CC(C3)C4CC(C4)C5CC(C5)C6CC(C6)C7CC(C7)C8CC9(C8)",
+            "[R129]",
+            16,
+            16,
+        ),
         // Recursive environments $(...) (plan BD-182.02 explicit fixture)
         ("recursive-carbonyl-c-match", "CC(=O)C", "[C;$(C=O)]", 1, 1),
         ("recursive-carbonyl-c-nomatch", "CCC", "[C;$(C=O)]", 0, 0),

@@ -164,7 +164,7 @@ stereo-pair fixtures; insert-time collision checks are fchem-registry's.
   `Validated`.
 - No FFI or process link to an external chemistry or ML tool (G-SUB-11 allows those only under `tests/oracles/`; this
   crate has none, and its CG3-02 oracle is plain Rust in `tests/support/oracle.rs`). RDKit is never linked (CGO-02).
-- The SMARTS subset (`fchem.smarts-subset.v1`, BD-182) is structure-only matching carrying no colour, grant or property claim (INV-RUNG-07); mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's.
+- The SMARTS subset (`fchem.smarts-subset.v1`, BD-182) is structure-only matching carrying no colour, grant or property claim (INV-RUNG-07); mol/SDF, CIF, XYZ and OPTIMADE are fchem-io's. For molecules exceeding `SIZE_CAP_HEAVY_ATOMS` (200 heavy atoms), `match_smarts` skips canonical stereo classification so no vertex is treated as `StereoState::Specified` (`@`/`@@` evaluate false and `[!@]` evaluates true; split into fragments ≤ 200 heavy atoms before chiral SMARTS matching). `R<n>` saturates at `u8::MAX` (255) for vertices lying in ≥ 255 Vismara relevant cycles.
 - Rings: FD-20 `fnx-algorithms` is not linked (§41.3 fallback); the fnx-agreement items of BD-036.03 are not met.
 - Stereo: only tetrahedral centres and double bonds outside rings of size ≤ 7. Allene, atropisomer, square-planar
   and ring cis/trans (ring size < 8) specifications are not encoded and are reported `NotStereogenic`. An element
