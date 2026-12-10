@@ -31,8 +31,8 @@ const CONTRACT_MD: &str = include_str!("../CONTRACT.md");
 const CGR80_OC_TOML: &str = include_str!("../../../registries/oc/g_vv_cgr_80.toml");
 
 fn emit_bd505(line: &LogLine) {
+    let rendered = line.render().expect("valid §56.0 log line");
     if std::env::var_os("FCHEM_BD505_EMIT_LOGS").is_some() {
-        let rendered = line.render().expect("valid §56.0 log line");
         println!("FCHEM_BD505_LOG:{rendered}");
     }
 }
@@ -630,8 +630,10 @@ fn bd_505_04_oc_envelope_driver_sealing_honest_envelope_and_monotone_properties(
     emit_bd505(
         &LogLine::check("BD-505.04", "oc-envelope/honest-and-monotone-properties", started)
             .input("seed_root", h_seeds_a.seed_root_digest.clone())
-            .input("seed_honest_env", format!("seed:{ENV_SEED}"))
-            .input("seed_monotone", format!("seed:{MONO_SEED}"))
+            .input("seed", format!("seed:{ENV_SEED}"))
+            .input("monotone_seed", b3(format!("seed:{MONO_SEED}").as_bytes()))
+            .extra("seed_honest_env_hex", json_str(&format!("{ENV_SEED:#x}")))
+            .extra("seed_monotone_hex", json_str(&format!("{MONO_SEED:#x}")))
             .extra("honest_env_reps", REPS.to_string())
             .extra("honest_env_failures", env_failures.to_string())
             .extra("observed_freq", json_f64(observed_freq))
