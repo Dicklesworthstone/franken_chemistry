@@ -7,12 +7,13 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-/// The gate kinds a register line may declare. `StochasticOperatingCharacteristic` is not declarable here: it needs its
-/// OC record (false-failure rate, power, seeds, diagnostics), which BD-505 supplies (CGR-80).
-pub const DECLARABLE_KINDS: [&str; 3] = [
+/// All four gate kinds a register line may declare (§48.2; INV-VV-80; BD-505.01).
+/// `StochasticOperatingCharacteristic` must carry its committed `registries/oc/<slug>.toml` record path.
+pub const DECLARABLE_KINDS: [&str; 4] = [
     "DeterministicInvariant",
     "NumericalConvergence",
     "EmpiricalValidation",
+    "StochasticOperatingCharacteristic",
 ];
 
 /// One gate register line.
@@ -20,8 +21,10 @@ pub const DECLARABLE_KINDS: [&str; 3] = [
 pub struct GateLine {
     /// The gate id, e.g. `G-VV-CG1-02`.
     pub id: String,
-    /// The declared kind, one of [`DECLARABLE_KINDS`], or `None` when no kind is declared yet.
+    /// The declared kind, one of [`DECLARABLE_KINDS`].
     pub kind: Option<String>,
+    /// The `registries/oc/*.toml` path for `StochasticOperatingCharacteristic` gates.
+    pub oc_record: Option<String>,
 }
 
 /// A register refusal: the 1-based line and what is wrong with it.
@@ -75,18 +78,15 @@ fn content_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     })
 }
 
-/// Parse the gate register. Refuses a malformed id, a duplicate id, an unknown or undeclarable kind, extra tokens and
-/// an empty register.
+/// Parse the gate register. Refuses a malformed id, a duplicate id, a gate without a `GateKind` (INV-VV-80),
+/// an unknown kind, a `StochasticOperatingCharacteristic` gate without a `registries/oc/*.toml` record path,
+/// unexpected extra tokens, and an empty register.
 pub fn parse_gate_register(text: &str) -> Result<Vec<GateLine>, RegisterError> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
     for (n, line) in content_lines(text) {
         let mut tokens = line.split_whitespace();
         let id = tokens.next().unwrap_or_default();
-        let kind = tokens.next();
-        if let Some(extra) = tokens.next() {
-            return Err(err(n, format!("unexpected token `{extra}` after `{id}`")));
-        }
         if !is_gate_id(id) {
             return Err(err(
                 n,
@@ -96,20 +96,42 @@ pub fn parse_gate_register(text: &str) -> Result<Vec<GateLine>, RegisterError> {
         if !seen.insert(id.to_owned()) {
             return Err(err(n, format!("duplicate gate id `{id}`")));
         }
-        if let Some(k) = kind {
-            if k == "StochasticOperatingCharacteristic" {
+        let Some(k) = tokens.next() else {
+            return Err(err(
+                n,
+                format!("`{id}` declares no GateKind (INV-VV-80; every register gate must declare one)"),
+            ));
+        };
+        if !DECLARABLE_KINDS.contains(&k) {
+            return Err(err(n, format!("`{id}`: unknown gate kind `{k}`")));
+        }
+        let oc_record = if k == "StochasticOperatingCharacteristic" {
+            let Some(path) = tokens.next() else {
                 return Err(err(
                     n,
-                    format!("`{id}`: a stochastic kind needs its OC record (BD-505, CGR-80)"),
+                    format!("`{id}`: a stochastic kind needs its OC record path under `registries/oc/*.toml` (BD-505, CGR-80)"),
+                ));
+            };
+            if !path.starts_with("registries/oc/")
+                || !path.ends_with(".toml")
+                || path.contains("..")
+            {
+                return Err(err(
+                    n,
+                    format!("`{id}`: OC record `{path}` must sit under `registries/oc/*.toml`"),
                 ));
             }
-            if !DECLARABLE_KINDS.contains(&k) {
-                return Err(err(n, format!("`{id}`: unknown gate kind `{k}`")));
-            }
+            Some(path.to_owned())
+        } else {
+            None
+        };
+        if let Some(extra) = tokens.next() {
+            return Err(err(n, format!("unexpected token `{extra}` after `{id}`")));
         }
         out.push(GateLine {
             id: id.to_owned(),
-            kind: kind.map(str::to_owned),
+            kind: Some(k.to_owned()),
+            oc_record,
         });
     }
     if out.is_empty() {
@@ -171,13 +193,25 @@ pub fn render_gate_enum(lines: &[GateLine]) -> String {
             l.id
         );
     }
-    s.push_str("        }\n    }\n\n    /// The kind declared in the register, if any (INV-VV-80).\n    #[must_use]\n    pub const fn declared_kind_tag(self) -> Option<&'static str> {\n        match self {\n");
+    s.push_str("        }\n    }\n\n    /// The kind declared in the register (INV-VV-80).\n    #[must_use]\n    pub const fn declared_kind_tag(self) -> Option<&'static str> {\n        match self {\n");
     for l in lines.iter().filter(|l| l.kind.is_some()) {
         let _ = writeln!(
             s,
             "            GateId::{} => Some({:?}),",
             variant_name(&l.id),
             l.kind.as_deref().unwrap_or_default()
+        );
+    }
+    if lines.iter().any(|l| l.kind.is_none()) {
+        s.push_str("            _ => None,\n");
+    }
+    s.push_str("        }\n    }\n\n    /// The committed OC record path declared for a stochastic register gate (CGR-80; BD-505).\n    #[must_use]\n    pub const fn declared_oc_record(self) -> Option<&'static str> {\n        match self {\n");
+    for l in lines.iter().filter(|l| l.oc_record.is_some()) {
+        let _ = writeln!(
+            s,
+            "            GateId::{} => Some({:?}),",
+            variant_name(&l.id),
+            l.oc_record.as_deref().unwrap_or_default()
         );
     }
     s.push_str("            _ => None,\n        }\n    }\n}\n");

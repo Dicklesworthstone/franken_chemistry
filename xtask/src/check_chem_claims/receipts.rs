@@ -143,6 +143,134 @@ pub fn parse_gate_inputs(text: &str) -> Result<BTreeMap<String, GateInputs>, Str
     Ok(out)
 }
 
+/// CGR-80 OC-envelope summary embedded inside a gate receipt for `StochasticOperatingCharacteristic`
+/// battery gates (BD-505.05; §49.3 rule 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OcEnvelopeSummary {
+    /// Workspace-relative OC record path (`registries/oc/*.toml`).
+    pub oc_record: String,
+    /// `b3:<64hex>` digest of the sealed seed root.
+    pub seed_root_digest: String,
+    /// Number of independent honest seeds run (`>= 2`).
+    pub honest_seeds: u64,
+    /// Observed honest failures.
+    pub honest_failures: u64,
+    /// Registered honest failure cutoff (`accept_max_honest_failures`).
+    pub accept_max_honest_failures: u64,
+    /// True iff `honest_failures <= accept_max_honest_failures`.
+    pub honest_accepted: bool,
+    /// Number of independent planted seeds run (`>= 2`).
+    pub planted_seeds: u64,
+    /// Observed planted failures / detections.
+    pub planted_failures: u64,
+    /// Registered planted cutoff.
+    pub planted_cutoff: u64,
+    /// True iff the planted arm was detected / rejected by the envelope.
+    pub planted_detected: bool,
+}
+
+impl OcEnvelopeSummary {
+    fn parse_obj(o: &BTreeMap<String, JsonValue>) -> Result<Self, String> {
+        const ENV_FIELDS: [&str; 10] = [
+            "oc_record",
+            "seed_root_digest",
+            "honest_seeds",
+            "honest_failures",
+            "accept_max_honest_failures",
+            "honest_accepted",
+            "planted_seeds",
+            "planted_failures",
+            "planted_cutoff",
+            "planted_detected",
+        ];
+        if let Some(k) = o.keys().find(|k| !ENV_FIELDS.contains(&k.as_str())) {
+            return Err(format!("receipt.oc_envelope: unknown field `{k}`"));
+        }
+        let get_u64 = |k: &str| -> Result<u64, String> {
+            o.get(k)
+                .and_then(JsonValue::as_u64)
+                .ok_or_else(|| format!("receipt.oc_envelope: `{k}` must be a non-negative integer"))
+        };
+        let get_bool = |k: &str| -> Result<bool, String> {
+            match o.get(k) {
+                Some(JsonValue::Bool(b)) => Ok(*b),
+                _ => Err(format!("receipt.oc_envelope: `{k}` must be a boolean")),
+            }
+        };
+        Ok(Self {
+            oc_record: obj_str(o, "oc_record")?.to_owned(),
+            seed_root_digest: obj_str(o, "seed_root_digest")?.to_owned(),
+            honest_seeds: get_u64("honest_seeds")?,
+            honest_failures: get_u64("honest_failures")?,
+            accept_max_honest_failures: get_u64("accept_max_honest_failures")?,
+            honest_accepted: get_bool("honest_accepted")?,
+            planted_seeds: get_u64("planted_seeds")?,
+            planted_failures: get_u64("planted_failures")?,
+            planted_cutoff: get_u64("planted_cutoff")?,
+            planted_detected: get_bool("planted_detected")?,
+        })
+    }
+
+    fn validate_for_gate(&self, gate: &str) -> Result<(), String> {
+        if !self.oc_record.starts_with("registries/oc/") || !self.oc_record.ends_with(".toml") {
+            return Err(format!(
+                "{gate}: CGR-80 envelope oc_record `{}` must sit under `registries/oc/*.toml`",
+                self.oc_record
+            ));
+        }
+        let valid_b3 = self
+            .seed_root_digest
+            .strip_prefix("b3:")
+            .is_some_and(|h| {
+                h.len() == 64
+                    && h.bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            });
+        if !valid_b3 {
+            return Err(format!(
+                "{gate}: CGR-80 envelope seed_root_digest `{}` is not valid `b3:<64hex>`",
+                self.seed_root_digest
+            ));
+        }
+        if self.honest_seeds < 2 || self.planted_seeds < 2 {
+            return Err(format!(
+                "{gate}: CGR-80 envelope requires independent multi-seed arms (got honest_seeds={}, planted_seeds={}); a single seeded run never makes a stochastic gate green",
+                self.honest_seeds, self.planted_seeds
+            ));
+        }
+        if self.honest_failures > self.accept_max_honest_failures || !self.honest_accepted {
+            return Err(format!(
+                "{gate}: CGR-80 envelope honest arm failed (honest_failures={} > accept_max_honest_failures={}, honest_accepted={})",
+                self.honest_failures, self.accept_max_honest_failures, self.honest_accepted
+            ));
+        }
+        if !self.planted_detected {
+            return Err(format!(
+                "{gate}: CGR-80 envelope planted arm was not detected (planted_failures={}, planted_cutoff={})",
+                self.planted_failures, self.planted_cutoff
+            ));
+        }
+        Ok(())
+    }
+
+    fn render_json(&self) -> String {
+        use crate::json::format_json_string as j;
+        format!(
+            "{{\"oc_record\":{},\"seed_root_digest\":{},\"honest_seeds\":{},\"honest_failures\":{},\"accept_max_honest_failures\":{},\"honest_accepted\":{},\"planted_seeds\":{},\"planted_failures\":{},\"planted_cutoff\":{},\"planted_detected\":{}}}",
+            j(&self.oc_record),
+            j(&self.seed_root_digest),
+            self.honest_seeds,
+            self.honest_failures,
+            self.accept_max_honest_failures,
+            self.honest_accepted,
+            self.planted_seeds,
+            self.planted_failures,
+            self.planted_cutoff,
+            self.planted_detected,
+        )
+    }
+}
+
 /// One receipt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Receipt {
@@ -156,6 +284,8 @@ pub struct Receipt {
     pub honest: String,
     pub tested_subject: Option<String>,
     pub target_subject: Option<String>,
+    /// Required for `StochasticOperatingCharacteristic` battery gates (rule 7; BD-505.05).
+    pub oc_envelope: Option<OcEnvelopeSummary>,
 }
 
 fn obj_str<'a>(o: &'a BTreeMap<String, JsonValue>, k: &str) -> Result<&'a str, String> {
@@ -189,7 +319,7 @@ fn str_map(o: &BTreeMap<String, JsonValue>, k: &str) -> Result<BTreeMap<String, 
 pub fn parse_receipt(text: &str) -> Result<Receipt, String> {
     let root = parse_json_strict(text).map_err(|e| format!("receipt: {e}"))?;
     let o = root.as_object().ok_or("receipt: not an object")?;
-    const FIELDS: [&str; 11] = [
+    const FIELDS: [&str; 12] = [
         "schema",
         "gate",
         "row",
@@ -201,6 +331,7 @@ pub fn parse_receipt(text: &str) -> Result<Receipt, String> {
         "outcomes",
         "tested_subject",
         "target_subject",
+        "oc_envelope",
     ];
     if let Some(k) = o.keys().find(|k| !FIELDS.contains(&k.as_str())) {
         return Err(format!("receipt: unknown field `{k}`"));
@@ -257,6 +388,11 @@ pub fn parse_receipt(text: &str) -> Result<Receipt, String> {
             .ok_or("receipt: outcomes.honest is required")?,
         tested_subject: opt_str(o, "tested_subject")?,
         target_subject: opt_str(o, "target_subject")?,
+        oc_envelope: match o.get("oc_envelope") {
+            None | Some(JsonValue::Null) => None,
+            Some(JsonValue::Object(eo)) => Some(OcEnvelopeSummary::parse_obj(eo)?),
+            Some(_) => return Err("receipt: `oc_envelope` must be an object or null".into()),
+        },
     })
 }
 
@@ -274,10 +410,14 @@ pub fn render_receipt(r: &Receipt) -> String {
         )
     };
     let opt = |v: &Option<String>| v.as_deref().map_or_else(|| "null".to_owned(), j);
+    let env_tail = match &r.oc_envelope {
+        None => String::new(),
+        Some(ev) => format!(",\"oc_envelope\":{}", ev.render_json()),
+    };
     format!(
         "{{\"schema\":{},\"gate\":{},\"row\":{},\"revision\":{},\"digest_version\":{},\"digests\":{},\
          \"observed_reads\":[{}],\"env\":{},\"outcomes\":{{\"planted\":{},\"honest\":{}}},\"tested_subject\":{},\
-         \"target_subject\":{}}}\n",
+         \"target_subject\":{}{}}}\n",
         j(RECEIPT_SCHEMA),
         j(&r.gate),
         j(&r.row),
@@ -293,7 +433,8 @@ pub fn render_receipt(r: &Receipt) -> String {
         j(&r.planted),
         j(&r.honest),
         opt(&r.tested_subject),
-        opt(&r.target_subject)
+        opt(&r.target_subject),
+        env_tail,
     )
 }
 
@@ -631,24 +772,38 @@ pub fn derive(r: &Row, env: &ReceiptEnv) -> Derived {
         }
     }
     for g in &r.gate_battery {
+        let verified_rc = match r.gate_evidence.get(g) {
+            None => {
+                common.push(format!("{g}: no gate_evidence entry (missing evidence)"));
+                None
+            }
+            Some(ge) => match verify(env, &r.key, g, ge) {
+                Ok((_, rc)) => Some(rc),
+                Err(m) => {
+                    common.push(m);
+                    None
+                }
+            },
+        };
         match env.kinds.get(g) {
             None => liveness.push(format!("{g} is not in the gate register")),
             Some(None) => liveness.push(format!(
                 "{g} declares no GateKind (INV-VV-80), so no liveness pair can register (CGR-06)"
             )),
-            Some(Some(k)) if k.starts_with("StochasticOperatingCharacteristic") => liveness.push(format!(
-                "{g} is a StochasticOperatingCharacteristic gate: it needs a current CGR-80 envelope receipt, and no \
-                 envelope reader exists yet (BD-505); a single seeded run never makes it green"
-            )),
-            Some(Some(_)) => {}
-        }
-        match r.gate_evidence.get(g) {
-            None => common.push(format!("{g}: no gate_evidence entry (missing evidence)")),
-            Some(ge) => {
-                if let Err(m) = verify(env, &r.key, g, ge) {
-                    common.push(m);
+            Some(Some(k)) if k.starts_with("StochasticOperatingCharacteristic") => {
+                match verified_rc.as_ref().and_then(|rc| rc.oc_envelope.as_ref()) {
+                    Some(oc_env) => {
+                        if let Err(err) = oc_env.validate_for_gate(g) {
+                            liveness.push(err);
+                        }
+                    }
+                    None => liveness.push(format!(
+                        "{g} is a StochasticOperatingCharacteristic gate: needs a current candidate-bound CGR-80 \
+                         envelope receipt (BD-505); a single seeded run never makes it green"
+                    )),
                 }
             }
+            Some(Some(_)) => {}
         }
     }
     common.extend(liveness.iter().cloned());

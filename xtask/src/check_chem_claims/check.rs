@@ -39,8 +39,7 @@ pub const NOT_CHECKED: [(&str, &str); 2] = [
     ("rule-13-null-r-dr-x2-08", "BD-154.04"),
 ];
 /// Clauses decided fail-closed (the row is refused or held `ungated`) until their input exists, with its bead.
-pub const FAIL_CLOSED: [(&str, &str); 7] = [
-    ("rule-7-cgr80-envelope", "BD-505"),
+pub const FAIL_CLOSED: [(&str, &str); 6] = [
     ("rule-8-endpoint-validation", "BD-459"),
     ("rule-8-kver-threshold-grant", "BD-450"),
     ("rule-11-er-v-admission", "BD-049"),

@@ -224,16 +224,13 @@ fn rule_7_and_11_a_green_rows_battery_is_live_and_er_v_is_never_green() {
         ok,
         t,
     ));
-    // Planted: an undeclared kind (G-VV-CG0-02 has no GateKind in gates.txt); a StochasticOperatingCharacteristic gate; ER-V.
+    // Planted: an undeclared kind (synthetic kind-less gate entry); a StochasticOperatingCharacteristic gate; ER-V.
     let t = Instant::now();
-    assert_eq!(
-        ctx.receipts.kinds.get("G-VV-CG0-02"),
-        Some(&None),
-        "test fixture expects G-VV-CG0-02 to lack a declared GateKind in gates.txt"
-    );
+    let mut no_kind_env = env.clone();
+    no_kind_env.kinds.insert("G-VV-CG0-02".into(), None);
     let mut no_kind = green.clone();
     no_kind.gate_battery.insert("G-VV-CG0-02".into());
-    let got = details(&ctx, no_kind, "rule-7");
+    let got = details(&context_with(no_kind_env), no_kind, "rule-7");
     let ok = got
         .iter()
         .any(|x| x.contains("G-VV-CG0-02 declares no GateKind"));

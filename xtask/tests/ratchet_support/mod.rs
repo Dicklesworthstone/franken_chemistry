@@ -68,7 +68,7 @@ pub fn gates() -> BTreeSet<String> {
     read_gates(&ws_text("crates/fchem-vv/registers/gates.txt"))
 }
 
-/// Every OC record fixture, keyed `oc/<file>` as a tolerance entry names it.
+/// Every OC record fixture (`oc/<file>`) plus every committed workspace OC record (`registries/oc/<file>`).
 pub fn oc_fixtures() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for e in std::fs::read_dir(fixtures().join("oc"))
@@ -80,6 +80,17 @@ pub fn oc_fixtures() -> BTreeMap<String, String> {
             format!("oc/{name}"),
             std::fs::read_to_string(e.path()).expect("oc text"),
         );
+    }
+    if let Ok(entries) = std::fs::read_dir(ws_root().join("registries/oc")) {
+        for e in entries.flatten() {
+            if e.path().is_file() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                out.insert(
+                    format!("registries/oc/{name}"),
+                    std::fs::read_to_string(e.path()).expect("workspace oc text"),
+                );
+            }
+        }
     }
     out
 }

@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-VV-CG3-09 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-VV-CG3-09"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-rung-md:non-stationary-or-mis-scaled-se-variance-ratio"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:batch-means-20-blocks-ess", "autocorrelation:lag-1-ar-integrated-tau", "equilibration:stationary-block-prefix-discard"]
+equilibration = "stationary observable verified before batch-means SE comparison across t and 2t"
+start_states = ["dispersed-stationary-start-a", "dispersed-stationary-start-b"]
+unsupported = ["non-ergodic-metastable-drift", "aging-sub-tg-relaxation"]
+dependence = "Independent sealed seeds; ln(SE_2t^2 / SE_t^2) expectation tested against ln(1/2) over seeds (§48.6)."
+multiplicity = "Single stochastic scaling test per registered observable; never a single-run fixed ratio."
+scaling_test_mode = "expectation_or_distributional"

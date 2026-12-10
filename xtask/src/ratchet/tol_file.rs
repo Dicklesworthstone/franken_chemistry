@@ -426,6 +426,21 @@ impl OcRecord {
         };
         let dependence = string(f.take("dependence")?, "dependence")?;
         let multiplicity = string(f.take("multiplicity")?, "multiplicity")?;
+        // Optional CGR-80 OC-record fields (BD-505.03): admitted without breaking M0 CGR-05 records.
+        for opt_key in [
+            "power",
+            "planted_seeds",
+            "accept_min_planted_detections",
+            "alternative",
+            "diagnostics",
+            "equilibration",
+            "start_states",
+            "unsupported",
+            "scaling_test_mode",
+            "every_honest_run_must_pass",
+        ] {
+            let _ = f.opt(opt_key);
+        }
         f.done()?;
         Ok(OcRecord {
             gate,

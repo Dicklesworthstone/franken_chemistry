@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-VV-CG5-05 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-VV-CG5-05"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-rung-network:PD-185-trapped-multi-seed-double-well-sampler"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:per-seed-effective-sample-size", "autocorrelation:per-seed-integrated-autocorrelation", "equilibration:dispersed-basin-between-seed-disagreement-test"]
+equilibration = "explicit per-seed equilibration plus between-seed basin agreement across dispersed starting states"
+start_states = ["left-basin-start--1", "right-basin-start-+1", "saddle-adjacent-start-0"]
+unsupported = ["high-barrier-metastable-switching-above-12kT", "rare-nucleation-events"]
+dependence = "Independent counter-based seeds from dispersed starting states; CI overlap alone never admits equilibrium."
+multiplicity = "Between-seed agreement test at registered false-failure rate 0.01 over sealed seeds."
+scaling_test_mode = "not_applicable"

@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-GYM-80 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-GYM-80"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-gym:PD-183a-confounded-run-order-allocation"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:effective-blocks-split-plot-df", "autocorrelation:within-block-run-order-correlation", "equilibration:randomized-complete-block-design-lock"]
+equilibration = "allocation plan sealed before experimental execution"
+start_states = ["randomized-complete-block-seed-0"]
+unsupported = ["unmeasured-confounding-across-unblocked-batches"]
+dependence = "Independent sealed allocation plans with split-plot unit hierarchy accounted in variance."
+multiplicity = "Exact OC power and Type-I error envelope over sealed experimental designs."
+scaling_test_mode = "not_applicable"

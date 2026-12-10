@@ -2149,6 +2149,58 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
                 "cg4_01_honest_m0_tree_passes_under_injection_at_every_await_point",
             ),
         ),
+        // G-VV-CGR-80 (BD-505.03/.05/.06/.07): Registration (PD-185b), Rule 7, and Envelope (0.05 stream).
+        pair(
+            G::G_VV_CGR_80,
+            "registration",
+            described(
+                "PD-185b: stochastic gate written as every-honest-run-passes",
+                t(
+                    VV,
+                    "tests/gate_kind_cgr80.rs",
+                    "bd_505_03_registration_arm_pd185b_planted_refused_and_honest_accepted",
+                ),
+            ),
+            t(
+                VV,
+                "tests/gate_kind_cgr80.rs",
+                "bd_505_03_registration_arm_pd185b_planted_refused_and_honest_accepted",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_80,
+            "rule-7",
+            described(
+                "single-seed stochastic gate receipt without OC envelope",
+                t(
+                    XT,
+                    "tests/cgr_80_rule7.rs",
+                    "bd_505_05_rule_7_arm_planted_one_seed_refused_and_honest_envelope_accepted",
+                ),
+            ),
+            t(
+                XT,
+                "tests/cgr_80_rule7.rs",
+                "bd_505_05_rule_7_arm_planted_one_seed_refused_and_honest_envelope_accepted",
+            ),
+        ),
+        pair(
+            G::G_VV_CGR_80,
+            "envelope",
+            described(
+                "planted 0.05 failure-rate Bernoulli stream under 500-seed <= 11 envelope",
+                t(
+                    VV,
+                    "tests/oc_envelope_e2e.rs",
+                    "cgr_80_e2e_bernoulli_500_seeds_honest_planted_and_near_null",
+                ),
+            ),
+            t(
+                VV,
+                "tests/oc_envelope_e2e.rs",
+                "cgr_80_e2e_bernoulli_500_seeds_honest_planted_and_near_null",
+            ),
+        ),
     ]
 }
 

@@ -195,5 +195,15 @@ required-features = ["gauntlet"]
 name = "journey_ledger"
 required-features = ["gauntlet"]
 
+# BD-505.01-.04: GateKind INV-VV-80, exact binomial counts, CGR-80 registration (PD-185b), OC-envelope driver properties.
+[[test]]
+name = "gate_kind_cgr80"
+required-features = ["gauntlet"]
+
+# BD-505.06-.07: 500-seed Bernoulli OC-envelope e2e fixture, near-null refusal, and candidate-bound gate_evidence schema check.
+[[test]]
+name = "oc_envelope_e2e"
+required-features = ["gauntlet"]
+
 [lints]
 workspace = true

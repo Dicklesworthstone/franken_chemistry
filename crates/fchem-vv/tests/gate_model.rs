@@ -12,7 +12,7 @@ mod support;
 use fchem_vv::fixtures::pd04_global_fit_claim;
 use fchem_vv::gauntlet::asymptotic::AsymptoticRangeRule;
 use fchem_vv::gauntlet::register::{parse_gate_register, parse_pd_register};
-use fchem_vv::gauntlet::tolerances::{TolKey, ToleranceFile};
+use fchem_vv::gauntlet::tolerances::ToleranceFile;
 use fchem_vv::gauntlet::{
     AuditVerdict, ChemAudit, FixtureRef, GateId, GateKind, PlantedDefectId, Prob,
     SamplerDiagnostic, SlowObservable, StateView, fold_verdicts,
@@ -20,7 +20,7 @@ use fchem_vv::gauntlet::{
 use fchem_vv::harness::libtest::TestOutcome;
 use fchem_vv::harness::log::{LogLine, b3, json_str};
 use fchem_vv::harness::{ArmEvidence, ArmPair, LivenessRule};
-use fchem_vv::planted::{LivenessPair, PlantedArm, Registry, RegistryError, entries};
+use fchem_vv::planted::{Registry, entries};
 use support::{CASES, Log, Rng, base_seed, case_seed, seed_input};
 
 const GATES_TXT: &str = include_str!("../registers/gates.txt");
@@ -121,11 +121,16 @@ fn unknown_or_malformed_gate_ids_fail_generation() {
         ("G-VV-cg1-02\n", "lower-case id"),
         ("G-VV-CG1-0x\n", "non-digit serial"),
         ("GVV-CG1-02\n", "no G- prefix"),
-        ("G-VV-CG1-02\nG-VV-CG1-02\n", "duplicate"),
+        ("G-VV-CG1-02\n", "missing GateKind (INV-VV-80)"),
+        ("G-VV-CG1-02 DeterministicInvariant\nG-VV-CG1-02 DeterministicInvariant\n", "duplicate"),
         ("G-VV-CG1-02 Convergent\n", "unknown kind"),
         (
             "G-VV-CG1-02 StochasticOperatingCharacteristic\n",
             "stochastic without its OC record",
+        ),
+        (
+            "G-VV-CG1-02 StochasticOperatingCharacteristic not_in_oc.toml\n",
+            "stochastic OC record outside registries/oc/",
         ),
         (
             "G-VV-CG1-02 DeterministicInvariant extra\n",
@@ -154,31 +159,20 @@ fn unknown_or_malformed_gate_ids_fail_generation() {
 
 #[test]
 fn a_gate_without_a_kind_cannot_register() {
+    // INV-VV-80 (BD-505.01): every single one of the 264 committed register gates declares a GateKind,
+    // and any register line omitting a GateKind fails parse_gate_register fail-closed.
+    assert!(
+        parse_gate_register("G-VV-CG0-02\n").is_err(),
+        "a register gate without a GateKind must be refused (INV-VV-80)"
+    );
+    for g in GateId::ALL {
+        assert!(
+            g.declared_kind().is_some(),
+            "{g} in committed registers/gates.txt lacks a GateKind (INV-VV-80)"
+        );
+    }
     let tol = ToleranceFile::committed().expect("committed tolerances");
-    let kindless = GateId::ALL
-        .iter()
-        .copied()
-        .find(|g| g.declared_kind().is_none())
-        .expect("the register still has gates awaiting BD-505's kind declarations");
-    let t = FixtureRef::new(
-        "fchem-vv",
-        "tests/gate_model.rs",
-        "a_gate_without_a_kind_cannot_register",
-    );
-    let pair = LivenessPair {
-        gate: kindless,
-        arm: "synthetic",
-        planted: PlantedArm::Defect {
-            id: PlantedDefectId::PD_04,
-            test: t,
-        },
-        honest: t,
-        tol: TolKey::gate(kindless),
-    };
-    assert_eq!(
-        Registry::new(vec![pair], &tol),
-        Err(RegistryError::KindMissing(kindless))
-    );
+    let _ = Registry::new(entries::registered_pairs(), &tol).expect("committed registry valid");
     for p in entries::registered_pairs() {
         assert!(
             p.gate.declared_kind().is_some(),
@@ -193,6 +187,10 @@ fn a_gate_without_a_kind_cannot_register() {
     assert_eq!(
         GateId::G_VV_CGR_06.declared_kind(),
         Some(GateKind::DeterministicInvariant)
+    );
+    assert_eq!(
+        GateId::G_RUNG_07.declared_kind(),
+        Some(GateKind::EmpiricalValidation)
     );
 }
 
@@ -216,11 +214,21 @@ fn the_stochastic_kind_carries_its_operating_characteristic_fields() {
         unsupported: vec![SlowObservable("a metastable transition".into())],
     };
     assert_eq!(kind.name(), "StochasticOperatingCharacteristic");
-    // No register gate resolves to the stochastic kind from a bare tag: its OC record is BD-505's (CGR-80).
-    assert!(GateId::ALL.iter().all(|g| !matches!(
-        g.declared_kind(),
-        Some(GateKind::StochasticOperatingCharacteristic { .. })
-    )));
+    // Registered stochastic gates resolve to StochasticOperatingCharacteristic via their committed registries/oc/*.toml record (BD-505).
+    assert!(matches!(
+        GateId::G_VV_CGR_80.declared_kind(),
+        Some(GateKind::StochasticOperatingCharacteristic { seeds: 500, .. })
+    ));
+    let soc_count = GateId::ALL
+        .iter()
+        .filter(|g| {
+            matches!(
+                g.declared_kind(),
+                Some(GateKind::StochasticOperatingCharacteristic { .. })
+            )
+        })
+        .count();
+    assert_eq!(soc_count, 11, "11 committed stochastic gates carry registries/oc/*.toml records");
 }
 
 #[test]

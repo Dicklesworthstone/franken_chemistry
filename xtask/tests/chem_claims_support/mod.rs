@@ -257,6 +257,7 @@ pub fn receipt(env: &ReceiptEnv, row: &Row, revision: Option<&str>) -> Receipt {
         honest: "passed".into(),
         tested_subject: Some(row.key.subject_family.clone()),
         target_subject: Some(row.key.subject_family.clone()),
+        oc_envelope: None,
     }
 }
 

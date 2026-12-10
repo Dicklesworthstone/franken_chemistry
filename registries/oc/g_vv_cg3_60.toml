@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-VV-CG3-60 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-VV-CG3-60"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-rung-md:PD-167-kinetic-config-mismatch-and-PD-168-npt-compressibility-mismatch"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:n_eff-from-integrated-autocorrelation", "autocorrelation:volume-and-temperature-tau-int", "equilibration:nvt-then-npt-burnin-discard"]
+equilibration = "NVT equilibration followed by NPT equilibration discard before fluctuation-compressibility sampling"
+start_states = ["compressed-box-start", "expanded-box-start"]
+unsupported = ["phase-coexistence-nucleation", "polymer-segmental-caging"]
+dependence = "Independent sealed trajectories; joint temperature/volume error includes measured autocorrelation n_eff."
+multiplicity = "Registered family over kinetic-config temperature and NPT compressibility fluctuation arms."
+scaling_test_mode = "expectation_or_distributional"

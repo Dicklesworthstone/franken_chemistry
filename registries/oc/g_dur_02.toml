@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-DUR-02 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-DUR-02"
+seeds = 500
+accept_max_honest_failures = 38
+null_rate = 0.05
+max_false_rejection = 0.01
+false_rejection = 0.004606
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-durability:two-channel-0.10-fpr-or-curvature-regime-change"
+alternative_rate = 0.10
+min_detection = 0.95
+detection = 0.960660
+diagnostics = ["ess:independent-aging-panel-replicates", "autocorrelation:within-specimen-residual-lag-check", "equilibration:pre-transition-arrhenius-baseline"]
+equilibration = "baseline Arrhenius calibration established prior to curvature / regime-change test"
+start_states = ["isothermal-window-110C-125C-140C"]
+unsupported = ["unobserved-low-temperature-mechanism-onset-below-measured-window"]
+dependence = "Independent sealed synthetic aging panels; §48.2 D1P-044 false-positive arm (<=38/500 at p=0.05, 0.10-FPR passes w.p. 0.039)."
+multiplicity = "Separate frozen false-positive and curvature-power arms judged by exact binomial cutoffs."
+scaling_test_mode = "not_applicable"

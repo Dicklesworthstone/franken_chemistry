@@ -9,8 +9,10 @@
 //! Nothing here mints a colour or a grant: a verdict is a gate outcome, not a claim (CGR-03).
 
 pub mod asymptotic;
+pub mod binomial;
 pub mod det;
 pub mod lint;
+pub mod oc_envelope;
 pub mod oracle;
 pub mod register;
 pub mod tolerances;
@@ -56,6 +58,110 @@ impl GateId {
             })
     }
 
+    /// Committed OC-record text embedded for each registered `StochasticOperatingCharacteristic` gate (BD-505.01/.03).
+    #[must_use]
+    pub fn committed_oc_record_toml(self) -> Option<&'static str> {
+        match self.declared_oc_record() {
+            Some("registries/oc/g_vv_cgr_80.toml") => {
+                Some(include_str!("../../../../registries/oc/g_vv_cgr_80.toml"))
+            }
+            Some("registries/oc/g_vv_cg2_61.toml") => {
+                Some(include_str!("../../../../registries/oc/g_vv_cg2_61.toml"))
+            }
+            Some("registries/oc/g_vv_cg3_09.toml") => {
+                Some(include_str!("../../../../registries/oc/g_vv_cg3_09.toml"))
+            }
+            Some("registries/oc/g_vv_cg3_60.toml") => {
+                Some(include_str!("../../../../registries/oc/g_vv_cg3_60.toml"))
+            }
+            Some("registries/oc/g_vv_cg5_05.toml") => {
+                Some(include_str!("../../../../registries/oc/g_vv_cg5_05.toml"))
+            }
+            Some("registries/oc/g_clm_07.toml") => {
+                Some(include_str!("../../../../registries/oc/g_clm_07.toml"))
+            }
+            Some("registries/oc/g_clm_71.toml") => {
+                Some(include_str!("../../../../registries/oc/g_clm_71.toml"))
+            }
+            Some("registries/oc/g_dur_02.toml") => {
+                Some(include_str!("../../../../registries/oc/g_dur_02.toml"))
+            }
+            Some("registries/oc/g_gym_80.toml") => {
+                Some(include_str!("../../../../registries/oc/g_gym_80.toml"))
+            }
+            Some("registries/oc/g_gym_62.toml") => {
+                Some(include_str!("../../../../registries/oc/g_gym_62.toml"))
+            }
+            Some("registries/oc/g_gym_43.toml") => {
+                Some(include_str!("../../../../registries/oc/g_gym_43.toml"))
+            }
+            _ => None,
+        }
+    }
+
+    /// Gate-specific named separated-alternative fixture locator for each `StochasticOperatingCharacteristic` gate.
+    #[must_use]
+    pub fn committed_oc_alternative_fixture(self) -> Option<FixtureRef> {
+        match self.declared_oc_record() {
+            Some("registries/oc/g_vv_cgr_80.toml") => Some(FixtureRef::new(
+                "fchem-vv",
+                "tests/oc_envelope_e2e.rs",
+                "cgr_80_e2e_bernoulli_500_seeds_honest_planted_and_near_null",
+            )),
+            Some("registries/oc/g_vv_cg2_61.toml") => Some(FixtureRef::new(
+                "fchem-vv",
+                "tests/cg2_61_envelope.rs",
+                "pd_167_168_545_planted_alternative",
+            )),
+            Some("registries/oc/g_vv_cg3_09.toml") => Some(FixtureRef::new(
+                "fchem-rung-md",
+                "tests/cg3_09_envelope.rs",
+                "non_stationary_variance_ratio_alternative",
+            )),
+            Some("registries/oc/g_vv_cg3_60.toml") => Some(FixtureRef::new(
+                "fchem-rung-md",
+                "tests/cg3_60_envelope.rs",
+                "pd_167_168_planted_alternative",
+            )),
+            Some("registries/oc/g_vv_cg5_05.toml") => Some(FixtureRef::new(
+                "fchem-rung-network",
+                "tests/cg5_05_envelope.rs",
+                "pd_185_trapped_sampler_alternative",
+            )),
+            Some("registries/oc/g_clm_07.toml") => Some(FixtureRef::new(
+                "fchem-claim",
+                "tests/g_clm_07_envelope.rs",
+                "low_coverage_bernoulli_drift_alternative",
+            )),
+            Some("registries/oc/g_clm_71.toml") => Some(FixtureRef::new(
+                "fchem-claim",
+                "tests/g_clm_71_envelope.rs",
+                "overprediction_island_selection_bias_alternative",
+            )),
+            Some("registries/oc/g_dur_02.toml") => Some(FixtureRef::new(
+                "fchem-durability",
+                "tests/g_dur_02_envelope.rs",
+                "two_channel_010_fpr_curvature_alternative",
+            )),
+            Some("registries/oc/g_gym_80.toml") => Some(FixtureRef::new(
+                "fchem-gym",
+                "tests/g_gym_80_envelope.rs",
+                "pd_183a_confounded_allocation_alternative",
+            )),
+            Some("registries/oc/g_gym_62.toml") => Some(FixtureRef::new(
+                "fchem-gym",
+                "tests/g_gym_62_envelope.rs",
+                "flat_k_sqrt_d_covariance_alternative",
+            )),
+            Some("registries/oc/g_gym_43.toml") => Some(FixtureRef::new(
+                "fchem-gym",
+                "tests/g_gym_43_envelope.rs",
+                "uncalibrated_inverse_agent_alternative",
+            )),
+            _ => None,
+        }
+    }
+
     /// The kind this gate declares in the register (INV-VV-80), or `None`.
     #[must_use]
     pub fn declared_kind(self) -> Option<GateKind> {
@@ -63,6 +169,12 @@ impl GateId {
             "DeterministicInvariant" => Some(GateKind::DeterministicInvariant),
             "NumericalConvergence" => Some(GateKind::NumericalConvergence),
             "EmpiricalValidation" => Some(GateKind::EmpiricalValidation),
+            "StochasticOperatingCharacteristic" => {
+                let raw = self.committed_oc_record_toml()?;
+                let spec = oc_envelope::OcSpec::parse(raw).ok()?;
+                let alt_ref = self.committed_oc_alternative_fixture()?;
+                spec.to_gate_kind(alt_ref)
+            }
             _ => None,
         }
     }

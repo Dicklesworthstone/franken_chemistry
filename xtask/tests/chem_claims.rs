@@ -612,8 +612,7 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
             && not_line.contains("rule-8-composed-nl07 (BD-450.07)")
             && not_line.contains("rule-13-null-r-dr-x2-08 (BD-154.04)")
             && not_line.contains("a PASS is not G-VV-CGR-01 green")
-            && stdout
-                .contains("fail-closed until their input exists: rule-7-cgr80-envelope (BD-505)")
+            && !stdout.contains("rule-7-cgr80-envelope")
             && stdout
                 .lines()
                 .filter(|l| l.trim_start().starts_with("tally "))

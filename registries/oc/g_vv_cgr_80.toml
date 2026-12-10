@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-VV-CGR-80 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-VV-CGR-80"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-vv/tests/oc_envelope_e2e.rs::cgr_80_e2e_bernoulli_005_planted_stream"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:exact-independent-stream-n-eff-eq-n", "autocorrelation:zero-lag-independent-counter-stream", "equilibration:stationary-bernoulli-burnin-0"]
+equilibration = "stationary Bernoulli stream (zero burn-in; each seed independent)"
+start_states = ["sealed-counter-root-0"]
+unsupported = ["correlated-multi-seed-trapping-PD-185-deferred-to-CG5-05"]
+dependence = "Independent counter-based BLAKE3 seed streams (§45.3); zero cross-seed coupling."
+multiplicity = "Single registered OC envelope per gate arm (exact binomial family-level bound <= 0.01)."
+scaling_test_mode = "not_applicable"

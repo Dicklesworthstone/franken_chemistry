@@ -472,3 +472,11 @@ bound     = 0
 history = [
   { change = "initial", phase = "M0", bead = "BD-029.08", evidence = "crates/fchem-runtime/tests/lab_cg4_01.rs" },
 ]
+
+[gate."G-VV-CGR-80"]                    # CGR-80 OC envelope (0.01 over 500 honest seeds <= 11; §48.2, §48.10, §48.13)
+semantics = "statistical"
+accept_max_honest_failures = 11
+oc_record = "registries/oc/g_vv_cgr_80.toml"
+history = [
+  { change = "initial", phase = "M1", bead = "BD-505.03", evidence = "crates/fchem-vv/tests/oc_envelope_e2e.rs" },
+]

@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-GYM-62 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-GYM-62"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-gym:post-fit-covariance-along-flat-K-sqrt-D-direction"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:independent-replicate-coverage-count", "autocorrelation:replicate-independence-check", "equilibration:profile-likelihood-identifiability-precheck"]
+equilibration = "identifiability profile evaluated before nominal coverage replicate scoring"
+start_states = ["flat-K-sqrt-D-profile-start"]
+unsupported = ["structurally-unidentifiable-parameter-ridges"]
+dependence = "Independent sealed synthetic replicates for nominal interval coverage."
+multiplicity = "Exact binomial coverage envelope across 500 sealed replicates."
+scaling_test_mode = "not_applicable"

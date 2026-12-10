@@ -1,0 +1,22 @@
+# CGR-80 Operating-Characteristic Registration Record for G-GYM-43 (BD-505.03; plan §48.2, §48.13)
+schema = "franken-chemistry-oc-record-v1"
+gate = "G-GYM-43"
+seeds = 500
+accept_max_honest_failures = 11
+null_rate = 0.01
+max_false_rejection = 0.01
+false_rejection = 0.005208
+power = 0.90
+planted_seeds = 200
+accept_min_planted_detections = 170
+alternative = "fchem-gym:uncalibrated-inverse-agent-on-hidden-latent-worlds"
+alternative_rate = 0.05
+min_detection = 0.99
+detection = 0.998856
+diagnostics = ["ess:independent-hidden-worlds-count", "autocorrelation:zero-cross-world-leakage", "equilibration:sealed-world-seed-prior-to-episode"]
+equilibration = "hidden world seeds sealed prior to agent episode rollout"
+start_states = ["hidden-world-bank-seed-0"]
+unsupported = ["out-of-bank-novel-physical-mechanisms"]
+dependence = "Independent custodian-sealed hidden synthetic worlds; zero seed reuse across worlds."
+multiplicity = "Exact binomial OC envelope over sealed world evaluation episodes."
+scaling_test_mode = "not_applicable"
