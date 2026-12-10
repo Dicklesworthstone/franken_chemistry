@@ -5,7 +5,7 @@
 - **Value:** `29/29 M0 gates CriterionMet, G-RUNG-01 CriterionMet, 74/74 D-013 rows, wedge-1 7 keys`
 - **Artefact:** `docs/delivery/BD-063/check_gates_strict_m0.json`
 - **Artefact Digest:** `b3:1babe8eeecc58e17043283d9dad819287bdcc655d926bb893cfca512e2d1f35a`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

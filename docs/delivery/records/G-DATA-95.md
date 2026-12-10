@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `3 sealed lead reports (0 counted before pass); BD-561.05 emails honestly QUEUED`
 - **Artefact:** `docs/delivery/BD-561/gate_evidence.json`
-- **Artefact Digest:** `b3:9d6ec7c63a58cceb84dffeb4dfe9ae89bba7bf3a9503003df7920227b743d7a1`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:e538e5468b25901dcbde0b708d239746768215f6fbdaeb1a286923f4ba3868c8`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

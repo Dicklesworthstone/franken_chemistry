@@ -1,6 +1,6 @@
 {
   "bead": "BD-551",
-  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
   "crate": "fchem-admit",
   "date": "2026-12-10",
   "gates": [
@@ -13,6 +13,6 @@
       "test_file_blake3": "b3:217898c65274709526e446296b3323ee1d83d43476b7527f85cf930658b29418"
     }
   ],
-  "rch_job": "j-30145446194185050-vmi1227854",
+  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

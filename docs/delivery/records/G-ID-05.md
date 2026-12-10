@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `fchem-registry 68/68 PASS (full 32-byte joins, G-WEDGE-00 row 3)`
 - **Artefact:** `docs/delivery/BD-043/gate_evidence.json`
-- **Artefact Digest:** `b3:6aed6e036606f82b108ccf7245f7ca9667a51be16a743c32621a675f50b28677`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:e77149e0e70c1790bd7b2ac86fb7480f1232637f266a6fb48239f40e5e634a7c`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

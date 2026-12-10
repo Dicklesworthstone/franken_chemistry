@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `AME2020 table, normal-material predicate & conditional K-VER receipts PASS`
 - **Artefact:** `docs/delivery/BD-551/gate_evidence.json`
-- **Artefact Digest:** `b3:8d7fb5e372d605e1756f7b2d4d4ec01ab8bbaaf544edd69b8daf834fb0ff43f5`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:050f38e6f78cdc282f3fb9793706c48c84a6989cc1d4acbfc0d7468360c0a489`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

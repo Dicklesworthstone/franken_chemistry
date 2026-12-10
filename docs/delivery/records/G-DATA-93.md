@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `45 two-curator RightsRecords verified; PD-446 & KILL-DATA-90 caught`
 - **Artefact:** `docs/delivery/BD-550/gate_evidence.json`
-- **Artefact Digest:** `b3:3187264f1009e11ce60a7adf0f088682c6857c2d98022df00781a0e517f768f8`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:2ac9757e2bd9ceb139695d5760eca45892d4ec7d415895533bf59c7e775470d4`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

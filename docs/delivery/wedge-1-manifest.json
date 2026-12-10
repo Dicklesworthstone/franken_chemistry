@@ -6,7 +6,7 @@
   "frozen_on": "2026-12-09",
   "selection_rule": "fchem-claims.json rows whose journeys name an M1 wedge journey (J0-network, J0-touch, J-A-01, J-B-01, J-B-02)",
   "denominator": 7,
-  "claims_blake3": "b3:ae4ea87e398dd03c64bdf05c50b54d2da4f8f16d9e9fb603d05526295e5cd7f2",
+  "claims_blake3": "b3:8e0ec75f736feb79c6b62eba7aa5c5c415c13100fa60dc6aa279dad95a65bbe0",
   "keys_blake3": "b3:53c22e982e994a7614f4c259e779f114a103ffccc5bac86af598fb96b77763cb",
   "claim_keys": {
     "formulation/sr0-pu-conv-1/active-hydrogen-equivalents": "frozen",

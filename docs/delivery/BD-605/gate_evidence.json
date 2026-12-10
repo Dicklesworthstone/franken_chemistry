@@ -1,8 +1,8 @@
 {
   "bead": "BD-605",
-  "commit": "e13d2721fa41fbbf1623175bba3a724bd8d51001",
+  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
   "crate": "xtask",
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "gates": [
     {
       "gate_id": "G-SUB-105",
@@ -10,9 +10,9 @@
       "planted_defect": ".deps edit, worker-only bump, stale admission/probe, non-readonly audit",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/g_sub_105_integrity.rs",
-      "test_file_blake3": "b3:d3fbd62a3aecf5957b1949025d341df28083846123941cf33f5a24a9d46d44cb"
+      "test_file_blake3": "b3:a902afaf12666ce8a52a3b8e713d4e18e0f9aec95cbd1c0541561f20f4d6cef6"
     }
   ],
-  "rch_job": "j-30145446194184682-vmi1264463",
+  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

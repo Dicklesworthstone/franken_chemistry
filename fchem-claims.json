@@ -504,8 +504,8 @@
   ],
   "gate_evidence": {
     "G-RUNG-01": {
-      "artefact_digest": "b3:58ac52bebde9fe9cd55cdd29db406c917baa8db26ffea37d05311232fab90ab2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:19ab56b0b041254e5e52fa7563ae2f60197eabb69210515d8511f4157b1d70ba",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "components": ["G-VV-CG0-01", "G-VV-CG0-04", "G-VV-CG0-12", "G-VV-CG3-01", "G-VV-CG3-02"],
       "date": "2026-12-10",
       "honest_outcome": "PASS",
@@ -513,8 +513,8 @@
       "outcome": "PASS",
       "planted_outcome": "FAIL",
       "round_trip": {
-        "artefact_digest": "b3:58ac52bebde9fe9cd55cdd29db406c917baa8db26ffea37d05311232fab90ab2",
-        "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+        "artefact_digest": "b3:19ab56b0b041254e5e52fa7563ae2f60197eabb69210515d8511f4157b1d70ba",
+        "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
         "date": "2026-12-10",
         "honest_outcome": "PASS",
         "method": "measured",
@@ -523,8 +523,8 @@
       }
     },
     "G-VV-CG0-01": {
-      "artefact_digest": "b3:ca64c223b31cf3687fccb53eb0903b2a4e1bd56bfe9fef9fb1ecc305edfe9674",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:aa725a4fcdfeb3bdd5b0bccc2832c51ca83b4069e415bcef504573c3402c6f5a",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -532,8 +532,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG0-03": {
-      "artefact_digest": "b3:18c8ccbe0b6f8255cbb59bcb8702a0ea078784c2177243e0f22d79c661f02703",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:0e4b52a1f779f8fbcd47296f5e52cfd6f21cf8dd805309fbb969daa0242a74db",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -541,8 +541,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG0-04": {
-      "artefact_digest": "b3:18c8ccbe0b6f8255cbb59bcb8702a0ea078784c2177243e0f22d79c661f02703",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:0e4b52a1f779f8fbcd47296f5e52cfd6f21cf8dd805309fbb969daa0242a74db",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -550,8 +550,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG0-09": {
-      "artefact_digest": "b3:badb8ada29756e762e2314cad95244f0b6ea07263174167cc64105dbdf29c106",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:df8430af699b29d423749151bf3e1f7d6dcbd32be04f9956a89b31d4085d2ece",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -559,8 +559,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG0-12": {
-      "artefact_digest": "b3:85cd3ecbc3645403552ff66c74b0073d94dd8ed29a2bdf7a2249c14f9816d48a",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:c4e81460b7cd7c922433c149b8983d3671b002df68bfda58f1d3b06e227ae331",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -568,8 +568,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG1-02": {
-      "artefact_digest": "b3:f31d62b0c956b3052a5ce2f4d80cdf0622ae6f6cfef6ce84786c1c703037bb3a",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:af8beeff247aeea58d77820930df1c85c3f859077022a6902ae7744a3733fc20",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -577,8 +577,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG3-01": {
-      "artefact_digest": "b3:58ac52bebde9fe9cd55cdd29db406c917baa8db26ffea37d05311232fab90ab2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:19ab56b0b041254e5e52fa7563ae2f60197eabb69210515d8511f4157b1d70ba",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -586,8 +586,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG3-02": {
-      "artefact_digest": "b3:58ac52bebde9fe9cd55cdd29db406c917baa8db26ffea37d05311232fab90ab2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:19ab56b0b041254e5e52fa7563ae2f60197eabb69210515d8511f4157b1d70ba",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -595,8 +595,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG3-04": {
-      "artefact_digest": "b3:4903330d32172229f72e0d1eee4a5f8c593673223b8dada373a914d26202714a",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:b3ea0232dba64ca0067723dd64c103fd75db9422cfd8d4999f59d05183484491",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -604,8 +604,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG3-07": {
-      "artefact_digest": "b3:18c8ccbe0b6f8255cbb59bcb8702a0ea078784c2177243e0f22d79c661f02703",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:0e4b52a1f779f8fbcd47296f5e52cfd6f21cf8dd805309fbb969daa0242a74db",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -613,8 +613,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG3-11": {
-      "artefact_digest": "b3:58ac52bebde9fe9cd55cdd29db406c917baa8db26ffea37d05311232fab90ab2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:19ab56b0b041254e5e52fa7563ae2f60197eabb69210515d8511f4157b1d70ba",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -622,8 +622,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG4-01": {
-      "artefact_digest": "b3:8fd5334c0efcb9b0fc641310a0e89efec57a34c8ebe8bdd88610c40641fbb607",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:ad29a2e397a92d11834b0669b6d0b53556d86a6d72e457fb3b80824ab42ea8d5",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -631,8 +631,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG4-05": {
-      "artefact_digest": "b3:40890bcd6a96dfd2312144a50d10f525d7f4ba914b382f59dfac9ec4647db8b3",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:8d2820bedaaf1a77766a7c14699b3351b3f98e91fd1419bfe0b9fa64039bff61",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -640,8 +640,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG5-01": {
-      "artefact_digest": "b3:b9072404e5a2cd2cafe7b93a9a0467cc817b3c4bac61fa4793752f834ef16348",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:df5620a516eec4c0ea1608d5fb3d75b1f281db4813607d89498035a8baa962cf",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -649,8 +649,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG5-02": {
-      "artefact_digest": "b3:b9072404e5a2cd2cafe7b93a9a0467cc817b3c4bac61fa4793752f834ef16348",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:df5620a516eec4c0ea1608d5fb3d75b1f281db4813607d89498035a8baa962cf",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "cross_isa_arm": "NotApplicable",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
@@ -659,8 +659,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CG5-03": {
-      "artefact_digest": "b3:b9072404e5a2cd2cafe7b93a9a0467cc817b3c4bac61fa4793752f834ef16348",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:df5620a516eec4c0ea1608d5fb3d75b1f281db4813607d89498035a8baa962cf",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -668,8 +668,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGO-01": {
-      "artefact_digest": "b3:db935eaf1c95207009cc4555c269fed3d3555afde44d43a07872927ff9a9c307",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:b2df05e6f413fdf8ff8c5dabad8f3c74afe3d5abacf5b4a12dd3d85c41f3d2b2",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -677,8 +677,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGO-02": {
-      "artefact_digest": "b3:db935eaf1c95207009cc4555c269fed3d3555afde44d43a07872927ff9a9c307",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:b2df05e6f413fdf8ff8c5dabad8f3c74afe3d5abacf5b4a12dd3d85c41f3d2b2",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -686,8 +686,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGO-03": {
-      "artefact_digest": "b3:db935eaf1c95207009cc4555c269fed3d3555afde44d43a07872927ff9a9c307",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:b2df05e6f413fdf8ff8c5dabad8f3c74afe3d5abacf5b4a12dd3d85c41f3d2b2",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -695,8 +695,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGO-04": {
-      "artefact_digest": "b3:db935eaf1c95207009cc4555c269fed3d3555afde44d43a07872927ff9a9c307",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:b2df05e6f413fdf8ff8c5dabad8f3c74afe3d5abacf5b4a12dd3d85c41f3d2b2",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -704,8 +704,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-01": {
-      "artefact_digest": "b3:d0a1ed6f420f8d6c6cabcba5212a996a63d6a735931d912f97718aee6066092f",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:3c0b5c7f605f786bf200caeb6e9c5bd01703a1df41d9f6842e853436527ea5ac",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -713,8 +713,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-02": {
-      "artefact_digest": "b3:d0a1ed6f420f8d6c6cabcba5212a996a63d6a735931d912f97718aee6066092f",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:3c0b5c7f605f786bf200caeb6e9c5bd01703a1df41d9f6842e853436527ea5ac",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -722,8 +722,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-03": {
-      "artefact_digest": "b3:662213ccd4eec86e6bfdb860fbdde2e012adc7bc4c1bb2e38efc465d3e256511",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:332af820536888f5aac772cfa7d7235d5ec417577d6708a97f10e77b37b6525e",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -731,8 +731,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-04": {
-      "artefact_digest": "b3:662213ccd4eec86e6bfdb860fbdde2e012adc7bc4c1bb2e38efc465d3e256511",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:332af820536888f5aac772cfa7d7235d5ec417577d6708a97f10e77b37b6525e",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -740,8 +740,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-05": {
-      "artefact_digest": "b3:bd46f54616a00a16ed5d457335713fadce508462332660e02931df905f824ca2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:15002bc91f88f5482e8cc7d9d569601a734a4b283aaa72aa1a214a2397afc555",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -749,8 +749,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-06": {
-      "artefact_digest": "b3:f31d62b0c956b3052a5ce2f4d80cdf0622ae6f6cfef6ce84786c1c703037bb3a",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:af8beeff247aeea58d77820930df1c85c3f859077022a6902ae7744a3733fc20",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -758,8 +758,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-07": {
-      "artefact_digest": "b3:bd46f54616a00a16ed5d457335713fadce508462332660e02931df905f824ca2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:15002bc91f88f5482e8cc7d9d569601a734a4b283aaa72aa1a214a2397afc555",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -767,8 +767,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGR-08": {
-      "artefact_digest": "b3:bd46f54616a00a16ed5d457335713fadce508462332660e02931df905f824ca2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:15002bc91f88f5482e8cc7d9d569601a734a4b283aaa72aa1a214a2397afc555",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",
@@ -776,8 +776,8 @@
       "planted_outcome": "FAIL"
     },
     "G-VV-CGX-04": {
-      "artefact_digest": "b3:58ac52bebde9fe9cd55cdd29db406c917baa8db26ffea37d05311232fab90ab2",
-      "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+      "artefact_digest": "b3:19ab56b0b041254e5e52fa7563ae2f60197eabb69210515d8511f4157b1d70ba",
+      "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
       "date": "2026-12-10",
       "honest_outcome": "PASS",
       "method": "measured",

@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `fchem-packs 119/119 PASS (NL-01..08 & CG0-09 both ways)`
 - **Artefact:** `docs/delivery/BD-053/gate_evidence.json`
-- **Artefact Digest:** `b3:badb8ada29756e762e2314cad95244f0b6ea07263174167cc64105dbdf29c106`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:df8430af699b29d423749151bf3e1f7d6dcbd32be04f9956a89b31d4085d2ece`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

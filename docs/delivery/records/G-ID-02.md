@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `5 seed-v1 rekey.v1 records injective/idempotent; KILL-ID-01 caught`
 - **Artefact:** `docs/delivery/BD-055/gate_evidence.json`
-- **Artefact Digest:** `b3:8c5d4445b81475397a5080e470692cb2edd048f69b4116ca64adb70252f2fbcf`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:dff441a4a2f81c53b8d22edc755064a0bb65e981f3b8159a72d4eb6dd267fcff`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

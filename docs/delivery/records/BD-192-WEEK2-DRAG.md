@@ -2,10 +2,10 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `8.13% FrankenSim drag (<20%), 0 wd open conflicts (<10), build-time 35.105 s, KILL-WEDGE-01 PASS`
+- **Value:** `8.13% FrankenSim drag (<20%), 0 wd open conflicts (<10), build-time 41.686 s, KILL-WEDGE-01 PASS`
 - **Artefact:** `docs/delivery/BD-192/week2_record.json`
-- **Artefact Digest:** `b3:4c13033d39b52f7d61aa4a14c2207b9532a881a1bf0ecf875564f2e6b3c3fa89`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:0efa25b411c5e2e70bfb3f97c40eb4d0a525a470c2061861b6ede75b0b24b64a`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

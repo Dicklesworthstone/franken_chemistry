@@ -1,6 +1,6 @@
 {
   "bead": "BD-561",
-  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
   "crate": "xtask",
   "date": "2026-12-10",
   "gates": [
@@ -14,6 +14,6 @@
     }
   ],
   "note": "BD-561.05 corresponding-author emails stay honestly QUEUED (never auto-sent); BD-561.08 and BD-561 stay open until owner sends.",
-  "rch_job": "j-30145446194185050-vmi1227854",
+  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

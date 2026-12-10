@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `xtask plan schedule PASS across optimistic/base/stress + 5 G-PORT-102 arms`
 - **Artefact:** `docs/delivery/BD-601/gate_evidence.json`
-- **Artefact Digest:** `b3:1676fb749ad468e7eaa692766720270aff62956c0bbce9def8bf3e7bdd095bed`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:9a3c1fc7a9b634fe5d87405a3cb2811cf05c1b0a5537a5ed0eb9a3bb27143e25`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

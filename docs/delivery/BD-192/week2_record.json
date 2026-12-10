@@ -2,13 +2,13 @@
   "bead": "BD-192",
   "build_time": {
     "artefact": "docs/delivery/BD-069/build_time_record.json",
-    "artefact_digest": "b3:a4f5d9abcd493cb0a8382af27c0cc4691fc6221a699e6000242d57b1f4ea370b",
+    "artefact_digest": "b3:1179505aad603115e2380d95a7c10e7214512cf29b816dc7545ff7f3b36d9cc0",
     "host_class": "rch-x86_64-linux",
     "toolchain": "nightly-2026-08-31",
-    "value_ms": 35105,
-    "value_s": 35.105
+    "value_ms": 41686,
+    "value_s": 41.686
   },
-  "commit": "bb7196b732adb72d0ad4bbfaa8cbee4185856fa1",
+  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
   "conflicts": {
     "artefact": "docs/delivery/BD-192/conflicts.toml",
     "artefact_digest": "b3:674482bf160cf09b28745556fdc17b1b3d4f2d7a54dbc24b1ab8deb7ea9ca891",
@@ -57,7 +57,7 @@
     "test_disposition": "CriterionMet",
     "triggers_fired": []
   },
-  "rch_job": "j-30145446194185050-vmi1227854",
+  "rch_job": "j-30145446194185328-vmi1153651",
   "risk_04": {
     "asupersync_singleton_main": {
       "count": 1,

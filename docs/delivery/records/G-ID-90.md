@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `G-ID-90 arms (a)-(c), PD-444 & PD-445 caught`
 - **Artefact:** `docs/delivery/BD-552/gate_evidence.json`
-- **Artefact Digest:** `b3:8c79112a5fde82aee471f6fd18c6d1bb18ef364ef588262e56422b69b79324cb`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:35f7453f52dc04118ca483145259b776b0147a94df136ef67f5727d9ca4fe447`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

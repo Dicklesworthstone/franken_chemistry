@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `check-corpus-licenses 13/13 slots live, 0 T-QUARANTINE bytes in git`
 - **Artefact:** `docs/delivery/BD-054/gate_evidence.json`
-- **Artefact Digest:** `b3:17713a139b7d118cc3c1ae156efbccfcadc849cc3f79d5e781f5b2ed9a8d7550`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:574973bc80a06bfb83eb0741e3af11ebe4948a8091a3d997da3a6f3aba5766ac`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes

@@ -4,8 +4,8 @@
 - **Method:** `measured`
 - **Value:** `check-journey-coverage & PD-453 revocation arms PASS`
 - **Artefact:** `docs/delivery/BD-068/gate_evidence.json`
-- **Artefact Digest:** `b3:363997ac37a991326860dd6c1befc36a7250566d55edb24a29ab04222f62203a`
-- **Commit:** `bb7196b732adb72d0ad4bbfaa8cbee4185856fa1`
+- **Artefact Digest:** `b3:e9fa02e223298d4097f4a035c2950c4035f348192b4c47058e649d05caea41d9`
+- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
 - **Date:** `2026-12-10`
 
 ## Notes
