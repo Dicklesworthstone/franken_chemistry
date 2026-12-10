@@ -1,0 +1,37 @@
+{
+  "schema": "franken-chemistry-gate-evidence-v1",
+  "gate": "G-VV-CGR-80",
+  "bead": "BD-505",
+  "outcome": "PASS",
+  "method": "measured",
+  "revision": "2d233820e272bbf629974b516e28899a4fef89a1",
+  "date": "2026-12-10",
+  "value": "honest=9/500<=11 PASS (P=0.994792); planted=19/500>11 DETECTED (P=0.998856); PD-185b refused; rule-7 1-seed refused; PD-185 DEFERRED (CG5-05/BD-153)",
+  "artefact": "docs/delivery/BD-505/envelope_receipt.json",
+  "artefact_blake3": "b3:d19eb67aa386882f5f16064526586052844512d247bc298b343bd0f37269a299",
+  "per_seed_log": "docs/delivery/BD-505/e2e_bernoulli.jsonl",
+  "per_seed_log_blake3": "b3:0cb98c8504ed71788a664730c956c47f97ea33bfa04d8ccdba2527ee76163813",
+  "e2e_full_log_blake3": "b3:15ceafd7aa5b5c6cd2ddc69a69a340a99250f2d689064ec3916a2be904346bb4",
+  "activation_owner": "BD-136",
+  "ledger_ingestion_owner": "BD-142",
+  "deferred_arms": [
+    {
+      "id": "PD-185",
+      "gate": "G-VV-CG5-05",
+      "owner": "BD-153",
+      "date": "2026-12-10",
+      "status": "DEFERRED",
+      "acquisition": "M2 fchem-rung-network kinetic MC / M3 fchem-rung-md multi-seed trapping arm (CG5-05 not live in M1; \u00a748.14)"
+    }
+  ],
+  "handoffs": [
+    {
+      "arm": "CG2-61 harmonic/ideal-gas samplers (PD-167/PD-168/PD-545)",
+      "owner": "BD-402"
+    },
+    {
+      "arm": "\u00a710.3 betting monitor boundary arm (G-CLM-07)",
+      "owner": "BD-159"
+    }
+  ]
+}
