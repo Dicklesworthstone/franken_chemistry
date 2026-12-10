@@ -1,0 +1,86 @@
+{
+  "bead": "BD-182",
+  "clippy_jobs": [
+    "j-30146895829532781-hz3",
+    "j-30146895829532784-vmi1293453"
+  ],
+  "commit": "2d5afdb1ce18f0c540f05d6f7350dbd37096c89c",
+  "contract_blake3": "b3:0b99c2ef5807320e48394a9b37c31530c938ccab1fd9ecc56ebbe1c9dcee2098",
+  "crate": "fchem-molgraph",
+  "date": "2026-12-10",
+  "e2e": {
+    "capture_job": "j-30146895829532782-hz4",
+    "check_log_job": "j-30146895829532785-hz4",
+    "fixture": "crates/fchem-polymer/tests/fixtures/polymetrix_synthetic.csv",
+    "fixture_blake3": "b3:d0e73a5e954b83eb7f6d19db1ef2666da3d933e699344a969b1350b5b09399f0",
+    "lines": 9,
+    "log": "docs/delivery/BD-182/e2e_polymetrix.jsonl",
+    "log_blake3": "b3:08ea596ba1d1b6f9e400301685856f44b8cd8baa1c30deb87e98103b448665ef",
+    "test": "crates/fchem-molgraph/tests/e2e_smarts_polymetrix.rs",
+    "test_file_blake3": "b3:2b33f542965ca401f79eafca7b86c84b0c351689cc73b22e9402c9b1a2459a26"
+  },
+  "fuzz": {
+    "corpus": "crates/fchem-molgraph/fuzz/corpus.txt",
+    "corpus_blake3": "b3:e802a825d9399c48ca5b4acb4cf7c3d7d27076b6f3e788498d1e16b39168b6d7",
+    "corpus_entries": 33,
+    "panics": 0,
+    "seeded_inputs": 20000,
+    "test": "crates/fchem-molgraph/tests/smarts_fuzz.rs",
+    "test_file_blake3": "b3:e7bdc312346da2c9e3ccfb53f59b5927c0801989908760961cfb0a4b8bc6f53e",
+    "total_inputs": 20033
+  },
+  "gates": [
+    {
+      "gate_id": "G-VV-CG3-01-canonical-smiles",
+      "honest_outcome": "PASS",
+      "honest_test": "cg3_01_canonical_smiles::cg3_01_canonical_smiles_honest_1000_permutations_byte_identical",
+      "planted_defect": "PD-27",
+      "planted_outcome": "FAIL",
+      "planted_test": "cg3_01_canonical_smiles::cg3_01_canonical_smiles_planted_pd27_input_order_tie_break_fails",
+      "test": "crates/fchem-molgraph/tests/cg3_01_canonical_smiles.rs",
+      "test_file_blake3": "b3:52f26fd2e90d4b97b88bc567bd8c392224213b325bdaa5700e4a4838cafd2bfd"
+    },
+    {
+      "gate_id": "BD-182.03-match-invariance",
+      "honest_outcome": "PASS",
+      "honest_test": "smarts_invariance::metamorphic_1000_seeded_atom_renumbering_invariance",
+      "planted_defect": "first-hit-only and first-position-only matchers",
+      "planted_outcome": "FAIL",
+      "planted_test": "smarts_invariance::match_invariance_planted_defects_are_caught_and_honest_control_passes",
+      "test": "crates/fchem-molgraph/tests/smarts_invariance.rs",
+      "test_file_blake3": "b3:ee3fd3c547b485554bcd493aa982066e2a7059ced0784efa5844e771b6c2a2e4"
+    },
+    {
+      "gate_id": "BD-182.04-subset-refusal",
+      "honest_outcome": "PASS",
+      "honest_test": "smarts_fuzz::bounded_smarts_parser_fuzz_zero_panics_on_corpus_and_20000_inputs",
+      "planted_defect": "token-ignoring parser accepting out-of-subset SMARTS tokens",
+      "planted_outcome": "FAIL",
+      "planted_test": "smarts_fuzz::subset_refusal_arm_planted_token_ignoring_fails_and_honest_passes",
+      "test": "crates/fchem-molgraph/tests/smarts_fuzz.rs",
+      "test_file_blake3": "b3:e7bdc312346da2c9e3ccfb53f59b5927c0801989908760961cfb0a4b8bc6f53e"
+    }
+  ],
+  "governance_jobs": {
+    "check_contracts": "j-30146895829532790-hz4",
+    "check_det_lints": "j-30146895829532789-hz4",
+    "check_gates_strict_m0": "j-30146895829532795-hz4",
+    "check_layers": "j-30146895829532791-hz4",
+    "check_substrate": "j-30146895829532792-hz4"
+  },
+  "loc": {
+    "band": "normal",
+    "ceiling": 17250,
+    "non_test_loc": 6907,
+    "rch_job": "j-30146895829532783-hz4",
+    "target": "8000-15000"
+  },
+  "rch_job": "j-30146895829532797-vmi1227854",
+  "schema": "fchem.gate-arm-record.v1",
+  "workspace_tests": {
+    "failed": 0,
+    "ignored": 0,
+    "passed": 1830,
+    "suites": 322
+  }
+}
