@@ -3,5 +3,9 @@
 version = 4
 
 [[package]]
+name = "w7-md-pilot"
+version = "0.1.0"
+
+[[package]]
 name = "w7-md-timing"
 version = "0.1.0"

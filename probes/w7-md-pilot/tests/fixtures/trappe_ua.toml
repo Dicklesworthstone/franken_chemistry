@@ -1,0 +1,56 @@
+# Dev-only TraPPE-UA n-alkane force-field test fixture (BD-119.01; INV-RUNG-15; D-012; OPEN-OWN-13(a)).
+# NEVER shipped, NEVER packed into fchem-packs; produces "verification only" receipts exclusively.
+
+[meta]
+name = "trappe-ua-n-alkanes-1998"
+provenance = "DevFixture"
+dev_only = true
+shippable = false
+receipt_label = "verification only"
+licence_posture = "Unresolved (D-012; OPEN-OWN-13(a)); dev-only test fixture, never shipped or packed"
+citation = "Martin, M. G. & Siepmann, J. I., Transferable Potentials for Phase Equilibria. 1. United-Atom Description of n-Alkanes, J. Phys. Chem. B 102, 2569-2577 (1998), DOI: 10.1021/jp972543+"
+combining_rule = "Lorentz-Berthelot"
+exclusions = "scale12=0.0,scale13=0.0,scale14=0.0,scale15=1.0"
+coulomb = "none"
+
+# Nonbonded Lennard-Jones 12-6 united-atom sites (Martin & Siepmann 1998, Table 1).
+# Units: sigma in Angstrom, epsilon/k_B in Kelvin, mass in amu, charge in elementary charges (must be 0.0).
+[site.CH3]
+mass_amu = 15.035
+sigma_angstrom = 3.75
+epsilon_k = 98.0
+charge_e = 0.0
+
+[site.CH2]
+mass_amu = 14.027
+sigma_angstrom = 3.95
+epsilon_k = 46.0
+charge_e = 0.0
+
+# Minimal harmonic bond for flexible UA n-alkane chain (BD-119.02; §56.4):
+# U_bond(r) = 0.5 * k_b * (r - r0)^2, equilibrium r0 = 1.54 A (Martin & Siepmann 1998).
+[bond]
+r0_angstrom = 1.54
+k_b_k_per_a2 = 96500.0
+
+# Harmonic bend angle (Martin & Siepmann 1998, Eq. 5):
+# U_angle(theta) = 0.5 * k_theta * (theta - theta0)^2, theta0 = 114 deg, k_theta/k_B = 62500 K/rad^2.
+[angle]
+theta0_deg = 114.0
+k_theta_k_per_rad2 = 62500.0
+
+# Ryckaert-Bellemans torsion polynomial equivalent to Martin & Siepmann (1998, Eq. 6):
+# OPLS form: c0 = 0.0, c1 = 355.03, c2 = -68.19, c3 = 791.32 K (IUPAC phi: pi = trans minimum, 0 = cis).
+# Converted to U_RB(psi) = sum_{n=0..5} c_n * (cos psi)^n with psi = phi - pi (cos psi = -cos phi; psi = 0 trans):
+#   c0 = c1 + 2*c2 + c3 = 1009.97 K
+#   c1 = -c1 + 3*c3     = 2018.93 K
+#   c2 = -2*c2          =  136.38 K
+#   c3 = -4*c3          = -3165.28 K
+#   c4 = 0.0 K, c5 = 0.0 K
+[torsion_rb]
+c0_k = 1009.97
+c1_k = 2018.93
+c2_k = 136.38
+c3_k = -3165.28
+c4_k = 0.0
+c5_k = 0.0
