@@ -241,6 +241,27 @@ fn g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse() {
     };
     assert_eq!(r_unmatched.code, RefusalCode::UnitSensitivity);
 
+    // Planted fixture C (SM-1 B1): declared sensitivity unit `"K/K"` (scale 1/1) on `(K, mK)`
+    // (expected scale 1000/1) MUST refuse FCHEM-CLM-UNIT-SENSITIVITY without silent coercion.
+    let declared_scale_mismatch = compile_budget(
+        &g_mk,
+        &[SourceContribution::new(
+            sid("sensor:t0"),
+            SensitivityRef::with_declared_unit(1.0, "K/K", k.clone(), BudgetUnit::parse("mK").unwrap())
+                .unwrap(),
+            UncertaintyKind::StandardUncertainty,
+        )],
+        &k,
+    );
+    let r_decl = match declared_scale_mismatch {
+        Ok(b) => panic!(
+            "planted defect not detected (CGR-06): declared K/K scale mismatch on (K, mK) \
+             accepted as {b:?}; expected FCHEM-CLM-UNIT-SENSITIVITY"
+        ),
+        Err(r) => r,
+    };
+    assert_eq!(r_decl.code, RefusalCode::UnitSensitivity);
+
     maybe_emit_bd452_log_line(
         &CheckLine {
             bead: "BD-452.09",
@@ -443,6 +464,7 @@ fn compute_g_clm_73_execution_input_digest(crate_root: &Path) -> String {
         "tests/g_clm_73_cancellation.rs",
         "tests/g_clm_73_pd173.rs",
         "tests/g_clm_73_refusals.rs",
+        "tests/support/mod.rs",
     ];
     let mut payload = Vec::new();
     for rel in INPUT_FILES {

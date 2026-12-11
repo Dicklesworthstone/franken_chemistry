@@ -532,14 +532,14 @@ summary = "Recalibrated [fixtures] M0 TARGET bytes from pre-corpus bootstrap 89,
 id = "OWNER-RULING-002"
 approved_by = "jemanuel (Rule-0 cooperative delegation, ADR-124, custody: cooperative)"
 approved_date = "2026-12-11"
-summary = "Authorized BUDGET-AMEND-001 (+2,000 LOC) for fchem-claim M1 joint uncertainty source graph and fs-qty unit-sensitivity budget compiler (BD-452; ADR-073) atop the 8,121-LOC M0 baseline (measured non-test LOC 9,663; base §44.2 M0 row retained at 8,000/9,200; revocable by owner)."
+summary = "Authorized BUDGET-AMEND-001 (+2,000 LOC) for fchem-claim M1 joint uncertainty source graph and fs-qty unit-sensitivity budget compiler (BD-452; ADR-073) atop the 8,121-LOC M0 baseline (measured non-test LOC 9,801; base §44.2 M0 row retained at 8,000/9,200; revocable by owner)."
 
 [[amendment]]
 id = "BUDGET-AMEND-001"
 crate = "fchem-claim"
 category = "budget-amendment"
 delta = 2000
-rationale = "BD-452 (ADR-073, INV-CLM-73) adds the M1 fchem-claim::budget family (source graph, fs-qty unit-sensitivity checking, PD-173/PD-174 compiler, and GR-0/GR-3/IR-2 consumer wiring) atop the 8,121-LOC M0 fchem-claim baseline (measured 9,663 non-test LOC)."
+rationale = "BD-452 (ADR-073, INV-CLM-73) adds the M1 fchem-claim::budget family (source graph, fs-qty unit-sensitivity checking, PD-173/PD-174 compiler, and GR-0/GR-3/IR-2 consumer wiring) atop the 8,121-LOC M0 fchem-claim baseline (measured 9,801 non-test LOC)."
 opened_date = "2026-12-11"
 owner_approval = "OWNER-RULING-002"
 changed_fields = ["target_high", "ceiling"]

@@ -95,6 +95,19 @@ pub fn order_pair_with_budgets(
     b: &AdmittedPrediction,
     budget_b: &CompiledBudget,
 ) -> Result<PairOrder> {
+    if !budget_a.output_unit.exact_unit_eq(&budget_b.output_unit) {
+        return Err(Refusal::new(
+            RefusalCode::UnitSensitivity,
+            format!(
+                "IR-2 compiled budget unit mismatch: `{}` (scale {:?}) vs `{}` (scale {:?}); never coerced",
+                budget_a.output_unit.symbol(),
+                budget_a.output_unit.scale_ratio(),
+                budget_b.output_unit.symbol(),
+                budget_b.output_unit.scale_ratio()
+            ),
+            "Compile both IR-2 prediction budgets in the exact same output unit before ordering.",
+        ));
+    }
     let pa = (*a).with_compiled_budget(budget_a)?;
     let pb = (*b).with_compiled_budget(budget_b)?;
     order_pair(

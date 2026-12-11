@@ -899,4 +899,64 @@ fn all_atom_neighbour_list_parity_c1_invariance_and_hardened_edge_cases() {
             }
         }
     }
+
+    // SM-1 B6: Invalid periodic box dims and `rc + skin >= 0.5 * min(box_dims)` return
+    // `Err(NeighbourError::InvalidGeometry(_))` (never panic!).
+    for bad_box in [
+        [0.0, 20.0, 20.0],
+        [-10.0, 20.0, 20.0],
+        [f64::NAN, 20.0, 20.0],
+        [10.0, 10.0, 10.0], // rc=5.0 + skin=1.5 = 6.5 >= 5.0 = 0.5 * 10.0
+    ] {
+        let bad_bc = BoundaryCondition::Periodic(bad_box);
+        assert!(
+            AllAtomForceProvider::with_neighbour_list(&sys, bad_bc, 1.5, 1).is_err(),
+            "AllAtomForceProvider::with_neighbour_list must reject bad_box={bad_box:?}"
+        );
+        assert!(
+            DecomposedAllAtomProvider::with_neighbour_list(
+                &sys,
+                bad_bc,
+                DecompositionMode::C1OrderInvariant { threads: 2 },
+                1.5,
+            )
+            .is_err(),
+            "DecomposedAllAtomProvider::with_neighbour_list must reject bad_box={bad_box:?}"
+        );
+    }
+
+    // SM-1 N2: Direct ExclusionTable struct literals with non-canonical `(b, a)` or overlapping
+    // `excluded ∩ pairs_14` are rejected by `AllAtomTopology::try_new`.
+    let mut bad_excl_order = sys.topology.exclusions.clone();
+    bad_excl_order.excluded.insert((2, 1));
+    assert!(
+        AllAtomTopology::try_new(
+            sys.topology.atom_types.clone(),
+            sys.topology.bonds.clone(),
+            sys.topology.angles.clone(),
+            sys.topology.fourier_torsions.clone(),
+            sys.topology.rb_torsions.clone(),
+            bad_excl_order,
+            sys.topology.scale_14.clone(),
+        )
+        .is_err(),
+        "non-canonical exclusion pair (2, 1) must be rejected"
+    );
+    let mut overlap_excl = sys.topology.exclusions.clone();
+    if let Some(&pair) = overlap_excl.excluded.iter().next() {
+        overlap_excl.pairs_14.insert(pair);
+        assert!(
+            AllAtomTopology::try_new(
+                sys.topology.atom_types.clone(),
+                sys.topology.bonds.clone(),
+                sys.topology.angles.clone(),
+                sys.topology.fourier_torsions.clone(),
+                sys.topology.rb_torsions.clone(),
+                overlap_excl,
+                sys.topology.scale_14.clone(),
+            )
+            .is_err(),
+            "overlapping excluded and pairs_14 must be rejected"
+        );
+    }
 }

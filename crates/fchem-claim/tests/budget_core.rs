@@ -576,8 +576,8 @@ fn bd_452_04_fs_qty_unit_sensitivity_refuses_mis_scaled_never_coerced() {
     let matched = compile_budget(
         &g_mk,
         &[SourceContribution::new(
-            s,
-            SensitivityRef::new(0.001, k.clone(), mk).unwrap(),
+            s.clone(),
+            SensitivityRef::new(0.001, k.clone(), mk.clone()).unwrap(),
             UncertaintyKind::StandardUncertainty,
         )],
         &k,
@@ -585,13 +585,204 @@ fn bd_452_04_fs_qty_unit_sensitivity_refuses_mis_scaled_never_coerced() {
     .expect("matched unit rescale passes");
     assert!((matched.standard_sd().unwrap() - 2.0).abs() < 1e-12);
 
+    // SM-1 B1: `with_declared_unit` MUST verify exact rational SI scale (not just dims)!
+    // Declared "K/K" (scale 1/1) against (K, mK) (expected scale 1000/1) MUST refuse.
+    let scale_mismatch_1 = compile_budget(
+        &g_mk,
+        &[SourceContribution::new(
+            s.clone(),
+            SensitivityRef::with_declared_unit(1.0, "K/K", k.clone(), mk.clone()).unwrap(),
+            UncertaintyKind::StandardUncertainty,
+        )],
+        &k,
+    )
+    .expect_err("declared K/K against (K, mK) must refuse FCHEM-CLM-UNIT-SENSITIVITY");
+    assert_eq!(scale_mismatch_1.code, RefusalCode::UnitSensitivity);
+    // Declared "K/mK" (scale 1000/1) against (K, K) (expected scale 1/1) MUST refuse.
+    let scale_mismatch_2 = compile_budget(
+        &g_k,
+        &[SourceContribution::new(
+            s.clone(),
+            SensitivityRef::with_declared_unit(1.0, "K/mK", k.clone(), k.clone()).unwrap(),
+            UncertaintyKind::StandardUncertainty,
+        )],
+        &k,
+    )
+    .expect_err("declared K/mK against (K, K) must refuse FCHEM-CLM-UNIT-SENSITIVITY");
+    assert_eq!(scale_mismatch_2.code, RefusalCode::UnitSensitivity);
+    // Honest declared "K/mK" against (K, mK) passes cleanly and round-trips through codec.
+    let honest_decl = SensitivityRef::with_declared_unit(0.001, "K/mK", k.clone(), mk).unwrap();
+    let honest_decl_ok = compile_budget(
+        &g_mk,
+        &[SourceContribution::new(
+            s,
+            honest_decl,
+            UncertaintyKind::StandardUncertainty,
+        )],
+        &k,
+    )
+    .expect("honest declared K/mK against (K, mK) passes");
+    assert!((honest_decl_ok.standard_sd().unwrap() - 2.0).abs() < 1e-12);
+
+    // SM-1 B3 + N5: malformed/truncated unit expressions MUST fail closed; "1/K" parses cleanly.
+    for bad in ["K^", "K/", "K*", "K//s", "/", "*", "()", "K()", "K m", "(K/)", "K^-"] {
+        let err = BudgetUnit::parse(bad)
+            .expect_err(&format!("malformed unit `{bad}` must fail closed"));
+        assert_eq!(err.code, RefusalCode::UnitSensitivity, "bad unit `{bad}`");
+    }
+    let inv_k = BudgetUnit::parse("1/K").expect("1/K parses as K^-1");
+    assert!(inv_k.exact_unit_eq(&BudgetUnit::parse("K^-1").unwrap()));
+
     emit_line(CheckLine {
         bead: "BD-452.04",
         stage: "fs-qty-unit-sensitivity-check".to_owned(),
-        inputs: vec![("units".to_owned(), b3(b"K;mK;Pa/K;K/mK"))],
+        inputs: vec![("units".to_owned(), b3(b"K;mK;Pa/K;K/mK;1/K"))],
         outcome: "PASS",
         refusal: Some(RefusalCode::UnitSensitivity.as_str()),
         extra: vec![("consistent_unit".to_owned(), json_str("K/K"))],
         started,
     });
+}
+
+/// SM-1 hardening regressions (`B2`, `B5`, `N3`, `N4`):
+/// - `contrast_band` refuses non-standard (`DiscrepancySet`-only) and empty budgets instead of
+///   fabricating zero width, while preserving exact `0.0` for analytically cancelled shared
+///   `StandardUncertainty` sources;
+/// - `SourceGraph::add_source` rolls back atomically on containment cycle refusal;
+/// - `SourceGraph::add_mutually_independent` is atomic on overlap conflict;
+/// - `JointSamples` with a degenerate zero-variance column leaves pair dependence conservative;
+/// - two distinct fitted discrepancies sharing a contained source refuse `FCHEM-CLM-SOURCE-DOUBLE-COUNT`.
+#[test]
+fn bd_452_sm1_hardening_contrast_band_atomic_graph_and_shared_container_pd174() {
+    let k = BudgetUnit::parse("K").unwrap();
+    let s1 = SensitivityRef::unit_scale(1.0, k.clone()).unwrap();
+
+    // B2: DiscrepancySet-only and empty budgets MUST refuse `contrast_band` (never fabricate [delta, delta]!).
+    let mut g_disc = SourceGraph::new();
+    let s_d = sid("disc:only");
+    g_disc
+        .add_source(
+            SourceNode::stated(
+                s_d.clone(),
+                SourceScope::ModelDiscrepancy,
+                UncertaintyKind::DiscrepancySet,
+                k.clone(),
+                2.39,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let b_disc = compile_budget(
+        &g_disc,
+        &[SourceContribution::new(s_d, s1.clone(), UncertaintyKind::DiscrepancySet)],
+        &k,
+    )
+    .unwrap();
+    assert_eq!(
+        b_disc.contrast_band(0.5, 1.96).unwrap_err().code,
+        RefusalCode::UnstatedUncertainty
+    );
+    let b_empty = compile_budget(&g_disc, &[], &k).unwrap();
+    assert_eq!(
+        b_empty.contrast_band(0.5, 1.96).unwrap_err().code,
+        RefusalCode::UnstatedUncertainty
+    );
+    // Analytically cancelled shared StandardUncertainty STILL produces Some(0.0) and valid [delta, delta].
+    let mut g_cancel = SourceGraph::new();
+    let s_shared = sid("anchor:exact-shared");
+    g_cancel
+        .add_source(
+            SourceNode::stated(
+                s_shared.clone(),
+                SourceScope::Anchor,
+                UncertaintyKind::StandardUncertainty,
+                k.clone(),
+                10.0,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let b_cancel = compile_derived(
+        &g_cancel,
+        &[
+            DerivedTerm::new("a", 1.0, vec![SourceContribution::new(s_shared.clone(), s1.clone(), UncertaintyKind::StandardUncertainty)]),
+            DerivedTerm::new("b", -1.0, vec![SourceContribution::new(s_shared, s1.clone(), UncertaintyKind::StandardUncertainty)]),
+        ],
+        &k,
+    )
+    .unwrap();
+    let cancel_band = b_cancel.contrast_band(1.25, 1.96).expect("cancelled StandardUncertainty band");
+    assert_eq!(cancel_band.lower(), 1.25);
+    assert_eq!(cancel_band.upper(), 1.25);
+
+    // B5: Atomic rollback on containment cycle in `SourceGraph::add_source`.
+    let mut g_cyc = SourceGraph::new();
+    let (sa, sb, sc) = (sid("cyc:a"), sid("cyc:b"), sid("cyc:c"));
+    g_cyc
+        .add_source(
+            SourceNode::stated(sa.clone(), SourceScope::ModelDiscrepancy, UncertaintyKind::DiscrepancySet, k.clone(), 1.0)
+                .unwrap()
+                .with_contained([sb.clone()])
+                .unwrap(),
+        )
+        .unwrap();
+    let cyc_err = g_cyc
+        .add_source(
+            SourceNode::stated(sb.clone(), SourceScope::ModelDiscrepancy, UncertaintyKind::DiscrepancySet, k.clone(), 1.0)
+                .unwrap()
+                .with_contained([sa.clone()])
+                .unwrap(),
+        )
+        .expect_err("cyclic containment must refuse");
+    assert_eq!(cyc_err.code, RefusalCode::SourceDoubleCount);
+    assert!(g_cyc.node(&sb).is_none(), "refused cyclic node must be rolled back");
+    g_cyc
+        .add_source(SourceNode::stated(sc.clone(), SourceScope::MeasurementNoise, UncertaintyKind::StandardUncertainty, k.clone(), 0.5).unwrap())
+        .expect("subsequent valid insert must succeed after rollback");
+
+    // N3a: `add_mutually_independent` atomic on overlap conflict.
+    let mut g_ind = SourceGraph::new();
+    let (i1, i2, i3) = (sid("i1"), sid("i2"), sid("i3"));
+    g_ind.add_independent_pair(i2.clone(), i3.clone()).unwrap();
+    let n_before = g_ind.blocks().len();
+    assert!(g_ind.add_mutually_independent(&[i1, i2, i3]).is_err());
+    assert_eq!(g_ind.blocks().len(), n_before, "failed add_mutually_independent must not partially mutate");
+
+    // N3b: `JointSamples` zero-variance column leaves dependence conservative (never ρ=0).
+    let mut g_deg = SourceGraph::new();
+    let (dx, dy) = (sid("deg:x"), sid("deg:y"));
+    g_deg.add_source(SourceNode::stated(dx.clone(), SourceScope::SharedFit, UncertaintyKind::StandardUncertainty, k.clone(), 2.0).unwrap()).unwrap();
+    g_deg.add_source(SourceNode::stated(dy.clone(), SourceScope::SharedFit, UncertaintyKind::StandardUncertainty, k.clone(), 2.0).unwrap()).unwrap();
+    g_deg
+        .add_joint_samples(vec![dx.clone(), dy.clone()], vec![vec![1.0, 2.0], vec![1.0, 4.0]])
+        .unwrap();
+    let deg_sd = compile_budget(
+        &g_deg,
+        &[
+            SourceContribution::new(dx, s1.clone(), UncertaintyKind::StandardUncertainty),
+            SourceContribution::new(dy, s1.clone(), UncertaintyKind::StandardUncertainty),
+        ],
+        &k,
+    )
+    .unwrap()
+    .standard_sd()
+    .unwrap();
+    assert!((deg_sd - 4.0).abs() < 1e-12, "zero-variance sample column must stay conservative 4.0, got {deg_sd}");
+
+    // N4: Two distinct fitted discrepancies sharing one contained source refuse FCHEM-CLM-SOURCE-DOUBLE-COUNT.
+    let mut g_sh = SourceGraph::new();
+    let (r_shared, d1, d2) = (sid("ref:shared"), sid("disc:m1"), sid("disc:m2"));
+    g_sh.add_source(SourceNode::stated(r_shared.clone(), SourceScope::MeasurementNoise, UncertaintyKind::StandardUncertainty, k.clone(), 1.0).unwrap()).unwrap();
+    g_sh.add_source(SourceNode::stated(d1.clone(), SourceScope::ModelDiscrepancy, UncertaintyKind::DiscrepancySet, k.clone(), 2.0).unwrap().with_contained([r_shared.clone()]).unwrap()).unwrap();
+    g_sh.add_source(SourceNode::stated(d2.clone(), SourceScope::ModelDiscrepancy, UncertaintyKind::DiscrepancySet, k.clone(), 2.5).unwrap().with_contained([r_shared]).unwrap()).unwrap();
+    let shared_err = compile_budget(
+        &g_sh,
+        &[
+            SourceContribution::new(d1, s1.clone(), UncertaintyKind::DiscrepancySet),
+            SourceContribution::new(d2, s1, UncertaintyKind::DiscrepancySet),
+        ],
+        &k,
+    )
+    .expect_err("two discrepancies sharing a contained source must refuse double-count");
+    assert_eq!(shared_err.code, RefusalCode::SourceDoubleCount);
 }

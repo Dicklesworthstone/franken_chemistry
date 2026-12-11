@@ -136,7 +136,7 @@ impl SourceGraph {
         Self::default()
     }
 
-    /// Insert a named source node, rejecting duplicate IDs or containment cycles.
+    /// Insert a named source node, rejecting duplicate IDs or containment cycles atomically.
     pub fn add_source(&mut self, node: SourceNode) -> Result<()> {
         if self.nodes.contains_key(&node.id) {
             return Err(double_count_refusal(
@@ -145,8 +145,13 @@ impl SourceGraph {
                 "duplicate source registration in SourceGraph",
             ));
         }
-        self.nodes.insert(node.id.clone(), node);
-        self.check_containment_acyclic()
+        let id = node.id.clone();
+        self.nodes.insert(id.clone(), node);
+        if let Err(err) = self.check_containment_acyclic() {
+            self.nodes.remove(&id);
+            return Err(err);
+        }
+        Ok(())
     }
 
     /// Check that none of `pairs` is already covered by an existing dependence block.
@@ -182,12 +187,23 @@ impl SourceGraph {
         Ok(())
     }
 
-    /// Declare mutual independence across every distinct pair in `sources`.
+    /// Declare mutual independence across every distinct pair in `sources` atomically.
     pub fn add_mutually_independent(&mut self, sources: &[UncertaintySourceId]) -> Result<()> {
+        let uniq: BTreeSet<&UncertaintySourceId> = sources.iter().collect();
+        if uniq.len() != sources.len() {
+            return Err(Refusal::malformed(
+                "mutually independent set contains duplicate source ids",
+            ));
+        }
+        let mut pairs = Vec::with_capacity(sources.len() * sources.len().saturating_sub(1) / 2);
         for i in 0..sources.len() {
             for j in (i + 1)..sources.len() {
-                self.add_independent_pair(sources[i].clone(), sources[j].clone())?;
+                pairs.push((sources[i].clone(), sources[j].clone()));
             }
+        }
+        self.reject_overlapping_pairs(&pairs)?;
+        for (a, b) in pairs {
+            self.blocks.push(DependenceBlock::IndependentPair(a, b));
         }
         Ok(())
     }
@@ -362,12 +378,10 @@ impl SourceGraph {
                                 .map(|r| (r[i] - means[i]) * (r[j] - means[j]))
                                 .sum::<f64>()
                                 / (n - 1.0);
-                            let rho = if sds[i] > 0.0 && sds[j] > 0.0 {
-                                (cov / (sds[i] * sds[j])).clamp(-1.0, 1.0)
-                            } else {
-                                0.0
-                            };
-                            map.insert(canon_pair(&sources[i], &sources[j]), rho);
+                            if sds[i] > 0.0 && sds[j] > 0.0 {
+                                let rho = (cov / (sds[i] * sds[j])).clamp(-1.0, 1.0);
+                                map.insert(canon_pair(&sources[i], &sources[j]), rho);
+                            }
                         }
                     }
                 }
@@ -523,7 +537,13 @@ impl CompiledBudget {
         if !delta.is_finite() || !coverage_z.is_finite() || coverage_z <= 0.0 {
             return Err(Refusal::malformed("contrast_band requires finite delta and positive coverage_z"));
         }
-        let sd = self.standard_sd().unwrap_or(0.0);
+        let sd = self.standard_sd().ok_or_else(|| {
+            Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                "GR-0: contrast_band requires a StandardUncertainty bucket; refusing to fabricate zero width for non-standard or empty budget",
+                "Include stated StandardUncertainty contributions before requesting an anchored contrast band.",
+            )
+        })?;
         let half = coverage_z * sd;
         BoundInterval::try_new(delta - half, delta + half)
             .map_err(|e| Refusal::malformed(&format!("contrast band interval invalid: {e}")))
@@ -622,12 +642,17 @@ pub fn compile_derived(
         }
     }
 
-    // 2. Contained-source double-count check across all participating sources (`BD-452.03` / `PD-174`).
+    // 2. Contained-source double-count check across all participating sources (`BD-452.03` / `PD-174`):
+    //    rejects both direct/transitive containment (`other_id ∈ contained(container_id)`) AND two
+    //    distinct containers sharing a common contained source (`contained(c1) ∩ contained(c2) ≠ ∅`).
     let present_ids: Vec<UncertaintySourceId> = merged.keys().cloned().collect();
-    for container_id in &present_ids {
-        let contained = graph.transitive_contained(container_id);
-        for other_id in &present_ids {
-            if other_id != container_id && contained.contains(other_id) {
+    let contained_sets: Vec<BTreeSet<UncertaintySourceId>> = present_ids
+        .iter()
+        .map(|id| graph.transitive_contained(id))
+        .collect();
+    for (i, container_id) in present_ids.iter().enumerate() {
+        for (j, other_id) in present_ids.iter().enumerate() {
+            if i != j && contained_sets[i].contains(other_id) {
                 return Err(double_count_refusal(
                     container_id,
                     other_id,
@@ -635,6 +660,20 @@ pub fn compile_derived(
                         "source `{}` is already contained inside fitted contribution `{}` (PD-174)",
                         other_id.as_str(),
                         container_id.as_str()
+                    ),
+                ));
+            }
+            if i < j
+                && let Some(shared) = contained_sets[i].intersection(&contained_sets[j]).next()
+            {
+                return Err(double_count_refusal(
+                    container_id,
+                    other_id,
+                    &format!(
+                        "fitted contributions `{}` and `{}` share contained source `{}` (PD-174)",
+                        container_id.as_str(),
+                        other_id.as_str(),
+                        shared.as_str()
                     ),
                 ));
             }

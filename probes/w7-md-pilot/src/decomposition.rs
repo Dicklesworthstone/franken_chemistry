@@ -799,6 +799,11 @@ impl<'a> DecomposedAllAtomProvider<'a> {
                 "CellVerletList requires periodic boundary conditions".to_owned(),
             ));
         };
+        if !box_dims.iter().all(|&l| l.is_finite() && l > 0.0) {
+            return Err(NeighbourError::InvalidGeometry(format!(
+                "periodic box dimensions must be finite and positive, got {box_dims:?}"
+            )));
+        }
         let Some(rc) = system.short_range_cutoff() else {
             return Err(NeighbourError::InvalidGeometry(
                 "CellVerletList requires a finite short-range cutoff (Ewald or DampedCutoff)"
@@ -806,6 +811,14 @@ impl<'a> DecomposedAllAtomProvider<'a> {
             ));
         };
         let nlist = CellVerletList::new(rc, skin)?;
+        let min_box = box_dims[0].min(box_dims[1]).min(box_dims[2]);
+        if rc + skin >= 0.5 * min_box {
+            return Err(NeighbourError::InvalidGeometry(format!(
+                "cutoff + skin ({}) must be strictly less than 0.5 * min(box_dims) ({})",
+                rc + skin,
+                0.5 * min_box
+            )));
+        }
         let all_exclusions = system.topology.exclusions.all_excluded_and_14();
         let wavevectors = match system.electrostatics {
             ElectrostaticsScheme::Ewald {

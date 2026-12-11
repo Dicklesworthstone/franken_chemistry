@@ -439,12 +439,69 @@ fn bd_452_06_jb_index_contrast_unstated_anchor_gr0_and_ir2_budget_wiring() {
         .expect("IR-2 must consume compiled budget sigma=0.5 K");
     assert_eq!(ord.higher(), claim_b.id());
     assert_eq!(ord.lower(), claim_a.id());
-    // Unstated budget refuses IR-2 under GR-0.
+    // Unstated budget in matching unit (K) refuses IR-2 under GR-0.
+    let mut g_unstated_k = SourceGraph::new();
+    let s_unk_k = sid("ir2:unstated_k");
+    g_unstated_k
+        .add_source(SourceNode::unstated(
+            s_unk_k.clone(),
+            SourceScope::Anchor,
+            UncertaintyKind::StandardUncertainty,
+            kelv.clone(),
+        ))
+        .unwrap();
+    let unstated_k_budget = compile_budget(
+        &g_unstated_k,
+        &[SourceContribution::new(
+            s_unk_k,
+            SensitivityRef::unit_scale(1.0, kelv.clone()).unwrap(),
+            UncertaintyKind::StandardUncertainty,
+        )],
+        &kelv,
+    )
+    .unwrap();
+    assert_eq!(
+        order_pair_with_budgets(&pred_a, &unstated_k_budget, &pred_b, &b_tight)
+            .unwrap_err()
+            .code,
+        RefusalCode::UnstatedUncertainty
+    );
+    // SM-1 B4: IR-2 across mismatched budget output units (K vs mK and MPa vs K) MUST refuse FCHEM-CLM-UNIT-SENSITIVITY.
     assert_eq!(
         order_pair_with_budgets(&pred_a, &unstated_budget, &pred_b, &b_tight)
             .unwrap_err()
             .code,
-        RefusalCode::UnstatedUncertainty
+        RefusalCode::UnitSensitivity
+    );
+    let mkelv = BudgetUnit::parse("mK").unwrap();
+    let mut g_mk = SourceGraph::new();
+    let s_mk = sid("ir2:mk");
+    g_mk.add_source(
+        SourceNode::stated(
+            s_mk.clone(),
+            SourceScope::MeasurementNoise,
+            UncertaintyKind::StandardUncertainty,
+            mkelv.clone(),
+            500.0,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let b_mk = compile_budget(
+        &g_mk,
+        &[SourceContribution::new(
+            s_mk,
+            SensitivityRef::unit_scale(1.0, mkelv.clone()).unwrap(),
+            UncertaintyKind::StandardUncertainty,
+        )],
+        &mkelv,
+    )
+    .unwrap();
+    assert_eq!(
+        order_pair_with_budgets(&pred_a, &b_tight, &pred_b, &b_mk)
+            .unwrap_err()
+            .code,
+        RefusalCode::UnitSensitivity
     );
 
     emit_bd452_06_line(

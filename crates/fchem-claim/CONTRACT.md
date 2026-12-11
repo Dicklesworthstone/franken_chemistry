@@ -347,8 +347,9 @@ M0) or `Validated` (deny-all until a `ReceiptStore` and an independent acquisiti
 §7.1). A declared `Estimated` dispersion is the producer's statement, not a calibrated error. ER-E0 records that a
 claim is estimated and unscored, never that it is accurate; ER-E1 and ER-V are unreachable at M0. A `Computed` claim is
 never an observation, and no composite inherits authority, grants or an observation. Provider maturity is the
-caller's statement until `capability-maturity.json` exists (§6.6). Grants, endpoint validation, joint
-uncertainty budgets, validity-domain intersection and the §45.5 composite properties are later beads'.
+caller's statement until `capability-maturity.json` exists (§6.6). Endpoint validation, validity-domain intersection
+and the §45.5 composite properties remain later beads' (grants landed in BD-450 and joint uncertainty budgets in
+BD-452; see below).
 
 BD-048's slot types decide nothing: no slot carries a grant, no provider is `Admitted` before BD-450 (its current
 verdict is `Pending`, `SeedPriorOnly` or a tombstone), and a `SlotClaim` proves neither that its provider is admitted

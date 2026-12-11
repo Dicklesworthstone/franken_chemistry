@@ -509,11 +509,16 @@ impl AllAtomTopology {
             }
         }
         for &(a, b) in exclusions.excluded.iter().chain(exclusions.pairs_14.iter()) {
-            if a >= n || b >= n || a == b {
+            if a >= n || b >= n || a >= b {
                 return Err(BondedError::InvalidTopology(format!(
-                    "exclusion pair ({a}, {b}) invalid for n_atoms={n}"
+                    "exclusion pair ({a}, {b}) must satisfy 0 <= a < b < n_atoms={n}"
                 )));
             }
+        }
+        if !exclusions.excluded.is_disjoint(&exclusions.pairs_14) {
+            return Err(BondedError::InvalidTopology(
+                "exclusions.excluded and exclusions.pairs_14 must be disjoint".to_owned(),
+            ));
         }
 
         // Content-complete canonical topology payload so distinct atoms/charges/bonded terms
@@ -1477,6 +1482,11 @@ impl<'a> AllAtomForceProvider<'a> {
                 "CellVerletList requires periodic boundary conditions".to_owned(),
             ));
         };
+        if !box_dims.iter().all(|&l| l.is_finite() && l > 0.0) {
+            return Err(NeighbourError::InvalidGeometry(format!(
+                "periodic box dimensions must be finite and positive, got {box_dims:?}"
+            )));
+        }
         let Some(rc) = system.short_range_cutoff() else {
             return Err(NeighbourError::InvalidGeometry(
                 "CellVerletList requires a finite short-range cutoff (Ewald or DampedCutoff)"
@@ -1484,6 +1494,14 @@ impl<'a> AllAtomForceProvider<'a> {
             ));
         };
         let nlist = CellVerletList::new(rc, skin)?;
+        let min_box = box_dims[0].min(box_dims[1]).min(box_dims[2]);
+        if rc + skin >= 0.5 * min_box {
+            return Err(NeighbourError::InvalidGeometry(format!(
+                "cutoff + skin ({}) must be strictly less than 0.5 * min(box_dims) ({})",
+                rc + skin,
+                0.5 * min_box
+            )));
+        }
         let all_exclusions = system.topology.exclusions.all_excluded_and_14();
         let wavevectors = match system.electrostatics {
             ElectrostaticsScheme::Ewald {

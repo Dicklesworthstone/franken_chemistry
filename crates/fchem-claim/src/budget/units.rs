@@ -125,7 +125,9 @@ pub(crate) fn unit_refusal(reason: impl Into<String>) -> Refusal {
 }
 
 impl BudgetUnit {
-    /// Parse an SI/chemistry unit expression (e.g. `"K"`, `"mK"`, `"kJ/kg"`, `"J/(kg*K)"`, `"1"`).
+    /// Parse an SI/chemistry unit expression (e.g. `"K"`, `"mK"`, `"kJ/kg"`, `"J/(kg*K)"`, `"1/K"`, `"1"`).
+    /// Fails closed with `FCHEM-CLM-UNIT-SENSITIVITY` on truncated or malformed expressions
+    /// (`"K^"`, `"K/"`, `"K*"`, `"K//s"`, `"/"`, `"*"`, `"()"`).
     pub fn parse(expr: &str) -> Result<Self> {
         let trimmed = expr.trim();
         if trimmed.is_empty() || trimmed.len() > 64 {
@@ -133,46 +135,64 @@ impl BudgetUnit {
                 "unit expression `{expr}` is empty or longer than 64 bytes"
             )));
         }
-        if trimmed == "1" {
-            return Ok(Self {
-                symbol: "1".to_owned(),
-                dims: Dims::NONE,
-                scale_num: 1,
-                scale_den: 1,
-            });
-        }
         let mut scale = (1i128, 1i128);
         let mut dims = Dims::NONE;
         let bytes = trimmed.as_bytes();
         let mut i = 0usize;
         let mut sign_stack: Vec<i8> = vec![1];
         let mut cur_sign: i8 = 1;
+        let mut expect_atom = true;
+        let mut atom_count = 0usize;
         while i < bytes.len() {
             match bytes[i] {
                 b' ' => {
                     i += 1;
                 }
                 b'*' => {
+                    if expect_atom {
+                        return Err(unit_refusal(format!(
+                            "unexpected `*` in unit `{expr}`"
+                        )));
+                    }
                     cur_sign = *sign_stack.last().unwrap_or(&1);
+                    expect_atom = true;
                     i += 1;
                 }
                 b'/' => {
+                    if expect_atom {
+                        return Err(unit_refusal(format!(
+                            "unexpected `/` in unit `{expr}`"
+                        )));
+                    }
                     cur_sign = -*sign_stack.last().unwrap_or(&1);
+                    expect_atom = true;
                     i += 1;
                 }
                 b'(' => {
+                    if !expect_atom {
+                        return Err(unit_refusal(format!(
+                            "missing operator before `(` in unit `{expr}`"
+                        )));
+                    }
                     sign_stack.push(cur_sign);
                     i += 1;
                 }
                 b')' => {
-                    if sign_stack.len() <= 1 {
-                        return Err(unit_refusal(format!("unmatched `)` in unit `{expr}`")));
+                    if sign_stack.len() <= 1 || expect_atom {
+                        return Err(unit_refusal(format!(
+                            "unmatched or empty `)` in unit `{expr}`"
+                        )));
                     }
                     sign_stack.pop();
                     cur_sign = *sign_stack.last().unwrap_or(&1);
                     i += 1;
                 }
                 _ => {
+                    if !expect_atom {
+                        return Err(unit_refusal(format!(
+                            "missing `*` or `/` operator in unit `{expr}`"
+                        )));
+                    }
                     let start = i;
                     while i < bytes.len()
                         && !matches!(bytes[i], b'*' | b'/' | b'(' | b')' | b' ')
@@ -180,15 +200,31 @@ impl BudgetUnit {
                         i += 1;
                     }
                     let token = &trimmed[start..i];
+                    atom_count += 1;
+                    expect_atom = false;
+                    if token == "1" {
+                        cur_sign = *sign_stack.last().unwrap_or(&1);
+                        continue;
+                    }
                     let split = token
                         .char_indices()
                         .find(|&(_, c)| c.is_ascii_digit() || c == '^' || c == '-')
                         .map_or(token.len(), |(idx, _)| idx);
                     let (sym, exp_raw) = token.split_at(split);
-                    let exp_str = exp_raw.strip_prefix('^').unwrap_or(exp_raw);
-                    let exp: i32 = if exp_str.is_empty() {
+                    if sym.is_empty() {
+                        return Err(unit_refusal(format!(
+                            "missing unit symbol in token `{token}` of `{expr}`"
+                        )));
+                    }
+                    let exp: i32 = if exp_raw.is_empty() {
                         1
                     } else {
+                        let exp_str = exp_raw.strip_prefix('^').unwrap_or(exp_raw);
+                        if exp_str.is_empty() {
+                            return Err(unit_refusal(format!(
+                                "missing exponent after `^` in `{expr}`"
+                            )));
+                        }
                         exp_str.parse::<i32>().map_err(|_| {
                             unit_refusal(format!("bad exponent `{exp_raw}` in unit `{expr}`"))
                         })?
@@ -212,8 +248,10 @@ impl BudgetUnit {
                 }
             }
         }
-        if sign_stack.len() != 1 {
-            return Err(unit_refusal(format!("unclosed `(` in unit `{expr}`")));
+        if sign_stack.len() != 1 || expect_atom || atom_count == 0 {
+            return Err(unit_refusal(format!(
+                "incomplete or unclosed unit expression `{expr}`"
+            )));
         }
         Ok(Self {
             symbol: trimmed.to_owned(),
@@ -274,10 +312,19 @@ impl BudgetUnit {
     pub fn quotient_dims(&self, denom: &Self) -> Result<Dims> {
         add_dims(self.dims, denom.dims, -1, &format!("{}/{}", self.symbol, denom.symbol))
     }
+
+    /// Exact reduced rational SI scale ratio `self / denom` (`output / input`).
+    pub fn quotient_scale(&self, denom: &Self) -> Result<(i128, i128)> {
+        mul_ratio(
+            (self.scale_num, self.scale_den),
+            (denom.scale_den, denom.scale_num),
+            &format!("{}/{}", self.symbol, denom.symbol),
+        )
+    }
 }
 
-/// Sensitivity `∂(output) / ∂(input)` carrying explicit output and input units verified through
-/// `fs-qty` (`BD-452.01`, `BD-452.04`).
+/// Sensitivity `∂(output) / ∂(input)` carrying explicit output/input units, declared dimensions,
+/// and exact rational SI scale verified through `fs-qty` (`BD-452.01`, `BD-452.04`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SensitivityRef {
     pub value: f64,
@@ -285,6 +332,10 @@ pub struct SensitivityRef {
     pub input_unit: BudgetUnit,
     /// Declared sensitivity dimensions (`output_unit.dims - input_unit.dims`), verified via `fs-qty`.
     pub declared_dims: Dims,
+    /// Exact reduced rational SI scale numerator of the declared sensitivity unit.
+    pub declared_scale_num: i128,
+    /// Exact reduced rational SI scale denominator of the declared sensitivity unit.
+    pub declared_scale_den: i128,
 }
 
 impl SensitivityRef {
@@ -296,17 +347,21 @@ impl SensitivityRef {
             )));
         }
         let declared_dims = output_unit.quotient_dims(&input_unit)?;
+        let (declared_scale_num, declared_scale_den) = output_unit.quotient_scale(&input_unit)?;
         let _qty = QtyAny::new(value, declared_dims);
         Ok(Self {
             value,
             output_unit,
             input_unit,
             declared_dims,
+            declared_scale_num,
+            declared_scale_den,
         })
     }
 
     /// Construct a sensitivity whose declared unit expression (e.g. `"K/K"`, `"Pa/K"`, `"K/mK"`)
-    /// is checked explicitly against `(output_unit, input_unit)` at compile time without coercion.
+    /// is checked explicitly for BOTH dimensions AND exact rational SI scale against
+    /// `(output_unit, input_unit)` at compile time without coercion.
     pub fn with_declared_unit(
         value: f64,
         sensitivity_unit: &str,
@@ -319,11 +374,14 @@ impl SensitivityRef {
             )));
         }
         let parsed = BudgetUnit::parse(sensitivity_unit)?;
+        let (declared_scale_num, declared_scale_den) = parsed.scale_ratio();
         Ok(Self {
             value,
             output_unit,
             input_unit,
             declared_dims: parsed.dims(),
+            declared_scale_num,
+            declared_scale_den,
         })
     }
 
@@ -348,11 +406,14 @@ impl SensitivityRef {
             output_unit: self.output_unit.clone(),
             input_unit: self.input_unit.clone(),
             declared_dims: self.declared_dims,
+            declared_scale_num: self.declared_scale_num,
+            declared_scale_den: self.declared_scale_den,
         })
     }
 
-    /// Verify dimensional and exact-unit consistency against `source_unit` and `target_output_unit`
-    /// through `fs-qty` BEFORE any arithmetic. Refuses `FCHEM-CLM-UNIT-SENSITIVITY`, never coercing.
+    /// Verify dimensional and exact-unit scale consistency against `source_unit` and
+    /// `target_output_unit` through `fs-qty` BEFORE any arithmetic. Refuses
+    /// `FCHEM-CLM-UNIT-SENSITIVITY`, never coercing.
     pub fn check_units(
         &self,
         source_unit: &BudgetUnit,
@@ -367,6 +428,19 @@ impl SensitivityRef {
                 "sensitivity dimensions {:?} do not match target/source dimensions {:?} (`{}` / `{}`)",
                 self.declared_dims,
                 expected_dims,
+                target_output_unit.symbol(),
+                source_unit.symbol()
+            )));
+        }
+        let expected_scale = target_output_unit.quotient_scale(source_unit)?;
+        if (self.declared_scale_num, self.declared_scale_den) != expected_scale {
+            return Err(unit_refusal(format!(
+                "declared sensitivity SI scale ({}/{}) does not match target/source scale ({}/{}) for `{}`/`{}`; \
+                 never coerced (FCHEM-CLM-UNIT-SENSITIVITY)",
+                self.declared_scale_num,
+                self.declared_scale_den,
+                expected_scale.0,
+                expected_scale.1,
                 target_output_unit.symbol(),
                 source_unit.symbol()
             )));
@@ -416,6 +490,12 @@ impl Field for SensitivityRef {
         for e in self.declared_dims.0 {
             encoder.field(&e.to_le_bytes()[0]);
         }
+        for b in self.declared_scale_num.to_le_bytes() {
+            encoder.field(&b);
+        }
+        for b in self.declared_scale_den.to_le_bytes() {
+            encoder.field(&b);
+        }
     }
 
     fn decode_payload(decoder: &mut Decoder<'_>) -> fchem_elements::Result<Self> {
@@ -431,11 +511,28 @@ impl Field for SensitivityRef {
             let b: u8 = decoder.field()?;
             *slot = i8::from_le_bytes([b]);
         }
+        let mut num_bytes = [0u8; 16];
+        for slot in &mut num_bytes {
+            *slot = decoder.field()?;
+        }
+        let mut den_bytes = [0u8; 16];
+        for slot in &mut den_bytes {
+            *slot = decoder.field()?;
+        }
+        let declared_scale_num = i128::from_le_bytes(num_bytes);
+        let declared_scale_den = i128::from_le_bytes(den_bytes);
+        if declared_scale_num <= 0 || declared_scale_den <= 0 {
+            return Err(fchem_elements::codec::malformed(
+                "sensitivity scale must be positive",
+            ));
+        }
         Ok(Self {
             value,
             output_unit,
             input_unit,
             declared_dims: Dims(dims),
+            declared_scale_num,
+            declared_scale_den,
         })
     }
 }
