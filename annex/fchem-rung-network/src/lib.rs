@@ -5,6 +5,7 @@
 //! These are conditional model estimates with no admission grants. Group counts
 //! determine the branching statistics. Gram masses determine species sol shares.
 
+pub mod ambiguity;
 pub mod bound;
 pub mod deformation;
 pub mod entanglement;
@@ -16,6 +17,9 @@ pub mod recursion;
 pub mod scission;
 pub mod tg;
 
+pub use ambiguity::{
+    AmbiguityGelPoint, GelSetVerdict, GelThresholdRange, gel_point_over_sets,
+};
 pub use entanglement::{
     EntangledPlateauResponse, EntanglementModel, EntanglementReference, LangleyLinearPrecursors,
 };

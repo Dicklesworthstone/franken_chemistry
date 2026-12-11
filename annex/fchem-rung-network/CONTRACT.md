@@ -440,3 +440,64 @@ they are −8G₀/3 and −8G₀ respectively. Absolute stresses require the fac
 load. The tangents and stress differences remain available independently.
 This operation uses a supplied deformation; an uptake or adhesion failure
 prediction needs its own material data and constitutive law.
+
+## Gel thresholds from finite moment ambiguity (BD-562 subset, ADR-096)
+
+`gel_point_over_sets` accepts two `fchem-polymer::MwdAmbiguitySet` values, a
+sourced exact positive group ratio r = N_A/N_B, and an explicit Cartesian-family
+premise. It preserves each family's joint mass/functionality constraints, source
+identity and original support; it does not infer independence from separate
+marginal measurements. If only separate family evidence is available, the
+Cartesian product must be labelled as an outer relaxation. All some/every/no
+verdicts quantify over that declared model support, not over a proven physical
+population. A varying group ratio requires a joint stoichiometry model and is
+refused; no midpoint is substituted.
+
+The exact branching interval is r(f_w,A−1)(f_w,B−1). Integer functionalities and
+globally positive group-moment denominators establish nonnegative factors.
+Product extrema are exact under the explicit Cartesian premise. Finite squared
+gel thresholds are the reciprocal endpoints in reverse order. Existing
+`fs_ivl` operations enclose their square roots outward. `GelThresholdRange`
+distinguishes `NoBranching`, finite thresholds and `UnboundedAbove`, where some
+members have no finite threshold and positive branching can approach zero.
+An infinite endpoint is not serialised as a floating JSON value.
+
+`maximum_conversion_a` is min(1,1/r). `threshold_reachable` includes the critical
+point (branching×p_A² >= 1); `positive_gel_at_maximum` and `positive_gel_at` use
+the strict positive-gel condition (branching×p_A² > 1). Thus a bifunctional pair
+at r=1 reaches criticality at full conversion without being reported as positive
+gel. Point conversion queries outside the common stoichiometric interval refuse.
+An ambiguity member with zero group count also refuses instead of being dropped.
+Unsupported domains use `FCHEM-RUNG-OUT-OF-DOMAIN`; exact arithmetic overflow
+retains its original numeric code.
+
+The `ambiguity_gel` example is a bounded synthetic §13.4 control:
+
+```text
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
+  --example ambiguity_gel -- --conversion 7/10
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
+  --example ambiguity_gel -- --exclude-tetrol --conversion 7/10
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
+  --example ambiguity_gel -- --fw-upper 13/4
+```
+
+The first retains both a pure triol and equal-number diol/tetrol populations with
+Mn=Mw=2000 and f_n=3: f_w spans [3,10/3] and the squared gel threshold spans
+[3/7,1/2] against a bifunctional B family at r=1. At p_A=7/10, some members have
+positive gel. Excluding tetrol leaves the triol alone and no positive gel at that
+conversion. A new upper f_w constraint of 13/4 contracts the squared threshold
+to [4/9,1/2]. The output is one strict JSON object with all supports, premises,
+constraints, exclusions, source identities and exact rational intervals. It is
+labelled synthetic, `Estimated`, unadmitted, with no grants. Help and success
+exit 0; typed refusals exit 2 without partial results.
+
+`tests/ambiguity.rs` authors five exact controls for the plan comparison,
+measurement contraction, zero branching, unbounded thresholds, strict
+criticality, stoichiometric limits and memberwise agreement with the existing
+network solver. The floating root endpoints are squared in exact arithmetic to
+check their outward relation to member radicands. These tests are not a qualified
+G-ID-91 receipt. This adapter reports a numerical enclosure conditional on an
+ideal network model, with `Estimated` physical status and no admission. General
+continuous support, uncertain joint stoichiometry, nonlinear w_sol/strand
+extrema and full BD-562 qualification remain open.
