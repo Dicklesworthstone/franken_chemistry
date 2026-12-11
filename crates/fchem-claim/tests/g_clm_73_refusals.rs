@@ -530,7 +530,7 @@ fn validate_g_clm_73_record(
             ));
         }
     }
-    for required in [
+    for required_md in [
         "PD-173",
         "PD-174",
         "ADR-073",
@@ -538,13 +538,21 @@ fn validate_g_clm_73_record(
         "BD-454",
         "conservative sum over unknown dependence",
         "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
+    ] {
+        if !md_text.contains(required_md) {
+            return GateRecordStatus::Incomplete(format!(
+                "G-CLM-73.md missing required clause `{required_md}`"
+            ));
+        }
+    }
+    for required_json in [
         "\"planted_outcome\": \"FAIL\"",
         "\"honest_outcome\": \"PASS\"",
     ] {
-        let in_md = md_text.contains(required);
-        let in_json = json_text.contains(required);
-        if !in_md && !in_json {
-            return GateRecordStatus::Incomplete(format!("missing required clause `{required}`"));
+        if !json_text.contains(required_json) {
+            return GateRecordStatus::Incomplete(format!(
+                "gate_evidence.json missing required clause `{required_json}`"
+            ));
         }
     }
     GateRecordStatus::Pass
