@@ -39,6 +39,28 @@ fn count_schema(output: &str, schema: &str) -> usize {
     output.lines().filter(|line| line.contains(&key)).count()
 }
 
+// Ledger envelopes carry two wall-clock telemetry fields. The source formatter
+// places both before payload; preserve every other byte of the exact records.
+fn stable_record(record: &str) -> String {
+    let mut stable = record.to_owned();
+    if !stable.starts_with("{\"schema\":\"fchem.migrant-ledger.result.v1\",") {
+        return stable;
+    }
+    for field in ["ts", "elapsed_ms"] {
+        let marker = format!(",\"{field}\":");
+        let start = stable.find(&marker).expect("ledger runtime field") + marker.len();
+        assert!(start < stable.find(",\"payload\":").expect("ledger payload"));
+        let length = stable.as_bytes()[start..]
+            .iter()
+            .take_while(|byte| byte.is_ascii_digit())
+            .count();
+        assert!(length > 0, "runtime telemetry must be a nonnegative integer");
+        assert!(matches!(stable.as_bytes().get(start + length), Some(b',')));
+        stable.replace_range(start..start + length, "0");
+    }
+    stable
+}
+
 fn assert_refused(text: &str, expected: &str, initial_was_solved: bool) {
     let result = command::execute_documents(LEDGER, text);
     assert_eq!(result.exit_code, 2, "{}", result.output);
@@ -80,8 +102,8 @@ fn wet_rinse_dry_history_keeps_the_exact_checkpoint_and_orders_its_receipts() {
         count_schema(&result.output, "fchem.migrant-film-history.v1"),
         1
     );
-    let original_records: Vec<_> = baseline.output.lines().rev().skip(1).collect();
-    let continued_records: Vec<_> = result.output.lines().rev().skip(2).collect();
+    let original_records: Vec<_> = baseline.output.lines().rev().skip(1).map(stable_record).collect();
+    let continued_records: Vec<_> = result.output.lines().rev().skip(2).map(stable_record).collect();
     assert_eq!(continued_records, original_records);
 
     let record = last(&result.output);

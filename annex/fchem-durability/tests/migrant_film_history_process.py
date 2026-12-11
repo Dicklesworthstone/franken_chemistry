@@ -64,6 +64,20 @@ def read_records(stdout: str) -> list[dict]:
     return records
 
 
+def stable_records(records: list[dict]) -> list[dict]:
+    """Compare scientific/provenance data, retaining independent runtime telemetry."""
+    stable = []
+    for record in records:
+        row = dict(record)
+        if row.get("schema") == "fchem.migrant-ledger.result.v1":
+            for name in ("ts", "elapsed_ms"):
+                value = row[name]
+                require(type(value) is int and value >= 0, f"invalid ledger telemetry {name}: {value!r}")
+                del row[name]
+        stable.append(row)
+    return stable
+
+
 def drying(source: str = "remove liquid and start drying") -> str:
     rows = [
         f"evaporating | {species} | top | 0 | 1/1000000 | 0 | illustrative | dry boundary"
@@ -201,16 +215,16 @@ def regressions(runner: NativeRunner) -> None:
     source = 'rinse "batch" \\ tank Ω'
     actions = f"replace-receiver | top | 1/2 | {source}\nadvance | 1\n{drying()}\nadvance | 1"
     document = runner.document("1", actions)
-    file_output, records = runner.run("wet-rinse-dry", document)
+    _, records = runner.run("wet-rinse-dry", document)
     verify_history(records, source)
     for mode in ("ledger-stdin", "transport-stdin"):
-        output, _ = runner.run(mode, document, mode=mode)
-        require(output == file_output, f"{mode}: file/stdin records differ")
+        _, mode_records = runner.run(mode, document, mode=mode)
+        require(stable_records(mode_records) == stable_records(records), f"{mode}: file/stdin scientific records differ")
 
     _, original = runner.run("original-no-history", runner.document("1"))
     require(original[-1]["schema"] == INITIAL_SCHEMA, "old no-history command changed its last schema")
     require(not any(row["schema"] == SCHEMA for row in original), "no-history input adds a history record")
-    require(original[:-1] == records[:-2], "continuation altered exact ledger/checkpoint records")
+    require(stable_records(original[:-1]) == stable_records(records[:-2]), "continuation altered exact ledger/checkpoint records")
     require(
         any(row["species"] == "acid" and row["location"] == "wipe" and row["amount"] == "1/20000" for row in records[-2]["payload"]["retained"]),
         "the original exact wipe was lost",

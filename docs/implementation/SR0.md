@@ -604,8 +604,20 @@ tracked molecules; tracked-water refill needs an explicit new boundary charge.
 This remains fixed-geometry, fixed-temperature, passive neutral transport with
 sourced constant D. Simultaneous reactions, inferred kinetics, tack acceptance,
 service life and scientific admission remain outside the slice. New Rust tests
-are supplied for the library and command; syntax validation is not a substitute
-for their native execution or the full admission gates.
+are supplied for the library and command. A direct pinned-native-rustc diagnostic
+of history snapshot `d90ecb0` (the history source published in `ef1ec56`) compiled
+all 18 real library dependencies and passed 54 focused Rust integration tests:
+meso history 10 and molar film 7; durability history 8, film transport 9,
+history CLI 11 and existing CLI 9. The actual example binary also compiled.
+This was an 8 GiB, two-core diagnostic using the real pinned upstream sources,
+not a Cargo/rch/DSR or full-workspace admission gate.
+
+The native process suite exposed nondeterministic ledger-envelope telemetry:
+`ts` and `elapsed_ms` can differ between file and stdin runs. Its scientific
+equivalence checks now exclude only those two top-level integer fields for the
+declared ledger schema, preserving exact comparison of all scientific and
+provenance data. The process suite still requires a successful rerun; the
+executor went offline after the initial native diagnostics.
 
 #### Finite-film profiles and receiving reservoirs
 
