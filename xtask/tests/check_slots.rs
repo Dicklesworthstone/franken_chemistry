@@ -726,7 +726,7 @@ fn slot_block_with_semantics(parameter: &str, consumer: &str, semantics: Option<
     let sem_line = semantics.map_or_else(String::new, |s| format!("semantics = \"{s}\"\n"));
     format!(
         "[[slot]]\nslot = \"{consumer}::{parameter}\"\nconsumer = \"{consumer}\"\n\
-         consumer_version = \"frankensim@{PIN}\"\nconsumer_unit_semantics = \"SI\"\n\
+         consumer_version = \"frankensim@{PIN}\"\nconsumer_unit_semantics = \"K\"\n\
          kind = \"stress\"\n{sem_line}mandatory_axes = []\ncheaper_nulls = []\nmonotone_maps = []\n"
     )
 }

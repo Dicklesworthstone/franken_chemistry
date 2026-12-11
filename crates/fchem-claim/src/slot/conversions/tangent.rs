@@ -6,7 +6,7 @@
 //! `σ_0 = J^{-1} P_0 F_0^T = (G_0/J) F_0 F_0^T - p I`.
 //!
 //! Its exact reference fourth-order elasticity tensor `A_{iJkL} = ∂P_{iJ}/∂F_{kL}` is:
-//! `A_{iJkL} = G_0 δ_{ik} δ_{JL} + p J (F_0^{-1})_{Lk} (F_0^{-1})_{Ji}` (at fixed solvent pressure `p`).
+//! `A_{iJkL} = G_0 δ_{ik} δ_{JL} + p J (F_0^{-1})_{Jk} (F_0^{-1})_{Li} - p J (F_0^{-1})_{Lk} (F_0^{-1})_{Ji}` (at fixed solvent pressure `p`).
 //! Pushing forward `A` with `F_0` and adding the geometric prestress term `σ_0 L^T - σ_0 tr(L)` for
 //! an undrained (isochoric, `tr(L) = 0`) spatial displacement-gradient increment `L` yields:
 //! `δσ(L) = J^{-1} (A : (L F_0)) F_0^T + σ_0 L^T = (G_0/J) (L B_0 + B_0 L^T)` where `B_0 = F_0 F_0^T`.
@@ -285,10 +285,10 @@ pub fn push_forward_gaussian_tangent(
     let delta_f = l.mat_mul(f0); // δF = L F_0
     let p = network.g0_pa / j + network.multiplier_pi_pa;
 
-    // 1. Exact reference 4th-order elasticity action:
+    // 1. Exact reference 4th-order elasticity action of P(F) = G_0 F - p J F^{-T} at fixed p:
+    //    ∂(-p J F^{-T})_{iJ}/∂F_{kL} = +p J (F_0^{-1})_{Jk} (F_0^{-1})_{Li} - p J (F_0^{-1})_{Lk} (F_0^{-1})_{Ji}
     //    δP_{iJ} = Σ_{k,L} A_{iJkL} δF_{kL}
-    //            = G_0 δF_{iJ} + p J Σ_{k,L} (F_0^{-1})_{Lk} (F_0^{-1})_{Ji} δF_{kL}
-    //            = G_0 (L F_0)_{iJ} + p J (L^T F_0^{-T})_{iJ}
+    //            = G_0 (L F_0)_{iJ} + p J (L^T F_0^{-T})_{iJ} - p J tr(L) (F_0^{-T})_{iJ}
     //    Computed explicitly via the 4th-order contraction A_{iJkL} δF_{kL} so the push-forward is genuine.
     let mut delta_p = [[0.0; 3]; 3];
     for i in 0..3 {
@@ -299,7 +299,8 @@ pub fn push_forward_gaussian_tangent(
                     let delta_ik = if i == k { 1.0 } else { 0.0 };
                     let delta_jl = if big_j == big_l { 1.0 } else { 0.0 };
                     let a_ijkl = network.g0_pa * delta_ik * delta_jl
-                        + p * j * f0_inv.0[big_l][k] * f0_inv.0[big_j][i];
+                        + p * j * f0_inv.0[big_j][k] * f0_inv.0[big_l][i]
+                        - p * j * f0_inv.0[big_l][k] * f0_inv.0[big_j][i];
                     sum += a_ijkl * delta_f.0[k][big_l];
                 }
             }

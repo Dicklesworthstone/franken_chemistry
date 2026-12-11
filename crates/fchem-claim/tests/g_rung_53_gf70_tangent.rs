@@ -213,7 +213,45 @@ fn gf_70_tangent_honest_swollen_constrained_film_and_30deg_rotation() {
         "rotated modulus must differ from unrotated G13"
     );
 
-    // 4. Stress power conjugacy P:F_dot = J * sigma:D on the rotated constrained film.
+    // 4. Direct nonlinear central finite-difference cross-check of the 4th-order push-forward
+    //    on the rotated constrained film for BOTH simple shear and pure shear!
+    let eps = 1e-7_f64;
+    let p_hyd = g0 / fx.j_film + pi_film;
+    for &(proto_check, expected_val) in &[
+        (proto_13, g13_rot),
+        (
+            IncrementalProtocol::UndrainedPureShear { axis_i: 0, axis_j: 2 },
+            push_forward_gaussian_tangent(
+                &net_film,
+                &make_decl(
+                    f0_rot,
+                    sigma0_rot,
+                    IncrementalProtocol::UndrainedPureShear { axis_i: 0, axis_j: 2 },
+                    sym_film,
+                    false,
+                ),
+            )
+            .unwrap()
+            .scalar_modulus_pa,
+        ),
+    ] {
+        let l = proto_check.spatial_increment_l().unwrap();
+        let eval_sigma = |gamma: f64| -> Mat3 {
+            let f_g = Mat3::IDENTITY.mat_add(l.scale(gamma)).mat_mul(f0_rot);
+            let j_g = f_g.det();
+            let f_g_inv_t = f_g.inverse().unwrap().transpose();
+            let p_g = f_g.scale(g0).mat_add(f_g_inv_t.scale(-p_hyd * j_g));
+            p_g.mat_mul(f_g.transpose()).scale(1.0 / j_g)
+        };
+        let (si, sj) = proto_check.shear_indices();
+        let fd_mod = (eval_sigma(eps).0[si][sj] - eval_sigma(-eps).0[si][sj]) / (2.0 * eps);
+        assert!(
+            (fd_mod - expected_val).abs() / expected_val.abs() < 1e-7,
+            "FD cross-check failed for {proto_check:?}: fd={fd_mod} analytical={expected_val}"
+        );
+    }
+
+    // 5. Stress power conjugacy P:F_dot = J * sigma:D on the rotated constrained film.
     let p_rot = convert_stress_volume_basis(&StressConversionInput {
         from_measure: StressMeasure::Cauchy,
         to_measure: StressMeasure::FirstPiolaKirchhoff,
