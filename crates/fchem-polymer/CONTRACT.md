@@ -12,7 +12,7 @@ which molgraph already reaches through `fchem-formula`.
 Journey step served: `J-B-01 / J0-network identity stage`: `tests/e2e_j0_network_identity.rs` builds the polyol-class
 ingredients' `PolymerSpec` records from repeat-unit graphs, validates each MWD and logs each `PolymerSpecId`.
 
-Module families: [architecture, bigsmiles, microstructure, mwd, network, polymer, record, refusal, spec].
+Module families: [ambiguity, architecture, bigsmiles, microstructure, mwd, network, polymer, record, refusal, spec].
 
 ## Public types and semantics
 

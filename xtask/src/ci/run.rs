@@ -131,12 +131,21 @@ fn step_result(name: &str, findings: &[String], started: Instant) -> CheckResult
     }
 }
 
-/// The battery and arm-suite command: `test -j 1 --locked -p <package> --test <t>…`.
+/// The battery and arm-suite command: `test -j 1 --locked --no-fail-fast -p <package> --test <t>…`.
+/// `--no-fail-fast` ensures one failing arm target never aborts unrelated arm targets in the same package.
 #[must_use]
 pub fn cargo_test_args(package: &str, targets: &BTreeSet<&str>) -> Vec<String> {
-    let mut args: Vec<String> = ["test", "-j", "1", "--locked", "-p", package]
-        .map(str::to_owned)
-        .to_vec();
+    let mut args: Vec<String> = [
+        "test",
+        "-j",
+        "1",
+        "--locked",
+        "--no-fail-fast",
+        "-p",
+        package,
+    ]
+    .map(str::to_owned)
+    .to_vec();
     for t in targets {
         args.push("--test".to_owned());
         args.push((*t).to_owned());
