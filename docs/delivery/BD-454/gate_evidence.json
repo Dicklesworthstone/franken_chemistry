@@ -5,12 +5,12 @@
     "BD-453 (Target-scoped MeasurementModel with typed components and ReferenceScope in fchem-specimen; G-ID-04)"
   ],
   "bead": "BD-454",
-  "commit": "2631205b4e6c837b4308cfd264c7c47f45cc06d9",
+  "commit": "060082bc623bf8e4ecc9c91178aa1cd0487a97a0",
   "crate": "fchem-registry",
   "date": "2026-12-11",
   "e2e_log": "docs/delivery/BD-454/e2e_j0_touch_identity.jsonl",
-  "e2e_log_blake3": "b3:5b4ac4b961993c3b2b05012ae9f4f62a718fb8b034f37fe581bf978541fc5166",
-  "execution_input_digest": "b3:9497fce033dd39bb8f0ca7a3f01f93d2dada34199a7639a2a98d775483852909",
+  "e2e_log_blake3": "b3:8b50131f6d184f78e3b739323b0b7d3536703010826986dfdadaa0e5452883f4",
+  "execution_input_digest": "b3:dc2dc5df0fa449ffafbcd10f089e5e9360c0d369bf09ecffc658475e1e4814aa",
   "fallback": "Gate stays red; no cross-protocol pooling (§8.1, §50.1)",
   "gates": [
     {
@@ -24,7 +24,7 @@
       "planted_outcome": "FAIL",
       "planted_test": "crates/fchem-registry/tests/g_id_70.rs::g_id_70_relabelled_convention_planted_pd176_fails",
       "test": "crates/fchem-registry/tests/g_id_70.rs",
-      "test_file_blake3": "b3:ba8e6f2110b0dd0627337ecbc147254a43e6e724bf5dc603e227dc576c191757"
+      "test_file_blake3": "b3:f3a6b9c420a87b82979961a96d4dd77e051d0b8a63ba8b00beccb67976a0bc41"
     },
     {
       "arm": "software-revision-transfer",
@@ -37,7 +37,7 @@
       "planted_refusal": "FCHEM-ID-ESTIMAND-MISMATCH",
       "planted_test": "crates/fchem-registry/tests/g_id_70.rs::g_id_70_software_revision_without_transfer_refuses",
       "test": "crates/fchem-registry/tests/g_id_70.rs",
-      "test_file_blake3": "b3:ba8e6f2110b0dd0627337ecbc147254a43e6e724bf5dc603e227dc576c191757"
+      "test_file_blake3": "b3:f3a6b9c420a87b82979961a96d4dd77e051d0b8a63ba8b00beccb67976a0bc41"
     },
     {
       "arm": "uncalibrated-axis",
@@ -50,12 +50,12 @@
       "planted_outcome": "FAIL",
       "planted_test": "crates/fchem-registry/tests/g_id_70.rs::g_id_70_uncalibrated_axis_planted_same_code_equiv_fails",
       "test": "crates/fchem-registry/tests/g_id_70.rs",
-      "test_file_blake3": "b3:ba8e6f2110b0dd0627337ecbc147254a43e6e724bf5dc603e227dc576c191757"
+      "test_file_blake3": "b3:f3a6b9c420a87b82979961a96d4dd77e051d0b8a63ba8b00beccb67976a0bc41"
     }
   ],
   "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
   "outcome": "PASS",
-  "rch_clippy_job": "j-30148345230000139",
-  "rch_job": "j-30148345230000144",
+  "rch_clippy_job": "j-30148345230000173",
+  "rch_job": "j-30148345230000177",
   "schema": "fchem.gate-arm-record.v1"
 }
