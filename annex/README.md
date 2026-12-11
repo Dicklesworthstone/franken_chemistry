@@ -46,6 +46,7 @@ physical claim. Model results remain `Estimated` and unadmitted.
 | Temperature histories with independently sourced diffusion phases | `film_history` with `--change-transport` blocks | New D/Gamma supports and explicit selections, both retained faces, whole-trajectory domain checks, unchanged physical inventory and cumulative ledgers |
 | Reactive migrant histories from a file or stdin | `migrant_ledger --input PATH|-` | Exact molar reactions and binding, six free reservoirs plus bound groups, one water inventory, explicit laws/reversibility, separate persistent damage and full JSON-lines balances |
 | Reaction checkpoint to molecular film transport | `migrant_film --ledger PATH|- --transport PATH|-` | Exact checkpoint binding, neutral molecular diffusion in mol, finite receivers, explicitly retained material and numerical species/element/isotope balances |
+| Reacted molecular profiles through extraction, carrier replacement and drying | `migrant_film` with an ordered `history` tail | Current profiles and the shared water inventory continue; removed and retired material stay accounted, new charges are explicit, and original reaction receipts and damage remain unchanged |
 | Booked bond loss to surviving network statistics | `migrant_ledger` with explicit `network` and `bond-population` declarations | One bound group per initially formed A–B edge, uniform independent deletion, exact census binding, original-precursor sol/strand statistics and reverse-gel threshold |
 | Booked cleavage to damaged-state permanent shear | `migrant_ledger` with `plateau` cards/queries | Checkpoint-bound dry reference, measured Tg and applicability, existing affine/phantom network mechanics, optional explicitly mapped retained mass; no automatic lifetime or tack |
 
@@ -81,6 +82,12 @@ sources, laws, direction, exact extent and resulting inventory; the final record
 includes separate transfer/binding/reaction balance rows and persistent residue.
 Extents are supplied inputs, not predicted kinetics. The [durability contract](fchem-durability/CONTRACT.md)
 states the conservation rules, limits and remaining coupling/admission work.
+
+The [molar exposure-history guide](../docs/implementation/MOLAR_FILM_HISTORY.md)
+connects that exact checkpoint to successive extraction and drying stages.
+Its synthetic example preserves the evolving film profile while changing the
+contacting environment. Carrier replacement adds none of the tracked molecules;
+a fresh charge of tracked water requires an explicit new boundary declaration.
 
 An optional network declaration connects the booked loss of explicitly mapped
 initial A–B bonds to the existing scission solver. The

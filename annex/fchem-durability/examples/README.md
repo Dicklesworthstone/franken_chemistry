@@ -26,7 +26,7 @@ Use `--input -` to read stdin and `--help` for the full row schema. No document 
 selected implicitly. The native command performs no network access.
 
 To transport remaining molecules and reaction products from the completed
-checkpoint, use the separate terminal `migrant_film` command:
+checkpoint, use the separate `migrant_film` command:
 
 ```sh
 cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
@@ -40,6 +40,16 @@ sourced geometry, diffusion, receiver and retained-inventory declarations. The
 accepted exact checkpoint remains unchanged beside the numerical transport;
 continuing reaction kinetics and exact-ledger continuation from floating
 endpoints are outside this member.
+
+For continuing extraction, carrier replacement and drying, substitute
+`hydrolysis-film-history.transport` in the command above. Its ordered `history`
+tail continues the current film profile, retains removed and retired receiver
+material, and appends a `fchem.migrant-film-history.v1` record with the complete
+event audit. See the [exposure-history guide](../../../docs/implementation/MOLAR_FILM_HISTORY.md)
+for the full grammar and physical scope. Carrier replacement adds none of the
+tracked molecules; supplying tracked water requires an explicit new boundary
+charge. Every temporal segment shares the original numerical controls and work
+budget, while the exact reaction checkpoint and persistent residue stay unchanged.
 
 ## Input format
 

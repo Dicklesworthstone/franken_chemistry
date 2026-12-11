@@ -584,6 +584,29 @@ and physical scope. Focused controls cover recipe/route/source retention, mixed-
 ratio-recipe scaling, excluded-slot closure, transport domains and typed refusals. File and stdin process runs
 produce the same scientific payload, and every process emits a single strict JSON record.
 
+#### Reacted molecular profiles through exposure histories
+
+`CheckpointTransport::history` and `CheckpointTransportEvolution::history`
+continue the same numerical molecular profile through repeated advances,
+finite-receiver carrier replacement and wet/dry boundary changes. The exact
+reaction checkpoint, shared water identity, retained entries and persistent
+damage remain unchanged. Current, wiped, retired and newly introduced material
+are accounted separately, with numerical species/element/isotope reconciliation.
+New charges are exact supplied inputs; evolved values never become exact ledger
+entries. Controls and accepted numerical work remain shared across the history.
+
+The existing `migrant_film` file/stdin command accepts an ordered `history` tail
+and emits a final `fchem.migrant-film-history.v1` record with every action and its
+audit. The [complete guide](MOLAR_FILM_HISTORY.md) and
+`hydrolysis-film-history.transport` provide an explicitly synthetic extraction,
+carrier-replacement and drying example. Carrier replacement supplies none of the
+tracked molecules; tracked-water refill needs an explicit new boundary charge.
+This remains fixed-geometry, fixed-temperature, passive neutral transport with
+sourced constant D. Simultaneous reactions, inferred kinetics, tack acceptance,
+service life and scientific admission remain outside the slice. New Rust tests
+are supplied for the library and command; syntax validation is not a substitute
+for their native execution or the full admission gates.
+
 #### Finite-film profiles and receiving reservoirs
 
 The staged `film_migration` library and example extend transport beyond the

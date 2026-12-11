@@ -87,7 +87,7 @@ water depletion and unchanged state after query-only histories.
 
 ## Transactionality and reconciliation
 
-### Terminal molar transport from an accepted checkpoint
+### Molar transport from an accepted checkpoint
 
 `CheckpointTransport::new` binds the complete exact `MigrantState` to a
 `film_migration::molar::MolarFilmProblem`. Every mobile species must be a neutral
@@ -108,7 +108,7 @@ rate law or electrochemical treatment is inferred.
 
 `migrant_film --ledger PATH|- --transport PATH|-` reuses the accepted ledger
 runner checkpoint, including its optional topology/plateau queries. Any prior
-refusal prevents transport. Its terminal JSON-lines record retains the sourced
+refusal prevents transport. Its initial JSON-lines record retains the sourced
 transport input, exact initial inventory, numerical profiles, receiver amounts,
 retained entries and audit diagnostics. The two inputs are individually bounded
 to 256 KiB, and only one may consume stdin. See the
@@ -154,6 +154,13 @@ The `film_history` regression target covers hydrolysis followed by extraction,
 carrier replacement and drying; new isotope-labelled charges; retained old
 receivers; continuing profiles; cumulative budgets; and transactional refusal.
 The meso `molar_history` target exercises the shared transport owner directly.
+The same `migrant_film` command accepts an ordered `history` tail, documented in
+the [exposure-history guide](../../docs/implementation/MOLAR_FILM_HISTORY.md).
+Its final history record retains action chronology, new/old boundary sources,
+current profiles and numerical diagnostics. Malformed or failed actions return a
+typed refusal without emitting a completed-history record. The
+`migrant_film_history_cli` target and explicit native process runner cover this
+path, including file/stdin equivalence and strict JSON-lines parsing.
 These are selected passive histories on one fixed geometry, temperature, state
 and sourced constant-D support. No reaction kinetics, simultaneous
 reaction-diffusion, swelling, new scientific authority or total-error certificate

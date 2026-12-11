@@ -1,0 +1,53 @@
+# Synthetic extraction, carrier replacement and drying after hydrolysis.ledger.
+# The coefficients and geometry are authored controls, not measured coating data.
+schema | fchem.molar-film.v1
+run | declared-hydrolysis-extraction-rinse-dry
+source | synthetic reaction-checkpoint to molar-film control
+geometry | 1 | 1/10000 | 16 | 300 | post-hydrolysis-fixed-film | explicitly supplied synthetic film area, thickness and state
+fixed-domain | 1 | 1 | 1 | 0 | fixed current volume throughout this synthetic exposure history
+duration | 3600
+control | 0.01 | 100 | 1e-9 | 1e-7 | 1e-14 | 1e-12 | 100000
+nonreacting | the booked reaction stops at the checkpoint; no further reactions or binding occur throughout this passive exposure history
+independent-transport | explicitly assumed independent passive neutral Fick species throughout the stated concentration domains
+
+mobile | ester | uniform | 4/5000 | exact remaining ester bulk distributed uniformly by explicit premise
+diffusion | ester | fick-mutual | polymer | moles-per-current-volume | 1/100000000000000 | 1/100000000000000 | 1/100000000000000 | 300 | 300 | 0 | 100 | illustrative | synthetic ester mutual D in m2/s | D is constant throughout this declared molar T/c/state domain
+gamma | ester | 1 | 1 | illustrative | synthetic stable ideal-region premise
+sealed | ester | substrate | no ester transfer through the backing
+partition | ester | top | medium | 1/10000 | 0 | 1 | 1/1000000 | illustrative | synthetic finite clean receiver with K=c_medium/c_film and polymer-side h
+
+mobile | water | uniform | 3/10000 | exact remaining water bulk distributed uniformly by explicit premise
+diffusion | water | fick-mutual | polymer | moles-per-current-volume | 1/500000000000 | 1/500000000000 | 1/500000000000 | 300 | 300 | 0 | 100 | illustrative | synthetic water mutual D in m2/s | D is constant throughout this declared molar T/c/state domain
+gamma | water | 1 | 1 | illustrative | synthetic stable ideal-region premise
+sealed | water | substrate | no water transfer through the backing
+partition | water | top | medium | 1/10000 | 0 | 1 | 1/1000000 | illustrative | same finite receiver volume with explicitly supplied water K and h
+
+mobile | acid | uniform | 3/20000 | exact acid remaining after the booked wipe distributed uniformly by explicit premise
+diffusion | acid | fick-mutual | polymer | moles-per-current-volume | 1/10000000000000 | 1/10000000000000 | 1/10000000000000 | 300 | 300 | 0 | 100 | illustrative | synthetic neutral-acid mutual D in m2/s | this declared neutral molecular member has no dissociation or continuing reaction
+gamma | acid | 1 | 1 | illustrative | synthetic stable neutral-region premise
+sealed | acid | substrate | no acid transfer through the backing
+partition | acid | top | medium | 1/10000 | 0 | 1 | 1/1000000 | illustrative | same finite receiver volume with explicitly supplied neutral-acid K and h
+retain | acid | wipe | the already removed 1/20000 mol acid remains in the earlier used wipe and does not re-enter this contact
+
+mobile | alcohol | uniform | 1/5000 | exact created alcohol bulk distributed uniformly by explicit premise
+diffusion | alcohol | fick-mutual | polymer | moles-per-current-volume | 1/1000000000000 | 1/1000000000000 | 1/1000000000000 | 300 | 300 | 0 | 100 | illustrative | synthetic alcohol mutual D in m2/s | D is constant throughout this declared molar T/c/state domain
+gamma | alcohol | 1 | 1 | illustrative | synthetic stable ideal-region premise
+sealed | alcohol | substrate | no alcohol transfer through the backing
+partition | alcohol | top | medium | 1/10000 | 0 | 1 | 1/1000000 | illustrative | same finite receiver volume with explicitly supplied alcohol K and h
+
+# Continue the computed profile. The replacement carrier has none of the four
+# tracked molecules: in particular this does NOT add fresh water.
+history
+replace-receiver | top | 1/2 | synthetic replacement with carrier free of all tracked molecules
+advance | 1800
+
+# Drain the contacting liquid into its retired medium ledger. This illustrative
+# drying stage allows only water and alcohol to evaporate; no volatility is
+# inferred for the retained ester or acid. Every species must name its boundary.
+change-boundary | top | synthetic drainage followed by a separately sourced drying exposure
+sealed | ester | top | ester held nonvolatile in this illustrative drying member
+evaporating | water | top | 0 | 1/1000000 | 0 | illustrative | synthetic effective water loss into zero ambient concentration
+sealed | acid | top | neutral acid held nonvolatile in this illustrative drying member
+evaporating | alcohol | top | 0 | 1/1000000 | 0 | illustrative | synthetic effective alcohol loss into zero ambient concentration
+end-boundary
+advance | 7200
