@@ -157,18 +157,22 @@ pub fn analytic_lj_tail(
     (u_tail, p_tail)
 }
 
-/// Single harmonic bond energy and forces `(U, F_i, F_j)` for positions `r_i, r_j` in periodic box.
+/// Harmonic bond energy and forces `(U, F_i, F_j)` from displacement vector `d = r_i - r_j`.
+///
+/// Shared core used by both `BD-119` UA chains and `BD-188.01` all-atom systems (never duplicated).
+#[inline]
 #[must_use]
-pub fn harmonic_bond_energy_forces(
-    r_i: [f64; 3],
-    r_j: [f64; 3],
-    box_dims: [f64; 3],
+pub fn harmonic_bond_from_disp(
+    d: [f64; 3],
     bond: HarmonicBondParams,
 ) -> (f64, [f64; 3], [f64; 3]) {
-    let d = min_image_vec(r_i, r_j, box_dims);
     let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
     if r == 0.0 {
-        return (0.5 * bond.k_b_k_per_a2 * bond.r0_angstrom * bond.r0_angstrom, [0.0; 3], [0.0; 3]);
+        return (
+            0.5 * bond.k_b_k_per_a2 * bond.r0_angstrom * bond.r0_angstrom,
+            [0.0; 3],
+            [0.0; 3],
+        );
     }
     let dr = r - bond.r0_angstrom;
     let u = 0.5 * bond.k_b_k_per_a2 * dr * dr;
@@ -178,17 +182,29 @@ pub fn harmonic_bond_energy_forces(
     (u, f_i, f_j)
 }
 
-/// Single harmonic bend angle energy and forces `(U, F_i, F_j, F_k)` for vertex `j`.
+/// Single harmonic bond energy and forces `(U, F_i, F_j)` for positions `r_i, r_j` in periodic box.
 #[must_use]
-pub fn harmonic_angle_energy_forces(
+pub fn harmonic_bond_energy_forces(
     r_i: [f64; 3],
     r_j: [f64; 3],
-    r_k: [f64; 3],
     box_dims: [f64; 3],
+    bond: HarmonicBondParams,
+) -> (f64, [f64; 3], [f64; 3]) {
+    let d = min_image_vec(r_i, r_j, box_dims);
+    harmonic_bond_from_disp(d, bond)
+}
+
+/// Harmonic bend angle energy and forces `(U, F_i, F_j, F_k)` from vertex displacements
+/// `u_vec = r_i - r_j` and `v_vec = r_k - r_j`.
+///
+/// Shared core used by both `BD-119` UA chains and `BD-188.01` all-atom systems (never duplicated).
+#[inline]
+#[must_use]
+pub fn harmonic_angle_from_disps(
+    u_vec: [f64; 3],
+    v_vec: [f64; 3],
     angle: HarmonicAngleParams,
 ) -> (f64, [f64; 3], [f64; 3], [f64; 3]) {
-    let u_vec = min_image_vec(r_i, r_j, box_dims);
-    let v_vec = min_image_vec(r_k, r_j, box_dims);
     let ru2 = dot(u_vec, u_vec);
     let rv2 = dot(v_vec, v_vec);
     let ru = ru2.sqrt();
@@ -223,25 +239,32 @@ pub fn harmonic_angle_energy_forces(
     (u, f_i, f_j, f_k)
 }
 
-/// Single Ryckaert–Bellemans proper dihedral energy and exact singularity-free analytic forces
-/// `(U, F_i, F_j, F_k, F_l)`.
-///
-/// Uses polymer/RB convention `U_RB(psi) = sum_{n=0..5} c[n] * (cos psi)^n` with `psi = phi - pi`
-/// so `cos(psi) = -cos(phi_IUPAC) = -(m · n) / (|m| |n|)` where `b1 = r_j - r_i`, `b2 = r_k - r_j`,
-/// `b3 = r_l - r_k`, `m = b1 × b2`, `n = b2 × b3`. Differentiating `cos(psi)` directly avoids all
-/// `1 / sin(phi)` singularities at trans (`phi = pi`) and cis (`phi = 0`).
+/// Single harmonic bend angle energy and forces `(U, F_i, F_j, F_k)` for vertex `j`.
 #[must_use]
-pub fn rb_torsion_energy_forces(
+pub fn harmonic_angle_energy_forces(
     r_i: [f64; 3],
     r_j: [f64; 3],
     r_k: [f64; 3],
-    r_l: [f64; 3],
     box_dims: [f64; 3],
+    angle: HarmonicAngleParams,
+) -> (f64, [f64; 3], [f64; 3], [f64; 3]) {
+    let u_vec = min_image_vec(r_i, r_j, box_dims);
+    let v_vec = min_image_vec(r_k, r_j, box_dims);
+    harmonic_angle_from_disps(u_vec, v_vec, angle)
+}
+
+/// Ryckaert–Bellemans proper dihedral energy and exact singularity-free analytic forces
+/// `(U, F_i, F_j, F_k, F_l)` from bond vectors `b1 = r_j - r_i`, `b2 = r_k - r_j`, `b3 = r_l - r_k`.
+///
+/// Shared core used by both `BD-119` UA chains and `BD-188.01` all-atom systems (never duplicated).
+#[inline]
+#[must_use]
+pub fn rb_torsion_from_disps(
+    b1: [f64; 3],
+    b2: [f64; 3],
+    b3: [f64; 3],
     tors: RyckaertBellemansParams,
 ) -> (f64, [f64; 3], [f64; 3], [f64; 3], [f64; 3]) {
-    let b1 = min_image_vec(r_j, r_i, box_dims);
-    let b2 = min_image_vec(r_k, r_j, box_dims);
-    let b3 = min_image_vec(r_l, r_k, box_dims);
     let m = cross(b1, b2);
     let n = cross(b2, b3);
     let norm_m = dot(m, m).sqrt();
@@ -278,6 +301,28 @@ pub fn rb_torsion_energy_forces(
     let f_k = sub3(grad_b3, grad_b2);
     let f_l = neg3(grad_b3);
     (u, f_i, f_j, f_k, f_l)
+}
+
+/// Single Ryckaert–Bellemans proper dihedral energy and exact singularity-free analytic forces
+/// `(U, F_i, F_j, F_k, F_l)`.
+///
+/// Uses polymer/RB convention `U_RB(psi) = sum_{n=0..5} c[n] * (cos psi)^n` with `psi = phi - pi`
+/// so `cos(psi) = -cos(phi_IUPAC) = -(m · n) / (|m| |n|)` where `b1 = r_j - r_i`, `b2 = r_k - r_j`,
+/// `b3 = r_l - r_k`, `m = b1 × b2`, `n = b2 × b3`. Differentiating `cos(psi)` directly avoids all
+/// `1 / sin(phi)` singularities at trans (`phi = pi`) and cis (`phi = 0`).
+#[must_use]
+pub fn rb_torsion_energy_forces(
+    r_i: [f64; 3],
+    r_j: [f64; 3],
+    r_k: [f64; 3],
+    r_l: [f64; 3],
+    box_dims: [f64; 3],
+    tors: RyckaertBellemansParams,
+) -> (f64, [f64; 3], [f64; 3], [f64; 3], [f64; 3]) {
+    let b1 = min_image_vec(r_j, r_i, box_dims);
+    let b2 = min_image_vec(r_k, r_j, box_dims);
+    let b3 = min_image_vec(r_l, r_k, box_dims);
+    rb_torsion_from_disps(b1, b2, b3, tors)
 }
 
 /// Evaluate all nonbonded LJ 12-6 forces (over explicit pair list `pairs` if provided, or exhaustive

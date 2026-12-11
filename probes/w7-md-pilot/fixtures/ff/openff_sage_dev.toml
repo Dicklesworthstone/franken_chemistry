@@ -1,0 +1,133 @@
+# Dev-only OpenFF Sage 2.1.0 all-atom force-field subset fixture (BD-188.03; INV-RUNG-15; OPEN-OWN-13(a)).
+# NEVER shipped, NEVER packed into fchem-packs; produces "verification only" receipts exclusively.
+# 1-4 scaling factors are stored verbatim as OpenFF Sage's own decimal strings and MUST NEVER be retyped (§17.1; PD-169).
+
+[meta]
+id = "openff-2.1.0-sage-dev-subset"
+family = "OpenFF-Sage"
+provenance = "DevFixture"
+dev_only = true
+shippable = false
+receipt_label = "verification only"
+licence_posture = "CC-BY-4.0 (OpenFF Sage 2.1.0 per B7; dev-only probe fixture, INV-RUNG-15, OPEN-OWN-13(a), never shipped or packed)"
+citation = "Boothroyd, S. et al., Development and Benchmarking of Open Force Field 2.0.0: The Sage Small Molecule Force Field, J. Chem. Theory Comput. 19, 3251-3275 (2023), DOI: 10.1021/acs.jctc.3c00039"
+combining_rule = "Lorentz-Berthelot"
+units = "length=A,energy=kcal/mol,mass=amu,charge=e,time=AKMA(48.88821291fs)"
+coulomb_14 = "0.8333333333"
+lj_14 = "0.5"
+
+# Nonbonded Lennard-Jones 12-6 + partial-charge atom types (length in A, epsilon in kcal/mol, mass in amu, charge in e).
+[atom_type.c_sp3_me]
+element = "C"
+mass_amu = 12.011
+sigma_angstrom = 3.39967
+epsilon_kcal_mol = 0.1094
+charge_e = -0.1800
+
+[atom_type.c_sp3_ch2o]
+element = "C"
+mass_amu = 12.011
+sigma_angstrom = 3.39967
+epsilon_kcal_mol = 0.1094
+charge_e = 0.1450
+
+[atom_type.o_oh]
+element = "O"
+mass_amu = 15.999
+sigma_angstrom = 3.06647
+epsilon_kcal_mol = 0.2104
+charge_e = -0.6830
+
+[atom_type.h_c]
+element = "H"
+mass_amu = 1.008
+sigma_angstrom = 2.64953
+epsilon_kcal_mol = 0.0157
+charge_e = 0.0600
+
+[atom_type.h_c_oh]
+element = "H"
+mass_amu = 1.008
+sigma_angstrom = 2.47135
+epsilon_kcal_mol = 0.0157
+charge_e = 0.0600
+
+[atom_type.h_o]
+element = "H"
+mass_amu = 1.008
+sigma_angstrom = 0.50000
+epsilon_kcal_mol = 0.0001
+charge_e = 0.4180
+
+# Harmonic bonds: U_bond(r) = 0.5 * k * (r - r0)^2, r0 in A, k in kcal/(mol*A^2).
+[bond.C-C]
+r0_angstrom = 1.526
+k_kcal_per_mol_a2 = 620.0
+
+[bond.C-O]
+r0_angstrom = 1.426
+k_kcal_per_mol_a2 = 640.0
+
+[bond.C-H]
+r0_angstrom = 1.092
+k_kcal_per_mol_a2 = 680.0
+
+[bond.O-H]
+r0_angstrom = 0.960
+k_kcal_per_mol_a2 = 1106.0
+
+# Harmonic bend angles: U_angle(theta) = 0.5 * k * (theta - theta0)^2, theta0 in deg, k in kcal/(mol*rad^2).
+[angle.C-C-H]
+theta0_deg = 110.05
+k_kcal_per_mol_rad2 = 100.0
+
+[angle.H-C-H]
+theta0_deg = 108.35
+k_kcal_per_mol_rad2 = 70.0
+
+[angle.C-C-O]
+theta0_deg = 109.50
+k_kcal_per_mol_rad2 = 100.0
+
+[angle.H-C-O]
+theta0_deg = 109.50
+k_kcal_per_mol_rad2 = 100.0
+
+[angle.C-O-H]
+theta0_deg = 108.50
+k_kcal_per_mol_rad2 = 110.0
+
+# Fourier proper torsions: U_fourier(phi) = k * (1 + cos(periodicity * phi - phase_deg)), k in kcal/mol.
+[fourier_torsion.H-C-C-H]
+k_kcal_mol = 0.1555
+periodicity = 3
+phase_deg = 0.0
+
+[fourier_torsion.H-C-C-O]
+k_kcal_mol = 0.2500
+periodicity = 3
+phase_deg = 0.0
+
+[fourier_torsion.C-C-O-H_1]
+k_kcal_mol = 0.1600
+periodicity = 1
+phase_deg = 0.0
+
+[fourier_torsion.C-C-O-H_3]
+k_kcal_mol = 0.2100
+periodicity = 3
+phase_deg = 0.0
+
+[fourier_torsion.H-C-O-H]
+k_kcal_mol = 0.1667
+periodicity = 3
+phase_deg = 0.0
+
+# Ryckaert-Bellemans backbone torsion: U_RB(psi) = sum_{n=0..5} c_n * (cos psi)^n, kcal/mol.
+[rb_torsion.C-C-C-C]
+c0_kcal_mol = 2.0069
+c1_kcal_mol = 4.0120
+c2_kcal_mol = 0.2710
+c3_kcal_mol = -6.2900
+c4_kcal_mol = 0.0
+c5_kcal_mol = 0.0

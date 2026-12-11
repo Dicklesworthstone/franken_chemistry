@@ -244,3 +244,10 @@ pub fn maybe_emit_log_line(line: &str) {
         println!("BD119_LOG_LINE:{line}");
     }
 }
+
+/// Emit `line` to stdout prefixed with `BD188_LOG_LINE:` when `FCHEM_BD188_EMIT_LOGS=1` is set.
+pub fn maybe_emit_bd188_log_line(line: &str) {
+    if std::env::var("FCHEM_BD188_EMIT_LOGS").as_deref() == Ok("1") {
+        println!("BD188_LOG_LINE:{line}");
+    }
+}

@@ -1,7 +1,8 @@
-# Standalone off-graph probe workspace for W7 MD pilot (BD-009 timing half + BD-119 engine half;
-# ADR-016.8, OPEN-RUNG-17 confirmed by ADR-122 at BD-072).
-# Excluded from root Cargo.toml; expires at the month-12 K2 decision (folded into fchem-rung-md or frozen).
-# Never a dependency of any workspace crate.
+# Standalone off-graph probe workspace for W7 MD pilot (BD-009 timing half, BD-119 UA engine half,
+# BD-402 ensemble samplers, and BD-188 all-atom G-RUNG-15 extension; ADR-016.8, OPEN-RUNG-17
+# confirmed by ADR-122 at BD-072).
+# Excluded from root Cargo.toml; names BET-09, G-RUNG-07, and G-RUNG-15; expires at the month-12
+# K2 decision (folded into fchem-rung-md or frozen). Never a dependency of any workspace crate.
 [workspace]
 resolver = "3"
 members = [".", "timing"]
@@ -19,7 +20,7 @@ name = "w7-md-pilot"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true
-description = "Std-only pure-Rust f64 W7 united-atom n-alkane MD pilot engine (BD-119; ADR-016.8; OPEN-RUNG-17)"
+description = "Std-only pure-Rust f64 W7 united-atom and G-RUNG-15 all-atom MD pilot probe (BD-119/BD-402/BD-188; ADR-016.8; expires at month-12 K2)"
 
 [dependencies]
 
