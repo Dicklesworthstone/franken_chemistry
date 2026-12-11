@@ -301,7 +301,7 @@ impl Mat3 {
         if !angle_rad.is_finite() {
             return None;
         }
-        let (s, c) = angle_rad.sin_cos();
+        let (s, c) = fs_math::det::sin_cos(angle_rad);
         match axis {
             0 => Some(Self([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])),
             1 => Some(Self([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])),
@@ -320,7 +320,7 @@ impl Mat3 {
             return None;
         }
         let (ux, uy, uz) = (axis[0] / norm, axis[1] / norm, axis[2] / norm);
-        let (s, c) = angle_rad.sin_cos();
+        let (s, c) = fs_math::det::sin_cos(angle_rad);
         let t = 1.0 - c;
         Some(Self([
             [c + ux * ux * t, ux * uy * t - uz * s, ux * uz * t + uy * s],

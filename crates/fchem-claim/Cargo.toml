@@ -20,6 +20,9 @@ fs-qty.workspace = true
 # fs-evidence, ..."). Same pinned FrankenSim rev as fs-qty and fs-blake3, and already in Cargo.lock through fs-ivl.
 # Declared here because the root manifest's dependency table is outside this crate's assignment.
 fs-evidence = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
+# fs-math's `det::sin_cos`: cross-ISA deterministic trigonometry for `Mat3` rotation constructors (G-VV-CG5-03: no
+# platform-libm `sin_cos` on a would-be cross-ISA path). Same pinned FrankenSim rev as fs-qty and already in Cargo.lock.
+fs-math = { git = "https://github.com/Dicklesworthstone/frankensim", rev = "dca8bbb841e4f1303660983800cd6b8f6343fa16" }
 
 [features]
 # BD-050 door (reported): lets fchem-admit's tests, through its dev-dependency only, issue an `IngestCapability` so

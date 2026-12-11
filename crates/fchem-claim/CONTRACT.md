@@ -296,8 +296,9 @@ Synchronous kernels; no runtime, I/O or detached work. No async operation exists
 ## Unsafe boundary
 
 `#![forbid(unsafe_code)]` at the crate root; no `allow(unsafe_code)` in first-party source. Trusted boundary: the
-standard library, `fchem-elements`, and the pinned FrankenSim crates `fs-evidence` (with its closure), `fs-blake3` and
-`fs-qty` at rev `dca8bbb841e4f1303660983800cd6b8f6343fa16`; no FFI.
+standard library, `fchem-elements`, and the pinned FrankenSim crates `fs-evidence` (with its closure), `fs-blake3`,
+`fs-math` (cross-ISA `det::sin_cos` for `Mat3` rotations, G-VV-CG5-03) and `fs-qty` at rev
+`dca8bbb841e4f1303660983800cd6b8f6343fa16`; no FFI.
 
 ## Feature flags
 

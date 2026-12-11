@@ -62,7 +62,7 @@ rows = ["alias:alias", "probe:id", "row:id", "separate_workspace:id"]
 [[registry]]
 path = "registries/loc_budget.toml"
 extractor = "toml-rows"
-rows = ["crate:name"]
+rows = ["crate:name", "amendment:id", "owner_ruling:id"]
 
 [[registry]]
 path = "registries/confidential_labels.toml"
@@ -79,6 +79,12 @@ path = "crates/fchem-claim/data/slots.toml"
 extractor = "toml-rows"
 rows = ["law:id", "slot:slot"]
 producer = "crates/fchem-claim/src/slot/registry.rs"
+
+[[registry]]
+path = "crates/fchem-claim/data/slot_conversions.toml"
+extractor = "toml-rows"
+rows = ["conversion:id"]
+producer = "crates/fchem-claim/src/slot/conversion_table.rs"
 
 [[registry]]
 path = "crates/fchem-elements/data/ciaaw-2024.tsv"

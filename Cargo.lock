@@ -484,6 +484,7 @@ dependencies = [
  "fchem-specimen",
  "fs-blake3",
  "fs-evidence",
+ "fs-math",
  "fs-qty",
 ]
 
