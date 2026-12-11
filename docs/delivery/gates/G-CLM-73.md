@@ -5,28 +5,28 @@
   - **BD-453**: target-scoped `MeasurementModel` with typed components (`σ_r`, `σ_L`, `u_cal`) and `ReferenceScope` (`SameLab` / `CrossLab`) in `fchem-specimen` (`G-ID-04`);
   - **BD-454**: `Estimand` and registered `ProtocolTransfer` comparability in `fchem-registry` (`G-ID-70`).
 - **Owning Crate & Bead:** `fchem-claim` (`BD-452`; `BD-452.11` gate record; `BD-452.12` close-out)
-- **Candidate Revision:** `44e5f11a59b87f24460ffa7b0d541256961fa1c0`
-- **Verified Execution-Input Digest:** `b3:d273fbad8f45ab1a35e5fcb64043f9948abe97c4883dcc08c1e8b35503802eca`
+- **Candidate Revision:** `05d74bf0728d6816b5319e668694d4a3c03b09fc`
+- **Verified Execution-Input Digest:** `b3:55cf4a5f395eb2e2af72f7c66bd7f839088ab2c88418b36a663d989fa90ce604`
 - **Date:** `2026-12-11`
-- **Outcome:** `PASS` (candidate-bound to `44e5f11a59b87f24460ffa7b0d541256961fa1c0` and execution-input digest `b3:d273fbad8f45ab1a35e5fcb64043f9948abe97c4883dcc08c1e8b35503802eca`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-CLM-73` `PENDING` per §50.0 & §49.3 rule 2)
+- **Outcome:** `PASS` (candidate-bound to `05d74bf0728d6816b5319e668694d4a3c03b09fc` and execution-input digest `b3:55cf4a5f395eb2e2af72f7c66bd7f839088ab2c88418b36a663d989fa90ce604`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-CLM-73` `PENDING` per §50.0 & §49.3 rule 2)
 - **Fallback if Any Arm Is Red (§6.7, §50.2):** Gate stays red; budgets use the conservative sum over unknown dependence (`Σ |s_i| * u_i`).
 - **Ledger Ingestion (D1P-025):** ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)
-- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-452/gate_evidence.json` (`b3:24d8d9b13c1ae3c5a31a53811b982adfbb3c297ab6dcd053299d3c0a5596abcc`)
-- **E2E `J-A-01` Ingredient Budget Log (`BD-452.10`):** `docs/delivery/BD-452/e2e_j0_touch_budget.jsonl` (`b3:5b9c9528e3fb2661ff9c701e8f6ab5f603214b16d778f2428da6910bec3705b6`, job `j-30147972255711285-trj`; `J0-touch` composition recorded with `G-CLM-73` at `BD-142`)
-- **RH-13 Clippy Verification:** `cargo clippy --workspace --all-targets -- -D warnings` PASS (`j-30147972255711268-trj`, exit 0)
-- **Single-Revision Crate Verification:** `cargo test -p fchem-claim` PASS (`17` suites/doctests, `193` passed, `0` failed, `0` ignored; `j-30147972255711285-trj`)
+- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-452/gate_evidence.json` (`b3:078873c04275ccdf665c869e5d2dcb64e14fe5deac08c889119d3c4eea0edbfb`)
+- **E2E `J-A-01` Ingredient Budget Log (`BD-452.10`):** `docs/delivery/BD-452/e2e_j0_touch_budget.jsonl` (`b3:caef4e7ad56701f90e76d323976835672bb2ccf34c6a1c4450fea1bd973dca4f`, job `j-30147972255711331-hz3`; `J0-touch` composition recorded with `G-CLM-73` at `BD-142`)
+- **RH-13 Clippy Verification:** `cargo clippy --workspace --all-targets -- -D warnings` PASS (`j-30147972255711308-vmi1152480`, exit 0)
+- **Single-Revision Crate Verification:** `cargo test -p fchem-claim` PASS (`17` suites/doctests, `193` passed, `0` failed, `0` ignored; `j-30147972255711331-hz3`)
 
 ## `last_run` Receipt (§50.0)
 
 | Field | Value |
 |---|---|
-| `commit` | `44e5f11a59b87f24460ffa7b0d541256961fa1c0` |
+| `commit` | `05d74bf0728d6816b5319e668694d4a3c03b09fc` |
 | `date` | `2026-12-11` |
-| `gate_rev` | `44e5f11a59b87f24460ffa7b0d541256961fa1c0` |
-| `execution_input_digest` | `b3:d273fbad8f45ab1a35e5fcb64043f9948abe97c4883dcc08c1e8b35503802eca` |
+| `gate_rev` | `05d74bf0728d6816b5319e668694d4a3c03b09fc` |
+| `execution_input_digest` | `b3:55cf4a5f395eb2e2af72f7c66bd7f839088ab2c88418b36a663d989fa90ce604` |
 | `contract_blake3` | `b3:f80bff1c0496734106a5ce3c1ff0aad9ee0a3341ee415912dd4a855ff4d6bc59` (`crates/fchem-claim/CONTRACT.md`) |
 | `scope` | `fchem-claim::budget joint uncertainty source graph, fs-qty unit-sensitivity checks, PD-173/PD-174 arms, GR-0/GR-3/IR-2 consumer wiring (G-CLM-73; ADR-073; INV-CLM-73)` |
-| `run_env` | `rch Linux x86_64 trj + ts1 (nightly-2026-08-31; RULE 1.1 <=16 GiB <=8 cores <=3600s)` |
+| `run_env` | `rch Linux x86_64 hz3 + vmi1152480 (nightly-2026-08-31; RULE 1.1 <=16 GiB <=8 cores <=3600s)` |
 | `outcome` | `PASS` |
 
 ## Two-Direction Arms (CGR-06; §48.2; §50.2)
