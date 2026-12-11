@@ -1,4 +1,11 @@
-//! Synthetic §13.4 finite-support ambiguity control with one strict JSON result.
+#![forbid(unsafe_code)]
+//! Authored §13.4 finite-support families, with an optional synthetic control.
+
+#[path = "ambiguity_gel/input.rs"]
+mod input;
+
+use std::io::Read;
+use std::process::ExitCode;
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode};
 use fchem_formulation::QuantityInput;
@@ -9,7 +16,12 @@ use fchem_polymer::{
 use fchem_rung_network::{AmbiguityGelPoint, GelThresholdRange, gel_point_over_sets};
 
 const SCHEMA: &str = "fchem.network.ambiguity.v1";
-const HELP: &str = "ambiguity_gel [--exclude-tetrol] [--fw-upper RATIONAL] [--ratio RATIONAL] [--conversion RATIONAL]; synthetic finite joint support only; all results Estimated and unadmitted";
+const HELP: &str = "ambiguity_gel --input PATH|-; or ambiguity_gel [--exclude-tetrol] [--fw-upper RATIONAL] [--ratio RATIONAL] [--conversion RATIONAL] for the synthetic finite joint support control; all results Estimated and unadmitted";
+
+pub struct CliOutcome {
+    pub output: String,
+    pub exit_code: u8,
+}
 
 #[derive(Debug)]
 enum Error {
@@ -26,6 +38,15 @@ impl From<Refusal> for Error {
 impl From<fchem_polymer::Refusal> for Error {
     fn from(value: fchem_polymer::Refusal) -> Self {
         Self::Polymer(value)
+    }
+}
+
+impl From<input::InputError> for Error {
+    fn from(value: input::InputError) -> Self {
+        match value {
+            input::InputError::Input(error) => Self::Input(error),
+            input::InputError::Polymer(error) => Self::Polymer(error),
+        }
     }
 }
 
@@ -131,7 +152,8 @@ fn report(
     ratio: QuantityInput,
     premise: &str,
     conversion: Option<Rational>,
-    synthetic: bool,
+    built_in_synthetic_control: bool,
+    authored: Option<&input::AuthoredInput>,
 ) -> Result<String, Error> {
     let result = gel_point_over_sets(a, b, ratio, premise)?;
     let query = match conversion {
@@ -163,17 +185,31 @@ fn report(
             root_lower.hi(),
         ),
     };
+    let authored = authored.map_or_else(String::new, |input| {
+        format!(
+            ",\"run\":{},\"input\":{}",
+            string(&input.run),
+            input.metadata_json(),
+        )
+    });
+    let (synthetic, input_mode) = if built_in_synthetic_control {
+        ("true", "built-in-synthetic-control")
+    } else {
+        // Being user-authored establishes no empirical or synthetic status.
+        ("null", "authored")
+    };
     Ok(format!(
         concat!(
-            "{{\"schema\":{},\"synthetic\":{},\"colour\":{},\"admitted\":{},",
+            "{{\"schema\":{},\"synthetic\":{},\"input_mode\":{},\"colour\":{},\"admitted\":{},",
             "\"grants\":[],\"method\":{},\"family_a\":{},\"family_b\":{},",
             "\"cartesian_premise\":{},\"group_ratio\":{},\"group_ratio_source\":{},",
             "\"group_ratio_kind\":{},\"f_w_a\":{},\"f_w_b\":{},",
             "\"branching_factor\":{},\"threshold\":{},\"maximum_conversion_a\":{},",
-            "\"threshold_reachable\":{},\"positive_gel_at_maximum\":{},\"query\":{}}}",
+            "\"threshold_reachable\":{},\"positive_gel_at_maximum\":{},\"query\":{}{}}}",
         ),
         string(SCHEMA),
         synthetic,
+        string(input_mode),
         string(AmbiguityGelPoint::COLOUR),
         AmbiguityGelPoint::ADMITTED,
         string(AmbiguityGelPoint::METHOD),
@@ -191,6 +227,7 @@ fn report(
         string(&format!("{:?}", result.threshold_reachable)),
         string(&format!("{:?}", result.positive_gel_at_maximum)),
         query,
+        authored,
     ))
 }
 
@@ -283,27 +320,95 @@ fn run(args: &[String]) -> Result<String, Error> {
         "Synthetic independently variable family populations at the declared common group ratio; explicit Cartesian product.",
         conversion,
         true,
+        None,
     )
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match run(&args) {
-        Ok(result) => println!("{result}"),
-        Err(error) => {
-            let (code, reason, actions) = match error {
-                Error::Input(refusal) => (refusal.code.as_str(), refusal.reason, refusal.next_actions),
-                Error::Polymer(refusal) => (refusal.code.as_str(), refusal.reason, refusal.next_actions),
-            };
-            let actions = actions.iter().map(|action| string(action)).collect::<Vec<_>>().join(",");
-            println!(
-                "{{\"schema\":{},\"refusal\":{{\"code\":{},\"reason\":{},\"next_actions\":[{}]}}}}",
-                string(SCHEMA),
-                string(code),
-                string(&reason),
-                actions,
-            );
-            std::process::exit(2);
-        }
+fn refused(error: Error, document: Option<&str>) -> CliOutcome {
+    let (code, reason, actions) = match error {
+        Error::Input(error) => (error.code.as_str(), error.reason, error.next_actions),
+        Error::Polymer(error) => (error.code.as_str(), error.reason, error.next_actions),
+    };
+    let actions = actions.iter().map(|action| string(action)).collect::<Vec<_>>().join(",");
+    // An arbitrarily large direct API string must not create an unbounded
+    // refusal payload. Bounded successfully read documents remain unchanged.
+    let document = document.filter(|text| text.len() <= input::MAX_INPUT_BYTES);
+    let document_id = document.and_then(input::document_id)
+        .map_or_else(|| "null".to_owned(), |id| string(&id));
+    let document = document.map_or_else(|| "null".to_owned(), string);
+    CliOutcome {
+        output: format!(
+            "{{\"schema\":{},\"colour\":\"Estimated\",\"admitted\":false,\"grants\":[],\"input_document_id\":{},\"input_document\":{},\"refusal\":{{\"code\":{},\"reason\":{},\"next_actions\":[{}]}}}}",
+            string(SCHEMA), document_id, document, string(code), string(&reason), actions,
+        ),
+        exit_code: 2,
     }
+}
+
+/// Exactly the authored file/stdin parser and solver, without a fixture default.
+pub fn execute_document(document: &str) -> CliOutcome {
+    let result = (|| -> Result<String, Error> {
+        let prepared = input::parse(document)?;
+        report(
+            &prepared.a,
+            &prepared.b,
+            prepared.group_ratio.clone(),
+            &prepared.cartesian_premise,
+            prepared.conversion.as_ref().map(|value| value.bounds().lo()),
+            false,
+            Some(&prepared),
+        )
+    })();
+    match result {
+        Ok(output) => CliOutcome { output, exit_code: 0 },
+        Err(error) => refused(error, Some(document)),
+    }
+}
+
+/// Bounded UTF-8 intake shared with the native stdin path.
+pub fn execute_reader(reader: impl Read) -> CliOutcome {
+    match input::read_document(reader) {
+        Ok(document) => execute_document(&document),
+        Err(error) => refused(error.into(), None),
+    }
+}
+
+pub fn execute(args: &[String]) -> CliOutcome {
+    if args.len() > 16 {
+        return refused(invalid("arguments exceed the bounded example input size"), None);
+    }
+    if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h") {
+        return CliOutcome {
+            output: format!(
+                "{{\"schema\":{},\"help\":{},\"input_format\":{}}}",
+                string(SCHEMA), string(HELP), string(input::HELP),
+            ),
+            exit_code: 0,
+        };
+    }
+    if args.iter().any(|argument| argument == "--input") {
+        if args.len() != 2 || args[0] != "--input" {
+            return refused(invalid("expected --input PATH|- alone; authored input cannot be combined with synthetic controls"), None);
+        }
+        return match input::read(&args[1]) {
+            Ok(document) => execute_document(&document),
+            Err(error) => refused(error.into(), None),
+        };
+    }
+    match run(args) {
+        Ok(output) => CliOutcome { output, exit_code: 0 },
+        Err(error) => refused(error, None),
+    }
+}
+
+fn main() -> ExitCode {
+    let args = std::env::args_os().skip(1).take(18).map(|argument| {
+        argument.into_string().map_err(|_| invalid("arguments must be UTF-8"))
+    }).collect::<Result<Vec<_>, _>>();
+    let result = match args {
+        Ok(args) => execute(&args),
+        Err(error) => refused(error, None),
+    };
+    println!("{}", result.output);
+    ExitCode::from(result.exit_code)
 }

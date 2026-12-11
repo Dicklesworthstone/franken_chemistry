@@ -501,3 +501,45 @@ G-ID-91 receipt. This adapter reports a numerical enclosure conditional on an
 ideal network model, with `Estimated` physical status and no admission. General
 continuous support, uncertain joint stoichiometry, nonlinear w_sol/strand
 extrema and full BD-562 qualification remain open.
+
+## Authored finite-support ambiguity documents
+
+The same `ambiguity_gel` example also accepts `--input PATH|-`. Its
+`fchem.ambiguity-gel.input.v1` document supplies both finite joint supports,
+architectures, independent Cartesian-family premise, exact sourced A/B group
+ratio, sourced moment intervals, optional population exclusions and an optional
+exact A-conversion query. Sources and premises are explicit; neither a
+distribution nor an architecture is fitted from the moments. Exclusions and
+constraints enter each family atomically through `from_declarations`, including
+cases where an excluded inert state would otherwise make f_w undefined.
+
+The authored path emits one `fchem.network.ambiguity.v1` JSON record with
+`input_mode: "authored"`, `synthetic: null`, `colour: "Estimated"`,
+`admitted: false` and empty grants. Authorship establishes no empirical or
+synthetic status. The original source text and all parsed population labels,
+source kinds, architecture/support premises and exclusion records are retained.
+The existing built-in example keeps `synthetic: true`.
+
+A separate `fchem:ambiguity-gel-document` identity hashes the complete original
+UTF-8 document using the existing versioned canonical encoding. It includes
+metadata, comments and formatting outside the canonical mathematical family-set
+IDs. Changing only a point source or source kind therefore changes the document
+identity without changing the model bounds. Bounded readable documents keep
+their raw text and document identity on refusal; unreadable or oversized payloads
+are omitted. No accepted threshold is emitted before the complete query succeeds.
+
+Intake permits at most 64 KiB, 512 lines, 2048 bytes per line, 512 bytes per field,
+eight populations per family and twelve combined moment/exclusion records per
+family. Complete kernel work bounds remain enforced. File and stdin readers
+read at most the byte cap plus one byte, then refuse overflow. Duplicates,
+unknown rows, contradictory constraints, nonfinite/exponent encodings, unsupported
+ratios/conversions and missing premises refuse without defaults or midpoint
+selection.
+
+`examples/inputs/ambiguity-gel.input` supplies a fully authored illustrative
+control. `examples/ambiguity_gel/README.md` documents the complete row grammar,
+identity semantics and meaningful refinements. `tests/ambiguity_gel_input_cli.rs`
+and `tests/ambiguity_gel_input_process.py` cover the native parser/solver entry
+points, exact controls, resource/refusal paths, provenance and strict JSON. These
+are authored regression checks, not a claim of Rust execution in the editing
+environment or closure of the broader scientific gates.
