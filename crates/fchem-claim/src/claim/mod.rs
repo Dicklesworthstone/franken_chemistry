@@ -2,10 +2,11 @@
 //! evidence rung, under one content identity.
 //!
 //! Every field is private and read through an accessor, so a claim is immutable once built and copying a field into
-//! another claim moves no authority: the rung is re-derived from the new claim's own fields (§7.3; R1 review). Fields
-//! of the §6.3 sketch owned by later beads are absent, never stubbed: authority (`ClaimAdmissionHandle`, BD-050),
-//! grants (`GrantSet`, BD-450), `sources` (M1), `proposition` and `claim_class` (§48.12), `dur` (§9), `properties`
-//! (BD-604), `blockers` and `promote`. Absent authority means no positive authority; absent grants mean no grant.
+//! another claim moves no authority: the rung is re-derived from the new claim's own fields (§7.3; R1 review).
+//! Uncertainty `sources` (`BD-452`) live on `ChemClaim`, and `GrantSet` lives in `crate::permission` (`BD-450`).
+//! Fields of the §6.3 sketch owned by later beads remain absent, never stubbed: authority (`ClaimAdmissionHandle`,
+//! BD-050), `proposition` and `claim_class` (§48.12), `dur` (§9), `properties` (BD-604), `blockers` and `promote`.
+//! Absent authority means no positive authority; absent grants mean no grant.
 //!
 //! A `Computed` or `Calibrated` claim does not construct without an `EstimatedDeclaration` (E0061, the declaration
 //! argument is required):

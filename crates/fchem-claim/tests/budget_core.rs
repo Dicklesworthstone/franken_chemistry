@@ -612,20 +612,70 @@ fn bd_452_04_fs_qty_unit_sensitivity_refuses_mis_scaled_never_coerced() {
     assert_eq!(scale_mismatch_2.code, RefusalCode::UnitSensitivity);
     // Honest declared "K/mK" against (K, mK) passes cleanly and round-trips through codec.
     let honest_decl = SensitivityRef::with_declared_unit(0.001, "K/mK", k.clone(), mk).unwrap();
-    let honest_decl_ok = compile_budget(
-        &g_mk,
-        &[SourceContribution::new(
-            s,
-            honest_decl,
-            UncertaintyKind::StandardUncertainty,
-        )],
-        &k,
-    )
-    .expect("honest declared K/mK against (K, mK) passes");
+    let honest_contrib = SourceContribution::new(
+        s,
+        honest_decl,
+        UncertaintyKind::StandardUncertainty,
+    );
+    let enc_bytes = honest_contrib.encode();
+    let decoded_honest = SourceContribution::decode(&enc_bytes)
+        .expect("honest declared K/mK (scale 1000/1) round-trips through canonical codec");
+    assert_eq!(decoded_honest, honest_contrib);
+    // SM-1 Audit #2 Obs 1: unreduced rational scale (2000/2 instead of 1000/1) fails closed at decode.
+    let enc_pair = |num: i128, den: i128| {
+        let mut e = fchem_elements::codec::Encoder::new();
+        for b in num.to_le_bytes() {
+            e.field(&b);
+        }
+        for b in den.to_le_bytes() {
+            e.field(&b);
+        }
+        e.finish()
+    };
+    let mut raw_sens_enc = fchem_elements::codec::Encoder::new();
+    fchem_elements::codec::Field::encode_payload(&honest_contrib.sensitivity, &mut raw_sens_enc);
+    let mut raw_sens_bytes = raw_sens_enc.finish();
+    let good_tail = enc_pair(1000, 1);
+    let bad_tail = enc_pair(2000, 2);
+    assert!(
+        raw_sens_bytes.ends_with(&good_tail),
+        "SensitivityRef payload must end with canonical reduced scale (1000/1)"
+    );
+    raw_sens_bytes.truncate(raw_sens_bytes.len() - good_tail.len());
+    raw_sens_bytes.extend_from_slice(&bad_tail);
+    let mut bad_dec = fchem_elements::codec::Decoder::new(&raw_sens_bytes);
+    let unreduced_err =
+        <SensitivityRef as fchem_elements::codec::Field>::decode_payload(&mut bad_dec);
+    assert!(
+        unreduced_err.is_err(),
+        "unreduced sensitivity scale 2000/2 must fail closed on wire decode"
+    );
+    let honest_decl_ok = compile_budget(&g_mk, &[decoded_honest], &k)
+        .expect("honest declared K/mK against (K, mK) passes");
     assert!((honest_decl_ok.standard_sd().unwrap() - 2.0).abs() < 1e-12);
 
-    // SM-1 B3 + N5: malformed/truncated unit expressions MUST fail closed; "1/K" parses cleanly.
-    for bad in ["K^", "K/", "K*", "K//s", "/", "*", "()", "K()", "K m", "(K/)", "K^-"] {
+    // SM-1 B3 + N5 + B2-1: malformed/truncated unit expressions and i32::MIN exponents MUST fail closed;
+    // "1/K" parses cleanly without panic or wraparound hang.
+    for bad in [
+        "K^",
+        "K/",
+        "K*",
+        "K//s",
+        "/",
+        "*",
+        "()",
+        "K()",
+        "K m",
+        "(K/)",
+        "K^-",
+        "K^-2147483648",
+        "K-2147483648",
+        "1/K^-2147483648",
+        "K^0",
+        "K^13",
+        "1/",
+        "(K)^2",
+    ] {
         let err = BudgetUnit::parse(bad)
             .expect_err(&format!("malformed unit `{bad}` must fail closed"));
         assert_eq!(err.code, RefusalCode::UnitSensitivity, "bad unit `{bad}`");
@@ -779,10 +829,50 @@ fn bd_452_sm1_hardening_contrast_band_atomic_graph_and_shared_container_pd174() 
         &g_sh,
         &[
             SourceContribution::new(d1, s1.clone(), UncertaintyKind::DiscrepancySet),
-            SourceContribution::new(d2, s1, UncertaintyKind::DiscrepancySet),
+            SourceContribution::new(d2, s1.clone(), UncertaintyKind::DiscrepancySet),
         ],
         &k,
     )
     .expect_err("two discrepancies sharing a contained source must refuse double-count");
     assert_eq!(shared_err.code, RefusalCode::SourceDoubleCount);
+
+    // SM-1 Audit #2 Obs 3: extreme-magnitude hypot scaling prevents inf-inf=NaN -> 0.0 and
+    // refuses true f64 overflow cleanly instead of returning inf or silent 0.0.
+    let mut g_big = SourceGraph::new();
+    let (b1, b2) = (sid("big:1"), sid("big:2"));
+    g_big.add_source(SourceNode::stated(b1.clone(), SourceScope::SharedFit, UncertaintyKind::StandardUncertainty, k.clone(), 1e200).unwrap()).unwrap();
+    g_big.add_source(SourceNode::stated(b2.clone(), SourceScope::SharedFit, UncertaintyKind::StandardUncertainty, k.clone(), 1e200).unwrap()).unwrap();
+    g_big
+        .add_correlation_block(
+            vec![b1.clone(), b2.clone()],
+            vec![vec![1.0, -0.5], vec![-0.5, 1.0]],
+        )
+        .unwrap();
+    let big_sd = compile_budget(
+        &g_big,
+        &[
+            SourceContribution::new(b1, s1.clone(), UncertaintyKind::StandardUncertainty),
+            SourceContribution::new(b2, s1.clone(), UncertaintyKind::StandardUncertainty),
+        ],
+        &k,
+    )
+    .expect("1e200 correlated pair compiles cleanly via hypot scaling")
+    .standard_sd()
+    .unwrap();
+    assert!((big_sd - 1e200).abs() / 1e200 < 1e-12, "expected 1e200, got {big_sd}");
+
+    let mut g_ovf = SourceGraph::new();
+    let (o1, o2) = (sid("ovf:1"), sid("ovf:2"));
+    g_ovf.add_source(SourceNode::stated(o1.clone(), SourceScope::SharedFit, UncertaintyKind::StandardUncertainty, k.clone(), 1e308).unwrap()).unwrap();
+    g_ovf.add_source(SourceNode::stated(o2.clone(), SourceScope::SharedFit, UncertaintyKind::StandardUncertainty, k.clone(), 1e308).unwrap()).unwrap();
+    let ovf_err = compile_budget(
+        &g_ovf,
+        &[
+            SourceContribution::new(o1, s1.clone(), UncertaintyKind::StandardUncertainty),
+            SourceContribution::new(o2, s1, UncertaintyKind::StandardUncertainty),
+        ],
+        &k,
+    )
+    .expect_err("true f64 overflow (1e308 + 1e308) must refuse rather than produce inf or 0.0");
+    assert_eq!(ovf_err.code, RefusalCode::UnstatedUncertainty);
 }

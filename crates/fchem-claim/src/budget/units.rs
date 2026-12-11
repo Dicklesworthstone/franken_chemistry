@@ -76,6 +76,11 @@ fn mul_ratio(a: (i128, i128), b: (i128, i128), expr: &str) -> Result<(i128, i128
 }
 
 fn pow_ratio(base: (i128, i128), exp: i32, expr: &str) -> Result<(i128, i128)> {
+    if exp.unsigned_abs() > 12 {
+        return Err(unit_refusal(format!(
+            "exponent {exp} out of bounds in unit `{expr}`"
+        )));
+    }
     let b = if exp < 0 { (base.1, base.0) } else { base };
     let mut out = (1i128, 1i128);
     for _ in 0..exp.unsigned_abs() {
@@ -229,7 +234,7 @@ impl BudgetUnit {
                             unit_refusal(format!("bad exponent `{exp_raw}` in unit `{expr}`"))
                         })?
                     };
-                    if exp == 0 || exp.abs() > 12 {
+                    if exp == 0 || !(-12..=12).contains(&exp) {
                         return Err(unit_refusal(format!(
                             "exponent {exp} out of bounds in unit `{expr}`"
                         )));
@@ -521,9 +526,12 @@ impl Field for SensitivityRef {
         }
         let declared_scale_num = i128::from_le_bytes(num_bytes);
         let declared_scale_den = i128::from_le_bytes(den_bytes);
-        if declared_scale_num <= 0 || declared_scale_den <= 0 {
+        if declared_scale_num <= 0
+            || declared_scale_den <= 0
+            || gcd(declared_scale_num, declared_scale_den) != 1
+        {
             return Err(fchem_elements::codec::malformed(
-                "sensitivity scale must be positive",
+                "sensitivity scale must be a positive reduced rational",
             ));
         }
         Ok(Self {

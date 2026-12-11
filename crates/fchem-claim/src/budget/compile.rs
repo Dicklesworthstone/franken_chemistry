@@ -378,8 +378,9 @@ impl SourceGraph {
                                 .map(|r| (r[i] - means[i]) * (r[j] - means[j]))
                                 .sum::<f64>()
                                 / (n - 1.0);
-                            if sds[i] > 0.0 && sds[j] > 0.0 {
-                                let rho = (cov / (sds[i] * sds[j])).clamp(-1.0, 1.0);
+                            let denom = sds[i] * sds[j];
+                            if denom.is_finite() && denom > 0.0 && cov.is_finite() {
+                                let rho = (cov / denom).clamp(-1.0, 1.0);
                                 map.insert(canon_pair(&sources[i], &sources[j]), rho);
                             }
                         }
@@ -689,6 +690,16 @@ pub fn compile_derived(
     for (id, entry) in merged {
         let node = graph.node(&id).expect("validated in pass 1");
         let s_net = sorted_sum(entry.sens_values);
+        if !s_net.is_finite() {
+            return Err(Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                format!(
+                    "net sensitivity for source `{}` overflows finite f64 range",
+                    id.as_str()
+                ),
+                "Rescale sensitivities so summed contributions remain finite.",
+            ));
+        }
         let linear_term = match node.magnitude {
             SourceMagnitude::Unstated => {
                 // An unstated source with nonzero sensitivity (or an unstated anchor) yields NoClaim.
@@ -699,6 +710,16 @@ pub fn compile_derived(
             }
             SourceMagnitude::Stated(u) => {
                 let c = s_net * u;
+                if !c.is_finite() {
+                    return Err(Refusal::new(
+                        RefusalCode::UnstatedUncertainty,
+                        format!(
+                            "linear contribution for source `{}` overflows finite f64 range",
+                            id.as_str()
+                        ),
+                        "Rescale units and sensitivities so contributions remain finite.",
+                    ));
+                }
                 if c != 0.0 {
                     buckets.entry(entry.kind).or_default().push((id.clone(), c));
                 } else {
@@ -728,34 +749,52 @@ pub fn compile_derived(
 
     // 4. Compile each UncertaintyKind bucket STRICTLY APART (§6.7; INV-CLM-73).
     let corr_map = graph.pairwise_correlations();
-    let compile_kind = |kind: UncertaintyKind| -> Option<KindBudget> {
-        let items = buckets.get(&kind)?;
+    let compile_kind = |kind: UncertaintyKind| -> Result<Option<KindBudget>> {
+        let Some(items) = buckets.get(&kind) else {
+            return Ok(None);
+        };
         let active: Vec<&(UncertaintySourceId, f64)> =
             items.iter().filter(|(_, c)| *c != 0.0).collect();
         let conservative = sorted_sum(active.iter().map(|(_, c)| c.abs()).collect());
         if active.is_empty() {
-            return Some(KindBudget {
+            return Ok(Some(KindBudget {
                 kind,
                 bound: 0.0,
                 conservative_bound: 0.0,
                 known_pairs: 0,
                 unknown_pairs: 0,
                 source_count: items.len(),
-            });
+            }));
+        }
+        let max_abs = active.iter().map(|(_, c)| c.abs()).fold(0.0_f64, f64::max);
+        if !conservative.is_finite() || !max_abs.is_finite() || max_abs == 0.0 {
+            return Err(Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                format!("compiled {kind:?} uncertainty budget overflows finite f64 range"),
+                "Rescale units and sensitivities so compiled contributions remain finite.",
+            ));
         }
         // DeterministicEnclosure is always worst-case interval half-width sum Σ |c_i| (already
         // cancelled analytically for any shared source via s_net above).
         if kind == UncertaintyKind::DeterministicEnclosure {
-            return Some(KindBudget {
+            return Ok(Some(KindBudget {
                 kind,
                 bound: conservative,
                 conservative_bound: conservative,
                 known_pairs: 0,
                 unknown_pairs: active.len() * active.len().saturating_sub(1) / 2,
                 source_count: items.len(),
-            });
+            }));
         }
-        let mut diag_terms: Vec<f64> = active.iter().map(|(_, c)| c * c).collect();
+        // Scale by max_abs (hypot normalization) so extreme magnitudes neither overflow
+        // squares to inf-inf=NaN nor underflow subnormal squares to 0.0.
+        let mut diag_terms: Vec<f64> = active
+            .iter()
+            .map(|(_, c)| {
+                let sc = c / max_abs;
+                sc * sc
+            })
+            .collect();
         let mut pos_pair_terms: Vec<f64> = Vec::new();
         let mut neg_pair_terms: Vec<f64> = Vec::new();
         let mut known_pairs = 0usize;
@@ -764,15 +803,17 @@ pub fn compile_derived(
             for b in (a + 1)..active.len() {
                 let (id_a, ca) = active[a];
                 let (id_b, cb) = active[b];
+                let sa = ca / max_abs;
+                let sb = cb / max_abs;
                 let term = if let Some(&rho) = corr_map.get(&canon_pair(id_a, id_b)) {
                     known_pairs += 1;
-                    ca * cb * rho
+                    sa * sb * rho
                 } else {
                     unknown_pairs += 1;
-                    // Unknown dependence takes the tightest valid upper bound +|c_a * c_b|
+                    // Unknown dependence takes the tightest valid upper bound +|s_a * s_b|
                     // (never independence!), so deleting any covariance block can NEVER narrow
                     // the reported bound (PD-173).
-                    (ca * cb).abs()
+                    (sa * sb).abs()
                 };
                 if term < 0.0 {
                     neg_pair_terms.push(term);
@@ -787,24 +828,39 @@ pub fn compile_derived(
         let diag: f64 = diag_terms.into_iter().sum();
         let pos_off: f64 = pos_pair_terms.into_iter().sum();
         let neg_off: f64 = neg_pair_terms.into_iter().sum();
-        let var = ((diag + 2.0 * pos_off) + 2.0 * neg_off).max(0.0);
-        Some(KindBudget {
+        let raw_var = (diag + 2.0 * pos_off) + 2.0 * neg_off;
+        if !raw_var.is_finite() {
+            return Err(Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                format!("compiled {kind:?} variance is non-finite"),
+                "Rescale units and sensitivities so compiled contributions remain finite.",
+            ));
+        }
+        let bound = max_abs * raw_var.max(0.0).sqrt();
+        if !bound.is_finite() {
+            return Err(Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                format!("compiled {kind:?} standard bound overflows finite f64 range"),
+                "Rescale units and sensitivities so compiled contributions remain finite.",
+            ));
+        }
+        Ok(Some(KindBudget {
             kind,
-            bound: var.sqrt(),
+            bound,
             conservative_bound: conservative,
             known_pairs,
             unknown_pairs,
             source_count: items.len(),
-        })
+        }))
     };
 
     Ok(CompiledBudget {
         output_unit: target_output_unit.clone(),
         status,
-        deterministic_enclosure: compile_kind(UncertaintyKind::DeterministicEnclosure),
-        standard_uncertainty: compile_kind(UncertaintyKind::StandardUncertainty),
-        predictive_spread: compile_kind(UncertaintyKind::PredictiveSpread),
-        discrepancy_set: compile_kind(UncertaintyKind::DiscrepancySet),
+        deterministic_enclosure: compile_kind(UncertaintyKind::DeterministicEnclosure)?,
+        standard_uncertainty: compile_kind(UncertaintyKind::StandardUncertainty)?,
+        predictive_spread: compile_kind(UncertaintyKind::PredictiveSpread)?,
+        discrepancy_set: compile_kind(UncertaintyKind::DiscrepancySet)?,
         contributions,
     })
 }
