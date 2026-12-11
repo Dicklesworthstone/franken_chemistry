@@ -4,6 +4,9 @@
 //! retained unchanged. There is no float-to-exact ledger continuation. Every
 //! positive inventory entry is either transported or explicitly retained.
 
+mod history;
+pub use history::*;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_formula::Atom;

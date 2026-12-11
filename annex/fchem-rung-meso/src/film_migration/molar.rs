@@ -4,6 +4,7 @@
 //! The same conservative chain core used by the kg model advances each species.
 //! Exact initial declarations remain distinct from numerical final profiles.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use fchem_claim::slot::{ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
@@ -19,6 +20,13 @@ use crate::domain;
 use crate::migration::text_present;
 
 pub const MAX_MOLAR_SPECIES: usize = 64;
+
+#[path = "molar_history.rs"]
+mod history;
+pub use history::{
+    MolarBoundaryChange, MolarFilmAdvance, MolarFilmEvent, MolarFilmHistory, MolarHistorySpecies,
+    MolarReceiverReplacement,
+};
 
 fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
@@ -500,73 +508,153 @@ pub fn evolve_molar(
     if duration_s < Rational::ZERO {
         return Err(invalid("molar transport duration must be nonnegative"));
     }
-    let geometry = problem.geometry();
-    let count = geometry.cells();
     let seconds = numeric(duration_s, "molar transport duration")?;
     let mut remaining = control.max_attempts();
     let mut evolved = Vec::with_capacity(problem.species.len());
     for input in &problem.species {
-        let d = input.diffusivity_m2_s;
-        let internal = numeric(
-            d.checked_div(
-                geometry
-                    .cell_width_m()
-                    .checked_mul(geometry.cell_width_m())?,
-            )?,
-            "molar interior diffusion rate",
-        )?;
-        let mut forward = vec![internal; count + 1];
-        let mut reverse = vec![internal; count + 1];
-        let (outward, inward) = input.substrate.rates(geometry, d)?;
-        forward[0] = inward;
-        reverse[0] = outward;
-        let (outward, inward) = input.top.rates(geometry, d)?;
-        forward[count] = outward;
-        reverse[count] = inward;
-        let rates = ChainRates::new(forward, reverse)?;
-        let mut exact = vec![input.substrate.initial_mol()];
-        exact.extend(input.profile.resolve(count)?);
-        exact.push(input.top.initial_mol());
-        let total = exact
-            .iter()
-            .try_fold(Rational::ZERO, |n, x| n.checked_add(*x))?;
-        let initial = exact
-            .into_iter()
-            .map(|n| numeric(n, "initial molar amount"))
-            .collect::<Result<Vec<_>>>()?;
-        let cell_cap = input
-            .diffusion
-            .valid_concentration_mol_m3()
-            .hi()
-            .checked_mul(geometry.cell_volume_m3())?;
-        let mut upper = vec![rational_enclosure(cell_cap).hi(); count + 2];
-        upper[0] = rational_enclosure(total).hi();
-        upper[count + 1] = upper[0];
-        if remaining == 0 {
-            return Err(domain(
-                "the molar scenario exhausted its shared attempt budget",
-                "Increase the explicitly bounded attempt budget or reduce the number of species; no partial result is returned.",
-            ));
-        }
-        let audit = integrate_molar_with_upper_bounds(
-            &rates,
-            &initial,
+        evolved.push(evolve_species(
+            problem,
+            input,
+            None,
             seconds,
-            &control.with_attempts(remaining)?,
-            &upper,
-        )?;
-        remaining -= audit.attempted_steps();
-        evolved.push(MolarSpeciesEvolution {
-            id: input.id.clone(),
-            audit,
-            cell_volume_m3: numeric(geometry.cell_volume_m3(), "cell volume")?,
-            cells: count,
-        });
+            control,
+            &mut remaining,
+        )?);
     }
     Ok(MolarFilmEvolution {
         problem: problem.clone(),
         duration_s,
         control: control.clone(),
         species: evolved,
+    })
+}
+
+// Transport rates and physical cell caps are independent of the historical
+// profile or receiver charge. A history passes its actual numerical amounts.
+fn assemble_transport(
+    problem: &MolarFilmProblem,
+    input: &MolarSpeciesInput,
+) -> Result<(ChainRates, Vec<f64>)> {
+    let geometry = problem.geometry();
+    let count = geometry.cells();
+    let d = input.diffusivity_m2_s;
+    let internal = numeric(
+        d.checked_div(
+            geometry
+                .cell_width_m()
+                .checked_mul(geometry.cell_width_m())?,
+        )?,
+        "molar interior diffusion rate",
+    )?;
+    let mut forward = vec![internal; count + 1];
+    let mut reverse = vec![internal; count + 1];
+    let (outward, inward) = input.substrate.rates(geometry, d)?;
+    forward[0] = inward;
+    reverse[0] = outward;
+    let (outward, inward) = input.top.rates(geometry, d)?;
+    forward[count] = outward;
+    reverse[count] = inward;
+    let cell_cap = input
+        .diffusion
+        .valid_concentration_mol_m3()
+        .hi()
+        .checked_mul(geometry.cell_volume_m3())?;
+    Ok((
+        ChainRates::new(forward, reverse)?,
+        vec![rational_enclosure(cell_cap).hi(); count + 2],
+    ))
+}
+
+fn assemble(
+    problem: &MolarFilmProblem,
+    input: &MolarSpeciesInput,
+) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
+    let (rates, mut upper) = assemble_transport(problem, input)?;
+    let count = problem.geometry().cells();
+    let mut exact = vec![input.substrate.initial_mol()];
+    exact.extend(input.profile.resolve(count)?);
+    exact.push(input.top.initial_mol());
+    let total = exact
+        .iter()
+        .try_fold(Rational::ZERO, |n, x| n.checked_add(*x))?;
+    let initial = exact
+        .into_iter()
+        .map(|n| numeric(n, "initial molar amount"))
+        .collect::<Result<Vec<_>>>()?;
+    upper[0] = rational_enclosure(total).hi();
+    upper[count + 1] = upper[0];
+    Ok((rates, initial, upper))
+}
+
+// Outward rounding encloses the represented numerical amounts only. It never
+// converts an evolved profile into an exact physical source declaration.
+fn live_total_upper(amounts: &[f64]) -> Result<f64> {
+    let mut upper = 0.0_f64;
+    for &amount in amounts {
+        if !amount.is_finite() || amount < 0.0 {
+            return Err(invalid(
+                "live molar amounts must remain finite and nonnegative",
+            ));
+        }
+        if amount > 0.0 {
+            upper = (upper + amount).next_up();
+            if !upper.is_finite() {
+                return Err(invalid("the live molar total exceeds numerical capacity"));
+            }
+        }
+    }
+    Ok(upper)
+}
+
+fn evolve_species(
+    problem: &MolarFilmProblem,
+    input: &MolarSpeciesInput,
+    live_initial: Option<&[f64]>,
+    seconds: f64,
+    control: &MolarTimeControl,
+    remaining: &mut u32,
+) -> Result<MolarSpeciesEvolution> {
+    let (rates, initial, upper) = match live_initial {
+        Some(live) => {
+            let (rates, mut upper) = assemble_transport(problem, input)?;
+            let total_upper = live_total_upper(live)?;
+            upper[0] = total_upper;
+            let last = upper.len() - 1;
+            upper[last] = total_upper;
+            (rates, Cow::Borrowed(live), upper)
+        }
+        None => {
+            let (rates, initial, upper) = assemble(problem, input)?;
+            (rates, Cow::Owned(initial), upper)
+        }
+    };
+    let needs_steps = seconds > 0.0
+        && initial.iter().any(|n| *n > 0.0)
+        && rates
+            .forward_s_inv()
+            .iter()
+            .chain(rates.reverse_s_inv())
+            .any(|rate| *rate > 0.0);
+    if *remaining == 0 && needs_steps {
+        return Err(domain(
+            "the molar scenario exhausted its shared attempt budget",
+            "Reduce the requested duration or grid; splitting a history does not reset its cumulative numerical work cap.",
+        ));
+    }
+    // Zero-time, empty and immobile species use no attempts. They remain
+    // available when another species has used exactly the shared budget.
+    let audit = integrate_molar_with_upper_bounds(
+        &rates,
+        initial.as_ref(),
+        seconds,
+        &control.with_attempts((*remaining).max(1))?,
+        &upper,
+    )?;
+    *remaining -= audit.attempted_steps();
+    Ok(MolarSpeciesEvolution {
+        id: input.id.clone(),
+        audit,
+        cell_volume_m3: numeric(problem.geometry().cell_volume_m3(), "cell volume")?,
+        cells: problem.geometry().cells(),
     })
 }
