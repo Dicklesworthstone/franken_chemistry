@@ -112,8 +112,8 @@ fn bd_505_05_rule_7_arm_planted_one_seed_refused_and_honest_envelope_accepted() 
         "stale CGR-80 envelope receipt bound to another revision must be refused: {stale_verdict}"
     );
 
-    // 5. Degenerate 1-seed oc_envelope object also refused (never green on 1 seed).
-    let mut one_seed_obj_rc = honest_rc;
+    // 5. Degenerate 1-seed oc_envelope object, path-traversal oc_record, and bogus failure counts refused.
+    let mut one_seed_obj_rc = honest_rc.clone();
     if let Some(ref mut e) = one_seed_obj_rc.oc_envelope {
         e.honest_seeds = 1;
     }
@@ -126,11 +126,51 @@ fn bd_505_05_rule_7_arm_planted_one_seed_refused_and_honest_envelope_accepted() 
     let one_seed_obj_verdict = check::check(
         &registry(vec![one_seed_obj_row]),
         "b3:oneseedobj",
-        &context_with(soc_env),
+        &context_with(soc_env.clone()),
     );
     assert!(
         one_seed_obj_verdict.has_rule("rule-7"),
         "envelope claiming honest_seeds=1 must be refused by rule 7"
+    );
+
+    let mut traversal_rc = honest_rc.clone();
+    if let Some(ref mut e) = traversal_rc.oc_envelope {
+        e.oc_record = "registries/oc/../../etc/passwd.toml".to_owned();
+    }
+    let mut traversal_row = green_row(Some(&commit_receipt(
+        &soc_env,
+        "soc-traversal-oc",
+        &traversal_rc,
+    )));
+    traversal_row.gate = GateState::Green;
+    let traversal_verdict = check::check(
+        &registry(vec![traversal_row]),
+        "b3:traversal",
+        &context_with(soc_env.clone()),
+    );
+    assert!(
+        traversal_verdict.has_rule("rule-7"),
+        "oc_record containing `..` path traversal must be refused by rule 7"
+    );
+
+    let mut bogus_counts_rc = honest_rc;
+    if let Some(ref mut e) = bogus_counts_rc.oc_envelope {
+        e.accept_max_honest_failures = e.honest_seeds;
+    }
+    let mut bogus_counts_row = green_row(Some(&commit_receipt(
+        &soc_env,
+        "soc-bogus-counts",
+        &bogus_counts_rc,
+    )));
+    bogus_counts_row.gate = GateState::Green;
+    let bogus_counts_verdict = check::check(
+        &registry(vec![bogus_counts_row]),
+        "b3:boguscounts",
+        &context_with(soc_env),
+    );
+    assert!(
+        bogus_counts_verdict.has_rule("rule-7"),
+        "vacuous accept_max_honest_failures >= honest_seeds must be refused by rule 7"
     );
 
     // 6. Verify CONTRACT.md Rule 7 conformance-list entry (§48.2).

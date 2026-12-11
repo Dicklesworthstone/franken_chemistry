@@ -413,6 +413,9 @@ fn parse_json_key(b: &[u8], i: &mut usize, end: usize) -> Result<String, String>
     let start = *i;
     while *i < end {
         if b[*i] == b'\\' {
+            if *i + 1 >= end {
+                return Err("unterminated escape sequence in JSON key".to_owned());
+            }
             *i += 2;
             continue;
         }
@@ -437,6 +440,9 @@ fn skip_json_value(b: &[u8], i: &mut usize, end: usize) -> Result<(), String> {
             *i += 1;
             while *i < end {
                 if b[*i] == b'\\' {
+                    if *i + 1 >= end {
+                        return Err("unterminated escape sequence in JSON string".to_owned());
+                    }
                     *i += 2;
                     continue;
                 }
@@ -455,6 +461,9 @@ fn skip_json_value(b: &[u8], i: &mut usize, end: usize) -> Result<(), String> {
                 let c = b[*i];
                 if in_str {
                     if c == b'\\' {
+                        if *i + 1 >= end {
+                            return Err("unterminated escape sequence in JSON container".to_owned());
+                        }
                         *i += 2;
                         continue;
                     }
@@ -480,8 +489,12 @@ fn skip_json_value(b: &[u8], i: &mut usize, end: usize) -> Result<(), String> {
             Err("unterminated nested JSON container".to_owned())
         }
         _ => {
+            let start = *i;
             while *i < end && !matches!(b[*i], b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n') {
                 *i += 1;
+            }
+            if *i == start {
+                return Err("missing JSON value".to_owned());
             }
             Ok(())
         }

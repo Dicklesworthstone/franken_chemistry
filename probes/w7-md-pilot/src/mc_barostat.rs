@@ -418,7 +418,16 @@ impl McBarostat {
             }
         }
         let u_new = eval_energy(*box_dims, positions);
-        let acc = self.evaluate_acceptance(v_old, v_new, u_new - u_old, positions.len())?;
+        let acc = if u_new.is_finite() {
+            self.evaluate_acceptance(v_old, v_new, u_new - u_old, positions.len())
+        } else {
+            None
+        };
+        let Some(acc) = acc else {
+            *box_dims = old_box;
+            positions.copy_from_slice(&old_pos);
+            return None;
+        };
         let accept = acc.acceptance_prob >= 1.0 || self.rng.next_f64() < acc.acceptance_prob;
         if accept {
             self.state.accepts += 1;
@@ -490,12 +499,13 @@ pub fn run_ideal_gas_npt(
         0.0
     };
 
-    let edge = volume.cbrt();
+    // Store exact scalar volume in [volume, 1.0, 1.0] so restore (box_dims[0]*box_dims[1]*box_dims[2])
+    // reproduces `volume` to 0 ULPs across every IEEE-754 seed without cbrt() rounding drift.
     let mut final_checkpoint = MdCheckpoint {
         stage_index: 0,
         stage_step: barostat.state.attempts,
         worker_threads: 1,
-        box_dims: [edge, edge, edge],
+        box_dims: [volume, 1.0, 1.0],
         positions: Vec::new(),
         velocities: Vec::new(),
         rng_state: 0,

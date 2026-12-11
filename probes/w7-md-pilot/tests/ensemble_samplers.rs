@@ -978,3 +978,51 @@ fn bd_402_04_pilot_receipt_e2e_schema_determinism_and_negative_checks() {
         .render();
     emit_bd402_log(&summary_line);
 }
+
+/// Hardening regressions for `mc_barostat`, `ensemble_stats`, and `receipt` edge cases.
+#[test]
+fn bd_402_hardening_state_restore_symmetric_series_and_malformed_json() {
+    // 1. McBarostat::attempt_system_move MUST restore box_dims and positions byte-for-byte
+    //    when eval_energy returns NaN or +inf (never leaving mutated state behind).
+    let mut baro = McBarostat::try_new(
+        1.0,
+        1.0,
+        ProposalMode::LogVolume {
+            max_delta_ln_v: 0.25,
+        },
+        1,
+        42,
+    )
+    .expect("barostat");
+    let orig_box = [10.0, 10.0, 10.0];
+    let orig_pos = vec![[1.25, 2.5, 3.75], [6.0, 7.125, 8.5]];
+    let mut b = orig_box;
+    let mut p = orig_pos.clone();
+    assert_eq!(
+        baro.attempt_system_move(&mut b, &mut p, 0.0, 2.0, |_, _| f64::NAN),
+        None
+    );
+    assert_eq!(b, orig_box, "box_dims must restore exactly on NaN energy");
+    assert_eq!(p, orig_pos, "positions must restore exactly on NaN energy");
+
+    assert_eq!(
+        baro.attempt_system_move(&mut b, &mut p, 0.0, 2.0, |_, _| f64::INFINITY),
+        None
+    );
+    assert_eq!(b, orig_box, "box_dims must restore exactly on +inf energy");
+    assert_eq!(p, orig_pos, "positions must restore exactly on +inf energy");
+
+    // 2. test_variance_ratio on a symmetric alternating series [+1, -1, ...] whose squared
+    //    deviations are constant 1.0 falls back cleanly to est_x instead of spurious ZeroVariance.
+    let alt: Vec<f64> = (0..1_000)
+        .map(|i| if i % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
+    let vr = test_variance_ratio(&alt, 1.0, 0.8, DEFAULT_POWER, VarianceTestSide::TwoSided, 0.0)
+        .expect("alternating series has well-defined sample variance");
+    assert_eq!(vr.outcome, StatOutcome::Pass);
+
+    // 3. Receipt JSON parser rejects empty values and unterminated escapes cleanly without panicking.
+    assert!(validate_receipt_jsonl("{\"a\":}").is_err());
+    assert!(validate_receipt_jsonl("{\"a\":\"abc\\").is_err());
+    assert!(validate_receipt_jsonl("{\"a\\").is_err());
+}

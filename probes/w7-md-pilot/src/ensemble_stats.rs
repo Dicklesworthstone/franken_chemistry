@@ -681,9 +681,11 @@ pub fn test_variance_ratio(
             d * d
         })
         .collect();
-    let est_sq = estimate_autocorr_n_eff(&sq_devs)?;
-    let tau_var = est_sq.tau_int;
-    let n_eff_var = est_sq.n_eff;
+    let (tau_var, n_eff_var) = match estimate_autocorr_n_eff(&sq_devs) {
+        Ok(est_sq) => (est_sq.tau_int, est_sq.n_eff),
+        Err(StatsError::ZeroVariance) => (est_x.tau_int, est_x.n_eff),
+        Err(e) => return Err(e),
+    };
 
     let ratio = est_x.sample_variance / expected_variance;
     let df_eff = ((n_eff_var - 1.0).max(1.0)) / kurt_factor;

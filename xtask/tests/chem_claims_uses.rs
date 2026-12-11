@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
-//! BD-059.06, rules 7, 8, 11 and 12: liveness of a `green` row's battery (a declared `GateKind`; a
-//! `StochasticOperatingCharacteristic` gate needs a CGR-80 envelope no reader exists for yet), permitted uses (the
+//! BD-059.06 / BD-505.05, rules 7, 8, 11 and 12: liveness of a `green` row's battery (a declared `GateKind`; a
+//! `StochasticOperatingCharacteristic` gate without a candidate-bound multi-seed CGR-80 OC envelope stays ungated), permitted uses (the
 //! `AbsoluteThreshold` refusals, the raw `tg-md-descriptor` ban, OPEN-VV-10's ceiling, and an exhaustive property: every
 //! subset of the four uses in every order, 65 sequences, gives one verdict, while an ordered encoding is refused), `ER-V`
 //! never green, and `verified-enclosure` only on the committed model-free allow-list. One §56.0 line per case.

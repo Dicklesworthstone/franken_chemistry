@@ -588,6 +588,15 @@ impl OcSpec {
             });
         }
 
+        if self.accept_max_honest_failures >= self.seeds {
+            return Err(OcError::BinomialBoundViolated {
+                gate: g.clone(),
+                detail: format!(
+                    "accept_max_honest_failures={} >= seeds={} is vacuous (every run passes)",
+                    self.accept_max_honest_failures, self.seeds
+                ),
+            });
+        }
         // Exact honest binomial bound check.
         let exact_fr = exact_upper_tail(self.seeds, self.null_rate, self.accept_max_honest_failures);
         if !exact_fr.le_prob(self.max_false_rejection) {

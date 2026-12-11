@@ -18,9 +18,10 @@
 //!
 //! A row derives `green` only when it is `implemented`, its `provider_scope` is resolved (rule 6), it is not `ER-V`
 //! (rule 11), its `evidence` resolves, and every battery gate has a fresh receipt whose planted arm failed and honest
-//! arm passed, with a declared `GateKind` (INV-VV-80) that is not `StochasticOperatingCharacteristic` (rule 7: no
-//! CGR-80 envelope reader exists yet, BD-505). Anything missing, stale, failed or inapplicable derives `ungated`; a
-//! stored value that differs from the derived one fails the check. `refused` rows keep their stored state.
+//! arm passed, with a declared `GateKind` (INV-VV-80); for a `StochasticOperatingCharacteristic` gate, rule 7 requires
+//! a valid multi-seed candidate-bound CGR-80 OC-envelope summary (`oc_envelope`, BD-505.05). Anything missing, stale,
+//! failed or inapplicable derives `ungated`; a stored value that differs from the derived one fails the check.
+//! `refused` rows keep their stored state.
 //!
 //! What green does NOT prove: that a receipt's outcomes were produced honestly by the run it describes (the producer's
 //! honesty and BD-136's activation run), that the declared input set is complete beyond the reads the run observed,
@@ -212,9 +213,13 @@ impl OcEnvelopeSummary {
     }
 
     fn validate_for_gate(&self, gate: &str) -> Result<(), String> {
-        if !self.oc_record.starts_with("registries/oc/") || !self.oc_record.ends_with(".toml") {
+        if !self.oc_record.starts_with("registries/oc/")
+            || !self.oc_record.ends_with(".toml")
+            || self.oc_record.contains("..")
+            || self.oc_record.contains('\\')
+        {
             return Err(format!(
-                "{gate}: CGR-80 envelope oc_record `{}` must sit under `registries/oc/*.toml`",
+                "{gate}: CGR-80 envelope oc_record `{}` must be a clean relative path under `registries/oc/*.toml`",
                 self.oc_record
             ));
         }
@@ -236,6 +241,21 @@ impl OcEnvelopeSummary {
             return Err(format!(
                 "{gate}: CGR-80 envelope requires independent multi-seed arms (got honest_seeds={}, planted_seeds={}); a single seeded run never makes a stochastic gate green",
                 self.honest_seeds, self.planted_seeds
+            ));
+        }
+        if self.honest_failures > self.honest_seeds
+            || self.planted_failures > self.planted_seeds
+            || self.accept_max_honest_failures >= self.honest_seeds
+            || self.planted_cutoff >= self.planted_seeds
+        {
+            return Err(format!(
+                "{gate}: CGR-80 envelope failure counts/cutoffs exceed seed counts (honest {}/{} cutoff {}, planted {}/{} cutoff {})",
+                self.honest_failures,
+                self.honest_seeds,
+                self.accept_max_honest_failures,
+                self.planted_failures,
+                self.planted_seeds,
+                self.planted_cutoff
             ));
         }
         if self.honest_failures > self.accept_max_honest_failures || !self.honest_accepted {

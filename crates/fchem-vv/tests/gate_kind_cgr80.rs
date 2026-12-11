@@ -504,6 +504,17 @@ fn bd_505_03_registration_arm_pd185b_planted_refused_and_honest_accepted() {
     );
     // Keep SlowObservable referenced cleanly for type check.
     assert!(!honest.unsupported.is_empty() && matches!(honest.unsupported[0], SlowObservable(_)));
+
+    // Vacuous cutoff accept_max_honest_failures >= seeds must be refused even without alternative_rate.
+    let mut vacuous = honest.clone();
+    vacuous.accept_max_honest_failures = vacuous.seeds;
+    vacuous.alternative_rate = None;
+    vacuous.min_detection = None;
+    vacuous.detection = None;
+    assert!(
+        matches!(vacuous.validate(None), Err(OcError::BinomialBoundViolated { .. })),
+        "vacuous accept_max_honest_failures == seeds must fail validation"
+    );
 }
 
 /// BD-505.04: OC-envelope driver unit checks (fixed failure list, seed sealing before arm execution)
