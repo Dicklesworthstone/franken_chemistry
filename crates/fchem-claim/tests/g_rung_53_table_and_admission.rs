@@ -300,11 +300,11 @@ fn bd_350_03_admission_equal_converted_and_unregistered_refusal() {
         )
         .unwrap(),
     );
-    let spec_mass = single_slot_spec("j_mass", "diffusivity", &diff_mass, true);
+    let spec_mass = single_slot_spec("j_mass", "energy", &diff_mass, true);
     let flux_val = |v: f64| {
         SlotValue::new(
-            QtyAny::new(v, QuantityKind::Diffusivity.expected_dims()),
-            QuantityKind::Diffusivity,
+            QtyAny::new(v, QuantityKind::Energy.expected_dims()),
+            QuantityKind::Energy,
         )
         .unwrap()
     };
