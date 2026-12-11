@@ -40,6 +40,13 @@ const GATES: &[&str] = &[
     "G-CLM-73 covariance deletion",
     "G-CLM-73 double count",
     "G-CLM-73 mis-scaling",
+    // BD-350: G-RUNG-53's five runtime arms and the G-RUNG-09 mandatory-semantics lint extension (§48.2, CGR-06).
+    "G-RUNG-53 G-RUNG-09 extension",
+    "G-RUNG-53 GF-56 shear to Young",
+    "G-RUNG-53 GF-56 plateau / melt",
+    "G-RUNG-53 GF-56 volume basis",
+    "G-RUNG-53 GF-70 tangent",
+    "G-RUNG-53 diffusion kind",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

@@ -1,0 +1,27 @@
+# Bead-owned J0-network (J-B-01) stage `network` fixture SlotClaim for BD-350.08 (§12.2, §12.7, §37.2, §37.4).
+# Schema mirrors `data/journeys/j-b-01-network/fixtures/identity.toml` (fchem.journey-network-slot-fixture.v1).
+#
+# Hand-off (beads R1, R1P-079): BD-116 (`fchem-rung-network`) depends on BD-350 and reruns this exact
+# plateau semantics + refused G_N -> GeneralizedMaxwell::e_inf check on the real SR1b plateau bracket.
+schema_version = "fchem.journey-network-slot-fixture.v1"
+journey_id = "J-B-01"
+journey_alias = "J0-network"
+stage = "network"
+owner_crate = "fchem-claim"
+handoff_bead = "BD-116"
+handoff_crate = "fchem-rung-network"
+handoff_note = "BD-116 reruns this plateau SlotClaim semantics check and refused G_N -> e_inf fill on the real SR1b plateau bracket"
+recipe_path = "data/journeys/j-b-01-network/recipes/network.toml"
+journey_path = "data/journeys/j-b-01-network/journey.toml"
+
+plateau_slot = "fchem-rung-network::MacoskoMiller::plateau_modulus_bracket"
+plateau_consumer = "fchem-rung-network::MacoskoMiller"
+plateau_semantics = "mechanical(measure=shear,mode=shear,volume_basis=reference,prestate=none,limit=plateau(omega=0.1..10,temperature_k=296),contribution=permanent)"
+plateau_g_n_pa = "246108.09349733588"
+plateau_permanent_pa = "196886.4747978687"
+plateau_temporary_pa = "49221.618699467176"
+
+target_e_inf_slot = "fs-material::visco::GeneralizedMaxwell::e_inf"
+target_e_inf_consumer = "fs-material::visco::GeneralizedMaxwell"
+target_e_inf_semantics = "mechanical(measure=young,mode=tension,volume_basis=reference,prestate=none,limit=equilibrium,contribution=permanent)"
+expected_direct_fill_refusal = "FCHEM-RUNG-SLOT-SEMANTICS"

@@ -13,7 +13,7 @@ use fchem_claim::budget::{
 use fchem_claim::refusal::RefusalCode;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use support::{CheckLine, b3, git_rev, json_str, maybe_emit_bd452_log_line};
+use support::{CheckLine, b3, json_str, maybe_emit_bd452_log_line};
 
 fn sid(name: &str) -> UncertaintySourceId {
     UncertaintySourceId::new(name).expect("valid source id")
@@ -494,17 +494,66 @@ fn extract_json_string_field<'a>(json: &'a str, key: &str) -> Option<&'a str> {
     Some(&rest[..end])
 }
 
+fn is_valid_calendar_date(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return false;
+    }
+    let Ok(year) = s[0..4].parse::<u32>() else {
+        return false;
+    };
+    let Ok(month) = s[5..7].parse::<u32>() else {
+        return false;
+    };
+    let Ok(day) = s[8..10].parse::<u32>() else {
+        return false;
+    };
+    if !(2020..=2100).contains(&year) || !(1..=12).contains(&month) || day == 0 {
+        return false;
+    }
+    let leap = (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if leap { 29 } else { 28 },
+        _ => return false,
+    };
+    day <= max_day
+}
+
 /// Validate a `G-CLM-73` gate record (`G-CLM-73.md` + `gate_evidence.json`) against candidate
-/// revision and/or verified execution-input digest (`BD-452.11`, `§49.3 rule 2`, `§50.0`).
+/// revision and/or verified execution-input digest (`BD-452.11`, `§49.3 rule 2`, `§50.0`,
+/// `INV-WEDGE-04`).
+///
+/// When `strict_commit` is `None`, live candidate binding is enforced via the verified
+/// `execution_input_digest` plus a valid matching 40-hex `commit` in both `md` and `json` so
+/// committing receipts or unrelated files never stales the record, while any edit to an input file
+/// fails closed as `PendingStale`. Pass `Some(commit)` to assert a specific revision (e.g., the
+/// stale-copy negative arm).
 fn validate_g_clm_73_record(
     md_text: &str,
     json_text: &str,
-    expected_commit: Option<&str>,
+    strict_commit: Option<&str>,
     expected_input_digest: &str,
 ) -> GateRecordStatus {
-    // 1. Required BD-063 JSON schema & candidate binding.
+    // 1. Required BD-063 JSON schema, metadata, date, and candidate binding.
     if extract_json_string_field(json_text, "schema") != Some("fchem.gate-arm-record.v1") {
         return GateRecordStatus::Incomplete("missing schema fchem.gate-arm-record.v1".to_owned());
+    }
+    if extract_json_string_field(json_text, "bead") != Some("BD-452") {
+        return GateRecordStatus::Incomplete("missing or wrong bead field (expected BD-452)".to_owned());
+    }
+    if extract_json_string_field(json_text, "crate") != Some("fchem-claim") {
+        return GateRecordStatus::Incomplete("missing or wrong crate field (expected fchem-claim)".to_owned());
+    }
+    if extract_json_string_field(json_text, "outcome") != Some("PASS") {
+        return GateRecordStatus::Incomplete("gate_evidence.json outcome is not PASS".to_owned());
+    }
+    let Some(date) = extract_json_string_field(json_text, "date") else {
+        return GateRecordStatus::Incomplete("missing date field".to_owned());
+    };
+    if !is_valid_calendar_date(date) {
+        return GateRecordStatus::Incomplete(format!("invalid calendar date `{date}`"));
     }
     let Some(bound_commit) = extract_json_string_field(json_text, "commit") else {
         return GateRecordStatus::Incomplete("missing commit field".to_owned());
@@ -521,7 +570,7 @@ fn validate_g_clm_73_record(
             "markdown record does not bind json commit `{bound_commit}`"
         ));
     }
-    if let Some(exp) = expected_commit
+    if let Some(exp) = strict_commit
         && bound_commit != exp
     {
         return GateRecordStatus::PendingStale(format!(
@@ -537,7 +586,7 @@ fn validate_g_clm_73_record(
         ));
     }
 
-    // 2. All 5 G-CLM-73 arms in both directions with test names and outcomes.
+    // 2. All 5 G-CLM-73 arms in both directions with test names and exact outcome counts.
     for (row, planted, honest) in G_CLM_73_ARMS {
         let planted_fn = planted.split("::").nth(1).unwrap();
         let honest_fn = honest.split("::").nth(1).unwrap();
@@ -567,24 +616,27 @@ fn validate_g_clm_73_record(
             ));
         }
     }
-    for required_json in [
-        "\"planted_outcome\": \"FAIL\"",
-        "\"honest_outcome\": \"PASS\"",
-    ] {
-        if !json_text.contains(required_json) {
-            return GateRecordStatus::Incomplete(format!(
-                "gate_evidence.json missing required clause `{required_json}`"
-            ));
-        }
+    let expected_arms = G_CLM_73_ARMS.len();
+    let planted_fail_count = json_text.matches("\"planted_outcome\": \"FAIL\"").count();
+    let honest_pass_count = json_text.matches("\"honest_outcome\": \"PASS\"").count();
+    if planted_fail_count != expected_arms {
+        return GateRecordStatus::Incomplete(format!(
+            "expected {expected_arms} planted_outcome=FAIL entries, found {planted_fail_count}"
+        ));
+    }
+    if honest_pass_count != expected_arms {
+        return GateRecordStatus::Incomplete(format!(
+            "expected {expected_arms} honest_outcome=PASS entries, found {honest_pass_count}"
+        ));
     }
     GateRecordStatus::Pass
 }
 
 /// `BD-452.11`: Validates `G-CLM-73` gate-record schema, ADR-073/BD-453/BD-454 citations,
 /// conservative-sum fallback, BD-142 D1P-025 ledger-ingestion marker, and stale-revision
-/// `PENDING` detection. Checks the live on-disk `docs/delivery/gates/G-CLM-73.md` and
-/// `docs/delivery/BD-452/gate_evidence.json` whenever present (mandatory when
-/// `FCHEM_BD452_REQUIRE_RECORD=1`).
+/// `PENDING` detection under `INV-WEDGE-04` (verified `execution_input_digest` binding). Checks
+/// the live on-disk `docs/delivery/gates/G-CLM-73.md` and `docs/delivery/BD-452/gate_evidence.json`
+/// whenever present (mandatory when `FCHEM_BD452_REQUIRE_RECORD=1`).
 #[test]
 fn bd_452_11_gate_record_schema_and_stale_binding_check() {
     let started = Instant::now();
@@ -600,7 +652,16 @@ fn bd_452_11_gate_record_schema_and_stale_binding_check() {
     let json_path = repo_root.join("docs/delivery/BD-452/gate_evidence.json");
     let require_on_disk = std::env::var("FCHEM_BD452_REQUIRE_RECORD").as_deref() == Ok("1");
 
-    if md_path.exists() || json_path.exists() || require_on_disk {
+    // Half-present record MUST fail closed.
+    assert_eq!(
+        md_path.exists(),
+        json_path.exists(),
+        "half-present G-CLM-73 gate record: md_exists={} json_exists={}",
+        md_path.exists(),
+        json_path.exists()
+    );
+
+    if md_path.exists() || require_on_disk {
         let md_bytes = std::fs::read(&md_path)
             .unwrap_or_else(|e| panic!("missing {}: {e}", md_path.display()));
         let json_bytes = std::fs::read(&json_path)
@@ -608,9 +669,9 @@ fn bd_452_11_gate_record_schema_and_stale_binding_check() {
         let md_text = String::from_utf8(md_bytes.clone()).expect("UTF-8 G-CLM-73.md");
         let json_text = String::from_utf8(json_bytes.clone()).expect("UTF-8 gate_evidence.json");
 
-        let env_rev = git_rev();
-        let expected_rev = (env_rev != "unrecorded").then_some(env_rev.as_str());
-        let status = validate_g_clm_73_record(&md_text, &json_text, expected_rev, &live_digest);
+        // INV-WEDGE-04: bind live check via verified execution_input_digest + matching 40-hex
+        // commit in md & json so later receipt/unrelated commits never stale the record.
+        let status = validate_g_clm_73_record(&md_text, &json_text, None, &live_digest);
         assert_eq!(
             status,
             GateRecordStatus::Pass,
@@ -619,7 +680,7 @@ fn bd_452_11_gate_record_schema_and_stale_binding_check() {
             b3(&json_bytes)
         );
 
-        // Stale-binding arm: a copy bound to another revision MUST read stale and PENDING!
+        // Stale-binding arm 1: a copy bound to another revision MUST read stale and PENDING!
         let stale_rev = "0000000000000000000000000000000000000000";
         let bound_commit = extract_json_string_field(&json_text, "commit").unwrap();
         let stale_md = md_text.replace(bound_commit, stale_rev);
@@ -631,12 +692,46 @@ fn bd_452_11_gate_record_schema_and_stale_binding_check() {
             "stale copy must report PendingStale, got {stale_status:?}"
         );
 
-        // Missing-row negative test: removing ADR-073 or a test arm MUST fail as Incomplete.
+        // Stale-binding arm 2: mismatched live execution_input_digest MUST read PendingStale!
+        let stale_digest_status = validate_g_clm_73_record(
+            &md_text,
+            &json_text,
+            None,
+            "b3:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        );
+        assert!(
+            matches!(stale_digest_status, GateRecordStatus::PendingStale(_)),
+            "mismatched execution_input_digest must report PendingStale, got {stale_digest_status:?}"
+        );
+
+        // Missing-clause / corrupted BD-063 schema negative checks MUST fail as Incomplete.
         let missing_adr = md_text.replace("ADR-073", "ADR-000");
         assert!(matches!(
-            validate_g_clm_73_record(&missing_adr, &json_text, expected_rev, &live_digest),
+            validate_g_clm_73_record(&missing_adr, &json_text, None, &live_digest),
             GateRecordStatus::Incomplete(_)
         ));
+        for bad_json in [
+            json_text.replace("\"outcome\": \"PASS\"", "\"outcome\": \"FAIL\""),
+            json_text.replacen("\"planted_outcome\": \"FAIL\"", "\"planted_outcome\": \"PASS\"", 1),
+            json_text.replacen("\"honest_outcome\": \"PASS\"", "\"honest_outcome\": \"FAIL\"", 1),
+            json_text.replace("\"schema\": \"fchem.gate-arm-record.v1\"", "\"schema\": \"wrong\""),
+            json_text.replace("\"date\": \"", "\"removed_date\": \""),
+            json_text.replace(
+                &format!(
+                    "\"date\": \"{}\"",
+                    extract_json_string_field(&json_text, "date").unwrap()
+                ),
+                "\"date\": \"2026-02-30\"",
+            ),
+        ] {
+            assert!(
+                matches!(
+                    validate_g_clm_73_record(&md_text, &bad_json, None, &live_digest),
+                    GateRecordStatus::Incomplete(_)
+                ),
+                "corrupted BD-063 record must fail Incomplete"
+            );
+        }
 
         maybe_emit_bd452_log_line(
             &CheckLine {
@@ -679,15 +774,19 @@ fn bd_452_11_gate_record_schema_and_stale_binding_check() {
              ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)\n"
         );
         let mut js = format!(
-            "{{\"schema\": \"fchem.gate-arm-record.v1\", \"commit\": \"{synthetic_rev}\", \
-             \"execution_input_digest\": \"{live_digest}\", \"planted_outcome\": \"FAIL\", \
-             \"honest_outcome\": \"PASS\", \"arms\": ["
+            "{{\"schema\": \"fchem.gate-arm-record.v1\", \"bead\": \"BD-452\", \
+             \"crate\": \"fchem-claim\", \"date\": \"2026-12-11\", \"outcome\": \"PASS\", \
+             \"commit\": \"{synthetic_rev}\", \"execution_input_digest\": \"{live_digest}\", \
+             \"gates\": ["
         );
         for (_, p, h) in G_CLM_73_ARMS {
             let pf = p.split("::").nth(1).unwrap();
             let hf = h.split("::").nth(1).unwrap();
             md.push_str(&format!("| {pf} | {hf} |\n"));
-            js.push_str(&format!("\"{pf}\", \"{hf}\", "));
+            js.push_str(&format!(
+                "{{\"planted_test\": \"{pf}\", \"planted_outcome\": \"FAIL\", \
+                 \"honest_test\": \"{hf}\", \"honest_outcome\": \"PASS\"}},"
+            ));
         }
         js.push_str("]}");
         assert_eq!(

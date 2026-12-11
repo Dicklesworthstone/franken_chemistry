@@ -978,4 +978,71 @@ mod tests {
             "{removed:?}"
         );
     }
+
+    /// BD-350.01: A `SlotSpec` without `semantics` fails to load, while a registry entry for each of the four
+    /// §12.2 variants (`Mechanical`, `Diffusion`, `Source`, `Scalar`) loads with all of its fields intact.
+    #[test]
+    fn bd_350_01_mandatory_semantics_and_all_four_variants_load() {
+        let missing_semantics = slot_block("p", LAW, "").replace("semantics = \"scalar\"\n", "");
+        let refused = registry(&[law_block(), missing_semantics]).expect_err("missing semantics");
+        assert!(
+            refused.reason.contains("missing semantics"),
+            "expected missing semantics refusal, got: {}",
+            refused.reason
+        );
+
+        let inv_id = crate::refs::MobileSpeciesInventoryRef::from_full_bytes([7; 32]).display();
+        let mech = "mechanical(measure=shear,mode=shear,volume_basis=reference,prestate=prestate(predeformation=F0,prestress=S0,constraint=undrained),limit=plateau(omega=0.1..10,temperature_k=296),contribution=permanent)";
+        let diff = "diffusion(kind=fick-mutual,frame=volume,basis=volume-fraction,dependence=T|c|state)";
+        let src = format!("source(inventory={inv_id},sol_total=0.01..0.05)");
+        let blocks = vec![
+            law_block(),
+            slot_block("mech_slot", LAW, "")
+                .replace("kind = \"absolute-temperature\"", "kind = \"stress\"")
+                .replace("semantics = \"scalar\"", &format!("semantics = \"{mech}\"")),
+            slot_block("diff_slot", LAW, "")
+                .replace("semantics = \"scalar\"", &format!("semantics = \"{diff}\"")),
+            slot_block("src_slot", LAW, "")
+                .replace(
+                    "kind = \"absolute-temperature\"",
+                    "kind = \"composition-mass-fraction\"",
+                )
+                .replace("semantics = \"scalar\"", &format!("semantics = \"{src}\"")),
+            slot_block("scalar_slot", LAW, ""),
+        ];
+        let loaded = registry(&blocks).expect("all four §12.2 SlotSemantics variants load");
+        assert_eq!(loaded.slots().count(), 4);
+        assert_eq!(
+            loaded
+                .get(&SlotId::parse(&format!("{LAW}::mech_slot")).unwrap())
+                .unwrap()
+                .semantics()
+                .variant(),
+            "mechanical"
+        );
+        assert_eq!(
+            loaded
+                .get(&SlotId::parse(&format!("{LAW}::diff_slot")).unwrap())
+                .unwrap()
+                .semantics()
+                .variant(),
+            "diffusion"
+        );
+        assert_eq!(
+            loaded
+                .get(&SlotId::parse(&format!("{LAW}::src_slot")).unwrap())
+                .unwrap()
+                .semantics()
+                .variant(),
+            "source"
+        );
+        assert_eq!(
+            loaded
+                .get(&SlotId::parse(&format!("{LAW}::scalar_slot")).unwrap())
+                .unwrap()
+                .semantics()
+                .variant(),
+            "scalar"
+        );
+    }
 }

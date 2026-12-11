@@ -325,7 +325,7 @@ pub const REGISTRY: &[Entry] = &[
     xtask(
         "check-slots",
         &["check-slots"],
-        "BD-048",
+        "BD-048; BD-350",
         "G-RUNG-09",
         300,
         &[
@@ -336,7 +336,17 @@ pub const REGISTRY: &[Entry] = &[
                 "planted_unmarked_boundary_type_fails",
                 Planted,
             ),
+            x(
+                "check_slots",
+                "bd_350_01_planted_slot_spec_without_semantics_fails",
+                Planted,
+            ),
             x("check_slots", "honest_toy_workspace_passes", Honest),
+            x(
+                "check_slots",
+                "bd_350_01_honest_all_slots_carry_semantics_passes",
+                Honest,
+            ),
         ],
     ),
     xtask(

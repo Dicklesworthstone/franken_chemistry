@@ -1,0 +1,137 @@
+# FrankenChemistry registered slot-semantics conversion table (plan §12.3; INV-RUNG-50; BD-350.02).
+#
+# Loaded at start by `fchem_claim::slot::SlotConversionTable::load_default` and read by `xtask check-slots`.
+# These ten rows are the ONLY routes by which a provider's `SlotSemantics` may differ from the target slot's
+# `SlotSemantics`. Each conversion is a physical law with explicit constitutive assumptions, its own discrepancy,
+# mandatory declarations ("Must declare"), and typed refusal conditions — never a unit change.
+schema = "fchem.slot-conversions.v1"
+
+[[conversion]]
+id = "shear-to-young-elastic"
+from = "mechanical(measure=shear,limit=equilibrium)"
+to = "mechanical(measure=young,limit=equilibrium)"
+bidirectional = false
+law = "E = 2G(1 + nu), equivalently E = 9KG/(3K + G); E = 3G only in the incompressible limit"
+assumptions = ["linear isotropic elastic continuum", "homogeneous solid (not anisotropic or cellular)"]
+discrepancy = "zero-exact-identity"
+must_declare = ["isotropy", "nu or K as a model input recorded on the claim"]
+refusal_conditions = ["nu or K absent (FCHEM-ID-MISSING-AXIS)", "anisotropic or cellular card"]
+refusal_codes = ["FCHEM-ID-MISSING-AXIS", "FCHEM-RUNG-SLOT-SEMANTICS"]
+reservoirs = []
+
+[[conversion]]
+id = "viscoelastic-shear-bulk-to-young"
+from = "mechanical(measure=shear,limit=at-frequency)"
+to = "mechanical(measure=young,limit=at-frequency)"
+bidirectional = false
+law = "E*(omega) = 9K*(omega)G*(omega)/(3K*(omega) + G*(omega)) at each omega, so nu*(omega) becomes complex and frequency-dependent"
+assumptions = ["linear isotropic viscoelastic continuum", "causal frequency-domain correspondence principle"]
+discrepancy = "zero-exact-identity"
+must_declare = ["a measured or authored bulk response", "a constant real nu is an assumption, flagged"]
+refusal_conditions = ["no bulk response and no declared nu assumption"]
+refusal_codes = ["FCHEM-ID-MISSING-AXIS", "FCHEM-RUNG-SLOT-SEMANTICS"]
+reservoirs = []
+
+[[conversion]]
+id = "plateau-to-equilibrium"
+from = "mechanical(measure=shear,limit=plateau)"
+to = "mechanical(measure=shear,limit=equilibrium,contribution=permanent)"
+bidirectional = false
+law = "only the Permanent part: the phantom or affine member, plus trapped entanglements where the trapping model (Langley T_e, §15.2) establishes them; temporary entanglement goes into relaxing Prony branches"
+assumptions = ["gelled permanent network (p > p_c) for nonzero equilibrium part", "temporary entanglement relaxation separates cleanly into Prony branches"]
+discrepancy = "unfitted-infinite"
+must_declare = ["gel state p > p_c", "the declared trapping model"]
+refusal_conditions = ["below gel or uncrosslinked: the equilibrium part is exactly 0"]
+refusal_codes = ["FCHEM-RUNG-SLOT-SEMANTICS"]
+reservoirs = []
+
+[[conversion]]
+id = "volume-basis-density-energy"
+from = "scalar(basis=reference)"
+to = "scalar(basis=current)"
+bidirectional = true
+law = "rho = rho_0/J and c_i = C_i/J with J = V/V_dry; psi_current = Psi_reference/J, so energy and mass are preserved (R6X review, S02)"
+assumptions = ["mass conservation across swelling volume ratio J = V/V_dry > 0", "free-energy conservation per dry reference volume"]
+discrepancy = "zero-exact-identity"
+must_declare = ["J and its source (§16.7)"]
+refusal_conditions = ["J unknown for a swollen state"]
+refusal_codes = ["FCHEM-ID-MISSING-AXIS", "FCHEM-RUNG-SLOT-SEMANTICS"]
+reservoirs = []
+
+[[conversion]]
+id = "volume-basis-stress"
+from = "mechanical(volume_basis=reference)"
+to = "mechanical(volume_basis=current)"
+bidirectional = true
+law = "sigma = J^-1 * P * F^T from the first Piola stress P; work-conjugate pairs preserved, P:F_dot = J * sigma:D"
+assumptions = ["finite-strain continuum kinematics with det(F) = J > 0", "balance of angular momentum (P*F^T = F*P^T)"]
+discrepancy = "zero-exact-identity"
+must_declare = ["F, not J alone", "the stress measure on each side"]
+refusal_conditions = ["F unknown", "a scalar rescaling of a stress offered for this conversion"]
+refusal_codes = ["FCHEM-ID-MISSING-AXIS", "FCHEM-RUNG-SLOT-SEMANTICS"]
+reservoirs = []
+
+[[conversion]]
+id = "volume-basis-tangent-modulus"
+from = "mechanical(volume_basis=reference,prestate=declared)"
+to = "mechanical(volume_basis=current,prestate=declared)"
+bidirectional = true
+law = "the push-forward of the declared reference tangent with F, plus the prestress (geometric) terms; a scalar modulus only through a declared incremental protocol: mode, symmetry, prestrain, prestress and the incremental constraint (GF-70)"
+assumptions = ["incremental linearization about a declared predeformed and prestressed state (F_0, sigma_0)", "declared incremental constraint (e.g., undrained isochoric simple shear)"]
+discrepancy = "zero-exact-identity"
+must_declare = ["stress and strain measures", "the predeformation F_0", "the prestress", "the protocol"]
+refusal_conditions = ["a modulus rescaled by J as if it were a density (PD-411: G_0*J^(-1/3) = 0.5*G_0 at J = 8, not G_0/J = 0.125*G_0)", "a modulus computed under a different incremental protocol (e.g., pure shear written to simple-shear slot)"]
+refusal_codes = ["FCHEM-RUNG-SLOT-SEMANTICS", "FCHEM-ID-MISSING-AXIS"]
+reservoirs = []
+
+[[conversion]]
+id = "self-to-fick-dilute"
+from = "diffusion(kind=self-tracer)"
+to = "diffusion(kind=fick-mutual)"
+bidirectional = false
+law = "D_Fick -> D*_1 as phi_1 -> 0"
+assumptions = ["dilute migrant limit below the explicit declared dilute bound phi_1 <= phi_dilute_max", "negligible thermodynamic factor departure and cross-correlations in the dilute limit"]
+discrepancy = "unfitted-infinite"
+must_declare = ["an explicit dilute bound", "its own discrepancy (+inf until fitted on (rung, measured uptake) pairs)"]
+refusal_conditions = ["loading above the declared dilute bound"]
+refusal_codes = ["FCHEM-RUNG-DIFFUSION-KIND", "FCHEM-RUNG-OUT-OF-DOMAIN"]
+reservoirs = []
+
+[[conversion]]
+id = "self-to-fick-finite-loading"
+from = "diffusion(kind=self-tracer)"
+to = "diffusion(kind=fick-mutual)"
+bidirectional = false
+law = "Darken, volume-fraction form: D_V = (phi_2*D*_1 + phi_1*D*_2)*Gamma; binary Maxwell-Stefan: D_Fick = D_MS*Gamma (molar frame); Gamma = d(ln a_1)/d(ln phi_1) from an admitted free energy (§16.7; App. E.22)"
+assumptions = ["Darken neglects cross-correlations (Darken 1948)", "thermodynamic factor Gamma supplied by an admitted free-energy provider (BD-353)"]
+discrepancy = "unfitted-infinite"
+must_declare = ["Darken neglects cross-correlations", "frame and basis", "admitted Gamma provider"]
+refusal_conditions = ["no admitted Gamma provider (PD-151)", "Gamma <= 0 spinodal unregularized transient without admitted square-gradient free energy (FCHEM-RUNG-SPINODAL-UNREGULARIZED)"]
+refusal_codes = ["FCHEM-RUNG-DIFFUSION-KIND", "FCHEM-RUNG-SPINODAL-UNREGULARIZED"]
+reservoirs = []
+
+[[conversion]]
+id = "flux-frame-change"
+from = "diffusion(frame=any)"
+to = "diffusion(frame=any)"
+bidirectional = true
+law = "registered frame transformation through partial specific volumes: j_i^B = j_i^A - c_i * sum_k (w_k^B / c_k) * j_k^A"
+assumptions = ["local additivity of partial specific volumes sum_k c_k*v_bar_k = 1", "total species mass flux invariant across reference-velocity frames"]
+discrepancy = "zero-exact-identity"
+must_declare = ["the partial volumes and their source"]
+refusal_conditions = ["partial volumes unknown"]
+refusal_codes = ["FCHEM-ID-MISSING-AXIS", "FCHEM-RUNG-SLOT-SEMANTICS"]
+reservoirs = []
+
+[[conversion]]
+id = "inventory-to-source-flux"
+from = "source"
+to = "source"
+bidirectional = false
+law = "per-species transport, summed; an underidentified inventory yields the extremal flux range over its admissible set"
+assumptions = ["species-resolved mobile inventory (never a scalar w_sol point flux)", "per-species stoichiometric and transfer balance across all six reservoirs with element and charge closure"]
+discrepancy = "unfitted-infinite"
+must_declare = ["each species amount balance across bulk, surface, wipe, counterface, vapour and external reservoirs: n_i(t) - n_i(0) = sum_r nu_ir*xi_r(t) + net_transfer_i(t)", "element and charge closure through the reaction matrix", "a species no booked reaction touches is conserved (§39.2; R6X review, S10)"]
+refusal_conditions = ["a point flux from a scalar w_sol (FCHEM-RUNG-SOURCE-UNRESOLVED)", "a species amount that changes with no booked reaction extent or transfer (FCHEM-DUR-TRANSITION-UNDECLARED)"]
+refusal_codes = ["FCHEM-RUNG-SOURCE-UNRESOLVED", "FCHEM-DUR-TRANSITION-UNDECLARED"]
+reservoirs = ["bulk", "surface", "wipe", "counterface", "vapour", "external"]

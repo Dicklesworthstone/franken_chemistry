@@ -65,6 +65,27 @@ pub enum RefusalCode {
     /// `FCHEM-CLM-UNIT-SENSITIVITY`: unit or sensitivity mis-scaling in a joint uncertainty budget,
     /// checked through `fs-qty` without silent coercion (§6.7, §6.9, §29.6, G-CLM-73; BD-452.04).
     UnitSensitivity,
+    /// `FCHEM-ID-MISSING-AXIS`: query or §12.3 slot conversion missing a declared axis (e.g., ν or K for
+    /// elastic shear → Young, J for swollen density/energy, or partial specific volumes for a flux frame
+    /// change) (§7.6, §12.3, §29.6; BD-350).
+    MissingAxis,
+    /// `FCHEM-RUNG-DIFFUSION-KIND`: self or tracer D* offered for a Fick mutual diffusivity slot at finite
+    /// loading without an admitted thermodynamic-factor Γ provider, or without frame/basis (§12.3, §16.6,
+    /// §29.6, PD-151; BD-350.07).
+    DiffusionKind,
+    /// `FCHEM-RUNG-SOURCE-UNRESOLVED`: a point migration flux requested from a scalar sol fraction `w_sol`
+    /// or an underidentified inventory (§12.3, §16.4, §29.6; BD-350.07).
+    SourceUnresolved,
+    /// `FCHEM-DUR-TRANSITION-UNDECLARED`: a species amount changes across the six §12.3 reservoirs (bulk,
+    /// surface, wipe, counterface, vapour, external) with no booked reaction extent or transfer (§12.3,
+    /// §29.6, §39.2; BD-350.07).
+    TransitionUndeclared,
+    /// `FCHEM-RUNG-SPINODAL-UNREGULARIZED`: a transient inside a negative-Γ spinodal region without an
+    /// admitted square-gradient free energy (§12.3, §16.4, §29.6; BD-350).
+    SpinodalUnregularized,
+    /// `FCHEM-RUNG-OUT-OF-DOMAIN` (alias `FCHEM-REF-301`): input outside the rung or conversion's validity
+    /// domain (INV-RUNG-03, §12.7, §29.6; BD-350).
+    OutOfDomain,
     /// A malformed canonical encoding, with the shared codec's code (`FCHEM-ID-COMPOSITION-UNCLOSED`).
     Codec(fchem_elements::RefusalCode),
 }
@@ -88,15 +109,22 @@ impl RefusalCode {
             Self::OutOfRegime => "FCHEM-CLM-OUT-OF-REGIME",
             Self::SourceDoubleCount => "FCHEM-CLM-SOURCE-DOUBLE-COUNT",
             Self::UnitSensitivity => "FCHEM-CLM-UNIT-SENSITIVITY",
+            Self::MissingAxis => "FCHEM-ID-MISSING-AXIS",
+            Self::DiffusionKind => "FCHEM-RUNG-DIFFUSION-KIND",
+            Self::SourceUnresolved => "FCHEM-RUNG-SOURCE-UNRESOLVED",
+            Self::TransitionUndeclared => "FCHEM-DUR-TRANSITION-UNDECLARED",
+            Self::SpinodalUnregularized => "FCHEM-RUNG-SPINODAL-UNREGULARIZED",
+            Self::OutOfDomain => "FCHEM-RUNG-OUT-OF-DOMAIN",
             Self::Codec(code) => code.as_str(),
         }
     }
 
-    /// The code a catalogue spelling names: each canonical spelling of a code this crate raises, and the §29.6 alias
-    /// `FCHEM-RUNG-STATE-REQUIRED`, which resolves to the one `FCHEM-ID-STATE-REQUIRED` refusal. [`Self::as_str`]
-    /// always writes the canonical spelling, so an alias never reaches a response or a log.
+    /// The code a catalogue spelling names: each canonical spelling of a code this crate raises, and the §29.6
+    /// aliases `FCHEM-RUNG-STATE-REQUIRED` → `FCHEM-ID-STATE-REQUIRED` and `FCHEM-REF-301` →
+    /// `FCHEM-RUNG-OUT-OF-DOMAIN`. [`Self::as_str`] always writes the canonical spelling, so an alias never reaches
+    /// a response or a log.
     pub fn parse(text: &str) -> Option<Self> {
-        const CODES: [RefusalCode; 16] = [
+        const CODES: [RefusalCode; 22] = [
             RefusalCode::RawColor,
             RefusalCode::FlipUncalibrated,
             RefusalCode::UnstatedUncertainty,
@@ -112,10 +140,19 @@ impl RefusalCode {
             RefusalCode::OutOfRegime,
             RefusalCode::SourceDoubleCount,
             RefusalCode::UnitSensitivity,
+            RefusalCode::MissingAxis,
+            RefusalCode::DiffusionKind,
+            RefusalCode::SourceUnresolved,
+            RefusalCode::TransitionUndeclared,
+            RefusalCode::SpinodalUnregularized,
+            RefusalCode::OutOfDomain,
             RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed),
         ];
         if text == "FCHEM-RUNG-STATE-REQUIRED" {
             return Some(Self::StateRequired);
+        }
+        if text == "FCHEM-REF-301" {
+            return Some(Self::OutOfDomain);
         }
         CODES.into_iter().find(|code| code.as_str() == text)
     }

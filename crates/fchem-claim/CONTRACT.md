@@ -89,7 +89,26 @@ graph and budget compiler here; target-scoped `MeasurementModel` in **BD-453**; 
 - Slot registry location: data, not code. `crates/fchem-claim/data/slots.toml` (schema `fchem.slots.v1`: `[[law]]`
   consumer catalogue, `[[slot]]`, `[[admission]]`) is compiled in and parsed at start by
   `SlotRegistry::load_default` / `shared`; its digest is BLAKE3 under `org.franken-chemistry.slot-registry.v1` over
-  the sorted canonical text, so file order never changes it. `xtask check-slots` (G-RUNG-09) reads the same file.
+  the sorted canonical text, so file order never changes it. `xtask check-slots` (G-RUNG-09) reads the same file
+  and fails any `SlotSpec` without valid `SlotSemantics` (`G-RUNG-09/missing-semantics`; BD-350.01) or any
+  `[[admission]]` offering incompatible semantics with no registered §12.3 conversion (`G-RUNG-09/incompatible-admission`).
+- §12.3 conversion table and runtime admission (BD-350; §12.2, §12.3, §12.7 G-RUNG-53; ADR-050):
+  `crates/fchem-claim/data/slot_conversions.toml` (schema `fchem.slot-conversions.v1`) holds all ten §12.3
+  conversions as data, parsed at start by `SlotConversionTable::{load_default, shared, load_str}` with order-independent
+  BLAKE3 digest under `org.franken-chemistry.slot-conversion-table.v1`. `ConversionLaw` has private fields (no
+  conversion can be written in code; `compile_fail,E0451` doctest in `src/slot/conversion_table.rs`).
+  `SlotClaim::{admit_with_conversion, admit_or_refuse}` checks state sensitivity (`FCHEM-ID-STATE-REQUIRED`),
+  validity domain (`FCHEM-RUNG-OUT-OF-DOMAIN`), equal semantics or a matching registered `ConversionLaw` (else
+  `FCHEM-RUNG-SLOT-SEMANTICS` as `SlotRefusal`), and records `AppliedConversion` with its discrepancy while minting
+  no positive colour (`Estimated` only; CGR-03) and no upgraded grant (`grants()` is `None`; INV-CLM-03). Kernels in
+  `slot::conversions::{mechanical, volume_frame, tangent, diffusion_source}` implement elastic `E = 2G(1 + ν) =
+  9KG/(3K + G)`, complex `E*(ω) = 9K*G*/(3K* + G*)`, plateau → permanent equilibrium (`0` below gel / melt; `PD-156`),
+  reference ↔ current densities/energy densities (`ρ = ρ₀/J`, `cᵢ = Cᵢ/J`, `ψ = Ψ/J`), finite-strain stress
+  (`σ = J⁻¹ P Fᵀ`, `P:Ḟ = J·σ:D`), partial-specific-volume flux-frame transformations, `GF-70` 4th-order tangent
+  push-forward with geometric prestress under the declared undrained simple-shear protocol (refusing `PD-411` scalar
+  `J`-rescaling and pure-shear mismatch), dilute `D* → D_Fick` (`+∞` unfitted discrepancy), finite-loading `PD-151`
+  refusal without an admitted `Γ` provider (plus spinodal `Γ ≤ 0` guard), scalar `w_sol` source refusal, and
+  six-reservoir (`bulk`, `surface`, `wipe`, `counterface`, `vapour`, `external`) amount-balance checking.
 
 - `permission` (BD-450; §6.3, §6.4): `UsePermission` = `SeedPrior` | `Rank` | `AnchoredDelta` | `AbsoluteThreshold`
   (`Clone, Copy, PartialEq, Eq, Hash`, never `Ord`/`PartialOrd`; `assert_unordered!` breaks the build if one is
@@ -141,9 +160,12 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   ER-E0 for a finite declared dispersion, in domain, provider at L2), never set; decode refuses ER-E1, ER-V and any
   stored rung above the re-derivation.
 - Codec: every decode re-encodes and refuses unless the bytes are reproduced, so decode then encode is the identity.
-- INV-RUNG-50 (types): `SlotClaim::new` refuses offered semantics or a quantity kind unequal to the slot's
-  (`FCHEM-RUNG-SLOT-SEMANTICS`); no §12.3 conversion is registered at M0 (BD-350). A tensor names its frame
-  (compile_fail doctest, E0061, `src/slot/semantics.rs`) and its component is never a tensor.
+- INV-RUNG-50 (BD-048, BD-350): every registered `SlotSpec` carries mandatory `SlotSemantics` (`G-RUNG-09/missing-semantics`
+  blocks merge otherwise). `SlotClaim::new` and `SlotClaim::admit_with_conversion` refuse equal-unit fills with unequal
+  semantics and no registered §12.3 `ConversionLaw` (`FCHEM-RUNG-SLOT-SEMANTICS`). Every conversion law lives only in
+  `crates/fchem-claim/data/slot_conversions.toml`, carries its assumptions and discrepancy, never upgrades a grant
+  (INV-CLM-03) and never mints positive colour (CGR-03). A tensor names its frame (`compile_fail` doctest, E0061,
+  `src/slot/semantics.rs`) and its component is never a tensor.
 - INV-RUNG-02 / DR-X1-5: a state-sensitive slot refuses a subject, claim or cache-key subject without a
   `StateCheckpointRef` (`FCHEM-ID-STATE-REQUIRED`), and its cache key includes the checkpoint. `state_sensitive`
   defaults to `true`; a §8.6 class (WLF T_ref, M_c, sol fraction, aged Tg, latent fraction after partial recharge)
@@ -197,7 +219,13 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-CLM-UNSTATED-UNCERTAINTY` | an `Estimated` declaration with an unusable estimator identity or a NaN or negative dispersion (A6) | name the estimator and state a non-negative dispersion, or `+inf` |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | malformed claim bytes: non-canonical, a `Measured` origin without the ingest capability, an undeclared `Computed`/`Calibrated` record, an asserted rung | supply the encoder's bytes; re-ingest observations through BD-151 |
 | `FCHEM-ID-STATE-REQUIRED` | a state-sensitive slot's subject, claim or cache key lacks a `StateCheckpointRef`; a §8.6 class registered `state_sensitive = false`; a state-independent slot without its reason (`FCHEM-RUNG-STATE-REQUIRED` parses to this code) | evaluate at a realized checkpoint; register the slot state-sensitive |
-| `FCHEM-RUNG-SLOT-SEMANTICS` | a slot fill whose semantics or quantity kind differ from the slot's; a tensor component that is a tensor; a diffusivity whose dependence lacks T, c or state | fill with equal semantics, or through a registered §12.3 conversion (BD-350) |
+| `FCHEM-RUNG-SLOT-SEMANTICS` | a slot fill whose semantics or quantity kind differ from the slot's with no registered §12.3 conversion; an anisotropic/cellular shear → Young card; scalar `J`-rescaling of stress or tangent (`PD-411`); a pure-shear modulus offered to an undrained simple-shear slot; a tensor component that is a tensor; a diffusivity whose dependence lacks T, c or state | fill with equal semantics, or through a registered §12.3 conversion with its declared inputs and protocol (BD-350) |
+| `FCHEM-ID-MISSING-AXIS` | a §12.3 conversion missing a declared axis: `ν` or `K` for elastic shear → Young, bulk response/`ν` for `E*(ω)`, trapping model above gel, `J` for swollen density/energy, `F` for stress, or partial specific volumes for a flux-frame change (BD-350) | measure or declare the missing physical axis and its source on the claim |
+| `FCHEM-RUNG-DIFFUSION-KIND` | self/tracer `D*` offered for a Fick mutual diffusivity slot at finite loading (above dilute bound) without an admitted thermodynamic-factor `Γ` provider (`PD-151`; BD-350.07) | use an admitted free-energy `Γ` provider (BD-353) or measure mutual uptake `D_Fick` directly |
+| `FCHEM-RUNG-SOURCE-UNRESOLVED` | a point migration flux requested from a scalar total sol fraction `w_sol` or an empty species inventory (§12.3, S04; BD-350.07) | supply a species-resolved `MobileSpeciesInventory` or propagate the admissible set to an extremal flux range |
+| `FCHEM-DUR-TRANSITION-UNDECLARED` | a species amount changing across any of the six §12.3 reservoirs (`bulk`, `surface`, `wipe`, `counterface`, `vapour`, `external`) with no booked reaction extent or transfer (§12.3, §39.2; BD-350.07) | book every reaction extent `ν_ir·ξ_r(t)` and inter-reservoir transfer explicitly |
+| `FCHEM-RUNG-SPINODAL-UNREGULARIZED` | a finite-loading diffusion state inside the spinodal (`Γ ≤ 0`) without an admitted square-gradient regularization (`κ`, mobility, BCs; never clipped to `D > 0` or `|D|`; BD-350.07) | supply an admitted square-gradient free energy (§16.4) |
+| `FCHEM-RUNG-OUT-OF-DOMAIN` | an input claim with `in_domain = false` offered to `SlotClaim::admit_with_conversion`, or a conversion input outside physical bounds (`FCHEM-REF-301` parses to this code; INV-RUNG-03; BD-350) | query inside the provider's validity domain or run under an explicit exploratory NoClaim lane (§27) |
 | `FCHEM-CLM-NO-ADMISSION` | an `admitted` slot verdict in registry data before BD-450 | record `pending` or `seed-prior-only` |
 | `FCHEM-DUR-SERVICE-LIFE` [402] | `mr47::screen`: a requirement asking a service-life or field-time statement (horizon over time, never, time to event, years, months); returned as a `RefusalValue`, not a `Refusal` (BD-066.03) | the measurement plan in the value's `fix`; a duty bound only through DUR4 (§9.6) |
 | `FCHEM-DUR-BELOW-TESTED-T` | `mr47::screen`: no field-time horizon, but a use temperature below the lowest tested temperature (C042; OPEN-OWN-12) | measurements at that temperature |
@@ -257,6 +285,9 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `permission::grant` GR-2 and GR-3 (`ArmContract::passes` over `permission::stats`: exact one-sided binomial tail in binary64 log space with platform-libm `ln`/`exp`), `order_pair` on predictive intervals (z·σ, outward-widened), `DeclaredMonotoneMap::check` (grid evaluation) | EmpiricalEstimate (binary64) | n/a (a tail within rounding of α may fall either side on another ISA) | same-isa | none | shown: rch worker ISA |
 | `budget::{UncertaintySourceId, UncertaintyKind, BudgetUnit::parse, SensitivityRef::check_units, SourceContribution::{encode, decode}, SourceGraph::{add_source, without_block, rename_sources}}` | ExactValue (exact rational SI scale & `fs-qty` dims; canonical codec) | n/a (exact) | same-isa | none | shown: rch worker ISA |
 | `budget::{compile_budget, compile_derived, compile_anchored_contrast_budget, CompiledBudget::contrast_band, conjunction_bound}` and `permission::order_pair_with_budgets` | EmpiricalEstimate (value-sorted split binary64 quadratic form + `sqrt`, permutation/renaming bit-invariant) | n/a (exact algebraic upper bound on unknown dependence; binary64 rounding) | same-isa | none | shown: rch worker ISA |
+| `SlotConversionTable::{load_default, shared, load_str, get, lookup, lookup_all, to_text, digest, digest_b3}`, `ConversionLaw` accessors, `SemanticsPattern::parse` | ExactValue (order-independent canonical TOML & BLAKE3 digest) | n/a (exact) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
+| `SlotClaim::{admit_with_conversion, admit_or_refuse}` (admission dispatch, colour/grant enforcement, `SlotRefusal`), `convert_plateau_to_equilibrium`, `convert_self_to_fick_dilute`, `convert_self_to_fick_finite_loading`, `convert_inventory_to_source_flux` | ExactValue (guard/refusal predicates and exact closed-form arithmetic) | n/a (exact; `+inf` unfitted discrepancy where §12.3 specifies) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
+| `convert_shear_to_young_elastic`, `convert_complex_shear_to_young`, `convert_volume_basis_scalar`, `convert_stress_volume_basis`, `check_stress_power_conjugacy`, `convert_flux_frame`, `push_forward_gaussian_tangent`, `admit_incremental_modulus`, `Mat3` algebra | EmpiricalEstimate (binary64 closed-form continuum algebra; C1 closed forms verified to `1e-12` / `1e-6` relative) | n/a (exact closed-form continuum identities; binary64 rounding) | cross-isa (fails closed to same-isa until OPEN-SUB-102) | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -313,6 +344,12 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | G-CLM-73 covariance deletion | `PD-173`: deleted covariance block assuming independence narrows a bound (`3.46 -> 2.83` vs honest `4.00`; 1,000-case seeded counterexample) | `tests/g_clm_73_pd173.rs::g_clm_73_pd173_planted_deletion_narrows_fixed_and_1000_seeded_fails` | `tests/g_clm_73_pd173.rs::g_clm_73_pd173_honest_deletion_never_narrows_fixed_and_1000_seeded_passes` |
 | G-CLM-73 double count | `PD-174`: fitted discrepancy (`2.39`) re-adding contained reference noise (`1.31` -> `2.73`) | `tests/g_clm_73_refusals.rs::g_clm_73_pd174_planted_readded_reference_noise_refuses` | `tests/g_clm_73_refusals.rs::g_clm_73_pd174_honest_fitted_discrepancy_2_39_stands` |
 | G-CLM-73 mis-scaling | planted mis-scaled inputs: wrong sensitivity unit (`Pa/K`) and unmatched unit rescale (`mK` source with `K/K` sensitivity) | `tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse` | `tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_honest_matched_rescale_passes` |
+| G-RUNG-53 G-RUNG-09 extension | semantics-free `SlotSpec` missing mandatory `SlotSemantics` (`G-RUNG-09/missing-semantics`; BD-350.01) | `../../xtask/tests/check_slots.rs::bd_350_01_planted_slot_spec_without_semantics_fails` | `../../xtask/tests/check_slots.rs::bd_350_01_honest_all_slots_carry_semantics_passes` |
+| G-RUNG-53 GF-56 shear to Young | honest arm (missing `ν`/`K` -> `FCHEM-ID-MISSING-AXIS`, anisotropic/cellular refusal checks; BD-350.04) | `tests/g_rung_53_mechanical.rs::gf_56_shear_to_young_missing_axis_and_anisotropic_refuse` | `tests/g_rung_53_mechanical.rs::gf_56_shear_to_young_honest_incompressible_compressible_and_complex` |
+| G-RUNG-53 GF-56 plateau / melt | `PD-156`: SR1b `G_N` plateau written directly to `GeneralizedMaxwell::e_inf` without conversion, or a melt's entanglement plateau written as nonzero `e_inf` (BD-350.04) | `tests/g_rung_53_mechanical.rs::gf_56_plateau_melt_planted_pd156_fails` | `tests/g_rung_53_mechanical.rs::gf_56_plateau_melt_honest_melt_zero_and_above_gel_permanent_only` |
+| G-RUNG-53 GF-56 volume basis | honest arm (unknown `J`, scalar-`J` stress rescaling, unknown partial volumes refusal checks; BD-350.05) | `tests/g_rung_53_volume_frame.rs::gf_56_volume_basis_unknown_j_scalar_stress_and_unknown_partial_vol_refuse` | `tests/g_rung_53_volume_frame.rs::gf_56_volume_basis_honest_densities_energy_and_frame_change` |
+| G-RUNG-53 GF-70 tangent | `PD-411` (`J`-rescaled modulus & stress giving `0.125G₀` at `J=8`, `G₀/J` for all shears, >16% power mismatch) and symmetric pure-shear modulus (`0.413239 MPa`) written to undrained simple-shear slot (BD-350.06) | `tests/g_rung_53_gf70_tangent.rs::gf_70_tangent_planted_pd411_and_pure_shear_fail` | `tests/g_rung_53_gf70_tangent.rs::gf_70_tangent_honest_swollen_constrained_film_and_30deg_rotation` |
+| G-RUNG-53 diffusion kind | `PD-151`: MSD self-`D` written to Fick slot at finite loading without `Γ`, plus scalar `w_sol` (`FCHEM-RUNG-SOURCE-UNRESOLVED`) and unbooked 6-reservoir change (`FCHEM-DUR-TRANSITION-UNDECLARED`) (BD-350.07) | `tests/g_rung_53_diffusion_source.rs::g_rung_53_diffusion_kind_planted_pd151_fails` | `tests/g_rung_53_diffusion_source.rs::g_rung_53_diffusion_kind_honest_dilute_and_finite_refusal` |
 
 Arms live in `xtask` / later phases: G-CLM-02's PD-54 positive-literal lint now runs live in `xtask check-color`
 (BD-023); G-CLM-03's grant arms now live in `src/permission/properties.rs` (BD-450); NL-70 waits for M2 (BD-459).
@@ -339,6 +376,14 @@ count `PD-174`, and mis-scaling), each live in both directions and checked by `t
 meta-test and `tests/contract_readback.rs`. Its candidate-bound `gate_evidence` record (`docs/delivery/gates/G-CLM-73.md`
 and `docs/delivery/BD-452/gate_evidence.json`, BD-063 form) is ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025,
 no BD-084 wait).
+
+BD-350 (live above): G-RUNG-53's five runtime arms (`GF-56` shear → Young, `GF-56` plateau/melt with `PD-156`, `GF-56`
+volume basis, `GF-70` tangent with `PD-411` and pure-shear refusal, and diffusion kind with `PD-151` and source-flux
+refusals) plus the `G-RUNG-09` mandatory-semantics lint extension in `xtask`, all six live in both directions and
+checked by `tests/contract_readback.rs` and `tests/g_rung_53_diffusion_source.rs::bd_350_09_gate_record_schema_and_stale_binding_check`.
+Its candidate-bound `gate_evidence` records (`docs/delivery/gates/G-RUNG-53.md`, `docs/delivery/gates/G-RUNG-09.md`, and
+`docs/delivery/BD-350/gate_evidence.json`, BD-063 form) are ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no
+BD-084 wait).
 
 ## No-claim boundaries
 

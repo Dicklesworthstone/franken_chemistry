@@ -1,0 +1,22 @@
+# GF-70 undrained simple-shear tangent fixture at GF-50's laterally constrained film root
+# (plan §12.7 G-RUNG-53, §16.7, App. E.21; BD-350.06; R6X review S02; R7 review).
+#
+# Full binary64 root J of the GF-50 laterally constrained Flory-Huggins + Gaussian network equilibrium
+#   ln(1 - 1/J) + 1/J + chi/J^2 + nu_e*V1*(J - 1/J) = 0
+# at nu_e = 100 mol/m^3, V1 = 1e-4 m^3/mol, T = 296 K, chi = 0.4, R = 8.31446261815324 J/(mol*K) (2019 SI).
+# Every modulus is compared against its closed form at this full binary64 J and App. E R to 1e-6 relative,
+# never against rounded printed digits.
+schema = "fchem.gf70-fixture.v1"
+fixture_id = "GF-70"
+source_root_fixture = "GF-50"
+gas_constant_r_j_mol_k = "8.31446261815324"
+nu_e_mol_m3 = "100.0"
+molar_volume_v1_m3_mol = "0.0001"
+temperature_k = "296.0"
+flory_huggins_chi = "0.4"
+constrained_film_root_j = "3.027930171992235"
+isotropic_swollen_j = "8.0"
+rotation_angle_deg = "30.0"
+rotation_axis = "e2"
+relative_tolerance = "1e-6"
+power_conjugacy_tolerance = "1e-12"

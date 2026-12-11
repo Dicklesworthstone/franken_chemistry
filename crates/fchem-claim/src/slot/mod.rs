@@ -55,6 +55,8 @@ macro_rules! text_enum {
 }
 
 pub mod claim;
+pub mod conversion_table;
+pub mod conversions;
 mod data;
 pub mod registry;
 pub mod semantics;
@@ -66,6 +68,28 @@ mod properties;
 pub use claim::{
     CalibrationReceipt, SlotCacheKey, SlotClaim, SlotClaimId, SlotFill, SlotSubject, SlotValue,
     claim_subject,
+};
+pub use conversion_table::{
+    CONVERSIONS_PATH, CONVERSIONS_SCHEMA, CONVERSIONS_TEXT, ConversionDiscrepancy, ConversionLaw,
+    ConversionLawId, REQUIRED_SOURCE_RESERVOIRS, SemanticsPattern, SlotConversionTable,
+};
+pub use conversions::{
+    AdmittedGammaProvider, AppliedConversion, BookedReaction, BookedTransfer, ComplexBulkResponse,
+    ComplexModulus, ComplexShearToYoungInput, ComplexShearToYoungOutput, ConversionInvocation,
+    DiluteDiffusionInput, DiluteDiffusionOutput, ElasticBulkClosure, ElasticShearToYoungInput,
+    ElasticShearToYoungOutput, FiniteLoadingDiffusionInput, FluxFrameConversionInput,
+    FluxFrameConversionOutput, GAS_CONSTANT_R_J_MOL_K, GaussianNetworkState, GelState,
+    IncrementalProtocol, Mat3, MaterialClass, PlateauToEquilibriumInput,
+    PlateauToEquilibriumOutput, ReservoirAmounts, SlotRefusal, SourceFluxOutput, SourceOffer,
+    SourceReservoir, SpeciesAmountBalance, SpinodalRegularization, StressConversionInput,
+    StressConversionOffer, StressConversionOutput, StressMeasure, StressPowerCheck,
+    TangentConversionDecl, TangentConversionOutput, VolumeBasisScalarInput,
+    VolumeBasisScalarOutput, VolumeDirection, VolumeQuantityKind, VolumeRatioDecl,
+    admit_incremental_modulus, check_stress_power_conjugacy, convert_complex_shear_to_young,
+    convert_flux_frame, convert_inventory_to_source_flux, convert_plateau_to_equilibrium,
+    convert_self_to_fick_dilute, convert_self_to_fick_finite_loading,
+    convert_shear_to_young_elastic, convert_stress_volume_basis, convert_volume_basis_scalar,
+    push_forward_gaussian_tangent,
 };
 pub use registry::{
     Admission, LawEntry, LawRef, NullRef, ProviderRef, SlotRegistry, SlotSpec, StateClass,

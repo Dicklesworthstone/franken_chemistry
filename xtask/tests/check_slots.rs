@@ -287,12 +287,16 @@ fn honest_lists() -> (Workspace, Registry) {
         slots: vec![Slot {
             slot: format!("{LAW}::reference_temperature"),
             consumer: law,
+            semantics: Some("scalar".into()),
         }],
         admissions: vec![Admission {
             slot: format!("{LAW}::reference_temperature"),
             rung: "fchem-rung-toy".into(),
             output: "ToyOutput".into(),
+            offered_semantics: None,
+            conversion: None,
         }],
+        conversion_ids: BTreeSet::new(),
     };
     (ws, registry)
 }
@@ -672,4 +676,274 @@ fn e2e_workspace_registry_passes_the_lint() {
         &lines,
     );
     let _ = registry_toml::parse_toml(&text).expect("the registry is TOML the xtask parser reads");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// BD-350.01 / BD-350.03: G-RUNG-09 mandatory SlotSemantics extension & conversion-table lint hook.
+
+fn log_bd350_line(
+    bead: &str,
+    arm: &str,
+    started: Instant,
+    inputs: &[(&str, String)],
+    lint_exit: i32,
+    offending_slots: &[String],
+) {
+    let inputs_json: Vec<String> = inputs
+        .iter()
+        .map(|(name, digest)| format!("{}:{}", jstr(name), jstr(digest)))
+        .collect();
+    let run = std::env::var("FCHEM_RUN_ID")
+        .unwrap_or_else(|_| format!("xtask-check-slots-bd350-{}", std::process::id()));
+    let slots_json: Vec<String> = offending_slots.iter().map(|s| jstr(s)).collect();
+    let line = format!(
+        "{{\"ts\":{},\"run\":{},\"bead\":{},\"journey\":null,\"stage\":\"slot-registry\",\
+         \"crate\":\"fchem-claim\",\"git_rev\":{},\"inputs\":{{{}}},\"outcome\":\"PASS\",\"refusal\":null,\
+         \"colour\":null,\"grants\":[],\"policy\":null,\"budget\":{{\"wall_s\":3600,\"rss_mib\":16384,\"cores\":8}},\
+         \"elapsed_ms\":{},\"arm\":{},\"lint_exit\":{lint_exit},\"offending_slots\":[{}]}}",
+        jstr(&rfc3339_now()),
+        jstr(&run),
+        jstr(bead),
+        jstr(&git_rev()),
+        inputs_json.join(","),
+        started.elapsed().as_millis(),
+        jstr(arm),
+        slots_json.join(",")
+    );
+    if std::env::var("FCHEM_BD350_EMIT_LOGS").as_deref() == Ok("1") {
+        println!("BD350_LOG_LINE:{line}");
+    }
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("check_slots_bd350.jsonl");
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .expect("open bd350 check_slots log");
+    std::io::Write::write_all(&mut file, format!("{line}\n").as_bytes()).expect("write log");
+}
+
+fn slot_block_with_semantics(parameter: &str, consumer: &str, semantics: Option<&str>) -> String {
+    let sem_line = semantics.map_or_else(String::new, |s| format!("semantics = \"{s}\"\n"));
+    format!(
+        "[[slot]]\nslot = \"{consumer}::{parameter}\"\nconsumer = \"{consumer}\"\n\
+         consumer_version = \"frankensim@{PIN}\"\nconsumer_unit_semantics = \"SI\"\n\
+         kind = \"stress\"\n{sem_line}mandatory_axes = []\ncheaper_nulls = []\nmonotone_maps = []\n"
+    )
+}
+
+const SEM_MECHANICAL: &str = "mechanical(measure=shear,mode=shear,volume_basis=reference,prestate=none,limit=plateau(omega=0.1..10,temperature_k=296),contribution=permanent)";
+const SEM_DIFFUSION: &str = "diffusion(kind=fick-mutual,frame=volume,basis=volume-fraction,dependence=T|c|state)";
+const SEM_SOURCE: &str = "source(inventory=fchem:mobile-species-inventory:0707070707070707070707070707070707070707070707070707070707070707,sol_total=0.01..0.05)";
+const SEM_SCALAR: &str = "scalar";
+
+/// BD-350.01 Planted arm (G-RUNG-53 / G-RUNG-09 extension): a `SlotSpec` without `semantics`
+/// fails `G-RUNG-09/missing-semantics` and blocks merge (exit 1, prints offending `SlotId`).
+#[test]
+fn bd_350_01_planted_slot_spec_without_semantics_fails() {
+    let started = Instant::now();
+    let registry = registry_text(&[
+        law_block(LAW),
+        slot_block_with_semantics("reference_temperature", LAW, Some(SEM_SCALAR)),
+        slot_block_with_semantics("naked_modulus", LAW, None),
+    ]);
+    let root = workspace("bd350-01-planted-missing-semantics", &registry, None);
+    let (code, findings) = lint(&root);
+    let expected_slot = format!("{LAW}::naked_modulus");
+    assert_eq!(
+        code, 1,
+        "planted semantics-free SlotSpec `{expected_slot}` passed G-RUNG-09 (must fail!)"
+    );
+    assert_eq!(
+        findings,
+        [format!("G-RUNG-09/missing-semantics {expected_slot}")]
+    );
+    log_bd350_line(
+        "BD-350.01",
+        "planted-missing-semantics",
+        started,
+        &[("registry", xtask::journey::b3::digest(registry.as_bytes()))],
+        code,
+        &[expected_slot],
+    );
+}
+
+/// BD-350.01 Honest arm (G-RUNG-53 / G-RUNG-09 extension): every registered `SlotSpec` across
+/// all four variants (`Mechanical`, `Diffusion`, `Source`, `Scalar`) carries valid semantics and
+/// passes `G-RUNG-09` (exit 0).
+#[test]
+fn bd_350_01_honest_all_slots_carry_semantics_passes() {
+    let started = Instant::now();
+    let registry = registry_text(&[
+        law_block(LAW),
+        slot_block_with_semantics("mech_slot", LAW, Some(SEM_MECHANICAL)),
+        slot_block_with_semantics("diff_slot", LAW, Some(SEM_DIFFUSION)),
+        slot_block_with_semantics("src_slot", LAW, Some(SEM_SOURCE)),
+        slot_block_with_semantics("scalar_slot", LAW, Some(SEM_SCALAR)),
+    ]);
+    let root = workspace("bd350-01-honest-all-semantics", &registry, None);
+    let (code, findings) = lint(&root);
+    assert_eq!(
+        (code, findings.clone()),
+        (0, Vec::<String>::new()),
+        "honest 4-variant registry failed G-RUNG-09: {findings:?}"
+    );
+    log_bd350_line(
+        "BD-350.01",
+        "honest-all-semantics",
+        started,
+        &[("registry", xtask::journey::b3::digest(registry.as_bytes()))],
+        code,
+        &[],
+    );
+}
+
+/// SplitMix64 generator for BD-350.01's 1,000-case seeded property test.
+struct SplitMix64(u64);
+impl SplitMix64 {
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+}
+
+/// BD-350.01 Property (1,000 seeded random registries): over random registries of `SlotSpec`s
+/// drawn from all four §12.2 variants (`Mechanical`, `Diffusion`, `Source`, `Scalar`) with
+/// `semantics` removed from a random subset (empty subset included), the G-RUNG-09 lint fails
+/// `G-RUNG-09/missing-semantics` on *exactly* the stripped `SlotId`s and passes iff none are stripped.
+#[test]
+fn bd_350_01_property_random_registries_fail_iff_missing_semantics() {
+    let started = Instant::now();
+    let master_seed: u64 = std::env::var("FCHEM_TEST_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0xBD35_0001_2026_1211);
+    let variants = [SEM_MECHANICAL, SEM_DIFFUSION, SEM_SOURCE, SEM_SCALAR];
+    let ws = Workspace {
+        members: BTreeSet::from(["fchem-claim".to_owned()]),
+        frankensim_revs: BTreeSet::from([PIN.to_owned()]),
+        rungs: Vec::new(),
+    };
+    let mut rng = SplitMix64(master_seed);
+    let cases = 1_000usize;
+    let mut clean_cases = 0usize;
+    let mut missing_cases = 0usize;
+
+    for case in 0..cases {
+        let case_seed = rng.next_u64();
+        let mut crng = SplitMix64(case_seed);
+        let n_slots = 1 + (crng.next_u64() as usize % 6);
+        let mut blocks = vec![law_block(LAW)];
+        let mut expected_missing = BTreeSet::new();
+        // Force case 0 to be an empty-removal (honest) case, case 1 to remove at least one.
+        for idx in 0..n_slots {
+            let param = format!("slot_{idx}");
+            let var = variants[crng.next_u64() as usize % variants.len()];
+            let drop_sem = match case {
+                0 => false,
+                1 => idx == 0,
+                _ => crng.next_u64().is_multiple_of(4),
+            };
+            if drop_sem {
+                expected_missing.insert(format!("{LAW}::{param}"));
+                blocks.push(slot_block_with_semantics(&param, LAW, None));
+            } else {
+                blocks.push(slot_block_with_semantics(&param, LAW, Some(var)));
+            }
+        }
+        let text = registry_text(&blocks);
+        let parsed = check_slots::parse_registry(&text)
+            .unwrap_or_else(|e| panic!("seed={case_seed} case={case} parse failed: {e}\n{text}"));
+        let findings = evaluate(&ws, &parsed);
+        let actual_missing: BTreeSet<String> = findings
+            .iter()
+            .filter(|f| f.rule == SlotRule::MissingSemantics)
+            .map(|f| f.subject.clone())
+            .collect();
+        assert_eq!(
+            actual_missing, expected_missing,
+            "seed={case_seed} case={case} mismatch!\nregistry:\n{text}\nfindings={findings:#?}"
+        );
+        if expected_missing.is_empty() {
+            assert!(
+                findings.is_empty(),
+                "seed={case_seed} case={case} expected clean pass, got {findings:#?}\n{text}"
+            );
+            clean_cases += 1;
+        } else {
+            missing_cases += 1;
+        }
+    }
+    assert!(clean_cases > 0 && missing_cases > 0);
+    log_bd350_line(
+        "BD-350.01",
+        "property-1000-random-registries",
+        started,
+        &[("seed", format!("seed:{master_seed}"))],
+        0,
+        &[],
+    );
+}
+
+/// BD-350.03 Lint hook: an `[[admission]]` offering incompatible semantics without a registered
+/// §12.3 conversion fails `G-RUNG-09/incompatible-admission`, while an admission declaring a
+/// matching registered conversion row from `slot_conversions.toml` passes.
+#[test]
+fn bd_350_03_lint_hook_checks_provider_slot_semantics_against_table() {
+    let started = Instant::now();
+    let shear_eq = "mechanical(measure=shear,mode=shear,volume_basis=reference,prestate=none,limit=equilibrium,contribution=permanent)";
+    let young_eq = "mechanical(measure=young,mode=tension,volume_basis=reference,prestate=none,limit=equilibrium,contribution=permanent)";
+    let conversions = std::fs::read_to_string(
+        check_slots::default_root().join(check_slots::CONVERSIONS_PATH),
+    )
+    .expect("checked-in slot_conversions.toml");
+
+    // 1. Incompatible admission (plateau offered for equilibrium Young without conversion -> FAIL).
+    let bad_reg = registry_text(&[
+        law_block(LAW),
+        slot_block_with_semantics("e_inf", LAW, Some(young_eq)),
+        format!(
+            "[[admission]]\nslot = \"{LAW}::e_inf\"\nrung = \"fchem-rung-toy\"\noutput = \"ToyOutput\"\n\
+             method_card = \"mc-toy\"\nversion = \"1\"\nverdicts = [\"pending\"]\n\
+             offered_semantics = \"{SEM_MECHANICAL}\"\n"
+        ),
+    ]);
+    let bad_root = workspace("bd350-03-incompatible-admission", &bad_reg, Some(MARKED_SOURCE));
+    std::fs::write(bad_root.join(check_slots::CONVERSIONS_PATH), &conversions).expect("write conv");
+    let (bad_code, bad_findings) = lint(&bad_root);
+    assert_eq!(bad_code, 1);
+    assert_eq!(
+        bad_findings,
+        ["G-RUNG-09/incompatible-admission fchem-rung-toy::ToyOutput"]
+    );
+
+    // 2. Compatible admission via registered `shear-to-young-elastic` row -> PASS.
+    let ok_reg = registry_text(&[
+        law_block(LAW),
+        slot_block_with_semantics("e_inf", LAW, Some(young_eq)),
+        format!(
+            "[[admission]]\nslot = \"{LAW}::e_inf\"\nrung = \"fchem-rung-toy\"\noutput = \"ToyOutput\"\n\
+             method_card = \"mc-toy\"\nversion = \"1\"\nverdicts = [\"pending\"]\n\
+             offered_semantics = \"{shear_eq}\"\nconversion = \"shear-to-young-elastic\"\n"
+        ),
+    ]);
+    let ok_root = workspace("bd350-03-registered-conversion", &ok_reg, Some(MARKED_SOURCE));
+    std::fs::write(ok_root.join(check_slots::CONVERSIONS_PATH), &conversions).expect("write conv");
+    let (ok_code, ok_findings) = lint(&ok_root);
+    assert_eq!((ok_code, ok_findings), (0, Vec::<String>::new()));
+
+    log_bd350_line(
+        "BD-350.03",
+        "lint-hook-conversion-table",
+        started,
+        &[
+            ("bad_registry", xtask::journey::b3::digest(bad_reg.as_bytes())),
+            ("ok_registry", xtask::journey::b3::digest(ok_reg.as_bytes())),
+            ("conversions", xtask::journey::b3::digest(conversions.as_bytes())),
+        ],
+        bad_code,
+        &[],
+    );
 }

@@ -540,6 +540,12 @@ approved_by = "jemanuel (Rule-0 cooperative delegation, ADR-124, custody: cooper
 approved_date = "2026-12-11"
 summary = "Authorized BUDGET-AMEND-002 (+1,000 LOC) for fchem-registry M1 first-class Estimand, ProtocolTransfer, comparable, FCHEM-ID-SOURCE-AMBIGUOUS, and FCHEM-ID-JOINT-SUPPORT module family (BD-454; ADR-073; G-ID-70) atop the M0 baseline (measured non-test LOC 4,829; base §44.2 M0 row retained at 4,000/4,600; revocable by owner)."
 
+[[owner_ruling]]
+id = "OWNER-RULING-004"
+approved_by = "jemanuel (Rule-0 cooperative delegation, ADR-124, custody: cooperative)"
+approved_date = "2026-12-11"
+summary = "Authorized BUDGET-AMEND-003 (+3,000 LOC) for fchem-claim M1 slot-semantics conversion table, admission fill rule, mechanical/volume/stress/flux-frame/GF-70 tangent/diffusion-source kernels (BD-350; ADR-050; G-RUNG-53) atop the BD-452 amended baseline (measured non-test LOC 12,740; base §44.2 M0 row retained at 8,000/9,200; revocable by owner)."
+
 [[amendment]]
 id = "BUDGET-AMEND-001"
 crate = "fchem-claim"
@@ -558,6 +564,16 @@ delta = 1000
 rationale = "BD-454 (ADR-073, G-ID-70) adds the M1 fchem-registry::estimand module family (first-class Estimand, ProtocolTransfer, canonical codec, comparable, FCHEM-ID-SOURCE-AMBIGUOUS card selection, FCHEM-ID-JOINT-SUPPORT joint-support check, and §8.2 Tg key bindings) atop the M0 fchem-registry baseline (measured 4,829 non-test LOC)."
 opened_date = "2026-12-11"
 owner_approval = "OWNER-RULING-003"
+changed_fields = ["target_high", "ceiling"]
+
+[[amendment]]
+id = "BUDGET-AMEND-003"
+crate = "fchem-claim"
+category = "budget-amendment"
+delta = 3000
+rationale = "BD-350 (ADR-050, INV-RUNG-50, G-RUNG-53) adds the M1 §12.3 slot-semantics conversion table, runtime admission fill rule, and mechanical/volume-basis/stress/flux-frame/GF-70 tangent/diffusion-source conversion kernels atop the 9,863-LOC BD-452 fchem-claim baseline (measured 12,740 non-test LOC)."
+opened_date = "2026-12-11"
+owner_approval = "OWNER-RULING-004"
 changed_fields = ["target_high", "ceiling"]
 # [[owner_ruling]]
 # id = "OWNER-RULING-001"

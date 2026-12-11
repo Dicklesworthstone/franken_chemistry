@@ -238,6 +238,99 @@ pub fn maybe_emit_bd452_log_line(line: &str) {
     }
 }
 
+/// Emit `line` prefixed with `BD350_LOG_LINE:` when `FCHEM_BD350_EMIT_LOGS=1` is set.
+pub fn maybe_emit_bd350_log_line(line: &str) {
+    if std::env::var("FCHEM_BD350_EMIT_LOGS").as_deref() == Ok("1") {
+        println!("BD350_LOG_LINE:{line}");
+    }
+}
+
+/// Build a deterministic `(CandidateDesign, Option<StateCheckpointRef>)` slot subject for BD-350 tests.
+pub fn make_slot_subject(
+    formulation_bytes: [u8; 32],
+    route_bytes: [u8; 32],
+    lot: &str,
+    with_checkpoint: bool,
+) -> fchem_claim::slot::SlotSubject {
+    use fchem_elements::codec::Id;
+    use fchem_formulation::{CandidateDesign, FormulationId, ProcessRouteId};
+    use fchem_specimen::{Reservoirs, SpecimenRef, StateCheckpointRef};
+    let design = CandidateDesign::new(
+        FormulationId::from_full_bytes(formulation_bytes),
+        ProcessRouteId::from_full_bytes(route_bytes),
+    );
+    let checkpoint = with_checkpoint.then(|| {
+        let specimen = SpecimenRef::measured(
+            fchem_specimen::CandidateDesign {
+                formulation: Id::from_full_bytes(formulation_bytes),
+                route: Id::from_full_bytes(route_bytes),
+            },
+            1,
+            lot,
+            fs_blake3::ContentHash(formulation_bytes),
+            "plate-2mm",
+        )
+        .expect("specimen");
+        StateCheckpointRef::root(&specimen, "end-of-cure", "bd-350.v1", Reservoirs::new())
+            .expect("root checkpoint")
+    });
+    (design, checkpoint)
+}
+
+/// Build a `ChemClaim<SlotValue>` for `subj` with explicit `in_domain`, `estimator`, and `dispersion`.
+pub fn make_slot_claim(
+    subj: &fchem_claim::slot::SlotSubject,
+    key: &str,
+    value: fchem_claim::slot::SlotValue,
+    in_domain: bool,
+    estimator: &str,
+    dispersion: f64,
+) -> fchem_claim::claim::ChemClaim<fchem_claim::slot::SlotValue> {
+    use fchem_claim::claim::{
+        ChemClaim, ClaimKey, ClaimParts, EstimatedDeclaration, MaturityLevel,
+        QuantityKind as ClaimQty,
+    };
+    use fchem_claim::form::ClaimForm;
+    use fchem_claim::origin::ModelSource;
+    use fchem_claim::refs::{RunReceiptRef, RungId};
+    use fchem_claim::slot::claim_subject;
+    use fs_evidence::{Color, Evidence, ProvenanceHash};
+
+    let seed_bytes = *fs_blake3::hash_domain(estimator, subj.0.id().as_bytes()).as_bytes();
+    let f = Evidence::exact(value.value(), ProvenanceHash::of_bytes(&seed_bytes));
+    let mut model = f.model;
+    model.in_domain = in_domain;
+    let evidence = Evidence {
+        value,
+        qoi: f.qoi,
+        numerical: f.numerical,
+        statistical: f.statistical,
+        model,
+        sensitivity: f.sensitivity,
+        provenance: f.provenance,
+        adjoint_ref: f.adjoint_ref,
+    };
+    let decl = EstimatedDeclaration::new(Color::Estimated {
+        estimator: estimator.to_owned(),
+        dispersion,
+    })
+    .expect("EstimatedDeclaration");
+    let parts = ClaimParts {
+        key: ClaimKey::new(key).expect("ClaimKey"),
+        subject: claim_subject(subj),
+        evidence,
+        form: ClaimForm::Prior,
+        quantity: ClaimQty::Empirical,
+        provider_level: MaturityLevel::L2,
+    };
+    ChemClaim::computed(
+        parts,
+        ModelSource::Rung(RungId::from_full_bytes(seed_bytes)),
+        RunReceiptRef::from_full_bytes(seed_bytes),
+        decl,
+    )
+}
+
 /// `b3:<hex64>` of `bytes`.
 pub fn b3(bytes: &[u8]) -> String {
     format!("b3:{}", fs_blake3::hash_bytes(bytes).to_hex())

@@ -38,6 +38,8 @@ use super::registry_toml::{TomlValue, parse_toml};
 
 /// The slot registry, relative to the workspace root.
 pub const REGISTRY_PATH: &str = "crates/fchem-claim/data/slots.toml";
+/// The §12.3 conversion table, relative to the workspace root.
+pub const CONVERSIONS_PATH: &str = "crates/fchem-claim/data/slot_conversions.toml";
 /// Workspace members with this name prefix are rung crates.
 pub const RUNG_CRATE_PREFIX: &str = "fchem-rung-";
 /// The rung-output marker: a line comment before the type's `pub struct` or `pub enum`.
@@ -53,6 +55,11 @@ pub enum SlotRule {
     UnmarkedOutput,
     UnresolvedConsumer,
     DanglingAdmission,
+    /// `G-RUNG-09/missing-semantics` (BD-350.01): a `SlotSpec` lacks valid `SlotSemantics`.
+    MissingSemantics,
+    /// `G-RUNG-09/incompatible-admission` (BD-350.03): a provider's offered semantics differs from its
+    /// slot's semantics without a registered §12.3 conversion.
+    IncompatibleAdmission,
     Registry,
 }
 
@@ -64,6 +71,8 @@ impl SlotRule {
             Self::UnmarkedOutput => "G-RUNG-09/unmarked-output",
             Self::UnresolvedConsumer => "G-RUNG-09/unresolved-consumer",
             Self::DanglingAdmission => "G-RUNG-09/dangling-admission",
+            Self::MissingSemantics => "G-RUNG-09/missing-semantics",
+            Self::IncompatibleAdmission => "G-RUNG-09/incompatible-admission",
             Self::Registry => "G-RUNG-09/registry",
         }
     }
@@ -100,6 +109,8 @@ pub struct Law {
 pub struct Slot {
     pub slot: String,
     pub consumer: Law,
+    /// Mandatory `SlotSemantics` text (BD-350.01; INV-RUNG-50). `None` fails `G-RUNG-09/missing-semantics`.
+    pub semantics: Option<String>,
 }
 
 /// A provider's admission record: which rung output fills which slot.
@@ -108,6 +119,10 @@ pub struct Admission {
     pub slot: String,
     pub rung: String,
     pub output: String,
+    /// Optional provider-side `SlotSemantics` checked against the target slot's semantics (BD-350.03).
+    pub offered_semantics: Option<String>,
+    /// Optional registered §12.3 conversion id bridging `offered_semantics` → `slot.semantics`.
+    pub conversion: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -115,6 +130,8 @@ pub struct Registry {
     pub laws: Vec<Law>,
     pub slots: Vec<Slot>,
     pub admissions: Vec<Admission>,
+    /// Registered §12.3 conversion ids loaded from `slot_conversions.toml` (when present).
+    pub conversion_ids: BTreeSet<String>,
 }
 
 /// What the lint knows about the workspace.
@@ -165,6 +182,9 @@ pub fn parse_registry(text: &str) -> Result<Registry, String> {
         });
     }
     for t in tables(&doc, "slot")? {
+        let semantics = t
+            .get("semantics")
+            .map(|v| v.as_str().unwrap_or_default().to_owned());
         registry.slots.push(Slot {
             slot: table_str(t, "slot", "slot")?,
             consumer: Law {
@@ -172,16 +192,219 @@ pub fn parse_registry(text: &str) -> Result<Registry, String> {
                 version: table_str(t, "consumer_version", "slot")?,
                 unit_semantics: table_str(t, "consumer_unit_semantics", "slot")?,
             },
+            semantics,
         });
     }
     for t in tables(&doc, "admission")? {
+        let offered_semantics = t
+            .get("offered_semantics")
+            .and_then(TomlValue::as_str)
+            .map(str::to_owned);
+        let conversion = t
+            .get("conversion")
+            .and_then(TomlValue::as_str)
+            .map(str::to_owned);
         registry.admissions.push(Admission {
             slot: table_str(t, "slot", "admission")?,
             rung: table_str(t, "rung", "admission")?,
             output: table_str(t, "output", "admission")?,
+            offered_semantics,
+            conversion,
         });
     }
     Ok(registry)
+}
+
+/// Parse conversion row ids from `slot_conversions.toml`.
+pub fn parse_conversion_ids(text: &str) -> Result<BTreeSet<String>, String> {
+    let doc = parse_toml(text).map_err(|e| format!("line {}: {}", e.line, e.message))?;
+    let mut ids = BTreeSet::new();
+    for t in tables(&doc, "conversion")? {
+        ids.insert(table_str(t, "id", "conversion")?);
+    }
+    Ok(ids)
+}
+
+fn balanced_parens(text: &str) -> bool {
+    let mut depth = 0i32;
+    for ch in text.chars() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
+/// Validate that `text` is a non-empty, well-formed §12.2 `SlotSemantics` string.
+#[must_use]
+pub fn validate_semantics_text(text: Option<&str>) -> Option<String> {
+    let Some(raw) = text else {
+        return Some(
+            "SlotSpec carries no `semantics` field (every SlotSpec must carry SlotSemantics: \
+             mechanical, diffusion, source, tensor or scalar; INV-RUNG-50)"
+                .to_owned(),
+        );
+    };
+    let s = raw.trim();
+    if s.is_empty() || s != raw {
+        return Some(format!(
+            "SlotSpec `semantics` is blank or uncanonical: {raw:?} (INV-RUNG-50)"
+        ));
+    }
+    if s == "scalar" {
+        return None;
+    }
+    if !balanced_parens(s) || !s.ends_with(')') {
+        return Some(format!(
+            "SlotSpec `semantics` {s:?} is malformed (unbalanced or missing delimiters)"
+        ));
+    }
+    if let Some(inner) = s
+        .strip_prefix("mechanical(")
+        .and_then(|r| r.strip_suffix(')'))
+    {
+        for req in [
+            "measure=",
+            ",mode=",
+            ",volume_basis=",
+            ",prestate=",
+            ",limit=",
+            ",contribution=",
+        ] {
+            if !inner.contains(req) {
+                return Some(format!(
+                    "mechanical SlotSemantics {s:?} is missing required §12.2 field `{req}`"
+                ));
+            }
+        }
+        return None;
+    }
+    if let Some(inner) = s
+        .strip_prefix("diffusion(")
+        .and_then(|r| r.strip_suffix(')'))
+    {
+        for req in ["kind=", ",frame=", ",basis=", ",dependence="] {
+            if !inner.contains(req) {
+                return Some(format!(
+                    "diffusion SlotSemantics {s:?} is missing required §12.2 field `{req}`"
+                ));
+            }
+        }
+        let dep = inner.split(",dependence=").nth(1).unwrap_or_default();
+        let axes: BTreeSet<&str> = dep.split('|').collect();
+        for axis in ["T", "c", "state"] {
+            if !axes.contains(axis) {
+                return Some(format!(
+                    "diffusion SlotSemantics {s:?} must depend on T, c and state (missing `{axis}`)"
+                ));
+            }
+        }
+        return None;
+    }
+    if let Some(inner) = s.strip_prefix("source(").and_then(|r| r.strip_suffix(')')) {
+        if !inner.starts_with("inventory=fchem:mobile-species-inventory:")
+            || !inner.contains(",sol_total=")
+        {
+            return Some(format!(
+                "source SlotSemantics {s:?} must declare a mobile-species inventory and sol_total (§12.2, S04)"
+            ));
+        }
+        return None;
+    }
+    if let Some(inner) = s.strip_prefix("tensor(").and_then(|r| r.strip_suffix(')')) {
+        for req in ["order=", ",frame=", ",symmetry=", ",component="] {
+            if !inner.contains(req) {
+                return Some(format!(
+                    "tensor SlotSemantics {s:?} is missing required §12.2 field `{req}`"
+                ));
+            }
+        }
+        if let Some((_, comp)) = inner.split_once(",component=") {
+            if comp.starts_with("tensor(") {
+                return Some(
+                    "tensor SlotSemantics component cannot itself be a tensor (§12.2, S13)"
+                        .to_owned(),
+                );
+            }
+            return validate_semantics_text(Some(comp));
+        }
+        return None;
+    }
+    Some(format!(
+        "unknown SlotSemantics variant in {s:?} (expected scalar, mechanical, diffusion, source or tensor)"
+    ))
+}
+
+fn registered_conversion_applies(
+    offered: &str,
+    target: &str,
+    conversion: Option<&str>,
+    registered_ids: &BTreeSet<String>,
+) -> bool {
+    let Some(id) = conversion else {
+        return false;
+    };
+    if !registered_ids.is_empty() && !registered_ids.contains(id) {
+        return false;
+    }
+    match id {
+        "shear-to-young-elastic" => {
+            offered.starts_with("mechanical(measure=shear,")
+                && offered.contains(",limit=equilibrium,")
+                && target.starts_with("mechanical(measure=young,")
+                && target.contains(",limit=equilibrium,")
+        }
+        "viscoelastic-shear-bulk-to-young" => {
+            offered.starts_with("mechanical(measure=shear,")
+                && offered.contains(",limit=at-frequency(")
+                && target.starts_with("mechanical(measure=young,")
+                && target.contains(",limit=at-frequency(")
+        }
+        "plateau-to-equilibrium" => {
+            offered.starts_with("mechanical(measure=shear,")
+                && offered.contains(",limit=plateau(")
+                && target.starts_with("mechanical(measure=shear,")
+                && target.contains(",limit=equilibrium,contribution=permanent)")
+        }
+        "volume-basis-stress" => {
+            offered.starts_with("mechanical(")
+                && target.starts_with("mechanical(")
+                && offered.contains(",prestate=none,")
+                && target.contains(",prestate=none,")
+                && ((offered.contains(",volume_basis=reference,")
+                    && target.contains(",volume_basis=current,"))
+                    || (offered.contains(",volume_basis=current,")
+                        && target.contains(",volume_basis=reference,")))
+        }
+        "volume-basis-tangent-modulus" => {
+            offered.starts_with("mechanical(")
+                && target.starts_with("mechanical(")
+                && (offered.contains(",prestate=prestate(")
+                    || target.contains(",prestate=prestate("))
+                && ((offered.contains(",volume_basis=reference,")
+                    && target.contains(",volume_basis=current,"))
+                    || (offered.contains(",volume_basis=current,")
+                        && target.contains(",volume_basis=reference,")))
+        }
+        "self-to-fick-dilute" | "self-to-fick-finite-loading" => {
+            offered.starts_with("diffusion(kind=self-tracer,")
+                && target.starts_with("diffusion(kind=fick-mutual,")
+        }
+        "flux-frame-change" => {
+            offered.starts_with("diffusion(") && target.starts_with("diffusion(")
+        }
+        "inventory-to-source-flux" => {
+            offered.starts_with("source(") && target.starts_with("source(")
+        }
+        _ => false,
+    }
 }
 
 /// The quoted strings of `text`, in order.
@@ -598,8 +821,15 @@ pub fn evaluate(ws: &Workspace, registry: &Registry) -> Vec<SlotFinding> {
             detail,
         });
     };
-    let slots: BTreeSet<&str> = registry.slots.iter().map(|s| s.slot.as_str()).collect();
+    let slots: BTreeMap<&str, &Slot> = registry
+        .slots
+        .iter()
+        .map(|s| (s.slot.as_str(), s))
+        .collect();
     for slot in &registry.slots {
+        if let Some(detail) = validate_semantics_text(slot.semantics.as_deref()) {
+            push(SlotRule::MissingSemantics, slot.slot.clone(), detail);
+        }
         let resolution = match registry.laws.iter().find(|l| **l == slot.consumer) {
             None => Some(format!(
                 "consumer `{}` ({}, {:?}) is not a [[law]] catalogue entry",
@@ -621,7 +851,7 @@ pub fn evaluate(ws: &Workspace, registry: &Registry) -> Vec<SlotFinding> {
     let admitted: BTreeSet<(&str, &str)> = registry
         .admissions
         .iter()
-        .filter(|a| slots.contains(a.slot.as_str()))
+        .filter(|a| slots.contains_key(a.slot.as_str()))
         .map(|a| (a.rung.as_str(), a.output.as_str()))
         .collect();
     for rung in &ws.rungs {
@@ -658,13 +888,15 @@ pub fn evaluate(ws: &Workspace, registry: &Registry) -> Vec<SlotFinding> {
             .iter()
             .find(|r| r.name == a.rung)
             .is_some_and(|r| r.marked.contains_key(&a.output));
-        if !slots.contains(a.slot.as_str()) {
+        let Some(target_slot) = slots.get(a.slot.as_str()) else {
             push(
                 SlotRule::DanglingAdmission,
                 format!("{}::{}", a.rung, a.output),
                 format!("admission names unregistered slot `{}`", a.slot),
             );
-        } else if !provider {
+            continue;
+        };
+        if !provider {
             push(
                 SlotRule::DanglingAdmission,
                 format!("{}::{}", a.rung, a.output),
@@ -673,6 +905,33 @@ pub fn evaluate(ws: &Workspace, registry: &Registry) -> Vec<SlotFinding> {
                     a.slot
                 ),
             );
+        }
+        if let Some(offered) = a.offered_semantics.as_deref() {
+            if let Some(bad) = validate_semantics_text(Some(offered)) {
+                push(
+                    SlotRule::IncompatibleAdmission,
+                    format!("{}::{}", a.rung, a.output),
+                    format!("offered_semantics invalid for `{}`: {bad}", a.slot),
+                );
+            } else if let Some(target_sem) = target_slot.semantics.as_deref()
+                && offered != target_sem
+                && !registered_conversion_applies(
+                    offered,
+                    target_sem,
+                    a.conversion.as_deref(),
+                    &registry.conversion_ids,
+                )
+            {
+                push(
+                    SlotRule::IncompatibleAdmission,
+                    format!("{}::{}", a.rung, a.output),
+                    format!(
+                        "offered semantics `{offered}` differs from slot `{}` semantics `{target_sem}` \
+                         with no registered §12.3 conversion (FCHEM-RUNG-SLOT-SEMANTICS)",
+                        a.slot
+                    ),
+                );
+            }
         }
     }
     findings.into_iter().collect()
@@ -751,7 +1010,27 @@ pub fn check(
         std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
     let ws = scan_workspace(root)?;
     let (registry, mut findings) = match parse_registry(&text) {
-        Ok(registry) => {
+        Ok(mut registry) => {
+            let conv_path = root.join(CONVERSIONS_PATH);
+            if conv_path.is_file() {
+                match std::fs::read_to_string(&conv_path)
+                    .map_err(|e| format!("read {}: {e}", conv_path.display()))
+                    .and_then(|ct| parse_conversion_ids(&ct))
+                {
+                    Ok(ids) => registry.conversion_ids = ids,
+                    Err(e) => {
+                        return Ok((
+                            ws,
+                            registry,
+                            vec![SlotFinding {
+                                rule: SlotRule::Registry,
+                                subject: conv_path.display().to_string(),
+                                detail: e,
+                            }],
+                        ));
+                    }
+                }
+            }
             let findings = evaluate(&ws, &registry);
             (registry, findings)
         }
