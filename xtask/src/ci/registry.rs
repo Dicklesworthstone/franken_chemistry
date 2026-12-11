@@ -63,7 +63,7 @@ pub struct Arm {
 pub enum Kind {
     /// `<xtask> <args…>` on the candidate tree.
     Xtask(&'static [&'static str]),
-    /// `cargo test -j 1 --locked -p <package> --test <t>…` through the rch shim; the battery's tests are its arms.
+    /// `cargo test -j 1 --locked --no-fail-fast -p <package> --test <t>…` through the rch shim; the battery's tests are its arms.
     Battery {
         /// The package.
         package: &'static str,

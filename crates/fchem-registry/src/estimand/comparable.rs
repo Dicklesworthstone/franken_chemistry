@@ -3,9 +3,10 @@
 //! **INV-ID-04**, **INV-ID-06**, **OPEN-ID-01**, **G-ID-70**).
 
 use super::{
-    CalibrationStatus, Estimand, EstimandId, ProtocolTransfer, ProtocolTransferId, canon_zero,
+    CalibrationStatus, ConditionAxis, Estimand, EstimandId, ProtocolTransfer, ProtocolTransferId,
+    canon_zero,
 };
-use crate::record::keys::{AnchorRole, KeyQuery, KeyRegistry, MethodFamily, is_snake_case};
+use crate::record::keys::{AnchorRole, AxisState, KeyQuery, KeyRegistry, is_snake_case};
 use crate::refusal::{Error, Refusal, RefusalCode, Result};
 use std::collections::BTreeMap;
 
@@ -52,9 +53,10 @@ impl TransferRegistry {
         Self::default()
     }
 
-    /// Register a [`ProtocolTransfer`], rejecting duplicate IDs or conflicting registrations for the
-    /// same `(from, to, version)` endpoint pair.
+    /// Register a [`ProtocolTransfer`], validating all invariants and rejecting duplicate IDs or
+    /// conflicting registrations for the same `(from, to, version)` endpoint pair.
     pub fn register(&mut self, transfer: ProtocolTransfer) -> Result<ProtocolTransferId> {
+        transfer.validate()?;
         let id = transfer.id();
         if self.transfers.contains_key(&id) {
             return Err(Error::rejected(format!(
@@ -89,7 +91,8 @@ impl TransferRegistry {
         self.transfers
             .iter()
             .filter(|(_, t)| {
-                t.from.matches(from)
+                t.validate().is_ok()
+                    && t.from.matches(from)
                     && t.to.matches(to)
                     && t.domain_covers(&from.condition)
                     && t.domain_covers(&to.condition)
@@ -176,21 +179,23 @@ pub fn check_comparable_for_use(
 ) -> Result<Option<ProtocolTransfer>> {
     let entry_a = registry.check_query(query_a)?;
     let entry_b = registry.check_query(query_b)?;
-    if require_anchor_a && entry_a.anchor() == AnchorRole::Never {
+    if require_anchor_a && entry_a.anchor() != AnchorRole::AnchorKey {
         return Err(Refusal::new(
             RefusalCode::EstimandMismatch,
             format!(
-                "legacy key `{}` (method unstated) can never serve as an anchor (INV-ID-06)",
-                entry_a.name()
+                "key `{}` (anchor role {:?}) cannot serve as an anchor (INV-ID-06 / §8.2 requires AnchorKey)",
+                entry_a.name(),
+                entry_a.anchor()
             ),
-            "Use a method-named anchor key (e.g. `tg_dsc_midpoint`) with stated heating_rate.",
+            "Use the §8.2 anchor key (`tg_dsc_midpoint`) with stated heating_rate.",
         )
         .into());
     }
-    for (side, entry, estimand) in [("left", entry_a, estimand_a), ("right", entry_b, estimand_b)] {
-        if entry.method() != MethodFamily::Unstated
-            && estimand.operator.method_family != entry.method()
-        {
+    for (side, query, entry, estimand) in [
+        ("left", query_a, entry_a, estimand_a),
+        ("right", query_b, entry_b, estimand_b),
+    ] {
+        if estimand.operator.method_family != entry.method() {
             return Err(Refusal::new(
                 RefusalCode::EstimandMismatch,
                 format!(
@@ -202,6 +207,68 @@ pub fn check_comparable_for_use(
                 "Pair each property query with an Estimand whose operator belongs to that key's method family.",
             )
             .into());
+        }
+        if let Some(bound) = entry.estimand()
+            && (estimand.quantity != bound.quantity
+                || estimand.operator.convention != bound.operator.convention)
+        {
+            return Err(Refusal::new(
+                RefusalCode::EstimandMismatch,
+                format!(
+                    "{side} query key `{}` binds quantity/convention ({:?}, `{}`) but estimand carries ({:?}, `{}`) (PD-176)",
+                    entry.name(),
+                    bound.quantity,
+                    bound.operator.convention,
+                    estimand.quantity,
+                    estimand.operator.convention
+                ),
+                "Pair each registered key only with an Estimand matching its declared quantity and convention.",
+            )
+            .into());
+        }
+        for (axis, q_state) in query.axes() {
+            match q_state {
+                AxisState::Stated { lo, hi } => {
+                    let ok = match estimand.condition.axes().get(axis) {
+                        Some(ConditionAxis::Stated { lo_bits, hi_bits }) => {
+                            let e_lo = f64::from_bits(*lo_bits);
+                            let e_hi = f64::from_bits(*hi_bits);
+                            e_lo.is_finite()
+                                && e_hi.is_finite()
+                                && lo.is_finite()
+                                && hi.is_finite()
+                                && e_lo <= *lo
+                                && *hi <= e_hi
+                        }
+                        _ => false,
+                    };
+                    if !ok {
+                        return Err(Refusal::new(
+                            RefusalCode::EstimandMismatch,
+                            format!(
+                                "{side} query states `{axis}` = [{lo}, {hi}] which is not covered by estimand condition"
+                            ),
+                            "Align query condition axes with the Estimand's declared TargetCondition.",
+                        )
+                        .into());
+                    }
+                }
+                AxisState::Unknown => {
+                    if matches!(
+                        estimand.condition.axes().get(axis),
+                        Some(ConditionAxis::Stated { .. })
+                    ) {
+                        return Err(Refusal::new(
+                            RefusalCode::EstimandMismatch,
+                            format!(
+                                "{side} query declares `{axis}` unknown (`{axis}_known [0,0]`) but estimand requires a stated `{axis}`"
+                            ),
+                            "Supply the measured axis value or use an estimand with ConditionAxis::Unknown on that axis.",
+                        )
+                        .into());
+                    }
+                }
+            }
         }
     }
     match comparable(estimand_a, estimand_b, transfers) {
@@ -422,15 +489,41 @@ impl SupportRecord {
         })
     }
 
-    /// True iff this single record jointly covers every `(axis, value)` in `requested_axes`.
+    /// Validate all fields (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        super::check_token("record_id", &self.record_id)?;
+        for (axis, (lo, hi)) in &self.covered_axes {
+            if !is_snake_case(axis) {
+                return Err(Refusal::new(
+                    RefusalCode::MissingAxis,
+                    format!("support axis `{axis}` is not snake_case"),
+                    "Use snake_case axis names (§8.1).",
+                )
+                .into());
+            }
+            if !lo.is_finite() || !hi.is_finite() || lo > hi {
+                return Err(Refusal::new(
+                    RefusalCode::MissingAxis,
+                    format!("support axis `{axis}` has invalid bounds [{lo}, {hi}]"),
+                    "Provide finite ordered bounds.",
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+
+    /// True iff this single record is valid and jointly covers every finite `(axis, value)` in
+    /// non-empty `requested_axes` (fail-closed on empty queries or non-finite bounds).
     pub fn jointly_covers(&self, estimand: EstimandId, requested_axes: &BTreeMap<String, f64>) -> bool {
-        if self.estimand != estimand {
+        if self.estimand != estimand || requested_axes.is_empty() || self.validate().is_err() {
             return false;
         }
         requested_axes.iter().all(|(axis, val)| {
-            self.covered_axes
-                .get(axis)
-                .is_some_and(|(lo, hi)| *lo <= *val && *val <= *hi)
+            val.is_finite()
+                && self.covered_axes.get(axis).is_some_and(|(lo, hi)| {
+                    lo.is_finite() && hi.is_finite() && *lo <= *hi && *lo <= *val && *val <= *hi
+                })
         })
     }
 }
@@ -444,7 +537,21 @@ pub struct JointSupportQuery {
 
 impl JointSupportQuery {
     pub fn new(estimand: EstimandId, requested_axes: BTreeMap<String, f64>) -> Result<Self> {
-        if requested_axes.is_empty() {
+        let mut normalized = BTreeMap::new();
+        for (axis, val) in requested_axes {
+            normalized.insert(axis, canon_zero(val));
+        }
+        let query = Self {
+            estimand,
+            requested_axes: normalized,
+        };
+        query.validate()?;
+        Ok(query)
+    }
+
+    /// Validate query non-emptiness, axis naming, and finiteness (including for struct literals).
+    pub fn validate(&self) -> Result<()> {
+        if self.requested_axes.is_empty() {
             return Err(Refusal::new(
                 RefusalCode::MissingAxis,
                 "JointSupportQuery requires at least one requested axis",
@@ -452,9 +559,8 @@ impl JointSupportQuery {
             )
             .into());
         }
-        let mut normalized = BTreeMap::new();
-        for (axis, val) in requested_axes {
-            if !is_snake_case(&axis) {
+        for (axis, val) in &self.requested_axes {
+            if !is_snake_case(axis) {
                 return Err(Refusal::new(
                     RefusalCode::MissingAxis,
                     format!("requested axis `{axis}` is not snake_case"),
@@ -470,12 +576,8 @@ impl JointSupportQuery {
                 )
                 .into());
             }
-            normalized.insert(axis, canon_zero(val));
         }
-        Ok(Self {
-            estimand,
-            requested_axes: normalized,
-        })
+        Ok(())
     }
 }
 
@@ -486,6 +588,7 @@ pub fn check_joint_support<'a>(
     query: &JointSupportQuery,
     records: &'a [SupportRecord],
 ) -> Result<Vec<&'a SupportRecord>> {
+    query.validate()?;
     let mut supporting: Vec<&'a SupportRecord> = records
         .iter()
         .filter(|r| r.jointly_covers(query.estimand, &query.requested_axes))

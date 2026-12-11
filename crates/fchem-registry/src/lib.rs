@@ -15,6 +15,9 @@
 //!   checked exact-graph invariant queries (§30.8; BD-552.01/.06).
 //! - [`equivalence_mapping`] and [`formulation_concept`]: attributed normalizer migrations and founder-stable,
 //!   append-only recipe lineage (§30.8; BD-552.02/.03), without property or evidence transfer.
+//! - [`estimand`]: first-class [`Estimand`], [`ProtocolTransfer`], canonical [`estimand_digest`],
+//!   [`comparable`], `FCHEM-ID-SOURCE-AMBIGUOUS` card selection, and `FCHEM-ID-JOINT-SUPPORT`
+//!   joint-support validation (§8.1, §29.6; BD-454; ADR-073; G-ID-70).
 //! - [`refusal`]: the `FCHEM-ID-*` refusals this crate raises, and the Sev-0 collision fault.
 //!
 //! Records are identity, never property claims. Nothing here emits a number about a material, so nothing here carries

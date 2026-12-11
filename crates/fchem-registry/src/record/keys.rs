@@ -389,6 +389,16 @@ impl KeyRegistry {
                     )));
                 }
             }
+            if let Some(est) = &entry.estimand
+                && est.operator.method_family != entry.method
+            {
+                return Err(Error::rejected(format!(
+                    "key {:?} declares method `{}` but attached Estimand has operator method `{}`",
+                    entry.name,
+                    entry.method.as_str(),
+                    est.operator.method_family.as_str()
+                )));
+            }
             let name = entry.name.clone();
             if map.insert(name.clone(), entry).is_some() {
                 return Err(Error::rejected(format!("key {name:?} is registered twice")));

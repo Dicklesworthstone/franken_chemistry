@@ -119,10 +119,22 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
         CalibrationStatus::parse("maybe").unwrap_err().code(),
         Some(RefusalCode::MissingAxis)
     );
-    // -0.0 normalizes to +0.0 so zero has one canonical bit pattern.
+    // -0.0 normalizes to +0.0 so zero has one canonical bit pattern, and Ord sorts numerically.
     let neg_zero = ConditionAxis::point(-0.0).unwrap();
     let pos_zero = ConditionAxis::point(0.0).unwrap();
     assert_eq!(neg_zero, pos_zero);
+    assert!(ConditionAxis::point(-20.0).unwrap() < ConditionAxis::point(-5.0).unwrap());
+    assert!(ConditionAxis::point(-5.0).unwrap() < pos_zero);
+    assert!(pos_zero < ConditionAxis::point(10.0).unwrap());
+
+    // UncertaintySourceId matches fchem-claim syntax (must start with ASCII alphanumeric).
+    for bad_unc in [".lead", "_lead", "-lead", "/lead", ":lead", ""] {
+        assert_eq!(
+            UncertaintySourceId::parse(bad_unc).unwrap_err().code(),
+            Some(RefusalCode::MissingAxis),
+            "bad UncertaintySourceId `{bad_unc}` must refuse"
+        );
+    }
 
     let e_a = dsc_estimand("dsc_half_step", "impl:ta-q2000-v1", 10.0, CalibrationStatus::Calibrated);
     let e_b = dsc_estimand("dsc_half_step", "impl:ta-q2000-v2", 10.0, CalibrationStatus::Calibrated);
@@ -143,17 +155,65 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
         )
         .is_err()
     );
-    assert!(
-        ProtocolTransfer::new(
-            EstimandOrImpl::Estimand(e_a.digest()),
-            EstimandOrImpl::Estimand(e_b.digest()),
-            model.clone(),
-            unc.clone(),
-            ValidityDomain::unconstrained(),
-            0,
+    // Struct-literal ProtocolTransfer with NaN bounds, version=0, from==to, or empty domain
+    // MUST fail closed in validate(), domain_covers(), and TransferRegistry::register().
+    let nan_xfer = ProtocolTransfer {
+        from: EstimandOrImpl::Estimand(e_a.digest()),
+        to: EstimandOrImpl::Estimand(e_b.digest()),
+        mapping: model.clone(),
+        uncertainty: unc.clone(),
+        domain: ValidityDomain::unconstrained().with("heating_rate", f64::NAN, 10.0),
+        version: 1,
+    };
+    assert!(!nan_xfer.domain_covers(&e_a.condition));
+    assert!(TransferRegistry::new().register(nan_xfer).is_err());
+
+    let bad_ver_xfer = ProtocolTransfer {
+        from: EstimandOrImpl::Estimand(e_a.digest()),
+        to: EstimandOrImpl::Estimand(e_b.digest()),
+        mapping: model.clone(),
+        uncertainty: unc.clone(),
+        domain: ValidityDomain::unconstrained(),
+        version: 0,
+    };
+    assert!(TransferRegistry::new().register(bad_ver_xfer).is_err());
+
+    let empty_dom_xfer = ProtocolTransfer {
+        from: EstimandOrImpl::Estimand(e_a.digest()),
+        to: EstimandOrImpl::Estimand(e_b.digest()),
+        mapping: model.clone(),
+        uncertainty: unc.clone(),
+        domain: ValidityDomain::unconstrained()
+            .with("heating_rate", 20.0, 30.0)
+            .intersect(&ValidityDomain::unconstrained().with("heating_rate", 1.0, 5.0)),
+        version: 1,
+    };
+    assert!(!empty_dom_xfer.domain_covers(&e_a.condition));
+    assert!(TransferRegistry::new().register(empty_dom_xfer).is_err());
+
+    // KeyRegistry::build refuses an entry whose attached Estimand has a mismatched MethodFamily.
+    let bad_key = KeyEntry::new(
+        "tg_dsc_custom",
+        MethodFamily::Dsc,
+        "DSC",
+        &["heating_rate"],
+        AnchorRole::MethodKey,
+    )
+    .with_estimand(Estimand::new(
+        QuantityKind::AbsoluteTemperature,
+        PopulationScale::Specimen,
+        InterventionSpec::new("cond", "route", CheckpointClass::Conditioned).unwrap(),
+        MeasurementOperatorRef::new(
+            "op:dma:mismatch",
+            MethodFamily::Dma,
+            "dma_peak",
+            "impl:dma-v1",
+            CalibrationStatus::Calibrated,
         )
-        .is_err()
-    );
+        .unwrap(),
+        TargetCondition::new(),
+    ));
+    assert!(KeyRegistry::build(vec![bad_key], &[]).is_err());
 
     // 1,000-case seeded round-trip property for BOTH Estimand and ProtocolTransfer.
     let seed = master_seed(0xBD45_4001_0000_0001);
@@ -427,15 +487,31 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
         Comparability::Incomparable(r) if r.code == RefusalCode::EstimandMismatch
     ));
 
-    // 5. Legacy key anchor refusal (INV-ID-06) + mandatory heating_rate (OPEN-ID-01)
+    // 5. Legacy key anchor refusal (INV-ID-06) + mandatory heating_rate (OPEN-ID-01) +
+    //    SM-1 Finding 3 PD-176 / legacy / method-key anchor / condition-axis consistency guards
     let keys = KeyRegistry::tg();
     let q_valid = KeyQuery::new("tg_dsc_midpoint")
+        .stated("heating_rate", 10.0)
+        .stated("cooling_rate", 10.0)
+        .unknown("thermal_history")
+        .unknown("specimen_mass");
+    let q_onset = KeyQuery::new("tg_dsc_onset")
+        .stated("heating_rate", 10.0)
+        .stated("cooling_rate", 10.0)
+        .unknown("thermal_history")
+        .unknown("specimen_mass");
+    let q_bad_rate = KeyQuery::new("tg_dsc_midpoint")
+        .stated("heating_rate", 50.0)
+        .stated("cooling_rate", 10.0)
+        .unknown("thermal_history")
+        .unknown("specimen_mass");
+    let q_unknown_cool = KeyQuery::new("tg_dsc_midpoint")
         .stated("heating_rate", 10.0)
         .unknown("cooling_rate")
         .unknown("thermal_history")
         .unknown("specimen_mass");
     let q_no_rate = KeyQuery::new("tg_dsc_midpoint")
-        .unknown("cooling_rate")
+        .stated("cooling_rate", 10.0)
         .unknown("thermal_history")
         .unknown("specimen_mass");
     let q_legacy = KeyQuery::new(LEGACY_TG);
@@ -451,6 +527,85 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
     )
     .expect_err("legacy key must never anchor");
     assert_eq!(err_legacy.code(), Some(RefusalCode::EstimandMismatch));
+
+    // MethodKey (tg_dsc_onset) cannot serve as anchor when require_anchor_a = true.
+    let err_method_anchor = check_comparable_for_use(
+        &keys,
+        &q_onset,
+        &q_onset,
+        &dsc_onset,
+        &dsc_onset,
+        &transfers,
+        true,
+    )
+    .expect_err("MethodKey tg_dsc_onset cannot serve as AnchorKey");
+    assert_eq!(err_method_anchor.code(), Some(RefusalCode::EstimandMismatch));
+
+    // PD-176 convention spoofing: tg_dsc_onset paired with dsc_half_step estimand refuses!
+    let err_pd176_spoof = check_comparable_for_use(
+        &keys,
+        &q_valid,
+        &q_onset,
+        &dsc_mid,
+        &dsc_mid,
+        &transfers,
+        true,
+    )
+    .expect_err("tg_dsc_onset paired with dsc_half_step estimand must refuse");
+    assert_eq!(err_pd176_spoof.code(), Some(RefusalCode::EstimandMismatch));
+
+    // Quantity spoofing: tg_dsc_midpoint paired with Pressure estimand refuses!
+    let mut pressure_est = dsc_mid.clone();
+    pressure_est.quantity = QuantityKind::Pressure;
+    let err_qty_spoof = check_comparable_for_use(
+        &keys,
+        &q_valid,
+        &q_valid,
+        &pressure_est,
+        &dsc_mid,
+        &transfers,
+        true,
+    )
+    .expect_err("tg_dsc_midpoint paired with Pressure estimand must refuse");
+    assert_eq!(err_qty_spoof.code(), Some(RefusalCode::EstimandMismatch));
+
+    // Legacy key on right side paired with DSC estimand refuses!
+    let err_legacy_right = check_comparable_for_use(
+        &keys,
+        &q_valid,
+        &q_legacy,
+        &dsc_mid,
+        &dsc_mid,
+        &transfers,
+        true,
+    )
+    .expect_err("LEGACY_TG paired with DSC estimand must refuse");
+    assert_eq!(err_legacy_right.code(), Some(RefusalCode::EstimandMismatch));
+
+    // Query/Estimand condition axis mismatch (heating_rate=50 vs 10, or cooling_rate Unknown vs 10) refuses!
+    let err_axis_mismatch = check_comparable_for_use(
+        &keys,
+        &q_bad_rate,
+        &q_valid,
+        &dsc_mid,
+        &dsc_mid,
+        &transfers,
+        true,
+    )
+    .expect_err("heating_rate 50 vs estimand 10 must refuse");
+    assert_eq!(err_axis_mismatch.code(), Some(RefusalCode::EstimandMismatch));
+
+    let err_unknown_axis = check_comparable_for_use(
+        &keys,
+        &q_unknown_cool,
+        &q_valid,
+        &dsc_mid,
+        &dsc_mid,
+        &transfers,
+        true,
+    )
+    .expect_err("unknown cooling_rate vs stated estimand cooling_rate must refuse");
+    assert_eq!(err_unknown_axis.code(), Some(RefusalCode::EstimandMismatch));
 
     let err_rate = check_comparable_for_use(
         &keys,
@@ -646,6 +801,39 @@ fn bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_prop
         .expect("single joint record satisfies query");
     assert_eq!(ok.len(), 1);
     assert_eq!(ok[0].record_id, "rec:joint-full");
+
+    // SM-1 Finding 4: struct-literal empty / NaN JointSupportQuery and non-finite SupportRecord fail closed.
+    let empty_q = JointSupportQuery {
+        estimand: est_id,
+        requested_axes: BTreeMap::new(),
+    };
+    assert_eq!(
+        check_joint_support(&empty_q, &records).unwrap_err().code(),
+        Some(RefusalCode::MissingAxis)
+    );
+    let nan_q = JointSupportQuery {
+        estimand: est_id,
+        requested_axes: BTreeMap::from([("heating_rate".to_owned(), f64::NAN)]),
+    };
+    assert_eq!(
+        check_joint_support(&nan_q, &records).unwrap_err().code(),
+        Some(RefusalCode::MissingAxis)
+    );
+    let inf_rec = SupportRecord {
+        record_id: "rec:forged-inf".to_owned(),
+        estimand: est_id,
+        covered_axes: BTreeMap::from([
+            ("heating_rate".to_owned(), (f64::NEG_INFINITY, f64::INFINITY)),
+            ("relative_humidity".to_owned(), (f64::NEG_INFINITY, f64::INFINITY)),
+            ("temperature".to_owned(), (f64::NEG_INFINITY, f64::INFINITY)),
+        ]),
+    };
+    assert_eq!(
+        check_joint_support(&query, std::slice::from_ref(&inf_rec))
+            .unwrap_err()
+            .code(),
+        Some(RefusalCode::JointSupport)
+    );
 
     // 1,000-case property: adding arbitrary marginal records (each holding fewer than all
     // requested axes) NEVER makes an unsupported combination supported.

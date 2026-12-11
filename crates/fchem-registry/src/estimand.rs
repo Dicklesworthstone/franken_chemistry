@@ -488,10 +488,38 @@ impl Field for MeasurementOperatorRef {
 
 /// One axis entry inside [`TargetCondition`]: finite stated interval `[lo, hi]` (`-0.0` normalized
 /// to `+0.0`) or explicitly unknown (`*_known [0,0]`, INV-ID-03).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ConditionAxis {
     Stated { lo_bits: u64, hi_bits: u64 },
     Unknown,
+}
+
+impl Ord for ConditionAxis {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        match (*self, *other) {
+            (Self::Unknown, Self::Unknown) => std::cmp::Ordering::Equal,
+            (Self::Unknown, Self::Stated { .. }) => std::cmp::Ordering::Less,
+            (Self::Stated { .. }, Self::Unknown) => std::cmp::Ordering::Greater,
+            (
+                Self::Stated {
+                    lo_bits: a_lo,
+                    hi_bits: a_hi,
+                },
+                Self::Stated {
+                    lo_bits: b_lo,
+                    hi_bits: b_hi,
+                },
+            ) => f64::from_bits(a_lo)
+                .total_cmp(&f64::from_bits(b_lo))
+                .then_with(|| f64::from_bits(a_hi).total_cmp(&f64::from_bits(b_hi))),
+        }
+    }
+}
+
+impl PartialOrd for ConditionAxis {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 impl ConditionAxis {
@@ -783,13 +811,24 @@ pub fn estimand_of_rekey(rekey: &crate::record::rekey::Rekey) -> Result<Estimand
 
 /// Named uncertainty source identifier carried by [`ProtocolTransfer::uncertainty`] into
 /// `fchem-claim::budget`'s joint uncertainty graph (`BD-452.01`, `BD-454.01`; §6.7, §8.1).
-/// Shares exact `[A-Za-z0-9._:/-]` 1..=128 byte syntax with `fchem-claim::UncertaintySourceId`.
+/// Shares exact syntax with `fchem-claim::UncertaintySourceId`: 1..=128 ASCII bytes starting with
+/// `[A-Za-z0-9]` followed by `[A-Za-z0-9._:/-]`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UncertaintySourceId(String);
 
 impl UncertaintySourceId {
     pub fn parse(text: &str) -> Result<Self> {
         check_token("uncertainty_source_id", text)?;
+        if !text.as_bytes()[0].is_ascii_alphanumeric() {
+            return Err(Refusal::new(
+                RefusalCode::MissingAxis,
+                format!(
+                    "uncertainty_source_id `{text}` must start with an ASCII letter or digit (matching fchem-claim::UncertaintySourceId)"
+                ),
+                "Start UncertaintySourceId with [A-Za-z0-9].",
+            )
+            .into());
+        }
         Ok(Self(text.to_owned()))
     }
 
@@ -990,15 +1029,37 @@ impl ProtocolTransfer {
         domain: ValidityDomain,
         version: u32,
     ) -> Result<Self> {
-        if version == 0 {
+        let transfer = Self {
+            from,
+            to,
+            mapping,
+            uncertainty,
+            domain,
+            version,
+        };
+        transfer.validate()?;
+        Ok(transfer)
+    }
+
+    /// Validate all structural and domain invariants (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        if self.version == 0 {
             return Err(Error::rejected("ProtocolTransfer.version must be >= 1"));
         }
-        if from == to {
+        if self.from == self.to {
             return Err(Error::rejected(
                 "ProtocolTransfer endpoints `from` and `to` must differ",
             ));
         }
-        for (axis, (lo, hi)) in domain.bounds() {
+        if self.domain.is_empty() {
+            return Err(Refusal::new(
+                RefusalCode::MissingAxis,
+                "ProtocolTransfer ValidityDomain is empty (contradictory or physically invalid bounds)",
+                "Supply a non-empty, physically valid ValidityDomain.",
+            )
+            .into());
+        }
+        for (axis, (lo, hi)) in self.domain.bounds() {
             if !lo.is_finite() || !hi.is_finite() || lo > hi {
                 return Err(Refusal::new(
                     RefusalCode::MissingAxis,
@@ -1010,14 +1071,7 @@ impl ProtocolTransfer {
                 .into());
             }
         }
-        Ok(Self {
-            from,
-            to,
-            mapping,
-            uncertainty,
-            domain,
-            version,
-        })
+        Ok(())
     }
 
     /// Canonical 32-byte content-addressed identity of this `ProtocolTransfer`.
@@ -1025,15 +1079,22 @@ impl ProtocolTransfer {
         Id::of(self)
     }
 
-    /// True iff every axis bounded by `self.domain` is stated and contained on `cond`.
+    /// True iff `self.domain` is valid/non-empty and every axis it bounds is stated, finite,
+    /// ordered, and contained on `cond` (fail-closed on `NaN`, non-finite, or empty domains).
     pub fn domain_covers(&self, cond: &TargetCondition) -> bool {
+        if self.domain.is_empty() {
+            return false;
+        }
         for (axis, (dlo, dhi)) in self.domain.bounds() {
+            if !dlo.is_finite() || !dhi.is_finite() || dlo > dhi {
+                return false;
+            }
             let Some(ConditionAxis::Stated { lo_bits, hi_bits }) = cond.axes().get(axis) else {
                 return false;
             };
             let lo = f64::from_bits(*lo_bits);
             let hi = f64::from_bits(*hi_bits);
-            if lo < *dlo || hi > *dhi {
+            if !(lo.is_finite() && hi.is_finite() && lo <= hi && lo >= *dlo && hi <= *dhi) {
                 return false;
             }
         }

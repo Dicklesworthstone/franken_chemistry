@@ -74,19 +74,50 @@ fn planted_uncalibrated_same_code_equiv(a: &Estimand, b: &Estimand) -> Comparabi
     }
 }
 
+/// Shared G-ID-70 arm-1 gate predicate: DSC half-step midpoint vs extrapolated onset without a
+/// transfer MUST return `Incomparable(FCHEM-ID-ESTIMAND-MISMATCH)`.
+fn check_arm1_relabelled_convention_gate(
+    comparator: impl Fn(&Estimand, &Estimand) -> Comparability,
+) -> std::result::Result<(), Comparability> {
+    let mid = dsc_case("dsc_half_step", "impl:dsc-v1", CalibrationStatus::Calibrated);
+    let onset = dsc_case("dsc_extrapolated_onset", "impl:dsc-v1", CalibrationStatus::Calibrated);
+    let verdict = comparator(&mid, &onset);
+    if matches!(
+        &verdict,
+        Comparability::Incomparable(r) if r.code == RefusalCode::EstimandMismatch
+    ) {
+        Ok(())
+    } else {
+        Err(verdict)
+    }
+}
+
+/// Shared G-ID-70 arm-3 gate predicate: identical extraction code on an uncalibrated axis MUST
+/// return `Incomparable(FCHEM-ID-ESTIMAND-MISMATCH)`.
+fn check_arm3_uncalibrated_axis_gate(
+    comparator: impl Fn(&Estimand, &Estimand) -> Comparability,
+) -> std::result::Result<(), Comparability> {
+    let cal = dsc_case("dsc_half_step", "impl:extract-v3", CalibrationStatus::Calibrated);
+    let uncal = dsc_case("dsc_half_step", "impl:extract-v3", CalibrationStatus::Uncalibrated);
+    let verdict = comparator(&cal, &uncal);
+    if matches!(
+        &verdict,
+        Comparability::Incomparable(r) if r.code == RefusalCode::EstimandMismatch
+    ) {
+        Ok(())
+    } else {
+        Err(verdict)
+    }
+}
+
 #[test]
 fn g_id_70_relabelled_convention_planted_pd176_fails() {
     let started = Instant::now();
     let mid = dsc_case("dsc_half_step", "impl:dsc-v1", CalibrationStatus::Calibrated);
     let onset = dsc_case("dsc_extrapolated_onset", "impl:dsc-v1", CalibrationStatus::Calibrated);
-    let planted = planted_pd176_accepts_relabelled_convention(&mid, &onset);
-    // Gate catches PD-176: planted variant wrongly returned Same instead of refusing!
-    assert_eq!(planted, Comparability::Same);
-    let gate_caught = !matches!(
-        planted,
-        Comparability::Incomparable(r) if r.code == RefusalCode::EstimandMismatch
-    );
-    assert!(gate_caught, "G-ID-70 must fail when PD-176 accepts relabelled convention");
+    let err = check_arm1_relabelled_convention_gate(planted_pd176_accepts_relabelled_convention)
+        .expect_err("G-ID-70 must fail when PD-176 accepts relabelled convention");
+    assert_eq!(err, Comparability::Same);
 
     emit_bd454(
         &LogLine {
@@ -111,11 +142,9 @@ fn g_id_70_relabelled_convention_honest_refuses_estimand_mismatch() {
     let started = Instant::now();
     let mid = dsc_case("dsc_half_step", "impl:dsc-v1", CalibrationStatus::Calibrated);
     let onset = dsc_case("dsc_extrapolated_onset", "impl:dsc-v1", CalibrationStatus::Calibrated);
-    let verdict = comparable(&mid, &onset, &TransferRegistry::new());
-    match verdict {
-        Comparability::Incomparable(r) => assert_eq!(r.code, RefusalCode::EstimandMismatch),
-        other => panic!("expected Incomparable(FCHEM-ID-ESTIMAND-MISMATCH), got {other:?}"),
-    }
+    let empty = TransferRegistry::new();
+    check_arm1_relabelled_convention_gate(|a, b| comparable(a, b, &empty))
+        .expect("honest comparable must refuse PD-176 relabelled convention");
 
     emit_bd454(
         &LogLine::check("BD-454.07", "g-id-70/relabelled-convention/honest", started)
@@ -193,13 +222,9 @@ fn g_id_70_uncalibrated_axis_planted_same_code_equiv_fails() {
     let started = Instant::now();
     let cal = dsc_case("dsc_half_step", "impl:extract-v3", CalibrationStatus::Calibrated);
     let uncal = dsc_case("dsc_half_step", "impl:extract-v3", CalibrationStatus::Uncalibrated);
-    let planted = planted_uncalibrated_same_code_equiv(&cal, &uncal);
-    assert_eq!(planted, Comparability::Same);
-    let gate_caught = !matches!(planted, Comparability::Incomparable(_));
-    assert!(
-        gate_caught,
-        "G-ID-70 must fail when identical extraction code on an uncalibrated axis is treated as equivalent"
-    );
+    let err = check_arm3_uncalibrated_axis_gate(planted_uncalibrated_same_code_equiv)
+        .expect_err("G-ID-70 must fail when identical extraction code on an uncalibrated axis is treated as equivalent");
+    assert_eq!(err, Comparability::Same);
 
     emit_bd454(
         &LogLine {
@@ -237,10 +262,8 @@ fn g_id_70_uncalibrated_axis_honest_is_incomparable() {
     .unwrap();
     transfers.register(xfer).unwrap();
 
-    match comparable(&cal, &uncal, &transfers) {
-        Comparability::Incomparable(r) => assert_eq!(r.code, RefusalCode::EstimandMismatch),
-        other => panic!("uncalibrated axis must be Incomparable, got {other:?}"),
-    }
+    check_arm3_uncalibrated_axis_gate(|a, b| comparable(a, b, &transfers))
+        .expect("uncalibrated axis must remain Incomparable even with a registered transfer");
     match comparable(&uncal, &uncal, &transfers) {
         Comparability::Incomparable(r) => assert_eq!(r.code, RefusalCode::EstimandMismatch),
         other => panic!("two uncalibrated axes must be Incomparable, got {other:?}"),
@@ -327,19 +350,49 @@ fn extract_json_field<'a>(json: &'a str, key: &str) -> Option<&'a str> {
     Some(&json[start..end])
 }
 
+fn is_iso_date(text: &str) -> bool {
+    let b = text.as_bytes();
+    b.len() == 10
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[4] == b'-'
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[7] == b'-'
+        && b[8..10].iter().all(u8::is_ascii_digit)
+}
+
 fn validate_g_id_70_record(
     md: &str,
     json: &str,
     live_input_digest: &str,
-    expected_commit: Option<&str>,
+    strict_commit: Option<&str>,
 ) -> GateRecordStatus {
+    let Some(schema) = extract_json_field(json, "schema") else {
+        return GateRecordStatus::Incomplete("missing `schema` in gate_evidence.json".to_owned());
+    };
+    if schema != "fchem.gate-arm-record.v1" {
+        return GateRecordStatus::Incomplete(format!("unexpected BD-063 schema `{schema}`"));
+    }
+    let Some(outcome) = extract_json_field(json, "outcome") else {
+        return GateRecordStatus::Incomplete("missing `outcome` in gate_evidence.json".to_owned());
+    };
+    if outcome != "PASS" {
+        return GateRecordStatus::Incomplete(format!("gate outcome `{outcome}` != PASS"));
+    }
+    let Some(date) = extract_json_field(json, "date") else {
+        return GateRecordStatus::Incomplete("missing `date` in gate_evidence.json".to_owned());
+    };
+    if !is_iso_date(date) || !md.contains(date) {
+        return GateRecordStatus::Incomplete(format!(
+            "invalid or unmatched gate record date `{date}`"
+        ));
+    }
     let Some(commit) = extract_json_field(json, "commit") else {
         return GateRecordStatus::Incomplete("missing `commit` in gate_evidence.json".to_owned());
     };
     if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
         return GateRecordStatus::Incomplete(format!("malformed commit `{commit}`"));
     }
-    if let Some(exp) = expected_commit
+    if let Some(exp) = strict_commit
         && commit != exp
     {
         return GateRecordStatus::PendingStale(format!(
@@ -357,6 +410,22 @@ fn validate_g_id_70_record(
     if !md.contains(commit) || !md.contains(live_input_digest) {
         return GateRecordStatus::PendingStale(
             "G-ID-70.md missing matching commit or live execution_input_digest (PENDING)".to_owned(),
+        );
+    }
+    if json.matches("\"planted_outcome\": \"FAIL\"").count() != 3
+        || json.contains("\"planted_outcome\": \"PASS\"")
+    {
+        return GateRecordStatus::Incomplete(
+            "gate_evidence.json must record planted_outcome == FAIL for all 3 G-ID-70 arms"
+                .to_owned(),
+        );
+    }
+    if json.matches("\"honest_outcome\": \"PASS\"").count() != 3
+        || json.contains("\"honest_outcome\": \"FAIL\"")
+    {
+        return GateRecordStatus::Incomplete(
+            "gate_evidence.json must record honest_outcome == PASS for all 3 G-ID-70 arms"
+                .to_owned(),
         );
     }
     for (needle, label) in [
@@ -386,8 +455,9 @@ fn validate_g_id_70_record(
 }
 
 /// BD-454.09: Verify candidate-bound `G-ID-70` gate record (`docs/delivery/gates/G-ID-70.md` +
-/// `docs/delivery/BD-454/gate_evidence.json`) and confirm stale revision / mutated digest yields
-/// `PENDING`.
+/// `docs/delivery/BD-454/gate_evidence.json`) under `§50.0` / `INV-WEDGE-04` (bound by verified
+/// `execution_input_digest` so receipt/unrelated commits never stale it, while any edit to the 11
+/// `INPUT_FILES`, stale commit copy, or corrupted BD-063 schema/outcomes fails closed).
 #[test]
 fn bd_454_09_gate_record_schema_and_stale_binding_check() {
     let started = Instant::now();
@@ -398,7 +468,15 @@ fn bd_454_09_gate_record_schema_and_stale_binding_check() {
     let json_path = repo_root.join("docs/delivery/BD-454/gate_evidence.json");
     let require_record = std::env::var("FCHEM_BD454_REQUIRE_RECORD").is_ok_and(|v| v == "1");
 
-    if !md_path.exists() || !json_path.exists() {
+    // Half-present record ALWAYS fails (never silently skip when one of the two files is missing).
+    assert_eq!(
+        md_path.exists(),
+        json_path.exists(),
+        "half-present G-ID-70 gate record: md_exists={} json_exists={}",
+        md_path.exists(),
+        json_path.exists()
+    );
+    if !md_path.exists() {
         assert!(
             !require_record,
             "FCHEM_BD454_REQUIRE_RECORD=1 set but G-ID-70 gate record files are missing (live_digest={live_digest})"
@@ -408,11 +486,10 @@ fn bd_454_09_gate_record_schema_and_stale_binding_check() {
 
     let md = std::fs::read_to_string(&md_path).unwrap();
     let json = std::fs::read_to_string(&json_path).unwrap();
-    let expected_commit = std::env::var("FCHEM_GIT_REV")
-        .ok()
-        .filter(|r| r.len() == 40 && r.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
 
-    let status = validate_g_id_70_record(&md, &json, &live_digest, expected_commit.as_deref());
+    // Live check binds via execution_input_digest + matching 40-hex commit in md & json
+    // (INV-WEDGE-04: committing the receipt itself or unrelated files must not stale the record).
+    let status = validate_g_id_70_record(&md, &json, &live_digest, None);
     assert_eq!(
         status,
         GateRecordStatus::Pass,
@@ -421,7 +498,7 @@ fn bd_454_09_gate_record_schema_and_stale_binding_check() {
         b3(json.as_bytes())
     );
 
-    // Negative check: stale commit MUST yield PendingStale (PENDING), never PASS!
+    // Negative check 1: stale commit copy MUST yield PendingStale (PENDING), never PASS!
     let stale_commit = "0000000000000000000000000000000000000000";
     let real_commit = extract_json_field(&json, "commit").unwrap();
     let stale_json = json.replace(real_commit, stale_commit);
@@ -436,7 +513,7 @@ fn bd_454_09_gate_record_schema_and_stale_binding_check() {
         matches!(stale_status, GateRecordStatus::PendingStale(_)),
         "stale commit must yield PendingStale, got {stale_status:?}"
     );
-    // Negative check: mutated live execution_input_digest MUST yield PendingStale!
+    // Negative check 2: mutated live execution_input_digest MUST yield PendingStale!
     let mutated = validate_g_id_70_record(
         &md,
         &json,
@@ -447,6 +524,22 @@ fn bd_454_09_gate_record_schema_and_stale_binding_check() {
         matches!(mutated, GateRecordStatus::PendingStale(_)),
         "mismatched execution_input_digest must yield PendingStale, got {mutated:?}"
     );
+    // Negative check 3: corrupted BD-063 schema/outcomes/date MUST yield Incomplete!
+    for bad_json in [
+        json.replace("\"outcome\": \"PASS\"", "\"outcome\": \"FAIL\""),
+        json.replace("\"planted_outcome\": \"FAIL\"", "\"planted_outcome\": \"PASS\""),
+        json.replace("\"honest_outcome\": \"PASS\"", "\"honest_outcome\": \"FAIL\""),
+        json.replace("\"schema\": \"fchem.gate-arm-record.v1\"", "\"schema\": \"wrong\""),
+        json.replace("\"date\": \"", "\"removed_date\": \""),
+    ] {
+        assert!(
+            matches!(
+                validate_g_id_70_record(&md, &bad_json, &live_digest, None),
+                GateRecordStatus::Incomplete(_)
+            ),
+            "corrupted BD-063 record must fail Incomplete"
+        );
+    }
 
     emit_bd454(
         &LogLine::check("BD-454.09", "gate-record", started)
