@@ -17,8 +17,18 @@ pub enum RefusalCode {
     StateRequired,
     /// `FCHEM-ID-UNKNOWN-COMPOSITION`: an ingredient of unknown composition (an opaque grade) has no structure.
     UnknownComposition,
-    /// `FCHEM-ID-SOURCE-AMBIGUOUS`: one upstream key spelling offered for two different key records (§30.7 rule 6).
+    /// `FCHEM-ID-SOURCE-AMBIGUOUS`: one upstream key spelling offered for two different key records (§30.7 rule 6),
+    /// or multiple eligible cards matching one estimand query with no registered disambiguating selector (§8.1; BD-454.04).
     SourceAmbiguous,
+    /// `FCHEM-ID-ESTIMAND-MISMATCH`: convention or estimand mismatch (e.g. DSC midpoint relabelled as onset, or
+    /// uncalibrated axis/channel) without a registered `ProtocolTransfer` (§8.1, PD-176, G-ID-70; BD-454.03/.07).
+    EstimandMismatch,
+    /// `FCHEM-ID-POOLED-METHOD`: pooling across distinct measurement method keys without a registered
+    /// `ProtocolTransfer` (INV-ID-04, §8.1; BD-454.03).
+    PooledMethod,
+    /// `FCHEM-ID-JOINT-SUPPORT`: requested combination of axes or sources lacking joint support (only disjoint
+    /// marginal supports exist; never pooled; §8.1, §29.6; BD-454.05).
+    JointSupport,
     /// `FCHEM-ID-EQUIVALENCE-TRANSPORT`: a relation does not preserve the requested scientific semantics.
     EquivalenceTransport,
     /// A normalization adapter preserves the molecular parser's typed refusal and repair actions.
@@ -36,6 +46,9 @@ impl RefusalCode {
             Self::StateRequired => "FCHEM-ID-STATE-REQUIRED",
             Self::UnknownComposition => "FCHEM-ID-UNKNOWN-COMPOSITION",
             Self::SourceAmbiguous => "FCHEM-ID-SOURCE-AMBIGUOUS",
+            Self::EstimandMismatch => "FCHEM-ID-ESTIMAND-MISMATCH",
+            Self::PooledMethod => "FCHEM-ID-POOLED-METHOD",
+            Self::JointSupport => "FCHEM-ID-JOINT-SUPPORT",
             Self::EquivalenceTransport => "FCHEM-ID-EQUIVALENCE-TRANSPORT",
             Self::Molecular(code) => code.as_str(),
             Self::Codec(code) => code.as_str(),

@@ -23,8 +23,13 @@
 //! legacy key anchor lives in `grant()` (BD-450). Being the anchor key grants nothing: admission is `fchem-admit`'s.
 
 use super::{RecordStore, UpstreamKeyKind};
+use crate::estimand::{
+    CalibrationStatus, CheckpointClass, ConditionAxis, Estimand, EstimandId, EstimandKeyId,
+    InterventionSpec, MeasurementOperatorRef, PopulationScale, TargetCondition, estimand_digest,
+};
 use crate::refusal::{Error, Refusal, RefusalCode, Result};
-use fchem_elements::codec::Id;
+use fchem_elements::codec::{Encoder, Id};
+use fs_qty::semantic::QuantityKind;
 use std::collections::BTreeMap;
 
 /// The mandatory axis OPEN-ID-01 gives no default.
@@ -151,7 +156,10 @@ pub enum AnchorRole {
     Never,
 }
 
-/// One registered property key.
+/// Domain tag of an estimand-bound registry key identity (`BD-454.02`).
+pub const ESTIMAND_KEY_DOMAIN: &str = "org.franken-chemistry.estimand-key.v1";
+
+/// One registered property key, optionally carrying its semantic [`Estimand`] (`BD-454.02`; §8.1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyEntry {
     name: String,
@@ -159,6 +167,7 @@ pub struct KeyEntry {
     convention: String,
     mandatory_axes: Vec<String>,
     anchor: AnchorRole,
+    estimand: Option<Estimand>,
 }
 
 impl KeyEntry {
@@ -175,7 +184,14 @@ impl KeyEntry {
             convention: convention.to_owned(),
             mandatory_axes: mandatory_axes.iter().map(|a| (*a).to_owned()).collect(),
             anchor,
+            estimand: None,
         }
+    }
+
+    /// Bind a semantic [`Estimand`] to this key entry (`BD-454.02`; §8.1).
+    pub fn with_estimand(mut self, estimand: Estimand) -> Self {
+        self.estimand = Some(estimand);
+        self
     }
 
     pub fn name(&self) -> &str {
@@ -199,10 +215,107 @@ impl KeyEntry {
         self.anchor
     }
 
+    /// The semantic [`Estimand`] bound to this key, if declared (`BD-454.02`).
+    pub fn estimand(&self) -> Option<&Estimand> {
+        self.estimand.as_ref()
+    }
+
+    /// The canonical 32-byte estimand digest bound to this key (`BD-454.02`).
+    pub fn estimand_digest(&self) -> Option<EstimandId> {
+        self.estimand.as_ref().map(estimand_digest)
+    }
+
+    /// Content-addressed 32-byte key identity hashing key metadata AND its estimand digest
+    /// (`BD-454.02`; §8.1): any change to the estimand mints a distinct `EstimandKeyId`.
+    pub fn key_id(&self) -> EstimandKeyId {
+        let mut encoder = Encoder::new();
+        encoder.str_field(&self.name);
+        encoder.str_field(self.method.as_str());
+        encoder.str_field(&self.convention);
+        encoder.raw(&(self.mandatory_axes.len() as u64).to_le_bytes());
+        for axis in &self.mandatory_axes {
+            encoder.str_field(axis);
+        }
+        encoder.str_field(match self.anchor {
+            AnchorRole::AnchorKey => "anchor-key",
+            AnchorRole::MethodKey => "method-key",
+            AnchorRole::Never => "never",
+        });
+        let digest = self.estimand_digest();
+        encoder.field(&digest);
+        let hash = fs_blake3::hash_domain(ESTIMAND_KEY_DOMAIN, &encoder.finish());
+        EstimandKeyId::from_full_bytes(*hash.as_bytes())
+    }
+
     /// Whether OPEN-ID-01 applies: the key declares `heating_rate`.
     pub fn requires_heating_rate(&self) -> bool {
         self.mandatory_axes.iter().any(|a| a == HEATING_RATE)
     }
+}
+
+fn default_tg_estimand(name: &str, method: MethodFamily, axes: &[&str]) -> Estimand {
+    let (conv_slug, impl_id, calibration) = match name {
+        "tg_dsc_midpoint" => (
+            "dsc_half_step",
+            "impl:dsc-iso11357-v1",
+            CalibrationStatus::Calibrated,
+        ),
+        "tg_dsc_onset" => (
+            "dsc_extrapolated_onset",
+            "impl:dsc-iso11357-v1",
+            CalibrationStatus::Calibrated,
+        ),
+        "tg_dma_tan_delta_peak" => (
+            "dma_tan_delta_peak",
+            "impl:dma-astm-e1640-v1",
+            CalibrationStatus::Calibrated,
+        ),
+        "tg_dma_loss_modulus_peak" => (
+            "dma_loss_modulus_peak",
+            "impl:dma-astm-e1640-v1",
+            CalibrationStatus::Calibrated,
+        ),
+        "tg_dma_storage_onset" => (
+            "dma_storage_onset",
+            "impl:dma-astm-e1640-v1",
+            CalibrationStatus::Calibrated,
+        ),
+        "tg_tma" => (
+            "tma_inflection",
+            "impl:tma-astm-e1545-v1",
+            CalibrationStatus::Calibrated,
+        ),
+        _ => (
+            "legacy_unstated",
+            "impl:legacy-unstated",
+            CalibrationStatus::Uncalibrated,
+        ),
+    };
+    let history = InterventionSpec::new(
+        "standard_thermal_history",
+        "as_received",
+        CheckpointClass::Conditioned,
+    )
+    .expect("canonical §8.2 intervention");
+    let operator = MeasurementOperatorRef::new(
+        format!("op:{name}"),
+        method,
+        conv_slug,
+        impl_id,
+        calibration,
+    )
+    .expect("canonical §8.2 operator ref");
+    let condition = TargetCondition::from_axes(
+        axes.iter().map(|&axis| (axis, ConditionAxis::Unknown)),
+    )
+    .expect("canonical §8.2 axes");
+    Estimand::new(
+        QuantityKind::AbsoluteTemperature,
+        PopulationScale::Specimen,
+        history,
+        operator,
+        condition,
+    )
 }
 
 /// `snake_case` (§8.1; §30.4 rule 1): `[a-z][a-z0-9]*(_[a-z0-9]+)*`, at most 128 bytes.
@@ -227,12 +340,14 @@ pub struct KeyRegistry {
 }
 
 impl KeyRegistry {
-    /// The §8.2 Tg family, with the legacy key recorded under both of its spellings.
+    /// The §8.2 Tg family, with canonical semantic [`Estimand`]s bound to every key (`BD-454.02`)
+    /// and the legacy key recorded under both of its spellings.
     pub fn tg() -> Self {
         let entries = TG_KEYS
             .iter()
             .map(|(name, method, convention, axes, anchor)| {
                 KeyEntry::new(name, *method, convention, axes, *anchor)
+                    .with_estimand(default_tg_estimand(name, *method, axes))
             })
             .collect();
         Self::build(entries, &[(LEGACY_TG, LEGACY_TG_COMPILED)])

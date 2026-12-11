@@ -189,20 +189,20 @@ pub(super) fn vertices(
     loop {
         let mut equations = equalities.clone();
         equations.extend(indices.iter().map(|index| inequalities[*index].clone()));
-        if let Some(basis) = reduce(equations, n)? {
-            if basis.len() == n {
-                // Full rank gives one pivot in every column, ordered by column.
-                let point: Vec<Rational> = basis.iter().map(|row| row.bound).collect();
-                let mut feasible = true;
-                for inequality in &inequalities {
-                    if dot(&inequality.coefficients, &point)? > inequality.bound {
-                        feasible = false;
-                        break;
-                    }
+        if let Some(basis) = reduce(equations, n)?
+            && basis.len() == n
+        {
+            // Full rank gives one pivot in every column, ordered by column.
+            let point: Vec<Rational> = basis.iter().map(|row| row.bound).collect();
+            let mut feasible = true;
+            for inequality in &inequalities {
+                if dot(&inequality.coefficients, &point)? > inequality.bound {
+                    feasible = false;
+                    break;
                 }
-                if feasible {
-                    vertices.insert(point);
-                }
+            }
+            if feasible {
+                vertices.insert(point);
             }
         }
         checked += 1;

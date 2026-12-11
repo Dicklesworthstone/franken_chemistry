@@ -14,7 +14,7 @@ Journey step served: `J-B-01 / J0-network identity stage` (first receipt, §44.2
 `J-A-01 / J0-touch identity stage`. Crate created 2026-11-30; G-SUB-06 asks BD-065 to list it in
 `crates_exercised` within 14 days.
 
-Module families: [equivalence, equivalence_mapping, formulation_concept, material, record, refusal, registry, state, structure, transport].
+Module families: [equivalence, equivalence_mapping, estimand, formulation_concept, material, record, refusal, registry, state, structure, transport].
 
 The `fchem-*` edges of §44.2 row 7 are `fchem-molgraph`, `fchem-polymer` and `fchem-formulation`, all three declared:
 polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. The §30.1 codec and `Id<K>` come from
@@ -22,6 +22,18 @@ polymer owns `PolymerSpecId` and `NetworkModelId`, formulation `IngredientRef`. 
 
 ## Public types and semantics
 
+- `estimand` (BD-454.01–.05; §8.1; ADR-073, G-ID-70): `Estimand { quantity: fs_qty::QuantityKind, scale:
+  PopulationScale, history: InterventionSpec, operator: MeasurementOperatorRef, condition: TargetCondition }` and
+  `ProtocolTransfer { from: EstimandOrImpl, to: EstimandOrImpl, mapping: TransferModelRef, uncertainty:
+  UncertaintySourceId, domain: ValidityDomain, version: u32 }`. `operator` is held strictly by reference
+  (`fchem-specimen` owns `MeasurementModel` at BD-453). `estimand_digest` exports the canonical 32-byte `EstimandId`
+  for `KeyEntry::key_id` (`EstimandKeyId`) and L4 `ProtocolCard`s (verified on cards at BD-142). `comparable(a, b,
+  transfers)` returns `Same`, `TransferRequired(transfer)` or `Incomparable(reason)` before any pooling, scoring or
+  anchoring: uncalibrated axes are always `Incomparable`, differing operators never return `Same`, cross-method joins
+  without a transfer refuse `FCHEM-ID-POOLED-METHOD`, and convention changes without a transfer refuse
+  `FCHEM-ID-ESTIMAND-MISMATCH` (PD-176). `select_card` / `compare_selected_cards` enforce `FCHEM-ID-SOURCE-AMBIGUOUS`
+  when multiple eligible cards match without a registered `CardSelector`; `check_joint_support` enforces
+  `FCHEM-ID-JOINT-SUPPORT` so disjoint marginal axis supports are never pooled.
 - `equivalence` (BD-552.01): `NormalizationId` plus a positive version, the five `EquivalencePurpose` variants,
   immutable `EquivalenceClass` (`equiv`) and separate `NormalizationReceipt` records. Class identity hashes only
   normalization, version, purpose and normalized form. `NormalizationReceipt::from_smiles` recomputes the existing
@@ -144,10 +156,12 @@ Typed `FCHEM-ID-*` refusals (§29.6 ID row) with ranked repairs, plus two integr
 | `FCHEM-ID-STATE-REQUIRED` | A state-sensitive law meets phase `unstated`; a phase tag outside the closed vocabulary (BD-043.04 defaults) | Record the achieved phase with a listed tag; add a tag by review |
 | `FCHEM-ID-UNKNOWN-COMPOSITION` | An opaque grade is resolved to a structure | Supply its composition, or use measured cards only |
 | `FCHEM-ID-MISSING-AXIS` | An opaque grade's name, a named supplier or a spec revision label is blank (§31.1); a `Polymer` or `PcmSubassembly` reference is resolved to a structure (no §30.2 kind) | State the value as the datasheet prints it, or record that the spec names no supplier; resolve a capsule's core and shell, or a spec's repeat units, separately |
-| `FCHEM-ID-SOURCE-AMBIGUOUS` | At M0: one upstream key spelling offered for two key records, or a reused key's compiled spelling that is another registered key's name (`KeyRegistry::build`). Its card-selection use (several eligible cards, no registered selector) arrives with BD-454 at M1 | Name the manifest version; record one spelling pair |
+| `FCHEM-ID-SOURCE-AMBIGUOUS` | One upstream key spelling offered for two key records, a reused key's compiled spelling that is another registered key's name (`KeyRegistry::build`), or multiple eligible cards matching one estimand query with no registered disambiguating `CardSelector` (`select_card`, BD-454.04) | Name the manifest version; record one spelling pair; register an explicit `CardSelector` |
 | `FCHEM-ID-COMPOSITION-UNCLOSED` | Malformed canonical bytes, a truncated identity, a non-identifier key spelling (the shared codec's code) | Supply encoder-produced bytes and full 64-hex ids |
 | `FCHEM-ID-EQUIVALENCE-TRANSPORT` | A transport request lacks a matching canonical-graph invariant proof; every empirical-property request or physical-evidence merge at M0 | Preserve actual species and observations; recompute the graph invariant or obtain a registered property-, condition- and state-specific model |
-| `FCHEM-ID-ESTIMAND-MISMATCH`, `FCHEM-ID-JOINT-SUPPORT` | Not raised yet: arrive with BD-454 at M1 (G-ID-70; §8.1) | — |
+| `FCHEM-ID-ESTIMAND-MISMATCH` | Convention or estimand mismatch (e.g. PD-176 DSC midpoint relabelled as onset), uncalibrated measurement axis, or legacy key offered as an anchor without a registered `ProtocolTransfer` (`comparable`, `check_comparable_for_use`, BD-454.03/.07) | Register a validated `ProtocolTransfer` with `uncertainty` and `ValidityDomain`, or keep estimands unpooled |
+| `FCHEM-ID-POOLED-METHOD` | Cross-method pooling (e.g. DSC with DMA) without a registered `ProtocolTransfer` (INV-ID-04; `comparable`, BD-454.03) | Register a validated `ProtocolTransfer` or keep method keys separate |
+| `FCHEM-ID-JOINT-SUPPORT` | Requested axis combination lacking joint support on any single `SupportRecord` (disjoint marginal records never pooled; `check_joint_support`, BD-454.05) | Acquire or cite a record measuring all requested axes jointly |
 
 Integrity faults: `Error::Collision`, a hash collision on distinct content, is Sev-0 (§13 table) and is an incident,
 never a refusal to repair; `Error::RevisionNotZero` is a revision other than 0 on the xtask path (use
@@ -199,6 +213,7 @@ on the §45.4 `OPEN-SUB-102` single-ISA branch.
 | `IngredientRef::id`, `display`, `case`, its codec; `OpaqueGrade::new`, accessors; `SpecRevisionRef::new`, accessors; `Supplier::named`, `name`; `LicenseTier::tag`, `display_name`, `from_display_name` | ExactValue | n/a (exact) | cross-isa | none | shown: rch x86_64 Linux workers |
 | `KeyRegistry::tg`, `build`, `entries`, `entry`, `get`, `spellings`, `check_query` (f64 comparisons only, no arithmetic); `KeyQuery::from_validity`, `to_validity` (bounds carried as bits); `KeyEntry`, `MethodFamily` accessors | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
 | `Rekey::new`, `validate`, `id`, `file_name`, `to_text`, `parse_text`, its codec; `load_dir`; `AddedAxis::new`, `unknown`, `approximate`; `PackRef::new` | ExactValue | Proof | cross-isa | none | shown: rch worker ISA |
+| `Estimand::{new, digest, digest_b3}`, `estimand_digest`, `estimand_for_seed_v1_row`, `estimand_of_rekey`, `ProtocolTransfer::{new, id, domain_covers}`, `KeyEntry::{with_estimand, estimand, estimand_digest, key_id}`, `comparable`, `check_comparable_for_use`, `select_card`, `compare_selected_cards`, `check_joint_support` (BD-454; byte/order comparisons only, no float arithmetic) | ExactValue | Proof | cross-isa | none | shown: rch x86_64 Linux workers; single-ISA policy above |
 
 ## Cancellation behavior
 
@@ -233,7 +248,9 @@ names a test that does not exist (§48.2). Rows marked "not yet" are owned gates
 | G-ID-90 immutable versioned identities, purpose-typed equivalence (partial BD-552.01/.06) | Version alias, forged normalization preimage, mismatched graph proof, PD-445 property/evidence transport across retrieval | `equivalence::decoder_rechecks_graph_receipt_and_rejects_forged_preimage`; `equivalence::graph_proof_is_scoped_to_invariant_subjects_and_version`; `equivalence::retrieval_of_salt_parent_never_drops_counterions_or_transfers_properties` | `equivalence::equivalent_spellings_share_class_but_keep_distinct_receipts_and_preimages`; `equivalence::seeded_serialization_and_version_properties_preserve_historical_bytes`; `equivalence::seeded_retrieval_queries_never_authorize_transport` |
 | G-ID-90 attributed normalizer migrations (BD-552.02 slice) | Missing review attribution, ambiguous context, noncanonical set order, inherited authority alias | `equivalence_mapping::decoder_rejects_noncanonical_sets_unknown_variant_and_missing_review_fields`; `equivalence_mapping::planted_omission_of_attribution_is_detectable`; `equivalence_mapping::missing_attribution_invalid_cardinality_and_mixed_contexts_refuse` | `equivalence_mapping::four_variants_round_trip_with_full_class_preimages_and_attribution`; `equivalence_mapping::seeded_splits_are_order_invariant_and_never_alias_old_authority` |
 | G-ID-90 founder-stable formulation lineage (BD-552.03 slice) | Chain-dependent concept hash, altered recipe fields, substituted prior batch metadata, split used as replacement authority | `formulation_concept::recipe_amounts_basis_and_every_slot_axis_are_preserved`; `formulation_concept::caller_cannot_substitute_unhashed_prior_batch_metadata`; `formulation_concept::split_merge_unresolved_and_retrieval_relations_never_authorize_recipe_reencoding` | `formulation_concept::concept_hash_has_only_the_founder_under_the_pinned_domain`; `formulation_concept::second_third_and_branched_reencodings_leave_every_old_identity_and_byte_unchanged`; `formulation_concept::thousand_seeded_lineages_keep_founder_hash_and_all_historical_bytes` |
-| G-ID-70 estimand comparability | PD-176 (a DSC midpoint relabelled as onset refuses `FCHEM-ID-ESTIMAND-MISMATCH`) | not yet: BD-454 (M1) | not yet |
+| G-ID-70 relabelled convention (BD-454.07) | PD-176: a DSC midpoint relabelled as an onset without a registered `ProtocolTransfer`, accepted | `g_id_70::g_id_70_relabelled_convention_planted_pd176_fails` | `g_id_70::g_id_70_relabelled_convention_honest_refuses_estimand_mismatch` |
+| G-ID-70 software revision (BD-454.07) | Software revision without a registered transfer refuses (honest transfer pools; plan names no PD for this arm) | `g_id_70::g_id_70_software_revision_without_transfer_refuses` | `g_id_70::g_id_70_software_revision_honest_with_registered_transfer_pools` |
+| G-ID-70 uncalibrated axis (BD-454.07) | Same extraction code on an uncalibrated axis treated as equivalent | `g_id_70::g_id_70_uncalibrated_axis_planted_same_code_equiv_fails` | `g_id_70::g_id_70_uncalibrated_axis_honest_is_incomparable` |
 | G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | not yet: every crate's arm at M0 | not yet |
 | Tg key family (BD-055.01) | An omitted, `heating_rate_known [0,0]`, zero, negative or NaN heating rate; a prefixed, non-snake_case or duplicate key; a legacy entry under one spelling; a compiled spelling bound twice or naming another registered key | `tg_keys::tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it`, `tg_keys::tg_keys_unit_legacy_key_records_both_spellings`, `tg_keys::tg_keys_unit_historical_records_keep_unknown_context_as_known_00` | `tg_keys::tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules`, `tg_keys::tg_keys_property_mandatory_axis_check_matches_the_oracle` |
 | rekey.v1 record type (BD-055.02) | A missing field; an unregistered target key; a sixth `method_family` in text and in canonical bytes; misspelled axes; an anchor on the legacy key; an anchor on a DSC midpoint that adds `heating_rate_known [0,0]`; a source label `-` (the text form's "no label") | `rekey_record::rekey_unit_missing_field_is_refused_and_the_address_is_stable`, `rekey_record::rekey_unit_unregistered_target_key_is_refused`, `rekey_record::rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused`, `rekey_record::rekey_unit_source_label_dash_is_refused_so_the_text_form_is_one_to_one`, `rekey_record::rekey_unit_anchor_on_a_midpoint_needs_a_stated_heating_rate` | `rekey_record::rekey_property_encode_decode_encode_is_byte_identical` |
@@ -261,7 +278,8 @@ Further unit, property and e2e tests: `record` (Sev-0 collision unit tests in `s
   unit, and its key ignores site typing (`fchem_polymer::RepeatUnit::key` is the typed key).
 - `MaterialStateId` revision 0 only; no supersession, specimen, exposure or lot identity (BD-045, fs-matdb).
 - A Tg key names a method and its context; it certifies neither the method nor the value. Anchoring is decided
-  elsewhere (GR-3, BD-450); estimand comparability and pooling refusals are BD-454's and BD-050's. A `rekey.v1`
-  record is identity for a relabelling, not a property claim; the five records keep `anchor_eligible = false`.
+  elsewhere (GR-3, BD-450); estimand comparability and pooling refusals (`BD-454`) check metrological comparability
+  by operator reference without minting `Verified` or `Validated` or dereferencing `MeasurementModel` (`BD-453`). A
+  `rekey.v1` record is identity for a relabelling, not a property claim; the five records keep `anchor_eligible = false`.
 - OPEN (BD-055): re-emitting the five rows under UA-03's `ThermalTransitionTestContext` is not built (the plan's
   re-key target once UA-03 lands); `data/chemreg/SEAL` is BD-056's.

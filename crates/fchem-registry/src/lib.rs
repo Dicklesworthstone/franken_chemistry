@@ -24,6 +24,7 @@
 
 pub mod equivalence;
 pub mod equivalence_mapping;
+pub mod estimand;
 pub mod formulation_concept;
 pub mod material;
 pub mod record;
@@ -39,6 +40,16 @@ pub use equivalence::{
 };
 pub use equivalence_mapping::{
     EquivalenceMapping, EquivalenceMappingId, EquivalenceMappingKind, MappingVariant,
+};
+pub use estimand::{
+    CalibrationStatus, CardSelector, CheckpointClass, Comparability, ConditionAxis, EligibleCard,
+    Estimand, EstimandId, EstimandKeyId, EstimandKeyKind, EstimandKind, EstimandOrImpl,
+    IncomparableReason, InterventionSpec, JointSupportQuery, MeasurementOperatorRef,
+    PopulationScale, ProtocolTransfer, ProtocolTransferId, ProtocolTransferKind, QUANTITY_KINDS,
+    SelectedCard, SupportRecord, TargetCondition, TransferModelRef, TransferRegistry,
+    UncertaintySourceId, check_comparable_for_use, check_joint_support, comparable,
+    compare_selected_cards, estimand_digest, estimand_for_seed_v1_row, estimand_of_rekey,
+    parse_quantity_kind, quantity_kind_name, select_card,
 };
 pub use formulation_concept::{
     FormulationConcept, FormulationConceptId, FormulationConceptKind, FormulationLineage,

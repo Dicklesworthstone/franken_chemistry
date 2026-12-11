@@ -421,10 +421,10 @@ impl MwdAmbiguitySet {
             return Ok(false);
         }
         for exclusion in &self.exclusions {
-            if let Ok(index) = self.support.points.binary_search(&exclusion.population) {
-                if !number_fractions[index].is_zero() {
-                    return Ok(false);
-                }
+            if let Ok(index) = self.support.points.binary_search(&exclusion.population)
+                && !number_fractions[index].is_zero()
+            {
+                return Ok(false);
             }
         }
         for constraint in &self.constraints {
