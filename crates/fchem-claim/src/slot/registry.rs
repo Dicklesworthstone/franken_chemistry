@@ -17,6 +17,7 @@
 //! **Digest.** BLAKE3, domain `org.franken-chemistry.slot-registry.v1`, over the canonical text: laws, slots and
 //! admissions each sorted by identity and every list sorted. Load order never changes it.
 
+use super::conversion_table::{ConversionLawId, SlotConversionTable};
 use super::data::{self, Table, Value};
 use super::semantics::{
     AxisId, Label, SlotId, SlotSemantics, check_law_path, parse_quantity_kind, quantity_kind_name,
@@ -225,11 +226,14 @@ impl ProviderRef {
     }
 }
 
-/// One provider's admission record for a slot: its verdict history, tombstones included.
+/// One provider's admission record for a slot: its verdict history, tombstones included,
+/// plus optional declared offered semantics and registered §12.3 conversion id.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Admission {
     provider: ProviderRef,
     history: VerdictHistory,
+    offered_semantics: Option<SlotSemantics>,
+    conversion: Option<ConversionLawId>,
 }
 
 impl Admission {
@@ -243,6 +247,14 @@ impl Admission {
 
     pub fn current(&self) -> &AdmissionVerdict {
         self.history.current()
+    }
+
+    pub fn offered_semantics(&self) -> Option<&SlotSemantics> {
+        self.offered_semantics.as_ref()
+    }
+
+    pub fn conversion(&self) -> Option<ConversionLawId> {
+        self.conversion
     }
 }
 
@@ -539,10 +551,37 @@ fn admission(table: &Table) -> Result<(SlotId, Admission)> {
         .iter()
         .map(|v| AdmissionVerdict::parse(v))
         .collect::<Result<Vec<_>>>()?;
+    let offered_semantics = match f.opt_string("offered_semantics")? {
+        Some(raw) => Some(SlotSemantics::parse_text(raw)?),
+        None => None,
+    };
+    let conversion = match f.opt_string("conversion")? {
+        Some(raw) => Some(ConversionLawId::parse(raw).ok_or_else(|| {
+            Refusal::new(
+                RefusalCode::SlotSemantics,
+                format!("admission for {slot} names unregistered §12.3 conversion id {raw:?}"),
+                "Use a registered conversion id declared in crates/fchem-claim/data/slot_conversions.toml.",
+            )
+        })?),
+        None => None,
+    };
     f.finish()?;
+    if offered_semantics.is_none() && conversion.is_some() {
+        return Err(Refusal::malformed(
+            "admission declares `conversion` without `offered_semantics`",
+        ));
+    }
     let history = VerdictHistory::from_entries(verdicts)
         .ok_or_else(|| Refusal::malformed("an admission holds at least one verdict"))?;
-    Ok((slot, Admission { provider, history }))
+    Ok((
+        slot,
+        Admission {
+            provider,
+            history,
+            offered_semantics,
+            conversion,
+        },
+    ))
 }
 
 impl SlotRegistry {
@@ -619,6 +658,59 @@ impl SlotRegistry {
                         entry.provider.output_path()
                     )),
                 ));
+            }
+            if let Some(offered) = &entry.offered_semantics {
+                if offered == &spec.semantics {
+                    if entry.conversion.is_some() {
+                        return Err(at(
+                            name,
+                            table.line,
+                            Refusal::new(
+                                RefusalCode::SlotSemantics,
+                                format!(
+                                    "admission for {slot} declares a conversion when offered_semantics already equals slot semantics"
+                                ),
+                                "Omit `conversion` when offered_semantics matches the target slot semantics.",
+                            ),
+                        ));
+                    }
+                } else {
+                    let conv_id = entry.conversion.ok_or_else(|| {
+                        at(
+                            name,
+                            table.line,
+                            Refusal::new(
+                                RefusalCode::SlotSemantics,
+                                format!(
+                                    "admission for {slot} offers `{}` for target `{}` with no registered §12.3 conversion",
+                                    offered.to_text(),
+                                    spec.semantics.to_text()
+                                ),
+                                "Declare a registered conversion row from slot_conversions.toml or match the slot semantics.",
+                            ),
+                        )
+                    })?;
+                    let conv_table = SlotConversionTable::shared()
+                        .map_err(|r| at(name, table.line, r.clone()))?;
+                    let matches = conv_table
+                        .get(conv_id)
+                        .is_some_and(|law| law.matches_pair(offered, &spec.semantics));
+                    if !matches {
+                        return Err(at(
+                            name,
+                            table.line,
+                            Refusal::new(
+                                RefusalCode::SlotSemantics,
+                                format!(
+                                    "registered conversion `{conv_id}` does not cover `{}` -> `{}` for slot {slot}",
+                                    offered.to_text(),
+                                    spec.semantics.to_text()
+                                ),
+                                "Select a registered §12.3 conversion row matching the offered and target SlotSemantics.",
+                            ),
+                        ));
+                    }
+                }
             }
             spec.admissions.push(entry);
             spec.admissions.sort_by(|a, b| a.provider.cmp(&b.provider));
@@ -760,6 +852,12 @@ fn emit(laws: &BTreeMap<String, LawEntry>, slots: &BTreeMap<SlotId, SlotSpec>) -
                 quote(p.version.as_str()),
                 quote_list(record.history.entries().iter().map(AdmissionVerdict::as_str))
             ));
+            if let Some(offered) = &record.offered_semantics {
+                out.push_str(&format!("offered_semantics = {}\n", quote(&offered.to_text())));
+            }
+            if let Some(conv) = record.conversion {
+                out.push_str(&format!("conversion = {}\n", quote(conv.as_str())));
+            }
         }
     }
     out

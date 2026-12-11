@@ -108,6 +108,13 @@ pub fn convert_volume_basis_scalar(
         VolumeDirection::ReferenceToCurrent => input.value / vr.j,
         VolumeDirection::CurrentToReference => input.value * vr.j,
     };
+    if !converted.is_finite() {
+        return Err(Refusal::new(
+            RefusalCode::OutOfDomain,
+            format!("volume-basis scalar conversion overflowed finite binary64 (got {converted})"),
+            "Supply finite value and volume ratio J within representable binary64 range.",
+        ));
+    }
     Ok(VolumeBasisScalarOutput {
         converted_value: if converted == 0.0 { 0.0 } else { converted },
         j: vr.j,
@@ -200,23 +207,24 @@ pub fn convert_stress_volume_basis(input: &StressConversionInput) -> Result<Stre
         }
     };
     let det_f = f.det();
-    if !det_f.is_finite() || det_f <= 0.0 {
+    if !det_f.is_finite() || det_f <= 1e-300 {
         return Err(Refusal::new(
             RefusalCode::OutOfDomain,
-            format!("deformation gradient F must have det(F) > 0, got {det_f}"),
+            format!("deformation gradient F must have well-conditioned det(F) > 1e-300, got {det_f}"),
             "Supply an orientation-preserving finite deformation gradient F with det(F) > 0.",
         ));
     }
     let converted = match (input.from_measure, input.to_measure) {
         (StressMeasure::FirstPiolaKirchhoff, StressMeasure::Cauchy) => {
             let sigma = input.stress.mat_mul(f.transpose()).scale(1.0 / det_f);
-            if sigma.asymmetry_ratio() > 1e-10 {
+            sigma.validate_finite("converted Cauchy stress sigma")?;
+            let asym = sigma.asymmetry_ratio();
+            if !(asym.is_finite() && asym <= 1e-10) {
                 return Err(Refusal::new(
                     RefusalCode::SlotSemantics,
                     format!(
                         "first Piola stress P violates balance of angular momentum P*F^T = F*P^T \
-                         (Cauchy asymmetry ratio {:.3e} > 1e-10)",
-                        sigma.asymmetry_ratio()
+                         (Cauchy asymmetry ratio {asym:.3e} > 1e-10)"
                     ),
                     "Supply a physically balanced first Piola stress P = F*S with symmetric 2nd PK S.",
                 ));
@@ -224,12 +232,12 @@ pub fn convert_stress_volume_basis(input: &StressConversionInput) -> Result<Stre
             sigma.symmetric_part()
         }
         (StressMeasure::Cauchy, StressMeasure::FirstPiolaKirchhoff) => {
-            if input.stress.asymmetry_ratio() > 1e-10 {
+            let asym = input.stress.asymmetry_ratio();
+            if !(asym.is_finite() && asym <= 1e-10) {
                 return Err(Refusal::new(
                     RefusalCode::SlotSemantics,
                     format!(
-                        "Cauchy stress sigma must be symmetric (asymmetry ratio {:.3e} > 1e-10)",
-                        input.stress.asymmetry_ratio()
+                        "Cauchy stress sigma must be symmetric (asymmetry ratio {asym:.3e} > 1e-10)"
                     ),
                     "Supply a symmetric Cauchy stress tensor sigma.",
                 ));
@@ -244,7 +252,9 @@ pub fn convert_stress_volume_basis(input: &StressConversionInput) -> Result<Stre
                     )
                 })?
                 .transpose();
-            input.stress.mat_mul(f_inv_t).scale(det_f)
+            let pk1 = input.stress.mat_mul(f_inv_t).scale(det_f);
+            pk1.validate_finite("converted first Piola stress P")?;
+            pk1
         }
         _ => unreachable!("checked above"),
     };
@@ -301,6 +311,13 @@ pub fn check_stress_power_conjugacy(
     let current_power = j * sigma.frobenius_inner(d);
     let scale = reference_power.abs().max(current_power.abs()).max(1.0);
     let relative_error = (reference_power - current_power).abs() / scale;
+    if !reference_power.is_finite() || !current_power.is_finite() || !relative_error.is_finite() {
+        return Err(Refusal::new(
+            RefusalCode::OutOfDomain,
+            "stress power conjugacy check overflowed finite binary64",
+            "Supply F, F_dot, P, sigma within representable binary64 range.",
+        ));
+    }
     Ok(StressPowerCheck {
         reference_power,
         current_power,
@@ -400,6 +417,16 @@ fn frame_weights(
 /// Transform diffusive mass fluxes `j_i^A` from `from_frame` to `to_frame` through partial specific
 /// volumes `v̄_i` (§12.3; BD-350.05): `j_i^B = j_i^A - c_i · Σ_k (w_k^B / c_k) j_k^A`.
 pub fn convert_flux_frame(input: &FluxFrameConversionInput) -> Result<FluxFrameConversionOutput> {
+    if input.from_frame == input.to_frame {
+        return Err(Refusal::new(
+            RefusalCode::SlotSemantics,
+            format!(
+                "flux frame conversion requires distinct frames, got {:?} -> {:?}",
+                input.from_frame, input.to_frame
+            ),
+            "Supply distinct from_frame and to_frame, or admit directly without conversion when frames match.",
+        ));
+    }
     let n = input.mass_concentrations_kg_m3.len();
     if n < 2 || input.fluxes_from_kg_m2_s.len() != n {
         return Err(Refusal::new(
@@ -458,10 +485,10 @@ pub fn convert_flux_frame(input: &FluxFrameConversionInput) -> Result<FluxFrameC
         .zip(vbar)
         .map(|(c, v)| c * v)
         .sum();
-    if (vol_sum - 1.0).abs() > 1e-6 {
+    if !(vol_sum.is_finite() && (vol_sum - 1.0).abs() <= 1e-11) {
         return Err(Refusal::new(
             RefusalCode::OutOfDomain,
-            format!("partial specific volumes fail volume additivity sum(c_i * v_bar_i) = {vol_sum} != 1"),
+            format!("partial specific volumes fail volume additivity sum(c_i * v_bar_i) = {vol_sum} != 1 (tol 1e-11)"),
             "Ensure mass concentrations and partial specific volumes satisfy sum(c_i * v_bar_i) = 1.",
         ));
     }
@@ -489,6 +516,13 @@ pub fn convert_flux_frame(input: &FluxFrameConversionInput) -> Result<FluxFrameC
         let jk = input.fluxes_from_kg_m2_s[k];
         if ck > 0.0 {
             let term = (w_from[k] / ck) * jk;
+            if !term.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    format!("species {k} flux-frame closure term overflowed finite binary64"),
+                    "Supply well-conditioned finite concentrations and fluxes.",
+                ));
+            }
             from_closure += term;
             flux_scale = flux_scale.max(term.abs());
         } else if jk.abs() > 1e-15 {
@@ -499,7 +533,10 @@ pub fn convert_flux_frame(input: &FluxFrameConversionInput) -> Result<FluxFrameC
             ));
         }
     }
-    if from_closure.abs() > 1e-9 * flux_scale.max(1.0) {
+    if !(from_closure.is_finite()
+        && flux_scale.is_finite()
+        && from_closure.abs() <= 1e-9 * flux_scale.max(1.0))
+    {
         return Err(Refusal::new(
             RefusalCode::SlotSemantics,
             format!(
@@ -517,12 +554,25 @@ pub fn convert_flux_frame(input: &FluxFrameConversionInput) -> Result<FluxFrameC
             shift += (w_to[k] / ck) * input.fluxes_from_kg_m2_s[k];
         }
     }
-    let fluxes_to: Vec<f64> = (0..n)
-        .map(|i| {
-            let val = input.fluxes_from_kg_m2_s[i] - input.mass_concentrations_kg_m3[i] * shift;
-            if val == 0.0 { 0.0 } else { val }
-        })
-        .collect();
+    if !shift.is_finite() {
+        return Err(Refusal::new(
+            RefusalCode::OutOfDomain,
+            "flux frame velocity shift overflowed finite binary64",
+            "Supply well-conditioned finite concentrations, partial specific volumes, and fluxes.",
+        ));
+    }
+    let mut fluxes_to = Vec::with_capacity(n);
+    for i in 0..n {
+        let val = input.fluxes_from_kg_m2_s[i] - input.mass_concentrations_kg_m3[i] * shift;
+        if !val.is_finite() {
+            return Err(Refusal::new(
+                RefusalCode::OutOfDomain,
+                format!("transformed flux for species {i} overflowed finite binary64"),
+                "Supply well-conditioned finite concentrations and fluxes.",
+            ));
+        }
+        fluxes_to.push(if val == 0.0 { 0.0 } else { val });
+    }
 
     Ok(FluxFrameConversionOutput {
         fluxes_to_kg_m2_s: fluxes_to,

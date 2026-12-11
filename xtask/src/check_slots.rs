@@ -242,7 +242,281 @@ fn balanced_parens(text: &str) -> bool {
     depth == 0
 }
 
-/// Validate that `text` is a non-empty, well-formed §12.2 `SlotSemantics` string.
+/// Split a top-level comma-separated key=value field list (respecting nested parentheses).
+fn split_top_level_fields(inner: &str) -> Result<Vec<(&str, &str)>, String> {
+    let mut fields = Vec::new();
+    let mut depth = 0i32;
+    let mut start = 0usize;
+    for (idx, ch) in inner.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth < 0 {
+                    return Err("unbalanced closing parenthesis".to_owned());
+                }
+            }
+            ',' if depth == 0 => {
+                let seg = &inner[start..idx];
+                let Some((k, v)) = seg.split_once('=') else {
+                    return Err(format!("malformed field `{seg}` (expected key=value)"));
+                };
+                fields.push((k, v));
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 {
+        return Err("unbalanced opening parenthesis".to_owned());
+    }
+    let seg = &inner[start..];
+    let Some((k, v)) = seg.split_once('=') else {
+        return Err(format!("malformed field `{seg}` (expected key=value)"));
+    };
+    fields.push((k, v));
+    Ok(fields)
+}
+
+fn is_valid_label(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/'))
+}
+
+fn is_valid_finite_f64(s: &str) -> bool {
+    s.parse::<f64>().is_ok_and(f64::is_finite)
+}
+
+fn is_valid_pos_f64(s: &str) -> bool {
+    s.parse::<f64>().is_ok_and(|v| v.is_finite() && v > 0.0)
+}
+
+fn is_valid_prestate(v: &str) -> bool {
+    if v == "none" {
+        return true;
+    }
+    let Some(inner) = v.strip_prefix("prestate(").and_then(|r| r.strip_suffix(')')) else {
+        return false;
+    };
+    let Ok(fields) = split_top_level_fields(inner) else {
+        return false;
+    };
+    fields.len() == 3
+        && fields[0].0 == "predeformation"
+        && is_valid_label(fields[0].1)
+        && fields[1].0 == "prestress"
+        && is_valid_label(fields[1].1)
+        && fields[2].0 == "constraint"
+        && is_valid_label(fields[2].1)
+}
+
+fn is_valid_response_limit(v: &str) -> bool {
+    if matches!(v, "equilibrium" | "instantaneous") {
+        return true;
+    }
+    if let Some(inner) = v.strip_prefix("plateau(").and_then(|r| r.strip_suffix(')')) {
+        let Ok(fields) = split_top_level_fields(inner) else {
+            return false;
+        };
+        if fields.len() != 2 || fields[0].0 != "omega" || fields[1].0 != "temperature_k" {
+            return false;
+        }
+        let Some((lo, hi)) = fields[0].1.split_once("..") else {
+            return false;
+        };
+        let (Ok(lo_v), Ok(hi_v)) = (lo.parse::<f64>(), hi.parse::<f64>()) else {
+            return false;
+        };
+        return lo_v.is_finite()
+            && hi_v.is_finite()
+            && lo_v > 0.0
+            && lo_v <= hi_v
+            && is_valid_pos_f64(fields[1].1);
+    }
+    if let Some(inner) = v
+        .strip_prefix("at-frequency(")
+        .and_then(|r| r.strip_suffix(')'))
+    {
+        return inner
+            .strip_prefix("omega=")
+            .is_some_and(is_valid_pos_f64);
+    }
+    if let Some(inner) = v.strip_prefix("at-time(").and_then(|r| r.strip_suffix(')')) {
+        return inner.strip_prefix("t_s=").is_some_and(is_valid_pos_f64);
+    }
+    false
+}
+
+#[derive(Clone, Copy)]
+struct ParsedMechanical<'a> {
+    measure: &'a str,
+    mode: &'a str,
+    volume_basis: &'a str,
+    prestate: &'a str,
+    limit: &'a str,
+    contribution: &'a str,
+}
+
+fn parse_mechanical_fields(s: &str) -> Result<ParsedMechanical<'_>, String> {
+    let Some(inner) = s.strip_prefix("mechanical(").and_then(|r| r.strip_suffix(')')) else {
+        return Err("not a mechanical(...) record".to_owned());
+    };
+    let fields = split_top_level_fields(inner)?;
+    if fields.len() != 6
+        || fields[0].0 != "measure"
+        || fields[1].0 != "mode"
+        || fields[2].0 != "volume_basis"
+        || fields[3].0 != "prestate"
+        || fields[4].0 != "limit"
+        || fields[5].0 != "contribution"
+    {
+        return Err(format!(
+            "mechanical SlotSemantics {s:?} must declare fields (measure, mode, volume_basis, prestate, limit, contribution) in canonical order"
+        ));
+    }
+    let parsed = ParsedMechanical {
+        measure: fields[0].1,
+        mode: fields[1].1,
+        volume_basis: fields[2].1,
+        prestate: fields[3].1,
+        limit: fields[4].1,
+        contribution: fields[5].1,
+    };
+    if !matches!(
+        parsed.measure,
+        "shear" | "young" | "bulk" | "uniaxial" | "biaxial"
+    ) {
+        return Err(format!("unknown mechanical measure {:?}", parsed.measure));
+    }
+    if !matches!(
+        parsed.mode,
+        "shear" | "tension" | "compression" | "torsion" | "flexure"
+    ) {
+        return Err(format!("unknown mechanical mode {:?}", parsed.mode));
+    }
+    if !matches!(parsed.volume_basis, "reference" | "current") {
+        return Err(format!("unknown volume_basis {:?}", parsed.volume_basis));
+    }
+    if !is_valid_prestate(parsed.prestate) {
+        return Err(format!("invalid mechanical prestate {:?}", parsed.prestate));
+    }
+    if !is_valid_response_limit(parsed.limit) {
+        return Err(format!("invalid mechanical limit {:?}", parsed.limit));
+    }
+    if !matches!(parsed.contribution, "permanent" | "temporary" | "total") {
+        return Err(format!("unknown contribution {:?}", parsed.contribution));
+    }
+    Ok(parsed)
+}
+
+#[derive(Clone, Copy)]
+struct ParsedDiffusion<'a> {
+    kind: &'a str,
+    frame: &'a str,
+    basis: &'a str,
+    dependence: &'a str,
+}
+
+fn parse_diffusion_fields(s: &str) -> Result<ParsedDiffusion<'_>, String> {
+    let Some(inner) = s.strip_prefix("diffusion(").and_then(|r| r.strip_suffix(')')) else {
+        return Err("not a diffusion(...) record".to_owned());
+    };
+    let fields = split_top_level_fields(inner)?;
+    if fields.len() != 4
+        || fields[0].0 != "kind"
+        || fields[1].0 != "frame"
+        || fields[2].0 != "basis"
+        || fields[3].0 != "dependence"
+    {
+        return Err(format!(
+            "diffusion SlotSemantics {s:?} must declare fields (kind, frame, basis, dependence) in canonical order"
+        ));
+    }
+    let parsed = ParsedDiffusion {
+        kind: fields[0].1,
+        frame: fields[1].1,
+        basis: fields[2].1,
+        dependence: fields[3].1,
+    };
+    if !matches!(
+        parsed.kind,
+        "self-tracer" | "maxwell-stefan" | "onsager" | "fick-mutual"
+    ) {
+        return Err(format!("unknown diffusion kind {:?}", parsed.kind));
+    }
+    if !matches!(parsed.frame, "volume" | "mass" | "molar" | "polymer") {
+        return Err(format!("unknown diffusion frame {:?}", parsed.frame));
+    }
+    if !matches!(
+        parsed.basis,
+        "mass-per-current-volume"
+            | "mass-fraction"
+            | "volume-fraction"
+            | "moles-per-current-volume"
+    ) {
+        return Err(format!("unknown diffusion basis {:?}", parsed.basis));
+    }
+    let axes: Vec<&str> = parsed.dependence.split('|').collect();
+    if axes.iter().any(|a| !is_valid_label(a)) {
+        return Err(format!("invalid diffusion dependence axis in {:?}", parsed.dependence));
+    }
+    let axis_set: BTreeSet<&str> = axes.iter().copied().collect();
+    for axis in ["T", "c", "state"] {
+        if !axis_set.contains(axis) {
+            return Err(format!(
+                "diffusion SlotSemantics {s:?} must depend on T, c and state (missing `{axis}`)"
+            ));
+        }
+    }
+    Ok(parsed)
+}
+
+#[derive(Clone, Copy)]
+struct ParsedSource<'a> {
+    inventory: &'a str,
+}
+
+fn parse_source_fields(s: &str) -> Result<ParsedSource<'_>, String> {
+    let Some(inner) = s.strip_prefix("source(").and_then(|r| r.strip_suffix(')')) else {
+        return Err("not a source(...) record".to_owned());
+    };
+    let fields = split_top_level_fields(inner)?;
+    if fields.len() != 2 || fields[0].0 != "inventory" || fields[1].0 != "sol_total" {
+        return Err(format!(
+            "source SlotSemantics {s:?} must declare (inventory, sol_total) in canonical order"
+        ));
+    }
+    let inv = fields[0].1;
+    let Some(hex) = inv.strip_prefix("fchem:mobile-species-inventory:") else {
+        return Err(format!(
+            "source SlotSemantics {s:?} must declare a mobile-species inventory (§12.2, S04)"
+        ));
+    };
+    if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return Err(format!(
+            "source SlotSemantics inventory id {inv:?} must carry a 64-hex BLAKE3 digest"
+        ));
+    }
+    let sol = fields[1].1;
+    if sol != "none" {
+        let Some((lo, hi)) = sol.split_once("..") else {
+            return Err(format!("source sol_total {sol:?} must be `none` or `lo..hi`"));
+        };
+        if !is_valid_finite_f64(lo) || !is_valid_finite_f64(hi) {
+            return Err(format!("source sol_total {sol:?} bounds must be finite numbers"));
+        }
+        let (lo_v, hi_v) = (lo.parse::<f64>().unwrap(), hi.parse::<f64>().unwrap());
+        if lo_v < 0.0 || hi_v > 1.0 || lo_v > hi_v {
+            return Err(format!(
+                "source sol_total {sol:?} must satisfy 0 <= lo <= hi <= 1"
+            ));
+        }
+    }
+    Ok(ParsedSource { inventory: inv })
+}
+
+/// Validate that `text` is a non-empty, well-formed §12.2 `SlotSemantics` string matching `SlotSemantics::parse_text`.
 #[must_use]
 pub fn validate_semantics_text(text: Option<&str>) -> Option<String> {
     let Some(raw) = text else {
@@ -266,76 +540,53 @@ pub fn validate_semantics_text(text: Option<&str>) -> Option<String> {
             "SlotSpec `semantics` {s:?} is malformed (unbalanced or missing delimiters)"
         ));
     }
-    if let Some(inner) = s
-        .strip_prefix("mechanical(")
-        .and_then(|r| r.strip_suffix(')'))
-    {
-        for req in [
-            "measure=",
-            ",mode=",
-            ",volume_basis=",
-            ",prestate=",
-            ",limit=",
-            ",contribution=",
-        ] {
-            if !inner.contains(req) {
-                return Some(format!(
-                    "mechanical SlotSemantics {s:?} is missing required §12.2 field `{req}`"
-                ));
-            }
-        }
-        return None;
+    if s.starts_with("mechanical(") {
+        return parse_mechanical_fields(s).err();
     }
-    if let Some(inner) = s
-        .strip_prefix("diffusion(")
-        .and_then(|r| r.strip_suffix(')'))
-    {
-        for req in ["kind=", ",frame=", ",basis=", ",dependence="] {
-            if !inner.contains(req) {
-                return Some(format!(
-                    "diffusion SlotSemantics {s:?} is missing required §12.2 field `{req}`"
-                ));
-            }
-        }
-        let dep = inner.split(",dependence=").nth(1).unwrap_or_default();
-        let axes: BTreeSet<&str> = dep.split('|').collect();
-        for axis in ["T", "c", "state"] {
-            if !axes.contains(axis) {
-                return Some(format!(
-                    "diffusion SlotSemantics {s:?} must depend on T, c and state (missing `{axis}`)"
-                ));
-            }
-        }
-        return None;
+    if s.starts_with("diffusion(") {
+        return parse_diffusion_fields(s).err();
     }
-    if let Some(inner) = s.strip_prefix("source(").and_then(|r| r.strip_suffix(')')) {
-        if !inner.starts_with("inventory=fchem:mobile-species-inventory:")
-            || !inner.contains(",sol_total=")
-        {
-            return Some(format!(
-                "source SlotSemantics {s:?} must declare a mobile-species inventory and sol_total (§12.2, S04)"
-            ));
-        }
-        return None;
+    if s.starts_with("source(") {
+        return parse_source_fields(s).err();
     }
     if let Some(inner) = s.strip_prefix("tensor(").and_then(|r| r.strip_suffix(')')) {
-        for req in ["order=", ",frame=", ",symmetry=", ",component="] {
-            if !inner.contains(req) {
-                return Some(format!(
-                    "tensor SlotSemantics {s:?} is missing required §12.2 field `{req}`"
-                ));
-            }
+        let fields = match split_top_level_fields(inner) {
+            Ok(f) => f,
+            Err(e) => return Some(format!("tensor SlotSemantics {s:?}: {e}")),
+        };
+        if fields.len() != 4
+            || fields[0].0 != "order"
+            || fields[1].0 != "frame"
+            || fields[2].0 != "symmetry"
+            || fields[3].0 != "component"
+        {
+            return Some(format!(
+                "tensor SlotSemantics {s:?} must declare (order, frame, symmetry, component) in canonical order"
+            ));
         }
-        if let Some((_, comp)) = inner.split_once(",component=") {
-            if comp.starts_with("tensor(") {
-                return Some(
-                    "tensor SlotSemantics component cannot itself be a tensor (§12.2, S13)"
-                        .to_owned(),
-                );
-            }
-            return validate_semantics_text(Some(comp));
+        if !matches!(fields[0].1, "second" | "fourth") {
+            return Some(format!("unknown tensor order {:?}", fields[0].1));
         }
-        return None;
+        if !is_valid_label(fields[1].1) {
+            return Some(format!("tensor frame {:?} must be a non-empty valid label", fields[1].1));
+        }
+        let sym_ok = matches!(fields[2].1, "isotropic" | "orthotropic")
+            || matches!(
+                fields[2].1,
+                "transversely-isotropic(axis=e1)"
+                    | "transversely-isotropic(axis=e2)"
+                    | "transversely-isotropic(axis=e3)"
+            );
+        if !sym_ok {
+            return Some(format!("unknown tensor symmetry {:?}", fields[2].1));
+        }
+        let comp = fields[3].1;
+        if comp.starts_with("tensor(") {
+            return Some(
+                "tensor SlotSemantics component cannot itself be a tensor (§12.2, S13)".to_owned(),
+            );
+        }
+        return validate_semantics_text(Some(comp));
     }
     Some(format!(
         "unknown SlotSemantics variant in {s:?} (expected scalar, mechanical, diffusion, source or tensor)"
@@ -351,57 +602,106 @@ fn registered_conversion_applies(
     let Some(id) = conversion else {
         return false;
     };
-    if !registered_ids.is_empty() && !registered_ids.contains(id) {
+    // Fail-closed: if `slot_conversions.toml` is missing/empty or does not register `id`, refuse.
+    if !registered_ids.contains(id) {
         return false;
     }
     match id {
         "shear-to-young-elastic" => {
-            offered.starts_with("mechanical(measure=shear,")
-                && offered.contains(",limit=equilibrium,")
-                && target.starts_with("mechanical(measure=young,")
-                && target.contains(",limit=equilibrium,")
+            let (Ok(f), Ok(t)) = (parse_mechanical_fields(offered), parse_mechanical_fields(target))
+            else {
+                return false;
+            };
+            f.measure == "shear"
+                && t.measure == "young"
+                && f.limit == "equilibrium"
+                && t.limit == "equilibrium"
+                && f.prestate == "none"
+                && t.prestate == "none"
+                && f.volume_basis == t.volume_basis
+                && f.contribution == t.contribution
         }
         "viscoelastic-shear-bulk-to-young" => {
-            offered.starts_with("mechanical(measure=shear,")
-                && offered.contains(",limit=at-frequency(")
-                && target.starts_with("mechanical(measure=young,")
-                && target.contains(",limit=at-frequency(")
+            let (Ok(f), Ok(t)) = (parse_mechanical_fields(offered), parse_mechanical_fields(target))
+            else {
+                return false;
+            };
+            f.measure == "shear"
+                && t.measure == "young"
+                && f.limit.starts_with("at-frequency(")
+                && f.limit == t.limit
+                && f.prestate == "none"
+                && t.prestate == "none"
+                && f.volume_basis == t.volume_basis
+                && f.contribution == t.contribution
         }
         "plateau-to-equilibrium" => {
-            offered.starts_with("mechanical(measure=shear,")
-                && offered.contains(",limit=plateau(")
-                && target.starts_with("mechanical(measure=shear,")
-                && target.contains(",limit=equilibrium,contribution=permanent)")
+            let (Ok(f), Ok(t)) = (parse_mechanical_fields(offered), parse_mechanical_fields(target))
+            else {
+                return false;
+            };
+            f.measure == "shear"
+                && t.measure == "shear"
+                && f.limit.starts_with("plateau(")
+                && t.limit == "equilibrium"
+                && t.contribution == "permanent"
+                && f.prestate == "none"
+                && t.prestate == "none"
+                && f.mode == t.mode
+                && f.volume_basis == t.volume_basis
         }
         "volume-basis-stress" => {
-            offered.starts_with("mechanical(")
-                && target.starts_with("mechanical(")
-                && offered.contains(",prestate=none,")
-                && target.contains(",prestate=none,")
-                && ((offered.contains(",volume_basis=reference,")
-                    && target.contains(",volume_basis=current,"))
-                    || (offered.contains(",volume_basis=current,")
-                        && target.contains(",volume_basis=reference,")))
+            let (Ok(f), Ok(t)) = (parse_mechanical_fields(offered), parse_mechanical_fields(target))
+            else {
+                return false;
+            };
+            f.volume_basis != t.volume_basis
+                && f.prestate == "none"
+                && t.prestate == "none"
+                && f.measure == t.measure
+                && f.mode == t.mode
+                && f.limit == t.limit
+                && f.contribution == t.contribution
         }
         "volume-basis-tangent-modulus" => {
-            offered.starts_with("mechanical(")
-                && target.starts_with("mechanical(")
-                && (offered.contains(",prestate=prestate(")
-                    || target.contains(",prestate=prestate("))
-                && ((offered.contains(",volume_basis=reference,")
-                    && target.contains(",volume_basis=current,"))
-                    || (offered.contains(",volume_basis=current,")
-                        && target.contains(",volume_basis=reference,")))
+            let (Ok(f), Ok(t)) = (parse_mechanical_fields(offered), parse_mechanical_fields(target))
+            else {
+                return false;
+            };
+            f.volume_basis == "reference"
+                && t.volume_basis == "current"
+                && (f.prestate != "none" || t.prestate != "none")
+                && f.measure == t.measure
+                && f.mode == t.mode
+                && f.limit == t.limit
+                && f.contribution == t.contribution
         }
         "self-to-fick-dilute" | "self-to-fick-finite-loading" => {
-            offered.starts_with("diffusion(kind=self-tracer,")
-                && target.starts_with("diffusion(kind=fick-mutual,")
+            let (Ok(f), Ok(t)) = (parse_diffusion_fields(offered), parse_diffusion_fields(target))
+            else {
+                return false;
+            };
+            f.kind == "self-tracer"
+                && t.kind == "fick-mutual"
+                && f.frame == t.frame
+                && f.basis == t.basis
+                && f.dependence == t.dependence
         }
         "flux-frame-change" => {
-            offered.starts_with("diffusion(") && target.starts_with("diffusion(")
+            let (Ok(f), Ok(t)) = (parse_diffusion_fields(offered), parse_diffusion_fields(target))
+            else {
+                return false;
+            };
+            f.frame != t.frame
+                && f.kind == t.kind
+                && f.basis == t.basis
+                && f.dependence == t.dependence
         }
         "inventory-to-source-flux" => {
-            offered.starts_with("source(") && target.starts_with("source(")
+            let (Ok(f), Ok(t)) = (parse_source_fields(offered), parse_source_fields(target)) else {
+                return false;
+            };
+            f.inventory == t.inventory
         }
         _ => false,
     }
@@ -913,25 +1213,44 @@ pub fn evaluate(ws: &Workspace, registry: &Registry) -> Vec<SlotFinding> {
                     format!("{}::{}", a.rung, a.output),
                     format!("offered_semantics invalid for `{}`: {bad}", a.slot),
                 );
-            } else if let Some(target_sem) = target_slot.semantics.as_deref()
-                && offered != target_sem
-                && !registered_conversion_applies(
+            } else if let Some(target_sem) = target_slot.semantics.as_deref() {
+                if offered == target_sem {
+                    if a.conversion.is_some() {
+                        push(
+                            SlotRule::IncompatibleAdmission,
+                            format!("{}::{}", a.rung, a.output),
+                            format!(
+                                "admission for `{}` declares a conversion when offered_semantics already matches slot semantics",
+                                a.slot
+                            ),
+                        );
+                    }
+                } else if !registered_conversion_applies(
                     offered,
                     target_sem,
                     a.conversion.as_deref(),
                     &registry.conversion_ids,
-                )
-            {
-                push(
-                    SlotRule::IncompatibleAdmission,
-                    format!("{}::{}", a.rung, a.output),
-                    format!(
-                        "offered semantics `{offered}` differs from slot `{}` semantics `{target_sem}` \
-                         with no registered §12.3 conversion (FCHEM-RUNG-SLOT-SEMANTICS)",
-                        a.slot
-                    ),
-                );
+                ) {
+                    push(
+                        SlotRule::IncompatibleAdmission,
+                        format!("{}::{}", a.rung, a.output),
+                        format!(
+                            "offered semantics `{offered}` differs from slot `{}` semantics `{target_sem}` \
+                             with no registered §12.3 conversion (FCHEM-RUNG-SLOT-SEMANTICS)",
+                            a.slot
+                        ),
+                    );
+                }
             }
+        } else if a.conversion.is_some() {
+            push(
+                SlotRule::IncompatibleAdmission,
+                format!("{}::{}", a.rung, a.output),
+                format!(
+                    "admission for `{}` declares `conversion` without `offered_semantics`",
+                    a.slot
+                ),
+            );
         }
     }
     findings.into_iter().collect()

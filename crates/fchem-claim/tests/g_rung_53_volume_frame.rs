@@ -190,6 +190,47 @@ fn gf_56_volume_basis_unknown_j_scalar_stress_and_unknown_partial_vol_refuse() {
     .expect_err("unknown partial volumes must refuse");
     assert_eq!(unknown_vbar.code, RefusalCode::MissingAxis);
 
+    // Same-frame no-op flux conversion must refuse FCHEM-RUNG-SLOT-SEMANTICS.
+    let same_frame = convert_flux_frame(&FluxFrameConversionInput {
+        from_frame: FluxFrame::Mass,
+        to_frame: FluxFrame::Mass,
+        mass_concentrations_kg_m3: vec![200.0, 900.0],
+        fluxes_from_kg_m2_s: vec![1e-6, -1e-6],
+        partial_specific_volumes_m3_kg: Some(vec![1.0 / 1100.0, 1.0 / 1100.0]),
+        partial_volumes_source: Some("test-vbar".to_owned()),
+        molar_masses_kg_mol: None,
+        polymer_species_index: None,
+    })
+    .expect_err("same-frame flux conversion must refuse");
+    assert_eq!(same_frame.code, RefusalCode::SlotSemantics);
+
+    // Overflowing Cauchy stress from extreme F / P must fail closed (never pass NaN asymmetry).
+    let overflow_stress = convert_stress_volume_basis(&StressConversionInput {
+        from_measure: StressMeasure::FirstPiolaKirchhoff,
+        to_measure: StressMeasure::Cauchy,
+        stress: Mat3::diag(1.0e250, 1.0e250, 1.0e250),
+        offer: StressConversionOffer::DeformationGradient {
+            f: Mat3::diag(1.0e-100, 1.0e-100, 1.0e-100),
+            source: "extreme-det-check".to_owned(),
+        },
+    })
+    .expect_err("overflowing Cauchy stress must fail closed");
+    assert_eq!(overflow_stress.code, RefusalCode::OutOfDomain);
+
+    // Loose volume additivity residual (5e-7 > 1e-11) must refuse fail-closed.
+    let loose_vol_sum = convert_flux_frame(&FluxFrameConversionInput {
+        from_frame: FluxFrame::Volume,
+        to_frame: FluxFrame::Mass,
+        mass_concentrations_kg_m3: vec![200.0, 900.0],
+        fluxes_from_kg_m2_s: vec![1.0, -2.0 / 9.0],
+        partial_specific_volumes_m3_kg: Some(vec![1.0e-3, (1.0 + 5e-7 - 0.2) / 900.0]),
+        partial_volumes_source: Some("loose-vbar".to_owned()),
+        molar_masses_kg_mol: None,
+        polymer_species_index: None,
+    })
+    .expect_err("loose vol_sum residual must refuse");
+    assert_eq!(loose_vol_sum.code, RefusalCode::OutOfDomain);
+
     maybe_emit_bd350_log_line(
         &CheckLine {
             bead: "BD-350.05",

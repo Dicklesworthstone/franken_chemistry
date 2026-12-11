@@ -217,7 +217,8 @@ impl TangentConversionDecl {
             ));
         }
         self.prestress_cauchy_pa.validate_finite("prestress sigma_0")?;
-        if self.prestress_cauchy_pa.asymmetry_ratio() > 1e-10 {
+        let asym = self.prestress_cauchy_pa.asymmetry_ratio();
+        if !(asym.is_finite() && asym <= 1e-10) {
             return Err(Refusal::new(
                 RefusalCode::SlotSemantics,
                 "declared Cauchy prestress sigma_0 must be symmetric",
@@ -262,15 +263,26 @@ pub fn push_forward_gaussian_tangent(
         )
     })?;
     let expected_sigma0 = network.cauchy_prestress(f0)?;
-    // Verify the declared prestress matches the network's equilibrium Cauchy prestress at F_0.
+    expected_sigma0.validate_finite("expected prestress sigma_0")?;
+    // Verify the declared prestress matches the network's equilibrium Cauchy prestress at F_0 (fail-closed on NaN/Inf).
     let mut max_diff = 0.0_f64;
     for i in 0..3 {
         for k in 0..3 {
-            max_diff = max_diff.max((decl.prestress_cauchy_pa.0[i][k] - expected_sigma0.0[i][k]).abs());
+            let diff = (decl.prestress_cauchy_pa.0[i][k] - expected_sigma0.0[i][k]).abs();
+            if !diff.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    "prestress consistency residual overflowed finite binary64",
+                    "Supply finite prestress sigma_0 and F_0 within representable binary64 range.",
+                ));
+            }
+            if diff > max_diff {
+                max_diff = diff;
+            }
         }
     }
     let sigma_scale = expected_sigma0.frobenius_norm().max(network.g0_pa).max(1.0);
-    if max_diff > 1e-6 * sigma_scale {
+    if !(sigma_scale.is_finite() && max_diff.is_finite() && max_diff <= 1e-6 * sigma_scale) {
         return Err(Refusal::new(
             RefusalCode::SlotSemantics,
             format!(
@@ -284,6 +296,13 @@ pub fn push_forward_gaussian_tangent(
     let l = decl.protocol.spatial_increment_l()?;
     let delta_f = l.mat_mul(f0); // δF = L F_0
     let p = network.g0_pa / j + network.multiplier_pi_pa;
+    if !p.is_finite() {
+        return Err(Refusal::new(
+            RefusalCode::OutOfDomain,
+            "hydrostatic multiplier p = G_0/J + Pi overflowed finite binary64",
+            "Supply F_0, G_0, and Pi within representable binary64 range.",
+        ));
+    }
 
     // 1. Exact reference 4th-order elasticity action of P(F) = G_0 F - p J F^{-T} at fixed p:
     //    ∂(-p J F^{-T})_{iJ}/∂F_{kL} = +p J (F_0^{-1})_{Jk} (F_0^{-1})_{Li} - p J (F_0^{-1})_{Lk} (F_0^{-1})_{Ji}
@@ -320,8 +339,18 @@ pub fn push_forward_gaussian_tangent(
     // 3. Total spatial Cauchy stress increment δσ = material + geometric
     let total_delta_sigma_pa =
         material_pushforward_delta_sigma_pa.mat_add(geometric_prestress_delta_sigma_pa);
+    material_pushforward_delta_sigma_pa.validate_finite("material pushforward delta_sigma")?;
+    geometric_prestress_delta_sigma_pa.validate_finite("geometric prestress delta_sigma")?;
+    total_delta_sigma_pa.validate_finite("total delta_sigma")?;
     let (si, sj) = decl.protocol.shear_indices();
     let scalar_modulus_pa = total_delta_sigma_pa.0[si][sj];
+    if !scalar_modulus_pa.is_finite() {
+        return Err(Refusal::new(
+            RefusalCode::OutOfDomain,
+            "pushed-forward scalar modulus overflowed finite binary64",
+            "Supply F_0, G_0, and Pi within representable binary64 range.",
+        ));
+    }
 
     Ok(TangentConversionOutput {
         material_pushforward_delta_sigma_pa,

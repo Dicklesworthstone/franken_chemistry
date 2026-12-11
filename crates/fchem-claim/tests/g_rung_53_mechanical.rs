@@ -161,6 +161,44 @@ fn gf_56_shear_to_young_honest_incompressible_compressible_and_complex() {
         "viscoelastic nu*(omega) must be complex and frequency-dependent: {nu_imags:?}"
     );
 
+    // 3b. Extreme-magnitude Smith-scaled complex division (no overflow panic at 1e153..1e200).
+    let huge_complex = convert_complex_shear_to_young(&ComplexShearToYoungInput {
+        omega_rad_s: 1.0,
+        g_star: ComplexModulus {
+            storage_pa: 1.0e153,
+            loss_pa: 0.0,
+        },
+        material_class: MaterialClass::IsotropicSolid,
+        bulk_response: Some(ComplexBulkResponse::MeasuredOrAuthoredBulk {
+            k_star: ComplexModulus {
+                storage_pa: 3.0e153,
+                loss_pa: 0.0,
+            },
+            source: "extreme-magnitude-smith-scaling-check".to_owned(),
+        }),
+    })
+    .expect("extreme finite moduli must not panic or overflow");
+    assert!(
+        (huge_complex.e_star.storage_pa - 2.7e153).abs() <= 1e-12 * 2.7e153,
+        "huge E*={} expected 2.7e153",
+        huge_complex.e_star.storage_pa
+    );
+    assert!(
+        (huge_complex.nu_star.0 - 0.35).abs() <= 1e-12,
+        "huge nu*={} expected 0.35",
+        huge_complex.nu_star.0
+    );
+    let huge_elastic = convert_shear_to_young_elastic(&ElasticShearToYoungInput {
+        shear_modulus_pa: 1.0e200,
+        material_class: MaterialClass::IsotropicSolid,
+        bulk_closure: Some(ElasticBulkClosure::BulkModulus {
+            k_pa: 3.0e200,
+            source: "extreme-magnitude-bulk-check".to_owned(),
+        }),
+    })
+    .expect("extreme elastic K,G must not overflow");
+    assert!((huge_elastic.young_modulus_pa - 2.7e200).abs() <= 1e-12 * 2.7e200);
+
     // Constant real nu assumption MUST be flagged.
     let flagged = convert_complex_shear_to_young(&ComplexShearToYoungInput {
         omega_rad_s: 10.0,

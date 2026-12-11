@@ -14,9 +14,9 @@ use super::semantics::{SlotId, SlotSemantics};
 use crate::refusal::{Refusal, RefusalCode, Result};
 
 pub use diffusion_source::{
-    AdmittedGammaProvider, BookedReaction, BookedTransfer, DiluteDiffusionInput,
-    DiluteDiffusionOutput, FiniteLoadingDiffusionInput, ReservoirAmounts, SourceFluxOutput,
-    SourceOffer, SourceReservoir, SpeciesAmountBalance, SpinodalRegularization,
+    AdmittedDiscrepancyReceipt, AdmittedGammaProvider, BookedReaction, BookedTransfer,
+    DiluteDiffusionInput, DiluteDiffusionOutput, FiniteLoadingDiffusionInput, ReservoirAmounts,
+    SourceFluxOutput, SourceOffer, SourceReservoir, SpeciesAmountBalance, SpinodalRegularization,
     convert_inventory_to_source_flux, convert_self_to_fick_dilute,
     convert_self_to_fick_finite_loading,
 };
@@ -140,7 +140,10 @@ pub enum ConversionInvocation {
     },
     SelfToFickDilute(DiluteDiffusionInput),
     SelfToFickFiniteLoading(FiniteLoadingDiffusionInput),
-    FluxFrameChange(FluxFrameConversionInput),
+    FluxFrameChange {
+        input: FluxFrameConversionInput,
+        species_index: usize,
+    },
     InventoryToSourceFlux(SourceOffer),
 }
 
@@ -154,7 +157,7 @@ impl ConversionInvocation {
             Self::VolumeBasisTangentModulus { .. } => ConversionLawId::VolumeBasisTangentModulus,
             Self::SelfToFickDilute(_) => ConversionLawId::SelfToFickDilute,
             Self::SelfToFickFiniteLoading(_) => ConversionLawId::SelfToFickFiniteLoading,
-            Self::FluxFrameChange(_) => ConversionLawId::FluxFrameChange,
+            Self::FluxFrameChange { .. } => ConversionLawId::FluxFrameChange,
             Self::InventoryToSourceFlux(_) => ConversionLawId::InventoryToSourceFlux,
         }
     }

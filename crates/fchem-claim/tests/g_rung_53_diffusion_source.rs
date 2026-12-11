@@ -225,6 +225,76 @@ fn g_rung_53_diffusion_kind_planted_pd151_fails() {
         );
     }
 
+    // 6. Overflow/NaN in reservoir balance MUST fail closed (FCHEM-DUR-TRANSITION-UNDECLARED),
+    //    and duplicate species_id MUST refuse FCHEM-RUNG-SOURCE-UNRESOLVED.
+    let overflow_balance = convert_inventory_to_source_flux(&SourceOffer::SpeciesResolvedInventory {
+        species: vec![SpeciesAmountBalance {
+            species_id: "overflow-migrant".to_owned(),
+            initial_mol: ReservoirAmounts {
+                bulk: 1.0,
+                ..ReservoirAmounts::ZERO
+            },
+            final_mol: ReservoirAmounts {
+                bulk: 1.0,
+                ..ReservoirAmounts::ZERO
+            },
+            booked_reactions: vec![
+                BookedReaction {
+                    reaction_id: "rxn-a".to_owned(),
+                    reservoir: SourceReservoir::Bulk,
+                    stoich_extent_delta_mol: 1.0e308,
+                },
+                BookedReaction {
+                    reaction_id: "rxn-b".to_owned(),
+                    reservoir: SourceReservoir::Bulk,
+                    stoich_extent_delta_mol: 1.0e308,
+                },
+            ],
+            booked_transfers: vec![
+                BookedTransfer {
+                    transition_id: "tr-a".to_owned(),
+                    from: SourceReservoir::Bulk,
+                    to: SourceReservoir::Surface,
+                    amount_mol: 1.0e308,
+                },
+                BookedTransfer {
+                    transition_id: "tr-b".to_owned(),
+                    from: SourceReservoir::Bulk,
+                    to: SourceReservoir::Surface,
+                    amount_mol: 1.0e308,
+                },
+            ],
+            flux_range_kg_m2_s: (1e-9, 5e-9),
+        }],
+        tolerance_mol: 1e-12,
+    })
+    .expect_err("INF - INF NaN reservoir residual must fail closed");
+    assert_eq!(overflow_balance.code, RefusalCode::TransitionUndeclared);
+
+    let dup_species = convert_inventory_to_source_flux(&SourceOffer::SpeciesResolvedInventory {
+        species: vec![
+            SpeciesAmountBalance {
+                species_id: "dup-species".to_owned(),
+                initial_mol: ReservoirAmounts::ZERO,
+                final_mol: ReservoirAmounts::ZERO,
+                booked_reactions: Vec::new(),
+                booked_transfers: Vec::new(),
+                flux_range_kg_m2_s: (1e-9, 2e-9),
+            },
+            SpeciesAmountBalance {
+                species_id: "dup-species".to_owned(),
+                initial_mol: ReservoirAmounts::ZERO,
+                final_mol: ReservoirAmounts::ZERO,
+                booked_reactions: Vec::new(),
+                booked_transfers: Vec::new(),
+                flux_range_kg_m2_s: (1e-9, 2e-9),
+            },
+        ],
+        tolerance_mol: 1e-12,
+    })
+    .expect_err("duplicate species_id must refuse");
+    assert_eq!(dup_species.code, RefusalCode::SourceUnresolved);
+
     maybe_emit_bd350_log_line(
         &CheckLine {
             bead: "BD-350.07",
@@ -503,6 +573,7 @@ const BD_350_ARMS: &[(&str, &str, &str)] = &[
 fn compute_g_rung_53_execution_input_digest(repo_root: &Path) -> String {
     const INPUT_FILES: &[&str] = &[
         "crates/fchem-claim/CONTRACT.md",
+        "crates/fchem-claim/Cargo.toml",
         "crates/fchem-claim/data/slot_conversions.toml",
         "crates/fchem-claim/data/slots.toml",
         "crates/fchem-claim/src/refusal.rs",
@@ -513,6 +584,7 @@ fn compute_g_rung_53_execution_input_digest(repo_root: &Path) -> String {
         "crates/fchem-claim/src/slot/conversions/mod.rs",
         "crates/fchem-claim/src/slot/conversions/tangent.rs",
         "crates/fchem-claim/src/slot/conversions/volume_frame.rs",
+        "crates/fchem-claim/src/slot/data.rs",
         "crates/fchem-claim/src/slot/mod.rs",
         "crates/fchem-claim/src/slot/registry.rs",
         "crates/fchem-claim/src/slot/semantics.rs",
@@ -524,6 +596,7 @@ fn compute_g_rung_53_execution_input_digest(repo_root: &Path) -> String {
         "crates/fchem-claim/tests/g_rung_53_mechanical.rs",
         "crates/fchem-claim/tests/g_rung_53_table_and_admission.rs",
         "crates/fchem-claim/tests/g_rung_53_volume_frame.rs",
+        "crates/fchem-claim/tests/support/mod.rs",
         "xtask/src/check_slots.rs",
         "xtask/tests/check_slots.rs",
     ];
@@ -708,7 +781,7 @@ fn bd_350_09_gate_record_schema_and_stale_binding_check() {
         .to_path_buf();
     let live_digest = compute_g_rung_53_execution_input_digest(&repo_root);
 
-    // 1. Confirm all six §48.2 conformance rows in CONTRACT.md name existing #[test] functions.
+    // 1. Confirm all six §48.2 conformance rows in CONTRACT.md name existing unignored #[test] functions.
     let contract_text = std::fs::read_to_string(crate_root.join("CONTRACT.md")).expect("CONTRACT.md");
     for (row, planted, honest) in BD_350_ARMS {
         assert!(
@@ -724,10 +797,31 @@ fn bd_350_09_gate_record_schema_and_stale_binding_check() {
             let src = std::fs::read_to_string(crate_root.join(file))
                 .unwrap_or_else(|e| panic!("arm `{row}` file `{file}` unreadable: {e}"));
             let lines: Vec<&str> = src.lines().map(str::trim).collect();
-            let exists = lines
-                .windows(2)
-                .any(|w| w[0] == "#[test]" && w[1].starts_with(&format!("fn {func}(")));
-            assert!(exists, "arm `{row}` test `{spec_name}` does not exist!");
+            let fn_idx = lines
+                .iter()
+                .position(|line| line.starts_with(&format!("fn {func}(")))
+                .unwrap_or_else(|| panic!("arm `{row}` test `{spec_name}` does not exist!"));
+            let mut has_test = false;
+            let mut has_ignore = false;
+            let mut k = fn_idx;
+            while k > 0 {
+                k -= 1;
+                let prev = lines[k];
+                if prev.starts_with("#[") {
+                    if prev == "#[test]" {
+                        has_test = true;
+                    }
+                    if prev.starts_with("#[ignore") {
+                        has_ignore = true;
+                    }
+                } else if prev.is_empty() || prev.starts_with("//") {
+                    continue;
+                } else {
+                    break;
+                }
+            }
+            assert!(has_test, "arm `{row}` test `{spec_name}` missing #[test] attribute");
+            assert!(!has_ignore, "arm `{row}` test `{spec_name}` must not be #[ignore]");
         }
     }
 
@@ -767,9 +861,62 @@ fn bd_350_09_gate_record_schema_and_stale_binding_check() {
         "BD-350 gate record validation failed: {status:?} (live_digest={live_digest})"
     );
 
+    // Verify all on-disk *_blake3 digests in gate_evidence.json match disk, and that e2e_log & log
+    // JSONL lines are bound to the same candidate commit (never stale from an earlier commit).
+    let bound_commit = extract_json_field(&json_text, "commit").unwrap();
+    for (path_key, hash_key) in [
+        ("conversion_table", "conversion_table_blake3"),
+        ("gf_70_fixture", "gf_70_fixture_blake3"),
+        ("e2e_log", "e2e_log_blake3"),
+        ("log", "log_blake3"),
+    ] {
+        let rel = extract_json_field(&json_text, path_key)
+            .unwrap_or_else(|| panic!("gate_evidence.json missing `{path_key}`"));
+        let expected_b3 = extract_json_field(&json_text, hash_key)
+            .unwrap_or_else(|| panic!("gate_evidence.json missing `{hash_key}`"));
+        let actual_bytes = std::fs::read(repo_root.join(rel))
+            .unwrap_or_else(|e| panic!("missing artefact `{rel}`: {e}"));
+        let actual_b3 = b3(&actual_bytes);
+        assert_eq!(
+            actual_b3, expected_b3,
+            "stale {hash_key} for `{rel}`: record={expected_b3} disk={actual_b3}"
+        );
+    }
+    let mut search_from = 0usize;
+    let mut arm_hashes_checked = 0usize;
+    while let Some(pos) = json_text[search_from..].find("\"test\": \"") {
+        let slice = &json_text[search_from + pos..];
+        let test_path = extract_json_field(slice, "test").expect("arm test path");
+        let expected_b3 = extract_json_field(slice, "test_file_blake3").expect("arm test_file_blake3");
+        let actual_b3 = b3(&std::fs::read(repo_root.join(test_path))
+            .unwrap_or_else(|e| panic!("missing test file `{test_path}`: {e}")));
+        assert_eq!(
+            actual_b3, expected_b3,
+            "stale test_file_blake3 for `{test_path}`: record={expected_b3} disk={actual_b3}"
+        );
+        arm_hashes_checked += 1;
+        search_from += pos + "\"test\": \"".len();
+    }
+    assert_eq!(arm_hashes_checked, BD_350_ARMS.len());
+
+    let rev_needle = format!("\"git_rev\":\"{bound_commit}\"");
+    for log_key in ["e2e_log", "log"] {
+        let rel = extract_json_field(&json_text, log_key).unwrap();
+        let text = std::fs::read_to_string(repo_root.join(rel)).unwrap();
+        let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+        assert!(!lines.is_empty(), "`{rel}` must not be empty");
+        for (idx, line) in lines.iter().enumerate() {
+            assert!(
+                line.contains(&rev_needle),
+                "stale JSONL line {}:{} does not carry bound commit {bound_commit}: {line}",
+                rel,
+                idx + 1
+            );
+        }
+    }
+
     // Negative check 1: stale-commit copy MUST report PendingStale printing both revisions.
     let stale_rev = "0000000000000000000000000000000000000000";
-    let bound_commit = extract_json_field(&json_text, "commit").unwrap();
     let stale_g53 = md_g53.replace(bound_commit, stale_rev);
     let stale_g09 = md_g09.replace(bound_commit, stale_rev);
     let stale_json = json_text.replace(bound_commit, stale_rev);
@@ -823,14 +970,16 @@ fn bd_350_09_gate_record_schema_and_stale_binding_check() {
         );
     }
 
+    let e2e_rel = extract_json_field(&json_text, "e2e_log").unwrap();
+    let e2e_b3 = b3(&std::fs::read(repo_root.join(e2e_rel)).unwrap());
     maybe_emit_bd350_log_line(
         &CheckLine {
             bead: "BD-350.09",
             stage: "gate-record".to_owned(),
             inputs: vec![
-                ("gate_g53_md".to_owned(), b3(md_g53.as_bytes())),
-                ("gate_g09_md".to_owned(), b3(md_g09.as_bytes())),
-                ("gate_json".to_owned(), b3(json_text.as_bytes())),
+                ("contract_md".to_owned(), b3(contract_text.as_bytes())),
+                ("conversion_table".to_owned(), b3(CONVERSIONS_TEXT.as_bytes())),
+                ("e2e_log".to_owned(), e2e_b3),
                 ("execution_inputs".to_owned(), live_digest),
             ],
             outcome: "PASS",

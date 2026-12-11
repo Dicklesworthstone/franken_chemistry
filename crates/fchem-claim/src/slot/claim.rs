@@ -465,6 +465,22 @@ impl SlotClaim {
                 decl,
                 expected_protocol,
             } => {
+                let (SlotSemantics::Mechanical(from_m), SlotSemantics::Mechanical(to_m)) =
+                    (&fill.offered, spec.semantics())
+                else {
+                    return Err(slot_semantics(
+                        "volume-basis-tangent-modulus requires mechanical reference -> current semantics"
+                            .to_owned(),
+                    ));
+                };
+                if from_m.volume_basis != super::semantics::VolumeBasis::Reference
+                    || to_m.volume_basis != super::semantics::VolumeBasis::Current
+                {
+                    return Err(slot_semantics(
+                        "volume-basis-tangent-modulus only admits reference -> current push-forward (§12.3, GF-70)"
+                            .to_owned(),
+                    ));
+                }
                 check_value_match(network.g0_pa, "g0_pa")?;
                 let out = admit_incremental_modulus(&network, &decl, expected_protocol)?;
                 (
@@ -477,30 +493,95 @@ impl SlotClaim {
             ConversionInvocation::SelfToFickDilute(input) => {
                 check_value_match(input.d_self_m2_s, "d_self_m2_s")?;
                 let out = convert_self_to_fick_dilute(&input)?;
-                (out.d_fick_m2_s, out.discrepancy, out.declarations, Vec::new())
+                debug_assert_eq!(out.discrepancy, *law.discrepancy());
+                (
+                    out.d_fick_m2_s,
+                    law.discrepancy().clone(),
+                    out.declarations,
+                    Vec::new(),
+                )
             }
             ConversionInvocation::SelfToFickFiniteLoading(input) => {
                 check_value_match(input.d_self_m2_s, "d_self_m2_s")?;
                 let v = convert_self_to_fick_finite_loading(&input)?;
                 (v, law.discrepancy().clone(), Vec::new(), Vec::new())
             }
-            ConversionInvocation::FluxFrameChange(input) => {
+            ConversionInvocation::FluxFrameChange {
+                input,
+                species_index,
+            } => {
+                let (SlotSemantics::Diffusion(from_d), SlotSemantics::Diffusion(to_d)) =
+                    (&fill.offered, spec.semantics())
+                else {
+                    return Err(slot_semantics(
+                        "flux-frame-change requires diffusion semantics on both offered claim and target slot"
+                            .to_owned(),
+                    ));
+                };
+                if input.from_frame != from_d.frame() || input.to_frame != to_d.frame() {
+                    return Err(slot_semantics(format!(
+                        "flux-frame-change frames ({:?} -> {:?}) disagree with slot semantics ({:?} -> {:?})",
+                        input.from_frame,
+                        input.to_frame,
+                        from_d.frame(),
+                        to_d.frame()
+                    )));
+                }
+                if input.from_frame == input.to_frame {
+                    return Err(slot_semantics(
+                        "flux-frame-change requires distinct source and target flux frames"
+                            .to_owned(),
+                    ));
+                }
+                let Some(&offered_flux) = input.fluxes_from_kg_m2_s.get(species_index) else {
+                    return Err(Refusal::new(
+                        RefusalCode::OutOfDomain,
+                        format!(
+                            "flux-frame-change species_index={species_index} out of bounds for {} species",
+                            input.fluxes_from_kg_m2_s.len()
+                        ),
+                        "Supply a valid species_index within fluxes_from_kg_m2_s.",
+                    ));
+                };
+                check_value_match(offered_flux, "fluxes_from_kg_m2_s[species_index]")?;
                 let out = convert_flux_frame(&input)?;
+                let converted_flux = out.fluxes_to_kg_m2_s[species_index];
+                if !converted_flux.is_finite() {
+                    return Err(Refusal::new(
+                        RefusalCode::OutOfDomain,
+                        "converted species flux is not finite",
+                        "Supply well-conditioned finite concentrations and fluxes.",
+                    ));
+                }
+                let mut decls = out.declarations;
+                decls.push(format!("species_index={species_index}"));
                 (
-                    out.fluxes_to_kg_m2_s[0],
+                    converted_flux,
                     law.discrepancy().clone(),
-                    out.declarations,
+                    decls,
                     Vec::new(),
                 )
             }
             ConversionInvocation::InventoryToSourceFlux(offer) => {
                 let out = convert_inventory_to_source_flux(&offer)?;
-                (
-                    out.total_flux_range_kg_m2_s.1,
-                    law.discrepancy().clone(),
-                    out.declarations,
-                    Vec::new(),
-                )
+                let (lo, hi) = out.total_flux_range_kg_m2_s;
+                if !lo.is_finite() || !hi.is_finite() || lo < 0.0 || lo > hi {
+                    return Err(Refusal::new(
+                        RefusalCode::OutOfDomain,
+                        format!("invalid extremal source flux range ({lo}, {hi})"),
+                        "Supply finite species flux bounds with 0 <= lo <= hi.",
+                    ));
+                }
+                let scale = hi.abs().max(1.0);
+                if claim_val < lo - 1e-12 * scale || claim_val > hi + 1e-12 * scale {
+                    return Err(slot_semantics(format!(
+                        "inventory-to-source-flux claim value {claim_val} lies outside summed extremal range [{lo}, {hi}]"
+                    )));
+                }
+                let mut decls = out.declarations;
+                decls.push(format!("flux_range_lo_kg_m2_s={lo}"));
+                decls.push(format!("flux_range_hi_kg_m2_s={hi}"));
+                (hi, law.discrepancy().clone(), decls, Vec::new())
             }
         };
 
@@ -632,8 +713,15 @@ impl SlotClaim {
         e.field(&self.calibration.map(|c| c.calibration_set));
         e.field(&self.calibration.map(|c| c.validation_set));
         if let Some(conv) = &self.conversion {
+            e.str_field("conversion=1");
             e.str_field(conv.law_id().as_str());
+            e.field(conv.from_semantics());
+            e.field(conv.to_semantics());
             e.str_field(&conv.discrepancy().to_text());
+            e.str_field(&conv.declarations().join("\x1f"));
+            e.str_field(&conv.flags().join("\x1f"));
+        } else {
+            e.str_field("conversion=0");
         }
         let tag = format!("{DOMAIN_PREFIX}slot-claim.v1");
         Id::from_full_bytes(*fs_blake3::hash_domain(&tag, &e.finish()).as_bytes())

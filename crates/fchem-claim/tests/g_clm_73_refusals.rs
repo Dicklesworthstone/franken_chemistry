@@ -680,6 +680,32 @@ fn bd_452_11_gate_record_schema_and_stale_binding_check() {
             b3(&json_bytes)
         );
 
+        // Verify on-disk e2e_log_blake3 and every arm's test_file_blake3 match disk.
+        let e2e_rel = extract_json_string_field(&json_text, "e2e_log").expect("e2e_log field");
+        let e2e_expected =
+            extract_json_string_field(&json_text, "e2e_log_blake3").expect("e2e_log_blake3 field");
+        let e2e_actual = b3(&std::fs::read(repo_root.join(e2e_rel)).expect("read e2e_log"));
+        assert_eq!(
+            e2e_actual, e2e_expected,
+            "stale e2e_log_blake3 for `{e2e_rel}`: record={e2e_expected} disk={e2e_actual}"
+        );
+        let mut pos_cursor = 0usize;
+        let mut arm_hash_count = 0usize;
+        while let Some(pos) = json_text[pos_cursor..].find("\"test\": \"") {
+            let slice = &json_text[pos_cursor + pos..];
+            let test_rel = extract_json_string_field(slice, "test").expect("arm test path");
+            let test_expected =
+                extract_json_string_field(slice, "test_file_blake3").expect("arm test_file_blake3");
+            let test_actual = b3(&std::fs::read(repo_root.join(test_rel)).expect("read arm test"));
+            assert_eq!(
+                test_actual, test_expected,
+                "stale test_file_blake3 for `{test_rel}`: record={test_expected} disk={test_actual}"
+            );
+            arm_hash_count += 1;
+            pos_cursor += pos + "\"test\": \"".len();
+        }
+        assert_eq!(arm_hash_count, G_CLM_73_ARMS.len());
+
         // Stale-binding arm 1: a copy bound to another revision MUST read stale and PENDING!
         let stale_rev = "0000000000000000000000000000000000000000";
         let bound_commit = extract_json_string_field(&json_text, "commit").unwrap();

@@ -74,7 +74,8 @@ pub use conversion_table::{
     ConversionLawId, REQUIRED_SOURCE_RESERVOIRS, SemanticsPattern, SlotConversionTable,
 };
 pub use conversions::{
-    AdmittedGammaProvider, AppliedConversion, BookedReaction, BookedTransfer, ComplexBulkResponse,
+    AdmittedDiscrepancyReceipt, AdmittedGammaProvider, AppliedConversion, BookedReaction,
+    BookedTransfer, ComplexBulkResponse,
     ComplexModulus, ComplexShearToYoungInput, ComplexShearToYoungOutput, ConversionInvocation,
     DiluteDiffusionInput, DiluteDiffusionOutput, ElasticBulkClosure, ElasticShearToYoungInput,
     ElasticShearToYoungOutput, FiniteLoadingDiffusionInput, FluxFrameConversionInput,

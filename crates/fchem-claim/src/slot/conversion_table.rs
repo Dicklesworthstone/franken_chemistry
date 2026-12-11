@@ -25,7 +25,9 @@
 //! ```
 
 use super::data::{self, Table, Value};
-use super::semantics::{Contribution, DiffusionKind, Measure, ResponseLimit, SlotSemantics};
+use super::semantics::{
+    Contribution, DiffusionKind, Measure, ResponseLimit, SlotSemantics, VolumeBasis,
+};
 use crate::refusal::{Refusal, RefusalCode, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -330,7 +332,8 @@ impl ConversionLaw {
                 else {
                     return false;
                 };
-                f.volume_basis != t.volume_basis
+                f.volume_basis == VolumeBasis::Reference
+                    && t.volume_basis == VolumeBasis::Current
                     && (f.prestate.is_some() || t.prestate.is_some())
                     && f.measure == t.measure
                     && f.mode == t.mode

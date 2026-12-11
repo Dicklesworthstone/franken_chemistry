@@ -391,6 +391,19 @@ fn gf_70_tangent_planted_pd411_and_pure_shear_fail() {
     .expect_err("pure-shear modulus written to undrained simple-shear slot MUST fail!");
     assert_eq!(refused_pure.code, RefusalCode::SlotSemantics);
 
+    // --- Plant 4: Overflowing prestress sigma_0 must fail closed (never bypass INF > INF check) ---
+    let huge_net = GaussianNetworkState {
+        g0_pa: 1.0e200,
+        multiplier_pi_pa: 0.0,
+    };
+    let huge_f0 = Mat3::diag(1.0e100, 1.0, 1.0);
+    let overflow_tangent = push_forward_gaussian_tangent(
+        &huge_net,
+        &make_decl(huge_f0, Mat3::IDENTITY, proto_13, sym_film, false),
+    )
+    .expect_err("overflowing prestress must fail closed");
+    assert_eq!(overflow_tangent.code, RefusalCode::OutOfDomain);
+
     maybe_emit_bd350_log_line(
         &CheckLine {
             bead: "BD-350.06",

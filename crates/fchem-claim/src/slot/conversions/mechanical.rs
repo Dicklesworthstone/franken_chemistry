@@ -157,6 +157,13 @@ pub fn convert_shear_to_young_elastic(
     match closure {
         ElasticBulkClosure::PoissonRatio { nu, source } => {
             let young = 2.0 * g * (1.0 + nu);
+            if !young.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    format!("computed Young modulus E={young} overflowed finite binary64"),
+                    "Supply shear modulus G within representable binary64 range.",
+                ));
+            }
             let incompressible = (*nu - 0.5).abs() <= 1e-15;
             Ok(ElasticShearToYoungOutput {
                 young_modulus_pa: young,
@@ -169,9 +176,22 @@ pub fn convert_shear_to_young_elastic(
             })
         }
         ElasticBulkClosure::BulkModulus { k_pa, source } => {
-            let denom = 3.0 * k_pa + g;
-            let young = (9.0 * k_pa * g) / denom;
-            let nu = (3.0 * k_pa - 2.0 * g) / (2.0 * denom);
+            let (young, nu) = if *k_pa >= g {
+                let r = g / *k_pa;
+                let denom = 3.0 + r;
+                ((9.0 * g) / denom, (3.0 - 2.0 * r) / (2.0 * denom))
+            } else {
+                let r = *k_pa / g;
+                let denom = 3.0 * r + 1.0;
+                ((9.0 * *k_pa) / denom, (3.0 * r - 2.0) / (2.0 * denom))
+            };
+            if !young.is_finite() || !nu.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    format!("computed elastic conversion (E={young}, nu={nu}) overflowed finite binary64"),
+                    "Supply K and G within representable binary64 range.",
+                ));
+            }
             Ok(ElasticShearToYoungOutput {
                 young_modulus_pa: young,
                 effective_nu: nu,
@@ -182,15 +202,25 @@ pub fn convert_shear_to_young_elastic(
                 ],
             })
         }
-        ElasticBulkClosure::IncompressibleLimit { source } => Ok(ElasticShearToYoungOutput {
-            young_modulus_pa: 3.0 * g,
-            effective_nu: 0.5,
-            incompressible_limit: true,
-            declarations: vec![
-                "isotropy: homogeneous isotropic solid".to_owned(),
-                format!("incompressible limit E=3G (nu=0.5, source: {source})"),
-            ],
-        }),
+        ElasticBulkClosure::IncompressibleLimit { source } => {
+            let young = 3.0 * g;
+            if !young.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    format!("computed Young modulus E={young} overflowed finite binary64"),
+                    "Supply shear modulus G within representable binary64 range.",
+                ));
+            }
+            Ok(ElasticShearToYoungOutput {
+                young_modulus_pa: young,
+                effective_nu: 0.5,
+                incompressible_limit: true,
+                declarations: vec![
+                    "isotropy: homogeneous isotropic solid".to_owned(),
+                    format!("incompressible limit E=3G (nu=0.5, source: {source})"),
+                ],
+            })
+        }
     }
 }
 
@@ -220,22 +250,38 @@ impl ComplexModulus {
         Ok(())
     }
 
-    fn mul_c(self, rhs: Self) -> (f64, f64) {
-        (
-            self.storage_pa * rhs.storage_pa - self.loss_pa * rhs.loss_pa,
-            self.storage_pa * rhs.loss_pa + self.loss_pa * rhs.storage_pa,
-        )
+    fn mul_tuple(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
+        (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0)
     }
 
+    /// Smith's scaled complex division: avoids intermediate overflow across the full finite binary64 range.
     fn div_raw(num: (f64, f64), den: (f64, f64)) -> Option<(f64, f64)> {
-        let denom = den.0 * den.0 + den.1 * den.1;
-        if !denom.is_finite() || denom <= 0.0 {
+        if !num.0.is_finite() || !num.1.is_finite() || !den.0.is_finite() || !den.1.is_finite() {
             return None;
         }
-        Some((
-            (num.0 * den.0 + num.1 * den.1) / denom,
-            (num.1 * den.0 - num.0 * den.1) / denom,
-        ))
+        let (re, im) = if den.0.abs() >= den.1.abs() {
+            if den.0 == 0.0 {
+                return None;
+            }
+            let r = den.1 / den.0;
+            let d = den.0 + den.1 * r;
+            if !d.is_finite() || d == 0.0 {
+                return None;
+            }
+            ((num.0 + num.1 * r) / d, (num.1 - num.0 * r) / d)
+        } else {
+            let r = den.0 / den.1;
+            let d = den.1 + den.0 * r;
+            if !d.is_finite() || d == 0.0 {
+                return None;
+            }
+            ((num.0 * r + num.1) / d, (num.1 * r - num.0) / d)
+        };
+        if re.is_finite() && im.is_finite() {
+            Some((re, im))
+        } else {
+            None
+        }
     }
 }
 
@@ -351,25 +397,62 @@ pub fn convert_complex_shear_to_young(
     };
     match bulk {
         ComplexBulkResponse::MeasuredOrAuthoredBulk { k_star, source } => {
-            let kg = k_star.mul_c(input.g_star);
-            let num_e = (9.0 * kg.0, 9.0 * kg.1);
-            let den = (
-                3.0 * k_star.storage_pa + input.g_star.storage_pa,
-                3.0 * k_star.loss_pa + input.g_star.loss_pa,
-            );
-            let (e_p, e_pp) = ComplexModulus::div_raw(num_e, den).ok_or_else(|| {
+            // Scale by max(|K*|, |G*|) to avoid intermediate overflow in 3*K* + G* or K* * G*.
+            let scale = k_star
+                .storage_pa
+                .abs()
+                .max(k_star.loss_pa.abs())
+                .max(input.g_star.storage_pa.abs())
+                .max(input.g_star.loss_pa.abs());
+            if !scale.is_finite() || scale <= 0.0 {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    "degenerate complex moduli K*(omega) and G*(omega)",
+                    "Provide non-degenerate finite K*(omega) and G*(omega).",
+                ));
+            }
+            let ks = (k_star.storage_pa / scale, k_star.loss_pa / scale);
+            let gs = (input.g_star.storage_pa / scale, input.g_star.loss_pa / scale);
+            let den_s = (3.0 * ks.0 + gs.0, 3.0 * ks.1 + gs.1);
+            let k_mag = ks.0.abs().max(ks.1.abs());
+            let g_mag = gs.0.abs().max(gs.1.abs());
+            let (e_p, e_pp) = if k_mag >= g_mag {
+                let ratio = ComplexModulus::div_raw(ks, den_s).ok_or_else(|| {
+                    Refusal::new(
+                        RefusalCode::OutOfDomain,
+                        "degenerate or overflowing denominator 3K*(omega) + G*(omega)",
+                        "Provide non-degenerate K*(omega) and G*(omega).",
+                    )
+                })?;
+                let prod = ComplexModulus::mul_tuple(ratio, (input.g_star.storage_pa, input.g_star.loss_pa));
+                (9.0 * prod.0, 9.0 * prod.1)
+            } else {
+                let ratio = ComplexModulus::div_raw(gs, den_s).ok_or_else(|| {
+                    Refusal::new(
+                        RefusalCode::OutOfDomain,
+                        "degenerate or overflowing denominator 3K*(omega) + G*(omega)",
+                        "Provide non-degenerate K*(omega) and G*(omega).",
+                    )
+                })?;
+                let prod = ComplexModulus::mul_tuple(ratio, (k_star.storage_pa, k_star.loss_pa));
+                (9.0 * prod.0, 9.0 * prod.1)
+            };
+            let num_nu_s = (3.0 * ks.0 - 2.0 * gs.0, 3.0 * ks.1 - 2.0 * gs.1);
+            let nu_raw = ComplexModulus::div_raw(num_nu_s, den_s).ok_or_else(|| {
                 Refusal::new(
                     RefusalCode::OutOfDomain,
-                    "degenerate denominator 3K*(omega) + G*(omega) == 0",
+                    "degenerate or overflowing complex Poisson ratio denominator 2(3K*(omega) + G*(omega))",
                     "Provide non-degenerate K*(omega) and G*(omega).",
                 )
             })?;
-            let num_nu = (
-                3.0 * k_star.storage_pa - 2.0 * input.g_star.storage_pa,
-                3.0 * k_star.loss_pa - 2.0 * input.g_star.loss_pa,
-            );
-            let nu_star = ComplexModulus::div_raw(num_nu, (2.0 * den.0, 2.0 * den.1))
-                .expect("non-zero denominator checked above");
+            let nu_star = (0.5 * nu_raw.0, 0.5 * nu_raw.1);
+            if !e_p.is_finite() || !e_pp.is_finite() || !nu_star.0.is_finite() || !nu_star.1.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    "complex viscoelastic conversion overflowed finite binary64",
+                    "Supply K*(omega) and G*(omega) within representable binary64 range.",
+                ));
+            }
             Ok(ComplexShearToYoungOutput {
                 omega_rad_s: input.omega_rad_s,
                 e_star: ComplexModulus {
@@ -386,11 +469,20 @@ pub fn convert_complex_shear_to_young(
         }
         ComplexBulkResponse::ConstantRealNuAssumption { nu, source } => {
             let factor = 2.0 * (1.0 + nu);
+            let e_p = factor * input.g_star.storage_pa;
+            let e_pp = factor * input.g_star.loss_pa;
+            if !e_p.is_finite() || !e_pp.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    "complex viscoelastic conversion under constant real nu overflowed finite binary64",
+                    "Supply G*(omega) within representable binary64 range.",
+                ));
+            }
             Ok(ComplexShearToYoungOutput {
                 omega_rad_s: input.omega_rad_s,
                 e_star: ComplexModulus {
-                    storage_pa: factor * input.g_star.storage_pa,
-                    loss_pa: factor * input.g_star.loss_pa,
+                    storage_pa: e_p,
+                    loss_pa: e_pp,
                 },
                 nu_star: (*nu, 0.0),
                 constant_real_nu_flagged: true,
@@ -571,6 +663,13 @@ pub fn convert_plateau_to_equilibrium(
             trapping_model,
         } => {
             let eq = permanent_network_pa + trapped_entanglement_pa;
+            if !eq.is_finite() {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    "sum of permanent and trapped equilibrium modulus overflowed finite binary64",
+                    "Supply network modulus components within representable binary64 range.",
+                ));
+            }
             Ok(PlateauToEquilibriumOutput {
                 equilibrium_permanent_g_pa: if eq == 0.0 { 0.0 } else { eq },
                 relaxing_prony_g_pa: if *temporary_entanglement_pa == 0.0 {

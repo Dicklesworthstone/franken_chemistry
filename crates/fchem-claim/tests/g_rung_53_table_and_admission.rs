@@ -12,7 +12,8 @@ use fchem_claim::refusal::RefusalCode;
 use fchem_claim::slot::{
     AxisId, Band, CONVERSIONS_TEXT, ConcentrationBasis, Contribution, ConversionDiscrepancy,
     ConversionInvocation, ConversionLawId, DeformationMode, DiffusionKind, DiffusionSpec,
-    ElasticBulkClosure, ElasticShearToYoungInput, FluxFrame, FractionInterval, Label,
+    ElasticBulkClosure, ElasticShearToYoungInput, FluxFrame, FluxFrameConversionInput,
+    FractionInterval, Label,
     MaterialClass, Measure, MechanicalMeasure, Positive, Prestate, ProviderRef,
     REQUIRED_SOURCE_RESERVOIRS, ResponseLimit, SlotClaim, SlotConversionTable, SlotFill, SlotId,
     SlotRegistry, SlotSemantics, SlotSpec, SlotSubject, SlotValue, SourceSpec, VolumeBasis,
@@ -239,6 +240,134 @@ fn bd_350_03_admission_equal_converted_and_unregistered_refusal() {
     let refused_val = SlotClaim::admit_or_refuse(&spec_young, fill_unreg, &table, None)
         .expect_err("unconverted shear -> young must refuse");
     assert_eq!(refused_val.code, RefusalCode::SlotSemantics);
+
+    // 4. Reverse Current -> Reference tangent modulus must refuse (forward push-forward only).
+    let pre = Prestate {
+        predeformation: Label::new("swollen-film").unwrap(),
+        prestress: Label::new("biaxial-pi").unwrap(),
+        constraint: Label::new("undrained-isochoric").unwrap(),
+    };
+    let ref_pre = SlotSemantics::Mechanical(MechanicalMeasure {
+        measure: Measure::Shear,
+        mode: DeformationMode::Shear,
+        volume_basis: VolumeBasis::Reference,
+        prestate: Some(pre.clone()),
+        limit: ResponseLimit::Equilibrium,
+        contribution: Contribution::Permanent,
+    });
+    let cur_pre = SlotSemantics::Mechanical(MechanicalMeasure {
+        measure: Measure::Shear,
+        mode: DeformationMode::Shear,
+        volume_basis: VolumeBasis::Current,
+        prestate: Some(pre),
+        limit: ResponseLimit::Equilibrium,
+        contribution: Contribution::Permanent,
+    });
+    assert!(
+        table
+            .lookup(&ref_pre, &cur_pre)
+            .is_some_and(|l| l.id() == ConversionLawId::VolumeBasisTangentModulus)
+    );
+    assert!(
+        table.lookup(&cur_pre, &ref_pre).is_none(),
+        "reverse Current -> Reference tangent modulus must not match forward push-forward row"
+    );
+
+    // 5. FluxFrameChange admission enforces exact frame alignment and claim-value match.
+    let diff_vol = SlotSemantics::Diffusion(
+        DiffusionSpec::new(
+            DiffusionKind::FickMutual,
+            FluxFrame::Volume,
+            ConcentrationBasis::MassPerCurrentVolume,
+            vec![
+                AxisId::new("T").unwrap(),
+                AxisId::new("c").unwrap(),
+                AxisId::new("state").unwrap(),
+            ],
+        )
+        .unwrap(),
+    );
+    let diff_mass = SlotSemantics::Diffusion(
+        DiffusionSpec::new(
+            DiffusionKind::FickMutual,
+            FluxFrame::Mass,
+            ConcentrationBasis::MassPerCurrentVolume,
+            vec![
+                AxisId::new("T").unwrap(),
+                AxisId::new("c").unwrap(),
+                AxisId::new("state").unwrap(),
+            ],
+        )
+        .unwrap(),
+    );
+    let spec_mass = single_slot_spec("j_mass", "diffusivity", &diff_mass, true);
+    let flux_val = |v: f64| {
+        SlotValue::new(
+            QtyAny::new(v, QuantityKind::Diffusivity.expected_dims()),
+            QuantityKind::Diffusivity,
+        )
+        .unwrap()
+    };
+    let forged_flux_fill = SlotFill {
+        subject: subj.clone(),
+        claim: make_claim(&subj, flux_val(1.0e-6), true),
+        anchor: None,
+        provider: provider(),
+        offered: diff_vol.clone(),
+        rank_validity: None,
+        calibration: None,
+    };
+    let forged_frame = SlotClaim::admit_with_conversion(
+        &spec_mass,
+        forged_flux_fill,
+        &table,
+        Some(ConversionInvocation::FluxFrameChange {
+            input: FluxFrameConversionInput {
+                from_frame: FluxFrame::Mass,
+                to_frame: FluxFrame::Mass,
+                mass_concentrations_kg_m3: vec![200.0, 900.0],
+                fluxes_from_kg_m2_s: vec![99.0, -99.0],
+                partial_specific_volumes_m3_kg: Some(vec![1.0 / 1100.0, 1.0 / 1100.0]),
+                partial_volumes_source: Some("forged".to_owned()),
+                molar_masses_kg_mol: None,
+                polymer_species_index: None,
+            },
+            species_index: 0,
+        }),
+    )
+    .expect_err("forged FluxFrameChange frames/values must refuse");
+    assert_eq!(forged_frame.code, RefusalCode::SlotSemantics);
+
+    // 6. SlotRegistry::load_str accepts valid `offered_semantics` + `conversion` on [[admission]]
+    //    and refuses incompatible ones (exact schema parity with `xtask check-slots`).
+    let reg_with_conv = format!(
+        "schema = \"fchem.slots.v1\"\n\
+         \n[[law]]\nid = \"fs-material::visco::GeneralizedMaxwell\"\nversion = \"frankensim@dca8bbb841e4f1303660983800cd6b8f6343fa16\"\n\
+         unit_semantics = \"stress\"\nsource = \"test\"\n\
+         \n[[slot]]\nslot = \"fs-material::visco::GeneralizedMaxwell::e_inf\"\n\
+         consumer = \"fs-material::visco::GeneralizedMaxwell\"\n\
+         consumer_version = \"frankensim@dca8bbb841e4f1303660983800cd6b8f6343fa16\"\n\
+         consumer_unit_semantics = \"stress\"\nkind = \"stress\"\n\
+         semantics = \"{}\"\nstate_sensitive = true\n\
+         mandatory_axes = []\ncheaper_nulls = []\nmonotone_maps = []\n\
+         \n[[admission]]\nslot = \"fs-material::visco::GeneralizedMaxwell::e_inf\"\n\
+         rung = \"fchem-rung-toy\"\noutput = \"ToyOutput\"\nmethod_card = \"mc-toy\"\n\
+         version = \"1\"\nverdicts = [\"pending\"]\n\
+         offered_semantics = \"{}\"\nconversion = \"shear-to-young-elastic\"\n",
+        young_eq.to_text(),
+        shear_eq.to_text(),
+    );
+    let loaded = SlotRegistry::load_str(&reg_with_conv).expect("SlotRegistry loads admission with conversion");
+    let reloaded = SlotRegistry::load_str(loaded.to_text()).expect("canonical round-trip");
+    assert_eq!(loaded.digest(), reloaded.digest());
+    let bad_reg_with_conv = reg_with_conv.replace(
+        "conversion = \"shear-to-young-elastic\"",
+        "conversion = \"flux-frame-change\"",
+    );
+    assert_eq!(
+        SlotRegistry::load_str(&bad_reg_with_conv).expect_err("wrong conversion must refuse").code,
+        RefusalCode::SlotSemantics
+    );
     assert_eq!(refused_val.slot, *spec_young.slot());
     assert!(!refused_val.deciding_measurement.is_empty());
 

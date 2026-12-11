@@ -12,6 +12,15 @@
 
 use super::super::conversion_table::ConversionDiscrepancy;
 use crate::refusal::{Refusal, RefusalCode, Result};
+use std::collections::BTreeSet;
+
+/// Sealed witness for a discrepancy fitted on `(rung, measured uptake)` pairs (§12.3).
+///
+/// Uninhabited at M1 (BD-350): no caller can forge a zero or finite fitted discrepancy before an
+/// admitted uptake-calibration receipt exists, so dilute `D* -> D_Fick` always carries `+∞`
+/// (`ConversionDiscrepancy::UnfittedInfinite`) until fitted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdmittedDiscrepancyReceipt {}
 
 /// Input to §12.3 dilute self/tracer `D*` → Fick mutual `D`.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,8 +31,8 @@ pub struct DiluteDiffusionInput {
     pub loading_phi: f64,
     /// Explicit declared dilute bound `φ_dilute_max` in `(0, 1)`.
     pub dilute_bound_phi_max: f64,
-    /// Discrepancy fitted on `(rung, measured uptake)` pairs; `None` yields `+∞` (`UnfittedInfinite`).
-    pub fitted_discrepancy: Option<ConversionDiscrepancy>,
+    /// Sealed receipt for a discrepancy fitted on `(rung, measured uptake)` pairs; `None` yields `+∞`.
+    pub fitted_discrepancy: Option<AdmittedDiscrepancyReceipt>,
 }
 
 impl DiluteDiffusionInput {
@@ -55,11 +64,15 @@ impl DiluteDiffusionInput {
                 "Declare an explicit dilute loading bound 0 < phi_max < 1.",
             ));
         }
-        if let Some(disc) = &self.fitted_discrepancy {
-            disc.validate()?;
+        if let Some(never) = input_never(&self.fitted_discrepancy) {
+            match *never {}
         }
         Ok(())
     }
+}
+
+fn input_never<T>(opt: &Option<T>) -> Option<&T> {
+    opt.as_ref()
 }
 
 /// Output of §12.3 dilute self/tracer `D*` → Fick `D`.
@@ -87,10 +100,10 @@ pub fn convert_self_to_fick_dilute(input: &DiluteDiffusionInput) -> Result<Dilut
             "Use the finite-loading Darken/Maxwell-Stefan conversion with an admitted Gamma provider (BD-353) or measure mutual uptake directly.",
         ));
     }
-    let discrepancy = input
-        .fitted_discrepancy
-        .clone()
-        .unwrap_or(ConversionDiscrepancy::UnfittedInfinite);
+    let discrepancy = match &input.fitted_discrepancy {
+        None => ConversionDiscrepancy::UnfittedInfinite,
+        Some(never) => match *never {},
+    };
     Ok(DiluteDiffusionOutput {
         d_fick_m2_s: input.d_self_m2_s,
         discrepancy,
@@ -379,7 +392,15 @@ impl SpeciesAmountBalance {
                 .map(|t| t.amount_mol)
                 .sum();
             let expected_delta = rxn_delta + inflow - outflow;
-            if (actual_delta - expected_delta).abs() > tol_mol {
+            let residual = (actual_delta - expected_delta).abs();
+            if !(actual_delta.is_finite()
+                && rxn_delta.is_finite()
+                && inflow.is_finite()
+                && outflow.is_finite()
+                && expected_delta.is_finite()
+                && residual.is_finite()
+                && residual <= tol_mol)
+            {
                 return Err(Refusal::new(
                     RefusalCode::TransitionUndeclared,
                     format!(
@@ -389,7 +410,7 @@ impl SpeciesAmountBalance {
                         reservoir.as_str(),
                         actual_delta,
                         expected_delta,
-                        (actual_delta - expected_delta).abs(),
+                        residual,
                         tol_mol
                     ),
                     "Book every species reaction extent or inter-reservoir transfer (bulk, surface, wipe, counterface, vapour, external) explicitly.",
@@ -455,10 +476,28 @@ pub fn convert_inventory_to_source_flux(offer: &SourceOffer) -> Result<SourceFlu
             }
             let mut lo = 0.0;
             let mut hi = 0.0;
+            let mut seen = BTreeSet::new();
             for entry in species {
                 entry.validate_and_check_balance(*tolerance_mol)?;
+                if !seen.insert(entry.species_id.trim()) {
+                    return Err(Refusal::new(
+                        RefusalCode::SourceUnresolved,
+                        format!(
+                            "duplicate species `{}` in species-resolved migration inventory",
+                            entry.species_id
+                        ),
+                        "List each mobile species once with its consolidated six-reservoir balance.",
+                    ));
+                }
                 lo += entry.flux_range_kg_m2_s.0;
                 hi += entry.flux_range_kg_m2_s.1;
+            }
+            if !lo.is_finite() || !hi.is_finite() || lo < 0.0 || lo > hi {
+                return Err(Refusal::new(
+                    RefusalCode::OutOfDomain,
+                    format!("summed extremal flux range ({lo}, {hi}) overflowed or is invalid"),
+                    "Supply finite per-species extremal flux ranges whose sum stays within binary64.",
+                ));
             }
             Ok(SourceFluxOutput {
                 total_flux_range_kg_m2_s: (lo, hi),

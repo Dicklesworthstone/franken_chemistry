@@ -934,6 +934,50 @@ fn bd_350_03_lint_hook_checks_provider_slot_semantics_against_table() {
     let (ok_code, ok_findings) = lint(&ok_root);
     assert_eq!((ok_code, ok_findings), (0, Vec::<String>::new()));
 
+    // 3. Missing slot_conversions.toml MUST fail closed (never accept hardcoded conversion ids).
+    let missing_conv_root = workspace("bd350-03-missing-conversions-file", &ok_reg, Some(MARKED_SOURCE));
+    let (miss_code, miss_findings) = lint(&missing_conv_root);
+    assert_eq!(miss_code, 1);
+    assert_eq!(
+        miss_findings,
+        ["G-RUNG-09/incompatible-admission fchem-rung-toy::ToyOutput"]
+    );
+
+    // 4. PD-151 self-tracer -> fick-mutual claiming `flux-frame-change` MUST fail closed!
+    let self_vol = "diffusion(kind=self-tracer,frame=volume,basis=mass-per-current-volume,dependence=T|c|state)";
+    let fick_vol = "diffusion(kind=fick-mutual,frame=volume,basis=mass-per-current-volume,dependence=T|c|state)";
+    let pd151_bypass_reg = registry_text(&[
+        law_block(LAW),
+        slot_block_with_semantics("d_fick", LAW, Some(fick_vol)),
+        format!(
+            "[[admission]]\nslot = \"{LAW}::d_fick\"\nrung = \"fchem-rung-toy\"\noutput = \"ToyOutput\"\n\
+             method_card = \"mc-toy\"\nversion = \"1\"\nverdicts = [\"pending\"]\n\
+             offered_semantics = \"{self_vol}\"\nconversion = \"flux-frame-change\"\n"
+        ),
+    ]);
+    let pd151_root = workspace("bd350-03-pd151-flux-bypass", &pd151_bypass_reg, Some(MARKED_SOURCE));
+    std::fs::write(pd151_root.join(check_slots::CONVERSIONS_PATH), &conversions).expect("write conv");
+    let (pd151_code, pd151_findings) = lint(&pd151_root);
+    assert_eq!(pd151_code, 1);
+    assert_eq!(
+        pd151_findings,
+        ["G-RUNG-09/incompatible-admission fchem-rung-toy::ToyOutput"]
+    );
+
+    // 5. Bogus SlotSemantics enum tokens & empty tensor frame MUST fail G-RUNG-09/missing-semantics!
+    assert!(
+        check_slots::validate_semantics_text(Some(
+            "mechanical(measure=BOGUS,mode=shear,volume_basis=reference,prestate=none,limit=equilibrium,contribution=permanent)"
+        ))
+        .is_some()
+    );
+    assert!(
+        check_slots::validate_semantics_text(Some(
+            "tensor(order=second,frame=,symmetry=isotropic,component=scalar)"
+        ))
+        .is_some()
+    );
+
     log_bd350_line(
         "BD-350.03",
         "lint-hook-conversion-table",
