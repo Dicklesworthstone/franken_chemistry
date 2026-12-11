@@ -47,8 +47,11 @@ tail continues the current film profile, retains removed and retired receiver
 material, and appends a `fchem.migrant-film-history.v1` record with the complete
 event audit. See the [exposure-history guide](../../../docs/implementation/MOLAR_FILM_HISTORY.md)
 for the full grammar and physical scope. Carrier replacement adds none of the
-tracked molecules; supplying tracked water requires an explicit new boundary
-charge. Every temporal segment shares the original numerical controls and work
+tracked molecules. For partial replenishment with tracked water, use
+`hydrolysis-film-refill.transport`: its `exchange-receiver` block retains the
+unremoved bath and supplies an explicit total incoming-mole map. Incoming moles
+are not inferred from volume or multiplied by the withdrawal fraction again.
+The mixed bath must fit the original sourced transport domain. Every temporal segment shares the original numerical controls and work
 budget, while the exact reaction checkpoint and persistent residue stay unchanged.
 
 ## Input format

@@ -588,7 +588,8 @@ produce the same scientific payload, and every process emits a single strict JSO
 
 `CheckpointTransport::history` and `CheckpointTransportEvolution::history`
 continue the same numerical molecular profile through repeated advances,
-finite-receiver carrier replacement and wet/dry boundary changes. The exact
+finite-receiver carrier replacement, explicit partial receiver replenishment,
+and wet/dry boundary changes. The exact
 reaction checkpoint, shared water identity, retained entries and persistent
 damage remain unchanged. Current, wiped, retired and newly introduced material
 are accounted separately, with numerical species/element/isotope reconciliation.
@@ -600,7 +601,13 @@ and emits a final `fchem.migrant-film-history.v1` record with every action and i
 audit. The [complete guide](MOLAR_FILM_HISTORY.md) and
 `hydrolysis-film-history.transport` provide an explicitly synthetic extraction,
 carrier-replacement and drying example. Carrier replacement supplies none of the
-tracked molecules; tracked-water refill needs an explicit new boundary charge.
+tracked molecules. A partial tracked-water or solvent refill uses
+`exchange_receiver` / `exchange-receiver` with a complete exact incoming-mole
+map, preserving the unremoved numerical bath. Incoming totals are not scaled
+by the exchange fraction again; the combined bath must fit the declared
+transport domain. `hydrolysis-film-refill.transport` supplies a complete
+synthetic refill-and-dry example. The subsequent exchange source and regression
+tests have been independently reviewed but still require native execution.
 This remains fixed-geometry, fixed-temperature, passive neutral transport with
 sourced constant D. Simultaneous reactions, inferred kinetics, tack acceptance,
 service life and scientific admission remain outside the slice. New Rust tests

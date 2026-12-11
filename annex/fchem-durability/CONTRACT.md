@@ -126,10 +126,10 @@ all physical results remain Estimated and unadmitted.
 `CheckpointTransport::history(control)` starts a `CheckpointTransportHistory`;
 `CheckpointTransportEvolution::history()` continues an existing numerical
 endpoint without reconstructing exact source amounts or resetting spent work.
-`advance`, `replace_receiver` and `change_boundary` each return a new audited
-state or refuse without changing the prior value. The numerical controls are
-fixed for the whole checkpoint-bound history, with a shared attempt budget and
-128-event limit including zero-duration actions.
+`advance`, `replace_receiver`, `exchange_receiver` and `change_boundary` each
+return a new audited state or refuse without changing the prior value. Numerical
+controls are fixed for the whole checkpoint-bound history, with a shared attempt
+budget and 128-event limit including zero-duration actions.
 
 Receiver replacement removes the same fraction of each tracked molecule into
 the cumulative wipe inventory and introduces none. A replacement carrier must
@@ -140,6 +140,26 @@ new charges for every transported species. Old receiver, sink or vapour contents
 remain retired under their former physical roles. Every boundary change checks
 complete species coverage, one volume for a shared named receiver, distinct
 compartments at the two faces, and the existing diffusion validity domain.
+
+`exchange_receiver` supports a partial refill containing tracked molecules,
+including the same declared water species. It removes the declared well-mixed
+fraction into the cumulative wipe inventory, retains the remaining numerical
+receiver, and adds an exact, sourced incoming molar amount for every transported
+species. Each amount is the total in the incoming carrier volume, not a
+concentration and not multiplied by the replacement fraction again. Explicit
+zeros are required; unknown species and positive charges for sealed species
+refuse. A zero replacement fraction cannot introduce a positive charge.
+
+The exchanged carrier occupies the same volume it replaces. All participating
+species must share one finite non-vapour receiver role and volume. The combined
+post-exchange receiver must remain within each species' existing concentration
+support, including its partition coefficient. No density, solvent composition
+or water amount is inferred from volume. Exchange leaves the film profile,
+interface flux, elapsed time, active boundary coefficients and original exact
+declarations unchanged. It consumes one event slot and never refreshes the
+history's solver budget. The receipt retains exact incoming amounts separately
+from numerical removed amounts; positive incoming charges receive the physical
+receiver location, exchange source and event index in `introduced()`.
 
 `amount_mol` aggregates current, retained, wiped and retired amounts under the
 requested location. The live face amounts remain separately accessible through
@@ -153,6 +173,10 @@ unchanged. The exact checkpoint, its receipts and persistent damage never change
 The `film_history` regression target covers hydrolysis followed by extraction,
 carrier replacement and drying; new isotope-labelled charges; retained old
 receivers; continuing profiles; cumulative budgets; and transactional refusal.
+`receiver_exchange` covers partial water replenishment, repeated exact incoming
+charges, initially absent isotope-labelled material, old wipes and detached
+receivers, source and physical-location receipts, unchanged damage/charge/opaque
+mass, domain refusals, and the same cumulative work bounds.
 The meso `molar_history` target exercises the shared transport owner directly.
 The same `migrant_film` command accepts an ordered `history` tail, documented in
 the [exposure-history guide](../../docs/implementation/MOLAR_FILM_HISTORY.md).

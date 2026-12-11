@@ -194,6 +194,61 @@ impl CheckpointTransportHistory {
         Ok(next)
     }
 
+    /// Exchange a well-mixed fraction of one finite receiver for the same
+    /// carrier volume with an explicitly declared molecular composition.
+    ///
+    /// `incoming_mol` supplies the total moles in the incoming volume, with
+    /// one entry for every transported species, including explicit zeros.
+    /// Those amounts are not multiplied by `fraction` again. Removed material
+    /// stays in the wipe inventory; new charges retain exact caller provenance.
+    /// The surviving numerical receiver is never made into an exact checkpoint.
+    pub fn exchange_receiver(
+        &self,
+        face: Face,
+        fraction: Rational,
+        incoming_mol: BTreeMap<String, Rational>,
+        source: &str,
+    ) -> Result<Self> {
+        let mut next = self.clone();
+        next.transport = self
+            .transport
+            .exchange_receiver(face, fraction, incoming_mol, source.into())?;
+        let event_index = next.transport.events().len() - 1;
+        let Some(MolarFilmEvent::ReceiverExchange(event)) = next.transport.events().last() else {
+            return Err(undeclared(
+                "a receiver exchange did not retain its numerical event receipt",
+            ));
+        };
+        for input in next.transport.active_problem().species() {
+            let amount_mol = *event
+                .incoming_by_species_mol()
+                .get(&input.id)
+                .ok_or_else(|| {
+                    undeclared("a receiver exchange receipt omitted a transported species")
+                })?;
+            if amount_mol.is_zero() {
+                continue;
+            }
+            let boundary = match event.face() {
+                Face::Substrate => &input.substrate,
+                Face::Top => &input.top,
+            };
+            let role = boundary.reservoir().ok_or_else(|| {
+                undeclared("a positive receiver exchange charge has no physical reservoir")
+            })?;
+            next.introduced.push(IntroducedMolarCompartment {
+                species: input.id.clone(),
+                face: event.face(),
+                location: reservoir_location(role)?,
+                amount_mol,
+                source: event.source().to_owned(),
+                event_index,
+            });
+        }
+        next.reconcile()?;
+        Ok(next)
+    }
+
     /// Replace one contacting environment with a complete species-wise map.
     /// Old face contents are retired under their original roles. New exact
     /// charges enter separately and cannot borrow an earlier retained inventory.
