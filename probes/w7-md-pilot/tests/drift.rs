@@ -35,7 +35,7 @@ use w7_md_pilot::verlet::{ForceProvider, VelocityVerlet};
 /// unconstrained O-H stretch `omega_OH ≈ 34.2 AKMA^-1` at `omega*dt ≈ 0.068`; §21.2).
 const NVE_DT_AKMA_CHOSEN: f64 = 0.002;
 
-/// Chosen NVE run length in steps (`2,000` steps ≈ `0.489 ps`; §21.2).
+/// Chosen NVE run length in steps (`2,000` steps × `0.002 AKMA` ≈ `0.196 ps`; §21.2).
 const NVE_STEPS_CHOSEN: usize = 2_000;
 
 /// Chosen NVE relative energy-drift bound (`max_t |E(t) - E(0)| / (|E(0)| + 1.0)`; §21.2).

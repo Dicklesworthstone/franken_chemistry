@@ -98,7 +98,7 @@ pub fn lj_pair_energy_and_f_over_r(
     rc: f64,
     tail: TailConvention,
 ) -> (f64, f64) {
-    if r2 >= rc * rc {
+    if r2 <= 0.0 || r2 >= rc * rc {
         return (0.0, 0.0);
     }
     let s2 = sigma * sigma;

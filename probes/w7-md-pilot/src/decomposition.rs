@@ -18,23 +18,20 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_2_SQRT_PI, PI};
 use std::fmt;
 
 use crate::b3;
 use crate::bonded::{
-    AllAtomForceEvaluation, AllAtomSystem, AllAtomTermMask, AtomType, BoundaryCondition,
-    PairExclusionKind, fourier_torsion_energy_forces,
+    AllAtomForceEvaluation, AllAtomSystem, AllAtomTermMask, BoundaryCondition, PairContribution,
+    PairExclusionKind, eval_pair_contribution_with_kind, fourier_torsion_energy_forces,
 };
 use crate::electrostatics::{
-    ElectrostaticsScheme, build_ewald_wavevectors, direct_coulomb_pair_energy_and_f_over_r,
-    erfc_real_pair_energy_and_f_over_r, ewald_scaled_or_excluded_pair_energy_and_f_over_r,
+    ElectrostaticsScheme, ReciprocalWavevector, build_ewald_wavevectors,
 };
-use crate::lj::{
-    harmonic_angle_from_disps, harmonic_bond_from_disp, lj_pair_energy_and_f_over_r,
-    rb_torsion_from_disps,
-};
-use crate::neighbour::MAX_THREADS;
+use crate::lj::{harmonic_angle_from_disps, harmonic_bond_from_disp, rb_torsion_from_disps};
+use crate::neighbour::{CellVerletList, MAX_THREADS, NeighbourError};
 use crate::verlet::{ForceProvider, VelocityVerlet};
 
 /// Declared C1 deterministic reduction algorithm recorded in the probe configuration (`BD-188.05`).
@@ -110,230 +107,6 @@ impl fmt::Display for DecompositionError {
 
 impl std::error::Error for DecompositionError {}
 
-#[derive(Clone, Copy, Debug, Default)]
-struct PairEvalOut {
-    i: usize,
-    j: usize,
-    u_lj_pair: f64,
-    u_lj_14: f64,
-    u_coul_real: f64,
-    u_coul_14: f64,
-    u_coul_recip_adj: f64,
-    f_on_i: [f64; 3],
-}
-
-fn eval_single_pair(
-    sys: &AllAtomSystem,
-    positions: &[[f64; 3]],
-    bc: BoundaryCondition,
-    mask: AllAtomTermMask,
-    i: usize,
-    j: usize,
-) -> PairEvalOut {
-    let ai = &sys.topology.atom_types[i];
-    let aj = &sys.topology.atom_types[j];
-    let kind = sys.topology.exclusions.classify(i, j);
-    let d = bc.displacement(positions[i], positions[j]);
-    let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-    let qi_qj = ai.charge_e * aj.charge_e;
-    let lj_rc = sys.lj_cutoff;
-    let lj_scale_14 = sys.topology.scale_14.lj_14.value;
-    let coul_scale_14 = sys.topology.scale_14.coulomb_14.value;
-
-    let mut out = PairEvalOut {
-        i,
-        j,
-        ..PairEvalOut::default()
-    };
-    let mut f_over_r_total = 0.0;
-
-    match kind {
-        PairExclusionKind::Excluded => {
-            if mask.coulomb_recip
-                && let (
-                    BoundaryCondition::Periodic(_),
-                    ElectrostaticsScheme::Ewald {
-                        alpha,
-                        coulomb_constant,
-                        ..
-                    },
-                ) = (bc, sys.electrostatics)
-            {
-                let (u_adj, f_adj) = ewald_scaled_or_excluded_pair_energy_and_f_over_r(
-                    r2,
-                    qi_qj,
-                    0.0,
-                    alpha,
-                    coulomb_constant,
-                );
-                out.u_coul_recip_adj = u_adj;
-                f_over_r_total += f_adj;
-            }
-        }
-        PairExclusionKind::Scaled14 => {
-            if mask.lj_14 && lj_scale_14 != 0.0 {
-                let (sigma, epsilon) = AtomType::lorentz_berthelot(ai, aj);
-                if epsilon > 0.0 && sigma > 0.0 {
-                    let (u_raw, f_raw) = lj_pair_energy_and_f_over_r(
-                        r2,
-                        sigma,
-                        epsilon,
-                        lj_rc,
-                        sys.tail_convention,
-                    );
-                    out.u_lj_14 = lj_scale_14 * u_raw;
-                    f_over_r_total += lj_scale_14 * f_raw;
-                }
-            }
-            if mask.coulomb_14 {
-                match (bc, sys.electrostatics) {
-                    (
-                        BoundaryCondition::Periodic(_),
-                        ElectrostaticsScheme::Ewald {
-                            alpha,
-                            coulomb_constant,
-                            ..
-                        },
-                    ) if mask.coulomb_recip => {
-                        let (u_c, f_c) = ewald_scaled_or_excluded_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            coul_scale_14,
-                            alpha,
-                            coulomb_constant,
-                        );
-                        out.u_coul_14 = u_c;
-                        f_over_r_total += f_c;
-                    }
-                    (
-                        _,
-                        ElectrostaticsScheme::Ewald {
-                            alpha,
-                            real_cutoff,
-                            coulomb_constant,
-                            ..
-                        },
-                    ) => {
-                        let (u_raw, f_raw) = erfc_real_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            alpha,
-                            real_cutoff,
-                            false,
-                            coulomb_constant,
-                        );
-                        out.u_coul_14 = coul_scale_14 * u_raw;
-                        f_over_r_total += coul_scale_14 * f_raw;
-                    }
-                    (
-                        _,
-                        ElectrostaticsScheme::DampedCutoff {
-                            alpha,
-                            real_cutoff,
-                            shifted_potential,
-                            coulomb_constant,
-                        },
-                    ) => {
-                        let (u_raw, f_raw) = erfc_real_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            alpha,
-                            real_cutoff,
-                            shifted_potential,
-                            coulomb_constant,
-                        );
-                        out.u_coul_14 = coul_scale_14 * u_raw;
-                        f_over_r_total += coul_scale_14 * f_raw;
-                    }
-                    (_, ElectrostaticsScheme::DirectIsolated { coulomb_constant }) => {
-                        let (u_c, f_c) = direct_coulomb_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            coul_scale_14,
-                            coulomb_constant,
-                        );
-                        out.u_coul_14 = u_c;
-                        f_over_r_total += f_c;
-                    }
-                }
-            }
-        }
-        PairExclusionKind::Normal => {
-            if mask.lj_nonbonded {
-                let (sigma, epsilon) = AtomType::lorentz_berthelot(ai, aj);
-                if epsilon > 0.0 && sigma > 0.0 {
-                    let (u_lj, f_lj) = lj_pair_energy_and_f_over_r(
-                        r2,
-                        sigma,
-                        epsilon,
-                        lj_rc,
-                        sys.tail_convention,
-                    );
-                    out.u_lj_pair = u_lj;
-                    f_over_r_total += f_lj;
-                }
-            }
-            if mask.coulomb_real {
-                match sys.electrostatics {
-                    ElectrostaticsScheme::Ewald {
-                        alpha,
-                        real_cutoff,
-                        coulomb_constant,
-                        ..
-                    } => {
-                        let (u_c, f_c) = erfc_real_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            alpha,
-                            real_cutoff,
-                            false,
-                            coulomb_constant,
-                        );
-                        out.u_coul_real = u_c;
-                        f_over_r_total += f_c;
-                    }
-                    ElectrostaticsScheme::DampedCutoff {
-                        alpha,
-                        real_cutoff,
-                        shifted_potential,
-                        coulomb_constant,
-                    } => {
-                        let (u_c, f_c) = erfc_real_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            alpha,
-                            real_cutoff,
-                            shifted_potential,
-                            coulomb_constant,
-                        );
-                        out.u_coul_real = u_c;
-                        f_over_r_total += f_c;
-                    }
-                    ElectrostaticsScheme::DirectIsolated { coulomb_constant } => {
-                        let (u_c, f_c) = direct_coulomb_pair_energy_and_f_over_r(
-                            r2,
-                            qi_qj,
-                            1.0,
-                            coulomb_constant,
-                        );
-                        out.u_coul_real = u_c;
-                        f_over_r_total += f_c;
-                    }
-                }
-            }
-        }
-    }
-
-    if f_over_r_total != 0.0 {
-        out.f_on_i = [
-            f_over_r_total * d[0],
-            f_over_r_total * d[1],
-            f_over_r_total * d[2],
-        ];
-    }
-    out
-}
-
 /// Evaluate all-atom forces and energies under the requested [`DecompositionMode`] (`BD-188.05`).
 pub fn evaluate_all_atom_decomposed(
     sys: &AllAtomSystem,
@@ -342,16 +115,50 @@ pub fn evaluate_all_atom_decomposed(
     mask: AllAtomTermMask,
     mode: DecompositionMode,
 ) -> Result<AllAtomForceEvaluation, DecompositionError> {
+    evaluate_all_atom_decomposed_with_pairs(sys, positions, bc, mask, mode, None, None)
+}
+
+/// Evaluate all-atom forces and energies under [`DecompositionMode`] using an optional `O(N)`
+/// [`CellVerletList`] normal pair list (with `excluded ∪ pairs_14` evaluated directly in `O(N)`)
+/// and optional precomputed Ewald wavevectors.
+pub fn evaluate_all_atom_decomposed_with_pairs(
+    sys: &AllAtomSystem,
+    positions: &[[f64; 3]],
+    bc: BoundaryCondition,
+    mask: AllAtomTermMask,
+    mode: DecompositionMode,
+    normal_pairs: Option<&[(u32, u32)]>,
+    cached_wavevectors: Option<&[ReciprocalWavevector]>,
+) -> Result<AllAtomForceEvaluation, DecompositionError> {
     mode.validate()?;
+    assert_eq!(
+        positions.len(),
+        sys.topology.n_atoms(),
+        "evaluate_all_atom_decomposed: positions.len() ({}) != topology.n_atoms() ({})",
+        positions.len(),
+        sys.topology.n_atoms()
+    );
     let threads = mode.threads();
     match mode {
-        DecompositionMode::C1OrderInvariant { .. } => {
-            Ok(eval_c1_order_invariant(sys, positions, bc, mask, threads))
-        }
+        DecompositionMode::C1OrderInvariant { .. } => Ok(eval_c1_order_invariant(
+            sys,
+            positions,
+            bc,
+            mask,
+            threads,
+            normal_pairs,
+            cached_wavevectors,
+        )),
         DecompositionMode::C2FixedPartition { .. }
-        | DecompositionMode::C1PlantedThreadOrderDependent { .. } => {
-            Ok(eval_chunk_partitioned(sys, positions, bc, mask, threads))
-        }
+        | DecompositionMode::C1PlantedThreadOrderDependent { .. } => Ok(eval_chunk_partitioned(
+            sys,
+            positions,
+            bc,
+            mask,
+            threads,
+            normal_pairs,
+            cached_wavevectors,
+        )),
     }
 }
 
@@ -363,6 +170,8 @@ fn eval_c1_order_invariant(
     bc: BoundaryCondition,
     mask: AllAtomTermMask,
     threads: usize,
+    normal_pairs: Option<&[(u32, u32)]>,
+    cached_wavevectors: Option<&[ReciprocalWavevector]>,
 ) -> AllAtomForceEvaluation {
     let n = positions.len();
     let mut forces = vec![[0.0; 3]; n];
@@ -442,17 +251,6 @@ fn eval_c1_order_invariant(
         }
     }
 
-    // Canonical lexicographic pair list (i < j), parallel map -> canonical ordered reduction.
-    let mut canonical_pairs = Vec::with_capacity(n * n.saturating_sub(1) / 2);
-    for i in 0..n {
-        for j in (i + 1)..n {
-            canonical_pairs.push((i, j));
-        }
-    }
-    let pair_outs = parallel_map(&canonical_pairs, threads, |&(i, j)| {
-        eval_single_pair(sys, positions, bc, mask, i, j)
-    });
-
     let mut u_lj_pair = 0.0;
     let mut u_lj_14 = 0.0;
     let mut u_coul_real = 0.0;
@@ -461,16 +259,83 @@ fn eval_c1_order_invariant(
     let mut u_coul_self = 0.0;
     let mut u_coul_background = 0.0;
 
-    for p in pair_outs {
-        u_lj_pair += p.u_lj_pair;
-        u_lj_14 += p.u_lj_14;
-        u_coul_real += p.u_coul_real;
-        u_coul_14 += p.u_coul_14;
-        u_coul_recip += p.u_coul_recip_adj;
-        if p.f_on_i != [0.0; 3] {
-            add_in_place(&mut forces[p.i], p.f_on_i);
-            sub_in_place(&mut forces[p.j], p.f_on_i);
+    let mut reduce_pair_outs = |outs: Vec<PairContribution>| {
+        for p in outs {
+            u_lj_pair += p.u_lj_pair;
+            u_lj_14 += p.u_lj_14;
+            u_coul_real += p.u_coul_real;
+            u_coul_14 += p.u_coul_14;
+            u_coul_recip += p.u_coul_recip_adj;
+            if p.f_on_i != [0.0; 3] {
+                add_in_place(&mut forces[p.i], p.f_on_i);
+                sub_in_place(&mut forces[p.j], p.f_on_i);
+            }
         }
+    };
+
+    if let Some(pairs) = normal_pairs {
+        // O(N) neighbour-list path: canonical ascending pairs -> thread-invariant reduction.
+        let normal_outs = parallel_map(pairs, threads, |&(iu, ju)| {
+            eval_pair_contribution_with_kind(
+                sys,
+                positions,
+                bc,
+                mask,
+                iu as usize,
+                ju as usize,
+                PairExclusionKind::Normal,
+            )
+        });
+        reduce_pair_outs(normal_outs);
+
+        if mask.coulomb_recip
+            && matches!(bc, BoundaryCondition::Periodic(_))
+            && matches!(sys.electrostatics, ElectrostaticsScheme::Ewald { .. })
+        {
+            let excl_vec: Vec<(usize, usize)> =
+                sys.topology.exclusions.excluded.iter().copied().collect();
+            let excl_outs = parallel_map(&excl_vec, threads, |&(i, j)| {
+                eval_pair_contribution_with_kind(
+                    sys,
+                    positions,
+                    bc,
+                    mask,
+                    i,
+                    j,
+                    PairExclusionKind::Excluded,
+                )
+            });
+            reduce_pair_outs(excl_outs);
+        }
+        if mask.lj_14 || mask.coulomb_14 {
+            let p14_vec: Vec<(usize, usize)> =
+                sys.topology.exclusions.pairs_14.iter().copied().collect();
+            let p14_outs = parallel_map(&p14_vec, threads, |&(i, j)| {
+                eval_pair_contribution_with_kind(
+                    sys,
+                    positions,
+                    bc,
+                    mask,
+                    i,
+                    j,
+                    PairExclusionKind::Scaled14,
+                )
+            });
+            reduce_pair_outs(p14_outs);
+        }
+    } else {
+        // Exhaustive canonical lexicographic pair list (i < j).
+        let mut canonical_pairs = Vec::with_capacity(n * n.saturating_sub(1) / 2);
+        for i in 0..n {
+            for j in (i + 1)..n {
+                canonical_pairs.push((i, j));
+            }
+        }
+        let pair_outs = parallel_map(&canonical_pairs, threads, |&(i, j)| {
+            let kind = sys.topology.exclusions.classify(i, j);
+            eval_pair_contribution_with_kind(sys, positions, bc, mask, i, j, kind)
+        });
+        reduce_pair_outs(pair_outs);
     }
 
     // Reciprocal Ewald: parallel map over canonical wavevectors -> canonical k-order reduction
@@ -487,8 +352,15 @@ fn eval_c1_order_invariant(
         ) = (bc, sys.electrostatics)
     {
         let charges = sys.topology.charges();
-        let wavevectors = build_ewald_wavevectors(box_dims, alpha, k_max, coulomb_constant);
-        let sf: Vec<(f64, f64, f64)> = parallel_map(&wavevectors, threads, |wv| {
+        let owned_wv;
+        let wavevectors = match cached_wavevectors {
+            Some(pre) => pre,
+            None => {
+                owned_wv = build_ewald_wavevectors(box_dims, alpha, k_max, coulomb_constant);
+                &owned_wv
+            }
+        };
+        let sf: Vec<(f64, f64, f64)> = parallel_map(wavevectors, threads, |wv| {
             let [kx, ky, kz] = wv.k;
             let mut s_re = 0.0;
             let mut s_im = 0.0;
@@ -573,17 +445,40 @@ fn eval_chunk_partitioned(
     bc: BoundaryCondition,
     mask: AllAtomTermMask,
     threads: usize,
+    normal_pairs: Option<&[(u32, u32)]>,
+    cached_wavevectors: Option<&[ReciprocalWavevector]>,
 ) -> AllAtomForceEvaluation {
     let n = positions.len();
-    let mut canonical_pairs = Vec::with_capacity(n * n.saturating_sub(1) / 2);
-    for i in 0..n {
-        for j in (i + 1)..n {
-            canonical_pairs.push((i, j));
+    let exhaustive_pairs: Vec<(usize, usize)> = if normal_pairs.is_some() {
+        Vec::new()
+    } else {
+        let mut v = Vec::with_capacity(n * n.saturating_sub(1) / 2);
+        for i in 0..n {
+            for j in (i + 1)..n {
+                v.push((i, j));
+            }
         }
-    }
+        v
+    };
+    let excl_vec: Vec<(usize, usize)> = if normal_pairs.is_some()
+        && mask.coulomb_recip
+        && matches!(bc, BoundaryCondition::Periodic(_))
+        && matches!(sys.electrostatics, ElectrostaticsScheme::Ewald { .. })
+    {
+        sys.topology.exclusions.excluded.iter().copied().collect()
+    } else {
+        Vec::new()
+    };
+    let p14_vec: Vec<(usize, usize)> =
+        if normal_pairs.is_some() && (mask.lj_14 || mask.coulomb_14) {
+            sys.topology.exclusions.pairs_14.iter().copied().collect()
+        } else {
+            Vec::new()
+        };
 
     let charges = sys.topology.charges();
-    let wavevectors = if mask.coulomb_recip {
+    let owned_wv: Vec<ReciprocalWavevector>;
+    let wavevectors: &[ReciprocalWavevector] = if mask.coulomb_recip {
         if let (
             BoundaryCondition::Periodic(box_dims),
             ElectrostaticsScheme::Ewald {
@@ -594,12 +489,18 @@ fn eval_chunk_partitioned(
             },
         ) = (bc, sys.electrostatics)
         {
-            build_ewald_wavevectors(box_dims, alpha, k_max, coulomb_constant)
+            match cached_wavevectors {
+                Some(pre) => pre,
+                None => {
+                    owned_wv = build_ewald_wavevectors(box_dims, alpha, k_max, coulomb_constant);
+                    &owned_wv
+                }
+            }
         } else {
-            Vec::new()
+            &[]
         }
     } else {
-        Vec::new()
+        &[]
     };
 
     let worker_fn = |tid: usize| -> AllAtomForceEvaluation {
@@ -669,9 +570,7 @@ fn eval_chunk_partitioned(
             }
         }
 
-        let (ps, pe) = chunk_range(canonical_pairs.len(), threads, tid);
-        for &(i, j) in &canonical_pairs[ps..pe] {
-            let p = eval_single_pair(sys, positions, bc, mask, i, j);
+        let mut accum_pair = |p: PairContribution| {
             u_lj_pair += p.u_lj_pair;
             u_lj_14 += p.u_lj_14;
             u_coul_real += p.u_coul_real;
@@ -680,6 +579,53 @@ fn eval_chunk_partitioned(
             if p.f_on_i != [0.0; 3] {
                 add_in_place(&mut forces[p.i], p.f_on_i);
                 sub_in_place(&mut forces[p.j], p.f_on_i);
+            }
+        };
+
+        if let Some(pairs) = normal_pairs {
+            let (ps, pe) = chunk_range(pairs.len(), threads, tid);
+            for &(iu, ju) in &pairs[ps..pe] {
+                accum_pair(eval_pair_contribution_with_kind(
+                    sys,
+                    positions,
+                    bc,
+                    mask,
+                    iu as usize,
+                    ju as usize,
+                    PairExclusionKind::Normal,
+                ));
+            }
+            let (xs, xe) = chunk_range(excl_vec.len(), threads, tid);
+            for &(i, j) in &excl_vec[xs..xe] {
+                accum_pair(eval_pair_contribution_with_kind(
+                    sys,
+                    positions,
+                    bc,
+                    mask,
+                    i,
+                    j,
+                    PairExclusionKind::Excluded,
+                ));
+            }
+            let (s14, e14) = chunk_range(p14_vec.len(), threads, tid);
+            for &(i, j) in &p14_vec[s14..e14] {
+                accum_pair(eval_pair_contribution_with_kind(
+                    sys,
+                    positions,
+                    bc,
+                    mask,
+                    i,
+                    j,
+                    PairExclusionKind::Scaled14,
+                ));
+            }
+        } else {
+            let (ps, pe) = chunk_range(exhaustive_pairs.len(), threads, tid);
+            for &(i, j) in &exhaustive_pairs[ps..pe] {
+                let kind = sys.topology.exclusions.classify(i, j);
+                accum_pair(eval_pair_contribution_with_kind(
+                    sys, positions, bc, mask, i, j, kind,
+                ));
             }
         }
 
@@ -802,13 +748,21 @@ fn eval_chunk_partitioned(
     total
 }
 
+struct DecomposedNeighbourCache {
+    nlist: CellVerletList,
+    all_exclusions: BTreeSet<(usize, usize)>,
+    wavevectors: Option<Vec<ReciprocalWavevector>>,
+}
+
 /// Force provider wiring [`DecompositionMode`] into `BD-119`'s [`VelocityVerlet`] for trajectory
-/// bitwise-replay and thread-count-invariance checks (`BD-188.05`).
+/// bitwise-replay, thread-count-invariance checks (`BD-188.05`), and `O(N)` [`CellVerletList`]
+/// scaling (`BD-189`).
 pub struct DecomposedAllAtomProvider<'a> {
     pub system: &'a AllAtomSystem,
     pub boundary: BoundaryCondition,
     pub mode: DecompositionMode,
     pub last_eval: Option<AllAtomForceEvaluation>,
+    cache: Option<DecomposedNeighbourCache>,
 }
 
 impl<'a> DecomposedAllAtomProvider<'a> {
@@ -824,20 +778,104 @@ impl<'a> DecomposedAllAtomProvider<'a> {
             boundary,
             mode,
             last_eval: None,
+            cache: None,
         })
+    }
+
+    /// Construct a decomposed periodic force provider accelerated by `BD-119`'s `O(N)`
+    /// [`CellVerletList`] and precomputed Ewald wavevectors (preserving bit-for-bit C1
+    /// thread-count invariance across `1..=8` threads).
+    pub fn with_neighbour_list(
+        system: &'a AllAtomSystem,
+        boundary: BoundaryCondition,
+        mode: DecompositionMode,
+        skin: f64,
+    ) -> Result<Self, NeighbourError> {
+        if let Err(DecompositionError::InvalidThreadCount { requested, max }) = mode.validate() {
+            return Err(NeighbourError::InvalidThreadCount { requested, max });
+        }
+        let BoundaryCondition::Periodic(box_dims) = boundary else {
+            return Err(NeighbourError::InvalidGeometry(
+                "CellVerletList requires periodic boundary conditions".to_owned(),
+            ));
+        };
+        let Some(rc) = system.short_range_cutoff() else {
+            return Err(NeighbourError::InvalidGeometry(
+                "CellVerletList requires a finite short-range cutoff (Ewald or DampedCutoff)"
+                    .to_owned(),
+            ));
+        };
+        let nlist = CellVerletList::new(rc, skin)?;
+        let all_exclusions = system.topology.exclusions.all_excluded_and_14();
+        let wavevectors = match system.electrostatics {
+            ElectrostaticsScheme::Ewald {
+                alpha,
+                k_max,
+                coulomb_constant,
+                ..
+            } => Some(build_ewald_wavevectors(
+                box_dims,
+                alpha,
+                k_max,
+                coulomb_constant,
+            )),
+            _ => None,
+        };
+        Ok(Self {
+            system,
+            boundary,
+            mode,
+            last_eval: None,
+            cache: Some(DecomposedNeighbourCache {
+                nlist,
+                all_exclusions,
+                wavevectors,
+            }),
+        })
+    }
+
+    /// Current Verlet neighbour-list rebuild epoch (`0` when running exhaustive all-pairs).
+    #[must_use]
+    pub fn neighbour_epoch(&self) -> u64 {
+        self.cache.as_ref().map_or(0, |c| c.nlist.epoch)
     }
 }
 
 impl ForceProvider for DecomposedAllAtomProvider<'_> {
     fn compute_forces(&mut self, positions: &[[f64; 3]], forces: &mut [[f64; 3]]) -> f64 {
-        let eval = evaluate_all_atom_decomposed(
-            self.system,
-            positions,
-            self.boundary,
-            AllAtomTermMask::ALL,
-            self.mode,
-        )
-        .expect("mode validated in try_new");
+        let eval = if let Some(cache) = self.cache.as_mut() {
+            let BoundaryCondition::Periodic(box_dims) = self.boundary else {
+                unreachable!("neighbour list validated periodic boundary");
+            };
+            cache
+                .nlist
+                .maybe_rebuild(
+                    positions,
+                    box_dims,
+                    &cache.all_exclusions,
+                    self.mode.threads(),
+                )
+                .expect("validated periodic neighbour list rebuild");
+            evaluate_all_atom_decomposed_with_pairs(
+                self.system,
+                positions,
+                self.boundary,
+                AllAtomTermMask::ALL,
+                self.mode,
+                Some(&cache.nlist.pairs),
+                cache.wavevectors.as_deref(),
+            )
+            .expect("mode validated in constructor")
+        } else {
+            evaluate_all_atom_decomposed(
+                self.system,
+                positions,
+                self.boundary,
+                AllAtomTermMask::ALL,
+                self.mode,
+            )
+            .expect("mode validated in constructor")
+        };
         let u = eval.total_potential();
         forces.copy_from_slice(&eval.forces);
         self.last_eval = Some(eval);

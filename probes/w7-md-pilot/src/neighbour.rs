@@ -80,13 +80,18 @@ impl CellVerletList {
         exclusions: &BTreeSet<(usize, usize)>,
         threads: usize,
     ) -> Result<(), NeighbourError> {
+        if positions.len() != ref_positions.len() {
+            return Err(NeighbourError::InvalidGeometry(format!(
+                "restore_checkpoint length mismatch: positions={} vs ref_positions={}",
+                positions.len(),
+                ref_positions.len()
+            )));
+        }
         // Build the exact pair set corresponding to `ref_positions` without changing `epoch`.
         let saved_epoch = epoch;
         self.rebuild(ref_positions.as_slice(), box_dims, exclusions, threads)?;
         self.epoch = saved_epoch;
         self.ref_positions = ref_positions;
-        // Sanity check that `positions` haven't already exceeded half-skin relative to `ref_positions`.
-        let _ = positions.len();
         Ok(())
     }
 

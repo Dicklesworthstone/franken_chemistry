@@ -26,6 +26,10 @@ use crate::b3;
 /// Exact CODATA Coulomb constant `e² N_A / (4 π ε₀ · 4184 · 10⁻¹⁰)` in `kcal·Å / (mol·e²)`.
 pub const COULOMB_KCAL_A_PER_E2: f64 = 332.063_713_299_192_16;
 
+/// Maximum Ewald integer wavevector cutoff `k_max` permitted in validation (prevents `i32`
+/// overflow and runaway cubic wavevector grids).
+pub const MAX_EWALD_K_MAX: u32 = 4096;
+
 /// `1 / sqrt(pi)`.
 const INV_SQRT_PI: f64 = 0.5 * FRAC_2_SQRT_PI;
 
@@ -99,10 +103,10 @@ impl ElectrostaticsScheme {
                         "Ewald real_cutoff={real_cutoff} must be positive and finite"
                     )));
                 }
-                if k_max == 0 {
-                    return Err(ElectrostaticsError::InvalidParameter(
-                        "Ewald k_max must be >= 1 (reciprocal part declared)".to_owned(),
-                    ));
+                if k_max == 0 || k_max > MAX_EWALD_K_MAX {
+                    return Err(ElectrostaticsError::InvalidParameter(format!(
+                        "Ewald k_max={k_max} must be in 1..={MAX_EWALD_K_MAX} (reciprocal part declared)"
+                    )));
                 }
                 if !coulomb_constant.is_finite() || coulomb_constant <= 0.0 {
                     return Err(ElectrostaticsError::InvalidParameter(format!(
@@ -410,6 +414,9 @@ impl AllAtomProbeConfig {
 ///   modified Lentz iteration: `erfc(x) = (exp(-x^2) / sqrt(pi)) / (x + (1/2)/(x + (2/2)/(x + ...)))`.
 #[must_use]
 pub fn erfc_exact(x: f64) -> f64 {
+    if x.is_nan() {
+        return f64::NAN;
+    }
     if x < 0.0 {
         return 2.0 - erfc_exact(-x);
     }
@@ -465,6 +472,9 @@ pub fn erfc_exact(x: f64) -> f64 {
 /// Exact error function `erf(x) = 1 - erfc_exact(x)` with zero cancellation near `x = 0`.
 #[must_use]
 pub fn erf_exact(x: f64) -> f64 {
+    if x.is_nan() {
+        return f64::NAN;
+    }
     if x < 0.0 {
         return -erf_exact(-x);
     }
@@ -512,7 +522,7 @@ pub fn erfc_real_pair_energy_and_f_over_r(
     shifted_potential: bool,
     coulomb_constant: f64,
 ) -> (f64, f64) {
-    if r2 >= rc * rc || qi_qj == 0.0 {
+    if r2 <= 0.0 || r2 >= rc * rc || qi_qj == 0.0 {
         return (0.0, 0.0);
     }
     let r = r2.sqrt();
@@ -548,7 +558,7 @@ pub fn ewald_scaled_or_excluded_pair_energy_and_f_over_r(
     alpha: f64,
     coulomb_constant: f64,
 ) -> (f64, f64) {
-    if qi_qj == 0.0 || r2 == 0.0 {
+    if qi_qj == 0.0 || r2 <= 0.0 {
         return (0.0, 0.0);
     }
     let r = r2.sqrt();
@@ -573,7 +583,7 @@ pub fn direct_coulomb_pair_energy_and_f_over_r(
     scale: f64,
     coulomb_constant: f64,
 ) -> (f64, f64) {
-    if qi_qj == 0.0 || scale == 0.0 || r2 == 0.0 {
+    if qi_qj == 0.0 || scale == 0.0 || r2 <= 0.0 {
         return (0.0, 0.0);
     }
     let r = r2.sqrt();
@@ -599,8 +609,20 @@ pub fn build_ewald_wavevectors(
     k_max: u32,
     coulomb_constant: f64,
 ) -> Vec<ReciprocalWavevector> {
+    assert!(
+        box_dims.iter().all(|&l| l.is_finite() && l > 0.0),
+        "build_ewald_wavevectors requires positive finite box_dims, got {box_dims:?}"
+    );
+    assert!(
+        alpha.is_finite() && alpha > 0.0,
+        "build_ewald_wavevectors requires positive finite alpha, got {alpha}"
+    );
+    assert!(
+        k_max <= MAX_EWALD_K_MAX,
+        "build_ewald_wavevectors k_max={k_max} exceeds MAX_EWALD_K_MAX={MAX_EWALD_K_MAX}"
+    );
     let volume = box_dims[0] * box_dims[1] * box_dims[2];
-    let kmax_i = k_max as i32;
+    let kmax_i = i64::from(k_max);
     let kmax_sq = kmax_i * kmax_i;
     let two_pi = 2.0 * PI;
     let inv_4alpha2 = 1.0 / (4.0 * alpha * alpha);
@@ -654,12 +676,48 @@ pub fn evaluate_ewald_reciprocal(
     k_max: u32,
     coulomb_constant: f64,
 ) -> EwaldReciprocalEvaluation {
+    let wavevectors = build_ewald_wavevectors(box_dims, alpha, k_max, coulomb_constant);
+    evaluate_ewald_reciprocal_with_wavevectors(
+        positions,
+        charges,
+        box_dims,
+        alpha,
+        coulomb_constant,
+        &wavevectors,
+    )
+}
+
+/// Evaluate periodic Ewald reciprocal, self, and background energies/forces using a precomputed
+/// canonical wavevector table (avoids rebuilding wavevectors on every MD step).
+#[must_use]
+pub fn evaluate_ewald_reciprocal_with_wavevectors(
+    positions: &[[f64; 3]],
+    charges: &[f64],
+    box_dims: [f64; 3],
+    alpha: f64,
+    coulomb_constant: f64,
+    wavevectors: &[ReciprocalWavevector],
+) -> EwaldReciprocalEvaluation {
+    assert_eq!(
+        positions.len(),
+        charges.len(),
+        "evaluate_ewald_reciprocal: positions.len() ({}) != charges.len() ({})",
+        positions.len(),
+        charges.len()
+    );
+    assert!(
+        box_dims.iter().all(|&l| l.is_finite() && l > 0.0),
+        "evaluate_ewald_reciprocal requires positive finite box_dims, got {box_dims:?}"
+    );
+    assert!(
+        alpha.is_finite() && alpha > 0.0,
+        "evaluate_ewald_reciprocal requires positive finite alpha, got {alpha}"
+    );
     let n = positions.len();
     let mut forces = vec![[0.0; 3]; n];
-    let wavevectors = build_ewald_wavevectors(box_dims, alpha, k_max, coulomb_constant);
 
     let mut u_recip = 0.0;
-    for wv in &wavevectors {
+    for wv in wavevectors {
         let [kx, ky, kz] = wv.k;
         let mut s_re = 0.0;
         let mut s_im = 0.0;
@@ -709,14 +767,44 @@ pub fn evaluate_ewald_reciprocal(
     }
 }
 
-fn unquote(val: &str, line: usize) -> Result<String, ElectrostaticsError> {
-    if val.len() >= 2 && val.starts_with('"') && val.ends_with('"') {
-        Ok(val[1..val.len() - 1].replace("\\\"", "\"").replace("\\\\", "\\"))
-    } else {
-        Err(ElectrostaticsError::ConfigParse(format!(
-            "line {line}: expected quoted string, got `{val}`"
-        )))
+pub(crate) fn unquote_toml_string(val: &str) -> Result<String, String> {
+    if val.len() < 2 || !val.starts_with('"') || !val.ends_with('"') {
+        return Err(format!("expected quoted string, got `{val}`"));
     }
+    let inner = &val[1..val.len() - 1];
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '\\' => {
+                let Some(esc) = chars.next() else {
+                    return Err(format!("dangling backslash in quoted string `{val}`"));
+                };
+                match esc {
+                    '"' => out.push('"'),
+                    '\\' => out.push('\\'),
+                    'n' => out.push('\n'),
+                    'r' => out.push('\r'),
+                    't' => out.push('\t'),
+                    other => {
+                        return Err(format!(
+                            "unsupported escape `\\{other}` in quoted string `{val}`"
+                        ));
+                    }
+                }
+            }
+            '"' => {
+                return Err(format!("unescaped quote inside string `{val}`"));
+            }
+            other => out.push(other),
+        }
+    }
+    Ok(out)
+}
+
+fn unquote(val: &str, line: usize) -> Result<String, ElectrostaticsError> {
+    unquote_toml_string(val)
+        .map_err(|msg| ElectrostaticsError::ConfigParse(format!("line {line}: {msg}")))
 }
 
 fn parse_f64(val: &str, key: &str, line: usize) -> Result<f64, ElectrostaticsError> {

@@ -17,7 +17,7 @@ use crate::bonded::{
     AllAtomState, AllAtomSystem, AllAtomTopology, AngleTerm, AtomType, BondTerm, BondedError,
     BoundaryCondition, ExclusionTable, FourierTorsionTerm, ScaleFactors14, SourceScaleFactor,
 };
-use crate::electrostatics::ElectrostaticsScheme;
+use crate::electrostatics::{ElectrostaticsScheme, unquote_toml_string};
 use crate::log::SplitMix64;
 use crate::params::{
     ExecutionPath, HarmonicAngleParams, HarmonicBondParams, ParamError, REFUSAL_RUNG_LICENCE,
@@ -373,6 +373,11 @@ impl AllAtomForceField {
                 "n_molecules must be >= 1".to_owned(),
             ));
         }
+        if !temp_k.is_finite() || temp_k < 0.0 {
+            return Err(BondedError::InvalidTopology(format!(
+                "temp_k={temp_k} must be finite and non-negative"
+            )));
+        }
         let t_c1 = self.get_atom("c_sp3_me")?;
         let t_c2 = self.get_atom("c_sp3_ch2o")?;
         let t_o = self.get_atom("o_oh")?;
@@ -604,13 +609,8 @@ fn req_str(kv: &BTreeMap<String, String>, key: &str) -> Result<String, ParamErro
     let raw = kv
         .get(key)
         .ok_or_else(|| ParamError::Parse(format!("missing required key `{key}`")))?;
-    if raw.len() >= 2 && raw.starts_with('"') && raw.ends_with('"') {
-        Ok(raw[1..raw.len() - 1].to_owned())
-    } else {
-        Err(ParamError::Parse(format!(
-            "key `{key}` expected quoted string, got `{raw}`"
-        )))
-    }
+    unquote_toml_string(raw)
+        .map_err(|msg| ParamError::Parse(format!("key `{key}`: {msg}")))
 }
 
 fn req_bool(kv: &BTreeMap<String, String>, key: &str) -> Result<bool, ParamError> {

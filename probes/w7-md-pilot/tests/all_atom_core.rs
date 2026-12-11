@@ -21,18 +21,20 @@ use w7_md_pilot::all_atom_ff::{
 };
 use w7_md_pilot::b3;
 use w7_md_pilot::bonded::{
-    AllAtomSystem, AllAtomTermMask, AllAtomTopology, BondTerm, BondedError, BoundaryCondition,
-    ExclusionTable, FourierTorsionTerm, SourceScaleFactor, evaluate_all_atom_forces,
-    fourier_torsion_energy_forces,
+    AllAtomForceProvider, AllAtomSystem, AllAtomTermMask, AllAtomTopology, BondTerm, BondedError,
+    BoundaryCondition, ExclusionTable, FourierTorsionTerm, SourceScaleFactor,
+    evaluate_all_atom_forces, fourier_torsion_energy_forces,
 };
 use w7_md_pilot::decomposition::{
-    C1_ALGORITHM_NAME, DecompositionError, DecompositionMode, compare_trajectories_bitwise,
-    run_trajectory_with_mode,
+    C1_ALGORITHM_NAME, DecomposedAllAtomProvider, DecompositionError, DecompositionMode,
+    compare_trajectories_bitwise, run_trajectory_with_mode,
 };
 use w7_md_pilot::electrostatics::{
     AllAtomProbeConfig, AllAtomProbeConfigSpec, COULOMB_KCAL_A_PER_E2, ElectrostaticsError,
-    ElectrostaticsScheme, erfc_as7126, erfc_exact, erfc_real_pair_energy_and_f_over_r,
+    ElectrostaticsScheme, MAX_EWALD_K_MAX, erfc_as7126, erfc_exact,
+    erfc_real_pair_energy_and_f_over_r,
 };
+use w7_md_pilot::verlet::{ForceProvider, VelocityVerlet};
 use w7_md_pilot::lj::{
     BondedTermMask, evaluate_forces, harmonic_angle_from_disps, harmonic_bond_from_disp,
     lj_pair_energy_and_f_over_r, rb_torsion_from_disps,
@@ -698,4 +700,203 @@ fn bd_188_05_c2_fixed_partition_c1_thread_invariance_and_pd42_plant() {
     maybe_emit_bd188_log_line(&c2_line);
     maybe_emit_bd188_log_line(&c1_line);
     maybe_emit_bd188_log_line(&pd42_line);
+}
+
+/// Fresh-eyes hardening & `CellVerletList` scaling regression test:
+/// - `CellVerletList`-backed `AllAtomForceProvider` & `DecomposedAllAtomProvider` match brute-force
+///   all-pairs evaluation to machine precision under full periodic Ewald + 1-4 scaling + exclusions.
+/// - `DecomposedAllAtomProvider::with_neighbour_list` preserves bit-for-bit `C1OrderInvariant`
+///   thread-count invariance across `1, 2, 4, 8` threads through multi-step `VelocityVerlet`.
+/// - Hardened edge cases: escaped-backslash TOML strings, `r2 <= 0.0` / `NaN` guards, `k_max` cap,
+///   content-complete `AllAtomTopology::digest`, and strict `SourceScaleFactor` canonical decimals.
+#[test]
+fn all_atom_neighbour_list_parity_c1_invariance_and_hardened_edge_cases() {
+    let ff = AllAtomForceField::load_from_file(&sage_fixture_path()).expect("load Sage fixture");
+
+    // 1. Strict SourceScaleFactor decimal parsing rejects +/- signs and -0.0.
+    assert!(SourceScaleFactor::from_source_string("coulomb_14", "-0.0").is_err());
+    assert!(SourceScaleFactor::from_source_string("coulomb_14", "+0.5").is_err());
+    assert!(SourceScaleFactor::from_source_string("coulomb_14", ".").is_err());
+
+    // 2. r2 <= 0.0 and NaN guards never emit NaN/inf.
+    assert!(erfc_exact(f64::NAN).is_nan());
+    assert_eq!(
+        erfc_real_pair_energy_and_f_over_r(0.0, 1.0, 0.35, 7.0, false, COULOMB_KCAL_A_PER_E2),
+        (0.0, 0.0)
+    );
+    assert_eq!(
+        lj_pair_energy_and_f_over_r(0.0, 3.5, 0.1, 7.0, TailConvention::Truncated),
+        (0.0, 0.0)
+    );
+    assert!(
+        ElectrostaticsScheme::Ewald {
+            alpha: 0.35,
+            real_cutoff: 7.0,
+            k_max: MAX_EWALD_K_MAX + 1,
+            coulomb_constant: COULOMB_KCAL_A_PER_E2,
+        }
+        .validate()
+        .is_err()
+    );
+
+    // 3. Single-pass TOML unquote preserves trailing escaped backslashes and rejects dangling `\`.
+    let cfg_bs = AllAtomProbeConfig::try_new(AllAtomProbeConfigSpec {
+        force_field_id: "sage\\dev\\".to_owned(),
+        precision: "f64".to_owned(),
+        electrostatics: Some(ElectrostaticsScheme::DirectIsolated {
+            coulomb_constant: COULOMB_KCAL_A_PER_E2,
+        }),
+        c1_algorithm: C1_ALGORITHM_NAME.to_owned(),
+        timestep_akma: 0.002,
+        bond_constraints: "none".to_owned(),
+        drift_bound: 1.0e-3,
+        drift_estimator: "max_rel".to_owned(),
+    })
+    .expect("config with backslashes");
+    let rt_bs = AllAtomProbeConfig::from_toml(&cfg_bs.to_toml())
+        .expect("round-trip trailing escaped backslash");
+    assert_eq!(rt_bs.force_field_id, "sage\\dev\\");
+    let bad_toml = cfg_bs.to_toml().replace("sage\\\\dev\\\\", "sage\\");
+    assert!(AllAtomProbeConfig::from_toml(&bad_toml).is_err());
+
+    // 4. Content-complete AllAtomTopology digest distinguishes distinct charges with identical counts.
+    let c_atom = ff.atom_types.get("c_sp3_me").unwrap().clone();
+    let mut c_alt = c_atom.clone();
+    c_alt.charge_e += 0.25;
+    let topo_a = AllAtomTopology::try_new(
+        vec![c_atom.clone(), c_atom.clone()],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        ExclusionTable::empty(),
+        ff.scale_14.clone(),
+    )
+    .unwrap();
+    let topo_b = AllAtomTopology::try_new(
+        vec![c_atom, c_alt],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        ExclusionTable::empty(),
+        ff.scale_14.clone(),
+    )
+    .unwrap();
+    assert_ne!(
+        topo_a.digest, topo_b.digest,
+        "distinct atom charges must yield distinct topology digests"
+    );
+    // Out-of-bounds exclusion pair rejected.
+    assert!(
+        AllAtomTopology::try_new(
+            topo_a.atom_types.clone(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            ExclusionTable::from_sets([(0, 9)], std::iter::empty()),
+            ff.scale_14.clone(),
+        )
+        .is_err()
+    );
+
+    // 5. CellVerletList-backed periodic Ewald evaluation matches brute-force all-pairs AND
+    //    remains bit-for-bit invariant across 1, 2, 4, 8 threads under C1OrderInvariant.
+    let bc = BoundaryCondition::Periodic([22.0, 22.0, 22.0]);
+    let scheme = ElectrostaticsScheme::Ewald {
+        alpha: 0.40,
+        real_cutoff: 7.0,
+        k_max: 5,
+        coulomb_constant: COULOMB_KCAL_A_PER_E2,
+    };
+    let (sys, state) = ff
+        .build_ethanol_system(EthanolBuildSpec {
+            n_molecules: 8,
+            boundary: bc,
+            lj_cutoff: 7.0,
+            tail_convention: TailConvention::TruncatedShifted,
+            electrostatics: Some(scheme),
+            temp_k: 200.0,
+            seed: 0x0000_0000_00CA_FE08,
+        })
+        .expect("build 8-ethanol (72-atom) periodic box");
+
+    // Fail-closed rejection of neighbour list on isolated boundary.
+    assert!(
+        AllAtomForceProvider::with_neighbour_list(&sys, BoundaryCondition::Isolated, 1.5, 4)
+            .is_err()
+    );
+
+    let mut brute_provider = AllAtomForceProvider::new(&sys, bc);
+    let mut nlist_provider =
+        AllAtomForceProvider::with_neighbour_list(&sys, bc, 1.5, 4).expect("build nlist provider");
+    let mut f_brute = vec![[0.0; 3]; state.positions.len()];
+    let mut f_nlist = vec![[0.0; 3]; state.positions.len()];
+    let u_brute = brute_provider.compute_forces(&state.positions, &mut f_brute);
+    let u_nlist = nlist_provider.compute_forces(&state.positions, &mut f_nlist);
+    assert!(
+        nlist_provider.neighbour_epoch() == 1,
+        "first compute_forces must build neighbour list epoch=1"
+    );
+    assert!(
+        (u_brute - u_nlist).abs() < 1e-11 * u_brute.abs().max(1.0),
+        "nlist energy {u_nlist:.15e} vs brute {u_brute:.15e}"
+    );
+    for (i, (fb, fnl)) in f_brute.iter().zip(f_nlist.iter()).enumerate() {
+        for axis in 0..3 {
+            assert!(
+                (fb[axis] - fnl[axis]).abs() < 1e-11,
+                "nlist force[{i}][{axis}] mismatch: brute={} vs nlist={}",
+                fb[axis],
+                fnl[axis]
+            );
+        }
+    }
+
+    // Multi-step VelocityVerlet C1 invariance across 1, 2, 4, 8 threads WITH CellVerletList!
+    let masses = sys.topology.masses();
+    let run_c1_nlist = |threads: usize| -> (f64, Vec<[f64; 3]>, Vec<[f64; 3]>) {
+        let mut prov = DecomposedAllAtomProvider::with_neighbour_list(
+            &sys,
+            bc,
+            DecompositionMode::C1OrderInvariant { threads },
+            1.5,
+        )
+        .expect("build decomposed nlist provider");
+        let mut pos = state.positions.clone();
+        let mut vel = state.velocities.clone();
+        let mut vv = VelocityVerlet::initialize(0.002, &pos, &mut prov);
+        for _ in 0..6 {
+            vv.step(&mut pos, &mut vel, &masses, &mut prov);
+        }
+        (vv.total_energy(&vel, &masses), pos, vel)
+    };
+    let (e_t1, pos_t1, vel_t1) = run_c1_nlist(1);
+    for threads in [2usize, 4, 8] {
+        let (e_tn, pos_tn, vel_tn) = run_c1_nlist(threads);
+        assert_eq!(
+            e_t1.to_bits(),
+            e_tn.to_bits(),
+            "C1+CellVerletList energy diverged at threads={threads}"
+        );
+        for (idx, (a, b)) in pos_t1.iter().zip(pos_tn.iter()).enumerate() {
+            for axis in 0..3 {
+                assert_eq!(
+                    a[axis].to_bits(),
+                    b[axis].to_bits(),
+                    "C1+CellVerletList pos[{idx}][{axis}] diverged at threads={threads}"
+                );
+            }
+        }
+        for (idx, (a, b)) in vel_t1.iter().zip(vel_tn.iter()).enumerate() {
+            for axis in 0..3 {
+                assert_eq!(
+                    a[axis].to_bits(),
+                    b[axis].to_bits(),
+                    "C1+CellVerletList vel[{idx}][{axis}] diverged at threads={threads}"
+                );
+            }
+        }
+    }
 }
