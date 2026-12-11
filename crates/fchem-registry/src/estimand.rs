@@ -355,15 +355,20 @@ impl InterventionSpec {
         exposure_route: impl Into<String>,
         checkpoint_class: CheckpointClass,
     ) -> Result<Self> {
-        let conditioning = conditioning.into();
-        let exposure_route = exposure_route.into();
-        check_token("conditioning", &conditioning)?;
-        check_token("exposure_route", &exposure_route)?;
-        Ok(Self {
-            conditioning,
-            exposure_route,
+        let spec = Self {
+            conditioning: conditioning.into(),
+            exposure_route: exposure_route.into(),
             checkpoint_class,
-        })
+        };
+        spec.validate()?;
+        Ok(spec)
+    }
+
+    /// Validate all fields (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        check_token("conditioning", &self.conditioning)?;
+        check_token("exposure_route", &self.exposure_route)?;
+        Ok(())
     }
 }
 
@@ -443,19 +448,23 @@ impl MeasurementOperatorRef {
         implementation_id: impl Into<String>,
         calibration: CalibrationStatus,
     ) -> Result<Self> {
-        let operator_id = operator_id.into();
-        let convention = convention.into();
-        let implementation_id = implementation_id.into();
-        check_token("operator_id", &operator_id)?;
-        check_token("convention", &convention)?;
-        check_token("implementation_id", &implementation_id)?;
-        Ok(Self {
-            operator_id,
+        let op = Self {
+            operator_id: operator_id.into(),
             method_family,
-            convention,
-            implementation_id,
+            convention: convention.into(),
+            implementation_id: implementation_id.into(),
             calibration,
-        })
+        };
+        op.validate()?;
+        Ok(op)
+    }
+
+    /// Validate all token fields (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        check_token("operator_id", &self.operator_id)?;
+        check_token("convention", &self.convention)?;
+        check_token("implementation_id", &self.implementation_id)?;
+        Ok(())
     }
 }
 
@@ -542,6 +551,35 @@ impl ConditionAxis {
         })
     }
 
+    /// Validate finite ordered bounds and canonical `+0.0` (refusing raw `NaN`, `Inf`, `lo > hi`,
+    /// or `-0.0` constructed directly via `ConditionAxis::Stated { .. }`).
+    pub fn validate(self) -> Result<()> {
+        match self {
+            Self::Unknown => Ok(()),
+            Self::Stated { lo_bits, hi_bits } => {
+                let lo = f64::from_bits(lo_bits);
+                let hi = f64::from_bits(hi_bits);
+                if !lo.is_finite() || !hi.is_finite() || lo > hi {
+                    return Err(Refusal::new(
+                        RefusalCode::MissingAxis,
+                        format!("ConditionAxis bounds [{lo}, {hi}] must be finite with lo <= hi"),
+                        "Supply finite ordered bounds via ConditionAxis::point or ConditionAxis::interval.",
+                    )
+                    .into());
+                }
+                if (lo == 0.0 && lo.is_sign_negative()) || (hi == 0.0 && hi.is_sign_negative()) {
+                    return Err(Refusal::new(
+                        RefusalCode::MissingAxis,
+                        "ConditionAxis contains non-canonical -0.0 bits",
+                        "Construct ConditionAxis via ConditionAxis::point or ConditionAxis::interval.",
+                    )
+                    .into());
+                }
+                Ok(())
+            }
+        }
+    }
+
     pub fn bounds(self) -> Option<(f64, f64)> {
         match self {
             Self::Stated { lo_bits, hi_bits } => {
@@ -613,6 +651,7 @@ impl TargetCondition {
                 )
                 .into());
             }
+            state.validate()?;
             if map.insert(axis.clone(), state).is_some() {
                 return Err(Error::rejected(format!(
                     "duplicate target condition axis `{axis}`"
@@ -632,8 +671,24 @@ impl TargetCondition {
             )
             .into());
         }
+        state.validate()?;
         self.axes.insert(axis, state);
         Ok(self)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        for (axis, state) in &self.axes {
+            if !is_snake_case(axis) {
+                return Err(Refusal::new(
+                    RefusalCode::MissingAxis,
+                    format!("target condition axis `{axis}` is not snake_case"),
+                    "Declare target condition axes in snake_case (§8.1).",
+                )
+                .into());
+            }
+            state.validate()?;
+        }
+        Ok(())
     }
 
     pub fn axes(&self) -> &BTreeMap<String, ConditionAxis> {
@@ -694,6 +749,14 @@ impl Estimand {
             operator,
             condition,
         }
+    }
+
+    /// Validate all fields (including for struct-literal `Estimand` instances).
+    pub fn validate(&self) -> Result<()> {
+        self.history.validate()?;
+        self.operator.validate()?;
+        self.condition.validate()?;
+        Ok(())
     }
 
     /// Canonical 32-byte BLAKE3 digest of this estimand (`BD-454.02`).
@@ -861,15 +924,20 @@ impl TransferModelRef {
         revision: impl Into<String>,
         content_hash: [u8; 32],
     ) -> Result<Self> {
-        let model_id = model_id.into();
-        let revision = revision.into();
-        check_token("transfer_model_id", &model_id)?;
-        check_token("transfer_model_revision", &revision)?;
-        Ok(Self {
-            model_id,
-            revision,
+        let model = Self {
+            model_id: model_id.into(),
+            revision: revision.into(),
             content_hash,
-        })
+        };
+        model.validate()?;
+        Ok(model)
+    }
+
+    /// Validate token fields (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        check_token("transfer_model_id", &self.model_id)?;
+        check_token("transfer_model_revision", &self.revision)?;
+        Ok(())
     }
 }
 
@@ -910,6 +978,15 @@ impl EstimandOrImpl {
             estimand,
             implementation_id,
         })
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Self::Estimand(_) => Ok(()),
+            Self::Implementation {
+                implementation_id, ..
+            } => check_token("implementation_id", implementation_id),
+        }
     }
 
     pub fn matches(&self, estimand: &Estimand) -> bool {
@@ -1041,11 +1118,14 @@ impl ProtocolTransfer {
         Ok(transfer)
     }
 
-    /// Validate all structural and domain invariants (including for struct-literal instances).
+    /// Validate all structural, token, and domain invariants (including for struct-literal instances).
     pub fn validate(&self) -> Result<()> {
         if self.version == 0 {
             return Err(Error::rejected("ProtocolTransfer.version must be >= 1"));
         }
+        self.from.validate()?;
+        self.to.validate()?;
+        self.mapping.validate()?;
         if self.from == self.to {
             return Err(Error::rejected(
                 "ProtocolTransfer endpoints `from` and `to` must differ",

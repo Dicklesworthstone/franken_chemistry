@@ -120,6 +120,18 @@ pub fn comparable(
     b: &Estimand,
     transfers: &TransferRegistry,
 ) -> Comparability {
+    if let Err(err) = a.validate() {
+        return Comparability::Incomparable(IncomparableReason::new(
+            RefusalCode::EstimandMismatch,
+            format!("left estimand failed validation: {err}"),
+        ));
+    }
+    if let Err(err) = b.validate() {
+        return Comparability::Incomparable(IncomparableReason::new(
+            RefusalCode::EstimandMismatch,
+            format!("right estimand failed validation: {err}"),
+        ));
+    }
     if a.operator.calibration == CalibrationStatus::Uncalibrated
         || b.operator.calibration == CalibrationStatus::Uncalibrated
     {
@@ -237,6 +249,8 @@ pub fn check_comparable_for_use(
                                 && e_hi.is_finite()
                                 && lo.is_finite()
                                 && hi.is_finite()
+                                && e_lo <= e_hi
+                                && *lo <= *hi
                                 && e_lo <= *lo
                                 && *hi <= e_hi
                         }
@@ -293,13 +307,20 @@ pub struct EligibleCard {
 
 impl EligibleCard {
     pub fn new(card_id: impl Into<String>, estimand: Estimand, eligible: bool) -> Result<Self> {
-        let card_id = card_id.into();
-        super::check_token("card_id", &card_id)?;
-        Ok(Self {
-            card_id,
+        let card = Self {
+            card_id: card_id.into(),
             estimand,
             eligible,
-        })
+        };
+        card.validate()?;
+        Ok(card)
+    }
+
+    /// Validate card token and estimand invariants (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        super::check_token("card_id", &self.card_id)?;
+        self.estimand.validate()?;
+        Ok(())
     }
 }
 
@@ -317,12 +338,20 @@ impl CardSelector {
         preferred_card_id: impl Into<String>,
         rationale: impl Into<String>,
     ) -> Result<Self> {
-        let selector_id = selector_id.into();
-        let preferred_card_id = preferred_card_id.into();
-        let rationale = rationale.into();
-        super::check_token("selector_id", &selector_id)?;
-        super::check_token("preferred_card_id", &preferred_card_id)?;
-        if rationale.trim().is_empty() || rationale.len() > 256 {
+        let sel = Self {
+            selector_id: selector_id.into(),
+            preferred_card_id: preferred_card_id.into(),
+            rationale: rationale.into(),
+        };
+        sel.validate()?;
+        Ok(sel)
+    }
+
+    /// Validate selector tokens and non-blank rationale (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        super::check_token("selector_id", &self.selector_id)?;
+        super::check_token("preferred_card_id", &self.preferred_card_id)?;
+        if self.rationale.trim().is_empty() || self.rationale.len() > 256 {
             return Err(Refusal::new(
                 RefusalCode::MissingAxis,
                 "CardSelector rationale must be 1..=256 non-blank bytes",
@@ -330,11 +359,7 @@ impl CardSelector {
             )
             .into());
         }
-        Ok(Self {
-            selector_id,
-            preferred_card_id,
-            rationale,
-        })
+        Ok(())
     }
 }
 
@@ -359,6 +384,13 @@ pub fn select_card(
     cards: &[EligibleCard],
     selector: Option<&CardSelector>,
 ) -> Result<SelectedCard> {
+    estimand.validate()?;
+    if let Some(sel) = selector {
+        sel.validate()?;
+    }
+    for card in cards {
+        card.validate()?;
+    }
     let mut eligible: Vec<&EligibleCard> = cards
         .iter()
         .filter(|c| c.eligible && c.estimand == *estimand)

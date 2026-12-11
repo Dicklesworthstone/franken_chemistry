@@ -5,10 +5,10 @@ mod support;
 
 use fchem_elements::codec::{self, Id};
 use fchem_registry::{
-    AnchorRole, CalibrationStatus, CardSelector, CheckpointClass, Comparability, ConditionAxis,
-    EligibleCard, Estimand, EstimandOrImpl, InterventionSpec, JointSupportQuery, KeyEntry,
-    KeyQuery, KeyRegistry, LEGACY_TG, MeasurementOperatorRef, MethodFamily, PopulationScale,
-    ProtocolTransfer, QUANTITY_KINDS, RefusalCode, SupportRecord, TargetCondition,
+    AnchorRole, AxisState, CalibrationStatus, CardSelector, CheckpointClass, Comparability,
+    ConditionAxis, EligibleCard, Estimand, EstimandOrImpl, InterventionSpec, JointSupportQuery,
+    KeyEntry, KeyQuery, KeyRegistry, LEGACY_TG, MeasurementOperatorRef, MethodFamily,
+    PopulationScale, ProtocolTransfer, QUANTITY_KINDS, RefusalCode, SupportRecord, TargetCondition,
     TransferModelRef, TransferRegistry, UncertaintySourceId, check_comparable_for_use,
     check_joint_support, comparable, compare_selected_cards, estimand_digest, select_card,
 };
@@ -190,6 +190,77 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
     };
     assert!(!empty_dom_xfer.domain_covers(&e_a.condition));
     assert!(TransferRegistry::new().register(empty_dom_xfer).is_err());
+
+    // SM-1 Re-Audit Finding 2: raw ConditionAxis::Stated with NaN, Inf, lo > hi, or -0.0 MUST refuse!
+    for bad_axis in [
+        ConditionAxis::Stated {
+            lo_bits: f64::NAN.to_bits(),
+            hi_bits: f64::NAN.to_bits(),
+        },
+        ConditionAxis::Stated {
+            lo_bits: f64::NEG_INFINITY.to_bits(),
+            hi_bits: 10.0f64.to_bits(),
+        },
+        ConditionAxis::Stated {
+            lo_bits: 20.0f64.to_bits(),
+            hi_bits: 10.0f64.to_bits(),
+        },
+        ConditionAxis::Stated {
+            lo_bits: (-0.0f64).to_bits(),
+            hi_bits: 0.0f64.to_bits(),
+        },
+    ] {
+        assert_eq!(
+            TargetCondition::from_axes([("heating_rate", bad_axis)])
+                .unwrap_err()
+                .code(),
+            Some(RefusalCode::MissingAxis)
+        );
+        assert_eq!(
+            TargetCondition::new()
+                .with_axis("heating_rate", bad_axis)
+                .unwrap_err()
+                .code(),
+            Some(RefusalCode::MissingAxis)
+        );
+    }
+
+    // SM-1 Re-Audit Finding 3: struct-literal ProtocolTransfer with invalid mapping/endpoint tokens
+    // MUST refuse in validate() and TransferRegistry::register().
+    let bad_model_xfer = ProtocolTransfer {
+        from: EstimandOrImpl::Estimand(e_a.digest()),
+        to: EstimandOrImpl::Estimand(e_b.digest()),
+        mapping: TransferModelRef {
+            model_id: String::new(),
+            revision: "v1".to_owned(),
+            content_hash: [1u8; 32],
+        },
+        uncertainty: unc.clone(),
+        domain: ValidityDomain::unconstrained(),
+        version: 1,
+    };
+    assert!(TransferRegistry::new().register(bad_model_xfer).is_err());
+
+    let bad_impl_xfer = ProtocolTransfer {
+        from: EstimandOrImpl::Implementation {
+            estimand: e_a.digest(),
+            implementation_id: String::new(),
+        },
+        to: EstimandOrImpl::Estimand(e_b.digest()),
+        mapping: model.clone(),
+        uncertainty: unc.clone(),
+        domain: ValidityDomain::unconstrained(),
+        version: 1,
+    };
+    assert!(TransferRegistry::new().register(bad_impl_xfer).is_err());
+
+    // Struct-literal Estimand with blank operator_id never returns Comparability::Same.
+    let mut bad_est = e_a.clone();
+    bad_est.operator.operator_id.clear();
+    assert!(matches!(
+        comparable(&bad_est, &bad_est, &TransferRegistry::new()),
+        Comparability::Incomparable(r) if r.code == RefusalCode::EstimandMismatch
+    ));
 
     // KeyRegistry::build refuses an entry whose attached Estimand has a mismatched MethodFamily.
     let bad_key = KeyEntry::new(
@@ -607,6 +678,27 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
     .expect_err("unknown cooling_rate vs stated estimand cooling_rate must refuse");
     assert_eq!(err_unknown_axis.code(), Some(RefusalCode::EstimandMismatch));
 
+    // SM-1 Re-Audit Finding 1: inverted interval [320, 280] on a non-mandatory axis MUST refuse!
+    let mut dsc_with_temp = dsc_mid.clone();
+    dsc_with_temp.condition = dsc_with_temp
+        .condition
+        .with_axis("temperature", ConditionAxis::interval(250.0, 350.0).unwrap())
+        .unwrap();
+    let q_inverted_temp = q_valid
+        .clone()
+        .with("temperature", AxisState::Stated { lo: 320.0, hi: 280.0 });
+    let err_inverted = check_comparable_for_use(
+        &keys,
+        &q_inverted_temp,
+        &q_valid,
+        &dsc_with_temp,
+        &dsc_mid,
+        &transfers,
+        true,
+    )
+    .expect_err("inverted [320, 280] interval on non-mandatory axis must refuse");
+    assert_eq!(err_inverted.code(), Some(RefusalCode::EstimandMismatch));
+
     let err_rate = check_comparable_for_use(
         &keys,
         &q_no_rate,
@@ -691,6 +783,30 @@ fn bd_454_04_source_ambiguous_planted_two_source_selector_and_1000_permutation_p
     let sel_mismatch = select_card(&est, &[c1.clone(), c_inelig.clone()], Some(&sel))
         .expect_err("explicit selector naming ineligible/missing card must refuse");
     assert_eq!(sel_mismatch.code(), Some(RefusalCode::MissingAxis));
+
+    // SM-1 Re-Audit Finding 3: struct-literal blank CardSelector or EligibleCard refuses fail-closed!
+    let blank_sel = CardSelector {
+        selector_id: String::new(),
+        preferred_card_id: "card:lab-beta-002".to_owned(),
+        rationale: "   ".to_owned(),
+    };
+    assert_eq!(
+        select_card(&est, &[c1.clone(), c2.clone()], Some(&blank_sel))
+            .unwrap_err()
+            .code(),
+        Some(RefusalCode::MissingAxis)
+    );
+    let blank_card = EligibleCard {
+        card_id: String::new(),
+        estimand: est.clone(),
+        eligible: true,
+    };
+    assert_eq!(
+        select_card(&est, std::slice::from_ref(&blank_card), None)
+            .unwrap_err()
+            .code(),
+        Some(RefusalCode::MissingAxis)
+    );
 
     // Comparison enforces card selection BEFORE comparable(a, b).
     let cmp_err = compare_selected_cards(
