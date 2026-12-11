@@ -5,13 +5,13 @@
     "BD-454 (Estimand and registered ProtocolTransfer comparability in fchem-registry; G-ID-70)"
   ],
   "bead": "BD-452",
-  "commit": "05d74bf0728d6816b5319e668694d4a3c03b09fc",
+  "commit": "5a16ae2ef7169dbd9f0b8b91f2f82a59994676be",
   "crate": "fchem-claim",
   "date": "2026-12-11",
   "e2e_log": "docs/delivery/BD-452/e2e_j0_touch_budget.jsonl",
   "e2e_log_blake3": "b3:caef4e7ad56701f90e76d323976835672bb2ccf34c6a1c4450fea1bd973dca4f",
-  "execution_input_digest": "b3:55cf4a5f395eb2e2af72f7c66bd7f839088ab2c88418b36a663d989fa90ce604",
-  "fallback": "Gate stays red; conservative sum over unknown dependence (\u00a76.7, \u00a750.2)",
+  "execution_input_digest": "b3:9bb4fe350fdaf9930ca82d804bf970d69c819aa062b08ebe847991f9a5cef577",
+  "fallback": "Gate stays red; conservative sum over unknown dependence (§6.7, §50.2)",
   "gates": [
     {
       "arm": "shared-anchor",
@@ -62,7 +62,7 @@
       "planted_refusal": "FCHEM-CLM-SOURCE-DOUBLE-COUNT",
       "planted_test": "crates/fchem-claim/tests/g_clm_73_refusals.rs::g_clm_73_pd174_planted_readded_reference_noise_refuses",
       "test": "crates/fchem-claim/tests/g_clm_73_refusals.rs",
-      "test_file_blake3": "b3:1f174272e395858d05347a0b035142ce3cf3e4f452d898a4b2e39daf55eba3e1"
+      "test_file_blake3": "b3:d2b296f5ccbfbd951ce092b9600a724c5b91a7a788a546df61c2fb95aa029f2f"
     },
     {
       "arm": "mis-scaling",
@@ -75,12 +75,12 @@
       "planted_refusal": "FCHEM-CLM-UNIT-SENSITIVITY",
       "planted_test": "crates/fchem-claim/tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse",
       "test": "crates/fchem-claim/tests/g_clm_73_refusals.rs",
-      "test_file_blake3": "b3:1f174272e395858d05347a0b035142ce3cf3e4f452d898a4b2e39daf55eba3e1"
+      "test_file_blake3": "b3:d2b296f5ccbfbd951ce092b9600a724c5b91a7a788a546df61c2fb95aa029f2f"
     }
   ],
-  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (\u00a750.0; D1P-025, no BD-084 wait)",
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
   "outcome": "PASS",
-  "rch_clippy_job": "j-30147972255711308-vmi1152480",
-  "rch_job": "j-30147972255711331-hz3",
+  "rch_clippy_job": "j-30148345230000425",
+  "rch_job": "j-30148345230000442",
   "schema": "fchem.gate-arm-record.v1"
 }
