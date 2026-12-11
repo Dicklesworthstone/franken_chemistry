@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod ambiguity;
 mod architecture;
 mod bigsmiles;
 mod microstructure;
@@ -24,6 +25,11 @@ mod record;
 mod refusal;
 mod spec;
 
+pub use ambiguity::{
+    AmbiguityArchitecture, ExactMomentBounds, FiniteMwdSupport, MomentConstraint,
+    MwdAmbiguityId, MwdAmbiguityKind, MwdAmbiguitySet, MwdMoment, PopulationExclusion,
+    PopulationPoint,
+};
 pub use architecture::{Architecture, FunctionalityDistribution, StarArms};
 pub use bigsmiles::{BigSmiles, Terminal, parse_bigsmiles};
 pub use microstructure::{

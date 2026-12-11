@@ -183,3 +183,64 @@ bytes against their own md5 and size, not the pinned file).
 - Gate records: `fchem-claims.json` now holds the 14 seed rows (all `ungated` pending BD-063/BD-075 `gate_evidence`),
   and `xtask check-contracts`, `xtask check-substrate` and `tests/contract_readback.rs` run live; the ledger and DSR
   remain open.
+
+## Finite-support moment ambiguity (BD-562 subset, ADR-096)
+
+`MwdAmbiguitySet` retains all number-fraction distributions consistent with a
+caller-declared **finite joint support** of molar mass in g/mol and integer
+functionality, together with sourced moment intervals and population exclusions.
+`FiniteMwdSupport` requires a nonblank source, an explicit finite-support premise
+and a common declared architecture. Its 1–8 distinct joint populations have
+positive mass and functionality in 0..=64. Separate mass/functionality marginals
+are not expanded into a Cartesian product, and continuous support is not
+silently discretised. A star arm count is retained architecture metadata; it is
+not inferred reactive functionality.
+
+`MomentConstraint` supports Mn = E[M], Mw = E[M²]/E[M], Mz = E[M³]/E[M²],
+f_n = E[f], and f_w = E[f²]/E[f], all under the **same** number-fraction vector.
+Exact interval constraints become linear half-spaces; point constraints become
+equalities. A checked rational RREF removes dependent equality rows before
+complete active-set enumeration. Every candidate is checked against every
+inequality in exact arithmetic. The solver admits at most 12 sourced constraint
+and exclusion records and at most 50,000 active sets. Exceeding either budget,
+infeasibility or arithmetic overflow returns no partial ambiguity set or bound.
+
+`moment_bounds` returns `ExactMomentBounds` with the set identity, exact rational
+extrema, a strictly positive lower bound for the denominator, and enumeration
+counts. Its method is `complete-exact-finite-support-vertices`. Linear and
+positive-denominator linear-fractional extrema occur at vertices of this compact
+polytope; no such shortcut is supplied for nonlinear observables. A feasible
+all-inert member makes f_w undefined. A group-moment query or constraint refuses
+that domain instead of deleting the zero-denominator member. A sourced positive
+f_n lower bound can establish the required domain. ExactValue numerical status
+is conditional on the declared model and exact input bounds; physical claims
+remain unadmitted and nothing here grants `Verified` or `Validated`.
+
+`from_declarations` constructs a complete model with its exclusions atomically;
+it does not require an intermediate model with an undefined group moment.
+`with_constraint` and `without_population` return immutable intersections.
+Refinement cannot widen an accepted moment interval. Population exclusion adds
+a sourced zero-fraction constraint and retains the original support and all
+measurement metadata. `contains` checks an exact vector in canonical support
+order without normalising it. No member is selected as the physical polymer.
+
+The independent canonical schema is `org.franken-chemistry.mwd-ambiguity.v1`.
+Its identity includes basis, units, architecture, joint support, finite-support
+premise and every source. Support and constraint insertion order are normalised;
+distinct source records remain distinct. Decoding rejects noncanonical ordering
+and recomputes feasibility and all vertices. The existing `Mwd` and `PolymerSpec`
+encodings are unchanged. Domain, missing-source, infeasible and budget cases use
+`FCHEM-IO-MWD-INVALID`; checked arithmetic preserves `FCHEM-NUM-OVERFLOW`.
+
+`tests/ambiguity.rs` authors exact §13.4 controls, including the four feasible
+extreme distributions on the combined five-mass support at Mn=2000, Mw=2500
+(Mz range [2650,2900]); the triol versus equal-number diol/tetrol ambiguity at
+identical Mn/Mw and f_n; joint mass/functionality pairing; sourced monotone
+refinement; zero-group, contradictory and budget refusals; canonical round trips;
+and seeded exact membership controls. These tests are not a completed G-ID-91
+qualification or an rch receipt.
+
+Continuous-support moment problems, arbitrary support/architecture families,
+parametric fitting, nonlinear sol/strand extrema, dependent-claim invalidation
+and integration into a versioned `PolymerSpec` remain outside this bounded
+implementation. Full BD-562 stays open.
