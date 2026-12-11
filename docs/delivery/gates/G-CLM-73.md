@@ -1,0 +1,40 @@
+# G-CLM-73 — Joint Uncertainty Source Graph and Budget Compiler Gate Record
+
+- **Gate ID:** `G-CLM-73` (plan §6.7, §6.9, §50.0, §50.2; **INV-CLM-73**)
+- **Decision Record:** **ADR-073** (App. J; COVERAGE_CLOSURE row ADR-073), whose sibling arms are owned by:
+  - **BD-453**: target-scoped `MeasurementModel` with typed components (`σ_r`, `σ_L`, `u_cal`) and `ReferenceScope` (`SameLab` / `CrossLab`) in `fchem-specimen` (`G-ID-04`);
+  - **BD-454**: `Estimand` and registered `ProtocolTransfer` comparability in `fchem-registry` (`G-ID-70`).
+- **Owning Crate & Bead:** `fchem-claim` (`BD-452`; `BD-452.11` gate record; `BD-452.12` close-out)
+- **Candidate Revision:** `f10335959c8f34f741a057aab0aedb1b66e577b1`
+- **Verified Execution-Input Digest:** `b3:3a3eb27b680fd470bc3b80c3d35baa436adafdb08dbd581a8b00333ef2a85f7d`
+- **Date:** `2026-12-11`
+- **Outcome:** `PASS` (candidate-bound to `f10335959c8f34f741a057aab0aedb1b66e577b1` and execution-input digest `b3:3a3eb27b680fd470bc3b80c3d35baa436adafdb08dbd581a8b00333ef2a85f7d`; any record bound to another revision, a superseded dependency, a mismatched input identity, or a missing artefact is stale and leaves `G-CLM-73` `PENDING` per §50.0 & §49.3 rule 2)
+- **Fallback if Any Arm Is Red (§6.7, §50.2):** Gate stays red; budgets use the conservative sum over unknown dependence (`Σ |s_i| * u_i`).
+- **Ledger Ingestion (D1P-025):** ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)
+- **Machine-Readable Record (`BD-063` form):** `docs/delivery/BD-452/gate_evidence.json` (`b3:258486eac154b66a9dcf0b3fce347446282fef1abd6bd57089ea43c2e2c5304d`)
+- **E2E `J-A-01` Ingredient Budget Log (`BD-452.10`):** `docs/delivery/BD-452/e2e_j0_touch_budget.jsonl` (`b3:ed2fc1ef6c1d68e824f8fb7dbc465227582ff72aad851c7ecfc86671f01bb240`, job `j-30147264391414971-ts1`; `J0-touch` composition recorded with `G-CLM-73` at `BD-142`)
+- **RH-13 Clippy Verification:** `cargo clippy --workspace --all-targets -- -D warnings` PASS (`j-30147264391414970-trj`, exit 0)
+- **Single-Revision Crate Verification:** `cargo test -p fchem-claim` PASS (`17` suites/doctests, `192` passed, `0` failed, `0` ignored; `j-30147264391414971-ts1`)
+
+## `last_run` Receipt (§50.0)
+
+| Field | Value |
+|---|---|
+| `commit` | `f10335959c8f34f741a057aab0aedb1b66e577b1` |
+| `date` | `2026-12-11` |
+| `gate_rev` | `f10335959c8f34f741a057aab0aedb1b66e577b1` |
+| `execution_input_digest` | `b3:3a3eb27b680fd470bc3b80c3d35baa436adafdb08dbd581a8b00333ef2a85f7d` |
+| `contract_blake3` | `b3:c3cb9c9f4c0a08373fc3e8b6cf7df380fe116e19fe5ef5ea3146c25f0d8f15e5` (`crates/fchem-claim/CONTRACT.md`) |
+| `scope` | `fchem-claim::budget joint uncertainty source graph, fs-qty unit-sensitivity checks, PD-173/PD-174 arms, GR-0/GR-3/IR-2 consumer wiring (G-CLM-73; ADR-073; INV-CLM-73)` |
+| `run_env` | `rch Linux x86_64 trj + ts1 (nightly-2026-08-31; RULE 1.1 <=16 GiB <=8 cores <=3600s)` |
+| `outcome` | `PASS` |
+
+## Two-Direction Arms (CGR-06; §48.2; §50.2)
+
+| Arm | Child | Planted (`FAIL`) | Honest (`PASS`) | Test Artefact & BLAKE3 Digest |
+|---|---|---|---|---|
+| `G-CLM-73 shared anchor` | `BD-452.07` | `g_clm_73_shared_anchor_planted_anchor_as_independent_fails`: drops shared anchor edge (`SD = 10.012492 K`, fails `0.71 K` shared-anchor check) | `g_clm_73_shared_anchor_honest_cancels_to_0_71_k`: shared `10 K` anchor cancels analytically (`SD = 0.707107 K`) | `crates/fchem-claim/tests/g_clm_73_cancellation.rs` (`b3:6e193f3283aaacc19b637832c2771dc2c9b171d745c3fa758f5273b9d574e1f9`) |
+| `G-CLM-73 independent anchors` | `BD-452.07` | `g_clm_73_independent_anchors_planted_cancelled_fails`: conflates two independent `10 K` anchors (`SD = 0.707107 K`, fails `14.16 K` check) | `g_clm_73_independent_anchors_honest_stays_14_16_k`: two independent `10 K` anchors do not cancel (`SD = 14.159802 K`) | `crates/fchem-claim/tests/g_clm_73_cancellation.rs` (`b3:6e193f3283aaacc19b637832c2771dc2c9b171d745c3fa758f5273b9d574e1f9`) |
+| `G-CLM-73 covariance deletion` (`PD-173`) | `BD-452.08` | `g_clm_73_pd173_planted_deletion_narrows_fixed_and_1000_seeded_fails`: independence-assuming variant narrows fixed `ρ = -0.5` graph (`3.464102 -> 2.828427` vs honest `4.000000`) and narrows seeded case 0 (`seed=13638342265293312000`, `30.876947 -> 14.145081`) | `g_clm_73_pd173_honest_deletion_never_narrows_fixed_and_1000_seeded_passes`: fixed deletion widens `3.464102 -> 4.000000`; `0` narrowings across `1,000` seeded graphs (`1,123` block deletions, `seed=13638342265293377536`) | `crates/fchem-claim/tests/g_clm_73_pd173.rs` (`b3:f8925920711b0efa833b2d5d82e6e855ad40be4deb3e719c7b90a4b2565fad59`) |
+| `G-CLM-73 double count` (`PD-174`) | `BD-452.09` | `g_clm_73_pd174_planted_readded_reference_noise_refuses`: fitted discrepancy `2.390837` re-adding contained reference noise `1.31` (naive `2.726206`) refuses `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | `g_clm_73_pd174_honest_fitted_discrepancy_2_39_stands`: honest fitted discrepancy `2.390837` stands | `crates/fchem-claim/tests/g_clm_73_refusals.rs` (`b3:7843084c221e8008750ec249470bb53e7760b1bd9a688c00c480b5f2bd3561ba`) |
+| `G-CLM-73 mis-scaling` | `BD-452.09` | `g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse`: both wrong sensitivity unit (`Pa/K`) and unmatched unit rescale (`mK` source with `K/K` sensitivity) refuse `FCHEM-CLM-UNIT-SENSITIVITY` | `g_clm_73_mis_scaling_honest_matched_rescale_passes`: matched rescale (`2000 mK * 0.001 K/mK = 2.000000 K`) passes identically to `2.0 K` | `crates/fchem-claim/tests/g_clm_73_refusals.rs` (`b3:7843084c221e8008750ec249470bb53e7760b1bd9a688c00c480b5f2bd3561ba`) |

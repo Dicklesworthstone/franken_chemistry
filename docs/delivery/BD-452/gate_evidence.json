@@ -1,0 +1,86 @@
+{
+  "adr": "ADR-073",
+  "adr_sibling_beads": [
+    "BD-453 (target-scoped MeasurementModel with typed components and ReferenceScope in fchem-specimen; G-ID-04)",
+    "BD-454 (Estimand and registered ProtocolTransfer comparability in fchem-registry; G-ID-70)"
+  ],
+  "bead": "BD-452",
+  "commit": "f10335959c8f34f741a057aab0aedb1b66e577b1",
+  "crate": "fchem-claim",
+  "date": "2026-12-11",
+  "e2e_log": "docs/delivery/BD-452/e2e_j0_touch_budget.jsonl",
+  "e2e_log_blake3": "b3:ed2fc1ef6c1d68e824f8fb7dbc465227582ff72aad851c7ecfc86671f01bb240",
+  "execution_input_digest": "b3:3a3eb27b680fd470bc3b80c3d35baa436adafdb08dbd581a8b00333ef2a85f7d",
+  "fallback": "Gate stays red; conservative sum over unknown dependence (§6.7, §50.2)",
+  "gates": [
+    {
+      "arm": "shared-anchor",
+      "child_bead": "BD-452.07",
+      "gate_id": "G-CLM-73",
+      "honest_outcome": "PASS",
+      "honest_test": "crates/fchem-claim/tests/g_clm_73_cancellation.rs::g_clm_73_shared_anchor_honest_cancels_to_0_71_k",
+      "planted_defect": "anchor-as-independent: shared anchor edge dropped (10.01 K instead of 0.71 K)",
+      "planted_outcome": "FAIL",
+      "planted_test": "crates/fchem-claim/tests/g_clm_73_cancellation.rs::g_clm_73_shared_anchor_planted_anchor_as_independent_fails",
+      "test": "crates/fchem-claim/tests/g_clm_73_cancellation.rs",
+      "test_file_blake3": "b3:6e193f3283aaacc19b637832c2771dc2c9b171d745c3fa758f5273b9d574e1f9"
+    },
+    {
+      "arm": "independent-anchors",
+      "child_bead": "BD-452.07",
+      "gate_id": "G-CLM-73",
+      "honest_outcome": "PASS",
+      "honest_test": "crates/fchem-claim/tests/g_clm_73_cancellation.rs::g_clm_73_independent_anchors_honest_stays_14_16_k",
+      "planted_defect": "independent-cancelled: two independent 10 K anchors erroneously cancelled (0.71 K instead of 14.16 K)",
+      "planted_outcome": "FAIL",
+      "planted_test": "crates/fchem-claim/tests/g_clm_73_cancellation.rs::g_clm_73_independent_anchors_planted_cancelled_fails",
+      "test": "crates/fchem-claim/tests/g_clm_73_cancellation.rs",
+      "test_file_blake3": "b3:6e193f3283aaacc19b637832c2771dc2c9b171d745c3fa758f5273b9d574e1f9"
+    },
+    {
+      "arm": "covariance-deletion-pd173",
+      "child_bead": "BD-452.08",
+      "gate_id": "G-CLM-73",
+      "honest_outcome": "PASS",
+      "honest_seed": 13638342265293377536,
+      "honest_test": "crates/fchem-claim/tests/g_clm_73_pd173.rs::g_clm_73_pd173_honest_deletion_never_narrows_fixed_and_1000_seeded_passes",
+      "planted_counterexample_seed": 13638342265293312000,
+      "planted_defect": "PD-173: deleted covariance block assuming independence narrows a bound (fixed 3.46 -> 2.83 vs honest 4.00; seeded case 0: 30.88 -> 14.15)",
+      "planted_outcome": "FAIL",
+      "planted_test": "crates/fchem-claim/tests/g_clm_73_pd173.rs::g_clm_73_pd173_planted_deletion_narrows_fixed_and_1000_seeded_fails",
+      "test": "crates/fchem-claim/tests/g_clm_73_pd173.rs",
+      "test_file_blake3": "b3:f8925920711b0efa833b2d5d82e6e855ad40be4deb3e719c7b90a4b2565fad59"
+    },
+    {
+      "arm": "double-count-pd174",
+      "child_bead": "BD-452.09",
+      "gate_id": "G-CLM-73",
+      "honest_outcome": "PASS",
+      "honest_test": "crates/fchem-claim/tests/g_clm_73_refusals.rs::g_clm_73_pd174_honest_fitted_discrepancy_2_39_stands",
+      "planted_defect": "PD-174: discrepancy fit (2.39) re-adding contained reference noise (1.31 -> 2.73) refuses FCHEM-CLM-SOURCE-DOUBLE-COUNT",
+      "planted_outcome": "FAIL",
+      "planted_refusal": "FCHEM-CLM-SOURCE-DOUBLE-COUNT",
+      "planted_test": "crates/fchem-claim/tests/g_clm_73_refusals.rs::g_clm_73_pd174_planted_readded_reference_noise_refuses",
+      "test": "crates/fchem-claim/tests/g_clm_73_refusals.rs",
+      "test_file_blake3": "b3:7843084c221e8008750ec249470bb53e7760b1bd9a688c00c480b5f2bd3561ba"
+    },
+    {
+      "arm": "mis-scaling",
+      "child_bead": "BD-452.09",
+      "gate_id": "G-CLM-73",
+      "honest_outcome": "PASS",
+      "honest_test": "crates/fchem-claim/tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_honest_matched_rescale_passes",
+      "planted_defect": "planted mis-scaled inputs: wrong sensitivity unit (Pa/K) and unmatched unit rescale (mK source with K/K sensitivity) refuse FCHEM-CLM-UNIT-SENSITIVITY",
+      "planted_outcome": "FAIL",
+      "planted_refusal": "FCHEM-CLM-UNIT-SENSITIVITY",
+      "planted_test": "crates/fchem-claim/tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse",
+      "test": "crates/fchem-claim/tests/g_clm_73_refusals.rs",
+      "test_file_blake3": "b3:7843084c221e8008750ec249470bb53e7760b1bd9a688c00c480b5f2bd3561ba"
+    }
+  ],
+  "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
+  "outcome": "PASS",
+  "rch_clippy_job": "j-30147264391414970-trj",
+  "rch_job": "j-30147264391414971-ts1",
+  "schema": "fchem.gate-arm-record.v1"
+}
