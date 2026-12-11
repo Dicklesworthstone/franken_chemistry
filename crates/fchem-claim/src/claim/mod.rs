@@ -53,6 +53,10 @@ pub use crate::form::{ClaimSubject, SubjectRef};
 pub use declaration::EstimatedDeclaration;
 pub use rung::{EvidenceRung, MaturityLevel, QuantityKind, RungLevel};
 
+use crate::budget::{
+    BudgetUnit, SensitivityRef, SourceContribution, UncertaintyKind, UncertaintySourceId,
+    claim_carries_uncertainty, validate_claim_sources,
+};
 use crate::codec::{self, ClaimCodec, DecodeCtx, Nested, bad_tag, tag};
 use crate::evidence_bridge::{ClaimValue, decode_evidence, encode_domain, encode_evidence};
 use crate::form::ClaimForm;
@@ -132,6 +136,9 @@ pub struct ChemClaim<T> {
     /// [`ChemClaim::with_grants`]; `None` (no grant) at construction and after decode. Not part of the canonical
     /// encoding or the id: grants are re-derived per context and re-intersected at each endpoint (§6.4).
     grants: Option<GrantSet>,
+    /// BD-452: the claim's entries in the joint uncertainty source graph (§6.3, §6.7; INV-CLM-73).
+    /// Encoded in the canonical bytes so `ChemClaim.sources` survives every claim round-trip.
+    sources: Vec<SourceContribution>,
 }
 
 /// The colour axis of a claim with no declaration and no admitted authority: Estimated with no spread claim, the
@@ -179,12 +186,66 @@ impl<T: ClaimValue> ChemClaim<T> {
         )
     }
 
+    /// A model output, including a virtual run, with explicit [`SourceContribution`]s (`BD-452.01`).
+    /// Rejects a claim that carries finite uncertainty with an empty `sources` list.
+    pub fn computed_with_sources(
+        parts: ClaimParts<T>,
+        by: ModelSource,
+        run: RunReceiptRef,
+        declared: EstimatedDeclaration,
+        sources: Vec<SourceContribution>,
+    ) -> Result<Self> {
+        validate_claim_sources(&parts.evidence, Some(declared.dispersion()), &sources)?;
+        Ok(Self::assemble_with_sources(
+            parts,
+            ClaimOrigin::Computed { by, run },
+            Some(declared),
+            None,
+            sources,
+        ))
+    }
+
+    /// A calibrated model output with explicit [`SourceContribution`]s (`BD-452.01`).
+    /// Rejects a claim that carries finite uncertainty with an empty `sources` list.
+    pub fn calibrated_with_sources(
+        parts: ClaimParts<T>,
+        by: ModelSource,
+        run: RunReceiptRef,
+        calibration_set: CalibrationSplitRef,
+        declared: EstimatedDeclaration,
+        sources: Vec<SourceContribution>,
+    ) -> Result<Self> {
+        validate_claim_sources(&parts.evidence, Some(declared.dispersion()), &sources)?;
+        Ok(Self::assemble_with_sources(
+            parts,
+            ClaimOrigin::Calibrated {
+                by,
+                run,
+                calibration_set,
+            },
+            Some(declared),
+            None,
+            sources,
+        ))
+    }
+
     /// Build a claim; `rung` is `Some` only for a composite, whose rung `compose` has already bounded by its inputs.
     pub(crate) fn assemble(
         parts: ClaimParts<T>,
         origin: ClaimOrigin,
         declared: Option<EstimatedDeclaration>,
         rung: Option<EvidenceRung>,
+    ) -> Self {
+        let sources = default_legacy_sources(&parts.evidence, declared.as_ref());
+        Self::assemble_with_sources(parts, origin, declared, rung, sources)
+    }
+
+    pub(crate) fn assemble_with_sources(
+        parts: ClaimParts<T>,
+        origin: ClaimOrigin,
+        declared: Option<EstimatedDeclaration>,
+        rung: Option<EvidenceRung>,
+        sources: Vec<SourceContribution>,
     ) -> Self {
         let mut claim = Self {
             id: Id::from_full_bytes([0; 32]),
@@ -198,6 +259,7 @@ impl<T: ClaimValue> ChemClaim<T> {
             provider_level: parts.provider_level,
             rung: None,
             grants: None,
+            sources,
         };
         claim.rung = match rung {
             Some(bounded) => Some(bounded),
@@ -264,6 +326,26 @@ impl<T: ClaimValue> ChemClaim<T> {
         self.grants.as_ref()
     }
 
+    /// The claim's entries in the joint uncertainty source graph (§6.3, §6.7; BD-452.01).
+    pub fn sources(&self) -> &[SourceContribution] {
+        &self.sources
+    }
+
+    /// Replace `sources` on this claim, rejecting an empty list whenever the claim carries finite
+    /// uncertainty (`BD-452.01`, `INV-CLM-73`). Recomputes the canonical claim identity and clears
+    /// any previously attached `GrantSet` so grants must be re-derived for the updated claim id.
+    pub fn with_sources(mut self, sources: Vec<SourceContribution>) -> Result<Self> {
+        validate_claim_sources(
+            &self.evidence,
+            self.declared.as_ref().map(EstimatedDeclaration::dispersion),
+            &sources,
+        )?;
+        self.sources = sources;
+        self.grants = None;
+        self.id = codec::identity(&self);
+        Ok(self)
+    }
+
     /// Attach the `GrantSet` `permission::grant()` (or `compose_grants`) computed for this claim. A set computed for
     /// another claim refuses `FCHEM-CLM-PERMISSION-EXCEEDED`: grants never move between claims (§7.3).
     pub fn with_grants(mut self, grants: GrantSet) -> Result<Self> {
@@ -319,6 +401,29 @@ impl IngestCapability {
         ChemClaim::assemble(parts, self.measured(observation), declared, None)
     }
 
+    /// A measured claim with explicit [`SourceContribution`]s (`BD-452.01`).
+    /// Rejects a claim carrying finite uncertainty with empty `sources`.
+    pub fn measured_claim_with_sources<T: ClaimValue>(
+        &self,
+        parts: ClaimParts<T>,
+        observation: ObservationRef,
+        declared: Option<EstimatedDeclaration>,
+        sources: Vec<SourceContribution>,
+    ) -> Result<ChemClaim<T>> {
+        validate_claim_sources(
+            &parts.evidence,
+            declared.as_ref().map(EstimatedDeclaration::dispersion),
+            &sources,
+        )?;
+        Ok(ChemClaim::assemble_with_sources(
+            parts,
+            self.measured(observation),
+            declared,
+            None,
+            sources,
+        ))
+    }
+
     /// Decode a claim whose origin may be `Measured`.
     pub fn decode_claim<T: ClaimValue>(&self, bytes: &[u8]) -> Result<ChemClaim<T>> {
         codec::decode(bytes, DecodeCtx { ingest: Some(self) })
@@ -371,6 +476,7 @@ impl<T: ClaimValue> ChemClaim<T> {
                 encoder.field(dataset);
             }
         }
+        encoder.field(&self.sources);
     }
 
     fn read_fields(decoder: &mut Decoder<'_>, ctx: DecodeCtx<'_>) -> Result<Self> {
@@ -411,7 +517,13 @@ impl<T: ClaimValue> ChemClaim<T> {
             }
             other => return Err(bad_tag("evidence rung", other)),
         };
-        let claim = Self::assemble(
+        let sources: Vec<SourceContribution> = decoder.field()?;
+        validate_claim_sources(
+            &evidence,
+            declared.as_ref().map(EstimatedDeclaration::dispersion),
+            &sources,
+        )?;
+        let claim = Self::assemble_with_sources(
             ClaimParts {
                 key,
                 subject,
@@ -423,6 +535,7 @@ impl<T: ClaimValue> ChemClaim<T> {
             origin,
             declared,
             None,
+            sources,
         );
         let derived = claim.rung.as_ref().map(EvidenceRung::level);
         let fits = match (&encoded_rung, derived) {
@@ -436,7 +549,7 @@ impl<T: ClaimValue> ChemClaim<T> {
                 encoded_rung.as_ref().map(EvidenceRung::level)
             )));
         }
-        Ok(Self::assemble(
+        Ok(Self::assemble_with_sources(
             ClaimParts {
                 key: claim.key,
                 subject: claim.subject,
@@ -448,8 +561,41 @@ impl<T: ClaimValue> ChemClaim<T> {
             claim.origin,
             claim.declared,
             encoded_rung,
+            claim.sources,
         ))
     }
+}
+
+fn default_legacy_sources<T>(
+    evidence: &Evidence<T>,
+    declared: Option<&EstimatedDeclaration>,
+) -> Vec<SourceContribution> {
+    let disp = declared.map(EstimatedDeclaration::dispersion);
+    if !claim_carries_uncertainty(evidence, disp) {
+        return Vec::new();
+    }
+    let raw = declared.map_or("fchem:declared-uncertainty", EstimatedDeclaration::estimator);
+    let sanitized: String = raw
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(120)
+        .collect();
+    let id = UncertaintySourceId::new(&sanitized)
+        .unwrap_or_else(|_| UncertaintySourceId::new("fchem:declared-uncertainty").expect("valid"));
+    let kind = if evidence.numerical.kind == NumericalKind::Enclosure {
+        UncertaintyKind::DeterministicEnclosure
+    } else {
+        UncertaintyKind::StandardUncertainty
+    };
+    let sensitivity = SensitivityRef::unit_scale(1.0, BudgetUnit::dimensionless())
+        .expect("dimensionless identity sensitivity");
+    vec![SourceContribution::new(id, sensitivity, kind)]
 }
 
 #[cfg(test)]
@@ -760,6 +906,7 @@ mod tests {
         let mut lines = Vec::new();
         for boundary in [
             "IngestCapability::measured_claim",
+            "IngestCapability::measured_claim_with_sources",
             "IngestCapability::decode_claim",
         ] {
             for variant in ["Verified", "Validated", "Estimated"] {
@@ -798,6 +945,22 @@ mod tests {
                                 capability
                                     .measured_claim(p, observation, Some(d))
                                     .colour_axis()
+                            })
+                        }
+                        "IngestCapability::measured_claim_with_sources" => {
+                            let src = vec![SourceContribution::new(
+                                UncertaintySourceId::new("g-clm-02:meas").expect("id"),
+                                SensitivityRef::unit_scale(
+                                    1.0,
+                                    BudgetUnit::parse("K").expect("K"),
+                                )
+                                .expect("sens"),
+                                UncertaintyKind::StandardUncertainty,
+                            )];
+                            EstimatedDeclaration::new(colour.clone()).and_then(|d| {
+                                capability
+                                    .measured_claim_with_sources(p, observation, Some(d), src)
+                                    .map(|c| c.colour_axis())
                             })
                         }
                         _ => {

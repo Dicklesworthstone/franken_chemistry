@@ -22,9 +22,10 @@ use super::UsePermission;
 use super::types::{
     ContrastGrant, ContrastPurpose, GrantBasis, VerifiedEnclosure, exceeded, no_implication,
 };
+use crate::budget::CompiledBudget;
 use crate::claim::ClaimId;
 use crate::refs::JointGuaranteeRef;
-use crate::refusal::Result;
+use crate::refusal::{Refusal, RefusalCode, Result};
 
 /// Φ⁻¹(0.975): the two-sided 95 % marginal half-width in standard deviations.
 pub const Z_MARGINAL_95: f64 = 1.959_963_984_540_053_4;
@@ -59,6 +60,47 @@ impl AdmittedPrediction {
         let h = simultaneous_half_width(self.sigma);
         (self.centre - h, self.centre + h)
     }
+
+    /// Standard uncertainty read by IR-2 (`BD-452.06`).
+    pub fn sigma(&self) -> f64 {
+        self.sigma
+    }
+
+    /// Replace `sigma` directly from a [`CompiledBudget`]'s `StandardUncertainty` bucket without
+    /// recomputing uncertainty (`BD-452.06`). Refuses `UnstatedUncertainty` if `budget` is `NoClaim`.
+    pub fn with_compiled_budget(mut self, budget: &CompiledBudget) -> Result<Self> {
+        if budget.is_no_claim() {
+            return Err(Refusal::new(
+                RefusalCode::UnstatedUncertainty,
+                "GR-0: compiled budget has Unstated uncertainty (NoClaim) for IR-2 interval",
+                "State finite uncertainty for every load-bearing source before invoking IR-2.",
+            ));
+        }
+        let sd = budget.standard_sd().ok_or_else(|| {
+            no_implication(
+                UsePermission::Rank,
+                "compiled budget has no StandardUncertainty bucket for IR-2 simultaneous interval",
+            )
+        })?;
+        self.sigma = sd;
+        Ok(self)
+    }
+}
+
+/// IR-2 over two admitted predictions whose standard uncertainties are read directly from their
+/// [`CompiledBudget`]s (`BD-452.06`; neither side recomputes uncertainty).
+pub fn order_pair_with_budgets(
+    a: &AdmittedPrediction,
+    budget_a: &CompiledBudget,
+    b: &AdmittedPrediction,
+    budget_b: &CompiledBudget,
+) -> Result<PairOrder> {
+    let pa = (*a).with_compiled_budget(budget_a)?;
+    let pb = (*b).with_compiled_budget(budget_b)?;
+    order_pair(
+        IntervalEvidence::Predictive(&pa),
+        IntervalEvidence::Predictive(&pb),
+    )
 }
 
 /// One side of an IR-2 request.

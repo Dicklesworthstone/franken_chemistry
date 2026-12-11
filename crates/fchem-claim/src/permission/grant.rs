@@ -17,12 +17,14 @@
 //! - Every kind is then checked against the provider scope's permission-policy row (INV-CLM-71).
 
 use super::UsePermission;
+use super::implication::Z_MARGINAL_95;
 use super::policy::GrantContext;
 use super::types::{
     ArmContract, Authorization, ContrastContract, ContrastGrant, ContrastPurpose, GrantBasis,
     GrantEntry, GrantSet, OperationGrant, PriorUse, RankGrant, RiskTarget, Side, ThresholdDecision,
     ThresholdGrant, Withheld, exceeded, no_implication,
 };
+use crate::budget::CompiledBudget;
 use crate::claim::compose::ContrastLink;
 use crate::claim::{ChemClaim, ClaimId, ClaimKey, MaturityLevel, QuantityKind};
 use crate::evidence_bridge::ClaimValue;
@@ -186,6 +188,7 @@ pub struct MeasuredAnchor {
     origin: OriginClass,
     protocol: ProtocolRef,
     family: FamilyRef,
+    uncertainty_stated: bool,
 }
 
 impl MeasuredAnchor {
@@ -194,16 +197,23 @@ impl MeasuredAnchor {
         protocol: ProtocolRef,
         family: FamilyRef,
     ) -> Self {
+        let uncertainty_stated = claim.declared().is_some_and(|d| d.dispersion().is_finite());
         Self {
             anchor: anchor_ref(claim.id()),
             origin: claim.origin().class(),
             protocol,
             family,
+            uncertainty_stated,
         }
     }
 
     pub fn anchor(&self) -> AnchorRef {
         self.anchor
+    }
+
+    /// True iff the measured anchor carries finite stated uncertainty (GR-5 / GR-0; BD-452.06).
+    pub fn uncertainty_stated(&self) -> bool {
+        self.uncertainty_stated
     }
 }
 
@@ -245,6 +255,12 @@ pub struct GrantRequest<'a> {
     pub kver: Option<&'a KverAdmission>,
     pub admission: Option<&'a ClaimBoundAdmission>,
     pub endpoint_validation: Option<&'a EndpointValidation>,
+    /// BD-452.06: compiled joint uncertainty budget feeding GR-3 contrast band widths and GR-0
+    /// `Unstated` anchor refusal without ever altering grant kinds, colour, or origin.
+    pub compiled_budget: Option<&'a CompiledBudget>,
+    /// Coverage multiplier for translating `compiled_budget.standard_sd()` into GR-3's band
+    /// (`None` defaults to `Z_MARGINAL_95`).
+    pub contrast_coverage_z: Option<f64>,
 }
 
 /// One use a consuming endpoint asks for.
@@ -407,13 +423,13 @@ fn gr3<U: ClaimValue>(
             anchor.origin
         ));
     }
-    let (form_anchor, band, form_class) = match claim.form() {
+    let (form_anchor, form_delta, form_band, form_class) = match claim.form() {
         ClaimForm::AnchoredContrast {
             anchor,
+            delta,
             band,
             edit_class,
-            ..
-        } => (*anchor, *band, *edit_class),
+        } => (*anchor, delta.value, *band, *edit_class),
         other => {
             return Err(format!(
                 "GR-3 needs an AnchoredContrast claim; this one is {}",
@@ -421,6 +437,12 @@ fn gr3<U: ClaimValue>(
             ));
         }
     };
+    if !anchor.uncertainty_stated {
+        return Err(
+            "GR-0: measured anchor carries Unstated uncertainty; absolute value is NoClaim and contrast is refused (§12.3)"
+                .into(),
+        );
+    }
     if form_anchor != anchor.anchor {
         return Err(
             "the claim's contrast is anchored on another record than the measured anchor offered"
@@ -457,6 +479,15 @@ fn gr3<U: ClaimValue>(
             contract.magnitude.tolerance()
         ));
     }
+    let band = match request.compiled_budget {
+        Some(budget) => {
+            let z = request.contrast_coverage_z.unwrap_or(Z_MARGINAL_95);
+            budget
+                .contrast_band(form_delta, z)
+                .map_err(|r| r.reason)?
+        }
+        None => form_band,
+    };
     Ok(ContrastGrant::edited(
         anchor.anchor,
         form_class,
@@ -535,6 +566,20 @@ pub fn grant<U: ClaimValue>(
             RefusalCode::UnstatedUncertainty,
             "GR-0: NoClaim numerics on a load-bearing input".into(),
             "State the input's numerical certificate and uncertainty sources (A6).",
+        ));
+    }
+    // BD-452.06 (GR-0; §12.3): an Unstated anchor or NoClaim compiled budget makes the absolute
+    // value NoClaim and refuses the contrast before any grant is constructed.
+    if request
+        .compiled_budget
+        .is_some_and(CompiledBudget::is_no_claim)
+        || (matches!(claim.form(), ClaimForm::AnchoredContrast { .. })
+            && request.anchor.is_some_and(|a| !a.uncertainty_stated()))
+    {
+        return Err(refusal(
+            RefusalCode::UnstatedUncertainty,
+            "GR-0: Unstated anchor or load-bearing uncertainty makes the absolute value NoClaim and refuses the contrast (§12.3)".into(),
+            "State finite uncertainty on the anchor and every load-bearing source in the joint graph.",
         ));
     }
     let mut candidates: Vec<(OperationGrant, GrantBasis)> = Vec::new();

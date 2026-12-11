@@ -34,6 +34,12 @@ const GATES: &[&str] = &[
     "G-CLM-03 grant arms",
     "G-CLM-03 NL-07 metamorphic",
     "G-VV-CGX-06 PD-49 arm 2",
+    // BD-452: G-CLM-73's five arms in both directions (§48.2, CGR-06).
+    "G-CLM-73 shared anchor",
+    "G-CLM-73 independent anchors",
+    "G-CLM-73 covariance deletion",
+    "G-CLM-73 double count",
+    "G-CLM-73 mis-scaling",
 ];
 
 /// Check `contract` against the crate at `root`. Returns the first problem.

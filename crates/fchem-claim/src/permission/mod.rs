@@ -101,7 +101,7 @@ mod types;
 #[cfg(test)]
 mod e2e;
 #[cfg(test)]
-mod fixture;
+pub(crate) mod fixture;
 #[cfg(test)]
 mod g_clm_70;
 #[cfg(test)]
@@ -117,7 +117,7 @@ pub use grant::{
 };
 pub use implication::{
     AdmittedPrediction, EditOrder, IntervalEvidence, PairOrder, Z_MARGINAL_95, Z_PAIR_JOINT_95,
-    order_pair, simultaneous_half_width,
+    order_pair, order_pair_with_budgets, simultaneous_half_width,
 };
 pub use policy::{
     CeilingRow, GrantContext, OutputPolicyRow, POLICY_PATH, POLICY_SCHEMA, PermissionPolicy,

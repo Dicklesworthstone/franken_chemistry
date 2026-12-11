@@ -15,6 +15,8 @@
 
 #![forbid(unsafe_code)]
 
+// BD-452: joint uncertainty source graph and budget compiler (§6.3, §6.7, §6.9; ADR-073; INV-CLM-73).
+pub mod budget;
 pub mod claim;
 mod codec;
 pub mod evidence_bridge;
@@ -29,6 +31,10 @@ pub mod slot;
 #[cfg(test)]
 mod test_support;
 
+pub use budget::{
+    BudgetUnit, CompiledBudget, SensitivityRef, SourceContribution, SourceGraph, UncertaintyKind,
+    UncertaintySourceId,
+};
 pub use claim::{ChemClaim, ClaimId, ClaimKey, ClaimParts, EstimatedDeclaration, EvidenceRung};
 pub use form::{ClaimForm, EditClassId};
 pub use origin::{ClaimOrigin, IngestCapability, ModelSource};

@@ -17,6 +17,9 @@
 
 mod support;
 
+use fchem_claim::budget::{
+    BudgetUnit, SensitivityRef, SourceContribution, UncertaintyKind, UncertaintySourceId,
+};
 use fchem_claim::claim::compose::{CompositionStep, FormMap, compose};
 use fchem_claim::claim::{
     ChemClaim, ClaimKey, ClaimParts, ClaimSubject, EstimatedDeclaration, MaturityLevel,
@@ -40,13 +43,18 @@ const DECLARATION_DOMAIN: &str = "org.franken-chemistry.estimated-declaration.v1
 
 /// The crate's public operations that accept bytes, a colour, a declaration or a composition step, as
 /// (source file, function, carries a colour). A colour-free decode is listed so the scan can match it.
-const BOUNDARIES: [(&str, &str, bool); 11] = [
+const BOUNDARIES: [(&str, &str, bool); 16] = [
+    ("budget/source.rs", "decode", false),
+    ("budget/source.rs", "decode", false),
     ("claim/declaration.rs", "new", true),
     ("claim/declaration.rs", "decode", true),
     ("claim/mod.rs", "computed", true),
+    ("claim/mod.rs", "computed_with_sources", true),
     ("claim/mod.rs", "calibrated", true),
+    ("claim/mod.rs", "calibrated_with_sources", true),
     ("claim/mod.rs", "decode", true),
     ("claim/mod.rs", "measured_claim", true),
+    ("claim/mod.rs", "measured_claim_with_sources", true),
     ("claim/mod.rs", "decode_claim", true),
     ("claim/compose.rs", "compose", true),
     ("origin.rs", "decode", false),
@@ -275,6 +283,20 @@ fn cross(boundary: &str, colour: &Color, rng: &mut Rng) -> Result<Color> {
                     .colour()
             })
         }
+        "ChemClaim::computed_with_sources" => {
+            let (by, run) = model(rng);
+            let p = parts(rng);
+            let k = BudgetUnit::parse("K").expect("K unit");
+            let src = vec![SourceContribution::new(
+                UncertaintySourceId::new("g-clm-02:src").expect("id"),
+                SensitivityRef::unit_scale(1.0, k).expect("sens"),
+                UncertaintyKind::StandardUncertainty,
+            )];
+            declared(colour).and_then(|d| {
+                ChemClaim::computed_with_sources(p, by, run, d, src)
+                    .map(|c| c.declared().expect("declared").colour())
+            })
+        }
         "ChemClaim::calibrated" => {
             let (by, run) = model(rng);
             let p = parts(rng);
@@ -284,6 +306,21 @@ fn cross(boundary: &str, colour: &Color, rng: &mut Rng) -> Result<Color> {
                     .declared()
                     .expect("declared")
                     .colour()
+            })
+        }
+        "ChemClaim::calibrated_with_sources" => {
+            let (by, run) = model(rng);
+            let p = parts(rng);
+            let split = CalibrationSplitRef::from_full_bytes(rng.bytes32());
+            let k = BudgetUnit::parse("K").expect("K unit");
+            let src = vec![SourceContribution::new(
+                UncertaintySourceId::new("g-clm-02:src").expect("id"),
+                SensitivityRef::unit_scale(1.0, k).expect("sens"),
+                UncertaintyKind::StandardUncertainty,
+            )];
+            declared(colour).and_then(|d| {
+                ChemClaim::calibrated_with_sources(p, by, run, split, d, src)
+                    .map(|c| c.declared().expect("declared").colour())
             })
         }
         "ChemClaim::decode" => {
@@ -360,7 +397,9 @@ fn g_clm_02_every_boundary_refuses_raw_colour_and_estimated_crosses_unchanged() 
         "EstimatedDeclaration::new",
         "EstimatedDeclaration::decode",
         "ChemClaim::computed",
+        "ChemClaim::computed_with_sources",
         "ChemClaim::calibrated",
+        "ChemClaim::calibrated_with_sources",
         "ChemClaim::decode",
         "compose",
     ];

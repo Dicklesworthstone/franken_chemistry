@@ -16,9 +16,9 @@ Journey step served: all journeys, because every journey's output is a claim or 
 refusal journey's requirement and refusal stages (J-B-02, §39.11), and J-A-01 `latent-budget` (J0-touch stage 4,
 `tests/e2e_latent_budget.rs`).
 
-Module families: [claim, codec, evidence_bridge, form, identified, origin, passport, permission, refs, refusal, slot].
+Module families: [budget, claim, codec, evidence_bridge, form, identified, origin, passport, permission, refs, refusal, slot].
 At M0 `identified` and `passport` are not yet written (later beads). BD-048 writes `slot` (§12.2 slot types, the
-`SlotSpec` registry, `SlotClaim`), and BD-450 writes `permission` (below).
+`SlotSpec` registry, `SlotClaim`), BD-450 writes `permission` (below), and BD-452 writes `budget` (below).
 
 Layer edges: down to `fchem-elements` (L0: the shared codec, `Id<K>`, `Rational`, the codec refusal), plus the BD-048
 edges below. The `fchem-registry` edge is absent; `ClaimSubject`'s registry references stay opaque `Id<K>` newtypes in
@@ -33,6 +33,13 @@ implication rules IR-1…IR-4 and permission policy v1. Decision record: **ADR-0
 grants in a private `GrantSet`; `UsePermission` is an unordered kind label with no `Ord`; one grant implies another only
 by IR-1…IR-4), with ADR-071 for the versioned policy and its amendment route. Grants confer no colour: `Validated`
 comes only through `fchem-admit` (CGR-03). It reads `registries/permission_policy.toml` (compiled in).
+
+BD-452 writes the `budget` family (`src/budget/`; §6.7, §6.9, §12.3, §25.3): joint uncertainty source graphs, named
+`UncertaintySourceId`s, four disjoint `UncertaintyKind`s, unit- and sensitivity-checked budget compilation through
+`fs-qty`, double-count refusal (`PD-174`), conservative unknown-dependence bounds (`PD-173`), and direct wiring into
+anchored contrasts, `grant()` (GR-0, GR-3), and IR-2 intervals. Decision record: **ADR-073** (joint uncertainty source
+graph and budget compiler here; target-scoped `MeasurementModel` in **BD-453**; `Estimand` with `ProtocolTransfer` in
+**BD-454**).
 
 ## Public types and semantics
 
@@ -94,13 +101,29 @@ comes only through `fchem-admit` (CGR-03). It reads `registries/permission_polic
   `None` at M0: OPEN-CLM-70, BD-451) and the `Withheld` kinds with the refusal a request for each gets.
   `grant(claim, GrantRequest, GrantContext) -> Result<GrantSet>` applies GR-0…GR-8; `GrantSet::authorize(claim,
   UseRequest, EndpointRequirement)` re-applies them at a consuming endpoint, intersected with its requirement
-  (DR-X3-05). `compose_grants(&[GrantInputLink], GrantStep)` is NL-07. `order_pair` (IR-2),
+  (DR-X3-05). `compose_grants(&[GrantInputLink], GrantStep)` is NL-07. `order_pair` / `order_pair_with_budgets` (IR-2),
   `ContrastGrant::order_anchor_and_edit` (IR-3), `ThresholdGrant::decide` and `ThresholdDecision::revalidate` (IR-4).
   `GrantContext::{v1, from_path}` loads permission policy v1 (`PermissionPolicy`, `CeilingRow`, `OutputPolicyRow`),
   accepted only at `V1_FINGERPRINT`. Records: `RankAgreementRecord`, `ContrastRecord`, `FamilyRegistration`,
-  `MeasuredAnchor`, `ArmContract`, `MagnitudeContract`, `ContrastContract`. `KverAdmission` and `AdmittedPrediction`
-  have no public constructor (crate-internal fixtures stand in at M0); `ClaimBoundAdmission` (GR-4) and
-  `EndpointValidation` (GR-8) are uninhabited. `ChemClaim::{grants, with_grants}`: the private `grants` field.
+  `MeasuredAnchor` (with `uncertainty_stated` for GR-0), `ArmContract`, `MagnitudeContract`, `ContrastContract`.
+  `KverAdmission` and `AdmittedPrediction` have no public constructor (crate-internal fixtures stand in at M0);
+  `ClaimBoundAdmission` (GR-4) and `EndpointValidation` (GR-8) are uninhabited. `ChemClaim::{grants, with_grants}`:
+  the private `grants` field.
+- `budget` (BD-452; §6.7, §6.9, §12.3, §25.3; **ADR-073** naming **BD-453** and **BD-454**): `UncertaintySourceId`
+  (non-empty trimmed identifier), `SourceScope` (`Anchor`, `IngredientLot`, `Calibration`, `SharedFit`,
+  `NumericalApproximation`, `ModelDiscrepancy`, `MeasurementNoise`), `UncertaintyKind` (`DeterministicEnclosure`,
+  `StandardUncertainty`, `PredictiveSpread`, `DiscrepancySet`), `BudgetUnit` (`fs-qty` dimension + exact rational SI
+  scale, no silent coercion), `SensitivityRef` (unit-checked through `fs-qty` before arithmetic), `SourceContribution`
+  (`{source, sensitivity, kind}` on `ChemClaim::sources()`, enforced non-empty whenever a claim carries uncertainty via
+  `ChemClaim::{computed_with_sources, calibrated_with_sources, with_sources}` and
+  `IngestCapability::measured_claim_with_sources`), `SourceMagnitude` (`Stated(f64)` | `Unstated`), `SourceNode` (with
+  `contained_sources` for `PD-174`), `DependenceBlock` (`IndependentPair`, PSD-checked `CorrelationBlock`,
+  `JointSamples`), `SourceGraph` (disjoint declared pairs, `without_block`, `rename_sources`), `DerivedTerm`,
+  `BudgetStatus` (`Stated` | `NoClaim { unstated_sources }`), `KindBudget`, `CompiledContribution`, `CompiledBudget`,
+  `compile_budget`, `compile_derived`, `compile_anchored_contrast_budget`, and `conjunction_bound` (§25.3).
+  `GrantRequest::{compiled_budget, contrast_coverage_z}` feeds compiled budgets directly into GR-0 (`NoClaim` /
+  `Unstated` anchor refusal) and GR-3 (contrast band from `CompiledBudget::contrast_band`);
+  `permission::order_pair_with_budgets` consumes compiled budgets directly for IR-2 intervals without recomputation.
 
 Model outputs are `Estimated`. Nothing in this crate mints `Verified` or `Validated`: only `fchem-admit` does (§6.0),
 and a composite's colour always folds in its step's own `Estimated` declaration.
@@ -156,6 +179,14 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
   in the original scored quantity's coordinates; a downstream scale factor does not erase its restriction.
   `permission::compose::tests` checks asymmetric scopes, all input permutations, weakening, scaled maps and
   different histories ending in a common map; the provenance-DAG oracle checks scope containment too.
+- INV-CLM-73 (BD-452; §6.7, §6.9, ADR-073): every claim carrying uncertainty carries non-empty named
+  `SourceContribution`s in `ChemClaim.sources`. `compile_budget` / `compile_derived` keep all four `UncertaintyKind`s
+  strictly apart, verify every unit and sensitivity through `fs-qty` without coercion (`FCHEM-CLM-UNIT-SENSITIVITY`),
+  count each source once and refuse any re-added contained noise (`FCHEM-CLM-SOURCE-DOUBLE-COUNT`, `PD-174`), cancel
+  shared anchors only where the graph shows sharing, and assign unknown dependence the conservative `+|c_a c_b|` bound
+  so deleting any covariance block never narrows a reported bound (`PD-173`). Value-sorted split summation guarantees
+  bijective source renaming and input permutation leave compiled budgets bit-for-bit identical. Conjunctions never
+  tighten through shared uncertainty (`conjunction_bound`, §25.3).
 
 ## Error model
 
@@ -177,6 +208,8 @@ and a composite's colour always folds in its step's own `Estimated` declaration.
 | `FCHEM-CLM-NO-MONOTONE-MAP` | `Rank` composed across scales without a declared monotone map, through a map not monotone on its grid, or a multi-input map with other inputs free | declare a monotone map for the step, with other inputs fixed or bounded |
 | `FCHEM-CLM-NO-USEFUL-BOUND` | GR-0: a `NoUsefulBound` claim offered to `grant()` | reformulate as the bound's cause suggests |
 | `FCHEM-CLM-OUT-OF-REGIME` | GR-0: an out-of-domain claim offered to `grant()` | query inside the provider's domain |
+| `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | `budget::compile_*` / `SourceGraph::add_source`: a source listed twice in one budget, cyclic containment, or a contribution re-adding a source already contained in a fitted discrepancy (`PD-174`) | remove the re-added source so each named source enters once |
+| `FCHEM-CLM-UNIT-SENSITIVITY` | `budget::SensitivityRef::check_units` / `compile_*`: wrong sensitivity dimension, mismatched target/source unit, or a unit rescale without the matching sensitivity rescale (never silently coerced) | supply a sensitivity matching `<output_unit>/<source_unit>` through `fs-qty` |
 
 Slot data that is malformed (a bad `SlotId`, registry syntax, an unknown key or table, a duplicate `SlotId` or
 provider, an unresolved consumer, a claim subject that is not the slot subject) refuses with the codec's
@@ -187,12 +220,11 @@ BD-066 construction defects are not catalogue codes: a refusal value without its
 `RegisterError`, and an unresolvable plan a list of `PlanDefect`s.
 
 Not raised yet (owners): the rest of the §29.6 CLM authority row (`-NO-ADMISSION` beyond the BD-048 slot-verdict
-case above, `-SELECTION-NOT-COVERED` at `grant()`, ...: BD-050, BD-450) and CLM use row (`-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`: BD-450;
-`-UNIT-SENSITIVITY`: BD-452; `-AMBIGUITY-UNDECLARED` with `fchem-arena`; `-NO-MONOTONE-MAP` at rank use).
-A form that cannot survive composition becomes `Prior` (§6.7), not a refusal.
-BD-450 now raises `-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`, `-NO-MONOTONE-MAP`, `-NO-USEFUL-BOUND` and
-`-OUT-OF-REGIME` (rows above), and GR-0's NoClaim case as `-UNSTATED-UNCERTAINTY`; `-SELECTION-NOT-COVERED` stays
-BD-451's.
+case above, `-SELECTION-NOT-COVERED` at `grant()`, ...: BD-050, BD-451) and CLM use row (`-AMBIGUITY-UNDECLARED` with
+`fchem-arena`). A form that cannot survive composition becomes `Prior` (§6.7), not a refusal.
+BD-450 raises `-PERMISSION-EXCEEDED`, `-NO-IMPLICATION`, `-NO-MONOTONE-MAP`, `-NO-USEFUL-BOUND` and `-OUT-OF-REGIME`
+(rows above), and GR-0's NoClaim case as `-UNSTATED-UNCERTAINTY`; BD-452 raises `-SOURCE-DOUBLE-COUNT` and
+`-UNIT-SENSITIVITY` (rows above); `-SELECTION-NOT-COVERED` stays BD-451's.
 
 ## Determinism class
 
@@ -223,6 +255,8 @@ Rows follow §45.5 (CG5-01) as text until BD-604's typed properties land. Portab
 | `permission::{UsePermission::{as_str, parse}, grant (GR-0, GR-1, GR-5, GR-6, GR-7, policy rows), GrantSet accessors and authorize, compose_grants, order_pair (enclosures), ContrastGrant::order_anchor_and_edit, ThresholdGrant::decide, ThresholdDecision::revalidate, ChemClaim::{grants, with_grants}}` | ExactValue (comparisons of declared f64 values; no arithmetic) | n/a (exact) | same-isa | none | shown: rch worker ISA |
 | `permission::GrantContext::{v1, from_path}`, `PermissionPolicy` accessors (fs-blake3 fingerprint of the file bytes) | ExactValue | n/a (exact) | same-isa | none | shown: rch worker ISA |
 | `permission::grant` GR-2 and GR-3 (`ArmContract::passes` over `permission::stats`: exact one-sided binomial tail in binary64 log space with platform-libm `ln`/`exp`), `order_pair` on predictive intervals (z·σ, outward-widened), `DeclaredMonotoneMap::check` (grid evaluation) | EmpiricalEstimate (binary64) | n/a (a tail within rounding of α may fall either side on another ISA) | same-isa | none | shown: rch worker ISA |
+| `budget::{UncertaintySourceId, UncertaintyKind, BudgetUnit::parse, SensitivityRef::check_units, SourceContribution::{encode, decode}, SourceGraph::{add_source, without_block, rename_sources}}` | ExactValue (exact rational SI scale & `fs-qty` dims; canonical codec) | n/a (exact) | same-isa | none | shown: rch worker ISA |
+| `budget::{compile_budget, compile_derived, compile_anchored_contrast_budget, CompiledBudget::contrast_band, conjunction_bound}` and `permission::order_pair_with_budgets` | EmpiricalEstimate (value-sorted split binary64 quadratic form + `sqrt`, permutation/renaming bit-invariant) | n/a (exact algebraic upper bound on unknown dependence; binary64 rounding) | same-isa | none | shown: rch worker ISA |
 
 ## Cancellation behavior
 
@@ -274,6 +308,11 @@ names a test that does not exist (§48.2). Gate ids are BD-505's; no `GateKind` 
 | G-CLM-03 grant arms | a grant not built by grant() (INV-CLM-03); a composite grant an input does not support (NL-07) | `src/permission/properties.rs::g_clm_03_planted_grant_not_built_by_grant_fails`, `src/permission/properties.rs::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
 | G-CLM-03 NL-07 metamorphic | a composite gaining a grant when a load-bearing input loses one | `src/permission/properties.rs::g_clm_03_planted_composite_gains_a_grant_when_an_input_loses_one_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
 | G-VV-CGX-06 PD-49 arm 2 | PD-49 arm 2: a grant no input supports | `src/permission/properties.rs::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails` | `src/permission/properties.rs::g_clm_03_grant_arms_honest_over_1e5_dags` |
+| G-CLM-73 shared anchor | `anchor-as-independent`: shared anchor edge dropped (`10.01 K` instead of `0.71 K`) | `tests/g_clm_73_cancellation.rs::g_clm_73_shared_anchor_planted_anchor_as_independent_fails` | `tests/g_clm_73_cancellation.rs::g_clm_73_shared_anchor_honest_cancels_to_0_71_k` |
+| G-CLM-73 independent anchors | `independent-cancelled`: two independent `10 K` anchors erroneously cancelled (`0.71 K` instead of `14.16 K`) | `tests/g_clm_73_cancellation.rs::g_clm_73_independent_anchors_planted_cancelled_fails` | `tests/g_clm_73_cancellation.rs::g_clm_73_independent_anchors_honest_stays_14_16_k` |
+| G-CLM-73 covariance deletion | `PD-173`: deleted covariance block assuming independence narrows a bound (`3.46 -> 2.83` vs honest `4.00`; 1,000-case seeded counterexample) | `tests/g_clm_73_pd173.rs::g_clm_73_pd173_planted_deletion_narrows_fixed_and_1000_seeded_fails` | `tests/g_clm_73_pd173.rs::g_clm_73_pd173_honest_deletion_never_narrows_fixed_and_1000_seeded_passes` |
+| G-CLM-73 double count | `PD-174`: fitted discrepancy (`2.39`) re-adding contained reference noise (`1.31` -> `2.73`) | `tests/g_clm_73_refusals.rs::g_clm_73_pd174_planted_readded_reference_noise_refuses` | `tests/g_clm_73_refusals.rs::g_clm_73_pd174_honest_fitted_discrepancy_2_39_stands` |
+| G-CLM-73 mis-scaling | planted mis-scaled inputs: wrong sensitivity unit (`Pa/K`) and unmatched unit rescale (`mK` source with `K/K` sensitivity) | `tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse` | `tests/g_clm_73_refusals.rs::g_clm_73_mis_scaling_honest_matched_rescale_passes` |
 
 Arms live in `xtask` / later phases: G-CLM-02's PD-54 positive-literal lint now runs live in `xtask check-color`
 (BD-023); G-CLM-03's grant arms now live in `src/permission/properties.rs` (BD-450); NL-70 waits for M2 (BD-459).
@@ -285,7 +324,8 @@ owned here, live later:
 | G-VV-CGX-06 slot handoff | PD-49 (`None` subject, BD-048); unsupported grant (BD-450) | M0 arms; M1 over rung crates (BD-136) |
 | G-CLM-70 operation-grant semantics | PD-171 | M0 (BD-450) |
 | G-RUNG-06 per-slot admission | slot grant without its risk contract | each slot, from M1 |
-| G-CLM-06 truthful fixes; G-CLM-73 joint uncertainty | PD-187; PD-173, PD-174 | M1 (BD-502; BD-452) |
+| G-CLM-06 truthful fixes | PD-187 | M1 (BD-502) |
+| G-CLM-73 joint uncertainty | PD-173, PD-174 (live above, BD-452) | M1 (BD-452; ledger ingestion at BD-142, §50.0 D1P-025) |
 | G-CLM-71; G-CLM-72; G-CLM-80 | PD-170, PD-121; PD-172; PD-182 | M1 (BD-451)/M4; M2 (BD-459)/M4; M2 (BD-500) |
 | G-VV-CG5-01; G-VV-CGO-01 | PD-39; PD-60 | M0, every crate |
 
@@ -293,6 +333,12 @@ BD-450 (live above): G-CLM-70's five arms, G-CLM-03's grant arms with the NL-07 
 PD-49 arm 2, each registered as a liveness pair in `fchem-vv`'s planted registry. G-CLM-03's NL-70 arm (adding an
 endpoint receipt never changes a component's grants) stays deferred, owner BD-459 (M2), never PASS. Their
 `gate_evidence` records need the ledger (BD-063) and are not written.
+
+BD-452 (live above): G-CLM-73's five arms (shared anchor, independent anchors, covariance deletion `PD-173`, double
+count `PD-174`, and mis-scaling), each live in both directions and checked by `tests/g_clm_73_refusals.rs`'s CGR-06
+meta-test and `tests/contract_readback.rs`. Its candidate-bound `gate_evidence` record (`docs/delivery/gates/G-CLM-73.md`
+and `docs/delivery/BD-452/gate_evidence.json`, BD-063 form) is ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025,
+no BD-084 wait).
 
 ## No-claim boundaries
 
@@ -331,3 +377,11 @@ from a live K-VER, K-OBS or K-PROMO handle until BD-075 and BD-136: GR-4 and GR-
 IR-2 run only against crate-internal fixtures. The `PredictiveGuaranteeRef` slot is empty (OPEN-CLM-70, BD-451), so no
 grant covers an optimizer-selected query. The policy rows transcribe the plan's ceilings; they were not reviewed by a
 second agent here.
+
+BD-452's joint uncertainty source graph and budget compiler propagate declared source magnitudes, sensitivities, and
+dependence blocks; they never certify that a caller's declared correlations, independence claims, or sensitivity values
+are physically accurate, and they never raise colour or mint a grant on their own. The `BD-452.10` integration test
+drives `fchem-claim::budget` directly on `data/journeys/j-a-01-touch/` ingredient inputs without writing a journey
+receipt (§56.0 rule 3, G-SUB-06, ADR-118); the full `J0-touch` composition and `fchem-ledger` ingestion of `G-CLM-73`
+belong to `BD-142` (§50.0; D1P-025). The other arms of **ADR-073**—target-scoped `MeasurementModel` and `Estimand` with
+`ProtocolTransfer`—belong to `BD-453` and `BD-454`.

@@ -59,6 +59,12 @@ pub enum RefusalCode {
     NoUsefulBound,
     /// `FCHEM-CLM-OUT-OF-REGIME`: an out-of-domain claim offered for a grant (GR-0, §6.4).
     OutOfRegime,
+    /// `FCHEM-CLM-SOURCE-DOUBLE-COUNT`: an uncertainty source counted twice in a budget, including a
+    /// reference noise already contained in a fitted discrepancy (§6.7, §6.9, PD-174; BD-452.03).
+    SourceDoubleCount,
+    /// `FCHEM-CLM-UNIT-SENSITIVITY`: unit or sensitivity mis-scaling in a joint uncertainty budget,
+    /// checked through `fs-qty` without silent coercion (§6.7, §6.9, §29.6, G-CLM-73; BD-452.04).
+    UnitSensitivity,
     /// A malformed canonical encoding, with the shared codec's code (`FCHEM-ID-COMPOSITION-UNCLOSED`).
     Codec(fchem_elements::RefusalCode),
 }
@@ -80,6 +86,8 @@ impl RefusalCode {
             Self::NoMonotoneMap => "FCHEM-CLM-NO-MONOTONE-MAP",
             Self::NoUsefulBound => "FCHEM-CLM-NO-USEFUL-BOUND",
             Self::OutOfRegime => "FCHEM-CLM-OUT-OF-REGIME",
+            Self::SourceDoubleCount => "FCHEM-CLM-SOURCE-DOUBLE-COUNT",
+            Self::UnitSensitivity => "FCHEM-CLM-UNIT-SENSITIVITY",
             Self::Codec(code) => code.as_str(),
         }
     }
@@ -88,7 +96,7 @@ impl RefusalCode {
     /// `FCHEM-RUNG-STATE-REQUIRED`, which resolves to the one `FCHEM-ID-STATE-REQUIRED` refusal. [`Self::as_str`]
     /// always writes the canonical spelling, so an alias never reaches a response or a log.
     pub fn parse(text: &str) -> Option<Self> {
-        const CODES: [RefusalCode; 14] = [
+        const CODES: [RefusalCode; 16] = [
             RefusalCode::RawColor,
             RefusalCode::FlipUncalibrated,
             RefusalCode::UnstatedUncertainty,
@@ -102,6 +110,8 @@ impl RefusalCode {
             RefusalCode::NoMonotoneMap,
             RefusalCode::NoUsefulBound,
             RefusalCode::OutOfRegime,
+            RefusalCode::SourceDoubleCount,
+            RefusalCode::UnitSensitivity,
             RefusalCode::Codec(fchem_elements::RefusalCode::CompositionUnclosed),
         ];
         if text == "FCHEM-RUNG-STATE-REQUIRED" {

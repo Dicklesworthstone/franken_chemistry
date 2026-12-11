@@ -231,6 +231,13 @@ pub fn rfc3339_now() -> String {
     )
 }
 
+/// Emit `line` prefixed with `BD452_LOG_LINE:` when `FCHEM_BD452_EMIT_LOGS=1` is set.
+pub fn maybe_emit_bd452_log_line(line: &str) {
+    if std::env::var("FCHEM_BD452_EMIT_LOGS").as_deref() == Ok("1") {
+        println!("BD452_LOG_LINE:{line}");
+    }
+}
+
 /// `b3:<hex64>` of `bytes`.
 pub fn b3(bytes: &[u8]) -> String {
     format!("b3:{}", fs_blake3::hash_bytes(bytes).to_hex())
@@ -493,4 +500,179 @@ pub fn requirement_text(source: &str, horizon: &str, extra: &str) -> String {
          (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max)))\n  \
          (counter-requirement soft-feel-window))\n"
     )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// BD-452: shared seeded random-graph generator (used by BD-452.05 and BD-452.08 per §56.0 rule 3) and
+// §56.0 journey log line helper for BD-452.10 (J-A-01).
+
+pub const BD452_PROP_CASES: usize = 1_000;
+
+/// Build a guaranteed-PSD correlation matrix from `m` normalized random rows `U` (`R = U U^T`).
+pub fn random_psd_corr(rng: &mut Rng, m: usize) -> Vec<Vec<f64>> {
+    let mut rows = vec![vec![0.0_f64; m]; m];
+    for r in &mut rows {
+        let mut norm2 = 0.0;
+        for v in r.iter_mut() {
+            let x = -1.0 + (rng.below(2001) as f64) * 0.001;
+            *v = x;
+            norm2 += x * x;
+        }
+        if norm2 < 1e-12 {
+            r[0] = 1.0;
+            norm2 = 1.0;
+        }
+        let inv = 1.0 / norm2.sqrt();
+        for v in r.iter_mut() {
+            *v *= inv;
+        }
+    }
+    let mut corr = vec![vec![0.0_f64; m]; m];
+    for i in 0..m {
+        corr[i][i] = 1.0;
+        for j in (i + 1)..m {
+            let mut dot = 0.0;
+            for k in 0..m {
+                dot += rows[i][k] * rows[j][k];
+            }
+            let c = dot.clamp(-1.0, 1.0);
+            corr[i][j] = c;
+            corr[j][i] = c;
+        }
+    }
+    corr
+}
+
+/// Shared seeded random-graph + contributions generator for `BD-452.05` and `BD-452.08` (`INV-CLM-73`).
+pub fn random_graph_and_contribs(
+    rng: &mut Rng,
+    unit: &fchem_claim::budget::BudgetUnit,
+) -> (
+    fchem_claim::budget::SourceGraph,
+    Vec<fchem_claim::budget::SourceContribution>,
+) {
+    use fchem_claim::budget::{
+        SensitivityRef, SourceContribution, SourceGraph, SourceNode, SourceScope, UncertaintyKind,
+        UncertaintySourceId,
+    };
+    let m = 2 + (rng.below(5) as usize); // 2..=6 sources
+    let mut g = SourceGraph::new();
+    let mut ids = Vec::with_capacity(m);
+    let mut contribs = Vec::with_capacity(m);
+    for idx in 0..m {
+        let id = UncertaintySourceId::new(&format!("s{idx}")).expect("valid source id");
+        let u = 0.1 + (rng.below(300) as f64) * 0.02;
+        let sens = -3.0 + (rng.below(601) as f64) * 0.01;
+        g.add_source(
+            SourceNode::stated(
+                id.clone(),
+                SourceScope::SharedFit,
+                UncertaintyKind::StandardUncertainty,
+                unit.clone(),
+                u,
+            )
+            .expect("valid stated source node"),
+        )
+        .expect("unique source node");
+        contribs.push(SourceContribution::new(
+            id.clone(),
+            SensitivityRef::unit_scale(sens, unit.clone()).expect("valid sensitivity"),
+            UncertaintyKind::StandardUncertainty,
+        ));
+        ids.push(id);
+    }
+    let blk_size = 2 + (rng.below((m - 1) as u64) as usize);
+    let blk_ids = ids[..blk_size].to_vec();
+    let corr = random_psd_corr(rng, blk_size);
+    g.add_correlation_block(blk_ids, corr)
+        .expect("PSD correlation block");
+    if blk_size <= m - 2 && rng.chance(50) {
+        g.add_independent_pair(ids[m - 2].clone(), ids[m - 1].clone())
+            .expect("disjoint independent pair");
+    }
+    (g, contribs)
+}
+
+/// One §56.0 journey log line with optional `colour` and arbitrary extra JSON fields (`BD-452.10`).
+pub struct BudgetJourneyLine {
+    pub bead: &'static str,
+    pub journey: &'static str,
+    pub stage: &'static str,
+    pub inputs: Vec<(String, String)>,
+    pub outcome: &'static str,
+    pub refusal: Option<&'static str>,
+    pub colour: Option<&'static str>,
+    pub extra: Vec<(String, String)>,
+    pub started: Instant,
+}
+
+impl BudgetJourneyLine {
+    pub fn render(&self) -> String {
+        assert!(
+            ["Evaluated", "Refused", "Indeterminate", "Absent", "Failed"].contains(&self.outcome),
+            "outcome {:?} is not a StageOutcome",
+            self.outcome
+        );
+        assert_eq!(
+            self.outcome == "Refused",
+            self.refusal.is_some(),
+            "a Refused line names its code, and only a Refused line does"
+        );
+        if let Some(code) = self.refusal {
+            assert!(
+                code.starts_with("FCHEM-"),
+                "refusal {code} is not canonical"
+            );
+        }
+        assert!(
+            !self.inputs.is_empty(),
+            "inputs must name what the case read"
+        );
+        for (name, value) in &self.inputs {
+            let ok = value
+                .strip_prefix("b3:")
+                .is_some_and(|h| is_lower_hex(h, 64))
+                || (name == "seed"
+                    && value
+                        .strip_prefix("seed:")
+                        .is_some_and(|s| s.parse::<u64>().is_ok()));
+            assert!(
+                ok,
+                "input {name} = {value:?} is neither b3:<hex64> nor a seed"
+            );
+        }
+        let inputs: Vec<String> = self
+            .inputs
+            .iter()
+            .map(|(n, v)| format!("{}:{}", json_str(n), json_str(v)))
+            .collect();
+        let run = std::env::var("FCHEM_RUN_ID").unwrap_or_else(|_| {
+            format!(
+                "fchem-claim-{}-{}",
+                std::process::id(),
+                self.started.elapsed().as_nanos()
+            )
+        });
+        let mut line = format!(
+            "{{\"ts\":{},\"run\":{},\"bead\":{},\"journey\":{},\"stage\":{},\"crate\":\"fchem-claim\",\"git_rev\":{},\
+             \"inputs\":{{{}}},\"outcome\":{},\"refusal\":{},\"colour\":{},\"grants\":[],\"policy\":null,\
+             \"budget\":{{\"wall_s\":3600,\"rss_mib\":16384,\"cores\":8}},\"elapsed_ms\":{}",
+            json_str(&rfc3339_now()),
+            json_str(&run),
+            json_str(self.bead),
+            json_str(self.journey),
+            json_str(self.stage),
+            json_str(&git_rev()),
+            inputs.join(","),
+            json_str(self.outcome),
+            self.refusal.map_or("null".to_owned(), json_str),
+            self.colour.map_or("null".to_owned(), json_str),
+            self.started.elapsed().as_millis(),
+        );
+        for (name, json) in &self.extra {
+            let _ = write!(line, ",{}:{json}", json_str(name));
+        }
+        line.push('}');
+        line
+    }
 }
