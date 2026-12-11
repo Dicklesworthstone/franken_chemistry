@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
-//! User-authored reaction history followed by a terminal passive molar transient.
+//! User-authored reaction history followed by continuing passive molar transport.
+
+#[path = "migrant_film/history.rs"]
+mod history;
 
 #[allow(dead_code)]
 #[path = "migrant_ledger.rs"]
@@ -110,14 +113,29 @@ pub fn execute_documents(ledger: &str, transport: &str) -> CliOutcome {
         .binding
         .evolve(prepared.duration_s, &prepared.control)
     {
-        Ok(result) => CliOutcome {
-            output: format!(
+        Ok(result) => {
+            let preceding = format!(
                 "{}\n{}",
                 accepted.output,
                 report(&prepared.run, transport, &result)
-            ),
-            exit_code: 0,
-        },
+            );
+            if prepared.history.is_empty() {
+                return CliOutcome {
+                    output: preceding,
+                    exit_code: 0,
+                };
+            }
+            match history::execute(&result, &prepared.history) {
+                Ok(final_state) => CliOutcome {
+                    output: format!(
+                        "{preceding}\n{}",
+                        history::report(&prepared.run, &final_state)
+                    ),
+                    exit_code: 0,
+                },
+                Err(error) => refused(error, Some(transport), &preceding),
+            }
+        }
         Err(error) => refused(error, Some(transport), &accepted.output),
     }
 }
@@ -127,6 +145,7 @@ struct Prepared {
     binding: CheckpointTransport,
     duration_s: Rational,
     control: MolarTimeControl,
+    history: Vec<history::Action>,
 }
 
 struct DiffusionRow {
@@ -219,6 +238,7 @@ fn parse_transport(text: &str, checkpoint: &MigrantState) -> Result<Prepared> {
     if text.len() > ledger_command::MAX_INPUT_BYTES {
         return Err(invalid("transport document exceeds 256 KiB"));
     }
+    let (initial, history) = history::split_and_parse(text)?;
     let (mut schema, mut run, mut source, mut geometry, mut kinematics) =
         (None, None, None, None, None);
     let (mut duration, mut control, mut nonreacting, mut independent) = (None, None, None, None);
@@ -227,7 +247,7 @@ fn parse_transport(text: &str, checkpoint: &MigrantState) -> Result<Prepared> {
     let mut gammas = BTreeMap::<String, QuantityInput>::new();
     let mut boundaries = BTreeMap::<(String, usize), MolarBoundary>::new();
     let mut retained = Vec::new();
-    for (index, line) in text.lines().enumerate() {
+    for (index, line) in initial.lines().enumerate() {
         if index >= 4096 || line.len() > 8192 {
             return Err(invalid("transport input exceeds its line/count bound"));
         }
@@ -381,59 +401,9 @@ fn parse_transport(text: &str, checkpoint: &MigrantState) -> Result<Prepared> {
                     "gamma",
                 )?;
             }
-            "sealed" => {
-                fields(&f, 4)?;
-                insert(
-                    &mut boundaries,
-                    (f[1].into(), face(f[2])?),
-                    MolarBoundary::Sealed {
-                        source: f[3].into(),
-                    },
-                    "face",
-                )?;
-            }
-            "sink" => {
-                fields(&f, 6)?;
-                insert(
-                    &mut boundaries,
-                    (f[1].into(), face(f[2])?),
-                    MolarBoundary::PerfectSink {
-                        reservoir: receiver(f[3])?,
-                        initial_mol: q(f[4])?,
-                        source: f[5].into(),
-                    },
-                    "face",
-                )?;
-            }
-            "partition" => {
-                fields(&f, 10)?;
-                insert(
-                    &mut boundaries,
-                    (f[1].into(), face(f[2])?),
-                    MolarBoundary::Partition {
-                        reservoir: receiver(f[3])?,
-                        volume_m3: q(f[4])?,
-                        initial_mol: q(f[5])?,
-                        partition: coefficient(f[6], f[8], f[9])?,
-                        transfer_m_s: coefficient(f[7], f[8], f[9])?,
-                        source: f[9].into(),
-                    },
-                    "face",
-                )?;
-            }
-            "evaporating" => {
-                fields(&f, 8)?;
-                insert(
-                    &mut boundaries,
-                    (f[1].into(), face(f[2])?),
-                    MolarBoundary::Evaporating {
-                        initial_mol: q(f[3])?,
-                        transfer_m_s: coefficient(f[4], f[6], f[7])?,
-                        ambient_concentration_mol_m3: q(f[5])?,
-                        source: f[7].into(),
-                    },
-                    "face",
-                )?;
+            "sealed" | "sink" | "partition" | "evaporating" => {
+                let (id, face, boundary) = parse_boundary(&f)?;
+                insert(&mut boundaries, (id, face), boundary, "face")?;
             }
             "retain" => {
                 fields(&f, 4)?;
@@ -520,7 +490,53 @@ fn parse_transport(text: &str, checkpoint: &MigrantState) -> Result<Prepared> {
         binding: CheckpointTransport::new(checkpoint, problem, retained)?,
         duration_s: needed(duration, "duration")?,
         control: needed(control, "control")?,
+        history,
     })
+}
+
+fn parse_boundary(f: &[&str]) -> Result<(String, usize, MolarBoundary)> {
+    let boundary = match f[0] {
+        "sealed" => {
+            fields(f, 4)?;
+            MolarBoundary::Sealed {
+                source: f[3].into(),
+            }
+        }
+        "sink" => {
+            fields(f, 6)?;
+            MolarBoundary::PerfectSink {
+                reservoir: receiver(f[3])?,
+                initial_mol: q(f[4])?,
+                source: f[5].into(),
+            }
+        }
+        "partition" => {
+            fields(f, 10)?;
+            MolarBoundary::Partition {
+                reservoir: receiver(f[3])?,
+                volume_m3: q(f[4])?,
+                initial_mol: q(f[5])?,
+                partition: coefficient(f[6], f[8], f[9])?,
+                transfer_m_s: coefficient(f[7], f[8], f[9])?,
+                source: f[9].into(),
+            }
+        }
+        "evaporating" => {
+            fields(f, 8)?;
+            MolarBoundary::Evaporating {
+                initial_mol: q(f[3])?,
+                transfer_m_s: coefficient(f[4], f[6], f[7])?,
+                ambient_concentration_mol_m3: q(f[5])?,
+                source: f[7].into(),
+            }
+        }
+        _ => {
+            return Err(invalid(
+                "expected a sealed, sink, partition or evaporating face row",
+            ));
+        }
+    };
+    Ok((f[1].into(), face(f[2])?, boundary))
 }
 
 fn quantity(input: &QuantityInput, unit: &str) -> String {
@@ -682,7 +698,7 @@ fn report(run: &str, document: &str, result: &CheckpointTransportEvolution) -> S
     format!(
         concat!(
             "{{\"schema\":\"fchem.migrant-film.v1\",\"run\":{},\"stage\":\"molar-transport\",\"outcome\":\"accepted\",\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[],",
-            "\"inputs\":{{\"checkpoint_record_stage\":\"complete\",\"transport_document\":{}}},\"policy\":\"terminal passive molar scenario; no continuing chemistry, inferred rates, molecular-weight conversion or exact-ledger continuation\",",
+            "\"inputs\":{{\"checkpoint_record_stage\":\"complete\",\"transport_document\":{}}},\"policy\":\"passive molar scenario; no continuing chemistry, inferred rates, molecular-weight conversion or exact-ledger continuation\",",
             "\"payload\":{{\"source\":{},\"checkpoint_steps\":{},\"water_species\":{},\"duration_s\":{},\"nonreacting_premise\":{},\"independent_transport_premise\":{},\"all_source_uncertainty_propagated\":false,",
             "\"geometry\":{{\"area_m2\":{},\"thickness_m\":{},\"cells\":{},\"temperature_k\":{},\"state\":{},\"source\":{}}},",
             "\"fixed_domain\":{{\"initial_j\":{},\"j_support\":[{},{}],\"max_relative_strain\":{},\"relative_error_floor\":{},\"source\":{}}},",
@@ -770,7 +786,7 @@ fn string(value: &str) -> String {
     output
 }
 
-const HELP: &str = r#"Use --ledger PATH|- --transport PATH|-; at most one input may be stdin. The existing ledger runner must finish successfully, including all optional topology/plateau queries. Its exact checkpoint and JSON records stay unchanged. The following separate pipe-delimited transport document supplies a terminal, fixed-domain passive neutral-molecule scenario. No reaction or binding continues during transport, no D or kinetics is inferred, and no numerical endpoint becomes an exact ledger state. All declarations are required; there are no physical defaults. Blank lines and whole-line # comments are ignored. Fields cannot contain |. Each document is at most 256 KiB; transport permits 4096 lines and 8192 bytes/line.
+const HELP: &str = r#"Use --ledger PATH|- --transport PATH|-; at most one input may be stdin. The existing ledger runner must finish successfully, including all optional topology/plateau queries. Its exact checkpoint and JSON records stay unchanged. The following separate pipe-delimited transport document supplies a fixed-domain passive neutral-molecule scenario, optionally followed by an ordered exposure history. No reaction or binding continues during transport, no D or kinetics is inferred, and no numerical endpoint becomes an exact ledger state. All declarations are required; there are no physical defaults. Blank lines and whole-line # comments are ignored. Fields cannot contain |. Each document is at most 256 KiB; transport permits 4096 lines and 8192 bytes/line.
 schema | fchem.molar-film.v1
 run | RUN_ID
 source | SCENARIO_SOURCE
@@ -788,4 +804,13 @@ sink | SPECIES | substrate/top | surface/counterface/medium/vapour | INITIAL_REC
 partition | SPECIES | substrate/top | surface/counterface/medium/vapour | VOLUME_M3 | INITIAL_RECEIVER_MOL | K | H_M_S | KIND | SOURCE
 evaporating | SPECIES | substrate/top | INITIAL_VAPOUR_MOL | H_M_S | ZERO_AMBIENT_MOL_M3 | KIND | SOURCE
 retain | SPECIES | bulk/surface/wipe/counterface/medium/vapour/network:NAME | REASON
+Optional continuation after all initial declarations (at most 127 additional actions):
+history
+advance | SECONDS
+replace-receiver | substrate/top | FRACTION | SOURCE
+change-boundary | substrate/top | SOURCE
+... existing sealed/sink/partition/evaporating rows for every mobile species at this face ...
+end-boundary
+advance | SECONDS
+The initial duration and all advances share the original control and attempt budget. Every action, even zero-time, counts toward the 128-event cap. replace-receiver introduces NONE of the tracked molecules; if water is tracked it is not a fresh-water refill. change-boundary retires the complete previous face inventory under its old role and introduces only the explicitly supplied new exact charges. All species must be declared exactly once in the block, with the same face; do not nest blocks. Current cell profiles, elapsed time, initial reaction records and prior removed material are retained. A successful history appends fchem.migrant-film-history.v1, with final profiles and ordered event audits; a failed action emits a typed refusal with no completed-history record.
 KIND is specification, measurement or illustrative; input sources are caller declarations, not admission. K is c_receiver/c_film. K and h in face rows are explicit sourced point coefficients; D retains its support and explicit selection. D and Gamma apply throughout the full T/c/state domain; Gamma must be strictly positive and is not multiplied into mutual D again. Both faces are mandatory for every mobile species. Initial profiles and receiver moles must equal the exact checkpoint amounts. A single checkpoint location cannot supply two face compartments. Every positive excluded entry needs retain; a bound group, charged molecule or opaque kg bin cannot be transported by this neutral molar member. No molecular-weight conversion is performed. Existing wipes, other reservoirs and persistent residue are retained. Approximate outputs use mol and mol/current-m3, with numerical conservation checks, a local time-error estimate and the separate fixed-domain kinematic error floor. These selected scenarios do not propagate all source uncertainty or predict tack, modulus, lifetime or simultaneous reaction-diffusion."#;

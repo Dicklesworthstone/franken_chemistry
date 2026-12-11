@@ -1,0 +1,740 @@
+//! Continuing numerical molar profiles with receiver replacement and wet/dry boundaries.
+//!
+//! Original exact declarations stay attached to the whole history. Evolved
+//! amounts remain numerical; no float is rationalized into a new source or
+//! reaction checkpoint. Removed, retired and introduced material have separate
+//! ledgers, and every successful action returns an independently audited state.
+
+use std::collections::BTreeMap;
+
+use fchem_elements::{Rational, RationalInterval, Result};
+
+use super::super::model::FilmReservoir;
+use super::super::solver::{CompensatedSum, sum};
+use super::{
+    MolarBoundary, MolarFilmEvolution, MolarFilmProblem, MolarSpeciesEvolution, MolarTimeControl,
+    assemble, evolve_species, invalid, numeric,
+};
+use crate::domain;
+use crate::migration::{Face, text_present};
+
+const MAX_HISTORY_EVENTS: usize = 128;
+const MAX_HISTORY_ATTEMPTS: u32 = 100_000;
+
+/// Current compartments plus the full original species ledger.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarHistorySpecies {
+    id: String,
+    original_amount_mol: Vec<f64>,
+    current_amount_mol: Vec<f64>,
+    edge_transfers_mol: Vec<CompensatedSum>,
+    wiped_by_face_mol: [CompensatedSum; 2],
+    retired_by_face_mol: [CompensatedSum; 2],
+    introduced_by_face_mol: [CompensatedSum; 2],
+    initial_accounted_amount_mol: f64,
+}
+
+impl MolarHistorySpecies {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    pub fn cell_amounts_mol(&self) -> &[f64] {
+        &self.current_amount_mol[1..self.current_amount_mol.len() - 1]
+    }
+    pub fn bulk_amount_mol(&self) -> f64 {
+        sum(self.cell_amounts_mol().iter().copied())
+    }
+    pub fn substrate_amount_mol(&self) -> f64 {
+        self.current_amount_mol[0]
+    }
+    pub fn top_amount_mol(&self) -> f64 {
+        self.current_amount_mol[self.current_amount_mol.len() - 1]
+    }
+    pub fn wiped_by_face_mol(&self) -> [f64; 2] {
+        self.wiped_by_face_mol.map(CompensatedSum::value)
+    }
+    pub fn wiped_amount_mol(&self) -> f64 {
+        sum(self.wiped_by_face_mol())
+    }
+    /// Material detached/collected when an old boundary is replaced. Its
+    /// original receiver role is retained in the boundary-change receipt.
+    pub fn retired_by_face_mol(&self) -> [f64; 2] {
+        self.retired_by_face_mol.map(CompensatedSum::value)
+    }
+    pub fn retired_amount_mol(&self) -> f64 {
+        sum(self.retired_by_face_mol())
+    }
+    /// Explicit new charges brought in by boundary changes, excluding the
+    /// original problem's receiver charges. This is not a film-interface flux.
+    pub fn introduced_by_face_mol(&self) -> [f64; 2] {
+        self.introduced_by_face_mol.map(CompensatedSum::value)
+    }
+    pub fn introduced_amount_mol(&self) -> f64 {
+        sum(self.introduced_by_face_mol())
+    }
+    pub fn initial_accounted_amount_mol(&self) -> f64 {
+        self.initial_accounted_amount_mol
+    }
+    pub fn expected_accounted_amount_mol(&self) -> f64 {
+        sum(std::iter::once(self.initial_accounted_amount_mol).chain(self.introduced_by_face_mol()))
+    }
+    pub fn accounted_amount_mol(&self) -> f64 {
+        sum(self
+            .current_amount_mol
+            .iter()
+            .copied()
+            .chain(self.wiped_by_face_mol())
+            .chain(self.retired_by_face_mol()))
+    }
+    /// Signed cumulative transfer out of the film, substrate then top.
+    /// Wiping a receiver does not itself contribute a film-interface flux.
+    pub fn face_net_transfers_mol(&self) -> [f64; 2] {
+        [
+            -self.edge_transfers_mol[0].value(),
+            self.edge_transfers_mol[self.edge_transfers_mol.len() - 1].value(),
+        ]
+    }
+    pub fn amount_balance_relative_error(&self) -> f64 {
+        let expected = self.expected_accounted_amount_mol();
+        if expected == 0.0 {
+            return if self.accounted_amount_mol() == 0.0 {
+                0.0
+            } else {
+                f64::INFINITY
+            };
+        }
+        (self.accounted_amount_mol() - expected).abs() / expected
+    }
+    fn node_balance_relative_error(&self) -> f64 {
+        let total = self.expected_accounted_amount_mol();
+        if total == 0.0 {
+            return self.amount_balance_relative_error();
+        }
+        (0..self.current_amount_mol.len())
+            .map(|node| {
+                let incoming = if node > 0 {
+                    self.edge_transfers_mol[node - 1].value()
+                } else {
+                    0.0
+                };
+                let outgoing = self
+                    .edge_transfers_mol
+                    .get(node)
+                    .copied()
+                    .unwrap_or_default()
+                    .value();
+                let wiped = if node == 0 {
+                    self.wiped_by_face_mol[0].value()
+                } else if node == self.current_amount_mol.len() - 1 {
+                    self.wiped_by_face_mol[1].value()
+                } else {
+                    0.0
+                };
+                let (retired, introduced) = if node == 0 {
+                    (
+                        self.retired_by_face_mol[0].value(),
+                        self.introduced_by_face_mol[0].value(),
+                    )
+                } else if node == self.current_amount_mol.len() - 1 {
+                    (
+                        self.retired_by_face_mol[1].value(),
+                        self.introduced_by_face_mol[1].value(),
+                    )
+                } else {
+                    (0.0, 0.0)
+                };
+                let residual = sum([
+                    self.current_amount_mol[node] / total,
+                    -self.original_amount_mol[node] / total,
+                    -incoming / total,
+                    outgoing / total,
+                    wiped / total,
+                    retired / total,
+                    -introduced / total,
+                ])
+                .abs();
+                if residual.is_finite() {
+                    residual
+                } else {
+                    f64::INFINITY
+                }
+            })
+            .fold(0.0, f64::max)
+    }
+}
+
+/// An instantaneous change of contacting environment at one physical face.
+/// Every old boundary inventory is retained as retired material, including
+/// previously collected sink/vapour amounts. New charges are separately sourced.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarBoundaryChange {
+    time_s: Rational,
+    face: Face,
+    source: String,
+    previous_boundaries: BTreeMap<String, MolarBoundary>,
+    boundaries: BTreeMap<String, MolarBoundary>,
+    retired_by_species_mol: BTreeMap<String, f64>,
+    introduced_by_species_mol: BTreeMap<String, f64>,
+}
+
+impl MolarBoundaryChange {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn face(&self) -> Face {
+        self.face
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn previous_boundaries(&self) -> &BTreeMap<String, MolarBoundary> {
+        &self.previous_boundaries
+    }
+    pub fn boundaries(&self) -> &BTreeMap<String, MolarBoundary> {
+        &self.boundaries
+    }
+    pub fn retired_by_species_mol(&self) -> &BTreeMap<String, f64> {
+        &self.retired_by_species_mol
+    }
+    pub fn introduced_by_species_mol(&self) -> &BTreeMap<String, f64> {
+        &self.introduced_by_species_mol
+    }
+}
+
+/// A completed temporal segment, retaining its controls and per-species audits.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarFilmAdvance {
+    start_time_s: Rational,
+    duration_s: Rational,
+    control: MolarTimeControl,
+    species: Vec<MolarSpeciesEvolution>,
+}
+impl MolarFilmAdvance {
+    pub fn start_time_s(&self) -> Rational {
+        self.start_time_s
+    }
+    pub fn duration_s(&self) -> Rational {
+        self.duration_s
+    }
+    pub fn control(&self) -> &MolarTimeControl {
+        &self.control
+    }
+    pub fn species(&self) -> &[MolarSpeciesEvolution] {
+        &self.species
+    }
+}
+
+/// A sourced, instantaneous clean-carrier replacement at one physical face.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarReceiverReplacement {
+    time_s: Rational,
+    face: Face,
+    fraction: Rational,
+    source: String,
+    removed_by_species_mol: BTreeMap<String, f64>,
+}
+impl MolarReceiverReplacement {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn face(&self) -> Face {
+        self.face
+    }
+    pub fn fraction(&self) -> Rational {
+        self.fraction
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn removed_by_species_mol(&self) -> &BTreeMap<String, f64> {
+        &self.removed_by_species_mol
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum MolarFilmEvent {
+    Advance(MolarFilmAdvance),
+    ReceiverReplacement(MolarReceiverReplacement),
+    BoundaryChange(MolarBoundaryChange),
+}
+
+/// Immutable history on the original fixed mesh and sourced constant diffusion.
+/// Each successful action returns the complete new state; refusal leaves the
+/// caller's prior state intact. New boundary charges are explicit; no reaction,
+/// refill composition or diffusion law is inferred.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarFilmHistory {
+    problem: MolarFilmProblem,
+    active_problem: MolarFilmProblem,
+    elapsed_s: Rational,
+    species: Vec<MolarHistorySpecies>,
+    events: Vec<MolarFilmEvent>,
+    attempted_steps: u32,
+    attempt_limit: u32,
+    amount_balance_relative_tolerance: f64,
+    max_amount_balance_relative_error: f64,
+    max_node_balance_relative_error: f64,
+}
+
+impl MolarFilmHistory {
+    pub fn new(problem: &MolarFilmProblem) -> Result<Self> {
+        let species = problem
+            .species()
+            .iter()
+            .map(|species| {
+                let (_, initial, _) = assemble(problem, species)?;
+                Ok(MolarHistorySpecies {
+                    id: species.id.clone(),
+                    original_amount_mol: initial.clone(),
+                    initial_accounted_amount_mol: sum(initial.iter().copied()),
+                    edge_transfers_mol: vec![CompensatedSum::default(); initial.len() - 1],
+                    current_amount_mol: initial,
+                    wiped_by_face_mol: [CompensatedSum::default(); 2],
+                    retired_by_face_mol: [CompensatedSum::default(); 2],
+                    introduced_by_face_mol: [CompensatedSum::default(); 2],
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Self {
+            problem: problem.clone(),
+            active_problem: problem.clone(),
+            elapsed_s: Rational::ZERO,
+            species,
+            events: vec![],
+            attempted_steps: 0,
+            attempt_limit: MAX_HISTORY_ATTEMPTS,
+            amount_balance_relative_tolerance: 1.0e-12,
+            max_amount_balance_relative_error: 0.0,
+            max_node_balance_relative_error: 0.0,
+        })
+    }
+
+    /// Continue an already completed run without solving it again or resetting
+    /// its reservoirs, profile, initial-source declaration or numerical audit.
+    pub fn from_evolution(evolution: &MolarFilmEvolution) -> Result<Self> {
+        let mut result = Self::new(evolution.problem())?;
+        result.amount_balance_relative_tolerance =
+            evolution.control().amount_balance_relative_tolerance();
+        result.attempt_limit = evolution.control().max_attempts().min(MAX_HISTORY_ATTEMPTS);
+        result.accept_advance(
+            evolution.duration_s(),
+            evolution.control(),
+            evolution.species().to_vec(),
+        )?;
+        Ok(result)
+    }
+
+    pub fn problem(&self) -> &MolarFilmProblem {
+        &self.problem
+    }
+    /// The current fixed temperature and boundary configuration; the original input remains in
+    /// `problem()`. Its original profile is never used to reset live amounts.
+    /// Use `advance` on this history to continue, not `evolve_molar` on this
+    /// provenance/configuration view.
+    pub fn active_problem(&self) -> &MolarFilmProblem {
+        &self.active_problem
+    }
+    pub fn elapsed_s(&self) -> Rational {
+        self.elapsed_s
+    }
+    pub fn species(&self) -> &[MolarHistorySpecies] {
+        &self.species
+    }
+    pub fn events(&self) -> &[MolarFilmEvent] {
+        &self.events
+    }
+    pub fn attempted_steps(&self) -> u32 {
+        self.attempted_steps
+    }
+    /// Shared cap for all accepted segments and all species. It can only
+    /// decrease: the first control fixes it and later controls may tighten it.
+    pub fn attempt_limit(&self) -> u32 {
+        self.attempt_limit
+    }
+    pub fn max_amount_balance_relative_error(&self) -> f64 {
+        self.max_amount_balance_relative_error
+    }
+    pub fn max_node_balance_relative_error(&self) -> f64 {
+        self.max_node_balance_relative_error
+    }
+    pub const fn admitted(&self) -> bool {
+        false
+    }
+    pub const fn all_source_uncertainty_propagated(&self) -> bool {
+        false
+    }
+
+    fn check_event_budget(&self) -> Result<()> {
+        if self.events.len() >= MAX_HISTORY_EVENTS {
+            return Err(domain(
+                "the molar film history has reached its 128-event work cap",
+                "Use a separately reviewed history size; an event is never silently discarded.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Advance actual numerical profiles and receiver amounts. The smallest
+    /// `max_attempts` declared in the accepted history is a cumulative cap,
+    /// bounded above by 100000; splitting a solve cannot refresh it. Refused
+    /// calls publish no state and their work belongs to the caller's runtime
+    /// accounting, not this immutable history's accepted-event diagnostics.
+    pub fn advance(&self, duration_s: Rational, control: &MolarTimeControl) -> Result<Self> {
+        self.check_event_budget()?;
+        if duration_s < Rational::ZERO {
+            return Err(domain(
+                "a film history cannot advance by negative time",
+                "Supply a nonnegative duration for the next segment.",
+            ));
+        }
+        self.elapsed_s.checked_add(duration_s)?;
+        let seconds = numeric(duration_s, "history segment duration")?;
+        let attempt_limit = self.attempt_limit.min(control.max_attempts());
+        let mut remaining = attempt_limit.saturating_sub(self.attempted_steps);
+        let mut results = Vec::with_capacity(self.species.len());
+        for (declaration, state) in self.active_problem.species().iter().zip(&self.species) {
+            results.push(evolve_species(
+                &self.active_problem,
+                declaration,
+                Some(&state.current_amount_mol),
+                seconds,
+                control,
+                &mut remaining,
+            )?);
+        }
+        let mut next = self.clone();
+        next.attempt_limit = attempt_limit;
+        next.amount_balance_relative_tolerance = next
+            .amount_balance_relative_tolerance
+            .min(control.amount_balance_relative_tolerance());
+        next.accept_advance(duration_s, control, results)?;
+        Ok(next)
+    }
+
+    fn accept_advance(
+        &mut self,
+        duration_s: Rational,
+        control: &MolarTimeControl,
+        results: Vec<MolarSpeciesEvolution>,
+    ) -> Result<()> {
+        self.check_event_budget()?;
+        for (state, result) in self.species.iter_mut().zip(&results) {
+            let audit = result.audit();
+            if result.id() != state.id || audit.initial_amount_mol() != state.current_amount_mol {
+                return Err(domain(
+                    "a segment does not continue the live species ledger",
+                    "Continue the same history without replacing its original inventory or receiver charge.",
+                ));
+            }
+            let expected = state.expected_accounted_amount_mol();
+            let scale = if expected == 0.0 {
+                0.0
+            } else {
+                sum(state.current_amount_mol.iter().copied()) / expected
+            };
+            // Retain a conservative residual diagnostic for the intermediate
+            // accepted states too: original-ledger residual before this segment
+            // plus its worst segment residual scaled to the original molar basis.
+            self.max_amount_balance_relative_error = self.max_amount_balance_relative_error.max(
+                state.amount_balance_relative_error()
+                    + scale * audit.max_amount_balance_relative_error(),
+            );
+            self.max_node_balance_relative_error = self.max_node_balance_relative_error.max(
+                state.node_balance_relative_error()
+                    + scale * audit.max_node_balance_relative_error(),
+            );
+            for (cumulative, transfer) in state
+                .edge_transfers_mol
+                .iter_mut()
+                .zip(audit.edge_transfers_mol())
+            {
+                cumulative.add(*transfer);
+            }
+            state.current_amount_mol = audit.final_amount_mol().to_vec();
+            self.attempted_steps = self
+                .attempted_steps
+                .checked_add(audit.attempted_steps())
+                .ok_or_else(|| {
+                    domain(
+                        "history attempt count overflowed",
+                        "Reduce the history work budget.",
+                    )
+                })?;
+        }
+        if self.attempted_steps > self.attempt_limit {
+            return Err(domain(
+                "the molar film history exhausted its cumulative attempt budget",
+                "Reduce the history duration or grid; splitting into segments does not reset the work cap.",
+            ));
+        }
+        self.audit()?;
+        self.events.push(MolarFilmEvent::Advance(MolarFilmAdvance {
+            start_time_s: self.elapsed_s,
+            duration_s,
+            control: control.clone(),
+            species: results,
+        }));
+        self.elapsed_s = self.elapsed_s.checked_add(duration_s)?;
+        Ok(())
+    }
+
+    /// Replace a selected fraction of a common finite contact receiver with
+    /// clean carrier of the same volume. Sealed species have no receiver amount;
+    /// every participating species must share the receiver's role and volume.
+    /// The new carrier contains none of the transported species. If the refill
+    /// supplies a tracked species, including water, its moles need a separately
+    /// declared charge through `change_boundary`.
+    pub fn replace_receiver(&self, face: Face, fraction: Rational, source: String) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "receiver replacement source")?;
+        if fraction < Rational::ZERO || fraction > Rational::ONE {
+            return Err(domain(
+                "receiver replacement needs a fraction in [0,1]",
+                "Declare the removed well-mixed carrier fraction; it is not a film desorption efficiency.",
+            ));
+        }
+        let face_index = match face {
+            Face::Substrate => 0,
+            Face::Top => 1,
+        };
+        let mut common: Option<(FilmReservoir, Rational)> = None;
+        for species in self.active_problem.species() {
+            let boundary = match face {
+                Face::Substrate => &species.substrate,
+                Face::Top => &species.top,
+            };
+            match boundary {
+                MolarBoundary::Sealed { .. } => {}
+                MolarBoundary::Partition {
+                    reservoir,
+                    volume_m3,
+                    ..
+                } if *reservoir != FilmReservoir::Vapour => {
+                    let identity = (*reservoir, *volume_m3);
+                    if common.is_some_and(|previous| previous != identity) {
+                        return Err(domain(
+                            "species at the replaced face do not share one receiver role and volume",
+                            "Declare one physical well-mixed receiver before applying a common carrier replacement.",
+                        ));
+                    }
+                    common = Some(identity);
+                }
+                _ => {
+                    return Err(domain(
+                        "receiver replacement requires a finite non-vapour contact reservoir",
+                        "Supply a finite partition receiver. An absorbing sink or vapour ledger is not a replaceable contact layer.",
+                    ));
+                }
+            }
+        }
+        if common.is_none() {
+            return Err(domain(
+                "the selected face has no finite receiver to replace",
+                "Declare a finite partition receiver at the selected face.",
+            ));
+        }
+        let mut next = self.clone();
+        let mut removed_by_species_mol = BTreeMap::new();
+        for state in &mut next.species {
+            let node = if face_index == 0 {
+                0
+            } else {
+                state.current_amount_mol.len() - 1
+            };
+            let (remaining, removed) = split_replacement(state.current_amount_mol[node], fraction)?;
+            state.current_amount_mol[node] = remaining;
+            state.wiped_by_face_mol[face_index].add(removed);
+            removed_by_species_mol.insert(state.id.clone(), removed);
+        }
+        next.audit()?;
+        next.events.push(MolarFilmEvent::ReceiverReplacement(
+            MolarReceiverReplacement {
+                time_s: self.elapsed_s,
+                face,
+                fraction,
+                source,
+                removed_by_species_mol,
+            },
+        ));
+        Ok(next)
+    }
+
+    /// Switch one face's exposure without resetting the evolved film profile.
+    ///
+    /// Supply exactly one new boundary for every existing species. This action
+    /// closes each old receiver/collector and retires its whole current amount;
+    /// a new finite receiver then introduces its explicitly declared charge.
+    /// Even when the role/volume is unchanged this is a complete replacement,
+    /// not a rate change on a retained receiver. Use `replace_receiver` for
+    /// partial removal with clean same-volume carrier.
+    ///
+    /// Geometry, temperature, state, diffusion, species identities, elapsed
+    /// time and cumulative transport flux remain attached to the same history.
+    /// Refusal never changes the caller's previous state.
+    pub fn change_boundary(
+        &self,
+        face: Face,
+        boundaries: BTreeMap<String, MolarBoundary>,
+        source: String,
+    ) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "exposure boundary-change source")?;
+        let active_problem = with_face_boundaries(&self.active_problem, face, &boundaries)?;
+        let previous_boundaries = self
+            .active_problem
+            .species()
+            .iter()
+            .map(|species| {
+                let boundary = match face {
+                    Face::Substrate => &species.substrate,
+                    Face::Top => &species.top,
+                };
+                (species.id.clone(), boundary.clone())
+            })
+            .collect();
+        let introduced_by_species_mol = boundaries
+            .iter()
+            .map(|(id, boundary)| {
+                Ok((
+                    id.clone(),
+                    numeric(boundary.initial_mol(), "new boundary receiver charge")?,
+                ))
+            })
+            .collect::<Result<BTreeMap<_, _>>>()?;
+        let face_index = match face {
+            Face::Substrate => 0,
+            Face::Top => 1,
+        };
+        let mut next = self.clone();
+        let mut retired_by_species_mol = BTreeMap::new();
+        for state in &mut next.species {
+            let node = if face_index == 0 {
+                0
+            } else {
+                state.current_amount_mol.len() - 1
+            };
+            let old_amount = state.current_amount_mol[node];
+            let new_amount = *introduced_by_species_mol.get(&state.id).ok_or_else(|| domain(
+                "a boundary change omitted an existing species charge",
+                "Declare exactly one boundary, including sealed or zero-charge boundaries, for every species.",
+            ))?;
+            state.retired_by_face_mol[face_index].add(old_amount);
+            state.introduced_by_face_mol[face_index].add(new_amount);
+            state.current_amount_mol[node] = new_amount;
+            retired_by_species_mol.insert(state.id.clone(), old_amount);
+        }
+        next.active_problem = active_problem;
+        next.audit()?;
+        next.events
+            .push(MolarFilmEvent::BoundaryChange(MolarBoundaryChange {
+                time_s: self.elapsed_s,
+                face,
+                source,
+                previous_boundaries,
+                boundaries,
+                retired_by_species_mol,
+                introduced_by_species_mol,
+            }));
+        Ok(next)
+    }
+
+    fn audit(&mut self) -> Result<()> {
+        for state in &self.species {
+            let total_error = state.amount_balance_relative_error();
+            let node_error = state.node_balance_relative_error();
+            if !total_error.is_finite()
+                || !node_error.is_finite()
+                || state
+                    .current_amount_mol
+                    .iter()
+                    .chain(state.wiped_by_face_mol().iter())
+                    .chain(state.retired_by_face_mol().iter())
+                    .chain(state.introduced_by_face_mol().iter())
+                    .any(|amount| !amount.is_finite() || *amount < 0.0)
+            {
+                return Err(domain(
+                    "a film history left the nonnegative finite molar amount domain",
+                    "Use supported numerical scales; no history amount is clipped or repaired.",
+                ));
+            }
+            self.max_amount_balance_relative_error =
+                self.max_amount_balance_relative_error.max(total_error);
+            self.max_node_balance_relative_error =
+                self.max_node_balance_relative_error.max(node_error);
+        }
+        if self.max_amount_balance_relative_error > self.amount_balance_relative_tolerance
+            || self.max_node_balance_relative_error > self.amount_balance_relative_tolerance
+        {
+            return Err(domain(
+                "film history no longer closes against its original inventory, introduced charges and per-species transfer/removal ledger",
+                "Use a more resolved numerical history; cumulative amount drift is not reset at segment or wipe boundaries.",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn split_replacement(amount: f64, fraction: Rational) -> Result<(f64, f64)> {
+    if amount == 0.0 || fraction.is_zero() {
+        return Ok((amount, 0.0));
+    }
+    if fraction == Rational::ONE {
+        return Ok((0.0, amount));
+    }
+    // Compute the smaller arm directly. In particular, an exactly positive
+    // 1-f must survive even when f itself would round to 1 in binary64.
+    let (remaining, removed) = if fraction <= Rational::new(1, 2)? {
+        let removed = amount * numeric(fraction, "replacement fraction")?;
+        (amount - removed, removed)
+    } else {
+        let remaining =
+            amount * numeric(Rational::ONE.checked_sub(fraction)?, "unreplaced fraction")?;
+        (remaining, amount - remaining)
+    };
+    if !remaining.is_finite() || !removed.is_finite() || remaining <= 0.0 || removed <= 0.0 {
+        return Err(domain(
+            "a partial receiver replacement cannot preserve both positive molar portions numerically",
+            "Use representable molar amount and fraction scales; no small retained or removed amount is rounded to zero.",
+        ));
+    }
+    Ok((remaining, removed))
+}
+
+// Validate only the newly introduced physical boundary and retain old source
+// profiles as provenance. Adding an obsolete original profile to a fresh charge
+// would invent a new initial inventory and can overflow even when the actual
+// continuing numerical chain is representable.
+fn with_face_boundaries(
+    problem: &MolarFilmProblem,
+    face: Face,
+    boundaries: &BTreeMap<String, MolarBoundary>,
+) -> Result<MolarFilmProblem> {
+    if boundaries.len() != problem.species().len()
+        || !boundaries
+            .keys()
+            .eq(problem.species().iter().map(|input| &input.id))
+    {
+        return Err(invalid(
+            "a molar boundary change needs exactly one boundary for every existing species",
+        ));
+    }
+    let mut next = problem.clone();
+    for input in &mut next.species {
+        let boundary = &boundaries[&input.id];
+        boundary.validate()?;
+        numeric(boundary.initial_mol(), "new molar receiver charge")?;
+        input.diffusion.validate_query_exact(
+            next.geometry.temperature_k(),
+            RationalInterval::new(
+                Rational::ZERO,
+                boundary.initial_film_equivalent_concentration_mol_m3()?,
+            )?,
+            next.geometry.state(),
+        )?;
+        match face {
+            Face::Substrate => input.substrate = boundary.clone(),
+            Face::Top => input.top = boundary.clone(),
+        }
+    }
+    Ok(next)
+}

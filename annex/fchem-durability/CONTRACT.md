@@ -87,7 +87,7 @@ water depletion and unchanged state after query-only histories.
 
 ## Transactionality and reconciliation
 
-### Terminal molar transport from an accepted checkpoint
+### Molar transport from an accepted checkpoint
 
 `CheckpointTransport::new` binds the complete exact `MigrantState` to a
 `film_migration::molar::MolarFilmProblem`. Every mobile species must be a neutral
@@ -108,7 +108,7 @@ rate law or electrochemical treatment is inferred.
 
 `migrant_film --ledger PATH|- --transport PATH|-` reuses the accepted ledger
 runner checkpoint, including its optional topology/plateau queries. Any prior
-refusal prevents transport. Its terminal JSON-lines record retains the sourced
+refusal prevents transport. Its initial JSON-lines record retains the sourced
 transport input, exact initial inventory, numerical profiles, receiver amounts,
 retained entries and audit diagnostics. The two inputs are individually bounded
 to 256 KiB, and only one may consume stdin. See the
@@ -120,6 +120,51 @@ isotope and species identity, exact checkpoint coverage, retained water and
 residue, source preservation and failed-query boundaries. Existing kg solver
 controls exercise the shared numerical core. This is partial §16.4/§39.2 work;
 all physical results remain Estimated and unadmitted.
+
+### Continuing molar exposure histories
+
+`CheckpointTransport::history(control)` starts a `CheckpointTransportHistory`;
+`CheckpointTransportEvolution::history()` continues an existing numerical
+endpoint without reconstructing exact source amounts or resetting spent work.
+`advance`, `replace_receiver` and `change_boundary` each return a new audited
+state or refuse without changing the prior value. The numerical controls are
+fixed for the whole checkpoint-bound history, with a shared attempt budget and
+128-event limit including zero-duration actions.
+
+Receiver replacement removes the same fraction of each tracked molecule into
+the cumulative wipe inventory and introduces none. A replacement carrier must
+therefore contain none of the tracked species. In particular, when water is
+tracked, this operation is not a fresh-water refill. Replacing the whole
+contacting environment uses `change_boundary` with exact, independently sourced
+new charges for every transported species. Old receiver, sink or vapour contents
+remain retired under their former physical roles. Every boundary change checks
+complete species coverage, one volume for a shared named receiver, distinct
+compartments at the two faces, and the existing diffusion validity domain.
+
+`amount_mol` aggregates current, retained, wiped and retired amounts under the
+requested location. The live face amounts remain separately accessible through
+`transport().species()`. This distinction prevents a drained liquid from being
+mistaken for new vapour or a newly declared charge from borrowing retained
+material. `water_amount_mol` aliases the same molecular inventory. Exact initial
+and introduced species/element/isotope totals determine the expected amounts;
+the final sums are numerical diagnostics, with retained charge and opaque mass
+unchanged. The exact checkpoint, its receipts and persistent damage never change.
+
+The `film_history` regression target covers hydrolysis followed by extraction,
+carrier replacement and drying; new isotope-labelled charges; retained old
+receivers; continuing profiles; cumulative budgets; and transactional refusal.
+The meso `molar_history` target exercises the shared transport owner directly.
+The same `migrant_film` command accepts an ordered `history` tail, documented in
+the [exposure-history guide](../../docs/implementation/MOLAR_FILM_HISTORY.md).
+Its final history record retains action chronology, new/old boundary sources,
+current profiles and numerical diagnostics. Malformed or failed actions return a
+typed refusal without emitting a completed-history record. The
+`migrant_film_history_cli` target and explicit native process runner cover this
+path, including file/stdin equivalence and strict JSON-lines parsing.
+These are selected passive histories on one fixed geometry, temperature, state
+and sourced constant-D support. No reaction kinetics, simultaneous
+reaction-diffusion, swelling, new scientific authority or total-error certificate
+is inferred. Full BD-190/BD-354 verification and admission remain open.
 
 ### Exact reaction-history reconciliation
 

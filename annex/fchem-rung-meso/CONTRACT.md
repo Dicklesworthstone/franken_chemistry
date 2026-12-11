@@ -294,6 +294,26 @@ selected-scenario limits and local-error diagnostics follow the same fixed-film
 model restrictions. Independent cosine/equilibrium controls are in `molar_film`;
 see the [molar transport guide](../../docs/implementation/MOLAR_FILM.md).
 
+`MolarFilmHistory` continues those numerical profiles through timed holds,
+clean-carrier receiver replacement, and complete boundary changes. Original
+exact declarations remain attached throughout. Replacement books removed moles
+separately; boundary changes retire the old receiver under its original role
+and separately declare every new charge. These operations preserve the evolved
+film profile and do not count removed or introduced material as interface flux.
+Clean carrier contains none of the tracked species; a refill supplying tracked
+water or another tracked molecule requires an explicit new charge. No numerical
+endpoint becomes an exact reaction checkpoint.
+
+The history uses the shared conservative solver at fixed geometry, temperature,
+state and sourced constant diffusion. Every new finite receiver must fit the
+declared concentration domain. The smallest accepted `max_attempts` is a shared
+cap across all species and segments, at most 100,000 attempts; 128 events bound
+even zero-duration actions. Refusal returns no changed history. The molar-history
+regressions cover split-run continuity, uptake and release, rinse ordering,
+wet/rinse/dry conservation, new-charge accounting, positive unreplaced tails,
+domain refusals and cumulative budget exhaustion. Results remain Estimated and
+unadmitted, without a physical-uncertainty or global numerical-error enclosure.
+
 | Operation | Numerical semantics and bound provenance | Replay scope |
 |---|---|---|
 | `HazardCard::hazard_per_s` | Checked exact rational interval extrema of nonnegative radius and rate supports | Exact, cross-ISA |
