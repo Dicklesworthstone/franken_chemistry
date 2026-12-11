@@ -121,6 +121,12 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
+impl From<fchem_elements::Refusal> for Refusal {
+    fn from(refusal: fchem_elements::Refusal) -> Self {
+        Self::exact(refusal)
+    }
+}
+
 /// An API-built spec that is malformed. No §29.6 code is minted for it; [`SpecError::code`] names the wrapped code
 /// when the error carries one (a molgraph identity refusal or an MWD refusal).
 #[derive(Clone, Debug, PartialEq, Eq)]

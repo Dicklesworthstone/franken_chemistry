@@ -17,6 +17,12 @@ pub enum Action {
         fraction: Rational,
         source: String,
     },
+    Exchange {
+        face: Face,
+        fraction: Rational,
+        incoming_mol: BTreeMap<String, Rational>,
+        source: String,
+    },
     Boundary {
         face: Face,
         boundaries: BTreeMap<String, MolarBoundary>,
@@ -45,6 +51,7 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
     let mut position = 0;
     let mut actions = Vec::new();
     let mut changing: Option<(Face, String, BTreeMap<String, MolarBoundary>)> = None;
+    let mut exchanging: Option<(Face, Rational, String, BTreeMap<String, Rational>)> = None;
     for (index, raw) in text.split_inclusive('\n').enumerate() {
         if index >= 4096 || raw.trim_end_matches('\n').len() > 8192 {
             return Err(invalid("transport input exceeds its line/count bound"));
@@ -89,6 +96,37 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
                     ));
                 }
             }
+        } else if let Some((_, _, _, incoming)) = exchanging.as_mut() {
+            match f[0] {
+                "end-exchange" => {
+                    fields(&f, 1)?;
+                    let (face, fraction, source, incoming_mol) =
+                        exchanging.take().expect("open receiver exchange block");
+                    actions.push(Action::Exchange {
+                        face,
+                        fraction,
+                        incoming_mol,
+                        source,
+                    });
+                }
+                "incoming" => {
+                    fields(&f, 3)?;
+                    let amount = q(f[2])?;
+                    if amount < Rational::ZERO {
+                        return Err(invalid("incoming molecular amounts must be nonnegative"));
+                    }
+                    if incoming.insert(f[1].into(), amount).is_some() {
+                        return Err(invalid(
+                            "a receiver exchange declares the same incoming species twice",
+                        ));
+                    }
+                }
+                _ => {
+                    return Err(invalid(
+                        "a receiver exchange block accepts only incoming rows or end-exchange; do not nest blocks",
+                    ));
+                }
+            }
         } else {
             match f[0] {
                 "advance" => {
@@ -107,13 +145,17 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
                         source: f[3].into(),
                     });
                 }
+                "exchange-receiver" => {
+                    fields(&f, 4)?;
+                    exchanging = Some((face(f[1])?, q(f[2])?, f[3].into(), BTreeMap::new()));
+                }
                 "change-boundary" => {
                     fields(&f, 3)?;
                     changing = Some((face(f[1])?, f[2].into(), BTreeMap::new()));
                 }
                 _ => {
                     return Err(invalid(format!(
-                        "unexpected history row {:?} at line {}; use advance, replace-receiver or a complete change-boundary block",
+                        "unexpected history row {:?} at line {}; use advance, replace-receiver, a complete exchange-receiver block or a complete change-boundary block",
                         f[0],
                         index + 1
                     )));
@@ -129,6 +171,9 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
     }
     if changing.is_some() {
         return Err(invalid("a changed boundary block is missing end-boundary"));
+    }
+    if exchanging.is_some() {
+        return Err(invalid("a receiver exchange block is missing end-exchange"));
     }
     match history_offset {
         Some(_) if actions.is_empty() => {
@@ -152,6 +197,12 @@ pub fn execute(
                 fraction,
                 source,
             } => history.replace_receiver(*face, *fraction, source),
+            Action::Exchange {
+                face,
+                fraction,
+                incoming_mol,
+                source,
+            } => history.exchange_receiver(*face, *fraction, incoming_mol.clone(), source),
             Action::Boundary {
                 face,
                 boundaries,
@@ -176,6 +227,17 @@ fn amounts(values: &BTreeMap<String, f64>) -> String {
             .join(",")
     )
 }
+fn exact_amounts(values: &BTreeMap<String, Rational>) -> String {
+    format!(
+        "{{{}}}",
+        values
+            .iter()
+            .map(|(id, n)| format!("{}:{}", string(id), string(&n.to_string())))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
+}
+
 fn boundaries(values: &BTreeMap<String, MolarBoundary>) -> String {
     format!(
         "{{{}}}",
@@ -213,6 +275,15 @@ fn event_json(event: &MolarFilmEvent) -> String {
             string(&event.fraction().to_string()),
             string(event.source()),
             amounts(event.removed_by_species_mol())
+        ),
+        MolarFilmEvent::ReceiverExchange(event) => format!(
+            "{{\"kind\":\"receiver-exchange\",\"time_s\":{},\"face\":{},\"fraction\":{},\"source\":{},\"removed_by_species_mol\":{},\"incoming_by_species_mol\":{}}}",
+            string(&event.time_s().to_string()),
+            string(face_name(event.face())),
+            string(&event.fraction().to_string()),
+            string(event.source()),
+            amounts(event.removed_by_species_mol()),
+            exact_amounts(event.incoming_by_species_mol())
         ),
         MolarFilmEvent::BoundaryChange(event) => format!(
             "{{\"kind\":\"boundary-change\",\"time_s\":{},\"face\":{},\"source\":{},\"previous_boundaries\":{},\"boundaries\":{},\"retired_by_species_mol\":{},\"introduced_by_species_mol\":{}}}",

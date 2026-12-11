@@ -3,7 +3,8 @@
 The staged `migrant_film` command can carry the same molecular film profile
 through successive passive exposures. Start with an accepted exact reaction
 ledger, run a finite-receiver extraction, replace carrier or change the
-contacting environment, and continue diffusion from the calculated profile.
+contacting environment, supply explicitly declared incoming molecules, and
+continue diffusion from the calculated profile.
 Original reaction products, the shared water identity, previously removed
 material and persistent damage remain attached to the result.
 
@@ -38,6 +39,12 @@ The numerical elapsed time is 12,600 seconds. This is an authored exposure
 duration, not a prediction of coating lifetime. No tack or mechanical acceptance
 is inferred from the remaining material.
 
+The companion input `hydrolysis-film-refill.transport` uses the same sequence
+with an explicit partial water-bearing carrier refill. Supply that filename as
+`--transport` to retain half the existing bath and introduce a separately
+declared total of `1/100000 mol` water. The example's carrier is explicitly
+synthetic; its water amount is not inferred from its volume or density.
+
 Either input may be `-` for stdin, but both cannot consume the same stdin stream.
 The existing single-segment transport document remains supported unchanged.
 
@@ -51,6 +58,10 @@ Append a line containing `history`. Lines after it are chronological actions:
 history
 advance | SECONDS
 replace-receiver | substrate/top | FRACTION | SOURCE
+exchange-receiver | substrate/top | FRACTION | SOURCE
+incoming | SPECIES | EXACT_TOTAL_INCOMING_MOL
+... one incoming row for every transported species, including explicit zeros ...
+end-exchange
 change-boundary | substrate/top | SOURCE
 ... one existing boundary row for every transported species at that face ...
 end-boundary
@@ -80,10 +91,59 @@ replacement with a carrier containing **none of the tracked species**. Film
 cells, elapsed time and cumulative film-interface flux are unchanged by this
 instantaneous action. The removed amounts remain in the wipe ledger.
 
-When water is tracked, this operation is **not a fresh-water refill**. To supply
-water or another tracked molecule, replace the entire contacting environment
-with `change-boundary` and declare the incoming amount explicitly. Partial
-refilling with an arbitrary tracked composition is outside this slice.
+When water is tracked, this operation is **not a fresh-water refill**.
+Use `exchange-receiver` for a partial refill with declared tracked molecules,
+or `change-boundary` to replace the entire contacting environment.
+
+### Replenish tracked water or other molecules
+
+A receiver exchange withdraws a declared fraction of the existing well-mixed
+finite bath and replenishes its volume with an explicitly supplied composition:
+
+```text
+exchange-receiver | top | 1/2 | independently declared incoming carrier batch
+incoming | acid | 0
+incoming | alcohol | 0
+incoming | ester | 0
+incoming | water | 1/100000
+end-exchange
+```
+
+Every transported species needs an `incoming` row, including explicit zeros.
+Amounts are exact **total delivered moles in the replacement carrier**. They
+are not concentrations and are not multiplied by the withdrawn fraction again.
+For each species, the numerical update is:
+
+```text
+removed_mol = fraction × previous_receiver_mol
+current_receiver_mol = (1 − fraction) × previous_receiver_mol + incoming_mol
+```
+
+The unremoved bath remains in the current receiver. Removed molecules enter the
+wipe ledger; separately supplied molecules increase the exact introduced totals
+and carry the exchange's source and event index. Film cells, cumulative
+film-interface flux, elapsed time and already consumed work stay unchanged.
+The same shared water inventory and explicit isotope identities are used.
+
+All participating species must share one finite non-vapour receiver role and
+volume. That receiver role cannot also occur at the opposite face for any
+species: a face-scoped withdrawal could otherwise remove only part of a shared
+bath's composition. Both clean replacement and explicit exchange refuse that
+ambiguous configuration; distinct receiver roles at opposite faces remain
+supported. A sealed species must have zero incoming charge. Fractions must lie
+between zero and one, and a zero-fraction exchange cannot supply positive moles.
+A full-fraction exchange is supported. Each exchange consumes one history
+event even when its fraction and all incoming charges are zero.
+
+The **combined remaining and incoming bath** must fit the existing sourced
+transport domain. For the supported partition boundary, the numerical receiver
+amount is checked against the outward enclosure of `V × K × c_max`.
+An incoming amount that fits alone can still refuse after mixing with retained
+material. A concentrated replacement is acceptable when its mixed bath fits
+the declared domain. This operation assumes the existing receiver volume and
+transport law remain applicable after mixing. It derives no molecular charge
+from volume or density and does not turn calculated bath contents into an
+exact source declaration.
 
 ### Change the contacting environment
 
@@ -122,11 +182,11 @@ That final record contains:
 | `species[].substrate_mol`, `top_mol` | Live face-compartment amounts only |
 | `species[].wiped_by_face_mol` | Removed carrier material, substrate then top |
 | `retired` | Detached receiver/collector amounts with their former physical roles and event indices |
-| `introduced` | Exact separately declared incoming charges and their sources |
+| `introduced` | Exact charges from partial exchanges or boundary replacements, with sources and event indices |
 | `species[].face_net_transfers_mol` | Cumulative signed transfer out of the film; ingress is negative |
 | `numerical_species_balance` | Exact initial + introduced totals against all numerical compartments |
 | `numerical_element_balance` | The corresponding element and explicit-isotope reconciliation |
-| `events` | Ordered advances, replacements and boundary changes, with numerical diagnostics and boundary sources |
+| `events` | Ordered advances, clean replacements, explicit exchanges and boundary changes, with diagnostics and sources |
 | `attempted_steps`, `max_attempts` | Work consumed and the original shared attempt cap |
 
 Per-species `accounted_mol` covers the transport compartments, including removed
@@ -161,16 +221,18 @@ zero-duration advance consumes an event slot. Splitting a history cannot refresh
 its accepted-segment work cap. Failed attempts still require the outer runtime's
 resource accounting.
 
-Focused regression targets are `molar_history` in `fchem-rung-meso` and
-`film_history` / `migrant_film_history_cli` in `fchem-durability`. The existing
+Focused regression targets are `molar_history` / `molar_exchange` in
+`fchem-rung-meso` and `film_history` / `receiver_exchange` /
+`migrant_film_history_cli` / `migrant_film_exchange_cli` in `fchem-durability`. The existing
 `molar_film`, `film_transport` and `migrant_film_cli` targets check the shared
 solver and unchanged single-segment path. To run the focused suites:
 
 ```sh
 cargo test --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
-  --test molar_history --test molar_film
+  --test molar_history --test molar_exchange --test molar_film
 cargo test --locked --manifest-path annex/Cargo.toml -p fchem-durability \
-  --test film_history --test film_transport --test migrant_film_history_cli --test migrant_film_cli
+  --test film_history --test receiver_exchange --test film_transport \
+  --test migrant_film_history_cli --test migrant_film_exchange_cli --test migrant_film_cli
 cargo build --locked --manifest-path annex/Cargo.toml -p fchem-durability --example migrant_film
 python3 annex/fchem-durability/tests/migrant_film_history_process.py \
   --bin annex/target/debug/examples/migrant_film --work-dir /path/to/retained-test-output
@@ -178,5 +240,12 @@ python3 annex/fchem-durability/tests/migrant_film_history_process.py \
 
 If `CARGO_TARGET_DIR` is set, use that directory's `debug/examples/migrant_film`
 path instead. The process runner keeps its input/output files for inspection.
-These tests require a usable native pinned toolchain; Rust syntax checks alone
-are not execution evidence or a scientific-admission gate.
+Scientific file/stdin comparisons retain all result and provenance fields.
+Only the ledger envelope's top-level wall-clock `ts` and `elapsed_ms` fields
+are normalized after validating that they are nonnegative integers.
+
+These tests require a usable native pinned toolchain. The baseline history
+implementation passed 54 direct native Rust diagnostic tests; the subsequent
+receiver-exchange targets and corrected process suite still require execution.
+The executor went offline during that extension. Source review and syntax
+checks do not establish execution evidence or a scientific-admission gate.

@@ -1,0 +1,19 @@
+# Synthetic authored control. These labels assert no empirical authority.
+schema | fchem.ambiguity-gel.input.v1
+run | authored-polyol-functionality-ambiguity
+family | a | synthetic polyol precursors | authored A-family control
+architecture | a | network-precursor | declared network precursor architecture
+support | a | explicit synthetic joint support | only the three listed molar-mass/functionality pairs are admitted for this control
+population | a | diol | 2000 | 2 | synthetic diol state
+population | a | triol | 2000 | 3 | synthetic triol state
+population | a | tetrol | 2000 | 4 | synthetic tetrol state
+moment | a | number-mass | mn | 2000 | 2000 | illustrative | exact synthetic number-average molar mass
+moment | a | weight-mass | mw | 2000 | 2000 | illustrative | exact synthetic weight-average molar mass
+moment | a | number-functionality | number-functionality | 3 | 3 | illustrative | exact synthetic number-average functionality
+family | b | synthetic bifunctional partner | authored B-family control
+architecture | b | network-precursor | declared bifunctional network precursor
+support | b | explicit synthetic B support | the listed bifunctional state is the entire B-family support for this control
+population | b | difunctional-partner | 1000 | 2 | synthetic B state
+group-ratio | 1 | illustrative | exact balanced A and B group counts
+family-product | independent-cartesian | explicit synthetic family independence | every admissible A distribution may occur with every admissible B distribution
+conversion | 7/10 | illustrative | declared A-group conversion with no inferred cure time

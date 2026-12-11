@@ -440,3 +440,106 @@ they are −8G₀/3 and −8G₀ respectively. Absolute stresses require the fac
 load. The tangents and stress differences remain available independently.
 This operation uses a supplied deformation; an uptake or adhesion failure
 prediction needs its own material data and constitutive law.
+
+## Gel thresholds from finite moment ambiguity (BD-562 subset, ADR-096)
+
+`gel_point_over_sets` accepts two `fchem-polymer::MwdAmbiguitySet` values, a
+sourced exact positive group ratio r = N_A/N_B, and an explicit Cartesian-family
+premise. It preserves each family's joint mass/functionality constraints, source
+identity and original support; it does not infer independence from separate
+marginal measurements. If only separate family evidence is available, the
+Cartesian product must be labelled as an outer relaxation. All some/every/no
+verdicts quantify over that declared model support, not over a proven physical
+population. A varying group ratio requires a joint stoichiometry model and is
+refused; no midpoint is substituted.
+
+The exact branching interval is r(f_w,A−1)(f_w,B−1). Integer functionalities and
+globally positive group-moment denominators establish nonnegative factors.
+Product extrema are exact under the explicit Cartesian premise. Finite squared
+gel thresholds are the reciprocal endpoints in reverse order. Existing
+`fs_ivl` operations enclose their square roots outward. `GelThresholdRange`
+distinguishes `NoBranching`, finite thresholds and `UnboundedAbove`, where some
+members have no finite threshold and positive branching can approach zero.
+An infinite endpoint is not serialised as a floating JSON value.
+
+`maximum_conversion_a` is min(1,1/r). `threshold_reachable` includes the critical
+point (branching×p_A² >= 1); `positive_gel_at_maximum` and `positive_gel_at` use
+the strict positive-gel condition (branching×p_A² > 1). Thus a bifunctional pair
+at r=1 reaches criticality at full conversion without being reported as positive
+gel. Point conversion queries outside the common stoichiometric interval refuse.
+An ambiguity member with zero group count also refuses instead of being dropped.
+Unsupported domains use `FCHEM-RUNG-OUT-OF-DOMAIN`; exact arithmetic overflow
+retains its original numeric code.
+
+The `ambiguity_gel` example is a bounded synthetic §13.4 control:
+
+```text
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
+  --example ambiguity_gel -- --conversion 7/10
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
+  --example ambiguity_gel -- --exclude-tetrol --conversion 7/10
+cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
+  --example ambiguity_gel -- --fw-upper 13/4
+```
+
+The first retains both a pure triol and equal-number diol/tetrol populations with
+Mn=Mw=2000 and f_n=3: f_w spans [3,10/3] and the squared gel threshold spans
+[3/7,1/2] against a bifunctional B family at r=1. At p_A=7/10, some members have
+positive gel. Excluding tetrol leaves the triol alone and no positive gel at that
+conversion. A new upper f_w constraint of 13/4 contracts the squared threshold
+to [4/9,1/2]. The output is one strict JSON object with all supports, premises,
+constraints, exclusions, source identities and exact rational intervals. It is
+labelled synthetic, `Estimated`, unadmitted, with no grants. Help and success
+exit 0; typed refusals exit 2 without partial results.
+
+`tests/ambiguity.rs` authors five exact controls for the plan comparison,
+measurement contraction, zero branching, unbounded thresholds, strict
+criticality, stoichiometric limits and memberwise agreement with the existing
+network solver. The floating root endpoints are squared in exact arithmetic to
+check their outward relation to member radicands. These tests are not a qualified
+G-ID-91 receipt. This adapter reports a numerical enclosure conditional on an
+ideal network model, with `Estimated` physical status and no admission. General
+continuous support, uncertain joint stoichiometry, nonlinear w_sol/strand
+extrema and full BD-562 qualification remain open.
+
+## Authored finite-support ambiguity documents
+
+The same `ambiguity_gel` example also accepts `--input PATH|-`. Its
+`fchem.ambiguity-gel.input.v1` document supplies both finite joint supports,
+architectures, independent Cartesian-family premise, exact sourced A/B group
+ratio, sourced moment intervals, optional population exclusions and an optional
+exact A-conversion query. Sources and premises are explicit; neither a
+distribution nor an architecture is fitted from the moments. Exclusions and
+constraints enter each family atomically through `from_declarations`, including
+cases where an excluded inert state would otherwise make f_w undefined.
+
+The authored path emits one `fchem.network.ambiguity.v1` JSON record with
+`input_mode: "authored"`, `synthetic: null`, `colour: "Estimated"`,
+`admitted: false` and empty grants. Authorship establishes no empirical or
+synthetic status. The original source text and all parsed population labels,
+source kinds, architecture/support premises and exclusion records are retained.
+The existing built-in example keeps `synthetic: true`.
+
+A separate `fchem:ambiguity-gel-document` identity hashes the complete original
+UTF-8 document using the existing versioned canonical encoding. It includes
+metadata, comments and formatting outside the canonical mathematical family-set
+IDs. Changing only a point source or source kind therefore changes the document
+identity without changing the model bounds. Bounded readable documents keep
+their raw text and document identity on refusal; unreadable or oversized payloads
+are omitted. No accepted threshold is emitted before the complete query succeeds.
+
+Intake permits at most 64 KiB, 512 lines, 2048 bytes per line, 512 bytes per field,
+eight populations per family and twelve combined moment/exclusion records per
+family. Complete kernel work bounds remain enforced. File and stdin readers
+read at most the byte cap plus one byte, then refuse overflow. Duplicates,
+unknown rows, contradictory constraints, nonfinite/exponent encodings, unsupported
+ratios/conversions and missing premises refuse without defaults or midpoint
+selection.
+
+`examples/inputs/ambiguity-gel.input` supplies a fully authored illustrative
+control. `examples/ambiguity_gel/README.md` documents the complete row grammar,
+identity semantics and meaningful refinements. `tests/ambiguity_gel_input_cli.rs`
+and `tests/ambiguity_gel_input_process.py` cover the native parser/solver entry
+points, exact controls, resource/refusal paths, provenance and strict JSON. These
+are authored regression checks, not a claim of Rust execution in the editing
+environment or closure of the broader scientific gates.

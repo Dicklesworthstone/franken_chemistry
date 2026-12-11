@@ -25,7 +25,7 @@ pub const MAX_MOLAR_SPECIES: usize = 64;
 mod history;
 pub use history::{
     MolarBoundaryChange, MolarFilmAdvance, MolarFilmEvent, MolarFilmHistory, MolarHistorySpecies,
-    MolarReceiverReplacement,
+    MolarReceiverExchange, MolarReceiverReplacement,
 };
 
 fn invalid(reason: impl Into<String>) -> Refusal {
@@ -581,9 +581,36 @@ fn assemble(
         .into_iter()
         .map(|n| numeric(n, "initial molar amount"))
         .collect::<Result<Vec<_>>>()?;
-    upper[0] = rational_enclosure(total).hi();
-    upper[count + 1] = upper[0];
+    let total_upper = rational_enclosure(total).hi();
+    upper[0] = receiver_amount_upper(&input.substrate, &input.diffusion, total_upper);
+    upper[count + 1] = receiver_amount_upper(&input.top, &input.diffusion, total_upper);
     Ok((rates, initial, upper))
+}
+
+// Use the same numerical applicability bound for exact initial declarations,
+// continuing profiles and mixed receiver refills. The finite receiver's
+// film-equivalent concentration is n/(V*K). Enclosing each exact input before
+// multiplication avoids overflowing an intermediate exact rational product.
+// This bounds represented numerical amounts, not the solution's total error.
+fn receiver_amount_upper(
+    boundary: &MolarBoundary,
+    diffusion: &MolarDiffusion,
+    total_upper: f64,
+) -> f64 {
+    match boundary {
+        MolarBoundary::Sealed { .. } => 0.0,
+        MolarBoundary::Partition {
+            volume_m3,
+            partition,
+            ..
+        } => {
+            let cap = rational_enclosure(*volume_m3)
+                * rational_enclosure(partition.selected())
+                * rational_enclosure(diffusion.valid_concentration_mol_m3().hi());
+            total_upper.min(cap.hi())
+        }
+        MolarBoundary::PerfectSink { .. } | MolarBoundary::Evaporating { .. } => total_upper,
+    }
 }
 
 // Outward rounding encloses the represented numerical amounts only. It never
@@ -618,9 +645,9 @@ fn evolve_species(
         Some(live) => {
             let (rates, mut upper) = assemble_transport(problem, input)?;
             let total_upper = live_total_upper(live)?;
-            upper[0] = total_upper;
+            upper[0] = receiver_amount_upper(&input.substrate, &input.diffusion, total_upper);
             let last = upper.len() - 1;
-            upper[last] = total_upper;
+            upper[last] = receiver_amount_upper(&input.top, &input.diffusion, total_upper);
             (rates, Cow::Borrowed(live), upper)
         }
         None => {

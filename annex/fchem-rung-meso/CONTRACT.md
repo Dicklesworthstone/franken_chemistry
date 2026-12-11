@@ -295,7 +295,8 @@ model restrictions. Independent cosine/equilibrium controls are in `molar_film`;
 see the [molar transport guide](../../docs/implementation/MOLAR_FILM.md).
 
 `MolarFilmHistory` continues those numerical profiles through timed holds,
-clean-carrier receiver replacement, and complete boundary changes. Original
+clean-carrier receiver replacement, explicit molecular refills, and complete
+boundary changes. Original
 exact declarations remain attached throughout. Replacement books removed moles
 separately; boundary changes retire the old receiver under its original role
 and separately declare every new charge. These operations preserve the evolved
@@ -303,6 +304,31 @@ film profile and do not count removed or introduced material as interface flux.
 Clean carrier contains none of the tracked species; a refill supplying tracked
 water or another tracked molecule requires an explicit new charge. No numerical
 endpoint becomes an exact reaction checkpoint.
+
+Partial refill uses `exchange_receiver` with one removed fraction and a complete
+map of exact incoming total moles, including explicit zeros. The old numerical
+remainder stays in the same receiver; incoming moles are added once, without
+scaling them by the removed fraction again. Withdrawn material enters the wipe
+ledger, while incoming material enters the separately sourced introduced
+ledger. A tracked-water refill therefore replenishes water without erasing
+surviving solute or changing the film profile, fluxes, clock or work counters.
+The finite receiver's role, volume, K and h remain unchanged. Complete
+instantaneous mixing at that fixed volume is an explicit model premise.
+
+A zero-volume exchange cannot introduce molecules, sealed species cannot
+receive them, and all participating species must share one finite non-vapour
+receiver. A face-scoped replacement or exchange refuses if that receiver role
+occurs at the opposite face for any species, including an opposite collector.
+Independent receivers at opposite faces must have distinct roles; a shared
+cross-face bath needs a coupled withdrawal model. The combined
+retained-plus-incoming amount must fit the outward
+numeric bound V*K*c_max. Fresh and continuing integrations enforce the same
+receiver bound; the concentration of the unmixed refill alone is not a
+substitute for the mixed-bath check. `molar_exchange` includes independent mixing
+oracles, actual transport after refilling, separate isotope-named species,
+mirrored faces, shared-role ambiguity across faces, distinct opposite receiver
+roles, domain-edge acceptance, combined-domain refusal, legacy clean replacement
+equivalence, transactional refusals and cumulative budget checks.
 
 The history uses the shared conservative solver at fixed geometry, temperature,
 state and sourced constant diffusion. Every new finite receiver must fit the

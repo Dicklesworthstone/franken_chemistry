@@ -13,6 +13,7 @@ This is process/JSON validation, not an alternative chemistry implementation.
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
@@ -62,6 +63,20 @@ def read_records(stdout: str) -> list[dict]:
     require(bool(records), "the native command emitted no records")
     require(all(isinstance(record, dict) for record in records), "JSONL records must be objects")
     return records
+
+
+def stable_records(records: list[dict]) -> list[dict]:
+    """Compare scientific/provenance data, retaining independent runtime telemetry."""
+    stable = []
+    for record in records:
+        row = dict(record)
+        if row.get("schema") == "fchem.migrant-ledger.result.v1":
+            for name in ("ts", "elapsed_ms"):
+                value = row[name]
+                require(type(value) is int and value >= 0, f"invalid ledger telemetry {name}: {value!r}")
+                del row[name]
+        stable.append(row)
+    return stable
 
 
 def drying(source: str = "remove liquid and start drying") -> str:
@@ -201,16 +216,16 @@ def regressions(runner: NativeRunner) -> None:
     source = 'rinse "batch" \\ tank Ω'
     actions = f"replace-receiver | top | 1/2 | {source}\nadvance | 1\n{drying()}\nadvance | 1"
     document = runner.document("1", actions)
-    file_output, records = runner.run("wet-rinse-dry", document)
+    _, records = runner.run("wet-rinse-dry", document)
     verify_history(records, source)
     for mode in ("ledger-stdin", "transport-stdin"):
-        output, _ = runner.run(mode, document, mode=mode)
-        require(output == file_output, f"{mode}: file/stdin records differ")
+        _, mode_records = runner.run(mode, document, mode=mode)
+        require(stable_records(mode_records) == stable_records(records), f"{mode}: file/stdin scientific records differ")
 
     _, original = runner.run("original-no-history", runner.document("1"))
     require(original[-1]["schema"] == INITIAL_SCHEMA, "old no-history command changed its last schema")
     require(not any(row["schema"] == SCHEMA for row in original), "no-history input adds a history record")
-    require(original[:-1] == records[:-2], "continuation altered exact ledger/checkpoint records")
+    require(stable_records(original[:-1]) == stable_records(records[:-2]), "continuation altered exact ledger/checkpoint records")
     require(
         any(row["species"] == "acid" and row["location"] == "wipe" and row["amount"] == "1/20000" for row in records[-2]["payload"]["retained"]),
         "the original exact wipe was lost",
@@ -246,6 +261,230 @@ def regressions(runner: NativeRunner) -> None:
     runner.refused("stale-checkpoint", stale, "bulk amount", initial_solved=False)
 
 
+def exchange(fraction: str, water: str, source: str) -> str:
+    rows = [
+        f"incoming | {species} | {water if species == 'water' else '0'}"
+        for species in SPECIES
+    ]
+    return "\n".join([
+        f"exchange-receiver | top | {fraction} | {source}",
+        *rows,
+        "end-exchange",
+    ])
+
+
+def near(actual: float, expected: float, message: str) -> None:
+    require(math.isclose(actual, expected, rel_tol=1e-12, abs_tol=1e-15), message)
+
+
+def verify_exchange_records(records: list[dict], expected_refills: list[tuple[str, str]]) -> None:
+    initial_records = [row for row in records if row["schema"] == INITIAL_SCHEMA]
+    final_records = [row for row in records if row["schema"] == SCHEMA]
+    require(len(initial_records) == 1, "exchange must retain one initial transport record")
+    require(len(final_records) == 1 and final_records[0] is records[-1], "exchange must emit one final history record")
+    initial = initial_records[0]["payload"]
+    final = final_records[0]
+    require(final["outcome"] == "accepted", "exchange history was not accepted")
+    require(final["colour"] == "Estimated" and final["authority"] == "unadmitted", "exchange changes scientific authority")
+    require(final["grants"] == [], "exchange grants a scientific operation")
+    payload = final["payload"]
+    require(payload["checkpoint_steps"] == 2 and payload["water_species"] == "water", "exchange changed the exact checkpoint identity")
+    require(payload["unchanged_charge_moles"] == "0", "neutral refill changed charge")
+    require(payload["all_source_uncertainty_propagated"] is False, "exchange overstates source uncertainty")
+    initial_species = {row["id"]: row for row in initial["species"]}
+    require(set(initial_species) == set(SPECIES), "initial mobile identities changed")
+    current = {species: row["top_mol"] for species, row in initial_species.items()}
+    bulk = {species: row["bulk_mol"] for species, row in initial_species.items()}
+    active = {species: row["top"] for species, row in initial_species.items()}
+    flux = {species: list(row["face_net_transfers_mol"]) for species, row in initial_species.items()}
+    wiped = {species: 0.0 for species in SPECIES}
+    retired = {species: 0.0 for species in SPECIES}
+    introduced = {species: Fraction(0) for species in SPECIES}
+    introduced_receipts = []
+    retired_receipts = []
+    elapsed = Fraction(initial["duration_s"])
+    events = payload["events"]
+    require(events[0]["kind"] == "advance", "original transport duration is missing from history")
+    require(events[0]["start_time_s"] == "0" and events[0]["duration_s"] == initial["duration_s"], "original duration was reinterpreted")
+    refills_seen = 0
+    for index, event in enumerate(events[1:], start=1):
+        if event["kind"] == "advance":
+            require(Fraction(event["start_time_s"]) == elapsed, "advance restarts or skips physical time")
+            for row in event["species"]:
+                species = row["id"]
+                transfers = row["face_net_transfers_mol"]
+                near(row["top_mol"], current[species] + transfers[1], "segment receiver balance lost exchanged material")
+                near(row["bulk_mol"], bulk[species] - sum(transfers), "segment bulk balance changed without an interface flux")
+                current[species], bulk[species] = row["top_mol"], row["bulk_mol"]
+                flux[species] = [a + b for a, b in zip(flux[species], transfers)]
+            elapsed += Fraction(event["duration_s"])
+        elif event["kind"] == "receiver-exchange":
+            require(event["face"] == "top" and Fraction(event["time_s"]) == elapsed, "exchange face or time changed")
+            require(refills_seen < len(expected_refills), "an undeclared exchange appeared")
+            source, water = expected_refills[refills_seen]
+            refills_seen += 1
+            expected_map = {species: water if species == "water" else "0" for species in SPECIES}
+            require(event["source"] == source, "exchange source did not round-trip")
+            require(event["incoming_by_species_mol"] == expected_map, "incoming moles are omitted, rescaled or not exact JSON strings")
+            require(set(event["removed_by_species_mol"]) == set(SPECIES), "exchange removal receipt is incomplete")
+            fraction = Fraction(event["fraction"])
+            for species in SPECIES:
+                old = current[species]
+                removed = event["removed_by_species_mol"][species]
+                added = Fraction(event["incoming_by_species_mol"][species])
+                near(removed, float(fraction) * old, "exchange removal is not the declared fraction of the prior live bath")
+                current[species] = (1.0 - float(fraction)) * old + float(added)
+                wiped[species] += removed
+                introduced[species] += added
+                if added:
+                    require(active[species]["kind"] == "partition", "incoming charge has no finite receiver")
+                    introduced_receipts.append({
+                        "species": species,
+                        "face": "top",
+                        "location": active[species]["reservoir"],
+                        "amount_mol": str(added),
+                        "source": source,
+                        "event_index": index,
+                    })
+        elif event["kind"] == "boundary-change":
+            require(event["face"] == "top" and Fraction(event["time_s"]) == elapsed, "boundary change face or time changed")
+            require(event["previous_boundaries"] == active, "boundary receipt lost the original receiver declarations")
+            require(set(event["boundaries"]) == set(SPECIES), "new boundary map is incomplete")
+            for species in SPECIES:
+                old = current[species]
+                near(event["retired_by_species_mol"][species], old, "drying lost retained/refilled bath material")
+                if "reservoir" in active[species]:
+                    retired_receipts.append({
+                        "species": species,
+                        "face": "top",
+                        "location": active[species]["reservoir"],
+                        "amount_mol": old,
+                        "event_index": index,
+                    })
+                retired[species] += old
+                boundary = event["boundaries"][species]
+                added = Fraction(boundary.get("initial_mol", "0"))
+                require(added == 0, "the dry fixture unexpectedly supplies a new charge")
+                near(event["introduced_by_species_mol"][species], 0.0, "drying creates molecules")
+                current[species] = float(added)
+            active = event["boundaries"]
+        else:
+            raise AssertionError(f"unexpected event in exchange fixture: {event['kind']}")
+    require(refills_seen == len(expected_refills), "an authored exchange receipt is missing")
+    require(payload["elapsed_s"] == str(elapsed), "history elapsed time is wrong")
+    require(payload["introduced"] == introduced_receipts, "exact incoming source/location/event receipts are wrong")
+    require(len(payload["retired"]) == len(retired_receipts), "retired compartments were lost or duplicated")
+    for actual, expected in zip(payload["retired"], retired_receipts):
+        for key in ("species", "face", "location", "event_index"):
+            require(actual[key] == expected[key], "old liquid was reclassified under a new boundary role")
+        near(actual["amount_mol"], expected["amount_mol"], "retired liquid amount changed")
+    attempts = sum(
+        row["attempted_steps"]
+        for event in events if event["kind"] == "advance"
+        for row in event["species"]
+    )
+    require(payload["attempted_steps"] == attempts <= payload["max_attempts"], "exchange reset or increased the shared solver budget")
+
+    states = {row["id"]: row for row in payload["species"]}
+    require(set(states) == set(SPECIES), "exchange changed mobile identities")
+    for species, state in states.items():
+        near(state["top_mol"], current[species], "final live bath is not retained old material plus incoming charge and later flux")
+        near(state["bulk_mol"], bulk[species], "instantaneous exchange changed film bulk")
+        near(state["wiped_by_face_mol"][1], wiped[species], "removed molecules disappeared from their wipe inventory")
+        near(state["retired_by_face_mol"][1], retired[species], "retired material was lost")
+        near(state["introduced_by_face_mol"][1], float(introduced[species]), "numerical introduced channel disagrees with exact charges")
+        require(state["active_top"] == active[species], "final active receiver declaration changed")
+        for face in (0, 1):
+            near(state["face_net_transfers_mol"][face], flux[species][face], "refill was incorrectly counted as film-interface transport")
+        require(all(value >= 0 for value in state["cell_amounts_mol"]), "negative final film amount")
+        near(sum(state["cell_amounts_mol"]), state["bulk_mol"], "final cell profile disagrees with bulk")
+    initial_totals = {
+        "ester": Fraction("4/5000"),
+        "water": Fraction("3/10000"),
+        "acid": Fraction("1/5000"),
+        "alcohol": Fraction("1/5000"),
+    }
+    balances = {row["species"]: row for row in payload["numerical_species_balance"]}
+    require(set(balances) == set(SPECIES), "complete species audit omits or duplicates an identity")
+    for species, row in balances.items():
+        require(row["initial_mol"] == str(initial_totals[species]), "the original exact inventory changed")
+        require(row["introduced_mol"] == str(introduced[species]), "exact introduced total was reconstructed from floats")
+        expected = initial_totals[species] + introduced[species]
+        require(row["expected_mol"] == str(expected), "exact expected total omits a refill or prior wipe")
+        near(row["final_mol"], float(expected), "full inventory failed to close after exchange")
+        require(row["relative_error"] <= 1e-12, "species balance exceeds its declared tolerance")
+    composition = {
+        "C": {"acid": 2, "alcohol": 2, "ester": 4, "water": 0},
+        "H": {"acid": 4, "alcohol": 6, "ester": 8, "water": 2},
+        "O": {"acid": 2, "alcohol": 1, "ester": 2, "water": 1},
+    }
+    initial_atoms = {"C": Fraction("1/250"), "H": Fraction("9/1000"), "O": Fraction("1/400")}
+    atoms = {row["atom"]: row for row in payload["numerical_element_balance"]}
+    require(set(atoms) == set(initial_atoms), "element audit changed the declared atoms")
+    for atom, row in atoms.items():
+        added = sum((introduced[species] * count for species, count in composition[atom].items()), Fraction(0))
+        expected = initial_atoms[atom] + added
+        require(row["initial_mol"] == str(initial_atoms[atom]), "original atom inventory changed")
+        require(row["introduced_mol"] == str(added) and row["expected_mol"] == str(expected), "refill atom accounting is not exact")
+        near(row["final_mol"], float(expected), "atom inventory does not close")
+        require(row["relative_error"] <= 1e-12, "atom balance exceeds its declared tolerance")
+    require(
+        any(row["species"] == "acid" and row["location"] == "wipe" and row["amount"] == "1/20000" for row in initial["retained"]),
+        "the exact acid wipe preceding transport was lost",
+    )
+
+
+def exchange_regressions(runner: NativeRunner, complete_fixture: str) -> None:
+    source = 'refill "batch" \\ tank Ω'
+    actions = exchange("1/2", "1/100000", source)
+    document = runner.document("1", actions)
+    _, records = runner.run("partial-water-refill", document)
+    verify_exchange_records(records, [(source, "1/100000")])
+    for mode in ("ledger-stdin", "transport-stdin"):
+        _, from_stdin = runner.run("refill-" + mode, document, mode=mode)
+        require(stable_records(from_stdin) == stable_records(records), f"{mode}: refill file/stdin scientific records differ")
+
+    repeated = "\n".join([
+        exchange("1/2", "1/100000", "first refill"),
+        exchange("1/4", "1/200000", "second refill"),
+    ])
+    _, repeated_records = runner.run("repeated-water-refill", runner.document("0", repeated))
+    verify_exchange_records(repeated_records, [("first refill", "1/100000"), ("second refill", "1/200000")])
+    final_water = next(row for row in repeated_records[-1]["payload"]["species"] if row["id"] == "water")
+    near(final_water["top_mol"], 1.0 / 80000.0, "repeated refill applied the incoming fraction twice")
+
+    _, complete = runner.run("supplied-hydrolysis-refill-dry", complete_fixture)
+    verify_exchange_records(complete, [("synthetic half-volume refill with an independently supplied water charge", "1/100000")])
+    require(complete[-1]["payload"]["elapsed_s"] == "12600", "complete refill fixture lost a physical segment")
+    require(stable_records(complete[:-2]) == stable_records(records[:-2]), "refill/dry continuation changed the exact checkpoint records")
+    final_species = {row["id"]: row for row in complete[-1]["payload"]["species"]}
+    require(final_species["water"]["top_mol"] > 0 and final_species["alcohol"]["top_mol"] > 0, "complete fixture did not collect evaporated water/alcohol")
+    require(final_species["acid"]["top_mol"] == 0 and final_species["ester"]["top_mol"] == 0, "sealed species were inferred to evaporate")
+
+    for name, malformed, reason in (
+        ("exchange-unclosed", "exchange-receiver | top | 1/2 | missing end\nincoming | water | 0", "missing end-exchange"),
+        ("exchange-nested", "exchange-receiver | top | 1/2 | outer\nexchange-receiver | top | 1/2 | inner\nend-exchange", "accepts only incoming rows or end-exchange"),
+        ("exchange-nested-boundary", "exchange-receiver | top | 1/2 | outer\nchange-boundary | top | nested\nend-exchange", "accepts only incoming rows or end-exchange"),
+        ("exchange-duplicate", "exchange-receiver | top | 1/2 | duplicate\nincoming | water | 0\nincoming | water | 0\nend-exchange", "same incoming species twice"),
+        ("exchange-wrong-end", "exchange-receiver | top | 1/2 | wrong end\nend-boundary", "accepts only incoming rows or end-exchange"),
+        ("exchange-negative", "exchange-receiver | top | 1/2 | negative\nincoming | water | -1/100000\nend-exchange", "incoming molecular amounts must be nonnegative"),
+    ):
+        runner.refused(name, runner.document("1", malformed), reason, initial_solved=False)
+    runner.refused("exchange-incomplete", runner.document("0", "exchange-receiver | top | 1/2 | incomplete\nincoming | water | 0\nend-exchange"), "exactly one incoming amount for every existing species", initial_solved=True)
+    unknown = exchange("1/2", "0", "unknown identity").replace("end-exchange", "incoming | unknown | 0\nend-exchange")
+    runner.refused("exchange-unknown", runner.document("0", unknown), "exactly one incoming amount for every existing species", initial_solved=True)
+    runner.refused("exchange-zero-fraction", runner.document("0", exchange("0", "1/100000", "no displaced volume")), "zero-fraction receiver exchange cannot introduce new moles", initial_solved=True)
+    runner.refused("exchange-invalid-fraction", runner.document("0", exchange("11/10", "0", "invalid removed fraction")), "fraction in [0,1]", initial_solved=True)
+    concentrated = exchange("1/2", "9/1000", "first supported bath") + "\n" + exchange("1/2", "6/1000", "combined bath outside support")
+    runner.refused("exchange-combined-domain", runner.document("0", concentrated), "combined retained and incoming receiver moles", initial_solved=True)
+    runner.refused("exchange-after-drying", runner.document("0", drying() + "\n" + exchange("1/2", "0", "vapour is not a finite carrier")), "finite non-vapour contact reservoir", initial_solved=True)
+    runner.refused("exchange-tab-source", runner.document("0", exchange("1/2", "1/100000", "tab\tinside")), "non-control source or identity text", initial_solved=True)
+    shared_budget = runner.document("1/100000000", exchange("1/2", "1/100000", "refill after budget spent") + "\nadvance | 1/100000000").replace("1e-12 | 100000", "1e-12 | 4")
+    runner.refused("exchange-shared-budget", shared_budget, "budget", initial_solved=True)
+    too_many = (exchange("0", "0", "bounded zero exchange") + "\n") * 128
+    runner.refused("exchange-too-many-events", runner.document("0", too_many), "at most 128 actions", initial_solved=False)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", type=Path, required=True, help="already built native migrant_film executable")
@@ -264,6 +503,7 @@ def main() -> None:
         (fixtures / "hydrolysis-film.transport").read_text(encoding="utf-8"),
     )
     regressions(runner)
+    exchange_regressions(runner, (fixtures / "hydrolysis-film-refill.transport").read_text(encoding="utf-8"))
     print(f"Passed {runner.count} native CLI invocations, including strict JSONL and file/stdin equivalence.")
 
 

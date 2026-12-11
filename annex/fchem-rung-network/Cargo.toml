@@ -8,6 +8,7 @@ repository.workspace = true
 [dependencies]
 fchem-elements.workspace = true
 fchem-formulation.workspace = true
+fchem-polymer.workspace = true
 fs-ivl.workspace = true
 fs-math.workspace = true
 
@@ -17,4 +18,3 @@ workspace = true
 [dev-dependencies]
 fs-blake3.workspace = true
 fchem-molgraph.workspace = true
-fchem-polymer.workspace = true

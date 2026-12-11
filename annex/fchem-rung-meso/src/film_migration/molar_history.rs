@@ -13,7 +13,7 @@ use super::super::model::FilmReservoir;
 use super::super::solver::{CompensatedSum, sum};
 use super::{
     MolarBoundary, MolarFilmEvolution, MolarFilmProblem, MolarSpeciesEvolution, MolarTimeControl,
-    assemble, evolve_species, invalid, numeric,
+    assemble, evolve_species, invalid, numeric, receiver_amount_upper,
 };
 use crate::domain;
 use crate::migration::{Face, text_present};
@@ -251,10 +251,46 @@ impl MolarReceiverReplacement {
     }
 }
 
+/// Partial withdrawal from a well-mixed finite receiver followed by a refill.
+/// Incoming amounts are exact declared total moles in the replacement volume;
+/// they are not multiplied by the removed fraction a second time. The surviving
+/// old contents remain numerical and are never reclassified as a fresh charge.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarReceiverExchange {
+    time_s: Rational,
+    face: Face,
+    fraction: Rational,
+    source: String,
+    removed_by_species_mol: BTreeMap<String, f64>,
+    incoming_by_species_mol: BTreeMap<String, Rational>,
+}
+
+impl MolarReceiverExchange {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn face(&self) -> Face {
+        self.face
+    }
+    pub fn fraction(&self) -> Rational {
+        self.fraction
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn removed_by_species_mol(&self) -> &BTreeMap<String, f64> {
+        &self.removed_by_species_mol
+    }
+    pub fn incoming_by_species_mol(&self) -> &BTreeMap<String, Rational> {
+        &self.incoming_by_species_mol
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum MolarFilmEvent {
     Advance(MolarFilmAdvance),
     ReceiverReplacement(MolarReceiverReplacement),
+    ReceiverExchange(MolarReceiverExchange),
     BoundaryChange(MolarBoundaryChange),
 }
 
@@ -481,9 +517,12 @@ impl MolarFilmHistory {
     /// Replace a selected fraction of a common finite contact receiver with
     /// clean carrier of the same volume. Sealed species have no receiver amount;
     /// every participating species must share the receiver's role and volume.
+    /// That role must be absent at the opposite face for every species; a
+    /// shared cross-face bath needs a coupled withdrawal model.
     /// The new carrier contains none of the transported species. If the refill
-    /// supplies a tracked species, including water, its moles need a separately
-    /// declared charge through `change_boundary`.
+    /// supplies a tracked species, including water, use `exchange_receiver` with
+    /// explicit incoming moles, or replace the whole environment with
+    /// `change_boundary`.
     pub fn replace_receiver(&self, face: Face, fraction: Rational, source: String) -> Result<Self> {
         self.check_event_budget()?;
         text_present(&source, "receiver replacement source")?;
@@ -493,46 +532,7 @@ impl MolarFilmHistory {
                 "Declare the removed well-mixed carrier fraction; it is not a film desorption efficiency.",
             ));
         }
-        let face_index = match face {
-            Face::Substrate => 0,
-            Face::Top => 1,
-        };
-        let mut common: Option<(FilmReservoir, Rational)> = None;
-        for species in self.active_problem.species() {
-            let boundary = match face {
-                Face::Substrate => &species.substrate,
-                Face::Top => &species.top,
-            };
-            match boundary {
-                MolarBoundary::Sealed { .. } => {}
-                MolarBoundary::Partition {
-                    reservoir,
-                    volume_m3,
-                    ..
-                } if *reservoir != FilmReservoir::Vapour => {
-                    let identity = (*reservoir, *volume_m3);
-                    if common.is_some_and(|previous| previous != identity) {
-                        return Err(domain(
-                            "species at the replaced face do not share one receiver role and volume",
-                            "Declare one physical well-mixed receiver before applying a common carrier replacement.",
-                        ));
-                    }
-                    common = Some(identity);
-                }
-                _ => {
-                    return Err(domain(
-                        "receiver replacement requires a finite non-vapour contact reservoir",
-                        "Supply a finite partition receiver. An absorbing sink or vapour ledger is not a replaceable contact layer.",
-                    ));
-                }
-            }
-        }
-        if common.is_none() {
-            return Err(domain(
-                "the selected face has no finite receiver to replace",
-                "Declare a finite partition receiver at the selected face.",
-            ));
-        }
+        let face_index = replaceable_face(&self.active_problem, face)?;
         let mut next = self.clone();
         let mut removed_by_species_mol = BTreeMap::new();
         for state in &mut next.species {
@@ -559,6 +559,101 @@ impl MolarFilmHistory {
         Ok(next)
     }
 
+    /// Withdraw a fraction of a common finite receiver and refill its volume
+    /// with explicitly declared tracked molecules. `incoming_mol` gives total
+    /// moles in the refill, not a concentration or the final receiver amount.
+    /// Every existing species needs an entry, including explicit zeros; sealed
+    /// species cannot receive material. The same receiver role at the opposite
+    /// face of any species refuses this face-scoped withdrawal. A zero removed
+    /// fraction admits no new moles. The unchanged volume and instantaneous complete mixing are the
+    /// caller's physical premises, not a density or solvent-volume calculation.
+    ///
+    /// The unremoved numerical contents survive. Removed amounts enter the
+    /// wipe ledger and exact incoming charges enter the introduced ledger.
+    /// Film profiles, interface fluxes, boundary declarations, elapsed time and
+    /// solver work are unchanged. The mixed receiver must fit the existing
+    /// diffusion concentration support. No numerical amount becomes an exact
+    /// source declaration or reaction-checkpoint entry.
+    pub fn exchange_receiver(
+        &self,
+        face: Face,
+        fraction: Rational,
+        incoming_mol: BTreeMap<String, Rational>,
+        source: String,
+    ) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "receiver exchange source")?;
+        if fraction < Rational::ZERO || fraction > Rational::ONE {
+            return Err(domain(
+                "receiver exchange needs a fraction in [0,1]",
+                "Declare the withdrawn fraction of one well-mixed finite receiver and the total incoming moles in its replacement volume.",
+            ));
+        }
+        if incoming_mol.len() != self.species.len()
+            || !incoming_mol
+                .keys()
+                .eq(self.species.iter().map(|state| &state.id))
+        {
+            return Err(invalid(
+                "a receiver exchange needs exactly one incoming amount for every existing species, including explicit zeros",
+            ));
+        }
+        if incoming_mol.values().any(|amount| *amount < Rational::ZERO) {
+            return Err(invalid("incoming receiver moles must be nonnegative"));
+        }
+        if fraction.is_zero() && incoming_mol.values().any(|amount| !amount.is_zero()) {
+            return Err(invalid(
+                "a zero-fraction receiver exchange cannot introduce new moles",
+            ));
+        }
+        let face_index = replaceable_face(&self.active_problem, face)?;
+        let mut next = self.clone();
+        let mut removed_by_species_mol = BTreeMap::new();
+        for (state, input) in next.species.iter_mut().zip(self.active_problem.species()) {
+            let boundary = match face {
+                Face::Substrate => &input.substrate,
+                Face::Top => &input.top,
+            };
+            let incoming = incoming_mol[&state.id];
+            if matches!(boundary, MolarBoundary::Sealed { .. }) && !incoming.is_zero() {
+                return Err(invalid(
+                    "a sealed species cannot receive incoming receiver moles",
+                ));
+            }
+            let node = if face_index == 0 {
+                0
+            } else {
+                state.current_amount_mol.len() - 1
+            };
+            let (remaining, removed) = split_replacement(state.current_amount_mol[node], fraction)?;
+            let added = numeric(incoming, "incoming receiver charge")?;
+            let mixed = sum([remaining, added]);
+            if !mixed.is_finite()
+                || mixed < 0.0
+                || mixed > receiver_amount_upper(boundary, &input.diffusion, f64::MAX)
+            {
+                return Err(invalid(
+                    "the combined retained and incoming receiver moles exceed the declared molar diffusion concentration domain",
+                ));
+            }
+            state.current_amount_mol[node] = mixed;
+            state.wiped_by_face_mol[face_index].add(removed);
+            state.introduced_by_face_mol[face_index].add(added);
+            removed_by_species_mol.insert(state.id.clone(), removed);
+        }
+        next.audit()?;
+        next.events
+            .push(MolarFilmEvent::ReceiverExchange(MolarReceiverExchange {
+                time_s: self.elapsed_s,
+                face,
+                fraction,
+                source,
+                removed_by_species_mol,
+                incoming_by_species_mol: incoming_mol,
+            }));
+        Ok(next)
+    }
+
     /// Switch one face's exposure without resetting the evolved film profile.
     ///
     /// Supply exactly one new boundary for every existing species. This action
@@ -566,7 +661,8 @@ impl MolarFilmHistory {
     /// a new finite receiver then introduces its explicitly declared charge.
     /// Even when the role/volume is unchanged this is a complete replacement,
     /// not a rate change on a retained receiver. Use `replace_receiver` for
-    /// partial removal with clean same-volume carrier.
+    /// partial removal with clean same-volume carrier, or `exchange_receiver`
+    /// for a partial refill with explicitly declared tracked molecules.
     ///
     /// Geometry, temperature, state, diffusion, species identities, elapsed
     /// time and cumulative transport flux remain attached to the same history.
@@ -672,6 +768,61 @@ impl MolarFilmHistory {
         }
         Ok(())
     }
+}
+
+fn replaceable_face(problem: &MolarFilmProblem, face: Face) -> Result<usize> {
+    let mut common: Option<(FilmReservoir, Rational)> = None;
+    for species in problem.species() {
+        let boundary = match face {
+            Face::Substrate => &species.substrate,
+            Face::Top => &species.top,
+        };
+        match boundary {
+            MolarBoundary::Sealed { .. } => {}
+            MolarBoundary::Partition {
+                reservoir,
+                volume_m3,
+                ..
+            } if *reservoir != FilmReservoir::Vapour => {
+                let identity = (*reservoir, *volume_m3);
+                if common.is_some_and(|previous| previous != identity) {
+                    return Err(domain(
+                        "species at the replaced face do not share one receiver role and volume",
+                        "Declare one physical well-mixed receiver before applying a common carrier replacement.",
+                    ));
+                }
+                common = Some(identity);
+            }
+            _ => {
+                return Err(domain(
+                    "receiver replacement requires a finite non-vapour contact reservoir",
+                    "Supply a finite partition receiver. An absorbing sink or vapour ledger is not a replaceable contact layer.",
+                ));
+            }
+        }
+    }
+    let Some((receiver, _)) = common else {
+        return Err(domain(
+            "the selected face has no finite receiver to replace",
+            "Declare a finite partition receiver at the selected face.",
+        ));
+    };
+    if problem.species().iter().any(|species| {
+        let opposite = match face {
+            Face::Substrate => &species.top,
+            Face::Top => &species.substrate,
+        };
+        opposite.reservoir() == Some(receiver)
+    }) {
+        return Err(domain(
+            "a face-scoped receiver withdrawal cannot use a receiver role also present at the opposite face",
+            "Declare distinct physical receiver roles for independent faces. A shared cross-face bath needs an explicitly coupled withdrawal model covering every species.",
+        ));
+    }
+    Ok(match face {
+        Face::Substrate => 0,
+        Face::Top => 1,
+    })
 }
 
 fn split_replacement(amount: f64, fraction: Rational) -> Result<(f64, f64)> {
