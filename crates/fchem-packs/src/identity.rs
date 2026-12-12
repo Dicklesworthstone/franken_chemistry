@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 pub mod audit;
 mod census;
+pub mod curation;
 mod groups;
 mod lineage;
 mod sample;

@@ -603,6 +603,17 @@ repayment = "Share the MVC membership join, source decoding and seal checks acro
 due_date = "2027-01-10"
 status = "open"
 
+[[debt]]
+id = "DEBT-003"
+crate = "fchem-packs"
+category = "data-integrity"
+delta = 248
+rationale = "BD-121.01 rejects unpinned two-key evidence and binds blind transcriptions to the source, original conditions and one physical event before counting (§34.4, INV-DATA-91). Non-test LOC rose from 11463 to 11711."
+opened_date = "2026-12-12"
+repayment = "Consolidate canonical field parsing and source validation across curation, MVC and lineage. Preserve blind-pair rejection and exact-byte round trips. Recover at least 211 lines to return under the ceiling."
+due_date = "2027-01-10"
+status = "open"
+
 # [[debt]]
 # id = "DEBT-001"
 # crate = "fchem-elements"

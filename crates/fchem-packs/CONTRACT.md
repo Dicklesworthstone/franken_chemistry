@@ -21,6 +21,12 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   fchem-packs computes the split for consumers in fchem-vv. The census confers no validation or rights.
   BD-125 must repeat `tests/measurement_events.rs::mvc_tg_census` on the sealed MVC-0 inputs. The present
   fixture uses a parsed repeat identifier and synthetic readings. It establishes no measured Tg value.
+  For blind transcription (§34.4), use `identity::curation::TwoKeyExtraction` and `Pair::new`. The pair
+  hashes both canonical records in curator order. Check `same_model_family()` when reporting independence.
+  `Pair::transcriptions(source_bytes)` verifies the pin and requires the locator, event, unit and axes to
+  agree before handing the two readings to the census. Supply known dependence groups before counting.
+  Raw `Transcription` inputs still require external verification of the digest. Blindness, equation,
+  target class and tier are curator declarations. No reviewer authentication or evidence admission follows.
   Under §33.5, `Census::lineage_split` traces the first report to every primary source. It marks a whole group
   if any contributing publication reaches a declared handbook. A group can overlap both handbooks. Callers
   must exclude it from both corresponding holdouts. An absent reference list or unknown work refuses the audit.

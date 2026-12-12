@@ -82,6 +82,9 @@ impl codec::Field for TwoKeyDigest {
 }
 impl Occurrence {
     fn new(event: PhysicalMeasurementEventId, extraction: Extraction) -> Result<Self> {
+        if extraction.two_key_record == [0; 32] {
+            return Err(invalid("missing two-key extraction digest"));
+        }
         if !valid(&extraction.locator) || !valid(&extraction.extractor) || !valid(&extraction.unit)
         {
             return Err(invalid("missing locator, extractor or digitization unit"));

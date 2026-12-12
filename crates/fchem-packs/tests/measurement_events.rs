@@ -2039,3 +2039,161 @@ fn seeded_graph_and_tier_map_never_promote_a_dataset() {
     }
     check_property("BD-122.05", "tier-monotonicity", seed, start);
 }
+
+fn blind_reading(curator: &str) -> curation::TwoKeyExtraction {
+    use fchem_packs::{licence::LicenseTier, manifest::TargetClass, rights::CuratorId};
+    let original = record("blind-fixture", 5.0);
+    curation::TwoKeyExtraction {
+        source: *fs_blake3::hash_bytes(b"synthetic publication").as_bytes(),
+        tier: LicenseTier::AttributedFactsBounded,
+        publication: original.extraction.publication,
+        locator: original.extraction.locator,
+        curator: CuratorId::new(curator).unwrap(),
+        kind: curation::Curator::Human,
+        blind: true,
+        event: original.event,
+        value: original.value,
+        unit: original.extraction.unit,
+        axes: "x=time,y=T".into(),
+        uncertainty: None,
+        reading: curation::ReadingKind::Table,
+        equation: "Tg = midpoint(step)".into(),
+        target: TargetClass::IndependentEndpoint,
+    }
+}
+
+#[test]
+fn two_blind_readers_bind_one_source_and_two_occurrences() {
+    use curation::{Curator, Pair, TwoKeyExtraction};
+    let start = Instant::now();
+    let mut a = blind_reading("reader-a");
+    let mut b = blind_reading("reader-b");
+    let good = a.encode().unwrap();
+    assert_eq!(TwoKeyExtraction::parse(&good).unwrap(), a);
+    let fields: Vec<_> = good.split('\t').collect();
+    for i in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 17, 18] {
+        let mut broken = fields.clone();
+        broken[i] = "";
+        assert!(
+            TwoKeyExtraction::parse(&broken.join("\t")).is_err(),
+            "empty field {i}"
+        );
+    }
+    for damaged in [
+        good.trim_end().to_owned(),
+        good.replace("312000", "+312000"),
+        good.repeat(2),
+    ] {
+        assert!(TwoKeyExtraction::parse(&damaged).is_err());
+    }
+    assert!(Pair::new(&a, &a).is_err());
+    b.blind = false;
+    assert!(Pair::new(&a, &b).is_err());
+    b.blind = true;
+    b.source = [0; 32];
+    assert!(b.encode().is_err());
+    b.source = [1; 32];
+    assert!(Pair::new(&a, &b).is_err());
+    b.source = a.source;
+    a.kind = Curator::Agent {
+        model_family: "family-a".into(),
+    };
+    assert!(!Pair::new(&a, &b).unwrap().same_model_family());
+    b.kind = a.kind.clone();
+    let pair = Pair::new(&a, &b).unwrap();
+    assert!(pair.same_model_family());
+    assert!(pair.transcriptions(b"unrelated").is_err());
+    let source = b"synthetic publication";
+    let rows = pair.transcriptions(source).unwrap();
+    assert_eq!(
+        rows,
+        Pair::new(&b, &a).unwrap().transcriptions(source).unwrap()
+    );
+    assert_ne!(rows[0].occurrence().unwrap(), rows[1].occurrence().unwrap());
+    assert_eq!(
+        rows[0].extraction.two_key_record,
+        rows[1].extraction.two_key_record
+    );
+    let census = Census::build(&[work("blind-fixture")], &rows, &[]).unwrap();
+    assert_eq!(census.events().len(), 1);
+    b.value += 1;
+    let changed = Pair::new(&a, &b).unwrap().transcriptions(source).unwrap();
+    assert_ne!(
+        changed[0].occurrence().unwrap(),
+        rows[0].occurrence().unwrap()
+    );
+    assert_eq!(changed[0].event.id(), rows[0].event.id());
+    assert_ne!(changed[0].value, changed[1].value);
+    let mut unpinned = rows[0].clone();
+    unpinned.extraction.two_key_record = [0; 32];
+    assert!(Census::build(&[work("blind-fixture")], &[unpinned], &[]).is_err());
+    b.event = PhysicalMeasurementEvent::new(scan("blind-fixture", 10.0)).unwrap();
+    assert!(Pair::new(&a, &b).unwrap().transcriptions(source).is_err());
+    emit(
+        "curator_pair.jsonl",
+        &[Line::check("BD-121.01", "blind-pair", start)
+            .input("record", b3(good.as_bytes()))
+            .render()],
+    );
+}
+
+#[test]
+fn seeded_extraction_records_round_trip() {
+    use curation::{Curator, TwoKeyExtraction};
+    use fchem_packs::{licence::LicenseTier::*, manifest::TargetClass::*};
+    let start = Instant::now();
+    let seed = master_seed(12101);
+    for case in 0..CASES {
+        let s = case_seed(seed, case);
+        let mut rng = Rng::new(s);
+        let mut r = blind_reading(&format!("curator-{s}"));
+        r.source = *fs_blake3::hash_bytes(&s.to_le_bytes()).as_bytes();
+        r.locator = format!("Table {case} • row {}", rng.below(300));
+        r.tier = [
+            OpenRedistributable,
+            AttributedFactsBounded,
+            ShareAlikeIsolated,
+            QuarantinedNoRedistribute,
+        ][rng.index(4)];
+        if rng.chance(50) {
+            r.kind = Curator::Agent {
+                model_family: format!("m{}", rng.below(10)),
+            };
+        }
+        r.blind = rng.chance(80);
+        let mut fields = scan(
+            &format!("root-{s}"),
+            f64::from(u32::try_from(rng.below(100)).unwrap()),
+        );
+        fields.replicate = case;
+        fields
+            .conditions
+            .insert("humidity".into(), reading(0.3, "1"));
+        fields
+            .conditions
+            .insert("temperature".into(), reading(298.0, "K"));
+        r.event = PhysicalMeasurementEvent::new(fields).unwrap();
+        r.publication = r.event.lineage();
+        r.value = i128::from(rng.next_u64()) - i128::from(i64::MAX);
+        r.unit = ["K", "mK"][rng.index(2)].into();
+        r.axes = ["x=time,y=T", "x=T,y=time"][rng.index(2)].into();
+        r.uncertainty = rng.chance(50).then(|| u128::from(rng.below(50)));
+        r.equation = format!("T = reading({case})");
+        r.target = [
+            IndependentEndpoint,
+            IndirectUnderModel {
+                equation: r.equation.clone(),
+                assumptions: "calibrated".into(),
+            },
+            FittedParameter,
+            SecondaryCompilation,
+        ][rng.index(4)]
+        .clone();
+        let encoded = r.encode().unwrap_or_else(|e| panic!("seed={s} {r:?}: {e}"));
+        let copy =
+            TwoKeyExtraction::parse(&encoded).unwrap_or_else(|e| panic!("seed={s} {r:?}: {e}"));
+        assert_eq!(r, copy, "case={case} seed={s}");
+        assert_eq!(encoded, copy.encode().unwrap(), "case={case} seed={s}");
+    }
+    check_property("BD-121.01", "extraction-round-trip", seed, start);
+}

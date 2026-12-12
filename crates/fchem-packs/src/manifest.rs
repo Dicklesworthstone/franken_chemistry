@@ -115,7 +115,7 @@ fn root_cells(root: Option<&TypedRoot>) -> (&'static str, String, String) {
     }
 }
 
-fn target_cells(target: &TargetClass) -> (&'static str, String, String) {
+pub(crate) fn target_cells(target: &TargetClass) -> (&'static str, String, String) {
     match target {
         TargetClass::IndependentEndpoint => ("IndependentEndpoint", "-".into(), "-".into()),
         TargetClass::IndirectUnderModel {
@@ -124,6 +124,24 @@ fn target_cells(target: &TargetClass) -> (&'static str, String, String) {
         } => ("IndirectUnderModel", equation.clone(), assumptions.clone()),
         TargetClass::FittedParameter => ("FittedParameter", "-".into(), "-".into()),
         TargetClass::SecondaryCompilation => ("SecondaryCompilation", "-".into(), "-".into()),
+    }
+}
+
+pub(crate) fn parse_target(target: &str, a: &str, b: &str) -> Result<TargetClass> {
+    match target {
+        "IndirectUnderModel" => {
+            field(a, "equation")?;
+            field(b, "assumptions")?;
+            Ok(TargetClass::IndirectUnderModel {
+                equation: a.into(),
+                assumptions: b.into(),
+            })
+        }
+        _ if a != "-" || b != "-" => Err(bad(format!("target {target:?}"))),
+        "IndependentEndpoint" => Ok(TargetClass::IndependentEndpoint),
+        "FittedParameter" => Ok(TargetClass::FittedParameter),
+        "SecondaryCompilation" => Ok(TargetClass::SecondaryCompilation),
+        other => Err(bad(format!("target {other:?}"))),
     }
 }
 
@@ -233,17 +251,7 @@ impl MvcManifest {
                 }),
                 other => return Err(bad(format!("root {other:?}"))),
             };
-            let no_args = ta == "-" && tb == "-";
-            let target = match target {
-                "IndependentEndpoint" if no_args => TargetClass::IndependentEndpoint,
-                "IndirectUnderModel" => TargetClass::IndirectUnderModel {
-                    equation: ta.into(),
-                    assumptions: tb.into(),
-                },
-                "FittedParameter" if no_args => TargetClass::FittedParameter,
-                "SecondaryCompilation" if no_args => TargetClass::SecondaryCompilation,
-                other => return Err(bad(format!("target {other:?}"))),
-            };
+            let target = parse_target(target, ta, tb)?;
             manifest.push(MvcRow {
                 pack_id: PackId::parse(pack)?,
                 claim_id: claim.into(),

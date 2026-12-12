@@ -80,7 +80,7 @@ fn read(dir: &Path, file: &str) -> Result<String> {
     fs::read_to_string(dir.join(file)).map_err(|e| Refusal::io(&format!("read {file}"), &e))
 }
 
-fn decode<T: Canonical>(s: &str) -> Result<T> {
+pub(super) fn decode<T: Canonical>(s: &str) -> Result<T> {
     if !s.len().is_multiple_of(2)
         || !s
             .bytes()
