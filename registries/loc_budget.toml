@@ -592,6 +592,17 @@ repayment = "Consolidate the duplicate component traversals and extract the cano
 due_date = "2027-01-10"
 status = "open"
 
+[[debt]]
+id = "DEBT-002"
+crate = "fchem-packs"
+category = "data-integrity"
+delta = 767
+rationale = "BD-122.01 through .04 prevent shared roots, reprints, MD labels, late samples or stale audits from inflating ER-E1 evidence (INV-DATA-01/03/10). Non-test LOC rose from 10554 to 11321."
+opened_date = "2026-12-12"
+repayment = "Share the MVC membership join, source decoding and seal checks across registration and replay. Remeasure with the 13/14 and tamper controls intact, and seek an owner amendment for any residual overage."
+due_date = "2027-01-10"
+status = "open"
+
 # [[debt]]
 # id = "DEBT-001"
 # crate = "fchem-elements"

@@ -15,6 +15,41 @@ Pass a complete event-to-side map to `Census::split`. A split through a dependen
 `FCHEM-DATA-SPLIT-CUTS-GROUP`. The [MVC example](../../crates/fchem-packs/tests/measurement_events.rs) uses
 synthetic readings over one parsed repeat identifier. BD-125 owns the run on a sealed corpus.
 
+### Running a lineage audit
+
+Use a separate directory for each predeclared draw. Prepare the three tab-separated inputs below, then run
+
+```sh
+cargo run -j 1 --locked -p fchem-packs --bin fchem-pack -- audit-lineage --root "$workspace" --date "$audit_day" "$audit_dir"
+```
+
+Use the UTC audit date in YYYY-MM-DD form. The workspace needs a sealed `data/chemdb` observation partition.
+The command creates `sample.tsv` exclusively before opening `lineage.tsv`. It leaves the draw in place on failure.
+It writes a new `audit.tsv` and prints the same bytes on success. The inputs are
+
+- `manifest.tsv` from `MvcManifest::encode`, with a reported event and occurrence for every claim. Use full
+  display IDs. The manifest binds the partition seal. It does not authenticate the underlying measurements.
+- `frame.tsv` with one `draw` row (unsigned seed, positive per-family size), one `regime` row per family (name)
+  and a `member` row for every claim (pack ID, claim ID, PolymerSpecId, family). Separate all cells by tabs.
+  Each distinct polymer gets one rank. Small families contribute all their polymers.
+- `lineage.tsv` with `work` rows (role, lowercase hex of the canonical SourceWork). Roles are `B` for Bicerano,
+  `VK` for van Krevelen, `both` or `other`. Include both reference lists, even if unused. A `row` contains
+  lowercase hex of the canonical physical event, publication ID, locator, extractor, 64-digit lowercase hex
+  two-key digest, unit, digitization radius, signed value in ticks, family, repeatability, batch, lot, lab,
+  calibration, thesis, copied table, operator and pipeline. Use `-` for absent optional groups after family.
+  Put molecular dynamics labels on separate `md` rows (family, event ID). They contribute zero experiments.
+
+The [executable fixture](../../crates/fchem-packs/tests/measurement_events.rs) builds these inputs in
+`audit_dataset`. Preserve the BLAKE3 digest of `audit.tsv` independently when freezing the evidence draw.
+Pass that digest, the frozen corpus seal, the draw date and both directories to `identity::audit::admit`.
+It replays the audit and refuses a changed or late record. The caller supplies the trusted date and digest.
+No signature, external timestamp or human blinding is established here.
+
+Below 14 sampled clusters, keep the regime labelled with its count, shelve promotion and acquire MVC-2.
+At 14 or above, the count criterion permits continuing the evaluation. Neither result establishes rights,
+validation or a real Tg corpus audit. `Unmeasured::record` distinguishes an unavailable or blocked audit at
+the M1 date from an observed miss.
+
 ### Other foundations
 
 - `fchem-elements`: 118 element-symbol identities, the pinned and sourced CIAAW standard-atomic-weight pack, interval molar mass, checked exact `Rational` and `RationalInterval` arithmetic, the §30.1 canonical codec and the content identity `Id<K>`, and typed refusals with repair actions. BD-551 adds the pack's version, content hash and applicability predicate on every molar-mass claim, a pinned AME2020 nuclide-mass table for the stable nuclides of H, C, N and O (values cross-checked row by row against CIAAW's republication, uncertainties widened by k = 6), isotope-specific molar mass for labelled formulas as a separate claim, and the predicate check (`FCHEM-ID-ISOTOPE-CONVENTION`). BD-604 adds the five §45.5 numerical property types (numerical semantics, bound provenance, replay scope, stochastic estimand, portability) and their composition rules: a `Verified` claim needs `Proof`, `ExhaustiveDomain` or `VerifiedInterval` bound provenance, else `FCHEM-CLM-BOUND-UNPROVEN` (`require_sound_bound`).

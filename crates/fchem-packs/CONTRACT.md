@@ -31,6 +31,10 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   `Census::regime_counts` checks the entire occurrence inventory. It counts rows, distinct extractions, physical
   events and frozen dependence groups separately. The same group can occur in two regimes. Use its global ID
   to keep it intact across splits and to avoid counting it twice when pooling the regimes.
+  `identity::audit::run` registers the sample and emits the dated G-DATA-03 record. `identity::audit::admit`
+  checks a previously pinned record before an ER-E1 draw. See the [input format and
+  limitations](../../docs/implementation/SR0.md#running-a-lineage-audit). A passing integrity check can return
+  a shelved regime. Its label still carries the measured count and the MVC-2 fallback.
 
 - `licence`: `LicenseTier` (fchem-registry's interim §33.2 enum, re-exported: one type for one concept), `placement`
   → `Placement` (`data/chemdb`, `data/chemdb/sharealike`, `quarantine`), `parse_tier`, `FactsCap` (≤ 32 claims per
@@ -194,9 +198,9 @@ Nothing here computes a property value, so nothing here emits an epistemic colou
 | `FCHEM-NUM-NONFINITE` | A number not finite in f64 | Write a finite value |
 | `FCHEM-NUM-OVERFLOW` | A unit scale or converted value beyond its representation | Use a unit nearer the magnitude |
 | `FCHEM-DATA-RIGHTS-PURPOSE` | A use whose purpose no active grant or unexpired `ProvisionalGrant` covers, a frozen source (`KILL-DATA-90`), a PD-446 `Unknown` grant, or a malformed/unsigned `RightsRecord` (`BD-550`) | Obtain a verified basis, counsel re-sign, or unexpired `ProvisionalGrant` covering the purpose |
+| `FCHEM-DATA-LINEAGE-AUDIT-MISSING` | An ER-E1 draw lacks a timely, pinned audit that replays against the nominated seal (BD-122) | Run the registered G-DATA-03 audit and cite its record |
 
-Owned and not yet raised: `FCHEM-DATA-AXES-MISSING` (BD-126),
-`FCHEM-DATA-LINEAGE-AUDIT-MISSING` (BD-122). The row's other owners keep theirs: `fchem-cli`
+Owned and not yet raised: `FCHEM-DATA-AXES-MISSING` (BD-126). The row's other owners keep theirs: `fchem-cli`
 (`FCHEM-DATA-LAB-PROVENANCE-INCOMPLETE`), `fchem-formulation` and `fchem-vv`.
 
 Typed refusals with no §29.6 code (catalogue gap, reported to the lead; `Rule::code()` is `None`, logs carry

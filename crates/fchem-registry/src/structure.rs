@@ -23,9 +23,7 @@ use fchem_molgraph::MoleculeId;
 use fs_blake3::ContentHash;
 use std::fmt;
 
-pub use fchem_formulation::design::FormulationKind;
-pub use fchem_formulation::route::RouteKind;
-pub use fchem_formulation::{FormulationId, ProcessRouteId};
+pub use fchem_formulation::design::{FormulationId, FormulationKind, ProcessRouteId, RouteKind};
 pub use fchem_polymer::{NetworkKind, NetworkModelId, PolymerSpecId};
 
 /// Identity kind of a `StructureRef` record (§30.2 kind `structure`).
