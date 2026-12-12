@@ -14,7 +14,23 @@
 
 </div>
 
-> **Status: partial M0 implementation.** All twelve M0 crates exist with tests: exact arithmetic and atomic weights, formula parsing and reaction conservation, canonical molecular-graph identity, polymer specifications, exact water-aware formulations with their ingredient, route and candidate-design identities, content-addressed records, specimen and exposure-history identity, the claim core with its slot types and typed refusals, the deny-by-default admission verifier, licence-tiered data packs with a corpus seal, the gauntlet's gate registers, liveness harness and determinism and oracle gates, and the runtime with its resource contract. Three journeys run through `cargo xtask journey run`, and `cargo xtask ci` runs every workspace check and every journey on a candidate. J-B-02, the coating refusal, has the only green receipt. It shows that the question "won't turn sticky over time" is refused with a well-formed measurement plan, and it says nothing about service life. J0-touch and J0-network are red, because their later stages are not built and the claims registry withholds numbers it has no row for. `data/chemdb` is sealed with 4 curated CC-BY-4.0 literature packs (`docs/delivery/BD-056/seal_record.toml`). All 12 M0 crates and all 29 M0 CG gates (`G-RUNG-01` bundle included) are verified and recorded in `fchem-claims.json` on the single-ISA branch (`docs/delivery/SINGLE_ISA_BRANCH.md`); M0 exit (`BD-075`) remains honestly open pending `BD-027.07` (`ci --lane merge`), `BD-561.05` corresponding-author emails (`QUEUED`), and `BD-603.09` protected bare-main integration (`BD-020` `check-stack-lock`, `BD-026` `check-licenses`, `BD-061` oracle policy, and `BD-605` `upstream-audit` are verified and closed). The only admitted claims are K-VER's `Verified` model-free enclosures; no measured or validated chemistry claim is admitted.
+> **M0 is partially implemented.** The twelve M0 crates cover exact arithmetic and atomic weights, formulas and
+> reaction conservation, molecular graphs, polymers, water-aware formulations, ingredient and route identities,
+> content-addressed records, specimens and exposure histories. They also supply typed claims and refusals,
+> admission, pack licensing, the verification harness and resource controls. The sealed corpus contains
+> [four CC-BY-4.0 literature packs](docs/delivery/BD-056/seal_record.toml).
+>
+> Three journeys run through `cargo xtask journey run`. J-B-01 now reports the commanded index and active-hydrogen
+> balance conditional on the illustrative input cards. Network and tack stages remain absent. J-B-02 refuses the
+> service-life question and names the measurements needed to answer it. The synthetic J-A-01 recipe gives
+> a capsule mass fraction of 3/10 and an unscored upper budget of 60 kJ/kg of composite for full transition.
+> This estimate cannot establish cooling. The real profile still lacks a permitted, sealed matrix.
+>
+> **M0 exit (BD-075) remains open.** The [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) gate records in
+> `fchem-claims.json` describe `6d029021`. A strict check at `d4f35003` found 29 of 29 pending. The full merge
+> lane, current gate evidence, author requests and protected integration still need qualification. K-VER admits
+> model-free enclosures only. No measured or validated chemistry claim is admitted.
+> See the [review and verification results](docs/delivery/REALITY_CHECK_2026-12-11.md) for scope and revisions.
 > See [the implementation status](docs/implementation/SR0.md) for usage, verification and remaining boundaries.
 > The historical planning summary below describes the 2026-11-28 baseline.
 > This repository holds the comprehensive plan,
@@ -78,7 +94,7 @@
 
 | Exists now | Target state (the plan) |
 |---|---|
-| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, verified unit/integration suites across all 12 M0 crates + 70 `xtask` suites, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29/29 M0 CG gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
+| A Rust workspace with all twelve M0 crates (elements, formula, molgraph, polymer, formulation, registry, specimen, claim, admit, packs, vv, runtime), JSON examples, unit and integration suites for the crates and `xtask`, the journey runner with three journeys, `cargo xtask ci`, the claims registry with 29 historical single-ISA gate records, and a sealed `data/chemdb` holding 4 curated CC-BY-4.0 packs | Full M0 exit (`BD-075`), green flagship journeys, expanded measured corpus, and scientific admission |
 | The plan, version 0.9, dated 2026-11-28 | 28 main-workspace crates, a worker workspace, an MCP workspace and `xtask` (§44) |
 | The modes-of-reasoning case file, report and 152 audited claims | `fchem`, `fchemd` and `fchem-mcp` binaries over one verb registry (§29) |
 | The Brenner session, the idea wizard and the drafting spine (`planning/`) | Journeys `J0-touch`, `J0-network` and the coating refusal journey on every merge (§37) |
@@ -255,11 +271,9 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*, and every capability in this repository is partial today. No claims-registry row is green
-(all 29 M0 CG gate records and `G-RUNG-01` are recorded in `fchem-claims.json` on the single-ISA branch, while every
-claim row remains `ungated`, `J0-touch`/`J0-network` remain red, and M0 exit `BD-075` remains open pending `BD-027.07`,
-`BD-561.05`, and `BD-603.09`). Status reads *implemented* or *partial* by these seven items, never by
-effort spent.
+Anything less is *partial*. All 18 claims-registry rows derive `ungated`. A green stage can demonstrate an exact
+calculation or a correctly refused question while the broader capability remains partial. Apply the seven
+conditions above to each capability and check gate evidence at the candidate revision.
 
 "Implemented" says nothing about physical authority. An implemented capability may still emit only `Estimated` claims,
 and usually will. At M0, before `fchem-cli` exists (M1), item 7 is met by the `xtask journey` receipt schema
@@ -953,17 +967,18 @@ LICENSE                                         MIT with the OpenAI/Anthropic ri
 Cargo.toml  Cargo.lock  rust-toolchain.toml     root M0 workspace (12 fchem-* crates + xtask); nightly-2026-08-31
 .cargo/config.toml                              [build] jobs = 8; [env] RAYON_NUM_THREADS = "8" (RULE 1.1)
 franken-stack.lock  upstream.lock               foundation pins (§41.5) and upstream pack/xtask lock
-fchem-claims.json                               14 seed claim rows (all ungated / unimplemented at M0)
+fchem-claims.json                               18 claim rows, all ungated
 crates/fchem-*                                  the 12 M0 crates (elements, formula, molgraph, polymer, formulation,
                                                 registry, specimen, claim, admit, packs, runtime, vv)
 xtask/                                          std-only CI checks, plan compiler/scheduler, journey runner (§47.5)
 registries/                                     schedule, capacity, LOC budgets, licences, non-deletion, maturity, etc.
 plan/{spec,rendered}/                           structured plan registers (BD-600/601/610) and rendered tables
-data/{chemdb,chemreg,journeys,vv-corpus}/       empty sealed chemdb, chemreg vocab/rekey, 3 flagship journeys, V&V seed
+data/{chemdb,chemreg,journeys,vv-corpus}/       4 sealed literature packs, chemreg vocab/rekey, 3 flagship journeys, V&V seed
 ledger/                                         journey receipts and CI run logs
-probes/{w7-md-pilot,r002-tierb,r003-thermochem,r004-abinitio}/  4/5 live off-graph probes (ADR-016.8, ADR-122, ADR-125)
+probes/                                         w7-md-pilot, r002-tierb, r003-thermochem, r004-abinitio,
+                                                r005-mlip-scout (off-graph probes, ADR-016.8, ADR-122, ADR-125)
 tests/admission-smoke/                          off-graph admission harness (BD-005/006/007/010; + a-star-check/ ADR-121)
-annex/                                          staged off-graph network/meso physics prototypes (outside main workspace)
+annex/                                          staged network, meso and durability kernels outside the main workspace
 docs/{adr,delivery,implementation,templates}/   ADRs, import_beads.py, owner packet, upstream asks, CI/SR0 docs, CONTRACT template
 MOR_CASE.md  MOR_CLAIMS.jsonl  MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md  .mor/
 planning/                                       PLAN_SPINE.md, brenner/, idea_wizard/, reviews/, beads/, tools/, changelog/

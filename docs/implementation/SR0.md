@@ -13,7 +13,11 @@ This is a partial implementation of the M0 identity and formulation foundations,
 - `fchem-specimen`: `SpecimenRef` (lot-bound or virtual and marked synthetic), ordered `ExposureHistory` hashed in order and never as a dose, parent-bound state checkpoints and `ObservationRef` over FrankenSim's `fs-matdb`.
 - `fchem-claim`: the claim and colour core: FrankenSim's evidence envelope plus origin and form axes, sealed `EstimatedDeclaration`s and weakest-input composition, plus BD-048's slot types and slot registry (checked by `check-slots`). It also holds the typed refusal value (`{code, what, fix}`, BD-066) that the J-B-02 journey returns, and the proxy-transfer refusal (BD-068.06): a formulation claim whose evidence chain cites only gate results, model outputs or proxies refuses `FCHEM-CLM-PROXY-TRANSFER`, firing KILL-WEDGE-14 on a flagship journey. BD-450 adds operation-scoped permissions: an unordered `UsePermission`, grants built only by `grant()` under GR-0 to GR-8 (GR-2 and GR-3 recompute their exact binomial tests from the record's raw pairs), the implication rules IR-1 to IR-4, NL-07 composition and permission policy v1 (`registries/permission_policy.toml`, 26 ceiling rows quoted from the plan, fingerprint pinned). At M0 the rank and contrast records, family contracts and provider scopes are taken on the caller's word (until BD-063 and BD-117), GR-4 and GR-8 grant nothing (their inputs are uninhabited), and GR-7's K-VER admission exists only as a test stand-in (BD-075, BD-136). It mints neither `Verified` nor `Validated`.
 - `fchem-admit`: the only admission verifier (exactly one `AdmissionVerifier` impl, checked by `check-color`). K-VER mints `Verified{lo,hi}` only for model-free definitional claims from an enclosure it recomputes, and only when that enclosure's bound provenance is `Proof`, `ExhaustiveDomain` or `VerifiedInterval` (else `FCHEM-CLM-BOUND-UNPROVEN`); a requester's proposed colour is a private request field, never a public `Color`. K-OBS and K-PROMO deny every request at M0.
-- `fchem-packs`: licence tiers read from `data/chemreg/licence-map.toml` (a row with a single curator stays T-QUARANTINE), quarantine that keeps restricted bytes out of git, the corpus seal over `pack.bin` with a recomputed composite digest, MVC manifests, the NL-01 and NL-03 pack lints, `fs-matdb` pack import (FrankenSim's `seed-v1` packs read as `parity-unverified`), the `material-tsv-v1` emitter and the `fchem-pack` binary, plus BD-053's no-laundering lints and chemdb purity checks. BD-056 sealed the stores: `data/chemdb/SEAL` covers an empty corpus (no pack is curated and licence-cleared yet), `data/chemreg/SEAL` covers the five registry records, and `upstream.lock` pins the four FrankenSim `seed-v1` Tg packs as `parity-unverified` (no pinned xtask binary exists yet; BD-181). `fchem-pack seal --write --receipt` writes a seal only after re-verifying a passing `check-corpus-licenses` receipt.
+- `fchem-packs`: licence tiers read from `data/chemreg/licence-map.toml` (a row with a single curator stays T-QUARANTINE), quarantine that keeps restricted bytes out of git, the corpus seal over `pack.bin` with a recomputed composite digest, MVC manifests, the NL-01 and NL-03 pack lints, `fs-matdb` pack import (FrankenSim's `seed-v1` packs read as `parity-unverified`), the `material-tsv-v1` emitter and the `fchem-pack` binary, plus BD-053's no-laundering lints and chemdb purity checks.
+  The [BD-056 seal](../delivery/BD-056/seal_record.toml) covers four CC-BY-4.0 literature packs in
+  `data/chemdb`. The `data/chemreg` seal covers five registry records. The upstream lock pins the
+  FrankenSim xtask binary digest and four seed Tg packs. A binary pin alone establishes no parity
+  result. `fchem-pack seal --write --receipt` re-verifies a passing `check-corpus-licenses` receipt.
 - `fchem-vv`, behind the non-release `gauntlet` feature: the gate and planted-defect registers, the tolerance reader, the asymptotic-range fitter (G-VV-CG1-02) and the liveness harness (G-VV-CGR-06) with its `fchem-liveness` binary. Its first run over a full workspace test run found all 16 registered gates live (24 honest/planted pairs from nine crates); flipping one planted test to `FAILED` in that capture turns its gate red. It also holds the journey target that `cargo xtask journey run` drives, and the CG5 determinism gates and CGO oracle gates (`gauntlet::det`, `gauntlet::oracle`). The journey target carries the outcome ratchet (BD-068.07–.09): each stage's evaluation-context digest is recorded in the receipt, and a stage that was green may refuse later only under a registered invalidation event (content-addressed and attributed; none is accepted as cryptographically authenticated, OPEN-OWN-100); a refusal with the context unchanged fails as a regression. `xtask journey run` loads the registered events (`ledger/invalidations/*.event`) and the journey's baseline receipt, and the target applies the ratchet before the receipt is written (`journey::ledger`, BD-068.01).
 - `fchem-runtime`: the sole asupersync `Cx` constructor, the region tree, budgets mapped to RULE 1.1 envelopes and the versioned `RuntimeProfile`, plus BD-602 and BD-030's `ResourceContract`: the eleven §46.7 currencies charged separately, one allocator, a `KernelBudget` checked at every checkpoint, every attempt, retry and resume charged to its lineage, and the §46.8 campaign objects (running a campaign refuses `FCHEM-SUB-CAMPAIGN-UNAPPROVED` until OPEN-OWN-02 is ruled). Its limits are cooperative, not OS enforcement.
 - `fchem_formula::conservation::verify_reaction`: accepts signed rational coefficients, constructs the exact matrices and calls FrankenSim's conservation verifier unchanged. It checks element and charge bookkeeping; it does not solve reaction coefficients or establish chemical feasibility.
@@ -147,7 +151,8 @@ ceiling (total main workspace ~119.8k / 339.8k non-test LOC; 12 M0 product crate
 The owner ruled on 2026-11-30 that LOC budgets never block work: `loc` is a diagnostic, its bands and ceilings gate
 nothing, and no `BUDGET-AMEND` is needed.
 
-On `main` (working tree on top of `873b852a`):
+Historical verification on top of `873b852a` follows. For the review at `d4f35003` and subsequent local
+repairs see the [11 December reality check](../delivery/REALITY_CHECK_2026-12-11.md).
 
 - **Locks, registries, and merge-lane checks:** `franken-stack.lock` (`BD-004`) covers all 20 §41.4 rows (`FD-01`..`FD-20`); `registries/licences.toml`, `registries/trusted-boundary.toml`, `registries/capacity.toml`, and `registries/lifts.toml` are populated under `registries/non_deletion.toml` (`91` registries total). All **30** non-journey merge-lane `xtask` workspace checks pass, including `check-durability-horizon` (`docs/delivery/BD-139.04/on_time_roster.toml`), `check-stack-lock --integrity`, `check-licenses`, `check-journey-coverage` (`11/12` M0 crates exercised, `0` frozen), `plan check`, `plan schedule`, and `bundle-check` (`BD-553`/`G-DATA-94` over `planning/evidence-bundle/v1/`: `47` entries = `18` `Resolved` + `29` honestly `Unavailable` awaiting `BD-004.01`'s FrankenSim git bundle or `E039`).
 - **DSR qualification & integration (`BD-603`, `G-SUB-103`):** `xtask dsr-qualify` and `xtask integrate` verified across all 13 arms in scratch repos (out-of-tree policy authority, hermetic clean export, canonical BLAKE3 `execution_input_digest` with 1,000-case property, SHA-256 DSR aggregate receipt join, single-transaction bare-repo CAS). Hosted `dsr quality` build-host run and real `main` integration remain open (`BD-603.09`/`.10`).
@@ -159,8 +164,8 @@ On `main` (working tree on top of `873b852a`):
 - **Supplemental open-data discovery (`BD-014` / `BD-015` V2):** Append-only supplements `docs/delivery/BD-014_CROSSLINKED_PU_SERIES_SUPPLEMENT_V2.md` and `docs/delivery/BD-015_PCM_COMPOSITE_DOIS_SUPPLEMENT_V2.md` (leaving the BLAKE3-pinned `BD-073.05` baselines unmodified: `a2ef76dd...` and `2ee05fe8...`) record full-text-XML + Crossref-verified CC-BY-4.0 hits across 220+ screened Europe PMC XML records and OpenAlex snowballing: best neat crosslinked-PU series with direct raw DMA `E'` `5 → 6` members (`10.3390/polym13081255`), a pure-organic `10`-film sucrose-crosslinked PU family (`10.3390/ijms23147904`, `PMC9319899`, **8** with DMA `ν_d = E'/(3RT)` `IndirectUnderModel`, all 10 with DSC `Tg` + toluene swelling `ν_e` + gel% + tensile `± SD`), a borderline `8`-member siloxane-hybrid PU xerogel series (`10.3390/polym13234256`), a `4`-member PCU series (`10.3390/polym13244381`), and qualifying paraffin-in-polymer PCM DOIs `1/6 → 3/6` (`10.3390/polym13121987`, `10.3390/ma11101896`; plus non-counting M2 `J-A-03` foam-mechanics asset `10.3390/polym14194058` EPDM + RT70HC), while quarantining `10.1016/j.est.2024.110675` after Crossref revealed Elsevier TDM rather than CC-BY.
 - **Admission smoke, upstream asks, and tracker:** `docs/delivery/UPSTREAM_ASKS.toml` holds **26** Appendix F asks (`BD-011`, `BD-012`, and `BD-301.02` closed; `forwarded = ""` pending owner routing) with `KILL-SUB-05` checkpoints recorded in `docs/delivery/BD-140/kill_sub_05_checkpoints.toml` (`BD-140.01` closed; `2027-05-30` deadline) and `OPEN-OWN-02` updated in §53.2 (`BD-070.01` closed); `tests/admission-smoke/` covers `G-SUB-01`, `BD-005.03`, `G-SUB-02` (`BD-006`), `X-R1-8` (`BD-007`, `ADR-121`), and `G-SUB-03` (`BD-010.01–.03`, 3,880-item `v0_rustdoc_baseline.tsv`); `BD-068.03`/`.04`, `BD-003.03/.04/.06/.07/.08`, `BD-072` (`ADR-122`/`123`), `BD-011` (`.01–.04`), `BD-301.02`, `BD-140.01`, and `BD-070.01` are verified and closed (**57** beads closed total; all 39 remaining zero-blocker non-epics are genuinely waiting on owner rulings/actions, `2027-05-30` checkpoints, or open upstream deliverables); `probes/w7-md-pilot/` holds the std-only `X-B2-1` probe (`BD-009`). `cargo clippy --all-targets -- -D warnings` passes cleanly on `fchem-vv --features gauntlet`, `xtask`, `fchem-molgraph`, `fchem-polymer`, and `annex/`. Note: Linux `rch` builds `xtask` cleanly (`RCH-E327` keeps macOS `./target/debug/xtask` unoverwritten), so modified `xtask` subcommands (`check-gates`, `check-leads`, `check-chem-claims`) are executed remotely via `cargo run -p xtask -- ...` until a Darwin rebuild runs.
 
-`cargo xtask ci --lane merge` still does not pass end-to-end because the red M0 journeys (`J-A-01`, `J-B-01`) fail
-intentionally on withheld claims rows and missing sealed packs. `check-closures` passes against the live tracker.
+At that snapshot the merge lane remained red on J-A-01 and J-B-01. The current illustrative calculations and the
+remaining J-A-01 matrix failure are described [below](#journeys). Closure checks alone cannot establish merge eligibility.
 
 Builds and tests run under ADR-120's cooperative exception, not a qualified boundary
 (`docs/delivery/BUILD_PATH.md`). Its limits are cooperative: 8 jobs, 8 Rayon threads, 8 test threads and a
@@ -373,37 +378,51 @@ unadmitted, and the annex remains outside the M0 workspace schedule.
 
 ## Journeys
 
-`cargo xtask journey run <ID> --profile <p>` runs a spec from `data/journeys/` and records each stage's outcome,
-colour and verdict. J-A-01 (J0-touch), J-B-01 (J0-network) and J-B-02 (the coating refusal) are wired. At 2446116
-the first two recorded red receipts, as their `expected/` tables predict:
+`cargo xtask journey run <ID>` runs a bundle from `data/journeys/` and records the outcome, colour and verdict
+of each stage. Add `--profile <p>` for J-A-01. An absent later stage is neutral at M0. With `--json`,
+`result` contains the checked receipt, including the stage outputs and their registry keys. The `receipt`
+and `log` fields retain the file paths. Their BLAKE3 digests are `receipt_digest` and `log_digest`.
+Replays in the same ledger keep the first receipt and log intact. Later filenames include the log digest.
+Use the returned paths to retrieve a run. Only clean results can replace the comparison baseline.
 
-- J-A-01 known-answer: identity and recipe green. The latent-heat budget is evaluated (60 kJ/kg, `Estimated`) but
-  withheld, because `fchem-claims.json` has no row for it. Every later stage is `Absent` (not built).
-- J-A-01 real-anchor: identity `Failed`, because the FSRI memory-foam pack it names is not in the sealed corpus;
-  the stages after it fail with it.
-- J-B-01: identity green; stoichiometry is `Verified` through K-VER but withheld for the same missing claims rows;
-  later stages `Absent`.
+```sh
+cargo xtask journey run J-A-01 --profile known-answer --out-root target/foam --json
+cargo xtask journey run J-B-01 --out-root target/coating --json
+```
 
-A custom copy of J-B-01 can print the nominal commanded index and active-hydrogen balance. Set these root keys in its `recipe.toml`.
+- **J-A-01 known-answer** verifies the mass fraction of the entire capsule slot in the commanded feed.
+  The full-transition upper budget is 3/10 × 200,000 J/kg of capsules, or 60,000 J/kg of composite.
+  It remains an unscored `Estimated` prior. Neither composition closure nor a DSC integral licenses these
+  two distinct quantities. The calculation cannot establish useful heat transfer or a cooler surface.
+- **J-A-01 real-anchor** fails at identity because the specified FSRI memory-foam matrix is absent from the
+  sealed corpus. Its [rights record](../../data/chemreg/rights/fsri-materials.toml) grants no permission
+  to obtain the missing material, compute with it or use it for validation. No other foam stands in for it.
+- **J-B-01** verifies identity and the exact stoichiometric calculation. The old recipe at `d4f35003` lacked
+  both bindings. The updated [recipe](../../data/journeys/j-b-01-network/recipe.toml) selects the following
+  two existing rows.
 
 ```toml
 index_claims_row = "formulation/sr0-pu-conv-1/commanded-isocyanate-index"
 equivalents_claims_row = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents"
 ```
 
-Each key enables one quantity. Both values are conditional on PU-CONV-1 and the recipe’s declared card values. The runner records those conditions alongside the numbers. The checked-in J-B-01 bundle omits both keys.
+Each key enables one nominal quantity. The commanded index is `6100465829017/58101023566` and the balance
+is `2765596/13476421` equivalents under PU-CONV-1 and the declared card values. K-VER covers the conditional
+calculation. No network response, achieved conversion or tack follows. Missing keys withhold the corresponding
+values. Swapped keys fail. The stage records four receipt IDs for the two nominal values and their two
+ranges. Revocation of any one withdraws the joint statement with `FCHEM-CLM-NO-ADMISSION`.
 
-J-B-02's transcript, recorded at eb8c665, is the first green receipt. The owner's question "won't turn sticky over
-time" is a structured requirement file, and its honest M0 answer is a typed refusal, `FCHEM-DUR-SERVICE-LIFE`, whose
-fix is a measurement plan citing registered protocol ids; K-OBS and K-PROMO are asked and both deny. A green J-B-02
-says nothing about service life: it shows only that the question is refused with a well-formed, resolvable plan.
+**J-B-02** answers the service-life question with the typed refusal `FCHEM-DUR-SERVICE-LIFE` and a measurement
+plan citing registered protocols. K-OBS and K-PROMO both deny. The transcript at `873b852a` demonstrates
+a resolvable refusal. It gives no evidence about how long a coating will last.
 
 J0-touch also has a revocation fixture (BD-068.09). A registered revocation of its `w_pcm` K-VER receipt makes the
 recipe and latent-budget stages refuse `FCHEM-CLM-NO-ADMISSION` naming the event; integrity still passes and coverage
 falls by exactly those two stages.
 
-Adding the claims rows J-A-01 and J-B-01 lack (an owner decision) and curating the FSRI pack are open items, recorded
-on the tracker.
+The two new rows are `formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction` and
+`pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite`. They grant no operations. BD-027.12–13
+track permitted matrix evidence and the response to missing uncertainty.
 
 ## Staged network and thermal calculations
 
@@ -748,4 +767,4 @@ Exact arithmetic describes the encoded inputs. It cannot make an uncertain measu
 
 All arithmetic is checked. A computation may conservatively refuse if a bounded intermediate exceeds its representation even where a more elaborate symbolic reduction could fit; it never substitutes a tolerance or rounded result. Rational intervals enclose their input box without manufacturing a dependence model.
 
-Bead coverage is partial: week-1 foundation beads `BD-003`–`BD-010`, `BD-070`, `BD-139`, `BD-071.01`–`.06`, and `BD-550.11` (plus Barbell epics `FW-50`, `FW-54`, `FW-55`) are closed; all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), including harmonized M0 additions (`fchem_formula::stoichiometry::balance_reaction`, `Molecule::formula`, and `fchem-formulation` `pu::bound`/`basis::foam`/`basis::pcm_budget`/`basis::realized` modules plus the separately runnable staged `annex/` workspace), while their close-out items (gate evidence, ledger, DSR, full rustdoc `check-substrate`) remain open. BD-019, BD-020, BD-023 to BD-026, BD-027 (.01 to .03, .05, .06 and .04's `CI.md`), BD-030, BD-039, BD-048, BD-053 to BD-056, BD-059 to BD-062, BD-064 to BD-067, BD-602 and BD-604 have landed their functional items too, and BD-068 part of its own (.01, .02 and .06 to .09), with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; J-B-02's refusal receipt is the only green journey receipt. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
+Historical implementation inventory at the earlier refusal-only milestone follows. week-1 foundation beads `BD-003`–`BD-010`, `BD-070`, `BD-139`, `BD-071.01`–`.06`, and `BD-550.11` (plus Barbell epics `FW-50`, `FW-54`, `FW-55`) are closed; all twelve M0 crates' functional items are implemented (BD-028 to BD-038, BD-040 to BD-047, BD-049 to BD-052, BD-057 and BD-058), including harmonized M0 additions (`fchem_formula::stoichiometry::balance_reaction`, `Molecule::formula`, and `fchem-formulation` `pu::bound`/`basis::foam`/`basis::pcm_budget`/`basis::realized` modules plus the separately runnable staged `annex/` workspace), while their close-out items (gate evidence, ledger, DSR, full rustdoc `check-substrate`) remain open. BD-019, BD-020, BD-023 to BD-026, BD-027 (.01 to .03, .05, .06 and .04's `CI.md`), BD-030, BD-039, BD-048, BD-053 to BD-056, BD-059 to BD-062, BD-064 to BD-067, BD-602 and BD-604 have landed their functional items too, and BD-068 part of its own (.01, .02 and .06 to .09), with the same close-out items open. BD-063's gate activation and the journeys' later stages are still open. Jointly realized post-reaction composition and runner qualification remain open. The journey runner and `check-chem-claims` exist; J-B-02's refusal receipt was then the only green journey receipt. New feature code is intended to plug into those owners, rather than create a parallel evidence system.
