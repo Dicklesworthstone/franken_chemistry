@@ -97,13 +97,13 @@ fn slot_evidence(value: Option<Value>, name: &str) -> FormulationResult<BTreeMap
     let entries = match value {
         None => return Ok(BTreeMap::new()),
         Some(Value::Table(entries)) => entries,
-        _ => return Err(invalid(format!("{name} requires a table of slot names and sources"))),
+        _ => return Err(invalid(format!("{name} needs a slot table"))),
     };
     entries
         .into_iter()
         .map(|(slot, value)| match value {
             Value::Str(source) => Ok((slot, source)),
-            _ => Err(invalid(format!("{name} slot {slot:?} requires a quoted source"))),
+            _ => Err(invalid(format!("quote the source for {name}.{slot}"))),
         })
         .collect()
 }

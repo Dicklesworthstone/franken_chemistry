@@ -336,7 +336,10 @@ mpcm = "synthetic intact capsules"
         plain.compiled.id()
     );
     for (label, bad) in [
-        ("pu.inactive", with_pu.replace(r#""synthetic inactive""#, "false")),
+        (
+            "pu.inactive",
+            with_pu.replace(r#""synthetic inactive""#, "false"),
+        ),
         (
             "article.retained",
             with_pu.replace(r#""assumed complete retention in control""#, "false"),
