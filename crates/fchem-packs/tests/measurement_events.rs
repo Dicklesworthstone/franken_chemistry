@@ -194,7 +194,10 @@ fn record(key: &str, rate: f64) -> Transcription {
         event,
         extraction,
         value: 312000,
-        groups: Groupings::default(),
+        groups: Groupings {
+            family: Some(format!("family-{key}")),
+            ..Groupings::default()
+        },
     }
 }
 
@@ -341,4 +344,231 @@ fn group_partition_is_permutation_invariant_and_edges_only_merge() {
         }
     }
     check_property("BD-555.02", "group-partition", seed, start);
+}
+
+fn compilations() -> (Vec<SourceWork>, Vec<Transcription>) {
+    let mut works = vec![work("primary")];
+    let mut rows = Vec::new();
+    for name in ["handbook", "database"] {
+        let source = SourceWork::new(WorkType::Report, name, vec![works[0].id()]).unwrap();
+        let mut row = record("primary", 10.);
+        row.extraction.publication = source.id();
+        works.push(source);
+        rows.push(row);
+    }
+    (works, rows)
+}
+
+#[test]
+fn equivalence_preserves_disagreement_and_review() {
+    let start = Instant::now();
+    let (works, mut rows) = compilations();
+    let (a, b) = (rows[0].occurrence().unwrap(), rows[1].occurrence().unwrap());
+    let exact = Census::build(&works, &rows, &[]).unwrap();
+    assert_eq!((exact.events().len(), exact.occurrences().len()), (1, 2));
+    assert_eq!(exact.equivalence_key(a), exact.equivalence_key(b));
+    rows[1].value += 2;
+    let touching = Census::build(&works, &rows, &[]).unwrap();
+    assert_ne!(touching.equivalence_key(a), touching.equivalence_key(b));
+    assert!(touching.disagreements().is_empty());
+    rows[1].value += 1;
+    let conflict = Census::build(&works, &rows, &[]).unwrap();
+    assert_ne!(conflict.equivalence_key(a), conflict.equivalence_key(b));
+    assert_eq!(conflict.disagreements().len(), 1);
+    let review = Adjudication {
+        left: a,
+        right: b,
+        reviewers: ["alice".into(), "bob".into()],
+        reason: "source erratum".into(),
+    };
+    for bad in [
+        Adjudication {
+            reason: " ".into(),
+            ..review.clone()
+        },
+        Adjudication {
+            reviewers: ["alice".into(), "alice".into()],
+            ..review.clone()
+        },
+        Adjudication {
+            left: b,
+            ..review.clone()
+        },
+    ] {
+        assert!(Census::build(&works, &rows, &[bad]).is_err());
+    }
+    let reviewed = Census::build(&works, &rows, &[review]).unwrap();
+    assert_eq!(reviewed.equivalence_key(a), reviewed.equivalence_key(b));
+    assert_eq!(
+        reviewed.adjudications().next().unwrap().reason,
+        "source erratum"
+    );
+    assert_eq!(reviewed.disagreements(), conflict.disagreements());
+    assert_eq!(reviewed.occurrences(), conflict.occurrences());
+    assert_eq!(reviewed.occurrences()[&a].value, 312000);
+    assert_eq!(reviewed.occurrences()[&b].value, 312003);
+    rows[0].value = i128::MIN;
+    rows[1].value = i128::MAX;
+    assert_eq!(
+        Census::build(&works, &rows, &[])
+            .unwrap()
+            .disagreements()
+            .len(),
+        1
+    );
+    rows[0].extraction.digitization_radius = u128::MAX;
+    assert!(
+        Census::build(&works, &rows, &[])
+            .unwrap()
+            .disagreements()
+            .is_empty()
+    );
+    rows[0].extraction.unit = "K".into();
+    assert!(Census::build(&works, &rows, &[]).is_err());
+    rows[0].extraction = rows[1].extraction.clone();
+    assert!(Census::build(&works, &rows, &[]).is_err());
+    emit(
+        "discordance.jsonl",
+        &[Line::check("BD-555.03", "discordance", start)
+            .input("fixture", b3(include_bytes!("measurement_events.rs")))
+            .extra("events", reviewed.events().len().to_string())
+            .extra("occurrences", reviewed.occurrences().len().to_string())
+            .extra("disagreements", reviewed.disagreements().len().to_string())
+            .render()],
+    );
+}
+
+#[test]
+fn seeded_reprints_independent_scans_and_order() {
+    let start = Instant::now();
+    let seed = master_seed(55503);
+    for i in 0..CASES {
+        let s = case_seed(seed, i);
+        let mut rng = Rng::new(s);
+        let (mut works, mut rows) = random_rows(&mut rng);
+        let before = Census::build(&works, &rows, &[]).unwrap();
+        let j = rng.below(6) as usize;
+        let mut copy = rows[j].clone();
+        let reprint = SourceWork::new(WorkType::Report, "digest", vec![works[j].id()]).unwrap();
+        copy.extraction.publication = reprint.id();
+        copy.value += rng.below(6) as i128;
+        works.push(reprint);
+        rows.push(copy);
+        let after = Census::build(&works, &rows, &[]).unwrap();
+        assert_eq!(before.events(), after.events(), "reprint seed={s}");
+        assert_eq!(after.occurrences().len(), 7, "reprint seed={s}");
+        let second = record(&format!("source-{j}"), 11. + rng.below(60) as f64);
+        let second_id = second.event.id();
+        rows.push(second);
+        let both = Census::build(&works, &rows, &[]).unwrap();
+        assert_eq!(both.events().len(), 7, "independent seed={s}");
+        assert_eq!(
+            both.events()[&second_id],
+            both.events()[&rows[j].event.id()],
+            "scan seed={s}"
+        );
+        rng.shuffle(&mut works);
+        rng.shuffle(&mut rows);
+        assert_eq!(
+            both,
+            Census::build(&works, &rows, &[]).unwrap(),
+            "order seed={s}"
+        );
+    }
+    check_property("BD-555.03", "reprint-independent-order", seed, start);
+}
+
+const CUT: &str = "FCHEM-DATA-SPLIT-CUTS-GROUP";
+
+#[test]
+fn split_checks_family_and_inventory() {
+    use Side::{Calibration, Confirmation};
+    let start = Instant::now();
+    let works = [work("a"), work("b")];
+    let mut rows = [record("a", 10.), record("b", 10.)];
+    let (a, b) = (rows[0].event.id(), rows[1].event.id());
+    let request = [(a, Calibration), (b, Confirmation)].into();
+    let build = |rows: &[Transcription]| Census::build(&works, rows, &[]).unwrap();
+    let ok = build(&rows);
+    assert_eq!(
+        ok.split(&request).unwrap(),
+        Split {
+            calibration: vec![a],
+            confirmation: vec![b]
+        }
+    );
+    assert!(ok.split(&[(a, Calibration)].into()).is_err());
+    rows[0].groups.family = None;
+    assert!(build(&rows).split(&request).is_err());
+    rows[0].groups.family = rows[1].groups.family.clone();
+    let family = build(&rows);
+    assert_eq!(family.group_count(), 2);
+    let refusal = family.split(&request).unwrap_err();
+    assert_eq!(refusal.code(), Some(CUT));
+    emit(
+        "family.jsonl",
+        &[Line::check("BD-555.04", "family", start)
+            .input("fixture", b3(include_bytes!("measurement_events.rs")))
+            .refused(&refusal)
+            .render()],
+    );
+}
+
+#[test]
+fn seeded_splits_respect_all_shared_sources() {
+    use Side::{Calibration, Confirmation};
+    let start = Instant::now();
+    let seed = master_seed(55504);
+    for i in 0..CASES {
+        let s = case_seed(seed, i);
+        let mut rng = Rng::new(s);
+        let (works, rows) = random_rows(&mut rng);
+        let census = Census::build(&works, &rows, &[]).unwrap();
+        let request: std::collections::BTreeMap<_, _> = rows
+            .iter()
+            .map(|r| {
+                (
+                    r.event.id(),
+                    if rng.chance(50) {
+                        Calibration
+                    } else {
+                        Confirmation
+                    },
+                )
+            })
+            .collect();
+        // A path crosses the partition iff one original edge crosses it.
+        let crosses = rows.iter().any(|a| {
+            rows.iter().any(|b| {
+                let same_lab =
+                    a.groups.laboratory.is_some() && a.groups.laboratory == b.groups.laboratory;
+                let same_batch = a.groups.batch.is_some() && a.groups.batch == b.groups.batch;
+                (same_lab || same_batch) && request[&a.event.id()] != request[&b.event.id()]
+            })
+        });
+        match census.split(&request) {
+            Err(e) => assert!(crosses && e.code() == Some(CUT), "seed={s} error={e:?}"),
+            Ok(split) => {
+                assert!(!crosses, "seed={s} rows={rows:?}");
+                assert_eq!(
+                    split.calibration.len() + split.confirmation.len(),
+                    6,
+                    "seed={s}"
+                );
+                for (event, side) in request {
+                    assert_eq!(
+                        split.calibration.contains(&event),
+                        side == Calibration,
+                        "seed={s}"
+                    );
+                    assert_eq!(
+                        split.confirmation.contains(&event),
+                        side == Confirmation,
+                        "seed={s}"
+                    );
+                }
+            }
+        }
+    }
+    check_property("BD-555.04", "split", seed, start);
 }

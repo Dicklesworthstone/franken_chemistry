@@ -82,6 +82,8 @@ pub enum Rule {
     RightsPurpose,
     /// §30.9: incomplete or inconsistent event, source or transcription.
     MeasurementRecord,
+    /// §33.5, INV-DATA-91: a proposed calibration/confirmation split cuts a shared group.
+    SplitCutsGroup,
 }
 
 impl Rule {
@@ -95,6 +97,7 @@ impl Rule {
             Self::NonFinite => Some("FCHEM-NUM-NONFINITE"),
             Self::Overflow => Some("FCHEM-NUM-OVERFLOW"),
             Self::RightsPurpose => Some("FCHEM-DATA-RIGHTS-PURPOSE"),
+            Self::SplitCutsGroup => Some("FCHEM-DATA-SPLIT-CUTS-GROUP"),
             _ => None,
         }
     }
@@ -134,6 +137,7 @@ impl Rule {
             Self::SealRecord => "BD-056.05 seal record",
             Self::RightsPurpose => "§33.7 rights purpose",
             Self::MeasurementRecord => "§30.9 measurement identity",
+            Self::SplitCutsGroup => "§33.5 dependence split",
         }
     }
 }

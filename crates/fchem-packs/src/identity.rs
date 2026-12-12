@@ -10,7 +10,9 @@ pub use fchem_claim::refs::measurement::{
 };
 use std::collections::BTreeMap;
 
+mod census;
 mod groups;
+pub use census::{Adjudication, Census, Disagreement, Side, Split};
 pub use groups::{
     DependenceGroupId, Extraction, ExtractionOccurrenceId, Groupings, Transcription,
     dependence_groups,
