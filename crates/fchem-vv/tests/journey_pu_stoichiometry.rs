@@ -129,10 +129,25 @@ fn stage_two_gives_the_exact_index_and_balance_verified_through_kver() {
     )
     .unwrap_or_else(|e| panic!("{}", not_identified(&e)));
     assert_eq!(s.isocyanate, ("hdi_trimer".to_owned(), r("4153/100")));
+    // Compute the two OH contributions and divalent water independently of the compiled balance.
+    let hydroxyl = r("70")
+        .checked_mul(r("112"))
+        .unwrap()
+        .checked_add(r("10").checked_mul(r("330")).unwrap())
+        .unwrap()
+        .checked_div(r("56105"))
+        .unwrap();
+    let water = r("6/100")
+        .checked_mul(r("2"))
+        .unwrap()
+        .checked_div(r("18015/1000"))
+        .unwrap();
+    let equivalents = hydroxyl.checked_add(water).unwrap();
+    assert_eq!(s.equivalents.nominal, equivalents);
     let ew_nco = r("42017/10").checked_div(r("109/5")).expect("EW_NCO");
     let by_hand = r("100")
         .checked_mul(s.isocyanate.1.checked_div(ew_nco).expect("eq NCO"))
-        .and_then(|x| x.checked_div(s.equivalents.nominal))
+        .and_then(|x| x.checked_div(equivalents))
         .expect("index");
     assert_eq!(
         s.index.nominal, by_hand,
@@ -182,6 +197,88 @@ fn stage_two_gives_the_exact_index_and_balance_verified_through_kver() {
         )
         .extra("kver_receipt", json_str(&s.index.admitted_nominal.receipt)),
     );
+    log.finish();
+}
+
+#[test]
+fn every_coating_admission_is_addressable_and_a_revocation_withdraws_the_joint_statement() {
+    use fchem_vv::journey::invalidation::{
+        Derivation, EventKind, EventRegister, InvalidationEvent,
+    };
+    use fchem_vv::journey::ratchet;
+
+    const BEAD: &str = "BD-027.09";
+    const CODE: &str = "FCHEM-CLM-NO-ADMISSION";
+    let files = journey_files(DIR);
+    let bundle = Bundle::from_files(files.clone()).expect("bundle");
+    let spec = JourneySpec::from_bundle(&bundle).expect("spec");
+    let before = run(&files, BEAD).receipt;
+    let active = stage(&before, "stoichiometry");
+    assert_eq!(active.verdict, StageVerdict::Green);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut log = Log::new("bd027_09_revocation.jsonl");
+    for key in [
+        "kver_receipt",
+        "index_range_receipt",
+        "balance_receipt",
+        "balance_range_receipt",
+    ] {
+        let t = Instant::now();
+        let target = active
+            .produced
+            .iter()
+            .find(|p| p.key == key)
+            .and_then(|p| p.value.clone())
+            .expect(key);
+        assert!(seen.insert(target.clone()), "duplicate receipt for {key}");
+        let event = InvalidationEvent {
+            version: 1,
+            kind: EventKind::Revocation,
+            target: target.clone(),
+            superseded: None,
+            author: "coating-fixture".into(),
+            reviewer: "admission-fixture".into(),
+            rationale: format!("Withdraw the illustrative coating admission {key}"),
+            derives: Derivation::Refuse(CODE.into()),
+        };
+        let mut events = EventRegister::new();
+        let id = events.offer(&event.encode()).expect("valid revocation");
+        let derived = ratchet::derive(&spec.stages, &bundle, &before.stages, &events);
+        assert_eq!(derived.len(), 1, "{key}");
+        assert_eq!(derived[0].roots, ["stoichiometry".to_owned()].into());
+        let after = support::run_profile_under(
+            files.clone(),
+            None,
+            None,
+            Some(BEAD),
+            &fchem_vv::journey::stages::library(),
+            ratchet::invalidations(&spec.stages, &derived),
+            events,
+        )
+        .receipt;
+        assert_eq!(stage(&after, "identity").verdict, StageVerdict::Green);
+        let withdrawn = stage(&after, "stoichiometry");
+        assert!(
+            matches!(&withdrawn.outcome, StageOutcome::Refused { code, decides }
+            if code == CODE && decides.contains(&id) && decides.contains(&target)),
+            "{key}: {:?}",
+            withdrawn.outcome
+        );
+        assert!(withdrawn.produced.is_empty());
+        assert!(withdrawn.claim_colour.is_none() && withdrawn.admission_policy.is_none());
+        assert!(
+            after.stages[2..]
+                .iter()
+                .all(|s| matches!(s.outcome, StageOutcome::Absent { .. }))
+        );
+        log.push(
+            line(BEAD, "stoichiometry", "fchem-admit", &spec.id, "Refused", t)
+                .input(RECIPE, b3(&files[RECIPE]))
+                .input("event", b3(event.encode().as_bytes()))
+                .extra("revoked_key", json_str(key))
+                .refusal(Some(CODE)),
+        );
+    }
     log.finish();
 }
 

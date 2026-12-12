@@ -28,8 +28,9 @@ use fchem_formulation::{CompiledRecipe, PuRecipe, Rational, RationalInterval, Ro
 
 use super::StageOutcome;
 use super::identity::{self, NotIdentified};
+use super::invalidation::EventRegister;
 use super::reach::{Consumed, Destination};
-use super::recipe::{Admitted, Rule, admit, definitional};
+use super::recipe::{Admitted, Rule, admit_under, definitional};
 use super::runner::{Attempt, Execution, StageContext, StageImpl, StageReport, Value};
 
 /// One quantity at the nominals (exact) and over the ranges (enclosure), each K-VER-admitted.
@@ -86,6 +87,7 @@ fn admitted(
     key: &str,
     subject: [u8; 32],
     run: [u8; 32],
+    events: &EventRegister,
 ) -> Result<Admitted, NotIdentified> {
     let definition = Definition::PuStoichiometry {
         recipe: Box::new(pu.clone()),
@@ -97,7 +99,7 @@ fn admitted(
         rung: RUNG,
     };
     let claim = definitional(&definition, value, &rule, subject, run)?;
-    admit(&claim, &definition)
+    admit_under(&claim, &definition, events)
 }
 
 /// The conditional clause of the K-VER recomputation of `quantity` over `pu` (BD-551.04): what an admitted value of it
@@ -125,6 +127,17 @@ pub fn stoichiometry(
     compiled: &CompiledRecipe,
     subject: [u8; 32],
     run: [u8; 32],
+) -> Result<Stoichiometry, NotIdentified> {
+    stoichiometry_under(compiled, subject, run, &EventRegister::new())
+}
+
+// The journey publishes one conditional statement covering all four admissions. A withdrawn
+// receipt invalidates that statement even when the other three values still recompute.
+fn stoichiometry_under(
+    compiled: &CompiledRecipe,
+    subject: [u8; 32],
+    run: [u8; 32],
+    events: &EventRegister,
 ) -> Result<Stoichiometry, NotIdentified> {
     let spec = &compiled.spec;
     let isos: Vec<&String> = spec
@@ -177,6 +190,7 @@ pub fn stoichiometry(
                 "stoichiometry.active-h-equivalents",
                 subject,
                 run,
+                events,
             )?,
             admitted_range: admitted(
                 pu_r,
@@ -185,6 +199,7 @@ pub fn stoichiometry(
                 "stoichiometry.active-h-equivalents.range",
                 subject,
                 run,
+                events,
             )?,
             conditional_nominal: conditions(pu_n, PuQuantity::ActiveHEquivalents)?,
             conditional_range: conditions(pu_r, PuQuantity::ActiveHEquivalents)?,
@@ -199,6 +214,7 @@ pub fn stoichiometry(
                 "stoichiometry.isocyanate-index",
                 subject,
                 run,
+                events,
             )?,
             admitted_range: admitted(
                 pu_r,
@@ -207,6 +223,7 @@ pub fn stoichiometry(
                 "stoichiometry.isocyanate-index.range",
                 subject,
                 run,
+                events,
             )?,
             conditional_nominal: conditions(pu_n, index_q())?,
             conditional_range: conditions(pu_r, index_q())?,
@@ -250,6 +267,7 @@ pub fn check_reported(
         "stoichiometry.isocyanate-index",
         subject,
         [0; 32],
+        &EventRegister::new(),
     )
 }
 
@@ -329,7 +347,7 @@ impl StoichiometryStage {
             false
         };
         let run = fs_blake3::hash_bytes(ctx.file(&index.recipe).unwrap_or_default()).0;
-        let s = stoichiometry(&compiled, id.content_hash().0, run)?;
+        let s = stoichiometry_under(&compiled, id.content_hash().0, run, ctx.events)?;
         let (index_row, eq_row) =
             rows(ctx.file("recipe.toml").unwrap_or_default()).map_err(NotIdentified::Failed)?;
         Ok((s, index_row, eq_row, water_checked))
@@ -387,12 +405,17 @@ impl StageImpl for StoichiometryStage {
                         "fchem_admit::Admitter::admit_kver",
                         "fchem-admit",
                     ),
-                    into(
-                        "kver_receipt",
-                        "fchem_admit::Admitter::record",
-                        "fchem-admit",
-                    ),
                 ];
+                // The ratchet matches exact produced values, never substrings in display text.
+                let receipts = [
+                    ("kver_receipt", &s.index.admitted_nominal),
+                    ("index_range_receipt", &s.index.admitted_range),
+                    ("balance_receipt", &s.equivalents.admitted_nominal),
+                    ("balance_range_receipt", &s.equivalents.admitted_range),
+                ];
+                for (key, _) in receipts {
+                    consumed.push(into(key, "fchem_admit::Admitter::record", "fchem-admit"));
+                }
                 if water_checked {
                     consumed.push(into(
                         "stoichiometry_admission",
@@ -405,48 +428,48 @@ impl StageImpl for StoichiometryStage {
                         "fchem-elements",
                     ));
                 }
-                StageReport {
-                    outcome: StageOutcome::Evaluated,
-                    produced: vec![
-                        (
-                            "nco_oh_index".into(),
-                            Value::Number {
-                                text: s.index.nominal.to_string(),
-                                claims_row: index_row,
-                            },
-                        ),
-                        (
-                            "exact_equivalents_balance".into(),
-                            Value::Number {
-                                text: s.equivalents.nominal.to_string(),
-                                claims_row: eq_row,
-                            },
-                        ),
-                        (
-                            "kver_receipt".into(),
-                            Value::Id(s.index.admitted_nominal.receipt.clone()),
-                        ),
-                        (
-                            "stoichiometry_admission".into(),
-                            Value::Text(format!(
-                                "index and active-H balance of the commanded `{}` dose, at the nominals ({}) and over \
+                let mut produced = vec![
+                    (
+                        "nco_oh_index".into(),
+                        Value::Number {
+                            text: s.index.nominal.to_string(),
+                            claims_row: index_row,
+                        },
+                    ),
+                    (
+                        "exact_equivalents_balance".into(),
+                        Value::Number {
+                            text: s.equivalents.nominal.to_string(),
+                            claims_row: eq_row,
+                        },
+                    ),
+                    (
+                        "stoichiometry_admission".into(),
+                        Value::Text(format!(
+                            "index and active-H balance of the commanded `{}` dose, at the nominals ({}) and over \
                                  the datasheet ranges ({}), each Verified through K-VER under PU-CONV-1; receipts \
                                  {}, {}, {}, {}; index at the nominals: {}; index over the ranges: {}; balance at the \
                                  nominals: {}; balance over the ranges: {}; {SCOPE_NOTE}",
-                                s.isocyanate.0,
-                                s.index.admitted_nominal.semantics,
-                                s.index.admitted_range.semantics,
-                                s.index.admitted_nominal.receipt,
-                                s.index.admitted_range.receipt,
-                                s.equivalents.admitted_nominal.receipt,
-                                s.equivalents.admitted_range.receipt,
-                                s.index.conditional_nominal,
-                                s.index.conditional_range,
-                                s.equivalents.conditional_nominal,
-                                s.equivalents.conditional_range
-                            )),
-                        ),
-                    ],
+                            s.isocyanate.0,
+                            s.index.admitted_nominal.semantics,
+                            s.index.admitted_range.semantics,
+                            s.index.admitted_nominal.receipt,
+                            s.index.admitted_range.receipt,
+                            s.equivalents.admitted_nominal.receipt,
+                            s.equivalents.admitted_range.receipt,
+                            s.index.conditional_nominal,
+                            s.index.conditional_range,
+                            s.equivalents.conditional_nominal,
+                            s.equivalents.conditional_range
+                        )),
+                    ),
+                ];
+                produced.extend(receipts.map(|(key, admission)| {
+                    (key.to_owned(), Value::Id(admission.receipt.clone()))
+                }));
+                StageReport {
+                    outcome: StageOutcome::Evaluated,
+                    produced,
                     consumed,
                     spans: Vec::new(),
                     colour: Some(s.index.admitted_nominal.colour.into()),
