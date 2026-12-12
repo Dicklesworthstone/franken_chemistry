@@ -388,6 +388,23 @@ fn coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities()
         Some("pass")
     );
     assert_eq!(obj(&revoked, "baseline_updated"), &JsonValue::Bool(false));
+    // Different ledger events can change a verdict without changing the bundle or Git revision.
+    // The original trace, its replay and the revocation must all remain independently readable.
+    let mut paths = std::collections::BTreeSet::new();
+    for result in [&first, &replay, &revoked] {
+        for field in ["receipt", "log"] {
+            let file = obj(result, field).as_str().unwrap();
+            assert!(paths.insert(file), "overwritten ledger entry {file}");
+            let bytes = std::fs::read(file).expect("retained ledger entry");
+            assert_eq!(
+                obj(result, &format!("{field}_digest")).as_str(),
+                Some(b3::digest(&bytes).as_str())
+            );
+        }
+    }
+    let last_clean = std::fs::read_to_string(baseline.join("ledger/journeys/J-B-01/baseline.json"))
+        .expect("last clean baseline");
+    assert_eq!(parse_json(&last_clean).unwrap(), *again);
 
     let refusal = run_json(
         "durability",

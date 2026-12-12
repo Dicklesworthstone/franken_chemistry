@@ -561,6 +561,37 @@ pub fn verify(
     }
 }
 
+/// The canonical name binds the bundle and revision, not the event register or the run.
+/// Preserve that name for the first run. On replay the log digest distinguishes even two
+/// identical scientific results. Publish the receipt only after writing the complete log.
+fn write_run(canonical: &Path, receipt: &str, log: &str) -> Result<(PathBuf, PathBuf), String> {
+    let replay = canonical.with_extension(format!("{}.json", b3::hex(&b3::hash(log.as_bytes()))));
+    for path in [canonical, &replay] {
+        let log_path = path.with_extension("jsonl");
+        if path
+            .try_exists()
+            .map_err(|e| format!("inspect {}: {e}", path.display()))?
+        {
+            continue;
+        }
+        let mut file = match std::fs::File::create_new(&log_path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("create `{}`: {e}", log_path.display())),
+        };
+        file.write_all(log.as_bytes())
+            .map_err(|e| format!("write `{}`: {e}", log_path.display()))?;
+        std::fs::File::create_new(path)
+            .and_then(|mut f| f.write_all(receipt.as_bytes()))
+            .map_err(|e| format!("write `{}`: {e}", path.display()))?;
+        return Ok((path.to_owned(), log_path));
+    }
+    Err(format!(
+        "journey receipt or log already exists for replay {}",
+        replay.display()
+    ))
+}
+
 /// Run the journey end to end and write its receipt and log.
 pub fn run(req: &RunRequest) -> Result<RunResult, String> {
     let prep = prepare(req)?;
@@ -652,20 +683,16 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
             count("stages")
         ));
     }
-    let receipt_path = req.out_root.join(&rel);
-    let log_path = receipt_path.with_extension("jsonl");
-    if let Some(dir) = receipt_path.parent() {
+    let canonical = req.out_root.join(&rel);
+    if let Some(dir) = canonical.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create `{}`: {e}", dir.display()))?;
     }
-    std::fs::write(&receipt_path, receipt_text.as_bytes())
-        .map_err(|e| format!("write `{}`: {e}", receipt_path.display()))?;
     let mut log = String::new();
     for line in &lines {
         log.push_str(line);
         log.push('\n');
     }
-    std::fs::write(&log_path, log.as_bytes())
-        .map_err(|e| format!("write `{}`: {e}", log_path.display()))?;
+    let (receipt_path, log_path) = write_run(&canonical, &receipt_text, &log)?;
     let baseline_updated = clean_receipt(&receipt);
     if baseline_updated {
         let path = baseline_path(&req.out_root, &prep.id, prep.profile.as_deref());
