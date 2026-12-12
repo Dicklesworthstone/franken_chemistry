@@ -10,6 +10,7 @@ pub use fchem_claim::refs::measurement::{
 };
 use std::collections::BTreeMap;
 
+pub mod audit;
 mod census;
 mod groups;
 mod lineage;

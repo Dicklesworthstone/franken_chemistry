@@ -84,6 +84,8 @@ pub enum Rule {
     MeasurementRecord,
     /// G-DATA-03: incomplete frame or a late or altered sample (internal audit only).
     AuditSample,
+    /// INV-DATA-10: missing, altered or late audit at the ER-E1 boundary.
+    LineageAuditMissing,
     /// §33.5, INV-DATA-91: a proposed calibration/confirmation split cuts a shared group.
     SplitCutsGroup,
 }
@@ -100,6 +102,7 @@ impl Rule {
             Self::Overflow => Some("FCHEM-NUM-OVERFLOW"),
             Self::RightsPurpose => Some("FCHEM-DATA-RIGHTS-PURPOSE"),
             Self::SplitCutsGroup => Some("FCHEM-DATA-SPLIT-CUTS-GROUP"),
+            Self::LineageAuditMissing => Some("FCHEM-DATA-LINEAGE-AUDIT-MISSING"),
             _ => None,
         }
     }
@@ -140,6 +143,7 @@ impl Rule {
             Self::RightsPurpose => "§33.7 rights purpose",
             Self::MeasurementRecord => "§30.9 measurement identity",
             Self::AuditSample => "G-DATA-03 sample registration",
+            Self::LineageAuditMissing => "INV-DATA-10 lineage audit",
             Self::SplitCutsGroup => "§33.5 dependence split",
         }
     }

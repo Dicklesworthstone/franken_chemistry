@@ -161,6 +161,23 @@ impl AuditFrame {
         Ok(AuditSample { selected, record })
     }
 
+    /// For replay only. The caller independently pins the audit digest and
+    /// the audit callback checks the existing registration on both sides.
+    pub(super) fn replay(
+        self,
+        directory: &Path,
+        seed: u64,
+        size: usize,
+    ) -> Result<RegisteredSample> {
+        let sample = self.draw(seed, size)?;
+        Ok(RegisteredSample {
+            path: directory.join("sample.tsv"),
+            root: self.root,
+            seal: self.seal,
+            sample,
+        })
+    }
+
     /// A preview is never accepted as input. Recompute and persist the draw
     /// before any audit callback may run. Never overwrite a prior registration.
     pub fn register(

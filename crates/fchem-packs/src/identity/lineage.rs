@@ -80,6 +80,18 @@ impl Census {
         bicerano: &BTreeSet<SourceWorkId>,
         van_krevelen: &BTreeSet<SourceWorkId>,
     ) -> Result<BTreeMap<String, RegimeCount>> {
+        self.count_selected(regimes, bicerano, van_krevelen, &self.row_counts)
+    }
+
+    // Restrict the counts, never the graph. Unselected rows can still bridge
+    // laboratory, batch or source dependencies between two sampled events.
+    pub(super) fn count_selected(
+        &self,
+        regimes: &[&str],
+        bicerano: &BTreeSet<SourceWorkId>,
+        van_krevelen: &BTreeSet<SourceWorkId>,
+        selected: &BTreeMap<super::ExtractionOccurrenceId, usize>,
+    ) -> Result<BTreeMap<String, RegimeCount>> {
         let mut counts = BTreeMap::new();
         for &name in regimes {
             if !valid(name)
@@ -92,22 +104,32 @@ impl Census {
         }
         let split = self.lineage_split(bicerano, van_krevelen)?;
         let mut families = BTreeMap::new();
-        for (id, row) in self.occurrences() {
+        for row in self.occurrences().values() {
             let name = row
                 .groups
                 .family
                 .as_deref()
                 .ok_or_else(|| invalid("missing audit family"))?;
-            let count = counts
-                .get_mut(name)
-                .ok_or_else(|| invalid("undeclared family regime"))?;
+            if !counts.contains_key(name) {
+                return Err(invalid("undeclared family regime"));
+            }
             let event = row.event.id();
-            count.rows += self.row_counts[id];
+            if families
+                .insert(event, name)
+                .is_some_and(|prior| prior != name)
+            {
+                return Err(invalid("copies of an event disagree on family regime"));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        for (id, &rows) in selected {
+            let event = self.occurrences()[id].event.id();
+            let count = counts
+                .get_mut(families[&event])
+                .ok_or_else(|| invalid("undeclared family regime"))?;
+            count.rows += rows;
             count.occurrences += 1;
-            if let Some(prior) = families.insert(event, name) {
-                if prior != name {
-                    return Err(invalid("copies of an event disagree on family regime"));
-                }
+            if !seen.insert(event) {
                 continue;
             }
             let group = self.events()[&event];

@@ -13,6 +13,7 @@
 //! fchem-pack resolve [--root <workspace>] <pack_id>   resolve a card's pack id under the data/chemdb seal
 //! fchem-pack licence [--root <workspace>] <string>    the tier the licence map gives a verbatim licence string
 //! fchem-pack rights audit [--root <workspace>] [--date YYYY-MM-DD] <artefact>
+//! fchem-pack audit-lineage [--root <workspace>] --date YYYY-MM-DD <audit-directory>
 //!                                                     print the eight-purpose RightsProfile table beside evidence colour
 //!                                                     (omitting --date defaults fail-closed to 9999-12-31 so expiring grants stay denied)
 //! fchem-pack tracked                                  read `git ls-files` on stdin; list tracked cache/evidence/quarantine paths
@@ -52,7 +53,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record> [options]";
+const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record|audit-lineage> [options]";
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("fchem-pack: {why}\n{USAGE}");
@@ -80,7 +81,7 @@ fn spec(cmd: &str) -> Option<Spec> {
             "seal-record" => (&["root", "date"], &["print", "write"], false),
             "lint" => (&["root", "rules"], &[], true),
             "resolve" | "licence" => (&["root"], &[], true),
-            "rights" => (&["root", "date"], &[], true),
+            "rights" | "audit-lineage" => (&["root", "date"], &[], true),
             "tracked" => (&[], &[], false),
             "parity" => (&["root"], &[], false),
             "import-upstream" => (&["lock", "xtask", "manifest", "cache"], &[], true),
@@ -685,6 +686,32 @@ fn main() -> ExitCode {
         }
     };
     let outcome = match cmd.as_str() {
+        "audit-lineage" => {
+            let directory = match one("audit directory") {
+                Ok(d) => PathBuf::from(d),
+                Err(code) => return code,
+            };
+            let Some(date) = args.value("date") else {
+                return usage("audit-lineage requires --date");
+            };
+            let audit = args.root().and_then(|root| {
+                fchem_packs::identity::audit::run(
+                    &root.join("data/chemdb"),
+                    &directory,
+                    Date::parse(date)?,
+                )
+            });
+            match audit {
+                Ok(text) => {
+                    print!("{text}");
+                    Ok(())
+                }
+                Err(e) => {
+                    eprintln!("outcome=refused");
+                    Err(e)
+                }
+            }
+        }
         "seal" => seal(&args),
         "lint" => match lint(&args) {
             Ok(true) => return ExitCode::SUCCESS,
@@ -701,7 +728,11 @@ fn main() -> ExitCode {
         },
         "rights" => match args.positional.as_slice() {
             [sub, artefact] if sub == "audit" => rights_cmd(&args, artefact),
-            [sub, _] => return usage(&format!("unknown `rights` subcommand `{sub}` (expected `audit`)")),
+            [sub, _] => {
+                return usage(&format!(
+                    "unknown `rights` subcommand `{sub}` (expected `audit`)"
+                ));
+            }
             _ => return usage("rights takes `audit <artefact>`"),
         },
         "tracked" => {

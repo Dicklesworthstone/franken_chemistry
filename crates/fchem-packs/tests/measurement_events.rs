@@ -1474,3 +1474,239 @@ fn seeded_compilations_cannot_inflate_or_reorder_clusters() {
     }
     check_property("BD-122.03", "compilation-and-row-order", seed, start);
 }
+
+// Build synthetic, typed MVC roots and their original canonical source bytes.
+// Only the on-disk consumer is used below. The source label and tick values
+// make no claim about the contents of an actual measured polymer pack.
+fn audit_dataset(
+    corpus: &fchem_packs::seal::SealedCorpus,
+    n: usize,
+    seed: u64,
+    bridge: bool,
+) -> std::path::PathBuf {
+    use fchem_packs::manifest::{MvcManifest, TypedRoot};
+    use fchem_registry::structure::PolymerSpecId;
+    let dir = support::scratch("lineage-inputs");
+    let hex = |bytes: Vec<u8>| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let (blind, mut members) = audit_inputs(corpus, &[n]);
+    let mut manifest = MvcManifest::new();
+    let size = if bridge { 2 } else { 50 };
+    let mut frame = format!("draw\t{seed}\t{size}\nregime\tfamily-0\n");
+    for (i, m) in members.iter_mut().enumerate() {
+        m.polymer = PolymerSpecId::from_full_bytes([i as u8; 32]);
+        frame.push_str(&format!(
+            "member\t{}\t{}\t{}\t{}\n",
+            m.pack_id,
+            m.claim_id,
+            m.polymer.display(),
+            m.regime
+        ));
+    }
+    let selected = AuditFrame::new(&corpus.root, &blind, &["family-0"], &members)
+        .unwrap()
+        .draw(seed, size)
+        .unwrap();
+    let mut lineage = format!(
+        "md\tfamily-0\t{}\n",
+        record("md-only", 10.).event.id().display()
+    );
+    for (i, m) in members.iter().enumerate() {
+        let w = work(&format!("source-{seed}-{i}"));
+        let role = match i {
+            0 => "B",
+            1 => "VK",
+            _ => "other",
+        };
+        let row = measurement(&w);
+        let mut item = blind
+            .rows()
+            .iter()
+            .find(|x| x.claim_id == m.claim_id)
+            .unwrap()
+            .clone();
+        let event = row.event.id().display();
+        item.event_id = Some(event.clone());
+        item.typed_root = Some(TypedRoot::ReportedEvent {
+            event,
+            occurrence: row.occurrence().unwrap().display(),
+        });
+        manifest.push(item).unwrap();
+        let (lot, lab) = if !bridge {
+            ("-", "-")
+        } else {
+            match selected.selected["family-0"]
+                .iter()
+                .position(|p| *p == m.polymer)
+            {
+                Some(0) => ("shared-lot", "-"),
+                Some(_) => ("-", "shared-lab"),
+                None => ("shared-lot", "shared-lab"),
+            }
+        };
+        lineage.push_str(&format!(
+            "work\t{role}\t{}\nrow\t{}\t{}\tTable 1, A\treader-a\t{}\tmK\t1\t312000\tfamily-0\t-\t-\t{lot}\t{lab}\t-\t-\t-\t-\t-\n",
+            hex(codec::encode(&w)),hex(codec::encode(&row.event)),w.id().display(),"0d".repeat(32)
+        ));
+    }
+    for (name, data) in [
+        ("manifest", manifest.encode()),
+        ("frame", frame),
+        ("lineage", lineage),
+    ] {
+        std::fs::write(dir.join(format!("{name}.tsv")), data).unwrap();
+    }
+    dir
+}
+
+#[test]
+fn audit_cli_counts_and_requires_timely_pinned_evidence() {
+    use audit::Unmeasured;
+    use fchem_packs::rights::Date;
+    use std::fs;
+    let start = Instant::now();
+    let corpus = audit_partition("1734");
+    let date = Date::parse("2026-12-10").unwrap();
+    let early = Date::parse("2026-12-09").unwrap();
+    let cmd = |dir: &std::path::Path| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_fchem-pack"))
+            .args(["audit-lineage", "--root"])
+            .arg(corpus.root.parent().unwrap().parent().unwrap())
+            .args(["--date", "2026-12-10"])
+            .arg(dir)
+            .output()
+            .unwrap()
+    };
+    let mut lines = Vec::new();
+    for (n, disposition) in [
+        (13, "MEASURED-MISS\tCriterionNotMet\tInconclusive\tShelve"),
+        (14, "NOT-FIRED\tCriterionMet\tInconclusive\tContinue"),
+    ] {
+        let dir = audit_dataset(&corpus, n, 42, false);
+        let check = |seal, pin, at| audit::admit(&corpus.root, &dir, seal, pin, at);
+        let missing = |refusal: fchem_packs::Refusal| {
+            assert_eq!(refusal.code(), Some("FCHEM-DATA-LINEAGE-AUDIT-MISSING"));
+            assert!(refusal.reason.contains(&support::b3_of(&corpus.digest)));
+            assert!(refusal.reason.contains(corpus.root.to_str().unwrap()));
+            assert_eq!(
+                refusal.repair,
+                "run the registered G-DATA-03 audit and cite its record"
+            );
+        };
+        missing(check(corpus.digest, None, date).unwrap_err());
+        let result = cmd(&dir);
+        assert!(result.status.success(), "{result:?}");
+        let text = String::from_utf8(result.stdout).unwrap();
+        assert!(
+            text.contains(&format!(
+                "clusters\t{n}\tbicerano\t1\tnon_bicerano\t{}\tvan_krevelen\t1",
+                n - 1
+            )),
+            "{text}"
+        );
+        assert!(
+            text.contains("md_labels\tfamily-0\t1\n") && text.contains(disposition),
+            "{text}"
+        );
+        assert_eq!(text.contains("acquire MVC-2"), n < 14);
+        let digest = |s: &str| Some(*fs_blake3::hash_bytes(s.as_bytes()).as_bytes());
+        let pin = digest(&text);
+        assert_eq!(check(corpus.digest, pin, date).unwrap(), text);
+        missing(check(corpus.digest, Some([0; 32]), date).unwrap_err());
+        missing(check(corpus.digest, pin, early).unwrap_err());
+        assert!(check([1; 32], pin, date).is_err());
+        let duplicate = cmd(&dir);
+        assert_eq!(duplicate.status.code(), Some(1));
+        let err = String::from_utf8(duplicate.stderr).unwrap();
+        assert!(
+            err.contains("outcome=refused") && err.contains("cannot register"),
+            "{err}"
+        );
+        assert!(!err.contains("FCHEM-DATA-LINEAGE-AUDIT-MISSING"));
+        if n == 13 {
+            for action in ["Continue", ""] {
+                let forged = text.replace("Shelve", action);
+                fs::write(dir.join("audit.tsv"), &forged).unwrap();
+                missing(check(corpus.digest, digest(&forged), date).unwrap_err());
+            }
+        } else {
+            let source = dir.join("lineage.tsv");
+            let changed = fs::read_to_string(&source)
+                .unwrap()
+                .replace("312000", "315000");
+            fs::write(source, changed).unwrap();
+            missing(check(corpus.digest, pin, date).unwrap_err());
+        }
+        lines.push(
+            Line::check("BD-122.04", format!("cli-{n}"), start)
+                .input("fixture", b3(include_bytes!("measurement_events.rs")))
+                .input("seal", support::b3_of(&corpus.digest))
+                .input("audit", b3(text.as_bytes()))
+                .seed(42)
+                .extra("clusters", n.to_string())
+                .extra("md_labels", "1".into())
+                .extra("kill_data_01", support::json_str(disposition))
+                .render(),
+        );
+    }
+    for reason in [Unmeasured::Unavailable, Unmeasured::OperationallyBlocked] {
+        let text = reason.record(date, "family-0").unwrap();
+        assert!(text.contains(&format!(
+            "UNMEASURED-KILLED\t{reason:?}\tInconclusive\tShelve"
+        )));
+        assert!(
+            text.contains("2026-12-10")
+                && text.contains("acquire MVC-2")
+                && !text.contains("MEASURED-MISS")
+        );
+    }
+    let dir = audit_dataset(&corpus, 3, 17, true);
+    let text = audit::run(&corpus.root, &dir, date).unwrap();
+    assert!(text.contains("events\t2\tclusters\t1"), "{text}");
+    let dir = audit_dataset(&corpus, 3, 18, false);
+    let path = dir.join("lineage.tsv");
+    let text = fs::read_to_string(&path).unwrap();
+    let md_id = record("md-only", 10.).event.id().display();
+    let real_id = measurement(&work("source-18-0")).event.id().display();
+    fs::write(&path, text.replace(&md_id, &real_id)).unwrap();
+    assert!(
+        audit::run(&corpus.root, &dir, date)
+            .unwrap_err()
+            .reason
+            .contains("MD label")
+    );
+    assert!(dir.join("sample.tsv").is_file() && !dir.join("audit.tsv").exists());
+    emit("bd122_04_cli.jsonl", &lines);
+}
+
+#[test]
+fn seeded_audit_replays_shuffled_sources_and_assignments() {
+    use std::fs;
+    let start = Instant::now();
+    let seed = master_seed(12204);
+    let date = fchem_packs::rights::Date::parse("2026-12-10").unwrap();
+    let corpus = audit_partition("1459");
+    for i in 0..CASES {
+        let case = case_seed(seed, i);
+        let mut rng = Rng::new(case);
+        let n = 2 + rng.index(14);
+        let dir = audit_dataset(&corpus, n, case, false);
+        let text =
+            audit::run(&corpus.root, &dir, date).unwrap_or_else(|e| panic!("seed={case} {e}"));
+        for file in ["frame.tsv", "lineage.tsv"] {
+            let path = dir.join(file);
+            let input = fs::read_to_string(&path).unwrap();
+            let mut lines: Vec<_> = input.lines().collect();
+            rng.shuffle(&mut lines);
+            fs::write(&path, lines.join("\n") + "\n").unwrap();
+        }
+        let result = audit::admit(
+            &corpus.root,
+            &dir,
+            corpus.digest,
+            Some(*fs_blake3::hash_bytes(text.as_bytes()).as_bytes()),
+            date,
+        );
+        assert_eq!(result, Ok(text), "seed={case}");
+    }
+    check_property("BD-122.04", "replay-order", seed, start);
+}
