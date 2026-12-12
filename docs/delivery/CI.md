@@ -15,6 +15,14 @@ No week-1 CI script exists in this tree (BD-003 wrote none), so nothing is repla
 `cargo xtask ci --list` (with `--lane`) prints what a lane runs without running it. `--only a,b` runs a subset and is
 reported as PARTIAL, never as a CI verdict.
 
+For `check-non-deletion`, an exported snapshot also needs Git objects. The revision string alone cannot
+resolve protected paths. Supply a read-only Git directory containing the candidate commit, comparison
+base, trees and blobs. Verify the exported files against the candidate tree and verify object connectivity.
+For a worker snapshot with that directory at `git-input`, forward `GIT_DIR=git-input`, `GIT_WORK_TREE=.`
+and `FCHEM_GIT_REV` via `RCH_ENV_ALLOWLIST`. Keep credentials, configuration and unrelated history out
+of the snapshot. Run `cargo xtask check-non-deletion --base "$base" --json` for the explicit comparison
+and `cargo xtask ci --lane merge --jobs 1 --only check-non-deletion` for the registered check and its arms.
+
 What a run does, in order (`xtask/src/ci/`):
 
 1. The registry self-check: every check §47.5 lists is registered in its lane, no name twice, every existing check has

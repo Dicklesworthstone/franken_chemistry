@@ -51,8 +51,27 @@ The two targeted test commands passed 76/76 journey tests and 97/97 checker test
 with zero ignored or filtered. A fresh subset passed 23/23. The 13 public coating cases matched their
 receipt and log digests, and the strict log checker accepted 257/257 lines. These are self-checks.
 BD-027.09, .10 and .11 closed on their respective evidence. BD-027.12 remains blocked on rights and
-sealing. BD-027.16 still needs a Git-backed CI comparison, and BD-027.18 still needs probe evidence.
+sealing. BD-027.18 still needs probe evidence.
 The review's M0 decision stands.
+
+**Git comparison follow-up.** On `3df0e75ea7a190b9450cc2505b05961e22507cfd` the comparison against
+`d4f350037badfd2f99322448e34662f5ba44f0a1` covered the eleven formerly unkeyed operating-characteristic
+records. It checked 107 registry paths and 17 contracts, with 12 added identities and zero removed.
+The selected merge check and both controls passed twice. BD-027.16 is closed. Full merge CI remains open.
+
+At `8dc590a69c3de510e4855f68f0815f7a2ac9153e` the same comparison found 13 additions and no removals.
+All eleven OC paths retained their gate IDs. The command rejected each omission, substitution and swap,
+including swaps that leave the combined set of IDs intact. The selected merge check passed on the clean
+export and failed at `registries/oc/g_clm_07.toml` on the single malformed copy. BD-027.17 is closed.
+These checks cover registry integrity. They do not assess the statistical quality of the gates.
+
+**Tg lineage follow-up.** The [lineage command](../implementation/SR0.md#running-a-lineage-audit)
+registers a blind sample, counts dependent measurements together and records licence holds. On
+`54b2d70b9ce3ba31642ec4e15fc60fa2be8f17b3` the fixture runs exercise both sides of the 14-cluster
+threshold, including a rejection after the report was edited and hashed again. BD-122.01–.06 are closed.
+The offline PolyMetriX file matched record 15210035 and all 7,367 rows were present. The chemistry seal
+covered only four PCM and PU packs. BD-122.07 still needs sealed Tg membership, acquisition histories
+and rights reviews. Neither real run has taken place. G-DATA-03 remains open.
 
 **Candidate comparison.** The merge runner now gives the gate checker the selected workspace and revision.
 An absent revision fails. On `3e3b4c0d10cf9265367db0994c5b87db9a50d5ec` the two selected checks below
