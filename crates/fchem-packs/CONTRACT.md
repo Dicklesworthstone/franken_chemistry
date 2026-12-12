@@ -21,6 +21,9 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   fchem-packs computes the split for consumers in fchem-vv. The census confers no validation or rights.
   BD-125 must repeat `tests/measurement_events.rs::mvc_tg_census` on the sealed MVC-0 inputs. The present
   fixture uses a parsed repeat identifier and synthetic readings. It establishes no measured Tg value.
+  Under §33.5, `Census::lineage_split` traces the first report to every primary source. It marks a whole group
+  if any contributing publication reaches a declared handbook. A group can overlap both handbooks. Callers
+  must exclude it from both corresponding holdouts. An absent reference list or unknown work refuses the audit.
 
 - `licence`: `LicenseTier` (fchem-registry's interim §33.2 enum, re-exported: one type for one concept), `placement`
   → `Placement` (`data/chemdb`, `data/chemdb/sharealike`, `quarantine`), `parse_tier`, `FactsCap` (≤ 32 claims per

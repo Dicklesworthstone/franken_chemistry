@@ -4,7 +4,7 @@
 use super::{
     Canonical, CodecResult, Decoder, Encoder, Id, IdKind, PhysicalMeasurementEvent,
     PhysicalMeasurementEventId, Result, SourceWork, SourceWorkId, Specimen, SpecimenId, codec,
-    invalid, valid,
+    invalid, lineage::Sources, valid,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -155,11 +155,17 @@ pub fn dependence_groups(
     works: &[SourceWork],
     rows: &[Transcription],
 ) -> Result<BTreeMap<PhysicalMeasurementEventId, DependenceGroupId>> {
+    group_records(&Sources::new(works), rows)
+}
+
+pub(super) fn group_records(
+    works: &Sources,
+    rows: &[Transcription],
+) -> Result<BTreeMap<PhysicalMeasurementEventId, DependenceGroupId>> {
     let mut graph = Graph::new();
-    let works: BTreeMap<_, _> = works.iter().map(|work| (work.id(), work)).collect();
-    for (&id, work) in &works {
-        for &parent in work.derived_from() {
-            if !works.contains_key(&parent) {
+    for (&id, parents) in &works.parents {
+        for &parent in parents {
+            if !works.parents.contains_key(&parent) {
                 return Err(invalid("missing parent work in corpus"));
             }
             connect(&mut graph, Node::Work(id), Node::Work(parent));
@@ -172,23 +178,14 @@ pub fn dependence_groups(
         let id = Node::Event(row.event.id());
         let primary = row.event.lineage();
         let publication = row.extraction.publication;
-        if !works.contains_key(&primary) || !works.contains_key(&publication) {
+        if !works.parents.contains_key(&primary) || !works.parents.contains_key(&publication) {
             return Err(invalid("unresolved first report or publication"));
         }
-        if publication != primary && verified.insert((publication, primary)) {
-            let mut pending = vec![publication];
-            let mut seen = BTreeSet::new();
-            while let Some(work) = pending.pop() {
-                if work == primary {
-                    break;
-                }
-                if seen.insert(work) {
-                    pending.extend(works[&work].derived_from());
-                }
-                if pending.is_empty() {
-                    return Err(invalid("copy lacks a derivation path to its first report"));
-                }
-            }
+        if publication != primary
+            && verified.insert((publication, primary))
+            && !works.ancestors(publication).any(|id| id == primary)
+        {
+            return Err(invalid("copy lacks a derivation path to its first report"));
         }
         connect(&mut graph, id, Node::Work(primary));
         connect(&mut graph, id, Node::Work(publication));

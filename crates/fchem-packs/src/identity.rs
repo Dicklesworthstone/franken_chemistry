@@ -12,11 +12,13 @@ use std::collections::BTreeMap;
 
 mod census;
 mod groups;
+mod lineage;
 pub use census::{Adjudication, Census, Disagreement, Side, Split};
 pub use groups::{
     DependenceGroupId, Extraction, ExtractionOccurrenceId, Groupings, Transcription,
     dependence_groups,
 };
+pub use lineage::{HandbookLineage, LineageSplit};
 
 fn invalid(reason: &str) -> Refusal {
     Refusal::new(
@@ -182,7 +184,9 @@ impl PhysicalMeasurementEvent {
     pub fn fields(&self) -> &EventFields {
         &self.0
     }
-    pub fn lineage(&self) -> LineageKey {
+    /// The first report, before resolving any derived sources. For holdouts
+    /// use [`Census::lineage_split`], which traces every upstream root.
+    pub fn lineage(&self) -> SourceWorkId {
         self.0.first_report
     }
 }

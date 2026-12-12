@@ -944,3 +944,218 @@ fn mvc_tg_census() {
             .render()],
     );
 }
+
+fn derived(name: &str, parents: &[&SourceWork]) -> SourceWork {
+    SourceWork::new(
+        WorkType::DatasetRelease,
+        name,
+        parents.iter().map(|w| w.id()).collect(),
+    )
+    .unwrap()
+}
+
+fn measurement(report: &SourceWork) -> Transcription {
+    let mut row = record("placeholder", 10.);
+    let mut fields = row.event.fields().clone();
+    fields.first_report = report.id();
+    row.event = PhysicalMeasurementEvent::new(fields).unwrap();
+    row.extraction.publication = report.id();
+    row
+}
+
+#[test]
+fn primary_roots_and_handbook_exclusions() {
+    let start = Instant::now();
+    let (b, v, p) = (work("Bicerano"), work("van Krevelen"), work("other"));
+    let one = derived("first", &[&b]);
+    let two = derived("second", &[&one]);
+    let three = derived("third", &[&two]);
+    let another = derived("other compilation", &[&b]);
+    let mut works = vec![
+        b.clone(),
+        v.clone(),
+        p.clone(),
+        one,
+        two,
+        three.clone(),
+        another.clone(),
+    ];
+    let mut rows = vec![
+        measurement(&three),
+        measurement(&another),
+        measurement(&p),
+        measurement(&v),
+    ];
+    let (bs, vs) = ([b.id()].into(), [v.id()].into());
+    let census = Census::build(&works, &rows, &[]).unwrap();
+    let split = census.lineage_split(&bs, &vs).unwrap();
+    let [x, y, z, w] = [0, 1, 2, 3].map(|i| rows[i].event.id());
+    let groups = census.events();
+    assert_eq!(split.roots[&x], [b.id()].into());
+    assert_eq!(split.roots[&y], split.roots[&x]);
+    assert_eq!(groups[&x], groups[&y]);
+    assert_eq!(split.clusters.len(), 3);
+    assert_eq!(
+        split.clusters[&groups[&x]],
+        HandbookLineage {
+            bicerano: true,
+            van_krevelen: false
+        }
+    );
+    assert_eq!(split.clusters[&groups[&z]], HandbookLineage::default());
+    assert_eq!(
+        split.clusters[&groups[&w]],
+        HandbookLineage {
+            bicerano: false,
+            van_krevelen: true
+        }
+    );
+    assert!(census.lineage_split(&Default::default(), &vs).is_err());
+    assert!(
+        census
+            .lineage_split(&bs, &[work("typo").id()].into())
+            .is_err()
+    );
+    let summary = census_line("BD-122.02", "handbook-split", start, &census)
+        .extra(
+            "bicerano",
+            split
+                .clusters
+                .values()
+                .filter(|c| c.bicerano)
+                .count()
+                .to_string(),
+        )
+        .extra(
+            "van_krevelen",
+            split
+                .clusters
+                .values()
+                .filter(|c| c.van_krevelen)
+                .count()
+                .to_string(),
+        )
+        .extra(
+            "outside",
+            split
+                .clusters
+                .values()
+                .filter(|c| !c.bicerano && !c.van_krevelen)
+                .count()
+                .to_string(),
+        );
+    // A compilation citing an unrelated original and a handbook keeps the
+    // original's primary source. Its block still touches the handbook.
+    let copy = derived("compilation", &[&b, &p]);
+    let mut alias = rows[2].clone();
+    alias.extraction.publication = copy.id();
+    let copies = Census::build(
+        &[p.clone(), b.clone(), v.clone(), copy],
+        &[rows[2].clone(), alias],
+        &[],
+    )
+    .unwrap();
+    let copied = copies.lineage_split(&bs, &vs).unwrap();
+    assert_eq!(copied.roots[&z], [p.id()].into());
+    assert!(copied.clusters[&copies.events()[&z]].bicerano);
+    assert_eq!(copied.roots.len(), 1);
+
+    // A release drawing on both handbooks must exclude its entire block from both scorecards.
+    // A separate original in the block retains its own roots.
+    let both = derived("joint", &[&three, &v]);
+    let joint = measurement(&both);
+    let j = joint.event.id();
+    works.push(both);
+    rows.push(joint);
+    rows[2].groups.calibration = Some("ref".into());
+    rows[4].groups.calibration = Some("ref".into());
+    let combined = Census::build(&works, &rows, &[]).unwrap();
+    let audit = combined.lineage_split(&bs, &vs).unwrap();
+    assert_eq!(audit.roots[&j], [b.id(), v.id()].into());
+    assert_eq!(audit.roots[&z], [p.id()].into());
+    assert_eq!(audit.clusters.len(), 1);
+    let overlap = audit.clusters[&combined.events()[&z]];
+    assert!(overlap.bicerano && overlap.van_krevelen);
+    emit(
+        "lineage.jsonl",
+        &[summary
+            .extra("overlap_after_join", audit.clusters.len().to_string())
+            .render()],
+    );
+}
+
+// Integer vertices give an independent reachability oracle. Every non-root
+// points backwards. Adding an edge rekeys its descendants, so compare events
+// by vertex, never by a hash that is expected to change.
+#[test]
+fn seeded_lineage_closure_is_order_independent_and_monotone() {
+    use std::collections::BTreeSet;
+    let start = Instant::now();
+    let seed = master_seed(12202);
+    for n in 0..CASES {
+        let s = case_seed(seed, n);
+        let mut rng = Rng::new(s);
+        let mut edges = vec![BTreeSet::<usize>::new(); 8];
+        for (i, parents) in edges.iter_mut().enumerate().skip(3) {
+            parents.insert(rng.below(i as u64) as usize);
+            for j in 0..i {
+                if rng.chance(17) {
+                    parents.insert(j);
+                }
+            }
+        }
+        // Keep one potential shortcut in reserve for the metamorphic case.
+        edges[3] = [0].into();
+        let mut resolve = |edges: &[BTreeSet<usize>]| {
+            let mut works = vec![work("B"), work("V"), work("P")];
+            let bs = [works[0].id()].into();
+            let vs = [works[1].id()].into();
+            let mut oracle: Vec<BTreeSet<SourceWorkId>> =
+                works.iter().map(|w| [w.id()].into()).collect();
+            for (i, p) in edges.iter().enumerate().skip(3) {
+                let w = derived(
+                    &format!("dataset-{i}"),
+                    &p.iter().map(|&j| &works[j]).collect::<Vec<_>>(),
+                );
+                let expected = p.iter().flat_map(|&j| oracle[j].iter().copied()).collect();
+                oracle.push(expected);
+                works.push(w);
+            }
+            let mut rows: Vec<_> = works.iter().map(measurement).collect();
+            let ids: Vec<_> = rows.iter().map(|r| r.event.id()).collect();
+            let c = Census::build(&works, &rows, &[]).unwrap();
+            let report = c.lineage_split(&bs, &vs).unwrap();
+            for (i, id) in ids.iter().enumerate() {
+                assert_eq!(
+                    report.roots[id], oracle[i],
+                    "seed={s} node={i} graph={edges:?}"
+                );
+            }
+            rng.shuffle(&mut works);
+            rng.shuffle(&mut rows);
+            let again = Census::build(&works, &rows, &[]).unwrap();
+            assert_eq!(
+                again.lineage_split(&bs, &vs).unwrap(),
+                report,
+                "seed={s} graph={edges:?}"
+            );
+            (
+                ids.iter().map(|id| c.events()[id]).collect::<Vec<_>>(),
+                oracle,
+            )
+        };
+        let (old, before) = resolve(&edges);
+        edges[3].insert(1);
+        let (new, after) = resolve(&edges);
+        for i in 0..old.len() {
+            assert!(before[i].is_subset(&after[i]), "seed={s} graph={edges:?}");
+            for j in 0..i {
+                assert!(
+                    old[i] != old[j] || new[i] == new[j],
+                    "seed={s} graph={edges:?} roots={after:?}"
+                );
+            }
+        }
+    }
+    check_property("BD-122.02", "lineage-closure", seed, start);
+}

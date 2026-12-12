@@ -4,7 +4,7 @@
 
 use super::{
     DependenceGroupId, ExtractionOccurrenceId as Occurrence, PhysicalMeasurementEventId as Event,
-    SourceWork, Transcription, dependence_groups, invalid, valid,
+    SourceWork, Transcription, groups::group_records, invalid, lineage::Sources, valid,
 };
 use crate::manifest::{MvcManifest, TypedRoot};
 use crate::{Refusal, Result, Rule};
@@ -31,6 +31,7 @@ pub struct Disagreement {
 /// including a discordant pair later adjudicated equivalent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Census {
+    pub(super) sources: Sources,
     groups: BTreeMap<Event, DependenceGroupId>,
     occurrences: BTreeMap<Occurrence, Transcription>,
     alternatives: BTreeMap<Occurrence, Occurrence>,
@@ -58,7 +59,8 @@ impl Census {
             }
             per_event.entry(row.event.id()).or_default().push(id);
         }
-        let groups = dependence_groups(works, rows)?;
+        let sources = Sources::new(works);
+        let groups = group_records(&sources, rows)?;
         let mut disagreements = Vec::new();
         let mut edges: BTreeMap<Occurrence, Vec<Occurrence>> = BTreeMap::new();
         for (event, mut ids) in per_event {
@@ -131,6 +133,7 @@ impl Census {
             }
         }
         Ok(Self {
+            sources,
             groups,
             occurrences,
             alternatives,
