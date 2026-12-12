@@ -406,20 +406,23 @@ pub fn run_check_tolerances(
     Ok(crate::emit(v.is_ok(), &text, &json, jm, out, err))
 }
 
+// Optional subtrees can be absent. All other directory and entry errors matter.
+fn entries(dir: &Path) -> Result<Vec<std::fs::DirEntry>, String> {
+    let error = |e| format!("read `{}`: {e}", dir.display());
+    match std::fs::read_dir(dir) {
+        Ok(rd) => rd.collect::<Result<_, _>>().map_err(error),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(error(e)),
+    }
+}
+
 fn walk(
     root: &Path,
     rel: &str,
     keep: &dyn Fn(&str) -> bool,
     tree: &mut Tree,
 ) -> Result<(), String> {
-    let dir = root.join(rel);
-    let rd = match std::fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(format!("read `{}`: {e}", dir.display())),
-    };
-    for e in rd {
-        let e = e.map_err(|e| format!("read `{}`: {e}", dir.display()))?;
+    for e in entries(&root.join(rel))? {
         let name = e.file_name().to_string_lossy().into_owned();
         let child = format!("{rel}/{name}");
         let p = e.path();
@@ -444,14 +447,10 @@ pub fn candidate_tree(root: &Path) -> Result<Tree, String> {
     walk(root, "data/chemreg", &all, &mut tree)?;
     // Directory bases have no Git listing to fill in contracts from the independent annex.
     for parent in ["crates", "annex"] {
-        let dir = root.join(parent);
-        let rd = match std::fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(format!("read `{}`: {e}", dir.display())),
-        };
-        for e in rd {
-            let e = e.map_err(|err| format!("read `{}`: {err}", dir.display()))?;
+        for e in entries(&root.join(parent))? {
+            if e.path().is_file() {
+                continue;
+            }
             let name = e.file_name().to_string_lossy().into_owned();
             if parent == "crates" {
                 walk(root, &format!("crates/{name}/registers"), &all, &mut tree)?;

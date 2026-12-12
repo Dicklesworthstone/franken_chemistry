@@ -961,6 +961,7 @@ const OUTSIDE: &str = "workers/fsim-worker/CONTRACT.md";
 fn directory_bases_must_see_the_annex_even_when_the_candidate_is_missing_it() {
     let dir = scratch("cgr07-annex");
     let mut base = seed_tree();
+    base.insert("annex/Cargo.lock".into(), ws_text("annex/Cargo.lock"));
     let name = "annex/fchem-rung-network/CONTRACT.md";
     let mut candidate = base.clone();
     candidate.remove(DEMO_CONTRACT);
