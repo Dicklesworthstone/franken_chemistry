@@ -141,7 +141,7 @@ row = "M1"
 outside_main_count = true
 crates = ["fchem-fsim-worker", "fchem-laws"]
 adr = "ADR-016"
-condition = "fchem-fsim-worker at M1 after G-WK-00; fchem-laws at M2 (D-003)"
+condition = "fchem-fsim-worker at M1 after G-WK-00. D-003 leaves M2 fchem-laws (BD-148) open under the separate worker gate."
 
 [[separate_workspace]]
 id = "mcp"
@@ -205,7 +205,7 @@ worker_mcp_note = "1 (after G-WK-00) / 0"
 condition = "Opens at G-WEDGE-00; rung-network minimal (ADR-016.3), arena (ADR-016.4), ledger (ADR-016.5), ir (ADR-016.6) moved earlier for dependency closure; fchem-gym is composition root"
 crates = [
   { name = "fchem-rung-gc", layer = "L2", adr = "ADR-001, ADR-016", condition = "" },
-  { name = "fchem-rung-network", layer = "L2", adr = "ADR-001, ADR-016.3", condition = "minimal closed forms at M1; full scope at M2 subject to D-003" },
+  { name = "fchem-rung-network", layer = "L2", adr = "ADR-001, ADR-016.3", condition = "Keep M1 minimal closed forms. At M2 only BD-153 (kinetic MC), BD-155 (K1) and BD-171 (scored J-B-04) are slipped under D-003 for lack of DS-PU-SERIES. Re-dating requires an owner ruling. Keep these items gated and open. BD-177 tooling continues. Network outputs stay Prior (ADR-128)." },
   { name = "fchem-protocol", layer = "L4", adr = "ADR-016.10", condition = "" },
   { name = "fchem-wire", layer = "L1", adr = "ADR-016.10", condition = "" },
   { name = "fchem-fsim-client", layer = "L4", adr = "ADR-016.10", condition = "" },
@@ -228,12 +228,12 @@ cumulative_note = "27 + xtask (26 without io, or before process's data condition
 worker_crates = 2
 mcp_crates = 1
 worker_mcp_note = "2 / 1"
-condition = "Opens at G-WEDGE-01; io at a named consumer (D-009); process after thermo-bridge on its own data condition: a measured cure trajectory card and OPEN-DATA-40's search record (ADR-040); subject to D-003 scoped freeze (ADR-016.12, ADR-114)"
+condition = "Opens at G-WEDGE-01. Under D-003 (ADR-016.12, ADR-114, ADR-128) only the PU series work listed on fchem-rung-network slips. Coating transport, master curves, foam and synthetic priors remain open under their own gates. I/O needs a named consumer (D-009). Process requires the bridge and its own data (ADR-040). See docs/delivery/branches/month-3-scope.md."
 crates = [
   { name = "fchem-io", layer = "L1", adr = "ADR-016", condition = "at a named consumer (D-009)" },
-  { name = "fchem-thermo-bridge", layer = "L1", adr = "ADR-016", condition = "D-003" },
-  { name = "fchem-rung-meso", layer = "L3", adr = "ADR-001, ADR-016", condition = "D-003" },
-  { name = "fchem-durability", layer = "L3", adr = "ADR-006, ADR-016", condition = "D-003; separate from fchem-registry (ADR-006)" },
+  { name = "fchem-thermo-bridge", layer = "L1", adr = "ADR-016", condition = "D-003 open on independent phase data and adapter checks (BD-144)" },
+  { name = "fchem-rung-meso", layer = "L3", adr = "ADR-001, ADR-016", condition = "D-003 open on eligible thermal data and the supercooling fixture (BD-145, BD-400, BD-169)" },
+  { name = "fchem-durability", layer = "L3", adr = "ADR-006, ADR-016", condition = "D-003 open on endpoint contracts and exposure histories (BD-146, BD-147, BD-403, BD-404). Separate from fchem-registry (ADR-006)" },
   { name = "fchem-process", layer = "L3", adr = "ADR-040", condition = "after fchem-thermo-bridge, on its own data condition: a measured cure trajectory card and OPEN-DATA-40's search record (ADR-040)" },
 ]
 
