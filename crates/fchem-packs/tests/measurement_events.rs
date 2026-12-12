@@ -179,3 +179,166 @@ fn seeded_event_condition_order_is_irrelevant() {
     }
     check_property("BD-555.01", "condition-order", seed, start);
 }
+
+fn record(key: &str, rate: f64) -> Transcription {
+    let event = PhysicalMeasurementEvent::new(scan(key, rate)).unwrap();
+    let extraction = Extraction {
+        publication: event.lineage(),
+        locator: "Table 1, A".into(),
+        extractor: "reader-a".into(),
+        two_key_record: [13; 32],
+        unit: "mK".into(),
+        digitization_radius: 1,
+    };
+    Transcription {
+        event,
+        extraction,
+        value: 312000,
+        groups: Groupings::default(),
+    }
+}
+
+#[test]
+fn occurrence_fields_and_dependence_edges() {
+    let start = Instant::now();
+    let works = [work("A"), work("B"), work("C")];
+    let a = record("A", 10.);
+    let id = a.occurrence().unwrap();
+    assert_eq!(id.as_bytes().len(), 32);
+    assert_eq!(
+        ExtractionOccurrenceId::from_pack_safe(&id.pack_safe()).unwrap(),
+        id
+    );
+    for x in [
+        Extraction {
+            publication: works[2].id(),
+            ..a.extraction.clone()
+        },
+        Extraction {
+            locator: "Fig 2".into(),
+            ..a.extraction.clone()
+        },
+        Extraction {
+            extractor: "B".into(),
+            ..a.extraction.clone()
+        },
+        Extraction {
+            two_key_record: [9; 32],
+            ..a.extraction.clone()
+        },
+        Extraction {
+            digitization_radius: 2,
+            ..a.extraction.clone()
+        },
+        Extraction {
+            unit: "uK".into(),
+            ..a.extraction.clone()
+        },
+    ] {
+        assert_ne!(
+            id,
+            Transcription {
+                extraction: x,
+                ..a.clone()
+            }
+            .occurrence()
+            .unwrap()
+        );
+    }
+    let mut b = record("B", 10.);
+    let mut c = record("C", 10.);
+    let mut x = a.clone();
+    let ids = [x.event.id(), b.event.id(), c.event.id()];
+    x.groups.batch = Some("1".into());
+    b.groups.laboratory = Some("1".into());
+    c.groups.repeatability = Some("1".into());
+    assert_eq!(x.occurrence().unwrap(), id);
+    let partition = |a: &Transcription, b: &Transcription, c: &Transcription| {
+        dependence_groups(&works, &[a.clone(), b.clone(), c.clone()]).unwrap()
+    };
+    let before = partition(&x, &b, &c);
+    assert_ne!(before[&ids[0]], before[&ids[1]]);
+    assert_ne!(before[&ids[1]], before[&ids[2]]);
+    x.groups.calibration = Some("ref".into());
+    b.groups.calibration = Some("ref".into());
+    let ab = partition(&x, &b, &c);
+    assert_eq!(ab[&ids[0]], ab[&ids[1]]);
+    assert_ne!(before[&ids[0]], ab[&ids[0]]);
+    assert_ne!(ab[&ids[1]], ab[&ids[2]]);
+    b.groups.repeatability = c.groups.repeatability.clone();
+    let abc = partition(&x, &b, &c);
+    assert_eq!(abc[&ids[0]], abc[&ids[2]]);
+    assert_ne!(abc[&ids[0]], ab[&ids[0]]);
+    assert_eq!(abc[&ids[0]].as_bytes().len(), 32);
+    let faster = record("A", 20.);
+    assert_ne!(faster.occurrence().unwrap(), id);
+    let same = partition(&x, &faster, &c);
+    assert_eq!(same[&ids[0]], same[&faster.event.id()]);
+    let collection = SourceWork::new(
+        WorkType::Report,
+        "digest",
+        vec![works[0].id(), works[2].id()],
+    )
+    .unwrap();
+    assert!(dependence_groups(std::slice::from_ref(&collection), &[a.clone(), c.clone()]).is_err());
+    let derived =
+        dependence_groups(&[works[0].clone(), works[2].clone(), collection], &[a, c]).unwrap();
+    assert_eq!(derived[&ids[0]], derived[&ids[2]]);
+    emit(
+        "group-fields.jsonl",
+        &[Line::check("BD-555.02", "component-edges", start)
+            .input("fixture", b3(include_bytes!("measurement_events.rs")))
+            .render()],
+    );
+}
+
+fn random_rows(rng: &mut Rng) -> (Vec<SourceWork>, Vec<Transcription>) {
+    let mut works = Vec::new();
+    let mut rows = Vec::new();
+    for i in 0..6 {
+        let key = format!("source-{i}");
+        works.push(work(&key));
+        let mut row = record(&key, 10.);
+        if rng.chance(60) {
+            row.groups.laboratory = Some(format!("lab-{}", rng.below(4)));
+        }
+        if rng.chance(40) {
+            row.groups.batch = Some(format!("batch-{}", rng.below(4)));
+        }
+        rows.push(row);
+    }
+    (works, rows)
+}
+
+#[test]
+fn group_partition_is_permutation_invariant_and_edges_only_merge() {
+    let start = Instant::now();
+    let seed = master_seed(55502);
+    for i in 0..CASES {
+        let s = case_seed(seed, i);
+        let mut rng = Rng::new(s);
+        let (mut works, mut rows) = random_rows(&mut rng);
+        let a = dependence_groups(&works, &rows).unwrap();
+        rng.shuffle(&mut works);
+        rng.shuffle(&mut rows);
+        assert_eq!(
+            a,
+            dependence_groups(&works, &rows).unwrap(),
+            "seed={s} rows={rows:?}"
+        );
+        for row in &mut rows[..2] {
+            row.groups.calibration = Some("shared".into());
+        }
+        let b = dependence_groups(&works, &rows).unwrap();
+        assert_eq!(b[&rows[0].event.id()], b[&rows[1].event.id()], "seed={s}");
+        for (x, g) in &a {
+            for (y, h) in &a {
+                assert!(
+                    g != h || b[x] == b[y],
+                    "seed={s}, rows={rows:?} groups={a:?} -> {b:?}"
+                );
+            }
+        }
+    }
+    check_property("BD-555.02", "group-partition", seed, start);
+}

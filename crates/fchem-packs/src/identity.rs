@@ -10,6 +10,12 @@ pub use fchem_claim::refs::measurement::{
 };
 use std::collections::BTreeMap;
 
+mod groups;
+pub use groups::{
+    DependenceGroupId, Extraction, ExtractionOccurrenceId, Groupings, Transcription,
+    dependence_groups,
+};
+
 fn invalid(reason: &str) -> Refusal {
     Refusal::new(
         Rule::MeasurementRecord,
