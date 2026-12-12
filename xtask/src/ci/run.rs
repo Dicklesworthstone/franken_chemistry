@@ -155,7 +155,20 @@ pub fn cargo_test_args(package: &str, targets: &BTreeSet<&str>) -> Vec<String> {
 
 fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
     let invocation = match entry.kind {
-        Kind::Xtask(args) => Invocation::Xtask(args.iter().map(|s| (*s).to_owned()).collect()),
+        Kind::Xtask(args) => {
+            let mut argv: Vec<_> = args.iter().map(|s| (*s).to_owned()).collect();
+            if args.first() == Some(&"check-gates") {
+                // The child runs in cfg.root. Never use its compiled-in workspace or let
+                // a missing candidate silently select the unbound historical report.
+                argv.extend(["--workspace-root".into(), ".".into(), "--target-rev".into()]);
+                argv.push(
+                    cfg.git_rev
+                        .clone()
+                        .unwrap_or_else(|| crate::journey::run_log::UNRECORDED_REV.to_owned()),
+                );
+            }
+            Invocation::Xtask(argv)
+        }
         Kind::Battery { package, tests } => Invocation::Program {
             program: cfg.cargo.clone(),
             args: cargo_test_args(package, &tests.iter().copied().collect()),

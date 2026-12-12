@@ -115,7 +115,9 @@ fn report_text(r: &LaneReport) -> (String, String) {
             j.result.elapsed.as_secs_f64(),
             j.cause
         );
-        if j.outcome != Outcome::Pass && !matches!(j.entry.kind, Kind::Missing { .. }) {
+        if j.entry.name == "check-gates"
+            || (j.outcome != Outcome::Pass && !matches!(j.entry.kind, Kind::Missing { .. }))
+        {
             for f in &j.arms.findings {
                 let _ = writeln!(t, "      - {f}");
             }

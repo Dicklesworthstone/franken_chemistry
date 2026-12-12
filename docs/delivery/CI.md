@@ -26,6 +26,10 @@ What a run does, in order (`xtask/src/ci/`):
 4. Every registered check of the lane, as a child of the same xtask binary (or a `cargo test` battery, or in process),
    at most `--jobs` (1..=8) at once, each under its own timeout and the lane's shared deadline. Children get
    `RUST_TEST_THREADS=8`, `RAYON_NUM_THREADS=8` and the candidate revision (`FCHEM_GIT_REV`).
+   The merge lane passes that revision to `check-gates --target-rev` in the selected workspace. A missing or
+   malformed revision fails the check. The report shows historical and matching counts separately. The comparison
+   preserves structural failures, including a bundle claiming PASS with stale components. It cannot authenticate
+   a source export. Use `check-gates --target-rev "$FCHEM_GIT_REV" --strict-m0` for the separate M0 requirement.
 5. On the merge lane, every journey whose `data/journeys/INDEX.toml` cadence is `EveryMerge`, once per declared profile,
    through `cargo xtask journey run` (BD-068.01, below).
 6. The arm suites: one `cargo test -j 1 --locked -p <package> --test …` per package over the registered arms. A check

@@ -1190,13 +1190,47 @@ pub fn run_cli(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) 
         }
         i += 1;
     }
-    let report = match evaluate_workspace(&root, &opts) {
+    let mut report = match evaluate_workspace(&root, &opts) {
         Ok(r) => r,
         Err(e) => {
             let _ = writeln!(stderr, "error: check-gates: {e}");
             return 2;
         }
     };
+    if let Some(rev) = &opts.target_rev {
+        // A stale record becomes Pending before all of its branch checks. Preserve
+        // the structural check even when the caller also asks for a comparison.
+        let structural = GateCheckOptions {
+            branch: opts.branch,
+            ..GateCheckOptions::default()
+        };
+        let historical = match evaluate_workspace(&root, &structural) {
+            Ok(r) if r.input_digests == report.input_digests => r,
+            Ok(_) => {
+                let _ = writeln!(
+                    stderr,
+                    "error: check-gates inputs changed during comparison"
+                );
+                return 2;
+            }
+            Err(e) => {
+                let _ = writeln!(stderr, "error: check-gates: {e}");
+                return 2;
+            }
+        };
+        if !json {
+            let _ = writeln!(
+                stdout,
+                "gate records (revision comparison only): historical met={} pending={}, target={rev} met={} pending={}",
+                historical.m0_met, historical.m0_pending, report.m0_met, report.m0_pending
+            );
+        }
+        for finding in historical.findings {
+            if !report.findings.contains(&finding) {
+                report.findings.push(finding);
+            }
+        }
+    }
     if let Some(lp) = log_path {
         let lines = match report.log_lines(started) {
             Ok(l) => l,

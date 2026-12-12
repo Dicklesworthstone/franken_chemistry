@@ -20,6 +20,61 @@ use xtask::ci::lanes::{self, Lane};
 use xtask::ci::registry::{self, Arm, Dirs, Entry, Kind, REGISTRY};
 use xtask::ci::run::run_lane;
 
+#[test]
+fn merge_compares_gate_records_to_the_requested_revision_even_when_arms_pass() {
+    let root = repo_root();
+    let out = scratch("gate-revisions");
+    let entry = *REGISTRY.iter().find(|e| e.name == "check-gates").unwrap();
+    // Only the independent arm reports are fixtures. Execute the real child check.
+    let cargo = fake_cargo(&out, "cargo", &ci_support::all_ok(&[entry]), 0);
+    let mut cfg = lane(
+        Lane::Merge,
+        &root,
+        &out,
+        &[entry],
+        std::path::Path::new(env!("CARGO_BIN_EXE_xtask")),
+        &cargo,
+        &out.join("unused"),
+    );
+    let raw = std::fs::read_to_string(root.join("fchem-claims.json")).unwrap();
+    let registry = xtask::json::parse_json_strict(&raw).unwrap();
+    let records = registry.as_object().unwrap()["gate_evidence"]
+        .as_object()
+        .unwrap();
+    let recorded = records["G-RUNG-01"].as_object().unwrap()["commit"]
+        .as_str()
+        .unwrap();
+    let stale = "a".repeat(40);
+    assert_ne!(recorded, stale);
+    for (rev, exit, message) in [
+        (
+            Some(recorded),
+            0,
+            format!("target={recorded} met=29 pending=0"),
+        ),
+        (
+            Some(stale.as_str()),
+            1,
+            format!("target={stale} met=0 pending=29"),
+        ),
+        (None, 1, "--target-rev `unrecorded`".to_owned()),
+    ] {
+        cfg.git_rev = rev.map(str::to_owned);
+        let report = run_lane(&cfg);
+        assert_eq!(report.judged.len(), 1);
+        let check = &report.judged[0];
+        assert_eq!(check.arms.counts(), (3, 3, 4, 4));
+        let text = check.result.tail(20);
+        assert!(text.contains(&message), "{text}");
+        assert_eq!(report.exit, exit, "{text}");
+        if rev == Some(stale.as_str()) {
+            assert!(text.contains("historical met=29 pending=0"), "{text}");
+            assert!(text.contains("g-rung-01-false-pass"), "{text}");
+        }
+        ci_support::assert_lines_validate(&report.lines);
+    }
+}
+
 const P: Arm = Arm {
     package: "xtask",
     target: "fixture_arms",
