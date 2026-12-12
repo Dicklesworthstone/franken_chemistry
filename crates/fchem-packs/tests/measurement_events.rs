@@ -1163,6 +1163,17 @@ fn seeded_lineage_closure_is_order_independent_and_monotone() {
 fn audit_partition(value: &str) -> fchem_packs::seal::SealedCorpus {
     use fchem_packs::seal::{Partition, SealedCorpus};
     let root = support::scratch("audit").join("data/chemdb");
+    let registry = root.parent().unwrap().join("chemreg");
+    std::fs::create_dir_all(&registry).unwrap();
+    std::fs::copy(
+        support::workspace().join("data/chemreg/licence-map.toml"),
+        registry.join("licence-map.toml"),
+    )
+    .unwrap();
+    fchem_registry::ChemregSeal::scan(&registry)
+        .unwrap()
+        .write_seal_file()
+        .unwrap();
     let pack = support::simple_pack(
         "fchem-audit-sample",
         value,
@@ -1521,7 +1532,15 @@ fn build_audit(
         record("md-only", 10.).event.id().display()
     );
     let primary = work("shared-original");
+    let terms = |w: &SourceWork| {
+        format!(
+            "terms\t{}\tordinary\tCC-BY-4.0\t{}\n",
+            w.id().display(),
+            b3(w.id().as_bytes())
+        )
+    };
     if shared_source {
+        lineage.push_str(&terms(&primary));
         lineage.push_str(&format!("work\tother\t{}\n", hex(codec::encode(&primary))));
     }
     for (i, m) in members.iter().enumerate() {
@@ -1531,6 +1550,7 @@ fn build_audit(
         } else {
             work(&key)
         };
+        lineage.push_str(&terms(&w));
         let role = match i {
             0 => "B",
             1 => "VK",
@@ -1860,4 +1880,149 @@ fn row_inflation() {
 #[test]
 fn honest_row_count() {
     lineage_arm("honest-row-count", "row-inflation", false);
+}
+
+fn mapped_audit(tier: &str) -> fchem_packs::seal::SealedCorpus {
+    let c = audit_partition("1630");
+    let dir = c.root.parent().unwrap().join("chemreg");
+    let map = format!(
+        "schema = \"fchem.licence-map.v1\"\nupstream = \"fixture\"\nupstream_rev = \"r\"\nmanifests = 1\n\
+         distinct_strings = 1\ndefault_tier = \"T-QUARANTINE\"\n\n[[row]]\nlicence = \"CC-BY-4.0\"\npacks = 1\n\
+         proposed_tier = \"{tier}\"\nconditions = \"fixture\"\nattributions = [\n\
+         {{ curator = \"fixture-a\", date = \"2026-11-30\", rationale = \"test\" }},\n\
+         {{ curator = \"fixture-b\", date = \"2026-11-30\", rationale = \"test\" }},\n]\n"
+    );
+    std::fs::write(dir.join("licence-map.toml"), map).unwrap();
+    fchem_registry::ChemregSeal::scan(&dir)
+        .unwrap()
+        .write_seal_file()
+        .unwrap();
+    c
+}
+
+#[test]
+fn compilation_exposure_holds_doubtful_datasets_before_use() {
+    use std::fs;
+    let start = Instant::now();
+    let date = fchem_packs::rights::Date::parse("2026-12-10").unwrap();
+    let corpus = audit_partition("1620");
+    let quarantine = mapped_audit("T-QUARANTINE");
+    let mut logs = Vec::new();
+    for (kind, flag) in [
+        ("unknown", "unresolved"),
+        ("TraPPE", "TraPPE"),
+        ("PI1070", "PI1070"),
+        ("mapped-quarantine", "CC-BY-compilation"),
+        ("cleared", "CC-BY-compilation"),
+    ] {
+        let c = if kind == "mapped-quarantine" {
+            &quarantine
+        } else {
+            &corpus
+        };
+        let dir = build_audit(c, 2, 12205, false, true);
+        let path = dir.join("lineage.tsv");
+        let input = fs::read_to_string(&path).unwrap();
+        assert!(input.starts_with(&format!(
+            "md\tfamily-0\t{}\nterms\t{}\tordinary",
+            record("md-only", 10.).event.id().display(),
+            work("shared-original").id().display()
+        )));
+        if matches!(kind, "unknown" | "TraPPE" | "PI1070") {
+            fs::write(
+                &path,
+                input.replacen("\tordinary\t", &format!("\t{kind}\t"), 1),
+            )
+            .unwrap();
+        }
+        let report = audit::run(&c.root, &dir, date).unwrap();
+        let dataset = report.lines().find(|l| l.starts_with("dataset\t")).unwrap();
+        let tier = if kind == "cleared" {
+            "T-OPEN"
+        } else {
+            "T-QUARANTINE"
+        };
+        assert!(
+            dataset.contains(flag) && dataset.contains("CC-BY-compilation"),
+            "{kind} {report}"
+        );
+        assert_eq!(dataset.split('\t').nth(2), Some(tier), "{kind} {report}");
+        let replay = audit::admit(
+            &c.root,
+            &dir,
+            c.digest,
+            Some(*fs_blake3::hash_bytes(report.as_bytes()).as_bytes()),
+            date,
+        );
+        if kind == "cleared" {
+            assert_eq!(replay.as_deref().unwrap(), report);
+        } else {
+            assert_eq!(
+                replay.unwrap_err().rule,
+                fchem_packs::Rule::QuarantinePlacement
+            );
+        }
+        logs.push(
+            Line::check("BD-122.05", kind, start)
+                .input("fixture", b3(include_bytes!("measurement_events.rs")))
+                .input("audit", b3(report.as_bytes()))
+                .input("terms", b3(&fs::read(&path).unwrap()))
+                .input(
+                    "map",
+                    b3(
+                        &fs::read(c.root.parent().unwrap().join("chemreg/licence-map.toml"))
+                            .unwrap(),
+                    ),
+                )
+                .extra("dataset", support::json_str(dataset))
+                .render(),
+        );
+    }
+    emit("bd122_05_exposure.jsonl", &logs);
+}
+
+#[test]
+fn seeded_graph_and_tier_map_never_promote_a_dataset() {
+    let start = Instant::now();
+    let seed = master_seed(12205);
+    let date = fchem_packs::rights::Date::parse("2026-12-10").unwrap();
+    let maps = ["T-OPEN", "T-FACTS", "T-QUARANTINE"].map(|tier| (tier, mapped_audit(tier)));
+    for i in 0..CASES {
+        let case = case_seed(seed, i);
+        let mut rng = Rng::new(case);
+        let (tier, c) = &maps[rng.index(maps.len())];
+        let dir = build_audit(c, 2 + rng.index(6), case, false, rng.chance(65));
+        let path = dir.join("lineage.tsv");
+        let denied = rng.chance(50);
+        if denied {
+            let text = std::fs::read_to_string(&path).unwrap();
+            let changed = if rng.chance(50) {
+                text.replacen("CC-BY-4.0", "unmapped", 1)
+            } else {
+                let mut missed = false;
+                text.lines()
+                    .filter(|l| {
+                        let omit = !missed && l.starts_with("terms\t");
+                        missed |= omit;
+                        !omit
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            std::fs::write(&path, changed).unwrap();
+        }
+        let report = audit::run(&c.root, &dir, date)
+            .unwrap_or_else(|e| panic!("seed={case} map={tier} {e}"));
+        let line = report.lines().find(|l| l.starts_with("dataset\t")).unwrap();
+        let expected = if *tier == "T-OPEN" && !denied {
+            "T-OPEN"
+        } else {
+            "T-QUARANTINE"
+        };
+        assert!(
+            line.contains(&format!("\t{expected}\tmapped\t{tier}\t")),
+            "seed={case} {report}"
+        );
+    }
+    check_property("BD-122.05", "tier-monotonicity", seed, start);
 }

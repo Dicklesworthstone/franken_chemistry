@@ -7,6 +7,7 @@ use super::{
     Groupings, PhysicalMeasurementEvent, PhysicalMeasurementEventId, RegimeCount, SourceWork,
     SourceWorkId, Transcription, codec, invalid, valid,
 };
+use crate::licence::{LicenseTier, map::LicenceMap};
 use crate::manifest::{MvcManifest, TargetClass, TypedRoot};
 use crate::pack::{PackId, PackRole, b3, hex, parse_hex32};
 use crate::rights::Date;
@@ -97,6 +98,7 @@ fn decode<T: Canonical>(s: &str) -> Result<T> {
 #[derive(Default)]
 struct Sources {
     works: Vec<SourceWork>,
+    terms: BTreeMap<SourceWorkId, Terms>,
     bicerano: BTreeSet<SourceWorkId>,
     van: BTreeSet<SourceWorkId>,
     rows: Vec<Transcription>,
@@ -121,6 +123,33 @@ impl Sources {
                 return Err(invalid("empty or malformed lineage field"));
             }
             match parts.as_slice() {
+                [
+                    "terms",
+                    work,
+                    kind @ ("ordinary" | "TraPPE" | "PI1070" | "unknown"),
+                    licence,
+                    review,
+                ] => {
+                    let id = SourceWorkId::from_display(work)
+                        .map_err(|_| invalid("invalid terms reference"))?;
+                    let cleared = match *review {
+                        "-" => false,
+                        hash => {
+                            hash.strip_prefix("b3:")
+                                .and_then(parse_hex32)
+                                .ok_or_else(|| invalid("invalid source review digest"))?
+                                != [0; 32]
+                        }
+                    };
+                    let terms = Terms {
+                        kind: (*kind).into(),
+                        licence: (*licence).into(),
+                        cleared,
+                    };
+                    if s.terms.insert(id, terms).is_some() {
+                        return Err(invalid("duplicate source terms"));
+                    }
+                }
                 ["work", role @ ("other" | "B" | "VK" | "both"), bytes] => {
                     let w: SourceWork = decode(bytes)?;
                     if !works.insert(w.id()) {
@@ -198,11 +227,103 @@ impl Sources {
                 _ => return Err(invalid("unknown or malformed lineage row")),
             }
         }
+        if s.terms.keys().any(|id| !works.contains(id)) {
+            return Err(invalid("terms refer to an unknown work"));
+        }
         if s.rows.iter().any(|row| labels.contains(&row.event.id())) {
             return Err(invalid("MD label supplied as an experiment"));
         }
         Ok(s)
     }
+}
+
+/// A review digest records the curator's decision. It confers no grant.
+struct Terms {
+    kind: String,
+    licence: String,
+    cleared: bool,
+}
+
+fn licence_map(root: &Path) -> Result<LicenceMap> {
+    let dir = root
+        .parent()
+        .ok_or_else(|| invalid("missing data directory"))?
+        .join("chemreg");
+    let seal = fchem_registry::ChemregSeal::scan(&dir)
+        .map_err(|_| invalid("invalid chemreg partition"))?;
+    seal.check_seal_file()
+        .map_err(|_| invalid("unverified chemreg seal"))?;
+    let map = LicenceMap::load(&dir.join("licence-map.toml"))?;
+    if !seal
+        .files
+        .iter()
+        .any(|f| f.path == "licence-map.toml" && f.blake3 == map.digest())
+    {
+        return Err(invalid("licence map changed after verification"));
+    }
+    Ok(map)
+}
+
+/// OPEN-DATA-15. Check every contributor to each dataset, including sources
+/// outside the sample. An unresolved contributor holds the whole dataset.
+fn exposures(
+    corpus: &SealedCorpus,
+    census: &Census,
+    sources: &Sources,
+    datasets: BTreeMap<&PackId, BTreeSet<SourceWorkId>>,
+) -> Result<String> {
+    let map = licence_map(&corpus.root)?;
+    let mut out = format!("licence_map\tb3:{}\n", hex(&map.digest()));
+    let accessions: BTreeMap<_, _> = sources
+        .works
+        .iter()
+        .map(|w| (w.id(), w.accession.to_ascii_lowercase()))
+        .collect();
+    for (pack, pubs) in datasets {
+        let rights = &corpus.packs[pack].rights;
+        let mapped = map.resolve(&rights.licence).tier;
+        let mut doubt =
+            mapped != rights.tier || rights.licence_map.is_some_and(|d| d != map.digest());
+        let mut flags = BTreeSet::new();
+        let mut visited = BTreeSet::new();
+        let mut pending: Vec<_> = pubs.into_iter().collect();
+        while let Some(id) = pending.pop() {
+            if !visited.insert(id) {
+                continue;
+            }
+            let parents = &census.sources.parents[&id];
+            pending.extend(parents);
+            let terms = sources.terms.get(&id);
+            let kind = terms.map_or("unknown", |t| t.kind.as_str());
+            for risk in ["TraPPE", "PI1070"] {
+                if kind == risk || accessions[&id].contains(&risk.to_ascii_lowercase()) {
+                    flags.insert(risk);
+                    doubt = true;
+                }
+            }
+            if !parents.is_empty()
+                && (rights.licence.contains("CC-BY") || rights.licence.contains("CC BY"))
+            {
+                flags.insert("CC-BY-compilation");
+            }
+            if kind == "unknown"
+                || !terms.is_some_and(|t| t.cleared && map.resolve(&t.licence).tier == mapped)
+            {
+                flags.insert("unresolved");
+                doubt = true;
+            }
+        }
+        let tier = if doubt {
+            LicenseTier::QuarantinedNoRedistribute
+        } else {
+            mapped
+        };
+        out.push_str(&format!(
+            "dataset\t{pack}\t{tier}\tmapped\t{mapped}\tflags\t{}\n",
+            flags.into_iter().collect::<Vec<_>>().join(",")
+        ));
+    }
+    Ok(out)
 }
 
 fn report(
@@ -220,6 +341,7 @@ fn report(
         .collect();
     let mut selected = BTreeMap::new();
     let mut by_event = BTreeMap::new();
+    let mut datasets = BTreeMap::<_, BTreeSet<_>>::new();
     for claim in manifest.rows() {
         let m = by_claim[&(&claim.pack_id, &claim.claim_id)];
         let pack = corpus.resolve(claim.pack_id.as_str())?;
@@ -240,6 +362,10 @@ fn report(
         let id = ExtractionOccurrenceId::from_display(occurrence)
             .map_err(|_| invalid("invalid occurrence"))?;
         let row = &census.occurrences()[&id];
+        datasets
+            .entry(&claim.pack_id)
+            .or_default()
+            .insert(row.extraction.publication);
         if row.groups.family.as_ref() != Some(&m.regime)
             || by_event
                 .insert(row.event.id(), m.polymer)
@@ -265,6 +391,7 @@ fn report(
         hex(&b3(manifest.encode().as_bytes())),
         hex(&sources.digest)
     );
+    record.push_str(&exposures(corpus, &census, &sources, datasets)?);
     for (name, count) in counts {
         record.push_str(&summarize(
             &name,
@@ -376,6 +503,15 @@ pub fn admit(
         .ok_or_else(missing)?;
     if date > draw || evaluate(root, dir, date, true).map_err(|_| missing())? != text {
         return Err(missing());
+    }
+    if text.lines().any(|line| {
+        line.starts_with("dataset\t") && line.split('\t').nth(2) == Some("T-QUARANTINE")
+    }) {
+        return Err(Refusal::new(
+            Rule::QuarantinePlacement,
+            "lineage audit quarantined a dataset",
+            "Keep the dataset out of ER-E1 and resolve upstream terms with the rights reviewers.",
+        ));
     }
     Ok(text)
 }
