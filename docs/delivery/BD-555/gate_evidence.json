@@ -1,0 +1,153 @@
+{
+  "schema": "fchem.gate-arm-record.v1",
+  "gate_id": "G-DATA-91",
+  "bead": "BD-555",
+  "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+  "date": "2026-12-12",
+  "method": "measured",
+  "outcome": "PASS",
+  "planted_outcome": "CAUGHT",
+  "honest_outcome": "PASS",
+  "artefact": "docs/delivery/BD-555/log.jsonl",
+  "artefact_digest": "b3:fc4594ad4c0016730ca3f096115e29172993a60379c01ef360ed5cc19db3c525",
+  "invariant": "INV-DATA-91",
+  "decision": "ADR-091",
+  "fallback": "Any failed arm keeps G-DATA-91 red and excludes the corpus from evidence under INV-DATA-10. A stale or missing receipt leaves the gate PENDING.",
+  "fchem_ledger": "ingested into fchem-ledger at BD-142 (§50.0; D1P-025, no BD-084 wait)",
+  "last_run": {
+    "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+    "date": "2026-12-12",
+    "gate_rev": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+    "fixture_rev": "b3:7160bdee555786a91c4060efc20d3cacdeadaf89e0013e7e1e2dd62c0dd9f171",
+    "policy_blake3": "b3:42cf64a4f38170a67874e6a2bed06417d0b4aac2e102df4ef4c198160e2222fa",
+    "scope": "Reported-event count and split tests on synthetic transcriptions. No admission, rights or validation claim.",
+    "run_env": "RCH trj, single test thread, RULE 1.1",
+    "command": "cargo test -j 1 --locked -p fchem-packs --test measurement_events --test mvc --test contract_readback --no-fail-fast -- --nocapture --test-threads=1",
+    "outcome": "PASS",
+    "passed": 26,
+    "failed": 0,
+    "ignored": 0,
+    "console_blake3": "b3:5101cce4eb0844bf46a2a08087dad42383cfba42d895430b97be5e4139952b75"
+  },
+  "arms": [
+    {
+      "arm_id": "Event key",
+      "planted": {
+        "outcome": "FAIL",
+        "value": "old-key",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::old_key"
+        ],
+        "lines": {
+          "old-key": "b3:b6ae4e7a17071f7a71b1f50df0754b53c48896d303531c2bc7a2863d5c907738"
+        }
+      },
+      "honest": {
+        "outcome": "PASS",
+        "value": "honest-scans",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::honest_scans"
+        ],
+        "lines": {
+          "honest-scans": "b3:d604d799ebcf771401d231b11ffc0c768625f042278f5e4e6017d7fce14af3a7"
+        }
+      }
+    },
+    {
+      "arm_id": "Reprint",
+      "planted": {
+        "outcome": "FAIL",
+        "value": "reprint-counted",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::reprint_counted"
+        ],
+        "lines": {
+          "reprint-counted": "b3:2c30e67ed6e1ab7d9a2a60c5d76b2ce3bc4a831c0923330b5318b13c2d3c427c"
+        }
+      },
+      "honest": {
+        "outcome": "PASS",
+        "value": "honest-reprint",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::honest_reprint"
+        ],
+        "lines": {
+          "honest-reprint": "b3:8146c28bfa3396f019ad8a726c5a751b4edb444d8d1a03bd79647399c49e04ed"
+        }
+      }
+    },
+    {
+      "arm_id": "Groupings",
+      "planted": {
+        "outcome": "FAIL",
+        "value": "merged-groupings",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::merged_groupings"
+        ],
+        "lines": {
+          "merged-groupings": "b3:7d6b6f61480d8262a6de3a15c0cf355740cc1ef064d87afdfb8ddf13d65c033d"
+        }
+      },
+      "honest": {
+        "outcome": "PASS",
+        "value": "honest-groupings",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::honest_groupings"
+        ],
+        "lines": {
+          "honest-groupings": "b3:1ed79ea8e983c85c9347675e30e3fcb9ad49c6544b150457595aec0824426f43"
+        }
+      }
+    },
+    {
+      "arm_id": "Split",
+      "planted": {
+        "outcome": "FAIL",
+        "value": "split-shared-calibration, split-two-scans",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::split_shared_calibration",
+          "crates/fchem-packs/tests/measurement_events.rs::split_two_scans"
+        ],
+        "lines": {
+          "split-shared-calibration": "b3:9b41e3d35d88f1fa96cd1c829768e456ea14f42990d87cafa22e9a7e5c1b1229",
+          "split-two-scans": "b3:05bf00dde75cbe0cb7e28e92e5383c9be5553cdacc4cf8a6ecabcac0e8e78d7f"
+        }
+      },
+      "honest": {
+        "outcome": "PASS",
+        "value": "honest-shared-calibration, honest-two-scans",
+        "artefact": "docs/delivery/BD-555/log.jsonl",
+        "commit": "0a3387f4153c7adf01a372911e5df5d0427b70d5",
+        "date": "2026-12-12",
+        "tests": [
+          "crates/fchem-packs/tests/measurement_events.rs::honest_splits"
+        ],
+        "lines": {
+          "honest-shared-calibration": "b3:4619f23b4a6bbe97dd087eea519dbb01ae19771c4a2d5bba56e4d13e720c929c",
+          "honest-two-scans": "b3:f8a1b69a6d32228a8c2f0f038c4710548655f98d8c2f29e420d207049215624e"
+        }
+      }
+    }
+  ]
+}

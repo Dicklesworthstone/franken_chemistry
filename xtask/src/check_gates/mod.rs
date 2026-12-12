@@ -40,6 +40,9 @@ use crate::journey::run_log::RunLine;
 use crate::json::{JsonValue, parse_json_strict};
 use crate::registry_toml::{TomlValue, parse_toml};
 
+#[cfg(test)]
+mod measurement_events;
+
 pub const STAGING_SCHEMA: &str = "fchem.g-vv-staging.v1";
 pub const STAGING_PATH: &str = "crates/fchem-vv/registers/g_vv_staging.toml";
 pub const GATES_TXT_PATH: &str = "crates/fchem-vv/registers/gates.txt";
