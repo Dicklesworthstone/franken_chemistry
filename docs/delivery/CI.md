@@ -76,6 +76,26 @@ with its owning bead and fails every run until it exists. A check created later 
 
 - `check-corpus-licenses` runs on every change under `data/` and on every merge (both through the merge lane), and before every `fchem-pack seal` (a seal proceeds only on the green receipt the check writes; §33.6, G-DATA-06).
 
+### Standalone lock and probe checks (BD-027.18)
+
+Run `cargo metadata --offline --locked --format-version 1` from **each workspace directory** so Cargo
+reads its local config. Count distinct roots. The harness and admission smoke names share a directory.
+The annex has its own lock. A green main build alone leaves these graphs untested.
+
+For remote tests, start at the repository root and supply the probe config explicitly. For example,
+
+```sh
+probe=probes/r003-thermochem  # or probes/r004-abinitio
+RCH_REQUIRE_REMOTE=1 cargo test --locked -j 1 --manifest-path "$probe/Cargo.toml" \
+  --config "$probe/.cargo/config.toml" --workspace --all-targets --no-fail-fast -- --test-threads=1
+```
+
+Use a verified snapshot with the pinned path dependencies under `.deps/`. Include the sibling workspace
+manifests and declared targets, both FrankenSim fingerprint inputs (`Cargo.lock` and `constellation.lock`)
+and the Rust sources under `asupersync/src/atp/cache/`. For a staged parent containing the snapshot, set
+`RCH_CANONICAL_PROJECT_ROOT` to that isolated parent. Keep local caches, evidence, quarantine and credentials
+out of the transfer. The probe salt identifies a development build. These tests grant no scientific admission.
+
 ## Journeys on every merge (BD-068.01)
 
 Each `EveryMerge` journey runs on each candidate through `cargo xtask journey run <id> [--profile <p>]`, writing a fresh
