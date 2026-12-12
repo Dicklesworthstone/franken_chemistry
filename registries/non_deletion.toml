@@ -68,7 +68,7 @@ rows = ["alias:alias", "probe:id", "row:id", "separate_workspace:id"]
 [[registry]]
 path = "registries/loc_budget.toml"
 extractor = "toml-rows"
-rows = ["crate:name", "amendment:id", "owner_ruling:id"]
+rows = ["crate:name", "amendment:id", "owner_ruling:id", "debt:id"]
 
 [[registry]]
 path = "registries/confidential_labels.toml"

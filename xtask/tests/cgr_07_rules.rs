@@ -66,6 +66,41 @@ fn the_seed_tree_passes_against_itself() {
 }
 
 #[test]
+fn budget_debt_survives_repayment_and_cannot_be_hidden_by_an_inventory_edit() {
+    let path = "registries/loc_budget.toml";
+    let mut base = seed_tree();
+    base.insert(path.into(), ws_text(path));
+    let inventory = parse_inventory(&base[INV]).unwrap();
+    let extracted = extract(&inventory[path].extractor, &base[path]).unwrap();
+    assert!(extracted.uncovered_tables.is_empty());
+    assert!(extracted.ids.contains("debt:DEBT-001"));
+
+    // Changing a debt's disposition preserves its identity. Substituting a
+    // different debt must be caught even if the candidate stops keying debts.
+    let open = edit(&base, path, |s| {
+        format!("{s}\n[[debt]]\nid = \"DEBT-998\"\nstatus = \"open\"\n")
+    });
+    let paid = edit(&open, path, |s| {
+        s.replace("status = \"open\"", "status = \"repaid\"")
+    });
+    assert_ne!(open[path], paid[path]);
+    assert!(check(&open, &paid).is_ok());
+    let changed = edit(&base, path, |s| s.replacen("DEBT-001", "DEBT-999", 1));
+    let unkeyed = edit(&changed, INV, |s| swap(s, ", \"debt:id\"", ""));
+    for candidate in [&changed, &unkeyed] {
+        let result = check(&base, candidate);
+        assert!(
+            result
+                .registries
+                .iter()
+                .any(|r| r.path == path && r.removed == ["debt:DEBT-001"])
+        );
+        assert!(rules_on(&result, path).contains("cgr-07/id-deleted"));
+    }
+    assert!(rules_on(&check(&base, &unkeyed), path).contains("cgr-07/uncovered-table"));
+}
+
+#[test]
 fn operating_characteristics_are_bound_to_the_registered_gate_and_path() {
     let mut base = seed_tree();
     let records = [
