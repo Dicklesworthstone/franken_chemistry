@@ -1164,7 +1164,7 @@ fn audit_partition(value: &str) -> fchem_packs::seal::SealedCorpus {
     use fchem_packs::seal::{Partition, SealedCorpus};
     let root = support::scratch("audit").join("data/chemdb");
     let pack = support::simple_pack(
-        "fchem-audit",
+        "fchem-audit-sample",
         value,
         fchem_packs::licence::LicenseTier::OpenRedistributable,
     );
