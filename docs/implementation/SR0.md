@@ -23,7 +23,8 @@ Use a separate directory for each predeclared draw. Prepare the three tab-separa
 cargo run -j 1 --locked -p fchem-packs --bin fchem-pack -- audit-lineage --root "$workspace" --date "$audit_day" "$audit_dir"
 ```
 
-Use the UTC audit date in YYYY-MM-DD form. The workspace needs a sealed `data/chemdb` observation partition.
+Use the UTC audit date in YYYY-MM-DD form. The workspace needs a sealed `data/chemdb` observation partition
+and the sealed `data/chemreg/licence-map.toml`.
 The command creates `sample.tsv` exclusively before opening `lineage.tsv`. It leaves the draw in place on failure.
 It writes a new `audit.tsv` and prints the same bytes on success. The inputs are
 
@@ -38,6 +39,12 @@ It writes a new `audit.tsv` and prints the same bytes on success. The inputs are
   two-key digest, unit, digitization radius, signed value in ticks, family, repeatability, batch, lot, lab,
   calibration, thesis, copied table, operator and pipeline. Use `-` for absent optional groups after family.
   Put molecular dynamics labels on separate `md` rows (family, event ID). They contribute zero experiments.
+  For each work, add a `terms` row with the full work ID, source class (`ordinary`, `TraPPE`, `PI1070` or
+  `unknown`), the verbatim licence string and the BLAKE3 digest of the curator's clearance record (`b3:`
+  followed by 64 lowercase hex digits, or `-` for unresolved terms). The audit checks every ancestor of
+  every contributing publication, even for polymers outside the sample. It reports a tier per dataset pack.
+  A missing review, incompatible tier, unknown source, TraPPE or PI1070 holds the dataset in quarantine for
+  this Tg use. A digest records an attribution. It does not authenticate a reviewer or issue a rights grant.
 
 The [executable fixture](../../crates/fchem-packs/tests/measurement_events.rs) builds these inputs in
 `audit_dataset`. Preserve the BLAKE3 digest of `audit.tsv` independently when freezing the evidence draw.

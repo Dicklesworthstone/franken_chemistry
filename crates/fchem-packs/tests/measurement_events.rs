@@ -1910,6 +1910,7 @@ fn compilation_exposure_holds_doubtful_datasets_before_use() {
     let mut logs = Vec::new();
     for (kind, flag) in [
         ("unknown", "unresolved"),
+        ("missing-upstream", "unresolved"),
         ("TraPPE", "TraPPE"),
         ("PI1070", "PI1070"),
         ("mapped-quarantine", "CC-BY-compilation"),
@@ -1920,14 +1921,26 @@ fn compilation_exposure_holds_doubtful_datasets_before_use() {
         } else {
             &corpus
         };
-        let dir = build_audit(c, 2, 12205, false, true);
+        let dir = build_audit(c, 2, 12205, false, kind != "missing-upstream");
         let path = dir.join("lineage.tsv");
         let input = fs::read_to_string(&path).unwrap();
-        assert!(input.starts_with(&format!(
-            "md\tfamily-0\t{}\nterms\t{}\tordinary",
-            record("md-only", 10.).event.id().display(),
-            work("shared-original").id().display()
-        )));
+        if kind == "missing-upstream" {
+            use fchem_packs::manifest::{MvcManifest, TargetClass};
+            let path = dir.join("manifest.tsv");
+            let original = MvcManifest::decode(&fs::read_to_string(&path).unwrap()).unwrap();
+            let mut rewritten = MvcManifest::new();
+            for mut row in original.rows().iter().cloned() {
+                row.target = TargetClass::SecondaryCompilation;
+                rewritten.push(row).unwrap();
+            }
+            fs::write(path, rewritten.encode()).unwrap();
+        } else {
+            assert!(input.starts_with(&format!(
+                "md\tfamily-0\t{}\nterms\t{}\tordinary",
+                record("md-only", 10.).event.id().display(),
+                work("shared-original").id().display()
+            )));
+        }
         if matches!(kind, "unknown" | "TraPPE" | "PI1070") {
             fs::write(
                 &path,

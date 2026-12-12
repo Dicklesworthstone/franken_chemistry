@@ -264,13 +264,19 @@ fn licence_map(root: &Path) -> Result<LicenceMap> {
     Ok(map)
 }
 
+#[derive(Default)]
+struct Contributors {
+    publications: BTreeSet<SourceWorkId>,
+    missing_upstream: bool,
+}
+
 /// OPEN-DATA-15. Check every contributor to each dataset, including sources
 /// outside the sample. An unresolved contributor holds the whole dataset.
 fn exposures(
     corpus: &SealedCorpus,
     census: &Census,
     sources: &Sources,
-    datasets: BTreeMap<&PackId, BTreeSet<SourceWorkId>>,
+    datasets: BTreeMap<&PackId, Contributors>,
 ) -> Result<String> {
     let map = licence_map(&corpus.root)?;
     let mut out = format!("licence_map\tb3:{}\n", hex(&map.digest()));
@@ -279,14 +285,22 @@ fn exposures(
         .iter()
         .map(|w| (w.id(), w.accession.to_ascii_lowercase()))
         .collect();
-    for (pack, pubs) in datasets {
+    for (pack, contributors) in datasets {
         let rights = &corpus.packs[pack].rights;
         let mapped = map.resolve(&rights.licence).tier;
         let mut doubt =
             mapped != rights.tier || rights.licence_map.is_some_and(|d| d != map.digest());
         let mut flags = BTreeSet::new();
         let mut visited = BTreeSet::new();
-        let mut pending: Vec<_> = pubs.into_iter().collect();
+        let mut pending: Vec<_> = contributors.publications.into_iter().collect();
+        let cc_by = rights.licence.contains("CC-BY") || rights.licence.contains("CC BY");
+        if contributors.missing_upstream {
+            doubt = true;
+            flags.insert("unresolved");
+            if cc_by {
+                flags.insert("CC-BY-compilation");
+            }
+        }
         while let Some(id) = pending.pop() {
             if !visited.insert(id) {
                 continue;
@@ -301,9 +315,7 @@ fn exposures(
                     doubt = true;
                 }
             }
-            if !parents.is_empty()
-                && (rights.licence.contains("CC-BY") || rights.licence.contains("CC BY"))
-            {
+            if cc_by && !parents.is_empty() {
                 flags.insert("CC-BY-compilation");
             }
             if kind == "unknown"
@@ -341,7 +353,7 @@ fn report(
         .collect();
     let mut selected = BTreeMap::new();
     let mut by_event = BTreeMap::new();
-    let mut datasets = BTreeMap::<_, BTreeSet<_>>::new();
+    let mut datasets = BTreeMap::<_, Contributors>::new();
     for claim in manifest.rows() {
         let m = by_claim[&(&claim.pack_id, &claim.claim_id)];
         let pack = corpus.resolve(claim.pack_id.as_str())?;
@@ -362,10 +374,11 @@ fn report(
         let id = ExtractionOccurrenceId::from_display(occurrence)
             .map_err(|_| invalid("invalid occurrence"))?;
         let row = &census.occurrences()[&id];
-        datasets
-            .entry(&claim.pack_id)
-            .or_default()
-            .insert(row.extraction.publication);
+        let dataset = datasets.entry(&claim.pack_id).or_default();
+        let publication = row.extraction.publication;
+        dataset.publications.insert(publication);
+        dataset.missing_upstream |= matches!(claim.target, TargetClass::SecondaryCompilation)
+            && census.sources.parents[&publication].is_empty();
         if row.groups.family.as_ref() != Some(&m.regime)
             || by_event
                 .insert(row.event.id(), m.polymer)
