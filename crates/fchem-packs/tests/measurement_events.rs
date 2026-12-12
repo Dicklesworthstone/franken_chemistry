@@ -633,3 +633,314 @@ fn scans_and_calibration_share_one_block() {
         );
     }
 }
+
+fn counts(c: &Census) -> [usize; 4] {
+    [
+        c.events().len(),
+        c.occurrences().len(),
+        c.group_count(),
+        c.disagreements().len(),
+    ]
+}
+
+fn census_line(bead: &'static str, stage: &str, start: Instant, c: &Census) -> Line {
+    Line::check(bead, stage, start)
+        .input("fixture", b3(include_bytes!("measurement_events.rs")))
+        .extra("events", c.events().len().to_string())
+        .extra("occurrences", c.occurrences().len().to_string())
+        .extra("groups", c.group_count().to_string())
+        .extra("disagreements", c.disagreements().len().to_string())
+}
+
+const MISSED: &str = "planted defect not detected (CGR-06)";
+
+fn check_counts(
+    stage: &str,
+    works: &[SourceWork],
+    rows: &[Transcription],
+    expected: [usize; 4],
+    plant: Option<[usize; 4]>,
+) {
+    let start = Instant::now();
+    let c = Census::build(works, rows, &[]).unwrap();
+    let actual = counts(&c);
+    if let Some(mutant) = plant {
+        assert_ne!(mutant, expected, "{MISSED} {stage}: {rows:?}");
+        assert_ne!(mutant, actual, "{MISSED} {stage}: {rows:?}");
+    }
+    assert_eq!(actual, expected, "{stage}: {rows:?} {c:?}");
+    emit(
+        &format!("{stage}.jsonl"),
+        &[census_line("BD-555.05", stage, start, &c).render()],
+    );
+}
+
+#[test]
+fn old_key() {
+    let (works, rows) = linked_pair(false);
+    // Both scans have the same polymer and lineage. The old key drops the rate.
+    let old: std::collections::BTreeSet<_> = rows
+        .iter()
+        .map(|r| ("polymer-A", r.event.lineage()))
+        .collect();
+    check_counts(
+        "old-key",
+        &works,
+        &rows,
+        [2, 2, 1, 0],
+        Some([old.len(), 2, 1, 0]),
+    );
+}
+
+#[test]
+fn honest_scans() {
+    let (works, rows) = linked_pair(false);
+    check_counts("honest-scans", &works, &rows, [2, 2, 1, 0], None);
+}
+
+#[test]
+fn reprint_counted() {
+    let (works, rows) = compilations();
+    let copies: std::collections::BTreeSet<_> =
+        rows.iter().map(|r| r.occurrence().unwrap()).collect();
+    check_counts(
+        "reprint-counted",
+        &works,
+        &rows,
+        [1, 2, 1, 0],
+        Some([copies.len(), 2, 1, 0]),
+    );
+}
+
+#[test]
+fn honest_reprint() {
+    let (works, rows) = compilations();
+    check_counts("honest-reprint", &works, &rows, [1, 2, 1, 0], None);
+}
+
+fn namespaces() -> (Vec<SourceWork>, Vec<Transcription>) {
+    let works = vec![work("A"), work("B"), work("C"), work("D")];
+    let key = works[3].id().display();
+    let mut rows = vec![
+        record("A", 10.),
+        record("B", 10.),
+        record("C", 10.),
+        record("D", 10.),
+    ];
+    rows[0].groups.repeatability = Some(key.clone());
+    rows[1].groups.batch = Some(key.clone());
+    rows[2].groups.laboratory = Some(key);
+    (works, rows)
+}
+
+#[test]
+fn merged_groupings() {
+    let (works, rows) = namespaces();
+    let flat: std::collections::BTreeSet<_> = rows
+        .iter()
+        .map(|r| {
+            let g = &r.groups;
+            g.repeatability
+                .as_ref()
+                .or(g.batch.as_ref())
+                .or(g.laboratory.as_ref())
+                .cloned()
+                .unwrap_or_else(|| r.extraction.publication.display())
+        })
+        .collect();
+    check_counts(
+        "merged-groupings",
+        &works,
+        &rows,
+        [4, 4, 4, 0],
+        Some([4, 4, flat.len(), 0]),
+    );
+}
+
+#[test]
+fn honest_groupings() {
+    let (works, rows) = namespaces();
+    check_counts("honest-groupings", &works, &rows, [4, 4, 4, 0], None);
+}
+
+fn split_arm(stage: &str, shared: bool, cut: bool) {
+    use Side::{Calibration, Confirmation};
+    let start = Instant::now();
+    let (mut works, mut rows) = linked_pair(shared);
+    works.push(work("independent"));
+    rows.push(record("independent", 10.));
+    let c = Census::build(&works, &rows, &[]).unwrap();
+    let [a, b, d] = [0, 1, 2].map(|i| rows[i].event.id());
+    let request = [
+        (a, Calibration),
+        (b, if cut { Confirmation } else { Calibration }),
+        (d, Confirmation),
+    ]
+    .into();
+    let result = c.split(&request);
+    let mut line = census_line("BD-555.06", stage, start, &c);
+    if cut {
+        let e = result.expect_err(MISSED);
+        assert_eq!(e.code(), Some(CUT), "{stage} {request:?} {c:?}");
+        assert!(e.reason.contains(&c.events()[&a].display()));
+        line = line.refused(&e);
+    } else {
+        let split = result.unwrap();
+        assert_eq!(split.confirmation, vec![d]);
+        assert_eq!(split.calibration, vec![a.min(b), a.max(b)]);
+    }
+    emit(&format!("{stage}.jsonl"), &[line.render()]);
+}
+
+#[test]
+fn split_shared_calibration() {
+    split_arm("split-shared-calibration", true, true);
+}
+
+#[test]
+fn split_two_scans() {
+    split_arm("split-two-scans", false, true);
+}
+
+#[test]
+fn honest_splits() {
+    split_arm("honest-shared-calibration", true, false);
+    split_arm("honest-two-scans", false, false);
+}
+
+// PolyMetriX CuratedGlassTempDataset, Zenodo 10.5281/zenodo.15210035 (CC BY 4.0).
+// Zero-based record 3 of the BD-039.05 parse. Only the derived repeat identifier
+// and digests are carried forward. All measurements and seal bytes below are synthetic.
+const REPEAT: &str = "9b8535f85d32327f4d6fbaf5aac9ab05d5c47cf3c2de7e4c0caf655d266e9884";
+const SOURCE: &str = "b3:fe04efa1deaf6a71107c53072d2819506a70ae5b9c2b216aa2df7d4865e10940";
+const RECORD: &str = "b3:a6aa7be62d9cdbe2400c6d7361c4d4ec3c1b965e51c28b9da01d259bf99930f0";
+
+#[test]
+fn mvc_tg_census() {
+    use fchem_packs::licence::LicenseTier;
+    use fchem_packs::manifest::{MvcManifest, MvcRow, TargetClass, TypedRoot, UncertaintyStatus};
+    use fchem_packs::pack::PackId;
+    use fchem_registry::KeyRegistry;
+    let start = Instant::now();
+    let keys = KeyRegistry::tg();
+    let midpoint = keys.get("tg_dsc_midpoint").unwrap();
+    let mut alternate = midpoint.estimand().unwrap().clone();
+    alternate.operator = keys
+        .get("tg_dsc_onset")
+        .unwrap()
+        .estimand()
+        .unwrap()
+        .operator
+        .clone();
+    let changed = midpoint.clone().with_estimand(alternate);
+    assert_ne!(
+        midpoint.key_id(),
+        changed.key_id(),
+        "operator must change property key"
+    );
+
+    let (mut works, mut rows) = compilations();
+    let acquisition = |rate, replicate| {
+        let mut fields = scan("primary", rate);
+        fields.specimen = Specimen::Label(format!("film-A/{REPEAT}"));
+        fields.replicate = replicate;
+        fields.property = midpoint.key_id().display();
+        fields.method = midpoint.estimand().unwrap().operator.operator_id.clone();
+        PhysicalMeasurementEvent::new(fields).unwrap()
+    };
+    for row in &mut rows {
+        row.event = acquisition(10., 0);
+        row.groups.calibration = Some("calibrator-1".into());
+    }
+    let base = Census::build(&works, &rows, &[]).unwrap();
+    assert_eq!(counts(&base), [1, 2, 1, 0], "two compilations {base:?}");
+    let reprint = SourceWork::new(WorkType::Publication, "reprint", vec![works[1].id()]).unwrap();
+    let mut alias = rows[0].clone();
+    alias.extraction.publication = reprint.id();
+    alias.extraction.extractor = "digitizer-b".into();
+    alias.extraction.locator = "Figure 2".into();
+    alias.value += 4;
+    rows.push(alias);
+    works.push(reprint);
+    let copies = Census::build(&works, &rows, &[]).unwrap();
+    // The reprint disagrees with each of two copies. Both pairwise audit
+    // records must survive even though the original copies agree exactly.
+    assert_eq!(counts(&copies), [1, 3, 1, 2], "reprint {copies:?}");
+    let alias_id = rows[2].occurrence().unwrap();
+    for original in &rows[..2] {
+        let id = original.occurrence().unwrap();
+        assert!(
+            copies
+                .disagreements()
+                .iter()
+                .any(|d| (d.left, d.right) == (id.min(alias_id), id.max(alias_id)))
+        );
+    }
+    for (rate, replicate) in [(20., 0), (10., 1)] {
+        let mut row = rows[0].clone();
+        row.event = acquisition(rate, replicate);
+        row.extraction.publication = works[0].id();
+        row.extraction.locator = format!("scan-{rate}-{replicate}");
+        rows.push(row);
+        let partial = Census::build(&works, &rows, &[]).unwrap();
+        assert_eq!(
+            counts(&partial),
+            [rows.len() - 2, rows.len(), 1, 2],
+            "rate={rate} replicate={replicate} {partial:?}"
+        );
+    }
+    let mut manifest = MvcManifest::new();
+    for (i, row) in rows.iter().enumerate() {
+        let event = row.event.id().display();
+        manifest
+            .push(MvcRow {
+                pack_id: PackId::parse("fchem-mvc0-tg-fixture").unwrap(),
+                claim_id: format!("claim-{i}"),
+                tier: LicenseTier::AttributedFactsBounded,
+                typed_root: Some(TypedRoot::ReportedEvent {
+                    event: event.clone(),
+                    occurrence: row.occurrence().unwrap().display(),
+                }),
+                uncertainty: UncertaintyStatus::Unstated,
+                event_id: Some(event),
+                target: if row.extraction.publication == works[0].id() {
+                    TargetClass::IndependentEndpoint
+                } else {
+                    TargetClass::SecondaryCompilation
+                },
+                seal_digest: *fs_blake3::hash_bytes(b"synthetic TG fixture").as_bytes(),
+            })
+            .unwrap();
+    }
+    let text = manifest.encode();
+    let decoded = MvcManifest::decode(&text).unwrap();
+    assert_eq!(text, decoded.encode());
+    let census = Census::for_manifest(&decoded, &works, &rows, &[]).unwrap();
+    assert_eq!(counts(&census), [3, 5, 1, 2], "round trip {census:?}");
+    assert!(Census::for_manifest(&decoded, &works, &rows[..4], &[]).is_err());
+    let mut incomplete = MvcManifest::new();
+    for r in &decoded.rows()[1..] {
+        incomplete.push(r.clone()).unwrap();
+    }
+    assert!(Census::for_manifest(&incomplete, &works, &rows, &[]).is_err());
+    let mut wrong = decoded.rows()[0].clone();
+    wrong.event_id = Some(rows[4].event.id().display());
+    incomplete.push(wrong).unwrap();
+    assert!(Census::for_manifest(&incomplete, &works, &rows, &[]).is_err());
+    let mut request: std::collections::BTreeMap<_, _> = census
+        .events()
+        .keys()
+        .map(|&k| (k, Side::Calibration))
+        .collect();
+    request.insert(rows[4].event.id(), Side::Confirmation);
+    assert_eq!(census.split(&request).unwrap_err().code(), Some(CUT));
+    emit(
+        "mvc-tg-census.jsonl",
+        &[census_line("BD-555.07", "mvc-0-tg-fixture", start, &census)
+            .input("manifest", b3(text.as_bytes()))
+            .input("parse-file", SOURCE.to_string())
+            .input("parsed-record-3", RECORD.to_string())
+            .input("repeat-unit", format!("b3:{REPEAT}"))
+            .render()],
+    );
+}

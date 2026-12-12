@@ -38,6 +38,10 @@ const LIVE: &[&str] = &[
     "Rights joins, tiers, records & audit (BD-550.03–.07)",
     "G-DATA-93 arms (a)–(h) & KILL-DATA-90 (BD-550.09)",
     "E2e internal-only evidence CI validation (BD-550.10)",
+    "G-DATA-91 Event key",
+    "G-DATA-91 Reprint",
+    "G-DATA-91 Groupings",
+    "G-DATA-91 Split",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.
@@ -145,7 +149,7 @@ fn contract_module_families_match_the_loc_budget_row() {
         .expect("Module families line");
     assert_eq!(
         line,
-        "Module families: [emit, import, licence, lint, manifest, pack, quarantine, refusal, rights, seal]."
+        "Module families: [emit, identity, import, licence, lint, manifest, pack, quarantine, refusal, rights, seal]."
     );
     let budget = std::fs::read_to_string(root().join("../../registries/loc_budget.toml"))
         .expect("loc_budget.toml");
@@ -154,7 +158,7 @@ fn contract_module_families_match_the_loc_budget_row() {
         .find(|r| r.contains("name = \"fchem-packs\""))
         .expect("fchem-packs row");
     assert!(
-        row.contains(r#"families = ["emit", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "rights", "seal"]"#),
+        row.contains(r#"families = ["emit", "identity", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "rights", "seal"]"#),
         "loc_budget families changed: {row}"
     );
 }
@@ -190,4 +194,48 @@ fn planted_missing_row_missing_test_and_owned_drift_fail_the_read_back() {
             .unwrap_err()
             .contains("owned-gate list")
     );
+}
+
+#[test]
+fn g_data_91_live_arms() {
+    let text = contract();
+    let source = include_str!("measurement_events.rs");
+    for (gate, planted, honest) in [
+        ("Event key", "old-key", "honest_scans"),
+        ("Reprint", "reprint-counted", "honest_reprint"),
+        ("Groupings", "merged-groupings", "honest_groupings"),
+        (
+            "Split",
+            "split-shared-calibration, split-two-scans",
+            "honest_splits",
+        ),
+    ] {
+        let row = section(&text)
+            .unwrap()
+            .lines()
+            .find(|l| l.starts_with(&format!("| G-DATA-91 {gate} |")))
+            .unwrap();
+        let cells: Vec<_> = row.split('|').map(str::trim).collect();
+        assert_eq!(cells[2], planted);
+        for (name, col) in planted
+            .split(", ")
+            .map(|p| (p.replace('-', "_"), 3))
+            .chain([(honest.to_owned(), 4)])
+        {
+            assert!(cells[col].contains(&format!("`tests/measurement_events.rs::{name}`")));
+            let (prefix, _) = source
+                .split_once(&format!("\n#[test]\nfn {name}()"))
+                .expect("missing live arm");
+            assert!(
+                !prefix
+                    .trim_end()
+                    .lines()
+                    .last()
+                    .unwrap()
+                    .trim_start()
+                    .starts_with("#["),
+                "disabled {name}"
+            );
+        }
+    }
 }

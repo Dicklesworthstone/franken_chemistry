@@ -155,7 +155,9 @@ impl MvcManifest {
         &self.rows
     }
 
-    /// Rows that count towards G-DATA-09 / G-DATA-18.
+    /// Complete claim rows for the G-DATA-09 / G-DATA-18 inventory. Multiple
+    /// rows can cite the same event. For evidence counts on reported measurements,
+    /// use [`crate::identity::Census::for_manifest`] before splitting.
     pub fn counted(&self) -> impl Iterator<Item = &MvcRow> {
         self.rows.iter().filter(|r| r.is_complete())
     }

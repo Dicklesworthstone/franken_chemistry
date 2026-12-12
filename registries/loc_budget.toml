@@ -161,7 +161,7 @@ exempt_14d_freeze = false
 reserved = false
 slice_by_row = { M0 = { low = 2000, high = 4000 }, M1 = { low = 5000, high = 10000 } }
 charter = "Licence tiers, purpose-specific RightsRecords, evidence store, quarantine firewall, NL lints, CorpusSeal, MVC manifests and matdb-compatible emitters"
-families = ["emit", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "rights", "seal"]
+families = ["emit", "identity", "import", "licence", "lint", "manifest", "pack", "quarantine", "refusal", "rights", "seal"]
 
 [[crate]]
 name = "fchem-runtime"
@@ -581,6 +581,17 @@ changed_fields = ["target_high", "ceiling"]
 # approved_date = "2026-12-01"
 # summary = "..."
 #
+[[debt]]
+id = "DEBT-001"
+crate = "fchem-packs"
+category = "data-integrity"
+delta = 635
+rationale = "BD-555 fixes counting a reprint as independent evidence and leakage of related events between calibration and confirmation (INV-DATA-91). Non-test LOC rose from 9919 to 10554."
+opened_date = "2026-12-12"
+repayment = "Consolidate the duplicate component traversals and extract the canonical measurement codec into the existing specimen identity layer. Recheck G-DATA-91 and LOC. Seek an owner amendment for any residual overage."
+due_date = "2027-01-10"
+status = "open"
+
 # [[debt]]
 # id = "DEBT-001"
 # crate = "fchem-elements"

@@ -10,9 +10,17 @@ dependency). Binary: `fchem-pack`.
 Journey step served: all journeys read packs through the seal; first `J-A-01 / J0-touch identity stage` (stage-2 cards
 resolve under the seal; BD-052.11, `tests/e2e_touch_identity.rs`).
 
-Module families: [emit, import, licence, lint, manifest, pack, quarantine, refusal, rights, seal].
+Module families: [emit, identity, import, licence, lint, manifest, pack, quarantine, refusal, rights, seal].
 
 ## Public types and semantics
+
+- `identity` (§30.9, §33.5, ADR-091, INV-DATA-91) keeps the source work, physical event, extraction and
+  dependence group distinct. Use `Census::for_manifest` on reported-event slices. It resolves the MVC roots
+  against the supplied transcriptions, preserves disagreements and counts each physical event once.
+  `Census::split` refuses `FCHEM-DATA-SPLIT-CUTS-GROUP` across a dependence group or family. Until UA-17,
+  fchem-packs computes the split for consumers in fchem-vv. The census confers no validation or rights.
+  BD-125 must repeat `tests/measurement_events.rs::mvc_tg_census` on the sealed MVC-0 inputs. The present
+  fixture uses a parsed repeat identifier and synthetic readings. It establishes no measured Tg value.
 
 - `licence`: `LicenseTier` (fchem-registry's interim §33.2 enum, re-exported: one type for one concept), `placement`
   → `Placement` (`data/chemdb`, `data/chemdb/sharealike`, `quarantine`), `parse_tier`, `FactsCap` (≤ 32 claims per
@@ -287,6 +295,10 @@ Live rows (BD-052):
 | Rights joins, tiers, records & audit (BD-550.03–.07) | Restriction drop in derived record, `InternalOnly` ∧ `NonCommercialOnly` commercial request, unrepresentable scope meet; stale `ShareAlike` and ND/NC tiers; ungranted `evidence/` read and payload byte leak; missing-record audit | `tests/g_data_93.rs::bd_550_03_grant_joins_scope_meet_and_dag_properties`, `tests/g_data_93.rs::bd_550_04_computed_tiers_and_narrowing_property`, `tests/g_data_93.rs::bd_550_06_evidence_store_purpose_gate_and_non_leakage_property`, `tests/g_data_93.rs::bd_550_07_rights_audit_cli_profile_and_parity_property` | `tests/g_data_93.rs::bd_550_05_all_bd013_register_sources_have_valid_two_curator_records`, `tests/g_data_93.rs::bd_550_08_freeze_latch_kill_data_90_blocks_prior_and_provisional_until_counsel_resigns` |
 | G-DATA-93 arms (a)–(h) & KILL-DATA-90 (BD-550.09) | Arm (a) payload byte in CI log, (b) NC record served to commercial in-process request (L20), (c) none (honest-only), (d) derived record dropping input restriction, (e) PD-446 manufacturing NC grant from `RightsBasis::Unknown`, (f) documented §105/CC-BY confined to noncommercial, (g) expired `ProvisionalGrant` admitting use, (h) fetch-at-test of `Unknown` ThermoML refusing `Obtain` | `tests/g_data_93.rs::g_data_93_all_eight_arms_planted_and_honest` | `tests/g_data_93.rs::g_data_93_all_eight_arms_planted_and_honest` |
 | E2e internal-only evidence CI validation (BD-550.10) | Any `>= 8`-byte payload window in published verdict or §56.0 JSONL log | `tests/e2e_evidence_validate.rs::e2e_ci_validate_over_internal_evidence_publishes_only_verdict_and_reproduces` | `tests/e2e_evidence_validate.rs::e2e_ci_validate_over_internal_evidence_publishes_only_verdict_and_reproduces` |
+| G-DATA-91 Event key | old-key | `tests/measurement_events.rs::old_key` | `tests/measurement_events.rs::honest_scans` |
+| G-DATA-91 Reprint | reprint-counted | `tests/measurement_events.rs::reprint_counted` | `tests/measurement_events.rs::honest_reprint` |
+| G-DATA-91 Groupings | merged-groupings | `tests/measurement_events.rs::merged_groupings` | `tests/measurement_events.rs::honest_groupings` |
+| G-DATA-91 Split | split-shared-calibration, split-two-scans | `tests/measurement_events.rs::split_shared_calibration`, `tests/measurement_events.rs::split_two_scans` | `tests/measurement_events.rs::honest_splits` |
 
 Benchmark (BD-052.05, record not gate): `tests/seal_bench.rs::seal_recompute_record` against the ≤ 1 s TARGET (§46.4).
 Read-back of this section: `tests/contract_readback.rs`.
