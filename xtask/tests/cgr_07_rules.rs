@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use ratchet_support::{
     DEMO_CONTRACT, FIXTURE_REGISTRY, Rng, Tree, add_claims_row, case_line, claims_row_spans, cli,
-    corpus_tsv, demo_contract, exact_entry, fixture_registry, remove_claims_row, scratch,
+    corpus_tsv, demo_contract, exact_entry, fixture_registry, js, remove_claims_row, scratch,
     seed_tree, swap, tolerance_blocks, write_log, write_tree, ws_text,
 };
 use xtask::journey::b3::digest;
@@ -100,6 +100,95 @@ fn budget_debt_survives_repayment_and_cannot_be_hidden_by_an_inventory_edit() {
     assert!(rules_on(&check(&base, &unkeyed), path).contains("cgr-07/uncovered-table"));
 }
 
+/// Exercise the directory transport and the actual check's per-path log, not
+/// just its exit code. Each command sees a fresh pair of additive fixtures.
+fn oc_command(
+    name: &str,
+    base: Option<&Tree>,
+    candidate: &Tree,
+    path: &str,
+    rule: &str,
+    gate: Option<&str>,
+) -> String {
+    let started = Instant::now();
+    let dir = scratch(&format!("cgr07-oc-{name}"));
+    let (bd, nd, log) = (
+        dir.join("base"),
+        dir.join("candidate"),
+        dir.join("oc.jsonl"),
+    );
+    if let Some(old) = base {
+        write_tree(&bd, old);
+    }
+    write_tree(&nd, candidate);
+    let (code, out, err) = cli(&[
+        "check-non-deletion",
+        "--base-dir",
+        bd.to_str().unwrap(),
+        "--workspace-root",
+        nd.to_str().unwrap(),
+        "--log",
+        log.to_str().unwrap(),
+    ]);
+    println!("OC {name} exit={code}\nstdout: {out}\nstderr: {err}");
+    let expected = if base.is_none() {
+        2
+    } else {
+        i32::from(!rule.is_empty())
+    };
+    assert_eq!(code, expected, "{name}: {out}{err}");
+    let trace = if base.is_some() {
+        ratchet_support::assert_log_valid(&log, name);
+        let bytes = std::fs::read_to_string(&log).unwrap();
+        let stage = format!("\"stage\":\"cgr-07/{path}\"");
+        let line = bytes
+            .lines()
+            .find(|l| l.contains(&stage))
+            .expect("path logged");
+        if !rule.is_empty() {
+            assert!(err.contains(&format!("[cgr-07/{rule}] {path}:")), "{err}");
+            assert!(
+                line.contains("\"outcome\":\"FAIL\"") && line.contains(&format!("cgr-07/{rule}")),
+                "{line}"
+            );
+            if let Some(id) = gate {
+                assert!(line.contains(&format!("\"removed\":[\"{id}\"]")), "{line}");
+                assert!(
+                    err.contains(&format!("[cgr-07/id-deleted] {path}: `{id}` was deleted")),
+                    "{err}"
+                );
+            }
+        } else {
+            assert!(line.contains("\"outcome\":\"PASS\""), "{line}");
+        }
+        bytes
+    } else {
+        assert!(err.contains("--base-dir") && err.contains(rule), "{err}");
+        assert!(!log.exists());
+        String::new()
+    };
+    case_line(
+        "BD-027.17",
+        &format!("cgr-07/{name}"),
+        started,
+        code == 0,
+        &[
+            ("stdout", out.as_bytes()),
+            ("stderr", err.as_bytes()),
+            ("cli_log", trace.as_bytes()),
+        ],
+        &[
+            (
+                "expected",
+                js(if rule.is_empty() { "PASS" } else { "FAIL" }),
+            ),
+            ("reason", js(rule)),
+            ("path", js(path)),
+            ("exit", code.to_string()),
+        ],
+    )
+}
+
 #[test]
 fn operating_characteristics_are_bound_to_the_registered_gate_and_path() {
     let mut base = seed_tree();
@@ -119,6 +208,9 @@ fn operating_characteristics_are_bound_to_the_registered_gate_and_path() {
     let pattern = "registries/oc/*.toml";
     let inventory = parse_inventory(&base[INV]).unwrap();
     let extractor = &inventory[pattern].extractor;
+    assert_eq!(*extractor, Extractor::OcRecord);
+    assert!(!covers(pattern, INV));
+    let mut lines = Vec::new();
     for (stem, gate) in records {
         let path = format!("registries/oc/{stem}.toml");
         let text = ws_text(&path);
@@ -138,9 +230,109 @@ fn operating_characteristics_are_bound_to_the_registered_gate_and_path() {
         records.len()
     );
 
+    // A new file can be legitimate. Swapping its gate with a shipped one keeps
+    // both file and identity counts constant, even for a global set comparison.
+    let cp = "registries/oc/zz_extra.toml";
+    let new_gate = "gate = \"G-CLM-99\"";
+    let mut full = base.clone();
+    full.insert(
+        cp.into(),
+        swap(
+            &base["registries/oc/g_clm_07.toml"],
+            "gate = \"G-CLM-07\"",
+            new_gate,
+        ),
+    );
+    assert!(check(&base, &full).is_ok());
+    for (stem, gate) in records {
+        let path = format!("registries/oc/{stem}.toml");
+        let key = format!("gate = \"{gate}\"");
+        let clean = edit(&base, &path, |s| {
+            format!("{}\n{key} # moved\n", swap(s, &key, "# reordered"))
+        });
+        let other = edit(&base, &path, |s| swap(s, &key, new_gate));
+        let mut omitted = base.clone();
+        omitted.remove(&path);
+        let mut moved = edit(&full, &path, |s| swap(s, &key, new_gate));
+        moved.insert(cp.into(), swap(&full[cp], new_gate, &key));
+        for (name, old, candidate, rule) in [
+            ("clean", &base, &clean, ""),
+            ("omit", &base, &omitted, "registry-removed"),
+            ("replace", &base, &other, "id-deleted"),
+            ("swap", &full, &moved, "id-deleted"),
+        ] {
+            let report = check(old, candidate);
+            let row = report.registries.iter().find(|r| r.path == path).unwrap();
+            assert_eq!(row.base_ids, Some(1));
+            assert_eq!(row.now_ids, (name != "omit").then_some(1));
+            if !rule.is_empty() {
+                assert_eq!(row.removed, [gate]);
+            }
+            lines.push(oc_command(
+                &format!("{name}-{stem}"),
+                Some(old),
+                candidate,
+                &path,
+                rule,
+                Some(gate),
+            ));
+        }
+    }
     let p = "registries/oc/g_clm_07.toml";
     let gate = "gate = \"G-CLM-07\"";
     let other = "gate = \"G-CLM-99\"";
+    lines.push(oc_command("new", Some(&base), &full, cp, "", None));
+    for (arm, replacement) in [
+        ("malformed", "gate = ["),
+        ("repeated", "gate = \"G-CLM-07\"\ngate = \"G-CLM-07\""),
+    ] {
+        let bad = edit(&base, p, |s| swap(s, gate, replacement));
+        lines.push(oc_command(arm, Some(&base), &bad, p, "unresolvable", None));
+    }
+    let decoy = edit(&base, p, |s| {
+        format!(
+            "{}\n[decoy]\n{gate}\n",
+            swap(s, gate, "# no top-level gate")
+        )
+    });
+    lines.push(oc_command(
+        "nested",
+        Some(&base),
+        &decoy,
+        p,
+        "unresolvable",
+        None,
+    ));
+    let mut duplicate = full.clone();
+    duplicate.insert(cp.into(), base[p].clone());
+    lines.push(oc_command(
+        "duplicate",
+        Some(&base),
+        &duplicate,
+        cp,
+        "duplicate-oc",
+        None,
+    ));
+    let mut miss = base.clone();
+    let nested = "registries/oc/deeper/record.toml";
+    miss.insert(nested.into(), full[cp].clone());
+    lines.push(oc_command(
+        "glob",
+        Some(&base),
+        &miss,
+        nested,
+        "uncovered-registry",
+        None,
+    ));
+    lines.push(oc_command(
+        "missing-base",
+        None,
+        &base,
+        p,
+        "no comparison inputs",
+        None,
+    ));
+    write_log("cgr_07_oc.jsonl", &lines);
     let changed = edit(&base, p, |text| swap(text, gate, other));
     let report = check(&base, &changed);
     assert!(

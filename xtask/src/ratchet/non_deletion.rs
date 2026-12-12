@@ -424,7 +424,7 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
 }
 
 /// One registry's report.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RegistryReport {
     pub path: String,
     pub base_ids: Option<usize>,
@@ -514,14 +514,11 @@ fn check_registry(
     coverage_removed: bool,
     oc_paths: &mut BTreeMap<String, String>,
 ) -> RegistryReport {
-    let mut out = Vec::new();
     let mut rep = RegistryReport {
         path: p.to_owned(),
-        base_ids: None,
-        now_ids: None,
-        removed: Vec::new(),
-        findings: Vec::new(),
+        ..RegistryReport::default()
     };
+    let out = &mut rep.findings;
     if base.contains_key(p) && !now.contains_key(p) {
         out.push(finding(
             "cgr-07/registry-removed",
@@ -537,7 +534,6 @@ fn check_registry(
         ));
     }
     let Some(cov) = now_cov.or(base_cov) else {
-        rep.findings = out;
         return rep;
     };
     if let (Some(prod), Some(_), true) = (&cov.producer, now_cov, now.contains_key(p)) {
@@ -575,60 +571,53 @@ fn check_registry(
                 None
             }
         };
-    match (base.get(p), now.get(p)) {
-        (_, None) => {}
-        (None, Some(n)) => {
-            if let Some(x) = read(&cov.extractor, "candidate", n, &mut out) {
-                rep.now_ids = Some(x.ids.len());
-                for t in x.uncovered_tables {
-                    out.push(finding(
-                        "cgr-07/uncovered-table",
-                        p,
-                        format!("table array `{t}` has no keyed row spec in the inventory"),
-                    ));
-                }
-            }
-        }
-        (Some(b), Some(n)) => {
-            let bx = read(&cov.extractor, "base", b, &mut out);
-            let nx = read(&cov.extractor, "candidate", n, &mut out);
-            if let Some(x) = &nx {
-                for t in &x.uncovered_tables {
-                    out.push(finding(
-                        "cgr-07/uncovered-table",
-                        p,
-                        format!("table array `{t}` has no keyed row spec in the inventory"),
-                    ));
-                }
-            }
-            let mut removed = BTreeSet::new();
-            if let (Some(bx), Some(nx)) = (bx, nx) {
-                rep.base_ids = Some(bx.ids.len());
-                rep.now_ids = Some(nx.ids.len());
-                removed.extend(bx.ids.difference(&nx.ids).cloned());
-            }
-            // A coverage row whose extractor changed: deletions are judged under the base's identity definition too,
-            // so swapping in an extractor that reads fewer identities cannot hide one (fail-closed).
-            if let (Some(nc), Some(bc)) = (now_cov, base_cov)
-                && nc.extractor != bc.extractor
-            {
-                let bx = read(&bc.extractor, "base (base coverage)", b, &mut out);
-                let nx = read(&bc.extractor, "candidate (base coverage)", n, &mut out);
-                if let (Some(bx), Some(nx)) = (bx, nx) {
-                    removed.extend(bx.ids.difference(&nx.ids).cloned());
-                }
-            }
-            rep.removed = removed.into_iter().collect();
-            for id in &rep.removed {
-                out.push(finding(
-                    "cgr-07/id-deleted",
-                    p,
-                    format!("`{id}` was deleted; a mis-declared row or gate is corrected or superseded, never deleted (D21)"),
-                ));
-            }
+    let before = base.get(p);
+    let after = now.get(p);
+    // A missing file still has a base identity, even if candidate coverage changed.
+    let old = if after.is_none() {
+        base_cov.unwrap_or(cov)
+    } else {
+        cov
+    };
+    let bx = before.and_then(|b| read(&old.extractor, "base", b, out));
+    let nx = after.and_then(|n| read(&cov.extractor, "candidate", n, out));
+    rep.base_ids = bx.as_ref().map(|x| x.ids.len());
+    rep.now_ids = nx.as_ref().map(|x| x.ids.len());
+    if let Some(x) = &nx {
+        for t in &x.uncovered_tables {
+            out.push(finding(
+                "cgr-07/uncovered-table",
+                p,
+                format!("table array `{t}` has no keyed row spec in the inventory"),
+            ));
         }
     }
-    rep.findings = out;
+    let mut removed = BTreeSet::new();
+    match (bx, nx) {
+        (Some(b), Some(n)) => removed.extend(b.ids.difference(&n.ids).cloned()),
+        (Some(b), None) if after.is_none() => removed = b.ids,
+        _ => {}
+    }
+    // Judge an extractor change under the original identity definition as well.
+    if let (Some(b), Some(n), Some(bc)) = (before, after, base_cov)
+        && bc.extractor != cov.extractor
+    {
+        let bx = read(&bc.extractor, "base (base coverage)", b, out);
+        let nx = read(&bc.extractor, "candidate (base coverage)", n, out);
+        if let (Some(bx), Some(nx)) = (bx, nx) {
+            removed.extend(bx.ids.difference(&nx.ids).cloned());
+        }
+    }
+    rep.removed = removed.into_iter().collect();
+    if after.is_some() || old.extractor == Extractor::OcRecord {
+        for id in &rep.removed {
+            out.push(finding(
+                "cgr-07/id-deleted",
+                p,
+                format!("`{id}` was deleted; a mis-declared row or gate is corrected or superseded, never deleted (D21)"),
+            ));
+        }
+    }
     rep
 }
 

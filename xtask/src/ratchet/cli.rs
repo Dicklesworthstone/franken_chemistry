@@ -413,16 +413,15 @@ fn walk(
     tree: &mut Tree,
 ) -> Result<(), String> {
     let dir = root.join(rel);
-    let Ok(rd) = std::fs::read_dir(&dir) else {
-        return Ok(());
+    let rd = match std::fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("read `{}`: {e}", dir.display())),
     };
-    for e in rd.flatten() {
+    for e in rd {
+        let e = e.map_err(|e| format!("read `{}`: {e}", dir.display()))?;
         let name = e.file_name().to_string_lossy().into_owned();
-        let child = if rel.is_empty() {
-            name.clone()
-        } else {
-            format!("{rel}/{name}")
-        };
+        let child = format!("{rel}/{name}");
         let p = e.path();
         if p.is_dir() {
             walk(root, &child, keep, tree)?;
@@ -568,7 +567,16 @@ pub fn run_check_non_deletion(
         (Some(_), Some(_)) => {
             return Err(format!("--base and --base-dir are exclusive\n\n{ND_USE}"));
         }
-        (None, Some(d)) => (candidate_tree(&d)?, format!("dir {}", d.display())),
+        (None, Some(d)) => {
+            let base = candidate_tree(&d)?;
+            if !base.keys().any(|p| is_protected(p) || is_contract(p)) {
+                return Err(format!(
+                    "--base-dir {} has no comparison inputs",
+                    d.display()
+                ));
+            }
+            (base, format!("dir {}", d.display()))
+        }
         (rev, None) => {
             crate::check_contracts::require_git_root(&root)?;
             let rev = rev.unwrap_or_else(|| "HEAD".to_owned());
