@@ -82,6 +82,8 @@ pub enum Rule {
     RightsPurpose,
     /// §30.9: incomplete or inconsistent event, source or transcription.
     MeasurementRecord,
+    /// G-DATA-03: incomplete frame or a late or altered sample (internal audit only).
+    AuditSample,
     /// §33.5, INV-DATA-91: a proposed calibration/confirmation split cuts a shared group.
     SplitCutsGroup,
 }
@@ -137,6 +139,7 @@ impl Rule {
             Self::SealRecord => "BD-056.05 seal record",
             Self::RightsPurpose => "§33.7 rights purpose",
             Self::MeasurementRecord => "§30.9 measurement identity",
+            Self::AuditSample => "G-DATA-03 sample registration",
             Self::SplitCutsGroup => "§33.5 dependence split",
         }
     }

@@ -26,7 +26,7 @@ use std::fmt;
 pub use fchem_formulation::design::FormulationKind;
 pub use fchem_formulation::route::RouteKind;
 pub use fchem_formulation::{FormulationId, ProcessRouteId};
-pub use fchem_polymer::{NetworkKind, NetworkModelId};
+pub use fchem_polymer::{NetworkKind, NetworkModelId, PolymerSpecId};
 
 /// Identity kind of a `StructureRef` record (§30.2 kind `structure`).
 #[derive(Debug)]

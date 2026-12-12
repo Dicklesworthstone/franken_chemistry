@@ -13,12 +13,14 @@ use std::collections::BTreeMap;
 mod census;
 mod groups;
 mod lineage;
+mod sample;
 pub use census::{Adjudication, Census, Disagreement, Side, Split};
 pub use groups::{
     DependenceGroupId, Extraction, ExtractionOccurrenceId, Groupings, Transcription,
     dependence_groups,
 };
 pub use lineage::{HandbookLineage, LineageSplit};
+pub use sample::{AuditFrame, AuditMember, AuditSample, RegisteredSample};
 
 fn invalid(reason: &str) -> Refusal {
     Refusal::new(

@@ -24,6 +24,10 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   Under §33.5, `Census::lineage_split` traces the first report to every primary source. It marks a whole group
   if any contributing publication reaches a declared handbook. A group can overlap both handbooks. Callers
   must exclude it from both corresponding holdouts. An absent reference list or unknown work refuses the audit.
+  For G-DATA-03, pass the claim-to-polymer assignments and declared families to `AuditFrame::new` with a
+  sealed root partition and MVC slice. `register` writes `sample.tsv` once in the audit directory. Open source
+  records in `RegisteredSample::audit`, which checks the registration and seal on entry and return. The sample
+  covers distinct polymers per family. This enforces ordering within the call and gives no external proof of blinding.
 
 - `licence`: `LicenseTier` (fchem-registry's interim §33.2 enum, re-exported: one type for one concept), `placement`
   → `Placement` (`data/chemdb`, `data/chemdb/sharealike`, `quarantine`), `parse_tier`, `FactsCap` (≤ 32 claims per

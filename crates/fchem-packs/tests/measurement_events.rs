@@ -1159,3 +1159,196 @@ fn seeded_lineage_closure_is_order_independent_and_monotone() {
     }
     check_property("BD-122.02", "lineage-closure", seed, start);
 }
+
+fn audit_partition(value: &str) -> fchem_packs::seal::SealedCorpus {
+    use fchem_packs::seal::{Partition, SealedCorpus};
+    let root = support::scratch("audit").join("data/chemdb");
+    let pack = support::simple_pack(
+        "fchem-audit",
+        value,
+        fchem_packs::licence::LicenseTier::OpenRedistributable,
+    );
+    fchem_packs::emit::place(&pack, &root).unwrap();
+    let corpus = SealedCorpus::scan(&root, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+    corpus
+}
+
+fn audit_inputs(
+    corpus: &fchem_packs::seal::SealedCorpus,
+    families: &[usize],
+) -> (fchem_packs::manifest::MvcManifest, Vec<AuditMember>) {
+    use fchem_packs::manifest::{MvcManifest, MvcRow, TargetClass, UncertaintyStatus};
+    use fchem_registry::structure::PolymerSpecId;
+    // Synthetic blind projection. No primary source is needed for registration.
+    let mut manifest = MvcManifest::new();
+    let mut members = Vec::new();
+    for (i, &count) in families.iter().enumerate() {
+        for j in 0..count {
+            let m = AuditMember {
+                pack_id: corpus.packs.keys().next().unwrap().clone(),
+                claim_id: format!("claim-{i}-{j}"),
+                polymer: PolymerSpecId::from_full_bytes(
+                    *fs_blake3::hash_bytes(format!("{i}/{}", j / 2).as_bytes()).as_bytes(),
+                ),
+                regime: format!("family-{i}"),
+            };
+            manifest
+                .push(MvcRow {
+                    pack_id: m.pack_id.clone(),
+                    claim_id: m.claim_id.clone(),
+                    tier: fchem_packs::licence::LicenseTier::OpenRedistributable,
+                    typed_root: None,
+                    uncertainty: UncertaintyStatus::Unstated,
+                    event_id: None,
+                    target: TargetClass::IndependentEndpoint,
+                    seal_digest: corpus.digest,
+                })
+                .unwrap();
+            members.push(m);
+        }
+    }
+    (manifest, members)
+}
+
+#[test]
+fn registered_sample_precedes_lineage_and_rejects_late_changes() {
+    use fchem_packs::Rule;
+    use std::fs;
+    let start = Instant::now();
+    let corpus = audit_partition("1234");
+    let other = audit_partition("1256");
+    let sizes = [24, 3];
+    let regimes = ["family-0", "family-1"];
+    let (mvc, rows) = audit_inputs(&corpus, &sizes);
+    let frame = || AuditFrame::new(&corpus.root, &mvc, &regimes, &rows).unwrap();
+    let preview = frame().draw(17, 3).unwrap();
+    assert_eq!(preview.selected["family-0"].len(), 3);
+    assert_eq!(preview.selected["family-1"].len(), 2);
+    assert!(
+        preview
+            .record
+            .contains("seed\t17\nper_regime\t3\nseal\tb3:")
+    );
+    assert!(
+        preview
+            .record
+            .contains("rule\torg.franken-chemistry.audit.polymer-rank.v1")
+    );
+    assert_ne!(frame().draw(18, 3).unwrap().selected, preview.selected);
+    assert!(frame().draw(17, 0).is_err());
+    let (mvc2, _) = audit_inputs(&other, &sizes);
+    assert!(AuditFrame::new(&corpus.root, &mvc2, &regimes, &rows).is_err());
+    let changed = AuditFrame::new(&other.root, &mvc2, &regimes, &rows).unwrap();
+    assert_ne!(changed.draw(17, 3).unwrap().selected, preview.selected);
+    assert!(AuditFrame::new(&corpus.root, &mvc, &regimes, &rows[1..]).is_err());
+    let mut duplicate = rows.clone();
+    duplicate.push(rows[0].clone());
+    assert!(AuditFrame::new(&corpus.root, &mvc, &regimes, &duplicate).is_err());
+    let mut inconsistent = rows.clone();
+    inconsistent[0].regime = regimes[1].into();
+    assert!(AuditFrame::new(&corpus.root, &mvc, &regimes, &inconsistent).is_err());
+    assert!(
+        AuditFrame::new(
+            &corpus.root,
+            &mvc,
+            &["family-0", "family-1", "missing"],
+            &rows
+        )
+        .is_err()
+    );
+    let dir = support::scratch("registered");
+    let registration = frame().register(&dir, 17, 3).unwrap();
+    let count = registration
+        .audit(|s| {
+            assert_eq!(*s, preview);
+            assert_eq!(
+                fs::read_to_string(dir.join("sample.tsv")).unwrap(),
+                s.record
+            );
+            assert!(frame().register(&dir, 18, 3).is_err());
+            Ok(s.selected.values().map(Vec::len).sum::<usize>())
+        })
+        .unwrap();
+    assert_eq!(count, 5);
+
+    let before = support::scratch("before");
+    let registration = frame().register(&before, 17, 3).unwrap();
+    fs::write(
+        before.join("sample.tsv"),
+        frame().draw(18, 3).unwrap().record,
+    )
+    .unwrap();
+    let denied = registration
+        .audit::<()>(|_| panic!("altered draw reached source reader"))
+        .unwrap_err();
+    assert_eq!(denied.rule, Rule::AuditSample);
+    let during = support::scratch("during");
+    let registration = frame().register(&during, 17, 3).unwrap();
+    let denied = registration
+        .audit(|_| {
+            fs::write(during.join("sample.tsv"), "edited").unwrap();
+            Ok(())
+        })
+        .unwrap_err();
+    assert_eq!(denied.rule, Rule::AuditSample);
+    let registration = frame()
+        .register(&support::scratch("seal-change"), 17, 3)
+        .unwrap();
+    fs::write(corpus.root.join("SEAL"), other.seal_text()).unwrap();
+    assert!(
+        registration
+            .audit::<()>(|_| panic!("changed seal reached source reader"))
+            .is_err()
+    );
+
+    let line = Line::check("BD-122.01", "register-before-read", start)
+        .seed(17)
+        .input("seal", support::b3_of(&corpus.digest))
+        .input("sample", b3(preview.record.as_bytes()))
+        .input("fixture", b3(include_bytes!("measurement_events.rs")))
+        .extra("selected", count.to_string())
+        .render();
+    emit("bd122_01_registered.jsonl", &[line]);
+}
+
+#[test]
+fn seeded_regime_draw_is_independent_of_row_order() {
+    let start = Instant::now();
+    let seed = master_seed(12201);
+    let partitions: Vec<_> = (1230..1238)
+        .map(|v| audit_partition(&v.to_string()))
+        .collect();
+    for i in 0..CASES {
+        let case = case_seed(seed, i);
+        let mut rng = Rng::new(case);
+        let corpus = &partitions[rng.index(partitions.len())];
+        let sizes = [1 + rng.index(40), 1 + rng.index(20), 1 + rng.index(15)];
+        let (manifest, mut members) = audit_inputs(corpus, &sizes);
+        let draw = rng.next_u64();
+        let n = 1 + rng.index(15);
+        let mut regimes = ["family-0", "family-1", "family-2"];
+        let first = AuditFrame::new(&corpus.root, &manifest, &regimes, &members)
+            .unwrap()
+            .draw(draw, n)
+            .unwrap();
+        for (regime, size) in regimes.iter().zip(sizes) {
+            let ids = &first.selected[*regime];
+            let unique: std::collections::BTreeSet<_> = ids.iter().collect();
+            assert_eq!(ids.len(), unique.len(), "seed={case}");
+            assert_eq!(ids.len(), size.div_ceil(2).min(n), "seed={case}");
+        }
+        rng.shuffle(&mut members);
+        rng.shuffle(&mut regimes);
+        let second = AuditFrame::new(&corpus.root, &manifest, &regimes, &members)
+            .unwrap()
+            .draw(draw, n)
+            .unwrap();
+        assert_eq!(
+            first, second,
+            "seed={case} draw={draw} seal={:?}",
+            corpus.digest
+        );
+    }
+    check_property("BD-122.01", "sample-order", seed, start);
+}
