@@ -62,12 +62,9 @@ impl FoamComposition {
         escaped_co2_mass_g: RationalInterval,
         capsule_core_share: RationalInterval,
     ) -> Result<Self> {
-        if feed_mass_g <= Rational::ZERO
-            || capsule_mass_g < Rational::ZERO
-            || escaped_co2_mass_g.lo() < Rational::ZERO
-        {
+        if capsule_mass_g < Rational::ZERO || escaped_co2_mass_g.lo() < Rational::ZERO {
             return Err(enclosure_error(
-                "the foam balance needs a positive feed mass and nonnegative capsule and escaped masses",
+                "the foam balance needs nonnegative capsule and escaped masses",
                 "Supply physical gram amounts on the same batch basis.",
             ));
         }
@@ -77,13 +74,15 @@ impl FoamComposition {
                 "Supply a bounded core mass fraction relative to the conserved capsule mass.",
             ));
         }
-        let final_mass_g = RationalInterval::point(feed_mass_g).checked_sub(escaped_co2_mass_g)?;
-        if final_mass_g.lo() <= Rational::ZERO {
-            return Err(enclosure_error(
+        // §31.8 requires strict positivity over the entire support, including its endpoints.
+        if feed_mass_g <= escaped_co2_mass_g.hi() {
+            return Err(Refusal::new(
+                RefusalCode::CompositionEnclosure,
                 "the final-after-co2 denominator can reach zero or become negative",
                 "Supply a loss support strictly below the total feed mass.",
             ));
         }
+        let final_mass_g = RationalInterval::point(feed_mass_g).checked_sub(escaped_co2_mass_g)?;
         if capsule_mass_g > final_mass_g.lo() {
             return Err(enclosure_error(
                 "some supported CO2 losses leave less mass than the conserved capsule mass",

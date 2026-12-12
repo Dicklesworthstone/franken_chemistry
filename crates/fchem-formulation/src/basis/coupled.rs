@@ -56,7 +56,7 @@ fn range(a: Rational, b: Rational) -> Result<RationalInterval> {
     RationalInterval::new(a.min(b), a.max(b))
 }
 
-fn interpolate(a: Rational, b: Rational, t: Rational) -> Result<Rational> {
+pub(super) fn interpolate(a: Rational, b: Rational, t: Rational) -> Result<Rational> {
     if t == Rational::ZERO || a == b {
         return Ok(a);
     }

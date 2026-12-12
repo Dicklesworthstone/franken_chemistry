@@ -7,6 +7,7 @@
 use super::{LatentPoint, PcmLatentBudget};
 use crate::basis::coupled::{
     CoupledMassFraction, EnclosureMethod, EnclosureStatus, FractionEnclosure, MassState,
+    interpolate,
 };
 use crate::basis::realized::FoamRealization;
 use crate::units::{invalid, label};
@@ -58,16 +59,6 @@ pub struct PcmLatentSegment<'a> {
     start: PcmJointState,
     end: PcmJointState,
     source: String,
-}
-
-fn interpolate(a: Rational, b: Rational, t: Rational) -> Result<Rational> {
-    if t == Rational::ZERO || a == b {
-        return Ok(a);
-    }
-    if t == Rational::ONE {
-        return Ok(b);
-    }
-    a.checked_add(b.checked_sub(a)?.checked_mul(t)?)
 }
 
 fn scaled(value: FractionEnclosure, scale: Rational) -> Result<LatentQuantityEnclosure> {
