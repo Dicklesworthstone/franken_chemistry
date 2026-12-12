@@ -7,7 +7,7 @@ commit; each report digest equals the G-DATA-17 artefact's; its counts equal the
 counts and licence tallies equal the reports' hit tables; its scope says the outcomes are not admitted data.
 No-branch rule: no key names a branch, choice, proposal, recommendation or decision, and no string value names a
 §34.2 state. No-admission rule: the git tree of data/chemdb is the same at the record's baseline commit and at the
-last commit (absent at both is the same). Controls: two planted branch-naming copies of the record (one by key, one
+BD-073 close-out commit (absent at both is the same). Controls: two planted branch-naming copies of the record (one by key, one
 by value) must fail the no-branch rule; a planted commit writing a hit into data/chemdb, made with plumbing in a
 shared no-checkout clone under --scratch, must fail the no-admission rule. The honest cases must pass. The filed
 record, reports and repository are never altered; the clone is left in place.
@@ -24,6 +24,10 @@ import time
 import tomllib
 
 T0 = time.monotonic()
+# The search must have admitted no hits. Later, independently reviewed corpus
+# commits (BD-056, FW-50) are outside this interval. Refuse a different filing.
+SEARCH_END = "f67a6f608109e3fa15793bffb06ba1d1a06312d5"
+FILING = "docs/delivery/G-DATA-17_BRANCH_INPUT.toml"
 STATE_PHRASES = ("series found", "lab funded", "no lab", "freeze", "slip")
 BRANCH_KEY = re.compile(r"branch|choice|chosen|choose|propos|recommend|decision", re.I)
 COUNTS = (("pu_series", "a", "series_meeting_target"), ("pcm_composites", "b", "cc_by_meeting_all"))
@@ -89,11 +93,15 @@ def no_branch(rec):
 
 
 def chemdb_tree(repo, commit):
-    rc, out = git(repo, "rev-parse", "--verify", "-q", f"{commit}:data/chemdb")
-    return out.decode().strip() if rc == 0 else "absent"
+    rc, out = git(repo, "ls-tree", "-z", commit, "--", "data/chemdb")
+    if rc:
+        sys.exit(f"cannot read data/chemdb tree at {commit}")
+    return out.split()[2].decode() if out else "absent"
 
 
 def no_admission(repo, first, last):
+    if git(repo, "merge-base", "--is-ancestor", first, last)[0]:
+        sys.exit(f"invalid search interval {first}..{last}")
     a, b = chemdb_tree(repo, first), chemdb_tree(repo, last)
     return [] if a == b else [f"data/chemdb tree changed: {a} at {first[:10]} -> {b} at {last[:10]}"]
 
@@ -136,7 +144,7 @@ def check_record(rec):
 
 
 def plant_chemdb_commit(scratch, repo):
-    """A shared no-checkout clone under scratch, and in it one commit on HEAD that adds data/chemdb/planted-hit.toml.
+    """A shared no-checkout clone and one child of the search endpoint that adds data/chemdb/planted-hit.toml.
     Objects go to the clone's own store; the source repository is read only."""
     os.makedirs(scratch, exist_ok=False)
     clone = os.path.join(scratch, "clone")
@@ -148,11 +156,16 @@ def plant_chemdb_commit(scratch, repo):
                GIT_COMMITTER_EMAIL="planted@invalid")
     blob = git(clone, "hash-object", "-w", "--stdin", env=env,
                data=b'doi = "10.3390/polym11050825"  # planted: a search hit written as data\n')[1].decode().strip()
-    git(clone, "read-tree", "HEAD", env=env)
-    git(clone, "update-index", "--add", "--cacheinfo", f"100644,{blob},data/chemdb/planted-hit.toml", env=env)
+    if git(clone, "read-tree", SEARCH_END, env=env)[0]:
+        sys.exit("cannot seed the planted control from BD-073")
+    if git(clone, "update-index", "--add", "--cacheinfo", f"100644,{blob},data/chemdb/planted-hit.toml", env=env)[0]:
+        sys.exit("cannot plant the search hit")
     tree = git(clone, "write-tree", env=env)[1].decode().strip()
-    commit = git(clone, "commit-tree", tree, "-p", "HEAD", "-m", "planted: hit into data/chemdb", env=env)[1]
-    return clone, commit.decode().strip()
+    commit = git(clone, "commit-tree", tree, "-p", SEARCH_END, "-m", "planted: hit into data/chemdb", env=env)[1]
+    planted = commit.decode().strip()
+    if not planted or not blob or git(clone, "rev-parse", f"{planted}:data/chemdb/planted-hit.toml")[1].decode().strip() != blob:
+        sys.exit("cannot verify planted search hit")
+    return clone, planted
 
 
 if len(sys.argv) < 2 or not opt("--scratch"):
@@ -164,6 +177,8 @@ head = git(".", "rev-parse", "HEAD")[1].decode().strip()
 cases = []  # (stage, expected, observed, errors)
 
 errs, digests = check_record(rec)
+if git(".", "merge-base", "--is-ancestor", SEARCH_END, head)[0] or raw != at_commit(SEARCH_END, FILING):
+    errs.append(f"expected the original {FILING} at BD-073 close-out {SEARCH_END} in this history")
 cases.append(("g-data-17/branch-input", "pass", "pass" if not errs else "fail", errs))
 
 plant_key = copy.deepcopy(rec)
@@ -179,11 +194,12 @@ cases.append(("g-data-17/branch-input/no-branch/honest", "pass", "fail" if e els
 clone, planted_commit = plant_chemdb_commit(opt("--scratch"), os.path.abspath("."))
 e = no_admission(clone, rec["admission_baseline_commit"], planted_commit)
 cases.append(("g-data-17/branch-input/no-admission/planted", "fail", "fail" if e else "pass", e))
-e = no_admission(".", rec["admission_baseline_commit"], head)
+e = no_admission(".", rec["admission_baseline_commit"], SEARCH_END)
 cases.append(("g-data-17/branch-input/no-admission/honest", "pass", "fail" if e else "pass", e))
 
 ins = {p: "b3:" + d for p, d in sorted(digests.items())}
 ins[path] = "b3:" + blake3(raw)
+ins["search_end"] = "b3:" + blake3(SEARCH_END.encode())
 ins["planning/tools/check_branch_input.py"] = "b3:" + blake3(open(__file__, "rb").read())
 ok = True
 for stage, want, got, e in cases:
