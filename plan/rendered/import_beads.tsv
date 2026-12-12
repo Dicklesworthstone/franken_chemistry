@@ -1,4 +1,4 @@
-# spec_blake3=b3:82c5922eb978b38dc81a975ca8f72320960e75cadb54cb33b5c4597e730794e8 count=258
+# spec_blake3=b3:82df7890b6a03a15a289c21abb7463ded92f0d52f31316724e0adba0bfb804f3 count=258
 bead_id	title	wp	phase	edges
 BD-001	Owner-ruling packet OPEN-OWN-01…14, -40…43 and -100 sent	WP-37	W1	-
 BD-002	OPEN-OWN-01 workspace approval recorded	WP-37	W1	BD-001:science
