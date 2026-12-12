@@ -27,7 +27,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Finding;
-use super::tol_file::{TolFile, parse_with_decimals};
+use super::tol_file::{OcRecord, TolFile, parse_with_decimals};
 use crate::check_chem_claims::model::Registry;
 use crate::check_contracts::{check_file_shrink, check_section_shrinks};
 use crate::json::parse_json_strict;
@@ -57,6 +57,8 @@ pub enum Extractor {
     ClaimsRows,
     /// `fchem-gate-tolerances.toml`: entry keys and their history rows.
     ToleranceEntries,
+    /// One statistical operating-characteristic registration, keyed as in the tolerance check.
+    OcRecord,
     /// One id per non-comment line (first token): `gates.txt`, `planted_defects.txt`.
     IdLines,
     /// `vvreg:` ids in the first column of a TSV.
@@ -190,6 +192,7 @@ pub fn parse_inventory(text: &str) -> Result<BTreeMap<String, Coverage>, String>
         let extractor = match str_field(t, "extractor", &at)?.as_str() {
             "claims-rows" => Extractor::ClaimsRows,
             "tolerance-entries" => Extractor::ToleranceEntries,
+            "oc-record" => Extractor::OcRecord,
             "id-lines" => Extractor::IdLines,
             "tsv-first-column" => Extractor::TsvFirstColumn,
             "tsv-keys" => Extractor::TsvKeys(specs()?),
@@ -272,6 +275,25 @@ pub fn extract(ex: &Extractor, text: &str) -> Result<Extracted, String> {
                 }
                 out.ids.insert(format!("row {k}"));
             }
+        }
+        Extractor::OcRecord => {
+            let record = OcRecord::parse(text)?;
+            let gate = record.gate;
+            if !gate.starts_with("G-")
+                || gate.split('-').any(|part| {
+                    part.is_empty()
+                        || !part
+                            .bytes()
+                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                })
+            {
+                return Err(format!("invalid OC gate identifier `{gate}`"));
+            }
+            out.ids.insert(match record.arm {
+                Some(arm) if arm.trim().is_empty() => return Err("empty OC arm".into()),
+                Some(arm) => format!("{gate} arm {arm}"),
+                None => gate,
+            });
         }
         Extractor::ToleranceEntries => {
             let f = TolFile::parse(text)?;
@@ -490,6 +512,7 @@ fn check_registry(
     now_cov: Option<&Coverage>,
     base_cov: Option<&Coverage>,
     coverage_removed: bool,
+    oc_paths: &mut BTreeMap<String, String>,
 ) -> RegistryReport {
     let mut out = Vec::new();
     let mut rep = RegistryReport {
@@ -527,9 +550,22 @@ fn check_registry(
             ));
         }
     }
-    let read =
+    let mut read =
         |ex: &Extractor, side: &str, text: &str, out: &mut Vec<Finding>| match extract(ex, text) {
-            Ok(x) => Some(x),
+            Ok(x) => {
+                if side == "candidate" && *ex == Extractor::OcRecord {
+                    for id in &x.ids {
+                        if let Some(first) = oc_paths.insert(id.clone(), p.to_owned()) {
+                            out.push(finding(
+                                "cgr-07/duplicate-oc",
+                                p,
+                                format!("`{id}` also registered at `{first}`"),
+                            ));
+                        }
+                    }
+                }
+                Some(x)
+            }
             Err(e) => {
                 out.push(finding(
                     "cgr-07/unresolvable",
@@ -642,6 +678,7 @@ pub fn check_non_deletion(base: &Tree, now: &Tree, base_label: &str) -> NdVerdic
                 .filter(|k| !k.contains('*')),
         )
         .collect();
+    let mut oc_paths = BTreeMap::new();
     for p in protected {
         v.registries.push(check_registry(
             p,
@@ -650,6 +687,7 @@ pub fn check_non_deletion(base: &Tree, now: &Tree, base_label: &str) -> NdVerdic
             coverage_for(&now_inv, p),
             coverage_for(&base_inv, p),
             removed_cov.contains(p),
+            &mut oc_paths,
         ));
     }
     let targets: Vec<(&String, &String)> = now.iter().filter(|(k, _)| is_move_target(k)).collect();

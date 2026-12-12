@@ -66,6 +66,92 @@ fn the_seed_tree_passes_against_itself() {
 }
 
 #[test]
+fn operating_characteristics_are_bound_to_the_registered_gate_and_path() {
+    let mut base = seed_tree();
+    let records = [
+        ("g_clm_07", "G-CLM-07"),
+        ("g_clm_71", "G-CLM-71"),
+        ("g_dur_02", "G-DUR-02"),
+        ("g_gym_43", "G-GYM-43"),
+        ("g_gym_62", "G-GYM-62"),
+        ("g_gym_80", "G-GYM-80"),
+        ("g_vv_cg2_61", "G-VV-CG2-61"),
+        ("g_vv_cg3_09", "G-VV-CG3-09"),
+        ("g_vv_cg3_60", "G-VV-CG3-60"),
+        ("g_vv_cg5_05", "G-VV-CG5-05"),
+        ("g_vv_cgr_80", "G-VV-CGR-80"),
+    ];
+    let pattern = "registries/oc/*.toml";
+    let inventory = parse_inventory(&base[INV]).unwrap();
+    let extractor = &inventory[pattern].extractor;
+    for (stem, gate) in records {
+        let path = format!("registries/oc/{stem}.toml");
+        let text = ws_text(&path);
+        assert!(covers(pattern, &path));
+        let ids = extract(extractor, &text).unwrap().ids;
+        assert_eq!(ids, BTreeSet::from([gate.to_owned()]), "{path}");
+        base.insert(path, text);
+    }
+    let honest = check(&base, &base);
+    assert!(honest.is_ok(), "{:?}", all(&honest));
+    assert_eq!(
+        honest
+            .registries
+            .iter()
+            .filter(|r| covers(pattern, &r.path) && r.base_ids == Some(1) && r.now_ids == Some(1))
+            .count(),
+        records.len()
+    );
+
+    let p = "registries/oc/g_clm_07.toml";
+    let gate = "gate = \"G-CLM-07\"";
+    let other = "gate = \"G-CLM-99\"";
+    let changed = edit(&base, p, |text| swap(text, gate, other));
+    let report = check(&base, &changed);
+    assert!(
+        report
+            .registries
+            .iter()
+            .any(|r| r.path == p && r.removed == ["G-CLM-07"])
+    );
+    let changed_extractor = edit(&changed, INV, |s| swap(s, "oc-record\"", "id-lines\""));
+    assert!(rules_on(&check(&base, &changed_extractor), p).contains("cgr-07/id-deleted"));
+    for replacement in [
+        "",
+        "gate = 1",
+        "gate = \"\"",
+        "gate = \"G--\"",
+        "gate = \"G-CLM-07\"\ngate = \"G-CLM-07\"",
+    ] {
+        let damaged = edit(&base, p, |s| swap(s, gate, replacement));
+        assert!(
+            rules_on(&check(&base, &damaged), p).contains("cgr-07/unresolvable"),
+            "{replacement}"
+        );
+    }
+    let reordered = edit(&base, p, |text| {
+        format!("{}\n{gate} # moved\n", text.replace(gate, "# field moved"))
+    });
+    assert!(check(&base, &reordered).is_ok());
+    let mut extra = base.clone();
+    let new_path = "registries/oc/new.toml";
+    extra.insert(new_path.to_owned(), changed[p].clone());
+    assert!(check(&base, &extra).is_ok());
+    extra.insert(new_path.to_owned(), base[p].clone());
+    assert!(check(&base, &extra).has_rule("cgr-07/duplicate-oc"));
+    extra.remove(p);
+    assert!(rules_on(&check(&base, &extra), p).contains("cgr-07/registry-removed"));
+    extra.retain(|path, _| !covers(pattern, path));
+    let gone = check(&base, &extra);
+    assert_eq!(
+        gone.findings()
+            .filter(|f| f.rule == "cgr-07/registry-removed")
+            .count(),
+        records.len()
+    );
+}
+
+#[test]
 fn a_deleted_claims_row_fails() {
     let t = seed_tree();
     let v = check(&t, &edit(&t, CLAIMS, |c| remove_claims_row(c, 0)));
