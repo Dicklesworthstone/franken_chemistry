@@ -8,7 +8,11 @@
 .beads/*.db-*
 .beads/*.db.*
 COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY*.pdf
-cache
+# The workspace cache is local. A bare "cache" also drops asupersync/src/atp/cache
+# from pinned probe builds. Keep both stores excluded even under a parent transfer.
+/cache
+cache/raw
+cache/upstream
 evidence
 quarantine
 planning/reviews/snapshots
