@@ -607,10 +607,10 @@ status = "open"
 id = "DEBT-003"
 crate = "fchem-packs"
 category = "data-integrity"
-delta = 424
-rationale = "BD-121.01–.04 prevent false agreement on missing uncertainty or unknown units and keep unresolved, unbounded or excessive disagreement out of source recommendations (§34.4, INV-DATA-91, OPEN-DATA-750). Non-test LOC rose from 11463 to 11887."
+delta = 512
+rationale = "BD-121.01–.05 prevent false agreement on missing uncertainty or unknown units, flag unbounded or unresolved sources, and bind the two input digests and failure status to the comparison at the pack CLI (§34.4, INV-DATA-91, OPEN-DATA-750). Non-test LOC rose from 11463 to 11975."
 opened_date = "2026-12-12"
-repayment = "Consolidate canonical field parsing and source validation across curation, MVC and lineage. Preserve blind-pair rejection, agreement checks and exact-byte round trips. Recover at least 387 lines to return under the ceiling."
+repayment = "Consolidate canonical field parsing, source validation and receipt emission across curation, MVC and lineage. Preserve blind-pair rejection, agreement checks and exact-byte round trips. Recover at least 475 lines to return under the ceiling."
 due_date = "2027-01-10"
 status = "open"
 

@@ -34,6 +34,11 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   any unresolved flag, conflict without a comparable stated bound, or distance above that bound marks
   a drop candidate. A reader's declaration of a third review remains unauthenticated. This is a screening
   result. Curation owns the final disposition.
+  Run `FCHEM_GIT_REV=$(git rev-parse HEAD) fchem-pack diff FIRST SECOND` on two canonical extraction files
+  of at most 1 MiB each. Stdout contains the stable flags, stderr one §56.0 event naming the pair by
+  digest. Exit 0 means no flags, 1 means review and 2 means an input error. Missing or malformed
+  revisions produce `unrecorded`, which fails strict log validation. This command compares declarations
+  only. Verify the original source bytes separately before counting.
   Raw `Transcription` inputs still require external verification of the digest. Blindness, equation,
   target class and tier are curator declarations. No reviewer authentication or evidence admission follows.
   Under §33.5, `Census::lineage_split` traces the first report to every primary source. It marks a whole group

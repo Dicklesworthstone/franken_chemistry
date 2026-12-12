@@ -29,14 +29,20 @@
 //! fchem-pack seal-record [--root <workspace>] [--print|--write --date <YYYY-MM-DD>]
 //!                                                     check the BD-056 seal record's digests against the tree, or
 //!                                                     print/write it from the seal (git rev from FCHEM_GIT_REV)
+//! fchem-pack diff FIRST SECOND    Compare two canonical extraction files. Flags to stdout, §56.0 to stderr.
 //! ```
 //!
+//! For diff, 0 means clean, 1 means flagged and 2 means malformed or unreadable input.
 //! Exit codes: 0 success, 1 a refusal or a finding (an unknown rule id is a refusal), 2 a usage error: an unknown
 //! command, an option the command does not take (`--root=<ws>` included: values are separate arguments), a missing
 //! option value, or a positional argument a command does not take.
 
 #![forbid(unsafe_code)]
 
+#[path = "fchem-pack/stamp.rs"]
+mod stamp;
+
+use fchem_packs::identity::curation::{Pair, TwoKeyExtraction};
 use fchem_packs::import::census::{self, CENSUS_FILE};
 use fchem_packs::import::lock::{self, LOCK_FILE, Lockfile};
 use fchem_packs::import::{self, Parity, UpstreamLock};
@@ -53,7 +59,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record|audit-lineage> [options]";
+const USAGE: &str = "usage: fchem-pack <seal|lint|resolve|licence|rights|tracked|parity|import-upstream|upstream-lock|census|seal-record|audit-lineage|diff> [options]";
 
 fn usage(why: &str) -> ExitCode {
     eprintln!("fchem-pack: {why}\n{USAGE}");
@@ -80,6 +86,7 @@ fn spec(cmd: &str) -> Option<Spec> {
             "upstream-lock" | "census" => (&["root"], &["print", "write"], false),
             "seal-record" => (&["root", "date"], &["print", "write"], false),
             "lint" => (&["root", "rules"], &[], true),
+            "diff" => (&[], &[], true),
             "resolve" | "licence" => (&["root"], &[], true),
             "rights" | "audit-lineage" => (&["root", "date"], &[], true),
             "tracked" => (&[], &[], false),
@@ -667,6 +674,50 @@ fn import_upstream(args: &Args, id: &str) -> Result<()> {
     Ok(())
 }
 
+fn diff(args: &Args) -> std::result::Result<ExitCode, String> {
+    let start = std::time::Instant::now();
+    let [first, second] = args.positional.as_slice() else {
+        return Err("diff requires FIRST and SECOND extraction files".into());
+    };
+    let read = |path: &str| {
+        let mut text = String::new();
+        const MAX: u64 = 1 << 20;
+        let len = std::fs::File::open(path)
+            .and_then(|file| file.take(MAX + 1).read_to_string(&mut text))
+            .map_err(|e| format!("{path:?}: {e}"))?;
+        if len as u64 > MAX {
+            return Err(format!(
+                "{path:?}: expected a single extraction of at most 1 MiB"
+            ));
+        }
+        let row = TwoKeyExtraction::parse(&text).map_err(|e| format!("{path:?}: {e}"))?;
+        Ok((row, fs_blake3::hash_bytes(text.as_bytes()).to_hex()))
+    };
+    let (a, x) = read(first)?;
+    let (b, y) = read(second)?;
+    let comparison = Pair::new(&a, &b)
+        .and_then(|p| p.diff())
+        .map_err(|e| format!("{first:?} and {second:?}: {e}"))?;
+    let flagged = !comparison.flags().is_empty();
+    let outcome = if flagged { "FAIL" } else { "PASS" };
+    let ts = stamp::rfc3339_now();
+    let rev = stamp::git_rev();
+    let pid = std::process::id();
+    let elapsed = start.elapsed().as_millis();
+    let flags = comparison.flags_json();
+    eprintln!(
+        concat!(
+            r#"{{"ts":"{}","run":"pack-diff-{}-{}","bead":"BD-121.05","journey":null,"stage":"diff/{}-{}","#,
+            r#""crate":"fchem-packs","git_rev":"{}","inputs":{{"first":"b3:{}","second":"b3:{}"}},"#,
+            r#""outcome":"{}","refusal":null,"colour":null,"grants":[],"policy":null,"#,
+            r#""budget":{{"wall_s":3600,"rss_mib":16384,"cores":8}},"elapsed_ms":{},"flags":{}}}"#
+        ),
+        ts, pid, ts, x, y, rev, x, y, outcome, elapsed, flags
+    );
+    print!("{}", comparison.encode());
+    Ok(ExitCode::from(u8::from(flagged)))
+}
+
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let Some((cmd, rest)) = argv.split_first() else {
@@ -686,6 +737,7 @@ fn main() -> ExitCode {
         }
     };
     let outcome = match cmd.as_str() {
+        "diff" => return diff(&args).unwrap_or_else(|e| usage(&e)),
         "audit-lineage" => {
             let directory = match one("audit directory") {
                 Ok(d) => PathBuf::from(d),

@@ -2572,3 +2572,98 @@ fn seeded_source_review_is_order_independent() {
     }
     check_property("BD-121.04", "source-review-order", seed, start);
 }
+
+fn run_diff_pair(
+    first: &curation::TwoKeyExtraction,
+    second: &curation::TwoKeyExtraction,
+    flags: &[&str],
+) -> String {
+    let dir = support::scratch("two-readers");
+    let (a, b) = (first.encode().unwrap(), second.encode().unwrap());
+    std::fs::write(dir.join("a"), &a).unwrap();
+    std::fs::write(dir.join("b"), &b).unwrap();
+    let compare = || {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_fchem-pack"))
+            .current_dir(&dir)
+            .args(["diff", "a", "b"])
+            .output()
+            .unwrap();
+        let doc = String::from_utf8(out.stdout).unwrap();
+        let event = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(i32::from(!flags.is_empty())),
+            "{a} {b} {flags:?} {doc} {event}"
+        );
+        let expected = format!("{{\"flags\":{flags:?}}}\n");
+        assert_eq!(doc, expected, "{a} {b} {event}");
+        assert_eq!(event.lines().count(), 1);
+        assert!(event.contains(&format!(
+            "\"first\":\"{}\",\"second\":\"{}\"",
+            b3(a.as_bytes()),
+            b3(b.as_bytes())
+        )));
+        assert!(event.contains(&format!("\"flags\":{flags:?}")));
+        assert!(event.contains(if flags.is_empty() {
+            "\"outcome\":\"PASS\""
+        } else {
+            "\"outcome\":\"FAIL\""
+        }));
+        assert!(!event.contains("reader-") && !event.contains(&first.locator));
+        (doc, event)
+    };
+    let (doc, event) = compare();
+    let (replay, second_event) = compare();
+    assert_eq!(doc, replay);
+    let stable = |line: &str| {
+        let (_, rest) = line.split_once("\"bead\":").unwrap();
+        let (head, end) = rest.split_once("\"elapsed_ms\":").unwrap();
+        format!("{head}{}", end.split_once(',').unwrap().1)
+    };
+    assert_eq!(stable(&event), stable(&second_event));
+    assert_eq!(std::fs::read_to_string(dir.join("a")).unwrap(), a);
+    assert_eq!(std::fs::read_to_string(dir.join("b")).unwrap(), b);
+    event.trim_end().to_owned()
+}
+
+#[test]
+fn diff_cli_compares_real_files_and_rejects_input_errors() {
+    let [a, b] = reviewed_values(1, 0, Some(0));
+    let mut lines = vec![run_diff_pair(&a, &b, &[])];
+    for flag in ["unit", "value", "axes", "uncertainty"] {
+        let mut bad = b.clone();
+        match flag {
+            "unit" => bad.unit = "K".into(),
+            "value" => bad.value *= 10,
+            "axes" => bad.axes = "x=T,y=time".into(),
+            _ => bad.uncertainty = None,
+        }
+        lines.push(run_diff_pair(&a, &bad, &[flag]));
+    }
+    let dir = support::scratch("diff-errors");
+    std::fs::write(dir.join("good"), a.encode().unwrap()).unwrap();
+    std::fs::write(dir.join("bad"), "noncanonical").unwrap();
+    for args in [
+        vec![],
+        vec!["good"],
+        vec!["good", "missing"],
+        vec!["good", "bad"],
+        vec!["good", "good"],
+        vec!["--unknown"],
+    ] {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_fchem-pack"))
+            .current_dir(&dir)
+            .arg("diff")
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?} {out:?}");
+        assert!(out.stdout.is_empty());
+        let message = String::from_utf8(out.stderr).unwrap();
+        assert!(message.contains("usage:"));
+        if args.len() == 2 {
+            assert!(message.contains(args[1]));
+        }
+    }
+    emit("diff-cli.jsonl", &lines);
+}

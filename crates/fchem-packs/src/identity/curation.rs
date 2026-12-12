@@ -217,12 +217,16 @@ impl Diff {
     /// Only fixed field names go on the wire. The pair digest and occurrence
     /// IDs change on an exact rescaling, while the flagged fields do not.
     pub fn encode(&self) -> String {
+        format!("{{\"flags\":{}}}\n", self.flags_json())
+    }
+
+    pub fn flags_json(&self) -> String {
         let fields = self
             .flags
             .iter()
             .map(|f| format!("\"{f}\""))
             .collect::<Vec<_>>();
-        format!("{{\"flags\":[{}]}}\n", fields.join(","))
+        format!("[{}]", fields.join(","))
     }
 }
 
