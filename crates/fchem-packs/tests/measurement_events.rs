@@ -2267,3 +2267,153 @@ fn seeded_figure_errors_never_change_measurement_uncertainty() {
     }
     check_property("BD-121.02", "separate-digitization", seed, start);
 }
+
+#[test]
+fn compare_declarations_and_preserve_the_actual_disagreement() {
+    use curation::{DigitizationBound, Pair, ReadingKind::Figure, TwoKeyExtraction};
+    let mut lines = vec![];
+    let mut check = |name, a: &TwoKeyExtraction, b: &TwoKeyExtraction, expected: &[&str]| {
+        let start = Instant::now();
+        let pair = Pair::new(a, b).unwrap();
+        let diff = pair.diff().unwrap();
+        assert_eq!(diff.flags(), expected, "{name}: {a:?} {b:?}");
+        let json = diff.encode();
+        assert_eq!(pair.diff().unwrap().encode(), json);
+        assert_eq!(Pair::new(b, a).unwrap().diff().unwrap(), diff);
+        lines.push(
+            Line::check("BD-121.03", name, start)
+                .input("first", b3(a.encode().unwrap().as_bytes()))
+                .input("second", b3(b.encode().unwrap().as_bytes()))
+                .extra("flags", format!("{:?}", diff.flags()))
+                .render(),
+        );
+        diff
+    };
+    let mut a = blind_reading("a");
+    let mut b = blind_reading("b");
+    check("both-unstated", &a, &b, &["uncertainty"]);
+    a.uncertainty = Some(0);
+    check("one-unstated", &a, &b, &["uncertainty"]);
+    b.uncertainty = Some(1);
+    check("different-uncertainty", &a, &b, &["uncertainty"]);
+    b.uncertainty = a.uncertainty;
+    assert_eq!(check("exact", &a, &b, &[]).encode(), "{\"flags\":[]}\n");
+    for (stage, first, second) in [
+        ("prefix", "K", "mK"),
+        ("pressure", "kPa", "MPa"),
+        ("offset", "°C", "K"),
+        ("dimension", "K", "Pa"),
+        ("unknown", "fictitious", "fictitious"),
+    ] {
+        let (mut x, mut y) = (a.clone(), b.clone());
+        x.unit = first.into();
+        y.unit = second.into();
+        check(stage, &x, &y, &["unit"]);
+        assert!(
+            Pair::new(&x, &y)
+                .unwrap()
+                .transcriptions(b"synthetic publication")
+                .is_err()
+        );
+    }
+    let mut changed = b.clone();
+    changed.event = PhysicalMeasurementEvent::new(scan("blind-fixture", 3.0)).unwrap();
+    check("heating-rate", &a, &changed, &["conditions"]);
+    changed.axes = "x=T,y=time".into();
+    changed.uncertainty = None;
+    check(
+        "multiple",
+        &a,
+        &changed,
+        &["axes", "conditions", "uncertainty"],
+    );
+    let mut swapped = b.clone();
+    swapped.axes = changed.axes;
+    check("axes", &a, &swapped, &["axes"]);
+    b.value *= 10;
+    check("decimal-shift", &a, &b, &["value"]);
+    a.reading = Figure(DigitizationBound { pixel: 3, axis: 2 });
+    b.reading = Figure(DigitizationBound { pixel: 1, axis: 2 });
+    a.uncertainty = Some(1000);
+    b.uncertainty = a.uncertainty;
+    b.value = a.value + 8;
+    assert!(check("touching", &a, &b, &[]).disagreement.is_none());
+    b.value += 1;
+    let rejected = check("disjoint", &a, &b, &["value"]).disagreement.unwrap();
+    let rows = Pair::new(&a, &b)
+        .unwrap()
+        .transcriptions(b"synthetic publication")
+        .unwrap();
+    let census = Census::build(&[work("blind-fixture")], &rows, &[]).unwrap();
+    assert_eq!(census.disagreements(), &[rejected]);
+    assert_eq!(census.occurrences().len(), 2);
+    emit("field-comparison.jsonl", &lines);
+}
+
+#[test]
+fn seeded_curator_swap_and_consistent_unit_rescale_preserve_flags() {
+    use curation::{DigitizationBound, Pair, ReadingKind::Figure};
+    // Independently plant value, unit, axes, conditions and uncertainty defects.
+    // Rescale both readings in exact integer ticks, including every radius.
+    for (default, name) in [(12103, "curator-swap"), (12104, "unit-rescale")] {
+        let start = Instant::now();
+        let seed = master_seed(default);
+        for case in 0..CASES {
+            let s = case_seed(seed, case);
+            let mut rng = Rng::new(s);
+            let (mut a, mut b) = (blind_reading("a"), blind_reading("b"));
+            a.unit = "K".into();
+            b.unit = if default == 12103 && rng.chance(25) {
+                "mK"
+            } else {
+                "K"
+            }
+            .into();
+            a.value = i128::from(rng.below(1000)) - 500;
+            b.value = a.value + i128::from(rng.below(10));
+            a.uncertainty = rng.chance(80).then(|| u128::from(rng.below(50)));
+            b.uncertainty = if rng.chance(25) { None } else { a.uncertainty };
+            if rng.chance(30) {
+                b.axes = "x=T,y=time".into();
+            }
+            if rng.chance(25) {
+                b.event = PhysicalMeasurementEvent::new(scan("blind-fixture", 4.0)).unwrap();
+            }
+            if rng.chance(60) {
+                for r in [&mut a, &mut b] {
+                    r.reading = Figure(DigitizationBound {
+                        pixel: rng.below(4).into(),
+                        axis: rng.below(3).into(),
+                    });
+                }
+            }
+            let diff = |x: &curation::TwoKeyExtraction, y: &curation::TwoKeyExtraction| {
+                Pair::new(x, y)
+                    .and_then(|p| p.diff())
+                    .unwrap_or_else(|e| panic!("seed={s} {x:?} {y:?} {e}"))
+            };
+            let before = diff(&a, &b);
+            if default == 12103 {
+                assert_eq!(diff(&b, &a), before, "seed={s} {a:?} {b:?}");
+            } else {
+                for r in [&mut a, &mut b] {
+                    r.unit = "mK".into();
+                    r.value *= 1000;
+                    r.uncertainty = r.uncertainty.map(|n| n * 1000);
+                    if let Figure(d) = &mut r.reading {
+                        d.pixel *= 1000;
+                        d.axis *= 1000;
+                    }
+                }
+                let after = diff(&a, &b);
+                assert_eq!(after.encode(), before.encode(), "seed={s} {a:?} {b:?}");
+                assert_eq!(
+                    after.disagreement.is_some(),
+                    before.disagreement.is_some(),
+                    "seed={s} {a:?} {b:?}"
+                );
+            }
+        }
+        check_property("BD-121.03", name, seed, start);
+    }
+}

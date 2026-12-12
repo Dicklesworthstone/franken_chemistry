@@ -1,13 +1,13 @@
 //! Blind source transcriptions (§34.4). A pair records what two people or
 //! tools read. It authenticates neither their identities nor a right to use it.
 use super::{
-    Extraction, PhysicalMeasurementEvent, Result, SourceWorkId, Transcription, audit, codec,
-    invalid, valid,
+    Disagreement, Extraction, PhysicalMeasurementEvent, Result, SourceWorkId, Transcription, audit,
+    codec, invalid, valid,
 };
 use crate::{
     licence::{LicenseTier, parse_tier},
     manifest::{TargetClass, parse_target, target_cells},
-    pack::{b3, hex, parse_hex32},
+    pack::{b3, hex, parse_hex32, units::parse_unit},
     rights::CuratorId,
 };
 
@@ -195,8 +195,33 @@ impl DigitizationBound {
 /// An immutable view of the two inputs. Disagreement never changes a reading.
 #[derive(Debug)]
 pub struct Pair<'a> {
-    pub(super) rows: [&'a TwoKeyExtraction; 2],
+    rows: [&'a TwoKeyExtraction; 2],
     digest: [u8; 32],
+}
+
+/// Field comparison only. The occurrence IDs identify the two originals
+/// even when their disagreement has yet to be adjudicated.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Diff {
+    flags: Vec<&'static str>,
+    pub disagreement: Option<Disagreement>,
+}
+
+impl Diff {
+    pub fn flags(&self) -> &[&'static str] {
+        &self.flags
+    }
+
+    /// Only fixed field names go on the wire. The pair digest and occurrence
+    /// IDs change on an exact rescaling, while the flagged fields do not.
+    pub fn encode(&self) -> String {
+        let fields = self
+            .flags
+            .iter()
+            .map(|f| format!("\"{f}\""))
+            .collect::<Vec<_>>();
+        format!("{{\"flags\":[{}]}}\n", fields.join(","))
+    }
 }
 
 impl<'a> Pair<'a> {
@@ -225,6 +250,61 @@ impl<'a> Pair<'a> {
         matches!(&a.kind, Curator::Agent { .. }) && a.kind == b.kind
     }
 
+    fn same_unit(&self) -> bool {
+        let [a, b] = self.rows;
+        matches!((parse_unit(&a.unit), parse_unit(&b.unit)),
+            (Ok(x), Ok(y)) if x == y && a.unit == b.unit)
+    }
+
+    fn same_point(&self) -> bool {
+        let [a, b] = self.rows;
+        a.event == b.event && a.locator == b.locator && a.axes == b.axes
+    }
+
+    /// Compare the declarations without authenticating the original bytes.
+    /// Even identical unsupported units and two missing uncertainties need review.
+    pub fn diff(&self) -> Result<Diff> {
+        let [a, b] = self.rows;
+        let [left, right] = self.readings()?;
+        let units = self.same_unit();
+        let outside = units && left.outside_bounds(&right);
+        let flags = [
+            ("axes", a.axes != b.axes),
+            ("conditions", a.event != b.event),
+            ("equation", a.equation != b.equation),
+            ("locator", a.locator != b.locator),
+            (
+                "medium",
+                std::mem::discriminant(&a.reading) != std::mem::discriminant(&b.reading),
+            ),
+            ("target", a.target != b.target),
+            (
+                "uncertainty",
+                a.uncertainty.is_none() || a.uncertainty != b.uncertainty,
+            ),
+            ("unit", !units),
+            ("value", outside),
+        ]
+        .into_iter()
+        .filter_map(|(field, flag)| flag.then_some(field))
+        .collect();
+        let disagreement = if outside && self.same_point() {
+            let mut ids = [left.occurrence()?, right.occurrence()?];
+            ids.sort_unstable();
+            Some(Disagreement {
+                event: a.event.id(),
+                left: ids[0],
+                right: ids[1],
+            })
+        } else {
+            None
+        };
+        Ok(Diff {
+            flags,
+            disagreement,
+        })
+    }
+
     /// Each row gets its own §30.9 occurrence through Transcription::occurrence.
     /// Hash the pair before forming either ID to avoid a digest cycle. Both
     /// records survive a disagreement. No reconciliation or admission is implied.
@@ -232,12 +312,15 @@ impl<'a> Pair<'a> {
         if b3(source_bytes) != self.rows[0].source {
             return Err(invalid("source bytes changed"));
         }
-        let [a, b] = self.rows;
-        if a.event != b.event || a.locator != b.locator || a.axes != b.axes || a.unit != b.unit {
+        if !self.same_point() || !self.same_unit() {
             return Err(invalid(
                 "reconcile the source location, measurement conditions, axes and units before counting",
             ));
         }
+        self.readings()
+    }
+
+    fn readings(&self) -> Result<[Transcription; 2]> {
         let row = |r: &TwoKeyExtraction| -> Result<Transcription> {
             Ok(Transcription {
                 event: r.event.clone(),

@@ -27,6 +27,18 @@ pub struct Disagreement {
     pub right: Occurrence,
 }
 
+impl Transcription {
+    /// Compare like ticks only. The maximum possible distance is u128::MAX,
+    /// so radii whose sum overflows always overlap, even at both i128 limits.
+    pub(super) fn outside_bounds(&self, other: &Self) -> bool {
+        self.value.abs_diff(other.value)
+            > self
+                .extraction
+                .digitization_radius
+                .saturating_add(other.extraction.digitization_radius)
+    }
+}
+
 /// Immutable audit of a set of reported measurements. All readings remain available,
 /// including a discordant pair later adjudicated equivalent.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,13 +95,7 @@ impl Census {
                             "incomparable units for one event; record both copies in a common exact tick",
                         ));
                     }
-                    // The largest possible distance between i128 values is u128::MAX.
-                    // A larger sum of radii always overlaps, including at the two extremes.
-                    let radius = row
-                        .extraction
-                        .digitization_radius
-                        .saturating_add(other.extraction.digitization_radius);
-                    if row.value.abs_diff(other.value) > radius {
+                    if row.outside_bounds(other) {
                         disagreements.push(Disagreement {
                             event,
                             left: peer,

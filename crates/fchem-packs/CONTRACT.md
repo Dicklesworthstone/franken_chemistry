@@ -25,6 +25,10 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   hashes both canonical records in curator order. Check `same_model_family()` when reporting independence.
   `Pair::transcriptions(source_bytes)` verifies the pin and requires the locator, event, unit and axes to
   agree before handing the two readings to the census. Supply known dependence groups before counting.
+  `Pair::diff()` compares declarations. It flags unknown or differing units without conversion and flags
+  even two missing uncertainties. Only digitization radii affect overlap. A disagreement at a common
+  point references both occurrence IDs. `Diff::encode()` returns the ordered flags for comparison across
+  exact unit rescalings. Retain the original extractions and disagreement for review.
   Raw `Transcription` inputs still require external verification of the digest. Blindness, equation,
   target class and tier are curator declarations. No reviewer authentication or evidence admission follows.
   Under §33.5, `Census::lineage_split` traces the first report to every primary source. It marks a whole group
