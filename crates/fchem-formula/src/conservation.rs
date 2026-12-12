@@ -128,14 +128,7 @@ fn primitive_column(terms: &[(Formula, Rational)]) -> Result<BTreeMap<FormulaId,
 
     let mut effective = Vec::new();
     for (id, (formula, mut coefficients)) in grouped {
-        // A fixed reduction order makes even an overflow refusal independent
-        // of how the caller orders repeated composition terms.
-        coefficients
-            .sort_by_key(|coefficient| (coefficient.denominator(), coefficient.numerator()));
-        let mut coefficient = coefficients[0];
-        for next in coefficients.into_iter().skip(1) {
-            coefficient = coefficient.checked_add(next)?;
-        }
+        let coefficient = sum_duplicate_coefficients(&mut coefficients)?;
         if coefficient.numerator() != 0 {
             effective.push((id, formula, coefficient));
         }
@@ -219,12 +212,7 @@ pub fn verify_reaction_with_label_count(
     }
     let mut effective = Vec::new();
     for (canonical, (formula, mut coefficients)) in grouped {
-        coefficients
-            .sort_by_key(|coefficient| (coefficient.denominator(), coefficient.numerator()));
-        let mut coefficient = coefficients[0];
-        for next in coefficients.into_iter().skip(1) {
-            coefficient = coefficient.checked_add(next)?;
-        }
+        let coefficient = sum_duplicate_coefficients(&mut coefficients)?;
         if coefficient.numerator() != 0 {
             effective.push((canonical, formula, coefficient));
         }
@@ -354,6 +342,30 @@ pub fn verify_reaction_with_label_count(
     Ok((certificate, labels.len()))
 }
 
+/// Aggregate duplicate-species coefficients after cancelling opposing signs.
+///
+/// Pairing opposite signs first avoids overflowing through a same-sign partial sum
+/// when the actual net coefficient fits the exact representation. Sorting each
+/// partition makes both the result and any genuine overflow independent of input
+/// permutation. No floating-point approximation or term dropping is permitted.
+fn sum_duplicate_coefficients(coefficients: &mut [Rational]) -> Result<Rational> {
+    coefficients.sort_by_key(|value| (value.denominator(), value.numerator()));
+    let mut negatives = coefficients.iter().copied().filter(|v| v.is_negative());
+    let mut positives = coefficients.iter().copied().filter(|v| !v.is_negative());
+    let mut total = Rational::ZERO;
+    loop {
+        match (negatives.next(), positives.next()) {
+            (None, None) => break,
+            (Some(negative), Some(positive)) => {
+                total = total.checked_add(negative.checked_add(positive)?)?;
+            }
+            (Some(negative), None) => total = total.checked_add(negative)?,
+            (None, Some(positive)) => total = total.checked_add(positive)?,
+        }
+    }
+    Ok(total)
+}
+
 fn gcd(mut left: u128, mut right: u128) -> u128 {
     while right != 0 {
         (left, right) = (right, left % right);
@@ -457,6 +469,25 @@ mod tests {
             ("He", 0, 1),
         ]);
         assert_eq!(verify_reaction(&duplicated).unwrap(), expected);
+    }
+
+    #[test]
+    fn duplicate_cancellation_avoids_spurious_intermediate_overflow() {
+        let expected =
+            verify_reaction(&terms(&[("H2", -2, 1), ("O2", -1, 1), ("H2O", 2, 1)])).unwrap();
+        let huge = i128::MAX;
+        let mut equation = terms(&[
+            ("H2", -huge, 1),
+            ("H2", -huge, 1),
+            ("H2", huge, 1),
+            ("H2", huge - 2, 1),
+            ("O2", -1, 1),
+            ("H2O", 2, 1),
+        ]);
+        for _ in 0..equation.len() {
+            assert_eq!(verify_reaction(&equation).unwrap(), expected);
+            equation.rotate_left(1);
+        }
     }
 
     #[test]
