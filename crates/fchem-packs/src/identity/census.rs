@@ -34,6 +34,7 @@ pub struct Census {
     pub(super) sources: Sources,
     groups: BTreeMap<Event, DependenceGroupId>,
     occurrences: BTreeMap<Occurrence, Transcription>,
+    pub(super) row_counts: BTreeMap<Occurrence, usize>,
     alternatives: BTreeMap<Occurrence, Occurrence>,
     disagreements: Vec<Disagreement>,
     decisions: BTreeMap<(Occurrence, Occurrence), Adjudication>,
@@ -48,9 +49,11 @@ impl Census {
         decisions: &[Adjudication],
     ) -> Result<Self> {
         let mut occurrences = BTreeMap::new();
+        let mut row_counts = BTreeMap::new();
         let mut per_event: BTreeMap<Event, Vec<Occurrence>> = BTreeMap::new();
         for row in rows {
             let id = row.occurrence()?;
+            *row_counts.entry(id).or_default() += 1;
             if let Some(previous) = occurrences.insert(id, row.clone()) {
                 if previous != *row {
                     return Err(invalid("inconsistent records for one extraction id"));
@@ -136,6 +139,7 @@ impl Census {
             sources,
             groups,
             occurrences,
+            row_counts,
             alternatives,
             disagreements,
             decisions: reviewed,
@@ -151,8 +155,9 @@ impl Census {
         rows: &[Transcription],
         decisions: &[Adjudication],
     ) -> Result<Self> {
-        let census = Self::build(works, rows, decisions)?;
-        let mut covered = BTreeSet::new();
+        let mut census = Self::build(works, rows, decisions)?;
+        // The source rows here are MVC claims. Several may cite one occurrence.
+        let mut covered = BTreeMap::new();
         for item in manifest.rows() {
             let Some(TypedRoot::ReportedEvent { event, occurrence }) = &item.typed_root else {
                 return Err(invalid("expected an MVC reported-event root"));
@@ -165,11 +170,12 @@ impl Census {
             if item.event_id.as_ref() != Some(event) || *event != record.event.id().display() {
                 return Err(invalid("MVC event does not match the source transcription"));
             }
-            covered.insert(id);
+            *covered.entry(id).or_default() += 1;
         }
         if covered.len() != census.occurrences.len() || covered.is_empty() {
             return Err(invalid("empty or incomplete MVC occurrence inventory"));
         }
+        census.row_counts = covered;
         Ok(census)
     }
 

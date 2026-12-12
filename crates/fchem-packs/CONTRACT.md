@@ -28,6 +28,9 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   sealed root partition and MVC slice. `register` writes `sample.tsv` once in the audit directory. Open source
   records in `RegisteredSample::audit`, which checks the registration and seal on entry and return. The sample
   covers distinct polymers per family. This enforces ordering within the call and gives no external proof of blinding.
+  `Census::regime_counts` checks the entire occurrence inventory. It counts rows, distinct extractions, physical
+  events and frozen dependence groups separately. The same group can occur in two regimes. Use its global ID
+  to keep it intact across splits and to avoid counting it twice when pooling the regimes.
 
 - `licence`: `LicenseTier` (fchem-registry's interim §33.2 enum, re-exported: one type for one concept), `placement`
   → `Placement` (`data/chemdb`, `data/chemdb/sharealike`, `quarantine`), `parse_tier`, `FactsCap` (≤ 32 claims per

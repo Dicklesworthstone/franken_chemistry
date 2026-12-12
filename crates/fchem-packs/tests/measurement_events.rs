@@ -1352,3 +1352,125 @@ fn seeded_regime_draw_is_independent_of_row_order() {
     }
     check_property("BD-122.01", "sample-order", seed, start);
 }
+
+fn audit_counts(
+    works: &[SourceWork],
+    rows: &[Transcription],
+) -> fchem_packs::Result<std::collections::BTreeMap<String, RegimeCount>> {
+    let census = Census::build(works, rows, &[])?;
+    census.regime_counts(
+        &["A", "B"],
+        &[works[0].id()].into(),
+        &[works[1].id()].into(),
+    )
+}
+
+#[test]
+fn clusters_count_events_inside_frozen_cross_family_blocks() {
+    let start = Instant::now();
+    let primary = work("primary");
+    let other = work("other");
+    let first = derived("first", &[&primary]);
+    let second = derived("second", &[&primary]);
+    let mut rows = vec![
+        record("primary", 5.),
+        record("primary", 10.),
+        measurement(&first),
+        measurement(&second),
+        measurement(&other),
+    ];
+    let works = [primary, other, first, second];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row.groups.family = Some(if i == 3 { "B" } else { "A" }.into());
+        row.groups.laboratory = Some(format!("lab-{i}"));
+        row.groups.lot = Some(format!("lot-{i}"));
+    }
+    let mut copy = rows[0].clone();
+    copy.extraction.publication = works[2].id();
+    rows.push(copy.clone());
+    rows.push(copy);
+    let counts = audit_counts(&works, &rows).unwrap();
+    let a = &counts["A"];
+    let b = &counts["B"];
+    assert_eq!(
+        [a.rows, a.occurrences, a.events, a.blocks.len()],
+        [6, 5, 4, 2],
+        "{counts:?}"
+    );
+    assert_eq!(
+        [b.rows, b.occurrences, b.events, b.blocks.len()],
+        [1; 4],
+        "{counts:?}"
+    );
+    let (block, flags) = b.blocks.first_key_value().unwrap();
+    assert!(flags.bicerano && !flags.van_krevelen && a.blocks[block] == *flags);
+    let mut bad = rows[..6].to_vec();
+    bad[5].groups.family = Some("B".into());
+    assert!(audit_counts(&works, &bad).is_err());
+    bad[5].groups.family = None;
+    assert!(audit_counts(&works, &bad).is_err());
+    assert!(audit_counts(&works, &rows[..2]).is_err());
+    let lines: Vec<_> = counts
+        .iter()
+        .map(|(family, c)| {
+            Line::check("BD-122.03", format!("regime-{family}"), start)
+                .input("fixture", b3(include_bytes!("measurement_events.rs")))
+                .extra("rows", c.rows.to_string())
+                .extra("occurrences", c.occurrences.to_string())
+                .extra("events", c.events.to_string())
+                .extra("clusters", c.blocks.len().to_string())
+                .render()
+        })
+        .collect();
+    emit("bd122_03_blocks.jsonl", &lines);
+}
+
+#[test]
+fn seeded_compilations_cannot_inflate_or_reorder_clusters() {
+    let start = Instant::now();
+    let seed = master_seed(12203);
+    for i in 0..CASES {
+        let case = case_seed(seed, i);
+        let mut rng = Rng::new(case);
+        let n = 2 + rng.index(8);
+        let mut works: Vec<_> = (0..n).map(|j| work(&format!("paper-{case}-{j}"))).collect();
+        let mut rows = Vec::new();
+        for (j, w) in works.iter().enumerate() {
+            let mut row = measurement(w);
+            row.groups.family = Some(if j % 2 == 0 { "A" } else { "B" }.into());
+            row.groups.laboratory = Some(format!("lab-{}", rng.index(n)));
+            rows.push(row);
+        }
+        let before = audit_counts(&works, &rows).unwrap();
+        let chosen = rng.index(n);
+        let other = (chosen + 1 + rng.index(n - 1)) % n;
+        let reprint =
+            SourceWork::new(WorkType::Publication, "reprint", vec![works[chosen].id()]).unwrap();
+        let compilation = derived("compilation", &[&reprint, &works[other]]);
+        for publication in [reprint, compilation] {
+            let mut alias = rows[chosen].clone();
+            alias.extraction.publication = publication.id();
+            works.push(publication);
+            rows.push(alias);
+            let after = audit_counts(&works, &rows).unwrap();
+            for k in ["A", "B"] {
+                assert_eq!(before[k].events, after[k].events, "seed={case} {after:?}");
+                assert!(
+                    after[k].blocks.len() <= before[k].blocks.len(),
+                    "seed={case} {before:?} {after:?}"
+                );
+            }
+        }
+        let expected = audit_counts(&works, &rows).unwrap();
+        let b = works[0].id();
+        let v = works[1].id();
+        rng.shuffle(&mut works);
+        rng.shuffle(&mut rows);
+        let actual = Census::build(&works, &rows, &[])
+            .unwrap()
+            .regime_counts(&["B", "A"], &[b].into(), &[v].into())
+            .unwrap();
+        assert_eq!(expected, actual, "seed={case}");
+    }
+    check_property("BD-122.03", "compilation-and-row-order", seed, start);
+}

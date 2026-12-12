@@ -4,7 +4,7 @@
 
 use super::{
     Census, DependenceGroupId, LineageKey, PhysicalMeasurementEventId, SourceWork, SourceWorkId,
-    invalid,
+    invalid, valid,
 };
 use crate::Result;
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,7 +60,66 @@ pub struct LineageSplit {
     pub clusters: BTreeMap<DependenceGroupId, HandbookLineage>,
 }
 
+/// The keys of `blocks` are global. A group spanning two regimes contributes
+/// once to each and still has one ID. Never sum those counts across regimes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RegimeCount {
+    pub rows: usize,
+    pub occurrences: usize,
+    pub events: usize,
+    pub blocks: BTreeMap<DependenceGroupId, HandbookLineage>,
+}
+
 impl Census {
+    /// Count a complete audit slice after freezing the whole dependence graph.
+    /// Use the family already bound to each transcription. Rows count input
+    /// transcriptions for build() or MVC claims for for_manifest().
+    pub fn regime_counts(
+        &self,
+        regimes: &[&str],
+        bicerano: &BTreeSet<SourceWorkId>,
+        van_krevelen: &BTreeSet<SourceWorkId>,
+    ) -> Result<BTreeMap<String, RegimeCount>> {
+        let mut counts = BTreeMap::new();
+        for &name in regimes {
+            if !valid(name)
+                || counts
+                    .insert(name.to_owned(), RegimeCount::default())
+                    .is_some()
+            {
+                return Err(invalid("supply distinct nonempty family regimes"));
+            }
+        }
+        let split = self.lineage_split(bicerano, van_krevelen)?;
+        let mut families = BTreeMap::new();
+        for (id, row) in self.occurrences() {
+            let name = row
+                .groups
+                .family
+                .as_deref()
+                .ok_or_else(|| invalid("missing audit family"))?;
+            let count = counts
+                .get_mut(name)
+                .ok_or_else(|| invalid("undeclared family regime"))?;
+            let event = row.event.id();
+            count.rows += self.row_counts[id];
+            count.occurrences += 1;
+            if let Some(prior) = families.insert(event, name) {
+                if prior != name {
+                    return Err(invalid("copies of an event disagree on family regime"));
+                }
+                continue;
+            }
+            let group = self.events()[&event];
+            count.events += 1;
+            count.blocks.insert(group, split.clusters[&group]);
+        }
+        if counts.is_empty() || counts.values().any(|c| c.rows == 0) {
+            return Err(invalid("audit needs observations in each declared regime"));
+        }
+        Ok(counts)
+    }
+
     /// Resolve the declared first reports to primary roots. An alias cannot
     /// change those roots. A shared handbook in a secondary compilation still
     /// excludes the entire block from the corresponding holdout.

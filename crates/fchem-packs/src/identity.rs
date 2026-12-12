@@ -19,7 +19,7 @@ pub use groups::{
     DependenceGroupId, Extraction, ExtractionOccurrenceId, Groupings, Transcription,
     dependence_groups,
 };
-pub use lineage::{HandbookLineage, LineageSplit};
+pub use lineage::{HandbookLineage, LineageSplit, RegimeCount};
 pub use sample::{AuditFrame, AuditMember, AuditSample, RegisteredSample};
 
 fn invalid(reason: &str) -> Refusal {
