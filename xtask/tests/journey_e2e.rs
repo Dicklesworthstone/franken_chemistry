@@ -8,8 +8,8 @@
 //! Run it with the target prebuilt, e.g. `cargo test -p xtask -p fchem-vv --features fchem-vv/gauntlet`, so the
 //! nested `cargo test` finds the `journeys` binary fresh.
 //!
-//! What green does NOT prove: anything about the maintained journeys (BD-065, BD-066 and BD-067 compose and rerun
-//! them), that a stage stayed inside its memory or core caps (cooperative at M0), or that the nested build ran on a
+//! The maintained-input cases check the public JSON projection and withholding for the two illustrative recipes.
+//! Green establishes no physical prediction, that a stage stayed inside its memory or core caps, or that the nested build ran on a
 //! particular host class (the receipt records the class the target saw).
 
 use std::collections::BTreeMap;
@@ -92,6 +92,94 @@ fn strs(v: &JsonValue) -> Vec<String> {
         .collect()
 }
 
+/// Exercise the same binary, bundles, claims reader and ledger as the user. Keep the failed runs
+/// alongside the positive cases so a suppressed quantity cannot reappear through the JSON summary.
+#[test]
+fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
+    let scratch = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("journey-recipes-{}", std::process::id()));
+    for (case, id, bead, expected_exit) in [
+        ("coating", "J-B-01", "BD-027.09", 0),
+        ("withheld", "J-B-01", "BD-027.09", 1),
+        ("foam", "J-A-01", "BD-027.11", 0),
+        ("missing", "J-A-01", "BD-027.11", 1),
+        ("unrelated", "J-A-01", "BD-027.11", 1),
+    ] {
+        let out_root = scratch.join(case);
+        let foam = id == "J-A-01";
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_xtask"));
+        cmd.current_dir(root())
+            .args(["journey", "run", id, "--json", "--bead", bead, "--out-root"])
+            .arg(&out_root);
+        if foam {
+            cmd.args(["--profile", "known-answer"]);
+        }
+        if expected_exit != 0 {
+            let staged = out_root.join("journeys");
+            copy_dir(&root().join("data/journeys"), &staged);
+            let file = staged.join(if foam {
+                "j-a-01-touch/ingredients.toml"
+            } else {
+                "j-b-01-network/recipe.toml"
+            });
+            let source = std::fs::read_to_string(&file).expect("input");
+            let changed = if case == "unrelated" {
+                source.replace(
+                    "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite",
+                    "pcm-composite/wk-phase-composite-dsc/dsc-integrated-enthalpy",
+                )
+            } else {
+                source
+                    .lines()
+                    .filter(|line| !line.contains("_claims_row ="))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    + "\n"
+            };
+            assert_ne!(source, changed);
+            std::fs::write(file, changed).expect("plant binding change");
+            cmd.arg("--journeys-dir").arg(staged);
+        }
+        let out = cmd.output().expect("journey command");
+        let stdout = String::from_utf8(out.stdout).expect("summary");
+        eprintln!("{case} {stdout}{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(out.status.code(), Some(expected_exit), "{case}");
+        let summary = parse_json(&stdout).expect("JSON");
+        let receipt = obj(&summary, "result");
+        let properties = obj(receipt, "properties").as_object().expect("properties");
+        let value = |key: &str| properties.get(key).and_then(JsonValue::as_str);
+        if foam {
+            assert_eq!(value("w_pcm"), Some("3/10"));
+            assert_eq!(
+                value("latent_heat_budget_j_kg"),
+                (case == "foam").then_some("60000")
+            );
+        } else {
+            assert_eq!(
+                value("exact_equivalents_balance"),
+                (case == "coating").then_some("2765596/13476421")
+            );
+            assert_eq!(
+                value("nco_oh_index"),
+                (case == "coating").then_some("6100465829017/58101023566")
+            );
+        }
+        let stages = obj(receipt, "stages").as_array().expect("stages");
+        let count = if foam { 3 } else { 2 };
+        assert!(stages.len() > count);
+        for s in &stages[count..] {
+            assert_eq!(obj(obj(s, "outcome"), "kind").as_str(), Some("Absent"));
+        }
+        let log = std::fs::read_to_string(obj(&summary, "log").as_str().unwrap()).expect("run log");
+        assert!(!log.is_empty());
+        assert_eq!(
+            obj(&summary, "log_digest").as_str(),
+            Some(b3::digest(log.as_bytes()).as_str())
+        );
+        print!("{log}");
+    }
+}
+
 #[test]
 fn journey_run_writes_the_fixture_receipt_and_leaves_the_maintained_tree_untouched() {
     let started = Instant::now();
@@ -137,6 +225,16 @@ fn journey_run_writes_the_fixture_receipt_and_leaves_the_maintained_tree_untouch
     let receipt_text = std::fs::read_to_string(&receipt_path).expect("receipt written");
     let log_text = std::fs::read_to_string(&log_path).expect("log written");
     let receipt = parse_json(&receipt_text).expect("receipt JSON");
+    assert_eq!(obj(&summary, "result"), &receipt);
+    for (key, bytes) in [
+        ("receipt_digest", receipt_text.as_bytes()),
+        ("log_digest", log_text.as_bytes()),
+    ] {
+        assert_eq!(
+            obj(&summary, key).as_str(),
+            Some(b3::digest(bytes).as_str())
+        );
+    }
 
     // spec_hash: xtask's BLAKE3 of the staged bundle equals the target's (fs-blake3) value.
     let bundle = encode_bundle(&bundle_files(&staged.join("j-z-01-fixture")).expect("bundle"));

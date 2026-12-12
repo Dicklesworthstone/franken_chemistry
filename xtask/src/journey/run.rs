@@ -61,7 +61,7 @@ Options:
   --max-attempts N       Attempts per stage, 1..=10 (default: 2)
   --profile NAME         The profile to run; required when journey.toml declares `profiles`, refused otherwise
   --bead BD-N[.M]        The bead every JSON line of the run names (default: the harness's own BD-064 beads)
-  --json                 Print a JSON summary instead of text
+  --json                 Print a JSON summary with the verified receipt in result and both file digests
   -h, --help             Show this message
 ";
 
@@ -195,8 +195,10 @@ pub fn claims_row_keys(path: &Path) -> Result<Vec<String>, String> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     reg.rows
         .iter()
+        // Keep historical rows in the registry. A replacement must have its own binding.
+        .filter(|r| r.superseded_by.is_none())
         .map(|r| {
-            crate::check_chem_claims::check::check_pcm_binding(r)?;
+            crate::check_chem_claims::check::check_journey_binding(r)?;
             Ok(r.key.to_string())
         })
         .collect()
@@ -774,11 +776,12 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     };
     let r = run(&req)?;
     let red = r.colour == "red";
+    let log_hash = b3::hex(&b3::hash((r.lines.join("\n") + "\n").as_bytes()));
     if jm {
         let reasons: Vec<String> = r.reasons.iter().map(|s| jstr(s)).collect();
         let _ = writeln!(
             out,
-            "{{\"ok\":{},\"journey\":{},\"profile\":{},\"colour\":{},\"reasons\":[{}],\"spec_hash\":{},\"receipt\":{},\"log\":{},\"lines\":{},\"events_sent\":{},\"baseline_updated\":{},\"ratchet\":{}}}",
+            "{{\"ok\":{},\"journey\":{},\"profile\":{},\"colour\":{},\"reasons\":[{}],\"spec_hash\":{},\"receipt\":{},\"log\":{},\"lines\":{},\"events_sent\":{},\"baseline_updated\":{},\"ratchet\":{},\"receipt_digest\":{},\"log_digest\":\"b3:{log_hash}\",\"result\":{}}}",
             !red,
             jstr(&r.id),
             req.profile
@@ -792,7 +795,9 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             r.lines.len(),
             r.events_sent.len(),
             r.baseline_updated,
-            r.ratchet
+            r.ratchet,
+            jstr(&b3::digest(r.receipt_text.as_bytes())),
+            r.receipt_text
         );
     } else {
         let mut text = String::new();
@@ -809,7 +814,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             r.receipt_path.display(),
             r.log_path.display(),
             r.lines.len(),
-            b3::hex(&b3::hash((r.lines.join("\n") + "\n").as_bytes()))
+            log_hash
         );
         for reason in &r.reasons {
             let _ = writeln!(text, "  - {reason}");

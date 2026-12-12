@@ -444,14 +444,14 @@ fn pcm_bindings_preserve_the_fraction_and_the_unscored_prior() {
         assert!(check::check(&damaged, "b3:planted", &ctx).has_rule("rule-6"));
     }
     reg.rows[index].claim_form = ClaimForm::Absolute;
-    assert!(check::check(&reg, "b3:planted", &ctx).has_rule("pcm-binding"));
+    assert!(check::check(&reg, "b3:planted", &ctx).has_rule("journey-binding"));
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let bad = dir.join("wrong-pcm-form.json");
     std::fs::write(&bad, reg.render()).unwrap();
     assert!(
         xtask::journey::run::claims_row_keys(&bad)
             .unwrap_err()
-            .contains("incompatible PCM")
+            .contains("incompatible journey")
     );
     let fraction = reg
         .rows
@@ -461,6 +461,42 @@ fn pcm_bindings_preserve_the_fraction_and_the_unscored_prior() {
     assert!(fraction.permitted_uses.is_empty());
     fraction.key.qoi = "retained-core-mass-fraction".into();
     assert!(check::check(&reg, "b3:planted", &ctx).has_rule("rule-12"));
+}
+
+#[test]
+fn historical_quantities_stay_in_the_registry_but_cannot_bind_a_journey() {
+    let mut reg =
+        Registry::parse(&std::fs::read_to_string(root().join("fchem-claims.json")).unwrap())
+            .unwrap();
+    let old = reg
+        .rows
+        .iter()
+        .position(|r| r.key.qoi == "pcm-capsule-feed-mass-fraction")
+        .unwrap();
+    let mut successor = reg.rows[old].clone();
+    successor.key.numerical_image = "future-simplex".into();
+    reg.rows[old].superseded_by = Some(successor.key.clone());
+    reg.rows.push(successor.clone());
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let path = dir.join("historical-fraction.json");
+    std::fs::write(&path, reg.render()).unwrap();
+    let keys = xtask::journey::run::claims_row_keys(&path).unwrap();
+    assert!(!keys.contains(&reg.rows[old].key.to_string()));
+    assert!(keys.contains(&successor.key.to_string()));
+
+    let pu = reg
+        .rows
+        .iter_mut()
+        .find(|r| r.key.qoi == "commanded-isocyanate-index")
+        .unwrap();
+    pu.claim_form = ClaimForm::Prior;
+    let path = dir.join("wrong-index-form.json");
+    std::fs::write(&path, reg.render()).unwrap();
+    assert!(
+        xtask::journey::run::claims_row_keys(&path)
+            .unwrap_err()
+            .contains("commanded-isocyanate-index")
+    );
 }
 
 #[test]

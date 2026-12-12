@@ -284,9 +284,11 @@ fn model_free_enclosure(r: &Row) -> bool {
 
 /// Check the semantics before projecting a registry into the journey runner's set of names.
 /// The runner separately checks the adapter's key and the admission for the actual inputs.
-pub(crate) fn check_pcm_binding(r: &Row) -> Result<(), String> {
+pub(crate) fn check_journey_binding(r: &Row) -> Result<(), String> {
     let matches = match r.key.to_string().as_str() {
-        "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction" => {
+        "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction"
+        | "formulation/sr0-pu-conv-1/active-hydrogen-equivalents"
+        | "formulation/sr0-pu-conv-1/commanded-isocyanate-index" => {
             model_free_enclosure(r)
                 && r.claim_form == ClaimForm::Absolute
                 && r.declared_color == DeclaredColor::VerifiedEnclosure
@@ -299,9 +301,9 @@ pub(crate) fn check_pcm_binding(r: &Row) -> Result<(), String> {
         }
         _ => return Ok(()),
     };
-    if !matches || !r.permitted_uses.is_empty() || r.superseded_by.is_some() {
+    if !matches || !r.permitted_uses.is_empty() {
         return Err(format!(
-            "{}: incompatible PCM quantity, authority or supersession",
+            "{}: incompatible journey quantity or authority",
             r.key
         ));
     }
@@ -566,8 +568,8 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
                     .into(),
             );
         }
-        if let Err(reason) = check_pcm_binding(r) {
-            push("pcm-binding", r, reason);
+        if let Err(reason) = check_journey_binding(r) {
+            push("journey-binding", r, reason);
         }
         // Rule 12.
         if r.declared_color == DeclaredColor::VerifiedEnclosure && !model_free_enclosure(r) {
