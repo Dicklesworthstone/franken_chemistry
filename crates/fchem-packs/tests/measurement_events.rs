@@ -365,6 +365,14 @@ fn equivalence_preserves_disagreement_and_review() {
     let (works, mut rows) = compilations();
     let (a, b) = (rows[0].occurrence().unwrap(), rows[1].occurrence().unwrap());
     let exact = Census::build(&works, &rows, &[]).unwrap();
+    let mut chain = works.clone();
+    chain.push(SourceWork::new(WorkType::Report, "digest", vec![works[1].id()]).unwrap());
+    let mut copy = rows[0].clone();
+    copy.extraction.publication = chain[3].id();
+    assert!(Census::build(&chain, std::slice::from_ref(&copy), &[]).is_ok());
+    chain.push(work("unrelated"));
+    copy.extraction.publication = chain[4].id();
+    assert!(Census::build(&chain, &[copy], &[]).is_err());
     assert_eq!((exact.events().len(), exact.occurrences().len()), (1, 2));
     assert_eq!(exact.equivalence_key(a), exact.equivalence_key(b));
     rows[1].value += 2;
@@ -432,6 +440,7 @@ fn equivalence_preserves_disagreement_and_review() {
         &[Line::check("BD-555.03", "discordance", start)
             .input("fixture", b3(include_bytes!("measurement_events.rs")))
             .extra("events", reviewed.events().len().to_string())
+            .extra("groups", reviewed.group_count().to_string())
             .extra("occurrences", reviewed.occurrences().len().to_string())
             .extra("disagreements", reviewed.disagreements().len().to_string())
             .render()],
@@ -571,4 +580,56 @@ fn seeded_splits_respect_all_shared_sources() {
         }
     }
     check_property("BD-555.04", "split", seed, start);
+}
+
+fn linked_pair(shared_calibration: bool) -> (Vec<SourceWork>, Vec<Transcription>) {
+    if shared_calibration {
+        let mut rows = vec![record("A", 10.), record("B", 20.)];
+        for row in &mut rows {
+            row.groups.calibration = Some("standard".into());
+        }
+        (vec![work("A"), work("B")], rows)
+    } else {
+        (vec![work("A")], vec![record("A", 10.), record("A", 20.)])
+    }
+}
+
+#[test]
+fn scans_and_calibration_share_one_block() {
+    use Side::{Calibration, Confirmation};
+    let start = Instant::now();
+    for (stage, shared) in [("separate-rates", false), ("same-standard", true)] {
+        let (works, rows) = linked_pair(shared);
+        let census = Census::build(&works, &rows, &[]).unwrap();
+        let a = rows[0].event.id();
+        let b = rows[1].event.id();
+        assert_eq!(
+            (census.events().len(), census.group_count()),
+            (2, 1),
+            "{rows:?}"
+        );
+        assert_eq!(
+            census
+                .split(&[(a, Calibration), (b, Calibration)].into())
+                .unwrap()
+                .calibration
+                .len(),
+            2
+        );
+        let refusal = census
+            .split(&[(a, Calibration), (b, Confirmation)].into())
+            .unwrap_err();
+        assert_eq!(refusal.code(), Some(CUT), "{rows:?}");
+        assert!(
+            refusal.reason.contains(&census.events()[&a].display()),
+            "{refusal:?}"
+        );
+        emit(
+            &format!("{stage}.jsonl"),
+            &[Line::check("BD-555.04", stage, start)
+                .input("fixture", b3(include_bytes!("measurement_events.rs")))
+                .refused(&refusal)
+                .render()],
+        );
+    }
 }

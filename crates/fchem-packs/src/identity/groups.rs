@@ -165,12 +165,30 @@ pub fn dependence_groups(
             connect(&mut graph, Node::Work(id), Node::Work(parent));
         }
     }
+    // A shared lab or another undirected connection does not establish a reprint.
+    // Require a directed citation chain back to the claimed first report.
+    let mut verified = BTreeSet::new();
     for row in rows {
         let id = Node::Event(row.event.id());
         let primary = row.event.lineage();
         let publication = row.extraction.publication;
         if !works.contains_key(&primary) || !works.contains_key(&publication) {
             return Err(invalid("unresolved first report or publication"));
+        }
+        if publication != primary && verified.insert((publication, primary)) {
+            let mut pending = vec![publication];
+            let mut seen = BTreeSet::new();
+            while let Some(work) = pending.pop() {
+                if work == primary {
+                    break;
+                }
+                if seen.insert(work) {
+                    pending.extend(works[&work].derived_from());
+                }
+                if pending.is_empty() {
+                    return Err(invalid("copy lacks a derivation path to its first report"));
+                }
+            }
         }
         connect(&mut graph, id, Node::Work(primary));
         connect(&mut graph, id, Node::Work(publication));
