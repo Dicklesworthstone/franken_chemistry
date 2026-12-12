@@ -443,19 +443,31 @@ pub fn candidate_tree(root: &Path) -> Result<Tree, String> {
     walk(root, "registries", &all, &mut tree)?;
     walk(root, "docs", &md, &mut tree)?;
     walk(root, "data/chemreg", &all, &mut tree)?;
-    if let Ok(rd) = std::fs::read_dir(root.join("crates")) {
-        for e in rd.flatten() {
+    // Directory bases have no Git listing to fill in contracts from the independent annex.
+    for parent in ["crates", "annex"] {
+        let dir = root.join(parent);
+        let rd = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(format!("read `{}`: {e}", dir.display())),
+        };
+        for e in rd {
+            let e = e.map_err(|err| format!("read `{}`: {err}", dir.display()))?;
             let name = e.file_name().to_string_lossy().into_owned();
-            walk(root, &format!("crates/{name}/registers"), &all, &mut tree)?;
-            walk(root, &format!("crates/{name}/data"), &all, &mut tree)?;
+            if parent == "crates" {
+                walk(root, &format!("crates/{name}/registers"), &all, &mut tree)?;
+                walk(root, &format!("crates/{name}/data"), &all, &mut tree)?;
+            }
             walk(
                 root,
-                &format!("crates/{name}/contracts"),
+                &format!("{parent}/{name}/contracts"),
                 &is_contract,
                 &mut tree,
             )?;
-            let c = format!("crates/{name}/CONTRACT.md");
-            if let Ok(t) = std::fs::read_to_string(root.join(&c)) {
+            let c = format!("{parent}/{name}/CONTRACT.md");
+            if root.join(&c).is_file() {
+                let t = std::fs::read_to_string(root.join(&c))
+                    .map_err(|err| format!("read `{c}`: {err}"))?;
                 tree.insert(c, t);
             }
         }

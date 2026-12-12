@@ -731,8 +731,35 @@ fn a_weaker_extractor_swapped_into_the_inventory_cannot_hide_a_deletion() {
 const OUTSIDE: &str = "workers/fsim-worker/CONTRACT.md";
 
 #[test]
+fn directory_bases_must_see_the_annex_even_when_the_candidate_is_missing_it() {
+    let dir = scratch("cgr07-annex");
+    let mut base = seed_tree();
+    let name = "annex/fchem-rung-network/CONTRACT.md";
+    let mut candidate = base.clone();
+    candidate.remove(DEMO_CONTRACT);
+    base.remove(DEMO_CONTRACT);
+    base.insert(name.into(), demo_contract());
+    write_tree(&dir.join("base"), &base);
+    write_tree(&dir.join("candidate"), &candidate);
+    let walked = candidate_tree(&dir.join("base")).expect("read annex");
+    assert_eq!(walked.get(name), base.get(name));
+    let (code, out, err) = cli(&[
+        "check-non-deletion",
+        "--base-dir",
+        dir.join("base").to_str().unwrap(),
+        "--workspace-root",
+        dir.join("candidate").to_str().unwrap(),
+    ]);
+    assert_eq!(code, 1, "{out} {err}");
+    assert!(
+        err.contains(&format!("[cgr-07/contract-shrink] {name}")),
+        "{out} {err}"
+    );
+}
+
+#[test]
 fn a_contract_outside_the_candidate_walk_is_read_from_disk_not_called_deleted() {
-    // `base_tree` takes every tracked `CONTRACT.md`; the candidate walk visits only `crates/<crate>/`, `xtask/` and
+    // `base_tree` takes every tracked `CONTRACT.md`; the candidate walk visits `crates/`, `annex/`, `xtask/` and
     // `docs/`. A contract elsewhere (the out-of-process worker's) must be compared with its own bytes on disk.
     let dir = scratch("cgr07-outside-contract");
     let mut base = Tree::new();
