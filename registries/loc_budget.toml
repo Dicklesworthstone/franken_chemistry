@@ -614,6 +614,17 @@ repayment = "Consolidate canonical field parsing, source validation and receipt 
 due_date = "2027-01-10"
 status = "open"
 
+[[debt]]
+id = "DEBT-004"
+crate = "xtask"
+category = "correctness"
+delta = 229
+rationale = "BD-027.20 corrects the merge lane accepting growth as untouched when declarations are absent. The same non-test counter now reads both Git trees and rejects incomplete or conflicting declarations. Non-test LOC rose from 61727 to 61956."
+opened_date = "2026-12-12"
+repayment = "Share Git tree and regular-blob reads with the existing DSR and registry comparisons. Recover the 229 added lines while preserving source equality, ancestry, exact path and budget controls. Keep the pre-existing overage separate."
+due_date = "2027-01-10"
+status = "open"
+
 # [[debt]]
 # id = "DEBT-001"
 # crate = "fchem-elements"

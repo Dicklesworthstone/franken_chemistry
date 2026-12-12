@@ -245,24 +245,45 @@ pub fn count_non_test_rust_loc(src: &str) -> FileLocCount {
 
 /// Count non-test Rust LOC across a crate directory (`src/` and optional `build.rs`).
 pub fn count_crate_non_test_loc(crate_dir: &Path) -> Result<CrateLocSummary, String> {
+    let paths = source_paths(crate_dir)?;
+    count_sources(crate_dir, &paths, |path| crate::read_text(path))
+}
+
+pub(super) fn source_paths(crate_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut paths = Vec::new();
+    let build = crate_dir.join("build.rs");
+    if build.is_file() {
+        paths.push(build);
+    }
+    let src = crate_dir.join("src");
+    if src.is_dir() {
+        collect_rs_files(&src, &mut paths)?;
+    }
+    Ok(paths)
+}
+
+/// Apply the same external test-module exclusions to a Git tree and a checkout.
+pub(super) fn count_sources(
+    crate_dir: &Path,
+    paths: &[PathBuf],
+    mut read: impl FnMut(&Path) -> Result<String, String>,
+) -> Result<CrateLocSummary, String> {
     let mut files = BTreeMap::new();
     let mut total = 0u64;
 
     let build_rs = crate_dir.join("build.rs");
-    if build_rs.is_file() {
-        let n = count_non_test_rust_loc(&crate::read_text(&build_rs)?).non_test_lines;
+    if paths.contains(&build_rs) {
+        let n = count_non_test_rust_loc(&read(&build_rs)?).non_test_lines;
         total += n;
         files.insert("build.rs".into(), n);
     }
 
     let src_dir = crate_dir.join("src");
-    if src_dir.is_dir() {
-        let mut all_rs = Vec::new();
-        collect_rs_files(&src_dir, &mut all_rs)?;
+    if !paths.is_empty() {
         let mut parsed: BTreeMap<PathBuf, FileLocCount> = BTreeMap::new();
         let (mut excl_f, mut excl_d) = (BTreeSet::new(), BTreeSet::new());
-        for path in &all_rs {
-            let count = count_non_test_rust_loc(&crate::read_text(path)?);
+        for path in paths.iter().filter(|p| p.starts_with(&src_dir)) {
+            let count = count_non_test_rust_loc(&read(path)?);
             if !count.cfg_test_external_mods.is_empty() {
                 let pdir = module_child_dir(path, &src_dir);
                 for m in &count.cfg_test_external_mods {

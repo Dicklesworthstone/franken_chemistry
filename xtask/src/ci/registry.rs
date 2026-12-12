@@ -201,7 +201,7 @@ pub const REGISTRY: &[Entry] = &[
     ),
     xtask(
         "loc",
-        &["loc", "--no-git-churn"],
+        &["loc", "--no-git-churn", "--merge-base"],
         "BD-021",
         "G-SUB-07",
         300,

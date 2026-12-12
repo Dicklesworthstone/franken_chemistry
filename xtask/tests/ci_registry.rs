@@ -64,7 +64,7 @@ fn every_check_that_exists_today_is_registered_with_its_invocation() {
         args("journey-schema-lint"),
         ["journey", "--check-schema", "--lint"]
     );
-    assert_eq!(args("loc"), ["loc", "--no-git-churn"]);
+    assert_eq!(args("loc"), ["loc", "--no-git-churn", "--merge-base"]);
     assert_eq!(
         args("plan-check"),
         ["plan", "check", "--rendered", "--require-scope"]

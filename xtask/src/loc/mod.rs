@@ -2,6 +2,7 @@
 //! thresholds, and dated receipts (BD-021.01–BD-021.04; plan §44.2, §44.4; G-SUB-07; KILL-SUB-04).
 
 pub mod count;
+pub mod merge;
 pub mod records;
 pub mod thresholds;
 
@@ -433,6 +434,9 @@ pub fn parse_merge_deltas_json(raw: &str) -> Result<BTreeMap<String, CrateMergeD
             opt_json_str(o, "debt_id", &ctx)?,
             opt_json_str(o, "amendment_id", &ctx)?,
         );
+        if out.contains_key(&name) {
+            return Err(format!("duplicate merge delta for `{name}`"));
+        }
         out.insert(
             name.clone(),
             CrateMergeDelta {

@@ -490,6 +490,7 @@ pub fn evaluate_crate_threshold(
             .and_then(|id| c_debts.get(id).copied());
         if let Some(d) = matched
             && fix_cat.is_none_or(|c| c == d.category)
+            && d.status == DebtStatus::Open
             && d.delta == delta.non_test_loc_delta
             && eval_date >= d.opened_date
             && !d.is_overdue(eval_date)
@@ -534,7 +535,12 @@ pub fn evaluate_crate_threshold(
         let ok = delta
             .amendment_id
             .as_deref()
-            .map_or(!c_amends.is_empty(), |id| c_amends.contains_key(id));
+            .and_then(|id| c_amends.get(id))
+            .is_some_and(|a| {
+                a.opened_date <= eval_date
+                    && a.delta >= delta.non_test_loc_delta
+                    && a.changed_fields.iter().any(|field| field == "target_high")
+            });
         if !ok {
             let msg = format!(
                 "crate >= 100% of target_high (LOC={loc}, hi={hi}, ceil={ceil}) requires BUDGET-AMEND-nnn"
@@ -649,6 +655,31 @@ mod tests {
 
         let mut feat_ok = feat_100.clone();
         feat_ok.amendment_id = Some("BUDGET-AMEND-001".to_string());
+        let mut other = amend.clone();
+        other.crate_name = "fchem-claim".to_owned();
+        let mut small = amend.clone();
+        small.delta = 9;
+        let mut future = amend.clone();
+        future.opened_date = UtcDate::parse("2026-12-11").unwrap();
+        for (record, change) in [
+            (&amend, &feat_100),
+            (&other, &feat_ok),
+            (&small, &feat_ok),
+            (&future, &feat_ok),
+        ] {
+            let (_, _, findings) = evaluate_crate_threshold(
+                tgt(1000),
+                eval,
+                &[],
+                std::slice::from_ref(record),
+                Some(change),
+            );
+            assert!(
+                findings
+                    .iter()
+                    .any(|f| f.blocking && f.rule == LocRuleKind::AmendRequired100)
+            );
+        }
         let (_, _, f_yes) =
             evaluate_crate_threshold(tgt(1000), eval, &[], &[amend], Some(&feat_ok));
         assert!(f_yes.iter().all(|f| !f.blocking));

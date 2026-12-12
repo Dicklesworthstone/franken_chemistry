@@ -157,6 +157,13 @@ fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
     let invocation = match entry.kind {
         Kind::Xtask(args) => {
             let mut argv: Vec<_> = args.iter().map(|s| (*s).to_owned()).collect();
+            if args.last() == Some(&"--merge-base") {
+                argv.push(std::env::var("FCHEM_MERGE_BASE").unwrap_or_default());
+                argv.extend(["--git-rev".into(), cfg.git_rev.clone().unwrap_or_default()]);
+                if let Ok(path) = std::env::var("FCHEM_MERGE_DELTAS") {
+                    argv.extend(["--merge-deltas".into(), path]);
+                }
+            }
             if args.first() == Some(&"check-gates") {
                 // The child runs in cfg.root. Never use its compiled-in workspace or let
                 // a missing candidate silently select the unbound historical report.

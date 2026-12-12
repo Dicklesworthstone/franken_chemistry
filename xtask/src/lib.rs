@@ -91,7 +91,7 @@ Subcommands:
 ";
 
 const SCHED_USE: &str = "Usage: cargo xtask check-schedule [--schedule PATH] [--metadata PATH] [--probes-dir PATH] [--no-disk-probes] [--json] [-h|--help]\n";
-const LOC_USE: &str = "Usage: cargo xtask loc [--budget PATH] [--schedule PATH] [--workspace-root PATH] [--metrics PATH] [--timings PATH] [--merge-deltas PATH] [--eval-date YYYY-MM-DD] [--git-rev REV] [--churn-days N] [--no-git-churn] [--receipt PATH] [--json] [-h|--help]\n";
+const LOC_USE: &str = "Usage: cargo xtask loc [--budget PATH] [--schedule PATH] [--workspace-root PATH] [--metrics PATH] [--timings PATH] [--merge-base SHA40] [--merge-deltas PATH] [--eval-date YYYY-MM-DD] [--git-rev REV] [--churn-days N] [--no-git-churn] [--receipt PATH] [--json] [-h|--help]\n";
 const SCOPE_USE: &str =
     "Usage: cargo xtask check-scope [--budget PATH] [--metadata PATH] [--json] [-h|--help]\n";
 const CONTRACTS_USE: &str = "Usage: cargo xtask check-contracts [--metadata PATH] [--workspace-root PATH] [--contract-base REV] [--json] [-h|--help]\n";
@@ -276,6 +276,7 @@ fn run_check_schedule(
 }
 
 fn run_loc(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
+    let mut base = None;
     let (mut bp, mut sp, mut ws, mut mp) = (None, None, None, None);
     let (mut tp, mut dp, mut rp) = (None, None, None);
     let (mut date_arg, mut rev_arg) = (None, None);
@@ -301,6 +302,7 @@ fn run_loc(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<
             "--metrics" => mp = next_path(args, &mut i, "--metrics")?,
             "--timings" => tp = next_path(args, &mut i, "--timings")?,
             "--merge-deltas" => dp = next_path(args, &mut i, "--merge-deltas")?,
+            "--merge-base" => base = Some(next_arg(args, &mut i, "--merge-base")?),
             "--receipt" => rp = next_path(args, &mut i, "--receipt")?,
             "--eval-date" => date_arg = Some(next_arg(args, &mut i, "--eval-date")?.to_string()),
             "--git-rev" => rev_arg = Some(next_arg(args, &mut i, "--git-rev")?.to_string()),
@@ -318,6 +320,9 @@ fn run_loc(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<
         None => UtcDate::today_utc(),
     };
     let root = ws.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    if base.is_some() && (bp.is_some() || sp.is_some() || mp.is_some()) {
+        return Err("LOC merge verification requires the real budget, schedule and metrics".into());
+    }
     let budget = load_budget(&bp.unwrap_or_else(|| root.join("registries/loc_budget.toml")))?;
     let spath = sp.or_else(|| {
         let p = root.join("registries/schedule.toml");
@@ -329,9 +334,14 @@ fn run_loc(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<
             .validate_against_schedule(&sched)
             .map_err(|es| es.join("\nerror: "))?;
     }
-    let deltas = match dp {
-        Some(ref p) => parse_merge_deltas_json(&read_text(p)?)?,
-        None => BTreeMap::new(),
+    let rev = rev_arg.unwrap_or_else(|| current_git_rev(&root));
+    let declared = dp
+        .as_deref()
+        .map(|p| parse_merge_deltas_json(&read_text(p)?))
+        .transpose()?;
+    let deltas = match base {
+        Some(id) => loc::merge::compare(&root, &budget, id, &rev, declared)?,
+        None => declared.unwrap_or_default(),
     };
     let (metrics, fix_b) = match mp {
         Some(ref p) => load_metrics_override(p)?,
@@ -346,7 +356,6 @@ fn run_loc(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Result<
             (m, measure_fixture_bytes(&root, &budget.fixtures.paths)?)
         }
     };
-    let rev = rev_arg.unwrap_or_else(|| current_git_rev(&root));
     let r = evaluate_loc_budget(
         &budget, &metrics, &deltas, fix_b, eval_date, rev, churn_days,
     );

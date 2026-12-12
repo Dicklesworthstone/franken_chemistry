@@ -8,7 +8,7 @@ BD-068.01, BD-603.
 CI is one command, run on the candidate's working tree through the rch shim (`cargo` on `PATH`):
 
 ```
-timeout 3600 cargo xtask ci --lane merge
+FCHEM_GIT_REV="$(git rev-parse HEAD)" FCHEM_MERGE_BASE="$base" timeout 3600 cargo xtask ci --lane merge
 ```
 
 No week-1 CI script exists in this tree (BD-003 wrote none), so nothing is replaced and no script is a CI command.
@@ -22,6 +22,21 @@ For a worker snapshot with that directory at `git-input`, forward `GIT_DIR=git-i
 and `FCHEM_GIT_REV` via `RCH_ENV_ALLOWLIST`. Keep credentials, configuration and unrelated history out
 of the snapshot. Run `cargo xtask check-non-deletion --base "$base" --json` for the explicit comparison
 and `cargo xtask ci --lane merge --jobs 1 --only check-non-deletion` for the registered check and its arms.
+
+For the merge lane's LOC check, set `base` to the full installed commit being advanced. Include the
+ancestry from the candidate back to that base in the Git export. Forward `FCHEM_MERGE_BASE` along
+with the candidate and Git settings above. An absent base, a comparison against the candidate itself,
+missing history or different Rust sources on disk stop the check. To replay it directly, run
+`cargo xtask loc --no-git-churn --merge-base "$base" --git-rev "$candidate" --json`. A standalone
+`loc` without a comparison remains a diagnostic.
+
+The checker derives touched paths and non-test line counts from both commits. To claim a recorded fix
+or amendment, supply the reviewed JSON file through `FCHEM_MERGE_DELTAS` (also forward that variable
+on RCH) or use `--merge-deltas PATH` in direct replay. Include every touched budgeted crate, all its
+changed paths and its signed line delta. See `xtask/tests/fixtures/loc/delta_fix_with_debt.json` for
+the format. Omitting the file leaves growth subject to the ordinary thresholds. A supplied file must
+match the measured changes, including both paths of a move. CI cannot infer the scope of an owner
+approval from an earlier amendment for the same crate.
 
 What a run does, in order (`xtask/src/ci/`):
 

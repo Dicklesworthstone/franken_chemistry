@@ -370,3 +370,162 @@ fn cli_loc_runs_on_real_workspace_and_writes_dated_receipt() {
     let crates = obj["crates"].as_array().unwrap();
     assert_eq!(crates.len(), 36, "all 36 §44.2 rows must appear in receipt");
 }
+
+/// BD-027.20. Use two actual commits, including a module move, with no
+/// dependency on the history (or Git environment) of the outer checkout.
+#[test]
+fn merge_binds_growth_to_the_candidate_and_all_touched_paths() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "loc-history-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let dir = root.join("crates/fchem-elements");
+    let src = dir.join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::create_dir_all(root.join("registries")).unwrap();
+    std::fs::copy(
+        fixture("budget_with_overdue_and_new_fix_debt.toml"),
+        root.join("registries/loc_budget.toml"),
+    )
+    .unwrap();
+    let clean = |cmd: &mut Command| {
+        for key in [
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+        ] {
+            cmd.env_remove(key);
+        }
+        cmd.current_dir(&root);
+    };
+    let git = |args: &[&str]| {
+        let mut cmd = Command::new("git");
+        clean(&mut cmd);
+        let out = cmd
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{args:?} {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    let record = || {
+        git(&["add", "--", "registries", "crates"]);
+        git(&["commit", "--allow-empty", "-qm", "fixture"]);
+        git(&["rev-parse", "HEAD"])
+    };
+    let lines = |n| {
+        (0..n)
+            .map(|i| format!("pub const X{i}: usize = {i};\n"))
+            .collect::<String>()
+    };
+    std::fs::write(
+        src.join("lib.rs"),
+        "mod original;\n#[cfg(test)]\nmod checks;\n",
+    )
+    .unwrap();
+    std::fs::write(src.join("original.rs"), lines(3440)).unwrap();
+    std::fs::write(src.join("checks.rs"), lines(500)).unwrap();
+    let base = record();
+    let check = |from: &str, to: &str, extra: &[&str]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_xtask"));
+        clean(&mut cmd);
+        cmd.args([
+            "loc",
+            "--no-git-churn",
+            "--merge-base",
+            from,
+            "--git-rev",
+            to,
+            "--eval-date",
+            "2026-12-22",
+            "--json",
+        ])
+        .args(extra)
+        .output()
+        .unwrap()
+    };
+    let no_change = record();
+    assert!(check(&base, &no_change, &[]).status.success());
+    std::fs::write(src.join("original.rs"), lines(3400)).unwrap();
+    std::fs::write(src.join("exact.rs"), lines(70)).unwrap();
+    let tip = record();
+    let excess = check(&base, &tip, &[]);
+    assert_eq!(excess.status.code(), Some(1), "{excess:?}");
+    let stdout = String::from_utf8(excess.stdout).unwrap();
+    assert!(
+        stdout.contains("ceiling-feature-overrun")
+            && stdout.contains("+30 LOC")
+            && stdout.contains("\"loc\":3471"),
+        "{stdout}"
+    );
+    for (a, b) in [
+        ("", tip.as_str()),
+        (&tip, &tip),
+        (&tip, &base),
+        (&base, &no_change),
+        ("1111111111111111111111111111111111111111", &tip),
+    ] {
+        assert!(!check(a, b, &[]).status.success(), "{a} {b}");
+    }
+    let raw = std::fs::read_to_string(fixture("delta_fix_with_debt.json")).unwrap();
+    let delta = |s: &str| {
+        std::fs::write(root.join("merge.json"), s).unwrap();
+        check(&base, &tip, &["--merge-deltas", "merge.json"])
+    };
+    let missing = delta(&raw);
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("mismatch"));
+    let x = "\"crates/fchem-elements/src/exact.rs\"";
+    let y = "\"crates/fchem-elements/src/original.rs\"";
+    let full = raw.replace(x, &format!("{x},{y}"));
+    let approved = delta(&full);
+    assert!(approved.status.success(), "{approved:?}");
+    assert_eq!(
+        approved.stdout,
+        delta(&raw.replace(x, &format!("{y},{x}"))).stdout
+    );
+    assert!(!delta(&full.replace(": 30", ": 29")).status.success());
+    assert!(!delta("{\"deltas\":[]}").status.success());
+    assert!(
+        !delta(&full.replace("DEBT-002", "DEBT-001"))
+            .status
+            .success()
+    );
+    assert!(
+        !check(&base, &tip, &["--metrics", "merge.json"])
+            .status
+            .success()
+    );
+    std::fs::write(src.join("original.rs"), lines(3399)).unwrap();
+    assert!(!delta(&full).status.success());
+    let reduction = record();
+    let reduced = check(&tip, &reduction, &[]);
+    assert!(reduced.status.success(), "{reduced:?}");
+    std::fs::create_dir_all(dir.join("tests")).unwrap();
+    std::fs::write(dir.join("tests/only.rs"), "#[test] fn honest() {}\n").unwrap();
+    let tests = record();
+    assert!(check(&reduction, &tests, &[]).status.success());
+    std::fs::write(src.join("untracked.rs"), "pub const X: u8=1;\n").unwrap();
+    assert!(!check(&reduction, &tests, &[]).status.success());
+}
