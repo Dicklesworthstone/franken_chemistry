@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 pub mod emit;
+pub mod identity;
 pub mod import;
 pub mod licence;
 pub mod lint;

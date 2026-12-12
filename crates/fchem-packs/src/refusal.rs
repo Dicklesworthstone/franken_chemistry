@@ -80,6 +80,8 @@ pub enum Rule {
     /// §33.7, §29.6, INV-DATA-93 (BD-550): a use whose purpose no active grant or unexpired provisional grant covers,
     /// a frozen source (KILL-DATA-90), or a malformed/unsigned rights record.
     RightsPurpose,
+    /// §30.9: incomplete or inconsistent event, source or transcription.
+    MeasurementRecord,
 }
 
 impl Rule {
@@ -131,6 +133,7 @@ impl Rule {
             Self::LicenceReceipt => "§33.6 licence receipt",
             Self::SealRecord => "BD-056.05 seal record",
             Self::RightsPurpose => "§33.7 rights purpose",
+            Self::MeasurementRecord => "§30.9 measurement identity",
         }
     }
 }

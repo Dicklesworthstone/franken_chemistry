@@ -8,6 +8,14 @@
 
 use fchem_elements::codec::{Decoder, Encoder, Field, Id, IdKind};
 
+/// Shared §30.1 codec and the exact event type consumed by ObservationRef. This keeps
+/// fchem-packs on its two permitted §44.2 dependencies without a second event type.
+pub mod measurement {
+    pub use fchem_elements::{Result as CodecResult, codec};
+    pub use fchem_specimen::observation::MeasurementEventKind;
+    pub use fchem_specimen::{ExposureHistoryId, PhysicalMeasurementEventId, SpecimenId};
+}
+
 macro_rules! opaque_ref {
     ($(#[$doc:meta])* $name:ident, $kind:ident, $tag:literal) => {
         #[doc(hidden)]

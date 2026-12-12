@@ -1,0 +1,181 @@
+//! §30.9 / INV-DATA-91. These synthetic transcriptions never enter the measured corpus.
+mod support;
+use fchem_claim::refs::measurement::codec;
+use fchem_packs::identity::*;
+use std::time::Instant;
+use support::{Line, Rng, b3, case_seed, emit, master_seed};
+
+const CASES: u64 = 1000;
+fn work(key: &str) -> SourceWork {
+    SourceWork::new(WorkType::Publication, key, vec![]).unwrap()
+}
+fn reading(value: f64, unit: &str) -> Reading {
+    Reading {
+        value: SourceF64::new(value).unwrap(),
+        unit: unit.to_owned(),
+    }
+}
+fn scan(key: &str, rate: f64) -> EventFields {
+    EventFields {
+        specimen: Specimen::Label("film A".into()),
+        property: "Tg".into(),
+        method: "DSC".into(),
+        conditions: [
+            ("heating rate".into(), reading(rate, "K/min")),
+            ("pressure".into(), reading(101325.0, "Pa")),
+        ]
+        .into(),
+        history: None,
+        replicate: 0,
+        first_report: work(key).id(),
+    }
+}
+fn check_property(bead: &'static str, name: &str, seed: u64, start: Instant) {
+    let line = Line::check(bead, name, start)
+        .seed(seed)
+        .input("generator", b3(include_bytes!("measurement_events.rs")))
+        .input(&format!("cases-{CASES}"), b3(&CASES.to_le_bytes()))
+        .extra("cases", CASES.to_string())
+        .render();
+    emit(&format!("{bead}-{name}.jsonl"), &[line]);
+}
+
+#[test]
+fn source_and_physical_event_bind_only_their_own_fields() {
+    let start = Instant::now();
+    let paper = work("primary-1");
+    let other = work("primary-2");
+    let dataset = |ids| SourceWork::new(WorkType::DatasetRelease, "archive-v1", ids).unwrap();
+    let copy = dataset(vec![paper.id(), other.id()]);
+    assert_eq!(copy.id(), dataset(vec![other.id(), paper.id()]).id());
+    assert_ne!(copy.id(), dataset(vec![paper.id()]).id());
+    assert_ne!(paper.id(), other.id());
+    assert_ne!(dataset(vec![]).id(), work("archive-v1").id());
+    assert!(copy.derived_from().contains(&paper.id()));
+    assert!(SourceWork::new(WorkType::Thesis, "x", vec![paper.id(); 2]).is_err());
+    let bytes = codec::encode(&copy);
+    assert_eq!(codec::decode::<SourceWork>(&bytes).unwrap(), copy);
+    assert_eq!(
+        SourceWorkId::from_pack_safe(&copy.id().pack_safe()).unwrap(),
+        copy.id()
+    );
+    assert_eq!(
+        SourceWorkId::from_display(&copy.id().display()).unwrap(),
+        copy.id()
+    );
+    assert_eq!(copy.id().as_bytes().len(), 32);
+
+    let fields = scan("primary-1", 10.0);
+    let event = PhysicalMeasurementEvent::new(fields.clone()).unwrap();
+    let id = event.id();
+    assert_eq!(event.lineage(), paper.id());
+    assert_eq!(id.as_bytes().len(), 32);
+    assert_eq!(
+        PhysicalMeasurementEventId::from_pack_safe(&id.pack_safe()).unwrap(),
+        id
+    );
+    assert_eq!(
+        PhysicalMeasurementEventId::from_display(&id.display()).unwrap(),
+        id
+    );
+    assert!(PhysicalMeasurementEventId::from_display(&id.short()).is_err());
+    let mut altered = fields.clone();
+    altered.conditions.get_mut("pressure").unwrap().unit = "kPa".into();
+    let mut changed_axis = fields.clone();
+    changed_axis
+        .conditions
+        .insert("storage".into(), reading(1., "s"));
+    for f in [
+        EventFields {
+            specimen: Specimen::Label("film B".into()),
+            ..fields.clone()
+        },
+        EventFields {
+            specimen: Specimen::Identified(SpecimenId::from_full_bytes([4; 32])),
+            ..fields.clone()
+        },
+        EventFields {
+            property: "Tm".into(),
+            ..fields.clone()
+        },
+        EventFields {
+            method: "DMA".into(),
+            ..fields.clone()
+        },
+        EventFields {
+            history: Some(ExposureHistoryId::from_full_bytes([4; 32])),
+            ..fields.clone()
+        },
+        EventFields {
+            replicate: 1,
+            ..fields.clone()
+        },
+        EventFields {
+            first_report: other.id(),
+            ..fields.clone()
+        },
+        scan("primary-1", 20.),
+        altered,
+        changed_axis,
+    ] {
+        assert_ne!(id, PhysicalMeasurementEvent::new(f).unwrap().id());
+    }
+    assert!(
+        PhysicalMeasurementEvent::new(EventFields {
+            method: " ".into(),
+            ..fields
+        })
+        .is_err()
+    );
+    let mut raw = codec::encode(&event);
+    raw.push(0);
+    assert!(codec::decode::<PhysicalMeasurementEvent>(&raw).is_err());
+    emit(
+        "event-fields.jsonl",
+        &[Line::check("BD-555.01", "source-and-event", start)
+            .input("work", b3(&bytes))
+            .input("event", b3(&codec::encode(&event)))
+            .render()],
+    );
+}
+
+#[test]
+fn seeded_event_condition_order_is_irrelevant() {
+    let start = Instant::now();
+    let seed = master_seed(55501);
+    for n in 0..CASES {
+        let s = case_seed(seed, n);
+        let mut rng = Rng::new(s);
+        let mut data = scan(
+            &format!("work-{}", rng.next_u64()),
+            rng.below(90) as f64 + 1.,
+        );
+        data.replicate = rng.next_u64();
+        data.specimen = if rng.chance(50) {
+            Specimen::Label(format!("sample-{}", rng.next_u64()))
+        } else {
+            Specimen::Identified(SpecimenId::from_full_bytes([rng.below(256) as u8; 32]))
+        };
+        data.property = format!("property-{}", rng.next_u64());
+        data.method = format!("method-{}", rng.next_u64());
+        if rng.chance(50) {
+            data.history = Some(ExposureHistoryId::from_full_bytes(
+                [rng.below(256) as u8; 32],
+            ));
+        }
+        data.conditions
+            .insert("time".into(), reading(rng.below(500) as f64, "s"));
+        let original = PhysicalMeasurementEvent::new(data.clone()).unwrap();
+        let mut conditions: Vec<_> = data.conditions.into_iter().collect();
+        rng.shuffle(&mut conditions);
+        data.conditions = conditions.into_iter().collect();
+        let again = PhysicalMeasurementEvent::new(data).unwrap();
+        assert_eq!(original.id(), again.id(), "seed={s}, fields={original:?}");
+        assert_eq!(
+            codec::decode::<PhysicalMeasurementEvent>(&codec::encode(&original)).unwrap(),
+            again,
+            "seed={s}"
+        );
+    }
+    check_property("BD-555.01", "condition-order", seed, start);
+}
