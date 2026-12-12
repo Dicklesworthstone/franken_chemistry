@@ -488,16 +488,38 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
     assert_eq!(live_tally.kill_vv_01.portfolio_action, "Shelve");
     assert!(live_tally.kill_vv_01.reentry_criterion.is_some());
 
-    // 2. Deterministic freeze matches committed manifest byte-for-byte on same date/input.
-    let keys = select_wedge_1_keys(&reg);
+    // 2. Reproduce the original freeze from 0e423b441d858d523287a32b2accc476eb91f647:fchem-claims.json.
+    // The manifest authenticates these exact bytes. The live registry has since acquired new rows.
+    let frozen_raw = include_str!("fixtures/wedge-1-at-freeze.json");
+    let frozen = Registry::parse(frozen_raw).unwrap();
+    let keys = select_wedge_1_keys(&frozen);
     assert_eq!(keys.len(), 7);
-    let (json_a, dig_a) = freeze_manifest(&reg, &claims_raw, &keys, "2026-12-09").unwrap();
+    let (json_a, dig_a) = freeze_manifest(&frozen, frozen_raw, &keys, "2026-12-09").unwrap();
     let mut reversed = keys.clone();
     reversed.reverse();
-    let (json_b, dig_b) = freeze_manifest(&reg, &claims_raw, &reversed, "2026-12-09").unwrap();
+    let (json_b, dig_b) = freeze_manifest(&frozen, frozen_raw, &reversed, "2026-12-09").unwrap();
     assert_eq!(json_a, json_b);
     assert_eq!(dig_a, dig_b);
     assert_eq!(json_a, committed_raw);
+
+    // Both newer PCM rows participate in live selection. Neither can improve the frozen score.
+    let mut expected = keys.clone();
+    let additions = [
+        "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction",
+        "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite",
+    ];
+    expected.extend(additions.map(str::to_owned));
+    expected.sort();
+    assert_eq!(select_wedge_1_keys(&reg), expected);
+    let mut expanded = reg.clone();
+    for k in additions {
+        let row = expanded.rows.iter_mut().find(|r| r.key.to_string() == k).unwrap();
+        row.gate = GateState::Green;
+    }
+    let unchanged = tally_manifest(&expanded, &committed_raw).unwrap();
+    assert_eq!(unchanged.kill_vv_01.green_count, 0);
+    assert_eq!(unchanged.kill_vv_01.denominator, 7);
+    assert!(unchanged.kill_vv_01.fired);
 
     // 3. Planted refusals: empty key set, absent key, duplicate key, bad date, tampered digest/denom.
     assert!(freeze_manifest(&reg, &claims_raw, &[], "2026-12-05").is_err());
@@ -561,7 +583,7 @@ fn bd_063_08_wedge_1_manifest_freeze_tally_and_planted_refusals() {
     let (m3, _) = freeze_manifest(&reg_mod, &claims_raw, &keys[0..3], "2026-12-05").unwrap();
     assert!(tally_manifest(&reg_half, &m3).unwrap().kill_vv_01.fired, "1/3 < 50% fires");
 
-    // 6. CLI enforces --enforce-kill-vv-01 (exit 1 on 0/5) and refuses mutating frozen file.
+    // 6. CLI enforces --enforce-kill-vv-01 (exit 1 on 0/7) and refuses mutating frozen file.
     let mut out = Vec::new();
     let mut err = Vec::new();
     let c_enf = xtask::check_chem_claims::check::run_cli(
