@@ -2197,3 +2197,73 @@ fn seeded_extraction_records_round_trip() {
     }
     check_property("BD-121.01", "extraction-round-trip", seed, start);
 }
+
+#[test]
+fn only_figures_require_both_digitization_errors() {
+    use curation::{DigitizationBound, ReadingKind::Figure, TwoKeyExtraction};
+    let start = Instant::now();
+    let mut r = blind_reading("reader");
+    let table = r.encode().unwrap();
+    r.reading = Figure(DigitizationBound { pixel: 2, axis: 3 });
+    let figure = r.encode().unwrap();
+    for damaged in [
+        table.replace("table\t-\t-", "table\t2\t3"),
+        figure.replace("figure\t2\t3", "figure\t-\t3"),
+        figure.replace("figure\t2\t3", "figure\t2\t-"),
+        figure.replace("figure\t2\t3", "figure\t-1\t3"),
+    ] {
+        assert!(TwoKeyExtraction::parse(&damaged).is_err(), "{damaged}");
+    }
+    r.reading = Figure(DigitizationBound {
+        pixel: u128::MAX,
+        axis: 1,
+    });
+    assert!(r.encode().is_err());
+    emit(
+        "figure-errors.jsonl",
+        &[Line::check("BD-121.02", "figure-only", start)
+            .input("figure", b3(figure.as_bytes()))
+            .input("table", b3(table.as_bytes()))
+            .render()],
+    );
+}
+
+#[test]
+fn seeded_figure_errors_never_change_measurement_uncertainty() {
+    use curation::{DigitizationBound, Pair, ReadingKind::Figure, TwoKeyExtraction};
+    let start = Instant::now();
+    let seed = master_seed(12102);
+    // Vary a signed reading, pixel and axis radii, and the source declaration independently.
+    for case in 0..CASES {
+        let s = case_seed(seed, case);
+        let mut rng = Rng::new(s);
+        let mut r = blind_reading("a");
+        r.value = i128::from(rng.next_u64()) - i128::from(i64::MAX);
+        let pixel = u128::from(rng.next_u64());
+        let axis = u128::from(rng.next_u64());
+        r.reading = Figure(DigitizationBound { pixel, axis });
+        let mut peer = blind_reading("b");
+        peer.reading = r.reading;
+        for stated in [None, Some(0), Some(u128::from(rng.next_u64()))] {
+            r.uncertainty = stated;
+            let row = r.encode().unwrap_or_else(|e| panic!("seed={s} {r:?} {e}"));
+            let copy =
+                TwoKeyExtraction::parse(&row).unwrap_or_else(|e| panic!("seed={s} {r:?} {e}"));
+            assert_eq!(copy, r, "seed={s}");
+            assert_eq!(
+                row.split('\t').nth(13).unwrap(),
+                stated.map_or("Unstated".into(), |x| x.to_string()),
+                "seed={s} {r:?}"
+            );
+            let rows = Pair::new(&copy, &peer)
+                .and_then(|pair| pair.transcriptions(b"synthetic publication"))
+                .unwrap_or_else(|e| panic!("seed={s} {r:?} {e}"));
+            assert_eq!(
+                rows[0].extraction.digitization_radius,
+                pixel + axis,
+                "seed={s} {r:?}"
+            );
+        }
+    }
+    check_property("BD-121.02", "separate-digitization", seed, start);
+}
