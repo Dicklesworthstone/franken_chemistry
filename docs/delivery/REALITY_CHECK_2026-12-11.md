@@ -87,6 +87,18 @@ Plan verification, hierarchy lint and the closure checker passed. Coverage inclu
 IDs and 358 of 359 subsections, with one documented exemption. These counts describe assignment and
 traceability. The next integration check needs authenticated Git inputs for the worker and the prior ledger.
 
+### Measurement identity follow-up
+
+The GOAL-03 case below now has a [working MVC example](../../crates/fchem-packs/tests/measurement_events.rs).
+Two compilations and a reprint of one scan count once. A second rate and a physical repeat bring the total to
+three events in one dependence group. The five extractions retain two conflicting pairs. Holding all other
+fields fixed and changing the registered measurement operator changes the property key.
+
+The [G-DATA-91 record](BD-555/gate_evidence.json) covers candidate `0a3387f4153c7adf01a372911e5df5d0427b70d5`.
+It links all four checks to the [execution log](BD-555/log.jsonl). The checker returned pending for a different
+revision. The PolyMetriX parse supplied the repeat identifier. All readings were synthetic. BD-125 must repeat
+the census on a sealed MVC-0 slice. The lineage and measurement-model audits remain separate.
+
 ## Three independent scorecards
 
 | §1.7 measure | Evidence available | Decision still out of reach |

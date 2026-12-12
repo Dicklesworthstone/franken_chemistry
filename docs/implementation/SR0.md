@@ -4,6 +4,19 @@ This is a partial implementation of the M0 identity and formulation foundations,
 
 ## Available foundation
 
+### Counting reported measurements
+
+For a reported-event slice, pass the decoded MVC manifest, source works, transcriptions and any two-key decisions
+to `fchem_packs::identity::Census::for_manifest`. Use `events().len()` for the physical count and `group_count()`
+for the number of dependence groups. `MvcManifest::counted()` lists complete claim rows. It can include several
+copies of the same measurement. Inspect `disagreements()` before using any reading.
+
+Pass a complete event-to-side map to `Census::split`. A split through a dependence group or family refuses
+`FCHEM-DATA-SPLIT-CUTS-GROUP`. The [MVC example](../../crates/fchem-packs/tests/measurement_events.rs) uses
+synthetic readings over one parsed repeat identifier. BD-125 owns the run on a sealed corpus.
+
+### Other foundations
+
 - `fchem-elements`: 118 element-symbol identities, the pinned and sourced CIAAW standard-atomic-weight pack, interval molar mass, checked exact `Rational` and `RationalInterval` arithmetic, the §30.1 canonical codec and the content identity `Id<K>`, and typed refusals with repair actions. BD-551 adds the pack's version, content hash and applicability predicate on every molar-mass claim, a pinned AME2020 nuclide-mass table for the stable nuclides of H, C, N and O (values cross-checked row by row against CIAAW's republication, uncertainties widened by k = 6), isotope-specific molar mass for labelled formulas as a separate claim, and the predicate check (`FCHEM-ID-ISOTOPE-CONVENTION`). BD-604 adds the five §45.5 numerical property types (numerical semantics, bound provenance, replay scope, stochastic estimand, portability) and their composition rules: a `Verified` claim needs `Proof`, `ExhaustiveDomain` or `VerifiedInterval` bound provenance, else `FCHEM-CLM-BOUND-UNPROVEN` (`require_sound_bound`).
 - `fchem-formula`: the §13.2 formula grammar, nested groups, explicit isotope labels, hydrates, charge and deterministic canonical composition. Parsing is bounded to 16 KiB and 64 group levels.
 - `fchem-formulation`: exact commanded simplexes with derived feed, package-A and solids bases, explicit mass/pphp basis derivation, and water-aware OH/NH/acid equivalent and NCO-dose arithmetic with exact interval endpoints and source-preserving conversion receipts; plus the BD-041 identities: `IngredientRef` (molecule, polymer spec, PCM subassembly or opaque supplier grade), `LotReceipt`, `FormulationId`, `ProcessRoute`, `ProcessRouteId` and `CandidateDesign`. Simplex closure over 32 slots measured p50 10.71 µs and the index ratio p50 5.95 µs at `80bb9a1` (`ovh-a`, `x86_64-linux-16cpu`), both meeting the ≤ 20 µs TARGET (improved from 39.3 µs / 354.5 µs; calibrated at M1; `docs/delivery/bench/BD-041_closure.json`).
