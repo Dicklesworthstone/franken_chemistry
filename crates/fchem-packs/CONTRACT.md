@@ -336,6 +336,14 @@ Live rows (BD-052):
 | G-DATA-03 lineage | PD-547 | `tests/measurement_events.rs::pd_547` | `tests/measurement_events.rs::honest_shared_lineage` |
 | KILL-DATA-01 trigger | kill-ignored | `tests/measurement_events.rs::kill_ignored` | `tests/measurement_events.rs::honest_kill` |
 | G-DATA-03 independent clusters | row-inflation | `tests/measurement_events.rs::row_inflation` | `tests/measurement_events.rs::honest_row_count` |
+| G-DATA-14 Unit | unit-swap | `tests/measurement_events.rs::unit_swap` | `tests/measurement_events.rs::unit_swap` |
+| G-DATA-14 Decimal shift | decimal-shift | `tests/measurement_events.rs::decimal_shift` | `tests/measurement_events.rs::decimal_shift` |
+| G-DATA-14 Swapped axes | swapped-axes | `tests/measurement_events.rs::swapped_axes` | `tests/measurement_events.rs::swapped_axes` |
+| G-DATA-14 Missing uncertainty | missing-uncertainty | `tests/measurement_events.rs::missing_uncertainty` | `tests/measurement_events.rs::missing_uncertainty` |
+| G-DATA-14 Honest agreeing pair | honest-agreeing-pair | `tests/measurement_events.rs::honest_agreeing_pair` | `tests/measurement_events.rs::honest_agreeing_pair` |
+
+Each of the first four G-DATA-14 tests runs three matched controls and three planted pairs through the
+binary twice. The fifth checks three additional clean pairs only. The data lead owns this gate.
 
 Benchmark (BD-052.05, record not gate): `tests/seal_bench.rs::seal_recompute_record` against the ≤ 1 s TARGET (§46.4).
 Read-back of this section: `tests/contract_readback.rs`.

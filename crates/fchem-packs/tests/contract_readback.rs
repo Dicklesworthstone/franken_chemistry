@@ -232,6 +232,28 @@ fn g_data_03_live_arms() {
     );
 }
 
+#[test]
+fn g_data_14_live_arms() {
+    live_arms(
+        "G-DATA-14 ",
+        &[
+            ("Unit", "unit-swap", "unit_swap"),
+            ("Decimal shift", "decimal-shift", "decimal_shift"),
+            ("Swapped axes", "swapped-axes", "swapped_axes"),
+            (
+                "Missing uncertainty",
+                "missing-uncertainty",
+                "missing_uncertainty",
+            ),
+            (
+                "Honest agreeing pair",
+                "honest-agreeing-pair",
+                "honest_agreeing_pair",
+            ),
+        ],
+    );
+}
+
 fn live_arms(prefix: &str, arms: &[(&str, &str, &str)]) {
     let text = contract();
     let source = include_str!("measurement_events.rs");

@@ -2590,6 +2590,13 @@ fn run_diff_pair(
             .unwrap();
         let doc = String::from_utf8(out.stdout).unwrap();
         let event = String::from_utf8(out.stderr).unwrap();
+        if !flags.is_empty() && out.status.success() {
+            panic!(
+                "{MISSED}: {flags:?} {} {} {a} {b} {doc} {event}",
+                b3(a.as_bytes()),
+                b3(b.as_bytes())
+            );
+        }
         assert_eq!(
             out.status.code(),
             Some(i32::from(!flags.is_empty())),
@@ -2666,4 +2673,67 @@ fn diff_cli_compares_real_files_and_rejects_input_errors() {
         }
     }
     emit("diff-cli.jsonl", &lines);
+}
+
+// G-DATA-14. These are synthetic, signed source ticks. Each planted pair has
+// an otherwise identical clean control. The fifth arm uses independent rows.
+fn run_curation_arm(arm: &str, row: u64, defect: Option<&'static str>) {
+    let mut lines = vec![];
+    for i in 0..3 {
+        let [mut a, mut b] = reviewed_values(row + i, 0, Some(i.into()));
+        a.value = [-301, 12, 888][i as usize];
+        b.value = a.value;
+        if i == 1 {
+            a.reading =
+                curation::ReadingKind::Figure(curation::DigitizationBound { pixel: 2, axis: 1 });
+            b.reading = a.reading;
+        }
+        for flag in [None].into_iter().chain(defect.map(Some)) {
+            let start = Instant::now();
+            match flag {
+                Some("unit") => b.unit = "K".into(),
+                Some("value") => b.value *= 10,
+                Some("axes") => b.axes = "x=T,y=time".into(),
+                Some("uncertainty") => b.uncertainty = None,
+                None => {}
+                _ => panic!("unknown planted class {arm}"),
+            }
+            let kind = if flag.is_some() { "planted" } else { "honest" };
+            let event = run_diff_pair(&a, &b, flag.as_slice());
+            lines.push(
+                Line::check("BD-121.06", format!("G-DATA-14/{arm}/{i}/{kind}"), start)
+                    .input("first", b3(a.encode().unwrap().as_bytes()))
+                    .input("second", b3(b.encode().unwrap().as_bytes()))
+                    .extra("flags", format!("{:?}", flag.as_slice()))
+                    .extra("cli_event", event)
+                    .render(),
+            );
+        }
+    }
+    emit(&format!("g-data-14-{arm}.jsonl"), &lines);
+}
+
+#[test]
+fn unit_swap() {
+    run_curation_arm("unit", 10, Some("unit"));
+}
+
+#[test]
+fn decimal_shift() {
+    run_curation_arm("decimal-shift", 20, Some("value"));
+}
+
+#[test]
+fn swapped_axes() {
+    run_curation_arm("swapped-axes", 30, Some("axes"));
+}
+
+#[test]
+fn missing_uncertainty() {
+    run_curation_arm("missing-uncertainty", 40, Some("uncertainty"));
+}
+
+#[test]
+fn honest_agreeing_pair() {
+    run_curation_arm("agreeing-pair", 50, None);
 }
