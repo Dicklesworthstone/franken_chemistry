@@ -92,6 +92,35 @@ fn strs(v: &JsonValue) -> Vec<String> {
         .collect()
 }
 
+// Compare the user-visible JSON to the ledger before examining a single quantity.
+fn run_json(case: &str, cmd: &mut Command, exit: i32) -> JsonValue {
+    let out = cmd.output().expect("journey command");
+    let stdout = String::from_utf8(out.stdout).expect("summary");
+    eprintln!("{case} {stdout}{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(out.status.code(), Some(exit), "{case}");
+    let summary = parse_json(&stdout).expect("JSON");
+    let read =
+        |field| std::fs::read_to_string(obj(&summary, field).as_str().unwrap()).expect("ledger");
+    let receipt = read("receipt");
+    let log = read("log");
+    assert!(!log.is_empty());
+    assert_eq!(
+        obj(&summary, "result"),
+        &parse_json(&receipt).expect("receipt")
+    );
+    for (field, bytes) in [
+        ("receipt_digest", receipt.as_bytes()),
+        ("log_digest", log.as_bytes()),
+    ] {
+        assert_eq!(
+            obj(&summary, field).as_str(),
+            Some(b3::digest(bytes).as_str())
+        );
+    }
+    print!("{log}");
+    summary
+}
+
 /// Exercise the same binary, bundles, claims reader and ledger as the user. Keep the failed runs
 /// alongside the positive cases so a suppressed quantity cannot reappear through the JSON summary.
 #[test]
@@ -140,11 +169,7 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
             std::fs::write(file, changed).expect("plant binding change");
             cmd.arg("--journeys-dir").arg(staged);
         }
-        let out = cmd.output().expect("journey command");
-        let stdout = String::from_utf8(out.stdout).expect("summary");
-        eprintln!("{case} {stdout}{}", String::from_utf8_lossy(&out.stderr));
-        assert_eq!(out.status.code(), Some(expected_exit), "{case}");
-        let summary = parse_json(&stdout).expect("JSON");
+        let summary = run_json(case, &mut cmd, expected_exit);
         let receipt = obj(&summary, "result");
         let properties = obj(receipt, "properties").as_object().expect("properties");
         let value = |key: &str| properties.get(key).and_then(JsonValue::as_str);
@@ -170,14 +195,221 @@ fn illustrative_quantities_and_withholding_survive_the_json_boundary() {
         for s in &stages[count..] {
             assert_eq!(obj(obj(s, "outcome"), "kind").as_str(), Some("Absent"));
         }
-        let log = std::fs::read_to_string(obj(&summary, "log").as_str().unwrap()).expect("run log");
-        assert!(!log.is_empty());
-        assert_eq!(
-            obj(&summary, "log_digest").as_str(),
-            Some(b3::digest(log.as_bytes()).as_str())
-        );
-        print!("{log}");
     }
+}
+
+#[test]
+fn coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities() {
+    const INDEX: &str = "formulation/sr0-pu-conv-1/commanded-isocyanate-index";
+    const BALANCE: &str = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents";
+    const DSC: &str = "pcm-composite/wk-phase-composite-dsc/dsc-integrated-enthalpy";
+    let scratch =
+        PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("coating-{}", std::process::id()));
+    let command = |id: &str, dir: &Path| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_xtask"));
+        cmd.current_dir(root())
+            .args([
+                "journey",
+                "run",
+                id,
+                "--json",
+                "--bead",
+                "BD-027.10",
+                "--out-root",
+            ])
+            .arg(dir);
+        cmd
+    };
+    let baseline = scratch.join("default");
+    let first = run_json("default", &mut command("J-B-01", &baseline), 0);
+    let initial = obj(&first, "result");
+    let props = obj(initial, "properties");
+    fn stages(r: &JsonValue) -> &[JsonValue] {
+        obj(r, "stages").as_array().expect("stages")
+    }
+    let active = &stages(initial)[1];
+    let replay = run_json("repeat", &mut command("J-B-01", &baseline), 0);
+    let again = obj(&replay, "result");
+    for field in ["spec_hash", "properties", "host"] {
+        assert_eq!(obj(initial, field), obj(again, field));
+    }
+    for field in ["claim_colour", "admission_policy", "produced", "consumed"] {
+        assert_eq!(obj(active, field), obj(&stages(again)[1], field));
+    }
+    let dir = root().join("data/journeys");
+    let slots = [
+        ("nco_oh_index", INDEX, "6100465829017/58101023566"),
+        ("exact_equivalents_balance", BALANCE, "2765596/13476421"),
+    ];
+    for (key, _, _) in slots {
+        assert!(
+            obj(active, "consumed")
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| obj(c, "target").as_str() == Some(key)
+                    && obj(c, "crate").as_str() == Some("fchem-admit"))
+        );
+    }
+    for (case, index, balance) in [
+        ("index-only", Some(INDEX), None),
+        ("balance-only", None, Some(BALANCE)),
+        ("neither", None, None),
+        ("swapped", Some(BALANCE), Some(INDEX)),
+        ("duplicate", Some(INDEX), Some(INDEX)),
+        ("unknown", Some("unknown"), Some(BALANCE)),
+        ("wrong-role", Some(INDEX), Some(DSC)),
+    ] {
+        let target = scratch.join(case);
+        let staged = target.join("journeys");
+        copy_dir(&dir, &staged);
+        let file = staged.join("j-b-01-network/recipe.toml");
+        let mut source = std::fs::read_to_string(&file)
+            .unwrap()
+            .lines()
+            .filter(|l| !l.contains("_claims_row ="))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for (field, row) in [("index", index), ("equivalents", balance)] {
+            if let Some(row) = row {
+                source.push_str(&format!("\n{field}_claims_row = \"{row}\""));
+            }
+        }
+        std::fs::write(file, source).unwrap();
+        let result = run_json(
+            case,
+            command("J-B-01", &target).arg("--journeys-dir").arg(staged),
+            1,
+        );
+        let receipt = obj(&result, "result");
+        let stage = &stages(receipt)[1];
+        let valid = index.is_none_or(|r| r == INDEX) && balance.is_none_or(|r| r == BALANCE);
+        assert_eq!(obj(obj(stage, "verdict"), "colour").as_str(), Some("red"));
+        assert_eq!(
+            obj(obj(stage, "outcome"), "kind").as_str(),
+            Some(if valid { "Evaluated" } else { "Failed" })
+        );
+        let produced = obj(stage, "produced").as_array().unwrap();
+        if !valid {
+            assert!(produced.is_empty());
+        }
+        for ((key, row, exact), binding) in slots.into_iter().zip([index, balance]) {
+            let value = (valid && binding == Some(row)).then_some(exact);
+            assert_eq!(
+                obj(receipt, "properties")
+                    .as_object()
+                    .unwrap()
+                    .get(key)
+                    .and_then(JsonValue::as_str),
+                value
+            );
+            if valid {
+                let p = produced
+                    .iter()
+                    .find(|p| obj(p, "key").as_str() == Some(key))
+                    .unwrap();
+                assert_eq!(obj(p, "value").as_str(), value);
+                assert_eq!(obj(p, "claims_row").as_str(), binding);
+            }
+        }
+    }
+
+    // Changing only the cited card's source comment preserves all numbers. The old digest
+    // must still fail. Rebinding it changes the card, formulation and admission identities.
+    let staged = scratch.join("revised-card");
+    copy_dir(&dir, &staged);
+    let network = staged.join("j-b-01-network");
+    let card = network.join("cards/illustrative-ester-diol.toml");
+    let original = std::fs::read_to_string(&card).unwrap();
+    let revised = format!("{original}\n# Illustrative card revision\n");
+    std::fs::write(card, &revised).unwrap();
+    let stale = run_json(
+        "stale",
+        command("J-B-01", &scratch.join("stale"))
+            .arg("--journeys-dir")
+            .arg(&staged),
+        1,
+    );
+    let stale = obj(&stale, "result");
+    assert_eq!(
+        obj(obj(&stages(stale)[0], "verdict"), "colour").as_str(),
+        Some("red")
+    );
+    assert!(
+        !obj(stale, "properties")
+            .as_object()
+            .unwrap()
+            .contains_key("nco_oh_index")
+    );
+    let recipe = network.join("recipes/network.toml");
+    let text = std::fs::read_to_string(&recipe).unwrap();
+    let hex = |s: &str| b3::hex(&b3::hash(s.as_bytes()));
+    std::fs::write(recipe, text.replace(&hex(&original), &hex(&revised))).unwrap();
+    let rebound = run_json(
+        "rebound",
+        command("J-B-01", &scratch.join("rebound"))
+            .arg("--journeys-dir")
+            .arg(staged),
+        0,
+    );
+    let rebound = obj(&rebound, "result");
+    assert_ne!(obj(initial, "spec_hash"), obj(rebound, "spec_hash"));
+    for key in ["formulation_id", "kver_receipt", "balance_receipt"] {
+        assert_ne!(obj(props, key), obj(obj(rebound, "properties"), key));
+    }
+    for (key, _, _) in slots {
+        assert_eq!(obj(props, key), obj(obj(rebound, "properties"), key));
+    }
+
+    let receipt = obj(props, "balance_receipt").as_str().unwrap();
+    let event = format!(
+        "fchem.invalidation-event.v1\nversion\t1\nkind\trevocation\ntarget\t{receipt}\nsuperseded\t-\nauthor\tfixture\nreviewer\treview-fixture\nrationale\twithdraw balance\nderives\tRefused(FCHEM-CLM-NO-ADMISSION)\n"
+    );
+    let ledger = baseline.join("ledger/invalidations");
+    std::fs::create_dir_all(&ledger).unwrap();
+    std::fs::write(ledger.join(format!("{}.event", hex(&event))), &event).unwrap();
+    let revoked = run_json("revoked", &mut command("J-B-01", &baseline), 0);
+    let withdrawn = obj(&revoked, "result");
+    let stage = &stages(withdrawn)[1];
+    let outcome = obj(stage, "outcome");
+    assert_eq!(
+        obj(outcome, "code").as_str(),
+        Some("FCHEM-CLM-NO-ADMISSION")
+    );
+    assert!(
+        obj(outcome, "decides")
+            .as_str()
+            .unwrap()
+            .contains(&hex(&event))
+    );
+    assert!(obj(stage, "produced").as_array().unwrap().is_empty());
+    assert_eq!(
+        obj(obj(withdrawn, "integrity"), "status").as_str(),
+        Some("pass")
+    );
+    assert_eq!(obj(&revoked, "baseline_updated"), &JsonValue::Bool(false));
+
+    let refusal = run_json(
+        "durability",
+        &mut command("J-B-02", &scratch.join("durability")),
+        0,
+    );
+    let receipt = obj(&refusal, "result");
+    assert_eq!(
+        obj(obj(&stages(receipt)[1], "outcome"), "code").as_str(),
+        Some("FCHEM-DUR-SERVICE-LIFE")
+    );
+    let plan = obj(receipt, "properties");
+    assert_eq!(
+        obj(plan, "evidence_action_plan_digest"),
+        obj(plan, "refusal_fix_digest")
+    );
+    assert!(
+        obj(plan, "cited_protocols")
+            .as_str()
+            .unwrap()
+            .contains("PROT-TACK-01")
+    );
 }
 
 #[test]
