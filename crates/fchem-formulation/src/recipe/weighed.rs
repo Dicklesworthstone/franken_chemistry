@@ -93,6 +93,21 @@ fn bounds(value: Option<&Value>, name: &str) -> FormulationResult<RationalInterv
     }
 }
 
+fn slot_evidence(value: Option<Value>, name: &str) -> FormulationResult<BTreeMap<String, String>> {
+    let entries = match value {
+        None => return Ok(BTreeMap::new()),
+        Some(Value::Table(entries)) => entries,
+        _ => return Err(invalid(format!("{name} requires a table of slot names and sources"))),
+    };
+    entries
+        .into_iter()
+        .map(|(slot, value)| match value {
+            Value::Str(source) => Ok((slot, source)),
+            _ => Err(invalid(format!("{name} slot {slot:?} requires a quoted source"))),
+        })
+        .collect()
+}
+
 /// The weighing record declares additional moisture already included in the
 /// as-supplied ingredient masses, plus a rationale for every inactive slot.
 fn pu_context(value: Value, total: Rational, origin: &str) -> FormulationResult<RecipePuContext> {
@@ -106,18 +121,7 @@ fn pu_context(value: Value, total: Rational, origin: &str) -> FormulationResult<
     } else {
         QuantityInput::specified(moisture, source)?
     };
-    let mut inactive = BTreeMap::new();
-    if let Some(exclusions) = fields.remove("inactive") {
-        let Value::Table(exclusions) = exclusions else {
-            return Err(invalid("pu.inactive requires a table of slot names and rationales"));
-        };
-        for (slot, rationale) in exclusions {
-            let Value::Str(reason) = rationale else {
-                return Err(invalid(format!("inactive slot {slot:?} requires a quoted rationale")));
-            };
-            inactive.insert(slot, reason);
-        }
-    }
+    let inactive = slot_evidence(fields.remove("inactive"), "pu.inactive")?;
     if let Some(name) = fields.keys().next() {
         return Err(invalid(format!("unknown pu field {name:?}")));
     }
@@ -132,18 +136,7 @@ fn parse_article(value: Value) -> FormulationResult<(ArticleRecord, Option<Value
     let calibration_source = take_string(&mut fields, "calibration_source")?;
     let source = take_string(&mut fields, "source")?;
     let indicated_g = bounds(fields.remove("indicated_g").as_ref(), "article.indicated_g")?;
-    let mut retained_slots = BTreeMap::new();
-    if let Some(value) = fields.remove("retained") {
-        let Value::Table(sources) = value else {
-            return Err(invalid("article.retained requires a table of retained slots and sources"));
-        };
-        for (name, source) in sources {
-            let Value::Str(source) = source else {
-                return Err(invalid(format!("retention of {name:?} requires a quoted source")));
-            };
-            retained_slots.insert(name, source);
-        }
-    }
+    let retained_slots = slot_evidence(fields.remove("retained"), "article.retained")?;
     let latent = fields.remove("latent");
     if let Some(name) = fields.keys().next() {
         return Err(invalid(format!("unknown article field {name:?}")));
@@ -202,11 +195,15 @@ impl WeighedBatchInput {
 }
 
 impl WeighedLatentInput {
-    /// Checks whole-article mass closure, core identity, scan branch and retained-slot support.
+    /// Check any declared PU balance before projecting the record to its retained PCM inventory.
+    /// Whole-article mass closure alone cannot establish that the weighed chemistry is feasible.
     pub fn from_toml(declared: &RecipeDecl, record_text: &str) -> FormulationResult<Self> {
         let batch = WeighedBatchInput::from_toml(declared, record_text)?;
         let article = batch.article.ok_or_else(|| invalid("a final article weighing is required"))?;
         let latent = article.latent.ok_or_else(|| invalid("a retained capsule and a core DSC scan are required"))?;
+        if let Some(pu) = &batch.pu {
+            batch.feed.achieved_pu_index(pu.bound())?;
+        }
         let finished = batch.feed.finish_article(article.record.clone())?;
         finished.intact_core_capacity(&batch.compiled, &latent.transfer, &latent.card)?;
         Ok(Self {

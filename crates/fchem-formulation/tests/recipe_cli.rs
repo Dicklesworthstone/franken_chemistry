@@ -313,6 +313,53 @@ triol = "synthetic fully retained input mass"
     }
 }
 
+fn check_recharge_balance(doc: &str, run: impl Fn(&str) -> cli::CliOutcome) {
+    use fchem_formulation::recipe::weighed::{WeighedBatchInput, WeighedLatentInput};
+
+    let recipe = RecipeDecl::from_toml(FOAM).unwrap();
+    let inventory = |text| WeighedLatentInput::from_toml(&recipe, text);
+    let plain = inventory(doc).unwrap();
+    let with_pu = format!(
+        r#"{doc}
+[pu]
+residual_water_g = "0"
+residual_water_source = "synthetic participating moisture"
+[pu.inactive]
+surfactant = "synthetic inactive"
+catalysts = "synthetic inactive"
+mpcm = "synthetic intact capsules"
+"#
+    );
+    assert_eq!(run(&with_pu).exit_code, 0);
+    assert_eq!(
+        inventory(&with_pu).unwrap().compiled.id(),
+        plain.compiled.id()
+    );
+    for (label, bad) in [
+        ("pu.inactive", with_pu.replace(r#""synthetic inactive""#, "false")),
+        (
+            "article.retained",
+            with_pu.replace(r#""assumed complete retention in control""#, "false"),
+        ),
+    ] {
+        assert!(inventory(&bad).unwrap_err().reason.contains(label));
+    }
+
+    // 66 g fits the 80 g command. At the low weighing corner there are only
+    // 68 g outside the water slot, of which 3.15 g can already be NCO groups.
+    let wet = with_pu.replace(r#"residual_water_g = "0""#, r#"residual_water_g = "66""#);
+    let batch = WeighedBatchInput::from_toml(&recipe, &wet).unwrap();
+    let expected = batch
+        .feed
+        .achieved_pu_index(batch.pu.as_ref().unwrap().bound())
+        .unwrap_err();
+    assert!(expected.reason.contains("exceed"));
+    let report = run(&wet);
+    assert_ne!(report.exit_code, 0);
+    assert!(report.output.contains(expected.code.as_str()));
+    assert_eq!(inventory(&wet).unwrap_err(), expected);
+}
+
 #[test]
 fn weighed_pcm_record_reports_scan_specific_capacity_on_the_finished_article() {
     use fchem_formulation::IngredientRef;
@@ -371,6 +418,7 @@ thermal_history = "second heating after full crystallization"
     assert!(out.output.contains(r#""per_finished_mass":{"lo":"96/5","hi":"660/17","unit":"J/g-finished-article"}"#));
     assert!(out.output.contains("second heating after full crystallization"));
     assert!(out.output.contains(r#""core_mass_fraction_in_capsule":{"lo":"4/5","hi":"9/10""#));
+    check_recharge_balance(&doc, run);
     let trace_doc = doc.replace("enthalpy = [\"180\", \"200\"]", "") + r#"
 [article.latent.dsc.trace]
 sign_convention = "endotherm-positive"
