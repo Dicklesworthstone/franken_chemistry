@@ -11,6 +11,7 @@ dependencies = [
  "fchem-specimen",
  "fs-blake3",
  "fs-evidence",
+ "fs-math",
  "fs-qty",
 ]
 
@@ -78,7 +79,9 @@ dependencies = [
  "fchem-molgraph",
  "fchem-polymer",
  "fs-blake3",
+ "fs-evidence",
  "fs-matdb",
+ "fs-qty",
 ]
 
 [[package]]

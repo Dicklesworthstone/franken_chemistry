@@ -173,7 +173,12 @@ fn missing_or_duplicate_required_declarations_and_unknown_rows_refuse() {
         refused(&format!("{DOCUMENT}\n{row}\n"), "duplicate");
         if prefix != "conversion |" {
             let missing = DOCUMENT.lines().filter(|line| *line != row).collect::<Vec<_>>().join("\n");
-            refused(&missing, if prefix.contains("a |") { "family a needs" } else { "missing" });
+            let expected = match prefix {
+                "family | a |" | "architecture | a |" | "support | a |" => "family a needs",
+                "schema |" => "missing schema declaration",
+                _ => "missing",
+            };
+            refused(&missing, expected);
         }
     }
     refused(&format!("{DOCUMENT}\nfitted-distribution | lognormal\n"), "unknown authored ambiguity row");

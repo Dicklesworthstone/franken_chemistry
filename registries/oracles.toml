@@ -71,12 +71,14 @@ crate = "fchem-registry"
 package = "fs-qty"
 fd = "FD-01"
 note = "test utility: fs-qty Dims for the fs-matdb pack round-trip test (tests/matdb_pack_round_trip.rs); not an oracle"
+retired = "fchem-registry now uses fs-qty as a normal dependency for quantity identity. Its test use supplies no independent oracle."
 
 [[dev_dependency]]
 crate = "fchem-registry"
 package = "fs-evidence"
 fd = "FD-02"
 note = "test utility: fs-evidence ValidityDomain for the fs-matdb pack round-trip test (tests/matdb_pack_round_trip.rs); not an oracle"
+retired = "fchem-registry now uses fs-evidence as a normal dependency for validity domains. Its test use supplies no independent oracle."
 
 # --- The §48.11 oracle inventory. All dev-only. `verifies` names the operation the oracle checks, by the crate that
 # owns it; the check fails the row when that crate links the oracle on its runtime path. `planned` rows name crates
