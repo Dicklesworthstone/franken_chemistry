@@ -406,7 +406,7 @@ fn attempt_stage(
     }
 }
 
-fn failed(error: &str) -> StageReport {
+pub(super) fn failed(error: &str) -> StageReport {
     StageReport {
         outcome: StageOutcome::Failed {
             error: error.to_owned(),

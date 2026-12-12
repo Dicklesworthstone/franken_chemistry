@@ -1,4 +1,4 @@
-# Recipe scaffold for J-B-01 (J0-network) — exact stoichiometry content owned by BD-065 (§31.5, §39.11).
+# Exact illustrative coating under PU-CONV-1 (BD-065, BD-027.09, §31.5 and §39.11).
 schema_version = "fchem.recipe-scaffold.v1"
 journey_id = "J-B-01"
 populated_by = "BD-065"
@@ -6,8 +6,9 @@ entry_basis = "mass_g"
 conversions = "PU-CONV-1"
 target_index = 105
 count_water = true
-# BD-065.03: the exact recipe is recipes/network.toml (fchem.recipe.v1); this journey declares no profiles, so the
-# stages read it from this root key. No fchem-claims.json row names the isocyanate index or the equivalent balance
-# (§49.4's seed rows have none), so `index_claims_row` and `equivalents_claims_row` are not set: the runner withholds
-# both numbers and stage 2 is red until a row lands (BD-065.06's fail-closed default; OPEN in the BD-065 report).
 recipe = "recipes/network.toml"
+
+# Conditional quantities from the commanded mass, participating water and labelled card values.
+# These bindings confer no permission to predict conversion, tack, or service life.
+index_claims_row = "formulation/sr0-pu-conv-1/commanded-isocyanate-index"
+equivalents_claims_row = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents"

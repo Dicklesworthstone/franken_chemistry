@@ -4,7 +4,7 @@
 //! the journey's spec.
 //!
 //! Green does NOT prove: any real batch's OH number or NCO content (the cards are illustrative, §31.5), the cure or
-//! the network (stages 3–6 are M1). The checked-in recipe omits both quantity bindings. Custom recipes can opt in.
+//! the network (stages 3–6 are M1). The checked-in recipe binds both nominal quantities under PU-CONV-1.
 
 mod support;
 
@@ -26,6 +26,8 @@ use support::{
 
 const DIR: &str = "j-b-01-network";
 const RECIPE: &str = "recipes/network.toml";
+const INDEX_ROW: &str = "formulation/sr0-pu-conv-1/commanded-isocyanate-index";
+const BALANCE_ROW: &str = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents";
 /// §56.0 rule 3 default: 256 seeded cases per relation.
 const CASES: u64 = 256;
 
@@ -583,8 +585,8 @@ fn a_card_without_its_licence_tier_is_refused_at_load() {
     log.finish();
 }
 
-/// BD-065.03 through the runner: stage 1 green; stage 2 `Evaluated`, `Verified` with the K-VER policy, its numbers
-/// shown only under a claims row (none at M0: withheld, red); stages 3–6 `Absent`.
+/// The distributed recipe must expose both exact quantities under their own rows.
+/// K-VER covers the stated conditions. Stages 3–6 remain absent.
 #[test]
 fn the_runner_reports_both_stages_and_absent_network_stages() {
     let files = journey_files(DIR);
@@ -606,19 +608,15 @@ fn the_runner_reports_both_stages_and_absent_network_stages() {
             .is_some_and(|p| p.starts_with("b3:"))
     );
     let rows = claims_rows();
-    for key in ["nco_oh_index", "exact_equivalents_balance"] {
+    assert_eq!(two.verdict, StageVerdict::Green);
+    for (key, row, nominal) in [
+        ("nco_oh_index", INDEX_ROW, "6100465829017/58101023566"),
+        ("exact_equivalents_balance", BALANCE_ROW, "2765596/13476421"),
+    ] {
         let p = two.produced.iter().find(|p| p.key == key).expect(key);
-        match &p.claims_row {
-            Some(row) if rows.contains(row) => assert!(p.value.is_some(), "{key}"),
-            _ => {
-                assert_eq!(p.value, None, "{key}: no claims row, so withheld (§37.3)");
-                assert!(
-                    matches!(&two.verdict, StageVerdict::Red(w) if w.contains("withheld")),
-                    "{:?}",
-                    two.verdict
-                );
-            }
-        }
+        assert!(rows.contains(row), "{row}");
+        assert_eq!(p.claims_row.as_deref(), Some(row), "{key}");
+        assert_eq!(p.value.as_deref(), Some(nominal), "{key}");
     }
     for s in &receipt.stages[2..] {
         assert!(
@@ -922,14 +920,15 @@ fn stage_two_journey_output_is_conditional_and_passes_g_id_92() {
 
 #[test]
 fn custom_recipe_reports_only_bound_stoichiometric_quantities() {
-    const INDEX: &str = "formulation/sr0-pu-conv-1/commanded-isocyanate-index";
-    const BALANCE: &str = "formulation/sr0-pu-conv-1/active-hydrogen-equivalents";
-
     for (index, balance) in [
-        (Some(INDEX), Some(BALANCE)),
-        (Some(INDEX), None),
-        (None, Some(BALANCE)),
-        (Some(BALANCE), Some(INDEX)),
+        (Some(INDEX_ROW), Some(BALANCE_ROW)),
+        (Some(INDEX_ROW), None),
+        (None, Some(BALANCE_ROW)),
+        (None, None),
+        (Some(BALANCE_ROW), Some(INDEX_ROW)),
+        (Some(INDEX_ROW), Some(INDEX_ROW)),
+        (Some("unknown"), Some(BALANCE_ROW)),
+        (Some(INDEX_ROW), Some("unknown")),
     ] {
         let mut files = journey_files(DIR);
         let scaffold = files.get_mut("recipe.toml").expect("recipe scaffold");
@@ -942,10 +941,18 @@ fn custom_recipe_reports_only_bound_stoichiometric_quantities() {
                 bindings.push_str(&format!("{field} = \"{row}\"\n"));
             }
         }
-        scaffold.splice(..0, bindings.bytes());
+        for line in std::str::from_utf8(scaffold).expect("UTF-8").lines() {
+            if !line.starts_with("index_claims_row =")
+                && !line.starts_with("equivalents_claims_row =")
+            {
+                bindings.push_str(line);
+                bindings.push('\n');
+            }
+        }
+        *scaffold = bindings.into_bytes();
         let executed = run(&files, "BD-065.06");
         let two = stage(&executed.receipt, "stoichiometry");
-        if index == Some(BALANCE) {
+        if index.is_some_and(|r| r != INDEX_ROW) || balance.is_some_and(|r| r != BALANCE_ROW) {
             assert!(matches!(two.outcome, StageOutcome::Failed { .. }));
             assert!(matches!(two.verdict, StageVerdict::Red(_)));
             assert!(two.produced.iter().all(|p| p.value.is_none()));
@@ -954,10 +961,11 @@ fn custom_recipe_reports_only_bound_stoichiometric_quantities() {
 
         assert_eq!(two.outcome, StageOutcome::Evaluated);
         assert_eq!(two.claim_colour.as_deref(), Some("Verified"));
-        assert_eq!(
-            two.verdict == StageVerdict::Green,
-            index.is_some() && balance.is_some()
-        );
+        if index.is_some() && balance.is_some() {
+            assert_eq!(two.verdict, StageVerdict::Green);
+        } else {
+            assert!(matches!(&two.verdict, StageVerdict::Red(why) if why.contains("withheld")));
+        }
         for (key, row, nominal) in [
             ("nco_oh_index", index, "6100465829017/58101023566"),
             ("exact_equivalents_balance", balance, "2765596/13476421"),

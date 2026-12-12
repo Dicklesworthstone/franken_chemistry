@@ -807,7 +807,7 @@ fn role<'a>(cards: &'a [Resolved], role: &str) -> &'a Resolved {
 
 /// BD-067.05 unit (known-answer): 3/10 × 200 kJ/kg = 60 kJ/kg as a `Prior` with an `EstimatedDeclaration`, colour
 /// `Estimated`, weakest-wins consistent, no per-area value; through the runner the stage is `Evaluated` `Estimated`,
-/// and its number is shown only under a `fchem-claims.json` row (none exists at M0, so it is withheld and red).
+/// and its number is shown only under the full-transition budget row.
 #[test]
 fn the_known_answer_budget_is_sixty_kj_per_kg_prior_estimated() {
     let files = journey_files(DIR);
@@ -830,6 +830,38 @@ fn the_known_answer_budget_is_sixty_kj_per_kg_prior_estimated() {
     )
     .expect("budget");
     assert_eq!(b.j_per_kg, r("60000"), "60 kJ/kg in J/kg");
+    let subject = known.compiled.spec.id().content_hash().0;
+    for (w, expected) in [("0", "0"), ("1", "200000")] {
+        let endpoint = latent::budget(r(w), pcm, matrix, subject).expect("mixing limit");
+        assert_eq!(endpoint.j_per_kg, r(expected));
+        assert_eq!(endpoint.colour(), "Estimated");
+    }
+    let mut si = pcm.clone();
+    let row = si
+        .card
+        .rows
+        .iter_mut()
+        .find(|x| x.property == "latent_heat")
+        .unwrap();
+    row.value = Some(r("200000"));
+    row.unit = "J/kg".into();
+    assert_eq!(
+        latent::budget(r("3/10"), &si, matrix, subject)
+            .unwrap()
+            .j_per_kg,
+        b.j_per_kg
+    );
+    si.card
+        .rows
+        .iter_mut()
+        .find(|x| x.property == "latent_heat")
+        .unwrap()
+        .unit = "J/mol".into();
+    assert!(
+        latent::budget(r("3/10"), &si, matrix, subject)
+            .unwrap_err()
+            .contains("J/mol")
+    );
     assert_eq!(b.claim.form().name(), "Prior");
     assert!(b.claim.declared().is_some(), "an EstimatedDeclaration");
     assert_eq!(b.colour(), "Estimated");

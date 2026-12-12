@@ -265,6 +265,13 @@ floor = ["G-VV-CG0-05"]
 provider = []
 
 [[keyed]]
+id = "constitutive-evaluation/sr0-full-transition"
+kind = "constitutive-evaluation"
+image = "sr0-full-transition"
+floor = ["G-VV-CG3-04", "G-VV-CG3-07"]
+provider = []
+
+[[keyed]]
 id = "constitutive-evaluation/prony-wlf"
 kind = "constitutive-evaluation"
 image = "prony-wlf"

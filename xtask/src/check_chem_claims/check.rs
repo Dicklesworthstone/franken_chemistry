@@ -257,6 +257,15 @@ impl fmt::Display for ClaimsVerdict {
 }
 
 fn model_free_enclosure(r: &Row) -> bool {
+    if r.key.numerical_image == "sr0-exact-simplex" {
+        return r.key.subject_family == "formulation"
+            && r.proposition_kind == PropositionKind::AlgebraicIdentity
+            && r.numerical_kind == NumericalKind::Exact
+            && matches!(
+                r.key.qoi.as_str(),
+                "composition-closure" | "pcm-capsule-feed-mass-fraction"
+            );
+    }
     if r.key.numerical_image == "sr0-pu-conv-1" {
         return r.key.subject_family == "formulation"
             && r.proposition_kind == PropositionKind::AlgebraicIdentity
@@ -271,6 +280,32 @@ fn model_free_enclosure(r: &Row) -> bool {
             r.numerical_kind,
             NumericalKind::Exact | NumericalKind::Enclosure
         )
+}
+
+/// Check the semantics before projecting a registry into the journey runner's set of names.
+/// The runner separately checks the adapter's key and the admission for the actual inputs.
+pub(crate) fn check_pcm_binding(r: &Row) -> Result<(), String> {
+    let matches = match r.key.to_string().as_str() {
+        "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction" => {
+            model_free_enclosure(r)
+                && r.claim_form == ClaimForm::Absolute
+                && r.declared_color == DeclaredColor::VerifiedEnclosure
+        }
+        "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite" => {
+            r.proposition_kind == PropositionKind::ConstitutiveEvaluation
+                && r.numerical_kind == NumericalKind::Estimate
+                && r.claim_form == ClaimForm::Prior
+                && r.declared_color == DeclaredColor::Estimated
+        }
+        _ => return Ok(()),
+    };
+    if !matches || !r.permitted_uses.is_empty() || r.superseded_by.is_some() {
+        return Err(format!(
+            "{}: incompatible PCM quantity, authority or supersession",
+            r.key
+        ));
+    }
+    Ok(())
 }
 
 /// Apply every rule to `reg`.
@@ -530,6 +565,9 @@ pub fn check(reg: &Registry, digest: &str, ctx: &Context) -> ClaimsVerdict {
                 "`ER-V` needs an active claim-bound admission; Validated is deny-all (D-005)"
                     .into(),
             );
+        }
+        if let Err(reason) = check_pcm_binding(r) {
+            push("pcm-binding", r, reason);
         }
         // Rule 12.
         if r.declared_color == DeclaredColor::VerifiedEnclosure && !model_free_enclosure(r) {
@@ -1074,10 +1112,10 @@ pub fn run_cli(
     let text = crate::read_text(&path)?;
     let reg = Registry::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     if let Some(target) = freeze_manifest_path {
-        let date = frozen_on.unwrap_or_else(|| crate::loc::records::UtcDate::today_utc().to_string());
+        let date =
+            frozen_on.unwrap_or_else(|| crate::loc::records::UtcDate::today_utc().to_string());
         let keys = super::wedge_manifest::select_wedge_1_keys(&reg);
-        let (rendered, digest) =
-            super::wedge_manifest::freeze_manifest(&reg, &text, &keys, &date)?;
+        let (rendered, digest) = super::wedge_manifest::freeze_manifest(&reg, &text, &keys, &date)?;
         match std::fs::symlink_metadata(&target) {
             Ok(md) => {
                 if !md.is_file() {

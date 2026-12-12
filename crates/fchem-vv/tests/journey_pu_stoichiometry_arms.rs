@@ -145,8 +145,7 @@ fn arm_no_stub_planted_echoed_index_is_refused() {
     lib.register("fchem-formulation", "stoichiometry", Box::new(Echo));
     let receipt = run_profile_with(files.clone(), None, None, Some("BD-065.05"), &lib).receipt;
     let rec = stage(&receipt, "stoichiometry");
-    // Red for the named reason (its unadmitted `Verified`), not merely for the withheld number: with no claims row
-    // the honest stage is red too, so a bare `Red(_)` would pass an echo the colour rule missed.
+    // Check the exact reason. A generic withholding failure could otherwise hide an unadmitted echo.
     assert!(
         matches!(&rec.verdict, StageVerdict::Red(why) if why.contains("claims Verified without a K-VER")),
         "the echoing stage stayed {:?}",

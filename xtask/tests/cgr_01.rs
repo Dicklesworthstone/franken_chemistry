@@ -282,7 +282,7 @@ fn cgr_01_honest_rule6_seed_rows_pass_their_floor() {
     arm(
         "rule6-map",
         false,
-        bad.is_empty() && reg.rows.len() == 16,
+        bad.is_empty() && reg.rows.len() == 18,
         "seed",
         format!("{bad:?}"),
     );

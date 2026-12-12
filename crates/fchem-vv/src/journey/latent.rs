@@ -402,7 +402,8 @@ pub fn passport(b: &Budget) -> String {
         c.form().name().to_owned()
     };
     let mut text = format!(
-        "budget {what}; origin {}; colour {}; numerical {:?}; rung {}; an upper budget, unscored; per-area value \
+        "budget {what}; origin {}; colour {}; numerical {:?}; rung {}; an upper budget, unscored; \
+         full transition, J/kg composite from capsule feed fraction and J/kg capsule; per-area value \
          not reported: the layer's density and thickness are not declared inputs",
         c.origin().class().as_str(),
         b.colour(),
@@ -533,14 +534,7 @@ impl StageImpl for LatentBudget {
                 colour: None,
                 policy: None,
             },
-            Err(error) => StageReport {
-                outcome: StageOutcome::Failed { error },
-                produced: Vec::new(),
-                consumed: Vec::new(),
-                spans: Vec::new(),
-                colour: None,
-                policy: None,
-            },
+            Err(error) => super::runner::failed(&error),
         };
         Attempt::Done(report)
     }

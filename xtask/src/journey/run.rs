@@ -193,7 +193,13 @@ pub fn claims_row_keys(path: &Path) -> Result<Vec<String>, String> {
     let text = read_text(path)?;
     let reg = crate::check_chem_claims::model::Registry::parse(&text)
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(reg.rows.iter().map(|r| r.key.to_string()).collect())
+    reg.rows
+        .iter()
+        .map(|r| {
+            crate::check_chem_claims::check::check_pcm_binding(r)?;
+            Ok(r.key.to_string())
+        })
+        .collect()
 }
 
 /// The target crate's normal `fchem-*` dependencies from `cargo metadata --no-deps` run in `workspace_root`.

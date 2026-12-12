@@ -15,9 +15,8 @@
 //! `FCHEM-CLM-NO-ADMISSION` (`revoked`), and the stage refuses with that code, naming the event, instead of colouring
 //! its output `Verified`.
 //!
-//! Green does NOT prove: anything about the composite's physics (an exact command, not a measurement), or that the
-//! cited `fchem-claims.json` row is the right one for a single component's fraction (`recipe.toml` names it; the
-//! report lists it OPEN).
+//! The component row names the commanded capsule fraction. Closure alone cannot identify a particular fraction.
+//! A verified fraction of the commanded feed gives no evidence about the composite's physical state.
 
 use fchem_admit::enclosure::Definition;
 use fchem_admit::{Admitter, KVerRequest, Query};
@@ -332,9 +331,15 @@ impl Recipe {
         let declared = index.w_pcm.ok_or_else(|| {
             NotIdentified::Failed("recipe.toml declares no w_pcm_rational".into())
         })?;
-        let row = index.claims_row.clone().ok_or_else(|| {
+        let row = index.claims_row.ok_or_else(|| {
             NotIdentified::Failed("recipe.toml declares no w_pcm_claims_row".into())
         })?;
+        const ROW: &str = "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction";
+        if row != ROW {
+            return Err(NotIdentified::Failed(format!(
+                "recipe.toml: w_pcm_claims_row must name {ROW}, found {row}"
+            )));
+        }
         let f = fraction(&compiled, declared)?;
         let definition = Definition::SimplexFraction {
             masses: compiled.spec.amounts().clone(),
@@ -433,14 +438,7 @@ impl StageImpl for Recipe {
                 colour: None,
                 policy: None,
             },
-            Err(NotIdentified::Failed(error)) => StageReport {
-                outcome: StageOutcome::Failed { error },
-                produced: Vec::new(),
-                consumed: Vec::new(),
-                spans: Vec::new(),
-                colour: None,
-                policy: None,
-            },
+            Err(NotIdentified::Failed(error)) => super::runner::failed(&error),
         };
         Attempt::Done(report)
     }

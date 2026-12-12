@@ -382,6 +382,8 @@ fn bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state() {
     let seeds = [
         "elements/sr0-ciaaw-pack/standard-atomic-weight-interval",
         "formulation/sr0-exact-simplex/composition-closure",
+        "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction",
+        "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite",
         "species-thermo/nasa9-bridge/cp-h-s-consistency",
         "reaction-network/gibbs-derived-reverse/cycle-affinity",
         "formulation/sr0-pu-conv-1/commanded-isocyanate-index",
@@ -400,7 +402,7 @@ fn bd059_02_the_committed_seed_rows_read_cleanly_in_their_entry_state() {
     assert_eq!(
         keys,
         seeds.iter().map(|s| (*s).to_owned()).collect(),
-        "the §49.4 seeds and J0-network plateau and stoichiometry rows"
+        "the §49.4 seeds, coating quantities, capsule fraction and full-transition budget"
     );
     emit(
         Path::new(env!("CARGO_TARGET_TMPDIR")),
@@ -422,6 +424,43 @@ fn seed_row(key: &str) -> Row {
         .into_iter()
         .find(|r| r.key.to_string() == key)
         .expect("seed row")
+}
+
+#[test]
+fn pcm_bindings_preserve_the_fraction_and_the_unscored_prior() {
+    let text = std::fs::read_to_string(root().join("fchem-claims.json")).unwrap();
+    let mut reg = Registry::parse(&text).unwrap();
+    let ctx = live_context();
+    let index = reg
+        .rows
+        .iter()
+        .position(|r| r.key.qoi == "latent-budget-j-per-kg-composite")
+        .unwrap();
+    assert!(reg.rows[index].permitted_uses.is_empty());
+    assert_eq!(reg.rows[index].claim_form, ClaimForm::Prior);
+    for gate in ["G-VV-CG3-04", "G-VV-CG3-07"] {
+        let mut damaged = reg.clone();
+        assert!(damaged.rows[index].gate_battery.remove(gate));
+        assert!(check::check(&damaged, "b3:planted", &ctx).has_rule("rule-6"));
+    }
+    reg.rows[index].claim_form = ClaimForm::Absolute;
+    assert!(check::check(&reg, "b3:planted", &ctx).has_rule("pcm-binding"));
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let bad = dir.join("wrong-pcm-form.json");
+    std::fs::write(&bad, reg.render()).unwrap();
+    assert!(
+        xtask::journey::run::claims_row_keys(&bad)
+            .unwrap_err()
+            .contains("incompatible PCM")
+    );
+    let fraction = reg
+        .rows
+        .iter_mut()
+        .find(|r| r.key.qoi == "pcm-capsule-feed-mass-fraction")
+        .unwrap();
+    assert!(fraction.permitted_uses.is_empty());
+    fraction.key.qoi = "retained-core-mass-fraction".into();
+    assert!(check::check(&reg, "b3:planted", &ctx).has_rule("rule-12"));
 }
 
 #[test]
@@ -563,7 +602,7 @@ fn check_chem_claims_rules_fail_planted_rows_and_pass_the_seed_rows() {
         .iter()
         .filter(|r| MODEL_FREE_IMAGES.contains(&r.key.numerical_image.as_str()))
         .collect();
-    let ok = mf.len() == 4
+    let ok = mf.len() == 5
         && mf.iter().all(|r| {
             r.null_arms.is_empty() && r.declared_color == DeclaredColor::VerifiedEnclosure
         });
@@ -608,7 +647,7 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
         .find(|l| l.trim_start().starts_with("NOT checked:"))
         .unwrap_or("");
     assert!(
-        stdout.contains("rows=16")
+        stdout.contains("rows=18")
             && not_line.contains("rule-8-composed-nl07 (BD-450.07)")
             && not_line.contains("rule-13-null-r-dr-x2-08 (BD-154.04)")
             && not_line.contains("a PASS is not G-VV-CGR-01 green")
@@ -617,7 +656,7 @@ fn check_chem_claims_cli_passes_the_committed_registry_and_lists_what_it_does_no
                 .lines()
                 .filter(|l| l.trim_start().starts_with("tally "))
                 .count()
-                == 16,
+                == 18,
         "{stdout}"
     );
     for decided in [

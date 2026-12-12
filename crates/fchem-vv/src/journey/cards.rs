@@ -536,15 +536,28 @@ pub fn recipe_index<'p>(
     })
 }
 
-/// The `fchem-claims.json` row the latent budget is shown under: `ingredients.toml`'s optional root key
-/// `budget_claims_row`. `None` when the journey names none, and the runner then withholds the number (§37.3).
+/// The upper budget multiplies the whole capsule feed fraction by a capsule-specific latent heat.
+/// A core-specific enthalpy would require a separate conversion including the core loading.
+/// Without a row the runner still withholds the computed prior (§37.3).
 ///
 /// # Errors
-/// A malformed file or a non-string value.
+/// A malformed file, unrelated quantity or mismatched mass basis.
 pub fn budget_claims_row(ingredients: &[u8]) -> Result<Option<String>, String> {
+    const ROW: &str = "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite";
     let file = "ingredients.toml";
     let doc = parse(ingredients, file)?;
-    opt_string(&doc.root, "budget_claims_row", file)
+    let row = opt_string(&doc.root, "budget_claims_row", file)?;
+    if let Some(key) = &row {
+        if key != ROW {
+            return Err(format!(
+                "{file}: budget_claims_row must name {ROW}, found {key}"
+            ));
+        }
+        if string(&doc.root, "latent_heat_basis", file)? != "capsule_mass" {
+            return Err(format!("{file}: latent_heat_basis must be capsule_mass"));
+        }
+    }
+    Ok(row)
 }
 
 /// An optional root string `key` of the TOML file `file` (`bytes`).

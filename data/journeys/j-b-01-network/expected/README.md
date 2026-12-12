@@ -6,14 +6,17 @@ Known-answer fixtures and labelled traces populated by BD-065 / BD-064 (§37.2, 
 
 ## M0 stage outcomes (BD-065.06)
 
-`cargo xtask journey run J-B-01 --bead BD-065.06`; its §56.0 lines are `transcript.jsonl`, and fchem-vv's
-`journey_pu_stoichiometry` test reruns the journey and fails on drift.
+Run `cargo xtask journey run J-B-01 --bead BD-065.06`. The checked-in transcript records the run with
+an empty transcript slot to avoid hashing itself. The `journey_pu_stoichiometry` suite repeats the run
+and checks the reproducible fields. Timing and execution IDs can vary.
 
 | Stage | M0 outcome |
 |---|---|
-| identity (fchem-formulation) | Evaluated: a FormulationId; the three illustrative catalogue cards resolved under spec_hash, T-OPEN, stated |
-| stoichiometry (fchem-formulation, fchem-admit) | Evaluated, Verified through K-VER (index and active-H balance, nominal exact and datasheet-range enclosures; policy fingerprint and receipt ids); both numbers withheld (red) while fchem-claims.json has no row for them |
-| network, plateau_eligibility, verdict (Tack), passport (M1) | Absent, naming the owner crate |
+| identity (fchem-formulation) | Evaluated with a FormulationId and three stated illustrative T-OPEN cards under the bundle hash. |
+| stoichiometry (fchem-formulation, fchem-admit) | Evaluated with K-VER receipts for nominal quantities and datasheet ranges. Both nominal values have explicit registry bindings. |
+| network, plateau_eligibility, verdict, passport | Absent at M0. Each names its scheduled owner. |
 
-The index is the commanded 41.53 g dose's, computed from the cards: an exact rational close to, but not, the target 105. All
-values are illustrative (§31.5).
+Under PU-CONV-1 the declared active-hydrogen balance is `2765596/13476421` equivalents. The commanded
+41.53 g dose and 0.06 g participating water give an index of `6100465829017/58101023566`, about
+104.99756. The target is 105. These calculations depend on the declared card values. They establish
+no measured batch properties, network response or durability. Removing a binding withholds that quantity.

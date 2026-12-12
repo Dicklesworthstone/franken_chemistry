@@ -3,11 +3,12 @@
 # BD-067.02 extends it: each card names the recipe slot it fills and where it lives. A synthetic card is a fixture in
 # cards/ (covered by spec_hash, never in data/chemdb, §32.4); a corpus card is a pack_id resolved under the data/chemdb
 # seal (BD-056). [[profile]] names the two cards each §38.8 profile runs. Synthetic values are kernel tests, not foam
-# predictions (§38.8). No fchem-claims.json row exists for the latent budget at M0, so `budget_claims_row` is not set
-# and the runner withholds that number (§37.3; OPEN in the BD-067 report).
+# predictions (§38.8). GF-02a supplies latent heat per kg of capsules including their shell.
 schema_version = "fchem.journey-ingredients.v1"
 journey_id = "J-A-01"
 populated_by = "BD-067"
+latent_heat_basis = "capsule_mass"
+budget_claims_row = "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite"
 
 [[ingredient]]
 id = "synthetic-gf-02a-pcm"

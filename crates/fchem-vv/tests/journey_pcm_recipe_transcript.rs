@@ -25,6 +25,8 @@ use fchem_vv::journey::{StageOutcome, StageVerdict};
 use support::{journey_files, run_profile, take_transcript};
 
 const DIR: &str = "j-a-01-touch";
+const FRACTION: &str = "formulation/sr0-exact-simplex/pcm-capsule-feed-mass-fraction";
+const BUDGET: &str = "pcm-composite/sr0-full-transition/latent-budget-j-per-kg-composite";
 const PROFILES: [&str; 2] = ["known-answer", "real-anchor"];
 const FSRI_PACK: &str = "fchem-matrix-fsri-memory-foam-pad-2022";
 const STABLE: [&str; 9] = [
@@ -132,6 +134,13 @@ fn assert_m0(profile: &str, r: &JourneyReceipt) {
         fail("recipe", "w_pcm 3/10", &recipe.produced)
     );
     assert_eq!(recipe.claim_colour.as_deref(), Some("Verified"));
+    assert_eq!(recipe.verdict, StageVerdict::Green);
+    assert!(
+        recipe
+            .produced
+            .iter()
+            .any(|p| p.key == "w_pcm" && p.claims_row.as_deref() == Some(FRACTION))
+    );
     let latent = stage(r, "latent_budget");
     assert_eq!(
         latent.outcome,
@@ -142,12 +151,24 @@ fn assert_m0(profile: &str, r: &JourneyReceipt) {
     assert_eq!(latent.claim_colour.as_deref(), Some("Estimated"));
     let passport = value(latent, "claim_passport_fragment").unwrap_or_default();
     if profile == "known-answer" {
+        assert_eq!(latent.verdict, StageVerdict::Green);
+        assert!(latent.admission_policy.is_none());
+        assert!(
+            latent
+                .produced
+                .iter()
+                .any(|p| p.key == "latent_heat_budget_j_kg"
+                    && p.claims_row.as_deref() == Some(BUDGET)
+                    && p.value.as_deref() == Some("60000"))
+        );
+        assert!(passport.contains("J/kg composite") && passport.contains("unscored"));
         assert!(
             passport.starts_with("budget Prior;"),
             "{}",
             fail("latent_budget", "Prior", &passport)
         );
     } else {
+        assert_eq!(value(latent, "latent_heat_budget_j_kg"), None);
         assert!(
             passport.starts_with("budget NoClaim") && passport.contains(FSRI_PACK),
             "{}",
@@ -198,4 +219,160 @@ fn the_transcript_matches_a_fresh_run_of_both_profiles() {
         recorded.len(),
         fresh.len()
     );
+}
+
+/// Registry membership alone cannot bind a different physical quantity to either output.
+#[test]
+fn unrelated_registered_rows_cannot_release_pcm_numbers() {
+    const CLOSURE: &str = "formulation/sr0-exact-simplex/composition-closure";
+    const INDEX: &str = "formulation/sr0-pu-conv-1/commanded-isocyanate-index";
+    const DSC: &str = "pcm-composite/wk-phase-composite-dsc/dsc-integrated-enthalpy";
+    let rows = support::claims_rows();
+    for row in [FRACTION, BUDGET, CLOSURE, INDEX, DSC] {
+        assert!(rows.contains(row), "test needs a real registry row: {row}");
+    }
+    for (field, row) in [
+        ("w_pcm_claims_row", INDEX),
+        ("w_pcm_claims_row", DSC),
+        ("w_pcm_claims_row", CLOSURE),
+        ("w_pcm_claims_row", BUDGET),
+        ("budget_claims_row", INDEX),
+        ("budget_claims_row", FRACTION),
+        ("budget_claims_row", DSC),
+    ] {
+        let mut files = journey_files(DIR);
+        let fraction = field == "w_pcm_claims_row";
+        let path = if fraction {
+            "recipe.toml"
+        } else {
+            "ingredients.toml"
+        };
+        let input = std::str::from_utf8(&files[path]).unwrap();
+        let changed = if fraction {
+            input.replace(FRACTION, row)
+        } else {
+            input.replace(BUDGET, row)
+        };
+        assert_ne!(input, changed);
+        files.insert(path.into(), changed.into_bytes());
+        let result = run_profile(
+            files,
+            "known-answer",
+            Some(workspace_corpus()),
+            Some("BD-027.11"),
+        );
+        let recipe = stage(&result.receipt, "recipe");
+        let latent = stage(&result.receipt, "latent_budget");
+        let rejected = if fraction { recipe } else { latent };
+        assert!(
+            matches!(&rejected.outcome, StageOutcome::Failed { error } if error.contains(field)),
+            "{field} = {row}: {:?}",
+            rejected.outcome
+        );
+        assert!(matches!(rejected.verdict, StageVerdict::Red(_)));
+        assert!(rejected.produced.is_empty());
+        assert_eq!(rejected.claim_colour, None);
+        assert_eq!(
+            value(recipe, "w_pcm").as_deref(),
+            (!fraction).then_some("3/10")
+        );
+        assert_eq!(value(latent, "latent_heat_budget_j_kg"), None);
+        assert!(matches!(latent.verdict, StageVerdict::Red(_)));
+    }
+}
+
+fn known(files: BTreeMap<String, Vec<u8>>) -> JourneyReceipt {
+    run_profile(
+        files,
+        "known-answer",
+        Some(workspace_corpus()),
+        Some("BD-027.11"),
+    )
+    .receipt
+}
+
+#[test]
+fn omission_or_wrong_mass_basis_cannot_disclose_the_budget() {
+    for (path, field) in [
+        ("ingredients.toml", "budget_claims_row"),
+        ("recipe.toml", "w_pcm_claims_row"),
+        ("ingredients.toml", "latent_heat_basis"),
+    ] {
+        let mut files = journey_files(DIR);
+        let input = std::str::from_utf8(&files[path]).unwrap();
+        let changed = if field == "latent_heat_basis" {
+            input.replace("\"capsule_mass\"", "\"core_mass\"")
+        } else {
+            input
+                .lines()
+                .filter(|l| !l.starts_with(field))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_ne!(input.trim(), changed.trim());
+        files.insert(path.into(), changed.into_bytes());
+        let result = known(files);
+        let latent = stage(&result, "latent_budget");
+        assert_eq!(value(latent, "latent_heat_budget_j_kg"), None);
+        assert!(matches!(latent.verdict, StageVerdict::Red(_)));
+        match field {
+            "w_pcm_claims_row" => {
+                assert!(stage(&result, "recipe").produced.is_empty());
+                assert_eq!(latent.attempts, 0);
+            }
+            "budget_claims_row" => {
+                assert_eq!(latent.outcome, StageOutcome::Evaluated);
+                assert!(
+                    matches!(&latent.verdict, StageVerdict::Red(why) if why.contains("withheld"))
+                );
+                assert_eq!(
+                    value(stage(&result, "recipe"), "w_pcm").as_deref(),
+                    Some("3/10")
+                );
+            }
+            _ => assert!(
+                matches!(&latent.outcome, StageOutcome::Failed{error} if error.contains(field))
+            ),
+        }
+    }
+}
+
+#[test]
+fn equal_closure_is_not_equal_loading_and_mass_scale_cancels() {
+    for (basis, pcm, matrix, fraction, complement, joules) in [
+        ("mass_fraction", "1/5", "4/5", "1/5", "4/5", "40000"),
+        ("mass_fraction", "3/10", "7/10", "3/10", "7/10", "60000"),
+        ("mass_g", "3", "7", "3/10", "7/10", "60000"),
+        ("mass_g", "300", "700", "3/10", "7/10", "60000"),
+    ] {
+        let mut files = journey_files(DIR);
+        for path in ["recipe.toml", "recipes/known-answer.toml"] {
+            let input = std::str::from_utf8(&files[path]).unwrap();
+            let (x, y) = if path == "recipe.toml" {
+                (fraction, complement)
+            } else {
+                (pcm, matrix)
+            };
+            let changed = input
+                .replace("\"mass_fraction\"", &format!("\"{basis}\""))
+                .replace("\"3/10\"", &format!("\"{x}\""))
+                .replace("\"7/10\"", &format!("\"{y}\""));
+            files.insert(path.into(), changed.into_bytes());
+        }
+        let receipt = known(files);
+        let recipe = stage(&receipt, "recipe");
+        let latent = stage(&receipt, "latent_budget");
+        assert_eq!(
+            value(recipe, "w_pcm").as_deref(),
+            Some(fraction),
+            "{recipe:?}"
+        );
+        assert_eq!(
+            value(latent, "latent_heat_budget_j_kg").as_deref(),
+            Some(joules),
+            "{latent:?}"
+        );
+        assert_eq!(latent.verdict, StageVerdict::Green);
+        assert_eq!(latent.claim_colour.as_deref(), Some("Estimated"));
+    }
 }
