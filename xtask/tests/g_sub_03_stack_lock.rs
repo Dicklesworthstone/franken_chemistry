@@ -468,7 +468,11 @@ name = "asupersync"
 version = "0.7.0"
 "#;
     let honest_pkgs = vec![
-        mk_pkg_at("p-qty", "fs-qty", "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml"),
+        mk_pkg_at(
+            "p-qty",
+            "fs-qty",
+            "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml",
+        ),
         mk_pkg_at("p-asu", "asupersync", "/repo/.deps/asupersync/Cargo.toml"),
     ];
     let mut good_heads = BTreeMap::new();
@@ -549,7 +553,11 @@ version = "0.7.0"
         "/repo/.deps/asupersync/../evil/Cargo.toml",
     ] {
         let spoof_pkgs = vec![
-            mk_pkg_at("p-qty", "fs-qty", "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml"),
+            mk_pkg_at(
+                "p-qty",
+                "fs-qty",
+                "/repo/.deps/frankensim/crates/fs-qty/Cargo.toml",
+            ),
             mk_pkg_at("p-asu", "asupersync", spoof_path),
         ];
         let spoof = evaluate(&StackLockInput {
@@ -750,4 +758,79 @@ source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1
         "probe rev mismatch must still fail closed: {:?}",
         rev_breach.findings
     );
+}
+
+/// BD-027.18. These consumers live outside the main workspace, so a root
+/// build can stay green after a dependency was added to a shared crate.
+#[test]
+fn standalone_locks_follow_shared_production_edges() {
+    use std::path::Path;
+    use std::time::Instant;
+    use xtask::check_stack_lock::parse_upstream_frankensim_rev;
+    use xtask::journey::{
+        b3::digest,
+        run_log::{RunLine, emit},
+    };
+    use xtask::registry_toml::{TomlValue, parse_toml};
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let pin = std::fs::read_to_string(root.join("upstream.lock")).unwrap();
+    let rev = parse_upstream_frankensim_rev(&pin).unwrap();
+    let git = format!("git+https://github.com/Dicklesworthstone/frankensim?rev={rev}#{rev}");
+    let mut lines = Vec::new();
+    for dir in ["annex", "probes/r003-thermochem", "probes/r004-abinitio"] {
+        let started = Instant::now();
+        let lock = std::fs::read_to_string(root.join(dir).join("Cargo.lock")).unwrap();
+        let parsed = parse_toml(&lock).unwrap();
+        let packages = parsed["package"].as_array().unwrap();
+        let package = |name: &str| {
+            let mut hits = packages
+                .iter()
+                .filter_map(TomlValue::as_table)
+                .filter(|p| p["name"].as_str() == Some(name));
+            let p = hits
+                .next()
+                .unwrap_or_else(|| panic!("{dir}: missing {name}"));
+            assert!(hits.next().is_none(), "{dir}: ambiguous {name}");
+            p
+        };
+        let mut line = RunLine::check("BD-027.18", format!("shared-edges/{dir}"), started)
+            .input("lock", digest(lock.as_bytes()))
+            .input("pins", digest(pin.as_bytes()));
+        for (krate, deps) in [
+            ("fchem-claim", &["fs-math"][..]),
+            ("fchem-registry", &["fs-evidence", "fs-qty"][..]),
+        ] {
+            let manifest =
+                std::fs::read_to_string(root.join("crates").join(krate).join("Cargo.toml"))
+                    .unwrap();
+            line = line.input(krate, digest(manifest.as_bytes()));
+            let source = parse_toml(&manifest).unwrap();
+            let normal = source["dependencies"].as_table().unwrap();
+            let edges = package(krate)["dependencies"].as_array().unwrap();
+            for &dep in deps {
+                assert!(
+                    normal.contains_key(dep),
+                    "{krate}: {dep} not a production dependency"
+                );
+                assert!(
+                    edges.iter().any(|d| d.as_str() == Some(dep)),
+                    "{dir}: {krate} missing {dep}"
+                );
+                // Only the probes patch these packages to the verified .deps checkout.
+                assert_eq!(
+                    package(dep).get("source").and_then(TomlValue::as_str),
+                    (dir == "annex").then_some(git.as_str()),
+                    "{dir}: wrong source for {dep}"
+                );
+            }
+        }
+        lines.push(line.outcome("PASS").render().unwrap());
+    }
+    emit(
+        Path::new(env!("CARGO_TARGET_TMPDIR")),
+        "standalone_edges.jsonl",
+        &lines,
+    )
+    .unwrap();
 }
