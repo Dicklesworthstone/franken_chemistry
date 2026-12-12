@@ -1484,6 +1484,16 @@ fn audit_dataset(
     seed: u64,
     bridge: bool,
 ) -> std::path::PathBuf {
+    build_audit(corpus, n, seed, bridge, false)
+}
+
+fn build_audit(
+    corpus: &fchem_packs::seal::SealedCorpus,
+    n: usize,
+    seed: u64,
+    bridge: bool,
+    shared_source: bool,
+) -> std::path::PathBuf {
     use fchem_packs::manifest::{MvcManifest, TypedRoot};
     use fchem_registry::structure::PolymerSpecId;
     let dir = support::scratch("lineage-inputs");
@@ -1510,8 +1520,17 @@ fn audit_dataset(
         "md\tfamily-0\t{}\n",
         record("md-only", 10.).event.id().display()
     );
+    let primary = work("shared-original");
+    if shared_source {
+        lineage.push_str(&format!("work\tother\t{}\n", hex(codec::encode(&primary))));
+    }
     for (i, m) in members.iter().enumerate() {
-        let w = work(&format!("source-{seed}-{i}"));
+        let key = format!("source-{seed}-{i}");
+        let w = if shared_source {
+            derived(&key, &[&primary])
+        } else {
+            work(&key)
+        };
         let role = match i {
             0 => "B",
             1 => "VK",
@@ -1709,4 +1728,136 @@ fn seeded_audit_replays_shuffled_sources_and_assignments() {
         assert_eq!(result, Ok(text), "seed={case}");
     }
     check_property("BD-122.04", "replay-order", seed, start);
+}
+
+// Each planted report is re-hashed after mutation. A consumer that only
+// compared digests, without redoing the audit, would accept every one.
+fn lineage_arm(stage: &str, case: &str, planted: bool) {
+    use fchem_packs::manifest::MvcManifest;
+    use std::fs;
+    let start = Instant::now();
+    let date = fchem_packs::rights::Date::parse("2026-12-10").unwrap();
+    let corpus = audit_partition("1380");
+    let (events, clusters) = match case {
+        "PD-547" => (2, 1),
+        "kill-ignored" => (13, 13),
+        "row-inflation" => (3, 3),
+        _ => panic!("unregistered fixture {case}"),
+    };
+    let dir = build_audit(&corpus, events, 12206, false, case == "PD-547");
+    let mut rows = events;
+    if case == "row-inflation" {
+        // Several different claims point to one occurrence. All must survive
+        // as rows while contributing just one physical event and one block.
+        let path = dir.join("manifest.tsv");
+        let mut manifest = MvcManifest::decode(&fs::read_to_string(&path).unwrap()).unwrap();
+        let mut frame = fs::read_to_string(dir.join("frame.tsv")).unwrap();
+        let first = frame
+            .lines()
+            .find(|l| l.starts_with("member\t"))
+            .unwrap()
+            .to_string();
+        for i in 0..12 {
+            let mut copy = manifest.rows()[0].clone();
+            let key = format!("copy-{i}");
+            frame.push_str(&first.replace(&copy.claim_id, &key));
+            frame.push('\n');
+            copy.claim_id = key;
+            manifest.push(copy).unwrap();
+            rows += 1;
+        }
+        fs::write(path, manifest.encode()).unwrap();
+        fs::write(dir.join("frame.tsv"), frame).unwrap();
+    }
+    let text = audit::run(&corpus.root, &dir, date).unwrap();
+    let expected =
+        format!("rows\t{rows}\toccurrences\t{events}\tevents\t{events}\tclusters\t{clusters}\t");
+    assert!(
+        text.contains(&expected),
+        "{case} expected {expected}, got {text}"
+    );
+    assert!(
+        text.contains("MEASURED-MISS\tCriterionNotMet\tInconclusive\tShelve\tno promotion target"),
+        "{case} {text}"
+    );
+    let offered = if planted {
+        let forged = if case == "kill-ignored" {
+            let kill = text
+                .lines()
+                .find(|line| line.starts_with("KILL-DATA-01"))
+                .unwrap();
+            text.replace(
+                kill,
+                "KILL-DATA-01\tfamily-0\tNOT-FIRED\tCriterionMet\tInconclusive\tContinue\t-",
+            )
+        } else {
+            text.replace(
+                &format!("clusters\t{clusters}\t"),
+                &format!("clusters\t{rows}\t"),
+            )
+        };
+        assert_ne!(forged, text, "{MISSED} {stage}");
+        fs::write(dir.join("audit.tsv"), &forged).unwrap();
+        forged
+    } else {
+        text.clone()
+    };
+    let pin = *fs_blake3::hash_bytes(offered.as_bytes()).as_bytes();
+    let result = audit::admit(&corpus.root, &dir, corpus.digest, Some(pin), date);
+    let mut line = Line::check("BD-122.06", stage, start)
+        .input("fixture", b3(include_bytes!("measurement_events.rs")))
+        .input("report", support::b3_of(&pin))
+        .input("seal", support::b3_of(&corpus.digest))
+        .extra("rows", rows.to_string())
+        .extra("events", events.to_string())
+        .extra("clusters", clusters.to_string())
+        .extra("planted", planted.to_string());
+    if planted {
+        let Err(e) = result else {
+            panic!("{MISSED} {stage} clusters={clusters}, expected refusal, got {offered}");
+        };
+        assert_eq!(
+            e.code(),
+            Some("FCHEM-DATA-LINEAGE-AUDIT-MISSING"),
+            "{stage} clusters={clusters} {e}"
+        );
+        line = line.refused(&e);
+    } else {
+        assert_eq!(
+            result,
+            Ok(text),
+            "{stage} expected honest replay, clusters={clusters}"
+        );
+    }
+    emit(&format!("{stage}.jsonl"), &[line.render()]);
+}
+
+#[test]
+fn pd_547() {
+    lineage_arm("PD-547", "PD-547", true);
+}
+
+#[test]
+fn honest_shared_lineage() {
+    lineage_arm("honest-shared-lineage", "PD-547", false);
+}
+
+#[test]
+fn kill_ignored() {
+    lineage_arm("kill-ignored", "kill-ignored", true);
+}
+
+#[test]
+fn honest_kill() {
+    lineage_arm("honest-kill", "kill-ignored", false);
+}
+
+#[test]
+fn row_inflation() {
+    lineage_arm("row-inflation", "row-inflation", true);
+}
+
+#[test]
+fn honest_row_count() {
+    lineage_arm("honest-row-count", "row-inflation", false);
 }

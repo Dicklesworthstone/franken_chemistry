@@ -313,6 +313,9 @@ Live rows (BD-052):
 | G-DATA-91 Reprint | reprint-counted | `tests/measurement_events.rs::reprint_counted` | `tests/measurement_events.rs::honest_reprint` |
 | G-DATA-91 Groupings | merged-groupings | `tests/measurement_events.rs::merged_groupings` | `tests/measurement_events.rs::honest_groupings` |
 | G-DATA-91 Split | split-shared-calibration, split-two-scans | `tests/measurement_events.rs::split_shared_calibration`, `tests/measurement_events.rs::split_two_scans` | `tests/measurement_events.rs::honest_splits` |
+| G-DATA-03 lineage | PD-547 | `tests/measurement_events.rs::pd_547` | `tests/measurement_events.rs::honest_shared_lineage` |
+| KILL-DATA-01 trigger | kill-ignored | `tests/measurement_events.rs::kill_ignored` | `tests/measurement_events.rs::honest_kill` |
+| G-DATA-03 independent clusters | row-inflation | `tests/measurement_events.rs::row_inflation` | `tests/measurement_events.rs::honest_row_count` |
 
 Benchmark (BD-052.05, record not gate): `tests/seal_bench.rs::seal_recompute_record` against the ≤ 1 s TARGET (§46.4).
 Read-back of this section: `tests/contract_readback.rs`.

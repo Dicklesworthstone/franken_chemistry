@@ -42,6 +42,9 @@ const LIVE: &[&str] = &[
     "G-DATA-91 Reprint",
     "G-DATA-91 Groupings",
     "G-DATA-91 Split",
+    "G-DATA-03 lineage",
+    "KILL-DATA-01 trigger",
+    "G-DATA-03 independent clusters",
 ];
 
 /// BD-051.02's owned-gate list, first cell of each row, in order.
@@ -198,28 +201,51 @@ fn planted_missing_row_missing_test_and_owned_drift_fail_the_read_back() {
 
 #[test]
 fn g_data_91_live_arms() {
+    live_arms(
+        "G-DATA-91 ",
+        &[
+            ("Event key", "old-key", "honest_scans"),
+            ("Reprint", "reprint-counted", "honest_reprint"),
+            ("Groupings", "merged-groupings", "honest_groupings"),
+            (
+                "Split",
+                "split-shared-calibration, split-two-scans",
+                "honest_splits",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn g_data_03_live_arms() {
+    live_arms(
+        "",
+        &[
+            ("G-DATA-03 lineage", "PD-547", "honest_shared_lineage"),
+            ("KILL-DATA-01 trigger", "kill-ignored", "honest_kill"),
+            (
+                "G-DATA-03 independent clusters",
+                "row-inflation",
+                "honest_row_count",
+            ),
+        ],
+    );
+}
+
+fn live_arms(prefix: &str, arms: &[(&str, &str, &str)]) {
     let text = contract();
     let source = include_str!("measurement_events.rs");
-    for (gate, planted, honest) in [
-        ("Event key", "old-key", "honest_scans"),
-        ("Reprint", "reprint-counted", "honest_reprint"),
-        ("Groupings", "merged-groupings", "honest_groupings"),
-        (
-            "Split",
-            "split-shared-calibration, split-two-scans",
-            "honest_splits",
-        ),
-    ] {
+    for &(gate, planted, honest) in arms {
         let row = section(&text)
             .unwrap()
             .lines()
-            .find(|l| l.starts_with(&format!("| G-DATA-91 {gate} |")))
+            .find(|l| l.starts_with(&format!("| {prefix}{gate} |")))
             .unwrap();
         let cells: Vec<_> = row.split('|').map(str::trim).collect();
         assert_eq!(cells[2], planted);
         for (name, col) in planted
             .split(", ")
-            .map(|p| (p.replace('-', "_"), 3))
+            .map(|p| (p.to_ascii_lowercase().replace('-', "_"), 3))
             .chain([(honest.to_owned(), 4)])
         {
             assert!(cells[col].contains(&format!("`tests/measurement_events.rs::{name}`")));
