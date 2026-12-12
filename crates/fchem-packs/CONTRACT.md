@@ -29,6 +29,11 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
   even two missing uncertainties. Only digitization radii affect overlap. A disagreement at a common
   point references both occurrence IDs. `Diff::encode()` returns the ordered flags for comparison across
   exact unit rescalings. Retain the original extractions and disagreement for review.
+  `SourceReview::assess` verifies one pinned publication and tier, credits each of nine fields per curator
+  for agreement or an independent choice of that reading, and rejects duplicate pairs. Under OPEN-DATA-750
+  any unresolved flag, conflict without a comparable stated bound, or distance above that bound marks
+  a drop candidate. A reader's declaration of a third review remains unauthenticated. This is a screening
+  result. Curation owns the final disposition.
   Raw `Transcription` inputs still require external verification of the digest. Blindness, equation,
   target class and tier are curator declarations. No reviewer authentication or evidence admission follows.
   Under §33.5, `Census::lineage_split` traces the first report to every primary source. It marks a whole group

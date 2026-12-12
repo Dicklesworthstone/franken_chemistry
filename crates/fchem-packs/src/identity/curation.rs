@@ -10,6 +10,7 @@ use crate::{
     pack::{b3, hex, parse_hex32, units::parse_unit},
     rights::CuratorId,
 };
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Curator {
@@ -204,6 +205,7 @@ pub struct Pair<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Diff {
     flags: Vec<&'static str>,
+    field_count: usize,
     pub disagreement: Option<Disagreement>,
 }
 
@@ -268,7 +270,7 @@ impl<'a> Pair<'a> {
         let [left, right] = self.readings()?;
         let units = self.same_unit();
         let outside = units && left.outside_bounds(&right);
-        let flags = [
+        let fields = [
             ("axes", a.axes != b.axes),
             ("conditions", a.event != b.event),
             ("equation", a.equation != b.equation),
@@ -283,11 +285,12 @@ impl<'a> Pair<'a> {
                 a.uncertainty.is_none() || a.uncertainty != b.uncertainty,
             ),
             ("unit", !units),
-            ("value", outside),
-        ]
-        .into_iter()
-        .filter_map(|(field, flag)| flag.then_some(field))
-        .collect();
+            ("value", outside || (!units && a.value != b.value)),
+        ];
+        let flags = fields
+            .into_iter()
+            .filter_map(|(field, flag)| flag.then_some(field))
+            .collect();
         let disagreement = if outside && self.same_point() {
             let mut ids = [left.occurrence()?, right.occurrence()?];
             ids.sort_unstable();
@@ -301,6 +304,7 @@ impl<'a> Pair<'a> {
         };
         Ok(Diff {
             flags,
+            field_count: fields.len(),
             disagreement,
         })
     }
@@ -340,5 +344,115 @@ impl<'a> Pair<'a> {
             })
         };
         Ok([row(self.rows[0])?, row(self.rows[1])?])
+    }
+}
+
+/// A third reader chooses an original field by curator ID. The corresponding
+/// value, including its unit, remains in the immutable extraction below.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Resolution {
+    pub resolver: CuratorId,
+    pub chosen: CuratorId,
+    pub reason: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Review<'a> {
+    pub originals: [&'a TwoKeyExtraction; 2],
+    pub diff: Diff,
+    pub resolutions: BTreeMap<String, Resolution>,
+    pub unresolved: bool,
+    /// Absolute distance and the reported measurement radius in common ticks.
+    /// A nonnumeric conflict or absent bound has no such comparison.
+    pub comparison: Option<(u128, u128)>,
+}
+
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Agreement {
+    pub agreed: usize,
+    pub compared: usize,
+}
+
+/// OPEN-DATA-750 default for one pinned source. No evidence disposition or
+/// validation follows. A conflict without a common stated bound stays out.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SourceReview<'a> {
+    pub records: BTreeMap<[u8; 32], Review<'a>>,
+    pub rates: BTreeMap<CuratorId, Agreement>,
+    pub drop_candidate: bool,
+}
+
+impl<'a> SourceReview<'a> {
+    pub fn assess(
+        source: &[u8],
+        pairs: impl IntoIterator<Item = (Pair<'a>, BTreeMap<String, Resolution>)>,
+    ) -> Result<Self> {
+        let pin = b3(source);
+        let mut identity = None;
+        let mut records = BTreeMap::new();
+        let mut rates = BTreeMap::<_, Agreement>::new();
+        let mut drop_candidate = false;
+        for (pair, resolutions) in pairs {
+            let [a, b] = pair.rows;
+            if pin != a.source
+                || *identity.get_or_insert((a.publication, a.tier)) != (a.publication, a.tier)
+                || records.contains_key(&pair.digest)
+            {
+                return Err(invalid(
+                    "duplicate pair or inconsistent source, publication or tier",
+                ));
+            }
+            let diff = pair.diff()?;
+            for (field, decision) in &resolutions {
+                if !diff.flags.contains(&field.as_str())
+                    || !valid(&decision.reason)
+                    || decision.reason == "-"
+                    || !valid(decision.resolver.as_str())
+                    || decision.resolver.as_str() == "-"
+                    || pair.rows.iter().any(|r| r.curator == decision.resolver)
+                    || !pair.rows.iter().any(|r| r.curator == decision.chosen)
+                {
+                    return Err(invalid(
+                        "choose a flagged field from an original reader with an independent resolver and a reason",
+                    ));
+                }
+            }
+            let unresolved = resolutions.len() != diff.flags.len();
+            // A unit, axis or condition conflict cannot be judged by subtracting
+            // the raw numbers. No digitization radius substitutes for uncertainty.
+            let comparison = match (diff.flags(), a.uncertainty, b.uncertainty) {
+                (["value"], Some(x), Some(y)) if x == y => Some((a.value.abs_diff(b.value), x)),
+                _ => None,
+            };
+            drop_candidate |=
+                unresolved || (!diff.flags.is_empty() && comparison.is_none_or(|(d, u)| d > u));
+            for r in pair.rows {
+                let rate = rates.entry(r.curator.clone()).or_default();
+                rate.compared += diff.field_count;
+                rate.agreed += diff.field_count - diff.flags.len()
+                    + resolutions
+                        .values()
+                        .filter(|v| v.chosen == r.curator)
+                        .count();
+            }
+            records.insert(
+                pair.digest,
+                Review {
+                    originals: pair.rows,
+                    diff,
+                    resolutions,
+                    unresolved,
+                    comparison,
+                },
+            );
+        }
+        if records.is_empty() {
+            return Err(invalid("a source review requires at least one pair"));
+        }
+        Ok(Self {
+            records,
+            rates,
+            drop_candidate,
+        })
     }
 }

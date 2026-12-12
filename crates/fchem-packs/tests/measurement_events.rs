@@ -2417,3 +2417,158 @@ fn seeded_curator_swap_and_consistent_unit_rescale_preserve_flags() {
         check_property("BD-121.03", name, seed, start);
     }
 }
+
+fn reviewed_values(row: u64, delta: i128, radius: Option<u128>) -> [curation::TwoKeyExtraction; 2] {
+    let mut pair = [blind_reading("a"), blind_reading("b")];
+    for reading in &mut pair {
+        reading.locator = format!("Table 1, row {row}");
+        reading.uncertainty = radius;
+    }
+    pair[1].value += delta;
+    pair
+}
+
+fn choose_value(chosen: &str) -> std::collections::BTreeMap<String, curation::Resolution> {
+    use fchem_packs::rights::CuratorId;
+    [(
+        "value".into(),
+        curation::Resolution {
+            resolver: CuratorId::new("third").unwrap(),
+            chosen: CuratorId::new(chosen).unwrap(),
+            reason: "Checked against original table".into(),
+        },
+    )]
+    .into()
+}
+
+#[test]
+fn source_review_preserves_fields_and_drops_unbounded_conflicts() {
+    use curation::{Agreement, Pair, SourceReview};
+    let source = b"synthetic publication";
+    let mut lines = vec![];
+    for (name, distance, stated, decide, drop) in [
+        ("unresolved", 1, Some(3), false, true),
+        ("within", 2, Some(3), true, false),
+        ("equal", 3, Some(3), true, false),
+        ("beyond", 4, Some(3), true, true),
+        ("unstated", 1, None, true, true),
+    ] {
+        let start = Instant::now();
+        let [a, b] = reviewed_values(1, distance, stated);
+        let first = a.encode().unwrap();
+        let second = b.encode().unwrap();
+        let mut choices = if decide {
+            choose_value("a")
+        } else {
+            Default::default()
+        };
+        if stated.is_none() {
+            choices.insert("uncertainty".into(), choices["value"].clone());
+        }
+        let review =
+            SourceReview::assess(source, [(Pair::new(&a, &b).unwrap(), choices.clone())]).unwrap();
+        assert_eq!(review.drop_candidate, drop, "{name} {review:?}");
+        let record = review.records.values().next().unwrap();
+        assert_eq!(record.unresolved, !decide);
+        assert_eq!(
+            record.comparison,
+            stated.map(|u| (distance.unsigned_abs(), u))
+        );
+        assert_eq!(record.resolutions, choices);
+        assert_eq!(record.originals[0].encode().unwrap(), first);
+        assert_eq!(record.originals[1].encode().unwrap(), second);
+        lines.push(
+            Line::check("BD-121.04", name, start)
+                .input("first", b3(first.as_bytes()))
+                .input("second", b3(second.as_bytes()))
+                .input("choices", b3(format!("{choices:?}").as_bytes()))
+                .extra("drop-candidate", drop.to_string())
+                .render(),
+        );
+    }
+    let [a, b] = reviewed_values(1, 0, Some(1));
+    let [c, d] = reviewed_values(2, 1, Some(1));
+    let [e, f] = reviewed_values(3, 2, Some(1));
+    let case = || Pair::new(&c, &d).unwrap();
+    let review = SourceReview::assess(
+        source,
+        [
+            (Pair::new(&a, &b).unwrap(), Default::default()),
+            (case(), choose_value("a")),
+            (Pair::new(&e, &f).unwrap(), Default::default()),
+        ],
+    )
+    .unwrap();
+    // Nine fields, three pairs. The second row credits only the chosen reader
+    // for value, the third credits neither.
+    assert_eq!(
+        review.rates[&a.curator],
+        Agreement {
+            agreed: 26,
+            compared: 27
+        }
+    );
+    assert_eq!(
+        review.rates[&b.curator],
+        Agreement {
+            agreed: 25,
+            compared: 27
+        }
+    );
+    assert!(review.drop_candidate);
+    let mut self_review = choose_value("a");
+    self_review.get_mut("value").unwrap().resolver = a.curator.clone();
+    let mut blank = choose_value("a");
+    blank.get_mut("value").unwrap().reason.clear();
+    for bad in [self_review, blank, choose_value("stranger")] {
+        assert!(SourceReview::assess(source, [(case(), bad)]).is_err());
+    }
+    assert!(
+        SourceReview::assess(source, [(Pair::new(&a, &b).unwrap(), choose_value("b"))]).is_err()
+    );
+    assert!(SourceReview::assess(b"changed", [(case(), choose_value("a"))]).is_err());
+    assert!(
+        SourceReview::assess(
+            source,
+            [(case(), choose_value("a")), (case(), choose_value("b"))]
+        )
+        .is_err()
+    );
+    assert!(SourceReview::assess(source, []).is_err());
+    emit("source-review.jsonl", &lines);
+}
+
+#[test]
+fn seeded_source_review_is_order_independent() {
+    use curation::{Pair, SourceReview};
+    let seed = master_seed(12105);
+    let start = Instant::now();
+    for case in 0..CASES {
+        let s = case_seed(seed, case);
+        let mut rng = Rng::new(s);
+        // Generate a source with 2–6 independent third-reader decisions.
+        let rows: Vec<_> = (0..2 + rng.below(5))
+            .map(|i| {
+                (
+                    reviewed_values(i, i128::from(1 + rng.below(4)), Some(rng.below(5).into())),
+                    choose_value(if rng.chance(50) { "a" } else { "b" }),
+                )
+            })
+            .collect();
+        let assess = |order: &[usize]| {
+            SourceReview::assess(
+                b"synthetic publication",
+                order.iter().map(|&i| {
+                    let ([a, b], decisions) = &rows[i];
+                    (Pair::new(a, b).unwrap(), decisions.clone())
+                }),
+            )
+            .unwrap_or_else(|e| panic!("seed={s} {rows:?} {e}"))
+        };
+        let mut order: Vec<_> = (0..rows.len()).collect();
+        let before = assess(&order);
+        rng.shuffle(&mut order);
+        assert_eq!(assess(&order), before, "seed={s}");
+    }
+    check_property("BD-121.04", "source-review-order", seed, start);
+}
