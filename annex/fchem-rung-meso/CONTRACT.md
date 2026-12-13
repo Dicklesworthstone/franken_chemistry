@@ -330,9 +330,33 @@ mirrored faces, shared-role ambiguity across faces, distinct opposite receiver
 roles, domain-edge acceptance, combined-domain refusal, legacy clean replacement
 equivalence, transactional refusals and cumulative budget checks.
 
-The history uses the shared conservative solver at fixed geometry, temperature,
-state and sourced constant diffusion. Every new finite receiver must fit the
-declared concentration domain. The smallest accepted `max_attempts` is a shared
+The history also supports `change_conditions`, which imposes a new uniform
+temperature and sourced interface coefficients while retaining each physical
+receiver and its current contents. Both faces of every species must match their
+active boundary types. The active constant-D/Gamma declarations must cover the
+new temperature and the complete retained concentration envelope.
+`change_transport` additionally takes one `MolarTransportPhase` per species:
+a new molar mutual-D card, an explicit value within its support, strictly
+positive sourced Gamma, and a selection source. It may leave the old temperature
+domain only within the replacement cards. Neither operation changes geometry,
+material-state identity, profiles, amounts, transfer ledgers, elapsed time or
+consumed solver work. The event retains both temperatures, both face maps,
+replacement cards when present, and the explicit fixed-geometry premise.
+No heat flow or coefficient interpolation is inferred.
+
+The source-derived passive maximum concentration persists across refills and
+phase changes. Each retained finite receiver's changed K expands that envelope
+by its own old/new K ratio, independently of the other face. New cards must
+cover the resulting conservative maximum, not just the instantaneous numerical
+profile. Numerical concentrations never become exact measured inputs. This can
+refuse a narrower card even if the current numerical maximum would fit it.
+The `molar_transport_history` regression target covers integrated-D equivalence,
+retained receiver equilibrium, both-face repartitioning, refills, source-only
+species, zero-D holds, provenance, transactional refusal and event limits.
+
+The history uses the shared conservative solver at fixed geometry and material
+state, with separately declared isothermal, constant-diffusion phases. Every new
+finite receiver must fit the active concentration domain. The smallest accepted `max_attempts` is a shared
 cap across all species and segments, at most 100,000 attempts; 128 events bound
 even zero-duration actions. Refusal returns no changed history. The molar-history
 regressions cover split-run continuity, uptake and release, rinse ordering,

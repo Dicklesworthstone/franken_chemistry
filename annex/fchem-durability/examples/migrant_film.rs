@@ -3,6 +3,8 @@
 
 #[path = "migrant_film/history.rs"]
 mod history;
+#[path = "migrant_film/phases.rs"]
+mod phases;
 
 #[allow(dead_code)]
 #[path = "migrant_ledger.rs"]
@@ -201,6 +203,25 @@ fn coefficient(value: &str, kind: &str, source: &str) -> Result<SelectedCoeffici
         "explicit point coefficient in this transport document".into(),
     )
 }
+fn molar_diffusion_spec() -> Result<DiffusionSpec> {
+    DiffusionSpec::new(
+        DiffusionKind::FickMutual,
+        FluxFrame::Polymer,
+        ConcentrationBasis::MolesPerCurrentVolume,
+        ["T", "c", "state"]
+            .into_iter()
+            .map(|axis| AxisId::new(axis).ok_or_else(|| invalid("invalid fixed diffusion axis")))
+            .collect::<Result<Vec<_>>>()?,
+    )
+    .map_err(|error| {
+        Refusal::new(
+            RefusalCode::DiffusionKind,
+            error.reason,
+            "Declare molar mutual diffusion with its polymer frame and complete T/c/state dependence.",
+        )
+    })
+}
+
 fn face(value: &str) -> Result<usize> {
     match value {
         "substrate" => Ok(0),
@@ -438,18 +459,7 @@ fn parse_transport(text: &str, checkpoint: &MigrantState) -> Result<Prepared> {
     for (id, (profile, selection_source)) in profiles {
         let d = needed(diffusions.remove(&id), &format!("diffusion for {id}"))?;
         let diffusion = MolarDiffusion::new(
-            DiffusionSpec::new(
-                DiffusionKind::FickMutual,
-                FluxFrame::Polymer,
-                ConcentrationBasis::MolesPerCurrentVolume,
-                ["T", "c", "state"]
-                    .into_iter()
-                    .map(|axis| AxisId::new(axis).ok_or_else(|| invalid("invalid fixed diffusion axis")))
-                    .collect::<Result<Vec<_>>>()?,
-            ).map_err(|error| Refusal::new(
-                RefusalCode::DiffusionKind, error.reason,
-                "Declare molar mutual diffusion with its polymer frame and complete T/c/state dependence.",
-            ))?,
+            molar_diffusion_spec()?,
             d.support,
             d.temperature,
             d.concentration,
@@ -815,6 +825,20 @@ end-exchange
 change-boundary | substrate/top | SOURCE
 ... existing sealed/sink/partition/evaporating rows for every mobile species at this face ...
 end-boundary
+change-conditions | TEMPERATURE_K | SOURCE | FIXED_GEOMETRY_PREMISE
+... both retained faces for every mobile species, using the rows below ...
+end-conditions
+change-transport | TEMPERATURE_K | SOURCE | FIXED_GEOMETRY_PREMISE
+phase-diffusion | SPECIES | fick-mutual | polymer | moles-per-current-volume | D_LOW | D_HIGH | D_SELECTED | T_LOW | T_HIGH | C_LOW_MOL_M3 | C_HIGH_MOL_M3 | STATE | KIND | D_SOURCE | CONSTANT_MODEL_PREMISE | SELECTION_SOURCE
+phase-gamma | SPECIES | LOW | HIGH | KIND | SOURCE
+... exactly one phase-diffusion and phase-gamma row, and both retained faces, for every mobile species ...
+end-transport
+Retained face rows, only inside a change-conditions or change-transport block:
+keep-sealed | SPECIES | substrate/top | SOURCE
+keep-sink | SPECIES | substrate/top | SOURCE
+retain-partition | SPECIES | substrate/top | K | H_M_S | KIND | SOURCE
+retain-evaporating | SPECIES | substrate/top | H_M_S | KIND | SOURCE
 advance | SECONDS
 The initial duration and all advances share the original control and attempt budget. Every action, even zero-time, counts toward the 128-event cap. replace-receiver introduces NONE of the tracked molecules; if water is tracked it is not a fresh-water refill. exchange-receiver withdraws the stated fraction of the existing well-mixed finite bath, preserves the unremoved numerical contents, and adds the exact incoming molecular amounts in the replacement carrier at unchanged total volume. Incoming values are TOTAL delivered moles, not concentrations and not scaled by the fraction again. State every mobile species, including zeros; no water amount or density is inferred from volume. Positive incoming material with a zero replacement fraction refuses. The mixed receiver must remain inside the sourced transport domain. A receiver selected for either carrier operation must not also be named on the opposite face for any transported species; a shared bath across faces needs a coupled withdrawal model. change-boundary retires the complete previous face inventory under its old role and introduces only the explicitly supplied new exact charges. All transported species must be declared exactly once in each block. Boundary rows must name that block's face. Do not nest blocks. Current cell profiles, elapsed time, initial reaction records and prior removed material are retained. A successful history appends fchem.migrant-film-history.v1, with final profiles and ordered event audits; a failed action emits a typed refusal with no completed-history record.
+change-conditions imposes uniform temperature and new K/h within the active D/Gamma declaration. change-transport supplies new D/Gamma cards and explicit D selections, allowing a new temperature covered by the replacement cards. Both operations retain live profiles, receiver contents, boundary types/roles/volumes, the original state identity, all material ledgers and numerical work. They move no material. They require both faces for every species, matching the active boundary types; use change-boundary to replace a receiver. They check the complete retained concentration envelope, including previous refills and each face's changed K. No heating trajectory, Arrhenius interpolation, swelling or fresh receiver charge is inferred. Original and replacement supports and sources remain in the report.
 KIND is specification, measurement or illustrative; input sources are caller declarations, not admission. K is c_receiver/c_film. K and h in face rows are explicit sourced point coefficients; D retains its support and explicit selection. D and Gamma apply throughout the full T/c/state domain; Gamma must be strictly positive and is not multiplied into mutual D again. Both faces are mandatory for every mobile species. Initial profiles and receiver moles must equal the exact checkpoint amounts. A single checkpoint location cannot supply two face compartments. Every positive excluded entry needs retain; a bound group, charged molecule or opaque kg bin cannot be transported by this neutral molar member. No molecular-weight conversion is performed. Existing wipes, other reservoirs and persistent residue are retained. Approximate outputs use mol and mol/current-m3, with numerical conservation checks, a local time-error estimate and the separate fixed-domain kinematic error floor. These selected scenarios do not propagate all source uncertainty or predict tack, modulus, lifetime or simultaneous reaction-diffusion."#;

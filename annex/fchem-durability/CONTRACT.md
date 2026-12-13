@@ -126,7 +126,8 @@ all physical results remain Estimated and unadmitted.
 `CheckpointTransport::history(control)` starts a `CheckpointTransportHistory`;
 `CheckpointTransportEvolution::history()` continues an existing numerical
 endpoint without reconstructing exact source amounts or resetting spent work.
-`advance`, `replace_receiver`, `exchange_receiver` and `change_boundary` each
+`advance`, `replace_receiver`, `exchange_receiver`, `change_boundary`,
+`change_conditions` and `change_transport` each
 return a new audited state or refuse without changing the prior value. Numerical
 controls are fixed for the whole checkpoint-bound history, with a shared attempt
 budget and 128-event limit including zero-duration actions.
@@ -160,6 +161,20 @@ declarations unchanged. It consumes one event slot and never refreshes the
 history's solver budget. The receipt retains exact incoming amounts separately
 from numerical removed amounts; positive incoming charges receive the physical
 receiver location, exchange source and event index in `introduced()`.
+
+Temperature phases use `change_conditions` with both retained face conditions
+for every species inside the active D/Gamma domain. A separately sourced
+`change_transport` phase supplies new molar mutual-D supports, explicit D
+selections and positive Gamma cards, allowing a temperature outside the old
+domain only when covered by the replacement declarations. The original exact
+checkpoint, current molecular profiles, shared water store, damage, receiver
+roles/volumes, material ledgers and numerical budget persist. These actions
+move no molecules; receiver replacement remains a separate operation. Every
+phase rechecks the complete retained concentration envelope, including past
+refills and changed partition coefficients at both faces, and re-runs the
+complete species/element/isotope reconciliation. No temperature interpolation,
+swelling, coupled heating or continuing reaction is inferred. The molecular
+history remains an unadmitted selected scenario.
 
 `amount_mol` aggregates current, retained, wiped and retired amounts under the
 requested location. The live face amounts remain separately accessible through
