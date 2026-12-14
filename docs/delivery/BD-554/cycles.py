@@ -3,7 +3,7 @@ import argparse
 import json
 import runpy
 from itertools import pairwise
-from math import ceil, fsum, sqrt
+from math import ceil, fsum, isfinite, sqrt
 from pathlib import Path
 
 ex = runpy.run_path(str(Path(__file__).with_name("exposure.py")))
@@ -166,7 +166,7 @@ def contact_run(params, protocol, freeze_shift_K, relaxation):
 
 
 def sample(record, cards, test, protocol, shift, receipt, activity=None, relaxation=None, *,
-           counted=False, pooled=None):
+           counted=False, pooled=None, rests=None, minimum_gain=None, retain_fraction=None):
     """Propagate each complete balance record, including its own thermal history."""
     coexist = runpy.run_path(str(Path(__file__).with_name("coexist.py")))
     amounts, groups, _ = ex["m"]["mass_feed"](record)
@@ -188,14 +188,59 @@ def sample(record, cards, test, protocol, shift, receipt, activity=None, relaxat
             joint["match_pool"](record, law, other, control, groups, partitions)
     else:
         draws = coexist["samples"](receipt, record, amounts)
-    times = test["times_s"]
-    steps = step_count(times, test["step_s"], protocol["rest_s"], protocol["rest_step_s"])
-    size = test["cells"]+protocol["probe"]["cells"]
+    times, uses = test["times_s"], protocol["cycles"]
+    check(type(uses) is int and 1 <= uses <= 20 and 2 <= len(times) <= 500
+          and positive(protocol["rest_s"]), "check contact times, cycles and base rest")
+    grid = [protocol["rest_s"]]
+    if rests is not None:
+        check(counted and uses >= 2, "recovery needs counted observations and at least two uses")
+        check(isinstance(rests, (list, tuple)) and 1 <= len(rests) <= 64
+              and all(map(positive, rests)) and len(set(rests)) == len(rests),
+              "supply 1 to 64 distinct positive rest times")
+        grid = sorted(rests)
+        minimum_gain = 0. if minimum_gain is None else minimum_gain
+        retain_fraction = 0. if retain_fraction is None else retain_fraction
+        check(nonnegative(minimum_gain) and nonnegative(retain_fraction) and retain_fraction <= 1,
+              "require a nonnegative gain and a retained fraction in [0,1]")
+    else:
+        check(minimum_gain is None and retain_fraction is None, "supply --rest-grid-s with recovery targets")
+    cells = test["cells"], protocol["probe"]["cells"]
+    check(all(type(n) is int and n > 0 for n in cells), "check article and probe cell counts")
+    steps = sum(step_count(times, test["step_s"], rest, protocol["rest_step_s"]) for rest in grid)
     runs = 3 if relaxation is not None else 2
     histories = len(draws) * (2 if pooled is not None else 1)
-    check(histories*steps*protocol["cycles"]*size*runs <= 40000000
-          and histories*protocol["cycles"]*len(times) <= 10000,
+    work = histories*steps*uses*runs
+    check(work*sum(cells) <= 40000000 and histories*uses*len(times)*len(grid) <= 10000
+          and (rests is None or work <= 300000),
           "reduce the joint sample or thermal grid")
+
+    if rests is not None:
+        def search(recipe, distribution):
+            # Material properties and balance selections do not change with the rest.
+            prepared = [ex["blend_input"](recipe, cards, test, row, activity)
+                        for row in distribution.sample["reports"]]
+            schedules = []
+            for rest in grid:
+                duty = dict(protocol, rest_s=rest)
+                ends = {}
+                for params, binding in prepared:
+                    run = contact_run(params, duty, shift, relaxation)
+                    ends[binding["point"]] = [s["contact"][-1] for s in run["sessions"]]
+                schedules.append(recovery_score(distribution, rest, ends, minimum_gain, retain_fraction))
+            shortest = next((s["rest_s"] for s in schedules if s["meets_targets"]), None)
+            return dict(empirical=distribution.summary, schedules=schedules, shortest_sampled_rest_s=shortest)
+
+        result = dict(colour="Estimated", admitted=False, grants=[], base_protocol=protocol,
+                      article=test, assumed_freeze_shift_K=shift, relaxation=relaxation, activity=activity,
+                      minimum_gain_J_m2=minimum_gain, retain_fraction=retain_fraction,
+                      **search(record, law))
+        if pooled is not None:
+            reference = search(other, control)
+            result["pooled_control"] = reference
+            for a, b in zip(result["schedules"], reference["schedules"], strict=True):
+                a["split_minus_pooled_front_J_m2"] = paired_difference(
+                    law, a["by_point_and_use"], b["by_point_and_use"])
+        return result
 
     def evaluate(recipe, selections, distribution):
         reports = {}
@@ -242,12 +287,46 @@ def weighted_history(law, histories):
 
 
 def route_difference(law, split, pooled):
-    def heat(session):
-        return session["contact"][-1]["front_J_m2"]
+    def ends(reports):
+        return {k: [s["contact"][-1] for s in r["sessions"]] for k, r in reports.items()}
 
-    histories = {k: [heat(a) - heat(b) for a, b in zip(split[k]["sessions"], pooled[k]["sessions"], strict=True)]
+    return paired_difference(law, ends(split), ends(pooled))
+
+
+def paired_difference(law, split, pooled):
+    histories = {k: [a["front_J_m2"] - b["front_J_m2"] for a, b in zip(split[k], pooled[k], strict=True)]
                  for k in law.counts}
     return dict(by_point_and_use=histories, **weighted_history(law, histories))
+
+
+def recovery_score(law, rest, ends, minimum_gain, retain_fraction):
+    """Apply both targets to every contact of the same batch before weighting."""
+    lengths = {len(rows) for rows in ends.values()}
+    check(ends.keys() == law.counts.keys() and len(lengths) == 1 and min(lengths) >= 2,
+          "require the same complete reuse schedule for each counted observation")
+    by_point, passed = {}, {}
+    gains, retained = [], []
+    for label, history_rows in ends.items():
+        first = float(history_rows[0]["front_J_m2"])
+        check(positive(first), "recovery requires positive first-contact heat for each observation")
+        contacts = []
+        for use, row in enumerate(history_rows, 1):
+            heat, gain = float(row["front_J_m2"]), float(row["incremental_front_J_m2"])
+            fraction = heat/first
+            check(not row["cell_scale_unresolved"] and isfinite(gain) and isfinite(fraction),
+                  "need a resolved finite endpoint on every contact")
+            gains.append((gain, label, use))
+            retained.append((fraction, label, use))
+            contacts.append(dict(front_J_m2=heat, incremental_front_J_m2=gain, fraction_of_first=fraction))
+        by_point[label] = contacts
+        passed[label] = all(c["incremental_front_J_m2"] > minimum_gain
+                            and c["fraction_of_first"] >= retain_fraction for c in contacts)
+    gain, label, use = min(gains)
+    fraction, other, other_use = min(retained)
+    return dict(rest_s=rest, by_point_and_use=by_point, minimum_increment_J_m2=gain,
+                limiting_point=label, limiting_use=use, minimum_fraction_of_first=fraction,
+                fraction_limiting_point=other, fraction_limiting_use=other_use,
+                passing_fraction=law.frequency(passed), meets_targets=all(passed.values()))
 
 
 def counted_contacts(law, reports, finite_rate):
@@ -286,6 +365,9 @@ def main():
     balance.add_argument("--empirical", help="Counted whole-batch observations with their source, or - for stdin")
     b.add_argument("--pooled-control", nargs=2, metavar=("RECIPE", "OBSERVATIONS"),
                    help="Compare against a final mix of the same packages and counted selections")
+    b.add_argument("--rest-grid-s", nargs="+", type=float, help="Test each listed rest with --empirical")
+    b.add_argument("--minimum-gain-J-m2", type=float, help="Strict lower limit on gain over the sensible control")
+    b.add_argument("--retain-fraction", type=float, help="Require at least this fraction of each first contact")
     b.add_argument("--activity")
     b.add_argument("--relaxation", help="JSON by layer with melt_s, freeze_s and source")
     args = cli.parse_args()
@@ -296,9 +378,13 @@ def main():
             result = sample(read(args.recipe), read(args.cards), read(args.test), read(args.protocol),
                             args.freeze_shift_K, read_observations(args.empirical), read_optional(args.activity),
                             read_optional(args.relaxation), counted=True,
-                            pooled=tuple(map(read, args.pooled_control)) if args.pooled_control else None)
+                            pooled=tuple(map(read, args.pooled_control)) if args.pooled_control else None,
+                            rests=args.rest_grid_s, minimum_gain=args.minimum_gain_J_m2,
+                            retain_fraction=args.retain_fraction)
         else:
             check(args.pooled_control is None, "use --pooled-control with --empirical")
+            check(args.rest_grid_s is None and args.minimum_gain_J_m2 is None and args.retain_fraction is None,
+                  "use --empirical for a recovery search")
             run = sample if args.sample is not None else blend
             selection = args.sample if args.sample is not None else args.weighed
             result = run(read(args.recipe), read(args.cards), read(args.test), read(args.protocol),
