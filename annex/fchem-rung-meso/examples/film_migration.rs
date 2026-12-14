@@ -9,7 +9,7 @@ mod bound_pu;
 #[path = "../../support/migration.rs"]
 mod migration_input;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
 pub(crate) use bound_pu::design;
@@ -25,7 +25,9 @@ use fchem_rung_meso::film_migration::model::{
 };
 use fchem_rung_meso::film_migration::solver::TimeControl;
 use fchem_rung_meso::film_migration::{FilmEvolution, evolve};
-use fchem_rung_meso::migration::{ConstantDiffusion, Face, FixedDomain, MobileOrigin};
+use fchem_rung_meso::migration::{
+    ConstantDiffusion, Face, FixedDomain, MobileOrigin, MobileSpeciesInventory,
+};
 use migration_input::{InventoryArgs, bin_json, bounds, face, face_text, rational, source_json};
 
 fn main() -> ExitCode {
@@ -173,6 +175,26 @@ fn selection(
 }
 
 pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
+    prepare_input(arguments, None)
+}
+
+/// Use an existing conserved inventory without rebuilding its masses or source
+/// declarations through command-line flags. Only new external-source bins may
+/// be authored in this transport section; every retained bin needs an explicit
+/// profile-mass and D selection inside the original inventory support. Declared
+/// IDs remain reserved even when their original support is mathematically zero.
+pub fn prepare_from_inventory(
+    arguments: &[String],
+    inventory: &MobileSpeciesInventory,
+    declared_bin_ids: &BTreeSet<String>,
+) -> Result<(FilmEvolution, TimeControl)> {
+    prepare_input(arguments, Some((inventory, declared_bin_ids)))
+}
+
+fn prepare_input(
+    arguments: &[String],
+    bound_inventory: Option<(&MobileSpeciesInventory, &BTreeSet<String>)>,
+) -> Result<(FilmEvolution, TimeControl)> {
     design::bounded_arguments(arguments)?;
     let mut inventory_args = InventoryArgs::default();
     let mut area = None;
@@ -269,7 +291,22 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
             _ => return Err(invalid(format!("unknown finite-film option {flag:?}"))),
         }
     }
-    let (inventory, external_descriptors) = inventory_args.finish_with_external()?;
+    let (inventory, external_descriptors) = match bound_inventory {
+        Some((inventory, declared_bin_ids)) => {
+            let external = inventory_args.finish_external()?;
+            if let Some(item) = external.iter().find(|item| {
+                declared_bin_ids.contains(&item.id)
+                    || inventory.species().iter().any(|bin| bin.id() == item.id)
+            }) {
+                return Err(invalid(format!(
+                    "external-only bin {:?} reuses an ID reserved by the original recipe, including mathematically absent bins",
+                    item.id,
+                )));
+            }
+            (inventory.clone(), external)
+        }
+        None => inventory_args.finish_with_external()?,
+    };
     let mut selected = BTreeMap::new();
     for bin in inventory.species() {
         selected.insert(
@@ -471,7 +508,7 @@ pub fn report(
     ))
 }
 
-fn help_json() -> String {
+pub fn help_json() -> String {
     format!(r#"{{"schema":"fchem.film-migration.help.v1","ok":true,"usage":{},"notes":{}}}"#,
         strings([
             "--film-mass-kg MASS --chemical-sol-mass-kg LOW HIGH --inventory-source SOURCE",

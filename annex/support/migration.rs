@@ -253,6 +253,48 @@ impl InventoryArgs {
         self.finish_with_external().map(|(inventory, _)| inventory)
     }
 
+    /// Additional sources for an already bound inventory. No initial-film
+    /// mass, species, support or source declaration may replace its owner.
+    pub fn finish_external(mut self) -> Result<Vec<ExternalDescriptor>> {
+        if self.film_mass.is_some()
+            || self.chemical_sol.is_some()
+            || self.source.is_some()
+            || !self.bins.is_empty()
+        {
+            return Err(invalid(
+                "the initial film inventory is recipe-bound; film mass, chemical-sol total, bins and inventory source cannot be overridden in the transport section",
+            ));
+        }
+        for id in self.supports.keys().chain(self.assumptions.keys()) {
+            if !self.external.contains_key(id) {
+                return Err(invalid(format!(
+                    "transport-side support or assumption for {id:?} does not belong to a new external-only source; retained recipe-bin declarations cannot be replaced",
+                )));
+            }
+        }
+        if self.external.is_empty() && self.semantics.is_some() {
+            return Err(invalid(
+                "transport-side diffusion semantics require an external-only source; recipe-bin semantics are retained from their original declarations",
+            ));
+        }
+        self.external_descriptors()
+    }
+
+    fn external_descriptors(&mut self) -> Result<Vec<ExternalDescriptor>> {
+        let mut external = Vec::with_capacity(self.external.len());
+        for (id, (intake_face, value)) in std::mem::take(&mut self.external) {
+            let (diffusion, bin_assumption, nonreacting_source) = self.definition(&id, value)?;
+            external.push(ExternalDescriptor {
+                id,
+                intake_face,
+                diffusion,
+                bin_assumption,
+                nonreacting_source,
+            });
+        }
+        Ok(external)
+    }
+
     pub fn finish_with_external(
         mut self,
     ) -> Result<(MobileSpeciesInventory, Vec<ExternalDescriptor>)> {
@@ -279,17 +321,7 @@ impl InventoryArgs {
                 nonreacting_source,
             )?);
         }
-        let mut external = Vec::with_capacity(self.external.len());
-        for (id, (intake_face, value)) in std::mem::take(&mut self.external) {
-            let (diffusion, bin_assumption, nonreacting_source) = self.definition(&id, value)?;
-            external.push(ExternalDescriptor {
-                id,
-                intake_face,
-                diffusion,
-                bin_assumption,
-                nonreacting_source,
-            });
-        }
+        let external = self.external_descriptors()?;
         let inventory = MobileSpeciesInventory::new(
             self.film_mass.ok_or_else(|| missing("--film-mass-kg"))?,
             self.chemical_sol
