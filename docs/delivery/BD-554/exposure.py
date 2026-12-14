@@ -359,7 +359,7 @@ def main():
     b.add_argument("recipe")
     b.add_argument("cards")
     b.add_argument("test")
-    b.add_argument("--weighed")
+    b.add_argument("--weighed", help="Individual weighing report, or - for stdin")
     b.add_argument("--activity")
     r = modes.add_parser("recharge")
     r.add_argument("report")
@@ -368,7 +368,7 @@ def main():
     try:
         if args.mode == "blend":
             result = blend(read(args.recipe), read(args.cards), read(args.test),
-                           read_optional(args.weighed), read_optional(args.activity))
+                           m["read_observations"](args.weighed), read_optional(args.activity))
         else:
             result = recharge(read(args.report), read(args.test))
         print(json.dumps(result, allow_nan=False))

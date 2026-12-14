@@ -340,7 +340,7 @@ def main():
     window.add_argument("cold_K", type=float)
     window.add_argument("hot_K", type=float)
     window.add_argument("--activity", help="Original or Dortmund liquid groups, or regular solid/liquid pairs")
-    window.add_argument("--sample", help="Joint sample receipt with complete recipe weighed point reports")
+    window.add_argument("--sample", help="Joint sample of complete weighing reports, or - for stdin")
     args = cli.parse_args()
     try:
         if args.mode == "split":
@@ -349,7 +349,7 @@ def main():
             result = diagram(read(args.pure_cards), read(args.interactions), args.cold_K, args.hot_K, args.x_first)
         else:
             result = simulate(read(args.recipe_report), read(args.pure_cards), args.cold_K, args.hot_K,
-                              read_optional(args.activity), read_optional(args.sample))
+                              read_optional(args.activity), melt["read_observations"](args.sample))
         print(json.dumps(result, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, AttributeError, ValueError, ImportError, RuntimeError) as err:
         print(json.dumps(dict(refusal="FCHEM-DATA-COMPOSITION-ENCLOSURE", admitted=False,

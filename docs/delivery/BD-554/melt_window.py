@@ -2,11 +2,13 @@
 import argparse
 from dataclasses import dataclass
 from fractions import Fraction
+from io import StringIO
 from itertools import product
 import json
 from math import exp, fsum, isfinite, log, prod
 from pathlib import Path
 import runpy
+import sys
 
 R = 8.31446261815324
 
@@ -228,6 +230,16 @@ def read(path):
 def read_optional(path):
     # Only an omitted option can select the default model or programmed recipe.
     return None if path is None else read(path)
+
+
+def read_observations(path):
+    """Only the mutually exclusive weighing options can consume the pipe."""
+    if path != "-":
+        return read_optional(path)
+    limit = 16 * 1024 * 1024
+    data = sys.stdin.buffer.read(limit + 1)
+    require(len(data) <= limit, "observation stream exceeds 16 MiB. Supply a JSON file instead")
+    return document(StringIO(data.decode("utf8")))
 
 
 def rational(x):
@@ -594,12 +606,12 @@ def main():
     cli.add_argument("pure_cards")
     cli.add_argument("cold_K", type=float)
     cli.add_argument("hot_K", type=float)
-    cli.add_argument("--weighed", help="JSON from recipe weighed (requires SciPy)")
+    cli.add_argument("--weighed", help="JSON from recipe weighed, or - for stdin (requires SciPy)")
     cli.add_argument("--activity", help="Optional original UNIFAC input for a separate last-solid comparison")
     args = cli.parse_args()
     try:
         report = simulate(read(args.recipe_report), read(args.pure_cards), args.cold_K, args.hot_K,
-                          read_optional(args.weighed), read_optional(args.activity))
+                          read_observations(args.weighed), read_optional(args.activity))
         print(json.dumps(report, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, AttributeError, ValueError, ImportError, RuntimeError) as err:
         print(json.dumps(dict(refusal="FCHEM-DATA-COMPOSITION-ENCLOSURE", admitted=False,

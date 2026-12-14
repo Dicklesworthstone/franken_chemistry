@@ -130,10 +130,10 @@ recipe weighed "$R" "$C/finished-weighing.toml" \
   --feed-reading A_decanoic 32.671 --feed-reading A_dodecanoic 17.474 \
   --feed-reading B_decanoic 40.794 --feed-reading B_hexadecanoic 9.061 --article-reading 95.9
 recipe weighed "$R" "$C/finished-weighing.toml" \
-  --replay-sample "$work/finished.bin" > "$work/replayed.json"
+  --replay-sample "$work/finished.bin" |
 python3 -IB "$D/cycles.py" blend "$C/recipe.json" "$C/synthetic-cards.json" \
   "$C/finished.json" "$C/protocol.json" --freeze-shift-K 4 \
-  --relaxation docs/lab-notebook/cooling-rate/rates.json --empirical "$work/replayed.json"
+  --relaxation docs/lab-notebook/cooling-rate/rates.json --empirical -
 ```
 
 Keep the exact recipe and weighing files. Even changing a comment changes their digests.
@@ -141,6 +141,11 @@ Replay checks the file checksum and recomputes each result from the counted read
 It accepts up to 2 MiB. Use `--replay-sample -` to read the binary file from standard
 input when both documents are paths. To add a command check to the new report, put
 `--check-command` before `--replay-sample`. The checksum cannot authenticate the source.
+
+The pipe carries one UTF-8 JSON report. The Python commands here accept `-` for a
+weighing, sample or counted sample up to 16 MiB. Larger reports need a file. Each
+command still requires the matching input format. For example, `reversible.py --weighed -`
+uses the normalized support without a selection, while `--empirical -` uses counted points.
 
 ## What the averages mean
 

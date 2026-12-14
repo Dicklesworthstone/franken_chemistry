@@ -515,14 +515,14 @@ def main():
     cli.add_argument("study")
     cli.add_argument("--feed")
     group = cli.add_mutually_exclusive_group()
-    group.add_argument("--sample")
-    group.add_argument("--empirical", help="Counted whole-batch observations with their source")
-    group.add_argument("--weighed")
+    group.add_argument("--sample", help="Joint sample of weighing reports, or - for stdin")
+    group.add_argument("--empirical", help="Counted whole-batch observations with their source, or - for stdin")
+    group.add_argument("--weighed", help="Normalized weighing support without a selected point, or - for stdin")
     args = cli.parse_args()
     try:
         report = simulate(feed["read"](args.study), feed["read_optional"](args.feed),
-                          feed["read_optional"](args.sample), feed["read_optional"](args.weighed),
-                          empirical=feed["read_optional"](args.empirical))
+                          feed["read_observations"](args.sample), feed["read_observations"](args.weighed),
+                          empirical=feed["read_observations"](args.empirical))
         print(json.dumps(report, allow_nan=False))
     except (ValueError, TypeError, AttributeError, ArithmeticError, KeyError, IndexError, OSError, RuntimeError) as err:
         print(json.dumps(dict(admitted=False, grants=[], refusal="FCHEM-RUNG-OUT-OF-DOMAIN",

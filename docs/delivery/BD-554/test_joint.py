@@ -69,6 +69,9 @@ class FinishedTests(unittest.TestCase):
                    folder / "protocol.json", "--freeze-shift-K", "4", "--activity", folder / "regular.json",
                    "--empirical", folder / "finished-observations.json"]
         result = subprocess.run(command, check=True, stdout=subprocess.PIPE, timeout=30)
+        streamed = subprocess.run([*command[:-1], "-"], input=command[-1].read_bytes(),
+                                  check=True, stdout=subprocess.PIPE, timeout=30)
+        self.assertEqual(streamed.stdout, result.stdout)
         report = json.loads(result.stdout)
         self.assertEqual(len(report["draws"]), 2)
         for draw in report["draws"].values():
@@ -245,6 +248,26 @@ class FinishedTests(unittest.TestCase):
 
 
 class JointTests(unittest.TestCase):
+    def test_pipe_requires_one_complete_bounded_observation_document(self):
+        folder = HERE / "counted"
+        cmd = [sys.executable, "-IB", "-W", "error", HERE / "cycles.py", "blend",
+               folder / "recipe.json", folder / "synthetic-cards.json", folder / "finished.json",
+               folder / "protocol.json", "--freeze-shift-K", "4", "--empirical", "-"]
+        valid = (folder / "finished-observations.json").read_bytes()
+        duplicate = valid.replace(b"{", b'{"counts":{},', 1)
+        for data in (b"", b"\xff", valid[:-4], valid + valid, duplicate,
+                     b'{"ok":false}', valid.ljust(16 * 1024 * 1024 + 1)):
+            with self.subTest(size=len(data)):
+                run = subprocess.run(cmd, input=data, stdout=subprocess.PIPE, timeout=30)
+                self.assertEqual(run.returncode, 2)
+                refusal = json.loads(run.stdout)
+                self.assertEqual(refusal["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+                self.assertFalse(refusal["admitted"])
+                self.assertEqual(refusal["grants"], [])
+                self.assertNotIn("draws", refusal)
+                if len(data) > 16 * 1024 * 1024:
+                    self.assertIn("16 MiB", refusal["reason"])
+
     def test_portable_example_from_cli_preserves_unexpanded_draws(self):
         folder = HERE / "counted"
         cmd = [sys.executable, "-IB", "-W", "error", HERE / "cycles.py", "blend",

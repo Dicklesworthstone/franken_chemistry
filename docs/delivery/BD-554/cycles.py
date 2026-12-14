@@ -9,6 +9,7 @@ from pathlib import Path
 ex = runpy.run_path(str(Path(__file__).with_name("exposure.py")))
 slab, check, read, read_optional, positive = (ex[k] for k in ("slab", "check", "read", "read_optional", "positive"))
 nonnegative = slab["nonnegative"]
+read_observations = slab["common"]["read_observations"]
 
 
 def assembly(layers, probe, hot_K, strain, loaded_k_W_mK, contact_resistance):
@@ -280,9 +281,9 @@ def main():
         b.add_argument(name)
     b.add_argument("--freeze-shift-K", required=True, type=float)
     balance = b.add_mutually_exclusive_group()
-    balance.add_argument("--weighed")
-    balance.add_argument("--sample")
-    balance.add_argument("--empirical", help="Counted whole-batch observations with their source")
+    balance.add_argument("--weighed", help="Individual weighing report, or - for stdin")
+    balance.add_argument("--sample", help="Joint sample of weighing reports, or - for stdin")
+    balance.add_argument("--empirical", help="Counted whole-batch observations with their source, or - for stdin")
     b.add_argument("--pooled-control", nargs=2, metavar=("RECIPE", "OBSERVATIONS"),
                    help="Compare against a final mix of the same packages and counted selections")
     b.add_argument("--activity")
@@ -293,7 +294,7 @@ def main():
             result = compare(**read(args.test))
         elif args.empirical is not None:
             result = sample(read(args.recipe), read(args.cards), read(args.test), read(args.protocol),
-                            args.freeze_shift_K, read(args.empirical), read_optional(args.activity),
+                            args.freeze_shift_K, read_observations(args.empirical), read_optional(args.activity),
                             read_optional(args.relaxation), counted=True,
                             pooled=tuple(map(read, args.pooled_control)) if args.pooled_control else None)
         else:
@@ -301,7 +302,7 @@ def main():
             run = sample if args.sample is not None else blend
             selection = args.sample if args.sample is not None else args.weighed
             result = run(read(args.recipe), read(args.cards), read(args.test), read(args.protocol),
-                         args.freeze_shift_K, read_optional(selection), read_optional(args.activity),
+                         args.freeze_shift_K, read_observations(selection), read_optional(args.activity),
                          read_optional(args.relaxation))
         print(json.dumps(result, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, IndexError, AttributeError, ValueError, RuntimeError) as err:
