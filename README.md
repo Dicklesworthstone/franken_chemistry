@@ -241,6 +241,11 @@ The 165 g recipe calls for about 45.9153 g of `pmdi`. The 46.4 g reading allows 
 after calibration, so `command_match.status` is `incompatible`. The gas calculation uses the
 dispensed masses and leaves the recipe unchanged.
 
+To [save and replay a counted batch](docs/delivery/BD-554/counted/README.md#save-the-readings-and-repeat-the-calculation),
+put `--save-sample NEW_FILE` before `--empirical`. Reuse the exact recipe and weighing files with
+`--replay-sample FILE` to recalculate the report, including any finished article. You can add
+checks on replay. The saved file holds the inputs, so the checks use the original readings.
+
 Rust callers can save a weighed feed with `RealizedComposition::to_replay_bytes()` and restore it
 with `feed.joint_support().replay(&bytes)`. Replay requires the same batch source, recipe, programmed
 total, calibration and reading ranges. It recomputes fractions from the readings and preserves the

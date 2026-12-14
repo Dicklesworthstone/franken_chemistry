@@ -68,8 +68,8 @@ from the earlier example with independently calculated article fields for this
 [weighing](finished-weighing.toml). The final indications are 95 and 95.9 g. Applying the same
 scale and offset as the matching feed gives 94.907 and 95.9939 g. Each separate feed indication
 gets its own offset. The whole article gets one. All 128 corners of the indication and calibration
-box were used to calculate the example projections. These reports are reference inputs, with native
-CLI reproduction still pending.
+box were used to calculate the example projections. The Rust recipe example reproduces every
+field of these reports from the readings below.
 
 In [the thermal inputs](finished.json), `retained_pcm` replaces both `rho_kg_m3` and
 `active_mass_fraction`. Supply the positive face area in m², the active slot names and a source
@@ -108,8 +108,39 @@ For a single selection, pass a full individual report to `exposure.py blend --we
 The Rust recipe example accepts `--empirical SOURCE` after the weighing path, followed for each
 observation by `--count N --balance-point SCALE OFFSET_G LABEL`, one `--feed-reading SLOT GRAMS`
 per slot and `--article-reading GRAMS` if the weighing includes an article.
-Reserve `--count` as the separator. This path is pending native build verification.
-The Python example above uses previously issued individual reports.
+Reserve `--count` as the separator.
+
+## Save the readings and repeat the calculation
+
+Use the built `fchem-formulation` example executable as `recipe` on your path. Run both
+commands on the same host or copy the binary sample between hosts. With a remote build,
+the file is created on the machine running the example. Choose a new output location.
+
+```sh
+D=docs/delivery/BD-554
+C="$D/counted"
+work=$(mktemp -d "${BUILD_SSD:?}/scratch/finished.XXXXXXXX") || exit 1
+R=docs/lab-notebook/melting/variant.toml
+recipe weighed "$R" "$C/finished-weighing.toml" \
+  --save-sample "$work/finished.bin" --empirical 'synthetic finished pairs' \
+  --count 1 --balance-point 0.999 0.002 illustrative-joint-0 \
+  --feed-reading A_decanoic 30.671 --feed-reading A_dodecanoic 19.474 \
+  --feed-reading B_decanoic 42.794 --feed-reading B_hexadecanoic 7.061 --article-reading 95 \
+  --count 3 --balance-point 1.001 -0.002 illustrative-joint-4 \
+  --feed-reading A_decanoic 32.671 --feed-reading A_dodecanoic 17.474 \
+  --feed-reading B_decanoic 40.794 --feed-reading B_hexadecanoic 9.061 --article-reading 95.9
+recipe weighed "$R" "$C/finished-weighing.toml" \
+  --replay-sample "$work/finished.bin" > "$work/replayed.json"
+python3 -IB "$D/cycles.py" blend "$C/recipe.json" "$C/synthetic-cards.json" \
+  "$C/finished.json" "$C/protocol.json" --freeze-shift-K 4 \
+  --relaxation docs/lab-notebook/cooling-rate/rates.json --empirical "$work/replayed.json"
+```
+
+Keep the exact recipe and weighing files. Even changing a comment changes their digests.
+Replay checks the file checksum and recomputes each result from the counted readings.
+It accepts up to 2 MiB. Use `--replay-sample -` to read the binary file from standard
+input when both documents are paths. To add a command check to the new report, put
+`--check-command` before `--replay-sample`. The checksum cannot authenticate the source.
 
 ## What the averages mean
 
