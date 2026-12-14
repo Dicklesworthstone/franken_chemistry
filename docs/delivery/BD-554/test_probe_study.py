@@ -16,6 +16,17 @@ def reading(channel, use, time, a, b):
     return {"channel": channel, "use": use, "time_s": time, "candidate_K": a, "uniform_K": b}
 
 
+def dense_study():
+    archive = HERE.parents[1]/"lab-notebook/cooling-rate/probe.jsonl"
+    try:
+        runs = [json.loads(line) for line in archive.read_text().splitlines()[3:5]]
+    except json.JSONDecodeError as exc:
+        raise AssertionError(f"Invalid dense study in {archive}, expected JSON on lines 4 and 5") from exc
+    grids = [([c["gain_J_m2"][-1] for c in run["cases"]], study["signals"](run["cases"], run["uniform"]))
+             for run in runs]
+    return grids, runs[0]["study"]["error_K"]
+
+
 class FiniteProbe(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -211,17 +222,37 @@ class SignalComparison(unittest.TestCase):
         self.assertEqual((touching["samples"], touching["indistinguishable_pairs"]), ([], 2))
         done = plan(grids, .25, after=rest, matches=[[0], [1]])
         self.assertEqual((done["eligible"], done["samples"], done["indistinguishable_pairs"]), (0, [], 2))
+        self.assertEqual(done["precision"], dict(identical_pairs=2, smallest_positive_gap_K=None, witness=None))
         known = plan(grids, .25, after=key, matches=[[1], [1]])
         self.assertEqual((known["opposite_pairs"], known["samples"]), (0, []))
+        self.assertEqual(known["precision"], dict(identical_pairs=0, smallest_positive_gap_K=None, witness=None))
         for matches in ([[0]], [[0], []], [[0], [2]], [[0], [1, 1]], [[True], [1]]):
             with self.assertRaises(ValueError):
                 plan(grids, .25, after=key, matches=matches)
+        for bad in ((float("nan"), 300), (300, True), (300,), (300, float("inf"))):
+            invalid = {**x, rest: [bad, x[rest][1]]}
+            with self.assertRaisesRegex(ValueError, "paired finite"):
+                plan([([1, -1], invalid)], .25, after=key, matches=[[0, 1]])
+
+    def test_future_precision_uses_hardest_fixed_history_and_strict_sensor_limit(self):
+        past, earlier, later = (1, "probe_center", 1), (1, "rest_face", 5), (2, "probe_center", 1)
+        # The second case can fit on either grid. It differs from case 0 by
+        # 2 K then 0 K on grid 0, or 0 K then 1 K on grid 1, in the control.
+        x = {past: [(300, 300)]*3, earlier: [(300, 300), (300, 302), (300, 300)],
+             later: [(300, 300)]*3}
+        y = {past: x[past], earlier: x[later], later: [(300, 300), (300, 301), (300, 300)]}
+        grids = [([1, -1, 0], data) for data in (x, y)]
+        for error, count in ((.5, 2), (.499, 1)):
+            plan = study["minimum_samples"](grids, error, matches=[[0, 1, 2], [1]], after=past)
+            self.assertEqual(plan["indistinguishable_pairs"], count)
+            self.assertEqual(plan["precision"], dict(identical_pairs=1, smallest_positive_gap_K=1,
+                witness=dict(positive=0, nonpositive=1, grids=[0, 1], use=2, channel="probe_center", time_s=1)))
+        self.assertEqual(len(plan["samples"]), 2)
+        self.assertNotIn("precision", study["minimum_samples"](grids, .5))
 
     def test_dense_first_probe_and_rest_leave_different_questions(self):
-        archive = HERE.parents[1]/"lab-notebook/cooling-rate/probe.jsonl"
-        runs = [json.loads(line) for line in archive.read_text().splitlines()[3:5]]
-        grids = [([c["gain_J_m2"][-1] for c in run["cases"]], study["signals"](run["cases"], run["uniform"]))
-                 for run in runs]
+        grids, error = dense_study()
+        self.assertEqual(error, .01)
         first, rest = (1, "probe_center", 60), (1, "rest_face", 300)
         for keys in ([first], [first, rest]):
             samples = [reading(k[1], k[0], k[2], *grids[1][1][k][49]) for k in keys]
@@ -235,13 +266,11 @@ class SignalComparison(unittest.TestCase):
                 self.assertEqual(plan["matching_cases"], 14)
                 self.assertEqual(plan["samples"], [])
                 self.assertEqual((plan["opposite_pairs"], plan["indistinguishable_pairs"]), (28, 28))
+                self.assertEqual(plan["precision"]["identical_pairs"], 2)
+                self.assertAlmostEqual(plan["precision"]["smallest_positive_gap_K"], .00014802873545, places=11)
 
     def test_smallest_schedule_preserves_the_same_opposing_pairs_on_both_grids(self):
-        archive = HERE.parents[1]/"lab-notebook/cooling-rate/probe.jsonl"
-        runs = [json.loads(line) for line in archive.read_text().splitlines()[3:5]]
-        grids = [([c["gain_J_m2"][-1] for c in run["cases"]], study["signals"](run["cases"], run["uniform"]))
-                 for run in runs]
-        error = runs[0]["study"]["error_K"]
+        grids, error = dense_study()
         plan = study["minimum_samples"](grids, error)
         chosen = [(s["use"], s["channel"], s["time_s"]) for s in plan["samples"]]
         self.assertEqual(chosen, [(1, "probe_center", 60), (1, "rest_face", 300)])

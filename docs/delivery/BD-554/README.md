@@ -1102,6 +1102,56 @@ observed difference was 0.792 K and the conditional limit 0.548 K. For RT28HC at
 uncertainties. Check sensor offsets and positions, plate contact, lateral losses and nominal
 properties before adjusting phase kinetics. The original predictions and success criteria are unchanged.
 
+### Could a constant sensor offset explain the panel history?
+
+**For RT28HC at 12 K, no single offset satisfies the nominal storage limits.** This was
+the one case that met both original accuracy targets. The following retrospective check
+uses the same [Fantucci et al. data](https://data.mendeley.com/datasets/ygxk82g498/1) (CC BY 4.0).
+It leaves the frozen forecasts, the scores and the whole-run diagnostic above unchanged.
+
+```sh
+python3 -IB "$D/heat_meter.py" /path/to/Dataset.txt --storage-windows
+```
+
+Read `posthoc_windows.cases`. Each row uses all 33,670 nonempty intervals between the 260
+recorded times. Corrections **add** to core temperature. Intervals with shared samples are
+correlated. Counts describe the history and carry no statistical significance on their own.
+
+| Test | Intervals exceeding the limit at zero correction | Allowable constant correction (K) | Nominal limit (K s) | Minimum possible limit with any constant correction (K s) |
+|---|---:|---:|---:|---:|
+| RT28HC, 12 K | 3,954 | none | 89,458 | 101,763 |
+| RT28HC, 6 K | 6,351 | +0.521 to +0.954 | 77,586 | 64,209 |
+| SP26E, 12 K | 680 | +0.117 to +0.835 | 100,826 | 76,376 |
+| SP26E, 6 K | 8,135 | +0.339 to +1.216 | 85,065 | 49,688 |
+
+For RT28HC at 12 K, samples 102–165 require at least +1.033 K. Samples 167–229 allow at
+most +0.463 K (zero-based indices). Thus both this case's `interval_K` and the four-test
+`shared_interval_K` are null. The other three intervals are necessary conditions only.
+
+**Calculation.** Retain the one-dimensional assumptions above, symmetric resistance widths,
+perfect interfaces and a core sensor at the resistance midpoint. At resistance coordinate
+`s` from the front plate the midpoint weight is `min(s, R−s)/2`. Multiply each layer's
+full areal storage span by its mean weight and sum to get the limit B in K s. Use the
+**whole** plate temperature range even on short intervals, since earlier heating can affect
+the starting state. Assume linear interpolation between recorded temperatures.
+
+Let S accumulate the integral of plate average minus core temperature. Over an interval
+of duration Δt a constant correction b must satisfy `|ΔS − b Δt| ≤ B`. Intersect those
+closed intervals in b. The `lower` and `upper` entries identify the two limiting windows.
+
+To check the smallest possible B, plot S against time. Subtracting a straight line of
+slope b leaves the vertical distance between a point and a chord spanning it unchanged.
+That distance is a lower bound on the range of `S − b t`, which equals the largest
+absolute corrected integral over all windows. `minimum_budget` reports a three-point
+bound (`knots`, `witness_K_s`) and the actual range (`attained_K_s`) at the chord's slope
+(`correction_K`). For a straight line the range is zero and no triple is needed.
+
+For RT28HC at 12 K, samples 32, 100 and 166 give 101,763 K s even after allowing the
+best offset (+0.745 K). The minimum increase in the midpoint-weighted limit is about
+**13.8%**. This discrepancy cannot be assigned to latent heat
+alone. Check synchronized readings, calibration, sensor depth, actual layer properties,
+plate contact and edge losses before changing the phase model.
+
 ## Ternary calorimetry check
 
 **Both ideal predictions missed the targets.** [Kant et al., Tables 2 and 3](https://pure.tue.nl/ws/portalfiles/portal/106457116/1_s2.0_S235248471630049X_main.pdf#page=4)
@@ -1516,6 +1566,12 @@ python3 -IB "$D/probe_study.py" PUF-PCM5.0 "$D/foam_pu.json" "$D/foam_layout.jso
   An empty list can mean either no opposing pairs or no separable pairs. Check `opposite_pairs`
   and `indistinguishable_pairs`. The [50 kPa example](../../lab-notebook/cooling-rate/PROBES.md#which-readings-can-we-leave-out)
   shows why a finer grid can leave more cases ambiguous.
+- Use `--readings readings.json --plan-next` to choose the remaining measurements after the
+  latest supplied observation. On each use the probe samples precede the rest reading.
+  `next_plan.samples` uses only histories that fit every previous reading on the same grid.
+  A case matching either grid keeps both gain predictions. A sign change therefore remains
+  ambiguous even when the compatible thermometer trace comes from only one grid.
+  You can request both plans in the same run.
 - Add `--readings readings.json` to filter cases using paired readings. The following abbreviated
   example shows the format for the 50 kPa study. Match the specimen, selected profile, pressure,
   contact duration and rest duration. Use the same geometry, preparation and boundary conditions.
@@ -1541,6 +1597,16 @@ remaining gains are strictly positive, nonpositive if all are at most zero, and 
 predictions for any case matching on either grid. A failed fit on either grid still refuses.
 All ranges describe sampled models only. Uncertainty in the actual apparatus, calibration, freezing
 curves and thermal contact needs independent measurements.
+
+To assess finer **future** readings, keep the earlier matches fixed. For each opposing pair,
+take the largest absolute difference across both articles and all remaining times, then
+the smallest such difference across compatible grid combinations. `next_plan.precision`
+counts pairs with zero gap. With no times left (`eligible: 0`) every pair has zero gap.
+For all other pairs to be distinguishable on the full remaining schedule, twice the future
+absolute error must be **strictly below** `smallest_positive_gap_K`. Equality allows overlap.
+The witness gives the two case indices, corresponding grids (0 base, 1 finer) and a time of
+maximum separation. The gap and witness are null if no positive gap exists. See the
+[worked continuation](../../lab-notebook/cooling-rate/PROBES.md#what-should-we-measure-next).
 
 ## Buried sensor and real robot contacts
 

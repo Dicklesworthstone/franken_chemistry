@@ -22,6 +22,17 @@ At 300 s B alone stores 10.615 kJ/m² in transitions and 6.371 in sensible heat.
 
 At 22 °C, holding the pooled reference fixed and perturbing the B-facing stack alone, the 60 s advantage disappears near k = 0.0297 W/(m K), front contact resistance 0.0187 m² K/W, 74% accessible transition capacity or +1.8 K translation of its heating curve. These are one-at-a-time numerical crossings at two resolutions, conditional on this example. They are not confidence limits. Internal contact at 10 m² K/W did not reverse the comparison at 60 s. Start the physical comparison with like-density specimens, measured phase history, DSC on the heating branch after controlled rest, measured through-thickness conductivity and contact resistance. Test both layer orders, dispersed, pooled, B alone and pure decanoic with blinded front and rear fluxes and embedded sensors at 18 and 22 °C start. Compare integrated heat at 60, 300 and 900 s before using any cooling claim.
 
+## Could sensor bias explain the discrepancy?
+
+The original RT28HC 12 K forecast passed both error criteria. On 14 December we checked
+the same records over every pair of measurement times. Under the nominal stack assumptions
+one interval requires adding at least 1.033 K to the center readings and another permits
+at most 0.463 K. Even the best constant correction would need a midpoint-weighted storage
+limit about 13.8% higher. The other three runs each allow a range of corrections.
+See the [four-panel calculation and replay](../../delivery/BD-554/README.md#could-a-constant-sensor-offset-explain-the-panel-history).
+This retrospective check leaves the original one pass and three misses intact. Verify sensor
+location and temperature calibration independently before interpreting the discrepancy.
+
 ## Completed work and evidence
 
 - [x] Implement and test layer resistance, insulation and imposed plates, inverse enthalpy jumps, hysteresis with memory, reversal, partial state, rejection of ambiguity and contact units. Fix accumulation at near equilibrium. Preserve the pre-reveal code in snapshot.

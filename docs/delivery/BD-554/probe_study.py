@@ -39,6 +39,20 @@ def distance(a, b):
     return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
 
 
+def pair_overlaps(sensors, i, j, error):
+    """Each bit marks an overlapping sample for one fixed pair of histories."""
+    overlaps, peaks = [], []
+    for (a, left), (b, right) in product(sensors[i], sensors[j]):
+        gaps = [distance(x[i], y[j]) for x, y in zip(left, right, strict=True)]
+        overlaps.append(sum(1 << k for k, d in enumerate(gaps) if d <= 2*error))
+        peak = max(gaps, default=0.)
+        if peak == 0:
+            return overlaps, (0., a, b, None)
+        peaks.append((peak, a, b, gaps.index(peak)))
+    # The hardest grid combination sets the precision needed for this pair.
+    return overlaps, min(peaks)
+
+
 def minimum_samples(grids, error, *, matches=None, after=None):
     """Preserve every distinguishable opposing pair with the fewest paired observations."""
     check(1 <= len(grids) <= 2 and cycles["nonnegative"](error) and isfinite(2*error),
@@ -56,13 +70,15 @@ def minimum_samples(grids, error, *, matches=None, after=None):
         keys = [k for k in keys if k > after]
         check(len(keys) <= 16, "plan at most 16 remaining resolved sampling times")
     sensors = [[] for _ in range(n)]
-    for (gains, columns), indices in zip(grids, matches, strict=True):
+    for grid, ((gains, columns), indices) in enumerate(zip(grids, matches, strict=True)):
         check(len(gains) == n and all(map(isfinite, gains)) and all(len(columns[k]) == n for k in keys)
               and 0 < len(indices) == len(set(indices)) <= n
               and all(type(i) is int and 0 <= i < n for i in indices), "align the sensor cases")
         trace = [columns[k] for k in keys]
+        check(all(len(pair) == 2 and all(map(foam["positive"], pair)) for column in trace for pair in column),
+              "need paired finite temperatures in kelvin")
         for i in indices:
-            sensors[i].append(trace)
+            sensors[i].append((grid, trace))
     wins, losses = set(), set()
     for gains, _ in grids:
         # A change of sign puts the same case on both sides, as in refinement().
@@ -76,18 +92,22 @@ def minimum_samples(grids, error, *, matches=None, after=None):
     full = (1 << len(keys)) - 1
     insufficient = bytearray(full+1)
     ambiguous = 0
-    for i, j in product(wins, losses):
-        overlaps = []
-        for left, right in product(sensors[i], sensors[j]):
-            overlap = sum(1 << k for k in range(len(keys)) if distance(left[k][i], right[k][j]) <= 2*error)
-            if overlap == full:
-                # Even the full schedule cannot distinguish this pair.
-                ambiguous += 1
-                break
-            overlaps.append(overlap)
+    identical = 0
+    closest = witness = None
+    for i, j in product(sorted(wins), sorted(losses)):
+        overlaps, (gap, a, b, k) = pair_overlaps(sensors, i, j, error)
+        if full in overlaps:
+            ambiguous += 1
         else:
             for mask in overlaps:
                 insufficient[mask] = 1
+        if after is not None:
+            if gap == 0:
+                identical += 1
+            elif closest is None or gap < closest:
+                closest = gap
+                u, c, t = keys[k]
+                witness = dict(positive=i, nonpositive=j, grids=[a, b], use=u, channel=c, time_s=t)
 
     # Subsets of an insufficient schedule also fail. Descending order propagates
     # every exclusion once, then the lowest mask breaks ties by earliest finish.
@@ -106,7 +126,9 @@ def minimum_samples(grids, error, *, matches=None, after=None):
     if after is not None:
         result.update(after=dict(use=after[0], channel=after[1], time_s=after[2]),
                       matching_cases=len(wins | losses), matching_histories_by_grid=list(map(len, matches)),
-                      sign_changes=sorted(wins & losses))
+                      sign_changes=sorted(wins & losses),
+                      precision=dict(identical_pairs=identical, smallest_positive_gap_K=closest,
+                                     witness=witness))
     return result
 
 

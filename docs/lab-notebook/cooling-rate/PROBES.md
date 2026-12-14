@@ -77,6 +77,22 @@ pair of probe midpoint readings 10 s into the first contact separates all 1,440 
 on both grids. The [replay](#replay) prints the schedule for the selected inputs. Choose
 line 4 for the closely spaced resistances or line 1 for the original seven values.
 
+### What should we measure next?
+
+Suppose we observe only the 60 s probe readings from finer-grid case 49 at 50 kPa.
+With ±0.01 K error, 42 cases still fit on at least one grid. Of 448 opposing pairs,
+136 would overlap even with all six remaining observations. The paired surface reading
+at the end of the first rest separates the other 312 by itself.
+
+After that reading, 14 cases remain. The two additional probe samples archived on line 7
+leave the same set. **None of the 28 opposing pairs can be separated by the four remaining
+observations at this precision.** Two pairs come from the same cases (61 and 67) with
+opposite predictions across grids. More precise readings cannot resolve that disagreement.
+For the other 26, the smallest positive gap is about 0.000148 K, between cases 61 and 67
+on the finer grid at the second rest. Distinguishing all 26 would require future errors
+strictly below half this gap in the simulation. These synthetic temperatures give no
+assurance of that precision in a real experiment. Measure third-use heat directly.
+
 ### Cross-grid predictions
 
 We treated each finer simulation's earlier readings as synthetic input to the base grid. One
@@ -135,8 +151,10 @@ row = json.loads(rows[line-1])
 probe = runpy.run_path("docs/delivery/BD-554/probe_study.py")
 actual = probe["run"](probe["foam"]["inventory"](), row["specimen"], row["base_test"], row["layout"],
                       row["study"], row["compression"]["assumptions"], row["readings"],
-                      refine="refinement" in row, plan_readings=True)
+                      refine="refinement" in row, plan_readings=True, plan_next=row["readings"] is not None)
 print(actual.pop("reading_plan"))
+if "next_plan" in actual:
+    print(actual.pop("next_plan"))
 print(actual["refinement"]["combined"] if "refinement" in actual else actual["compatible"])
 if actual != row:
     raise SystemExit("replay differs, check source identity and numerical differences")

@@ -428,6 +428,99 @@ def article():
 
 
 class Meter(unittest.TestCase):
+    def test_midpoint_integrates_outer_and_central_storage_independent_of_cells(self):
+        budget = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["midpoint_budget"]
+        # R=6. The three layers have mean weights 0.5, 1.25, 0.5.
+        layers = [unit, dict(unit, name="core", melt=plateau, initial_J_g=0), dict(unit, name="b")]
+        self.assertEqual(budget(layers, 299, 301), .5*2+1.25*12+.5*2)
+        for n in (1, 4, 8):
+            self.assertEqual(budget([dict(p, cells=n) for p in layers], 299, 301), 17)
+        for bad in ([], layers[:2], [unit, unit, dict(unit, k_W_mK=.001)],
+                    [dict(unit, resistance_before=.01)], [dict(unit, initial_K=302)]):
+            with self.assertRaises(ValueError):
+                budget(bad, 299, 301)
+
+    def test_cancelling_core_errors_can_rule_out_every_constant_correction(self):
+        meter = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))
+        plates = [[t, 299, 301] for t in (0, 3, 6, 9, 12)]
+        core = [299, 299, 300, 301, 301]
+        self.assertEqual(meter["storage_check"]([unit], plates, core)["mean_plate_minus_core_K"], 0)
+        out = meter["window_check"]([unit], plates, core)
+        self.assertEqual(out["budget_K_s"], .5)
+        self.assertEqual((out["windows"], out["violations_at_zero"]), (10, 8))
+        self.assertEqual(out["lower"], dict(start=0, end=1, duration_s=3, correction_K=5/6))
+        self.assertEqual(out["upper"], dict(start=3, end=4, duration_s=3, correction_K=-5/6))
+        self.assertIsNone(out["interval_K"])
+
+    def test_individually_compatible_panels_need_not_share_an_offset(self):
+        meter = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))
+        plates = [[[0, 290, 310], [1e6, 290, 310]]]*4
+        targets = [[[300-273.15]]*2 for _ in plates]
+        shared = meter["panel_windows"](plates, targets)
+        lo, hi = shared["shared_interval_K"]
+        self.assertLess(lo, 0)
+        self.assertGreater(hi, 0)
+        targets[1] = [[298-273.15]]*2
+        targets[3] = [[302-273.15]]*2
+        split = meter["panel_windows"](plates, targets)
+        self.assertTrue(all(case["interval_K"] for case in split["cases"].values()))
+        self.assertIsNone(split["shared_interval_K"])
+        self.assertEqual((split["lower_case"], split["upper_case"]), ("RT28HC-6K", "SP26E-6K"))
+
+    def test_window_bounds_use_elapsed_time_global_span_and_closed_intervals(self):
+        run = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["window_check"]
+        plates = [[1, 299, 301], [2, 300, 300], [5, 300, 300]]
+        for sign in (-1, 1):
+            out = run([unit], plates, [300-sign]*3)
+            self.assertEqual(out["interval_K"], [sign-.125, sign+.125])
+            self.assertEqual(out["violations_at_zero"], 3)
+        out = run([unit], plates, [299, 300, 300])
+        self.assertEqual(out["violations_at_zero"], 0)
+        self.assertEqual(out["interval_K"], [0, 1/6])
+        flat = run([unit], [[0, 300, 300], [1, 300, 300]], [300, 300])
+        self.assertEqual(flat["interval_K"], [0, 0])
+        self.assertEqual(flat["minimum_budget"], dict(knots=None, witness_K_s=0, correction_K=0, attained_K_s=0))
+
+    def test_minimum_budget_is_invariant_to_constant_bias_and_sign(self):
+        run = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["window_check"]
+        plates = [[t, 299, 301] for t in (1, 3, 9)]
+        # Areas 2 and -6 give a chord of slope -0.5 and an excursion of 3 K s.
+        for sign in (1, -1):
+            for shift in (0, 3):
+                core = [300+shift+sign*d for d in (-2, 0, 2)]
+                result = run([unit], plates, core)["minimum_budget"]
+                self.assertEqual(result, dict(knots=[0, 1, 2], witness_K_s=3, correction_K=-.5*sign-shift,
+                                              attained_K_s=3))
+        self.assertEqual(run([unit], plates, [298]*3)["minimum_budget"],
+                         dict(knots=None, witness_K_s=0, correction_K=2, attained_K_s=0))
+
+    def test_minimum_budget_matches_every_chord_and_every_corrected_window(self):
+        from itertools import combinations, product
+        fn = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["minimum_budget"]
+        times = [0, 1, 4, 5, 7, 11]
+        for areas in product((-2, 0, 1), repeat=5):
+            # Exhaust the triples without selecting hull edges.
+            gap = max(abs(sum(areas[i:k])-sum(areas[i:j])*(times[k]-times[i])/(times[j]-times[i]))
+                      for i, k, j in combinations(range(6), 3))
+            result = fn(times, areas)
+            bias = result["correction_K"]
+            largest = max(abs(sum(areas[i:j])-bias*(times[j]-times[i])) for i, j in combinations(range(6), 2))
+            self.assertAlmostEqual(result["witness_K_s"], gap, places=12)
+            self.assertAlmostEqual(result["attained_K_s"], gap, places=12)
+            self.assertAlmostEqual(largest, gap, places=12)
+
+    def test_window_refuses_malformed_measurements_and_nonfinite_integrals(self):
+        run = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["window_check"]
+        start, end = [0, 299, 301], [1, 299, 301]
+        for samples in ([True, 300], [300], ["300", 300], [0, 300], [float("nan"), 300]):
+            with self.assertRaises(ValueError):
+                run([unit], [start, end], samples)
+        for last in (start, [-1, 299, 301], [1, False, 301], [1, 299, 0], [1, 300], [1e308, 299, 301]):
+            with self.assertRaises(ValueError):
+                run([unit], [start, last], [297, 297])
+        with self.assertRaises(ValueError):
+            run([unit], [[t, 299, 301] for t in range(1025)], [300]*1025)
+
     def test_storage_offset_and_time_weights(self):
         diagnostic = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["storage_check"]
         # R=2, 2 J/m² sensible span and 10 J/m² transition over 12 s.

@@ -333,6 +333,11 @@ Use [the blend comparison](docs/delivery/BD-554/README.md#which-blends-trade-upt
 to see the trade-offs for every command, or [test explicit uptake and recovery targets](docs/delivery/BD-554/README.md#can-the-same-blend-meet-both-targets)
 on both grids.
 
+For a contact experiment, [choose the next paired temperature reading](docs/lab-notebook/cooling-rate/PROBES.md#what-should-we-measure-next)
+from the histories that still match earlier observations. In a separate [measured panel comparison](docs/delivery/BD-554/README.md#could-a-constant-sensor-offset-explain-the-panel-history),
+the only forecast to meet both error targets still had a temperature discrepancy that no constant
+sensor offset could explain under the nominal storage assumptions.
+
 With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
 net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed
 and achieved indices there. The coupled report also evaluates the index at the selected balance readings,
