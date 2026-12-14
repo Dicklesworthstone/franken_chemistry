@@ -4,6 +4,7 @@ Nominal properties from the workbook, Tables 1 and 2 (CC BY 4.0). The original
 forecasts were frozen before scoring. Replays are retrospective comparisons.
 """
 import argparse
+from fractions import Fraction
 from hashlib import sha256
 from itertools import accumulate, pairwise
 import json
@@ -162,6 +163,11 @@ def midpoint_budget(layers, low, high):
 
 
 def minimum_budget(times, areas):
+    knots, gap, bias, attained = minimum_span(times, list(accumulate(areas, initial=0.)))
+    return dict(knots=knots, witness_K_s=gap, correction_K=bias, attained_K_s=attained)
+
+
+def minimum_span(times, total):
     """Smallest window budget possible with any one constant correction.
 
     Let S be the cumulative integral. The worst corrected window is the
@@ -171,8 +177,6 @@ def minimum_budget(times, areas):
     lines touch an edge and an opposite vertex. The edge slope attains
     the bound. Only the knots spanned by each hull edge need inspection.
     """
-    total = list(accumulate(areas, initial=0.))
-
     def slope(i, j):
         value = (total[j]-total[i])/(times[j]-times[i])
         check(isfinite(value), "nonfinite storage slope")
@@ -195,7 +199,7 @@ def minimum_budget(times, areas):
     corrected = [s-bias*(t-times[0]) for t, s in zip(times, total, strict=True)]
     attained = max(corrected)-min(corrected)
     check(isfinite(gap) and all(map(isfinite, corrected)) and isfinite(attained), "nonfinite storage fit")
-    return dict(knots=knots, witness_K_s=gap, correction_K=bias, attained_K_s=attained)
+    return knots, gap, bias, attained
 
 
 def window_check(layers, forcing, core_K):
@@ -291,18 +295,194 @@ def interface_score(base, fine, observed):
                 mesh_core_mae_K=abs(base["core"]-fine["core"]).mean())
 
 
-def interface_replay(plates, targets, relaxation=None):
-    check(len(plates) == len(targets) == len(TESTS), "need all four panel histories")
+def board_balance(spec, times, plate_C, inside_C, flux):
+    """Necessary interval balance for a uniform board with unknown constant k and meter bias.
+
+    Integrating the heat equation from the plate to the interface weights
+    changes in storage at depth x by 1-x/L. The integral of inward plate
+    flux minus k*(plate-inside)/L is thus bounded by half the board's
+    sensible span. Let k carry the unknown meter sign. A constant offset
+    adds a straight line to the cumulative integral. As in minimum_budget,
+    every point-to-chord residual must fit the same bound for one fixed k.
+    """
+    layer = slab["Layer"](**spec)
+    check(layer.contact == layer.capacity == 0 and 2 <= len(times) <= 300,
+          "use a sensible board with no contact jumps and 2 to 300 knots")
+    rows = list(zip(times, plate_C, inside_C, flux, strict=True))
+    t, a, b, q = slab["numeric_rows"](rows, 4)
+    check(t[0] >= 0 and t[-1] <= 172800 and np.all(t == np.floor(t)) and np.all(t[1:] > t[:-1])
+          and min(a) > -273.15 and min(b) > -273.15, "need whole seconds in 48 h and temperatures above zero K")
+
+    # Dataset.txt records seconds and hundredths. Work in those units before
+    # converting to kelvin. A zero chord must never become a tiny divisor.
+    def hundredths(values):
+        check(np.all(abs(values) <= 100000), "outside board signal range")
+        integers = np.rint(values*100).astype(np.int64)
+        check(np.all(integers/100 == values), "expected measurements in hundredths")
+        return integers
+
+    t = t.astype(np.int64)
+    dt = np.diff(t)
+    a, b, q = map(hundredths, (a, b, q))
+    start = int(hundredths(np.array([layer.initial]))[0])-27315
+    span = int(max(start, max(a), max(b))-min(start, min(a), min(b)))
+    capacity = spec["rho_kg_m3"]*spec["thickness_m"]*spec["cp_J_kgK"]
+    check(0 < capacity <= 1000000 and int(capacity) == capacity, "need whole board capacity in J/(m² K)")
+    limit = int(capacity)*span  # 200 times the storage bound in J/m²
+
+    def cumulative(values):
+        return np.r_[0, np.cumsum(dt*(values[1:]+values[:-1]))]
+
+    heat, drop = cumulative(q), cumulative(a-b)
+    thickness = spec["thickness_m"]
+    result = board_limits(t, heat, drop, limit, thickness)
+    result["least_storage"] = least_board_storage(t, heat, drop, limit)
+    result["rounding"] = rounding_check(t, heat, drop, limit, int(capacity), thickness)
+    return result
+
+
+def least_board_storage(t, heat, drop, limit):
+    """Minimize the required storage over signed conductance and offset.
+
+    For a trial conductance g the hull finds the best constant offset
+    and a worst chord. Its absolute residual |Y-gX| bounds the objective
+    below at *every* g. Two such chords can certify the optimum where
+    their opposing slopes meet. Include zero as a limiting conductance.
+    """
+    # Convert before products. The cumulative values are scaled by 200.
+    times, q, x = t.tolist(), heat.tolist(), drop.tolist()
+
+    def chord(values, knots):
+        i, k, j = knots
+        return values[k]-values[i]-Fraction((values[j]-values[i])*(times[k]-times[i]), times[j]-times[i])
+
+    gain, floor, witnesses = Fraction(0), 0, []
+    falling = rising = None
+    for _ in range(64):
+        corrected = [v-gain*u for v, u in zip(q, x, strict=True)]
+        knots, _, offset, value = minimum_span(times, corrected)
+        if value == floor:
+            break
+        slope = -chord(x, knots) if chord(corrected, knots) > 0 else chord(x, knots)
+        if slope == 0:
+            witnesses = [knots]
+            break
+        intercept = value-slope*gain
+        if slope < 0:
+            falling = slope, intercept, knots
+        else:
+            rising = slope, intercept, knots
+        if falling is None or rising is None:
+            gain = -intercept/slope
+        else:
+            a, b, left = falling
+            c, d, right = rising
+            gain = (b-d)/(c-a)
+            floor = a*gain+b
+            witnesses = [left, right]
+    else:
+        return None  # No matching lower and upper bounds within the work limit.
+
+    return dict(minimum_J_m2=float(value/200), multiple_of_limit=float(value/limit) if limit else None,
+                signed_conductance_W_m2K=float(gain), flux_offset_W_m2=float(offset/200),
+                witness_knots=witnesses)
+
+
+def rounding_check(t, heat, drop, limit, capacity, thickness):
+    """Conservative exclusion with half a reporting increment per reading.
+
+    On a chord with left and right durations u,v, a signal error e moves
+    its integrated residual by at most 2*e*u*v/(u+v) <= e*duration/2.
+    In units of 1/200 this adds duration/2 for flux and duration for
+    temperature drop (two channels). The temperature span can grow 0.01 K.
+    """
+    duration = int(t[-1]-t[0])
+    base = limit+capacity+(duration+1)//2
+    # First bound |k|/L from one well-excited chord. The bound must
+    # hold even if both temperature errors favor a larger conductance.
+    x = drop*duration-drop[-1]*(t-t[0])
+    k = int(abs(x).argmax())
+    lower = abs(int(x[k]))-duration**2
+    if lower <= 0:
+        return dict(excluded=False, reason="insufficient temperature variation")
+    y = int(heat[k])*duration-int(heat[-1])*int(t[k]-t[0])
+    upper = abs(y)+base*duration
+    conductance = (upper+lower-1)//lower
+    expanded = base+conductance*duration
+    if expanded*duration >= 2**62:
+        return dict(excluded=False, reason="rounding bound exceeds integer range")
+    relaxed = board_limits(t, heat, drop, expanded, thickness)
+    return dict(excluded=not relaxed["remaining_polarities"], bound_knots=[0, k, len(t)-1],
+                max_conductance_W_m2K=conductance, relaxed=relaxed)
+
+
+def board_limits(t, heat, drop, limit, thickness):
+    """Intersect the signed conductivity bounds for one specified storage allowance."""
+    lower = upper = None
+    for k in range(1, len(t)-1):
+        # All start/end pairs spanning this middle knot. Memory is quadratic
+        # in the number of knots, independent of the total number of triples.
+        duration = t[k+1:]-t[:k, None]
+        elapsed = t[k]-t[:k, None]
+
+        def residual(values):
+            # At most 4 * 2e7 * 172800² in magnitude, within int64.
+            return (values[k]-values[:k, None])*duration-(values[k+1:]-values[:k, None])*elapsed
+
+        x, y = residual(drop), residual(heat)
+        bound = limit*duration
+
+        def witness(index):
+            i, j = index
+            divisor = 200*duration[index]
+            return dict(knots=[int(i), k, int(j)+k+1], drop_K_s=x[index]/divisor, flux_J_m2=y[index]/divisor)
+
+        zero = x == 0
+        impossible = zero & (abs(y) > bound)
+        if impossible.any():
+            return dict(storage_limit_J_m2=limit/200, lower=None, upper=None, remaining_polarities=[],
+                        zero_drop_conflict=witness(tuple(np.argwhere(impossible)[0])))
+        if zero.all():
+            continue
+        # |y - signed_k*x/L| <= limit. Negative signed_k means positive outward.
+        signed = np.where(x < 0, -bound, bound)
+        low = np.divide(y-signed, x, out=np.full(x.shape, -np.inf), where=~zero)
+        high = np.divide(y+signed, x, out=np.full(x.shape, np.inf), where=~zero)
+        lo = np.unravel_index(low.argmax(), x.shape)
+        hi = np.unravel_index(high.argmin(), x.shape)
+        k_min, k_max = low[lo]*thickness, high[hi]*thickness
+        if lower is None or k_min > lower["signed_k_W_mK"]:
+            lower = dict(witness(lo), signed_k_W_mK=k_min)
+        if upper is None or k_max < upper["signed_k_W_mK"]:
+            upper = dict(witness(hi), signed_k_W_mK=k_max)
+    lo = lower["signed_k_W_mK"] if lower else -np.inf
+    hi = upper["signed_k_W_mK"] if upper else np.inf
+    signs = []
+    if lo <= hi:
+        if hi > 0:
+            signs.append("positive_inward")
+        if lo < 0:
+            signs.append("positive_outward")
+    return dict(storage_limit_J_m2=limit/200, lower=lower, upper=upper,
+                zero_drop_conflict=None, remaining_polarities=signs)
+
+
+def interface_replay(plates_C, targets, relaxation=None):
+    check(len(plates_C) == len(targets) == len(TESTS), "need all four panel histories")
     cases, runs = {}, {1: [], 2: []}
-    for i, (name, forcing, rows) in enumerate(zip(TESTS, plates, targets, strict=True)):
-        center, top, bottom, _, _ = slab["numeric_rows"](rows, len(CHANNELS))
-        times = slab["numeric_rows"](forcing, 3)[0]
+    for i, (name, measured, rows) in enumerate(zip(TESTS, plates_C, targets, strict=True)):
+        center, top, bottom, q_top, q_bottom = slab["numeric_rows"](rows, len(CHANNELS))
+        times, front, rear = slab["numeric_rows"](measured, 3)
         check(len(times) == len(center), "unpaired panel history")
+        forcing = list(zip(times, front+273.15, rear+273.15, strict=True))
         interfaces = list(zip(times, top+273.15, bottom+273.15, strict=True))
         for scale in runs:
             runs[scale].append(separated(i < 2, forcing, interfaces, scale, relaxation))
         case = interface_score(runs[1][-1], runs[2][-1], rows)
-        case["insert_storage"] = window_check(specimen(i < 2, "branches", 1)[1:-1], interfaces, center+273.15)
+        layers = specimen(i < 2, "branches", 1)
+        case["insert_storage"] = window_check(layers[1:-1], interfaces, center+273.15)
+        case["board_balance"] = dict(upper=board_balance(layers[0], times, front, top, q_top),
+                                     lower=board_balance(layers[-1], times, rear, bottom, q_bottom))
         cases[name] = case
 
     def pool(group):
@@ -321,8 +501,8 @@ def replay(path, relaxation=None, *, storage_windows=False, interfaces=False):
         return float(row[j].replace(",", "."))
 
     columns = (2, 9, 16, 23)
-    plates = [[[number(row, 0), number(row, j)+273.15, number(row, j+1)+273.15] for row in rows]
-              for j in columns]
+    plates_C = [[[number(row, 0), number(row, j), number(row, j+1)] for row in rows] for j in columns]
+    plates = [[[t, a+273.15, b+273.15] for t, a, b in run] for run in plates_C]
     forecasts = {i: predict(i < 2, forcing, relaxation) for i, forcing in enumerate(plates)}
     digest = sha256(json.dumps(forecasts, allow_nan=False).encode()).hexdigest()
     targets = [[[number(row, j+k) for k in (4, 5, 6, 2, 3)] for row in rows] for j in columns]
@@ -338,7 +518,7 @@ def replay(path, relaxation=None, *, storage_windows=False, interfaces=False):
     if storage_windows:
         result["posthoc_windows"] = panel_windows(plates, targets)
     if interfaces:
-        result["posthoc_interfaces"] = interface_replay(plates, targets, relaxation)
+        result["posthoc_interfaces"] = interface_replay(plates_C, targets, relaxation)
     return result
 
 

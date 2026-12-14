@@ -428,6 +428,171 @@ def article():
 
 
 class Meter(unittest.TestCase):
+    def test_board_minimum_matches_eliminating_both_corrections_on_irregular_windows(self):
+        from fractions import Fraction
+        from itertools import combinations, product
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        board = dict(unit, initial_K=273.15)
+        times, plate = [0, 1, 3, 7], [0, 1, 2, 1]
+
+        def area(v, i, j):
+            return sum(Fraction((times[k+1]-times[k])*(v[k]+v[k+1]), 2) for k in range(i, j))
+
+        for flux in product((-2, 0, 1), repeat=4):
+            windows = [(times[j]-times[i], area(plate, i, j), area(flux, i, j))
+                       for i, j in combinations(range(4), 2)]
+            # Eliminate the common flux bias between *all* window pairs.
+            # Each line gives a lower bound on storage for a given gain.
+            lines = [((t*a-u*x)/(t+u), (u*y-t*b)/(t+u))
+                     for (t, x, y), (u, a, b) in product(windows, repeat=2)]
+            # Eliminate the gain by intersecting opposite slopes.
+            required = max([b for a, b in lines if a == 0]+[
+                (a*d-c*b)/(a-c) for a, b in lines for c, d in lines if c < 0 < a])
+            fit = balance(board, times, plate, [0]*4, flux)["least_storage"]
+            self.assertAlmostEqual(fit["minimum_J_m2"], float(required), msg=flux)
+            self.assertAlmostEqual(fit["multiple_of_limit"], float(required))
+            gain, bias = fit["signed_conductance_W_m2K"], fit["flux_offset_W_m2"]
+            peak = max(abs(y-gain*x-bias*t) for t, x, y in windows)
+            self.assertAlmostEqual(peak, float(required), msg=flux)
+
+    def test_least_board_storage_handles_signed_gain_bias_and_unexcited_boundaries(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        board = dict(unit, initial_K=273.15)
+        times = [0, 1, 2, 3]
+        for sign in (-1, 1):
+            q = [sign*v+5 for v in [0, 8, 16, -10]]
+            fit = balance(board, times, times, [0]*4, q)["least_storage"]
+            self.assertEqual(len(fit["witness_knots"]), 2)
+            self.assertGreater(fit["multiple_of_limit"], 1)
+            self.assertEqual(fit["signed_conductance_W_m2K"]*sign, -.5)
+            self.assertEqual(fit["flux_offset_W_m2"], 5+sign*8.5)
+
+        flat = balance(board, times, [0]*4, [0]*4, times)["least_storage"]
+        self.assertIsNone(flat["multiple_of_limit"])
+        self.assertEqual(flat["minimum_J_m2"], 1)
+        self.assertEqual(len(flat["witness_knots"]), 1)
+        exact = balance(board, times, times, [0]*4, [8]*4)["least_storage"]
+        self.assertEqual(exact["minimum_J_m2"], 0)
+        self.assertEqual(exact["signed_conductance_W_m2K"], 0)
+        self.assertEqual(exact["witness_knots"], [])
+
+    def test_board_conductivity_interval_preserves_offset_sign_and_unequal_times(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        board = dict(unit, initial_K=273.15)
+        # Linear 1 K/s rise and a meter with 4 W/(m² K) conductance.
+        # At t=1 the departure from the 0..3 chord is -1 K s.
+        for sign in (1, -1):
+            for shift in (0, 80):
+                q = [4*sign*t+shift for t in [0, 1, 3]]
+                r = balance(board, [0, 1, 3], [0, 1, 3], [0]*3, q)
+                self.assertEqual(r["storage_limit_J_m2"], 1.5)
+                self.assertEqual(r["lower"]["drop_K_s"], -1)
+                self.assertEqual(r["lower"]["flux_J_m2"], -4*sign)
+                self.assertEqual(r["remaining_polarities"], ["positive_inward" if sign > 0 else "positive_outward"])
+                self.assertAlmostEqual(r["lower"]["signed_k_W_mK"], .001*(sign*4-1.5))
+                self.assertAlmostEqual(r["upper"]["signed_k_W_mK"], .001*(sign*4+1.5))
+
+    def test_board_balance_detects_exact_decimal_cancellation_and_closed_equality(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        board = dict(unit, initial_K=273.15)
+        # The plate-to-interface drop is 0.20 K in both intervals even
+        # though subtraction in binary64 gives different values.
+        plate, inside = [.3, .4, .5], [.1, .2, .3]
+        for q, impossible in (([0, .5, 1], False), ([0, .5, 1.01], True)):
+            r = balance(board, [0, 1, 2], plate, inside, q)
+            self.assertEqual(r["storage_limit_J_m2"], .25)
+            self.assertIsNone(r["lower"])
+            self.assertIsNone(r["upper"])
+            if impossible:
+                self.assertEqual(r["zero_drop_conflict"]["knots"], [0, 1, 2])
+                self.assertEqual(r["zero_drop_conflict"]["drop_K_s"], 0)
+                self.assertEqual(r["remaining_polarities"], [])
+            else:
+                self.assertIsNone(r["zero_drop_conflict"])
+                self.assertEqual(len(r["remaining_polarities"]), 2)
+
+    def test_board_balance_rejects_mutually_incompatible_three_point_constraints(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        r = balance(dict(unit, initial_K=273.15), [0, 1, 2, 3], [0, 1, 2, 3], [0]*4, [0, 8, 16, -10])
+        self.assertGreater(r["lower"]["signed_k_W_mK"], 0)
+        self.assertLess(r["upper"]["signed_k_W_mK"], 0)
+        self.assertNotEqual(r["lower"]["knots"], r["upper"]["knots"])
+        self.assertEqual(r["remaining_polarities"], [])
+        self.assertIsNone(r["zero_drop_conflict"])
+        self.assertTrue(r["rounding"]["excluded"])
+
+    def test_rounding_can_remove_a_nominal_board_contradiction(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        board = dict(unit, initial_K=273.15)
+        times = [0, 1, 2, 3, 4]
+        # Each temperature can shift 0.004 K in opposite directions. At
+        # conductance 1000, the resulting unrounded drops explain q exactly.
+        for sign in (1, -1):
+            flux = [sign*(1000*t+e) for t, e in zip(times, [8, 8, -8, -8, 8], strict=True)]
+            r = balance(board, times, times, [0]*5, flux)
+            self.assertEqual(r["remaining_polarities"], [])
+            rounding = r["rounding"]
+            self.assertFalse(rounding["excluded"])
+            self.assertGreaterEqual(rounding["max_conductance_W_m2K"], 1000)
+            expanded = rounding["relaxed"]
+            self.assertLessEqual(expanded["lower"]["signed_k_W_mK"], sign)
+            self.assertGreaterEqual(expanded["upper"]["signed_k_W_mK"], sign)
+            # Nominal 2 J/m² plus 0.005 for the span, 0.01 for flux,
+            # and 0.02 times the upper bound on conductance.
+            self.assertAlmostEqual(expanded["storage_limit_J_m2"],
+                                   2.015+.02*rounding["max_conductance_W_m2K"])
+
+    def test_rounding_needs_a_resolved_temperature_contrast(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        for drop in (0, .01):
+            r = balance(dict(unit, initial_K=273.15), [0, 1, 2], [0, drop, 2*drop], [0]*3, [0, 10, 40])
+            self.assertEqual(r["rounding"], dict(excluded=False, reason="insufficient temperature variation"))
+
+    def test_board_balance_rejects_unrepresentable_inputs_before_integer_arithmetic(self):
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        for t, q in ((.5, 1), (1, 1.001), (172801, 1), (1, 100001), (1, False), (1, float("nan"))):
+            with self.assertRaises(ValueError):
+                balance(unit, [0, t], [1, 2], [1, 1], [0, q])
+        for spec in (dict(unit, resistance_before=1), dict(unit, melt=plateau, initial_J_g=0),
+                     dict(unit, cp_J_kgK=1e12)):
+            with self.assertRaises(ValueError):
+                balance(spec, [0, 1], [1, 2], [1, 1], [0, 1])
+
+    def test_board_polarities_match_intersection_of_every_window_offset(self):
+        from fractions import Fraction
+        from itertools import combinations, product
+        balance = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["board_balance"]
+        board = dict(unit, initial_K=273.15)
+        times = [0, 1, 3, 7]
+        plate = [0, 1, 2, 1]
+        # Independent elimination. Every pair of window constraints on
+        # the same flux offset must intersect, including disjoint windows.
+        for flux in product((-2, 0, 1), repeat=len(times)):
+            def area(values, i, j):
+                return sum(Fraction((times[k+1]-times[k])*(values[k]+values[k+1]), 2) for k in range(i, j))
+            windows = [(times[j]-times[i], area(plate, i, j), area(flux, i, j))
+                       for i, j in combinations(range(len(times)), 2)]
+            lo, hi = -float("inf"), float("inf")
+            for (t, x, y), (u, a, b) in product(windows, repeat=2):
+                # (y-g*x-1)/t <= (b-g*a+1)/u, since the storage bound is 1.
+                lhs, rhs = u*x-t*a, u*(y-1)-t*(b+1)
+                if lhs > 0:
+                    lo = max(lo, rhs/lhs)
+                elif lhs < 0:
+                    hi = min(hi, rhs/lhs)
+                elif rhs > 0:
+                    lo = float("inf")
+            expected = []
+            if lo <= hi and hi > 0:
+                expected.append("positive_inward")
+            if lo <= hi and lo < 0:
+                expected.append("positive_outward")
+            r = balance(board, times, plate, [0]*len(times), flux)
+            self.assertEqual(r["remaining_polarities"], expected, flux)
+            if expected:
+                self.assertAlmostEqual(r["lower"]["signed_k_W_mK"], .001*lo)
+                self.assertAlmostEqual(r["upper"]["signed_k_W_mK"], .001*hi)
+
     def test_separated_layers_match_a_steady_gradient_with_both_flux_orientations(self):
         run = runpy.run_path(str(Path(__file__).with_name("heat_meter.py")))["separated"]
         # Steady conduction entirely above the melting ramp. Drive 30 W/m²

@@ -23,6 +23,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Which blends trade heat uptake for faster recovery? | [Compare transition uptake, recharge and matched front heat](#which-blends-trade-uptake-for-recovery) |
 | How fast does heat enter a layered article? | [`slab.py` and `exposure.py`](#heat-flow-over-time) |
 | How well does this reproduce measured panel temperatures and fluxes? | `heat_meter.py` |
+| Where does the panel model disagree with the instruments? | [Test the gypsum boards and insert separately](#what-changes-when-we-drive-the-insert-from-measured-temperatures) |
 | What happens when a finite probe touches a compressed sample repeatedly? | [`cycles.py`](#finite-contact-rest-and-reuse) |
 | What if some whole-batch observations occur more often? | [Run the counted example](counted/README.md) with `cycles.py blend` or use `reversible.py --empirical` |
 | How do final mass and retained loading affect heat uptake? | [Run the finished article example](counted/README.md#using-the-finished-weighing) with `cycles.py blend` |
@@ -1151,6 +1152,130 @@ best offset (+0.745 K). The minimum increase in the midpoint-weighted limit is a
 **13.8%**. This discrepancy cannot be assigned to latent heat
 alone. Check synchronized readings, calibration, sensor depth, actual layer properties,
 plate contact and edge losses before changing the phase model.
+
+### What changes when we drive the insert from measured temperatures?
+
+**Core error falls in all four runs, but the sensible control does better in three.**
+The [Fantucci et al. workbook](https://data.mendeley.com/datasets/ygxk82g498/1) (v1, CC BY 4.0)
+locates two temperature sensors where the gypsum meets the polycarbonate skins. Use those
+temperatures as boundary conditions for the two skins and their PCM core. Drive each gypsum
+board separately between its measured plate and interface temperatures.
+
+```sh
+python3 -IB "$D/heat_meter.py" /path/to/Dataset.txt --interfaces --storage-windows
+```
+
+`--interfaces` adds `posthoc_interfaces`. The optional `--storage-windows` adds the earlier
+whole-stack comparison. The split calculation retains the two preceding cycles, sampling times,
+material properties and primary and finer grids. It consumes two formerly withheld channels.
+Only core temperature and both plate fluxes remain outcomes. It cannot earn a frozen pass.
+
+All entries are mean absolute errors over 260 samples per run, including startup.
+The last two columns compare flux **magnitudes** at the plates in W/m².
+
+| Test | Whole stack core (K) | Insert core (K) | Sensible insert (K) | Finer insert (K) | Upper flux | Lower flux |
+|---|---:|---:|---:|---:|---:|---:|
+| RT28HC-12K | 0.860 | 0.181 | 0.227 | 0.182 | 15.625 | 9.706 |
+| RT28HC-6K | 1.063 | 0.349 | 0.173 | 0.349 | 12.254 | 8.714 |
+| SP26E-12K | 1.077 | 0.316 | 0.294 | 0.317 | 11.438 | 9.862 |
+| SP26E-6K | 0.873 | 0.203 | 0.116 | 0.203 | 14.862 | 13.913 |
+| Pooled | 0.968 | 0.262 | 0.202 | 0.263 | 13.545 | 10.549 |
+
+Two cautions matter for interpretation.
+
+- The original whole-stack flux errors were 7.981 and 7.935 W/m². They **increase** with
+  the measured interfaces. The board and insert solutions also disagree on heat passing
+  through their common surfaces by 32.03 and 30.45 W/m² on average in absolute value.
+  These are discrepancies between two predictions. No instrument measured that internal flux.
+- Check `insert_storage` with the measured interface temperature envelope and the two skins
+  included. For RT28HC at 12 K, adding 0.051 to 0.083 K to the core now fits the necessary
+  bounds. For SP26E at 12 K, one interval requires at least +0.173 K while another permits
+  at most −0.188 K. This conflict persists without any gypsum parameters. The peak absolute
+  core error in that run is 2.864 K.
+
+### Could a different gypsum conductivity reconcile the fluxes?
+
+**Seven of eight board histories fail a necessary storage check**, even allowing each
+board in each run its own constant conductivity, flux offset and choice of meter sign.
+Only the upper board in SP26E at 12 K retains a possibility. Its implied range under these
+assumptions is about 0.2065–0.2190 W/(m K) with positive flux outward. This range excludes
+the nominal 0.19. It gives no independent calibration of the meter or the material.
+
+Read `cases.<test>.board_balance.upper` and `.lower` under `posthoc_interfaces`. Flux is
+positive inward when it enters a board from its plate. For a uniform board of thickness L
+with constant conductivity k, integrate the one-dimensional heat equation across depth.
+The difference between inward plate flux and `k × (plate − interface temperature) / L`
+is the rate of change of stored heat weighted by `1 − depth/L`. Over any interval its
+absolute integral cannot exceed **half** the areal heat capacity times the temperature
+span. Use the extrema of both boundary histories and the initial temperature, continuous
+linear interpolation, perfect contact, no internal heat source and no lateral exchange.
+
+For three times, subtract the line joining the first and last cumulative values from the
+middle one. This removes any constant flux offset. Call the resulting differences in
+integrated temperature drop and reported flux X and Y. As in the earlier minimum-budget
+calculation, each triple requires `|Y − signed_k × X/L| ≤ storage_limit_J_m2`. Positive
+signed conductivity means the meter reads positive inward, negative means outward.
+The calculation uses whole seconds and hundredths from the original table to preserve
+exact zeros. It reports indices starting at zero.
+
+- In five histories `zero_drop_conflict` identifies a triple with X = 0 and excessive
+  |Y|. For example, the upper RT28HC 12 K board at indices 92, 141 and 243 requires
+  260,975 J/m² against a limit of 117,769 J/m², regardless of k.
+- Two other histories have incompatible `lower` and `upper` requirements. An empty
+  `remaining_polarities` rules out both signs under these assumptions.
+
+**How large is the mismatch?** The lower board in the SP26E 6 K run would need at
+least 271.1 kJ/m² of weighted storage against an allowance of 20.2 kJ/m². Check this
+channel first in a gypsum-only experiment. Its contradiction is the largest relative
+to the allowance, even with free conductivity, polarity and constant flux offset.
+
+| Test | Upper required / allowed | Lower required / allowed |
+|---|---:|---:|
+| RT28HC-12K | 3.53 | 7.05 |
+| RT28HC-6K | 2.39 | 4.52 |
+| SP26E-12K | 0.45 | 1.38 |
+| SP26E-6K | 4.76 | 13.42 |
+
+These ratios use the readings as printed. A ratio below one only clears this necessary
+storage condition. In `least_storage`, subtract `flux_offset_W_m2` and the product of
+`signed_conductance_W_m2K` and the plate-to-interface drop from reported flux. The
+range of the cumulative trapezoidal integral gives `minimum_J_m2`. Divide by the
+nominal limit to get `multiple_of_limit` (null for zero allowance). The minimizing
+parameters include zero conductance as a limit and have no calibration authority.
+
+To check that no other parameters can lower the result, use the two triples in
+`witness_knots`. For differences (X₁, Y₁) and (X₂, Y₂) defined above, any choice of
+conductance needs at least `|X₁ Y₂ − X₂ Y₁| / (|X₁| + |X₂|)` by the triangle inequality.
+The bound equals the attained range on all eight boards. A single triple suffices
+when X vanishes, and a zero range needs none. The calculation uses rational arithmetic
+until reporting. If the bounds have not met after 64 trials, `least_storage` is null.
+
+**Could rounding alone explain these conflicts?** The same seven histories still fail
+when each boundary temperature may differ by 0.005 K and every flux by 0.005 W/m².
+These half increments test the resolution of the table. Actual instrument uncertainty
+may be larger. `board_balance.<face>.rounding.excluded` is true only if the contradiction
+survives the extra allowances. False leaves the question open.
+
+For a recorded span D seconds, an error bounded by e can move any integrated
+point-to-chord difference by at most `e × D/2`. For left and right durations u and v,
+the change is at most `2e × uv/(u+v)`. Use 0.01 K for the difference of two temperatures,
+0.005 W/m² for flux and widen the board temperature span by 0.01 K. First bound the
+conductance k/L using the largest temperature departure from the first-to-last chord.
+Divide the absolute flux departure plus the enlarged storage and flux allowances by
+the absolute temperature departure minus its allowance. If that denominator is
+nonpositive the result is inconclusive. Otherwise round the conductance bound up and
+add its product with the temperature allowance to the budget for *every* triple.
+For the upper RT28HC 12 K board this raises the allowance to 132,911 J/m², still
+below 260,975 J/m². Inspect `rounding.relaxed` for the limiting triples.
+
+The higher-precision workbook gives the same seven conflicts. Solving directly for
+the narrowest possible cumulative range there gives 13.40 for the lower SP26E 6 K
+board. These are different exports of the same observations.
+
+Measurement uncertainty, timing errors, sensor placement and time averaging can all matter. Before
+adjusting PCM kinetics, measure a gypsum-only control of known thickness and heat capacity
+with synchronized temperatures on both faces and independently signed plate fluxes.
+For the SP26E insert, independently check the core sensor depth and both skin temperatures.
 
 ## Ternary calorimetry check
 

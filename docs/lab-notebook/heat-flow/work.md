@@ -33,6 +33,24 @@ See the [four-panel calculation and replay](../../delivery/BD-554/README.md#coul
 This retrospective check leaves the original one pass and three misses intact. Verify sensor
 location and temperature calibration independently before interpreting the discrepancy.
 
+## Where does the mismatch persist?
+
+Driving the insert from the two measured interface temperatures lowers pooled core error
+to 0.262 K, but the sensible-only control reaches 0.202 K. The SP26E 12 K insert still
+fails the necessary storage test for every constant core offset. Separately, seven of
+eight board histories fail the gypsum storage test even when each is allowed its own
+constant conductivity, meter sign and offset. All seven conflicts persist after allowing
+half a reporting increment of rounding on each temperature and flux reading. Instrument
+accuracy needs separate evidence. These checks reuse the original observations.
+They do not identify the cause or change the scores.
+
+[Replay the measured interfaces and inspect the conflicting samples](../../delivery/BD-554/README.md#what-changes-when-we-drive-the-insert-from-measured-temperatures).
+The next useful control is a gypsum board on its own with synchronized boundary temperatures
+and independently signed flux readings. Start with the lower channel and the SP26E 6 K
+temperature history. Even the smallest weighted storage change compatible with its
+printed readings is 13.42 times the nominal allowance. The higher-precision workbook
+gives 13.40 from the same experiment.
+
 ## Completed work and evidence
 
 - [x] Implement and test layer resistance, insulation and imposed plates, inverse enthalpy jumps, hysteresis with memory, reversal, partial state, rejection of ambiguity and contact units. Fix accumulation at near equilibrium. Preserve the pre-reveal code in snapshot.

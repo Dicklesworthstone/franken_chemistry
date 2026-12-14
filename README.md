@@ -337,6 +337,9 @@ For a contact experiment, [choose the next paired temperature reading](docs/lab-
 from the histories that still match earlier observations. In a separate [measured panel comparison](docs/delivery/BD-554/README.md#could-a-constant-sensor-offset-explain-the-panel-history),
 the only forecast to meet both error targets still had a temperature discrepancy that no constant
 sensor offset could explain under the nominal storage assumptions.
+The [measured-interface replay](docs/delivery/BD-554/README.md#what-changes-when-we-drive-the-insert-from-measured-temperatures)
+tests the gypsum boards and phase-change insert separately. It shows why smaller core
+temperature errors can coexist with larger heat-flow errors.
 
 With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
 net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed
