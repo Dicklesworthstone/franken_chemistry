@@ -5,7 +5,7 @@
 //! Exact initial declarations remain distinct from numerical final profiles.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_claim::slot::{ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
 use fchem_elements::enclosure::rational_enclosure;
@@ -16,6 +16,7 @@ use super::model::{FilmGeometry, FilmReservoir, SelectedCoefficient};
 use super::run::{face_conductance, numeric};
 use super::solver::{ChainRates, integrate_molar_with_upper_bounds, sum};
 pub use super::solver::{MolarChainEvolution, MolarTimeControl};
+pub use super::model::RetainedBoundaryConditions;
 use crate::domain;
 use crate::migration::text_present;
 
@@ -24,9 +25,13 @@ pub const MAX_MOLAR_SPECIES: usize = 64;
 #[path = "molar_history.rs"]
 mod history;
 pub use history::{
-    MolarBoundaryChange, MolarFilmAdvance, MolarFilmEvent, MolarFilmHistory, MolarHistorySpecies,
-    MolarReceiverExchange, MolarReceiverReplacement,
+    MolarBoundaryChange, MolarConditionsChange, MolarFilmAdvance, MolarFilmEvent, MolarFilmHistory,
+    MolarHistorySpecies, MolarReceiverExchange, MolarReceiverReplacement,
 };
+
+#[path = "molar_phase.rs"]
+mod phase;
+pub use phase::MolarTransportPhase;
 
 fn invalid(reason: impl Into<String>) -> Refusal {
     Refusal::new(
@@ -314,6 +319,9 @@ pub struct MolarSpeciesInput {
 pub struct MolarFilmProblem {
     geometry: FilmGeometry,
     species: Vec<MolarSpeciesInput>,
+    // Source-derived passive maximum-principle envelopes. These remain
+    // separate from numerical profiles and never become measured inputs.
+    maximum_concentration_mol_m3: BTreeMap<String, Rational>,
     source: String,
     nonreacting_premise: String,
     independent_transport_premise: String,
@@ -342,31 +350,14 @@ impl MolarFilmProblem {
             ));
         }
         let mut names = BTreeSet::new();
+        let mut maximum_concentration_mol_m3 = BTreeMap::new();
         for input in &species {
             text_present(&input.id, "molar species identifier")?;
             text_present(&input.source, "molar species selection source")?;
             if !names.insert(&input.id) {
                 return Err(invalid(format!("duplicate molar species {:?}", input.id)));
             }
-            if input.diffusivity_m2_s < Rational::ZERO
-                || !input
-                    .diffusion
-                    .d_m2_s()
-                    .bounds()
-                    .contains(input.diffusivity_m2_s)
-                || input.gamma.kind() == InputKind::Command
-            {
-                return Err(invalid(
-                    "selected D must belong to its sourced support and Gamma must be a material declaration",
-                ));
-            }
-            if input.gamma.bounds().lo() <= Rational::ZERO {
-                return Err(Refusal::new(
-                    RefusalCode::SpinodalUnregularized,
-                    "molar transport requires Gamma > 0 over the entire declared T/c/state domain",
-                    "Supply a sourced strictly positive thermodynamic-factor support. An unstable region requires an admitted regularized chemical-potential model, never negative-D Fick evolution.",
-                ));
-            }
+            validate_transport_values(&input.diffusion, input.diffusivity_m2_s, &input.gamma)?;
             input.substrate.validate()?;
             input.top.validate()?;
             let mut maximum = Rational::ZERO;
@@ -387,11 +378,13 @@ impl MolarFilmProblem {
                 RationalInterval::new(Rational::ZERO, maximum)?,
                 geometry.state(),
             )?;
+            maximum_concentration_mol_m3.insert(input.id.clone(), maximum);
         }
         species.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(Self {
             geometry,
             species,
+            maximum_concentration_mol_m3,
             source,
             nonreacting_premise,
             independent_transport_premise,
@@ -403,6 +396,12 @@ impl MolarFilmProblem {
     }
     pub fn species(&self) -> &[MolarSpeciesInput] {
         &self.species
+    }
+    /// Conservative passive concentration envelope retained from the original
+    /// declarations and later sourced charges/partition changes. It can exceed
+    /// the current numerical maximum; it is never an acquired measurement.
+    pub fn maximum_concentration_mol_m3(&self, species: &str) -> Option<Rational> {
+        self.maximum_concentration_mol_m3.get(species).copied()
     }
     pub fn source(&self) -> &str {
         &self.source
@@ -416,6 +415,29 @@ impl MolarFilmProblem {
     pub const fn admitted(&self) -> bool {
         false
     }
+}
+
+fn validate_transport_values(
+    diffusion: &MolarDiffusion,
+    diffusivity_m2_s: Rational,
+    gamma: &QuantityInput,
+) -> Result<()> {
+    if diffusivity_m2_s < Rational::ZERO
+        || !diffusion.d_m2_s().bounds().contains(diffusivity_m2_s)
+        || gamma.kind() == InputKind::Command
+    {
+        return Err(invalid(
+            "selected D must belong to its sourced support and Gamma must be a material declaration",
+        ));
+    }
+    if gamma.bounds().lo() <= Rational::ZERO {
+        return Err(Refusal::new(
+            RefusalCode::SpinodalUnregularized,
+            "molar transport requires Gamma > 0 over the entire declared T/c/state domain",
+            "Supply a sourced strictly positive thermodynamic-factor support. An unstable region requires an admitted regularized chemical-potential model, never negative-D Fick evolution.",
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use fchem_formula::Atom;
 use fchem_rung_meso::film_migration::molar::{
     MolarBoundary, MolarFilmEvent, MolarFilmHistory, MolarFilmProblem, MolarTimeControl,
+    MolarTransportPhase, RetainedBoundaryConditions,
 };
 use fchem_rung_meso::migration::Face;
 
@@ -294,6 +295,56 @@ impl CheckpointTransportHistory {
                 });
             }
         }
+        next.reconcile()?;
+        Ok(next)
+    }
+
+    /// Impose a new uniform temperature and interface coefficients while
+    /// retaining the same physical receivers and their numerical contents.
+    /// The current sourced diffusion and stable-phase declarations must cover
+    /// the complete new condition. The exact reaction checkpoint, water
+    /// identity, damage and all material ledgers are retained unchanged.
+    pub fn change_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: &str,
+        fixed_geometry_premise: &str,
+    ) -> Result<Self> {
+        let mut next = self.clone();
+        next.transport = self.transport.change_conditions(
+            temperature_k,
+            conditions,
+            source.into(),
+            fixed_geometry_premise.into(),
+        )?;
+        check_receivers(next.transport.active_problem())?;
+        next.reconcile()?;
+        Ok(next)
+    }
+
+    /// Continue with explicitly selected, independently sourced molar mutual
+    /// diffusivity and Gamma cards for every transported species. Changing a
+    /// card does not move molecules, restart the profile, refill a receiver or
+    /// refresh the history's numerical budget. No temperature dependence is
+    /// inferred between the declared phases.
+    pub fn change_transport(
+        &self,
+        temperature_k: Rational,
+        transport: BTreeMap<String, MolarTransportPhase>,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: &str,
+        fixed_geometry_premise: &str,
+    ) -> Result<Self> {
+        let mut next = self.clone();
+        next.transport = self.transport.change_transport(
+            temperature_k,
+            transport,
+            conditions,
+            source.into(),
+            fixed_geometry_premise.into(),
+        )?;
+        check_receivers(next.transport.active_problem())?;
         next.reconcile()?;
         Ok(next)
     }

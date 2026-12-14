@@ -9,6 +9,7 @@ use fchem_rung_meso::film_migration::molar::{MolarBoundary, MolarFilmEvent};
 use fchem_rung_meso::migration::Face;
 
 use super::{boundary_json, fields, floats, invalid, parse_boundary, q, string};
+use super::phases::{self, PhaseBlock, PhaseChange};
 
 pub enum Action {
     Advance(Rational),
@@ -28,6 +29,7 @@ pub enum Action {
         boundaries: BTreeMap<String, MolarBoundary>,
         source: String,
     },
+    Conditions(PhaseChange),
 }
 
 fn face(value: &str) -> Result<Face> {
@@ -52,6 +54,7 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
     let mut actions = Vec::new();
     let mut changing: Option<(Face, String, BTreeMap<String, MolarBoundary>)> = None;
     let mut exchanging: Option<(Face, Rational, String, BTreeMap<String, Rational>)> = None;
+    let mut phase: Option<PhaseBlock> = None;
     for (index, raw) in text.split_inclusive('\n').enumerate() {
         if index >= 4096 || raw.trim_end_matches('\n').len() > 8192 {
             return Err(invalid("transport input exceeds its line/count bound"));
@@ -70,7 +73,14 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
             }
             continue;
         }
-        if let Some((at, _, boundaries)) = changing.as_mut() {
+        if let Some(block) = phase.as_mut() {
+            if f[0] == block.end_name() {
+                fields(&f, 1)?;
+                actions.push(Action::Conditions(phase.take().expect("open phase block").finish()?));
+            } else {
+                block.push(&f)?;
+            }
+        } else if let Some((at, _, boundaries)) = changing.as_mut() {
             if f[0] == "end-boundary" {
                 fields(&f, 1)?;
                 let (face, source, boundaries) = changing.take().expect("open boundary block");
@@ -153,9 +163,12 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
                     fields(&f, 3)?;
                     changing = Some((face(f[1])?, f[2].into(), BTreeMap::new()));
                 }
+                "change-conditions" | "change-transport" => {
+                    phase = Some(PhaseBlock::new(&f)?);
+                }
                 _ => {
                     return Err(invalid(format!(
-                        "unexpected history row {:?} at line {}; use advance, replace-receiver, a complete exchange-receiver block or a complete change-boundary block",
+                        "unexpected history row {:?} at line {}; use advance, replace-receiver, or a complete exchange-receiver, change-boundary, change-conditions or change-transport block",
                         f[0],
                         index + 1
                     )));
@@ -174,6 +187,9 @@ pub fn split_and_parse(text: &str) -> Result<(&str, Vec<Action>)> {
     }
     if exchanging.is_some() {
         return Err(invalid("a receiver exchange block is missing end-exchange"));
+    }
+    if let Some(block) = phase {
+        return Err(invalid(format!("a phase block is missing {}", block.end_name())));
     }
     match history_offset {
         Some(_) if actions.is_empty() => {
@@ -208,6 +224,21 @@ pub fn execute(
                 boundaries,
                 source,
             } => history.change_boundary(*face, boundaries.clone(), source),
+            Action::Conditions(phase) => match &phase.transport {
+                Some(transport) => history.change_transport(
+                    phase.temperature_k,
+                    transport.clone(),
+                    phase.conditions.clone(),
+                    &phase.source,
+                    &phase.fixed_geometry_premise,
+                ),
+                None => history.change_conditions(
+                    phase.temperature_k,
+                    phase.conditions.clone(),
+                    &phase.source,
+                    &phase.fixed_geometry_premise,
+                ),
+            },
         };
         history = next.map_err(|mut error| {
             error.reason = format!("history action {} refused: {}", index + 1, error.reason);
@@ -295,6 +326,7 @@ fn event_json(event: &MolarFilmEvent) -> String {
             amounts(event.retired_by_species_mol()),
             amounts(event.introduced_by_species_mol())
         ),
+        MolarFilmEvent::ConditionsChange(event) => phases::event_json(event),
     }
 }
 
@@ -334,7 +366,7 @@ pub fn report(run: &str, history: &CheckpointTransportHistory) -> String {
             "{{\"schema\":\"fchem.migrant-film-history.v1\",\"run\":{},\"stage\":\"molar-history\",\"outcome\":\"accepted\",\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[],",
             "\"policy\":\"continuing passive numerical transport; original exact checkpoint retained; no simultaneous reactions, inferred kinetics, exact-ledger continuation or total-error certificate\",",
             "\"payload\":{{\"original_transport_record_stage\":\"molar-transport\",\"checkpoint_steps\":{},\"water_species\":{},\"elapsed_s\":{},\"attempted_steps\":{},\"max_attempts\":{},",
-            "\"all_source_uncertainty_propagated\":false,\"max_amount_balance_relative_error\":{},\"max_node_balance_relative_error\":{},",
+            "\"all_source_uncertainty_propagated\":false,\"max_amount_balance_relative_error\":{},\"max_node_balance_relative_error\":{},\"active_conditions\":{},",
             "\"species\":[{species}],\"retired\":[{retired}],\"introduced\":[{introduced}],\"numerical_species_balance\":[{species_balance}],\"numerical_element_balance\":[{elements}],",
             "\"unchanged_charge_moles\":{},\"events\":[{events}]}}}}"
         ),
@@ -350,6 +382,7 @@ pub fn report(run: &str, history: &CheckpointTransportHistory) -> String {
         history.control().max_attempts(),
         transport.max_amount_balance_relative_error(),
         transport.max_node_balance_relative_error(),
+        phases::active_json(transport.active_problem()),
         string(&history.audit().unchanged_charge_moles.to_string()),
         species = species,
         retired = retired,

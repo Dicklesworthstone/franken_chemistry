@@ -13,7 +13,8 @@ use super::super::model::FilmReservoir;
 use super::super::solver::{CompensatedSum, sum};
 use super::{
     MolarBoundary, MolarFilmEvolution, MolarFilmProblem, MolarSpeciesEvolution, MolarTimeControl,
-    assemble, evolve_species, invalid, numeric, receiver_amount_upper,
+    MolarTransportPhase, RetainedBoundaryConditions, assemble, evolve_species, invalid, numeric,
+    receiver_amount_upper,
 };
 use crate::domain;
 use crate::migration::{Face, text_present};
@@ -201,6 +202,54 @@ impl MolarBoundaryChange {
     }
 }
 
+/// An imposed uniform-temperature/interface change on retained compartments.
+/// Old/new transport cards are present only when separately supplied. This
+/// event neither moves material nor turns numerical amounts into exact inputs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarConditionsChange {
+    time_s: Rational,
+    previous_temperature_k: Rational,
+    temperature_k: Rational,
+    source: String,
+    fixed_geometry_premise: String,
+    previous_boundaries: BTreeMap<String, [MolarBoundary; 2]>,
+    boundaries: BTreeMap<String, [MolarBoundary; 2]>,
+    previous_transport: Option<BTreeMap<String, MolarTransportPhase>>,
+    transport: Option<BTreeMap<String, MolarTransportPhase>>,
+}
+
+impl MolarConditionsChange {
+    pub fn time_s(&self) -> Rational {
+        self.time_s
+    }
+    pub fn previous_temperature_k(&self) -> Rational {
+        self.previous_temperature_k
+    }
+    pub fn temperature_k(&self) -> Rational {
+        self.temperature_k
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn fixed_geometry_premise(&self) -> &str {
+        &self.fixed_geometry_premise
+    }
+    /// Substrate then top. Initial amounts remain historical declarations;
+    /// live receiver amounts are retained in the history's numerical state.
+    pub fn previous_boundaries(&self) -> &BTreeMap<String, [MolarBoundary; 2]> {
+        &self.previous_boundaries
+    }
+    pub fn boundaries(&self) -> &BTreeMap<String, [MolarBoundary; 2]> {
+        &self.boundaries
+    }
+    pub fn previous_transport(&self) -> Option<&BTreeMap<String, MolarTransportPhase>> {
+        self.previous_transport.as_ref()
+    }
+    pub fn transport(&self) -> Option<&BTreeMap<String, MolarTransportPhase>> {
+        self.transport.as_ref()
+    }
+}
+
 /// A completed temporal segment, retaining its controls and per-species audits.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MolarFilmAdvance {
@@ -292,9 +341,10 @@ pub enum MolarFilmEvent {
     ReceiverReplacement(MolarReceiverReplacement),
     ReceiverExchange(MolarReceiverExchange),
     BoundaryChange(MolarBoundaryChange),
+    ConditionsChange(MolarConditionsChange),
 }
 
-/// Immutable history on the original fixed mesh and sourced constant diffusion.
+/// Immutable history on the original fixed mesh with sourced transport phases.
 /// Each successful action returns the complete new state; refusal leaves the
 /// caller's prior state intact. New boundary charges are explicit; no reaction,
 /// refill composition or diffusion law is inferred.
@@ -641,6 +691,24 @@ impl MolarFilmHistory {
             state.introduced_by_face_mol[face_index].add(added);
             removed_by_species_mol.insert(state.id.clone(), removed);
         }
+        // Preserve a conservative source-derived envelope for later phase
+        // changes. The retained well-mixed portion has at most (1-f)*C_max
+        // on the old film basis. Exact incoming moles add their own amount;
+        // the evolved receiver is never rationalized into a source datum.
+        for input in self.active_problem.species() {
+            let boundary = match face {
+                Face::Substrate => &input.substrate,
+                Face::Top => &input.top,
+            };
+            if let MolarBoundary::Partition { volume_m3, partition, .. } = boundary {
+                let prior = self.active_problem.maximum_concentration_mol_m3[&input.id];
+                let remaining_bound = prior.checked_mul(Rational::ONE.checked_sub(fraction)?)?;
+                let incoming_bound = incoming_mol[&input.id]
+                    .checked_div(volume_m3.checked_mul(partition.selected())?)?;
+                let maximum = prior.max(remaining_bound.checked_add(incoming_bound)?);
+                next.active_problem.maximum_concentration_mol_m3.insert(input.id.clone(), maximum);
+            }
+        }
         next.audit()?;
         next.events
             .push(MolarFilmEvent::ReceiverExchange(MolarReceiverExchange {
@@ -731,6 +799,80 @@ impl MolarFilmHistory {
                 retired_by_species_mol,
                 introduced_by_species_mol,
             }));
+        Ok(next)
+    }
+
+    /// Impose temperature and sourced coefficients on the same physical
+    /// receivers. Existing D/Gamma declarations must cover the complete new
+    /// T/c/state domain, including both retained partition reservoirs. The
+    /// model calculates no heating or swelling; dimensions and material state
+    /// stay fixed under the explicit approximation premise.
+    pub fn change_conditions(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.change_phase(temperature_k, conditions, None, source, fixed_geometry_premise)
+    }
+
+    /// Declare new molar D/Gamma supports and explicit selections for every
+    /// species. Profiles, receiver amounts, inventories, elapsed time, fluxes,
+    /// audits and cumulative work remain unchanged. No D(T) law is inferred.
+    pub fn change_transport(
+        &self,
+        temperature_k: Rational,
+        transport: BTreeMap<String, MolarTransportPhase>,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.change_phase(
+            temperature_k, conditions, Some(transport), source, fixed_geometry_premise,
+        )
+    }
+
+    fn change_phase(
+        &self,
+        temperature_k: Rational,
+        conditions: BTreeMap<String, [RetainedBoundaryConditions; 2]>,
+        transport: Option<BTreeMap<String, MolarTransportPhase>>,
+        source: String,
+        fixed_geometry_premise: String,
+    ) -> Result<Self> {
+        self.check_event_budget()?;
+        text_present(&source, "molar temperature/interface conditions source")?;
+        text_present(&fixed_geometry_premise, "fixed-geometry temperature-excursion premise")?;
+        let active_problem = self.active_problem.with_phase_conditions(
+            temperature_k, &conditions, transport.as_ref(),
+        )?;
+        let previous_transport = transport.as_ref().map(|_| {
+            self.active_problem.species().iter().map(|input| {
+                (input.id.clone(), MolarTransportPhase::from_species(input))
+            }).collect()
+        });
+        let capture = |problem: &MolarFilmProblem| {
+            problem.species().iter().map(|input| {
+                (input.id.clone(), [input.substrate.clone(), input.top.clone()])
+            }).collect()
+        };
+        let previous_boundaries = capture(&self.active_problem);
+        let boundaries = capture(&active_problem);
+        let mut next = self.clone();
+        next.active_problem = active_problem;
+        next.audit()?;
+        next.events.push(MolarFilmEvent::ConditionsChange(MolarConditionsChange {
+            time_s: self.elapsed_s,
+            previous_temperature_k: self.active_problem.geometry().temperature_k(),
+            temperature_k,
+            source,
+            fixed_geometry_premise,
+            previous_boundaries,
+            boundaries,
+            previous_transport,
+            transport,
+        }));
         Ok(next)
     }
 
@@ -882,6 +1024,10 @@ fn with_face_boundaries(
             )?,
             next.geometry.state(),
         )?;
+        let previous_maximum = next.maximum_concentration_mol_m3[&input.id];
+        let maximum = previous_maximum
+            .max(boundary.initial_film_equivalent_concentration_mol_m3()?);
+        next.maximum_concentration_mol_m3.insert(input.id.clone(), maximum);
         match face {
             Face::Substrate => input.substrate = boundary.clone(),
             Face::Top => input.top = boundary.clone(),

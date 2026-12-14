@@ -46,14 +46,30 @@ fn query() -> PlateauQuery {
     .unwrap()
 }
 
+fn reference_volume(value: Rational) -> QuantityInput {
+    QuantityInput::illustrative(
+        RationalInterval::point(value),
+        "synthetic dry reference volume",
+    )
+    .unwrap()
+}
+
+fn reference_mass(value: Rational) -> QuantityInput {
+    QuantityInput::illustrative(
+        RationalInterval::point(value),
+        "synthetic retained dry mass",
+    )
+    .unwrap()
+}
+
 #[test]
 fn perfect_trifunctional_network_keeps_strands_junctions_and_phantom_amount_distinct() {
     let input = fixture("1", "1");
     let solution = solve(&input).unwrap();
     let density = NetworkDensity::from_solution_with_mass(
         &solution,
-        QuantityInput::command(q("1")),
-        QuantityInput::command(q("2000")),
+        reference_volume(q("1")),
+        reference_mass(q("2000")),
     )
     .unwrap();
     assert_eq!(density.input(), &input);
@@ -77,7 +93,7 @@ fn perfect_trifunctional_network_keeps_strands_junctions_and_phantom_amount_dist
 #[test]
 fn no_network_has_zero_permanent_shear_and_no_finite_strand_molar_mass() {
     let solution = solve(&fixture("0", "0.4")).unwrap();
-    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let density = NetworkDensity::from_solution(&solution, reference_volume(q("1"))).unwrap();
     assert_eq!(density.strand_molar_mass(), StrandMolarMass::NoNetwork);
     let response = PlateauResponse::from_density(density, query()).unwrap();
     assert_eq!(response.affine_permanent_shear_pa().lo(), 0.0);
@@ -87,8 +103,8 @@ fn no_network_has_zero_permanent_shear_and_no_finite_strand_molar_mass() {
     let crossing = solve(&fixture("0.4", "1")).unwrap();
     let crossing = NetworkDensity::from_solution_with_mass(
         &crossing,
-        QuantityInput::command(q("1")),
-        QuantityInput::command(q("2000")),
+        reference_volume(q("1")),
+        reference_mass(q("2000")),
     )
     .unwrap();
     assert!(matches!(
@@ -102,14 +118,14 @@ fn volume_scales_densities_but_cancels_from_molar_mass_and_si_constant_matches_g
     let solution = solve(&fixture("1", "1")).unwrap();
     let first = NetworkDensity::from_solution_with_mass(
         &solution,
-        QuantityInput::command(q("1")),
-        QuantityInput::command(q("2000")),
+        reference_volume(q("1")),
+        reference_mass(q("2000")),
     )
     .unwrap();
     let doubled = NetworkDensity::from_solution_with_mass(
         &solution,
-        QuantityInput::command(q("2")),
-        QuantityInput::command(q("2000")),
+        reference_volume(q("2")),
+        reference_mass(q("2000")),
     )
     .unwrap();
     assert!(doubled.strand_mol_m3().contains(1.5));
@@ -118,7 +134,7 @@ fn volume_scales_densities_but_cancels_from_molar_mass_and_si_constant_matches_g
     let uncertain = NetworkDensity::from_solution_with_mass(
         &solution,
         QuantityInput::specified(range("1", "2"), "synthetic volume tolerance").unwrap(),
-        QuantityInput::command(q("2000")),
+        reference_mass(q("2000")),
     )
     .unwrap();
     assert_eq!(first.strand_molar_mass(), uncertain.strand_molar_mass());
@@ -128,7 +144,7 @@ fn volume_scales_densities_but_cancels_from_molar_mass_and_si_constant_matches_g
         .unwrap()
         .checked_div(q("1000000"))
         .unwrap();
-    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(volume)).unwrap();
+    let density = NetworkDensity::from_solution(&solution, reference_volume(volume)).unwrap();
     assert!((density.strand_mol_m3().midpoint() - 400.9078501424201).abs() < 1e-9);
     let response = PlateauResponse::from_density(density, query()).unwrap();
     assert!(response.affine_permanent_shear_pa().contains(1_000_000.0));
@@ -137,7 +153,7 @@ fn volume_scales_densities_but_cancels_from_molar_mass_and_si_constant_matches_g
 #[test]
 fn dry_mass_requires_its_own_supported_source_and_does_not_change_strand_mechanics() {
     let solution = solve(&fixture("1", "1")).unwrap();
-    let volume = QuantityInput::command(q("1"));
+    let volume = reference_volume(q("1"));
     let volume_only = NetworkDensity::from_solution(&solution, volume.clone()).unwrap();
     assert!(volume_only.reference_mass_g().is_none());
     assert!(volume_only.mass_density_kg_m3().is_none());
@@ -176,7 +192,7 @@ fn dry_mass_requires_its_own_supported_source_and_does_not_change_strand_mechani
             NetworkDensity::from_solution_with_mass(
                 &solution,
                 volume.clone(),
-                QuantityInput::command(q(invalid_mass)),
+                reference_mass(q(invalid_mass)),
             )
             .is_err()
         );
@@ -227,7 +243,7 @@ fn invalid_reference_volume_and_frequency_refuse() {
     let solution = solve(&fixture("1", "1")).unwrap();
     for volume in ["0", "-1"] {
         assert!(
-            NetworkDensity::from_solution(&solution, QuantityInput::command(q(volume))).is_err()
+            NetworkDensity::from_solution(&solution, reference_volume(q(volume))).is_err()
         );
     }
     assert!(
@@ -261,7 +277,7 @@ fn equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear() {
     let response = |lo, hi| {
         let solution = solve(&fixture(lo, hi)).unwrap();
         let density =
-            NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+            NetworkDensity::from_solution(&solution, reference_volume(q("1"))).unwrap();
         PlateauResponse::from_density(density, query()).unwrap()
     };
     let full = response("1", "1");
@@ -302,7 +318,7 @@ fn undrained_shear_resolves_the_constrained_film_in_its_current_frame() {
     use fchem_rung_network::deformation::{GaussianMember, NetworkPrestate};
 
     let solution = solve(&fixture("1", "1")).unwrap();
-    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let density = NetworkDensity::from_solution(&solution, reference_volume(q("1"))).unwrap();
     let response = PlateauResponse::from_density(density, query()).unwrap();
     let state = |rows: [[&str; 3]; 3]| NetworkPrestate {
         scope: query().scope().to_owned(),
@@ -355,7 +371,7 @@ fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
     use fchem_rung_network::deformation::{FaceNormalLoad, GaussianMember, NetworkPrestate};
 
     let solution = solve(&fixture("1", "1")).unwrap();
-    let density = NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))).unwrap();
+    let density = NetworkDensity::from_solution(&solution, reference_volume(q("1"))).unwrap();
     let response = PlateauResponse::from_density(density, query()).unwrap();
     let state = |rows: [[&str; 3]; 3]| NetworkPrestate {
         scope: query().scope().to_owned(),
@@ -409,4 +425,89 @@ fn loaded_bonded_film_resolves_stress_per_current_and_dry_area() {
     load.outward[2] = Rational::ONE;
     load.checkpoint = "different checkpoint".into();
     assert!(model.under_normal_load(&load).is_err());
+}
+
+
+#[test]
+fn commands_cannot_establish_reference_volume_or_retained_mass_even_without_a_network() {
+    for (low, high) in [("1", "1"), ("0", "0.4")] {
+        let solution = solve(&fixture(low, high)).unwrap();
+        let volume = reference_volume(q("1"));
+        let mass = reference_mass(q("2000"));
+        for (field, result) in [
+            (
+                "reference volume",
+                NetworkDensity::from_solution(&solution, QuantityInput::command(q("1"))),
+            ),
+            (
+                "reference volume",
+                NetworkDensity::from_solution_with_mass(
+                    &solution,
+                    QuantityInput::command(q("1")),
+                    mass.clone(),
+                ),
+            ),
+            (
+                "retained dry mass",
+                NetworkDensity::from_solution_with_mass(
+                    &solution,
+                    volume.clone(),
+                    QuantityInput::command(q("2000")),
+                ),
+            ),
+        ] {
+            let error = result.unwrap_err();
+            assert_eq!(error.code, RefusalCode::RungSlotSemantics);
+            assert!(error.reason.contains(field), "{}", error.reason);
+            assert!(error.reason.contains("command"), "{}", error.reason);
+            assert!(!error.next_actions.is_empty());
+        }
+    }
+}
+
+#[test]
+fn sourced_reference_supports_preserve_their_kind_and_provenance() {
+    let solution = solve(&fixture("1", "1")).unwrap();
+    let volumes = [
+        QuantityInput::specified(range("1", "2"), "synthetic volume specification").unwrap(),
+        QuantityInput::measured(range("1", "2"), "synthetic volume measurement fixture").unwrap(),
+        QuantityInput::illustrative(range("1", "2"), "synthetic volume model support").unwrap(),
+        QuantityInput::derived(range("1", "2"), "synthetic independent geometry calculation").unwrap(),
+    ];
+    let masses = [
+        QuantityInput::specified(range("1500", "1600"), "synthetic retained-mass specification")
+            .unwrap(),
+        QuantityInput::measured(range("1500", "1600"), "synthetic dry-mass measurement fixture")
+            .unwrap(),
+        QuantityInput::illustrative(range("1500", "1600"), "synthetic retained-mass model support")
+            .unwrap(),
+        QuantityInput::derived(range("1500", "1600"), "synthetic independent retained-mass balance")
+            .unwrap(),
+    ];
+    for volume in &volumes {
+        let without_mass = NetworkDensity::from_solution(&solution, volume.clone()).unwrap();
+        assert_eq!(without_mass.reference_volume_m3(), volume);
+        assert!(without_mass.reference_mass_g().is_none());
+        assert!(without_mass.mass_density_kg_m3().is_none());
+        assert_eq!(
+            without_mass.strand_molar_mass(),
+            StrandMolarMass::MissingReferenceMass
+        );
+        for mass in &masses {
+            let density =
+                NetworkDensity::from_solution_with_mass(&solution, volume.clone(), mass.clone())
+                    .unwrap();
+            assert_eq!(density.reference_volume_m3(), volume);
+            assert_eq!(density.reference_mass_g(), Some(mass));
+            assert_eq!(density.strand_mol_m3(), without_mass.strand_mol_m3());
+            assert!(density.mass_density_kg_m3().unwrap().contains(0.75));
+            assert!(density.mass_density_kg_m3().unwrap().contains(1.6));
+            let StrandMolarMass::Finite(molar_mass) = density.strand_molar_mass() else {
+                panic!("positive supported dry mass and strands require finite M_c");
+            };
+            assert!(molar_mass.contains(0.5));
+            assert!(molar_mass.contains(1.6 / 3.0));
+            assert!(!PlateauResponse::from_density(density, query()).unwrap().admitted());
+        }
+    }
 }

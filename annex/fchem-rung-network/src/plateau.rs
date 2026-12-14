@@ -42,6 +42,16 @@ fn positive(value: RationalInterval, name: &str) -> Result<()> {
     Ok(())
 }
 
+fn sourced_reference(value: &QuantityInput, name: &str) -> Result<()> {
+    if value.kind() == InputKind::Command {
+        return Err(invalid(
+            format!("{name} describes an achieved reference state and cannot be established by a command"),
+            "Supply a sourced specification, measurement, illustrative support, or independently derived reference quantity for the modeled population.",
+        ));
+    }
+    positive(value.bounds(), name)
+}
+
 fn text(value: &str, name: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 512 {
         return Err(premise(format!(
@@ -94,6 +104,9 @@ pub enum StrandMolarMass {
 /// An optional dry mass must refer to the same participating population and
 /// reference state as the volume. It does not change the recursion's original
 /// precursor-mass sol fractions or infer a reaction-specific mass loss.
+/// Both quantities require sourced reference-state declarations. A command
+/// specifies an action and cannot establish an achieved volume or retained mass;
+/// explicitly illustrative supports remain conditional model inputs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NetworkDensity {
     input: NetworkInput,
@@ -123,7 +136,7 @@ impl NetworkDensity {
         reference_volume_m3: QuantityInput,
         reference_mass_g: QuantityInput,
     ) -> Result<Self> {
-        positive(reference_mass_g.bounds(), "retained dry mass in grams")?;
+        sourced_reference(&reference_mass_g, "retained dry mass in grams")?;
         if reference_mass_g.bounds().hi() > solution.input().total_mass_g() {
             return Err(invalid(
                 "retained dry mass exceeds the participating precursor inventory",
@@ -138,10 +151,7 @@ impl NetworkDensity {
         reference_volume_m3: QuantityInput,
         reference_mass_g: Option<QuantityInput>,
     ) -> Result<Self> {
-        positive(
-            reference_volume_m3.bounds(),
-            "declared reference volume in m³",
-        )?;
+        sourced_reference(&reference_volume_m3, "declared reference volume in m³")?;
         let volume = numeric(reference_volume_m3.bounds());
         let strands = solution.strand_mol();
         let mass = reference_mass_g
