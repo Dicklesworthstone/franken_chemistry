@@ -28,12 +28,14 @@ export interface Shell {
 }
 
 const site = (path: string, inMenu = false) =>
+  (
   [
     ["/", "Overview"],
     ["/notebook/", "Lab notebook"],
     ["/plan/", "The plan"],
     ["/search/", "Search"],
-  ]
+  ] as [string, string][]
+)
     .filter(([to]) => !(inMenu && path === "" && to === "/"))
     .map(
       ([to, label]) =>

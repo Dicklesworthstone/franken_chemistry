@@ -1,12 +1,12 @@
 {
-  "name": "frankenmining",
+  "name": "frankenchemistry",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
-    { "pattern": "frankenmining.com", "custom_domain": true },
-    { "pattern": "www.frankenmining.com", "custom_domain": true },
+    { "pattern": "frankenchemistry.com", "custom_domain": true },
+    { "pattern": "www.frankenchemistry.com", "custom_domain": true },
   ],
   "assets": {
     "directory": "./out",

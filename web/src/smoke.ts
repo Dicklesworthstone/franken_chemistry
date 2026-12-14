@@ -1,23 +1,16 @@
 /**
- * Drives a running site in Chrome: every figure mounts, the controls change what they should, search and the palette
- * work, nothing overflows on a phone, and every share card is an image of the size it claims.
+ * Drives a running site in Chrome: every figure mounts, the Rust in the page answers and refuses as the CLI does, the
+ * notebook filters and opens its reports, search and the palette work, nothing overflows on a phone, and every share
+ * card is an image of the size it claims.
  *
  *   bun run smoke                                  # the local preview
- *   bun run smoke https://frankenmining.com        # a deployment
+ *   bun run smoke https://frankenchemistry.com     # a deployment
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { pairs } from "./review";
 
 const base = new URL(process.argv[2] ?? "http://localhost:8787").origin;
-const userAgent = "OpenAI File Downloader, XaiImageApiFetch/1.0";
-const browser = await chromium.launch({
-  channel: "chrome",
-  headless: true,
-  args: ["--use-gl=angle", "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
-});
+const browser = await chromium.launch({ channel: "chrome", headless: true });
 const errors: string[] = [];
 const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
@@ -28,53 +21,23 @@ const watch = (page: Page) => {
 };
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-// Optional, local-only check of the originals outside the public build.
-async function originals(page: Page) {
-  assert(["localhost", "127.0.0.1"].includes(new URL(page.url()).hostname) || page.url().startsWith("file:"));
-  const raw = resolve(import.meta.dir, "../../corpus_of_input_docs/downloaded");
-  for (const [i, { book, filing }] of pairs().entries()) {
-    const row = page.locator(".pairs details").nth(i);
-    const input = row.locator("input");
-    const xlsx = resolve(raw, "mine_stats", book.file);
-    const htm = resolve(raw, "partners", filing.file);
-    await row.locator("summary").click();
-    await input.setInputFiles([htm, xlsx]);
-    await row.locator("output").filter({ hasText: /Both hashes verified.* = 0 koz/ }).waitFor({ timeout: 5000 });
-    if (i === 0) {
-      const bytes = readFileSync(xlsx);
-      bytes[0] = bytes[0]! ^ 1;
-      await input.setInputFiles([
-        { name: book.file, mimeType: "application/octet-stream", buffer: bytes },
-        { name: filing.file, mimeType: "text/html", buffer: readFileSync(htm) },
-      ]);
-      await row.locator("output").filter({ hasText: "SHA-256 differs" }).waitFor({ timeout: 5000 });
-      await input.setInputFiles([xlsx, xlsx]);
-      await row.locator("output").filter({ hasText: "File size differs" }).waitFor({ timeout: 5000 });
-    }
-    await row.locator("summary").click();
-  }
-}
-
 try {
-  const page = watch(await browser.newPage({ userAgent, baseURL: base, viewport: { width: 1440, height: 900 } }));
+  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
 
-  /* The hero: live, its tallies are numbers, and its labels follow the desk they are read from. */
+  /* The hero: the dose comes from the Rust, and leaving the water out is refused. */
   await page.goto("/");
-  await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
-  const loads = Number((await page.locator("#fig-hero [data-n=loads]").innerText()).replace(/\D/g, ""));
-  assert(loads > 0, `The hero counts ${loads} loads`);
-  await page.locator("#fig-hero [data-seg=lens] button", { hasText: "AI agent" }).click();
-  await page.locator("#fig-hero .label3d", { hasText: "FMINE-REF-108" }).waitFor({ timeout: 5_000 });
-  await page.locator("#fig-hero [data-seg=lens] button", { hasText: "CFO" }).click();
-  await page.locator("#fig-hero .label3d", { hasText: "not a reserve" }).waitFor({ timeout: 5_000 });
+  await page.locator("#fig-hero[data-ready]").waitFor({ timeout: 20_000 });
+  const hero = page.locator("#fig-hero");
+  assert.match(await hero.locator("[data-n=iso]").innerText(), /^\d+\.\d–\d+\.\d$/);
+  await hero.locator("[data-toggle=dry]").click();
+  assert.equal(await hero.locator("[data-refusal] [data-code]").innerText(), "FCHEM-ID-MISSING-AXIS");
+  await hero.locator("[data-toggle=dry]").click();
+  await hero.locator("[data-seg=iso] button", { hasText: "MDI" }).click();
+  assert.equal(await hero.locator("[data-refusal]").isVisible(), false);
 
   /* Every figure mounts when it comes on screen, without an error. */
-  // Drawn by the server, with nothing to run.
-  const still: string[] = [];
-  const ids = (await page.locator("[data-fig]").evaluateAll((all) => all.map((e) => [e.id, (e as HTMLElement).dataset.fig!])))
-    .filter(([, fig]) => !still.includes(fig!))
-    .map(([id]) => id!);
-  assert.equal(ids.length, 20);
+  const ids = await page.locator("[data-fig]").evaluateAll((all) => all.map((e) => e.id));
+  assert.equal(ids.length, 8);
   for (const id of ids) {
     await page.evaluate((x) => document.getElementById(x)!.scrollIntoView({ block: "center", behavior: "instant" }), id);
     await page.locator(`#${id}[data-ready]`).waitFor({ timeout: 20_000 }).catch(() => {
@@ -82,15 +45,45 @@ try {
     });
   }
 
-  assert.equal(new URL(page.url()).pathname, "/");
+  /* The bench: a hydrate is exact, a made-up element is refused with its code, and a reaction balances. */
+  const bench = page.locator("#fig-bench");
+  await bench.locator("#bench-input").fill("Xx2O");
+  await bench.locator("#bench-input").press("Enter");
+  await bench.locator("[data-chip]", { hasText: "FCHEM-ID-UNKNOWN-ELEMENT" }).waitFor({ timeout: 5_000 });
+  await bench.locator("[data-seg=mode] button", { hasText: "Balance" }).click();
+  await bench.locator("[data-presets] button").nth(1).click();
+  await bench.locator("[data-facts]", { hasText: /2.*16.*2.*2.*5.*8/s }).waitFor({ timeout: 5_000 });
+  await bench.locator("[data-seg=mode] button", { hasText: "SMILES" }).click();
+  await bench.locator("#bench-input").fill("C1CC");
+  await bench.locator("#bench-input").press("Enter");
+  await bench.locator("[data-chip]", { hasText: /^Refused · FCHEM-IO-SMILES/ }).waitFor({ timeout: 5_000 });
+
+  /* The compiler: deleting the water line is refused; changing the index changes the formulation ID. */
+  const cmp = page.locator("#fig-compiler");
+  const id0 = await cmp.locator('[data-id="formulation"]').innerText();
+  await cmp.locator("[data-toggle=index]").click();
+  assert.notEqual(await cmp.locator('[data-id="formulation"]').innerText(), id0);
+  await cmp.locator("[data-toggle=nowater]").click();
+  await cmp.locator("[data-chip]", { hasText: "FCHEM-CLM-UNSTATED-UNCERTAINTY" }).waitFor({ timeout: 5_000 });
+
+  /* The passport: asking for Validated is denied. */
+  const pp = page.locator("#fig-passport");
+  await pp.locator("[data-ask]").click();
+  await pp.locator('[data-card="ask"]', { hasText: "FCHEM-CLM-VERIFIER-DENY" }).waitFor({ timeout: 5_000 });
+
+  /* The sealed null comparison opens. */
+  const nulls = page.locator("#fig-nulls");
+  await nulls.locator("[data-reveal]").click();
+  await page.waitForFunction(() => document.querySelector("#fig-nulls")!.hasAttribute("data-open"));
+
+  /* The agent session prints a refusal line. */
+  await page.locator("#fig-agent .t-out.refused").first().waitFor({ timeout: 30_000 });
 
   // Only the chrome is fixed to the window.
   const fixed = await page.evaluate(() =>
     [...document.querySelectorAll("main *")].filter((e) => getComputedStyle(e).position === "fixed").map((e) => e.className),
   );
   assert.deepEqual(fixed, []);
-
-  // An output is labelable, so a slider inside the same label needs its own name.
   const unnamed = await page.evaluate(() =>
     [...document.querySelectorAll("input")].filter((e) => !e.getAttribute("aria-label") && !e.labels?.length).length,
   );
@@ -100,68 +93,47 @@ try {
   await page.keyboard.press("/");
   const palette = page.locator("dialog.palette[open]");
   await palette.waitFor();
-  await page.keyboard.type("Touchstone");
+  await page.keyboard.type("supercooling");
   await palette.locator('[role="option"]').first().waitFor({ timeout: 20_000 });
   await page.keyboard.press("Escape");
   await palette.waitFor({ state: "hidden" });
 
-  await page.locator(".hero-copy a[href='/review/']").click();
-  await page.locator(".review.interactive").waitFor();
-  assert.equal(await page.locator(".pairs details").count(), 7);
-  if (process.env.FM_REVIEW_CORPUS === "1") await originals(page);
-  await page.getByLabel("First survey").check();
-  assert(await page.locator("#mix").isDisabled());
-  assert.match(await page.locator("#decision").innerText(), /FMINE-REF-101/);
-  await page.getByLabel("Correction").check();
-  await page.locator("#mix").press("Home");
-  assert.match(await page.locator("#decision").innerText(), /100 g.*below.*400 g/s);
-  await page.locator("#mix").press("End");
-  assert.match(await page.locator("#decision").innerText(), /400 g.*above.*100 g/s);
-  await page.locator("#target").press("ArrowRight");
-  assert.equal(await page.locator('[data-result="Meets"]').count(), 0);
-  await page.locator("#outcome").fill("200");
-  assert.match(await page.locator("#score").innerText(), /Outside.*263\.752433/);
-  await page.locator("#site").selectOption({ label: "Pueblo Viejo" });
-  assert.match(await page.locator("#score").innerText(), /Inside.*103\.364997/);
-  await page.locator("#outcome").fill("-2");
-  assert.doesNotMatch(await page.locator("#score").innerText(), /Score/);
-  await page.goto('/search/?q="disputed close"');
-  await page.locator('#results a[href^="/review/"]').first().waitFor({ timeout: 10000 });
-
-  if (process.env.OUT_DIR) {
-    const offline = watch(await browser.newPage({ userAgent }));
-    const requests: string[] = [];
-    offline.on("request", (req) => { if (req.url().startsWith("http")) requests.push(req.url()); });
-    await offline.context().setOffline(true);
-    await offline.goto(Bun.pathToFileURL(resolve(process.env.OUT_DIR, "mine-review.html")).href);
-    await offline.locator(".review.interactive").waitFor({ timeout: 5000 });
-    if (process.env.FM_REVIEW_CORPUS === "1") await originals(offline);
-    assert.deepEqual(requests, []);
-    await offline.close();
-  }
+  /* The notebook: the filter keeps only one verdict, survives a reload, and a study embeds its report. */
+  await page.goto("/notebook/");
+  const all = await page.locator(".nb-group .nb-card").count();
+  assert(all >= 20, `${all} studies`);
+  await page.locator('[data-verdict-filter="reversed"]').click();
+  const kept = await page.locator(".nb-group .nb-card:visible").count();
+  assert(kept > 0 && kept < all);
+  assert.equal(await page.locator('.nb-group .nb-card:visible:not([data-verdict="reversed"])').count(), 0);
+  await page.reload();
+  assert.equal(await page.locator(".nb-group .nb-card:visible").count(), kept);
+  await page.goto("/notebook/surface/");
+  const frame = page.locator(".st-frame iframe");
+  await frame.scrollIntoViewIfNeeded();
+  await page.frameLocator(".st-frame iframe").locator("h1").waitFor({ timeout: 20_000 });
+  await page.locator(".st-report summary").click();
+  assert((await page.locator(".st-report .nb-prose").innerText()).length > 2000);
 
   /* The library and the search page. */
   await page.goto("/plan/");
-  assert((await page.locator('a[href^="/plan/"]').count()) >= 58);
-  await page.goto("/search/?q=pseudoflow");
+  assert((await page.locator('a[href^="/plan/"]').count()) >= 70);
+  await page.goto("/search/?q=supercooling");
   const hit = page.locator("#results a").first();
   await hit.waitFor({ timeout: 20_000 });
   assert((await page.locator("#results mark").count()) > 0);
-  await hit.click();
-  await page.waitForURL((u) => /^\/plan\/.+/.test(u.pathname));
-  const hash = decodeURIComponent(new URL(page.url()).hash.slice(1));
-  if (hash) assert(await page.evaluate((id) => !!document.getElementById(id), hash), `No #${hash}`);
   await page.goto('/search/?q="jzqxvfjzqxvf"');
   await page.getByRole("status").filter({ hasText: /no (matching|sections)/i }).waitFor({ timeout: 20_000 });
   const missing = await page.goto("/no-such-page/");
   assert.equal(missing!.status(), 404);
 
   /* Headings step down one level at a time. */
-  for (const path of ["/", "/review/", "/plan/13/", "/plan/20/", "/plan/appendix-k/"]) {
+  for (const path of ["/", "/notebook/", "/notebook/surface/", "/notebook/thermal-memory/", "/plan/31/", "/plan/appendix-k/"]) {
     await page.goto(path);
     const skip = await page.evaluate(() => {
       let last = 0;
       for (const h of document.querySelectorAll("main h1, main h2, main h3, main h4, main h5, main h6")) {
+        if ((h as HTMLElement).closest("[hidden]")) continue;
         const n = Number(h.tagName[1]);
         if (last && n > last + 1) return `h${last} to h${n}: ${h.textContent}`;
         last = n;
@@ -172,7 +144,7 @@ try {
   }
 
   /* Share cards. */
-  for (const path of ["/", "/review/", "/plan/", "/search/", "/plan/introduction/", "/plan/13/", "/plan/20/", "/plan/appendix-k/"]) {
+  for (const path of ["/", "/notebook/", "/notebook/surface/", "/plan/", "/search/", "/plan/31/", "/plan/appendix-k/"]) {
     await page.goto(path);
     const meta = await page.evaluate(() =>
       Object.fromEntries(
@@ -184,7 +156,10 @@ try {
     );
     for (const key of ["og:title", "og:description", "og:image:alt", "twitter:title", "twitter:image:alt"])
       assert(meta[key], `${path} has no ${key}`);
-    for (const [key, height] of [["og:image", 630], ["twitter:image", 600]] as const) {
+    for (const [key, height] of [
+      ["og:image", 630],
+      ["twitter:image", 600],
+    ] as const) {
       const at = new URL(meta[key]!);
       assert(at.searchParams.get("v"), `${path} ${key} has no content hash`);
       const image = await page.evaluate(async (src) => {
@@ -199,11 +174,9 @@ try {
     }
   }
 
-  /* Phones: no sideways scrolling anywhere, the menu opens, and the reader has its dock. */
-  const phone = watch(
-    await browser.newPage({ userAgent, baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
-  );
-  for (const path of ["/", "/review/", "/plan/", "/plan/13/", "/plan/appendix-k/", "/search/"]) {
+  /* Phones: no sideways scrolling anywhere, and the menu opens. */
+  const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  for (const path of ["/", "/notebook/", "/notebook/coating-mechanics/", "/plan/", "/plan/31/", "/search/"]) {
     await phone.goto(path);
     await phone.evaluate(() => document.fonts.ready);
     const end = await phone.evaluate(() => document.documentElement.scrollHeight);
@@ -212,28 +185,25 @@ try {
       await phone.waitForTimeout(60);
     }
     assert((await overflow(phone)) <= 0, `${path} scrolls sideways by ${await overflow(phone)} px`);
-    assert.equal(await phone.locator(".dock").isVisible(), path.startsWith("/plan/") && path !== "/plan/");
     await phone.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await phone.locator(".menu summary").click();
     assert(await phone.locator(".menu nav").isVisible());
   }
 
   /* Without JavaScript the text is all there. */
-  const plain = await browser.newContext({ userAgent, javaScriptEnabled: false, baseURL: base });
+  const plain = await browser.newContext({ javaScriptEnabled: false, baseURL: base });
   const text = await plain.newPage();
   await text.goto("/");
   assert((await text.locator("main").innerText()).length > 8000);
-  assert(await text.locator('img[src*="/media/lineup"]').first().isVisible());
-  await text.goto("/review/");
-  assert.match(await text.locator("#shift").innerText(), /FMINE-REF-101.*US\$1,500/s);
-  assert.equal(await text.locator("#forecast tbody tr").count(), 3);
-  assert.equal(await text.locator("[data-interactive]:visible").count(), 0);
-  await text.goto("/plan/13/");
-  assert((await text.locator("main").innerText()).length > 30_000);
+  assert.match(await text.locator("#fig-hero [data-n=iso]").innerText(), /^\d+\.\d–\d+\.\d$/);
+  await text.goto("/notebook/");
+  assert((await text.locator(".nb-card:visible").count()) >= 20);
+  await text.goto("/plan/31/");
+  assert((await text.locator("main").innerText()).length > 10_000);
   await plain.close();
 
   assert.deepEqual(errors, []);
-  console.log(`Verified ${ids.length} figures, the palette, search, share cards, headings and phone layout at ${base}`);
+  console.log(`Verified ${ids.length} figures, the notebook, the palette, search, share cards, headings and phone layout at ${base}`);
 } finally {
   await browser.close();
 }
