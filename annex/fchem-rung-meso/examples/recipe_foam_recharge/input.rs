@@ -28,7 +28,7 @@ pub(super) enum InventoryInput<'a> {
     Weighed {
         recipe: &'a str,
         record: &'a str,
-        check_command: bool,
+        checks: super::composition::Checks,
     },
 }
 
@@ -109,11 +109,11 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
             "--foam" => break InventoryInput::Foam(&arguments[cursor..]),
             "--weighed-article" => {
                 let fields = take(arguments, &mut cursor, 2, flag)?;
-                let check_command = super::composition::check_requested(&arguments[cursor..])?;
+                let checks = super::composition::checks(&arguments[cursor..])?;
                 break InventoryInput::Weighed {
                     recipe: &fields[0],
                     record: &fields[1],
-                    check_command,
+                    checks,
                 };
             }
             "--population-binding" => {

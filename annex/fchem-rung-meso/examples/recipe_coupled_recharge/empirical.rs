@@ -80,7 +80,7 @@ impl Sample {
         input: &WeighedLatentInput,
         recipe: &str,
         weighing: &str,
-        check_command: bool,
+        checks: super::composition::Checks,
         prepare: impl Fn(WeighedThermalPoint) -> Result<(WeighedThermalInventory, PreparedCoupled)>,
     ) -> Result<String> {
         let observations = self
@@ -175,7 +175,7 @@ impl Sample {
                 &trajectory,
                 &capacities,
                 &run.growth_declarations,
-                check_command,
+                checks,
             )?;
             reports.push(format!(
                 r#"{{"source":{},"count":{},"report":{report}}}"#,

@@ -2,7 +2,7 @@
 
 use super::{BasisStep, quantity, string};
 use fchem_formulation::basis::weighed::{
-    ArticlePoint, BalanceSelection, JointSampleReceipt, WeighedArticle, WeighedFeed,
+    ArticlePoint, BalanceSelection, Co2LossCheck, JointSampleReceipt, WeighedArticle, WeighedFeed,
     WeighedFeedPoint, WeighedPuIndex,
 };
 use fchem_formulation::{FormulationCode, FormulationRefusal, FormulationResult, Rational};
@@ -220,6 +220,7 @@ impl Selected<'_> {
         self,
         groups: &[&BasisStep],
         pu: Option<&WeighedPuIndex<'_>>,
+        co2: Option<&Co2LossCheck<'_>>,
     ) -> FormulationResult<String> {
         let (selection, point) = (self.selection, self.point);
         let mut shares = Vec::new();
@@ -268,6 +269,21 @@ impl Selected<'_> {
                 )
             }
         };
+        let gas = match co2 {
+            Some(check) => {
+                let (reading, _) = self
+                    .article
+                    .ok_or_else(super::command::missing_co2_inputs)?;
+                let row = check.at(
+                    &selection.readings_g,
+                    reading,
+                    selection.scale,
+                    selection.offset_g,
+                )?;
+                format!(r#","co2_check":{}"#, super::command::co2(row))
+            }
+            None => String::new(),
+        };
         let index = match pu {
             Some(pu) => {
                 let bounds =
@@ -279,7 +295,7 @@ impl Selected<'_> {
         Ok(format!(
             concat!(
                 r#","balance_point":{{"source":{},"conditional":true,"admitted":false,"#,
-                r#""scale":"{}","offset_g":"{}","corrected_total_g":"{}","groups":[{}],"slots":[{}]{}{}}}"#
+                r#""scale":"{}","offset_g":"{}","corrected_total_g":"{}","groups":[{}],"slots":[{}]{}{}{}}}"#
             ),
             string(&selection.source),
             selection.scale,
@@ -289,6 +305,7 @@ impl Selected<'_> {
             slots,
             index,
             finished,
+            gas,
         ))
     }
 }

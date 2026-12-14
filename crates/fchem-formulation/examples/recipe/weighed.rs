@@ -8,6 +8,7 @@ mod latent;
 #[path = "weighed/point.rs"]
 mod point;
 
+pub(super) use command::Checks;
 pub(super) use point::Selection;
 
 use super::report::{quantity, rational, string};
@@ -55,7 +56,7 @@ pub(super) fn report(
     recipe_text: &str,
     record_text: &str,
     selection: Selection<'_>,
-    check_command: bool,
+    checks: Checks,
 ) -> FormulationResult<String> {
     let declared = RecipeDecl::from_toml(recipe_text)?;
     let WeighedBatchInput {
@@ -114,7 +115,21 @@ pub(super) fn report(
         }
         None => String::new(),
     };
-    let command_json = if check_command {
+    let article = finished.as_ref().map(|(a, _)| a);
+    let co2 = if checks.co2 {
+        let (pu, article) = achieved
+            .as_ref()
+            .zip(article)
+            .ok_or_else(command::missing_co2_inputs)?;
+        Some(pu.check_co2(article)?)
+    } else {
+        None
+    };
+    let co2_json = match &co2 {
+        Some(check) => format!(r#","co2_check":{}"#, command::co2(check.minimum()?)),
+        None => String::new(),
+    };
+    let command_json = if checks.command {
         command::render(&feed)?
     } else {
         String::new()
@@ -144,12 +159,11 @@ pub(super) fn report(
         pu_json,
         article_json,
     );
-    let article = finished.as_ref().map(|(a, _)| a);
     selection.render(&feed, article, &origin, &digest, |point| {
         let point_json = point
-            .map(|p| p.render(&groups, achieved.as_ref()))
+            .map(|p| p.render(&groups, achieved.as_ref(), co2.as_ref()))
             .transpose()?
             .unwrap_or_default();
-        Ok(format!("{prefix}{point_json}{command_json}}}"))
+        Ok(format!("{prefix}{point_json}{co2_json}{command_json}}}"))
     })
 }

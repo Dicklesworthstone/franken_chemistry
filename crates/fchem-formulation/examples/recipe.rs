@@ -45,14 +45,12 @@ pub fn execute(args: &[String], stdin: &mut impl Read) -> CliOutcome {
         if recipe == "-" && record == "-" {
             return refused(invalid("only one input may use standard input"));
         }
-        let (check_command, options) = match options {
-            [flag, rest @ ..] if flag == "--check-command" => (true, rest),
-            _ => (false, options),
-        };
+        let mut options = options;
+        let checks = weighed::Checks::take(&mut options);
         let result = weighed::Selection::parse(options).and_then(|selection| {
             let recipe_text = read_path(recipe, stdin)?;
             let record_text = read_path(record, stdin)?;
-            weighed::report(&recipe_text, &record_text, selection, check_command)
+            weighed::report(&recipe_text, &record_text, selection, checks)
         });
         return match result {
             Ok(output) => CliOutcome { output, exit_code: 0 },

@@ -145,8 +145,8 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
             "--foam" => break &arguments[cursor..],
             "--weighed-article" => {
                 let files = take(arguments, &mut cursor, 2, flag)?;
-                let check_command = composition::check_requested(&arguments[cursor..])?;
-                weighed_paths = Some((&files[0], &files[1], check_command));
+                let checks = composition::checks(&arguments[cursor..])?;
+                weighed_paths = Some((&files[0], &files[1], checks));
                 break &[];
             }
             "--empirical" => {
@@ -289,7 +289,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         sensible_capacity_assumption: capacity_assumption,
         class_melting_shares: shares,
     };
-    if let Some((recipe_path, weighing_path, check_command)) = weighed_paths {
+    if let Some((recipe_path, weighing_path, checks)) = weighed_paths {
         if selection.is_some() {
             return Err(invalid("a weighed article requires balance selections and cannot accept --physical-point or --thermal-point"));
         }
@@ -315,7 +315,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
             Ok((inventory, prepared))
         };
         if let Some(sample) = sample {
-            return sample.run(&input, &recipe, &weighing, check_command, prepare)
+            return sample.run(&input, &recipe, &weighing, checks, prepare)
                 .map(Prepared::Weighed);
         }
         let mut point = balance_point.ok_or_else(|| missing("--balance-point"))?;
@@ -333,7 +333,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
             &trajectory,
             &capacities,
             &prepared.growth_declarations,
-            check_command,
+            checks,
         )?));
     }
     if sample.is_some() || balance_point.is_some() || !feed_readings.is_empty() { return Err(invalid("balance selections require --weighed-article")); }
@@ -491,7 +491,8 @@ fn help_json() -> String {
             "--sensible-capacity-assumption ASSUMPTION (whole final article and complete queried temperature domain)",
             "--physical-point ESCAPED_CO2_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (explicit conditional selections within original supports)",
             "--thermal-point CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (uses the foam --point or --reaction-point composition)",
-            "--weighed-article RECIPE WEIGHING [--check-command] (final arguments, one file may use - for stdin)",
+            "--weighed-article RECIPE WEIGHING [--check-command] [--check-co2] (final arguments, one file may use - for stdin)",
+            "--check-co2 requires [pu] and bounds loss beyond water-derived CO2 across the batch and at each selected weighing. Zero is inconclusive.",
             "--check-command tests exact agreement with all programmed feed masses anywhere in the weighing support. The thermal history still uses --balance-point.",
             "--balance-point SCALE OFFSET_G INDICATED_ARTICLE_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (with --weighed-article)",
             "--feed-reading SLOT INDICATED_G (one per dispensed slot, with --balance-point)",

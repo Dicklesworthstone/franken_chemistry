@@ -68,8 +68,8 @@ pub fn execute_with_input(arguments: &[String], stdin: &mut impl std::io::Read) 
             input::InventoryInput::Weighed {
                 recipe,
                 record,
-                check_command,
-            } => weighed::run(parsed, recipe, record, check_command, stdin),
+                checks,
+            } => weighed::run(parsed, recipe, record, checks, stdin),
         }
     })();
     match result {

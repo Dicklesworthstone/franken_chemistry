@@ -1,7 +1,9 @@
 //! The achieved index uses the weighed batch and its shared balance calibration.
 use std::collections::BTreeMap;
 
-use fchem_formulation::basis::weighed::{BalanceCalibration, WeighedFeed, WeighingRecord};
+use fchem_formulation::basis::weighed::{
+    ArticleRecord, BalanceCalibration, WeighedFeed, WeighingRecord,
+};
 use fchem_formulation::recipe::{BoundRecipePu, RecipePuContext};
 use fchem_formulation::{
     FormulationCode, QuantityInput, Rational as R, RationalInterval as I, RecipeDecl,
@@ -47,6 +49,129 @@ fn record(inputs: &BoundRecipePu) -> WeighingRecord {
             .map(|(k, v)| (k.clone(), I::point(*v)))
             .collect(),
     }
+}
+
+fn article(rec: &WeighingRecord, reading: I) -> ArticleRecord {
+    ArticleRecord {
+        feed_source: rec.source.clone(),
+        calibration_source: rec.calibration.source.clone(),
+        source: "synthetic whole article".into(),
+        indicated_g: reading,
+        retained_slots: BTreeMap::new(),
+    }
+}
+
+#[test]
+fn the_minimum_excess_can_be_strictly_inside_a_calibration_edge() {
+    use fchem_formulation::{BasisDecl, FormulationSpec, compile_bound_pu};
+    // Two readings make the offset derivative change sign at the NCO limit.
+    let pu = chemistry(i("0", "0"));
+    let slots = ["water", "hdi_trimer"]
+        .map(|name| (name.to_owned(), pu.compiled().spec.slots()[name].clone()));
+    let readings = BTreeMap::from([
+        ("water".to_owned(), q("0.9")),
+        ("hdi_trimer".to_owned(), q("20")),
+    ]);
+    let spec = FormulationSpec::from_amounts(slots.into(), readings.clone(), BasisDecl::MassGrams)
+        .unwrap();
+    let mut binding = pu.bound().binding().clone();
+    binding.expected_formulation = spec.id();
+    binding.hydroxyl.clear();
+    binding.inactive.clear();
+    let bound = compile_bound_pu(&spec, q("20.9"), &binding).unwrap();
+    // Solve (0.9*s + o)/18.015 = (20*s + o)*0.221/84.034.
+    let ratio = q("799140/16010537");
+    for (scale, offset, expected_scale, expected_offset) in [
+        (i("1", "1"), i("0", "0.2"), R::ONE, ratio),
+        (
+            i("1", "2"),
+            i("0.07", "0.07"),
+            q("0.07").checked_div(ratio).unwrap(),
+            q("0.07"),
+        ),
+        (i("1", "2"), i("0", "0.2"), R::ONE, ratio),
+    ] {
+        let mut rec = record(&pu);
+        rec.formulation = spec.id();
+        rec.programmed_total_g = q("20.9");
+        rec.indicated_g = readings
+            .iter()
+            .map(|(k, v)| (k.clone(), I::point(*v)))
+            .collect();
+        rec.calibration.scale = scale;
+        rec.calibration.offset_g = offset;
+        let feed = WeighedFeed::bind(&spec, rec).unwrap();
+        let achieved = feed.achieved_pu_index(&bound).unwrap();
+        let finished = feed
+            .finish_article(article(feed.record(), i("18.6", "18.6")))
+            .unwrap();
+        let check = achieved.check_co2(&finished).unwrap();
+        let best = check.minimum().unwrap();
+        assert_eq!(
+            (best.scale, best.offset_g),
+            (expected_scale, expected_offset)
+        );
+        assert_eq!(
+            best,
+            check
+                .at(&readings, q("18.6"), best.scale, best.offset_g)
+                .unwrap()
+        );
+        assert!(best.excess_loss_lower_g > R::ZERO);
+        for s in [scale.lo(), scale.hi()] {
+            for o in [offset.lo(), offset.hi()] {
+                let corner = check.at(&readings, q("18.6"), s, o).unwrap();
+                assert!(best.excess_loss_lower_g < corner.excess_loss_lower_g);
+            }
+        }
+    }
+}
+
+#[test]
+fn water_reading_can_switch_inside_its_box_and_residual_is_already_in_the_feed() {
+    let pu = chemistry(i("0.01", "0.1"));
+    let mut rec = record(&pu);
+    rec.indicated_g.insert("water".into(), i("0", "4"));
+    rec.indicated_g.insert("hdi_trimer".into(), i("20", "25"));
+    let feed = WeighedFeed::bind(&pu.compiled().spec, rec.clone()).unwrap();
+    let achieved = feed.achieved_pu_index(pu.bound()).unwrap();
+    let finished = feed.finish_article(article(&rec, i("124", "126"))).unwrap();
+    let check = achieved.check_co2(&finished).unwrap();
+    let best = check.minimum().unwrap();
+    let mol = q("4.42").checked_div(q("84.034")).unwrap();
+    assert_eq!(best.max_water_extent_mol, mol);
+    assert_eq!(
+        best.water_g,
+        mol.checked_mul(q("18.015"))
+            .unwrap()
+            .checked_sub(q("0.1"))
+            .unwrap()
+    );
+    assert_eq!(
+        best.net_loss_g,
+        q("14.05").checked_add(best.water_g).unwrap()
+    );
+    let mut readings = feed.programmed_g().clone();
+    readings.insert("water".into(), best.water_g);
+    readings.insert("hdi_trimer".into(), q("20"));
+    assert_eq!(
+        check.at(&readings, q("126"), R::ONE, R::ZERO).unwrap(),
+        best
+    );
+    assert!(check.at(&readings, q("127"), R::ONE, R::ZERO).is_err());
+    assert!(check.at(&readings, q("126"), q("3"), R::ZERO).is_err());
+    readings.remove("water");
+    assert!(check.at(&readings, q("126"), R::ONE, R::ZERO).is_err());
+    rec.source = "another weighing".into();
+    let other = WeighedFeed::bind(&pu.compiled().spec, rec.clone()).unwrap();
+    let wrong = other
+        .finish_article(article(&rec, i("124", "126")))
+        .unwrap();
+    assert_eq!(
+        achieved.check_co2(&wrong).unwrap_err().code,
+        FormulationCode::CompositionEnclosure
+    );
+    assert_eq!(feed.record().formulation, pu.compiled().spec.id());
 }
 
 #[test]

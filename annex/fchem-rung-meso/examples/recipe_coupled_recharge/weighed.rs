@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 pub(super) fn report(
     recipe: &str, weighing: &str,
     inventory: &WeighedThermalInventory, trajectory: &CoupledRecharge, capacities: &[AvailableMeltingCapacity], growth: &BTreeMap<String, String>,
-    check_command: bool,
+    checks: super::composition::Checks,
 ) -> Result<String> {
     let input = inventory.input();
     let binding = inventory.binding();
@@ -44,7 +44,7 @@ pub(super) fn report(
             input,
             inventory.article_bounds(),
             Some((point, inventory.article_point())),
-            check_command,
+            checks,
         )?,
         string(&batches.source),
         string(&batches.calibration.source),

@@ -15,7 +15,7 @@ pub(super) fn run(
     parsed: input::Parsed<'_>,
     recipe: &str,
     record: &str,
-    check_command: bool,
+    checks: super::composition::Checks,
     stdin: &mut impl Read,
 ) -> Result<String> {
     let (recipe_bytes, record_bytes) = super::documents::read_pair(recipe, record, stdin)?;
@@ -62,7 +62,7 @@ pub(super) fn run(
         ),
         string(&data.origin), string(&fs_blake3::hash_bytes(recipe_bytes.as_bytes()).to_hex()),
         string(&fs_blake3::hash_bytes(record_bytes.as_bytes()).to_hex()), string(&data.compiled.id().display()),
-        super::composition::report(&data, run.article_bounds(), None, check_command)?,
+        super::composition::report(&data, run.article_bounds(), None, checks)?,
         string(&feed.source), quantity(RationalInterval::point(feed.programmed_total_g), "g"),
         readings.join(","), string(&feed.calibration.source), quantity(feed.calibration.scale, "1"),
         quantity(feed.calibration.offset_g, "g"), string(&data.article.source), quantity(data.article.indicated_g, "g"),

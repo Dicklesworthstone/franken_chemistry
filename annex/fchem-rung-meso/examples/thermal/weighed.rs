@@ -7,6 +7,7 @@ mod command;
 use super::bound_pu::design::{formulation_error, invalid, string};
 use super::bound_pu::pu::quantity;
 use super::json::sourced_json;
+pub(super) use command::Checks;
 use fchem_elements::{RationalInterval, Result};
 use fchem_formulation::basis::weighed::{ArticleBounds, ArticlePoint};
 use fchem_formulation::recipe::weighed::{RestedScan, WeighedLatentInput};
@@ -14,14 +15,14 @@ use fchem_rung_meso::pcm_coupled_inventory::weighed::WeighedThermalPoint;
 use std::fmt::Write;
 
 /// Parse only the tail after the two paths. Earlier labels may look like flags.
-pub(super) fn check_requested(tail: &[String]) -> Result<bool> {
-    match tail {
-        [] => Ok(false),
-        [flag] if flag == "--check-command" => Ok(true),
-        _ => Err(invalid(
-            "expected --weighed-article RECIPE WEIGHING with optional final --check-command",
-        )),
+pub(super) fn checks(mut tail: &[String]) -> Result<Checks> {
+    let flags = Checks::take(&mut tail);
+    if !tail.is_empty() {
+        return Err(invalid(
+            "expected --weighed-article RECIPE WEIGHING followed by --check-command and --check-co2 at most once each",
+        ));
     }
+    Ok(flags)
 }
 
 fn rest(pair: &RestedScan) -> String {
@@ -55,7 +56,7 @@ pub(super) fn report(
     input: &WeighedLatentInput,
     article: &ArticleBounds,
     selection: Option<(&WeighedThermalPoint, &ArticlePoint)>,
-    check_command: bool,
+    checks: Checks,
 ) -> Result<String> {
     let programmed = input
         .feed
@@ -113,11 +114,33 @@ pub(super) fn report(
             .unwrap();
         }
         out.push('}');
+        if checks.co2 {
+            let finished = input
+                .feed
+                .finish_article(input.article.clone())
+                .map_err(formulation_error)?;
+            let check = achieved.check_co2(&finished).map_err(formulation_error)?;
+            let minimum = check.minimum().map_err(formulation_error)?;
+            write!(out, r#","co2_check":{}"#, command::co2(minimum)).unwrap();
+            if let Some((point, _)) = selection {
+                let row = check
+                    .at(
+                        &point.indicated_feed_g,
+                        point.indicated_article_g,
+                        point.scale,
+                        point.offset_g,
+                    )
+                    .map_err(formulation_error)?;
+                write!(out, r#","selected_co2_check":{}"#, command::co2(row)).unwrap();
+            }
+        }
+    } else if checks.co2 {
+        return Err(formulation_error(command::missing_co2_inputs()));
     }
     if let Some(pair) = &input.repeat {
         write!(out, r#","rest_repeat":{}"#, rest(pair)).unwrap();
     }
-    if check_command {
+    if checks.command {
         out.push_str(&command::render(&input.feed).map_err(formulation_error)?);
     }
     out.push('}');
