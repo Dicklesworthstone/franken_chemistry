@@ -2,7 +2,7 @@
 
 #[allow(dead_code)]
 #[path = "../../../crates/fchem-formulation/examples/recipe/report.rs"]
-mod report;
+pub(crate) mod report;
 
 use std::collections::BTreeMap;
 use std::fs::File;

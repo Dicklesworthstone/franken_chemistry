@@ -334,14 +334,14 @@ fn seeded_closed_inventories_and_their_mirrors_close_every_node_and_face() {
             result.max_node_balance_relative_error() <= control.mass_balance_relative_tolerance(),
             "case={case}, seed={case_seed:#x}"
         );
-        for node in 0..nodes {
+        for (node, &initial_mass) in initial.iter().enumerate() {
             let incoming = if node > 0 {
                 result.edge_transfers_kg()[node - 1]
             } else {
                 0.0
             };
             let outgoing = result.edge_transfers_kg().get(node).copied().unwrap_or(0.0);
-            let reconstructed = initial[node] + incoming - outgoing;
+            let reconstructed = initial_mass + incoming - outgoing;
             assert!(
                 (result.final_mass_kg()[node] - reconstructed).abs() / total
                     <= control.mass_balance_relative_tolerance(),

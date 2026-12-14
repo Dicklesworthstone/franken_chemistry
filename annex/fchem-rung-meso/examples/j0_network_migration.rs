@@ -7,15 +7,13 @@
 #[allow(dead_code)]
 #[path = "../../support/formulation/bound_pu.rs"]
 mod bound_pu;
-#[allow(dead_code)]
-#[path = "../../../crates/fchem-formulation/examples/recipe/report.rs"]
-mod recipe_report;
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
 use bound_pu::design::{self, CliOutcome, formulation_error, string, strings, take};
 use bound_pu::pu::{origin, quantity};
+use bound_pu::recipe_file::report as recipe_report;
 use bound_pu::set_once;
 use fchem_claim::slot::{
     AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame, SlotSemantics,

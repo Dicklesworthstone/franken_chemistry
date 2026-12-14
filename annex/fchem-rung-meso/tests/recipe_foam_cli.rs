@@ -4,10 +4,10 @@
 
 #[allow(dead_code)]
 #[path = "../examples/foam_thermal.rs"]
-mod thermal;
+mod foam_thermal;
 
 use fchem_formulation::{Rational, RecipeDecl};
-use thermal::foam;
+use foam_thermal::foam;
 
 const RECIPE: &str = include_str!(
     "../../../crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml"
@@ -133,7 +133,7 @@ fn complete_recipe_record_survives_the_existing_thermal_consumer() {
         "--foam",
     ]);
     args.extend(command());
-    let result = thermal::execute(&args);
+    let result = foam_thermal::execute(&args);
     assert_eq!(result.exit_code, 0, "{}", result.output);
     assert!(
         result

@@ -11,7 +11,7 @@ pub(crate) mod design;
 pub(crate) mod pu;
 
 #[path = "recipe.rs"]
-mod recipe_file;
+pub(crate) mod recipe_file;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
