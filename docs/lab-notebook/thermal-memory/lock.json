@@ -1,0 +1,20 @@
+{
+ "code": {
+  "docs/delivery/BD-554/liquidus.py": "f02ff1ee9f860beb8b5831436c22860090751627206cf9707381bf8cc31c717f",
+  "docs/delivery/BD-554/melt_window.py": "8468d874efdaf1b2bdd4f04e8c5e12e799a6645003f9ff67ee578626460ac4a1",
+  "docs/lab-notebook/thermal-memory/design.py": "c9d1f851ecf9c5ffafb767e4a1d2eb7c7075e923953c82d6b69d9ef411e14067",
+  "docs/lab-notebook/thermal-memory/mask.py": "fa9b7aa936e12ec58f8df61348a52996d5cb96c61e399d22388c5bf7a0bd9371",
+  "docs/lab-notebook/thermal-memory/pooled.toml": "ddd7ba5d1375a4655bcd4cfbf561fcc4cb7189dd0943b316031e4c2607ef0c6f",
+  "docs/lab-notebook/thermal-memory/predict.py": "2fffa28a964f04631279c019b56466587a3cebc53a5e912c6ff8726530571545",
+  "docs/lab-notebook/thermal-memory/protocol.md": "b4bd5717b2ebeddea5c73e3601d941d35444deaf506aa7fd5437504fb543d67f",
+  "docs/lab-notebook/thermal-memory/score.py": "6dc3b9481e135204238fcbd6fb3f35eee3883bda41388c388b10517961dd44ad",
+  "docs/lab-notebook/thermal-memory/split.toml": "b5e88cf8641cf803035e13e560cf0ce0e6735428b2dba5dff4f977681f25c425"
+ },
+ "mask": "4050989354e6399544f57845fc7f9f7f561371f7b0dc3fa6015ecda758da6518",
+ "prediction": "c5a634493aa0e628e3d31b011394596208e623043183696ba491f1bdd47dc1b9",
+ "sources": {
+  "2014": "55c5a0d153dbbf519ece1896bfbeaa83c21803cf5775ee4d07d26a093dcd54ec",
+  "2016": "ec7dbcfc5df769a8064360b9dda14be0414fe66edc163a90c97616f0a750468a",
+  "2019": "0d48cbf7064f4236bf80bad4698138623b1599e3ae1e69cc87e0e73b354b5398"
+ }
+}

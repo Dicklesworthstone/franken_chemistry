@@ -1,0 +1,12 @@
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "A_acid", package = "A", role = "matrix", smiles = "CCCCCCCCCCCC(=O)O", amount = "3.796" },
+  { name = "A_alcohol", package = "A", role = "matrix", smiles = "CCCCCCCCCCCCCCO", amount = "45.651" },
+  { name = "B_acid", package = "B", role = "matrix", smiles = "CCCCCCCCCCCC(=O)O", amount = "40.201" },
+  { name = "B_alcohol", package = "B", role = "matrix", smiles = "CCCCCCCCCCCCCCO", amount = "10.352" },
+]
+[route]
+ops = ["premix A_acid+A_alcohol", "premix B_acid+B_alcohol", "mix A:B"]

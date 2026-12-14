@@ -1,0 +1,14 @@
+{
+ "admitted": false,
+ "colour": "Estimated",
+ "grants": [],
+ "other_ratio": {
+  "last_C": 27.887610730022175,
+  "latent_J_g": 186.53583315438132
+ },
+ "post_reveal": true,
+ "supplied_high_pure": {
+  "n": 117,
+  "shift_mae_K": 1.0023693492500632
+ }
+}

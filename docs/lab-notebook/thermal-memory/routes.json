@@ -1,0 +1,163 @@
+{
+ "admitted": false,
+ "colour": "Estimated",
+ "first_clear_pct_at_32": {
+  "chord": {
+   "A": 44,
+   "B": 76
+  },
+  "ideal": {
+   "A": 49,
+   "B": 67
+  }
+ },
+ "grants": [],
+ "intermediate": {
+  "0": {
+   "A": {
+    "acid_g": 3.796,
+    "last_C": 36.00009473924638,
+    "solid_g": 34.38166402356493,
+    "x_acid": 0.0817208000037796
+   },
+   "B": {
+    "acid_g": 40.201,
+    "last_C": 40.0001985522743,
+    "solid_g": 27.07540989911393,
+    "x_acid": 0.8060580446750886
+   }
+  },
+  "100": {
+   "A": {
+    "acid_g": 21.75519659,
+    "last_C": 26.730013220615433,
+    "solid_g": 0.0,
+    "x_acid": 0.45675851592601197
+   },
+   "B": {
+    "acid_g": 22.241803409999996,
+    "last_C": 26.730013220615433,
+    "solid_g": 0.0,
+    "x_acid": 0.45675851592601185
+   }
+  },
+  "25": {
+   "A": {
+    "acid_g": 8.2857991475,
+    "last_C": 34.01303561562975,
+    "solid_g": 16.562819812869662,
+    "x_acid": 0.17725334652061267
+   },
+   "B": {
+    "acid_g": 35.7112008525,
+    "last_C": 37.279366574715596,
+    "solid_g": 16.892868938882785,
+    "x_acid": 0.7202902162179833
+   }
+  },
+  "50": {
+   "A": {
+    "acid_g": 12.775598295,
+    "last_C": 31.839831942267267,
+    "solid_g": 0.0,
+    "x_acid": 0.27158900490451865
+   },
+   "B": {
+    "acid_g": 31.221401704999998,
+    "last_C": 34.23125661814288,
+    "solid_g": 6.710327978651648,
+    "x_acid": 0.6334967649081737
+   }
+  },
+  "75": {
+   "A": {
+    "acid_g": 17.2653974425,
+    "last_C": 29.434212840458997,
+    "solid_g": 0.0,
+    "x_acid": 0.36475012811151175
+   },
+   "B": {
+    "acid_g": 26.731602557499997,
+    "last_C": 30.76230873292991,
+    "solid_g": 0.0,
+    "x_acid": 0.5456591832910965
+   }
+  }
+ },
+ "pooled": {
+  "candidate": "fchem:candidate:1a6cb82a1f1d368b3b2c9a0f06614cc2c3a0fc41df8576986fbde631ebe2b46f",
+  "report": {
+   "admitted": false,
+   "colour": "Estimated",
+   "command": {
+    "cold": {
+     "K": 293.15,
+     "excess_J_g": 0.0,
+     "liquid_mass_fraction": 0.0
+    },
+    "hot": {
+     "K": 305.15,
+     "excess_J_g": 187.41922400141166,
+     "liquid_mass_fraction": 1.0
+    },
+    "window_J_g": 187.41922400141166
+   },
+   "compartments": [
+    [
+     "A_acid",
+     "A_alcohol",
+     "B_acid",
+     "B_alcohol"
+    ]
+   ],
+   "formulation_id": "fchem:formulation:b8a366d087a9f59b391d52c1f12210bde206b2cc5a28417aa204fd7ebffaf55d",
+   "grants": [],
+   "heat_model": "ideal liquid, pure crystals, relative to all solids",
+   "recipe_blake3": "f96945466124ef0043802f4656e6ada4b9a548c010d1b6d1de01aa41f088f707"
+  },
+  "route": "fchem:route:b4504cca4b5858cfd42ce452de1c66b7dc1dc0f8e2e2478b8d69d2e67717157c",
+  "species": [
+   "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+   "fchem:ingredient:b5e0471b673de096610f1c84b69ba52f26ec3ac22da8b17184097318a8d25571"
+  ]
+ },
+ "split": {
+  "candidate": "fchem:candidate:5b885e31d6ea885edec6ba1051bc1a754ee3946e6a58fa449b8471519cd5a14a",
+  "report": {
+   "admitted": false,
+   "colour": "Estimated",
+   "command": {
+    "cold": {
+     "K": 293.15,
+     "excess_J_g": 0.0,
+     "liquid_mass_fraction": 0.0
+    },
+    "hot": {
+     "K": 305.15,
+     "excess_J_g": 72.25013914715541,
+     "liquid_mass_fraction": 0.38542926077321155
+    },
+    "window_J_g": 72.25013914715541
+   },
+   "compartments": [
+    [
+     "A_acid",
+     "A_alcohol"
+    ],
+    [
+     "B_acid",
+     "B_alcohol"
+    ]
+   ],
+   "formulation_id": "fchem:formulation:b8a366d087a9f59b391d52c1f12210bde206b2cc5a28417aa204fd7ebffaf55d",
+   "grants": [],
+   "heat_model": "ideal liquid, pure crystals, relative to all solids",
+   "recipe_blake3": "823edc406dd1f988e638bb8b292be5058b07f46e2521bc70e861c5826f79298f"
+  },
+  "route": "fchem:route:85cdcb7dd8c58ed4235827576472088d8ce83df604f4d8e821152d70d4514570",
+  "species": [
+   "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+   "fchem:ingredient:b5e0471b673de096610f1c84b69ba52f26ec3ac22da8b17184097318a8d25571"
+  ]
+ }
+}
