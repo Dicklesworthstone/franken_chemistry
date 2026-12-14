@@ -175,6 +175,70 @@ fn water_reading_can_switch_inside_its_box_and_residual_is_already_in_the_feed()
 }
 
 #[test]
+fn measured_gas_retention_uses_the_delivered_masses_and_clips_only_feasible_extents() {
+    // Fix the corrected masses. Changing the assay then changes how much gas
+    // could be produced at exhaustion, never the two checkpoint readings.
+    let balance = |iso: &str, water: &str, moisture: I, loss: &str| {
+        let pu = chemistry(moisture);
+        let mut rec = record(&pu);
+        rec.indicated_g.insert("water".into(), i(water, water));
+        rec.indicated_g.insert("hdi_trimer".into(), i(iso, iso));
+        let feed = WeighedFeed::bind(&pu.compiled().spec, rec.clone()).unwrap();
+        let readings = rec
+            .indicated_g
+            .iter()
+            .map(|(k, r)| (k.clone(), r.lo()))
+            .collect();
+        let mass = feed.total_g().lo().checked_sub(q(loss)).unwrap();
+        let finished = feed.finish_article(article(&rec, I::point(mass))).unwrap();
+        let achieved = feed.achieved_pu_index(pu.bound()).unwrap();
+        let check = achieved.check_co2(&finished).unwrap();
+        let result = check.balance_at(&readings, mass, R::ONE, R::ZERO).unwrap();
+        assert_eq!(
+            result.loss,
+            check.at(&readings, mass, R::ONE, R::ZERO).unwrap()
+        );
+        assert_eq!(result.generated_co2_g.hi(), result.loss.co2_ceiling_g);
+        result
+    };
+    // Excess delivered NCO forces all water to react under this assumption.
+    // With residual water, generation spans 0.10..0.11 mol. Loss is 0.05 mol.
+    let moisture = i("0", "0.18015");
+    let row = balance("100", "1.8015", moisture, "2.20045");
+    assert_eq!(row.water_extent_mol, i("0.1", "0.11"));
+    assert_eq!(row.generated_co2_g, i("4.4009", "4.84099"));
+    assert_eq!(row.minimum_retained_co2_g, q("2.20045"));
+    assert_eq!(row.retained_fraction_if_only_co2, Some(i("1/2", "6/11")));
+    let part = balance("100", "1.8015", moisture, "4.4009");
+    assert_eq!(part.retained_fraction_if_only_co2, Some(i("0", "1/11")));
+    let exact = balance("100", "1.8015", moisture, "4.84099");
+    assert_eq!(exact.retained_fraction_if_only_co2, Some(I::point(R::ZERO)));
+    let excess = balance("100", "1.8015", moisture, "5");
+    assert_eq!(excess.retained_fraction_if_only_co2, None);
+    assert_eq!(excess.loss.excess_loss_lower_g, q("0.15901"));
+
+    // No NCO means no gas and an undefined retention fraction even at zero
+    // loss. In contrast, every positive generation at zero loss must remain.
+    let zero = balance("0", "1.8015", moisture, "0");
+    assert_eq!(zero.generated_co2_g, I::point(R::ZERO));
+    assert_eq!(zero.retained_fraction_if_only_co2, None);
+    let partial = balance("10", "1.8015", moisture, "0");
+    assert_eq!(partial.water_extent_mol.lo(), R::ZERO);
+    assert_eq!(
+        partial.water_extent_mol.hi(),
+        q("2.21").checked_div(q("84.034")).unwrap()
+    );
+    assert_eq!(
+        partial.retained_fraction_if_only_co2,
+        Some(I::point(R::ONE))
+    );
+    let overlap = balance("10", "1.8015", moisture, "1");
+    let fractions = overlap.retained_fraction_if_only_co2.unwrap();
+    assert_eq!(fractions.lo(), R::ZERO);
+    assert!(fractions.hi() > R::ZERO && fractions.hi() < R::ONE);
+}
+
+#[test]
 fn actual_nco_delivered_changes_the_index_and_common_scale_cancels() {
     let pu = chemistry(i("0", "0"));
     let mut record = record(&pu);
