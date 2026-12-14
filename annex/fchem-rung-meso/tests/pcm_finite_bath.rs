@@ -390,9 +390,13 @@ fn stage_splitting_keeps_growth_cohorts_and_temperature_dependent_clock() {
     .unwrap();
     let receiver = bath("5", "292");
     let mut numeric = controls();
+    // Check retained-state agreement across stages with bounded cohort work.
+    // A stage boundary can truncate an adaptive step, so the final numerical
+    // histories need not be identical. Independent thermal/RK4 accuracy controls
+    // retain their own unchanged tighter tolerances.
     numeric.maximum_step_s = 2.0;
-    numeric.temperature_tolerance_k = 1e-6;
-    numeric.fraction_tolerance = 1e-6;
+    numeric.temperature_tolerance_k = 1e-3;
+    numeric.fraction_tolerance = 1e-3;
     numeric.maximum_work = 10_000_000;
     let whole = coupled_recharge_finite_bath(
         &population,
@@ -413,6 +417,11 @@ fn stage_splitting_keeps_growth_cohorts_and_temperature_dependent_clock() {
     near(a.specimen.temperature_k, b.specimen.temperature_k, 2e-5);
     near(a.bath_temperature_k, b.bath_temperature_k, 2e-5);
     near(
+        a.bath_temperature_change_k,
+        b.bath_temperature_change_k,
+        2e-5,
+    );
+    near(
         a.specimen.crystallized_energy_fraction,
         b.specimen.crystallized_energy_fraction,
         2e-5,
@@ -428,7 +437,20 @@ fn stage_splitting_keeps_growth_cohorts_and_temperature_dependent_clock() {
         b.specimen.crystallized_energy_fraction
             > split.traces()[0].specimen.crystallized_energy_fraction
     );
-    assert!(b.joint_energy_residual_j.abs() < 1e-8);
+    assert!(
+        b.specimen.diagnostics.work_evaluations
+            > split.traces()[0].specimen.diagnostics.work_evaluations
+    );
+    assert!(
+        b.specimen.diagnostics.accepted_substeps
+            > split.traces()[0].specimen.diagnostics.accepted_substeps
+    );
+    for trace in [a, b] {
+        assert!(trace.specimen.diagnostics.work_evaluations <= numeric.maximum_work);
+        assert!(trace.specimen.energy_residual_j.abs() < 1e-8);
+        assert!(trace.bath_energy_residual_j.abs() < 1e-8);
+        assert!(trace.joint_energy_residual_j.abs() < 1e-8);
+    }
 }
 
 #[test]
