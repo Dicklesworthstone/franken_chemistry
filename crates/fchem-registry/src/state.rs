@@ -94,7 +94,12 @@ impl PhaseVocabulary {
         let mut raw: Vec<(usize, BTreeMap<String, String>)> = Vec::new();
         for (index, line) in text.lines().enumerate() {
             let number = index + 1;
-            let trimmed = line.trim();
+            // lines() consumes LF and CRLF. A remaining CR is a bare control
+            // character, even at the edge of a comment or quoted string.
+            if line.bytes().any(|b| b.is_ascii_control() && b != b'\t') {
+                return Err(fault(number, "invalid TOML control character".into()));
+            }
+            let trimmed = line.trim_matches([' ', '\t']);
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
             }
@@ -175,11 +180,11 @@ fn parse_pair(line: usize, text: &str) -> Result<(String, String), VocabularyFau
     let (key, value) = text
         .split_once('=')
         .ok_or_else(|| fault(line, format!("expected `key = \"value\"`, found {text:?}")))?;
-    let key = key.trim();
+    let key = key.trim_matches([' ', '\t']);
     if key.is_empty() || !key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
         return Err(fault(line, format!("key {key:?} is not [a-z_]+")));
     }
-    let value = value.trim();
+    let value = value.trim_matches([' ', '\t']);
     let inner = value
         .strip_prefix('"')
         .and_then(|v| v.strip_suffix('"'))
@@ -250,7 +255,9 @@ fn check_entry(
             if !is_iso_date(&review_date) {
                 return Err(fault(
                     line,
-                    format!("tag {tag:?} review_date {review_date:?} is not YYYY-MM-DD"),
+                    format!(
+                        "tag {tag:?} review_date {review_date:?} is not YYYY-MM-DD on the Gregorian calendar"
+                    ),
                 ));
             }
             EntryOrigin::Reviewed {
@@ -286,15 +293,32 @@ fn is_valid_tag(tag: &str) -> bool {
 }
 
 fn is_iso_date(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 10
-        && bytes.iter().enumerate().all(|(i, b)| {
-            if i == 4 || i == 7 {
-                *b == b'-'
-            } else {
-                b.is_ascii_digit()
-            }
-        })
+    fn decimal(field: &str, width: usize) -> Option<u32> {
+        if field.len() != width || !field.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        field.parse().ok()
+    }
+
+    let mut fields = text.split('-');
+    let (Some(y), Some(m), Some(d), None) =
+        (fields.next(), fields.next(), fields.next(), fields.next())
+    else {
+        return false;
+    };
+    let (Some(year), Some(month), Some(day)) = (decimal(y, 4), decimal(m, 2), decimal(d, 2)) else {
+        return false;
+    };
+    let last_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if year.is_multiple_of(400) || (year.is_multiple_of(4) && !year.is_multiple_of(100)) => {
+            29
+        }
+        2 => 28,
+        _ => return false,
+    };
+    (1..=last_day).contains(&day)
 }
 
 /// An achieved phase/morphology tag from the committed closed vocabulary.

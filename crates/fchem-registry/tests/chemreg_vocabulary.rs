@@ -59,6 +59,40 @@ fn with_extra_entry(entry: &str) -> String {
 }
 
 #[test]
+fn review_requires_a_calendar_date_and_plain_toml() {
+    let extension = |date: &str| {
+        with_extra_entry(&format!(
+            "[[entry]]\ntag = \"glassy-film\"\ndefinition = \"A glassy film.\"\n\
+             reviewed_by = \"reviewer\"\nreview_date\t=\t\"{date}\"\nreview_reason = \"new state\""
+        ))
+    };
+    for date in ["2000-02-29", "2024-02-29", "2026-04-30", "2026-12-31"] {
+        let text = extension(date).replace('\n', "\r\n");
+        assert!(PhaseVocabulary::check(&text).is_ok(), "{date}");
+    }
+    for date in [
+        "1900-02-29",
+        "2100-02-29",
+        "2026-02-29",
+        "2024-02-30",
+        "2026-04-31",
+        "2026-00-01",
+        "2026-13-01",
+        "2026-01-00",
+        "2026-+1-01",
+        "2026-01-é",
+    ] {
+        let fault = PhaseVocabulary::check(&extension(date)).expect_err(date);
+        assert!(fault.detail.contains("review_date"), "{fault}");
+    }
+    let text = extension("2026-12-01");
+    for invalid in ["new\0state", "new\rstate", "new\u{7f}state"] {
+        assert!(PhaseVocabulary::check(&text.replace("new state", invalid)).is_err());
+    }
+    assert!(PhaseVocabulary::check(&text.replace("review_date\t", "review_date\u{a0}")).is_err());
+}
+
+#[test]
 fn chemreg_vocabulary_planted_defects_fail_and_a_reviewed_extension_passes() {
     let started = Instant::now();
     let planted = [
