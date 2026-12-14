@@ -14,8 +14,8 @@ use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::film_migration::solver::TimeControl;
 use fchem_rung_meso::film_migration::{
-    FilmBoundary, FilmEvent, FilmHistory, RetainedBoundaryConditions, SelectedCoefficient,
-    TransportPhase,
+    FilmBoundary, FilmEvent, FilmEvolution, FilmHistory, RetainedBoundaryConditions,
+    SelectedCoefficient, TransportPhase,
 };
 use fchem_rung_meso::migration::{ConstantDiffusion, Face};
 use film::design::{self, CliOutcome, missing, string, strings, take};
@@ -267,15 +267,12 @@ fn boundary_block(
     }
 }
 
-/// Preserve the complete initial report together with the continued physical state.
-pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
-    design::bounded_arguments(arguments)?;
-    let boundary = arguments
-        .iter()
-        .position(|value| value == "--history")
-        .ok_or_else(|| missing("--history with ordered actions"))?;
-    let (base, tail) = arguments.split_at(boundary);
-    let tail = &tail[1..];
+/// Parsed ordered actions carry no separately authored film state or budget.
+pub struct HistoryActions(Vec<Action>);
+
+/// Parse the complete action tail before applying any history operation.
+pub fn parse_actions(tail: &[String]) -> Result<HistoryActions> {
+    design::bounded_arguments(tail)?;
     if tail.is_empty() {
         return Err(missing("at least one explicit --history action"));
     }
@@ -332,17 +329,28 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
             _ => return Err(invalid(format!("unknown history action {flag:?}"))),
         }
     }
-    let (initial, control) = film::prepare(base)?;
-    let initial_report = film::report(base, &initial, &control)?;
-    let mut history = FilmHistory::from_evolution(&initial)?;
-    for action in actions {
+    Ok(HistoryActions(actions))
+}
+
+/// Continue from the actual numerical profile and face compartments. The
+/// original control and already-consumed work are retained by construction;
+/// no caller can substitute a new per-event attempt budget here.
+pub fn continue_from_evolution(
+    initial: &FilmEvolution,
+    actions: HistoryActions,
+) -> Result<FilmHistory> {
+    let control = initial.control();
+    let mut history = FilmHistory::from_evolution(initial)?;
+    for action in actions.0 {
         history = match action {
             Action::Replace {
                 face,
                 fraction,
                 source,
             } => history.replace_receiver(face, fraction, source)?,
-            Action::Advance(duration) => history.advance(duration, &control)?,
+            Action::Advance(duration) => {
+                history.advance_with_cumulative_budget(duration, control)?
+            }
             Action::ChangeBoundary {
                 face,
                 boundaries,
@@ -374,6 +382,16 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
             )?,
         };
     }
+    Ok(history)
+}
+
+/// Preserve the complete initial report together with the continued physical state.
+pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
+    design::bounded_arguments(arguments)?;
+    let (initial, control, boundary) = film::prepare_for_history(arguments)?;
+    let actions = parse_actions(&arguments[boundary + 1..])?;
+    let initial_report = film::report(&arguments[..boundary], &initial, &control)?;
+    let history = continue_from_evolution(&initial, actions)?;
     Ok((history, initial_report))
 }
 
@@ -499,7 +517,7 @@ fn transport_map(values: Option<&BTreeMap<String, TransportPhase>>) -> String {
     )
 }
 
-fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String {
+pub fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String {
     let active = history.active_problem();
     let active_boundaries = active
         .species()
@@ -601,7 +619,7 @@ fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> String 
     )
 }
 
-fn help_json() -> String {
+pub fn help_json() -> String {
     let base = film::execute(&["--help".to_owned()]).output;
     format!(r#"{{"schema":"fchem.film-history.help.v1","ok":true,"usage":{},"initial_film_help":{},"notes":{}}}"#,
         strings([
@@ -615,7 +633,7 @@ fn help_json() -> String {
             "--keep-sealed ID FACE SOURCE; --keep-sink ID FACE SOURCE",
             "--retain-partition ID FACE K H_M_PER_S SOURCE; --retain-evaporating ID FACE H_M_PER_S SOURCE",
         ].into_iter()), base, strings([
-            "The --history tail must contain at least one explicit action. Actions run in their declared order; each --advance uses the initial explicit time controls.",
+            "The --history tail must contain at least one explicit action. Actions run in their declared order; each --advance retains the initial controls and shares their maximum attempts across the whole history.",
             "Receiver replacement removes the declared well-mixed fraction and adds clean same-volume carrier, leaving the film cell profile unchanged. The source declaration is mandatory.",
             "Only matching finite partition receivers support replacement; perfect sinks and vapour destinations refuse.",
             "A boundary-change block must contain exactly one complete declaration for every existing species, all on the selected face. Inner grammar is shared with initial_film_help; duplicate IDs, mismatched faces and missing terminators refuse.",
@@ -627,7 +645,7 @@ fn help_json() -> String {
             "A transport-change block replaces D and Gamma with complete new sourced supports and an explicit D selection for every species. The new T/c/state domain must cover the whole retained concentration envelope, including K changes. Current masses, physical state, mesh, receiver type/volume and all ledgers remain unchanged; no D(T) relation is inferred between phases.",
             "Every removed species amount remains in the face-specific wiped ledger and in total mass accounting. Replacement and signed transport transfers are distinct.",
             "Reports retain the full initial finite-film record, ordered event receipts, cumulative time, physical states and numerical diagnostics.",
-            "The core caps histories at 128 events, including the initial advance, and 100000 cumulative attempted steps. Splitting time into stages does not reset the work budget.",
+            "The core caps histories at 128 events, including the initial advance, and 100000 cumulative attempted steps. This command also shares the initial --time-control maximum attempts across every segment; splitting time does not reset either budget.",
             "All outputs are Estimated, unadmitted selected realizations. The original supports are retained; local time-error estimates are not certified discretization enclosures.",
         ].into_iter()))
 }

@@ -44,20 +44,57 @@ fn main() -> ExitCode {
 }
 
 pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeFilm> {
-    let (inventory, boundary) = workflow::prepare_inventory_for_film(arguments)?;
-    let film_arguments = &arguments[boundary + 1..];
-    let (evolution, control) = film::prepare_from_inventory(
-        film_arguments,
-        inventory.bridge.inventory(),
-        &inventory.declared_bin_ids(),
-    )?;
-    Ok(PreparedRecipeFilm {
-        inventory,
-        evolution,
-        control,
-        recipe_arguments: arguments[..boundary].to_vec(),
-        film_arguments: film_arguments.to_vec(),
-    })
+    prepare_sections(arguments, false).map(|(prepared, _)| prepared)
+}
+
+/// Return the same initial recipe/film calculation together with the location
+/// of its ordered history tail. Recipe input (including stdin) is read once.
+pub fn prepare_for_history(arguments: &[String]) -> Result<(PreparedRecipeFilm, usize)> {
+    prepare_sections(arguments, true)
+}
+
+fn prepare_sections(
+    arguments: &[String],
+    with_history: bool,
+) -> Result<(PreparedRecipeFilm, usize)> {
+    let (inventory, film_boundary) = workflow::prepare_inventory_for_film(arguments)?;
+    let film_tail = &arguments[film_boundary + 1..];
+    let declared_bin_ids = inventory.declared_bin_ids();
+    let (evolution, control, history_boundary) = if with_history {
+        film::prepare_from_inventory_for_history(
+            film_tail,
+            inventory.bridge.inventory(),
+            &declared_bin_ids,
+        )?
+    } else {
+        let (evolution, control) = film::prepare_from_inventory(
+            film_tail,
+            inventory.bridge.inventory(),
+            &declared_bin_ids,
+        )?;
+        (evolution, control, film_tail.len())
+    };
+    Ok((
+        PreparedRecipeFilm {
+            inventory,
+            evolution,
+            control,
+            recipe_arguments: arguments[..film_boundary].to_vec(),
+            film_arguments: film_tail[..history_boundary].to_vec(),
+        },
+        film_boundary + 1 + history_boundary,
+    ))
+}
+
+/// The existing finite-film schema, projected from the already evolved state.
+/// Callers can retain that schema inside a larger report without parsing JSON
+/// or rebuilding the original recipe, inventory or numerical evolution.
+pub fn film_report(prepared: &PreparedRecipeFilm) -> Result<String> {
+    film::report(
+        &prepared.film_arguments,
+        &prepared.evolution,
+        &prepared.control,
+    )
 }
 
 pub fn report(arguments: &[String], prepared: &PreparedRecipeFilm) -> Result<String> {
@@ -68,7 +105,7 @@ pub fn report(arguments: &[String], prepared: &PreparedRecipeFilm) -> Result<Str
         ),
         strings(arguments.iter().map(String::as_str)),
         workflow::inventory_report(&prepared.recipe_arguments, &prepared.inventory)?,
-        film::report(&prepared.film_arguments, &prepared.evolution, &prepared.control)?,
+        film_report(prepared)?,
         strings([
             "initial film inventory is derived once from the actual recipe, original network and optional scission, with excluded-slot accounting retained",
             "uniform bulk mass and D are explicitly selected inside each original support and the common chemical-sol total; unselected uncertainty is retained, not propagated",

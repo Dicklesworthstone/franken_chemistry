@@ -399,6 +399,12 @@ New external species may enter from charged receivers without replacing the reci
 [recipe finite-film guide](docs/implementation/RECIPE_FILM_TRANSPORT.md) for a complete synthetic run and its
 independent scission and finite-partition conservation controls.
 
+`recipe_film_history` continues that result through washing, receiver replacement, drying and renewed exposures.
+It preserves actual cell profiles, source supports and separate removed, retired and newly introduced material
+ledgers. Explicit temperature and transport-phase changes retain the same physical state, and every advance shares
+the initial numerical work allowance. The [recipe exposure-history guide](docs/implementation/RECIPE_FILM_HISTORY.md)
+provides a complete cleaner/wipe/dry/re-exposure control.
+
 The staged `film_migration` example now evolves finite-film concentration profiles
 with explicit boundaries on both faces. It supports finite partition reservoirs,
 back-transfer and externally supplied species entering an initially empty film.

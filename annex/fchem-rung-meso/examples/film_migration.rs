@@ -175,7 +175,13 @@ fn selection(
 }
 
 pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
-    prepare_input(arguments, None)
+    let (evolution, control, _) = prepare_input(arguments, None, false)?;
+    Ok((evolution, control))
+}
+
+/// Initial standalone film evolution with an explicit ordered-history tail.
+pub fn prepare_for_history(arguments: &[String]) -> Result<(FilmEvolution, TimeControl, usize)> {
+    prepare_input(arguments, None, true)
 }
 
 /// Use an existing conserved inventory without rebuilding its masses or source
@@ -188,13 +194,27 @@ pub fn prepare_from_inventory(
     inventory: &MobileSpeciesInventory,
     declared_bin_ids: &BTreeSet<String>,
 ) -> Result<(FilmEvolution, TimeControl)> {
-    prepare_input(arguments, Some((inventory, declared_bin_ids)))
+    let (evolution, control, _) =
+        prepare_input(arguments, Some((inventory, declared_bin_ids)), false)?;
+    Ok((evolution, control))
+}
+
+/// Prepare exactly one initial evolution, stopping at an option-boundary
+/// --history delimiter. Source values with the same spelling remain values.
+/// The returned index identifies the delimiter, not a new solver invocation.
+pub fn prepare_from_inventory_for_history(
+    arguments: &[String],
+    inventory: &MobileSpeciesInventory,
+    declared_bin_ids: &BTreeSet<String>,
+) -> Result<(FilmEvolution, TimeControl, usize)> {
+    prepare_input(arguments, Some((inventory, declared_bin_ids)), true)
 }
 
 fn prepare_input(
     arguments: &[String],
     bound_inventory: Option<(&MobileSpeciesInventory, &BTreeSet<String>)>,
-) -> Result<(FilmEvolution, TimeControl)> {
+    with_history: bool,
+) -> Result<(FilmEvolution, TimeControl, usize)> {
     design::bounded_arguments(arguments)?;
     let mut inventory_args = InventoryArgs::default();
     let mut area = None;
@@ -211,6 +231,9 @@ fn prepare_input(
     let mut boundaries = BTreeMap::new();
     let mut cursor = 0;
     while let Some(flag) = arguments.get(cursor) {
+        if with_history && flag == "--history" {
+            break;
+        }
         cursor += 1;
         if inventory_args.consume_external(flag, arguments, &mut cursor)?
             || inventory_args.consume(flag, arguments, &mut cursor)?
@@ -291,6 +314,15 @@ fn prepare_input(
             _ => return Err(invalid(format!("unknown finite-film option {flag:?}"))),
         }
     }
+    let boundary = cursor;
+    if with_history {
+        if boundary == arguments.len() {
+            return Err(missing("--history with ordered actions"));
+        }
+        if boundary + 1 == arguments.len() {
+            return Err(missing("at least one explicit --history action"));
+        }
+    }
     let (inventory, external_descriptors) = match bound_inventory {
         Some((inventory, declared_bin_ids)) => {
             let external = inventory_args.finish_external()?;
@@ -343,7 +375,7 @@ fn prepare_input(
     let problem = FilmProblem::from_inventory(&inventory, geometry, selected, external)?;
     let control = controls.ok_or_else(|| missing("--time-control"))?;
     let evolved = evolve(&problem, time.ok_or_else(|| missing("--time-s"))?, &control)?;
-    Ok((evolved, control))
+    Ok((evolved, control, boundary))
 }
 
 fn evaluate(arguments: &[String]) -> Result<String> {

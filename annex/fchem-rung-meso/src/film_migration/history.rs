@@ -407,6 +407,32 @@ impl FilmHistory {
     }
 
     pub fn advance(&self, duration_s: Rational, control: &TimeControl) -> Result<Self> {
+        self.advance_with_attempt_budget(duration_s, control, control.max_attempts())
+    }
+
+    /// Apply one attempt limit across the whole history, including any imported
+    /// initial evolution. Other controls remain unchanged. Zero-work identity
+    /// cases remain available at an exhausted budget; active solves refuse.
+    pub fn advance_with_cumulative_budget(
+        &self,
+        duration_s: Rational,
+        control: &TimeControl,
+    ) -> Result<Self> {
+        let remaining = control.max_attempts().checked_sub(self.attempted_steps).ok_or_else(|| {
+            domain(
+                "the history has already exceeded the requested cumulative attempt budget",
+                "Retain a total budget that covers the recorded work; existing attempts cannot be discarded or reset.",
+            )
+        })?;
+        self.advance_with_attempt_budget(duration_s, control, remaining)
+    }
+
+    fn advance_with_attempt_budget(
+        &self,
+        duration_s: Rational,
+        control: &TimeControl,
+        attempt_budget: u32,
+    ) -> Result<Self> {
         self.check_event_budget()?;
         if duration_s < Rational::ZERO {
             return Err(domain(
@@ -416,9 +442,7 @@ impl FilmHistory {
         }
         self.elapsed_s.checked_add(duration_s)?;
         let seconds = numeric(duration_s, "history segment duration")?;
-        let mut remaining = control
-            .max_attempts()
-            .min(MAX_HISTORY_ATTEMPTS - self.attempted_steps);
+        let mut remaining = attempt_budget.min(MAX_HISTORY_ATTEMPTS - self.attempted_steps);
         let mut results = Vec::with_capacity(self.species.len());
         for (declaration, state) in self.active_problem.species().iter().zip(&self.species) {
             results.push(evolve_species(

@@ -104,6 +104,23 @@ The public owners are in fchem_rung_meso::pcm_coupled:
 - FiniteBathTrace: the complete specimen CoupledTrace plus receiver temperature,
   accumulated receiver temperature change, receiver sensible energy change,
   receiver energy residual, and joint energy residual.
+- FiniteBathRecharge::continue_recharge: append contact stages to the exact
+  retained specimen/receiver checkpoint, returning the complete history.
+
+For a schedule supplied in two calls, use the first result directly:
+
+~~~rust,ignore
+let first = coupled_recharge_finite_bath(&population, &receiver, &first_contacts, controls)?;
+let complete = first.continue_recharge(&later_contacts)?;
+~~~
+
+Continuation keeps the original receiver, its compensated temperature change,
+both energy references, nucleation depth, unfinished growth cohorts, and growth
+clocks. It gives the same numerical result as passing the same ordered stage
+schedule in one call. Stage labels remain unique across the entire history;
+the stage limit and numerical work budget cannot restart with another call.
+An unsupported extension leaves the original result available for a different
+supported contact schedule. Public rounded traces are reports, not restart data.
 
 The existing coupled_recharge function keeps its prescribed-bath API and behavior.
 

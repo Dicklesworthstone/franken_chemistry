@@ -119,10 +119,11 @@ The adapter introduces no new transport, scission, reaction or thermodynamic law
 clip failed selections. A failure emits one typed `fchem.refusal.v1` record and exit status 2 without
 a partial success report.
 
-The existing standalone analytic `recipe_network_migration`, finite `film_migration`, and
-`film_history` commands retain their interfaces. This first slice prepares one finite evolution;
-ordered recipe-derived wiping, boundary changes and continued exposures are a separate continuation
-slice.
+The standalone analytic `recipe_network_migration`, finite `film_migration`, and `film_history`
+commands retain their input grammars. To continue the actual recipe-derived profile through washing,
+drying, temperature or transport-phase changes and renewed exposure, use `recipe_film_history`.
+The [recipe exposure-history guide](RECIPE_FILM_HISTORY.md) gives a complete control with one retained
+inventory, cumulative material ledgers and a shared numerical attempt allowance.
 
 ## Verification targets and bead ownership
 
