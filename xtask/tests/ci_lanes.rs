@@ -21,6 +21,75 @@ use xtask::ci::registry::{self, Arm, Dirs, Entry, Kind, REGISTRY};
 use xtask::ci::run::run_lane;
 
 #[test]
+fn remote_log_is_the_saved_log_even_when_the_check_fails() {
+    let out = scratch("emit-log");
+    let target = out.join("lane.jsonl");
+    let entry = *REGISTRY
+        .iter()
+        .find(|e| e.name == "check-stack-lock")
+        .unwrap();
+    let cargo = fake_cargo(&out, "cargo", &ci_support::all_ok(&[entry]), 0);
+    let child = std::process::Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .current_dir(repo_root())
+        .env_remove("FCHEM_MERGE_BASE")
+        .args([
+            "ci",
+            "--lane",
+            "merge",
+            "--only",
+            "check-stack-lock",
+            "--emit-log",
+            "--out-root",
+        ])
+        .arg(&out)
+        .arg("--log")
+        .arg(&target)
+        .arg("--cargo")
+        .arg(cargo)
+        .output()
+        .unwrap();
+    assert_eq!(child.status.code(), Some(1), "{child:?}");
+    let stdout = String::from_utf8(child.stdout).unwrap();
+    let disk = std::fs::read_to_string(target).unwrap();
+    assert!(!disk.is_empty());
+    assert_eq!(stdout.matches(&disk).count(), 1, "{stdout}");
+    let hash = xtask::journey::b3::digest(disk.as_bytes());
+    assert!(stdout.contains(&format!(
+        "lines {} blake3 {}",
+        disk.lines().count(),
+        &hash[3..]
+    )));
+    ci_support::assert_lines_validate(&disk.lines().map(str::to_owned).collect::<Vec<_>>());
+}
+
+#[test]
+fn merge_never_runs_an_unbound_stack_comparison() {
+    let root = repo_root();
+    let out = scratch("stack-revisions");
+    let entry = *REGISTRY
+        .iter()
+        .find(|e| e.name == "check-stack-lock")
+        .unwrap();
+    let cargo = fake_cargo(&out, "cargo", &ci_support::all_ok(&[entry]), 0);
+    let mut cfg = lane(
+        Lane::Merge,
+        &root,
+        &out,
+        &[entry],
+        std::path::Path::new(env!("CARGO_BIN_EXE_xtask")),
+        &cargo,
+        &out.join("unused"),
+    );
+    cfg.git_rev = None;
+    let report = run_lane(&cfg);
+    assert_eq!(report.judged.len(), 1);
+    let text = report.judged[0].result.tail(20);
+    assert_eq!(report.exit, 1, "{text}");
+    assert!(text.contains("distinct full FCHEM_MERGE_BASE"), "{text}");
+    ci_support::assert_lines_validate(&report.lines);
+}
+
+#[test]
 fn merge_compares_gate_records_to_the_requested_revision_even_when_arms_pass() {
     let root = repo_root();
     let out = scratch("gate-revisions");

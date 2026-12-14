@@ -34,10 +34,11 @@ pub const GATES: &str = "crates/fchem-vv/registers/gates.txt";
 
 pub const TOL_USE: &str = "Usage: cargo xtask check-tolerances [--workspace-root PATH] [--file PATH] [--oc-dir DIR] [--base REV | --base-file PATH [--base-oc-dir DIR] | --no-base] [--claims PATH] [--gates PATH] [--log PATH] [--json] [-h|--help]\n";
 pub const ND_USE: &str = "Usage: cargo xtask check-non-deletion [--workspace-root PATH] [--base REV | --base-dir DIR] [--log PATH] [--json] [-h|--help]\n";
-pub const CL_USE: &str = "Usage: cargo xtask check-closures [--workspace-root PATH] [--issues PATH] [--dispositions PATH] [--counts PATH] [--gates PATH] [--write-counts] [--log PATH] [--json] [-h|--help]\n";
+pub const CL_USE: &str = "Usage: cargo xtask check-closures [--workspace-root PATH] [--issues PATH | --target-rev SHA] [--dispositions PATH] [--counts PATH] [--gates PATH] [--write-counts] [--log PATH] [--json] [-h|--help]\n";
 
 fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let out = Command::new("git")
+        .arg("--no-replace-objects")
         .args(args)
         .current_dir(root)
         .output()
@@ -693,6 +694,30 @@ pub fn run_check_non_deletion(
     Ok(crate::emit(v.is_ok(), &text, &json, jm, out, err))
 }
 
+// RCH excludes the Beads directory. Use only the candidate's tracked JSONL,
+// and reject a divergent local export instead of hiding it behind Git.
+fn committed_issues(root: &Path, rev: &str) -> Result<String, String> {
+    const ISSUES: &str = ".beads/issues.jsonl";
+    if !crate::check_gates::is_sha40(rev) || resolve_rev(root, "HEAD")? != rev {
+        return Err("check-closures requires a full --target-rev matching HEAD".into());
+    }
+    let entry = git(root, &["ls-tree", "-z", rev, "--", ISSUES])?;
+    if !entry.starts_with(b"100644 blob ") {
+        return Err(format!("missing regular {rev}:{ISSUES}"));
+    }
+    let raw = git(root, &["cat-file", "blob", &format!("{rev}:{ISSUES}")])?;
+    let path = root.join(ISSUES);
+    if root.join(".beads").is_symlink() || path.is_symlink() {
+        return Err(format!("symlink in {ISSUES}"));
+    }
+    match std::fs::read(path) {
+        Ok(bytes) if bytes != raw => return Err(format!("{ISSUES} differs from {rev}")),
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("{ISSUES}: {e}")),
+        _ => {}
+    }
+    String::from_utf8(raw).map_err(|_| format!("{rev}:{ISSUES} is not UTF-8"))
+}
+
 /// `check-closures` (CGR-08).
 pub fn run_check_closures(
     args: &[String],
@@ -700,6 +725,7 @@ pub fn run_check_closures(
     err: &mut dyn Write,
 ) -> Result<i32, String> {
     let (mut ws, mut issues_p, mut disp_p, mut counts_p, mut log) = (None, None, None, None, None);
+    let mut target_rev = None;
     let mut gates_p = None;
     let (mut write_counts, mut jm, mut i) = (false, false, 0);
     while i < args.len() {
@@ -718,6 +744,7 @@ pub fn run_check_closures(
             }
             "--workspace-root" => ws = crate::next_path(args, &mut i, "--workspace-root")?,
             "--issues" => issues_p = crate::next_path(args, &mut i, "--issues")?,
+            "--target-rev" => target_rev = Some(crate::next_arg(args, &mut i, "--target-rev")?),
             "--dispositions" => disp_p = crate::next_path(args, &mut i, "--dispositions")?,
             "--counts" => counts_p = crate::next_path(args, &mut i, "--counts")?,
             "--gates" => gates_p = crate::next_path(args, &mut i, "--gates")?,
@@ -731,8 +758,14 @@ pub fn run_check_closures(
     }
     let started = Instant::now();
     let root = root_of(ws)?;
+    if issues_p.is_some() && target_rev.is_some() {
+        return Err("--issues conflicts with --target-rev".into());
+    }
     let issues_p = issues_p.unwrap_or_else(|| root.join(".beads/issues.jsonl"));
-    let issues_text = crate::read_text(&issues_p)?;
+    let issues_text = match target_rev {
+        Some(rev) => committed_issues(&root, rev)?,
+        None => crate::read_text(&issues_p)?,
+    };
     let issues = parse_issues(&issues_text).map_err(|e| format!("{}: {e}", issues_p.display()))?;
     let disp_p = disp_p.unwrap_or_else(|| root.join(closures::DISPOSITIONS));
     let disp_text = disp_p

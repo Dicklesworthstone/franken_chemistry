@@ -32,6 +32,7 @@ Options:
   --workspace-root PATH  the candidate tree (default: the current directory)
   --out-root PATH        where ledger/ is read and written (default: the workspace root)
   --log PATH             the JSON-lines log (default: <out-root>/ledger/ci/<lane>.<rev12>.jsonl)
+  --emit-log             also return the saved JSON lines on stdout for remote replay
   --phase M0..M6         the phase journeys run at (default M0)
   --only NAME[,NAME]     run only these checks: a partial run, never a CI verdict
   --list                 print the lane's registered checks and exit (a dry run)
@@ -176,6 +177,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let (mut cargo, mut sbh, mut only, mut list) =
         (PathBuf::from("cargo"), PathBuf::from("sbh"), None, false);
     let mut phase = "M0".to_owned();
+    let mut emit_log = false;
     let mut i = 0usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -185,6 +187,10 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             }
             "--list" => {
                 list = true;
+                i += 1;
+            }
+            "--emit-log" => {
+                emit_log = true;
                 i += 1;
             }
             "--lane" => {
@@ -256,14 +262,15 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         }
     }
     let root = match root {
-        Some(r) => r,
+        Some(r) => std::path::absolute(r).map_err(|e| format!("workspace root: {e}"))?,
         None => std::env::current_dir().map_err(|e| format!("current directory: {e}"))?,
     };
     let xtask = match xtask {
         Some(x) => x,
         None => std::env::current_exe().map_err(|e| format!("this binary's path: {e}"))?,
     };
-    let out_root = out_root.unwrap_or_else(|| root.clone());
+    let out_root = std::path::absolute(out_root.unwrap_or_else(|| root.clone()))
+        .map_err(|e| format!("output root: {e}"))?;
     let git_rev = Some(crate::journey::run_log::git_rev())
         .filter(|r| r != crate::journey::run_log::UNRECORDED_REV);
     let cfg = LaneConfig {
@@ -305,6 +312,10 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
     std::fs::write(&log, body.as_bytes()).map_err(|e| format!("write {}: {e}", log.display()))?;
+    if emit_log {
+        out.write_all(body.as_bytes())
+            .map_err(|e| format!("emit CI log: {e}"))?;
+    }
     let _ = writeln!(
         out,
         "log {} lines {} blake3 {}",

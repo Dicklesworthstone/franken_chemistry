@@ -84,6 +84,24 @@ pub(crate) fn git_cmd(dir: &Path) -> Command {
     cmd
 }
 
+/// Sibling clones and scratch repos must never read or write the candidate's
+/// Git inventory, even when CI exports an absolute object or index path.
+pub(crate) fn isolated_git_cmd(dir: &Path) -> Command {
+    let mut cmd = git_cmd(dir);
+    for key in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ] {
+        cmd.env_remove(key);
+    }
+    cmd.env("GIT_OPTIONAL_LOCKS", "0");
+    cmd
+}
+
 /// Execute `git -C <dir> <args...>` and return raw stdout on exit 0.
 pub(crate) fn git_bytes(dir: &Path, args: &[&str]) -> Result<Vec<u8>, DsrError> {
     let out = git_cmd(dir)

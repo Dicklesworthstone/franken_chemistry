@@ -90,8 +90,9 @@ pub fn workspace_in_row_scope(ws: &str, row: &FdRow) -> bool {
     if ws == "adapters/mcp" && row.workspaces.iter().any(|w| w == "mcp") {
         return true;
     }
-    (ws.starts_with("smoke:") || ws.starts_with("probe:"))
-        && row.workspaces.iter().any(|w| w == "main" || w == "worker")
+    (ws == "annex" && row.workspaces.iter().any(|w| w == "main"))
+        || (ws == "harness" || ws.starts_with("smoke:") || ws.starts_with("probe:"))
+            && row.workspaces.iter().any(|w| w == "main" || w == "worker")
 }
 
 /// Scope key under which `(repo, rev)` observations must agree across workspaces.

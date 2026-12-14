@@ -7,8 +7,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt::{self, Write as _};
-use std::path::Path;
-use std::process::Command;
+use std::path::{Path, PathBuf};
 
 use crate::journey::b3;
 use crate::registry_toml::{TomlValue, parse_toml};
@@ -197,9 +196,16 @@ pub fn hash_deps_clone_files(files: &[(String, Vec<u8>)]) -> String {
 /// # Errors
 /// Fails if `git ls-files -z` fails, contains non-UTF-8 paths, or a tracked file is unreadable.
 pub fn hash_deps_clone_dir(clone_dir: &Path) -> Result<String, String> {
-    let out = Command::new("git")
-        .args(["-C"])
-        .arg(clone_dir)
+    hash_and_index(clone_dir, &mut BTreeMap::new())
+}
+
+// Reuse the regular files read for the clone digest. An ignored manifest,
+// symlink or neighbouring crate cannot attest the requested package.
+fn hash_and_index(
+    clone_dir: &Path,
+    packages: &mut BTreeMap<PathBuf, String>,
+) -> Result<String, String> {
+    let out = super::clone_git(clone_dir)
         .args(["ls-files", "-s", "-z"])
         .output()
         .map_err(|e| format!("git ls-files failed in `{}`: {e}", clone_dir.display()))?;
@@ -249,6 +255,13 @@ pub fn hash_deps_clone_dir(clone_dir: &Path) -> Result<String, String> {
                 )
             })?,
         };
+        if matches!(mode, "100644" | "100755")
+            && full.ends_with("Cargo.toml")
+            && let Ok(text) = std::str::from_utf8(&bytes)
+            && let Some(name) = crate::check_slots::package_name(text)
+        {
+            packages.insert(full, name);
+        }
         files.push((rel, bytes));
     }
     Ok(hash_deps_clone_files(&files))
@@ -259,9 +272,7 @@ pub fn hash_deps_clone_dir(clone_dir: &Path) -> Result<String, String> {
 /// # Errors
 /// Returns the porcelain status lines when dirty or an execution error message.
 pub fn check_deps_clean(clone_dir: &Path) -> Result<(), Vec<String>> {
-    let out = Command::new("git")
-        .args(["-C"])
-        .arg(clone_dir)
+    let out = super::clone_git(clone_dir)
         .args(["status", "--porcelain=v1", "--untracked-files=all"])
         .output()
         .map_err(|e| {
@@ -445,6 +456,103 @@ pub fn parse_upstream_sibling_hashes(text: &str) -> BTreeMap<String, String> {
     out
 }
 
+fn check_path_packages(
+    repo_root: &Path,
+    ws: &super::WorkspaceLockInput,
+    pins: &BTreeMap<&str, &str>,
+    packages: &BTreeMap<PathBuf, String>,
+    clone_hashes: &BTreeMap<String, Result<String, String>>,
+    findings: &mut Vec<IntegrityFinding>,
+) {
+    let deps_dir = repo_root.join(".deps");
+    let Ok(meta) = &ws.meta else { return };
+    let expected = if let Some(probe) = ws.name.strip_prefix("probe:") {
+        repo_root.join("probes").join(probe)
+    } else if ws.name == "worker" {
+        repo_root.join("workers/fsim-worker")
+    } else {
+        return;
+    };
+    if Path::new(&meta.workspace_root) != expected {
+        findings.push(IntegrityFinding {
+            subject: ws.name.clone(),
+            detail: format!(
+                "metadata workspace_root does not match {}",
+                expected.display()
+            ),
+        });
+    }
+    let mut locked = ws
+        .lock_after
+        .as_deref()
+        .and_then(|raw| std::str::from_utf8(raw).ok())
+        .and_then(|s| super::parse_cargo_lock(s).ok())
+        .unwrap_or_default();
+    locked.retain(|p| p.source.is_none());
+    for pkg in meta.packages.values().filter(|p| p.source.is_none()) {
+        let path = Path::new(&pkg.manifest_path);
+        let slot = locked
+            .iter()
+            .position(|p| p.name == pkg.name && p.version == pkg.version);
+        if let Some(index) = slot {
+            locked.swap_remove(index);
+        }
+        if slot.is_none()
+            || path.canonicalize().ok().as_deref() != Some(path)
+            || !path.starts_with(repo_root)
+        {
+            findings.push(IntegrityFinding {
+                subject: format!("{}:{}", ws.name, pkg.name),
+                detail: format!(
+                    "{} is not a unique locked path in this checkout",
+                    path.display()
+                ),
+            });
+            continue;
+        }
+        let Ok(rel) = path.strip_prefix(&deps_dir) else {
+            if !path.ends_with("Cargo.toml")
+                || std::fs::read_to_string(path)
+                    .ok()
+                    .and_then(|s| crate::check_slots::package_name(&s))
+                    .as_ref()
+                    != Some(&pkg.name)
+            {
+                findings.push(IntegrityFinding {
+                    subject: format!("{}:{}", ws.name, pkg.name),
+                    detail: format!("{} is not the local package manifest", path.display()),
+                });
+            }
+            continue;
+        };
+        let repo = rel
+            .iter()
+            .next()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
+        if packages.get(path) != Some(&pkg.name)
+            || !matches!(clone_hashes.get(repo), Some(Ok(_)))
+            || !pins
+                .get(repo)
+                .is_some_and(|pin| ws.deps_heads.get(repo).map(String::as_str) == Some(*pin))
+        {
+            findings.push(IntegrityFinding {
+                    subject: format!("{}:{}", ws.name, pkg.name),
+                    detail: format!("{} does not match a tracked manifest, locked package and pinned .deps/{repo} HEAD", path.display()),
+                });
+        }
+    }
+    for missing in locked {
+        findings.push(IntegrityFinding {
+            subject: format!("{}:{}", ws.name, missing.name),
+            detail: format!(
+                "path package {} missing from locked metadata",
+                missing.version
+            ),
+        });
+    }
+}
+
 /// Verify integrity of present `.deps/` clones, normal-build inputs, and `upstream.lock` sibling hashes.
 #[must_use]
 pub fn evaluate_integrity(
@@ -452,8 +560,21 @@ pub fn evaluate_integrity(
     manifest: &StackManifest,
     upstream_lock: Option<&str>,
 ) -> Vec<IntegrityFinding> {
+    evaluate_with_paths(repo_root, manifest, upstream_lock, &[])
+}
+
+pub(super) fn evaluate_with_paths(
+    repo_root: &Path,
+    manifest: &StackManifest,
+    upstream_lock: Option<&str>,
+    workspaces: &[super::WorkspaceLockInput],
+) -> Vec<IntegrityFinding> {
     let mut findings = Vec::new();
+    let repo_root = repo_root
+        .canonicalize()
+        .unwrap_or_else(|_| repo_root.to_owned());
     let deps_dir = repo_root.join(".deps");
+    let mut packages = BTreeMap::new();
 
     // 1. Clean working tree check on every present `.deps/<name>` git clone.
     let mut clone_hashes: BTreeMap<String, Result<String, String>> = BTreeMap::new();
@@ -475,8 +596,38 @@ pub fn evaluate_integrity(
                     ),
                 });
             }
-            clone_hashes.insert(name, hash_deps_clone_dir(&p));
+            clone_hashes.insert(name, hash_and_index(&p, &mut packages));
         }
+    }
+
+    // Check transitive siblings too. Some, such as frankenscipy, have their
+    // commit in upstream.lock rather than a rev on the foundation row.
+    let mut pins: BTreeMap<_, _> = manifest
+        .rows
+        .iter()
+        .filter(|r| {
+            super::shared_rev::workspace_in_row_scope("worker", r)
+                || super::shared_rev::workspace_in_row_scope("main", r)
+        })
+        .filter_map(|r| Some((r.name.as_str(), r.rev.as_deref()?)))
+        .collect();
+    for line in upstream_lock.unwrap_or_default().lines() {
+        let mut fields = line.split('\t');
+        if fields.next() == Some("clone")
+            && let (Some(name), Some(rev)) = (fields.next(), fields.nth(1))
+        {
+            pins.entry(name).or_insert(rev);
+        }
+    }
+    for ws in workspaces {
+        check_path_packages(
+            &repo_root,
+            ws,
+            &pins,
+            &packages,
+            &clone_hashes,
+            &mut findings,
+        );
     }
 
     // 2. Compare `deps_clone_blake3` and `normal_build_inputs_blake3` on every `[[foundation]]` row

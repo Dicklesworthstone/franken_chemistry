@@ -2,8 +2,8 @@
 //!
 //! Every journey whose `INDEX.toml` cadence is `EveryMerge` runs on each candidate through `xtask journey run`, once
 //! per declared profile, each writing a fresh receipt (with `crates_linked` and `crates_exercised`) under
-//! `<out-root>/ledger/journeys/<id>/`. `journey run` loads the registered invalidation events of
-//! `<out-root>/ledger/invalidations/` and the journey's previous receipt (its `baseline` pointer), hands them to the
+//! `<out-root>/ledger/journeys/<id>/`. `journey run` loads the candidate's registered invalidations
+//! and the installed comparison commit's previous clean receipt for the profile, hands them to the
 //! target, and the target applies the outcome ratchet before printing the receipt (`fchem_vv::journey::ledger`).
 //!
 //! A journey is red ([`classify`]) when its receipt shows integrity `fail`, a run `cancelled`, a stage `Failed`, a
@@ -23,10 +23,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::aggregate::{Outcome, RunEnv, StepOutput, build_path_refusal, run_process};
-use crate::journey::b3::digest;
+use crate::journey::b3::{self, digest};
+use crate::journey::run::{bundle_files, encode_bundle, profile_value};
 use crate::journey::run_log::RunLine;
 use crate::journey::schema::{AllowedOutcome, Cadence, JourneySpec, Phase, check_journeys_tree};
-use crate::json::{JsonValue, format_json_string as jstr, parse_json};
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 use crate::schedule::Schedule;
 
 /// The bead every journeys-step line names.
@@ -43,6 +44,8 @@ pub struct Scheduled {
     pub profile: Option<String>,
     /// Its spec, as xtask reads it.
     pub spec: JourneySpec,
+    /// Independent digest of the bundle selected by the index.
+    pub spec_hash: String,
 }
 
 impl Scheduled {
@@ -86,8 +89,11 @@ pub fn every_merge(journeys_dir: &Path, schedule: &Schedule) -> Result<Vec<Sched
                     entry.id
                 )
             })?;
+        let files = bundle_files(&journeys_dir.join(&entry.dir))?;
+        let spec_hash = b3::hex(&b3::hash(&encode_bundle(&files)));
         if spec.profiles.is_empty() {
             out.push(Scheduled {
+                spec_hash: spec_hash.clone(),
                 id: entry.id.clone(),
                 profile: None,
                 spec: spec.clone(),
@@ -95,6 +101,7 @@ pub fn every_merge(journeys_dir: &Path, schedule: &Schedule) -> Result<Vec<Sched
         }
         for p in &spec.profiles {
             out.push(Scheduled {
+                spec_hash: spec_hash.clone(),
                 id: entry.id.clone(),
                 profile: Some(p.clone()),
                 spec: spec.clone(),
@@ -172,8 +179,30 @@ pub fn classify(receipt: &JsonValue, spec: &JourneySpec) -> Vec<String> {
                 text(s, &["verdict", "reason"]).unwrap_or("")
             ));
         }
+        let Some(stage) = spec.stages.iter().find(|st| st.name == name) else {
+            red.push(format!("{id} stage {name}: not in the scheduled journey"));
+            continue;
+        };
+        // A genuine pre-phase absence is neutral. A contradictory record is a bad receipt.
+        if phase.is_some_and(|p| p < stage.first_phase) {
+            if kind != "Absent"
+                || text(s, &["outcome", "crate_name"]) != Some(&stage.owner_crate)
+                || text(s, &["verdict", "colour"]) != Some("neither")
+            {
+                red.push(format!(
+                    "{id} stage {name}: expected Absent for {} before {}",
+                    stage.owner_crate, stage.first_phase
+                ));
+            }
+            continue;
+        }
         match kind {
-            "Absent" => continue,
+            "Absent" => {
+                red.push(format!(
+                    "{id} stage {name}: Absent at or after its first phase"
+                ));
+                continue;
+            }
             "Failed" => {
                 red.push(format!(
                     "{id} stage {name}: Failed ({})",
@@ -183,14 +212,12 @@ pub fn classify(receipt: &JsonValue, spec: &JourneySpec) -> Vec<String> {
             }
             _ => {}
         }
-        let allowed: Vec<String> = spec
-            .stages
-            .iter()
-            .find(|st| st.name == name)
-            .and_then(|st| phase.and_then(|p| st.allowed.get(&p)))
+        let allowed: Vec<String> = phase
+            .and_then(|p| stage.allowed.get(&p))
             .map(|a| a.iter().map(AllowedOutcome::to_string).collect())
             .unwrap_or_default();
         let derived = integrity_pass
+            && AllowedOutcome::parse(&observed).is_some()
             && invalidations.iter().any(|(stage, event, derives)| {
                 *stage == name && !event.is_empty() && *derives == observed
             });
@@ -242,6 +269,79 @@ pub struct JourneyOutcome {
     pub ratchet: Option<String>,
 }
 
+/// Check the artifacts actually written before using the child's reported verdict.
+fn check_pair(
+    sch: &Scheduled,
+    cfg: &JourneysConfig,
+    env: &RunEnv,
+    summary: &JsonValue,
+    path: &Path,
+    body: &str,
+    receipt: &JsonValue,
+) -> Result<(), String> {
+    let rev = env
+        .env
+        .iter()
+        .find(|(k, _)| k == "FCHEM_GIT_REV")
+        .map(|(_, v)| v.as_str())
+        .filter(|r| crate::check_gates::is_sha40(r))
+        .ok_or("missing candidate git_rev")?;
+    let profile = profile_value(sch.profile.as_deref());
+    for record in [summary, receipt] {
+        if text(record, &["journey"]) != Some(&sch.id)
+            || field(record, &["profile"]) != Some(&profile)
+            || text(record, &["spec_hash"]) != Some(&sch.spec_hash)
+        {
+            return Err("journey, profile or bundle differs from the schedule".into());
+        }
+    }
+    if text(receipt, &["git_rev"]) != Some(rev) || text(receipt, &["phase"]) != Some(&cfg.phase) {
+        return Err("receipt differs from candidate revision or phase".into());
+    }
+    let colour = text(receipt, &["verdict", "colour"]);
+    if !matches!(colour, Some("green" | "neither" | "red"))
+        || field(summary, &["result"]) != Some(receipt)
+        || text(summary, &["receipt_digest"]) != Some(&digest(body.as_bytes()))
+        || field(summary, &["ok"]) != Some(&JsonValue::Bool(colour != Some("red")))
+        || field(summary, &["baseline_updated"]) != Some(&JsonValue::Bool(false))
+        || field(summary, &["ratchet", "baseline"]).is_none()
+    {
+        return Err("receipt or merge baseline disagrees with the summary".into());
+    }
+    let rows = field(receipt, &["stages"])
+        .and_then(JsonValue::as_array)
+        .ok_or("missing stages")?;
+    if !rows
+        .iter()
+        .map(|s| (text(s, &["name"]), text(s, &["owner_crate"])))
+        .eq(sch
+            .spec
+            .stages
+            .iter()
+            .map(|s| (Some(s.name.as_str()), Some(s.owner_crate.as_str()))))
+    {
+        return Err("receipt does not cover the scheduled stages".into());
+    }
+    let log_path = path.with_extension("jsonl");
+    if path.parent() != Some(&cfg.out_root.join("ledger/journeys").join(&sch.id))
+        || text(summary, &["log"]).map(Path::new) != Some(&log_path)
+        || [path, &log_path]
+            .iter()
+            .any(|p| !std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file()))
+    {
+        return Err("receipt and log must be a regular pair in the journey directory".into());
+    }
+    let log = crate::read_text(&log_path)?;
+    if log.is_empty()
+        || text(summary, &["log_digest"]) != Some(&digest(log.as_bytes()))
+        || field(summary, &["lines"]).and_then(JsonValue::as_u64)
+            != Some(log.lines().count() as u64)
+    {
+        return Err("journey log count or digest mismatch".into());
+    }
+    crate::journey::run::verify_log(log.lines(), rev, receipt, body)
+}
+
 /// Run one scheduled journey through `<xtask> journey run`.
 #[must_use]
 pub fn run_one(
@@ -263,6 +363,8 @@ pub fn run_one(
         cfg.root.display().to_string(),
         "--out-root".to_owned(),
         cfg.out_root.display().to_string(),
+        "--merge-base".to_owned(),
+        std::env::var("FCHEM_MERGE_BASE").unwrap_or_default(),
     ];
     if let Some(p) = &sch.profile {
         args.extend(["--profile".to_owned(), p.clone()]);
@@ -291,12 +393,11 @@ pub fn run_one(
             .push(format!("{}: not run: {}", sch.label(), out.outcome.cause()));
         return out;
     }
-    let summary = run
-        .stdout
-        .lines()
-        .rev()
-        .find(|l| l.starts_with("{\"ok\":"))
-        .and_then(|l| parse_json(l).ok());
+    let mut summaries = run.stdout.lines().filter(|l| l.starts_with("{\"ok\":"));
+    let summary = summaries
+        .next()
+        .filter(|_| summaries.next().is_none())
+        .and_then(|l| parse_json_strict(l).ok());
     let Some(summary) = summary.filter(|_| matches!(run.code, Some(0 | 1))) else {
         out.outcome = match build_path_refusal(&run.stdout, &run.stderr) {
             Some(line) => Outcome::Unavailable(line),
@@ -331,8 +432,13 @@ pub fn run_one(
     match (receipt_path, receipt) {
         (Some(path), Some(body)) => {
             out.receipt = Some((path.clone(), digest(body.as_bytes())));
-            match parse_json(&body) {
-                Ok(json) => out.reasons.extend(classify(&json, &sch.spec)),
+            match parse_json_strict(&body) {
+                Ok(json) => {
+                    out.reasons.extend(classify(&json, &sch.spec));
+                    if let Err(e) = check_pair(sch, cfg, env, &summary, &path, &body, &json) {
+                        out.reasons.push(format!("{}: {e}", sch.label()));
+                    }
+                }
                 Err(e) => out.reasons.push(format!(
                     "{}: receipt {} is not JSON: {e}",
                     sch.label(),
@@ -411,6 +517,7 @@ pub fn step(
         }
         let mut l = RunLine::check(BEAD, format!("ci-journeys/{}", sch.label()), started)
             .input("journey_output", digest(o.output.as_bytes()))
+            .input("spec_hash", format!("b3:{}", sch.spec_hash))
             .outcome(tag)
             .extra("journey_id", jstr(&sch.id))
             .extra(
@@ -421,6 +528,19 @@ pub fn step(
             )
             .extra("reasons", super::log::json_strs(&o.reasons))
             .extra("cause", jstr(&o.outcome.cause()));
+        if let Some(s) = o.ratchet.as_deref().and_then(|s| parse_json_strict(s).ok()) {
+            l = l
+                .extra(
+                    "baseline_rev",
+                    crate::opt_jstr(text(&s, &["ratchet", "baseline", "git_rev"])),
+                )
+                .extra(
+                    "events_sent",
+                    field(&s, &["events_sent"])
+                        .and_then(JsonValue::as_u64)
+                        .map_or_else(|| "null".to_owned(), |n| n.to_string()),
+                );
+        }
         if let Some((path, d)) = &o.receipt {
             l = l
                 .input("receipt", d.clone())
@@ -440,7 +560,7 @@ pub fn step(
     let blocked = outcomes
         .iter()
         .any(|o| matches!(o.outcome, Outcome::Unavailable(_)));
-    let code = if !failed.is_empty() {
+    let code = if !failed.is_empty() || lines.len() != scheduled.len() {
         text_err.push_str(&format!(
             "red or not run: {}\n",
             failed.into_iter().collect::<Vec<_>>().join(", ")

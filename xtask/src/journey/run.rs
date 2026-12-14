@@ -17,7 +17,8 @@
 //! no row is withheld and its stage red inside the target (§37.3). A missing or unreadable `fchem-claims.json` fails
 //! the run (exit 2), never an empty row set by default.
 //!
-//! The ledger (BD-068.01): every `*.event` file of `<out-root>/ledger/invalidations/` travels, bytes and names
+//! With `--merge-base`, read the installed baseline and candidate events without promoting the result.
+//! Standalone ledger (BD-068.01): every `*.event` file of `<out-root>/ledger/invalidations/` travels, bytes and names
 //! unchanged, in `FCHEM_JOURNEY_EVENTS`, and the journey's baseline (its last clean receipt for this profile,
 //! `<out-root>/ledger/journeys/<id>/baseline[.<profile>].json`) in `FCHEM_JOURNEY_BASELINE`. The target loads the events
 //! through `EventRegister::load_dir` (a rejected record is reported and derives nothing), hands the register and the
@@ -54,6 +55,7 @@ Runs one journey through the fchem-vv `journeys` test target and writes its rece
 Options:
   --journeys-dir PATH    Journeys tree (default: <workspace-root>/data/journeys)
   --out-root PATH        Where ledger/ is read (invalidations/, the baseline) and written (default: <workspace-root>)
+  --merge-base SHA       Compare to the committed baseline and run with the candidate's events, without updating it
   --workspace-root PATH  Workspace the target is built in (default: the current directory)
   --schedule PATH        registries/schedule.toml (default: <workspace-root>/registries/schedule.toml)
   --claims PATH          fchem-claims.json (default: <workspace-root>/fchem-claims.json)
@@ -241,6 +243,9 @@ pub fn linked_crates(workspace_root: &Path) -> Result<Vec<String>, String> {
 #[derive(Debug, Clone)]
 pub struct Prepared {
     pub id: String,
+    pub git_rev: String,
+    pub phase: String,
+    pub stages: Vec<String>,
     pub bundle: Vec<u8>,
     pub spec_hash: String,
     pub claims_rows: Vec<String>,
@@ -286,6 +291,17 @@ pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
     }
     Ok(Prepared {
         id: entry.id.clone(),
+        git_rev: super::run_log::git_rev(),
+        phase: req.phase.clone(),
+        stages: tree
+            .specs
+            .iter()
+            .find(|s| s.id == entry.id)
+            .ok_or("missing scheduled journey")?
+            .stages
+            .iter()
+            .map(|s| s.name.clone())
+            .collect(),
         spec_hash: b3::hex(&b3::hash(&bundle)),
         bundle,
         claims_rows: claims_row_keys(&req.claims)?,
@@ -301,8 +317,12 @@ pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
 /// An unreadable directory or file, or a `*.event` entry that is not a regular file (fail closed).
 pub fn ledger_events(out_root: &Path) -> Result<(String, Vec<String>), String> {
     let dir = out_root.join(EVENTS_DIR);
-    if !dir.is_dir() {
-        return Ok((String::new(), Vec::new()));
+    match std::fs::symlink_metadata(&dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok((String::new(), Vec::new()));
+        }
+        Ok(m) if m.is_dir() => {}
+        _ => return Err(format!("cannot read event directory {}", dir.display())),
     }
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .map_err(|e| format!("list `{}`: {e}", dir.display()))?
@@ -345,22 +365,39 @@ pub fn read_baseline(
     profile: Option<&str>,
 ) -> Result<Option<String>, String> {
     let path = baseline_path(out_root, id, profile);
-    if !path.exists() {
-        return Ok(None);
+    match std::fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Ok(m) if m.is_file() => {}
+        _ => return Err(format!("cannot read regular baseline {}", path.display())),
     }
     let text = read_text(&path)?;
-    let json = parse_json_strict(&text)
+    check_baseline(&text, &path, id, profile)?;
+    Ok(Some(text))
+}
+
+fn check_baseline(text: &str, path: &Path, id: &str, profile: Option<&str>) -> Result<(), String> {
+    let json = parse_json_strict(text)
         .map_err(|e| format!("baseline `{}` is not JSON: {e}", path.display()))?;
     let o = json.as_object();
     let journey = o.and_then(|o| o.get("journey")).and_then(JsonValue::as_str);
-    let prof = o.and_then(|o| o.get("profile")).and_then(JsonValue::as_str);
-    if journey != Some(id) || prof != profile {
+    let prof = o.and_then(|o| o.get("profile"));
+    if journey != Some(id) || prof != Some(&profile_value(profile)) {
         return Err(format!(
             "baseline `{}` is journey {journey:?} profile {prof:?}, not `{id}` profile {profile:?}",
             path.display()
         ));
     }
-    Ok(Some(text))
+    if !clean_receipt(&json) {
+        return Err(format!(
+            "baseline {} is not a clean receipt",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn profile_value(profile: Option<&str>) -> JsonValue {
+    profile.map_or(JsonValue::Null, |p| JsonValue::String(p.to_owned()))
 }
 
 /// Whether a receipt may become the baseline: not red, integrity `pass`, run completed, no invalidation.
@@ -377,7 +414,7 @@ pub fn clean_receipt(receipt: &JsonValue) -> bool {
         .and_then(|o| o.get("invalidations"))
         .and_then(JsonValue::as_array)
         .is_some_and(<[JsonValue]>::is_empty);
-    at("verdict", "colour").is_some_and(|c| c != "red")
+    matches!(at("verdict", "colour"), Some("green" | "neither"))
         && at("integrity", "status") == Some("pass")
         && at("run_outcome", "status") == Some("completed")
         && no_invalidations
@@ -496,6 +533,115 @@ fn tail(text: &str, n: usize) -> String {
     lines[lines.len().saturating_sub(n)..].join("\n")
 }
 
+fn at<'a>(row: &'a JsonValue, path: &[&str]) -> Option<&'a JsonValue> {
+    path.iter().try_fold(row, |v, key| v.as_object()?.get(*key))
+}
+
+/// Check the ordered records emitted by fchem-vv's journey entry point. The
+/// trailer binds the receipt bytes but cannot prove any stage lines survived.
+fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Result<(), String> {
+    let stages = at(receipt, &["stages"])
+        .and_then(JsonValue::as_array)
+        .ok_or("missing receipt stages")?;
+    let Some((header, rows)) = rows.split_first() else {
+        return Err("missing spec-hash log line".into());
+    };
+    let same_run = |row: &JsonValue| {
+        at(row, &["journey"]) == at(receipt, &["journey"])
+            && at(row, &["inputs", "spec_hash"]).and_then(JsonValue::as_str) == Some(spec)
+    };
+    if at(header, &["stage"]).and_then(JsonValue::as_str) != Some("spec-hash")
+        || !same_run(header)
+        || at(header, &["profile"]) != at(receipt, &["profile"])
+    {
+        return Err("spec-hash line differs from journey receipt".into());
+    }
+    if rows.len() != stages.len() * 3 {
+        return Err("expected one stage, reach and no-stub line per receipt stage".into());
+    }
+    for (stage, group) in stages.iter().zip(rows.chunks_exact(3)) {
+        let name = at(stage, &["name"])
+            .and_then(JsonValue::as_str)
+            .ok_or("missing stage name")?;
+        let row = &group[0];
+        let record = at(row, &["inputs", "stage_record"]).and_then(JsonValue::as_str);
+        if !same_run(row)
+            || at(row, &["stage"]).and_then(JsonValue::as_str) != Some(name)
+            || at(row, &["crate"]) != at(stage, &["owner_crate"])
+            || at(row, &["outcome"]) != at(stage, &["outcome", "kind"])
+            || at(row, &["refusal"]).and_then(JsonValue::as_str)
+                != at(stage, &["outcome", "code"]).and_then(JsonValue::as_str)
+            || at(row, &["verdict"]) != at(stage, &["verdict", "colour"])
+            || record.is_none()
+        {
+            return Err(format!("log differs from receipt stage {name}"));
+        }
+        for (prefix, check) in [("reach", &group[1]), ("no-stub", &group[2])] {
+            if at(check, &["stage"]).and_then(JsonValue::as_str)
+                != Some(&format!("{prefix}/{name}"))
+                || at(check, &["journey_id"]) != at(receipt, &["journey"])
+                || at(check, &["inputs", "stage_record"]).and_then(JsonValue::as_str) != record
+            {
+                return Err(format!("{prefix} log differs from stage {name}"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The target's final log record binds the exact receipt, including its profile.
+/// A log digest and a receipt digest individually cannot detect a mixed pair.
+pub(crate) fn verify_log<'a>(
+    lines: impl Iterator<Item = &'a str>,
+    rev: &str,
+    receipt: &JsonValue,
+    body: &str,
+) -> Result<(), String> {
+    let mut end = None;
+    let mut rows = Vec::new();
+    for (i, line) in lines.enumerate() {
+        let row = parse_json_strict(line).map_err(|e| format!("log line {}: {e}", i + 1))?;
+        let fields = row.as_object().ok_or("invalid journey log row")?;
+        if fields.get("git_rev").and_then(JsonValue::as_str) != Some(rev) {
+            return Err(format!("line {}: git_rev differs from {rev}", i + 1));
+        }
+        for f in validate_log_line(i + 1, line) {
+            if !(f.field == "git_rev" && rev == super::run_log::UNRECORDED_REV) {
+                return Err(format!("line {}: {} {}", i + 1, f.rule, f.detail));
+            }
+        }
+        if end.is_some() {
+            return Err("unexpected line after journey receipt".into());
+        }
+        if fields.get("stage").and_then(JsonValue::as_str) == Some("receipt") {
+            end = Some(row);
+        } else {
+            rows.push(row);
+        }
+    }
+    let last = end
+        .as_ref()
+        .and_then(JsonValue::as_object)
+        .ok_or("missing receipt log line")?;
+    let inputs = last
+        .get("inputs")
+        .and_then(JsonValue::as_object)
+        .ok_or("missing receipt inputs")?;
+    let result = receipt.as_object().ok_or("invalid receipt")?;
+    let spec = result
+        .get("spec_hash")
+        .and_then(JsonValue::as_str)
+        .ok_or("missing spec_hash")?;
+    if last.get("journey") != result.get("journey")
+        || last.get("profile") != result.get("profile")
+        || inputs.get("spec_hash").and_then(JsonValue::as_str) != Some(&format!("b3:{spec}"))
+        || inputs.get("receipt").and_then(JsonValue::as_str) != Some(&b3::digest(body.as_bytes()))
+    {
+        return Err("journey log belongs to a different receipt".into());
+    }
+    verify_stage_log(&rows, receipt, &format!("b3:{spec}"))
+}
+
 /// Check what the target sent back against what was asked.
 pub fn verify(
     prep: &Prepared,
@@ -504,13 +650,6 @@ pub fn verify(
     receipt_text: &str,
 ) -> Result<JsonValue, String> {
     let mut problems = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        for f in validate_log_line(i + 1, line) {
-            if !(f.field == "git_rev" && line.contains("\"git_rev\":\"unrecorded\"")) {
-                problems.push(format!("line {}: {} {}", i + 1, f.rule, f.detail));
-            }
-        }
-    }
     let receipt =
         parse_json_strict(receipt_text).map_err(|e| format!("receipt is not strict JSON: {e}"))?;
     let field = |k: &str| {
@@ -533,13 +672,38 @@ pub fn verify(
             prep.spec_hash
         ));
     }
-    let rev: String = field("git_rev").unwrap_or("").chars().take(12).collect();
-    if field("profile") != prep.profile.as_deref() {
+    if field("git_rev") != Some(&prep.git_rev) || field("phase") != Some(&prep.phase) {
+        problems.push(format!(
+            "receipt git_rev or phase differs from {} {}",
+            prep.git_rev, prep.phase
+        ));
+    }
+    let rev: String = prep.git_rev.chars().take(12).collect();
+    if receipt.as_object().and_then(|o| o.get("profile"))
+        != Some(&profile_value(prep.profile.as_deref()))
+    {
         problems.push(format!(
             "receipt profile {:?} differs from the profile asked for ({:?})",
             field("profile"),
             prep.profile
         ));
+    }
+    for (key, name) in [("stages", "name"), ("contexts", "stage")] {
+        let entries = receipt
+            .as_object()
+            .and_then(|o| o.get(key))
+            .and_then(JsonValue::as_array);
+        if !entries.is_some_and(|rows| {
+            rows.iter()
+                .map(|r| {
+                    r.as_object()
+                        .and_then(|o| o.get(name))
+                        .and_then(JsonValue::as_str)
+                })
+                .eq(prep.stages.iter().map(|s| Some(s.as_str())))
+        }) {
+            problems.push(format!("receipt {key} differ from the scheduled stages"));
+        }
     }
     let want = match &prep.profile {
         Some(p) => format!(
@@ -552,6 +716,12 @@ pub fn verify(
         problems.push(format!("receipt path `{rel}`, expected `{want}`"));
     }
     if problems.is_empty() {
+        verify_log(
+            lines.iter().map(String::as_str),
+            &prep.git_rev,
+            &receipt,
+            receipt_text,
+        )?;
         Ok(receipt)
     } else {
         Err(format!(
@@ -592,11 +762,139 @@ fn write_run(canonical: &Path, receipt: &str, log: &str) -> Result<(PathBuf, Pat
     ))
 }
 
+/// The merge reads the previous clean pointer from the installed tree. Candidate
+/// events can add withdrawals, never erase or replace an existing event.
+fn merge_ledger(
+    req: &RunRequest,
+    base: &str,
+    rev: &str,
+    id: &str,
+) -> Result<(String, Vec<String>, Option<String>), String> {
+    use crate::loc::merge::{compared_trees, verify_files};
+    let root = &req.workspace_root;
+    if req.journeys_dir != root.join("data/journeys")
+        || req.claims != root.join("fchem-claims.json")
+        || req.schedule != root.join("registries/schedule.toml")
+    {
+        return Err("merge requires the candidate's journey, claims and schedule paths".into());
+    }
+    let (old, new) = compared_trees(root, base, rev)?;
+    let is_event = |p: &str| p.starts_with("ledger/invalidations/") && p.ends_with(".event");
+    for (p, entry) in &old {
+        if is_event(p) && new.get(p) != Some(entry) {
+            return Err(format!("removed or replaced invalidation {p}"));
+        }
+    }
+    let (events, names) = ledger_events(root)?;
+    let paths = new.keys().map(String::as_str);
+    if !paths
+        .clone()
+        .filter(|p| is_event(p))
+        .eq(names.iter().map(|n| format!("{EVENTS_DIR}/{n}")))
+    {
+        return Err("invalidation files differ from the candidate".into());
+    }
+    let files = bundle_files(&req.journeys_dir)?;
+    if !paths
+        .clone()
+        .filter_map(|p| p.strip_prefix("data/journeys/"))
+        .eq(files.keys().map(String::as_str))
+    {
+        return Err("journey files differ from the candidate".into());
+    }
+    let inputs = paths.filter(|p| {
+        is_event(p)
+            || p.starts_with("data/journeys/")
+            || (p.starts_with("crates/") || p.starts_with("xtask/"))
+                && (p.ends_with(".rs") || p.ends_with("/Cargo.toml"))
+    });
+    verify_files(
+        root,
+        &new,
+        inputs.chain([
+            "Cargo.toml",
+            "Cargo.lock",
+            "franken-stack.lock",
+            ".cargo/config.toml",
+            "registries/schedule.toml",
+            "fchem-claims.json",
+        ]),
+    )?;
+    let path = baseline_path(Path::new(""), id, req.profile.as_deref());
+    let key = path.to_str().ok_or("invalid baseline path")?;
+    let baseline = old
+        .get(key)
+        .map(|entry| {
+            if !entry.starts_with("100644 blob ") {
+                return Err(format!("not a regular baseline {key}"));
+            }
+            let bytes = crate::check_stack_lock::read_git_blob(root, base, key)
+                .ok_or_else(|| format!("missing baseline blob {base}:{key}"))?;
+            let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+            check_baseline(&text, &path, id, req.profile.as_deref())?;
+            Ok(text)
+        })
+        .transpose()?;
+    let (extra, _) = ledger_events(&req.out_root)?;
+    if !extra.is_empty() && extra != events {
+        return Err("out-root contains conflicting invalidations".into());
+    }
+    if let Some(local) = read_baseline(&req.out_root, id, req.profile.as_deref())?
+        && Some(&local) != baseline.as_ref()
+    {
+        return Err(format!("out-root contains a different baseline for {id}"));
+    }
+    Ok((events, names, baseline))
+}
+
+fn check_ratchet(summary: &str, prior: Option<&str>, event_count: usize) -> Result<(), String> {
+    let parsed = parse_json_strict(summary).map_err(|e| e.to_string())?;
+    let obj = parsed.as_object().ok_or("invalid ratchet summary")?;
+    let count = |key: &str| obj.get(key).and_then(JsonValue::as_array).map(<[_]>::len);
+    if count("events").zip(count("rejected")).map(|(n, r)| n + r) != Some(event_count) {
+        return Err("ratchet did not account for all invalidation files".into());
+    }
+    let actual = obj
+        .get("baseline")
+        .ok_or("missing ratchet baseline field")?;
+    match prior {
+        Some(text) => {
+            let receipt = parse_json_strict(text).map_err(|e| e.to_string())?;
+            let expected = receipt.as_object().ok_or("invalid baseline")?;
+            let seen = actual.as_object().ok_or("ratchet lost the baseline")?;
+            for k in ["spec_hash", "git_rev"] {
+                if seen.get(k).and_then(JsonValue::as_str).is_none()
+                    || seen.get(k) != expected.get(k)
+                {
+                    return Err(format!("ratchet baseline {k} mismatch"));
+                }
+            }
+        }
+        None if actual != &JsonValue::Null => return Err("unexpected ratchet baseline".into()),
+        None => {}
+    }
+    Ok(())
+}
+
 /// Run the journey end to end and write its receipt and log.
 pub fn run(req: &RunRequest) -> Result<RunResult, String> {
+    run_with_base(req, None)
+}
+
+fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, String> {
     let prep = prepare(req)?;
-    let (events, events_sent) = ledger_events(&req.out_root)?;
-    let baseline = read_baseline(&req.out_root, &prep.id, prep.profile.as_deref())?
+    let (events, events_sent, prior) = if let Some(base) = base {
+        merge_ledger(req, base, &prep.git_rev, &prep.id)?
+    } else {
+        let (events, names) = ledger_events(&req.out_root)?;
+        (
+            events,
+            names,
+            read_baseline(&req.out_root, &prep.id, prep.profile.as_deref())?,
+        )
+    };
+    let baseline = prior
+        .as_ref()
         .map(|t| b3::hex(t.as_bytes()))
         .unwrap_or_default();
     for (name, value) in [
@@ -667,22 +965,7 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
     })?;
     let receipt = verify(&prep, &lines, &rel, &receipt_text)?;
     let ratchet = ratchet_line(&stdout, &stderr)?;
-    crate::json::parse_json(&ratchet)
-        .map_err(|e| format!("the target's ratchet line is not JSON: {e}"))?;
-    let count = |k: &str| {
-        receipt
-            .as_object()
-            .and_then(|o| o.get(k))
-            .and_then(JsonValue::as_array)
-            .map_or(0, <[JsonValue]>::len)
-    };
-    if count("contexts") != count("stages") {
-        return Err(format!(
-            "the receipt records {} contexts for {} stages: the outcome ratchet did not run over every stage",
-            count("contexts"),
-            count("stages")
-        ));
-    }
+    check_ratchet(&ratchet, prior.as_deref(), events_sent.len())?;
     let canonical = req.out_root.join(&rel);
     if let Some(dir) = canonical.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create `{}`: {e}", dir.display()))?;
@@ -693,7 +976,7 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
         log.push('\n');
     }
     let (receipt_path, log_path) = write_run(&canonical, &receipt_text, &log)?;
-    let baseline_updated = clean_receipt(&receipt);
+    let baseline_updated = base.is_none() && clean_receipt(&receipt);
     if baseline_updated {
         let path = baseline_path(&req.out_root, &prep.id, prep.profile.as_deref());
         std::fs::write(&path, receipt_text.as_bytes())
@@ -738,7 +1021,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let (mut id, mut jdir, mut oroot, mut wroot, mut sched, mut claims) =
         (None, None, None, None, None, None);
     let (mut phase, mut attempts, mut jm, mut i) = ("M0".to_owned(), 2u32, false, 0usize);
-    let (mut profile, mut bead) = (None, None);
+    let (mut profile, mut bead, mut base) = (None, None, None);
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
@@ -751,6 +1034,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             }
             "--journeys-dir" => jdir = next_path(args, &mut i, "--journeys-dir")?,
             "--out-root" => oroot = next_path(args, &mut i, "--out-root")?,
+            "--merge-base" => base = Some(next_arg(args, &mut i, "--merge-base")?),
             "--workspace-root" => wroot = next_path(args, &mut i, "--workspace-root")?,
             "--schedule" => sched = next_path(args, &mut i, "--schedule")?,
             "--claims" => claims = next_path(args, &mut i, "--claims")?,
@@ -801,7 +1085,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         profile,
         bead,
     };
-    let r = run(&req)?;
+    let r = run_with_base(&req, base)?;
     let red = r.colour == "red";
     let log_hash = b3::hex(&b3::hash((r.lines.join("\n") + "\n").as_bytes()));
     if jm {
@@ -869,6 +1153,146 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fresh_merge_uses_installed_baseline_and_all_candidate_events() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!(
+            "journey-merge-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let req = RunRequest {
+            id: "J-Z-01".into(),
+            profile: Some("one".into()),
+            phase: "M0".into(),
+            workspace_root: root.clone(),
+            journeys_dir: root.join("data/journeys"),
+            claims: root.join("fchem-claims.json"),
+            schedule: root.join("registries/schedule.toml"),
+            out_root: root.join("fresh"),
+            max_attempts: 1,
+            bead: None,
+        };
+        let put = |path: &Path, body: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, body).unwrap();
+        };
+        let git = |args: &[&str]| {
+            let out = Command::new("git")
+                .current_dir(&root)
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_INDEX_FILE")
+                .args([
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                ])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap().trim().to_owned()
+        };
+        let record = || {
+            git(&["add", "--", "."]);
+            git(&["commit", "-qm", "fixture"]);
+            git(&["rev-parse", "HEAD"])
+        };
+        for path in [
+            "Cargo.lock",
+            "Cargo.toml",
+            "franken-stack.lock",
+            ".cargo/config.toml",
+            "data/journeys/INDEX.toml",
+            "registries/schedule.toml",
+            "fchem-claims.json",
+            "crates/fchem-vv/src/lib.rs",
+            "ledger/invalidations/a.event",
+        ] {
+            put(&root.join(path), path);
+        }
+        let pointer = baseline_path(&root, &req.id, Some("one"));
+        let clean = concat!(
+            r#"{"journey":"J-Z-01","profile":"one","verdict":{"colour":"green"},"invalidations":[],"#,
+            r#""integrity":{"status":"pass"},"run_outcome":{"status":"completed"}}"#
+        ).to_string();
+        put(&pointer, &clean);
+        git(&["init", "-q", "-b", "main"]);
+        let base = record();
+        // The proposed tree cannot elect its own prior result.
+        put(&pointer, "unapproved");
+        put(&root.join("ledger/invalidations/b.event"), "second");
+        let head = record();
+        let read = |base: &str, head: &str| merge_ledger(&req, base, head, &req.id);
+        let (bytes, names, prior) = read(&base, &head).unwrap();
+        assert_eq!(names, ["a.event", "b.event"]);
+        assert_eq!(bytes, ledger_events(&root).unwrap().0);
+        assert_eq!(prior.as_ref(), Some(&clean));
+        assert!(!req.out_root.exists());
+        assert!(read(&head, &head).is_err());
+        assert!(read(&base, &"0".repeat(40)).is_err());
+        for path in [
+            "Cargo.lock",
+            "data/journeys/INDEX.toml",
+            "crates/fchem-vv/src/lib.rs",
+            "ledger/invalidations/a.event",
+        ] {
+            put(&root.join(path), "changed");
+            assert!(
+                read(&base, &head)
+                    .unwrap_err()
+                    .contains("changed candidate input")
+            );
+            put(&root.join(path), path);
+        }
+        let local = baseline_path(&req.out_root, &req.id, Some("one"));
+        put(
+            &local,
+            &clean.replace("\"profile\":\"one\"", "\"profile\":\"two\""),
+        );
+        assert!(read(&base, &head).unwrap_err().contains("profile"));
+        put(
+            &local,
+            &clean.replace("\"colour\":\"green\"", "\"colour\":\"red\""),
+        );
+        assert!(read(&base, &head).unwrap_err().contains("clean receipt"));
+        put(&local, &format!("{clean}\n"));
+        assert!(
+            read(&base, &head)
+                .unwrap_err()
+                .contains("different baseline")
+        );
+        put(&local, &clean);
+        put(
+            &req.out_root.join("ledger/invalidations/extra.event"),
+            "extra",
+        );
+        assert!(
+            read(&base, &head)
+                .unwrap_err()
+                .contains("conflicting invalidations")
+        );
+        put(&root.join("ledger/invalidations/a.event"), "substitution");
+        let altered = record();
+        assert!(
+            read(&base, &altered)
+                .unwrap_err()
+                .contains("replaced invalidation")
+        );
+        let ack =
+            r#"{"baseline":{"spec_hash":"h","git_rev":"rev"},"events":["first"],"rejected":[]}"#;
+        let prior = Some(r#"{"spec_hash":"h","git_rev":"rev"}"#);
+        assert!(check_ratchet(ack, prior, 1).is_ok());
+        assert!(check_ratchet(ack, prior, 2).is_err());
+        assert!(check_ratchet(&ack.replace("rev\"}", "old\"}"), prior, 1).is_err());
+        assert!(check_ratchet(ack, None, 1).is_err());
+    }
 
     #[test]
     fn ledger_events_send_every_event_file_and_a_missing_ledger_sends_none() {
@@ -1096,6 +1520,9 @@ mod tests {
     fn prepared(profile: Option<&str>) -> Prepared {
         Prepared {
             id: "J-Z-01".into(),
+            phase: "M0".into(),
+            git_rev: "0123456789abcdef0123456789abcdef01234567".into(),
+            stages: vec!["one".into()],
             bundle: Vec::new(),
             spec_hash: "ab".repeat(32),
             claims_rows: Vec::new(),
@@ -1107,7 +1534,10 @@ mod tests {
     fn receipt(journey: &str, spec_hash: &str, profile: Option<&str>) -> String {
         let profile = profile.map_or_else(|| "null".to_owned(), jstr);
         format!(
-            "{{\"journey\":{},\"spec_hash\":{},\"git_rev\":\"0123456789abcdef0123456789abcdef01234567\",\"profile\":{profile}}}",
+            "{{\"journey\":{},\"spec_hash\":{},\"git_rev\":\"0123456789abcdef0123456789abcdef01234567\",\"profile\":{profile},\
+            \"phase\":\"M0\",\"stages\":[{{\"name\":\"one\",\"owner_crate\":\"fchem-vv\",\
+            \"outcome\":{{\"kind\":\"Evaluated\"}},\"verdict\":{{\"colour\":\"green\"}}}}],\
+            \"contexts\":[{{\"stage\":\"one\"}}]}}",
             jstr(journey),
             jstr(spec_hash)
         )
@@ -1118,7 +1548,93 @@ mod tests {
         let h = "ab".repeat(32);
         let plain = prepared(None);
         let path = format!("ledger/journeys/J-Z-01/{h}.0123456789ab.json");
-        assert!(verify(&plain, &[], &path, &receipt("J-Z-01", &h, None)).is_ok());
+        let record = |body: &str, profile: &str| {
+            crate::journey::run_log::RunLine::check(
+                "BD-027.14",
+                "receipt",
+                std::time::Instant::now(),
+            )
+            .journey("J-Z-01", "fchem-vv")
+            .outcome("Evaluated")
+            .input("spec_hash", format!("b3:{h}"))
+            .input("receipt", b3::digest(body.as_bytes()))
+            .extra("profile", profile.to_owned())
+            .render()
+            .unwrap()
+            .replace(&crate::journey::run_log::git_rev(), &plain.git_rev)
+        };
+        let right = receipt("J-Z-01", &h, None);
+        let full_log = |body: &str, profile: &str| {
+            use crate::journey::run_log::{RunLine, git_rev};
+            let line = |name: &str| RunLine::check("BD-027.14", name, std::time::Instant::now());
+            let stage = |name: &str| line(name).input("stage_record", b3::digest(b"one"));
+            let check = |name: &str| stage(name).extra("journey_id", jstr("J-Z-01"));
+            let mut rows: Vec<_> = [
+                line("spec-hash")
+                    .journey("J-Z-01", "fchem-vv")
+                    .input("spec_hash", format!("b3:{h}"))
+                    .outcome("Evaluated")
+                    .extra("profile", profile.to_owned()),
+                stage("one")
+                    .journey("J-Z-01", "fchem-vv")
+                    .input("spec_hash", format!("b3:{h}"))
+                    .outcome("Evaluated")
+                    .extra("verdict", jstr("green")),
+                check("reach/one"),
+                check("no-stub/one"),
+            ]
+            .into_iter()
+            .map(|row| row.render().unwrap().replace(&git_rev(), &plain.git_rev))
+            .collect();
+            rows.push(record(body, profile));
+            rows
+        };
+        for bad in [
+            right.replace("4567\"", "4568\""),
+            right.replace("M0", "M1"),
+            right.replace("\"stage\":\"one\"", "\"stage\":\"two\""),
+            right.replace("\"name\":\"one\"", "\"name\":\"two\""),
+            right.replace("null", "false"),
+        ] {
+            assert_ne!(bad, right);
+            assert!(
+                verify(&plain, &full_log(&bad, "null"), &path, &bad).is_err(),
+                "{bad}"
+            );
+        }
+        let row = record(&right, "null");
+        let lines = full_log(&right, "null");
+        verify(&plain, &lines, &path, &right).unwrap();
+        assert!(verify(&plain, std::slice::from_ref(&row), &path, &right).is_err());
+        for (i, from, to) in [
+            (0, "spec-hash", "other"),
+            (1, "fchem-vv", "fchem-claim"),
+            (1, "Evaluated", "Indeterminate"),
+            (1, "green", "red"),
+            (2, "reach/one", "reach/two"),
+            (3, "no-stub/one", "no-stub/two"),
+        ] {
+            let mut swapped = lines.clone();
+            swapped[i] = swapped[i].replace(from, to);
+            assert_ne!(swapped[i], lines[i]);
+            assert!(verify(&plain, &swapped, &path, &right).is_err(), "{from}");
+        }
+        let mut swapped = lines.clone();
+        swapped[2] = swapped[2].replace(&b3::digest(b"one"), &b3::digest(b"two"));
+        assert!(verify(&plain, &swapped, &path, &right).is_err());
+        assert!(verify(&plain, &[], &path, &right).is_err());
+        let mixed = record(&format!("{right} "), "null");
+        assert!(
+            verify(&plain, &[mixed], &path, &right)
+                .unwrap_err()
+                .contains("different receipt")
+        );
+        let stale = row.replace(&plain.git_rev, &"0".repeat(40));
+        assert!(
+            verify(&plain, &[stale], &path, &right)
+                .unwrap_err()
+                .contains("git_rev")
+        );
         let wrong = [
             ("receipt journey", receipt("J-Z-02", &h, None), path.clone()),
             (
@@ -1145,7 +1661,8 @@ mod tests {
         let ka = prepared(Some("known-answer"));
         let ka_path = format!("ledger/journeys/J-Z-01/{h}.known-answer.0123456789ab.json");
         let ka_receipt = receipt("J-Z-01", &h, Some("known-answer"));
-        assert!(verify(&ka, &[], &ka_path, &ka_receipt).is_ok());
+        let ka_log = full_log(&ka_receipt, &jstr("known-answer"));
+        assert!(verify(&ka, &ka_log, &ka_path, &ka_receipt).is_ok());
         assert!(
             verify(&ka, &[], &path, &ka_receipt).is_err(),
             "profile missing from the path"

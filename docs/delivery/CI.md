@@ -30,6 +30,17 @@ missing history or different Rust sources on disk stop the check. To replay it d
 `cargo xtask loc --no-git-churn --merge-base "$base" --git-rev "$candidate" --json`. A standalone
 `loc` without a comparison remains a diagnostic.
 
+The merge lane supplies the same pair to `check-stack-lock`. Export the tracked manifests, locks
+and Cargo configuration byte for byte. Stage clean, pinned dependency clones separately for the
+path-based probes. The closure check reads the candidate's tracked `.beads/issues.jsonl` when RCH
+omits that directory. The Git inventory's HEAD must match the full candidate ID. A different local
+export fails the check.
+
+Include the recorded commits and their objects for every resolved evidence locator, even when they
+predate the comparison base. For bundle v1 this includes `873b852aecaa9ffc0681062273282cce7cf90062`.
+The bundle control checks both checkout and explicit Git inventories. A snapshot without either must
+refuse to resolve the 18 recorded objects. The other 29 entries retain their unavailable dispositions.
+
 The checker derives touched paths and non-test line counts from both commits. To claim a recorded fix
 or amendment, supply the reviewed JSON file through `FCHEM_MERGE_DELTAS` (also forward that variable
 on RCH) or use `--merge-deltas PATH` in direct replay. Include every touched budgeted crate, all its
@@ -113,13 +124,21 @@ out of the transfer. The probe salt identifies a development build. These tests 
 
 ## Journeys on every merge (BD-068.01)
 
-Each `EveryMerge` journey runs on each candidate through `cargo xtask journey run <id> [--profile <p>]`, writing a fresh
-receipt (with `crates_linked` and `crates_exercised`) under `<out-root>/ledger/journeys/<id>/`. The run loads the
-registered invalidation events of `<out-root>/ledger/invalidations/*.event` through `EventRegister::load_dir` (a
-rejected record is reported and derives nothing), hands the register and the invalidations it derives against the
-journey's baseline receipt to the runner, and applies the outcome ratchet before the receipt is written. The baseline is
-the journey's last clean receipt for that profile (not red, integrity `pass`, no invalidation), kept as
-`ledger/journeys/<id>/baseline[.<profile>].json`. A journey is red on an integrity failure, a cancelled run, a `Failed`
+The merge lane runs every `EveryMerge` profile against `FCHEM_GIT_REV` using the Git inventory described above.
+It reads the previous clean receipt for that profile from `FCHEM_MERGE_BASE` at
+`ledger/journeys/<id>/baseline[.<profile>].json`. A missing pointer in that tree means a first run.
+The candidate may add `ledger/invalidations/*.event` files. Removing or replacing a prior event fails the comparison.
+The target reports every event it accepts or rejects and the baseline it used. A rejected event derives nothing.
+
+The merge writes fresh receipt and log pairs under `<out-root>/ledger/journeys/<id>/` and leaves the baseline
+unchanged. A conflicting baseline or event set in the output directory stops the run. The runner checks the exact
+revision, bundle, profile, phase, scheduled stages, contexts and the receipt digest in the final log record.
+To replay one comparison use `cargo xtask journey run J-B-02 --merge-base "$FCHEM_MERGE_BASE" --out-root "$out" --json`.
+Without `--merge-base`, a standalone run reads the output directory's ledger and updates its pointer on a clean run.
+For remote checks add `--emit-log` to `cargo xtask ci` to mirror the saved §56.0 lines to stdout alongside their
+count and BLAKE3 digest, including on failure.
+
+A journey is red on an integrity failure, a cancelled run, a `Failed`
 stage, a stage outcome outside its allowed set that no registered event derives, or a regression; a red journey fails
 the merge lane (exit 1) naming the journey and the stage. `Absent` is neither green nor red, and a withdrawal an event
 requires is never red (INV-WEDGE-03).

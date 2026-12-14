@@ -30,6 +30,12 @@ fn repo_root() -> PathBuf {
 
 fn git_in(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_OBJECT_DIRECTORY")
+        .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
+        .env_remove("GIT_COMMON_DIR")
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -293,12 +299,41 @@ fn g_data_94_honest_committed_bundle_passes_and_digests_are_stable() {
     );
     let stdout = String::from_utf8(out).expect("utf-8 json");
     assert!(stdout.contains("\"ok\":true"), "unexpected json: {stdout}");
+
+    // CI supplies a separate Git inventory. R1 must read it, R2 must
+    // unbundle into an independent bare repository, even under GIT_WORK_TREE.
+    let export = base.join("export");
+    std::fs::create_dir(&export).unwrap();
+    let before = git_in(&base, &["rev-parse", "HEAD"]);
+    let check = |inventory: &str| {
+        Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(&export)
+            .env("GIT_DIR", inventory)
+            .env("GIT_WORK_TREE", ".")
+            .env_remove("GIT_INDEX_FILE")
+            .args(["bundle-check", "--repo-root", ".", "--bundle"])
+            .arg(base.join("bundle"))
+            .arg("--json")
+            .output()
+            .unwrap()
+    };
+    let supplied = check("../.git");
+    assert!(supplied.status.success(), "{supplied:?}");
+    let json = String::from_utf8(supplied.stdout).unwrap();
+    assert!(json.contains("\"resolved\":2"), "{json}");
+    let missing = check("missing-inventory");
+    assert!(!missing.status.success());
+    let json = String::from_utf8(missing.stdout).unwrap();
+    assert!(json.contains("bundle/unknown-object-id"), "{json}");
+    assert!(json.contains("\"resolved\":1"), "{json}");
+    assert!(!export.join("missing-inventory").exists());
+    assert_eq!(git_in(&base, &["rev-parse", "HEAD"]), before);
     let _ = std::fs::remove_dir_all(&base);
 
     // 2. Committed planning/evidence-bundle/v1/ check:
-    //    - When .git is present (local repo, clean clone, CI checkout): every Resolved entry must
+    //    - With a checkout or an explicit Git inventory, every Resolved entry must
     //      resolve against recorded commit/tree/blob IDs and match across two consecutive runs.
-    //    - When .git is absent (remote rch rsync worker): bundle-check MUST fail closed with
+    //    - With neither source of objects, bundle-check MUST fail closed with
     //      bundle/unknown-object-id on Resolved entries (proving it never reads working-tree files),
     //      while index structure and all 29 Unavailable entries + raw digests still validate cleanly.
     let run1 = evaluate_bundle(&root, &bundle_dir);
@@ -313,7 +348,7 @@ fn g_data_94_honest_committed_bundle_passes_and_digests_are_stable() {
         "expected 43 E/C items + 4 G-DATA-94 cases"
     );
 
-    if root.join(".git").exists() {
+    if root.join(".git").exists() || std::env::var_os("GIT_DIR").is_some() {
         assert!(
             run1.is_ok(),
             "committed planning/evidence-bundle/v1/ failed bundle-check (run 1):\n{run1}"

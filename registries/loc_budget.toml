@@ -625,6 +625,17 @@ repayment = "Share Git tree and regular-blob reads with the existing DSR and reg
 due_date = "2027-01-10"
 status = "open"
 
+[[debt]]
+id = "DEBT-005"
+crate = "xtask"
+category = "correctness"
+delta = 644
+rationale = "BD-027.14 reproduced false passes for fs-qty pointing at the fs-ivl manifest and one coating receipt supplied for four journey profiles. Bind packages to manifests and versions, check the annex and admission once, compare locks, read committed closure evidence and isolate Git imports. Carry installed baselines and candidate events into fresh runs. Verify each scheduled profile and log against its source and receipt. Non-test LOC rose from 61956 to 62600."
+opened_date = "2026-12-12"
+repayment = "Recover 644 lines by sharing parsed workspace and lock inventories and the journey identity comparison between the direct runner and lane. Preserve alias, missing pin, wrong package, dirty checkout, merge comparison, exported tracker, bundle isolation, invalidation and receipt substitution regressions."
+due_date = "2027-01-10"
+status = "open"
+
 # [[debt]]
 # id = "DEBT-001"
 # crate = "fchem-elements"

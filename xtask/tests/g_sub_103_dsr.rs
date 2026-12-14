@@ -22,6 +22,9 @@ use xtask::dsr::sha256::{compute_dsr_clean_snapshot, sha256_hex};
 use xtask::journey::b3;
 use xtask::journey::run_log::RunLine;
 
+#[path = "ci_support/scratch_git.rs"]
+mod scratch_git;
+
 static TEST_SEQ: AtomicU64 = AtomicU64::new(0);
 
 struct Scratch(PathBuf);
@@ -30,18 +33,11 @@ impl Scratch {
     fn new(tag: &str) -> Self {
         let n = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
         let p = std::env::temp_dir().join(format!("fchem_gsub103_{tag}_{}_{}", std::process::id(), n));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
+        std::fs::create_dir(&p).expect("fresh scratch repository");
         Self(p)
     }
     fn path(&self) -> &Path {
         &self.0
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -137,6 +133,9 @@ fn ok_runner(_export: &Path, _out: &Path, _cmd: &str) -> Result<RunnerOutcome, x
 /// `execution_input_digest` while receipt-only commits preserve it bit-for-bit.
 #[test]
 fn g_sub_103_digest_property_1000_seeded_cases() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let started = Instant::now();
     let scratch = Scratch::new("digest_prop");
     let (bare, work, base) = make_authority_and_work(scratch.path());
@@ -284,6 +283,9 @@ fn g_sub_103_digest_property_1000_seeded_cases() {
 /// read, poisoned OUT_DIR, in-tree policy, DSR tree-moved/dry-run/dirty-snapshot join arms).
 #[test]
 fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let started = Instant::now();
     let scratch = Scratch::new("qualify_arms");
     let (bare, work, base) = make_authority_and_work(scratch.path());
@@ -315,7 +317,11 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
     )
     .expect_err("plant not refused: dirty checkout must fail before dispatch");
     assert_eq!(err.rule, "dsr/dirty-checkout");
-    std::fs::remove_file(work.join("src/untracked.rs")).unwrap();
+    std::fs::rename(
+        work.join("src/untracked.rs"),
+        scratch.path().join("untracked.rs"),
+    )
+    .unwrap();
 
     // Planted (2): Policy stored inside candidate tree is refused (§47.6 rule 6).
     let in_tree_pol = work.join("in_tree_policy.toml");
@@ -326,7 +332,7 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
             .rule,
         "dsr/policy-inside-candidate-tree"
     );
-    std::fs::remove_file(&in_tree_pol).unwrap();
+    std::fs::rename(&in_tree_pol, scratch.path().join("in_tree_policy.toml")).unwrap();
 
     // Planted (2b): out_dir inside repo_root is refused BEFORE creating the directory.
     let in_repo_out = work.join("nested_illegal_out_dir");
@@ -557,6 +563,9 @@ fn g_sub_103_qualify_and_aggregate_planted_and_honest_arms() {
 /// no-candidate-code marker check, `--check` dry mode, receipt-only commit, and atomic CAS swap.
 #[test]
 fn g_sub_103_integrate_cas_checkouts_actions_and_trust_root_arms() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let started = Instant::now();
     let scratch = Scratch::new("integrate_arms");
     let (bare, work, base) = make_authority_and_work(scratch.path());

@@ -673,6 +673,16 @@ pub const REGISTRY: &[Entry] = &[
             x("ci_journeys", "red_receipts_are_red", Planted),
             x(
                 "ci_journeys",
+                "one_coating_receipt_cannot_stand_in_for_all_four_profiles",
+                Planted,
+            ),
+            x(
+                "ci_journeys",
+                "journeys_whose_receipts_are_not_red_pass_the_step",
+                Honest,
+            ),
+            x(
+                "ci_journeys",
                 "a_refusal_without_its_event_and_with_integrity_fail_is_red",
                 Planted,
             ),

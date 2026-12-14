@@ -89,6 +89,91 @@ fn cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch() {
 }
 
 #[test]
+fn closure_inventory_matches_on_checkout_and_export_and_rejects_substitution() {
+    use std::{fs, path::Path, process::Command};
+
+    let repo = scratch("cgr08-committed");
+    let export = scratch("cgr08-export");
+    let file = ".beads/issues.jsonl";
+    // Use the standalone test citation. The disposition cases need their
+    // separate registry and counts, exercised by the full fixture below.
+    let issues = fixture("cgr08_issues_honest.jsonl");
+    let honest = issues.lines().next().unwrap();
+    fs::create_dir_all(repo.join(".beads")).unwrap();
+    fs::write(repo.join(file), honest).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(&repo)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "--allow-empty", "-qm", "missing tracker"]);
+    let missing = git(&["rev-parse", "HEAD"]);
+    let counts = scratch("cgr08-published").join("counts.json");
+    let (code, stdout, stderr) = cli(&[
+        "check-closures",
+        "--workspace-root",
+        repo.to_str().unwrap(),
+        "--gates",
+        ws_root()
+            .join("crates/fchem-vv/registers/gates.txt")
+            .to_str()
+            .unwrap(),
+        "--counts",
+        counts.to_str().unwrap(),
+        "--write-counts",
+    ]);
+    assert_eq!(code, 0, "{stdout}{stderr}");
+    let check = |dir: &Path, rev: &str| {
+        Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(dir)
+            .env("GIT_DIR", repo.join(".git"))
+            .env("GIT_WORK_TREE", dir)
+            .env_remove("GIT_INDEX_FILE")
+            .args(["check-closures", "--json", "--target-rev", rev, "--gates"])
+            .arg(ws_root().join("crates/fchem-vv/registers/gates.txt"))
+            .arg("--counts")
+            .arg(&counts)
+            .output()
+            .unwrap()
+    };
+    assert!(!check(&export, &missing).status.success());
+    git(&["add", "-f", "--", file]);
+    git(&["commit", "-qm", "tracker"]);
+    let head = git(&["rev-parse", "HEAD"]);
+    let local = check(&repo, &head);
+    let remote = check(&export, &head);
+    assert!(local.status.success(), "{local:?}");
+    assert!(remote.status.success(), "{remote:?}");
+    assert_eq!(local.stdout, remote.stdout);
+    assert!(!export.join(".beads").exists());
+    for rev in [&missing[..], "HEAD", &head[..12]] {
+        assert!(!check(&export, rev).status.success());
+    }
+    fs::create_dir_all(export.join(".beads")).unwrap();
+    fs::write(export.join(file), format!("{honest}\n")).unwrap();
+    let bad = check(&export, &head);
+    assert!(!bad.status.success());
+    assert!(
+        String::from_utf8_lossy(&bad.stderr).contains("differs from"),
+        "{bad:?}"
+    );
+}
+
+#[test]
 fn cgr_08_cli_runs_every_arm_writes_counts_and_logs_each_closure() {
     let fx = fixtures();
     let gates_path = ws_root().join("crates/fchem-vv/registers/gates.txt");

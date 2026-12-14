@@ -166,7 +166,7 @@ fn check_lock_bytes(
 
 fn path_pkg_verified_in_deps(
     ws: &str,
-    pkg_name: &str,
+    pkg: &CargoLockPkg,
     repo_name: &str,
     expected_rev: &str,
     deps_heads: &BTreeMap<String, String>,
@@ -178,37 +178,29 @@ fn path_pkg_verified_in_deps(
     let Some(meta) = meta else {
         return false;
     };
-    let expected_parent = if ws == "worker" {
-        "workers"
-    } else if ws.starts_with("probe:") {
-        "probes"
+    let suffix = if ws == "worker" {
+        "/workers/fsim-worker".to_owned()
+    } else if let Some(name) = ws.strip_prefix("probe:") {
+        format!("/probes/{name}")
     } else {
         return false;
     };
     let ws_root = meta.workspace_root.replace('\\', "/");
-    let ws_root = ws_root.trim_end_matches('/');
-    let Some((parent_path, _ws_leaf)) = ws_root.rsplit_once('/') else {
+    let Some(repo_root) = ws_root.trim_end_matches('/').strip_suffix(&suffix) else {
         return false;
     };
-    let Some((repo_root, parent_leaf)) = parent_path.rsplit_once('/') else {
-        return false;
-    };
-    if parent_leaf != expected_parent {
-        return false;
-    }
     let prefix = format!("{repo_root}/.deps/{repo_name}/");
-    let mut saw_path_pkg = false;
-    for p in meta.packages.values() {
-        if p.name != pkg_name || p.source.is_some() {
-            continue;
-        }
-        let mp = p.manifest_path.replace('\\', "/");
-        if !mp.starts_with(&prefix) || mp.split('/').any(|seg| seg == "..") {
-            return false;
-        }
-        saw_path_pkg = true;
-    }
-    saw_path_pkg
+    let mut paths = meta
+        .packages
+        .values()
+        .filter(|p| p.name == pkg.name && p.source.is_none());
+    let Some(p) = paths.next() else { return false };
+    let mp = p.manifest_path.replace('\\', "/");
+    paths.next().is_none()
+        && p.version == pkg.version
+        && mp.starts_with(&prefix)
+        && mp.ends_with("/Cargo.toml")
+        && !mp.split('/').any(|seg| matches!(seg, "." | ".."))
 }
 
 fn check_lock_packages(
@@ -249,19 +241,20 @@ fn check_lock_packages(
                 }
                 continue;
             };
-            if ws == "worker" && row.worker_source.as_deref() == Some("path:.deps/asupersync") {
-                if let Some(src) = &pkg.source {
-                    push(
-                        out,
-                        Rule::LockRevMismatch,
-                        ws,
-                        &pkg.name,
-                        format!(
-                            "worker `{}` uses `{src}` instead of `path:.deps/asupersync` (§41.5)",
-                            pkg.name
-                        ),
-                    );
-                }
+            if ws == "worker"
+                && row.worker_source.as_deref() == Some("path:.deps/asupersync")
+                && let Some(src) = &pkg.source
+            {
+                push(
+                    out,
+                    Rule::LockRevMismatch,
+                    ws,
+                    &pkg.name,
+                    format!(
+                        "worker `{}` uses `{src}` instead of `path:.deps/asupersync` (§41.5)",
+                        pkg.name
+                    ),
+                );
                 continue;
             }
             if !shared_rev::workspace_in_row_scope(ws, row) {
@@ -273,16 +266,10 @@ fn check_lock_packages(
             let actual = pkg.source.as_deref().unwrap_or("path");
             let expected_base = expected_src.strip_suffix(".git").unwrap_or(expected_src);
             if pkg.source.is_none() && (ws == "worker" || ws.starts_with("probe:")) {
-                if path_pkg_verified_in_deps(
-                    ws,
-                    &pkg.name,
-                    &row.name,
-                    expected_rev,
-                    deps_heads,
-                    meta,
-                ) {
+                if path_pkg_verified_in_deps(ws, pkg, &row.name, expected_rev, deps_heads, meta) {
                     if FRANKEN_REPOS.contains(&row.name.as_str()) {
-                        let scope = shared_rev::shared_rev_scope_key(ws, &row.name, &pkg.name, rows);
+                        let scope =
+                            shared_rev::shared_rev_scope_key(ws, &row.name, &pkg.name, rows);
                         shared_revs
                             .entry(scope)
                             .or_default()
@@ -297,7 +284,7 @@ fn check_lock_packages(
                     &pkg.name,
                     format!(
                         "row `{}` pins `{expected_src}?rev={expected_rev}` and Cargo.lock has `path`, \
-                         but `.deps/{}` HEAD and manifest_path could not be verified against pin",
+                         but `.deps/{}` HEAD, workspace, version or manifest_path did not match the pin",
                         row.id, row.name
                     ),
                 );
@@ -329,7 +316,9 @@ fn check_confinement(ws: &str, meta: &SubMeta, rows: &[FdRow], out: &mut Vec<Fin
     if ws.starts_with("probe:") || ws.starts_with("smoke:") {
         return;
     }
-    for member in meta.members() {
+    // A path dependency can name a foundation crate just as a member can
+    // (§41.5, e.g. fchem-wire in the worker).
+    for member in meta.packages.values() {
         if !member.name.starts_with("fchem-") {
             continue;
         }
@@ -654,7 +643,12 @@ pub fn evaluate_with_integrity(input: &StackLockInput, repo_root: Option<&Path>)
     if let Ok(raw) = &input.stack_text
         && let Ok(manifest) = parse_stack_manifest(raw)
     {
-        for f in integrity::evaluate_integrity(root, &manifest, input.upstream_lock.as_deref()) {
+        for f in integrity::evaluate_with_paths(
+            root,
+            &manifest,
+            input.upstream_lock.as_deref(),
+            &input.workspaces,
+        ) {
             push(&mut v.findings, Rule::Integrity, "*", f.subject, f.detail);
         }
     }

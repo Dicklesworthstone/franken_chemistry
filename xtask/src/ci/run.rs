@@ -164,7 +164,15 @@ fn spec_of(entry: &Entry, cfg: &LaneConfig) -> CheckSpec {
                     argv.extend(["--merge-deltas".into(), path]);
                 }
             }
-            if args.first() == Some(&"check-gates") {
+            if entry.name == "check-stack-lock" {
+                argv.extend([
+                    "--base".into(),
+                    std::env::var("FCHEM_MERGE_BASE").unwrap_or_default(),
+                    "--git-rev".into(),
+                    cfg.git_rev.clone().unwrap_or_default(),
+                ]);
+            }
+            if matches!(args.first(), Some(&"check-gates" | &"check-closures")) {
                 // The child runs in cfg.root. Never use its compiled-in workspace or let
                 // a missing candidate silently select the unbound historical report.
                 argv.extend(["--workspace-root".into(), ".".into(), "--target-rev".into()]);

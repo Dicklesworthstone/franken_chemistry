@@ -220,18 +220,20 @@ version = "0.7.0"
         &pkgs,
         &nodes,
     );
-    let worker_meta = mk_meta(
+    let mut worker_meta = mk_meta(
         &["p-w"],
         &[
             mk_pkg("p-w", "fchem-fsim-worker", None),
-            mk_pkg("p-wa", "asupersync", None),
+            mk_pkg_at("p-wa", "asupersync", "/repo/.deps/asupersync/Cargo.toml"),
         ],
         &[
             ("p-w", vec![mk_edge("asupersync", "p-wa", &[None])]),
             ("p-wa", vec![]),
         ],
     );
+    worker_meta.workspace_root = "/repo/workers/fsim-worker".to_owned();
     let mut deps_heads = BTreeMap::new();
+    deps_heads.insert("asupersync".to_owned(), "bbbb2222".to_owned());
     deps_heads.insert("frankensim".to_owned(), "aaaa1111".to_owned());
 
     let input = StackLockInput {
@@ -260,6 +262,16 @@ version = "0.7.0"
     };
     let v = evaluate(&input);
     assert!(v.is_ok(), "unexpected findings: {:?}", v.findings);
+    let mut missing_worker_pin = input.clone();
+    missing_worker_pin.workspaces[1]
+        .deps_heads
+        .remove("asupersync");
+    assert!(
+        evaluate(&missing_worker_pin)
+            .findings
+            .iter()
+            .any(|f| f.rule == Rule::LockRevMismatch && f.subject == "asupersync")
+    );
 
     // Also verify committed root franken-stack.lock + upstream.lock + Cargo.lock parse cleanly.
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -443,8 +455,13 @@ source = "git+https://github.com/Dicklesworthstone/frankensim?rev=aaaa1111#aaaa1
 
 fn mk_pkg_at(id: &str, name: &str, manifest_path: &str) -> String {
     let dir = manifest_path.rsplit_once('/').map_or("", |(d, _)| d);
+    let version = match name {
+        "asupersync" => "0.7.0",
+        "fsci-integrate" => "0.5.2",
+        _ => "0.1.0",
+    };
     format!(
-        r#"{{"id":"{id}","name":"{name}","version":"0.1.0","source":null,"manifest_path":"{manifest_path}","dependencies":[],"targets":[{{"name":"{name}","kind":["lib"],"src_path":"{dir}/src/lib.rs"}}]}}"#
+        r#"{{"id":"{id}","name":"{name}","version":"{version}","source":null,"manifest_path":"{manifest_path}","dependencies":[],"targets":[{{"name":"{name}","kind":["lib"],"src_path":"{dir}/src/lib.rs"}}]}}"#
     )
 }
 
@@ -480,7 +497,7 @@ version = "0.7.0"
     good_heads.insert("asupersync".to_owned(), "bbbb2222".to_owned());
 
     // 1. Honest probe resolving via pinned .deps/ clones passes.
-    let honest = evaluate(&StackLockInput {
+    let input = StackLockInput {
         stack_text: Ok(STACK_TOML.to_owned()),
         base_stack_text: None,
         bump_pr: false,
@@ -493,8 +510,30 @@ version = "0.7.0"
             base_lock: None,
             deps_heads: good_heads.clone(),
         }],
-    });
+    };
+    let honest = evaluate(&input);
     assert!(honest.is_ok(), "honest probe failed: {:?}", honest.findings);
+    for fault in ["version", "duplicate", "other probe", "filename"] {
+        let mut bad = input.clone();
+        let meta = bad.workspaces[0].meta.as_mut().unwrap();
+        let qty = meta.packages.get_mut("p-qty").unwrap();
+        match fault {
+            "version" => qty.version = "0.1.1".to_owned(),
+            "duplicate" => {
+                let duplicate = qty.clone();
+                meta.packages.insert("p-other".to_owned(), duplicate);
+            }
+            "other probe" => meta.workspace_root = "/repo/probes/r003-thermochem".to_owned(),
+            _ => qty.manifest_path.push_str(".bak"),
+        }
+        assert!(
+            evaluate(&bad)
+                .findings
+                .iter()
+                .any(|f| f.rule == Rule::LockRevMismatch && f.subject == "fs-qty"),
+            "{fault}"
+        );
+    }
 
     // 2. Planted: missing .deps HEAD fails closed with LockRevMismatch.
     let missing_head = evaluate(&StackLockInput {
@@ -607,6 +646,271 @@ version = "0.7.0"
         "`main` path-sourced FD row must still fail: {:?}",
         main_path.findings
     );
+}
+
+#[test]
+fn admission_aliases_share_one_check_and_annex_pins_are_enforced() {
+    use std::{fs, time::SystemTime};
+
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("annex-lock-{nonce}"));
+    let pin = "a".repeat(40);
+    for dir in ["tests/admission-smoke", "annex"] {
+        let ws = root.join(dir);
+        fs::create_dir_all(&ws).unwrap();
+        fs::write(ws.join("Cargo.toml"), "[workspace]\n").unwrap();
+        fs::write(
+            ws.join("Cargo.lock"),
+            "version = 4\n[[package]]\nname = \"fixture\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(ws.join("meta.json"), format!(r#"{{"workspace_root":"{}","target_directory":"target","workspace_members":[],"packages":[],"resolve":{{"nodes":[]}}}}"#, ws.display())).unwrap();
+    }
+    fs::write(
+        root.join("franken-stack.lock"),
+        STACK_TOML.replace("aaaa1111", &pin),
+    )
+    .unwrap();
+    let check = |alias: &str| {
+        let smoke = root.join("tests/admission-smoke/meta.json");
+        let annex = root.join("annex/meta.json");
+        let args = vec![
+            "--json".into(),
+            "--repo-root".into(),
+            root.display().to_string(),
+            "--metadata".into(),
+            format!("{alias}={}", smoke.display()),
+            "--metadata".into(),
+            format!("annex={}", annex.display()),
+        ];
+        let mut out = Vec::new();
+        let code = xtask::check_stack_lock::run_cli(&args, &mut out, &mut Vec::new()).unwrap();
+        (code, String::from_utf8(out).unwrap())
+    };
+    let (code, honest) = check("harness");
+    assert_eq!(code, 0, "{honest}");
+    assert!(honest.contains(r#""workspaces":2"#), "{honest}");
+    assert_eq!(check("smoke:admission"), (code, honest));
+    let missing = xtask::check_stack_lock::run_cli(
+        &[
+            "--repo-root".into(),
+            root.display().to_string(),
+            "--base".into(),
+            "0".repeat(40),
+        ],
+        &mut Vec::new(),
+        &mut Vec::new(),
+    )
+    .unwrap_err();
+    assert!(missing.contains("cannot compare"), "{missing}");
+    let stale = "b".repeat(40);
+    fs::write(
+        root.join("annex/Cargo.lock"),
+        format!(
+            r#"version = 4
+[[package]]
+name = "fs-qty"
+version = "0.1.0"
+source = "git+https://github.com/Dicklesworthstone/frankensim?rev={stale}#{stale}"
+"#
+        ),
+    )
+    .unwrap();
+    let (code, bad) = check("harness");
+    assert_ne!(code, 0);
+    assert!(bad.contains("annex") && bad.contains("fs-qty"), "{bad}");
+}
+
+#[test]
+fn merge_checks_the_real_baseline_and_the_exported_lock_bytes() {
+    use std::{fs, process::Command, time::SystemTime};
+
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("merge-lock-{nonce}"));
+    fs::create_dir_all(&root).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(&root)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    let record = || {
+        git(&["add", "--", "."]);
+        git(&["commit", "--allow-empty", "-qm", "fixture"]);
+        git(&["rev-parse", "HEAD"])
+    };
+    fs::write(root.join("franken-stack.lock"), STACK_TOML).unwrap();
+    fs::write(root.join("upstream.lock"), "frankensim_rev\taaaa1111\n").unwrap();
+    fs::write(root.join("Cargo.toml"), "[workspace]\n").unwrap();
+    fs::write(root.join("meta.json"),format!(r#"{{"workspace_root":"{}","target_directory":"target","workspace_members":[],"packages":[],"resolve":{{"nodes":[]}}}}"#,root.display())).unwrap();
+    let incomplete = record();
+    let lock = root.join("Cargo.lock");
+    let original = "version = 4\n[[package]]\nname = \"ordinary\"\nversion = \"1.0.0\"\nsource = \"registry+https://example.invalid/index\"\n";
+    fs::write(&lock, original).unwrap();
+    let base = record();
+    let head = record();
+    let check = |before: &str, candidate: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(&root)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .args([
+                "check-stack-lock",
+                "--metadata",
+                "main=meta.json",
+                "--base",
+                before,
+                "--git-rev",
+                candidate,
+            ])
+            .output()
+            .unwrap();
+        (
+            out.status.success(),
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            ),
+        )
+    };
+    let (ok, message) = check(&base, &head);
+    assert!(ok, "{message}");
+    for (before, candidate) in [(&base, &base), (&head, &base), (&"0".repeat(40), &head)] {
+        assert!(!check(before, candidate).0);
+    }
+    assert!(
+        check(&incomplete, &head)
+            .1
+            .contains("missing baseline Cargo.lock")
+    );
+    fs::write(&lock, original.replace("1.0.0", "1.0.1")).unwrap();
+    assert!(check(&base, &head).1.contains("changed candidate input"));
+    let changed = record();
+    let (ok, message) = check(&base, &changed);
+    assert!(
+        !ok && message.contains("stack-lock/lock-drift"),
+        "{message}"
+    );
+}
+
+#[test]
+fn probe_manifest_must_belong_to_the_locked_package_in_the_actual_clone() {
+    use std::{fs, process::Command, time::SystemTime};
+
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("path-lock-{nonce}"));
+    fs::create_dir_all(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let probe = root.join("probes/path-test");
+    let clone = root.join(".deps/frankensim");
+    fs::create_dir_all(&probe).unwrap();
+    for name in ["fs-qty", "fs-ivl"] {
+        let dir = clone.join("crates").join(name);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n"),
+        )
+        .unwrap();
+    }
+    let git = |args: &[&str]| {
+        let result = Command::new("git")
+            .current_dir(&clone)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        String::from_utf8(result.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-b", "main"]);
+    git(&["add", "crates"]);
+    git(&[
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "-m",
+        "fixture",
+    ]);
+    let head = git(&["rev-parse", "HEAD"]);
+    fs::write(
+        root.join("franken-stack.lock"),
+        STACK_TOML.replace("aaaa1111", &head),
+    )
+    .unwrap();
+    fs::write(
+        probe.join("Cargo.lock"),
+        "version = 4\n[[package]]\nname = \"fs-qty\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let check = |slot: &str, expected: Option<&str>| {
+        let path = clone.join("crates").join(slot).join("Cargo.toml");
+        let pkg = mk_pkg_at("qty", "fs-qty", path.to_str().unwrap());
+        let meta = format!(
+            r#"{{"workspace_root":"{}","target_directory":"target","workspace_members":[],"packages":[{pkg}],"resolve":{{"nodes":[]}}}}"#,
+            probe.display()
+        );
+        fs::write(root.join("meta.json"), meta).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(&root)
+            .env("GIT_DIR", root.join("outer-git"))
+            .env("GIT_WORK_TREE", &root)
+            .env("GIT_INDEX_FILE", root.join("outer-index"))
+            .args([
+                "check-stack-lock",
+                "--metadata",
+                "probe:path-test=meta.json",
+                "--json",
+            ])
+            .output()
+            .unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(
+            out.status.success(),
+            expected.is_none(),
+            "{text} {:?}",
+            out.stderr
+        );
+        assert!(
+            text.contains(expected.unwrap_or(r#""workspaces":1"#)),
+            "{text}"
+        );
+    };
+    check("fs-qty", None);
+    check("fs-ivl", Some("tracked manifest"));
+    // The pin and the genuine manifest still match in both dirty cases.
+    fs::write(clone.join("extra"), "untracked").unwrap();
+    check("fs-qty", Some("dirty working tree"));
+    git(&["add", "extra"]);
+    check("fs-qty", Some("dirty working tree"));
 }
 
 #[test]

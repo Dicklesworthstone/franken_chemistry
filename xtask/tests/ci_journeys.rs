@@ -33,7 +33,12 @@ const EVENT: &str =
 fn stage(name: &str, first: Phase, allowed: Vec<AllowedOutcome>) -> JourneyStage {
     JourneyStage {
         name: name.into(),
-        owner_crate: "fchem-vv".into(),
+        owner_crate: if name == "arena" {
+            "fchem-arena"
+        } else {
+            "fchem-vv"
+        }
+        .into(),
         first_phase: first,
         inputs: Vec::new(),
         produces: Vec::new(),
@@ -258,6 +263,41 @@ fn absent_and_allowed_refusals_are_not_red() {
 }
 
 #[test]
+fn a_neutral_absence_must_match_the_phase_and_owner() {
+    for (stage, outcome, verdict) in [
+        ("recipe", ABSENT, NEITHER),
+        ("arena", EVALUATED, GREEN),
+        ("arena", ABSENT, GREEN),
+        (
+            "arena",
+            r#"{"kind":"Absent","crate_name":"fchem-vv"}"#,
+            NEITHER,
+        ),
+    ] {
+        let r = receipt(
+            "pass",
+            "completed",
+            "neither",
+            &[(stage, outcome.into(), verdict)],
+            "",
+        );
+        assert!(
+            reds(&r)
+                .iter()
+                .any(|reason| reason.contains(stage) && reason.contains("Absent"))
+        );
+    }
+    let all_absent = [
+        ("recipe", ABSENT, NEITHER),
+        ("coat", ABSENT, NEITHER),
+        ("arena", ABSENT, NEITHER),
+    ];
+    let r = receipt_json("J-Z-09", "pass", "completed", "neither", &all_absent, "");
+    assert_eq!(reds(&r).len(), 2);
+    assert_eq!(reds(&r.replace("\"M0\"", "\"M1\"")).len(), 3);
+}
+
+#[test]
 fn a_derived_refusal_with_its_event_and_integrity_pass_is_not_red() {
     // INV-WEDGE-03: a required withdrawal is never a regression.
     let stages = [
@@ -447,7 +487,7 @@ fn a_journey_run_that_times_out_or_cannot_start_fails_ci_naming_the_cause() {
 }
 
 #[test]
-fn journeys_whose_receipts_are_not_red_pass_the_step() {
+fn one_coating_receipt_cannot_stand_in_for_all_four_profiles() {
     let dir = scratch("honest-journey");
     let entry = journeys_entry();
     let honest = receipt_json(
@@ -460,7 +500,7 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
     );
     let xtask = fake_journey_run(&dir, &honest, true, 0);
     let cargo = fake_cargo(&dir, "cargo", &ci_support::all_ok(&[entry]), 0);
-    let cfg = lane(
+    let mut cfg = lane(
         Lane::Merge,
         &repo_root(),
         &dir,
@@ -469,8 +509,186 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
         &cargo,
         &dir.join("no-sbh"),
     );
+    cfg.git_rev = Some("a".repeat(40));
+    let report = run_lane(&cfg);
+    assert!(report.journeys.iter().all(|run| {
+        run.reasons
+            .iter()
+            .any(|s| s.contains("journey, profile or bundle"))
+    }));
+    assert_eq!(report.exit, 1, "{:?}", report.judged);
+    assert_eq!(report.journeys.len(), 4);
+    assert_report_lines(&report);
+}
+
+#[test]
+fn journeys_whose_receipts_are_not_red_pass_the_step() {
+    use xtask::journey::{
+        b3::digest,
+        run_log::{RunLine, git_rev},
+    };
+    use xtask::json::format_json_string as quote;
+
+    let dir = scratch("four-journeys");
+    let root = repo_root();
+    let schedule = xtask::schedule::Schedule::parse(
+        &std::fs::read_to_string(root.join("registries/schedule.toml")).unwrap(),
+    )
+    .unwrap();
+    let runs = every_merge(&root.join("data/journeys"), &schedule).unwrap();
+    let rev = "a".repeat(40);
+    let mut script_body = String::from("for last do : ; done\ncase \"$3/$last\" in\n");
+    let mut logs = Vec::new();
+    for run in &runs {
+        let profile = run.profile.as_deref().map_or_else(|| "null".into(), quote);
+        let line = |name: &str| RunLine::check("BD-027.14", name, std::time::Instant::now());
+        let mut records = vec![
+            line("spec-hash")
+                .journey(&run.id, "fchem-vv")
+                .outcome("Evaluated")
+                .input("spec_hash", format!("b3:{}", run.spec_hash))
+                .extra("profile", profile.clone()),
+        ];
+        let mut stages = Vec::new();
+        for s in &run.spec.stages {
+            let (kind, code, outcome, colour) = if s.first_phase > Phase::M0 {
+                let absent = format!(
+                    r#"{{"kind":"Absent","crate_name":{}}}"#,
+                    quote(&s.owner_crate)
+                );
+                ("Absent", None, absent, "neither")
+            } else {
+                match &s.allowed[&Phase::M0][0] {
+                    AllowedOutcome::Evaluated => ("Evaluated", None, EVALUATED.into(), "green"),
+                    AllowedOutcome::Refused(c) => {
+                        ("Refused", Some(c.as_str()), refused(c), "green")
+                    }
+                    AllowedOutcome::Indeterminate => (
+                        "Indeterminate",
+                        None,
+                        r#"{"kind":"Indeterminate","flipping":[]}"#.into(),
+                        "green",
+                    ),
+                }
+            };
+            let stage = format!(
+                r#"{{"name":{},"owner_crate":{},"outcome":{outcome},"verdict":{{"colour":"{colour}","reason":null}}}}"#,
+                quote(&s.name),
+                quote(&s.owner_crate)
+            );
+            let record = digest(stage.as_bytes());
+            stages.push(stage);
+            records.push(
+                line(&s.name)
+                    .journey(&run.id, &s.owner_crate)
+                    .outcome(kind)
+                    .refusal(code)
+                    .input("spec_hash", format!("b3:{}", run.spec_hash))
+                    .input("stage_record", record.clone())
+                    .extra("verdict", quote(colour)),
+            );
+            for prefix in ["reach", "no-stub"] {
+                records.push(
+                    line(&format!("{prefix}/{}", s.name))
+                        .input("stage_record", record.clone())
+                        .extra("journey_id", quote(&run.id)),
+                );
+            }
+        }
+        let receipt = receipt_json(&run.id, "pass", "completed", "green", &[], "")
+            .replace(
+                "\"stages\":[]",
+                &format!("\"stages\":[{}]", stages.join(",")),
+            )
+            .replace(
+                "\"profile\":null",
+                &format!(
+                    r#""profile":{profile},"git_rev":"{rev}","spec_hash":"{}""#,
+                    run.spec_hash
+                ),
+            );
+        let target = dir.join("ledger/journeys").join(&run.id);
+        std::fs::create_dir_all(&target).unwrap();
+        let path = target.join(format!(
+            "{}.json",
+            run.profile.as_deref().unwrap_or("fixture")
+        ));
+        let log_path = path.with_extension("jsonl");
+        records.push(
+            line("receipt")
+                .journey(&run.id, "fchem-vv")
+                .outcome("Evaluated")
+                .input("spec_hash", format!("b3:{}", run.spec_hash))
+                .input("receipt", digest(receipt.as_bytes()))
+                .extra("profile", profile.clone()),
+        );
+        let log = records
+            .into_iter()
+            .map(|r| r.render().unwrap().replace(&git_rev(), &rev))
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        std::fs::write(&path, &receipt).unwrap();
+        std::fs::write(&log_path, &log).unwrap();
+        let summary = format!(
+            r#"{{"ok":true,"journey":"{}","profile":{profile},"spec_hash":"{}","receipt":"{}","log":"{}","lines":{},"receipt_digest":"{}","log_digest":"{}","baseline_updated":false,"ratchet":{{"baseline":null}},"events_sent":0,"result":{receipt}}}"#,
+            run.id,
+            run.spec_hash,
+            path.display(),
+            log_path.display(),
+            log.lines().count(),
+            digest(receipt.as_bytes()),
+            digest(log.as_bytes())
+        );
+        script_body.push_str(&format!(
+            "{}/{}) printf '%s\\n' '{summary}' ;;\n",
+            run.id,
+            run.profile.as_deref().unwrap_or("*")
+        ));
+        logs.push(log_path);
+    }
+    script_body.push_str("*) exit 2 ;;\nesac");
+    let xtask = script(&dir, "xtask", &script_body);
+    let entry = journeys_entry();
+    let cargo = fake_cargo(&dir, "cargo", &ci_support::all_ok(&[entry]), 0);
+    let mut cfg = lane(
+        Lane::Merge,
+        &root,
+        &dir,
+        &[entry],
+        &xtask,
+        &cargo,
+        &dir.join("no-sbh"),
+    );
+    cfg.git_rev = Some(rev);
     let report = run_lane(&cfg);
     assert_eq!(report.exit, 0, "{:?}", report.judged);
     assert_eq!(report.journeys.len(), 4);
     assert_report_lines(&report);
+
+    cfg.git_rev = None;
+    assert_eq!(run_lane(&cfg).exit, 1);
+    cfg.git_rev = Some("b".repeat(40));
+    assert_eq!(run_lane(&cfg).exit, 1);
+    cfg.git_rev = Some("a".repeat(40));
+    cfg.phase = "M1".into();
+    assert_eq!(run_lane(&cfg).exit, 1);
+    cfg.phase = "M0".into();
+    std::fs::write(&logs[1], "altered\n").unwrap();
+    let changed = run_lane(&cfg);
+    assert_eq!(changed.exit, 1);
+    assert!(
+        changed.journeys[1]
+            .reasons
+            .iter()
+            .any(|r| r.contains("log count or digest"))
+    );
+    assert_eq!(
+        changed
+            .journeys
+            .iter()
+            .filter(|j| j.reasons.is_empty())
+            .count(),
+        3
+    );
 }

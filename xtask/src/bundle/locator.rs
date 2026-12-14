@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::dsr::{git_cmd, isolated_git_cmd};
 use crate::journey::b3;
 
 static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -319,18 +320,9 @@ impl Drop for ScratchDirGuard {
     }
 }
 
-fn git_cmd(git_dir: &Path) -> Command {
-    let mut cmd = Command::new("git");
-    cmd.arg("-C")
-        .arg(git_dir)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_TERMINAL_PROMPT", "0");
-    cmd
-}
-
-fn run_git_bytes(git_dir: &Path, args: &[&str]) -> Result<Vec<u8>, LocatorError> {
-    let out = git_cmd(git_dir)
+fn run_git_bytes(mut git: Command, args: &[&str]) -> Result<Vec<u8>, LocatorError> {
+    let out = git
+        .arg("--no-replace-objects")
         .args(args)
         .output()
         .map_err(|e| LocatorError::GitFailed {
@@ -349,8 +341,9 @@ fn run_git_bytes(git_dir: &Path, args: &[&str]) -> Result<Vec<u8>, LocatorError>
     Ok(out.stdout)
 }
 
-fn verify_object_kind(git_dir: &Path, kind: &'static str, id: &str) -> Result<(), LocatorError> {
-    let out = git_cmd(git_dir)
+fn verify_object_kind(mut git: Command, kind: &'static str, id: &str) -> Result<(), LocatorError> {
+    let out = git
+        .arg("--no-replace-objects")
         .args(["cat-file", "-t", id])
         .output()
         .map_err(|e| LocatorError::GitFailed {
@@ -649,8 +642,7 @@ pub fn resolve_locator(
         });
     }
 
-    let mut _bare_guard: Option<ScratchDirGuard> = None;
-    let git_dir: PathBuf = if let Some(ref bundle_rel) = locator.git_bundle {
+    let bare = if let Some(ref bundle_rel) = locator.git_bundle {
         validate_rel_path("git_bundle", bundle_rel)?;
         let expected_b3 = locator
             .git_bundle_blake3
@@ -672,22 +664,30 @@ pub fn resolve_locator(
             });
         }
         let guard = ScratchDirGuard::create("bd553_bare")?;
-        run_git_bytes(guard.path(), &["init", "--bare", "-q"])?;
+        run_git_bytes(isolated_git_cmd(guard.path()), &["init", "--bare", "-q"])?;
         let canon_bundle = std::fs::canonicalize(&bundle_path).map_err(|e| LocatorError::Io {
             detail: format!("canonicalize git bundle `{}`: {e}", bundle_path.display()),
         })?;
         let bundle_arg = canon_bundle.to_string_lossy().into_owned();
-        run_git_bytes(guard.path(), &["bundle", "unbundle", &bundle_arg])?;
-        let p = guard.path().to_path_buf();
-        _bare_guard = Some(guard);
-        p
+        run_git_bytes(
+            isolated_git_cmd(guard.path()),
+            &["bundle", "unbundle", &bundle_arg],
+        )?;
+        Some(guard)
     } else {
-        repo_root.to_path_buf()
+        None
+    };
+    // Only an exported source without its own checkout needs the caller's
+    // Git inventory. An authorized bundle must supply every object itself.
+    let git = || match &bare {
+        Some(guard) => isolated_git_cmd(guard.path()),
+        None if repo_root.join(".git").exists() => isolated_git_cmd(repo_root),
+        None => git_cmd(repo_root),
     };
 
     // 1. Verify commit exists and its header names the exact recorded tree.
-    verify_object_kind(&git_dir, "commit", &locator.commit)?;
-    let commit_raw = run_git_bytes(&git_dir, &["cat-file", "-p", &locator.commit])?;
+    verify_object_kind(git(), "commit", &locator.commit)?;
+    let commit_raw = run_git_bytes(git(), &["cat-file", "-p", &locator.commit])?;
     let commit_txt = String::from_utf8_lossy(&commit_raw);
     let actual_tree = commit_txt
         .lines()
@@ -704,8 +704,11 @@ pub fn resolve_locator(
     }
 
     // 2. Verify tree exists and ls-tree maps `path` to the exact recorded blob.
-    verify_object_kind(&git_dir, "tree", &locator.tree)?;
-    let ls_raw = run_git_bytes(&git_dir, &["ls-tree", "-z", &locator.tree, "--", &locator.path])?;
+    verify_object_kind(git(), "tree", &locator.tree)?;
+    let ls_raw = run_git_bytes(
+        git(),
+        &["ls-tree", "-z", &locator.tree, "--", &locator.path],
+    )?;
     if ls_raw.is_empty() {
         return Err(LocatorError::PathNotInTree {
             tree: locator.tree.clone(),
@@ -742,8 +745,8 @@ pub fn resolve_locator(
     }
 
     // 3. Read blob bytes strictly by blob ID.
-    verify_object_kind(&git_dir, "blob", &locator.blob)?;
-    let mut content = run_git_bytes(&git_dir, &["cat-file", "blob", &locator.blob])?;
+    verify_object_kind(git(), "blob", &locator.blob)?;
+    let mut content = run_git_bytes(git(), &["cat-file", "blob", &locator.blob])?;
 
     // 4. Optional recorded dirty-worktree patch (digest-verified first).
     if let Some(ref patch_rel) = locator.dirty_patch {
@@ -795,7 +798,7 @@ mod tests {
     use std::time::Instant;
 
     fn git_in(dir: &Path, args: &[&str]) -> String {
-        let out = git_cmd(dir)
+        let out = isolated_git_cmd(dir)
             .args(args)
             .env("GIT_AUTHOR_NAME", "fchem-test")
             .env("GIT_AUTHOR_EMAIL", "test@example.invalid")

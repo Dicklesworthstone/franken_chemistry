@@ -1,8 +1,10 @@
 //! Unit arms and metamorphic properties of `cargo xtask check-corpus-licenses`, one group per child of BD-054
-//! (plan §33.6). Every corpus here is synthetic (see `corpus_support`); no git is asked (the tracked listing is
-//! injected), so every arm runs on an rch worker.
+//! (plan §33.6). Every corpus here is synthetic (see `corpus_support`). The staged SPDX case uses a real
+//! scratch repository. The other cases inject the tracked listing.
 
 mod corpus_support;
+#[path = "ci_support/scratch_git.rs"]
+mod scratch_git;
 
 use corpus_support::{
     CASES, CC_BY, CC_BY_SA, FACTS, NC_ND, ONE_KEY, POLYMETRIX_CITATION, PackSpec, Rng, US_GOV,
@@ -1424,6 +1426,9 @@ fn git_in(dir: &std::path::Path, args: &[&str]) {
 /// header that is staged but edited out of the working tree is still found (KILL-DATA-05).
 #[test]
 fn staged_bytes_reach_the_spdx_arm_from_a_subdirectory_root() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let repo = corpus_support::scratch("git-staged");
     git_in(&repo, &["init", "-q"]);
     let ws = repo.join("ws");

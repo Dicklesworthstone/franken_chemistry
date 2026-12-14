@@ -17,6 +17,7 @@ use std::time::Instant;
 use crate::check_runtime_identity::{KNOWN_WORKSPACES, known_path};
 use crate::check_substrate::meta::{self, SubMeta};
 use crate::check_substrate::packages::StackLock;
+use crate::dsr::isolated_git_cmd as clone_git;
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
 use crate::json::format_json_string as jstr;
@@ -251,20 +252,27 @@ pub fn parse_upstream_frankensim_rev(text: &str) -> Option<String> {
 }
 
 fn read_git_rev(repo: &Path) -> Option<String> {
-    let out = Command::new("git")
-        .args(["rev-parse", "HEAD"])
-        .current_dir(repo)
+    if !repo.join(".git").exists() {
+        return None;
+    }
+    let out = clone_git(repo)
+        .args(["rev-parse", "--show-toplevel", "HEAD"])
         .output()
         .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    let stdout = std::str::from_utf8(&out.stdout).ok()?;
+    let (top, head) = stdout.trim_end().split_once('\n')?;
+    crate::dsr::validate_sha1("clone HEAD", head).ok()?;
+    (out.status.success() && Path::new(top).canonicalize().ok()? == repo.canonicalize().ok()?)
+        .then(|| head.to_owned())
 }
 
-fn read_git_blob(root: &Path, rev: &str, rel_path: &str) -> Option<Vec<u8>> {
+pub(crate) fn read_git_blob(root: &Path, rev: &str, rel_path: &str) -> Option<Vec<u8>> {
+    if rev.is_empty() || rev.starts_with('-') {
+        return None;
+    }
     let spec = format!("{rev}:{rel_path}");
     let out = Command::new("git")
-        .args(["show", &spec])
+        .args(["--no-replace-objects", "cat-file", "blob", &spec])
         .current_dir(root)
         .output()
         .ok()?;
@@ -280,6 +288,7 @@ pub struct Opts {
     pub metadata: BTreeMap<String, PathBuf>,
     pub locks: BTreeMap<String, PathBuf>,
     pub base: Option<String>,
+    pub git_rev: Option<String>,
     pub bump_pr: bool,
     pub integrity: bool,
     pub hash_normal_inputs: Option<PathBuf>,
@@ -289,14 +298,23 @@ pub struct Opts {
 }
 
 const CLI_USE: &str = "Usage: cargo xtask check-stack-lock [--repo-root PATH] [--stack-lock PATH] \
-[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV] [--bump-pr] [--integrity] \
+[--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV [--git-rev SHA]] [--bump-pr] [--integrity] \
 [--hash-normal-inputs CLONE_DIR --crates c1,c2] [--log PATH] [--json] [-h|--help]\n";
 
 fn split_eq(s: &str, flag: &str) -> Result<(String, PathBuf), String> {
     let (ws, p) = s
         .split_once('=')
         .ok_or_else(|| format!("`{flag}` wants `WS=PATH`, got `{s}`"))?;
-    if known_path(ws).is_none() && !ws.starts_with("probe:") && !ws.starts_with("smoke:") {
+    let ws = if ws == "smoke:admission" {
+        "harness"
+    } else {
+        ws
+    };
+    if known_path(ws).is_none()
+        && ws != "annex"
+        && !ws.starts_with("probe:")
+        && !ws.starts_with("smoke:")
+    {
         return Err(format!("`{flag}`: unknown workspace `{ws}`"));
     }
     Ok((ws.to_owned(), PathBuf::from(p)))
@@ -310,6 +328,7 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
         metadata: BTreeMap::new(),
         locks: BTreeMap::new(),
         base: None,
+        git_rev: None,
         bump_pr: false,
         integrity: false,
         hash_normal_inputs: None,
@@ -356,14 +375,29 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
             }
             "--metadata" => {
                 let (k, v) = split_eq(crate::next_arg(args, &mut i, "--metadata")?, "--metadata")?;
-                opts.metadata.insert(k, v);
+                if opts
+                    .metadata
+                    .insert(k.clone(), v.clone())
+                    .is_some_and(|prev| prev != v)
+                {
+                    return Err(format!("conflicting --metadata inputs for {k}"));
+                }
             }
             "--lock" => {
                 let (k, v) = split_eq(crate::next_arg(args, &mut i, "--lock")?, "--lock")?;
-                opts.locks.insert(k, v);
+                if opts
+                    .locks
+                    .insert(k.clone(), v.clone())
+                    .is_some_and(|prev| prev != v)
+                {
+                    return Err(format!("conflicting --lock inputs for {k}"));
+                }
             }
             "--base" => {
                 opts.base = Some(crate::next_arg(args, &mut i, "--base")?.to_owned());
+            }
+            "--git-rev" => {
+                opts.git_rev = Some(crate::next_arg(args, &mut i, "--git-rev")?.to_owned());
             }
             "--log" => {
                 opts.log = crate::next_path(args, &mut i, "--log")?;
@@ -378,23 +412,56 @@ fn parse_opts(args: &[String], out: &mut dyn std::io::Write) -> Result<Option<Op
     Ok(Some(opts))
 }
 
+// Compare bytes against the object database, not the index. A source export
+// can have a valid Git inventory without an index or an attached branch.
+fn merge_inputs(
+    opts: &Opts,
+    rev: &str,
+) -> Result<(crate::loc::merge::Tree, crate::loc::merge::Tree), String> {
+    let root = &opts.repo_root;
+    let base = opts.base.as_deref().ok_or("--git-rev requires --base")?;
+    let (old, new) = crate::loc::merge::compared_trees(root, base, rev)?;
+    if !opts.locks.is_empty() || opts.stack_lock.is_some() || opts.upstream_lock.is_some() {
+        return Err("merge comparison requires the candidate's own lock files".into());
+    }
+    let files = new
+        .keys()
+        .filter(|s| {
+            let path = Path::new(s);
+            path.ends_with("Cargo.toml") || path.ends_with("Cargo.lock")
+        })
+        .map(String::as_str)
+        .chain([STACK_LOCK, UPSTREAM_LOCK]);
+    crate::loc::merge::verify_files(root, &new, files)?;
+    Ok((old, new))
+}
+
 /// Load workspace inputs from disk/live `cargo metadata`.
 ///
 /// # Errors
 /// I/O error reading explicit paths.
 pub fn load_live(opts: &Opts) -> Result<StackLockInput, String> {
     let root = &opts.repo_root;
+    let baseline = opts
+        .git_rev
+        .as_deref()
+        .map(|rev| merge_inputs(opts, rev))
+        .transpose()?;
     let stack_path = opts
         .stack_lock
         .clone()
         .unwrap_or_else(|| root.join(STACK_LOCK));
     let stack_text = std::fs::read_to_string(&stack_path)
         .map_err(|e| format!("`{}` unreadable ({e})", stack_path.display()));
-    let base_stack_text = opts
-        .base
-        .as_deref()
-        .and_then(|rev| read_git_blob(root, rev, STACK_LOCK))
-        .and_then(|b| String::from_utf8(b).ok());
+    let base_stack_text = if let Some(base) = &opts.base {
+        let raw = read_git_blob(root, base, STACK_LOCK)
+            .and_then(|b| String::from_utf8(b).ok())
+            .ok_or_else(|| format!("cannot compare to {base}:{STACK_LOCK}"))?;
+        parse_stack_manifest(&raw).map_err(|e| format!("{base}:{STACK_LOCK}: {e}"))?;
+        Some(raw)
+    } else {
+        None
+    };
     let up_path = opts
         .upstream_lock
         .clone()
@@ -415,17 +482,29 @@ pub fn load_live(opts: &Opts) -> Result<StackLockInput, String> {
     }
 
     let mut targets: Vec<(String, PathBuf)> = Vec::new();
-    for (name, rel) in KNOWN_WORKSPACES {
+    // Admission smoke is discovered below (including a surviving lock with
+    // a missing manifest). Audit that directory exactly once under its alias.
+    for (name, rel) in KNOWN_WORKSPACES.into_iter().chain([("annex", "annex")]) {
+        if name == "harness" {
+            continue;
+        }
         let dir = if rel == "." {
             root.clone()
         } else {
             root.join(rel)
         };
-        if dir.join("Cargo.toml").is_file() {
-            targets.push(((*name).to_owned(), dir));
+        if dir.join("Cargo.toml").is_file() || dir.join("Cargo.lock").is_file() {
+            targets.push((name.to_owned(), dir));
         }
     }
-    targets.extend(shared_rev::discover_admission_and_active_probes(root));
+    for (name, dir) in shared_rev::discover_admission_and_active_probes(root) {
+        let name = if name == "smoke:admission" {
+            "harness".to_owned()
+        } else {
+            name
+        };
+        targets.push((name, dir));
+    }
 
     let mut workspaces = Vec::new();
     for (name, dir) in targets {
@@ -454,6 +533,20 @@ pub fn load_live(opts: &Opts) -> Result<StackLockInput, String> {
             .base
             .as_deref()
             .and_then(|rev| read_git_blob(root, rev, &rel_lock));
+        if let Some((old, new)) = &baseline {
+            // Only a genuinely new workspace can have no prior lock.
+            let manifest = format!("{}Cargo.toml", rel_lock.trim_end_matches("Cargo.lock"));
+            if base_lock.is_none() && (old.contains_key(&rel_lock) || old.contains_key(&manifest)) {
+                return Err(format!(
+                    "cannot compare existing workspace {name}: missing baseline {rel_lock}"
+                ));
+            }
+            if !new.contains_key(&rel_lock) || !new.contains_key(&manifest) {
+                return Err(format!(
+                    "untracked workspace manifest or lock for {rel_lock}"
+                ));
+            }
+        }
         workspaces.push(WorkspaceLockInput {
             name,
             meta,

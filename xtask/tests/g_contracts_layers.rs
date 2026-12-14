@@ -15,6 +15,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+#[path = "ci_support/scratch_git.rs"]
+mod scratch_git;
+
 use xtask::check_contracts::{
     CONTRACT_SECTIONS, CONTRACT_TEMPLATE, ContractRuleKind, FRANKENSIM_CONTRACT_SPAN,
     FRANKENSIM_PIN_REV, parse_contract,
@@ -114,6 +117,9 @@ fn bd_022_01_template_span_check_matches_pinned_contract_sections_verbatim() {
 
 #[test]
 fn inv_sub_13_arm1_missing_heading_fails_and_filled_template_passes() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("bd_022_arm1_missing_{}", std::process::id()));
     let honest_md = std::fs::read_to_string(fixture("honest_contract.md")).unwrap();
@@ -161,6 +167,9 @@ fn inv_sub_13_arm1_missing_heading_fails_and_filled_template_passes() {
 
 #[test]
 fn inv_sub_13_arm2_renamed_determinism_heading_fails_and_exact_strings_pass() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("bd_022_arm2_renamed_{}", std::process::id()));
     let planted_md = std::fs::read_to_string(fixture("planted_renamed_determinism.md")).unwrap();
@@ -207,6 +216,9 @@ fn inv_sub_13_arm2_renamed_determinism_heading_fails_and_exact_strings_pass() {
 
 #[test]
 fn cgr_07_arm3_real_git_shrink_unmoved_fails_and_moved_cut_passes() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("bd_022_arm3_shrink_{}", std::process::id()));
     let honest_base = std::fs::read_to_string(fixture("honest_contract.md")).unwrap();
@@ -303,6 +315,9 @@ fn cgr_07_arm3_real_git_shrink_unmoved_fails_and_moved_cut_passes() {
 
 #[test]
 fn cgr_07_shrink_base_is_refused_below_the_git_root_and_read_with_git_dir() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
     // An exported copy of the repository under its own `target/` (the observed case): there `git ls-tree` lists only
     // the export's part of the tree, so the shrink check compared 0 base files and passed.
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
