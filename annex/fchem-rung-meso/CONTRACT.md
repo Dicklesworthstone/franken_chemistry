@@ -423,6 +423,7 @@ unadmitted, without a physical-uncertainty or global numerical-error enclosure.
 | `BoundPcmRecharge::from_budget` | Exact identity/scan binding and checked rational full-transition budget; no evidence authentication | Exact, cross-ISA |
 | `BoundPcmRecharge::{isothermal_recharge,prescribed_recharge}` | Existing population enclosures multiplied by the bound melting inventory; exact zero endpoints retained; no thermal-energy or discrepancy bound | Same-ISA numerical replay; cross-ISA not qualified here |
 | `pcm_coupled::coupled_recharge` | Binary64 implicit latent-release root, analytic constant-mean-power heat update and local step-doubling estimates; explicit step/cumulative energy tolerances; no physical uncertainty or global error enclosure | Same-ISA controls; cross-ISA replay unqualified |
+| `pcm_coupled::coupled_recharge_finite_bath` | Two-capacity analytic mean-power thermal update, compensated receiver temperature change, shared population/growth error control and independent specimen/receiver/joint energy audits; local estimates only | Same-ISA controls; cross-ISA replay unqualified |
 
 The small-argument convolution uses the alternating series
 `x/2 - x²/6 + x³/24 - ...` through degree 12 for 0≤x<1/4. Its next positive
@@ -603,6 +604,74 @@ endpoint fractions agree while its within-step survival history exceeds the
 requested tolerance, then checks refusal and successful refinement separately.
 Full internal thermal states, general growth-rate curves, empirical calibration and
 the complete FW-29/G-RUNG-61 admission gates remain open.
+
+## Finite-capacity receiver during recharge
+
+`pcm_coupled::coupled_recharge_finite_bath` couples the existing
+common-temperature population to one well-mixed, finite-capacity receiver.
+The original specimen, class exotherms, growth cohorts and temperature-dependent
+growth clocks remain the same. A sourced `FiniteBath` declares a positive
+point sensible heat capacity, initial temperature, its temperature domain and a
+constant-capacity/mixing premise. Each `FiniteBathStage` declares only elapsed
+contact time and nonnegative conductance. The receiver temperature persists
+across all stages; zero conductance detaches it without resetting either body.
+There is no implicit thermostat, ambient heat leak, receiver replacement,
+evaporation, mixing of material, or phase change of the receiver.
+
+For specimen capacity Cs, receiver capacity Cb and the existing crystallization
+power q, the model is:
+
+```text
+Cs dTs/dt = G (Tb - Ts) + q
+Cb dTb/dt = G (Ts - Tb)
+```
+
+Each trial treats its computed latent release as a constant mean power, as in
+the prescribed-bath member. The weighted mean temperature gains Q/(Cs+Cb), while
+the difference relaxes at G(1/Cs+1/Cb). This supplies an analytical two-capacity
+thermal update inside the existing implicit midpoint nucleation/growth solve.
+Stable small-argument series retain receiver heating when 1-phi would round to
+zero. Capacity ratios avoid forming an overflowing Cs+Cb. Unsupported floating
+scales or an exhausted solve return a typed refusal, never a clipped trajectory.
+
+Both temperatures enter local full-step/two-half-step error control. The shared
+fraction, retained-cohort and growth-clock error checks remain in force.
+Specimen, receiver and joint energy ledgers must all satisfy the declared
+energy tolerance at every step and cumulatively. Interface heat is integrated
+independently of both temperature increments. A compensated receiver temperature
+change is retained relative to its original temperature, so a large Cb does
+not erase a small but energetically significant change when its absolute kelvin
+value rounds. The report exposes that change, receiver sensible energy, separate
+receiver residual and joint residual alongside the unchanged specimen ledger.
+
+The initial receiver temperature must fit the original specimen temperature
+domain even for a detached first stage, matching the prescribed-bath entry
+check. The specimen keeps its conservative whole-release temperature envelope.
+The receiver's complete path is bounded using its initial temperature and the
+joint thermal mean: its interior temperature extrema require Ts=Tb, and that
+mean increases only by the declared nonnegative crystallization heat. Its own
+temperature-domain check therefore covers trial trajectories rather than endpoint
+samples alone. Receiver limits are subtracted from its initial temperature as
+exact rationals before conversion and checked against the retained temperature
+change; sub-ulp physical changes cannot be hidden by rounded absolute kelvin
+values. The original sub-melting, internal-relaxation and input-support
+requirements stay in force.
+
+At most 64 uniquely named intervals share one numerical-work and cohort budget.
+A later refusal returns no partial success. The result retains the population,
+receiver, contact declarations and controls. It is a selected, conditional
+`Estimated` calculation with no admission or grants. It provides neither a
+propagated physical-uncertainty enclosure nor a global numerical error bound,
+and it does not close FW-29 or the full G-RUNG-61 gates.
+
+`tests/pcm_finite_bath.rs` contains independent two-body Newton and RK4
+controls, finite-versus-prescribed-bath recharge, the large-capacity limit with
+a retained sub-ulp temperature change and exact narrow-domain guards, weak-contact
+latent heating, exact
+detachment, carried finite growth and clocks, extensive scaling, domain/source
+refusals and a work budget shared across intervals. The native
+`finite_bath_recharge` example accepts the complete sourced population and
+finite receiver declarations and reports one JSON result.
 
 ## Recipe-bound coupled thermal and melting inventory
 

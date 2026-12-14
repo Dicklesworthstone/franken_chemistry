@@ -299,6 +299,13 @@ cohorts across bath changes. It requires sourced point inputs and keeps the exis
 prescribed-history guards. See the [coupled recharge guide](docs/implementation/COUPLED_RECHARGE.md) for a complete run,
 numerical controls and the limits of the model.
 
+`finite_bath_recharge` adds a separately sourced, finite-capacity thermal receiver. Both temperatures evolve
+with crystallization feedback and continue across contact stages; the receiver cannot silently reset to its
+initial temperature. Separate specimen, receiver and joint energy ledgers retain even temperature changes too
+small to appear in the absolute Kelvin output. See the
+[finite-receiver recharge guide](docs/implementation/FINITE_BATH_RECHARGE.md) for the two-body heat-exchange
+control, explicit inputs and supported domain.
+
 `recipe_coupled_recharge` binds that thermal feedback to the actual recipe and conserved core inventory. It keeps
 separate crystallization and melting DSC records, derives total exotherm and sensible capacity from an explicitly
 selected physical realization, and reports available next-melt capacity after every bath stage. Original supports,

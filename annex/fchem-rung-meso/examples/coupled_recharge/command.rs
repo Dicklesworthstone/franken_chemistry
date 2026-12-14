@@ -6,7 +6,8 @@ use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 use fchem_rung_meso::pcm_coupled::{
     CommonTemperatureBody, CoupledBathStage, CoupledClass, CoupledControls, CoupledPopulation,
-    CoupledRecharge, ExponentialGrowthClock, ExponentialTemperatureHazard, coupled_recharge,
+    CoupledRecharge, CoupledTrace, ExponentialGrowthClock, ExponentialTemperatureHazard,
+    coupled_recharge,
 };
 use fchem_rung_meso::pcm_population::{CapsuleClass, GrowthLaw, HazardCard};
 use std::collections::BTreeMap;
@@ -426,9 +427,37 @@ fn input(value: &QuantityInput, unit: &str) -> String {
     ])
 }
 pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, String>) -> String {
-    let population = result.population();
+    let stages = result
+        .stages()
+        .iter()
+        .zip(result.traces())
+        .map(|(stage, trace)| {
+            format!(
+                r#"{{"label":{},"duration":{},"bath_temperature":{},"conductance":{},{}}}"#,
+                string(stage.label()),
+                input(stage.duration_s(), "s"),
+                input(stage.bath_temperature_k(), "K"),
+                input(stage.conductance_w_k(), "W/K"),
+                trace_fields(trace),
+            )
+        });
+    report_trajectory(
+        result.population(),
+        result.controls(),
+        array(stages),
+        growth_declarations,
+    )
+}
+
+/// The shared scientific inputs and diagnostics, with a caller-owned thermal boundary report.
+/// This formatter performs no integration and cannot introduce a new population or select inputs.
+pub fn report_trajectory(
+    population: &CoupledPopulation,
+    controls: CoupledControls,
+    stages: String,
+    growth_declarations: &BTreeMap<String, String>,
+) -> String {
     let body = population.body();
-    let controls = result.controls();
     let classes = population
         .classes()
         .iter()
@@ -528,122 +557,9 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
                 ("temperature_law_assumption", string(law.assumption())),
             ])
         });
-    let stages = result
-        .stages()
-        .iter()
-        .zip(result.traces())
-        .map(|(stage, trace)| {
-            let diagnostic = &trace.diagnostics;
-            object([
-                ("label", string(stage.label())),
-                ("duration", input(stage.duration_s(), "s")),
-                ("bath_temperature", input(stage.bath_temperature_k(), "K")),
-                ("conductance", input(stage.conductance_w_k(), "W/K")),
-                ("elapsed_s", string(&trace.elapsed_s.to_string())),
-                ("temperature_k", trace.temperature_k.to_string()),
-                (
-                    "crystallized_energy_fraction",
-                    trace.crystallized_energy_fraction.to_string(),
-                ),
-                (
-                    "uncrystallized_energy_fraction",
-                    trace.uncrystallized_energy_fraction.to_string(),
-                ),
-                (
-                    "released_crystallization_energy_j",
-                    trace.released_crystallization_energy_j.to_string(),
-                ),
-                (
-                    "remaining_crystallization_energy_j",
-                    trace.remaining_crystallization_energy_j.to_string(),
-                ),
-                (
-                    "sensible_energy_change_j",
-                    trace.sensible_energy_change_j.to_string(),
-                ),
-                (
-                    "boundary_heat_into_specimen_j",
-                    trace.boundary_heat_j.to_string(),
-                ),
-                ("energy_residual_j", trace.energy_residual_j.to_string()),
-                (
-                    "classes",
-                    array(trace.classes.iter().map(|class| {
-                        object([
-                            ("name", string(&class.name)),
-                            ("survival", class.survival.to_string()),
-                            (
-                                "effective_growth_time_s",
-                                class.effective_growth_time_s.map_or_else(
-                                    || "null".to_owned(),
-                                    |seconds| seconds.to_string(),
-                                ),
-                            ),
-                            (
-                                "nucleated_growing_fraction",
-                                class.nucleated_growing_fraction.to_string(),
-                            ),
-                            (
-                                "nucleated_uncrystallized_fraction",
-                                class.nucleated_uncrystallized_fraction.to_string(),
-                            ),
-                            (
-                                "crystallized_fraction",
-                                class.crystallized_fraction.to_string(),
-                            ),
-                            (
-                                "uncrystallized_fraction",
-                                class.uncrystallized_fraction.to_string(),
-                            ),
-                            (
-                                "full_crystallization_energy_j",
-                                class.full_crystallization_energy_j.to_string(),
-                            ),
-                            (
-                                "released_crystallization_energy_j",
-                                class.released_crystallization_energy_j.to_string(),
-                            ),
-                            (
-                                "remaining_crystallization_energy_j",
-                                class.remaining_crystallization_energy_j.to_string(),
-                            ),
-                        ])
-                    })),
-                ),
-                (
-                    "numerical_diagnostics",
-                    object([
-                        (
-                            "accepted_substeps",
-                            diagnostic.accepted_substeps.to_string(),
-                        ),
-                        ("attempted_steps", diagnostic.attempted_steps.to_string()),
-                        ("work_evaluations", diagnostic.work_evaluations.to_string()),
-                        (
-                            "maximum_accepted_local_temperature_error_k",
-                            diagnostic
-                                .maximum_accepted_local_temperature_error_k
-                                .to_string(),
-                        ),
-                        (
-                            "maximum_accepted_local_fraction_error",
-                            diagnostic.maximum_accepted_local_fraction_error.to_string(),
-                        ),
-                        (
-                            "maximum_latent_solve_residual_j",
-                            diagnostic.maximum_latent_solve_residual_j.to_string(),
-                        ),
-                        (
-                            "maximum_absolute_energy_residual_j",
-                            diagnostic.maximum_absolute_energy_residual_j.to_string(),
-                        ),
-                    ]),
-                ),
-            ])
-        });
     object([
         ("kind", string("coupled_pcm_recharge")),
-        ("model_status", string(result.model_status())),
+        ("model_status", string("Estimated")),
         ("admitted", "false".into()),
         ("grants", "[]".into()),
         (
@@ -743,7 +659,7 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
                 ("maximum_work", controls.maximum_work.to_string()),
             ]),
         ),
-        ("stages", array(stages)),
+        ("stages", stages),
         (
             "limitations",
             string(
@@ -752,6 +668,118 @@ pub fn report(result: &CoupledRecharge, growth_declarations: &BTreeMap<String, S
         ),
     ])
 }
+
+/// Shared specimen fields for either a prescribed bath or an explicitly evolving receiver.
+pub fn trace_json(trace: &CoupledTrace) -> String {
+    format!("{{{}}}", trace_fields(trace))
+}
+
+fn trace_fields(trace: &CoupledTrace) -> String {
+    let diagnostic = &trace.diagnostics;
+    let record = object([
+        ("elapsed_s", string(&trace.elapsed_s.to_string())),
+        ("temperature_k", trace.temperature_k.to_string()),
+        (
+            "crystallized_energy_fraction",
+            trace.crystallized_energy_fraction.to_string(),
+        ),
+        (
+            "uncrystallized_energy_fraction",
+            trace.uncrystallized_energy_fraction.to_string(),
+        ),
+        (
+            "released_crystallization_energy_j",
+            trace.released_crystallization_energy_j.to_string(),
+        ),
+        (
+            "remaining_crystallization_energy_j",
+            trace.remaining_crystallization_energy_j.to_string(),
+        ),
+        (
+            "sensible_energy_change_j",
+            trace.sensible_energy_change_j.to_string(),
+        ),
+        (
+            "boundary_heat_into_specimen_j",
+            trace.boundary_heat_j.to_string(),
+        ),
+        ("energy_residual_j", trace.energy_residual_j.to_string()),
+        (
+            "classes",
+            array(trace.classes.iter().map(|class| {
+                object([
+                    ("name", string(&class.name)),
+                    ("survival", class.survival.to_string()),
+                    (
+                        "effective_growth_time_s",
+                        class
+                            .effective_growth_time_s
+                            .map_or_else(|| "null".to_owned(), |seconds| seconds.to_string()),
+                    ),
+                    (
+                        "nucleated_growing_fraction",
+                        class.nucleated_growing_fraction.to_string(),
+                    ),
+                    (
+                        "nucleated_uncrystallized_fraction",
+                        class.nucleated_uncrystallized_fraction.to_string(),
+                    ),
+                    (
+                        "crystallized_fraction",
+                        class.crystallized_fraction.to_string(),
+                    ),
+                    (
+                        "uncrystallized_fraction",
+                        class.uncrystallized_fraction.to_string(),
+                    ),
+                    (
+                        "full_crystallization_energy_j",
+                        class.full_crystallization_energy_j.to_string(),
+                    ),
+                    (
+                        "released_crystallization_energy_j",
+                        class.released_crystallization_energy_j.to_string(),
+                    ),
+                    (
+                        "remaining_crystallization_energy_j",
+                        class.remaining_crystallization_energy_j.to_string(),
+                    ),
+                ])
+            })),
+        ),
+        (
+            "numerical_diagnostics",
+            object([
+                (
+                    "accepted_substeps",
+                    diagnostic.accepted_substeps.to_string(),
+                ),
+                ("attempted_steps", diagnostic.attempted_steps.to_string()),
+                ("work_evaluations", diagnostic.work_evaluations.to_string()),
+                (
+                    "maximum_accepted_local_temperature_error_k",
+                    diagnostic
+                        .maximum_accepted_local_temperature_error_k
+                        .to_string(),
+                ),
+                (
+                    "maximum_accepted_local_fraction_error",
+                    diagnostic.maximum_accepted_local_fraction_error.to_string(),
+                ),
+                (
+                    "maximum_latent_solve_residual_j",
+                    diagnostic.maximum_latent_solve_residual_j.to_string(),
+                ),
+                (
+                    "maximum_absolute_energy_residual_j",
+                    diagnostic.maximum_absolute_energy_residual_j.to_string(),
+                ),
+            ]),
+        ),
+    ]);
+    record[1..record.len() - 1].to_owned()
+}
+
 fn help_json() -> String {
     object([
         ("kind", string("help")),

@@ -2,7 +2,7 @@
 //!
 //! Common-temperature, initially fully remelted subset of
 //! plan §16.8. Explicit exponential temperature laws modulate radius-scaled class
-//! hazards. A finite bath exchanges sensible heat. Crystallization releases its
+//! hazards. A prescribed or finite-capacity bath exchanges sensible heat. Crystallization releases its
 //! own declared energy, never a substituted melting DSC endotherm. Class identity,
 //! original inventories and sources survive every bath transition.
 //!
@@ -432,6 +432,100 @@ impl CoupledBathStage {
         &self.conductance_w_k
     }
 }
+/// One retained, well-mixed receiver with finite sensible heat capacity.
+///
+/// It exchanges heat only with the specimen. No thermostat, replacement,
+/// phase change or heat leak is implicit. Its temperature and energy carry
+/// through every contact stage, under the sourced constant-capacity premise.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FiniteBath {
+    sensible_heat_capacity_j_k: QuantityInput,
+    initial_temperature_k: QuantityInput,
+    valid_temperature_k: RationalInterval,
+    declaration: String,
+}
+impl FiniteBath {
+    pub fn new(
+        sensible_heat_capacity_j_k: QuantityInput,
+        initial_temperature_k: QuantityInput,
+        valid_temperature_k: RationalInterval,
+        declaration: impl Into<String>,
+    ) -> Result<Self> {
+        point(
+            &sensible_heat_capacity_j_k,
+            "finite bath sensible heat capacity",
+            true,
+        )?;
+        point(
+            &initial_temperature_k,
+            "finite bath initial temperature",
+            true,
+        )?;
+        crate::positive_range(valid_temperature_k, "finite bath temperature domain")?;
+        contains(
+            valid_temperature_k,
+            initial_temperature_k.bounds(),
+            "finite bath initial temperature",
+        )?;
+        let declaration = declaration.into();
+        label(
+            &declaration,
+            "finite bath constant-capacity and mixing premise",
+        )?;
+        Ok(Self {
+            sensible_heat_capacity_j_k,
+            initial_temperature_k,
+            valid_temperature_k,
+            declaration,
+        })
+    }
+    pub fn sensible_heat_capacity_j_k(&self) -> &QuantityInput {
+        &self.sensible_heat_capacity_j_k
+    }
+    pub fn initial_temperature_k(&self) -> &QuantityInput {
+        &self.initial_temperature_k
+    }
+    pub fn valid_temperature_k(&self) -> RationalInterval {
+        self.valid_temperature_k
+    }
+    pub fn declaration(&self) -> &str {
+        &self.declaration
+    }
+}
+/// A contact interval with the same finite receiver. Only conductance changes;
+/// zero conductance detaches it without resetting either thermal state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FiniteBathStage {
+    label: String,
+    duration_s: QuantityInput,
+    conductance_w_k: QuantityInput,
+}
+impl FiniteBathStage {
+    pub fn new(
+        name: impl Into<String>,
+        duration_s: QuantityInput,
+        conductance_w_k: QuantityInput,
+    ) -> Result<Self> {
+        let name = name.into();
+        label(&name, "finite bath contact stage")?;
+        point(&duration_s, "finite bath contact duration", true)?;
+        point(&conductance_w_k, "finite bath conductance", false)?;
+        Ok(Self {
+            label: name,
+            duration_s,
+            conductance_w_k,
+        })
+    }
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+    pub fn duration_s(&self) -> &QuantityInput {
+        &self.duration_s
+    }
+    pub fn conductance_w_k(&self) -> &QuantityInput {
+        &self.conductance_w_k
+    }
+}
 /// Local step-doubling tolerances, not confidence intervals or certified/global
 /// truncation bounds. Energy tolerance bounds both step and cumulative ledgers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -497,6 +591,7 @@ pub struct CoupledDiagnostics {
     pub accepted_substeps: u64,
     pub attempted_steps: u64,
     pub work_evaluations: u64,
+    /// Largest specimen or finite-receiver temperature discrepancy, where present.
     pub maximum_accepted_local_temperature_error_k: f64,
     pub maximum_accepted_local_fraction_error: f64,
     pub maximum_latent_solve_residual_j: f64,
@@ -582,6 +677,55 @@ impl CoupledRecharge {
             traces,
             checkpoint,
         })
+    }
+}
+/// The specimen's original ledger, plus the separately evolved receiver.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiniteBathTrace {
+    pub specimen: CoupledTrace,
+    pub bath_temperature_k: f64,
+    /// Compensated change relative to the original receiver temperature.
+    pub bath_temperature_change_k: f64,
+    /// C_b times a compensated temperature change, retained relative to the
+    /// original temperature. The displayed absolute temperature rounds separately.
+    pub bath_sensible_energy_change_j: f64,
+    /// Receiver sensible change plus heat entering the specimen.
+    pub bath_energy_residual_j: f64,
+    /// Specimen and receiver sensible change minus crystallization heat.
+    pub joint_energy_residual_j: f64,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct FiniteBathRecharge {
+    population: CoupledPopulation,
+    bath: FiniteBath,
+    stages: Vec<FiniteBathStage>,
+    controls: CoupledControls,
+    traces: Vec<FiniteBathTrace>,
+}
+impl FiniteBathRecharge {
+    pub fn population(&self) -> &CoupledPopulation {
+        &self.population
+    }
+    pub fn bath(&self) -> &FiniteBath {
+        &self.bath
+    }
+    pub fn stages(&self) -> &[FiniteBathStage] {
+        &self.stages
+    }
+    pub fn controls(&self) -> CoupledControls {
+        self.controls
+    }
+    pub fn traces(&self) -> &[FiniteBathTrace] {
+        &self.traces
+    }
+    pub fn final_trace(&self) -> &FiniteBathTrace {
+        &self.traces[self.traces.len() - 1]
+    }
+    pub const fn model_status(&self) -> &'static str {
+        "Estimated"
+    }
+    pub const fn admitted(&self) -> bool {
+        false
     }
 }
 struct NumericClass {
@@ -679,9 +823,104 @@ impl Prepared {
             - state.boundary_heat
     }
 }
+struct PreparedBath {
+    capacity: f64,
+    initial_temperature: f64,
+    temperature_change_lo: f64,
+    temperature_change_hi: f64,
+    specimen_weight: f64,
+    bath_weight: f64,
+}
+impl PreparedBath {
+    fn new(bath: &FiniteBath, population: &CoupledPopulation, model: &Prepared) -> Result<Self> {
+        // Match the prescribed-bath contract: even a detached receiver needs a
+        // supported initial temperature; a boundary must not silently widen a
+        // material's thermal domain.
+        contains(
+            population.body.valid_temperature_k,
+            bath.initial_temperature_k.bounds(),
+            "finite bath initial temperature in the specimen's thermal domain",
+        )?;
+        let capacity = number(bath.sensible_heat_capacity_j_k.bounds().lo());
+        // Ratios avoid overflow of C_s + C_b. Neither capacity is discarded.
+        let (specimen_weight, bath_weight) = if model.capacity <= capacity {
+            let ratio = model.capacity / capacity;
+            (ratio / (1.0 + ratio), 1.0 / (1.0 + ratio))
+        } else {
+            let ratio = capacity / model.capacity;
+            (1.0 / (1.0 + ratio), ratio / (1.0 + ratio))
+        };
+        Ok(Self {
+            capacity,
+            initial_temperature: number(bath.initial_temperature_k.bounds().lo()),
+            // Subtract exactly before conversion: a supported receiver change
+            // can be much smaller than one ulp of its absolute kelvin value.
+            temperature_change_lo: number(
+                bath.valid_temperature_k
+                    .lo()
+                    .checked_sub(bath.initial_temperature_k.bounds().lo())?,
+            ),
+            temperature_change_hi: number(
+                bath.valid_temperature_k
+                    .hi()
+                    .checked_sub(bath.initial_temperature_k.bounds().lo())?,
+            ),
+            specimen_weight,
+            bath_weight,
+        })
+    }
+    fn temperature(&self, state: &State) -> f64 {
+        self.initial_temperature + state.bath_temperature_change.value()
+    }
+    fn sensible_change(&self, state: &State) -> f64 {
+        self.capacity * state.bath_temperature_change.value()
+    }
+    fn ledger(&self, state: &State) -> f64 {
+        self.sensible_change(state) + state.boundary_heat
+    }
+    fn joint_ledger(&self, model: &Prepared, state: &State) -> f64 {
+        model.capacity * (state.temperature - model.initial_temperature)
+            + self.sensible_change(state)
+            - model.released(state)
+    }
+    fn check_temperature_change(&self, change: f64) -> Result<()> {
+        if !change.is_finite()
+            || change < self.temperature_change_lo
+            || change > self.temperature_change_hi
+        {
+            return Err(domain(
+                "the finite receiver temperature leaves its declared constant-capacity domain",
+                "Supply a receiver capacity and mixing premise covering the complete thermal history; do not hold a finite receiver at its initial temperature or silently replace it.",
+            ));
+        }
+        Ok(())
+    }
+}
+/// Signed compensated temperature increments retain the finite receiver's
+/// sensible-energy change when it is small beside its absolute kelvin value.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct TemperatureChange {
+    sum: f64,
+    correction: f64,
+}
+impl TemperatureChange {
+    fn add(&mut self, increment: f64) {
+        let next = self.sum + increment;
+        self.correction += if self.sum.abs() >= increment.abs() {
+            (self.sum - next) + increment
+        } else {
+            (increment - next) + self.sum
+        };
+        self.sum = next;
+    }
+    fn value(&self) -> f64 {
+        self.sum + self.correction
+    }
+}
 #[derive(Debug, Clone, PartialEq)]
 struct State {
     temperature: f64,
+    bath_temperature_change: TemperatureChange,
     /// Integrated hazard; exp(-depth) and -expm1(-depth) retain small tails and
     /// small crystallized fractions without repeatedly subtracting them from one.
     depth: Vec<f64>,
@@ -709,6 +948,7 @@ impl Checkpoint {
         Self {
             state: State {
                 temperature: model.initial_temperature,
+                bath_temperature_change: TemperatureChange::default(),
                 depth: vec![0.0; count],
                 crystals: vec![PositiveSum::default(); count],
                 cohorts: vec![Vec::new(); count],
@@ -906,6 +1146,36 @@ fn phi_and_loss(z: f64) -> (f64, f64) {
 fn heat_state(old: f64, bath: f64, capacity: f64, z: f64, latent: f64) -> f64 {
     old + (bath - old) * -(-z).exp_m1() + latent / capacity * phi_and_loss(z).0
 }
+/// Exact two-capacity thermal response to a constant mean latent power.
+/// The difference relaxes at G(1/C_s + 1/C_b); the weighted mean gains
+/// latent/(C_s + C_b). Receiver increments and the integrated interface flux
+/// are evaluated independently rather than deriving one from the other.
+#[allow(clippy::too_many_arguments)]
+fn finite_heat_state(
+    old: f64,
+    bath_temperature: f64,
+    capacity: f64,
+    bath: &PreparedBath,
+    conductance: f64,
+    dt: f64,
+    z: f64,
+    latent: f64,
+) -> (f64, f64, f64) {
+    if conductance == 0.0 {
+        return (old + latent / capacity, 0.0, 0.0);
+    }
+    let (phi, loss) = phi_and_loss(z);
+    let decay_loss = -(-z).exp_m1();
+    let latent_rise = latent / capacity;
+    let temperature = old
+        + (bath_temperature - old) * bath.bath_weight * decay_loss
+        + latent_rise * (bath.specimen_weight + bath.bath_weight * phi);
+    let bath_change = (old - bath_temperature) * bath.specimen_weight * decay_loss
+        + latent_rise * bath.specimen_weight * loss;
+    let boundary_heat =
+        -conductance * dt * (old - bath_temperature) * phi - latent * bath.bath_weight * loss;
+    (temperature, bath_change, boundary_heat)
+}
 struct Step {
     state: State,
     /// The actual frozen rates, retained independently of rounded hazard-depth
@@ -931,11 +1201,16 @@ fn step(
     dt: f64,
     bath: f64,
     conductance: f64,
+    finite_bath: Option<&PreparedBath>,
     controls: CoupledControls,
     work: &mut Work,
 ) -> Result<Step> {
     work.spend(1)?;
-    let z = conductance * dt / model.capacity;
+    let bath = finite_bath.map_or(bath, |receiver| receiver.temperature(old));
+    let z = finite_bath.map_or_else(
+        || conductance * dt / model.capacity,
+        |receiver| (conductance / model.capacity + conductance / receiver.capacity) * dt,
+    );
     if !z.is_finite() || dt <= 0.0 {
         return Err(numerical(
             "the thermal time scale or time step is not finitely representable",
@@ -966,9 +1241,40 @@ fn step(
     // needing a tighter domain certificate must use a different domain reduction.
     model.check_temperature(old.temperature.min(bath))?;
     model.check_temperature(old.temperature.max(bath) + remaining / model.capacity)?;
+    if let Some(receiver) = finite_bath {
+        let bath_change = old.bath_temperature_change.value();
+        receiver.check_temperature_change(bath_change)?;
+        if conductance > 0.0 {
+            // A receiver extremum occurs at equal temperatures. The joint mean
+            // only increases as latent energy is released, bounding the entire
+            // receiver path without relying on numerical endpoint samples.
+            // Keep the envelope in the same relative coordinates as the
+            // receiver's compensated state and exact domain offsets.
+            let mean_change = bath_change + receiver.specimen_weight * (old.temperature - bath);
+            let upper_change =
+                mean_change + receiver.specimen_weight * (remaining / model.capacity);
+            receiver.check_temperature_change(bath_change.min(mean_change))?;
+            receiver.check_temperature_change(bath_change.max(upper_change))?;
+        }
+    }
     let mut evaluate = |latent: f64| -> Result<(f64, PopulationUpdate)> {
         work.spend(model.classes.len() as u64)?;
-        let midpoint = heat_state(old.temperature, bath, model.capacity, z * 0.5, latent * 0.5);
+        let midpoint = match finite_bath {
+            Some(receiver) => {
+                finite_heat_state(
+                    old.temperature,
+                    bath,
+                    model.capacity,
+                    receiver,
+                    conductance,
+                    dt * 0.5,
+                    z * 0.5,
+                    latent * 0.5,
+                )
+                .0
+            }
+            None => heat_state(old.temperature, bath, model.capacity, z * 0.5, latent * 0.5),
+        };
         model.check_temperature(midpoint)?;
         let mut released = 0.0;
         let mut update = PopulationUpdate {
@@ -1129,13 +1435,30 @@ fn step(
         }
         answer.ok_or_else(|| numerical("the implicit latent-release solve did not converge"))?
     };
-    let temperature = heat_state(old.temperature, bath, model.capacity, z, latent);
+    let (temperature, bath_change, boundary_heat) = match finite_bath {
+        Some(receiver) => finite_heat_state(
+            old.temperature,
+            bath,
+            model.capacity,
+            receiver,
+            conductance,
+            dt,
+            z,
+            latent,
+        ),
+        None => {
+            let temperature = heat_state(old.temperature, bath, model.capacity, z, latent);
+            // Independently integrate the bath flux for the same constant mean
+            // latent power; never define it as C*delta_T-latent.
+            let (phi, phi_loss) = phi_and_loss(z);
+            let heat = -conductance * dt * (old.temperature - bath) * phi - latent * phi_loss;
+            (temperature, 0.0, heat)
+        }
+    };
     model.check_temperature(temperature)?;
-    // Independently integrate the bath flux for the same constant mean latent
-    // power. Defining this as C*delta_T-latent would make the audit tautological.
-    let (phi, phi_loss) = phi_and_loss(z);
-    let boundary_heat = -conductance * dt * (old.temperature - bath) * phi - latent * phi_loss;
     let energy_residual = model.capacity * (temperature - old.temperature) - latent - boundary_heat;
+    let mut bath_temperature_change = old.bath_temperature_change;
+    bath_temperature_change.add(bath_change);
     let mut cohorts = Vec::with_capacity(model.classes.len());
     let mut retained_count = 0usize;
     for (prior, mut births) in carry.into_iter().zip(update.newborn) {
@@ -1152,6 +1475,7 @@ fn step(
     }
     let state = State {
         temperature,
+        bath_temperature_change,
         depth: update.depth,
         crystals: update.crystals,
         pending: update.pending,
@@ -1160,6 +1484,22 @@ fn step(
         boundary_heat: old.boundary_heat + boundary_heat,
     };
     let cumulative = model.ledger(&state);
+    let mut receiver_residual = 0.0_f64;
+    if let Some(receiver) = finite_bath {
+        receiver.check_temperature_change(state.bath_temperature_change.value())?;
+        for residual in [
+            receiver.capacity * bath_change + boundary_heat,
+            receiver.ledger(&state),
+            receiver.joint_ledger(model, &state),
+        ] {
+            if !residual.is_finite() || residual.abs() > controls.energy_tolerance_j {
+                return Err(numerical(
+                    "the finite receiver or joint specimen/receiver energy ledger exceeds its declared tolerance",
+                ));
+            }
+            receiver_residual = receiver_residual.max(residual.abs());
+        }
+    }
     if !boundary_heat.is_finite()
         || !energy_residual.is_finite()
         || !cumulative.is_finite()
@@ -1175,7 +1515,10 @@ fn step(
         rates: update.rates,
         clock_speeds: update.clock_speeds,
         latent_solve_residual: solve_residual,
-        energy_residual: energy_residual.abs().max(cumulative.abs()),
+        energy_residual: energy_residual
+            .abs()
+            .max(cumulative.abs())
+            .max(receiver_residual),
     })
 }
 /// Supremum discrepancy between two frozen-rate survival histories on a local
@@ -1292,6 +1635,99 @@ fn validate_stages(
     Ok(())
 }
 
+/// Recharge against one isolated finite-capacity receiver retained through all
+/// contact stages. Both temperatures participate in step-doubling acceptance.
+/// The specimen, receiver and joint energy ledgers share the declared tolerance
+/// and all stages share one work/cohort allowance. No cooling bath is reset at
+/// a stage boundary, and no partial history is returned on a later refusal.
+pub fn coupled_recharge_finite_bath(
+    population: &CoupledPopulation,
+    bath: &FiniteBath,
+    stages: &[FiniteBathStage],
+    controls: CoupledControls,
+) -> Result<FiniteBathRecharge> {
+    check_stages(stages.len(), controls)?;
+    for (index, stage) in stages.iter().enumerate() {
+        if stages[..index]
+            .iter()
+            .any(|prior| prior.label == stage.label)
+        {
+            return Err(domain(
+                "finite bath stage labels must be unique",
+                "Give each chronological contact interval its own label; the receiver is retained regardless of the label.",
+            ));
+        }
+    }
+    let schedule = stages
+        .iter()
+        .map(|stage| IntegrationStage {
+            label: &stage.label,
+            duration_s: &stage.duration_s,
+            bath_temperature_k: None,
+            conductance_w_k: &stage.conductance_w_k,
+        })
+        .collect::<Vec<_>>();
+    let model = Prepared::new(population)?;
+    let integrated = integrate(
+        &model,
+        population,
+        &schedule,
+        Some(bath),
+        controls,
+        Checkpoint::initial(&model),
+    )?;
+    if integrated.traces.len() != integrated.bath_traces.len() {
+        return Err(numerical("the finite receiver history is incomplete"));
+    }
+    let traces = integrated
+        .traces
+        .into_iter()
+        .zip(integrated.bath_traces)
+        .map(|(specimen, bath)| FiniteBathTrace {
+            specimen,
+            bath_temperature_k: bath.temperature_k,
+            bath_temperature_change_k: bath.temperature_change_k,
+            bath_sensible_energy_change_j: bath.sensible_change_j,
+            bath_energy_residual_j: bath.energy_residual_j,
+            joint_energy_residual_j: bath.joint_energy_residual_j,
+        })
+        .collect();
+    Ok(FiniteBathRecharge {
+        population: population.clone(),
+        bath: bath.clone(),
+        stages: stages.to_vec(),
+        controls,
+        traces,
+    })
+}
+fn check_stages(count: usize, controls: CoupledControls) -> Result<()> {
+    controls.validate()?;
+    if count == 0 || count > MAX_COUPLED_STAGES {
+        return Err(domain(
+            format!("a coupled recharge requires 1..={MAX_COUPLED_STAGES} chronological stages"),
+            "Supply a bounded complete bath history, including every earlier stage whose state must carry forward.",
+        ));
+    }
+    Ok(())
+}
+struct IntegrationStage<'a> {
+    label: &'a str,
+    duration_s: &'a QuantityInput,
+    bath_temperature_k: Option<&'a QuantityInput>,
+    conductance_w_k: &'a QuantityInput,
+}
+struct BathTrace {
+    temperature_k: f64,
+    temperature_change_k: f64,
+    sensible_change_j: f64,
+    energy_residual_j: f64,
+    joint_energy_residual_j: f64,
+}
+struct Integrated {
+    traces: Vec<CoupledTrace>,
+    bath_traces: Vec<BathTrace>,
+    checkpoint: Checkpoint,
+}
 fn integrate_stages(
     model: &Prepared,
     population: &CoupledPopulation,
@@ -1299,6 +1735,29 @@ fn integrate_stages(
     controls: CoupledControls,
     checkpoint: Checkpoint,
 ) -> Result<(Vec<CoupledTrace>, Checkpoint)> {
+    let schedule = stages
+        .iter()
+        .map(|stage| IntegrationStage {
+            label: &stage.label,
+            duration_s: &stage.duration_s,
+            bath_temperature_k: Some(&stage.bath_temperature_k),
+            conductance_w_k: &stage.conductance_w_k,
+        })
+        .collect::<Vec<_>>();
+    let integrated = integrate(model, population, &schedule, None, controls, checkpoint)?;
+    Ok((integrated.traces, integrated.checkpoint))
+}
+fn integrate(
+    model: &Prepared,
+    population: &CoupledPopulation,
+    stages: &[IntegrationStage<'_>],
+    finite_bath: Option<&FiniteBath>,
+    controls: CoupledControls,
+    checkpoint: Checkpoint,
+) -> Result<Integrated> {
+    let receiver = finite_bath
+        .map(|bath| PreparedBath::new(bath, population, model))
+        .transpose()?;
     let finite_growth = model
         .classes
         .iter()
@@ -1317,9 +1776,23 @@ fn integrate_stages(
     // and bisection evaluations must never advance the reported history. The
     // compensation terms remain intact across a successful continuation.
     let mut traces = Vec::with_capacity(stages.len());
+    let mut bath_traces = Vec::with_capacity(if receiver.is_some() { stages.len() } else { 0 });
     for stage in stages {
+        let bath = if let Some(temperature) = stage.bath_temperature_k {
+            // Exact support check before conversion, even for an adiabatic bath.
+            contains(
+                population.body.valid_temperature_k,
+                temperature.bounds(),
+                "bath temperature",
+            )?;
+            number(temperature.bounds().lo())
+        } else {
+            receiver
+                .as_ref()
+                .ok_or_else(|| numerical("a finite stage has no retained receiver"))?
+                .initial_temperature
+        };
         let duration = number(stage.duration_s.bounds().lo());
-        let bath = number(stage.bath_temperature_k.bounds().lo());
         let conductance = number(stage.conductance_w_k.bounds().lo());
         let mut local_time = 0.0;
         let mut next_dt = controls.maximum_step_s.min(duration);
@@ -1331,13 +1804,23 @@ fn integrate_stages(
                 ));
             }
             diagnostics.attempted_steps += 1;
-            let full = step(model, &state, dt, bath, conductance, controls, &mut work)?;
+            let full = step(
+                model,
+                &state,
+                dt,
+                bath,
+                conductance,
+                receiver.as_ref(),
+                controls,
+                &mut work,
+            )?;
             let half = step(
                 model,
                 &state,
                 dt * 0.5,
                 bath,
                 conductance,
+                receiver.as_ref(),
                 controls,
                 &mut work,
             )?;
@@ -1347,12 +1830,20 @@ fn integrate_stages(
                 dt * 0.5,
                 bath,
                 conductance,
+                receiver.as_ref(),
                 controls,
                 &mut work,
             )?;
             let divisor = if finite_growth { 1.0 } else { 3.0 };
-            let temperature_error =
-                (fine.state.temperature - full.state.temperature).abs() / divisor;
+            let temperature_error = (fine.state.temperature - full.state.temperature).abs().max(
+                if receiver.is_some() {
+                    (fine.state.bath_temperature_change.value()
+                        - full.state.bath_temperature_change.value())
+                    .abs()
+                } else {
+                    0.0
+                },
+            ) / divisor;
             if finite_growth {
                 work.spend(2 * model.classes.len() as u64)?;
             }
@@ -1521,7 +2012,7 @@ fn integrate_stages(
             .map(|(index, c)| c.weight * state.uncrystallized(index))
             .sum();
         traces.push(CoupledTrace {
-            label: stage.label.clone(),
+            label: stage.label.to_owned(),
             elapsed_s: elapsed,
             temperature_k: state.temperature,
             classes,
@@ -1540,14 +2031,24 @@ fn integrate_stages(
             energy_residual_j: model.ledger(&state),
             diagnostics: diagnostics.clone(),
         });
+        if let Some(receiver) = &receiver {
+            bath_traces.push(BathTrace {
+                temperature_k: receiver.temperature(&state),
+                temperature_change_k: state.bath_temperature_change.value(),
+                sensible_change_j: receiver.sensible_change(&state),
+                energy_residual_j: receiver.ledger(&state),
+                joint_energy_residual_j: receiver.joint_ledger(model, &state),
+            });
+        }
     }
-    Ok((
+    Ok(Integrated {
         traces,
-        Checkpoint {
+        bath_traces,
+        checkpoint: Checkpoint {
             state,
             growth_times,
             elapsed,
             diagnostics,
         },
-    ))
+    })
 }
