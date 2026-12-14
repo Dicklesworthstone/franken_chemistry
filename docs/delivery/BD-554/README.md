@@ -14,6 +14,8 @@ law, a measurement or a grant. It has no dependency on a literature database.
 
 | Question | Program |
 |---|---|
+| Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
+| Which measurements would resolve incomplete mixing? | [Guard bands, recovery limits, delayed opening and masked tests](../../lab-notebook/thermal-memory/extension/CHALLENGE.md) · [Try the planner](../../lab-notebook/thermal-memory/extension/design.html) |
 | How much melts between two temperatures, including possible weighing extremes? | `melt_window.py` for ideal liquids |
 | What is the last-solid temperature? | `liquidus.py` for one liquid |
 | What are the excess energy and heat capacity of a homogeneous liquid? | `mixing.py` |
@@ -49,6 +51,7 @@ From the project root run
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 D=docs/delivery/BD-554
 python3 -I -B "$D/test_melt.py"
+python3 -I -B "$D/test_thermal.py"
 python3 -I -B "$D/test_coexist.py"
 python3 -I -B "$D/test_screen.py"
 python3 -I -B "$D/test_slab.py"

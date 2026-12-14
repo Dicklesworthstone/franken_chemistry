@@ -1,7 +1,7 @@
-"""BD-554 conditional estimates for straight-chain phase-change materials. SI pressure input is MPa."""
+"""BD-554 conditional estimates for straight-chain phase-change materials. Pressure input is MPa."""
 from dataclasses import dataclass
 from collections import Counter
-from math import fsum, isfinite
+from math import expm1, fsum, isfinite, log1p
 from pathlib import Path
 import re
 from runpy import run_path
@@ -48,6 +48,33 @@ def structure(smiles):
 def solid(p):
     check(isinstance(p, Solid) and bounded(p.tm_K, 150, 500) and bounded(p.fusion_J_mol, 1000, 500000)
           and bounded(p.g_mol, 50, 1000) and p.delta_cp_J_mol_K == 0, "invalid constant-heat pure card")
+
+
+def fragments(smiles, anchor=None):
+    """Joback groups 1, 2, 20 and 27. Optional one-homolog offset, never an observed card."""
+    family, n, mass = structure(smiles)
+    acid = family == "acid"
+    methylenes = n - (2 if acid else 1)  # COOH includes its own carbon.
+    tm = 122.5 - 5.10 + 11.27*methylenes + (155.50 if acid else 44.45)
+    heat = 1000*(-.88 + .908 + 2.590*methylenes + (11.051 if acid else 2.406))
+    reference = None
+    if anchor is not None:
+        check(isinstance(anchor, dict) and anchor.keys() == {"smiles", "card"},
+              "supply one distinct homolog as smiles and card")
+        reference = anchor["smiles"]
+        group, count, molar = structure(reference)
+        check(group == family and 0 < abs(n-count) <= 4, "unmatched or identical fragment reference",
+              "Use a different even homolog within four carbons, or omit the anchor.")
+        pure = Solid(**anchor["card"])
+        solid(pure)
+        check(abs(pure.g_mol - molar) < .02, "reference mass and structure disagree")
+        tm = pure.tm_K + 11.27*(n-count)
+        heat = pure.fusion_J_mol + 2590*(n-count)
+    card = Solid(mass, tm, heat)
+    solid(card)
+    return report(card=vars(card), reference=reference, methylenes=methylenes,
+                  origin="Joback first-order groups" if reference is None else "Joback increments from one homolog",
+                  warning="Stress test only. Measure melting and fusion for the actual crystal form.")
 
 
 def chain_card(smiles, library):
@@ -110,6 +137,42 @@ def invariant(cards):
     return hi, fractions[0]
 
 
+def mixture(smiles, library, partner_smiles, partner, basis, target_fractions):
+    """Predict an ideal binary curve with the missing molecule always in column one."""
+    check(smiles not in library and partner_smiles != smiles, "target must be withheld",
+          "Remove all records of the target and supply a different measured partner.")
+    check(isinstance(partner_smiles, str) and len(partner_smiles) <= 32, "invalid partner")
+    # Canonical straight-chain inputs only. Esters have the acyl chain first.
+    ester = re.fullmatch(r"(C{2,20})\(=O\)O(C{1,12})", partner_smiles)
+    if ester or re.fullmatch(r"C{8,20}", partner_smiles):
+        n = partner_smiles.count("C")
+        mass = 12.011*n + 1.008*(2*n + (0 if ester else 2)) + (31.998 if ester else 0.)
+    else:
+        mass = structure(partner_smiles)[2]
+    solid(partner)
+    check(abs(partner.g_mol-mass) < .02, "partner and molar mass disagree")
+    check(partner_smiles not in library or library[partner_smiles] == partner,
+          "inconsistent partner constants in the training library")
+    check(basis in ("mass", "mole") and isinstance(target_fractions, list)
+          and 1 <= len(target_fractions) <= 1024 and all(bounded(x, 0, 1) for x in target_fractions),
+          "specify mass or mole basis and 1 to 1024 target fractions in [0,1]")
+    result = chain_card(smiles, library)
+    target_mass = result["card"]["g_mol"]
+    fractions = [w if basis == "mole" else w*partner.g_mol / (w*partner.g_mol + (1-w)*target_mass)
+                 for w in target_fractions]
+    check(all(w in (0, 1) or 0 < x < 1 for w, x in zip(target_fractions, fractions)),
+          "mass conversion lost an interior component",
+          "Use directly resolved mole fractions or determine the pure endpoint separately.")
+    curves = {}
+    for name in ("card", "nearest"):
+        pair = [Solid(**result[name]), partner]
+        te, xe = invariant(pair)
+        curves[name] = dict(eutectic_K=te, eutectic_target_x=xe,
+                            liquidus_K=[binary(pair, x) for x in fractions])
+    return report(target=smiles, partner=partner_smiles, pure=result, target_x=fractions,
+                  curves=curves, basis="ideal liquid and separate pure crystals, constant fusion heats")
+
+
 def _loss_weight(rows):
     """Minimize sum of pair-mean absolute errors on the closed unit interval."""
     counts = Counter(pair for pair, _, _ in rows)
@@ -126,10 +189,12 @@ def _loss_weight(rows):
     raise ArithmeticError("invalid median")
 
 
-def pressure(cards, pair, x, p_MPa, anchors, *, family, reporters=None, family_cards=None):
+def pressure(cards, pair, x, p_MPa, anchors, *, family, reporters=None, family_cards=None,
+             extrapolation="family"):
     """Family pool with an optional separate, leave-pair-out calibration. No automatic promotion."""
     check(family in ("fatty_alcohol", "ethyl_ester"), "untested pressure family",
           "Measure the pair at 0.1, 20 and the target MPa to test pressure transfer.")
+    check(extrapolation in ("family", "log_pool"), "unsupported pressure extrapolation")
     check(isinstance(anchors, dict) and
           (all(isinstance(k, str) and k.strip() for k in anchors) or all(type(k) is int for k in anchors)),
           "use consistent pressure species identifiers")
@@ -141,7 +206,7 @@ def pressure(cards, pair, x, p_MPa, anchors, *, family, reporters=None, family_c
     binary(cards, x)
     slopes = {}
     for k, values in anchors.items():
-        check(len(values) == 2 and all(bounded(t, 150, 500) for t in values)
+        check(isinstance(values, (list, tuple)) and len(values) == 2 and all(bounded(t, 150, 500) for t in values)
               and 0 < values[1] - values[0] <= 20, "outside positive-slope family")
         slopes[k] = (values[1] - values[0]) / 19.9
     dp = p_MPa - .1
@@ -161,7 +226,8 @@ def pressure(cards, pair, x, p_MPa, anchors, *, family, reporters=None, family_c
     # One nearest-to-equimolar observation per other pair, independent of query direction.
     selected, seen, losses = {}, set(), []
     if reporters is not None:
-        check(len(reporters) <= 4096, "too many pressure observations")
+        check(isinstance(reporters, (list, tuple)) and len(reporters) <= 4096,
+              "expected an array of at most 4096 pressure observations")
         for a, b, fraction, t0, t20 in reporters:
             check(a != b and a in slopes and b in slopes and bounded(fraction, 0, 1),
                   "invalid reporter pair")
@@ -193,13 +259,22 @@ def pressure(cards, pair, x, p_MPa, anchors, *, family, reporters=None, family_c
     weight = _loss_weight(losses) if fit else None
     # The 20 MPa loss minimizer failed to transfer uniformly. Keep it diagnostic only.
     pool = family == "fatty_alcohol"
-    return report(ambient_K=base, component_K=raw, pooled_K=common, reporter_K=calibrated,
+    result = report(ambient_K=base, component_K=raw, pooled_K=common, reporter_K=calibrated,
                   estimate_K=common if pool else raw, component_weight=weight,
                   challenger_K=common + weight * (raw - common) if fit else None,
                   reporter_pairs=len(selected), slope_K_MPa=slope,
                   pure_spread_K=dp * (max(slopes.values()) - min(slopes.values())),
                   decision="pure pool" if pool else "component slopes", selection="retrospective by family",
                   diagnostic="paired calibration" if calibrated else "insufficient other pairs")
+    if extrapolation == "log_pool":
+        # Constant ΔV/ΔH along each pure melting line implies d ln(T)/dP = constant.
+        # The additional common-shift assumption is separate from that identity.
+        shifts = {k: t * expm1(log1p((u-t)/t) * (dp/19.9)) for k, (t, u) in anchors.items()}
+        omit = {k: base + mean(v for j, v in shifts.items() if j != k) for k in shifts}
+        result.update(estimate_K=base + mean(shifts.values()), decision="pooled log melting curves",
+                      omitted_shift_anchor_K=omit,
+                      selection="exposed sensitivity study, keep ester component baseline")
+    return result
 
 
 @dataclass(frozen=True)
@@ -228,8 +303,11 @@ def calorimetry(target, library, references=()):
         x = na / (na + nb)
         te, xe = invariant(cards)
         raw = na * cards[0].fusion_J_mol + nb * cards[1].fusion_J_mol
+        # At the invariant there is no unique last solid. Never assign a
+        # branch-specific empirical correction on the sign of rounding noise.
+        branch = "eutectic" if abs(x-xe) <= 1e-10 else ("acid" if x > xe else "alcohol")
         return dict(ideal_J_g=raw, mol_g=na*nb/(na+nb), x=x, xe=xe, eutectic_K=te,
-                    last_K=binary(cards, x), branch="acid" if x > xe else "alcohol")
+                    last_K=binary(cards, x), branch=branch)
 
     info = features(target)
     check(target.J_g is None and len(references) <= 64, "target heat must be withheld or too many references")
@@ -239,7 +317,7 @@ def calorimetry(target, library, references=()):
         if ref.acid == target.acid or ref.protocol != target.protocol or ref.alcohol != target.alcohol:
             continue
         row = features(ref)
-        if row["branch"] != info["branch"]:
+        if row["branch"] == "eutectic" or row["branch"] != info["branch"]:
             continue
         check(bounded(ref.J_g, 1, 500) and ref.acid not in seen, "invalid or duplicate analogue",
               "Use one protocol-matched DSC estimate per distinct acid.")
@@ -249,6 +327,8 @@ def calorimetry(target, library, references=()):
     if corrections:
         corrected = info["ideal_J_g"] + info["mol_g"] * median(corrections)
         check(bounded(corrected, 1, 500), "nonphysical transferred heat", "Measure the intact mixture by DSC.")
+    fallback = ("pure additive only, unresolved last solid" if info["branch"] == "eutectic"
+                else "pure additive only, no matched analogue")
     return report(**info, analogue_count=len(seen), transferred_J_g=corrected,
                   estimate_J_g=corrected if corrections else info["ideal_J_g"],
-                  basis="protocol-specific transfer" if corrections else "pure additive only, no matched analogue")
+                  basis="protocol-specific transfer" if corrections else fallback)
