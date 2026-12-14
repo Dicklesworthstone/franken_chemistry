@@ -108,6 +108,25 @@ class FiniteProbe(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "matching specimen"):
                 self.run_forecast(dict(obs, **{field: value}))
 
+    def test_plan_from_latest_reading_preserves_both_the_forecast_and_full_plan(self):
+        args = (self.pack, "PUF-PCM5.0", self.test, self.layout, self.options, self.compression)
+        with self.assertRaisesRegex(ValueError, "requires --readings"):
+            study["run"](*args, plan_next=True)
+        original = self.run_forecast()
+        signals = study["signals"](original["cases"], original["uniform"])
+        samples = [reading(k[1], k[0], k[2], *signals[k][0]) for k in [(1, "rest_face", 20), (1, "probe_center", 40)]]
+        obs = dict(source="illustrative simulation", pressure_Pa=50000, profile="loaded-front",
+                   specimen="PUF-PCM5.0", contact_s=40, rest_s=20, samples=samples)
+        before = deepcopy(obs)
+        report = study["run"](*args, obs, plan_next=True, plan_readings=True)
+        plan = report.pop("next_plan")
+        self.assertEqual(obs, before)
+        self.assertEqual(report, study["run"](*args, obs, plan_readings=True))
+        self.assertEqual(plan["after"], dict(use=1, channel="rest_face", time_s=20))
+        self.assertEqual(plan["eligible"], 3)
+        self.assertTrue(all(row["use"] == 2 for row in plan["samples"]))
+        self.assertEqual(plan["matching_cases"], len(report["compatible"]["case_indices"]))
+
     def test_refuse_invalid_grids_and_unsupported_inputs(self):
         original = deepcopy(self.options)
         for field, value in (("error_K", -1), ("error_K", True), ("profile", "uniform"),
@@ -175,6 +194,48 @@ class FiniteProbe(unittest.TestCase):
 
 
 class SignalComparison(unittest.TestCase):
+    def test_plan_conditions_on_whole_history_and_retains_sign_changes(self):
+        key = (1, "probe_center", 60)
+        rest = (1, "rest_face", 20)
+        x = {key: [(300, 300), (310, 310)], rest: [(290, 290), (291, 290)]}
+        y = {key: [(310, 310), (300, 300)], rest: [(291, 290), (291, 290)]}
+        grids = [([1, 0], x), ([-1, 0], y)]
+        plan = study["minimum_samples"]
+        out = plan(grids, .25, after=key, matches=[[0], [1]])
+        # Case 0 matches only the first grid. Its gain changes sign on refinement.
+        # Its incompatible second-grid thermometer cannot obscure the 1 K gap.
+        self.assertEqual(out["sign_changes"], [0])
+        self.assertEqual(out["samples"], [dict(use=1, channel="rest_face", time_s=20)])
+        self.assertEqual((out["opposite_pairs"], out["indistinguishable_pairs"]), (2, 1))
+        touching = plan(grids, .5, after=key, matches=[[0], [1]])
+        self.assertEqual((touching["samples"], touching["indistinguishable_pairs"]), ([], 2))
+        done = plan(grids, .25, after=rest, matches=[[0], [1]])
+        self.assertEqual((done["eligible"], done["samples"], done["indistinguishable_pairs"]), (0, [], 2))
+        known = plan(grids, .25, after=key, matches=[[1], [1]])
+        self.assertEqual((known["opposite_pairs"], known["samples"]), (0, []))
+        for matches in ([[0]], [[0], []], [[0], [2]], [[0], [1, 1]], [[True], [1]]):
+            with self.assertRaises(ValueError):
+                plan(grids, .25, after=key, matches=matches)
+
+    def test_dense_first_probe_and_rest_leave_different_questions(self):
+        archive = HERE.parents[1]/"lab-notebook/cooling-rate/probe.jsonl"
+        runs = [json.loads(line) for line in archive.read_text().splitlines()[3:5]]
+        grids = [([c["gain_J_m2"][-1] for c in run["cases"]], study["signals"](run["cases"], run["uniform"]))
+                 for run in runs]
+        first, rest = (1, "probe_center", 60), (1, "rest_face", 300)
+        for keys in ([first], [first, rest]):
+            samples = [reading(k[1], k[0], k[2], *grids[1][1][k][49]) for k in keys]
+            fits = [study["compatible"](g, c, .01, samples)["case_indices"] for g, c in grids]
+            plan = study["minimum_samples"](grids, .01, after=keys[-1], matches=fits)
+            if len(keys) == 1:
+                self.assertEqual(plan["matching_histories_by_grid"], [42, 36])
+                self.assertEqual(plan["samples"], [dict(use=1, channel="rest_face", time_s=300)])
+                self.assertEqual((plan["opposite_pairs"], plan["indistinguishable_pairs"]), (448, 136))
+            else:
+                self.assertEqual(plan["matching_cases"], 14)
+                self.assertEqual(plan["samples"], [])
+                self.assertEqual((plan["opposite_pairs"], plan["indistinguishable_pairs"]), (28, 28))
+
     def test_smallest_schedule_preserves_the_same_opposing_pairs_on_both_grids(self):
         archive = HERE.parents[1]/"lab-notebook/cooling-rate/probe.jsonl"
         runs = [json.loads(line) for line in archive.read_text().splitlines()[3:5]]

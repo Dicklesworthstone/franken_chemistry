@@ -19,6 +19,35 @@ read, Solid = m["read"], m["Solid"]
 
 
 class GridTests(unittest.TestCase):
+    def test_targets_take_the_intersection_before_selecting_on_margin(self):
+        def candidate(x, margin, transition, release):
+            return dict(command_parts=[50-x, x], minimum_paired_margin_J_m2=margin,
+                        minimum_transition_J_m2=transition, minimum_recharge_fraction=release)
+
+        rows = [candidate(1, 4, 2, .7), candidate(2, -1, 5, .5), candidate(3, -1, 5, .5),
+                candidate(4, 0, 6, 0), candidate(5, 3, 7, -.01)]
+
+        def select(heat, release):
+            return search["phase_selection"](rows, cycles["phase_targets"](heat, release))
+
+        joint = select(5, .5)
+        self.assertEqual(joint["matching_parts"], [[48, 2], [47, 3]])
+        self.assertEqual(joint["best_matching_parts"], [48, 2])
+        self.assertEqual(joint["best_matching_margin_J_m2"], -1)
+        self.assertEqual(joint["positive_margin_parts"], [])
+        self.assertIsNone(select(6, .5)["best_matching_parts"])
+        self.assertIsNone(select(6, .5)["best_matching_margin_J_m2"])
+        self.assertEqual(select(6, None)["positive_margin_parts"], [[45, 5]])
+        self.assertEqual(select(None, .5)["positive_margin_parts"], [[49, 1]])
+        self.assertEqual(select(6, 0)["matching_parts"], [[46, 4]])
+        self.assertEqual(select(6, 0)["positive_margin_parts"], [])
+
+    def test_frontier_keeps_ties_and_only_compares_complete_triples(self):
+        scores = dict(a=(3, 2, .6), b=(3, 2, .6), c=(3, 2, .59), d=(1, 4, -.5),
+                      e=(2, 3, .8), f=(10, 10, None), g=(1, 4, -.6), h=(1, 0, .1))
+        self.assertEqual(search["nondominated"](scores), ["a", "b", "d", "e"])
+        self.assertEqual(search["nondominated"]({"f": scores["f"]}), [])
+
     def test_sliding_witnesses_equal_all_neighborhoods_including_ties(self):
         rng = Random(55404)
         for d in range(6):
@@ -253,6 +282,225 @@ class ContactScreenTests(unittest.TestCase):
             self.assertEqual(choice[label], result["paired_choice"])
             self.assertEqual(change[label + "_J_m2"], result["minimum_paired_margin_J_m2"])
 
+    def test_explained_pair_matches_separate_recipes_for_each_rate_and_carry(self):
+        def replay(parts, shift, rate, component=None):
+            record, _ = samples["fixture"]()
+            keys = self.spec["components"] if component is None else [component, component]
+            for slot, key, amount in zip(record["slots"], keys, parts, strict=True):
+                slot["ingredient"]["id"] = key
+                slot["commanded_amount"]["value"] = str(amount)
+            record["bases"]["feed"].update(total="50", fractions=dict(a=f"{parts[0]}/50", b=f"{parts[1]}/50"))
+            article = dict(self.article, initial_K=295.15+shift, hot_K=307.15+shift)
+            protocol = dict(self.protocol, ambient_K=295.15+shift)
+            direct = cycles["blend"](record, self.spec["scenarios"][0], article, protocol, 4,
+                                     relaxation=self.rates if rate == "relaxation" else None)
+            self.assertNotIn("control_sessions", direct)
+            return direct["sessions"]
+
+        def compare(witness, side, component=None):
+            sessions = replay(witness["parts"], witness["shift_K"], witness["rate"], component)
+            for row, session, energy in zip(witness["sessions"], sessions, cycles["phase_history"](sessions),
+                                            strict=True):
+                details = row[side]
+                heat, recharge = details["sustained_absorption"], details["recharge"]
+                self.assertEqual(heat["time_s"], 300)
+                self.assertEqual(recharge["rest_s"], 1800)
+                self.assertEqual(heat["front_J_m2"], row["front_J_m2" if side == "article" else "reference_front_J_m2"])
+                self.assertEqual({k: (heat if k in heat else recharge)[k] for k in energy}, energy)
+                early, resolved = details["initial_touch"]
+                self.assertEqual(early, dict(time_s=1, cell_scale_unresolved=True))
+                self.assertFalse(resolved["cell_scale_unresolved"])
+                self.assertEqual(resolved["time_s"], 10)
+                for key in ("article_face_K", "probe_face_K", "front_W_m2"):
+                    self.assertEqual(resolved[key], session["contact"][2][key])
+            first, second = (r[side]["recharge"] for r in witness["sessions"])
+            self.assertAlmostEqual(second["start_inventory_J_m2"], first["after_rest_inventory_J_m2"])
+
+        for x, rate in [(2, "relaxation"), (11, "instant")]:
+            spec = dict(self.spec, bounds=[[x, x]], shifts_K=[0, -5])
+            contact = dict(self.contact, include_instant=True, explain_pair=True)
+            result = screen(**spec, contact=contact)
+            pair = result["limiting_pair"]
+            self.assertEqual((pair["rate"], pair["control"]), (rate, "pure"))
+            compare(pair, "article")
+            compare(pair, "reference", pair["component"])
+            if x == 2:
+                self.assertEqual(result["limiting_contact"]["shift_K"], -5)
+                compare(result["limiting_contact"], "article")
+
+    def test_more_front_heat_can_mean_less_transition_heat_on_the_second_use(self):
+        contact = dict(self.contact, explain_pair=True)
+        spec = dict(self.spec, tolerance_parts=1)
+        result = screen(**spec, contact=contact, refine_by=2)
+        choice = result["refinement"]["paired_choice"]
+        pair = choice["fine"]["limiting_pair"]
+        self.assertEqual((pair["parts"], pair["use"]), ([47, 3], 2))
+        first, second = pair["sessions"]
+        self.assertLess(first["article"]["recharge"]["recharge_fraction"], .61)
+        self.assertGreater(first["reference"]["recharge"]["recharge_fraction"], .94)
+        article, reference = (second[k]["sustained_absorption"] for k in ("article", "reference"))
+        self.assertGreater(second["margin_J_m2"], 320)
+        self.assertEqual(second["margin_J_m2"], choice["minimum_on_both_J_m2"])
+        self.assertLess(article["transition_J_m2"] - reference["transition_J_m2"], -21)
+        self.assertGreater(article["sensible_J_m2"] - reference["sensible_J_m2"], 342)
+        self.assertEqual(article["rear_J_m2"], reference["rear_J_m2"])
+
+    def test_tradeoffs_minimize_each_observable_before_selecting_any_blend(self):
+        spec = dict(self.spec, bounds=[[2, 5]], tolerance_parts=1, shifts_K=[0, -5])
+        contact = dict(self.contact, phase_frontier=True, include_instant=True)
+        report = screen(**spec, contact=contact, refine_by=2)
+        base = report["phase_frontier"]
+        fine = report["refinement"]["fine"]["phase_frontier"]
+        both = report["refinement"]["phase_frontier"]
+        self.assertEqual(both["nondominated_parts"], [[48, 2], [47, 3], [46, 4]])
+        self.assertEqual(both["unresolved_recharge_parts"], [])
+        self.assertEqual(len(both["commands"]), 4)
+        for x, y, row in zip(base["commands"], fine["commands"], both["commands"], strict=True):
+            self.assertEqual(x["command_parts"], row["command_parts"])
+            self.assertEqual(y["command_parts"], row["command_parts"])
+            for key, limit in [("minimum_transition_J_m2", "transition_limit"),
+                               ("minimum_recharge_fraction", "recharge_limit"),
+                               ("minimum_paired_margin_J_m2", "margin_limit")]:
+                self.assertEqual(row[key], min(x[key], y[key]))
+                expected = dict(x[limit], factor=1) if x[key] <= y[key] else dict(y[limit], factor=2)
+                self.assertEqual(row[limit], expected)
+            pair = row["margin_limit"]
+            self.assertEqual(row["minimum_paired_margin_J_m2"], pair["front_J_m2"]-pair["reference_front_J_m2"])
+            release = row["recharge_limit"]
+            self.assertEqual(release["after_use"], 1)
+            self.assertEqual(row["minimum_recharge_fraction"], release["recharged_J_m2"]/release["end_inventory_J_m2"])
+        best = both["commands"][0]
+        self.assertEqual(best["minimum_paired_margin_J_m2"], report["refinement"]["paired_choice"]["minimum_on_both_J_m2"])
+        self.assertEqual(best["margin_limit"]["parts"], [47, 3])
+        self.assertEqual(best["transition_limit"]["parts"], [49, 1])
+        self.assertEqual(best["transition_limit"]["shift_K"], -5)
+        self.assertEqual(best["margin_limit"]["shift_K"], 0)
+        self.assertEqual(best["margin_limit"]["factor"], 2)
+        self.assertEqual(best["transition_limit"]["factor"], 1)
+        self.assertEqual(max(both["commands"], key=lambda row: row["minimum_transition_J_m2"])["command_parts"], [46, 4])
+
+    def test_tradeoffs_against_individual_contacts_both_rates_and_all_offsets(self):
+        contact = dict(self.contact, phase_frontier=True, include_instant=True, explain_pair=True,
+                       protocol=dict(self.protocol, cycles=3))
+        spec = dict(self.spec, bounds=[[10, 11]], tolerance_parts=1)
+        result = screen(**spec, contact=contact)
+        trials = {}
+        for minor, rate in product(range(9, 13), ["instant", "relaxation"]):
+            record, _ = samples["fixture"]()
+            for slot, key, mass in zip(record["slots"], spec["components"], [50-minor, minor], strict=True):
+                slot["ingredient"]["id"] = key
+                slot["commanded_amount"]["value"] = str(mass)
+            record["bases"]["feed"].update(total="50", fractions=dict(a=f"{50-minor}/50", b=f"{minor}/50"))
+            direct = cycles["blend"](record, spec["scenarios"][0], self.article, contact["protocol"], 4,
+                                     relaxation=self.rates if rate == "relaxation" else None)
+            for use, s in enumerate(direct["sessions"], 1):
+                end = s["contact"][-1]
+                stored = end["inventory_J_m2"]
+                released = stored-s["after_rest"]["inventory_J_m2"]
+                trials[minor, rate, use] = end["transition_J_m2"], released/stored
+        for command in result["phase_frontier"]["commands"]:
+            x = command["command_parts"][1]
+            for i, field in enumerate(["minimum_transition_J_m2", "minimum_recharge_fraction"]):
+                values = [(v[i], m, use, rate) for (m, rate, use), v in trials.items()
+                          if abs(m-x) <= 1 and (i == 0 or use < 3)]
+                value, minor, use, rate = min(values)
+                self.assertEqual(command[field], value)
+                w = command["recharge_limit" if i else "transition_limit"]
+                self.assertEqual((w["parts"][1], w["after_use" if i else "use"], w["rate"]), (minor, use, rate))
+            self.assertLess(command["minimum_recharge_fraction"], 0)
+
+    def test_unresolved_recharge_survives_a_mixture_of_card_scenarios(self):
+        spec = deepcopy(self.spec)
+        inactive = {k: dict(card, tm_K=450) for k, card in spec["scenarios"][0].items()}
+        spec["scenarios"].append(inactive)
+        result = screen(**spec, contact=dict(self.contact, phase_frontier=True), refine_by=2)
+        for report in (result, result["refinement"]["fine"], result["refinement"]):
+            table = report["phase_frontier"]
+            self.assertEqual(table["unresolved_recharge_parts"], [[48, 2]])
+            self.assertEqual(table["nondominated_parts"], [])
+            row, = table["commands"]
+            self.assertIsNone(row["minimum_recharge_fraction"])
+            self.assertEqual(row["recharge_limit"]["scenario_index"], 1)
+            self.assertEqual(row["minimum_transition_J_m2"], 0)
+        for bad in (dict(phase_frontier=1), dict(phase_frontier=True, protocol=dict(self.protocol, cycles=1))):
+            with self.assertRaisesRegex(ValueError, "phase_frontier"):
+                screen(**spec, contact=dict(self.contact, **bad))
+        result = screen(**spec, contact=dict(self.contact, minimum_transition_J_m2=0))
+        self.assertEqual(result["phase_frontier"]["selection"]["matching_parts"], [[48, 2]])
+        with self.assertRaisesRegex(ValueError, "without resolved transition inventory"):
+            screen(**spec, contact=dict(self.contact, recharge_fraction=0))
+
+    def test_refined_only_phase_match_does_not_satisfy_both_grids(self):
+        spec = dict(self.spec, bounds=[[3, 3]], tolerance_parts=1, shifts_K=[0, -5])
+        contact = dict(self.contact, minimum_transition_J_m2=3000, recharge_fraction=.51, include_instant=True)
+        before = deepcopy(contact)
+        report = screen(**spec, contact=contact, refine_by=2)
+        self.assertEqual(before, contact)
+        both = report["refinement"]
+        self.assertEqual(both["fine"]["phase_frontier"]["selection"]["matching_parts"], [[47, 3]])
+        self.assertEqual(report["phase_frontier"]["selection"]["matching_parts"], [])
+        self.assertIsNone(both["phase_frontier"]["selection"]["best_matching_parts"])
+        self.assertFalse(report["admitted"] or report["grants"])
+        row, = both["phase_frontier"]["commands"]
+        self.assertEqual(row["recharge_limit"]["factor"], 1)
+        self.assertLess(row["minimum_recharge_fraction"], .51)
+        self.assertGreater(row["minimum_recharge_fraction"], .50)
+
+    def test_ternary_phase_selection_checks_the_full_dosing_square(self):
+        cards = read(C / "synthetic-cards.json")
+        contact = dict(article=dict(self.article, times_s=[0, 10, 30]), protocol=dict(self.protocol, rest_s=60),
+                       minimum_transition_J_m2=100)
+        args = list(cards), [cards], self.spec["window_K"], 100
+        report = screen(*args, [[17, 18], [8, 9]], 1, contact=contact)
+        table = report["phase_frontier"]
+        self.assertEqual(table["selection"]["matching_parts"], [[75, 17, 8]])
+        exact = {}
+        for x, y in product(range(16, 20), range(7, 11)):
+            one = screen(*args, [[x, x], [y, y]], contact=contact)
+            exact[x, y], = one["phase_frontier"]["commands"]
+        for row in table["commands"]:
+            _, x, y = row["command_parts"]
+            offsets = [exact[x+i, y+j] for i, j in product([-1, 0, 1], repeat=2)]
+            for metric in ("minimum_paired_margin_J_m2", "minimum_transition_J_m2", "minimum_recharge_fraction"):
+                self.assertEqual(row[metric], min(o[metric] for o in offsets))
+
+    def test_phase_target_cli_and_domain(self):
+        for key, value in [("minimum_transition_J_m2", -1), ("minimum_transition_J_m2", False),
+                           ("minimum_transition_J_m2", float("inf")), ("recharge_fraction", -1),
+                           ("recharge_fraction", float("nan")), ("recharge_fraction", 1.01),
+                           ("recharge_fraction", True)]:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                screen(**self.spec, contact=dict(self.contact, **{key: value}))
+        with self.assertRaisesRegex(ValueError, "require the phase frontier"):
+            screen(**self.spec, contact=dict(self.contact, phase_frontier=False, recharge_fraction=0))
+        run = subprocess.run([sys.executable, "-IB", "-Werror", HERE / "screen.py", C / "screen.json",
+                              "--contact", C / "article.json", C / "protocol.json", "--shift-K", "0",
+                              "--shift-K", "-5", "--freeze-shift-K", "4", "--relaxation",
+                              HERE.parents[1] / "lab-notebook/cooling-rate/rates.json",
+                              "--minimum-transition-J-m2", "3000", "--recharge-fraction", ".5"],
+                             timeout=60, capture_output=True, text=True, check=True)
+        report = m["document"](StringIO(run.stdout))
+        selected = report["phase_frontier"]["selection"]
+        self.assertEqual(selected["matching_parts"], [[47, 3]])
+        self.assertEqual(selected["positive_margin_parts"], [])
+        self.assertEqual(selected["best_matching_parts"], [47, 3])
+        self.assertLess(selected["best_matching_margin_J_m2"], 0)
+        self.assertEqual(report["paired_choice"]["command_parts"], [48, 2])
+
+    def test_sensible_explanation_has_no_invented_recharge_or_early_observation(self):
+        spec = deepcopy(self.spec)
+        for card in spec["scenarios"][0].values():
+            card["tm_K"] = 450
+        contact = dict(self.contact, include_instant=True, explain_pair=True, article=dict(self.article, times_s=[0, 30]))
+        result = screen(**spec, contact=contact)
+        pair = result["limiting_pair"]
+        self.assertEqual(pair["control"], "sensible")
+        for row in pair["sessions"]:
+            self.assertEqual(row["article"], row["reference"])
+            self.assertEqual(row["article"]["initial_touch"], [])
+            self.assertIsNone(row["article"]["recharge"]["recharge_fraction"])
+            self.assertEqual(row["article"]["sustained_absorption"]["transition_J_m2"], 0)
+
     def test_both_grid_costs_and_pure_controls_charged_before_solving(self):
         # Each resolution fits alone. The two combined exceed 300000
         # steps only if both pure controls are included. A zero active
@@ -316,15 +564,17 @@ class ContactScreenTests(unittest.TestCase):
                        dict(article=dict(self.article, hot_K=320)),
                        dict(protocol=dict(self.protocol, ambient_K=300)),
                        dict(article=dict(self.article, front_to_back=["a"])),
-                       dict(relaxation=None, include_instant=True), dict(include_instant=1),
+                       dict(relaxation=None, include_instant=True), dict(include_instant=1), dict(explain_pair=1),
                        dict(freeze_shifts_K=[-1]), dict(freeze_shifts_K=[]), dict(freeze_shifts_K=[1, 1]),
                        dict(protocol=dict(self.protocol, rest_step_s=.001))):
             with self.assertRaises(ValueError):
                 screen(**self.spec, contact=dict(self.contact, **change))
 
     def test_cli_refuses_unused_options(self):
-        for tail in (["--freeze-shift-K", "4"], ["--relaxation", "missing"], ["--include-instant"],
-                     ["--refine-by", "2"], ["--shift-K", "-5"], ["--shift-K", "0", "--shift-K", "0"]):
+        for tail in (["--freeze-shift-K", "4"], ["--relaxation", "missing"], ["--include-instant"], ["--explain-pair"],
+                     ["--phase-frontier"], ["--minimum-transition-J-m2", "0"], ["--recharge-fraction", "0"],
+                     ["--refine-by", "2"], ["--shift-K", "-5"],
+                     ["--shift-K", "0", "--shift-K", "0"]):
             run = subprocess.run([sys.executable, "-IB", HERE / "screen.py", C / "screen.json", *tail],
                                  capture_output=True, text=True, check=False, timeout=10)
             self.assertEqual(run.returncode, 2)

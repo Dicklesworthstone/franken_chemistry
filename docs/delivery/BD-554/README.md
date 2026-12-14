@@ -20,6 +20,7 @@ law, a measurement or a grant. It has no dependency on a literature database.
 | Does a binary liquid split? How much heat is available in a nonideal melt interval? | `coexist.py split` or `coexist.py window` |
 | When does melting start and finish if the crystals can mix? | [Run a binary phase diagram](#allow-mixed-crystals) |
 | Which blend still absorbs heat after reuse, and does it beat a pure ingredient? | [Equilibrium and contact search](#search-a-composition-grid) with `screen.py` |
+| Which blends trade heat uptake for faster recovery? | [Compare transition uptake, recharge and matched front heat](#which-blends-trade-uptake-for-recovery) |
 | How fast does heat enter a layered article? | [`slab.py` and `exposure.py`](#heat-flow-over-time) |
 | How well does this reproduce measured panel temperatures and fluxes? | `heat_meter.py` |
 | What happens when a finite probe touches a compressed sample repeatedly? | [`cycles.py`](#finite-contact-rest-and-reuse) |
@@ -680,6 +681,99 @@ neither individual search. The two grids sample numerical sensitivity only.
 Both grids share the work limit. Asking for both phase models on both grids in the two-temperature
 example exceeds it. A narrower command range can test a specific choice, but cannot recover the
 global optimum of the original search.
+
+### Where did the extra heat go?
+
+Add `--refine-by 2 --explain-pair` to the [two-temperature example](#does-the-blend-beat-the-controls-under-the-same-conditions).
+Read `refinement.paired_choice.fine.limiting_pair.sessions`. The 48 + 2 command dispensed 47 + 3
+in this limiting case. Both articles started at 295.15 K, with a fresh 307.15 K probe on each use,
+a 4 K freezing shift, finite rates and a 1,800 s rest. Here is the **second** 300 s contact.
+
+| Estimated heat per area (J/m²) | Blend | Pure first ingredient | Difference |
+|---|---:|---:|---:|
+| Entering the front | 14,705.1 | 14,384.2 | +320.9 |
+| Sensible storage | 6,649.6 | 6,307.1 | +342.5 |
+| Transition uptake | 8,055.5 | 8,077.1 | −21.6 |
+| Leaving the rear | 0 | 0 | 0 |
+
+The blend absorbed more heat at the front even though it took up **less** transition energy.
+During the first rest it released 60.3% of the transition energy stored at unloading. The pure
+control released 94.6%. Each article carried its own remaining inventory into the second use.
+
+Each session in `limiting_pair` gives the same three quantities for `article` and `reference`.
+In `limiting_contact` the comparison is always with `sensible_control`. The JSON input equivalent
+is `"explain_pair": true` inside `contact`. This option reuses the existing solves.
+
+- `initial_touch` lists requested samples in the first 10 s, excluding zero. The 1 s sample is
+  unresolved here. Only samples that clear the cell-scale check include the two face temperatures
+  and front flux. An empty list means there were no samples in that interval.
+- `sustained_absorption` checks front heat against sensible storage, net chart uptake and rear export.
+  Sensible storage is aggregate. The chart can include excess heat capacity as well as melting.
+- `recharge` checks the rest balance and inventory carried to the next use. The fraction is net
+  release divided by inventory at unloading, or null when that denominator is unresolved.
+
+These synthetic point estimates provide neither measurement intervals nor crystallization onset or
+exhaustion times. Test the interpretation with matched contact fluxes and calorimetry through the
+same temperature and rest history.
+
+### Which blends trade uptake for recovery?
+
+Add `--phase-frontier --refine-by 2` to the [two-temperature example](#does-the-blend-beat-the-controls-under-the-same-conditions).
+The screen reuses each simulated contact and rest. These three commands stand out among the 13 tested
+under ideal mixing. Improving one of the three columns costs something in another column.
+
+| Command | Minimum front margin over matched controls (J/m²) | Minimum net transition uptake (J/m²) | Minimum release between uses |
+|---|---:|---:|---:|
+| 48 + 2 | +321 | 1,863 | 60.3% |
+| 47 + 3 | −565 | 3,294 | 50.9% |
+| 46 + 4 | −1,601 | 4,487 | 41.3% |
+
+Read `refinement.phase_frontier.commands` for all commands across **both** grids. The top-level
+`phase_frontier` and `refinement.fine.phase_frontier` give the two separate searches. The same command
+must tolerate every dispensing offset. Each column has its own limiting case. For 48 + 2, the smallest
+front margin occurs on the fine grid with 47 + 3 dispensed. The smallest transition uptake occurs on
+the original grid with 49 + 1 dispensed and both temperatures shifted down by 5 K.
+
+- `margin_limit` compares both articles on the same use. `transition_limit` keeps all four heat terms
+  for the weakest net transition uptake across every contact.
+- `recharge_limit` gives inventory at unloading and after rest. Negative release means inventory grew
+  during rest. Only rests followed by another use count. At least two contacts are required.
+- `nondominated_parts` lists commands with three defined minima for which no other complete command
+  matches or exceeds all three and improves at least one. Exact ties stay. Any unresolved unloading
+  denominator makes the minimum recharge null. Those commands remain in `commands` and are flagged
+  in `unresolved_recharge_parts`.
+
+These are finite, synthetic comparisons. The search assigns no probability to dispensing offsets
+and sets no product thresholds. In JSON, set `"phase_frontier": true` inside `contact`.
+
+### Can the same blend meet both targets?
+
+As an illustrative experiment, require 3,000 J/m² of net transition uptake on **every** use and
+release of at least half the stored transition energy before the next use. Either target enables
+the comparison above. From the repository root, run
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+D=docs/delivery/BD-554
+C="$D/counted"
+python3 -IB -Werror "$D/screen.py" "$C/screen.json" --contact "$C/article.json" "$C/protocol.json" \
+  --shift-K 0 --shift-K -5 --freeze-shift-K 0 --freeze-shift-K 4 \
+  --relaxation docs/lab-notebook/cooling-rate/rates.json --include-instant --refine-by 2 \
+  --minimum-transition-J-m2 3000 --recharge-fraction 0.50
+```
+
+In `refinement.phase_frontier.selection`, only 47 + 3 appears in `matching_parts`. Its minimum
+paired margin is −565 J/m², so `positive_margin_parts` is empty. Change the release target to
+0.51. The refined grid alone still finds 47 + 3 (51.002% minimum release). The original grid
+gives 50.935%. No command meets both targets on both grids and `best_matching_parts` and
+`best_matching_margin_J_m2` are null.
+
+The filter checks every command against the supplied inclusive targets before choosing the largest
+minimum paired margin. A tie goes to the first minor-component vector in ascending order. The
+top-level choices remain unconstrained. Supply `minimum_transition_J_m2` and/or `recharge_fraction`
+inside `contact` in JSON. Requesting a recharge target, even zero, requires a resolved inventory at
+each unloading followed by reuse. If the screen refuses, inspect the table with `--phase-frontier`
+alone and measure stored energy at unloading and after rest.
 
 ## Heat flow over time
 

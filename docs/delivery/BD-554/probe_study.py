@@ -39,21 +39,36 @@ def distance(a, b):
     return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
 
 
-def minimum_samples(grids, error):
+def minimum_samples(grids, error, *, matches=None, after=None):
     """Preserve every distinguishable opposing pair with the fewest paired observations."""
     check(1 <= len(grids) <= 2 and cycles["nonnegative"](error) and isfinite(2*error),
           "supply one or two grids and a finite absolute sensor error")
     keys = sorted(set.intersection(*(set(columns) for _, columns in grids)))
-    check(1 <= len(keys) <= 16, "plan readings with 1 to 16 common resolved sampling times")
     n = len(grids[0][0])
-    wins, losses, sensors = set(), set(), []
-    for gains, columns in grids:
-        check(0 < n <= 512 and len(gains) == n and all(map(isfinite, gains))
-              and all(len(columns[k]) == n for k in keys), "align the sensor cases")
+    check(0 < n <= 512, "align the sensor cases")
+    if after is None:
+        check(matches is None and 1 <= len(keys) <= 16, "plan readings with 1 to 16 common resolved sampling times")
+        matches = [range(n) for _ in grids]
+    else:
+        check(after in keys and matches is not None and len(matches) == len(grids),
+              "align previous readings and matching grids")
+        # Contact precedes rest on the same use, regardless of their durations.
+        keys = [k for k in keys if k > after]
+        check(len(keys) <= 16, "plan at most 16 remaining resolved sampling times")
+    sensors = [[] for _ in range(n)]
+    for (gains, columns), indices in zip(grids, matches, strict=True):
+        check(len(gains) == n and all(map(isfinite, gains)) and all(len(columns[k]) == n for k in keys)
+              and 0 < len(indices) == len(set(indices)) <= n
+              and all(type(i) is int and 0 <= i < n for i in indices), "align the sensor cases")
+        trace = [columns[k] for k in keys]
+        for i in indices:
+            sensors[i].append(trace)
+    wins, losses = set(), set()
+    for gains, _ in grids:
         # A change of sign puts the same case on both sides, as in refinement().
         for i, gain in enumerate(gains):
-            (wins if gain > 0 else losses).add(i)
-        sensors.append([columns[k] for k in keys])
+            if sensors[i]:
+                (wins if gain > 0 else losses).add(i)
 
     # A bit represents one paired measurement. For a fixed pair of histories,
     # taking only overlapping readings cannot separate them. Each history stays
@@ -63,7 +78,7 @@ def minimum_samples(grids, error):
     ambiguous = 0
     for i, j in product(wins, losses):
         overlaps = []
-        for left, right in product(sensors, repeat=2):
+        for left, right in product(sensors[i], sensors[j]):
             overlap = sum(1 << k for k in range(len(keys)) if distance(left[k][i], right[k][j]) <= 2*error)
             if overlap == full:
                 # Even the full schedule cannot distinguish this pair.
@@ -86,8 +101,13 @@ def minimum_samples(grids, error):
         elif mask.bit_count() <= best.bit_count():
             best = mask
     samples = [dict(use=u, channel=c, time_s=t) for k, (u, c, t) in enumerate(keys) if best & (1 << k)]
-    return dict(eligible=len(keys), samples=samples, opposite_pairs=len(wins)*len(losses),
-                indistinguishable_pairs=ambiguous)
+    result = dict(eligible=len(keys), samples=samples, opposite_pairs=len(wins)*len(losses),
+                  indistinguishable_pairs=ambiguous)
+    if after is not None:
+        result.update(after=dict(use=after[0], channel=after[1], time_s=after[2]),
+                      matching_cases=len(wins | losses), matching_histories_by_grid=list(map(len, matches)),
+                      sign_changes=sorted(wins & losses))
+    return result
 
 
 def discrimination(gains, columns, error):
@@ -221,7 +241,9 @@ def refinement(base, fine):
             "fine_compatible": fine["compatible"], "combined": range_summary(keep, values)}
 
 
-def run(report, specimen, test, layout, study, compression=None, readings=None, *, refine=False, plan_readings=False):
+def run(report, specimen, test, layout, study, compression=None, readings=None, *, refine=False, plan_readings=False,
+        plan_next=False):
+    check(not plan_next or readings is not None, "--plan-next requires --readings")
     base = forecast(report, specimen, test, layout, study, compression, readings)
     grids = [base]
     if refine:
@@ -229,10 +251,15 @@ def run(report, specimen, test, layout, study, compression=None, readings=None, 
         fine = forecast(report, specimen, dict(finer, protocol=protocol), layout, study, compression, readings)
         base["refinement"] = refinement(base, fine)
         grids.append(fine)
-    if plan_readings:
+    if plan_readings or plan_next:
         inputs = [([c["gain_J_m2"][-1] for c in grid["cases"]], signals(grid["cases"], grid["uniform"]))
                   for grid in grids]
+    if plan_readings:
         base["reading_plan"] = minimum_samples(inputs, study["error_K"])
+    if plan_next:
+        after = max((s["use"], s["channel"], s["time_s"]) for s in readings["samples"])
+        matches = [grid["compatible"]["case_indices"] for grid in grids]
+        base["next_plan"] = minimum_samples(inputs, study["error_K"], matches=matches, after=after)
     return base
 
 
@@ -247,12 +274,14 @@ if __name__ == "__main__":
     cli.add_argument("--refine", action="store_true", help="also evaluate twice the cells at half the time steps")
     cli.add_argument("--plan-readings", action="store_true",
                      help="find the fewest paired readings preserving every separable last-use sign comparison")
+    cli.add_argument("--plan-next", action="store_true",
+                     help="plan only future readings among histories still compatible with --readings")
     args = cli.parse_args()
     try:
         read, optional = cycles["read"], cycles["read_optional"]
         result = run(foam["inventory"](), args.specimen, read(args.test), read(args.layout), read(args.study),
                      optional(args.compression), optional(args.readings), refine=args.refine,
-                     plan_readings=args.plan_readings)
+                     plan_readings=args.plan_readings, plan_next=args.plan_next)
         print(json.dumps(result, allow_nan=False))
     except (OSError, ImportError, subprocess.SubprocessError, ArithmeticError, KeyError, TypeError,
             IndexError, AttributeError, ValueError, RuntimeError) as err:

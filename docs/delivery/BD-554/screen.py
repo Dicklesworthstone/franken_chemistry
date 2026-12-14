@@ -37,10 +37,29 @@ def minima(values, axes, radius):
     return values
 
 
-def contact_models(window, shifts, cases, refine_by, *, article, protocol, freeze_shifts_K=(0.,),
-                   relaxation=None, include_instant=False):
+def contact_observables(phases, sessions):
+    """Keep the early samples, duty heat and post-rest inventory distinct (§38.1)."""
+    for phase, session in zip(phases, sessions, strict=True):
+        row = phase.copy()
+        touch = []
+        for sample in session["contact"][1:]:
+            if sample["time_s"] > 10:
+                break
+            point = dict(time_s=sample["time_s"], cell_scale_unresolved=sample["cell_scale_unresolved"])
+            if not point["cell_scale_unresolved"]:
+                values = {k: float(sample[k]) for k in ("article_face_K", "probe_face_K", "front_W_m2")}
+                check(all(map(isfinite, values.values())), "nonfinite contact observation")
+                point.update(values)
+            touch.append(point)
+        heat = {k: row.pop(k) for k in ("front_J_m2", "sensible_J_m2", "transition_J_m2", "rear_J_m2")}
+        heat["time_s"] = session["contact"][-1]["time_s"]
+        row["rest_s"] = session["after_rest"]["time_s"]
+        yield dict(initial_touch=touch, sustained_absorption=heat, recharge=row)
+
+
+def contact_models(cycles, window, shifts, cases, refine_by, *, article, protocol, freeze_shifts_K=(0.,),
+                   relaxation=None, include_instant=False, explain_pair=False, phase_frontier=False):
     """Evaluate one uniform premix with the same chart and probe as an issued formulation."""
-    cycles = runpy.run_path(str(HERE / "cycles.py"))
     slab = cycles["slab"]
     cold, hot = window
     fields = {"initial_K", "hot_K", "cells", "thickness_m", "k_W_mK", "rho_kg_m3", "cp_J_kgK",
@@ -53,6 +72,7 @@ def contact_models(window, shifts, cases, refine_by, *, article, protocol, freez
           and len(set(freeze_shifts_K)) == len(freeze_shifts_K), "invalid or duplicate freezing shift")
     check(isinstance(include_instant, bool) and (not include_instant or relaxation is not None),
           "include_instant requires a finite-rate alternative")
+    check(isinstance(explain_pair, bool), "explain_pair must be a boolean")
     if relaxation is not None:
         check(isinstance(relaxation, dict) and relaxation.keys() == {"article"},
               "supply relaxation for the uniform article")
@@ -61,6 +81,8 @@ def contact_models(window, shifts, cases, refine_by, *, article, protocol, freez
     check(type(protocol["cycles"]) is int and 1 <= protocol["cycles"] <= 20
           and type(article["cells"]) is int and type(protocol["probe"]["cells"]) is int
           and isinstance(times, (tuple, list)) and 2 <= len(times) <= 500, "check cycles, cells and times")
+    check(isinstance(phase_frontier, bool) and (not phase_frontier or protocol["cycles"] >= 2),
+          "phase_frontier needs repeated contacts")
     check(slab["positive"](article["step_s"]) and slab["positive"](protocol["rest_step_s"])
           and slab["nonnegative"](times[0]) and times[0] == 0
           and all(slab["positive"](b) and a < b for a, b in zip(times, times[1:])),
@@ -80,11 +102,12 @@ def contact_models(window, shifts, cases, refine_by, *, article, protocol, freez
         cell = [(s, [i]) for i, s in enumerate(solids)]
         curve = cycles["ex"]["blend_curve"]([cell], masses, components, low, high, active, grid, activity)
         params = dict(base, initial_K=low, hot_K=high, stack=[("article", 1., curve)])
+        score_phase = phase_frontier and len(components) > 1
         trials = []
         for freeze in freeze_shifts_K:
             # An empty chart is a real zero-increment case, even under finite rates.
             report = cycles["contact_run"](params, dict(protocol, ambient_K=low), freeze,
-                                           relaxation if curve else None)
+                                           relaxation if curve else None, retain_controls=explain_pair or score_phase)
             ends = [session["contact"][-1] for session in report["sessions"]]
             check(all(not row["cell_scale_unresolved"] for row in ends), "need a resolved observation at contact end")
             # compare() already carries an independent fast history under the same load.
@@ -92,6 +115,9 @@ def contact_models(window, shifts, cases, refine_by, *, article, protocol, freez
             columns = {"relaxation" if relaxation is not None else "instant": "front_J_m2"}
             if include_instant:
                 columns["instant"] = "instant_control_front_J_m2" if curve else "front_J_m2"
+            if explain_pair:
+                nulls = report["control_sessions"]["sensible"]
+                sensible = list(contact_observables(cycles["phase_history"](nulls), nulls))
             for rate, column in columns.items():
                 trace = []
                 for row in ends:
@@ -99,8 +125,18 @@ def contact_models(window, shifts, cases, refine_by, *, article, protocol, freez
                     check(isfinite(front-control), "nonfinite contact heat")
                     trace.append(dict(front_J_m2=front, sensible_control_front_J_m2=control,
                                       incremental_front_J_m2=front-control))
+                phases = None
+                if explain_pair or score_phase:
+                    sessions = report["sessions"] if column == "front_J_m2" else report["control_sessions"]["instant"]
+                    phases = cycles["phase_history"](sessions)
+                if explain_pair:
+                    for row, observed, null in zip(trace, contact_observables(phases, sessions), sensible, strict=True):
+                        check(observed["sustained_absorption"]["front_J_m2"] == row["front_J_m2"]
+                              and null["sustained_absorption"]["front_J_m2"] == row["sensible_control_front_J_m2"],
+                              "contact and control histories must match their scores")
+                        row.update(article=observed, sensible_control=null)
                 worst, use = min((r["incremental_front_J_m2"], k) for k, r in enumerate(trace, 1))
-                trials.append((worst, freeze, use, rate, trace))
+                trials.append((worst, freeze, use, rate, trace, phases))
         # The weakest use of this article need not be the use on which a
         # competing article outperforms it. Keep each rate and freezing case.
         return trials
@@ -113,7 +149,7 @@ def pure_control(evaluate, cards, shifts, parts, key, index):
     trials, histories = [], {}
     for i, row in enumerate(cards):
         for shift in shifts:
-            for value, freeze, use, rate, trace in evaluate([key], [row[index]], [parts], shift, None):
+            for value, freeze, use, rate, trace, _ in evaluate([key], [row[index]], [parts], shift, None):
                 histories[i, shift, freeze, rate] = trace
                 trials.append((value, i, shift, freeze, use, rate, trace))
     value, i, shift, freeze, use, rate, trace = min(trials)
@@ -148,34 +184,126 @@ class ContactGrid:
             self.controls.append(control)
             self.histories.append(traces)
         self.gain, self.margin = {}, {}
+        self.transition, self.recharge = {}, {}
 
     def score(self, case, solids, masses, activity):
         i, shift, point, _ = case
-        for worst, freeze, use, rate, trace in self.evaluate(self.components, solids, masses, shift, activity):
+        for worst, freeze, use, rate, trace, phases in self.evaluate(self.components, solids, masses, shift, activity):
             trial = (worst, *case, freeze, use, rate, trace)
             self.gain[point] = min(self.gain.get(point, trial), trial)
             paired = (h[i, shift, freeze, rate] for h in self.histories)
             value, when, control = paired_margin(trace, paired)
             trial = (value, *case, freeze, when, rate, control, trace)
             self.margin[point] = min(self.margin.get(point, trial), trial)
+            if self.contact.get("phase_frontier"):
+                for n, row in enumerate(phases, 1):
+                    trial = (row["transition_J_m2"], *case, freeze, n, rate, row)
+                    self.transition[point] = min(self.transition.get(point, trial), trial)
+                    if n < len(phases):
+                        # An unresolved denominator must survive every minimum, even beside negative release.
+                        f = row["recharge_fraction"]
+                        trial = ((f is not None, f), *case, freeze, n, rate, row)
+                        self.recharge[point] = min(self.recharge.get(point, trial), trial)
+
+    def apply_tolerance(self, axes, radius):
+        self.gain = minima(self.gain, axes, radius)
+        self.margin = minima(self.margin, axes, radius)
+        if self.contact.get("phase_frontier"):
+            self.transition = minima(self.transition, axes, radius)
+            self.recharge = minima(self.recharge, axes, radius)
 
     def witnesses(self, center, composition):
         value, i, shift, point, j, freeze, use, rate, trace = self.gain[center]
         contact = dict(scenario_index=i, shift_K=shift, parts=composition(point), model_index=j,
                        freeze_shift_K=freeze, use=use, rate=rate, sessions=trace)
-        margin, i, shift, point, j, freeze, use, rate, k, trace = self.margin[center]
+        return dict(minimum_incremental_front_J_m2=value, limiting_contact=contact,
+                    minimum_paired_margin_J_m2=self.margin[center][0], limiting_pair=self.pair(center, composition))
+
+    def pair(self, center, composition):
+        _, i, shift, point, j, freeze, use, rate, k, trace = self.margin[center]
         if k == -1:
-            reference = [r["sensible_control_front_J_m2"] for r in trace]
+            reference, heat, detail = trace, "sensible_control_front_J_m2", "sensible_control"
         else:
-            reference = [r["front_J_m2"] for r in self.histories[k][i, shift, freeze, rate]]
-        sessions = [dict(row, reference_front_J_m2=q, margin_J_m2=row["front_J_m2"]-q)
-                    for row, q in zip(trace, reference, strict=True)]
-        pair = dict(scenario_index=i, shift_K=shift, parts=composition(point),
+            reference, heat, detail = self.histories[k][i, shift, freeze, rate], "front_J_m2", "article"
+        sessions = []
+        for row, ref in zip(trace, reference, strict=True):
+            paired = dict(row, reference_front_J_m2=ref[heat], margin_J_m2=row["front_J_m2"]-ref[heat])
+            if "article" in row:
+                paired.pop("sensible_control")
+                paired["reference"] = ref[detail]
+            sessions.append(paired)
+        return dict(scenario_index=i, shift_K=shift, parts=composition(point),
                     model_index=j, freeze_shift_K=freeze, use=use, rate=rate,
                     control="sensible" if k == -1 else "pure",
                     component=None if k == -1 else self.components[k], sessions=sessions)
-        return dict(minimum_incremental_front_J_m2=value, limiting_contact=contact,
-                    minimum_paired_margin_J_m2=margin, limiting_pair=pair)
+
+
+def nondominated(scores):
+    """Keep ties. Compare only commands with three defined minima."""
+    complete = {p: s for p, s in scores.items() if s[2] is not None}
+    return [p for p, (m, t, r) in complete.items()
+            if not any(a >= m and b >= t and c >= r and (a > m or b > t or c > r)
+                       for a, b, c in complete.values())]
+
+
+def phase_selection(rows, targets):
+    """Filter every command, then maximize the paired margin. Ties keep minor-component order."""
+    heat, release = targets["minimum_transition_J_m2"], targets["recharge_fraction"]
+    matching = []
+    for row in rows:
+        fraction = row["minimum_recharge_fraction"]
+        if release is not None:
+            check(fraction is not None, f"cannot score recharge for {row['command_parts']} without resolved "
+                  "transition inventory at release. Inspect --phase-frontier without a recharge target")
+            if fraction < release:
+                continue
+        if heat is None or row["minimum_transition_J_m2"] >= heat:
+            matching.append(row)
+    best = max(matching, key=lambda row: row["minimum_paired_margin_J_m2"], default=None)
+    return dict(targets=targets, matching_parts=[r["command_parts"] for r in matching],
+                positive_margin_parts=[r["command_parts"] for r in matching if r["minimum_paired_margin_J_m2"] > 0],
+                best_matching_parts=best["command_parts"] if best else None,
+                best_matching_margin_J_m2=best["minimum_paired_margin_J_m2"] if best else None)
+
+
+def phase_tradeoffs(grids, composition, targets, refine_by=None):
+    """Combine each command's limits across resolutions before comparing commands."""
+    base = grids[0]
+    check(all(g.margin.keys() == g.transition.keys() == g.recharge.keys() == base.margin.keys() for g in grids),
+          "align all phase and contact commands")
+
+    def limit(trials):
+        index, trial = min(enumerate(trials), key=lambda pair: pair[1][0])
+        value, i, shift, point, j, freeze, use, rate, row = trial
+        case = dict(scenario_index=i, shift_K=shift, parts=composition(point), model_index=j,
+                    freeze_shift_K=freeze, use=use, rate=rate)
+        if refine_by is not None:
+            case["factor"] = 1 if index == 0 else refine_by
+        return value, case, row
+
+    scores, rows = {}, []
+    for center in sorted(base.margin):
+        grid = min(grids, key=lambda g: g.margin[center][0])
+        margin = grid.margin[center][0]
+        pair = grid.pair(center, composition)
+        session = pair.pop("sessions")[pair["use"]-1]
+        pair.update({k: session[k] for k in ("front_J_m2", "reference_front_J_m2")})
+        if refine_by is not None:
+            pair["factor"] = 1 if grid is base else refine_by
+        heat, uptake, row = limit(g.transition[center] for g in grids)
+        uptake.update({key: row[key] for key in ("front_J_m2", "sensible_J_m2", "transition_J_m2", "rear_J_m2")})
+        (_, fraction), release, row = limit(g.recharge[center] for g in grids)
+        release["after_use"] = release.pop("use")
+        release.update({key: row[key] for key in ("end_inventory_J_m2", "after_rest_inventory_J_m2", "recharged_J_m2")})
+        scores[center] = margin, heat, fraction
+        rows.append(dict(command_parts=composition(center), minimum_paired_margin_J_m2=margin,
+                         minimum_transition_J_m2=heat, minimum_recharge_fraction=fraction,
+                         margin_limit=pair, transition_limit=uptake, recharge_limit=release))
+    result = dict(commands=rows, nondominated_parts=[composition(p) for p in nondominated(scores)],
+                  unresolved_recharge_parts=[composition(p) for p, s in scores.items() if s[2] is None])
+    if targets is not None:
+        result["selection"] = phase_selection(rows, targets)
+    return result
 
 
 def joint_choice(base, fine):
@@ -226,8 +354,16 @@ def screen(components, scenarios, window_K, parts, bounds, tolerance_parts=0, sh
     grids = []
     check(refine_by is None or contact is not None, "use --refine-by with a contact test")
     if contact is not None:
+        cycles = runpy.run_path(str(HERE / "cycles.py"))
+        options = {**contact}
+        targets = cycles["phase_targets"](options.pop("minimum_transition_J_m2", None),
+                                          options.pop("recharge_fraction", None))
+        if targets is not None:
+            check(options.get("phase_frontier", True) is True, "phase targets require the phase frontier")
+            options = dict(options, phase_frontier=True)
+            contact = dict(contact, phase_frontier=True)
         references = len(components)*len(cards)*len(shifts_K)
-        for a, p, evaluate in contact_models(window_K, shifts_K, cases+references, refine_by, **contact):
+        for a, p, evaluate in contact_models(cycles, window_K, shifts_K, cases+references, refine_by, **options):
             grids.append(ContactGrid(dict(contact, article=a, protocol=p), evaluate, components, cards, shifts_K, parts))
 
     def composition(minors):
@@ -264,8 +400,7 @@ def screen(components, scenarios, window_K, parts, bounds, tolerance_parts=0, sh
     if ideal:
         ideal = minima(ideal, axes, d)
     for grid in grids:
-        grid.gain = minima(grid.gain, axes, d)
-        grid.margin = minima(grid.margin, axes, d)
+        grid.apply_tolerance(axes, d)
 
     def result(center, grid):
         q, i, shift, point, j = heat[center]
@@ -287,6 +422,8 @@ def screen(components, scenarios, window_K, parts, bounds, tolerance_parts=0, sh
             out.update(contact=grid.contact, contact_end_s=grid.contact["article"]["times_s"][-1],
                        equilibrium_choice=result(choice(heat), grid), paired_choice=result(choice(grid.margin), grid),
                        pure_controls=grid.controls, margin_over_controls_J_m2=out["minimum_incremental_front_J_m2"]-best)
+            if grid.contact.get("phase_frontier"):
+                out["phase_frontier"] = phase_tradeoffs([grid], composition, targets)
         if ideal:
             center = choice(ideal)
             out["ideal_choice"] = dict(**result(center, grid), ideal_minimum_sampled_J_g=ideal[center][0])
@@ -310,6 +447,8 @@ def screen(components, scenarios, window_K, parts, bounds, tolerance_parts=0, sh
         out["refinement"] = dict(factor=refine_by, fine=report(fine),
                                  gain_choice=both(base.gain, fine.gain), paired_choice=both(base.margin, fine.margin),
                                  paired_sign_changes=changes)
+        if base.contact.get("phase_frontier"):
+            out["refinement"]["phase_frontier"] = phase_tradeoffs(grids, composition, targets, refine_by)
     return out
 
 
@@ -320,6 +459,12 @@ if __name__ == "__main__":
                      help="shift both test temperatures together, repeat for each offset including zero")
     cli.add_argument("--activity", action="append", help="repeat for each phase model, ideal or a regular JSON file")
     cli.add_argument("--contact", nargs=2, metavar=("ARTICLE", "PROTOCOL"))
+    cli.add_argument("--explain-pair", action="store_true",
+                     help="show early touch, heat balance and recharge for both sides of the comparison")
+    cli.add_argument("--phase-frontier", action="store_true",
+                     help="compare each command by worst paired front margin, transition uptake and recharge")
+    cli.add_argument("--minimum-transition-J-m2", type=float, help="minimum net transition uptake on every use")
+    cli.add_argument("--recharge-fraction", type=float, help="minimum fraction released between consecutive uses")
     cli.add_argument("--refine-by", type=int, help="choose one command across both contact grids (2, 3 or 4)")
     cli.add_argument("--freeze-shift-K", type=float, action="append")
     cli.add_argument("--relaxation")
@@ -342,8 +487,18 @@ if __name__ == "__main__":
             article, protocol = map(read, args.contact)
             spec["contact"] = dict(article=article, protocol=protocol, freeze_shifts_K=args.freeze_shift_K or [0.],
                                    relaxation=m["read_optional"](args.relaxation), include_instant=args.include_instant)
+            if args.explain_pair:
+                spec["contact"]["explain_pair"] = True
+            if args.phase_frontier:
+                spec["contact"]["phase_frontier"] = True
+            for key in ("minimum_transition_J_m2", "recharge_fraction"):
+                value = getattr(args, key)
+                if value is not None:
+                    spec["contact"][key] = value
         else:
-            check(args.freeze_shift_K is None and args.relaxation is None and not args.include_instant,
+            check(args.freeze_shift_K is None and args.relaxation is None and not args.include_instant
+                  and not args.explain_pair and not args.phase_frontier and args.minimum_transition_J_m2 is None
+                  and args.recharge_fraction is None,
                   "these options need --contact")
         print(json.dumps(screen(**spec), allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, AttributeError, ValueError, IndexError, RuntimeError) as err:

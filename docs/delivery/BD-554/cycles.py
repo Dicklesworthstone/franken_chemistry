@@ -249,10 +249,11 @@ def add_recovery_options(parser):
                         help="Require this share of stored transition energy released between uses")
 
 
-def compare(layers, hot_K, times_s, step_s, protocol):
+def compare(layers, hot_K, times_s, step_s, protocol, *, retain_controls=False):
     with_pcm = history(layers, hot_K, times_s, step_s, **protocol)
     control = [dict(p, melt=None, freeze=None, initial_J_g=None, relaxation=None) for p in layers]
     sensible = history(control, hot_K, times_s, step_s, **protocol)
+    controls = {"sensible": sensible}
     for trial, null in zip(with_pcm, sensible, strict=True):
         for v, w in zip(trial["contact"], null["contact"], strict=True):
             v["sensible_control_front_J_m2"] = w["front_J_m2"]
@@ -260,12 +261,16 @@ def compare(layers, hot_K, times_s, step_s, protocol):
     if any(p.get("relaxation") is not None for p in layers):
         # The fast control carries its own phase history through all stages.
         fast = history([dict(p, relaxation=None) for p in layers], hot_K, times_s, step_s, **protocol)
+        controls["instant"] = fast
         for trial, reference in zip(with_pcm, fast, strict=True):
             for v, w in zip(trial["contact"], reference["contact"], strict=True):
                 v["instant_control_front_J_m2"] = w["front_J_m2"]
                 v["rate_effect_front_J_m2"] = v["front_J_m2"]-w["front_J_m2"]
-    return dict(colour="Estimated", admitted=False, grants=[], layers=layers, hot_K=hot_K,
-                step_s=step_s, protocol=protocol, sessions=with_pcm)
+    report = dict(colour="Estimated", admitted=False, grants=[], layers=layers, hot_K=hot_K,
+                  step_s=step_s, protocol=protocol, sessions=with_pcm)
+    if retain_controls:
+        report["control_sessions"] = controls
+    return report
 
 
 def blend(record, cards, test, protocol, freeze_shift_K, weighing=None, activity=None, relaxation=None):
@@ -273,7 +278,7 @@ def blend(record, cards, test, protocol, freeze_shift_K, weighing=None, activity
     return dict(**contact_run(params, protocol, freeze_shift_K, relaxation), **binding)
 
 
-def contact_run(params, protocol, freeze_shift_K, relaxation):
+def contact_run(params, protocol, freeze_shift_K, relaxation, *, retain_controls=False):
     """Run an already prepared article, retaining the caller's unmodified thermal inputs."""
     params = dict(params)
     check("contact_resistance" not in protocol, "use only the blend's resistance_before for probe contact")
@@ -293,7 +298,8 @@ def contact_run(params, protocol, freeze_shift_K, relaxation):
         if freeze_shift_K and "melt" in layer:
             layer["freeze"] = [[t-freeze_shift_K, q] for t, q in layer["melt"]]
             layer["initial_J_g"] = 0.
-    return dict(**compare(layers, hot, times, step, protocol), assumed_freeze_shift_K=freeze_shift_K)
+    return dict(**compare(layers, hot, times, step, protocol, retain_controls=retain_controls),
+                assumed_freeze_shift_K=freeze_shift_K)
 
 
 def sample(record, cards, test, protocol, shift, receipt, activity=None, relaxation=None, *,

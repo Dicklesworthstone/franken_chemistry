@@ -326,7 +326,12 @@ for the first stage meeting explicit targets on every pad, melting endpoint and 
 The [blend search](docs/delivery/BD-554/README.md#does-the-blend-beat-the-controls-under-the-same-conditions)
 compares each contact against a sensible control and every pure ingredient under the same conditions.
 In one synthetic example, the blend with the best worst-case heat uptake loses to a pure ingredient
-on reuse. A different blend beats every control on the two tested temperature settings.
+on reuse. A different blend beats every control at both tested temperatures under ideal mixing.
+The [heat balance](docs/delivery/BD-554/README.md#where-did-the-extra-heat-go) shows that its
+second-use advantage came from sensible storage. Adding a second crystal model reverses the result.
+Use [the blend comparison](docs/delivery/BD-554/README.md#which-blends-trade-uptake-for-recovery)
+to see the trade-offs for every command, or [test explicit uptake and recovery targets](docs/delivery/BD-554/README.md#can-the-same-blend-meet-both-targets)
+on both grids.
 
 With `--weighed-article`, both recharge commands report the programmed slot masses, corrected feed mass,
 net loss and remaining fraction under `composition`. If the weighing includes `[pu]`, compare the programmed
