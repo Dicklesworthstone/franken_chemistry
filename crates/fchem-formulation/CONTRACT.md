@@ -83,6 +83,10 @@ BD-041 types (§31.1–§31.6):
   `evaluate` uses one coordinate for every input and returns an exactly mass-closed article with its latent budget.
   `enclosure` returns `JointLatentEnclosure`: total J and J/g-final-article bounds, attained inner ranges,
   optimization gaps, methods, `Exact`/`Conservative` status, and a strictly positive final-mass lower bound.
+  With varying article mass, each subinterval bounds `m(t) p(t) / b(t)` for affine carrier mass, payload share
+  and positive basis mass. Its rational quadratic Bernstein controls are the endpoint fractions and
+  `(m₀ p₁ + m₁ p₀) / (b₀ + b₁)`. Only evaluated points contribute to the attained range. If the two factors
+  `m/b` and `p` move together or the middle control lies between the endpoints, one interval suffices.
   The declared segment stays separate from the unchanged parent box; it establishes neither a probability law
   nor measured covariance or coverage of other joint supports.
 
@@ -325,6 +329,12 @@ Only slots with sourced full retention are eligible. Loss and remainder have no 
 This is the balance-box subset of ADR-090 and INV-DATA-90. It does not cover general reaction extents,
 partial stream retention or a population law. The [counted example](../../docs/delivery/BD-554/counted/README.md)
 describes the report format and the off-graph thermal and reversible-network consumers.
+
+`--save-sample NEW_FILE` before `--empirical` stores the counted feed and any final readings together.
+The command creates a new file only after validating every report. `--replay-sample FILE` requires the
+original recipe and weighing bytes, checks the file digest and reconstructs the results, including any
+newly requested checks. The binary input is limited to 2 MiB. Its checksum detects corruption but gives
+no assurance of authorship. At most one of the recipe, weighing and replay inputs may use standard input.
 
 Either document may come from standard input via `-`. The weighing document uses the existing bounded TOML reader.
 Header components, arrays and inline tables share a nesting limit of 16. Inline tables are closed at their
