@@ -45,7 +45,7 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
 | Population crystallization with thermal feedback | `coupled_recharge`, `pcm_coupled::coupled_recharge` | Experimental common-temperature subset with instantaneous or sourced finite linear growth; separate nucleation/growth states, retained cohorts across bath changes, sourced exotherm and sensible capacity, finite bath conductance and numerical energy audit |
 | Recharge against a warming finite receiver | `finite_bath_recharge`, `pcm_coupled::coupled_recharge_finite_bath` | One sourced constant-capacity receiver retained across contact stages; specimen/receiver temperatures and separate energy ledgers evolve together; sub-ulp receiver changes remain visible |
-| Recipe-bound coupled recharge and next-melt capacity | `recipe_coupled_recharge`, `pcm_coupled_inventory::PcmRecipeThermalInventory` | Separate crystallization/melting DSC records; explicit selected realization retains original supports; conserved core exotherm, whole-article sensible capacity and independently allocated next-melt capacity |
+| Recipe-bound coupled recharge and next-melt capacity | `recipe_coupled_recharge`, `pcm_coupled_inventory::PcmRecipeThermalInventory` | Prescribed or retained finite receiver; separate crystallization/melting DSC records; original recipe/weighing supports, conserved core exotherm, whole-article sensible capacity and independently allocated next-melt capacity; bound checkpoint continuation |
 | Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
 | User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
@@ -72,6 +72,9 @@ an explicit synthetic recalescence and cooling history. This stages part of the
 M3 thermal-feedback research lane without opening its schedule or admission
 gates. Its crystallization exotherm is a separately sourced input; the existing
 recipe-bound melting capacity is not silently reused as released heat.
+The [recipe finite-receiver guide](../docs/implementation/RECIPE_FINITE_BATH_RECHARGE.md)
+connects that conserved inventory to an evolving thermal receiver, including
+jointly weighed articles and counted observations.
 
 ## Reactive migrant histories
 

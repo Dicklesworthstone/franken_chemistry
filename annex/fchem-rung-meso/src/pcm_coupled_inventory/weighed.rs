@@ -1,8 +1,12 @@
 //! Thermal feedback for a single joint realization of a finished article's weighing record.
-use super::{CoupledRecipeBinding, check_bound_population, project_melting_history};
+use super::{
+    CoupledRecipeBinding, check_bound_population, project_finite_bath_melting_history,
+    project_melting_history,
+};
 use crate::domain;
 use crate::pcm_coupled::{
-    CoupledBathStage, CoupledControls, CoupledPopulation, CoupledRecharge, coupled_recharge,
+    CoupledBathStage, CoupledControls, CoupledPopulation, CoupledRecharge, FiniteBath,
+    FiniteBathRecharge, FiniteBathStage, coupled_recharge, coupled_recharge_finite_bath,
 };
 use crate::pcm_inventory::AvailableMeltingCapacity;
 use crate::pcm_population::label;
@@ -31,6 +35,7 @@ pub struct WeighedThermalPoint {
 
 /// The full original mass and DSC supports accompany a conditional thermal calculation.
 /// Each stage uses the same selected body and conserved core inventory.
+#[derive(Clone)]
 pub struct WeighedThermalInventory {
     input: WeighedLatentInput,
     crystal: CoreDscCard,
@@ -183,6 +188,34 @@ impl WeighedThermalInventory {
         )?;
         Ok((trajectory, capacities))
     }
+
+    /// Attach the original joint weighing and DSC supports to a finite receiver
+    /// history. Independently typed totals cannot replace the selected article.
+    pub fn finite_bath_recharge(
+        &self,
+        population: &CoupledPopulation,
+        bath: &FiniteBath,
+        stages: &[FiniteBathStage],
+        controls: CoupledControls,
+    ) -> fchem_elements::Result<WeighedFiniteBathRecharge> {
+        check_bound_population(
+            population,
+            &self.energy,
+            &self.sensible,
+            &self.binding.class_melting_shares,
+        )?;
+        let recharge = coupled_recharge_finite_bath(population, bath, stages, controls)?;
+        let capacities = project_finite_bath_melting_history(
+            &recharge,
+            self.selected_melting,
+            &self.binding.class_melting_shares,
+        )?;
+        Ok(WeighedFiniteBathRecharge {
+            inventory: self.clone(),
+            recharge,
+            capacities,
+        })
+    }
     pub fn input(&self) -> &WeighedLatentInput {
         &self.input
     }
@@ -224,5 +257,49 @@ impl WeighedThermalInventory {
     }
     pub fn binding(&self) -> &CoupledRecipeBinding {
         &self.binding
+    }
+}
+
+/// A checkpoint bound to one complete feasible weighing selection. Continuing it
+/// preserves that selection, partial-retention premises and both DSC records.
+#[derive(Clone)]
+pub struct WeighedFiniteBathRecharge {
+    inventory: WeighedThermalInventory,
+    recharge: FiniteBathRecharge,
+    capacities: Vec<AvailableMeltingCapacity>,
+}
+
+impl WeighedFiniteBathRecharge {
+    pub fn continue_recharge(&self, stages: &[FiniteBathStage]) -> fchem_elements::Result<Self> {
+        let recharge = self.recharge.continue_recharge(stages)?;
+        let capacities = project_finite_bath_melting_history(
+            &recharge,
+            self.inventory.selected_melting,
+            &self.inventory.binding.class_melting_shares,
+        )?;
+        Ok(Self {
+            inventory: self.inventory.clone(),
+            recharge,
+            capacities,
+        })
+    }
+
+    pub fn inventory(&self) -> &WeighedThermalInventory {
+        &self.inventory
+    }
+    pub fn recharge(&self) -> &FiniteBathRecharge {
+        &self.recharge
+    }
+    pub fn capacities(&self) -> &[AvailableMeltingCapacity] {
+        &self.capacities
+    }
+    pub fn final_capacity(&self) -> &AvailableMeltingCapacity {
+        &self.capacities[self.capacities.len() - 1]
+    }
+    pub const fn model_status(&self) -> &'static str {
+        "Estimated"
+    }
+    pub const fn admitted(&self) -> bool {
+        false
     }
 }

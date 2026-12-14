@@ -7,7 +7,7 @@ use super::{
 use fchem_elements::enclosure::Interval;
 use fchem_elements::{RationalInterval, Refusal, RefusalCode, molar_mass::outward};
 use fchem_formulation::basis::weighed::{BalanceSelection, JointSampleReceipt};
-use fchem_rung_meso::pcm_coupled::CoupledTrace;
+use fchem_rung_meso::pcm_coupled::{CoupledTrace, FiniteBath, FiniteBathStage, FiniteBathTrace};
 use std::collections::BTreeSet;
 
 pub(super) fn point(args: &[String], cursor: &mut usize) -> Result<WeighedThermalPoint> {
@@ -81,6 +81,7 @@ impl Sample {
         recipe: &str,
         weighing: &str,
         checks: super::composition::Checks,
+        receiver: Option<&(FiniteBath, Vec<FiniteBathStage>)>,
         prepare: impl Fn(WeighedThermalPoint) -> Result<(WeighedThermalInventory, PreparedCoupled)>,
     ) -> Result<String> {
         let observations = self
@@ -146,31 +147,37 @@ impl Sample {
                 )));
             }
             run.controls.maximum_work = limit - used;
-            let (trajectory, capacities) = inventory
-                .coupled_recharge(&run.population, &run.stages, run.controls)
-                .map_err(at_row)?;
-            used += trajectory.final_trace().diagnostics.work_evaluations;
+            let history = weighed::History::run(&inventory, &run, receiver).map_err(at_row)?;
+            used += history.work_evaluations();
+            let traces = history.traces();
+            let capacities = history.capacities();
             let weight = outward(RationalInterval::point(Rational::new(
                 i128::from(row.count),
                 i128::from(law.count()),
             )?))?;
             if means.is_empty() {
-                means = trajectory.traces().iter().map(StageMean::new).collect();
+                means = traces
+                    .iter()
+                    .map(|trace| StageMean::new(trace, receiver.is_some()))
+                    .collect();
             }
-            if means.len() != trajectory.traces().len() || means.len() != capacities.len() {
+            if means.len() != traces.len() || means.len() != capacities.len() {
                 return Err(invalid("incomplete sample trajectory"));
             }
-            for ((mean, trace), capacity) in
-                means.iter_mut().zip(trajectory.traces()).zip(&capacities)
+            for (index, ((mean, trace), capacity)) in
+                means.iter_mut().zip(traces).zip(capacities).enumerate()
             {
-                mean.add(trace, capacity, weight)?;
+                mean.add(
+                    trace,
+                    capacity,
+                    weight,
+                    history.receiver_traces().map(|traces| &traces[index]),
+                )?;
             }
-            let report = weighed::report(
+            let report = history.report(
                 recipe,
                 weighing,
                 &inventory,
-                &trajectory,
-                &capacities,
                 &run.growth_declarations,
                 checks,
             )?;
@@ -187,12 +194,17 @@ impl Sample {
             .join(",");
         Ok(format!(
             concat!(
-                r#"{{"schema":"fchem.counted-article-coupled-recharge.v1","ok":true,"model_status":"Estimated","#,
+                r#"{{"schema":{},"ok":true,"model_status":"Estimated","#,
                 r#""authority":"unadmitted","admitted":false,"grants":[],"scope":"declared finite sample only","#,
                 r#""source":{},"count":{},"distinct":{},"maximum_work":{},"work_evaluations":{},"#,
                 r#""capsule_slot":{},"mean_capsule_fraction":{{"feed":"{}","finished":"{}"}},"#,
-                r#""stage_means":[{}],"observations":[{}]}}"#
+                r#"{}"stage_means":[{}],"observations":[{}]}}"#
             ),
+            string(if receiver.is_some() {
+                "fchem.counted-article-finite-bath-recharge.v1"
+            } else {
+                "fchem.counted-article-coupled-recharge.v1"
+            }),
             string(law.source()),
             law.count(),
             reports.len(),
@@ -201,6 +213,11 @@ impl Sample {
             string(&input.transfer.capsule_slot),
             feed_share,
             article_share,
+            if receiver.is_some() {
+                r#""receiver_scope":"each observation is an independent article and receiver run from the same declared receiver initial condition; receivers are not pooled across observations","#
+            } else {
+                ""
+            },
             stages,
             reports.join(",")
         ))
@@ -216,10 +233,12 @@ struct StageMean {
     released: Interval,
     available: Interval,
     per_mass: Interval,
+    receiver_temperature: Option<Interval>,
+    receiver_energy: Option<Interval>,
 }
 
 impl StageMean {
-    fn new(trace: &CoupledTrace) -> Self {
+    fn new(trace: &CoupledTrace, finite_receiver: bool) -> Self {
         Self {
             label: trace.label.clone(),
             elapsed_s: trace.elapsed_s,
@@ -227,6 +246,8 @@ impl StageMean {
             released: Interval::point(0.0),
             available: Interval::point(0.0),
             per_mass: Interval::point(0.0),
+            receiver_temperature: finite_receiver.then_some(Interval::point(0.0)),
+            receiver_energy: finite_receiver.then_some(Interval::point(0.0)),
         }
     }
 
@@ -235,6 +256,7 @@ impl StageMean {
         trace: &CoupledTrace,
         capacity: &AvailableMeltingCapacity,
         weight: Interval,
+        receiver: Option<&FiniteBathTrace>,
     ) -> Result<()> {
         if self.label != trace.label || self.elapsed_s != trace.elapsed_s {
             return Err(invalid(
@@ -258,21 +280,54 @@ impl StageMean {
                 return Err(invalid("nonfinite counted thermal mean"));
             }
         }
+        match (
+            self.receiver_temperature.as_mut(),
+            self.receiver_energy.as_mut(),
+            receiver,
+        ) {
+            (Some(temperature), Some(energy), Some(trace)) => {
+                *temperature = *temperature + weight * Interval::point(trace.bath_temperature_k);
+                if trace.bath_sensible_energy_change_j != 0.0 {
+                    *energy =
+                        *energy + weight * Interval::point(trace.bath_sensible_energy_change_j);
+                }
+                for value in [*temperature, *energy] {
+                    if !value.lo().is_finite() || !value.hi().is_finite() {
+                        return Err(invalid("nonfinite counted receiver mean"));
+                    }
+                }
+            }
+            (None, None, None) => {}
+            _ => {
+                return Err(invalid(
+                    "sample histories do not share the same receiver boundary",
+                ));
+            }
+        }
         Ok(())
     }
 
     fn json(&self) -> String {
+        let receiver = match (self.receiver_temperature, self.receiver_energy) {
+            (Some(temperature), Some(energy)) => format!(
+                r#", "receiver_temperature":{},"receiver_sensible_energy_change":{}"#,
+                interval_json(temperature, "K"),
+                interval_json(energy, "J"),
+            ),
+            _ => String::new(),
+        };
         format!(
             concat!(
                 r#"{{"label":{},"elapsed_s":"{}","temperature":{},"released_crystallization_energy":{},"#,
-                r#""available_total":{},"available_per_final_mass":{}}}"#
+                r#""available_total":{},"available_per_final_mass":{}{}}}"#
             ),
             string(&self.label),
             self.elapsed_s,
             interval_json(self.temperature, "K"),
             interval_json(self.released, "J"),
             interval_json(self.available, "J"),
-            interval_json(self.per_mass, "J/g-final-article")
+            interval_json(self.per_mass, "J/g-final-article"),
+            receiver,
         )
     }
 }

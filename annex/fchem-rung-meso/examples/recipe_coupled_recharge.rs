@@ -9,22 +9,27 @@ mod composition;
 #[allow(dead_code)]
 #[path = "coupled_recharge/command.rs"]
 mod coupled;
+#[path = "thermal/documents.rs"]
+mod documents;
+#[path = "recipe_coupled_recharge/empirical.rs"]
+mod empirical;
+#[allow(dead_code)]
+#[path = "finite_bath_recharge.rs"]
+mod finite_bath;
 #[allow(dead_code)]
 #[path = "thermal/json.rs"]
 mod json;
-#[path = "thermal/documents.rs"]
-mod documents;
 #[path = "recipe_coupled_recharge/weighed.rs"]
 mod weighed;
-#[path = "recipe_coupled_recharge/empirical.rs"]
-mod empirical;
 
-use std::collections::BTreeMap;
-use std::process::ExitCode;
-use std::io::Read;
-use fchem_formulation::recipe::weighed::WeighedLatentInput;
 use fchem_formulation::RecipeDecl;
-use fchem_rung_meso::pcm_coupled_inventory::weighed::{WeighedThermalInventory, WeighedThermalPoint};
+use fchem_formulation::recipe::weighed::WeighedLatentInput;
+use fchem_rung_meso::pcm_coupled_inventory::weighed::{
+    WeighedThermalInventory, WeighedThermalPoint,
+};
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::process::ExitCode;
 
 use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take};
 use bound_pu::pu::quantity;
@@ -32,8 +37,8 @@ use bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, Result};
 use fchem_formulation::{CoreDscCard, DscBranch, IngredientId, PcmLatentBudget, QuantityInput};
 use fchem_rung_meso::pcm_coupled_inventory::{
-    BoundCoupledRecharge, CoupledRecipeBinding, CoupledRecipePoint, PcmRecipeThermalInventory,
-    SegmentThermalPoint,
+    BoundCoupledRecharge, BoundFiniteBathRecharge, CoupledRecipeBinding, CoupledRecipePoint,
+    PcmRecipeThermalInventory, SegmentThermalPoint,
 };
 use fchem_rung_meso::pcm_inventory::{AvailableMeltingCapacity, PopulationMaterialBinding};
 use json::{interval_json, sourced_json};
@@ -41,6 +46,12 @@ use json::{interval_json, sourced_json};
 pub struct PreparedRecipeCoupled {
     pub foam: foam::CompiledFoam,
     pub result: BoundCoupledRecharge,
+    pub growth_declarations: BTreeMap<String, String>,
+}
+
+pub struct PreparedRecipeFiniteBath {
+    pub foam: foam::CompiledFoam,
+    pub result: BoundFiniteBathRecharge,
     pub growth_declarations: BTreeMap<String, String>,
 }
 
@@ -63,6 +74,7 @@ pub fn execute_with_input(arguments: &[String], stdin: &mut impl Read) -> CliOut
         }
         match prepare_input(arguments, stdin)? {
             Prepared::Foam(prepared) => report(&prepared),
+            Prepared::FiniteFoam(prepared) => report_finite_bath(&prepared),
             Prepared::Weighed(output) => Ok(output),
         }
     })();
@@ -77,6 +89,7 @@ pub fn execute_with_input(arguments: &[String], stdin: &mut impl Read) -> CliOut
 
 enum Prepared {
     Foam(Box<PreparedRecipeCoupled>),
+    FiniteFoam(Box<PreparedRecipeFiniteBath>),
     Weighed(String),
 }
 
@@ -162,7 +175,22 @@ impl ThermalSelection {
 pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeCoupled> {
     match prepare_input(arguments, &mut std::io::empty())? {
         Prepared::Foam(prepared) => Ok(*prepared),
-        Prepared::Weighed(_) => Err(invalid("use execute_with_input for the measured article report")),
+        Prepared::FiniteFoam(_) => Err(invalid("use prepare_finite_bath for a finite receiver")),
+        Prepared::Weighed(_) => Err(invalid(
+            "use execute_with_input for the measured article report",
+        )),
+    }
+}
+
+pub fn prepare_finite_bath(arguments: &[String]) -> Result<PreparedRecipeFiniteBath> {
+    match prepare_input(arguments, &mut std::io::empty())? {
+        Prepared::FiniteFoam(prepared) => Ok(*prepared),
+        Prepared::Foam(_) => Err(invalid(
+            "finite recharge requires explicit receiver options",
+        )),
+        Prepared::Weighed(_) => Err(invalid(
+            "use execute_with_input for the measured article report",
+        )),
     }
 }
 
@@ -181,6 +209,8 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     let mut crystal_card = None;
     let mut shares = BTreeMap::new();
     let mut coupled_arguments = Vec::new();
+    let mut receiver_arguments = Vec::new();
+    let mut fixed_stages = false;
     // Delimiters are recognized only at option boundaries. A quoted source
     // equal to "--foam" or another flag is still an ordinary source string.
     let foam_arguments: &[String] = loop {
@@ -197,10 +227,18 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
                 break &[];
             }
             "--empirical" => {
-                set_once(&mut sample, empirical::Sample::parse(arguments, &mut cursor)?, flag)?;
+                set_once(
+                    &mut sample,
+                    empirical::Sample::parse(arguments, &mut cursor)?,
+                    flag,
+                )?;
             }
             "--balance-point" => {
-                set_once(&mut balance_point, empirical::point(arguments, &mut cursor)?, flag)?;
+                set_once(
+                    &mut balance_point,
+                    empirical::point(arguments, &mut cursor)?,
+                    flag,
+                )?;
             }
             "--feed-reading" => {
                 let f = take(arguments, &mut cursor, 2, flag)?;
@@ -286,6 +324,20 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
                     "the recipe derives total heat capacity and crystallization energy; independently authored totals cannot shadow its conserved inventory",
                 ));
             }
+            "--bath-capacity-j-k"
+            | "--bath-initial-temperature-k"
+            | "--bath-temperature-domain"
+            | "--bath-assumption"
+            | "--contact-stage" => {
+                let count = match flag.as_str() {
+                    "--bath-capacity-j-k" | "--bath-initial-temperature-k" => 4,
+                    "--bath-temperature-domain" => 2,
+                    "--bath-assumption" => 1,
+                    _ => 9,
+                };
+                receiver_arguments.push(flag.clone());
+                receiver_arguments.extend_from_slice(take(arguments, &mut cursor, count, flag)?);
+            }
             _ => {
                 let count = match flag.as_str() {
                     "--initial-temperature-k" | "--melting-onset-k" | "--relaxation-ratio" => 4,
@@ -312,16 +364,29 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
                     },
                     _ => return Err(invalid(format!("unknown recipe-coupled option {flag:?}"))),
                 };
+                fixed_stages |= flag == "--stage";
                 coupled_arguments.push(flag.clone());
                 coupled_arguments.extend_from_slice(take(arguments, &mut cursor, count, flag)?);
             }
         }
     };
+    let receiver = if receiver_arguments.is_empty() {
+        None
+    } else {
+        if fixed_stages {
+            return Err(invalid(
+                "a finite receiver cannot mix --contact-stage with prescribed --stage bath temperatures",
+            ));
+        }
+        Some(finite_bath::prepare_receiver(&receiver_arguments)?)
+    };
     let (slot, capsule, cycle, state, transfer) =
         material.ok_or_else(|| missing("--population-binding"))?;
     let crystal = crystal_card.ok_or_else(|| missing("--crystallization-dsc"))?;
-    let crystal_assumption = crystal_assumption.ok_or_else(|| missing("--crystallization-transfer"))?;
-    let capacity_assumption = capacity_assumption.ok_or_else(|| missing("--sensible-capacity-assumption"))?;
+    let crystal_assumption =
+        crystal_assumption.ok_or_else(|| missing("--crystallization-transfer"))?;
+    let capacity_assumption =
+        capacity_assumption.ok_or_else(|| missing("--sensible-capacity-assumption"))?;
     let specific = specific_capacity.ok_or_else(|| missing("--specific-sensible-capacity"))?;
     let binding = |formulation, melting: &CoreDscCard| CoupledRecipeBinding {
         melting: PopulationMaterialBinding {
@@ -354,12 +419,18 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         }
         let (recipe, weighing) = documents::read_pair(recipe_path, weighing_path, stdin)?;
         let declaration = RecipeDecl::from_toml(&recipe).map_err(design::formulation_error)?;
-        let input = WeighedLatentInput::from_toml(&declaration, &weighing).map_err(design::formulation_error)?;
+        let input = WeighedLatentInput::from_toml(&declaration, &weighing)
+            .map_err(design::formulation_error)?;
         let binding = binding(input.compiled.id(), &input.card);
         let prepare = |point: WeighedThermalPoint| -> Result<_> {
-            let inventory =
-                WeighedThermalInventory::select(&input, &crystal, &specific, point, binding.clone())
-                    .map_err(design::formulation_error)?;
+            let inventory = WeighedThermalInventory::select(
+                &input,
+                &crystal,
+                &specific,
+                point,
+                binding.clone(),
+            )
+            .map_err(design::formulation_error)?;
             let prepared = coupled::prepare_with_energy_and_capacity(
                 &coupled_arguments,
                 inventory.crystallization_energy_j().clone(),
@@ -369,28 +440,31 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         };
         if let Some(sample) = sample {
             return sample
-                .run(&input, &recipe, &weighing, checks, prepare)
+                .run(
+                    &input,
+                    &recipe,
+                    &weighing,
+                    checks,
+                    receiver.as_ref(),
+                    prepare,
+                )
                 .map(Prepared::Weighed);
         }
         let mut point = balance_point.ok_or_else(|| missing("--balance-point"))?;
         point.indicated_feed_g = feed_readings;
         let (inventory, prepared) = prepare(point)?;
-        let (trajectory, capacities) = inventory.coupled_recharge(
-            &prepared.population,
-            &prepared.stages,
-            prepared.controls,
-        )?;
-        return Ok(Prepared::Weighed(weighed::report(
+        let history = weighed::History::run(&inventory, &prepared, receiver.as_ref())?;
+        return Ok(Prepared::Weighed(history.report(
             &recipe,
             &weighing,
             &inventory,
-            &trajectory,
-            &capacities,
             &prepared.growth_declarations,
             checks,
         )?));
     }
-    if sample.is_some() || balance_point.is_some() || !feed_readings.is_empty() { return Err(invalid("balance selections require --weighed-article")); }
+    if sample.is_some() || balance_point.is_some() || !feed_readings.is_empty() {
+        return Err(invalid("balance selections require --weighed-article"));
+    }
     let foam = foam::compile_with_composition(foam_arguments)?;
     let selection =
         selection.ok_or_else(|| missing("--physical-point, --thermal-point or --segment-point"))?;
@@ -411,9 +485,16 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         inventory.crystallization_energy_j().clone(),
         inventory.sensible_capacity_j_k().clone(),
     )?;
-    let result = inventory
-        .couple(prepared.population)?
-        .coupled_recharge(&prepared.stages, prepared.controls)?;
+    let bound = inventory.couple(prepared.population)?;
+    if let Some((bath, stages)) = receiver {
+        let result = bound.finite_bath_recharge(&bath, &stages, prepared.controls)?;
+        return Ok(Prepared::FiniteFoam(Box::new(PreparedRecipeFiniteBath {
+            foam,
+            result,
+            growth_declarations: prepared.growth_declarations,
+        })));
+    }
+    let result = bound.coupled_recharge(&prepared.stages, prepared.controls)?;
     Ok(Prepared::Foam(Box::new(PreparedRecipeCoupled {
         foam,
         result,
@@ -458,12 +539,21 @@ fn shares_json(shares: &BTreeMap<String, Rational>) -> String {
                 string(&share.to_string()),
             )
         })
-        .collect::<Vec<_>>().join(",")
+        .collect::<Vec<_>>()
+        .join(",")
 }
-fn stages_json(trajectory: &fchem_rung_meso::pcm_coupled::CoupledRecharge, capacities: &[AvailableMeltingCapacity]) -> String {
-    trajectory
-        .traces()
-        .iter()
+fn stages_json(
+    trajectory: &fchem_rung_meso::pcm_coupled::CoupledRecharge,
+    capacities: &[AvailableMeltingCapacity],
+) -> String {
+    capacity_stages_json(trajectory.traces(), capacities)
+}
+fn capacity_stages_json<'a>(
+    traces: impl IntoIterator<Item = &'a fchem_rung_meso::pcm_coupled::CoupledTrace>,
+    capacities: &[AvailableMeltingCapacity],
+) -> String {
+    traces
+        .into_iter()
         .zip(capacities)
         .map(|(trace, capacity)| {
             format!(
@@ -473,11 +563,49 @@ fn stages_json(trajectory: &fchem_rung_meso::pcm_coupled::CoupledRecharge, capac
                 capacity_json(capacity),
             )
         })
-        .collect::<Vec<_>>().join(",")
+        .collect::<Vec<_>>()
+        .join(",")
 }
 pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
     let result = &prepared.result;
-    let inventory = result.bound().inventory();
+    report_foam_history(
+        &prepared.foam,
+        result.bound().inventory(),
+        "fchem.recipe-coupled-recharge.v1",
+        "coupled",
+        coupled::report(result.recharge(), &prepared.growth_declarations),
+        stages_json(result.recharge(), result.capacities()),
+        result.final_capacity(),
+    )
+}
+pub fn report_finite_bath(prepared: &PreparedRecipeFiniteBath) -> Result<String> {
+    let result = &prepared.result;
+    report_foam_history(
+        &prepared.foam,
+        result.bound().inventory(),
+        "fchem.recipe-finite-bath-recharge.v1",
+        "finite_bath",
+        finite_bath::report(result.recharge(), &prepared.growth_declarations),
+        capacity_stages_json(
+            result
+                .recharge()
+                .traces()
+                .iter()
+                .map(|trace| &trace.specimen),
+            result.capacities(),
+        ),
+        result.final_capacity(),
+    )
+}
+fn report_foam_history(
+    foam: &foam::CompiledFoam,
+    inventory: &PcmRecipeThermalInventory,
+    schema: &str,
+    history_field: &str,
+    thermal: String,
+    capacities: String,
+    final_capacity: &AvailableMeltingCapacity,
+) -> Result<String> {
     let binding = inventory.binding();
     let point = inventory.point();
     let material = &binding.melting;
@@ -499,21 +627,21 @@ pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
         ),
     };
     let shares = shares_json(&binding.class_melting_shares);
-    let capacities = stages_json(result.recharge(), result.capacities());
     Ok(format!(
         concat!(
-            r#"{{"schema":"fchem.recipe-coupled-recharge.v1","ok":true,"authority":"unadmitted","admitted":false,"model_status":"Estimated","grants":[],"source_documents_verified":false,"#,
+            r#"{{"schema":{},"ok":true,"authority":"unadmitted","admitted":false,"model_status":"Estimated","grants":[],"source_documents_verified":false,"#,
             r#""scope":"conditional selected recipe realization with common-temperature population feedback and separately allocated next-melt capacity","foam":{},"#,
             r#""binding":{{"formulation_id":{},"capsule_slot":{},"capsule_id":{},"recharge_cycle_index":{},"specimen_state":{},"melting_transfer":{},"crystallization_transfer":{},"sensible_capacity_assumption":{},"class_melting_shares":[{}]}},"#,
             r#""melting_dsc":{},"crystallization_dsc":{},"specific_sensible_capacity":{},"#,
             r#""selected_realization":{{{}"source":{},"original_supports_retained":true,"uncertainty_propagated_through_thermal_history":false,"escaped_co2_mass_g":{},"capsule_core_share":{},"crystallization_enthalpy_j_per_g_core":{},"specific_sensible_capacity_j_per_g_k":{},"final_mass_g":{},"core_mass_g":{},"shell_mass_g":{},"matrix_mass_g":{}}},"#,
             r#""thermal_inventory":{{"crystallization_energy":{},"sensible_capacity":{},"selected_full_melting_capacity":{},"selected_full_melting_per_final_mass":{},"original_full_melting_capacity":{},"original_full_crystallization_energy":{}}},"#,
-            r#""coupled":{},"stage_capacities":[{}],"final_next_melt_capacity":{},"#,
+            r#"{}:{},"stage_capacities":[{}],"final_next_melt_capacity":{},"#,
             r#""numerical_scope":"{}; they are not global numerical or physical uncertainty enclosures","#,
             r#""capsule_state":{{"intact_shell_number_fraction":{{"lo":"0","hi":"1"}},"intact_shell_core_mass_fraction":{{"lo":"0","hi":"1"}},"integrity_status":"unidentified","conserved_core_is_a_model_assumption":true}},"#,
             r#""scope_limits":{{"remelting":false,"leakage_or_damage":false,"internal_temperature_gradients":false,"phase_identification":false,"cycling_durability_prediction":false,"validated_product_prediction":false}}}}"#
         ),
-        prepared.foam.output,
+        string(schema),
+        foam.output,
         string(&material.expected_formulation.display()),
         string(&material.capsule_slot),
         string(&material.expected_capsule.display()),
@@ -545,9 +673,10 @@ pub fn report(prepared: &PreparedRecipeCoupled) -> Result<String> {
             inventory.original_crystallization_budget().total_batch_j,
             "J"
         ),
-        coupled::report(result.recharge(), &prepared.growth_declarations),
+        string(history_field),
+        thermal,
         capacities,
-        capacity_json(result.final_capacity()),
+        capacity_json(final_capacity),
         scope,
     ))
 }
@@ -569,6 +698,8 @@ fn help_json() -> String {
             "--feed-reading SLOT INDICATED_G (one per dispensed slot, with --balance-point)",
             "--empirical SOURCE (--count N --balance-point ... --feed-reading ...)+ (1 to 64 complete labelled selections for --weighed-article)",
             "--melting-share CLASS EXACT_SHARE (every coupled class, independent of exotherm shares, sum exactly to one)",
+            "--bath-capacity-j-k LO HI KIND SOURCE, --bath-initial-temperature-k LO HI KIND SOURCE, --bath-temperature-domain MIN_K MAX_K, --bath-assumption TEXT (together select a retained finite receiver)",
+            "--contact-stage LABEL DURATION_LO DURATION_HI KIND SOURCE G_LO G_HI KIND SOURCE (finite receiver only; cannot mix with --stage)",
             "Coupled options before --foam, excluding --crystallization-energy-j and --heat-capacity-j-k, which are derived from the recipe",
             "--foam FOAM_ARGUMENTS --bound-pu --recipe FILE RECIPE_BINDING_ARGUMENTS (include separate --core-dsc melting reference)",
         ].into_iter()),
@@ -579,6 +710,7 @@ fn help_json() -> String {
             "Full exotherm is selected core mass times crystallization DSC heat; sensible capacity is selected final mass times selected sensible specific capacity.",
             "The complete original class set persists across bath boundaries; class melting allocation is separately declared.",
             "Counted observations share one MAX_WORK allowance. Stage means weight whole trajectories by occurrence count and describe only the declared sample.",
+            "Finite-receiver histories preserve both temperatures and separate energy ledgers. Each counted article is an independent run from the same declared receiver initial condition, not multiple articles sharing one receiver.",
             "All predictions remain Estimated and unadmitted. DSC declarations do not establish capsule integrity, phase identity or cycling durability.",
         ].into_iter()),
         coupled::execute(&["--help".into()]).output,
