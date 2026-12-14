@@ -118,7 +118,7 @@ impl FilmGeometry {
 /// The selection source is distinct from the physical input's source.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectedCoefficient {
-    support: QuantityInput,
+    support: Box<QuantityInput>,
     selected: Rational,
     source: String,
 }
@@ -137,7 +137,7 @@ impl SelectedCoefficient {
             ));
         }
         Ok(Self {
-            support,
+            support: Box::new(support),
             selected,
             source,
         })

@@ -242,6 +242,10 @@ selected physical realization, and reports available next-melt capacity after ev
 material identities and distinct class allocations remain attached. See the
 [recipe coupled-recharge guide](docs/implementation/RECIPE_COUPLED_RECHARGE.md) for an editable, runnable control.
 
+Use [`--thermal-point` with a foam reaction](docs/implementation/RECIPE_COUPLED_RECHARGE.md#carry-a-foam-reaction-into-recharge)
+to derive escaped CO₂ and final article mass from the selected water reaction and gas retention. The report keeps
+the reaction balance alongside the temperature history and next-melt capacity.
+
 For a [counted sample of weighed articles](docs/implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles),
 use `--empirical` in the coupled command. Each observation keeps its own feed and finished mass readings, calibration
 and temperature history. The report averages J/g after dividing by each article's mass and retains the individual

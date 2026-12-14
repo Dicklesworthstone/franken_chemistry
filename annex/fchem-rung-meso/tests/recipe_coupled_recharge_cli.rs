@@ -3,6 +3,8 @@
 mod weighed_record;
 #[path = "support/counted_recharge.rs"]
 mod counted_recharge;
+#[path = "support/foam_selection.rs"]
+mod foam_selection;
 #[allow(dead_code)]
 #[path = "../examples/recipe_coupled_recharge.rs"]
 mod cli;
@@ -165,6 +167,7 @@ fn only_user_authored_inputs_run_and_help_explains_conditional_scope() {
     let help = cli::execute(&["--help".into()]);
     assert_eq!(help.exit_code, 0);
     assert!(help.output.contains("--physical-point"));
+    assert!(help.output.contains("--thermal-point"));
     assert!(help.output.contains("--class-growth"));
     assert!(help.output.contains("--melting-share"));
 }

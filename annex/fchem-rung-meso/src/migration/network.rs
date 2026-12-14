@@ -162,8 +162,8 @@ fn mass_support(
 
 #[derive(Debug, Clone, PartialEq)]
 enum NetworkState {
-    Original(NetworkSolution),
-    AfterScission(ScissionSolution),
+    Original(Box<NetworkSolution>),
+    AfterScission(Box<ScissionSolution>),
 }
 
 impl NetworkState {
@@ -204,7 +204,7 @@ impl NetworkMobileInventory {
         }
         Self::from_state(
             bound,
-            NetworkState::Original(solution.clone()),
+            NetworkState::Original(Box::new(solution.clone())),
             film_mass_kg,
             assignments,
             declared_non_sol,
@@ -231,7 +231,7 @@ impl NetworkMobileInventory {
         }
         Self::from_state(
             bound,
-            NetworkState::AfterScission(scission.clone()),
+            NetworkState::AfterScission(Box::new(scission.clone())),
             film_mass_kg,
             assignments,
             declared_non_sol,

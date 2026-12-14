@@ -481,7 +481,7 @@ fn cn_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<
     }
     Ok(Step {
         mass_kg: mass,
-        edge_transfers: edge_transfers,
+        edge_transfers,
     })
 }
 

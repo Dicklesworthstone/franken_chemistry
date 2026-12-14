@@ -32,7 +32,7 @@ from pathlib import Path
 
 args = json.loads(Path('docs/examples/recipe_coupled_recharge_args.json').read_text())
 subprocess.run([
-    'cargo', 'run', '--locked', '--manifest-path', 'annex/Cargo.toml',
+    'timeout', '850', 'cargo', 'run', '-j', '1', '--locked', '--manifest-path', 'annex/Cargo.toml',
     '-p', 'fchem-rung-meso', '--example', 'recipe_coupled_recharge', '--',
     *args,
 ], check=True)
@@ -107,9 +107,48 @@ heat is accounted separately and must not be folded into this input.
 A physical selection is evaluated inside the original joint composition support.
 Crystallization heat and sensible capacity selections must lie within their
 original property bounds. The original objects and exact selections remain in
-the result. Foam-level `--point`, `--reaction-point` and
-`--joint-latent-segment` refuse in this adapter: those are different conditioning
-requests and cannot be silently discarded or combined with `--physical-point`.
+the result. Choose exactly one source of the composition. Use `--physical-point`
+for direct input or `--thermal-point` to reuse a selected foam composition.
+
+## Carry a foam reaction into recharge
+
+If you already have a foam `--reaction-point`, the command can calculate the
+escaped gas from that allocation and use the resulting article mass throughout
+recharge. Supply only the crystallization heat, sensible specific capacity and
+their selection source before `--foam`. The foam argument list must supply
+either `--reaction-point` or `--point`.
+
+```text
+--thermal-point CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE
+--foam
+  --reaction-point WATER_DEMAND_EQ NONWATER_DEMAND_EQ SUPPLIED_NCO_EQ WATER_EXTENT_MOL RETAINED_CO2_FRACTION CORE_SHARE
+  ...
+```
+
+For a synthetic example, insert these lines after loading `args` in the
+first command above. Keep the remaining arguments unchanged.
+
+```python
+i = args.index("--retained-co2-fraction")
+args[i + 1] = "0"  # Allow retention from 0 to 1 in this example.
+i = args.index("--physical-point")
+args[i:i + 3] = ["--thermal-point"]  # Keep the two thermal values and source.
+i = args.index("--foam") + 1
+args[i:i] = ["--reaction-point", "240/1201", "0.175", "0.335", "0.09", "0.5", "0.85"]
+```
+
+The selected water reaction generates 0.09 × 44.009 = 3.96081 g CO₂ and
+retains half. Only the escaped 1.980405 g leaves the article. That loss
+reduces the sensible heat capacity by 19.80405 J/K at the selected 10 J/(g K).
+The retained core still supplies 1,275 J of crystallization heat. Inspect
+`foam.point.reaction` for the stream balance and `selected_realization` for
+the mass used by the thermal model.
+
+For the same composition without an allocation, substitute
+`--point 1.980405 0.85` for the entire `--reaction-point` group. This supplies
+only a gas loss and core share. Both paths retain the full melting reference.
+The adapter refuses `--dsc-point-j-g-core` and `--joint-latent-segment`
+because it cannot propagate those extra constraints through the history.
 
 ## Supply the complete coupled history
 

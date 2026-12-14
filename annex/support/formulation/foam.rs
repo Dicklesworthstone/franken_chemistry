@@ -249,6 +249,7 @@ pub struct CompiledFoam {
     pub dsc_card: Option<fchem_formulation::basis::pcm_budget::CoreDscCard>,
     /// A consumer must use this conditioning or explicitly refuse it, never silently drop it.
     pub has_joint_latent_conditioning: bool,
+    pub selected_dsc_j_per_g_core: Option<Rational>,
     pub selected_composition: Option<(Rational, Rational)>,
     pub output: String,
 }
@@ -343,6 +344,7 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
         gas,
         dsc_card,
         has_joint_latent_conditioning,
+        selected_dsc_j_per_g_core: options.point_enthalpy,
         selected_composition: point
             .as_ref()
             .map(|point| (point.escaped_g, point.core_share)),

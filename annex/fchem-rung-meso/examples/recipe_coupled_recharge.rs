@@ -7,7 +7,7 @@ pub(crate) use foam::bound_pu;
 #[path = "thermal/weighed.rs"]
 mod composition;
 #[allow(dead_code)]
-#[path = "coupled_recharge.rs"]
+#[path = "coupled_recharge/command.rs"]
 mod coupled;
 #[allow(dead_code)]
 #[path = "thermal/json.rs"]
@@ -75,13 +75,46 @@ pub fn execute_with_input(arguments: &[String], stdin: &mut impl Read) -> CliOut
 }
 
 enum Prepared {
-    Foam(PreparedRecipeCoupled),
+    Foam(Box<PreparedRecipeCoupled>),
     Weighed(String),
+}
+
+/// The thermal inputs accompany exactly one composition, supplied here or
+/// evaluated by the foam command from its complete reaction allocation.
+struct ThermalSelection {
+    composition: Option<(Rational, Rational)>,
+    crystallization: Rational,
+    sensible: Rational,
+    source: String,
+}
+
+impl ThermalSelection {
+    fn bind(self, foam: &foam::CompiledFoam) -> Result<CoupledRecipePoint> {
+        if foam.has_joint_latent_conditioning || foam.selected_dsc_j_per_g_core.is_some() {
+            return Err(invalid(
+                "coupled recharge requires the original melting support without --joint-latent-segment or --dsc-point-j-g-core",
+            ));
+        }
+        let (escaped_co2_mass_g, capsule_core_share) = match (self.composition, foam.selected_composition) {
+            (Some(point), None) | (None, Some(point)) => point,
+            (None, None) => return Err(missing("foam --point or --reaction-point with --thermal-point")),
+            (Some(_), Some(_)) => return Err(invalid(
+                "use --thermal-point instead of --physical-point with a foam --point or --reaction-point",
+            )),
+        };
+        Ok(CoupledRecipePoint {
+            escaped_co2_mass_g,
+            capsule_core_share,
+            crystallization_enthalpy_j_per_g_core: self.crystallization,
+            sensible_heat_capacity_j_per_g_k: self.sensible,
+            source: self.source,
+        })
+    }
 }
 
 pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeCoupled> {
     match prepare_input(arguments, &mut std::io::empty())? {
-        Prepared::Foam(prepared) => Ok(prepared),
+        Prepared::Foam(prepared) => Ok(*prepared),
         Prepared::Weighed(_) => Err(invalid("use execute_with_input for the measured article report")),
     }
 }
@@ -90,7 +123,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     design::bounded_arguments(arguments)?;
     let mut cursor = 0;
     let mut material = None;
-    let mut physical_point = None;
+    let mut selection = None;
     let mut balance_point = None;
     let mut sample = None;
     let mut feed_readings = BTreeMap::new();
@@ -143,18 +176,23 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
                     flag,
                 )?;
             }
-            "--physical-point" => {
-                let f = take(arguments, &mut cursor, 5, flag)?;
+            "--physical-point" | "--thermal-point" => {
+                let composition = if flag == "--physical-point" {
+                    let f = take(arguments, &mut cursor, 2, flag)?;
+                    Some((f[0].parse()?, f[1].parse()?))
+                } else {
+                    None
+                };
+                let f = take(arguments, &mut cursor, 3, flag)?;
                 set_once(
-                    &mut physical_point,
-                    CoupledRecipePoint {
-                        escaped_co2_mass_g: f[0].parse()?,
-                        capsule_core_share: f[1].parse()?,
-                        crystallization_enthalpy_j_per_g_core: f[2].parse()?,
-                        sensible_heat_capacity_j_per_g_k: f[3].parse()?,
-                        source: f[4].clone(),
+                    &mut selection,
+                    ThermalSelection {
+                        composition,
+                        crystallization: f[0].parse()?,
+                        sensible: f[1].parse()?,
+                        source: f[2].clone(),
                     },
-                    flag,
+                    "--physical-point or --thermal-point",
                 )?;
             }
             "--specific-sensible-capacity" => {
@@ -252,7 +290,9 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         class_melting_shares: shares,
     };
     if let Some((recipe_path, weighing_path, check_command)) = weighed_paths {
-        if physical_point.is_some() { return Err(invalid("a weighed article requires --balance-point and cannot accept a gas-loss --physical-point")); }
+        if selection.is_some() {
+            return Err(invalid("a weighed article requires balance selections and cannot accept --physical-point or --thermal-point"));
+        }
         if sample.is_some() && (balance_point.is_some() || !feed_readings.is_empty()) {
             return Err(invalid("do not mix single and counted balance selections"));
         }
@@ -298,11 +338,9 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     }
     if sample.is_some() || balance_point.is_some() || !feed_readings.is_empty() { return Err(invalid("balance selections require --weighed-article")); }
     let foam = foam::compile_with_composition(foam_arguments)?;
-    if foam.selected_composition.is_some() || foam.has_joint_latent_conditioning {
-        return Err(invalid(
-            "recipe coupled recharge requires its own explicit --physical-point; move foam point selections to that declaration and retain original supports; correlated latent segments require a provider that carries their full joint conditioning",
-        ));
-    }
+    let point = selection
+        .ok_or_else(|| missing("--physical-point or --thermal-point"))?
+        .bind(&foam)?;
     let melting = foam
         .dsc_card
         .as_ref()
@@ -312,7 +350,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
         &PcmLatentBudget::from_foam(&foam.gas, &slot, melting.clone())?,
         &PcmLatentBudget::from_foam(&foam.gas, &slot, crystal)?,
         specific,
-        physical_point.ok_or_else(|| missing("--physical-point"))?,
+        point,
         binding,
     )?;
     let prepared = coupled::prepare_with_energy_and_capacity(
@@ -323,11 +361,11 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
     let result = inventory
         .couple(prepared.population)?
         .coupled_recharge(&prepared.stages, prepared.controls)?;
-    Ok(Prepared::Foam(PreparedRecipeCoupled {
+    Ok(Prepared::Foam(Box::new(PreparedRecipeCoupled {
         foam,
         result,
         growth_declarations: prepared.growth_declarations,
-    }))
+    })))
 }
 
 fn dsc_json(card: &CoreDscCard) -> Result<String> {
@@ -452,6 +490,7 @@ fn help_json() -> String {
             "--specific-sensible-capacity LOW HIGH KIND SOURCE (J/(g K), sensible only, whole final article)",
             "--sensible-capacity-assumption ASSUMPTION (whole final article and complete queried temperature domain)",
             "--physical-point ESCAPED_CO2_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (explicit conditional selections within original supports)",
+            "--thermal-point CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (uses the foam --point or --reaction-point composition)",
             "--weighed-article RECIPE WEIGHING [--check-command] (final arguments, one file may use - for stdin)",
             "--check-command tests exact agreement with all programmed feed masses anywhere in the weighing support. The thermal history still uses --balance-point.",
             "--balance-point SCALE OFFSET_G INDICATED_ARTICLE_G CORE_SHARE CRYSTALLIZATION_J_PER_G_CORE SENSIBLE_J_PER_G_K SOURCE (with --weighed-article)",
@@ -464,7 +503,7 @@ fn help_json() -> String {
         strings([
             "No default material, temperature, kinetics, physical point or numerical controls.",
             "Original recipe, gas, DSC and sensible capacity supports remain beside the explicit selected realization.",
-            "Do not combine foam --point/--reaction-point/--joint-latent-segment with --physical-point; no extra conditioning is silently discarded.",
+            "Use exactly one composition source. Both foam modes require the full melting support without --joint-latent-segment or --dsc-point-j-g-core.",
             "Full exotherm is selected core mass times crystallization DSC heat; sensible capacity is selected final mass times selected sensible specific capacity.",
             "The complete original class set persists across bath boundaries; class melting allocation is separately declared.",
             "Counted observations share one MAX_WORK allowance. Stage means weight whole trajectories by occurrence count and describe only the declared sample.",
