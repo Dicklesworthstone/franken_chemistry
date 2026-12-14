@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>When the published digits cannot rank two foams</title><style>
+*{box-sizing:border-box}body{font:16px/1.48 system-ui;background:#f5f5ee;color:#1e3536;max-width:830px;padding:clamp(14px,4vw,38px);margin:auto}
+h1{font:normal clamp(32px,5vw,51px)/1.07 Georgia;margin:14px 0}h2{font-size:22px;line-height:1.25}
+section{border-top:3px solid #205950;padding:18px 0}small,footer,.ends{color:#455c60;font-size:14px}strong,table{font-variant-numeric:tabular-nums}
+input{accent-color:#086a5f}label{padding:6px 8px;cursor:pointer;display:inline-block;font-size:15px;border-radius:3px}
+input:checked+label{background:#17594e;color:white}#base:checked~.PW1-reversal,#alt:checked~.PW1{display:none}
+.row{display:grid;grid-template-columns:52px auto 83px;align-items:center;gap:4px 8px;margin:17px 0 0}
+.row small{grid-column:2/4}.row strong:last-of-type{text-align:right}.axis{height:9px;background:#d6dfda;position:relative}
+.axis span{position:absolute;top:0;bottom:0;background:#187b70}.axis b{position:absolute;top:-5px;transform:translateX(-50%);width:18px;height:18px;background:#be4b13;border-radius:50%;border:2px solid white}
+.ends{display:flex;justify-content:space-between;margin:12px 91px 20px 60px;border-top:1px solid #9aafac}
+table{font-size:15px;border-collapse:collapse;width:100%;background:white}td,th{padding:9px 7px;text-align:right;border-bottom:1px solid #ccdad6}th{background:#204544;color:white;font-weight:500}th:first-child,td:first-child{text-align:left}
+footer{overflow-wrap:anywhere}a{color:#075e55}@media(max-width:520px){td,th{font-size:13px}body{font-size:15px}label{font-size:13px}h2{font-size:18px}}
+</style><header><b>FRANKENCHEMISTRY &nbsp; / &nbsp; FOAM THERMAL PROPERTIES</b>
+<h1>Can rounding reverse the order of two foams?</h1>
+<p>Switch between the published P1 and PW1 inputs and a plausible rounding alternative for PW1. Both cases reproduce the same printed values. The second case is a mathematical example only.</p>
+<p>Orange dots show estimated effusivity √(kρcₚ) in W·s½/(m²·K). Teal bars show what fits all four rounded values, assuming α = k/(ρcₚ). Measurement uncertainties remain unstated.</p></header>
+<section><input id="base" name="scenario" type="radio" checked><label for="base">Printed inputs</label>
+<input id="alt" name="scenario" type="radio"><label for="alt">Rounding alternative</label><div class="PW1"><h2>PW1 is 0.3073 above P1</h2>
+<div class="row"><strong>P1</strong><div class="axis">
+<span style="left:5.25763%;right:30.17027%"></span><b style="left:37.06687%"></b></div>
+<strong>126.9267</strong><small>Rounding range &nbsp; 126.1314 – 127.7457</small></div><div class="row"><strong>PW1</strong><div class="axis">
+<span style="left:10.60214%;right:11.83366%"></span><b style="left:49.35831%"></b></div>
+<strong>127.2340</strong><small>Rounding range &nbsp; 126.2651 – 128.2042</small></div>
+<p class="ends"><span>126</span><span>127.25</span><span>128.5</span></p>
+<table><thead><tr><th>PW1 input</th><th>This case</th><th>Printed</th></tr></thead><tbody>
+<tr><td>Conductivity · W/(m·K)</td><td>0.066</td><td>0.066</td></tr>
+<tr><td>Density · kg/m³</td><td>84.0</td><td>84</td></tr>
+<tr><td>Sensible heat capacity · J/(kg·K)</td><td>2920</td><td>2920</td></tr>
+<tr><td>Implied diffusivity · mm²/s</td><td>0.269080</td><td>0.269</td></tr>
+</tbody></table></div><div class="PW1-reversal"><h2>PW1 is 0.2848 below P1</h2>
+<div class="row"><strong>P1</strong><div class="axis">
+<span style="left:5.25763%;right:30.17027%"></span><b style="left:37.06687%"></b></div>
+<strong>126.9267</strong><small>Rounding range &nbsp; 126.1314 – 127.7457</small></div><div class="row"><strong>PW1</strong><div class="axis">
+<span style="left:10.60214%;right:11.83366%"></span><b style="left:25.67404%"></b></div>
+<strong>126.6419</strong><small>Rounding range &nbsp; 126.2651 – 128.2042</small></div>
+<p class="ends"><span>126</span><span>127.25</span><span>128.5</span></p>
+<table><thead><tr><th>PW1 input</th><th>This case</th><th>Printed</th></tr></thead><tbody>
+<tr><td>Conductivity · W/(m·K)</td><td>0.0657</td><td>0.066</td></tr>
+<tr><td>Density · kg/m³</td><td>83.6</td><td>84</td></tr>
+<tr><td>Sensible heat capacity · J/(kg·K)</td><td>2920</td><td>2920</td></tr>
+<tr><td>Implied diffusivity · mm²/s</td><td>0.269139</td><td>0.269</td></tr>
+</tbody></table></div><p>The P1 inputs stay fixed. Even with all four rounding constraints, the sign of the difference is undetermined.</p></section>
+<section><h2>The second pair stays apart</h2><p>On this wider scale, PW05 remains below P05 for all feasible rounding choices.</p><div class="row"><strong>P05</strong><div class="axis">
+<span style="left:89.48610%;right:5.23739%"></span><b style="left:92.13628%"></b></div>
+<strong>107.6409</strong><small>Rounding range &nbsp; 106.8458 – 108.4288</small></div><div class="row"><strong>PW05</strong><div class="axis">
+<span style="left:18.06110%;right:76.69510%"></span><b style="left:20.66589%"></b></div>
+<strong>86.1998</strong><small>Rounding range &nbsp; 85.4183 – 86.9915</small></div><p class="ends"><span>80</span><span>95</span><span>110</span></p></section><section><b>What the calculation leaves open</b><p>Nearest-place rounding is an assumption. The bars are not confidence intervals. Comparing actual cooling requires matched measurements of heat transfer at the intended pressure, state and dwell time. These estimates grant no authority to rank products.</p></section><footer>Sobolciak, P.; Mrlik, M.; Popelka, A.; Minarik, A.; Ilcikova, M.; Srnec, P.; Nogellova, Z.; Ouederni, M.; Krupa, I. (2021) Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends. Polymers 13(12), 1987. https://doi.org/10.3390/polym13121987 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/) Tables 3 and 4, SI conversions and sensitivity calculation by FrankenChemistry. <a href="foamEstimate.json">Exact results and command inputs</a></footer></html>

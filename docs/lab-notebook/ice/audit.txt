@@ -1,0 +1,5 @@
+60/60 liquidus comparisons, direct quadrature, mass conversion and error totals OK
+459/459 split mass balances and mother liquor availability OK
+60 thermal ledgers OK
+334/334 joins, errors and direct roots OK, largest root mismatch in K 9.627723329685978e-08
+Completed without changing any forecasts.

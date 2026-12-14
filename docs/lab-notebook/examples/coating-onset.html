@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J-B-01 · Ideal gel onset</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#162f35;font:17px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:950px;margin:auto;padding:4vw 20px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em;line-height:1.1;margin:18px 0}
+small,.note{font-size:14px;color:#415a62}header{color:#146961;font:600 13px ui-monospace,monospace;letter-spacing:.055em}
+section{background:white;border:1px solid #c9d9d5;padding:clamp(14px,3vw,30px);border-radius:14px;margin:24px 0}
+button{border:1px solid #abc1bd;background:white;border-radius:7px;font:inherit;font-size:14px;padding:8px 12px;color:#193740;cursor:pointer}
+button[aria-pressed=true]{background:#16464d;color:white;border-color:#16464d}
+nav{display:flex;flex-wrap:wrap;gap:7px}input{accent-color:#116f69;width:100%;margin:6px 0}
+label{display:flex;justify-content:space-between;align-items:center;margin-top:20px}
+output{font:600 22px ui-monospace,monospace}.track{margin:30px 0 0;background:#f5f7f7;height:44px;border-radius:6px;position:relative}
+#band{height:100%;position:absolute;background:#c2e4db}.line{width:3px;height:100%;position:absolute;transform:translateX(-50%)}
+#dose{background:#05695b}#target{background:#bc601a}#mark{position:absolute;top:-5px;bottom:-5px;width:0;border-left:2px dashed #15262f}
+#ticks{display:flex;justify-content:space-between;font-size:13px;margin:5px 0 20px}
+table{width:100%;border-collapse:collapse;font-size:clamp(12px,2.5vw,16px)}th,td{text-align:left;padding:12px 4px;border-bottom:1px solid #dfe8e4}
+td:last-child,th:last-child{text-align:right}td:first-child{font-weight:600}
+#explain{background:#edf5f2;padding:12px;border-radius:6px}a{color:#09645b}summary{cursor:pointer}code{overflow-wrap:anywhere}
+</style>
+<main>
+<header>FRANKENCHEMISTRY &nbsp; / &nbsp; J-B-01 &nbsp; / &nbsp; ESTIMATED</header>
+<h1>When does this coating gel?</h1>
+<p>The illustrative batch commands <strong>41.53 g</strong> of trimer. Its labelled assays give an index of <strong>104.997562</strong>. Dosing to exactly 105 changes the ideal threshold by about seven millionths of conversion.</p>
+<section>
+<nav><button id="wide" aria-pressed="true">Full assay range</button><button id="near" aria-pressed="false">Zoom in on dosing</button></nav>
+<label for="p">Active-H conversion <output id="value" for="p"></output></label>
+<input type="range" min="0.62" max="0.66" step="0.00000001" id="p" value="0.63878">
+<div class="track" role="img" aria-label="Threshold range with two dose markers and the selected conversion">
+<div id="band"></div><div id="dose" class="line"></div><div id="target" class="line"></div><div id="mark"></div></div>
+<div id="ticks"><span id="low"></span><span id="high"></span></div>
+<p class="note">The shaded band covers the outer assay range. The dashed line marks your selected conversion. The two solid lines overlap at full scale.</p>
+<table><thead><tr><th>Input</th><th>Ideal onset</th><th>At selection</th></tr></thead><tbody>
+<tr><td style="color:#05695b">41.53 g</td><td id="a"></td><td id="sa"></td></tr>
+<tr><td style="color:#98430e">Exact index 105</td><td id="b"></td><td id="sb"></td></tr>
+<tr><td>41.53 g, ranged</td><td>0.62433 – 0.65384</td><td id="sr"></td></tr>
+</tbody></table>
+<p id="explain" aria-live="polite"></p><button id="example">Return to 0.63878</button>
+</section>
+<details open><summary><strong>How to interpret this example</strong></summary>
+<p>The two input choices give opposite answers at 0.63878. The assay ranges allow either result. Distinguishing real films would require measurements of the actual batch, its functionality distribution, conversion and gel onset.</p>
+<p class="note">Fixed ideal functionalities of 2, 3, 3 for diol, triol and trimer, with 0.06 g of water as an ideal bifunctional linker. Assay ranges use OH numbers of 108–116 and 320–340 mg KOH/g and trimer NCO of 21.5–22.1%. Equal reactivity, independent branches and no cycles. The shaded interval assigns no probabilities. No modulus, tack, cure time or admission grant follows.</p>
+<p class="note">Independent arithmetic for candidate 27b869f. Rust execution pending. <a href="jb01.json">Nominal inputs and sol fractions</a> · <a href="jb01_sweep.json">Sweep results</a></p></details>
+</main>
+<script>
+const el=id=>document.getElementById(id), p=el("p");
+const A=Math.sqrt(6100465829017/14950724235200),B=Math.sqrt(14519379/35582560);
+const lower=Math.sqrt(2406605785759/6174065375360),upper=Math.sqrt(12368834387273/28932570064000);
+const clamp=x=>Math.min(1,Math.max(0,x));
+function show(){
+ const x=Number(p.value),l=Number(p.min),h=Number(p.max),pos=v=>100*clamp((v-l)/(h-l));
+ el("value").textContent=x.toFixed(8);
+ for(const [id,v] of [["dose",A],["target",B],["mark",x],["band",lower]])el(id).style.left=pos(v)+"%";
+ el("band").style.width=(pos(upper)-pos(lower))+"%";
+ el("low").textContent=p.min;el("high").textContent=p.max;
+ el("a").textContent=A.toFixed(9);el("b").textContent=B.toFixed(9);
+ el("sa").textContent=x>A?"Gel":"No gel";el("sb").textContent=x>B?"Gel":"No gel";
+ el("sr").textContent=x<=lower?"No gel":x>upper?"Gel":"Both possible";
+ el("explain").textContent=x<=lower?"Every assay combination in the model is at or below gel onset.":x>upper?"Every assay combination in the model gives positive gel.":x>A&&x<=B?"Only the commanded dose gives positive gel at the labelled assays. Changing the assays can reverse that conclusion.":"The two nominal calculations agree here. The ranged calculation still admits both outcomes.";
+}
+function zoom(close){
+ const prior=Number(p.value);
+ p.min=close?"0.63877":"0.62";p.max=close?"0.63880":"0.66";
+ p.value=prior<Number(p.min)||prior>Number(p.max)?0.63878:prior;
+ el("wide").setAttribute("aria-pressed",String(!close));el("near").setAttribute("aria-pressed",String(close));show();
+}
+el("wide").onclick=()=>zoom(false);el("near").onclick=()=>zoom(true);el("example").onclick=()=>{p.value=0.63878;show()};p.oninput=show;zoom(true);
+</script></html>

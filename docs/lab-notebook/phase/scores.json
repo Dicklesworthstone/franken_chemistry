@@ -1,0 +1,76 @@
+{
+  "ACS2022": {
+    "n": 3,
+    "pairs": 3,
+    "mae": 0.9084,
+    "bias": 0.0726,
+    "within3": 3,
+    "max_abs": 1.2537,
+    "base_mae": 6.27,
+    "gain_pct": 85.5123,
+    "test": true,
+    "mae_pp": 5.1743,
+    "heat_mape": 5.2841
+  },
+  "Zhou2023": {
+    "n": 8,
+    "pairs": 8,
+    "mae": 2.2677,
+    "bias": 0.9022,
+    "within3": 6,
+    "max_abs": 5.821,
+    "base_mae": 7.375,
+    "gain_pct": 69.2519,
+    "test": true,
+    "mae_pp": 1.9663,
+    "heat_mape": 11.9002
+  },
+  "Sari2005": {
+    "n": 3,
+    "pairs": 3,
+    "mae": 2.2985,
+    "bias": 2.0627,
+    "within3": 2,
+    "max_abs": 4.1996,
+    "base_mae": 8.9167,
+    "gain_pct": 74.2227,
+    "test": false,
+    "mae_pp": 5.4234,
+    "heat_mape": 12.1255
+  },
+  "Sari2004": {
+    "n": 3,
+    "pairs": 3,
+    "mae": 2.4322,
+    "bias": 2.4322,
+    "within3": 2,
+    "max_abs": 3.3693,
+    "base_mae": 8.8167,
+    "gain_pct": 72.4135,
+    "test": false,
+    "mae_pp": 3.9924,
+    "heat_mape": 12.603
+  },
+  "Liquid": {
+    "n": 45,
+    "pairs": 5,
+    "mae": 1.2592,
+    "bias": 0.6923,
+    "within3": 40,
+    "max_abs": 4.9503,
+    "base_mae": 5.6468,
+    "gain_pct": 77.7003,
+    "test": true
+  },
+  "Crystal": {
+    "n": 9,
+    "pairs": 1,
+    "mae": 0.9029,
+    "bias": 0.3317,
+    "within3": 9,
+    "max_abs": 2.2995,
+    "base_mae": 6.289,
+    "gain_pct": 85.6427,
+    "test": true
+  }
+}

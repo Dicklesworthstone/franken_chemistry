@@ -1,0 +1,14 @@
+{
+  "temperature_K": 298.15,
+  "pressure_kPa": 101,
+  "frequency_MHz": 3,
+  "interpolation": "reduced",
+  "components": {
+    "A": {"kg_mol": 0.060, "rho": 800, "c": 1250, "n": 1.38},
+    "B": {"kg_mol": 0.100, "rho": 1000, "c": 1450, "n": 1.45}
+  },
+  "pairs": [
+    {"ids": ["A", "B"], "samples": [{"x": 0.5, "rho": 920, "c": 1390, "n": 1.415}]}
+  ],
+  "x": {"A": 0.25, "B": 0.75}
+}

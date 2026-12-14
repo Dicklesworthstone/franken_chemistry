@@ -1,0 +1,614 @@
+"""Off-graph BD-554 reference calculation. See README.md for assumptions and units."""
+import argparse
+from dataclasses import dataclass
+from fractions import Fraction
+from itertools import product
+import json
+from math import exp, fsum, isfinite, log, prod
+from pathlib import Path
+import runpy
+
+R = 8.31446261815324
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+@dataclass(frozen=True)
+class Solid:
+    g_mol: float
+    tm_K: float
+    fusion_J_mol: float
+    delta_cp_J_mol_K: float = 0
+
+    def __post_init__(self):
+        positive = (self.g_mol, self.tm_K, self.fusion_J_mol)
+        for value in (*positive, self.delta_cp_J_mol_K):
+            require(type(value) in (int, float) and isfinite(value), "non-numeric pure property")
+        require(min(positive) > 0, "nonpositive pure property")
+
+    def fusion(self, t):
+        # Integrate d ln(x_sat)/dT = delta_h(T)/(R T^2) back from the melting point.
+        dh = self.fusion_J_mol + self.delta_cp_J_mol_K * (t - self.tm_K)
+        require(dh > 0 and isfinite(dh), "fusion heat crosses zero on the model interval")
+        log_x = (self.fusion_J_mol * (1 / self.tm_K - 1 / t)
+                 + self.delta_cp_J_mol_K * (log(t / self.tm_K) + self.tm_K / t - 1)) / R
+        require(isfinite(log_x) and log_x > -700, "saturation outside numeric range")
+        return log_x, dh
+
+    def at(self, t):
+        log_x, dh = self.fusion(t)
+        return exp(min(1., log_x)), dh  # Any saturation above unity is inactive.
+
+
+def equilibrium(solids, grams, t):
+    """Solve L = sum(min(n_i, s_i L)) on the stable branch, per compartment."""
+    require(len(grams) == len(solids) and all(g > 0 and isfinite(g) for g in grams),
+            "expected strictly positive component masses")
+    n = [g / p.g_mol for g, p in zip(grams, solids)]
+    s, h = zip(*(p.at(t) for p in solids))
+    require(abs(fsum(s) - 1) > 1e-10, "coexistence at endpoint needs a phase fraction or shifted temperature")
+    liquid = [0.] * len(n)
+    if fsum(s) > 1:
+        # Removing supersaturated species can only reduce L. At least one remains exhausted.
+        available = set(range(len(n)))
+        for _ in n:
+            free = fsum(n[i] for i in available)
+            denom = 1 - fsum(x for i, x in enumerate(s) if i not in available)
+            require(denom > 0 and free > 0, "ill-conditioned liquid fraction")
+            total = free / denom
+            excess = {i for i in available if n[i] > total * s[i]}
+            if not excess:
+                liquid = [min(amount, total * x) for amount, x in zip(n, s)]
+                require(abs(fsum(liquid) - total) <= 1e-10 * total, "liquid mole balance failed")
+                break
+            available -= excess
+        else:
+            raise ValueError("no stable partition")
+    return fsum(m * d for m, d in zip(liquid, h)), fsum(m * p.g_mol for m, p in zip(liquid, solids))
+
+
+def state(cells, weights, t):
+    totals = [equilibrium([p for p, _ in cell],
+                          [fsum(weights[j] for j in indices) for _, indices in cell], t)
+              for cell in cells]
+    total = fsum(weights)
+    fraction = fsum(m for _, m in totals) / total
+    require(0 <= fraction <= 1 + 1e-12, "invalid liquid mass balance")
+    return dict(K=t, excess_J_g=fsum(h for h, _ in totals) / total,
+                liquid_mass_fraction=min(1., fraction))
+
+
+def branches(cell, t, size):
+    """All possible solid sets at t. Each gives linear inequalities and an enthalpy form."""
+    import numpy as np
+
+    rows = np.zeros((len(cell), size))
+    for k, (p, indices) in enumerate(cell):
+        rows[k, indices] = 1 / p.g_mol
+    s, h = map(np.array, zip(*(p.at(t) for p, _ in cell)))
+    require(abs(fsum(s) - 1) > 1e-10, "ambiguous phase fraction")
+    if fsum(s) < 1:
+        yield frozenset(range(len(cell))), [], np.zeros(size)
+        return
+    # For the set S of species with crystals remaining, n_liq_i = s_i L in S
+    # and n_liq_i = n_i elsewhere. The material balance determines L.
+    for flags in product(*[(False, True) if x < 1 else (False,) for x in s]):
+        active = frozenset(i for i, flag in enumerate(flags) if flag)
+        denom = 1 - fsum(s[i] for i in active)
+        if denom <= 0:
+            continue
+        require(denom > 1e-11, "ill-conditioned saturation boundary")
+        total = rows[np.logical_not(flags)].sum(axis=0) / denom
+        sat = s[:, None] * total
+        residuals = [sat[i] - row if i in active else row - sat[i]
+                     for i, row in enumerate(rows)]
+        yield active, residuals, h @ np.where(np.array(flags)[:, None], sat, rows)
+
+
+def window(cells, masses, cold, hot):
+    a, b = [state(cells, masses, t) for t in (cold, hot)]
+    heat = b["excess_J_g"] - a["excess_J_g"]
+    require(isfinite(heat), "nonfinite enthalpy")
+    return dict(cold=a, hot=b, window_J_g=heat)
+
+
+def optimize(cells, names, support, cold, hot):
+    """Linear-fractional optimization on every feasible pair of phase regions."""
+    import numpy as np
+    from scipy.optimize import linprog
+
+    readings, scale, offset = support
+    ratios = [float(d / a) for d, a in product(offset, scale)]
+    u_lo, u_hi = min(ratios), max(ratios)
+    # z_i = (reading_i + u) w, w = 1 / sum(reading_i + u), v = u w.
+    # Normalize the mass scale so the optimization is invariant to batch size.
+    ref = float(sum(hi for _, hi in readings))
+    require(ref > 0 and isfinite(ref), "invalid reference mass")
+    size = len(names) + 2
+    z = np.eye(size)
+    w, v = z[-2:]
+    limits = [u_lo / ref * w - v, v - u_hi / ref * w]
+    for i, (lo, hi) in enumerate(readings):
+        limits.extend([float(lo) / ref * w + v - z[i], z[i] - float(hi) / ref * w - v])
+    require(sum(len(c) for c in cells) <= 10, "too many components for phase enumeration")
+    options = []
+    for cell in cells:
+        low, high = [list(branches(cell, t, size)) for t in (cold, hot)]
+        # As T rises, every saturation limit rises and the liquid inventory cannot fall.
+        options.append([(a + b, y - x) for start, a, x in low for end, b, y in high
+                        if end <= start])
+        require(prod(map(len, options)) <= 4096, "phase enumeration exceeds 4096 regions")
+    extrema = {}
+    feasible = 0
+    for branch in product(*options):
+        constraints = np.array(limits + [row for rr, _ in branch for row in rr])
+        norm = np.abs(constraints).max(axis=1)
+        constraints = constraints[norm > 0] / norm[norm > 0, None]
+        objective = sum(h for _, h in branch)
+        require(np.isfinite(objective).all() and np.isfinite(constraints).all(), "nonfinite phase region")
+        for sign, label in ((1, "min"), (-1, "max")):
+            result = linprog(sign * objective / max(1., abs(objective).max()),
+                             A_ub=constraints, b_ub=np.zeros(len(constraints)),
+                             A_eq=[z[:-2].sum(axis=0)], b_eq=[1.],
+                             bounds=[(0, None)] * (size - 1) + [(None, None)],
+                             method="highs", options={"primal_feasibility_tolerance": 1e-9,
+                                                      "dual_feasibility_tolerance": 1e-9})
+            if sign == 1 and result.status == 2:
+                break
+            require(result.success, "phase region optimization failed")
+            answer = witness(result.x, ref, support, names, u_lo, u_hi)
+            value = window(cells, list(answer["mass_g"].values()), cold, hot)["window_J_g"]
+            require(abs(value - objective @ result.x) <= 2e-6 * max(1, abs(value)),
+                    "phase solution disagrees with direct mass balance")
+            if label not in extrema or sign * value < sign * extrema[label]["window_J_g"]:
+                extrema[label] = dict(window_J_g=value, **answer)
+        else:
+            feasible += 1
+    require(feasible > 0, "no feasible weighing realization")
+    return dict(regions=prod(map(len, options)), feasible=feasible, **extrema)
+
+
+def witness(solution, ref, support, names, u_lo, u_hi):
+    readings, scale, offset = support
+    w, v = solution[-2:]
+    require(w > 0, "nonpositive normalization")
+    u = min(u_hi, max(u_lo, float(v * ref / w)))
+    # Intersect the calibration box with offset = u * scale.
+    a = float(scale[0])
+    if u:
+        a = min(float(scale[1]), max(a, min(float(d) / u for d in offset)))
+    # Produce a replayable choice on a fixed decimal grid. Keep non-grid support
+    # endpoints exact and check that snapping didn't change the result.
+    def select(value, bounds):
+        return min(bounds[1], max(bounds[0], Fraction(round(value * 10**9), 10**9)))
+
+    a = select(a, scale)
+    d = select(float(a) * u, offset)
+    args = ["--balance-point", str(a), str(d), "modeled-window-extreme"]
+    indicated = {}
+    corrected = {}
+    for name, (lo, hi), z in zip(names, readings, solution[:-2]):
+        g = select(float(z * ref / w - u), (lo, hi))
+        args.extend(["--feed-reading", name, str(g)])
+        indicated[name], corrected[name] = str(g), float(g * a + d)
+    total = fsum(corrected.values())
+    require(total > 0 and all(abs(m / total - z) < 1e-7
+                              for m, z in zip(corrected.values(), solution[:-2])),
+            "could not replay the weighing witness")
+    return dict(scale=str(a), offset_g=str(d), indicated_g=indicated, mass_g=corrected, recipe_args=args)
+
+
+def unique(pairs):
+    out = {}
+    for k, v in pairs:
+        require(k not in out, f"duplicate field or slot {k}")
+        out[k] = v
+    return out
+
+
+def document(source):
+    def number(token):
+        value = float(token)
+        require(isfinite(value), "expected finite JSON numbers")
+        return value
+
+    data = json.load(source, object_pairs_hook=unique, parse_float=number, parse_constant=number)
+    require(isinstance(data, dict), "expected a JSON object for each supplied input")
+    return data
+
+
+def read(path):
+    with Path(path).open(encoding="utf8") as source:
+        return document(source)
+
+
+def read_optional(path):
+    # Only an omitted option can select the default model or programmed recipe.
+    return None if path is None else read(path)
+
+
+def rational(x):
+    require(isinstance(x, str) and len(x) <= 100 and "e" not in x.lower(), "expected rational string")
+    return Fraction(x)
+
+
+def interval(row, unit):
+    lo, hi = rational(row["lo"]), rational(row["hi"])
+    require(row["unit"] == unit and lo <= hi, "invalid interval or unit")
+    return lo, hi
+
+
+def digest(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(c in "0123456789abcdef" for c in value))
+
+
+def check_normalization(record, weighing, slots, support):
+    """Recompute the optional Rust normalization and projections from raw balance support."""
+    readings, scales, offsets = support
+    ratios = [d / a for a, d in product(scales, offsets)]
+    u = min(ratios), max(ratios)
+    norm = weighing["normalization"]
+    lower = sum(lo + u[0] for lo, _ in readings.values())
+    require(norm["class"] == "AffineOverPositiveAffine"
+            and interval(norm["offset_over_scale"], "g") == u and lower > 0
+            and rational(norm["total_over_scale_min_g"]) == lower
+            and weighing["method"] == "exact-monotone-ratio-extrema"
+            and rational(weighing["residual_gap"]) == 0, "inconsistent normalization proof")
+
+    def project(members):
+        # Opposing indication corners, then the two endpoints of the common offset/scale.
+        # A ratio of affine functions with positive denominator is monotone or constant.
+        def ratio(side, v):
+            inside = sum(r[side] + v for k, r in readings.items() if k in members)
+            outside = sum(r[1-side] + v for k, r in readings.items() if k not in members)
+            return inside / (inside + outside)
+
+        return min(ratio(0, v) for v in u), max(ratio(1, v) for v in u)
+
+    for k, slot in slots.items():
+        require(interval(slot["fraction_projection"], "1") == project({k}),
+                "inconsistent slot projection")
+    require(isinstance(record["basis_steps"], list) and isinstance(norm["groups"], list)
+            and all(isinstance(s["members"], list) for s in record["basis_steps"]),
+            "expected lists of normalization groups and member slots")
+    steps = unique((s["basis"], s["members"]) for s in record["basis_steps"])
+    groups = unique((g["group"], g) for g in norm["groups"])
+    require(steps.keys() == groups.keys() | {"feed"} and "feed" not in groups
+            and len(steps["feed"]) == len(slots) and set(steps["feed"]) == slots.keys(),
+            "inconsistent feed groups")
+    for k, g in groups.items():
+        require(isinstance(g["members"], list), "expected a group member list")
+        members = set(g["members"])
+        require(members and members <= slots.keys() and members == set(steps[k])
+                and len(g["members"]) == len(steps[k]) == len(members)
+                and rational(g["residual_gap"]) == 0
+                and interval(g["feed_fraction"], "1") == project(members),
+                "inconsistent group projection")
+
+
+def check_article(weighing, readings, scales, offsets):
+    """Replay the whole-article box and selected checkpoint on the feed balance."""
+    article = weighing["article"]
+    cal = weighing["calibration"]
+
+    def sourced(s):
+        return isinstance(s, str) and s.strip() and s.isprintable() and len(s.encode()) <= 4096
+
+    require(article["basis"] == "whole-finished-article" and article["admitted"] is False
+            and article["method"] == "shared-calibration-loss-and-retention-extrema"
+            and rational(article["residual_gap"]) == 0 and sourced(article["source"])
+            and sourced(article["feed_source"]) and article["feed_source"] == weighing["source"]
+            and sourced(article["calibration_source"]) and article["calibration_source"] == cal["source"],
+            "different article checkpoint, feed or calibration")
+    indicated = interval(article["indicated"], "g")
+    mass = tuple(indicated[i]*scales[i] + offsets[i] for i in (0, 1))
+    require(indicated[0] >= 0 and mass[0] > 0 and interval(article["corrected_mass"], "g") == mass,
+            "inconsistent or nonpositive article mass support")
+    # Each feed indication has an offset, the whole article has just one.
+    # The raw difference can change sign so test both scale endpoints.
+    def loss(i, choose):
+        delta = sum(r[i] for r in readings.values()) - indicated[1-i]
+        return choose(a*delta for a in scales) + (len(readings)-1)*offsets[i]
+
+    losses = loss(0, min), loss(1, max)
+    require(losses[0] >= 0 and interval(article["unassigned_net_loss"], "g") == losses,
+            "inconsistent net loss or possible mass gain")
+    require(isinstance(article["retained"], list), "expected retained article slots")
+    retained = unique((r["slot"], r) for r in article["retained"])
+    require(retained.keys() <= readings.keys() and all(sourced(r["retention_source"]) for r in retained.values()),
+            "unknown retained slot or missing retention source")
+
+    def projection(names):
+        # At fixed readings this ratio is monotone or constant in offset/scale.
+        def bound(i, choose):
+            raw = sum(readings[k][i] for k in names)
+            return choose((a*raw + len(names)*d)/(a*indicated[1-i] + d)
+                          for a, d in product(scales, offsets))
+        return bound(0, min), bound(1, max)
+
+    for name, row in retained.items():
+        require(interval(row["fraction_projection"], "1") == projection([name]),
+                "inconsistent retained fraction projection")
+    lo, hi = projection(retained)
+    require(hi <= 1 and interval(article["remainder_fraction_projection"], "1") == (1-hi, 1-lo),
+            "inconsistent or negative remainder support")
+
+
+def check_article_point(article, point):
+    """Call only after replaying every feed reading and the article support."""
+    selected = point["article"]
+    require(isinstance(selected, dict) and selected.keys() == {
+        "indicated_g", "corrected_g", "unassigned_net_loss_g", "retained", "remainder_fraction"},
+        "expected only final readings and whole-article fractions")
+    raw = rational(selected["indicated_g"])
+    lo, hi = interval(article["indicated"], "g")
+    mass = raw*rational(point["scale"]) + rational(point["offset_g"])
+    feed = {s["slot"]: rational(s["corrected_g"]) for s in point["slots"]}
+    require(lo <= raw <= hi and mass == rational(selected["corrected_g"])
+            and sum(feed.values()) - mass == rational(selected["unassigned_net_loss_g"]),
+            "inconsistent article reading, corrected mass or net loss")
+    require(isinstance(selected["retained"], list) and all(
+        isinstance(s, dict) and s.keys() == {"slot", "fraction"} for s in selected["retained"]),
+        "expected selected retained slots")
+    shares = unique((r["slot"], rational(r["fraction"])) for r in selected["retained"])
+    require(shares == {r["slot"]: feed[r["slot"]]/mass for r in article["retained"]}
+            and sum(shares.values()) + rational(selected["remainder_fraction"]) == 1,
+            "inconsistent retained fractions or article remainder")
+
+
+def bind(record, weighing, amounts):
+    require(weighing["schema"] == "fchem.weighed-feed.v1" and weighing["ok"] is True
+            and weighing["admitted"] is False and weighing["basis"] == "dispensed-feed"
+            and weighing["support"] == "one shared scale and offset; box of net indications",
+            "expected a shared balance feed report")
+    require(isinstance(record["formulation_id"], str) and record["formulation_id"].strip()
+            and digest(weighing["recipe_blake3"]) and weighing["formulation_id"] == record["formulation_id"]
+            and weighing["recipe_blake3"] == record["input"]["document_blake3"], "different recipe")
+    require(weighing.get("origin") in ("illustrative", "batch_record")
+            and digest(weighing.get("weighing_record_blake3")), "invalid weighing origin or digest")
+    slots = unique((s["slot"], s) for s in weighing["slots"])
+    require(slots.keys() == amounts.keys(), "weighing slot mismatch")
+    cal = weighing["calibration"]
+    scale, offset = interval(cal["scale"], "1"), interval(cal["offset"], "g")
+    require(scale[0] > 0, "nonpositive scale")
+    readings = []
+    for name, amount in amounts.items():
+        slot = slots[name]
+        require(rational(slot["programmed_g"]) == amount, "different programmed mass")
+        bounds = interval(slot["indicated"], "g")
+        require(bounds[0] >= 0 and bounds[0] * scale[0] + offset[0] > 0,
+                "each slot must remain present on the entire support")
+        readings.append(bounds)
+    require(interval(weighing["corrected_total"], "g") == tuple(
+        sum(r[i] * scale[i] + offset[i] for r in readings) for i in (0, 1)), "inconsistent total")
+    if "normalization" in weighing:
+        check_normalization(record, weighing, slots, (dict(zip(amounts, readings)), scale, offset))
+    if "article" in weighing:
+        check_article(weighing, dict(zip(amounts, readings)), scale, offset)
+    return readings, scale, offset
+
+
+def ratio_witnesses(names, support, numerator, denominator):
+    """Two attainable mass-ratio endpoints. Neither bounds a nonlinear response."""
+    readings, scales, offsets = support
+    limits = dict(zip(names, readings, strict=True))
+    require(len(limits) == len(readings) and numerator != denominator
+            and {numerator, denominator} <= limits.keys(),
+            "choose two distinct feed slots")
+    require(0 < scales[0] <= scales[1] and offsets[0] <= offsets[1]
+            and all(0 <= lo <= hi and lo*scales[0]+offsets[0] > 0 for lo, hi in readings),
+            "need positive corrected mass over the full balance support")
+    for side, choose in enumerate((min, max)):
+        selected = {k: (lo+hi)/2 for k, (lo, hi) in limits.items()}
+        selected[numerator] = limits[numerator][side]
+        selected[denominator] = limits[denominator][1-side]
+
+        def ratio(calibration):
+            a, d = calibration
+            return (a*selected[numerator]+d) / (a*selected[denominator]+d)
+
+        # For fixed readings the ratio is monotone in d/a. All four corners are admissible.
+        a, d = choose(product(scales, offsets), key=ratio)
+        yield dict(scale=str(a), offset_g=str(d), indicated_g={k: str(g) for k, g in selected.items()},
+                   mass_ratio=str(ratio((a, d))), mass_g={k: float(a*g+d) for k, g in selected.items()})
+
+
+def selected_masses(point, names, support, *, groups=None):
+    readings, scale, offset = support
+    a, d = rational(point["scale"]), rational(point["offset_g"])
+    require(scale[0] <= a <= scale[1] and offset[0] <= d <= offset[1], "unsupported calibration point")
+    slots = unique((s["slot"], s) for s in point["slots"])
+    require(slots.keys() == set(names), "balance point slot mismatch")
+    masses = []
+    for name, (lo, hi) in zip(names, readings, strict=True):
+        row = slots[name]
+        g = rational(row["indicated_g"])
+        m = g * a + d
+        require(lo <= g <= hi and m == rational(row["corrected_g"]), "inconsistent balance reading")
+        masses.append(m)
+    total = sum(masses)
+    require(total == rational(point["corrected_total_g"]) and all(
+        rational(slots[k]["fraction"]) == m / total for k, m in zip(names, masses)
+    ), "balance point does not close")
+    if groups is not None:
+        # Check the actual corrected masses before rounding them to floats.
+        # Projected group endpoints need not belong to this selection.
+        require(isinstance(point.get("groups"), list), "missing selected balance groups")
+        selected = unique((g["group"], g) for g in point["groups"])
+        require(selected.keys() == groups.keys(), "selected balance groups differ from the support")
+        grams = dict(zip(names, masses, strict=True))
+        for key, row in selected.items():
+            mass = sum(grams[name] for name in groups[key])
+            require(mass == rational(row["corrected_g"]) and mass / total == rational(row["feed_fraction"]),
+                    "inconsistent selected group mass or feed fraction")
+    return list(map(float, masses))
+
+
+def selected_feed(record, weighing, amounts):
+    """Bind one conditional point for windows, exposures and joint samples."""
+    support = bind(record, weighing, amounts)
+    point = weighing.get("balance_point")
+    require(isinstance(point, dict) and point.get("conditional") is True and point.get("admitted") is False
+            and isinstance(point.get("source"), str) and point["source"].strip(),
+            "expected an identified conditional balance point")
+    groups = None
+    if "normalization" in weighing or "groups" in point or "basis_steps" in record:
+        require("normalization" in weighing, "missing normalization for selected balance groups")
+        groups = {g["group"]: g["members"] for g in weighing["normalization"]["groups"]}
+    masses = selected_masses(point, list(amounts), support, groups=groups)
+    require(("article" in weighing) == ("article" in point), "missing article support or final reading")
+    if "article" in weighing:
+        check_article_point(weighing["article"], point)
+    return masses
+
+
+def compartments(slots, route):
+    # A missing route is a hypothetical homogeneous mix. No implicit package semantics.
+    names = list(slots)
+    if route is None:
+        require(all(s["package"] is None for s in slots.values()), "package needs an explicit premix")
+        return [names]
+    ops = route["operations"]
+    require(isinstance(ops, list) and ops and type(route["operation_count"]) is int
+            and route["operation_count"] == len(ops) and route["input_binding"] is None
+            and route["final_streams"] is None, "expected ordered, unbound mix operations")
+    packages = {}
+    for name, s in slots.items():
+        packages.setdefault(s["package"], []).append(name)
+    used = set()
+    for i, op in enumerate(ops):
+        inputs = op["inputs"]
+        require(op["kind"] == "mix" and isinstance(inputs, list) and inputs
+                and len(set(inputs)) == len(inputs), "expected unique mix inputs")
+        if op["label"] == "premix":
+            key = slots[inputs[0]]["package"]
+            require(isinstance(key, str) and key.strip() and key not in used and key not in slots
+                    and set(inputs) == set(packages[key]),
+                    "premix does not match one complete, unused package")
+            used.add(key)
+        else:
+            direct = set(packages) == {None} and i == 0 and set(inputs) == set(names)
+            merge = packages.keys() == used == set(inputs)
+            require(op["label"] == "mix" and i == len(ops) - 1 and (direct or merge),
+                    "unbound or incomplete final mix")
+            return [names]
+    require(packages.keys() == used, "unused package")
+    return list(packages.values())
+
+
+def transitions(cells, weights, species, activity):
+    """An independent last-solid calculation. Nonideal heat requires a separate model."""
+    forecast = runpy.run_path(str(Path(__file__).with_name("liquidus.py")))["forecast"]
+    out = []
+    for cell in cells:
+        pure = [p for p, _ in cell]
+        require(not any(p.delta_cp_J_mol_K for p in pure),
+                "last-solid comparison requires constant fusion heats")
+        keys = [species[indices[0]] for _, indices in cell]
+        n = [fsum(weights[j] for j in indices) / p.g_mol for p, indices in cell]
+        x = [v / fsum(n) for v in n]
+        parameters = dict(counts=[activity["counts"][key] for key in keys],
+                          subgroups=activity["subgroups"], interaction_K=activity["interaction_K"])
+        result = forecast(x, [p.tm_K for p in pure], [p.fusion_J_mol for p in pure],
+                          activity["bracket_K"], parameters)
+        out.append(dict(ingredients=keys, mole_fractions=x, **result))
+    return out
+
+
+def mass_feed(record):
+    """Return the exact command and isolated premixes before attaching any property model."""
+    require(isinstance(record["formulation_id"], str) and record["formulation_id"].strip()
+            and digest(record["input"]["document_blake3"]), "missing recipe identity or digest")
+    require(record["schema"] == "fchem.recipe.report.v1" and record["ok"] is True
+            and record["admitted"] is False and record["entry_basis"]["kind"] == "mass_g",
+            "expected a successful mass_g recipe report")
+    slots = unique((s["name"], s) for s in record["slots"])
+    require(0 < len(slots) <= 64, "expected 1 to 64 slots")
+    amounts = {}
+    for name, s in slots.items():
+        amount = s["commanded_amount"]
+        require(s["ingredient"]["kind"] == "molecule" and s["volatile"] is False
+                and s["stage"] is None and s["capsule_core_fraction"] is None
+                and amount["unit"] == "g" and amount["mode"] == "exact_command",
+                "expected intact neat components and exact gram commands")
+        amounts[name] = rational(amount["value"])
+    feed = record["bases"]["feed"]
+    total = sum(amounts.values())
+    require(min(amounts.values()) > 0 and feed["amount_unit"] == "g" and rational(feed["total"]) == total
+            and {k: rational(x) for k, x in feed["fractions"].items()}
+            == {k: m / total for k, m in amounts.items()}, "inconsistent gram feed")
+    groups = compartments(slots, record["route"])
+    return amounts, groups, slots
+
+
+def prepare(record, cards, *, active_slots=None):
+    amounts, groups, slots = mass_feed(record)
+    names = list(slots)
+    if active_slots is not None:
+        require(active_slots and active_slots <= slots.keys(), "unknown or missing active feed slots")
+        groups = [[k for k in group if k in active_slots] for group in groups]
+        groups = [group for group in groups if group]
+    cells = []
+    for group in groups:
+        by_species = {}
+        for name in group:
+            key = slots[name]["ingredient"]["id"]
+            by_species.setdefault(key, []).append(names.index(name))
+        cells.append([(Solid(**cards[key]), indices) for key, indices in by_species.items()])
+    species = [slots[name]["ingredient"]["id"] for name in names]
+    return amounts, groups, cells, species
+
+
+def simulate(record, cards, cold, hot, weighing=None, activity=None):
+    require(isfinite(cold) and isfinite(hot) and 0 < cold < hot, "expected increasing kelvin endpoints")
+    amounts, groups, cells, species = prepare(record, cards)
+    names = list(amounts)
+
+    def evaluate(weights):
+        report = window(cells, weights, cold, hot)
+        if activity is not None:
+            report["last_solid"] = transitions(cells, weights, species, activity)
+        return report
+
+    result = dict(colour="Estimated", admitted=False, grants=[], formulation_id=record["formulation_id"],
+                  heat_model="ideal liquid, pure crystals, relative to all solids",
+                  recipe_blake3=record["input"]["document_blake3"], compartments=groups,
+                  command=evaluate(list(map(float, amounts.values()))))
+    if weighing is not None:
+        result["weighing_record_blake3"] = weighing.get("weighing_record_blake3")
+        if "balance_point" in weighing:
+            result["selected"] = evaluate(selected_feed(record, weighing, amounts))
+        else:
+            support = bind(record, weighing, amounts)
+            result["weighed"] = optimize(cells, names, support, cold, hot)
+    return result
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("recipe_report")
+    cli.add_argument("pure_cards")
+    cli.add_argument("cold_K", type=float)
+    cli.add_argument("hot_K", type=float)
+    cli.add_argument("--weighed", help="JSON from recipe weighed (requires SciPy)")
+    cli.add_argument("--activity", help="Optional original UNIFAC input for a separate last-solid comparison")
+    args = cli.parse_args()
+    try:
+        report = simulate(read(args.recipe_report), read(args.pure_cards), args.cold_K, args.hot_K,
+                          read_optional(args.weighed), read_optional(args.activity))
+        print(json.dumps(report, allow_nan=False))
+    except (OSError, ArithmeticError, KeyError, TypeError, AttributeError, ValueError, ImportError, RuntimeError) as err:
+        print(json.dumps(dict(refusal="FCHEM-DATA-COMPOSITION-ENCLOSURE", admitted=False,
+                              grants=[], reason=str(err),
+                              repair="Check the matching gram recipe, balance support and pure DSC cards. "
+                                     "Measure the melt fraction at ambiguous endpoints or use a direct blend scan.")))
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

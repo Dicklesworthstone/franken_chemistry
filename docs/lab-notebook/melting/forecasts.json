@@ -1,0 +1,1612 @@
+[
+  {
+    "series": "alkane",
+    "index": 0,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 341.13504247647495,
+    "linear_K": 336.884,
+    "unifac_K": 341.21397924307547
+  },
+  {
+    "series": "alkane",
+    "index": 1,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 338.90909103379465,
+    "linear_K": 330.668,
+    "unifac_K": 339.2460492414895
+  },
+  {
+    "series": "alkane",
+    "index": 2,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 336.56700096109233,
+    "linear_K": 324.97,
+    "unifac_K": 337.33014995096596
+  },
+  {
+    "series": "alkane",
+    "index": 3,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 333.83124304639506,
+    "linear_K": 319.27200000000005,
+    "unifac_K": 335.2400133848411
+  },
+  {
+    "series": "alkane",
+    "index": 4,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 330.8605895742744,
+    "linear_K": 314.092,
+    "unifac_K": 333.0859603846976
+  },
+  {
+    "series": "alkane",
+    "index": 5,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 327.6030494797433,
+    "linear_K": 309.43,
+    "unifac_K": 330.7879891717691
+  },
+  {
+    "series": "alkane",
+    "index": 6,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 325.4446472325552,
+    "linear_K": 306.84000000000003,
+    "unifac_K": 329.2696177716882
+  },
+  {
+    "series": "alkane",
+    "index": 7,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 323.46626504841703,
+    "linear_K": 304.76800000000003,
+    "unifac_K": 327.8649978607904
+  },
+  {
+    "series": "alkane",
+    "index": 8,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.55791978678593,
+    "linear_K": 302.178,
+    "unifac_K": 325.7583835824189
+  },
+  {
+    "series": "alkane",
+    "index": 9,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 317.7314343426314,
+    "linear_K": 300.106,
+    "unifac_K": 323.6467366055297
+  },
+  {
+    "series": "alkane",
+    "index": 10,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 313.17969407969025,
+    "linear_K": 297.516,
+    "unifac_K": 320.0880996970533
+  },
+  {
+    "series": "alkane",
+    "index": 11,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 308.042574224217,
+    "linear_K": 295.444,
+    "unifac_K": 315.8290024585954
+  },
+  {
+    "series": "alkane",
+    "index": 12,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 299.64027274309194,
+    "linear_K": 293.372,
+    "unifac_K": 308.37273889662566
+  },
+  {
+    "series": "alkane",
+    "index": 13,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 344.71259067895113,
+    "linear_K": 329.457,
+    "unifac_K": 344.578022436739
+  },
+  {
+    "series": "alkane",
+    "index": 14,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 343.09090467306834,
+    "linear_K": 318.95000000000005,
+    "unifac_K": 342.66705191235997
+  },
+  {
+    "series": "alkane",
+    "index": 15,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 341.61536535099646,
+    "linear_K": 311.87160000000006,
+    "unifac_K": 340.8467106894742
+  },
+  {
+    "series": "alkane",
+    "index": 16,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 340.20966189138994,
+    "linear_K": 306.784,
+    "unifac_K": 339.0891820498737
+  },
+  {
+    "series": "alkane",
+    "index": 17,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 338.55974095350956,
+    "linear_K": 302.36,
+    "unifac_K": 337.0486128475359
+  },
+  {
+    "series": "alkane",
+    "index": 18,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 336.8281383817801,
+    "linear_K": 299.04200000000003,
+    "unifac_K": 334.9732647642032
+  },
+  {
+    "series": "alkane",
+    "index": 19,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 336.0852301369697,
+    "linear_K": 297.936,
+    "unifac_K": 334.1087845620108
+  },
+  {
+    "series": "alkane",
+    "index": 20,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 335.210775349226,
+    "linear_K": 296.83000000000004,
+    "unifac_K": 333.1116030318705
+  },
+  {
+    "series": "alkane",
+    "index": 21,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 334.14670232737984,
+    "linear_K": 295.72400000000005,
+    "unifac_K": 331.92645568741284
+  },
+  {
+    "series": "alkane",
+    "index": 22,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 332.78480175055375,
+    "linear_K": 294.618,
+    "unifac_K": 330.45000108599845
+  },
+  {
+    "series": "alkane",
+    "index": 23,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 330.8840528426961,
+    "linear_K": 293.512,
+    "unifac_K": 328.45078323183924
+  },
+  {
+    "series": "alkane",
+    "index": 24,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 329.54856480688323,
+    "linear_K": 292.959,
+    "unifac_K": 327.0784756187214
+  },
+  {
+    "series": "alkane",
+    "index": 25,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 324.5462341761312,
+    "linear_K": 291.853,
+    "unifac_K": 322.07400876996877
+  },
+  {
+    "series": "alkane",
+    "index": 26,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 333.9535786930094,
+    "linear_K": 330.99399999999997,
+    "unifac_K": 334.0498794941202
+  },
+  {
+    "series": "alkane",
+    "index": 27,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 331.77708835702566,
+    "linear_K": 326.088,
+    "unifac_K": 332.17824239647376
+  },
+  {
+    "series": "alkane",
+    "index": 28,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 329.3040992868807,
+    "linear_K": 321.182,
+    "unifac_K": 330.2465239648842
+  },
+  {
+    "series": "alkane",
+    "index": 29,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.7146524585267,
+    "linear_K": 316.722,
+    "unifac_K": 328.38294057559295
+  },
+  {
+    "series": "alkane",
+    "index": 30,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 323.67719661614007,
+    "linear_K": 312.262,
+    "unifac_K": 326.32629382993736
+  },
+  {
+    "series": "alkane",
+    "index": 31,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 319.98785013191616,
+    "linear_K": 307.802,
+    "unifac_K": 323.9107380886674
+  },
+  {
+    "series": "alkane",
+    "index": 32,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 317.7896118594029,
+    "linear_K": 305.572,
+    "unifac_K": 322.47325157807626
+  },
+  {
+    "series": "alkane",
+    "index": 33,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 315.25517420667603,
+    "linear_K": 303.342,
+    "unifac_K": 320.7905996371748
+  },
+  {
+    "series": "alkane",
+    "index": 34,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 312.9000937467015,
+    "linear_K": 301.558,
+    "unifac_K": 319.18708662674464
+  },
+  {
+    "series": "alkane",
+    "index": 35,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 309.3670289844205,
+    "linear_K": 299.32800000000003,
+    "unifac_K": 316.6869178911609
+  },
+  {
+    "series": "alkane",
+    "index": 36,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 304.7980161057536,
+    "linear_K": 297.098,
+    "unifac_K": 313.260022476337
+  },
+  {
+    "series": "alkane",
+    "index": 37,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 299.79481538736445,
+    "linear_K": 295.314,
+    "unifac_K": 309.2500083453084
+  },
+  {
+    "series": "alkane",
+    "index": 38,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 338.8845348952397,
+    "linear_K": 326.374,
+    "unifac_K": 338.79176543533083
+  },
+  {
+    "series": "alkane",
+    "index": 39,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 337.3498912345985,
+    "linear_K": 317.48199999999997,
+    "unifac_K": 337.0708845542998
+  },
+  {
+    "series": "alkane",
+    "index": 40,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 335.88592373685157,
+    "linear_K": 311.06,
+    "unifac_K": 335.3862261322039
+  },
+  {
+    "series": "alkane",
+    "index": 41,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 334.40241624419554,
+    "linear_K": 306.12,
+    "unifac_K": 333.67826812881924
+  },
+  {
+    "series": "alkane",
+    "index": 42,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 332.8176319658705,
+    "linear_K": 302.168,
+    "unifac_K": 331.88727459571817
+  },
+  {
+    "series": "alkane",
+    "index": 43,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 331.20599732089926,
+    "linear_K": 299.204,
+    "unifac_K": 330.1207899776082
+  },
+  {
+    "series": "alkane",
+    "index": 44,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 330.16355328640515,
+    "linear_K": 297.722,
+    "unifac_K": 329.00942650090826
+  },
+  {
+    "series": "alkane",
+    "index": 45,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 329.32961722709894,
+    "linear_K": 296.734,
+    "unifac_K": 328.1365964677355
+  },
+  {
+    "series": "alkane",
+    "index": 46,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 328.33341944702113,
+    "linear_K": 295.74600000000004,
+    "unifac_K": 327.1104067182955
+  },
+  {
+    "series": "alkane",
+    "index": 47,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 327.094277117552,
+    "linear_K": 294.758,
+    "unifac_K": 325.85441321682896
+  },
+  {
+    "series": "alkane",
+    "index": 48,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 325.44982226687273,
+    "linear_K": 293.77000000000004,
+    "unifac_K": 324.21303110023763
+  },
+  {
+    "series": "alkane",
+    "index": 49,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 322.98461024609077,
+    "linear_K": 292.782,
+    "unifac_K": 321.7840431447284
+  },
+  {
+    "series": "alkane",
+    "index": 50,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 325.51802772603673,
+    "linear_K": 323.97,
+    "unifac_K": 325.6438619096253
+  },
+  {
+    "series": "alkane",
+    "index": 51,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 323.2216866384901,
+    "linear_K": 320.34000000000003,
+    "unifac_K": 323.73372058310196
+  },
+  {
+    "series": "alkane",
+    "index": 52,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.6571851122452,
+    "linear_K": 316.71000000000004,
+    "unifac_K": 321.8316439819361
+  },
+  {
+    "series": "alkane",
+    "index": 53,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 317.7468314691372,
+    "linear_K": 313.08000000000004,
+    "unifac_K": 319.8799769444726
+  },
+  {
+    "series": "alkane",
+    "index": 54,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 314.37208355176165,
+    "linear_K": 309.45000000000005,
+    "unifac_K": 317.78494707355907
+  },
+  {
+    "series": "alkane",
+    "index": 55,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 310.33803211509303,
+    "linear_K": 305.82000000000005,
+    "unifac_K": 315.3816091346808
+  },
+  {
+    "series": "alkane",
+    "index": 56,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 307.9731507888002,
+    "linear_K": 304.005,
+    "unifac_K": 313.9744993719552
+  },
+  {
+    "series": "alkane",
+    "index": 57,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 305.28752514988247,
+    "linear_K": 302.19,
+    "unifac_K": 312.34787296789085
+  },
+  {
+    "series": "alkane",
+    "index": 58,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 302.17094786365004,
+    "linear_K": 300.375,
+    "unifac_K": 310.3963103979353
+  },
+  {
+    "series": "alkane",
+    "index": 59,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 298.44209503352204,
+    "linear_K": 298.56000000000006,
+    "unifac_K": 307.9428021512428
+  },
+  {
+    "series": "alkane",
+    "index": 60,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 293.76844553263106,
+    "linear_K": 296.745,
+    "unifac_K": 304.65733845617183
+  },
+  {
+    "series": "alkane",
+    "index": 61,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 289.91352084190044,
+    "linear_K": 294.93,
+    "unifac_K": 299.8107467098738
+  },
+  {
+    "series": "alkane",
+    "index": 62,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 329.32438632393024,
+    "linear_K": 320.752,
+    "unifac_K": 329.27491921825333
+  },
+  {
+    "series": "alkane",
+    "index": 63,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 327.69770510446057,
+    "linear_K": 313.588,
+    "unifac_K": 327.5514067392987
+  },
+  {
+    "series": "alkane",
+    "index": 64,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.0354475039465,
+    "linear_K": 308.0160000000001,
+    "unifac_K": 325.78830485596563
+  },
+  {
+    "series": "alkane",
+    "index": 65,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 324.47961584529725,
+    "linear_K": 304.036,
+    "unifac_K": 324.16887796705396
+  },
+  {
+    "series": "alkane",
+    "index": 66,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 322.849764481883,
+    "linear_K": 300.852,
+    "unifac_K": 322.5220874334758
+  },
+  {
+    "series": "alkane",
+    "index": 67,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.9175315746559,
+    "linear_K": 298.06600000000003,
+    "unifac_K": 320.6373023252304
+  },
+  {
+    "series": "alkane",
+    "index": 68,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 319.83976661512247,
+    "linear_K": 296.872,
+    "unifac_K": 319.6120001853535
+  },
+  {
+    "series": "alkane",
+    "index": 69,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 318.98921394755547,
+    "linear_K": 296.076,
+    "unifac_K": 318.8122648040133
+  },
+  {
+    "series": "alkane",
+    "index": 70,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 317.41391830502926,
+    "linear_K": 294.882,
+    "unifac_K": 317.34470862472057
+  },
+  {
+    "series": "alkane",
+    "index": 71,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 316.05044354960216,
+    "linear_K": 294.086,
+    "unifac_K": 316.08040688475245
+  },
+  {
+    "series": "alkane",
+    "index": 72,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 314.2431910925977,
+    "linear_K": 293.29,
+    "unifac_K": 314.40170960200305
+  },
+  {
+    "series": "alkane",
+    "index": 73,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 311.53862402155545,
+    "linear_K": 292.49399999999997,
+    "unifac_K": 311.86663879910134
+  },
+  {
+    "series": "alkane",
+    "index": 74,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 309.4248049159266,
+    "linear_K": 292.096,
+    "unifac_K": 309.86075575394176
+  },
+  {
+    "series": "alkane",
+    "index": 75,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 315.3133910633911,
+    "linear_K": 315.051,
+    "unifac_K": 315.4680143828576
+  },
+  {
+    "series": "alkane",
+    "index": 76,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 313.0409476842953,
+    "linear_K": 312.702,
+    "unifac_K": 313.656145574336
+  },
+  {
+    "series": "alkane",
+    "index": 77,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 310.54242934363145,
+    "linear_K": 310.35299999999995,
+    "unifac_K": 311.92244105753707
+  },
+  {
+    "series": "alkane",
+    "index": 78,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 307.4330198674569,
+    "linear_K": 307.743,
+    "unifac_K": 310.02267601254823
+  },
+  {
+    "series": "alkane",
+    "index": 79,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 303.8634884603507,
+    "linear_K": 305.13300000000004,
+    "unifac_K": 308.0502147105826
+  },
+  {
+    "series": "alkane",
+    "index": 80,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 299.654600954034,
+    "linear_K": 302.523,
+    "unifac_K": 305.8398190510885
+  },
+  {
+    "series": "alkane",
+    "index": 81,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 297.2207252426464,
+    "linear_K": 301.21799999999996,
+    "unifac_K": 304.56121847911544
+  },
+  {
+    "series": "alkane",
+    "index": 82,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 294.4908494845487,
+    "linear_K": 299.913,
+    "unifac_K": 303.0938118379361
+  },
+  {
+    "series": "alkane",
+    "index": 83,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 290.6931429684234,
+    "linear_K": 298.347,
+    "unifac_K": 300.9556118768899
+  },
+  {
+    "series": "alkane",
+    "index": 84,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 288.05140299538,
+    "linear_K": 297.04200000000003,
+    "unifac_K": 298.68449150092573
+  },
+  {
+    "series": "alkane",
+    "index": 85,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.05158813886993,
+    "linear_K": 314.556,
+    "unifac_K": 320.0452283232775
+  },
+  {
+    "series": "alkane",
+    "index": 86,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 318.36496798022637,
+    "linear_K": 309.354,
+    "unifac_K": 318.37169549351825
+  },
+  {
+    "series": "alkane",
+    "index": 87,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 316.58015312026487,
+    "linear_K": 305.07000000000005,
+    "unifac_K": 316.6569377621605
+  },
+  {
+    "series": "alkane",
+    "index": 88,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 314.9420279194496,
+    "linear_K": 302.01,
+    "unifac_K": 315.1498859569651
+  },
+  {
+    "series": "alkane",
+    "index": 89,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 313.0262251481816,
+    "linear_K": 299.25600000000003,
+    "unifac_K": 313.46689911312376
+  },
+  {
+    "series": "alkane",
+    "index": 90,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 311.02979627398133,
+    "linear_K": 297.11400000000003,
+    "unifac_K": 311.78156684686536
+  },
+  {
+    "series": "alkane",
+    "index": 91,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 309.9467310623517,
+    "linear_K": 296.196,
+    "unifac_K": 310.8839243120574
+  },
+  {
+    "series": "alkane",
+    "index": 92,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 308.6481299626251,
+    "linear_K": 295.278,
+    "unifac_K": 309.8124302850684
+  },
+  {
+    "series": "alkane",
+    "index": 93,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 307.6112265711888,
+    "linear_K": 294.666,
+    "unifac_K": 308.95483185854994
+  },
+  {
+    "series": "alkane",
+    "index": 94,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 305.65376324256476,
+    "linear_K": 293.74800000000005,
+    "unifac_K": 307.31718424354585
+  },
+  {
+    "series": "alkane",
+    "index": 95,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 303.90674176244437,
+    "linear_K": 293.136,
+    "unifac_K": 305.8239936697057
+  },
+  {
+    "series": "alkane",
+    "index": 96,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 301.4780916954466,
+    "linear_K": 292.524,
+    "unifac_K": 303.6888303284096
+  },
+  {
+    "series": "alkane",
+    "index": 97,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 297.41497390153296,
+    "linear_K": 291.912,
+    "unifac_K": 299.9688823861928
+  },
+  {
+    "series": "ternary",
+    "index": 98,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 323.32854369118166,
+    "linear_K": 323.417866,
+    "unifac_K": 323.33870850775133
+  },
+  {
+    "series": "ternary",
+    "index": 99,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.4499062437746,
+    "linear_K": 326.610276,
+    "unifac_K": 326.4576987534676
+  },
+  {
+    "series": "ternary",
+    "index": 100,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 338.61083481233,
+    "linear_K": 333.128744,
+    "unifac_K": 338.61752532175865
+  },
+  {
+    "series": "ternary",
+    "index": 101,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 340.4563287926149,
+    "linear_K": 334.167972,
+    "unifac_K": 340.46406284200094
+  },
+  {
+    "series": "ternary",
+    "index": 102,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 336.67752923428276,
+    "linear_K": 326.23468800000006,
+    "unifac_K": 336.7030560678138
+  },
+  {
+    "series": "ternary",
+    "index": 103,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.93727526824796,
+    "linear_K": 319.04816400000004,
+    "unifac_K": 320.97151552277705
+  },
+  {
+    "series": "ternary",
+    "index": 104,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 338.53010895392583,
+    "linear_K": 327.11686,
+    "unifac_K": 338.5565593503288
+  },
+  {
+    "series": "ternary",
+    "index": 105,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 330.48154957378966,
+    "linear_K": 322.263872,
+    "unifac_K": 330.5114995163184
+  },
+  {
+    "series": "ternary",
+    "index": 106,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.4913179601205,
+    "linear_K": 314.867714,
+    "unifac_K": 326.5579760247913
+  },
+  {
+    "series": "ternary",
+    "index": 107,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 330.49569534163595,
+    "linear_K": 316.344224,
+    "unifac_K": 330.560440559476
+  },
+  {
+    "series": "ternary",
+    "index": 108,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 317.81714671206345,
+    "linear_K": 311.41040999999996,
+    "unifac_K": 317.89425657028374
+  },
+  {
+    "series": "ternary",
+    "index": 109,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 333.68696351438354,
+    "linear_K": 312.08698000000004,
+    "unifac_K": 333.7907391839871
+  },
+  {
+    "series": "ternary",
+    "index": 110,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 330.4070711802295,
+    "linear_K": 310.359474,
+    "unifac_K": 330.5165378916098
+  },
+  {
+    "series": "ternary",
+    "index": 111,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.95064251009694,
+    "linear_K": 307.12776,
+    "unifac_K": 321.07009264296795
+  },
+  {
+    "series": "ternary",
+    "index": 112,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 311.89072338931936,
+    "linear_K": 299.618568,
+    "unifac_K": 312.0732774524715
+  },
+  {
+    "series": "ternary",
+    "index": 113,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.5326162116986,
+    "linear_K": 303.006272,
+    "unifac_K": 326.7004336930614
+  },
+  {
+    "series": "ternary",
+    "index": 114,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.1542490022554,
+    "linear_K": 293.671672,
+    "unifac_K": 320.4127517057506
+  },
+  {
+    "series": "ternary",
+    "index": 115,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.39913687915595,
+    "linear_K": 296.943674,
+    "unifac_K": 326.63007053333035
+  },
+  {
+    "series": "ternary",
+    "index": 116,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 311.86531235856836,
+    "linear_K": 288.422756,
+    "unifac_K": 312.1777091298083
+  },
+  {
+    "series": "ternary",
+    "index": 117,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 311.91608736856693,
+    "linear_K": 281.96220400000004,
+    "unifac_K": 312.31248741901004
+  },
+  {
+    "series": "alcohol",
+    "index": 118,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 315.55070576915625,
+    "linear_K": 315.98206899999997,
+    "unifac_K": 315.52287879162174
+  },
+  {
+    "series": "alcohol",
+    "index": 119,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 312.88064755793744,
+    "linear_K": 313.969951,
+    "unifac_K": 312.7674580209836
+  },
+  {
+    "series": "alcohol",
+    "index": 120,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 310.0323838222373,
+    "linear_K": 312.033646,
+    "unifac_K": 309.7737112840635
+  },
+  {
+    "series": "alcohol",
+    "index": 121,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 306.36819951109413,
+    "linear_K": 309.83302000000003,
+    "unifac_K": 305.85565775950454
+  },
+  {
+    "series": "alcohol",
+    "index": 122,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 302.51986412305746,
+    "linear_K": 307.83729399999993,
+    "unifac_K": 301.6812269746719
+  },
+  {
+    "series": "alcohol",
+    "index": 123,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 297.7061262078145,
+    "linear_K": 305.73911799999996,
+    "unifac_K": 296.407925130583
+  },
+  {
+    "series": "alcohol",
+    "index": 124,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 291.8979883448057,
+    "linear_K": 303.708559,
+    "unifac_K": 290.76674399359683
+  },
+  {
+    "series": "alcohol",
+    "index": 125,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 293.4926420103142,
+    "linear_K": 301.729225,
+    "unifac_K": 293.27213222566485
+  },
+  {
+    "series": "alcohol",
+    "index": 126,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 295.6204863534621,
+    "linear_K": 299.672029,
+    "unifac_K": 295.5593887743792
+  },
+  {
+    "series": "alcohol",
+    "index": 127,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.4943544383208,
+    "linear_K": 326.921472,
+    "unifac_K": 326.4681942710808
+  },
+  {
+    "series": "alcohol",
+    "index": 128,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 324.12509690383365,
+    "linear_K": 325.186192,
+    "unifac_K": 324.01937750043794
+  },
+  {
+    "series": "alcohol",
+    "index": 129,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 321.63240030241036,
+    "linear_K": 323.545088,
+    "unifac_K": 321.39450324709816
+  },
+  {
+    "series": "alcohol",
+    "index": 130,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 318.58454875227085,
+    "linear_K": 321.77144000000004,
+    "unifac_K": 318.13141189865644
+  },
+  {
+    "series": "alcohol",
+    "index": 131,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 315.213852135901,
+    "linear_K": 320.076272,
+    "unifac_K": 314.4729831016378
+  },
+  {
+    "series": "alcohol",
+    "index": 132,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 311.06759693576805,
+    "linear_K": 318.325296,
+    "unifac_K": 309.93039740405817
+  },
+  {
+    "series": "alcohol",
+    "index": 133,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 305.8746356731804,
+    "linear_K": 316.570832,
+    "unifac_K": 304.8980503214972
+  },
+  {
+    "series": "alcohol",
+    "index": 134,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 307.53145251367084,
+    "linear_K": 314.800672,
+    "unifac_K": 307.3388080628944
+  },
+  {
+    "series": "alcohol",
+    "index": 135,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 309.5910386703638,
+    "linear_K": 312.96424,
+    "unifac_K": 309.54361617797605
+  },
+  {
+    "series": "alcohol",
+    "index": 136,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 302.29514723719836,
+    "linear_K": 304.48536,
+    "unifac_K": 302.2574846656832
+  },
+  {
+    "series": "alcohol",
+    "index": 137,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 299.2205033611437,
+    "linear_K": 303.73846000000003,
+    "unifac_K": 299.0700012815469
+  },
+  {
+    "series": "alcohol",
+    "index": 138,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 295.6888177528014,
+    "linear_K": 302.96384,
+    "unifac_K": 295.32751556324007
+  },
+  {
+    "series": "alcohol",
+    "index": 139,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 291.8153438615857,
+    "linear_K": 302.2084699999999,
+    "unifac_K": 291.14091172568055
+  },
+  {
+    "series": "alcohol",
+    "index": 140,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 287.4515240637529,
+    "linear_K": 301.46464999999995,
+    "unifac_K": 286.34793396819094
+  },
+  {
+    "series": "alcohol",
+    "index": 141,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 288.09161483444683,
+    "linear_K": 300.77088,
+    "unifac_K": 287.21539052545114
+  },
+  {
+    "series": "alcohol",
+    "index": 142,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 291.0090216087758,
+    "linear_K": 299.94467,
+    "unifac_K": 290.48095759390645
+  },
+  {
+    "series": "alcohol",
+    "index": 143,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 293.4926420103142,
+    "linear_K": 299.13924999999995,
+    "unifac_K": 293.2415354658861
+  },
+  {
+    "series": "alcohol",
+    "index": 144,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 295.59430038284677,
+    "linear_K": 298.37618,
+    "unifac_K": 295.52304205885713
+  },
+  {
+    "series": "alcohol",
+    "index": 145,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 342.2748306368865,
+    "linear_K": 341.91499999999996,
+    "unifac_K": 342.2593166567914
+  },
+  {
+    "series": "alcohol",
+    "index": 146,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 340.45168887813185,
+    "linear_K": 339.912945,
+    "unifac_K": 340.38777030845665
+  },
+  {
+    "series": "alcohol",
+    "index": 147,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 335.8922662360519,
+    "linear_K": 335.74114499999996,
+    "unifac_K": 335.5972297221793
+  },
+  {
+    "series": "alcohol",
+    "index": 148,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 329.7295998703575,
+    "linear_K": 331.63069499999995,
+    "unifac_K": 328.9789673869854
+  },
+  {
+    "series": "alcohol",
+    "index": 149,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 325.61999470402145,
+    "linear_K": 329.63681999999994,
+    "unifac_K": 324.53869160957714
+  },
+  {
+    "series": "alcohol",
+    "index": 150,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 320.09776336829003,
+    "linear_K": 327.606135,
+    "unifac_K": 319.9556010267686
+  },
+  {
+    "series": "alcohol",
+    "index": 151,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 321.9332311180553,
+    "linear_K": 325.50592,
+    "unifac_K": 321.8969797385604
+  },
+  {
+    "series": "alcohol",
+    "index": 152,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 334.3420346950556,
+    "linear_K": 332.013206,
+    "unifac_K": 334.3265141291594
+  },
+  {
+    "series": "alcohol",
+    "index": 153,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 332.2116205280784,
+    "linear_K": 328.015314,
+    "unifac_K": 332.1524726038054
+  },
+  {
+    "series": "alcohol",
+    "index": 154,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 329.6387999203811,
+    "linear_K": 323.74519200000003,
+    "unifac_K": 329.49585741640806
+  },
+  {
+    "series": "alcohol",
+    "index": 155,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 326.74540492030934,
+    "linear_K": 319.5917400000001,
+    "unifac_K": 326.4764784525953
+  },
+  {
+    "series": "alcohol",
+    "index": 156,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 323.568755200144,
+    "linear_K": 315.722185,
+    "unifac_K": 323.13432294071146
+  },
+  {
+    "series": "alcohol",
+    "index": 157,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 319.96975157596336,
+    "linear_K": 312.08597000000003,
+    "unifac_K": 319.327894917009
+  },
+  {
+    "series": "alcohol",
+    "index": 158,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 315.33771894565365,
+    "linear_K": 308.375864,
+    "unifac_K": 314.4197459873634
+  },
+  {
+    "series": "alcohol",
+    "index": 159,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 309.0108818540738,
+    "linear_K": 304.689092,
+    "unifac_K": 307.735736144027
+  },
+  {
+    "series": "alcohol",
+    "index": 160,
+    "colour": "Estimated",
+    "admitted": false,
+    "grants": [],
+    "ideal_K": 298.7488895048429,
+    "linear_K": 301.056766,
+    "unifac_K": 297.0103519245445
+  }
+]

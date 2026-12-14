@@ -1,0 +1,20 @@
+{
+  "ids": {
+    "curve0": "fchem:formulation:b490e2ea984ee7409fc1835161d85c65b723a6a987a1c374647a29f124082312",
+    "curve1": "fchem:formulation:7a2b89a7f6bb4882a2916adb38bbdcd32573b7e0c02fe193e88c34390fb8e0ba",
+    "curve2": "fchem:formulation:3414f7099f62dea5e79305edb560ae558d2a373bb4444d9b4e29293a9f470008",
+    "curve3": "fchem:formulation:7bf73e31b8f24ddf7d936c91bb30be7d0c9b844bd6f1038953db2c963b3ba20e",
+    "curve4": "fchem:formulation:075a1badd79d8470f6164285f1a7c9cb43f4db868e4cd39cc4bf255f11620c16",
+    "curve5": "fchem:formulation:3d589d27be1a945d58018bf2d371f724c869d8e1dbefaa726d216cdde61a0a0a",
+    "controls1": "fchem:formulation:05d85a2dbd6917b8c83cc62eacc6787e8a49beb031f980075ec8575a99fe2755",
+    "controls2": "fchem:formulation:e4571701877245f227852c1c6e7fb594b95396b3077b9cc97cd2a81e92461a6d",
+    "controls3": "fchem:formulation:b36c95210f2f4d21e4fc1fbae92b6659d4da4c446d7877e58cb6af42b8148cb8",
+    "controls4": "fchem:formulation:8953264ad3da3464ad89d91119cbd23482ef9881f9baa406a211cf6eea881184"
+  },
+  "ingredients": {
+    "ethanol": "fchem:ingredient:73eda3f318d657314e20bba93bde89fb4110cd84cdc4f9f52f8be3e5f8fef944",
+    "ethylene_glycol": "fchem:ingredient:305e8d83a20e05539898512f10e0849bc8fe9e37a2eac86f1fd9c4272533cb6c",
+    "water": "fchem:ingredient:e929acbb09813b7698eb2bff6ee9fe6b54978ba830105465bb7d72857079a04b"
+  },
+  "sha256": "07102fbbaea6e67868840e5638537dfa75c7ae3bc4e47499beeaab9f8be2b983"
+}

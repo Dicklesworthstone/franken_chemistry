@@ -1,0 +1,24 @@
+# Synthetic stress case. No claim about component retention or loss mechanism.
+schema = "fchem.weighing.v1"
+origin = "illustrative"
+formulation_id = "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e"
+programmed_total_g = "100"
+source = "illustrative PCM weighing stress case"
+calibration_source = "illustrative common offset and scale"
+scale = ["0.999", "1.001"]
+offset_g = ["-0.002", "0.002"]
+[indicated_g]
+A_decanoic = ["30.671", "32.671"]
+A_dodecanoic = ["17.474", "19.474"]
+B_decanoic = ["40.794", "42.794"]
+B_hexadecanoic = ["7.061", "9.061"]
+
+[article]
+source = "illustrative conditioned whole article"
+feed_source = "illustrative PCM weighing stress case"
+calibration_source = "illustrative common offset and scale"
+indicated_g = ["95", "95.9"]
+[article.retained]
+A_decanoic = "assume intact A"
+A_dodecanoic = "assume intact A"
+B_decanoic = "assume full retention of the active portion of B"

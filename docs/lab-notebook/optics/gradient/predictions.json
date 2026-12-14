@@ -1,0 +1,72 @@
+[
+  {
+    "water": 10,
+    "stockA": 0.125,
+    "values": [
+      1.3716018280672981,
+      1.3674830222131844,
+      863.7633483482114,
+      2.1744073707801284
+    ],
+    "max_index_corner_shift": 1.09044089402488e-05,
+    "corners": 64,
+    "id": "fchem:formulation:2d7c2832f1a0018832d9a380ab311cc64c40d2fd97c46e9ac60bdea528a9fd43",
+    "route": "fchem:route:acb761e44b8d7c78a1b3965604b529e82585c5c25598d33face94e9189b915ce"
+  },
+  {
+    "water": 15,
+    "stockA": 0.1875,
+    "values": [
+      1.3721800682947698,
+      1.3680060280450785,
+      877.4535681752425,
+      2.4263992854912515
+    ],
+    "max_index_corner_shift": 1.0662622314860926e-05,
+    "corners": 64,
+    "id": "fchem:formulation:646e76fd081bb8bc7d96a034a3a1606228cbe6549ccb6f0acafaa5c49690d415",
+    "route": "fchem:route:acb761e44b8d7c78a1b3965604b529e82585c5c25598d33face94e9189b915ce"
+  },
+  {
+    "water": 20,
+    "stockA": 0.25,
+    "values": [
+      1.372239999981523,
+      1.3680158931294506,
+      890.4364172614684,
+      2.6819939395161954
+    ],
+    "max_index_corner_shift": 1.1268596889157934e-05,
+    "corners": 64,
+    "id": "fchem:formulation:c886ab8a30909dcc067168b0c85a69c6f50602b52b5f30f15e097925831dadad",
+    "route": "fchem:route:acb761e44b8d7c78a1b3965604b529e82585c5c25598d33face94e9189b915ce"
+  },
+  {
+    "water": 25,
+    "stockA": 0.3125,
+    "values": [
+      1.3721764316709655,
+      1.367902401869182,
+      903.5373314131771,
+      2.878682942103637
+    ],
+    "max_index_corner_shift": 1.1598019520553393e-05,
+    "corners": 64,
+    "id": "fchem:formulation:8e38319b8b209b5aa83c8617f6d3d2c8b6b17cdc1724220b2745437bc68da26f",
+    "route": "fchem:route:acb761e44b8d7c78a1b3965604b529e82585c5c25598d33face94e9189b915ce"
+  },
+  {
+    "water": 30,
+    "stockA": 0.375,
+    "values": [
+      1.3716815314831463,
+      1.3673618162320285,
+      916.0833871020234,
+      3.068337909177047
+    ],
+    "max_index_corner_shift": 1.1723797153750937e-05,
+    "corners": 64,
+    "id": "fchem:formulation:764773732bffa71b9492e34c1115e6f7346e5a61181a19830f7afdf9980c909d",
+    "route": "fchem:route:acb761e44b8d7c78a1b3965604b529e82585c5c25598d33face94e9189b915ce"
+  }
+]

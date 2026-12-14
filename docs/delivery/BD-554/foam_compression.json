@@ -1,0 +1,6 @@
+{
+  "curve": "rational",
+  "sharing": "equal_stress",
+  "transport": "fixed_k",
+  "source": "Illustrative reversible compression at fixed area. Contact and interface resistances held constant. No mechanical heat or permanent set."
+}

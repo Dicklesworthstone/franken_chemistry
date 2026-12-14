@@ -1,0 +1,207 @@
+"""Compare finite-probe readings before the final use with the heat gain on that use."""
+import argparse
+import json
+import runpy
+import subprocess
+from math import isfinite
+from pathlib import Path
+
+foam = runpy.run_path(str(Path(__file__).with_name("foam_contact.py")))
+cycles, check = foam["cycles"], foam["check"]
+
+
+def signals(cases, controls):
+    """Use the same resolved times for every case. Exclude the entire final contact."""
+    columns = {}
+    for use, session in enumerate(cases[0]["contacts"][:-1], 1):
+        for j, sample in enumerate(session["trace"]):
+            column = []
+            for case in cases:
+                control = controls[case["uniform_index"]]
+                pair = [item["contacts"][use-1]["trace"][j] for item in (case, control)]
+                if any(p["cell_scale_unresolved"] for p in pair):
+                    break
+                column.append(tuple(p["probe_center_K"] for p in pair))
+            else:
+                columns[use, "probe_center", sample["time_s"]] = column
+        rest = [item["contacts"][use-1] for item in [*cases, *controls]]
+        if not any(v["rest_unresolved"] for v in rest):
+            columns[use, "rest_face", session["rest_s"]] = [
+                (case["contacts"][use-1]["after_rest_face_K"],
+                 controls[case["uniform_index"]]["contacts"][use-1]["after_rest_face_K"])
+                for case in cases]
+    check(any(key[1] == "probe_center" for key in columns), "need resolved readings before the last use")
+    return columns
+
+
+def distance(a, b):
+    return max(abs(a[0]-b[0]), abs(a[1]-b[1]))
+
+
+def discrimination(gains, columns, error):
+    """Opposite decisions overlap iff every pair of sensor intervals intersects."""
+    wins = [i for i, gain in enumerate(gains) if gain > 0]
+    losses = [i for i, gain in enumerate(gains) if gain <= 0]
+    summary = {"positive": len(wins), "nonpositive": len(losses),
+               "opposite_pairs": len(wins)*len(losses), "prefixes": []}
+    if not wins or not losses:
+        return summary
+    pairs = [(a, b) for a in wins for b in losses]
+    running = [0.]*len(pairs)
+    best = None
+    times = sorted(columns)
+    for i, (use, channel, time) in enumerate(times):
+        col = columns[use, channel, time]
+        gaps = [distance(col[a], col[b]) for a, b in pairs]
+        running = list(map(max, running, gaps))
+        # One paired sample means the same channel on both articles.
+        if best is None or min(gaps) > best["minimum_gap_K"]:
+            best = {"use": use, "channel": channel, "time_s": time, "minimum_gap_K": min(gaps)}
+        if i+1 == len(times) or times[i+1][0] != use:
+            gap = min(running)
+            a, b = pairs[running.index(gap)]
+            summary["prefixes"].append({
+                "through_use": use, "paired_samples": i+1,
+                "indistinguishable_pairs": sum(v <= 2*error for v in running),
+                "closest_pair": {"positive_index": a, "nonpositive_index": b, "maximum_gap_K": gap},
+                "best_single_sample": best,
+            })
+    return summary
+
+
+def compatible(gains, columns, error, samples):
+    """One complete history must fit every supplied observation of both probes."""
+    keep = list(range(len(gains)))
+    if samples is not None:
+        check(isinstance(samples, list) and 1 <= len(samples) <= len(columns), "supply paired pre-final samples")
+        seen = set()
+        for row in samples:
+            check(isinstance(row, dict) and row.keys() == {"use", "channel", "time_s", "candidate_K", "uniform_K"}
+                  and type(row["use"]) is int and row["channel"] in ("probe_center", "rest_face")
+                  and all(foam["positive"](row[k]) for k in ("time_s", "candidate_K", "uniform_K")),
+                  "need a use number, channel, time and both temperatures in kelvin")
+            key = row["use"], row["channel"], row["time_s"]
+            check(key in columns and key not in seen, "need distinct resolved sampling times before the final use")
+            seen.add(key)
+            observed = row["candidate_K"], row["uniform_K"]
+            keep = [i for i in keep if distance(columns[key][i], observed) <= error]
+        check(keep, "no single modeled history fits the paired readings within the declared error")
+    return range_summary(keep, [gains[i] for i in keep])
+
+
+def range_summary(keep, values):
+    low, high = min(values), max(values)
+    return {"case_indices": keep, "minimum_gain_J_m2": low, "maximum_gain_J_m2": high,
+            "last_use": "positive" if low > 0 else "nonpositive" if high <= 0 else "ambiguous"}
+
+
+def forecast(report, specimen, test, layout, study, compression=None, readings=None):
+    required = {"profile", "face_grid_m2K_W", "freeze_grid_s", "error_K", "source"}
+    check(study.keys() == required and isinstance(study["source"], str) and study["source"].strip(),
+          "supply a profile, surface grid, freezing grid, sensor error and source")
+    name, faces, error = study["profile"], study["face_grid_m2K_W"], study["error_K"]
+    check(layout.keys() == {"profiles", "parts", "uniform", "interface_m2K_W", "source"}
+          and isinstance(layout["profiles"], dict) and isinstance(name, str)
+          and name.strip() and name != "uniform" and name in layout["profiles"],
+          "select a named profile from a layout without surface overrides")
+    check(isinstance(faces, list) and 1 <= len(faces) <= 32 and all(map(cycles["nonnegative"], faces))
+          and len(set(faces)) == len(faces) and cycles["nonnegative"](error) and isfinite(2*error),
+          "use distinct nonnegative surface resistances and an absolute error per sensor reading")
+    check(isinstance(study["freeze_grid_s"], list), "supply an explicit grid of freezing times")
+    rates = foam["freezing_times"](test["relaxation"], study["freeze_grid_s"])
+    count = 2*len(rates)*len(layout["interface_m2K_W"])*len(faces)
+    protocol = test["protocol"]
+    check(type(protocol["cycles"]) is int and count <= 512
+          and count*count*len(test["times_s"])*protocol["cycles"] <= 8000000,
+          "reduce the number of sensor comparisons")
+    samples = None
+    if readings is not None:
+        duty = {"pressure_Pa": protocol["pressure_Pa"], "contact_s": test["times_s"][-1],
+                "rest_s": protocol["rest_s"]}
+        check(readings.keys() == {"source", "specimen", "profile", "samples", *duty}
+              and isinstance(readings["source"], str) and readings["source"].strip()
+              and readings["specimen"] == specimen and readings["profile"] == name
+              and all(foam["positive"](readings[k]) and readings[k] == v for k, v in duty.items())
+              and isinstance(readings["samples"], list) and readings["samples"],
+              "supply paired readings with a source, matching specimen, profile, pressure and duty")
+        samples = readings["samples"]
+    surface = {f"surface-{i}": r for i, r in enumerate(sorted(faces))}
+    design = dict(layout, profiles=dict.fromkeys(surface, layout["profiles"][name]), face_resistance_m2K_W=surface)
+    out, options, mechanics = foam["layout_histories"](report, specimen, test, design, rates,
+                                                        compression, record_probe=True)
+    if mechanics is not None:
+        out["compression"] = mechanics
+    out["layout"] = dict(layout, profiles={name: layout["profiles"][name]})
+    controls, cases, gains = out["uniform"], [], []
+    for label, resistance in surface.items():
+        for trial in options[label]:
+            control = controls[trial["uniform_index"]]
+            differences = [a["front_J_m2"]-b["front_J_m2"]
+                           for a, b in zip(trial["contacts"], control["contacts"], strict=True)]
+            check(all(map(isfinite, differences)), "need finite paired heat differences")
+            cases.append(dict(trial, face_resistance_m2K_W=resistance, gain_J_m2=differences))
+            gains.append(differences[-1])
+    columns = signals(cases, controls)
+    probe_only = {k: v for k, v in columns.items() if k[1] == "probe_center"}
+    out.update(study=study, cases=cases, probe_only=discrimination(gains, probe_only, error),
+               with_rest_face=discrimination(gains, columns, error),
+               readings=readings, compatible=compatible(gains, columns, error, samples))
+    return out
+
+
+def refinement(base, fine):
+    """Retain both heat predictions for any history compatible on either grid."""
+    def identity(run, case):
+        control = run["uniform"][case["uniform_index"]]
+        return case["face_resistance_m2K_W"], case["interface_m2K_W"], control["mixing"], control["freeze_s"]
+
+    keep = sorted(set(base["compatible"]["case_indices"]) | set(fine["compatible"]["case_indices"]))
+    flips, fine_gains, values = [], [], []
+    for i, (a, b) in enumerate(zip(base["cases"], fine["cases"], strict=True)):
+        check(identity(base, a) == identity(fine, b), "unaligned surface or control during grid refinement")
+        x, y = a["gain_J_m2"][-1], b["gain_J_m2"][-1]
+        if (x > 0) != (y > 0):
+            flips.append(i)
+        if i in keep:
+            values.extend((x, y))
+        fine_gains.append(y)
+    return {"test": fine["base_test"], "last_gain_J_m2": fine_gains, "sign_changes": flips,
+            "fine_compatible": fine["compatible"], "combined": range_summary(keep, values)}
+
+
+def run(report, specimen, test, layout, study, compression=None, readings=None, *, refine=False):
+    base = forecast(report, specimen, test, layout, study, compression, readings)
+    if refine:
+        protocol = test["protocol"]
+        probe = protocol["probe"]
+        finer = dict(test, cells=test["cells"]*2, step_s=test["step_s"]/2,
+                     protocol=dict(protocol, probe=dict(probe, cells=probe["cells"]*2),
+                                   rest_step_s=protocol["rest_step_s"]/2))
+        fine = forecast(report, specimen, finer, layout, study, compression, readings)
+        base["refinement"] = refinement(base, fine)
+    return base
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("specimen", help="PW05, PW1 or PUF-PCM5.0")
+    cli.add_argument("test", help="foam contact test JSON")
+    cli.add_argument("layout", help="layout file containing the selected profile")
+    cli.add_argument("study", help="sensor and surface assumptions JSON")
+    cli.add_argument("--compression", help="optional reversible compression model")
+    cli.add_argument("--readings", help="paired probe midpoint or rest face temperatures from earlier uses")
+    cli.add_argument("--refine", action="store_true", help="also evaluate twice the cells at half the time steps")
+    args = cli.parse_args()
+    try:
+        read, optional = cycles["read"], cycles["read_optional"]
+        result = run(foam["inventory"](), args.specimen, read(args.test), read(args.layout), read(args.study),
+                     optional(args.compression), optional(args.readings), refine=args.refine)
+        print(json.dumps(result, allow_nan=False))
+    except (OSError, ImportError, subprocess.SubprocessError, ArithmeticError, KeyError, TypeError,
+            IndexError, AttributeError, ValueError, RuntimeError) as err:
+        print(json.dumps({"refusal": "FCHEM-RUNG-OUT-OF-DOMAIN", "reason": str(err),
+                          "admitted": False, "grants": [],
+                          "repair": "Check the test and sensor times. Measure both surface contacts, the join, "
+                                    "loaded conductivity, phase curves and probe uncertainty. Use independent "
+                                    "calorimetry on the final contact to test the forecast."}))
+        raise SystemExit(2) from err

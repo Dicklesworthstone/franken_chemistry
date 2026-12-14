@@ -1,0 +1,81 @@
+{
+  "complete_pairs": {
+    "n": 20,
+    "mae": 9.51844297481382,
+    "worst": 18.03774250024179,
+    "bias": -1.7616466312977763,
+    "heating_mae": 8.894469632900659,
+    "cooling_mae": 10.142416316726983,
+    "gap_mae": 4.126727674164283,
+    "eq_mae": 10.30286270861459,
+    "positive": 9,
+    "ties": 1,
+    "passed": false
+  },
+  "per_system": {
+    "DPBMI": {
+      "n": 8,
+      "mae": 4.602435566396068,
+      "worst": 11.672447898630324,
+      "bias": 3.2155927184797974,
+      "heating_mae": 5.803338163898836,
+      "cooling_mae": 3.4015329688932994,
+      "gap_mae": 4.620144697764246,
+      "eq_mae": 5.925560028688896,
+      "positive": 3,
+      "ties": 1,
+      "passed": false,
+      "ordering": {
+        "cool": true,
+        "heat": true,
+        "obs_c": true,
+        "obs_h": true
+      }
+    },
+    "HBMI": {
+      "n": 8,
+      "mae": 13.406690583681362,
+      "worst": 18.03774250024179,
+      "bias": -13.406690583681362,
+      "heating_mae": 10.976656183866474,
+      "cooling_mae": 15.83672498349625,
+      "gap_mae": 4.860068799629776,
+      "eq_mae": 14.37085835764455,
+      "positive": 4,
+      "ties": 0,
+      "passed": false,
+      "ordering": {
+        "cool": true,
+        "heat": true,
+        "obs_c": true,
+        "obs_h": true
+      }
+    },
+    "PPO3BMI": {
+      "n": 4,
+      "mae": 11.573962573914248,
+      "worst": 15.822274350255213,
+      "bias": 11.573962573914248,
+      "heating_mae": 10.912359468972674,
+      "cooling_mae": 12.23556567885582,
+      "gap_mae": 1.6732113760333718,
+      "eq_mae": 10.92147677040606,
+      "positive": 2,
+      "ties": 0,
+      "passed": false,
+      "ordering": {
+        "cool": true,
+        "heat": true,
+        "obs_c": true,
+        "obs_h": false
+      }
+    }
+  },
+  "excluded_count": 1,
+  "eq_signed": {
+    "DPBMI": -2.7022401147555826,
+    "HBMI": -16.62085835764455,
+    "PPO3BMI": 6.671476770406059
+  },
+  "passed": false
+}

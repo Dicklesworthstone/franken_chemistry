@@ -1,0 +1,194 @@
+"""Finite sensor physics, matched histories and pre-final discrimination."""
+import runpy
+import unittest
+from copy import deepcopy
+from pathlib import Path
+
+HERE = Path(__file__).parent
+study = runpy.run_path(str(HERE/"probe_study.py"))
+foam, cycles = study["foam"], study["cycles"]
+sensor = runpy.run_path(str(HERE/"sensor.py"))
+
+
+def reading(channel, use, time, a, b):
+    return {"channel": channel, "use": use, "time_s": time, "candidate_K": a, "uniform_K": b}
+
+
+class FiniteProbe(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pack = foam["inventory"]()
+
+    def setUp(self):
+        read = cycles["read"]
+        self.test = read(HERE/"foam_pu.json")
+        self.test.update(cells=8, times_s=[0, 1, 10, 40], step_s=2)
+        self.test["protocol"].update(pressure_Pa=50000, rest_s=20)
+        self.layout = read(HERE/"foam_layout.json")
+        self.options = read(HERE/"foam_probe.json")
+        self.options.update(freeze_grid_s=[600, 60], face_grid_m2K_W=[.04, .005])
+        self.compression = read(HERE/"foam_compression.json")
+        self.compression["transport"] = "fixed_diffusivity"
+
+    def run_forecast(self, readings=None):
+        return study["forecast"](self.pack, "PUF-PCM5.0", self.test, self.layout, self.options,
+                                 self.compression, readings)
+
+    def test_midpoint_temperature_against_analytic_contact(self):
+        # Both alpha = 1e-6. At 4 s the nearest reflected image to the sensor
+        # is 18 mm away, or 4.5 times 2 sqrt(alpha*t). Probe beta = 3 sqrt(s).
+        probe = {"cells": 240, "thickness_m": .012, "rho_kg_m3": 1000, "cp_J_kgK": 1000, "k_W_mK": 1}
+        target = dict(probe, name="pad", cells=320, thickness_m=.016, initial_K=300, rho_kg_m3=400, k_W_mK=.4)
+        protocol = dict(self.test["protocol"], cycles=1, strain=0, probe=probe, ambient_K=300,
+                        loaded_k_W_mK={"pad": .4}, contact_resistance=.001)
+        session, = cycles["history"]([target], 306, [0, 1, 4], .005, record_probe=True, **protocol)
+        expected = sensor["predict"]([1, 4], 306, 300, 1000, 400, .001, 3.)
+        start, early, end = session["contact"]
+        self.assertEqual(start["probe_center_K"], 306.)
+        self.assertNotIn("front_W_m2", start)
+        self.assertTrue(early["cell_scale_unresolved"])
+        self.assertFalse(end["cell_scale_unresolved"])
+        self.assertAlmostEqual(end["probe_center_K"], expected["sensor_K"][-1], delta=.001)
+        self.assertAlmostEqual(end["front_J_m2"]/expected["transferred_J_m2"][-1], 1., delta=.002)
+        self.assertGreater(end["probe_center_K"], end["probe_face_K"])
+
+    def test_each_history_matches_controls_and_finite_probe_balance(self):
+        self.test["protocol"].update(probe_back_resistance=.1)
+        original = deepcopy((self.test, self.options, self.layout, self.compression))
+        out = self.run_forecast()
+        self.assertEqual(original, (self.test, self.options, self.layout, self.compression))
+        self.assertEqual(out["colour"], "Estimated")
+        self.assertFalse(out["admitted"] or out["grants"])
+        self.assertNotIn("choice_by_minimum_paired_heat", out)
+        self.assertEqual((len(out["uniform"]), len(out["cases"])), (4, 16))
+        self.assertEqual(out["compatible"]["case_indices"], list(range(16)))
+        for resistance in self.options["face_grid_m2K_W"]:
+            profile = self.options["profile"]
+            design = dict(self.layout, profiles={profile: self.layout["profiles"][profile]},
+                          face_resistance_m2K_W={profile: resistance})
+            direct = foam["layouts"](self.pack, "PUF-PCM5.0", self.test, design,
+                                     self.options["freeze_grid_s"], self.compression)
+            matching = [r for r in out["cases"] if r["face_resistance_m2K_W"] == resistance]
+            for case, ref in zip(matching, direct["designs"][profile]["cases"], strict=True):
+                self.assertEqual(case["load"], ref["load"])
+                self.assertEqual(case["uniform_index"], ref["uniform_index"])
+                self.assertEqual(case["interface_m2K_W"], ref["interface_m2K_W"])
+                control = out["uniform"][case["uniform_index"]]
+                for row, standard, baseline, delta in zip(case["contacts"], ref["contacts"],
+                                                           control["contacts"], case["gain_J_m2"], strict=True):
+                    self.assertEqual(standard, {k: row[k] for k in standard})
+                    self.assertEqual(delta, row["front_J_m2"]-baseline["front_J_m2"])
+                    self.assertEqual([p["time_s"] for p in row["trace"]], [1, 10, 40])
+                    for p in row["trace"]:
+                        self.assertAlmostEqual(p["probe_face_K"]-p["article_face_K"], resistance*p["front_W_m2"])
+                        self.assertAlmostEqual(p["front_J_m2"]-p["probe_supply_J_m2"],
+                                               7000*(303.15-p["probe_mean_K"]), delta=.0001)
+        self.assertGreater(matching[0]["contacts"][0]["trace"][-1]["probe_supply_J_m2"], 0.)
+
+    def test_exclude_unresolved_and_final_use_from_all_predictors(self):
+        out = self.run_forecast()
+        signals = study["signals"]
+        columns = signals(out["cases"], out["uniform"])
+        self.assertEqual(set(columns), {(use, channel, time) for use in (1, 2) for channel, time in
+                                       (("probe_center", 10), ("probe_center", 40), ("rest_face", 20))})
+        for r in [*out["cases"], *out["uniform"]]:
+            r["contacts"][-1] = {}
+        self.assertEqual(columns, signals(out["cases"], out["uniform"]))
+        out["cases"][0]["contacts"][0]["rest_unresolved"] = True
+        self.assertNotIn((1, "rest_face", 20), signals(out["cases"], out["uniform"]))
+        a, b = columns[1, "probe_center", 10][0]
+        obs = {"source": "synthetic test", "pressure_Pa": 50000, "profile": "loaded-front",
+               "specimen": "PUF-PCM5.0", "contact_s": 40, "rest_s": 20,
+               "samples": [reading("probe_center", 1, 10, a, b)]}
+        self.assertIn(0, self.run_forecast(obs)["compatible"]["case_indices"])
+        for field, value in (("source", ""), ("pressure_Pa", 1), ("profile", "other"), ("samples", None),
+                             ("specimen", "PW05"), ("contact_s", 41), ("rest_s", True)):
+            with self.assertRaisesRegex(ValueError, "matching specimen"):
+                self.run_forecast(dict(obs, **{field: value}))
+
+    def test_refuse_invalid_grids_and_unsupported_inputs(self):
+        original = deepcopy(self.options)
+        for field, value in (("error_K", -1), ("error_K", True), ("profile", "uniform"),
+                             ("face_grid_m2K_W", []), ("face_grid_m2K_W", [.1, .1]),
+                             ("face_grid_m2K_W", [0, True]), ("freeze_grid_s", None),
+                             ("freeze_grid_s", [60, 60]), ("source", " "), ("extra", 12)):
+            self.options = dict(original, **{field: value})
+            with self.assertRaises(ValueError):
+                self.run_forecast()
+        self.options = dict(original, face_grid_m2K_W=list(range(32)), freeze_grid_s=list(range(16)))
+        with self.assertRaisesRegex(ValueError, "reduce"):
+            self.run_forecast()
+        self.options = original
+        self.layout.update(face_resistance_m2K_W={"loaded-front": .12})
+        with self.assertRaisesRegex(ValueError, "surface overrides"):
+            self.run_forecast()
+
+    def test_refinement_retains_both_predictions_for_any_compatible_case(self):
+        self.options.update(face_grid_m2K_W=[.005], freeze_grid_s=[60])
+        original = deepcopy(self.test)
+        base = study["run"](self.pack, "PUF-PCM5.0", self.test, self.layout, self.options,
+                            self.compression, refine=True)
+        details = base.pop("refinement")
+        self.assertEqual(self.test, original)
+        self.assertEqual(base, self.run_forecast())
+        self.test.update(cells=16, step_s=1)
+        self.test["protocol"].update(rest_step_s=1)
+        self.test["protocol"]["probe"]["cells"] *= 2
+        fine = self.run_forecast()
+        self.assertEqual(details["test"], self.test)
+        self.assertEqual(details["last_gain_J_m2"], [r["gain_J_m2"][-1] for r in fine["cases"]])
+        self.assertEqual(details["fine_compatible"], fine["compatible"])
+        # Disjoint candidate sets, a zero margin and a reversal on the finer grid.
+        base["compatible"]["case_indices"] = [0]
+        fine["compatible"]["case_indices"] = [1]
+        for i, (x, y) in enumerate(((3., -4.), (0., 2.), (10., 15.), (-12., -20.))):
+            base["cases"][i]["gain_J_m2"][-1] = x
+            fine["cases"][i]["gain_J_m2"][-1] = y
+        combined = study["refinement"](base, fine)
+        self.assertEqual(combined["sign_changes"], [0, 1])
+        self.assertEqual(combined["combined"], {"case_indices": [0, 1], "last_use": "ambiguous",
+                                                "minimum_gain_J_m2": -4., "maximum_gain_J_m2": 3.})
+        fine["cases"].reverse()
+        with self.assertRaisesRegex(ValueError, "unaligned"):
+            study["refinement"](base, fine)
+
+    def test_surface_scenarios_do_not_become_ranking_options(self):
+        design = dict(self.layout, profiles={"a": [4, 0], "b": [4, 0]},
+                      face_resistance_m2K_W={"a": .01, "b": .02})
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            foam["layouts"](self.pack, "PUF-PCM5.0", self.test, design, compression=self.compression)
+
+
+class SignalComparison(unittest.TestCase):
+    def test_closed_error_intervals_and_persistent_pair_identity(self):
+        columns = {(1, "probe_center", 6): [(300, 300), (300.5, 300), (301, 300)],
+                   (1, "rest_face", 9): [(293, 293), (294, 293), (293, 293)]}
+        gains = [1, -2, 0]
+        score = study["discrimination"]
+        self.assertEqual(score(gains, columns, .25)["opposite_pairs"], 2)
+        prefix, = score(gains, columns, .25)["prefixes"]
+        self.assertEqual(prefix["indistinguishable_pairs"], 0)
+        self.assertEqual(prefix["best_single_sample"]["minimum_gap_K"], .5)
+        self.assertEqual(prefix["closest_pair"]["maximum_gap_K"], 1.)
+        self.assertEqual(score(gains, columns, .5)["prefixes"][0]["indistinguishable_pairs"], 2)
+        self.assertEqual(score([1, 2, 3], columns, .1)["prefixes"], [])
+        match = study["compatible"]
+        first = reading("probe_center", 1, 6, 300.25, 300)
+        both = match(gains, columns, .25, [first])
+        self.assertEqual(both["last_use"], "ambiguous")
+        self.assertEqual(both["case_indices"], [0, 1])
+        second = reading("rest_face", 1, 9, 294, 293)
+        self.assertEqual(match(gains, columns, .25, [first, second])["case_indices"], [1])
+        with self.assertRaisesRegex(ValueError, "no single"):
+            match(gains, columns, .25, [dict(first, candidate_K=301), second])
+        with self.assertRaisesRegex(ValueError, "no single"):
+            match(gains, columns, .25, [dict(first, uniform_K=299)])
+        for bad in ([], [first, first], [dict(first, use=True)], [dict(first, use=2)],
+                    [dict(first, time_s=1)], [dict(first, channel="face")],
+                    [dict(first, candidate_K=True)], [dict(first, uniform_K=0)], [dict(first, gain=1)]):
+            with self.assertRaises(ValueError):
+                match(gains, columns, .25, bad)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

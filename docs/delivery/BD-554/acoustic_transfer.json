@@ -1,0 +1,25 @@
+{
+  "temperature_K": 298.15,
+  "pressure_kPa": 101,
+  "frequency_MHz": 3,
+  "interpolation": "volume_reduced",
+  "components": {
+    "A": {"kg_mol": 0.060, "rho": 800, "c": 1250},
+    "B": {"kg_mol": 0.100, "rho": 1000, "c": 1450}
+  },
+  "pairs": [
+    {"ids": ["A", "B"], "samples": [
+      {"x": 0.2, "rho": 971, "c": 1431},
+      {"x": 0.5, "rho": 920, "c": 1390},
+      {"x": 0.8, "rho": 849, "c": 1319}
+    ]}
+  ],
+  "x": {"A": 0.37, "B": 0.63},
+  "target": {
+    "temperature_K": 308.15,
+    "components": {
+      "A": {"kg_mol": 0.060, "rho": 792, "c": 1210},
+      "B": {"kg_mol": 0.100, "rho": 990, "c": 1415}
+    }
+  }
+}

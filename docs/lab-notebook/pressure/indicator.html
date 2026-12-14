@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two ester cells | FrankenChemistry</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ed;color:#142d33;font:16px/1.55 system-ui,sans-serif}
+main{width:min(940px,94%);margin:auto;padding:3rem 0}
+h1{font:normal clamp(2rem,6vw,3.8rem)/1.1 Georgia,serif;margin:.35em 0}
+p{max-width:74ch}header,small{color:#355956}
+header{font-weight:650;font-size:.78rem;letter-spacing:.14em}
+section{background:white;border:1px solid #cedbd4;border-radius:14px;margin:1.5rem 0;padding:clamp(.6rem,3vw,1.75rem)}
+.controls{display:flex;flex-wrap:wrap;gap:1.25rem;align-items:center}
+label{flex:1;min-width:min(100%,260px);font-weight:650}
+input,select{width:100%;display:block;margin:.55rem 0;accent-color:#176958}
+select,button{background:white;padding:.6rem;font:inherit;color:#154c46;border:1px solid #78928c;border-radius:.5rem}
+button{cursor:pointer}button:hover{background:#eff6f1}
+output{float:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;margin:1.3rem auto;font-size:clamp(.8rem,2vw,1rem)}
+th,td{padding:.65rem .28rem;text-align:center;border-bottom:1px solid #e3e8e4;width:16.66%}
+td{font-variant-numeric:tabular-nums}
+td b{display:block;font-weight:600}
+.liq{background:#e6f3f8;color:#105579}
+.solid{background:repeating-linear-gradient(135deg,#e6f2e9,#e6f2e9 7px,#dcece1 7px,#dcece1 9px);color:#164e38}
+.edge{background:#fff0d9;color:#783e00}
+.aux{font-weight:normal;color:#536664}
+#status{font-weight:600;padding:1rem;background:#f3f5ef;border-left:4px solid #327768}
+a{color:#175c55}small{display:block}
+@media(max-width:560px){th,td{padding:.55rem .1rem}td b{font-size:.73rem}main{padding:1.6rem 0}}
+</style>
+<main>
+<header>FRANKENCHEMISTRY &nbsp; / &nbsp; ESTIMATED EQUILIBRIUM</header>
+<h1>Two blends, three pressure states</h1>
+<p>At 20 °C, can one tell 0.1, 40 and 80 MPa apart by counting how many cells contain crystals?
+Change the bath temperature to see where the signal becomes ambiguous.</p>
+<section>
+<div class="controls">
+<label>Ethyl myristate in A and B
+<select id="design">
+<option value="new">48 and 73 mol% · proposed</option>
+<option value="published">50.06 and 74.89 mol% · published grid</option>
+</select></label>
+<label>Bath <output id="value" for="bath"></output>
+<input id="bath" type="range" min="12" max="28" step="0.1" value="20"></label>
+<button type="button" id="reset">20 °C</button>
+</div>
+<small>The balance is ethyl palmitate. Each column represents a separate pressure in MPa.</small>
+<table aria-label="Predicted phases and last-solid temperatures by pressure">
+<thead><tr><th>MPa</th><th>0.1</th><th class="aux">20</th><th>40</th><th class="aux">60</th><th>80</th></tr></thead>
+<tbody id="states"></tbody></table>
+<small>Numbers are predicted last-solid temperatures in °C. “Solid” means crystals may coexist with liquid.
+“Near” marks a boundary within 0.5 °C of the bath, a display warning only.</small>
+<p id="status" aria-live="polite"></p>
+<p id="note"></p>
+</section>
+<p><strong>What is measured?</strong> The original experiment measured equilibrium boundaries for
+individual blends. The six target signs for the published pair agreed at 20 °C. Neither an optical
+response nor a device has been demonstrated. The 20 and 60 MPa columns are additional checks.</p>
+<small>Offline calculation from BD-554 estimates. The proposed pair's intermediate columns were calculated
+after reveal. No measured series is plotted. <a href="RESULTS.md">Research report</a> ·
+<a href="https://trc.nist.gov/ThermoML/10.1016/j.fluid.2014.09.007.html">Pressure experiment</a></small>
+</main>
+<script>
+"use strict";
+const get=id=>document.getElementById(id);
+const pairs={
+  new:[[16.034193,20.187120,24.336578,28.011610,31.778048],[8.201677,12.174154,16.241683,20.017009,23.790733]],
+  published:[[15.529576,19.667919,23.802598,27.464367,31.217044],[8.557798,12.540410,16.618462,20.403690,24.187439]]
+};
+function refresh(){
+  const proposal=get("design").value==="new";
+  const cells=pairs[get("design").value], bath=Number(get("bath").value);
+  get("value").textContent=bath.toFixed(1)+" °C";
+  const margins=[];
+  get("states").innerHTML=cells.map((row,i)=>{
+    const slots=row.map((t,j)=>{
+      const d=t-bath;
+      if(j%2===0) margins.push(d*(j===0 || (i===1 && j===2) ? -1 : 1));
+      const [type,label]=Math.abs(d)<=0.5 ? ["edge","Near"] : d>0 ? ["solid","Solid"] : ["liq","Liquid"];
+      return '<td class="'+type+'"><b>'+label+'</b>'+t.toFixed(1)+'</td>';
+    });
+    return '<tr><th scope="row">'+(i===0?"A":"B")+'</th>'+slots.join("")+'</tr>';
+  }).join("");
+  const worst=Math.min(...margins);
+  get("status").textContent=margins.filter(x=>x>0).length+"/6 target states at this temperature. Minimum signed margin "+worst.toFixed(2)+" °C. "+
+    (worst>1?"All target states clear 1 °C in the model.":"The design misses the 1 °C criterion.");
+  get("note").textContent=proposal?
+    "Untested pair. At 20 °C, interpolation between nearby experimental points suggests a smaller minimum margin of 1.87 °C. Cell B at 40 MPa is the critical test.":
+    "Published pair. At 20 °C the experimental boundaries imply a 2.35 °C minimum margin. At 20 MPa, A falls close enough to the boundary that the measured and calculated signs differ.";
+}
+get("design").onchange=refresh;
+get("bath").oninput=refresh;
+get("reset").onclick=()=>{get("bath").value="20";refresh()};
+refresh();
+</script>
+</html>

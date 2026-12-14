@@ -1,0 +1,10 @@
+7 limiting rho 0.955 right ties wrong 19 1 1
+7 adduct rho 0.8829 right ties wrong 18 1 2
+7 gel rho 0.1429 right ties wrong 13 0 8
+7 strand rho 0.75 right ties wrong 17 0 4
+7 phantom rho 0.4643 right ties wrong 14 0 7
+1 limiting rho 0.955 right ties wrong 19 1 1
+1 adduct rho 0.7027 right ties wrong 16 1 4
+1 gel rho -0.1071 right ties wrong 10 0 11
+1 strand rho 0.5357 right ties wrong 15 0 6
+1 phantom rho 0.3214 right ties wrong 13 0 8

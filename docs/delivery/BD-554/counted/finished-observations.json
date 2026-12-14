@@ -1,0 +1,516 @@
+{
+  "source": "synthetic finished pairs",
+  "sample": {
+    "source": "synthetic finished pairs",
+    "origin": "illustrative",
+    "weighing_record_blake3": "81cbe420e41a7715d7b7bc3a64037232e8ec57675b9f8191a41290a9ad7c38a0",
+    "reports": [
+      {
+        "schema": "fchem.weighed-feed.v1",
+        "ok": true,
+        "admitted": false,
+        "basis": "dispensed-feed",
+        "origin": "illustrative",
+        "source": "illustrative PCM weighing stress case",
+        "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+        "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+        "weighing_record_blake3": "81cbe420e41a7715d7b7bc3a64037232e8ec57675b9f8191a41290a9ad7c38a0",
+        "calibration": {
+          "source": "illustrative common offset and scale",
+          "scale": {
+            "lo": "999/1000",
+            "hi": "1001/1000",
+            "unit": "1"
+          },
+          "offset": {
+            "lo": "-1/500",
+            "hi": "1/500",
+            "unit": "g"
+          }
+        },
+        "support": "one shared scale and offset; box of net indications",
+        "method": "exact-monotone-ratio-extrema",
+        "residual_gap": "0",
+        "corrected_total": {
+          "lo": "11987/125",
+          "hi": "13014/125",
+          "unit": "g"
+        },
+        "normalization": {
+          "class": "AffineOverPositiveAffine",
+          "offset_over_scale": {
+            "lo": "-2/999",
+            "hi": "2/999",
+            "unit": "g"
+          },
+          "total_over_scale_min_g": "95896/999",
+          "groups": [
+            {
+              "group": "package-A",
+              "members": [
+                "A_decanoic",
+                "A_dodecanoic"
+              ],
+              "feed_fraction": {
+                "lo": "9618571/19978400",
+                "hi": "801367/1536800",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            },
+            {
+              "group": "package-B",
+              "members": [
+                "B_decanoic",
+                "B_hexadecanoic"
+              ],
+              "feed_fraction": {
+                "lo": "735433/1536800",
+                "hi": "10359829/19978400",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            }
+          ]
+        },
+        "slots": [
+          {
+            "slot": "A_decanoic",
+            "programmed_g": "31671/1000",
+            "indicated": {
+              "lo": "30671/1000",
+              "hi": "32671/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "30642329/101906000",
+              "hi": "32636329/97894000",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "A_dodecanoic",
+            "programmed_g": "9237/500",
+            "indicated": {
+              "lo": "8737/500",
+              "hi": "9737/500",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "8727263/50945000",
+              "hi": "9728263/48955000",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_decanoic",
+            "programmed_g": "20897/500",
+            "indicated": {
+              "lo": "20397/500",
+              "hi": "21397/500",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "20377603/50953000",
+              "hi": "21374603/48947000",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_hexadecanoic",
+            "programmed_g": "8061/1000",
+            "indicated": {
+              "lo": "7061/1000",
+              "hi": "9061/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "7051939/101890000",
+              "hi": "9053939/97910000",
+              "unit": "1"
+            }
+          }
+        ],
+        "balance_point": {
+          "source": "illustrative-joint-0",
+          "conditional": true,
+          "admitted": false,
+          "scale": "999/1000",
+          "offset_g": "1/500",
+          "corrected_total_g": "24977/250",
+          "groups": [
+            {
+              "group": "package-A",
+              "corrected_g": "10019771/200000",
+              "feed_fraction": "10019771/19981600"
+            },
+            {
+              "group": "package-B",
+              "corrected_g": "9961829/200000",
+              "feed_fraction": "9961829/19981600"
+            }
+          ],
+          "slots": [
+            {
+              "slot": "A_decanoic",
+              "indicated_g": "30671/1000",
+              "corrected_g": "30642329/1000000",
+              "fraction": "30642329/99908000"
+            },
+            {
+              "slot": "A_dodecanoic",
+              "indicated_g": "9737/500",
+              "corrected_g": "9728263/500000",
+              "fraction": "9728263/49954000"
+            },
+            {
+              "slot": "B_decanoic",
+              "indicated_g": "21397/500",
+              "corrected_g": "21376603/500000",
+              "fraction": "21376603/49954000"
+            },
+            {
+              "slot": "B_hexadecanoic",
+              "indicated_g": "7061/1000",
+              "corrected_g": "7055939/1000000",
+              "fraction": "7055939/99908000"
+            }
+          ],
+          "article": {
+            "indicated_g": "95",
+            "corrected_g": "94907/1000",
+            "unassigned_net_loss_g": "5001/1000",
+            "retained": [
+              {
+                "slot": "A_decanoic",
+                "fraction": "30642329/94907000"
+              },
+              {
+                "slot": "A_dodecanoic",
+                "fraction": "9728263/47453500"
+              },
+              {
+                "slot": "B_decanoic",
+                "fraction": "21376603/47453500"
+              }
+            ],
+            "remainder_fraction": "2054939/94907000"
+          }
+        },
+        "article": {
+          "basis": "whole-finished-article",
+          "admitted": false,
+          "method": "shared-calibration-loss-and-retention-extrema",
+          "residual_gap": "0",
+          "source": "illustrative conditioned whole article",
+          "feed_source": "illustrative PCM weighing stress case",
+          "calibration_source": "illustrative common offset and scale",
+          "indicated": {
+            "lo": "95",
+            "hi": "959/10",
+            "unit": "g"
+          },
+          "corrected_mass": {
+            "lo": "94903/1000",
+            "hi": "959979/10000",
+            "unit": "g"
+          },
+          "unassigned_net_loss": {
+            "lo": "939/10000",
+            "hi": "1803/200",
+            "unit": "g"
+          },
+          "retained": [
+            {
+              "slot": "A_decanoic",
+              "retention_source": "assume intact A",
+              "fraction_projection": {
+                "lo": "30638329/95802100",
+                "hi": "32640329/94907000",
+                "unit": "1"
+              }
+            },
+            {
+              "slot": "A_dodecanoic",
+              "retention_source": "assume intact A",
+              "fraction_projection": {
+                "lo": "8727263/47901050",
+                "hi": "9728263/47453500",
+                "unit": "1"
+              }
+            },
+            {
+              "slot": "B_decanoic",
+              "retention_source": "assume full retention of the active portion of B",
+              "fraction_projection": {
+                "lo": "20375603/47901050",
+                "hi": "21376603/47453500",
+                "unit": "1"
+              }
+            }
+          ],
+          "remainder_fraction_projection": {
+            "lo": "56939/94907000",
+            "hi": "6958039/95802100",
+            "unit": "1"
+          }
+        }
+      },
+      {
+        "schema": "fchem.weighed-feed.v1",
+        "ok": true,
+        "admitted": false,
+        "basis": "dispensed-feed",
+        "origin": "illustrative",
+        "source": "illustrative PCM weighing stress case",
+        "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+        "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+        "weighing_record_blake3": "81cbe420e41a7715d7b7bc3a64037232e8ec57675b9f8191a41290a9ad7c38a0",
+        "calibration": {
+          "source": "illustrative common offset and scale",
+          "scale": {
+            "lo": "999/1000",
+            "hi": "1001/1000",
+            "unit": "1"
+          },
+          "offset": {
+            "lo": "-1/500",
+            "hi": "1/500",
+            "unit": "g"
+          }
+        },
+        "support": "one shared scale and offset; box of net indications",
+        "method": "exact-monotone-ratio-extrema",
+        "residual_gap": "0",
+        "corrected_total": {
+          "lo": "11987/125",
+          "hi": "13014/125",
+          "unit": "g"
+        },
+        "normalization": {
+          "class": "AffineOverPositiveAffine",
+          "offset_over_scale": {
+            "lo": "-2/999",
+            "hi": "2/999",
+            "unit": "g"
+          },
+          "total_over_scale_min_g": "95896/999",
+          "groups": [
+            {
+              "group": "package-A",
+              "members": [
+                "A_decanoic",
+                "A_dodecanoic"
+              ],
+              "feed_fraction": {
+                "lo": "9618571/19978400",
+                "hi": "801367/1536800",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            },
+            {
+              "group": "package-B",
+              "members": [
+                "B_decanoic",
+                "B_hexadecanoic"
+              ],
+              "feed_fraction": {
+                "lo": "735433/1536800",
+                "hi": "10359829/19978400",
+                "unit": "1"
+              },
+              "residual_gap": "0"
+            }
+          ]
+        },
+        "slots": [
+          {
+            "slot": "A_decanoic",
+            "programmed_g": "31671/1000",
+            "indicated": {
+              "lo": "30671/1000",
+              "hi": "32671/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "30642329/101906000",
+              "hi": "32636329/97894000",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "A_dodecanoic",
+            "programmed_g": "9237/500",
+            "indicated": {
+              "lo": "8737/500",
+              "hi": "9737/500",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "8727263/50945000",
+              "hi": "9728263/48955000",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_decanoic",
+            "programmed_g": "20897/500",
+            "indicated": {
+              "lo": "20397/500",
+              "hi": "21397/500",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "20377603/50953000",
+              "hi": "21374603/48947000",
+              "unit": "1"
+            }
+          },
+          {
+            "slot": "B_hexadecanoic",
+            "programmed_g": "8061/1000",
+            "indicated": {
+              "lo": "7061/1000",
+              "hi": "9061/1000",
+              "unit": "g"
+            },
+            "fraction_projection": {
+              "lo": "7051939/101890000",
+              "hi": "9053939/97910000",
+              "unit": "1"
+            }
+          }
+        ],
+        "balance_point": {
+          "source": "illustrative-joint-4",
+          "conditional": true,
+          "admitted": false,
+          "scale": "1001/1000",
+          "offset_g": "-1/500",
+          "corrected_total_g": "25023/250",
+          "groups": [
+            {
+              "group": "package-A",
+              "corrected_g": "10038229/200000",
+              "feed_fraction": "10038229/20018400"
+            },
+            {
+              "group": "package-B",
+              "corrected_g": "9980171/200000",
+              "feed_fraction": "9980171/20018400"
+            }
+          ],
+          "slots": [
+            {
+              "slot": "A_decanoic",
+              "indicated_g": "32671/1000",
+              "corrected_g": "32701671/1000000",
+              "fraction": "10900557/33364000"
+            },
+            {
+              "slot": "A_dodecanoic",
+              "indicated_g": "8737/500",
+              "corrected_g": "8744737/500000",
+              "fraction": "8744737/50046000"
+            },
+            {
+              "slot": "B_decanoic",
+              "indicated_g": "20397/500",
+              "corrected_g": "20416397/500000",
+              "fraction": "20416397/50046000"
+            },
+            {
+              "slot": "B_hexadecanoic",
+              "indicated_g": "9061/1000",
+              "corrected_g": "9068061/1000000",
+              "fraction": "3022687/33364000"
+            }
+          ],
+          "article": {
+            "indicated_g": "959/10",
+            "corrected_g": "959939/10000",
+            "unassigned_net_loss_g": "40981/10000",
+            "retained": [
+              {
+                "slot": "A_decanoic",
+                "fraction": "32701671/95993900"
+              },
+              {
+                "slot": "A_dodecanoic",
+                "fraction": "8744737/47996950"
+              },
+              {
+                "slot": "B_decanoic",
+                "fraction": "20416397/47996950"
+              }
+            ],
+            "remainder_fraction": "4969961/95993900"
+          }
+        },
+        "article": {
+          "basis": "whole-finished-article",
+          "admitted": false,
+          "method": "shared-calibration-loss-and-retention-extrema",
+          "residual_gap": "0",
+          "source": "illustrative conditioned whole article",
+          "feed_source": "illustrative PCM weighing stress case",
+          "calibration_source": "illustrative common offset and scale",
+          "indicated": {
+            "lo": "95",
+            "hi": "959/10",
+            "unit": "g"
+          },
+          "corrected_mass": {
+            "lo": "94903/1000",
+            "hi": "959979/10000",
+            "unit": "g"
+          },
+          "unassigned_net_loss": {
+            "lo": "939/10000",
+            "hi": "1803/200",
+            "unit": "g"
+          },
+          "retained": [
+            {
+              "slot": "A_decanoic",
+              "retention_source": "assume intact A",
+              "fraction_projection": {
+                "lo": "30638329/95802100",
+                "hi": "32640329/94907000",
+                "unit": "1"
+              }
+            },
+            {
+              "slot": "A_dodecanoic",
+              "retention_source": "assume intact A",
+              "fraction_projection": {
+                "lo": "8727263/47901050",
+                "hi": "9728263/47453500",
+                "unit": "1"
+              }
+            },
+            {
+              "slot": "B_decanoic",
+              "retention_source": "assume full retention of the active portion of B",
+              "fraction_projection": {
+                "lo": "20375603/47901050",
+                "hi": "21376603/47453500",
+                "unit": "1"
+              }
+            }
+          ],
+          "remainder_fraction_projection": {
+            "lo": "56939/94907000",
+            "hi": "6958039/95802100",
+            "unit": "1"
+          }
+        }
+      }
+    ]
+  },
+  "counts": {
+    "illustrative-joint-0": 1,
+    "illustrative-joint-4": 3
+  }
+}

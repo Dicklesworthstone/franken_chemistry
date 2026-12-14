@@ -1,0 +1,866 @@
+{
+ "split-0.01-18": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 84.79856593213394
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 84.76400829086896,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.432534,
+     "A_dodecanoic": 18.331648,
+     "B_decanoic": 45.990961,
+     "B_octadecanoic": 4.136857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 84.83311803908474,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.456514,
+     "A_dodecanoic": 18.355628,
+     "B_decanoic": 45.974981,
+     "B_octadecanoic": 4.120877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   84.76400829086896,
+   84.83311803908474
+  ]
+ },
+ "split-0.01-26": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 84.79767398040035
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 84.75808141542907,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.452514,
+     "A_dodecanoic": 18.351628,
+     "B_decanoic": 45.970981,
+     "B_octadecanoic": 4.116877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 84.83726020472788,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.436534,
+     "A_dodecanoic": 18.335648,
+     "B_decanoic": 45.994961,
+     "B_octadecanoic": 4.140857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   84.75808141542907,
+   84.83726020472788
+  ]
+ },
+ "split-1.0-18": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 84.79856593213394
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 81.35329627469602,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "5133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.443524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 5.125867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "5133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 88.24362358009589,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 19.340638,
+     "B_decanoic": 44.981971,
+     "B_octadecanoic": 3.127867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   81.35329627469602,
+   88.24362358009589
+  ]
+ },
+ "split-1.0-26": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 84.79767398040035
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 15,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 80.9320633736894,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 19.340638,
+     "B_decanoic": 44.981971,
+     "B_octadecanoic": 3.127867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 87.84200653228316,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "4522998851/1000000000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.443524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 4.516475852149
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4522998851/1000000000"
+    ]
+   }
+  },
+  "corner_range": [
+   80.9320633736894,
+   87.30612637014752
+  ]
+ },
+ "pooled-0.01-18": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 113.62351481163485,
+    "liquid_mass_fraction": 0.6636795160675419
+   },
+   "window_J_g": 113.62351481163485
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 113.53563159313615,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.452514,
+     "A_dodecanoic": 18.331648,
+     "B_decanoic": 45.990961,
+     "B_octadecanoic": 4.136857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 113.71141911055862,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.436534,
+     "A_dodecanoic": 18.355628,
+     "B_decanoic": 45.974981,
+     "B_octadecanoic": 4.120877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   113.53563159313615,
+   113.71141911055862
+  ]
+ },
+ "pooled-0.01-26": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   0.0,
+   0.0
+  ]
+ },
+ "pooled-1.0-18": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 113.62351481163485,
+    "liquid_mass_fraction": 0.6636795160675419
+   },
+   "window_J_g": 113.62351481163485
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 105.32508862457198,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "5133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 5.125867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "5133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 122.25926850584216,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.447524,
+     "A_dodecanoic": 19.344638,
+     "B_decanoic": 44.985971,
+     "B_octadecanoic": 3.131867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   105.32508862457198,
+   122.25926850584216
+  ]
+ },
+ "pooled-1.0-26": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.445524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 46.981971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.445524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 46.981971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  },
+  "corner_range": [
+   0.0,
+   0.0
+  ]
+ }
+}

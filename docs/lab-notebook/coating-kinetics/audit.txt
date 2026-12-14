@@ -1,0 +1,13 @@
+Four squared gel thresholds and the A3/B2 finite-network fixture agree with the Rust test expectations.
+All 40 split inventories and 80 material network fractions checked.
+Recomputed three scores for 33 numeric comparisons. One qualitative miss retained.
+Independent well-mixed ratio, hold minimum, hold endpoint, end heating 0.474 0.9437291482870208 1.0684828812800509 0.9287137678742845
+Independent well-mixed ratio, hold minimum, hold endpoint, end heating 0.899023013492701 1.1092344698049543 1.283166090477506 1.0760321420273675
+Equilibrium multiplier 0.8 signs at 5% loss False
+Equilibrium multiplier 0.9 signs at 5% loss False
+Equilibrium multiplier 0.95 signs at 5% loss True
+Equilibrium multiplier 1.0 signs at 5% loss True
+Equilibrium multiplier 1.05 signs at 5% loss True
+Equilibrium multiplier 1.1 signs at 5% loss True
+Equilibrium multiplier 1.2 signs at 5% loss True
+OK

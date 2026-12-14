@@ -1,0 +1,488 @@
+[
+  {
+    "series": 6,
+    "row": 0,
+    "key": "10-12",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 299.04211396791067,
+    "null": 309.52160000000003
+  },
+  {
+    "series": 6,
+    "row": 1,
+    "key": "10-12",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 296.8270665770876,
+    "null": 308.93408
+  },
+  {
+    "series": 6,
+    "row": 2,
+    "key": "10-12",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 293.9215474149687,
+    "null": 308.24288
+  },
+  {
+    "series": 6,
+    "row": 3,
+    "key": "10-12",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 294.430488844019,
+    "null": 307.63872000000003
+  },
+  {
+    "series": 7,
+    "row": 1,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 314.16091767012796,
+    "null": 315.3072
+  },
+  {
+    "series": 7,
+    "row": 2,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 311.5505373428138,
+    "null": 314.04896
+  },
+  {
+    "series": 7,
+    "row": 3,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 308.57766099986634,
+    "null": 312.76128
+  },
+  {
+    "series": 7,
+    "row": 4,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 305.2269959033656,
+    "null": 311.47872
+  },
+  {
+    "series": 7,
+    "row": 5,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 303.54003203108414,
+    "null": 310.89504
+  },
+  {
+    "series": 7,
+    "row": 6,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 301.3595125024927,
+    "null": 310.19744000000003
+  },
+  {
+    "series": 8,
+    "row": 0,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 296.2494807406691,
+    "null": 306.97952
+  },
+  {
+    "series": 8,
+    "row": 1,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 297.86091244722843,
+    "null": 306.36256000000003
+  },
+  {
+    "series": 8,
+    "row": 2,
+    "key": "10-12",
+    "basis": "Crystal",
+    "crystal": "Crystal",
+    "K": 300.9696760433928,
+    "null": 305.08000000000004
+  },
+  {
+    "series": 14,
+    "row": 1,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 341.15673525503314,
+    "null": 338.8493
+  },
+  {
+    "series": 14,
+    "row": 2,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 339.40547839543984,
+    "null": 335.04290000000003
+  },
+  {
+    "series": 14,
+    "row": 3,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 337.4436740085702,
+    "null": 331.2287
+  },
+  {
+    "series": 14,
+    "row": 4,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 335.203291868514,
+    "null": 327.395
+  },
+  {
+    "series": 14,
+    "row": 5,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 332.31572060417267,
+    "null": 323.1752
+  },
+  {
+    "series": 14,
+    "row": 6,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 329.2961087913912,
+    "null": 319.5092
+  },
+  {
+    "series": 14,
+    "row": 7,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 324.9402498831923,
+    "null": 315.3284
+  },
+  {
+    "series": 14,
+    "row": 8,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 319.5215927387368,
+    "null": 311.5532
+  },
+  {
+    "series": 14,
+    "row": 9,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 310.5262544469939,
+    "null": 307.6922
+  },
+  {
+    "series": 15,
+    "row": 0,
+    "key": "10-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 302.41547715490253,
+    "null": 305.75
+  },
+  {
+    "series": 16,
+    "row": 0,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 309.3888279675727,
+    "null": 320.55802000000006
+  },
+  {
+    "series": 16,
+    "row": 1,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 307.0537870995742,
+    "null": 320.065
+  },
+  {
+    "series": 16,
+    "row": 2,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 308.57766099986634,
+    "null": 319.56901
+  },
+  {
+    "series": 17,
+    "row": 1,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 324.42923283607433,
+    "null": 325.50604
+  },
+  {
+    "series": 17,
+    "row": 2,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 322.170432108742,
+    "null": 324.52297
+  },
+  {
+    "series": 17,
+    "row": 3,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 319.6173512169407,
+    "null": 323.52802
+  },
+  {
+    "series": 17,
+    "row": 4,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 316.7362426661946,
+    "null": 322.53901
+  },
+  {
+    "series": 17,
+    "row": 5,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 313.38816402610695,
+    "null": 321.54802000000007
+  },
+  {
+    "series": 18,
+    "row": 0,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 311.51980734726345,
+    "null": 318.58396000000005
+  },
+  {
+    "series": 18,
+    "row": 1,
+    "key": "12-14",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 314.17608464391486,
+    "null": 317.59396
+  },
+  {
+    "series": 19,
+    "row": 0,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 314.80982872107563,
+    "null": 322.03362
+  },
+  {
+    "series": 19,
+    "row": 1,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal of intercomponent compound 1",
+    "K": 311.525397311241,
+    "null": 320.22362
+  },
+  {
+    "series": 20,
+    "row": 1,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 332.85665366208235,
+    "null": 332.88819
+  },
+  {
+    "series": 20,
+    "row": 2,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 330.8238975954535,
+    "null": 331.08
+  },
+  {
+    "series": 20,
+    "row": 3,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 328.5470386576184,
+    "null": 329.27
+  },
+  {
+    "series": 20,
+    "row": 4,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 325.95726397671206,
+    "null": 327.46000000000004
+  },
+  {
+    "series": 20,
+    "row": 5,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 322.94642533326544,
+    "null": 325.65
+  },
+  {
+    "series": 20,
+    "row": 6,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 319.3403059611504,
+    "null": 323.84181
+  },
+  {
+    "series": 21,
+    "row": 0,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 312.8415782385298,
+    "null": 319.34939
+  },
+  {
+    "series": 21,
+    "row": 1,
+    "key": "12-16",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 314.1052312581649,
+    "null": 318.46792000000005
+  },
+  {
+    "series": 22,
+    "row": 1,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 341.17376430541145,
+    "null": 340.17213999999996
+  },
+  {
+    "series": 22,
+    "row": 2,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 339.3960168618719,
+    "null": 337.57572
+  },
+  {
+    "series": 22,
+    "row": 3,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 337.3753723847109,
+    "null": 334.94262
+  },
+  {
+    "series": 22,
+    "row": 4,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 335.0683496991694,
+    "null": 332.3069
+  },
+  {
+    "series": 22,
+    "row": 5,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 332.41193466107046,
+    "null": 329.70262
+  },
+  {
+    "series": 22,
+    "row": 6,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 329.1716577828757,
+    "null": 327.06166
+  },
+  {
+    "series": 22,
+    "row": 7,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 325.1363436521572,
+    "null": 324.45476
+  },
+  {
+    "series": 22,
+    "row": 8,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 319.60916113329307,
+    "null": 321.84262
+  },
+  {
+    "series": 22,
+    "row": 9,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 315.91334146482853,
+    "null": 320.5693
+  },
+  {
+    "series": 23,
+    "row": 0,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 314.1836648866176,
+    "null": 319.22262
+  },
+  {
+    "series": 23,
+    "row": 1,
+    "key": "12-18",
+    "basis": "Liquid",
+    "crystal": "Crystal",
+    "K": 315.417843079033,
+    "null": 317.91262
+  }
+]

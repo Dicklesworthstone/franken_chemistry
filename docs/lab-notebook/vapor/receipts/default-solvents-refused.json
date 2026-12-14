@@ -1,0 +1,1 @@
+{"schema":"fchem.refusal.v1","ok":false,"code":"FCHEM-ID-COMPOSITION-UNCLOSED","reason":"every slot is volatile, so the solids basis is empty","next_actions":["Mark only the slots that leave the film as volatile."],"needed":[]}

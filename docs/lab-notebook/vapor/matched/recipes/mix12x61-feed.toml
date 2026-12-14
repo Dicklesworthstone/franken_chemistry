@@ -1,0 +1,11 @@
+# Sealed pre-evaporation feed only. No film or removal step. Both solvents enter the vapor calculation.
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "ester", role = "solvent", volatile = false, smiles = "COC=O", amount = "56.557" },
+  { name = "alkane", role = "solvent", volatile = false, smiles = "CCCCC", amount = "43.443" },
+]
+[route]
+ops = ["mix ester+alkane"]

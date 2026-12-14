@@ -1,0 +1,102 @@
+{
+  "admitted": false,
+  "colour": "Estimated",
+  "composition_mass": {
+    "DL-ethyl lactate": 0.2641727823518853,
+    "butan-1-ol": 0.4174709989772325,
+    "ethanol": 0.31835621867088226
+  },
+  "corner_cases": 48,
+  "eligible": 1815,
+  "fast_mass": 0.4844,
+  "feed_mass": [
+    {
+      "DL-ethyl lactate": 0.13816887081496187,
+      "butan-1-ol": 0.8618311291850382
+    },
+    {
+      "DL-ethyl lactate": 0.3825519420657831,
+      "ethanol": 0.6174480579342169
+    }
+  ],
+  "grants": [],
+  "max_corner_offset_us": 0.0018380034838045844,
+  "max_corner_span": 0.0030225810709939376,
+  "pure": {
+    "Nomoto": {
+      "c": 1214.6953139503871,
+      "delay_us": 8.232517146607218,
+      "offset_us": 0.015426295594606287,
+      "rho": 847.2293919440776,
+      "span": 0.004352213667986263
+    },
+    "Wood": {
+      "c": 1201.2791245029857,
+      "delay_us": 8.324459982718317,
+      "offset_us": 0.10736913170570439,
+      "rho": 847.2293919440776,
+      "span": 0.015458261465033723
+    },
+    "volume": {
+      "c": 1215.514139326608,
+      "delay_us": 8.22697135019752,
+      "offset_us": 0.00988049918490752,
+      "rho": 847.2293919440776,
+      "span": 0.0036783440984432796
+    }
+  },
+  "selection": "after reveal",
+  "stock": {
+    "Nomoto": {
+      "c": 1217.0604045150485,
+      "delay_us": 8.216519051069296,
+      "offset_us": -0.0005717999433159093,
+      "rho": 848.7705784399167,
+      "span": 0.001780806972981002
+    },
+    "Wood": {
+      "c": 1216.727214258409,
+      "delay_us": 8.218769073966152,
+      "offset_us": 0.0016782229535401427,
+      "rho": 848.7705784399167,
+      "span": 0.001780806972981002
+    },
+    "volume": {
+      "c": 1217.2268304662125,
+      "delay_us": 8.215395643365731,
+      "offset_us": -0.001695207646880803,
+      "rho": 848.7705784399167,
+      "span": 0.001780806972981002
+    }
+  },
+  "survivors": [
+    {
+      "components": 3,
+      "derived_delay_us": 0.3328074497327928,
+      "fast_slow": [
+        78,
+        57
+      ],
+      "min_speed_gap": 48.23,
+      "mismatch": 0.0017808069729811395,
+      "point_pass": true,
+      "speed_gap": 49.31,
+      "worst_case_pass": true,
+      "worst_mismatch": 0.003022581070993808
+    },
+    {
+      "components": 4,
+      "derived_delay_us": 0.3521401682717105,
+      "fast_slow": [
+        34,
+        57
+      ],
+      "min_speed_gap": 51.22,
+      "mismatch": 0.00834647175323123,
+      "point_pass": true,
+      "speed_gap": 52.3,
+      "worst_case_pass": true,
+      "worst_mismatch": 0.009585871336982252
+    }
+  ]
+}

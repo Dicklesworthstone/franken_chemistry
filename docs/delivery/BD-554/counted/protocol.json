@@ -1,0 +1,24 @@
+{
+  "source": "Illustrative finite contact, constant area, assumed loaded conductivity and fixed surface resistances",
+  "probe": {
+    "cells": 6,
+    "thickness_m": 0.002,
+    "k_W_mK": 0.4,
+    "rho_kg_m3": 1000,
+    "cp_J_kgK": 3500
+  },
+  "probe_back_resistance": null,
+  "contact_rear_resistance": null,
+  "ambient_K": 295.15,
+  "rest_s": 1800,
+  "rest_step_s": 15,
+  "rest_front_resistance": 0.1,
+  "rest_rear_resistance": 0.1,
+  "cycles": 2,
+  "strain": 0.25,
+  "pressure_Pa": 4000,
+  "loaded_k_W_mK": {
+    "article": 0.042
+  },
+  "cell_size_m": 0.0006
+}

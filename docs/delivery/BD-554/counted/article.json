@@ -1,0 +1,20 @@
+{
+  "cells": 10,
+  "thickness_m": 0.01,
+  "k_W_mK": 0.035,
+  "resistance_before": 0.01,
+  "hot_K": 307.15,
+  "initial_K": 295.15,
+  "times_s": [
+    0,
+    1,
+    10,
+    60,
+    300
+  ],
+  "step_s": 3,
+  "grid_K": 0.1,
+  "active_mass_fraction": 0.15,
+  "rho_kg_m3": 50,
+  "cp_J_kgK": 1500
+}

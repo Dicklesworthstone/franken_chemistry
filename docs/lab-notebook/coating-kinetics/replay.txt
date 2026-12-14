@@ -1,0 +1,13 @@
+OK extract quarantine/inputs
+OK forecast forecast
+OK transfer transfer
+OK score scores quarantine/pairs
+OK score_transfer transfer-score quarantine/transfer-pairs
+OK stress stress
+OK history history
+OK pulse pulse
+OK challenge challenge
+OK coupled coupled
+OK hold hold
+OK dwell dwell
+14 numerical outputs byte-identical.

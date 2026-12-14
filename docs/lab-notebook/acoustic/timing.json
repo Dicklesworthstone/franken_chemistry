@@ -1,0 +1,60 @@
+{
+  "admitted": false,
+  "analysis": "after reveal",
+  "colour": "Estimated",
+  "grants": [],
+  "scores": {
+    "pure": {
+      "Nomoto": {
+        "Z_mae_relative": 0.033949132614040575,
+        "Z_within": 10,
+        "both": 1,
+        "count": 66,
+        "delay_mae_us": 0.19028175558847737,
+        "delay_within": 1
+      },
+      "Wood": {
+        "Z_mae_relative": 0.042127871515029704,
+        "Z_within": 8,
+        "both": 0,
+        "count": 66,
+        "delay_mae_us": 0.2616214826606334,
+        "delay_within": 0
+      },
+      "volume": {
+        "Z_mae_relative": 0.032486506245013445,
+        "Z_within": 12,
+        "both": 1,
+        "count": 66,
+        "delay_mae_us": 0.17762485738660175,
+        "delay_within": 1
+      }
+    },
+    "stock": {
+      "Nomoto": {
+        "Z_mae_relative": 0.02982520065968383,
+        "Z_within": 21,
+        "both": 10,
+        "count": 66,
+        "delay_mae_us": 0.18137281291530902,
+        "delay_within": 10
+      },
+      "Wood": {
+        "Z_mae_relative": 0.03768692892744446,
+        "Z_within": 17,
+        "both": 5,
+        "count": 66,
+        "delay_mae_us": 0.2498580174372907,
+        "delay_within": 5
+      },
+      "volume": {
+        "Z_mae_relative": 0.028391794413246983,
+        "Z_within": 22,
+        "both": 11,
+        "count": 66,
+        "delay_mae_us": 0.1690055007118806,
+        "delay_within": 11
+      }
+    }
+  }
+}

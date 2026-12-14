@@ -1,0 +1,4 @@
+35 original controls + all 16 measured-point replays (illustrative)
+32/32 paired model outputs, 64 extrema
+independent Python property seed 55401: 1000 mass balances, unique shares 1000
+typed refusals 2/2

@@ -1,0 +1,102 @@
+{
+  "12-14": {
+    "full": {
+      "n": 77,
+      "compositions": 11,
+      "pressures": 7,
+      "bias": -0.17523428509677583,
+      "within3": 76,
+      "worst": 3.029941594067054,
+      "mae": {
+        "predicted": 0.9162579999245217,
+        "flat": 11.698074647278554,
+        "linear": 6.993335064935076,
+        "extrapolated": 0.9379366302587356,
+        "original": 12.109715699825673
+      },
+      "passes": true
+    },
+    "stress": {
+      "n": 55,
+      "compositions": 11,
+      "pressures": 5,
+      "bias": -0.24913442486144338,
+      "within3": 55,
+      "worst": 2.736706223539386,
+      "mae": {
+        "predicted": 0.9519147769819379,
+        "flat": 15.297653322755526,
+        "linear": 7.167007127272738,
+        "extrapolated": 0.9822648594498373,
+        "original": 15.747033152998007
+      },
+      "passes": true
+    },
+    "ambient": {
+      "n": 11,
+      "compositions": 11,
+      "pressures": 1,
+      "bias": -0.6073967893616389,
+      "within3": 11,
+      "worst": 1.8354091946567337,
+      "mae": {
+        "predicted": 0.7238753216894441,
+        "flat": 0.7238753216894441,
+        "linear": 6.519066181818196,
+        "extrapolated": 0.7238753216894441,
+        "original": 0.9090837080643723
+      },
+      "passes": false
+    }
+  },
+  "8-14": {
+    "full": {
+      "n": 42,
+      "compositions": 7,
+      "pressures": 6,
+      "bias": -0.09196589397186153,
+      "within3": 42,
+      "worst": 2.66311175260239,
+      "mae": {
+        "predicted": 1.0970698143901692,
+        "flat": 10.617520022235546,
+        "linear": 4.647470476190482,
+        "extrapolated": 1.1538907294458354,
+        "original": 11.33140961317947
+      },
+      "passes": true
+    },
+    "stress": {
+      "n": 28,
+      "compositions": 7,
+      "pressures": 4,
+      "bias": -0.08613581648475994,
+      "within3": 28,
+      "worst": 2.8387965445465966,
+      "mae": {
+        "predicted": 1.220288261607489,
+        "flat": 14.662014975903357,
+        "linear": 4.648074285714293,
+        "extrapolated": 1.3055196341909883,
+        "original": 15.458340579646777
+      },
+      "passes": true
+    },
+    "ambient": {
+      "n": 7,
+      "compositions": 7,
+      "pressures": 1,
+      "bias": -0.6558405796467761,
+      "within3": 7,
+      "worst": 2.0695578498207396,
+      "mae": {
+        "predicted": 0.8346881110393513,
+        "flat": 0.8346881110393513,
+        "linear": 4.600365714285723,
+        "extrapolated": 0.8346881110393513,
+        "original": 1.1363976379858027
+      },
+      "passes": false
+    }
+  }
+}

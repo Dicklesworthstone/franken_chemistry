@@ -1,0 +1,280 @@
+{
+  "Dairy1984/all": {
+    "dilute": {
+      "n": 14,
+      "mae": 0.06252978569361047,
+      "bias": 0.06240304691481208,
+      "max_abs": 0.18805983175364638,
+      "matched_dilute_mae": 0.06252978569361047,
+      "passed": null
+    },
+    "ideal": {
+      "n": 14,
+      "mae": 0.06503281995624399,
+      "bias": 0.06491037539892368,
+      "max_abs": 0.19685989545508842,
+      "matched_dilute_mae": 0.06252978569361047,
+      "passed": false
+    },
+    "unifac": {
+      "n": 6,
+      "mae": 0.13935017282593948,
+      "bias": 0.13935017282593948,
+      "max_abs": 0.29468671667968915,
+      "matched_dilute_mae": 0.09540782123717532,
+      "passed": false
+    }
+  },
+  "Dairy1984/sorbitol": {
+    "dilute": {
+      "n": 6,
+      "mae": 0.09540782123717532,
+      "bias": 0.09540782123717532,
+      "max_abs": 0.18805983175364638,
+      "matched_dilute_mae": 0.09540782123717532,
+      "passed": null
+    },
+    "ideal": {
+      "n": 6,
+      "mae": 0.09877883130163147,
+      "bias": 0.09877883130163147,
+      "max_abs": 0.19685989545508842,
+      "matched_dilute_mae": 0.09540782123717532,
+      "passed": false
+    },
+    "unifac": {
+      "n": 6,
+      "mae": 0.13935017282593948,
+      "bias": 0.13935017282593948,
+      "max_abs": 0.29468671667968915,
+      "matched_dilute_mae": 0.09540782123717532,
+      "passed": false
+    }
+  },
+  "Dairy1984/sucrose": {
+    "dilute": {
+      "n": 8,
+      "mae": 0.037871259035936806,
+      "bias": 0.037649466173039645,
+      "max_abs": 0.10508882816930454,
+      "matched_dilute_mae": 0.037871259035936806,
+      "passed": null
+    },
+    "ideal": {
+      "n": 8,
+      "mae": 0.0397233114472034,
+      "bias": 0.03950903347189284,
+      "max_abs": 0.1102388677223658,
+      "matched_dilute_mae": 0.037871259035936806,
+      "passed": false
+    }
+  },
+  "Tsurko/all": {
+    "dilute": {
+      "n": 15,
+      "mae": 1.7560597585031432,
+      "bias": 1.7560597585031432,
+      "max_abs": 5.241297432689798,
+      "matched_dilute_mae": 1.7560597585031432,
+      "passed": null
+    },
+    "ideal": {
+      "n": 15,
+      "mae": 2.245970126408584,
+      "bias": 2.245970126408584,
+      "max_abs": 6.319921971467796,
+      "matched_dilute_mae": 1.7560597585031432,
+      "passed": false
+    },
+    "unifac": {
+      "n": 15,
+      "mae": 4.373441058994402,
+      "bias": 4.373441058994402,
+      "max_abs": 12.528382113142934,
+      "matched_dilute_mae": 1.7560597585031432,
+      "passed": false
+    }
+  },
+  "Tsurko/ethylene_glycol": {
+    "dilute": {
+      "n": 5,
+      "mae": 1.8840470200596777,
+      "bias": 1.8840470200596777,
+      "max_abs": 3.703158389931197,
+      "matched_dilute_mae": 1.8840470200596777,
+      "passed": null
+    },
+    "ideal": {
+      "n": 5,
+      "mae": 2.6226716334585483,
+      "bias": 2.6226716334585483,
+      "max_abs": 5.347780670139393,
+      "matched_dilute_mae": 1.8840470200596777,
+      "passed": false
+    },
+    "unifac": {
+      "n": 5,
+      "mae": 4.933119495927214,
+      "bias": 4.933119495927214,
+      "max_abs": 9.584999032851508,
+      "matched_dilute_mae": 1.8840470200596777,
+      "passed": false
+    }
+  },
+  "Tsurko/glycerol": {
+    "dilute": {
+      "n": 6,
+      "mae": 1.0275393562581348,
+      "bias": 1.0275393562581348,
+      "max_abs": 2.283157879941367,
+      "matched_dilute_mae": 1.0275393562581348,
+      "passed": null
+    },
+    "ideal": {
+      "n": 6,
+      "mae": 1.2938936353486115,
+      "bias": 1.2938936353486115,
+      "max_abs": 2.905237862193008,
+      "matched_dilute_mae": 1.0275393562581348,
+      "passed": false
+    },
+    "unifac": {
+      "n": 6,
+      "mae": 2.3722092466424463,
+      "bias": 2.3722092466424463,
+      "max_abs": 4.884397519112431,
+      "matched_dilute_mae": 1.0275393562581348,
+      "passed": false
+    }
+  },
+  "Tsurko/propylene_glycol": {
+    "dilute": {
+      "n": 4,
+      "mae": 2.688856284924987,
+      "bias": 2.688856284924987,
+      "max_abs": 5.241297432689798,
+      "matched_dilute_mae": 2.688856284924987,
+      "passed": null
+    },
+    "ideal": {
+      "n": 4,
+      "mae": 3.2032079791860855,
+      "bias": 3.2032079791860855,
+      "max_abs": 6.319921971467796,
+      "matched_dilute_mae": 2.688856284924987,
+      "passed": false
+    },
+    "unifac": {
+      "n": 4,
+      "mae": 6.675690731356321,
+      "bias": 6.675690731356321,
+      "max_abs": 12.528382113142934,
+      "matched_dilute_mae": 2.688856284924987,
+      "passed": false
+    }
+  },
+  "Handbook/all": {
+    "dilute": {
+      "n": 24,
+      "mae": 1.0542116153657617,
+      "bias": 0.86381882225341,
+      "max_abs": 2.465496340695374,
+      "matched_dilute_mae": 1.0542116153657617,
+      "passed": null
+    },
+    "ideal": {
+      "n": 24,
+      "mae": 1.4202803545569072,
+      "bias": 1.26119974912878,
+      "max_abs": 3.357251845957755,
+      "matched_dilute_mae": 1.0542116153657617,
+      "passed": false
+    },
+    "unifac": {
+      "n": 24,
+      "mae": 2.65607300289101,
+      "bias": 2.587025031265222,
+      "max_abs": 5.644662748877117,
+      "matched_dilute_mae": 1.0542116153657617,
+      "passed": false
+    }
+  },
+  "Handbook/glycerol": {
+    "dilute": {
+      "n": 24,
+      "mae": 1.0542116153657617,
+      "bias": 0.86381882225341,
+      "max_abs": 2.465496340695374,
+      "matched_dilute_mae": 1.0542116153657617,
+      "passed": null
+    },
+    "ideal": {
+      "n": 24,
+      "mae": 1.4202803545569072,
+      "bias": 1.26119974912878,
+      "max_abs": 3.357251845957755,
+      "matched_dilute_mae": 1.0542116153657617,
+      "passed": false
+    },
+    "unifac": {
+      "n": 24,
+      "mae": 2.65607300289101,
+      "bias": 2.587025031265222,
+      "max_abs": 5.644662748877117,
+      "matched_dilute_mae": 1.0542116153657617,
+      "passed": false
+    }
+  },
+  "DSC/all": {
+    "dilute": {
+      "n": 7,
+      "mae": 1.4351335013175617,
+      "bias": 0.2577710661769309,
+      "max_abs": 5.360988990736635,
+      "matched_dilute_mae": 1.4351335013175617,
+      "passed": null
+    },
+    "ideal": {
+      "n": 7,
+      "mae": 1.5126202015835217,
+      "bias": 0.46726963302310354,
+      "max_abs": 5.548503819440588,
+      "matched_dilute_mae": 1.4351335013175617,
+      "passed": false
+    },
+    "unifac": {
+      "n": 7,
+      "mae": 2.1224923121631645,
+      "bias": 1.3754570412795883,
+      "max_abs": 6.5351886866163245,
+      "matched_dilute_mae": 1.4351335013175617,
+      "passed": false
+    }
+  },
+  "DSC/glycerol": {
+    "dilute": {
+      "n": 7,
+      "mae": 1.4351335013175617,
+      "bias": 0.2577710661769309,
+      "max_abs": 5.360988990736635,
+      "matched_dilute_mae": 1.4351335013175617,
+      "passed": null
+    },
+    "ideal": {
+      "n": 7,
+      "mae": 1.5126202015835217,
+      "bias": 0.46726963302310354,
+      "max_abs": 5.548503819440588,
+      "matched_dilute_mae": 1.4351335013175617,
+      "passed": false
+    },
+    "unifac": {
+      "n": 7,
+      "mae": 2.1224923121631645,
+      "bias": 1.3754570412795883,
+      "max_abs": 6.5351886866163245,
+      "matched_dilute_mae": 1.4351335013175617,
+      "passed": false
+    }
+  }
+}

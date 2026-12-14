@@ -1,0 +1,5293 @@
+{
+  "admitted": false,
+  "colour": "Estimated",
+  "density": [
+    {
+      "additive": 1019.5899815571917,
+      "group": "IPA/PG",
+      "id": "chang-7-1",
+      "linear": 1020.1145
+    },
+    {
+      "additive": 1006.5473524858011,
+      "group": "IPA/PG",
+      "id": "chang-7-2",
+      "linear": 1007.539
+    },
+    {
+      "additive": 993.5617364877194,
+      "group": "IPA/PG",
+      "id": "chang-7-3",
+      "linear": 994.9635000000001
+    },
+    {
+      "additive": 980.6327605474756,
+      "group": "IPA/PG",
+      "id": "chang-7-4",
+      "linear": 982.388
+    },
+    {
+      "additive": 967.7600548965228,
+      "group": "IPA/PG",
+      "id": "chang-7-5",
+      "linear": 969.8125
+    },
+    {
+      "additive": 954.9432529779826,
+      "group": "IPA/PG",
+      "id": "chang-7-6",
+      "linear": 957.2370000000001
+    },
+    {
+      "additive": 942.1819914118541,
+      "group": "IPA/PG",
+      "id": "chang-7-7",
+      "linear": 944.6614999999999
+    },
+    {
+      "additive": 929.4759099606694,
+      "group": "IPA/PG",
+      "id": "chang-7-8",
+      "linear": 932.086
+    },
+    {
+      "additive": 916.8246514955982,
+      "group": "IPA/PG",
+      "id": "chang-7-9",
+      "linear": 919.5105000000001
+    },
+    {
+      "additive": 904.2278619629859,
+      "group": "IPA/PG",
+      "id": "chang-7-10",
+      "linear": 906.935
+    },
+    {
+      "additive": 891.6851903513261,
+      "group": "IPA/PG",
+      "id": "chang-7-11",
+      "linear": 894.3595
+    },
+    {
+      "additive": 879.196288658656,
+      "group": "IPA/PG",
+      "id": "chang-7-12",
+      "linear": 881.784
+    },
+    {
+      "additive": 866.7608118603712,
+      "group": "IPA/PG",
+      "id": "chang-7-13",
+      "linear": 869.2085
+    },
+    {
+      "additive": 854.3784178774525,
+      "group": "IPA/PG",
+      "id": "chang-7-14",
+      "linear": 856.6329999999999
+    },
+    {
+      "additive": 842.0487675450988,
+      "group": "IPA/PG",
+      "id": "chang-7-15",
+      "linear": 844.0575
+    },
+    {
+      "additive": 829.7715245817585,
+      "group": "IPA/PG",
+      "id": "chang-7-16",
+      "linear": 831.482
+    },
+    {
+      "additive": 817.5463555585582,
+      "group": "IPA/PG",
+      "id": "chang-7-17",
+      "linear": 818.9064999999999
+    },
+    {
+      "additive": 805.3729298691158,
+      "group": "IPA/PG",
+      "id": "chang-7-18",
+      "linear": 806.331
+    },
+    {
+      "additive": 793.2509196997391,
+      "group": "IPA/PG",
+      "id": "chang-7-19",
+      "linear": 793.7554999999999
+    },
+    {
+      "additive": 1011.9863533096279,
+      "group": "IPA/PG",
+      "id": "chang-7-22",
+      "linear": 1012.5654999999999
+    },
+    {
+      "additive": 998.8263083420911,
+      "group": "IPA/PG",
+      "id": "chang-7-23",
+      "linear": 999.921
+    },
+    {
+      "additive": 985.729407340781,
+      "group": "IPA/PG",
+      "id": "chang-7-24",
+      "linear": 987.2764999999999
+    },
+    {
+      "additive": 972.6951969313515,
+      "group": "IPA/PG",
+      "id": "chang-7-25",
+      "linear": 974.6320000000002
+    },
+    {
+      "additive": 959.7232280694037,
+      "group": "IPA/PG",
+      "id": "chang-7-26",
+      "linear": 961.9875000000001
+    },
+    {
+      "additive": 946.813055988918,
+      "group": "IPA/PG",
+      "id": "chang-7-27",
+      "linear": 949.343
+    },
+    {
+      "additive": 933.9642401514204,
+      "group": "IPA/PG",
+      "id": "chang-7-28",
+      "linear": 936.6985000000001
+    },
+    {
+      "additive": 921.176344195872,
+      "group": "IPA/PG",
+      "id": "chang-7-29",
+      "linear": 924.0540000000001
+    },
+    {
+      "additive": 908.4489358892722,
+      "group": "IPA/PG",
+      "id": "chang-7-30",
+      "linear": 911.4095000000002
+    },
+    {
+      "additive": 895.7815870779563,
+      "group": "IPA/PG",
+      "id": "chang-7-31",
+      "linear": 898.7650000000001
+    },
+    {
+      "additive": 883.1738736395861,
+      "group": "IPA/PG",
+      "id": "chang-7-32",
+      "linear": 886.1205000000001
+    },
+    {
+      "additive": 870.6253754358136,
+      "group": "IPA/PG",
+      "id": "chang-7-33",
+      "linear": 873.4760000000001
+    },
+    {
+      "additive": 858.1356762656103,
+      "group": "IPA/PG",
+      "id": "chang-7-34",
+      "linear": 860.8315
+    },
+    {
+      "additive": 845.7043638192541,
+      "group": "IPA/PG",
+      "id": "chang-7-35",
+      "linear": 848.187
+    },
+    {
+      "additive": 833.3310296329552,
+      "group": "IPA/PG",
+      "id": "chang-7-36",
+      "linear": 835.5425
+    },
+    {
+      "additive": 821.0152690441196,
+      "group": "IPA/PG",
+      "id": "chang-7-37",
+      "linear": 822.8980000000001
+    },
+    {
+      "additive": 808.7566811472333,
+      "group": "IPA/PG",
+      "id": "chang-7-38",
+      "linear": 810.2535
+    },
+    {
+      "additive": 796.5548687503606,
+      "group": "IPA/PG",
+      "id": "chang-7-39",
+      "linear": 797.6090000000002
+    },
+    {
+      "additive": 784.4094383322442,
+      "group": "IPA/PG",
+      "id": "chang-7-40",
+      "linear": 784.9645
+    },
+    {
+      "additive": 1004.1856112796725,
+      "group": "IPA/PG",
+      "id": "chang-7-43",
+      "linear": 1004.815
+    },
+    {
+      "additive": 990.9305776251005,
+      "group": "IPA/PG",
+      "id": "chang-7-44",
+      "linear": 992.12
+    },
+    {
+      "additive": 977.7443589395752,
+      "group": "IPA/PG",
+      "id": "chang-7-45",
+      "linear": 979.4250000000001
+    },
+    {
+      "additive": 964.6264207198111,
+      "group": "IPA/PG",
+      "id": "chang-7-46",
+      "linear": 966.73
+    },
+    {
+      "additive": 951.5762339837247,
+      "group": "IPA/PG",
+      "id": "chang-7-47",
+      "linear": 954.035
+    },
+    {
+      "additive": 938.593275199328,
+      "group": "IPA/PG",
+      "id": "chang-7-48",
+      "linear": 941.3399999999999
+    },
+    {
+      "additive": 925.6770262147187,
+      "group": "IPA/PG",
+      "id": "chang-7-49",
+      "linear": 928.645
+    },
+    {
+      "additive": 912.8269741891453,
+      "group": "IPA/PG",
+      "id": "chang-7-50",
+      "linear": 915.95
+    },
+    {
+      "additive": 900.0426115251333,
+      "group": "IPA/PG",
+      "id": "chang-7-51",
+      "linear": 903.255
+    },
+    {
+      "additive": 887.3234358016443,
+      "group": "IPA/PG",
+      "id": "chang-7-52",
+      "linear": 890.56
+    },
+    {
+      "additive": 874.66894970826,
+      "group": "IPA/PG",
+      "id": "chang-7-53",
+      "linear": 877.865
+    },
+    {
+      "additive": 862.0786609803639,
+      "group": "IPA/PG",
+      "id": "chang-7-54",
+      "linear": 865.1700000000001
+    },
+    {
+      "additive": 849.5520823353095,
+      "group": "IPA/PG",
+      "id": "chang-7-55",
+      "linear": 852.475
+    },
+    {
+      "additive": 837.0887314095545,
+      "group": "IPA/PG",
+      "id": "chang-7-56",
+      "linear": 839.78
+    },
+    {
+      "additive": 824.6881306967435,
+      "group": "IPA/PG",
+      "id": "chang-7-57",
+      "linear": 827.085
+    },
+    {
+      "additive": 812.3498074867249,
+      "group": "IPA/PG",
+      "id": "chang-7-58",
+      "linear": 814.3900000000001
+    },
+    {
+      "additive": 800.0732938054838,
+      "group": "IPA/PG",
+      "id": "chang-7-59",
+      "linear": 801.6949999999999
+    },
+    {
+      "additive": 787.8581263559748,
+      "group": "IPA/PG",
+      "id": "chang-7-60",
+      "linear": 789.0
+    },
+    {
+      "additive": 775.7038464598407,
+      "group": "IPA/PG",
+      "id": "chang-7-61",
+      "linear": 776.305
+    },
+    {
+      "additive": 996.3511840078656,
+      "group": "IPA/PG",
+      "id": "chang-7-64",
+      "linear": 997.0329999999999
+    },
+    {
+      "additive": 982.9977647295608,
+      "group": "IPA/PG",
+      "id": "chang-7-65",
+      "linear": 984.2860000000001
+    },
+    {
+      "additive": 969.7191089651003,
+      "group": "IPA/PG",
+      "id": "chang-7-66",
+      "linear": 971.539
+    },
+    {
+      "additive": 956.5145905850626,
+      "group": "IPA/PG",
+      "id": "chang-7-67",
+      "linear": 958.7920000000001
+    },
+    {
+      "additive": 943.3835904321742,
+      "group": "IPA/PG",
+      "id": "chang-7-68",
+      "linear": 946.0450000000001
+    },
+    {
+      "additive": 930.3254962245318,
+      "group": "IPA/PG",
+      "id": "chang-7-69",
+      "linear": 933.2979999999999
+    },
+    {
+      "additive": 917.3397024604336,
+      "group": "IPA/PG",
+      "id": "chang-7-70",
+      "linear": 920.5509999999999
+    },
+    {
+      "additive": 904.4256103247853,
+      "group": "IPA/PG",
+      "id": "chang-7-71",
+      "linear": 907.804
+    },
+    {
+      "additive": 891.5826275970556,
+      "group": "IPA/PG",
+      "id": "chang-7-72",
+      "linear": 895.057
+    },
+    {
+      "additive": 878.8101685607421,
+      "group": "IPA/PG",
+      "id": "chang-7-73",
+      "linear": 882.31
+    },
+    {
+      "additive": 866.1076539143315,
+      "group": "IPA/PG",
+      "id": "chang-7-74",
+      "linear": 869.5630000000001
+    },
+    {
+      "additive": 853.4745106837131,
+      "group": "IPA/PG",
+      "id": "chang-7-75",
+      "linear": 856.816
+    },
+    {
+      "additive": 840.9101721360262,
+      "group": "IPA/PG",
+      "id": "chang-7-76",
+      "linear": 844.069
+    },
+    {
+      "additive": 828.4140776949107,
+      "group": "IPA/PG",
+      "id": "chang-7-77",
+      "linear": 831.322
+    },
+    {
+      "additive": 815.9856728571344,
+      "group": "IPA/PG",
+      "id": "chang-7-78",
+      "linear": 818.575
+    },
+    {
+      "additive": 803.6244091105722,
+      "group": "IPA/PG",
+      "id": "chang-7-79",
+      "linear": 805.8280000000001
+    },
+    {
+      "additive": 791.329743853511,
+      "group": "IPA/PG",
+      "id": "chang-7-80",
+      "linear": 793.081
+    },
+    {
+      "additive": 779.1011403152546,
+      "group": "IPA/PG",
+      "id": "chang-7-81",
+      "linear": 780.3340000000001
+    },
+    {
+      "additive": 766.9380674780057,
+      "group": "IPA/PG",
+      "id": "chang-7-82",
+      "linear": 767.587
+    },
+    {
+      "additive": 1003.3479465926847,
+      "group": "PG/water",
+      "id": "chang-9-1",
+      "linear": 998.8319999999999
+    },
+    {
+      "additive": 1008.1635754681935,
+      "group": "PG/water",
+      "id": "chang-9-2",
+      "linear": 1000.614
+    },
+    {
+      "additive": 1011.9651135546209,
+      "group": "PG/water",
+      "id": "chang-9-3",
+      "linear": 1002.396
+    },
+    {
+      "additive": 1015.0423719721832,
+      "group": "PG/water",
+      "id": "chang-9-4",
+      "linear": 1004.178
+    },
+    {
+      "additive": 1017.5843354533819,
+      "group": "PG/water",
+      "id": "chang-9-5",
+      "linear": 1005.9599999999999
+    },
+    {
+      "additive": 1019.7195011870848,
+      "group": "PG/water",
+      "id": "chang-9-6",
+      "linear": 1007.742
+    },
+    {
+      "additive": 1021.5382858757005,
+      "group": "PG/water",
+      "id": "chang-9-7",
+      "linear": 1009.524
+    },
+    {
+      "additive": 1023.1061592639,
+      "group": "PG/water",
+      "id": "chang-9-8",
+      "linear": 1011.3059999999999
+    },
+    {
+      "additive": 1024.471692878119,
+      "group": "PG/water",
+      "id": "chang-9-9",
+      "linear": 1013.0880000000001
+    },
+    {
+      "additive": 1025.6716814960096,
+      "group": "PG/water",
+      "id": "chang-9-10",
+      "linear": 1014.87
+    },
+    {
+      "additive": 1026.7345084257424,
+      "group": "PG/water",
+      "id": "chang-9-11",
+      "linear": 1016.652
+    },
+    {
+      "additive": 1027.6824191918188,
+      "group": "PG/water",
+      "id": "chang-9-12",
+      "linear": 1018.434
+    },
+    {
+      "additive": 1028.533095533082,
+      "group": "PG/water",
+      "id": "chang-9-13",
+      "linear": 1020.216
+    },
+    {
+      "additive": 1029.3007686606559,
+      "group": "PG/water",
+      "id": "chang-9-14",
+      "linear": 1021.998
+    },
+    {
+      "additive": 1029.9970218021313,
+      "group": "PG/water",
+      "id": "chang-9-15",
+      "linear": 1023.78
+    },
+    {
+      "additive": 1030.6313787095328,
+      "group": "PG/water",
+      "id": "chang-9-16",
+      "linear": 1025.5620000000001
+    },
+    {
+      "additive": 1031.2117418935086,
+      "group": "PG/water",
+      "id": "chang-9-17",
+      "linear": 1027.344
+    },
+    {
+      "additive": 1031.7447235236082,
+      "group": "PG/water",
+      "id": "chang-9-18",
+      "linear": 1029.126
+    },
+    {
+      "additive": 1032.2358984618309,
+      "group": "PG/water",
+      "id": "chang-9-19",
+      "linear": 1030.9080000000001
+    },
+    {
+      "additive": 999.5590615075841,
+      "group": "PG/water",
+      "id": "chang-9-22",
+      "linear": 995.5889999999999
+    },
+    {
+      "additive": 1003.7811852002162,
+      "group": "PG/water",
+      "id": "chang-9-23",
+      "linear": 997.1479999999999
+    },
+    {
+      "additive": 1007.110785485302,
+      "group": "PG/water",
+      "id": "chang-9-24",
+      "linear": 998.7069999999999
+    },
+    {
+      "additive": 1009.8038174625316,
+      "group": "PG/water",
+      "id": "chang-9-25",
+      "linear": 1000.2660000000001
+    },
+    {
+      "additive": 1012.0269061514225,
+      "group": "PG/water",
+      "id": "chang-9-26",
+      "linear": 1001.825
+    },
+    {
+      "additive": 1013.8931900873791,
+      "group": "PG/water",
+      "id": "chang-9-27",
+      "linear": 1003.3839999999999
+    },
+    {
+      "additive": 1015.4821883868074,
+      "group": "PG/water",
+      "id": "chang-9-28",
+      "linear": 1004.943
+    },
+    {
+      "additive": 1016.8514248400872,
+      "group": "PG/water",
+      "id": "chang-9-29",
+      "linear": 1006.5020000000001
+    },
+    {
+      "additive": 1018.0435410326681,
+      "group": "PG/water",
+      "id": "chang-9-30",
+      "linear": 1008.061
+    },
+    {
+      "additive": 1019.0908167631536,
+      "group": "PG/water",
+      "id": "chang-9-31",
+      "linear": 1009.62
+    },
+    {
+      "additive": 1020.0181371503922,
+      "group": "PG/water",
+      "id": "chang-9-32",
+      "linear": 1011.1790000000001
+    },
+    {
+      "additive": 1020.8449954075176,
+      "group": "PG/water",
+      "id": "chang-9-33",
+      "linear": 1012.738
+    },
+    {
+      "additive": 1021.5868781458427,
+      "group": "PG/water",
+      "id": "chang-9-34",
+      "linear": 1014.297
+    },
+    {
+      "additive": 1022.2562444529888,
+      "group": "PG/water",
+      "id": "chang-9-35",
+      "linear": 1015.856
+    },
+    {
+      "additive": 1022.863231244571,
+      "group": "PG/water",
+      "id": "chang-9-36",
+      "linear": 1017.415
+    },
+    {
+      "additive": 1023.41617019629,
+      "group": "PG/water",
+      "id": "chang-9-37",
+      "linear": 1018.9740000000002
+    },
+    {
+      "additive": 1023.921972474489,
+      "group": "PG/water",
+      "id": "chang-9-38",
+      "linear": 1020.533
+    },
+    {
+      "additive": 1024.3864190971228,
+      "group": "PG/water",
+      "id": "chang-9-39",
+      "linear": 1022.0920000000001
+    },
+    {
+      "additive": 1024.8143828700993,
+      "group": "PG/water",
+      "id": "chang-9-40",
+      "linear": 1023.651
+    },
+    {
+      "additive": 995.0244312780177,
+      "group": "PG/water",
+      "id": "chang-9-43",
+      "linear": 991.5274999999999
+    },
+    {
+      "additive": 998.7347981017084,
+      "group": "PG/water",
+      "id": "chang-9-44",
+      "linear": 992.895
+    },
+    {
+      "additive": 1001.6582438223434,
+      "group": "PG/water",
+      "id": "chang-9-45",
+      "linear": 994.2624999999999
+    },
+    {
+      "additive": 1004.0211101323777,
+      "group": "PG/water",
+      "id": "chang-9-46",
+      "linear": 995.6300000000001
+    },
+    {
+      "additive": 1005.9705296288317,
+      "group": "PG/water",
+      "id": "chang-9-47",
+      "linear": 996.9975
+    },
+    {
+      "additive": 1007.6062876586858,
+      "group": "PG/water",
+      "id": "chang-9-48",
+      "linear": 998.365
+    },
+    {
+      "additive": 1008.9984496260213,
+      "group": "PG/water",
+      "id": "chang-9-49",
+      "linear": 999.7325000000001
+    },
+    {
+      "additive": 1010.197658901187,
+      "group": "PG/water",
+      "id": "chang-9-50",
+      "linear": 1001.1
+    },
+    {
+      "additive": 1011.241430380595,
+      "group": "PG/water",
+      "id": "chang-9-51",
+      "linear": 1002.4675000000001
+    },
+    {
+      "additive": 1012.1581457409055,
+      "group": "PG/water",
+      "id": "chang-9-52",
+      "linear": 1003.835
+    },
+    {
+      "additive": 1012.9696733973465,
+      "group": "PG/water",
+      "id": "chang-9-53",
+      "linear": 1005.2025
+    },
+    {
+      "additive": 1013.6931355224493,
+      "group": "PG/water",
+      "id": "chang-9-54",
+      "linear": 1006.5699999999999
+    },
+    {
+      "additive": 1014.3421294103548,
+      "group": "PG/water",
+      "id": "chang-9-55",
+      "linear": 1007.9375
+    },
+    {
+      "additive": 1014.9275901453304,
+      "group": "PG/water",
+      "id": "chang-9-56",
+      "linear": 1009.305
+    },
+    {
+      "additive": 1015.4584117401736,
+      "group": "PG/water",
+      "id": "chang-9-57",
+      "linear": 1010.6724999999999
+    },
+    {
+      "additive": 1015.9419021214195,
+      "group": "PG/water",
+      "id": "chang-9-58",
+      "linear": 1012.0400000000001
+    },
+    {
+      "additive": 1016.3841216014812,
+      "group": "PG/water",
+      "id": "chang-9-59",
+      "linear": 1013.4075
+    },
+    {
+      "additive": 1016.7901382224333,
+      "group": "PG/water",
+      "id": "chang-9-60",
+      "linear": 1014.775
+    },
+    {
+      "additive": 1017.164222853729,
+      "group": "PG/water",
+      "id": "chang-9-61",
+      "linear": 1016.1425
+    },
+    {
+      "additive": 989.9607897868501,
+      "group": "PG/water",
+      "id": "chang-9-64",
+      "linear": 986.866
+    },
+    {
+      "additive": 993.2380763336945,
+      "group": "PG/water",
+      "id": "chang-9-65",
+      "linear": 988.0719999999999
+    },
+    {
+      "additive": 995.8183686906615,
+      "group": "PG/water",
+      "id": "chang-9-66",
+      "linear": 989.2779999999999
+    },
+    {
+      "additive": 997.902644473372,
+      "group": "PG/water",
+      "id": "chang-9-67",
+      "linear": 990.484
+    },
+    {
+      "additive": 999.6213879228408,
+      "group": "PG/water",
+      "id": "chang-9-68",
+      "linear": 991.69
+    },
+    {
+      "additive": 1001.0630053563955,
+      "group": "PG/water",
+      "id": "chang-9-69",
+      "linear": 992.896
+    },
+    {
+      "additive": 1002.2895211333355,
+      "group": "PG/water",
+      "id": "chang-9-70",
+      "linear": 994.1019999999999
+    },
+    {
+      "additive": 1003.3457354769332,
+      "group": "PG/water",
+      "id": "chang-9-71",
+      "linear": 995.308
+    },
+    {
+      "additive": 1004.2648152535448,
+      "group": "PG/water",
+      "id": "chang-9-72",
+      "linear": 996.5140000000001
+    },
+    {
+      "additive": 1005.0718398505946,
+      "group": "PG/water",
+      "id": "chang-9-73",
+      "linear": 997.72
+    },
+    {
+      "additive": 1005.7861246230367,
+      "group": "PG/water",
+      "id": "chang-9-74",
+      "linear": 998.9259999999999
+    },
+    {
+      "additive": 1006.4227868612456,
+      "group": "PG/water",
+      "id": "chang-9-75",
+      "linear": 1000.132
+    },
+    {
+      "additive": 1006.993827540206,
+      "group": "PG/water",
+      "id": "chang-9-76",
+      "linear": 1001.338
+    },
+    {
+      "additive": 1007.5088949704318,
+      "group": "PG/water",
+      "id": "chang-9-77",
+      "linear": 1002.5439999999999
+    },
+    {
+      "additive": 1007.9758343817399,
+      "group": "PG/water",
+      "id": "chang-9-78",
+      "linear": 1003.75
+    },
+    {
+      "additive": 1008.4010903237366,
+      "group": "PG/water",
+      "id": "chang-9-79",
+      "linear": 1004.9560000000001
+    },
+    {
+      "additive": 1008.7900059045807,
+      "group": "PG/water",
+      "id": "chang-9-80",
+      "linear": 1006.162
+    },
+    {
+      "additive": 1009.1470484586762,
+      "group": "PG/water",
+      "id": "chang-9-81",
+      "linear": 1007.368
+    },
+    {
+      "additive": 1009.4759819155495,
+      "group": "PG/water",
+      "id": "chang-9-82",
+      "linear": 1008.574
+    },
+    {
+      "additive": 1018.6263166822212,
+      "group": "IPA/PG/water",
+      "id": "chang-11-0",
+      "linear": 1018.336064
+    },
+    {
+      "additive": 1016.4469954854314,
+      "group": "IPA/PG/water",
+      "id": "chang-11-1",
+      "linear": 1014.7685
+    },
+    {
+      "additive": 1013.8684671353692,
+      "group": "IPA/PG/water",
+      "id": "chang-11-2",
+      "linear": 1011.2080639999999
+    },
+    {
+      "additive": 1010.7883227813287,
+      "group": "IPA/PG/water",
+      "id": "chang-11-3",
+      "linear": 1007.6620869999999
+    },
+    {
+      "additive": 1006.973711646467,
+      "group": "IPA/PG/water",
+      "id": "chang-11-4",
+      "linear": 1004.098087
+    },
+    {
+      "additive": 1002.1389911191385,
+      "group": "IPA/PG/water",
+      "id": "chang-11-5",
+      "linear": 1000.5125
+    },
+    {
+      "additive": 995.9232522264614,
+      "group": "IPA/PG/water",
+      "id": "chang-11-6",
+      "linear": 996.9485
+    },
+    {
+      "additive": 987.6058909319844,
+      "group": "IPA/PG/water",
+      "id": "chang-11-7",
+      "linear": 993.4060870000001
+    },
+    {
+      "additive": 975.6861033704009,
+      "group": "IPA/PG/water",
+      "id": "chang-11-8",
+      "linear": 989.8204999999999
+    },
+    {
+      "additive": 967.7326941034142,
+      "group": "IPA/PG/water",
+      "id": "chang-11-9",
+      "linear": 988.060087
+    },
+    {
+      "additive": 1005.0746799126166,
+      "group": "IPA/PG/water",
+      "id": "chang-11-10",
+      "linear": 1005.7570000000001
+    },
+    {
+      "additive": 1001.7808616151306,
+      "group": "IPA/PG/water",
+      "id": "chang-11-11",
+      "linear": 1002.214587
+    },
+    {
+      "additive": 997.8255861107361,
+      "group": "IPA/PG/water",
+      "id": "chang-11-12",
+      "linear": 998.632564
+    },
+    {
+      "additive": 993.1151952415278,
+      "group": "IPA/PG/water",
+      "id": "chang-11-13",
+      "linear": 995.086587
+    },
+    {
+      "additive": 987.3062584845965,
+      "group": "IPA/PG/water",
+      "id": "chang-11-14",
+      "linear": 991.522587
+    },
+    {
+      "additive": 979.9812856816552,
+      "group": "IPA/PG/water",
+      "id": "chang-11-15",
+      "linear": 987.9405640000001
+    },
+    {
+      "additive": 970.5384207080091,
+      "group": "IPA/PG/water",
+      "id": "chang-11-16",
+      "linear": 984.376564
+    },
+    {
+      "additive": 957.8290043436216,
+      "group": "IPA/PG/water",
+      "id": "chang-11-17",
+      "linear": 980.809
+    },
+    {
+      "additive": 939.8470604241921,
+      "group": "IPA/PG/water",
+      "id": "chang-11-18",
+      "linear": 977.2449999999999
+    },
+    {
+      "additive": 978.1596109786557,
+      "group": "IPA/PG/water",
+      "id": "chang-11-19",
+      "linear": 980.606
+    },
+    {
+      "additive": 972.5880058099757,
+      "group": "IPA/PG/water",
+      "id": "chang-11-20",
+      "linear": 977.042
+    },
+    {
+      "additive": 966.0152813216819,
+      "group": "IPA/PG/water",
+      "id": "chang-11-21",
+      "linear": 973.499587
+    },
+    {
+      "additive": 958.0561906039223,
+      "group": "IPA/PG/water",
+      "id": "chang-11-22",
+      "linear": 969.914
+    },
+    {
+      "additive": 948.3593841230002,
+      "group": "IPA/PG/water",
+      "id": "chang-11-23",
+      "linear": 966.371587
+    },
+    {
+      "additive": 936.1340405009886,
+      "group": "IPA/PG/water",
+      "id": "chang-11-24",
+      "linear": 962.7860000000001
+    },
+    {
+      "additive": 920.3831985896101,
+      "group": "IPA/PG/water",
+      "id": "chang-11-25",
+      "linear": 959.222
+    },
+    {
+      "additive": 899.2615077202992,
+      "group": "IPA/PG/water",
+      "id": "chang-11-26",
+      "linear": 955.6579999999999
+    },
+    {
+      "additive": 951.4751690361404,
+      "group": "IPA/PG/water",
+      "id": "chang-11-27",
+      "linear": 955.436977
+    },
+    {
+      "additive": 943.7060673260687,
+      "group": "IPA/PG/water",
+      "id": "chang-11-28",
+      "linear": 951.891
+    },
+    {
+      "additive": 934.5000989430999,
+      "group": "IPA/PG/water",
+      "id": "chang-11-29",
+      "linear": 948.327
+    },
+    {
+      "additive": 923.4387626645743,
+      "group": "IPA/PG/water",
+      "id": "chang-11-30",
+      "linear": 944.7629999999999
+    },
+    {
+      "additive": 909.9214349161135,
+      "group": "IPA/PG/water",
+      "id": "chang-11-31",
+      "linear": 941.220587
+    },
+    {
+      "additive": 892.9163271234381,
+      "group": "IPA/PG/water",
+      "id": "chang-11-32",
+      "linear": 937.613413
+    },
+    {
+      "additive": 871.0832312786055,
+      "group": "IPA/PG/water",
+      "id": "chang-11-33",
+      "linear": 934.0709999999999
+    },
+    {
+      "additive": 925.0546577205306,
+      "group": "IPA/PG/water",
+      "id": "chang-11-34",
+      "linear": 930.304
+    },
+    {
+      "additive": 915.1051705226661,
+      "group": "IPA/PG/water",
+      "id": "chang-11-35",
+      "linear": 926.74
+    },
+    {
+      "additive": 903.3383790960978,
+      "group": "IPA/PG/water",
+      "id": "chang-11-36",
+      "linear": 923.157977
+    },
+    {
+      "additive": 889.2072004150835,
+      "group": "IPA/PG/water",
+      "id": "chang-11-37",
+      "linear": 919.590413
+    },
+    {
+      "additive": 871.9639935334958,
+      "group": "IPA/PG/water",
+      "id": "chang-11-38",
+      "linear": 916.048
+    },
+    {
+      "additive": 850.359142349784,
+      "group": "IPA/PG/water",
+      "id": "chang-11-39",
+      "linear": 912.4624130000001
+    },
+    {
+      "additive": 898.8582895227546,
+      "group": "IPA/PG/water",
+      "id": "chang-11-40",
+      "linear": 905.153
+    },
+    {
+      "additive": 886.7812331599436,
+      "group": "IPA/PG/water",
+      "id": "chang-11-41",
+      "linear": 901.589
+    },
+    {
+      "additive": 872.516343234413,
+      "group": "IPA/PG/water",
+      "id": "chang-11-42",
+      "linear": 898.0250000000001
+    },
+    {
+      "additive": 855.395089785236,
+      "group": "IPA/PG/water",
+      "id": "chang-11-43",
+      "linear": 894.439413
+    },
+    {
+      "additive": 834.518922019072,
+      "group": "IPA/PG/water",
+      "id": "chang-11-44",
+      "linear": 890.8969999999999
+    },
+    {
+      "additive": 872.9081829934115,
+      "group": "IPA/PG/water",
+      "id": "chang-11-45",
+      "linear": 880.0055639999999
+    },
+    {
+      "additive": 858.7302516786176,
+      "group": "IPA/PG/water",
+      "id": "chang-11-46",
+      "linear": 876.438
+    },
+    {
+      "additive": 842.0007127512861,
+      "group": "IPA/PG/water",
+      "id": "chang-11-47",
+      "linear": 872.8524129999998
+    },
+    {
+      "additive": 821.9845363259379,
+      "group": "IPA/PG/water",
+      "id": "chang-11-48",
+      "linear": 869.31
+    },
+    {
+      "additive": 847.161991244944,
+      "group": "IPA/PG/water",
+      "id": "chang-11-49",
+      "linear": 854.8509999999999
+    },
+    {
+      "additive": 830.9381988717633,
+      "group": "IPA/PG/water",
+      "id": "chang-11-50",
+      "linear": 851.265413
+    },
+    {
+      "additive": 811.8280915478653,
+      "group": "IPA/PG/water",
+      "id": "chang-11-51",
+      "linear": 847.723
+    },
+    {
+      "additive": 821.6559167198052,
+      "group": "IPA/PG/water",
+      "id": "chang-11-52",
+      "linear": 829.6999999999999
+    },
+    {
+      "additive": 803.4315242607058,
+      "group": "IPA/PG/water",
+      "id": "chang-11-53",
+      "linear": 826.136
+    },
+    {
+      "additive": 796.3738855943311,
+      "group": "IPA/PG/water",
+      "id": "chang-11-54",
+      "linear": 804.549
+    },
+    {
+      "additive": 1229.3186963716548,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-1",
+      "linear": 1221.8955999999998
+    },
+    {
+      "additive": 1214.3104782495996,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-2",
+      "linear": 1203.88048
+    },
+    {
+      "additive": 1192.7273200544055,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-3",
+      "linear": 1178.4612399999999
+    },
+    {
+      "additive": 1181.4865772021037,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-4",
+      "linear": 1165.44508
+    },
+    {
+      "additive": 1167.1266420453649,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-5",
+      "linear": 1149.0334
+    },
+    {
+      "additive": 1150.1888095613867,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-6",
+      "linear": 1129.98076
+    },
+    {
+      "additive": 1119.2247898739386,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-7",
+      "linear": 1095.9784
+    },
+    {
+      "additive": 1091.456626809121,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-8",
+      "linear": 1066.36192
+    },
+    {
+      "additive": 1059.4503897582435,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-9",
+      "linear": 1033.20844
+    },
+    {
+      "additive": 1028.6662342203228,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-10",
+      "linear": 1002.2714799999999
+    },
+    {
+      "additive": 1002.1925135680751,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-11",
+      "linear": 976.38064
+    },
+    {
+      "additive": 978.4947259811773,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-12",
+      "linear": 953.7438399999999
+    },
+    {
+      "additive": 931.3092767590332,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-13",
+      "linear": 910.1208399999999
+    },
+    {
+      "additive": 903.1705206477615,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-14",
+      "linear": 884.98456
+    },
+    {
+      "additive": 884.1899589706542,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-15",
+      "linear": 868.38424
+    },
+    {
+      "additive": 859.9498026268441,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-16",
+      "linear": 847.58668
+    },
+    {
+      "additive": 827.491609395054,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-17",
+      "linear": 820.42252
+    },
+    {
+      "additive": 813.5188305556898,
+      "group": "ethanol/glycerol",
+      "id": "ethg-4-18",
+      "linear": 808.96264
+    }
+  ],
+  "grants": [],
+  "segments": [
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.3380191455897169
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7"
+      ],
+      "max_distance": 0.00010497313314283023,
+      "span": 0.4664533804918597
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.6525845201804529
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 0.00011526417297141067,
+      "span": 0.7807918974002073
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-11",
+        "chang-12-22",
+        "chang-12-32"
+      ],
+      "max_distance": 0.00020369417442216134,
+      "span": 0.6560485874959048
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34"
+      ],
+      "max_distance": 0.00020996125548617957,
+      "span": 0.31946397109038194
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40"
+      ],
+      "max_distance": 0.00019052191280662169,
+      "span": 0.4208110068896309
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.5271765817516159
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49"
+      ],
+      "max_distance": 0.00016958585477373984,
+      "span": 0.6391997974626047
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52"
+      ],
+      "max_distance": 0.00016330475804464872,
+      "span": 0.7570731842522833
+    },
+    {
+      "ids": [
+        "chang-12-0",
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 0.00015850147944540023,
+      "span": 0.8813624297261985
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.3062270470299766
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7"
+      ],
+      "max_distance": 0.00010205356708901829,
+      "span": 0.4346612819321194
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.6207924216207126
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 0.00011430190044124933,
+      "span": 0.748999798840467
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-12",
+        "chang-12-23",
+        "chang-12-33"
+      ],
+      "max_distance": 0.00013887301496590598,
+      "span": 0.8008584380564956
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35"
+      ],
+      "max_distance": 0.00012247448713919074,
+      "span": 0.35277419610510896
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41"
+      ],
+      "max_distance": 0.0001224744871391879,
+      "span": 0.465787600628348
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46"
+      ],
+      "max_distance": 0.0001224744871391879,
+      "span": 0.5850596388606666
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50"
+      ],
+      "max_distance": 0.00013188545532898818,
+      "span": 0.711140232557788
+    },
+    {
+      "ids": [
+        "chang-12-1",
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00012247448713919074,
+      "span": 0.8445811384419973
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7"
+      ],
+      "max_distance": 9.797469073231562e-05,
+      "span": 0.3968689978933797
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.5830001375819729
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 0.00011304612640192071,
+      "span": 0.7112075148017273
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36"
+      ],
+      "max_distance": 0.0002974305337257147,
+      "span": 0.3937398719441885
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42"
+      ],
+      "max_distance": 0.0002177354412749545,
+      "span": 0.521408706332084
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47"
+      ],
+      "max_distance": 0.0002449489742782682,
+      "span": 0.6569022546140977
+    },
+    {
+      "ids": [
+        "chang-12-2",
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47",
+        "chang-12-51"
+      ],
+      "max_distance": 0.0002166878031054389,
+      "span": 0.8009661389348232
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.35106218792223
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8"
+      ],
+      "max_distance": 9.798938718008035e-05,
+      "span": 0.5371933276108232
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 0.00012247448713922473,
+      "span": 0.6654007048305776
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30"
+      ],
+      "max_distance": 4.8979995918299726e-05,
+      "span": 0.3081300503095179
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37"
+      ],
+      "max_distance": 5.2474066902682775e-05,
+      "span": 0.4453677927456355
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43"
+      ],
+      "max_distance": 5.4421007807602675e-05,
+      "span": 0.5917524877026025
+    },
+    {
+      "ids": [
+        "chang-12-3",
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43",
+        "chang-12-48"
+      ],
+      "max_distance": 0.0001669954808033224,
+      "span": 0.7482751725679734
+    },
+    {
+      "ids": [
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8"
+      ],
+      "max_distance": 9.18673466193151e-05,
+      "span": 0.4805379844436909
+    },
+    {
+      "ids": [
+        "chang-12-4",
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.6087453616634453
+    },
+    {
+      "ids": [
+        "chang-12-4",
+        "chang-12-14",
+        "chang-12-23",
+        "chang-12-31"
+      ],
+      "max_distance": 2.7755575615628914e-17,
+      "span": 0.3527327925349649
+    },
+    {
+      "ids": [
+        "chang-12-4",
+        "chang-12-14",
+        "chang-12-23",
+        "chang-12-31",
+        "chang-12-38"
+      ],
+      "max_distance": 8.746927823954491e-05,
+      "span": 0.5119920352057228
+    },
+    {
+      "ids": [
+        "chang-12-4",
+        "chang-12-14",
+        "chang-12-23",
+        "chang-12-31",
+        "chang-12-38",
+        "chang-12-44"
+      ],
+      "max_distance": 6.803382117076278e-05,
+      "span": 0.68335488459898
+    },
+    {
+      "ids": [
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.40863220535576195
+    },
+    {
+      "ids": [
+        "chang-12-5",
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 0.00010496313388747719,
+      "span": 0.5368395825755163
+    },
+    {
+      "ids": [
+        "chang-12-5",
+        "chang-12-15",
+        "chang-12-24",
+        "chang-12-32"
+      ],
+      "max_distance": 9.800897183244826e-05,
+      "span": 0.41209627267121385
+    },
+    {
+      "ids": [
+        "chang-12-5",
+        "chang-12-15",
+        "chang-12-24",
+        "chang-12-32",
+        "chang-12-39"
+      ],
+      "max_distance": 0.00010499812159874363,
+      "span": 0.601352872070138
+    },
+    {
+      "ids": [
+        "chang-12-5",
+        "chang-12-23",
+        "chang-12-42",
+        "chang-12-52"
+      ],
+      "max_distance": 4.6291004988629967e-05,
+      "span": 0.5131208694275924
+    },
+    {
+      "ids": [
+        "chang-12-6",
+        "chang-12-7",
+        "chang-12-8",
+        "chang-12-9"
+      ],
+      "max_distance": 9.79599918365496e-05,
+      "span": 0.44277275181049036
+    },
+    {
+      "ids": [
+        "chang-12-6",
+        "chang-12-16",
+        "chang-12-25",
+        "chang-12-33"
+      ],
+      "max_distance": 0.00012247448713915109,
+      "span": 0.494631391026519
+    },
+    {
+      "ids": [
+        "chang-12-6",
+        "chang-12-24",
+        "chang-12-43",
+        "chang-12-53"
+      ],
+      "max_distance": 4.629100498865673e-05,
+      "span": 0.5383540914120207
+    },
+    {
+      "ids": [
+        "chang-12-9",
+        "chang-12-17",
+        "chang-12-23",
+        "chang-12-28"
+      ],
+      "max_distance": 7.405714394553235e-05,
+      "span": 0.5034603988222355
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-11",
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16"
+      ],
+      "max_distance": 0.00012247448713920207,
+      "span": 0.3856014633256041
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-11",
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17"
+      ],
+      "max_distance": 0.00012247448713920207,
+      "span": 0.5345030529224134
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-11",
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17",
+        "chang-12-18"
+      ],
+      "max_distance": 0.00012247448713920207,
+      "span": 0.7520564707075916
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-20",
+        "chang-12-29",
+        "chang-12-37"
+      ],
+      "max_distance": 9.428090241229218e-05,
+      "span": 0.5181558516610176
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40"
+      ],
+      "max_distance": 0.0002449489742783135,
+      "span": 0.3782078732353834
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-20",
+        "chang-12-29",
+        "chang-12-37",
+        "chang-12-44"
+      ],
+      "max_distance": 0.00014142135623733317,
+      "span": 0.8127982866814945
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45"
+      ],
+      "max_distance": 0.00019595427701331536,
+      "span": 0.48457344809736835
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49"
+      ],
+      "max_distance": 0.00024494897427832483,
+      "span": 0.5965966638083571
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52"
+      ],
+      "max_distance": 0.0002449489742783135,
+      "span": 0.7144700505980358
+    },
+    {
+      "ids": [
+        "chang-12-10",
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 0.0002449489742783135,
+      "span": 0.838759296071951
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16"
+      ],
+      "max_distance": 9.800899093803124e-05,
+      "span": 0.349748958868605
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17"
+      ],
+      "max_distance": 0.00010209099154958131,
+      "span": 0.49865054846541434
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17",
+        "chang-12-18"
+      ],
+      "max_distance": 0.00010500312760861963,
+      "span": 0.7162039662505926
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35"
+      ],
+      "max_distance": 8.163604868374007e-05,
+      "span": 0.3061106565536027
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-21",
+        "chang-12-30",
+        "chang-12-38"
+      ],
+      "max_distance": 4.714045120614606e-05,
+      "span": 0.6055829328312381
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41"
+      ],
+      "max_distance": 9.184438265423136e-05,
+      "span": 0.41912406107684175
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46"
+      ],
+      "max_distance": 9.79697912628238e-05,
+      "span": 0.5383960993091603
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50"
+      ],
+      "max_distance": 8.163604868374951e-05,
+      "span": 0.6644766930062818
+    },
+    {
+      "ids": [
+        "chang-12-11",
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00013996084417046493,
+      "span": 0.7979175988904911
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.3068778183217651
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.4557794079185744
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17",
+        "chang-12-18"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.6733328257037526
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36"
+      ],
+      "max_distance": 0.0002857669884173531,
+      "span": 0.341997475884582
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-22",
+        "chang-12-31",
+        "chang-12-39"
+      ],
+      "max_distance": 0.00025927641295149344,
+      "span": 0.7239784082367424
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42"
+      ],
+      "max_distance": 0.00021433417432070864,
+      "span": 0.4696663102724775
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47"
+      ],
+      "max_distance": 0.0002449489742782908,
+      "span": 0.6051598585544911
+    },
+    {
+      "ids": [
+        "chang-12-12",
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47",
+        "chang-12-51"
+      ],
+      "max_distance": 0.00022453825830935645,
+      "span": 0.7492237428752166
+    },
+    {
+      "ids": [
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17"
+      ],
+      "max_distance": 6.127552019505707e-05,
+      "span": 0.40373803246779816
+    },
+    {
+      "ids": [
+        "chang-12-13",
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17",
+        "chang-12-18"
+      ],
+      "max_distance": 7.351653773183198e-05,
+      "span": 0.6212914502529764
+    },
+    {
+      "ids": [
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37"
+      ],
+      "max_distance": 4.081121850729713e-05,
+      "span": 0.38739083120640244
+    },
+    {
+      "ids": [
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43"
+      ],
+      "max_distance": 6.122193234839364e-05,
+      "span": 0.5337755261633694
+    },
+    {
+      "ids": [
+        "chang-12-13",
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43",
+        "chang-12-48"
+      ],
+      "max_distance": 0.00017144713470990252,
+      "span": 0.6902982110287403
+    },
+    {
+      "ids": [
+        "chang-12-13",
+        "chang-12-29",
+        "chang-12-41",
+        "chang-12-49"
+      ],
+      "max_distance": 4.7132596428187534e-05,
+      "span": 0.4658316433537419
+    },
+    {
+      "ids": [
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17"
+      ],
+      "max_distance": 8.170409686635916e-05,
+      "span": 0.3391816761384179
+    },
+    {
+      "ids": [
+        "chang-12-14",
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17",
+        "chang-12-18"
+      ],
+      "max_distance": 9.18979690681281e-05,
+      "span": 0.5567350939235961
+    },
+    {
+      "ids": [
+        "chang-12-14",
+        "chang-12-23",
+        "chang-12-31",
+        "chang-12-38"
+      ],
+      "max_distance": 8.163604868371362e-05,
+      "span": 0.4461140605042417
+    },
+    {
+      "ids": [
+        "chang-12-14",
+        "chang-12-23",
+        "chang-12-31",
+        "chang-12-38",
+        "chang-12-44"
+      ],
+      "max_distance": 6.122958843613159e-05,
+      "span": 0.6174769098974989
+    },
+    {
+      "ids": [
+        "chang-12-14",
+        "chang-12-30",
+        "chang-12-42",
+        "chang-12-50"
+      ],
+      "max_distance": 2.3562371479525667e-05,
+      "span": 0.5050078206792852
+    },
+    {
+      "ids": [
+        "chang-12-14",
+        "chang-12-30",
+        "chang-12-42",
+        "chang-12-50",
+        "chang-12-54"
+      ],
+      "max_distance": 8.837730025567447e-05,
+      "span": 0.6434379192879555
+    },
+    {
+      "ids": [
+        "chang-12-15",
+        "chang-12-16",
+        "chang-12-17",
+        "chang-12-18"
+      ],
+      "max_distance": 6.206335383118183e-17,
+      "span": 0.47458538206182244
+    },
+    {
+      "ids": [
+        "chang-12-15",
+        "chang-12-24",
+        "chang-12-32",
+        "chang-12-39"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.5252309645948122
+    },
+    {
+      "ids": [
+        "chang-12-15",
+        "chang-12-31",
+        "chang-12-43",
+        "chang-12-51"
+      ],
+      "max_distance": 0.0001650151494470525,
+      "span": 0.5504762992332864
+    },
+    {
+      "ids": [
+        "chang-12-18",
+        "chang-12-25",
+        "chang-12-31",
+        "chang-12-36"
+      ],
+      "max_distance": 7.071067811866659e-05,
+      "span": 0.33133534981917057
+    },
+    {
+      "ids": [
+        "chang-12-18",
+        "chang-12-25",
+        "chang-12-31",
+        "chang-12-36",
+        "chang-12-40"
+      ],
+      "max_distance": 7.071067811866659e-05,
+      "span": 0.3738485974722082
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-20",
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24"
+      ],
+      "max_distance": 0.00012247448713919074,
+      "span": 0.35086089826286876
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-20",
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25"
+      ],
+      "max_distance": 0.00012247448713919074,
+      "span": 0.4906155171950361
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-20",
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25",
+        "chang-12-26"
+      ],
+      "max_distance": 0.00012247448713919074,
+      "span": 0.6857091579803756
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-28",
+        "chang-12-36",
+        "chang-12-43"
+      ],
+      "max_distance": 0.00011787469824097512,
+      "span": 0.5764729742614887
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45"
+      ],
+      "max_distance": 0.00021432651966279192,
+      "span": 0.39650587574087237
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49"
+      ],
+      "max_distance": 0.00024494897427831914,
+      "span": 0.5085290914518612
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52"
+      ],
+      "max_distance": 0.0002449489742783078,
+      "span": 0.6264024782415398
+    },
+    {
+      "ids": [
+        "chang-12-19",
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 0.0002449489742783135,
+      "span": 0.750691723715455
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.30608845298880066
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.445843071920968
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25",
+        "chang-12-26"
+      ],
+      "max_distance": 0.0001224744871391794,
+      "span": 0.6409367127063075
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41"
+      ],
+      "max_distance": 2.7755575615628914e-17,
+      "span": 0.3221365479032767
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-29",
+        "chang-12-37",
+        "chang-12-44"
+      ],
+      "max_distance": 0.00014142135623733317,
+      "span": 0.6799582690509304
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46"
+      ],
+      "max_distance": 6.206335383118183e-17,
+      "span": 0.44140858613559525
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50"
+      ],
+      "max_distance": 9.7969791262817e-05,
+      "span": 0.5674891798327166
+    },
+    {
+      "ids": [
+        "chang-12-20",
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00012247448713910007,
+      "span": 0.700930085716926
+    },
+    {
+      "ids": [
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25"
+      ],
+      "max_distance": 9.186734661931228e-05,
+      "span": 0.3922131284636326
+    },
+    {
+      "ids": [
+        "chang-12-21",
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25",
+        "chang-12-26"
+      ],
+      "max_distance": 9.798938718008944e-05,
+      "span": 0.5873067692489721
+    },
+    {
+      "ids": [
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42"
+      ],
+      "max_distance": 0.00028576698841737384,
+      "span": 0.361919994188417
+    },
+    {
+      "ids": [
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47"
+      ],
+      "max_distance": 0.00024494895132584334,
+      "span": 0.4974135424704306
+    },
+    {
+      "ids": [
+        "chang-12-21",
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47",
+        "chang-12-51"
+      ],
+      "max_distance": 0.0003184263140519213,
+      "span": 0.6414774267911562
+    },
+    {
+      "ids": [
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25"
+      ],
+      "max_distance": 0.00012247448713916808,
+      "span": 0.3266175881785885
+    },
+    {
+      "ids": [
+        "chang-12-22",
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25",
+        "chang-12-26"
+      ],
+      "max_distance": 0.00012247448713916808,
+      "span": 0.521711228963928
+    },
+    {
+      "ids": [
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43"
+      ],
+      "max_distance": 4.0818024341879486e-05,
+      "span": 0.4124750452450411
+    },
+    {
+      "ids": [
+        "chang-12-22",
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43",
+        "chang-12-48"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.568997730110412
+    },
+    {
+      "ids": [
+        "chang-12-22",
+        "chang-12-36",
+        "chang-12-46",
+        "chang-12-52"
+      ],
+      "max_distance": 0.00021213203435597035,
+      "span": 0.4624045492250922
+    },
+    {
+      "ids": [
+        "chang-12-23",
+        "chang-12-24",
+        "chang-12-25",
+        "chang-12-26"
+      ],
+      "max_distance": 8.166326523375382e-05,
+      "span": 0.43993617384379413
+    },
+    {
+      "ids": [
+        "chang-12-23",
+        "chang-12-31",
+        "chang-12-38",
+        "chang-12-44"
+      ],
+      "max_distance": 4.081802434185682e-05,
+      "span": 0.47895773018841703
+    },
+    {
+      "ids": [
+        "chang-12-23",
+        "chang-12-37",
+        "chang-12-47",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00011783149107049827,
+      "span": 0.49992954685441277
+    },
+    {
+      "ids": [
+        "chang-12-26",
+        "chang-12-32",
+        "chang-12-37",
+        "chang-12-41"
+      ],
+      "max_distance": 7.071067811864696e-05,
+      "span": 0.31880016480303075
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-28",
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31"
+      ],
+      "max_distance": 6.123723783434575e-05,
+      "span": 0.3019257356287681
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-28",
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32"
+      ],
+      "max_distance": 0.0002449489742782682,
+      "span": 0.433194994852946
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-28",
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32",
+        "chang-12-33"
+      ],
+      "max_distance": 0.00016327890717282996,
+      "span": 0.6097969439732771
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45"
+      ],
+      "max_distance": 0.00020411733145179523,
+      "span": 0.30432298910865707
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-35",
+        "chang-12-42",
+        "chang-12-48"
+      ],
+      "max_distance": 0.00014139778404934547,
+      "span": 0.6408127724946443
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49"
+      ],
+      "max_distance": 0.00018371171348573702,
+      "span": 0.41634620481964585
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52"
+      ],
+      "max_distance": 0.0001959591676650866,
+      "span": 0.5342195916093245
+    },
+    {
+      "ids": [
+        "chang-12-27",
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 0.0002041241367267378,
+      "span": 0.6585088370832397
+    },
+    {
+      "ids": [
+        "chang-12-28",
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32"
+      ],
+      "max_distance": 0.0002143571421116474,
+      "span": 0.378717088917933
+    },
+    {
+      "ids": [
+        "chang-12-28",
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32",
+        "chang-12-33"
+      ],
+      "max_distance": 0.00012247448713914542,
+      "span": 0.5553190380382641
+    },
+    {
+      "ids": [
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46"
+      ],
+      "max_distance": 2.7755575615628914e-17,
+      "span": 0.33952023884243504
+    },
+    {
+      "ids": [
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50"
+      ],
+      "max_distance": 9.184438265419737e-05,
+      "span": 0.4656008325395565
+    },
+    {
+      "ids": [
+        "chang-12-28",
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00012247448713912276,
+      "span": 0.5990417384237658
+    },
+    {
+      "ids": [
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32"
+      ],
+      "max_distance": 0.0002041581630844176,
+      "span": 0.31309967070609324
+    },
+    {
+      "ids": [
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32",
+        "chang-12-33"
+      ],
+      "max_distance": 0.00012247448713914542,
+      "span": 0.48970161982642435
+    },
+    {
+      "ids": [
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47"
+      ],
+      "max_distance": 0.00020413093973367723,
+      "span": 0.38353772042276607
+    },
+    {
+      "ids": [
+        "chang-12-29",
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47",
+        "chang-12-51"
+      ],
+      "max_distance": 0.0002449489742783418,
+      "span": 0.5276016047434916
+    },
+    {
+      "ids": [
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32",
+        "chang-12-33"
+      ],
+      "max_distance": 0.00012247448713916242,
+      "span": 0.4091292937370883
+    },
+    {
+      "ids": [
+        "chang-12-30",
+        "chang-12-37",
+        "chang-12-43",
+        "chang-12-48"
+      ],
+      "max_distance": 0.00012247448713916808,
+      "span": 0.4401451222584555
+    },
+    {
+      "ids": [
+        "chang-12-30",
+        "chang-12-42",
+        "chang-12-50",
+        "chang-12-54"
+      ],
+      "max_distance": 7.071067811864696e-05,
+      "span": 0.45784118684705083
+    },
+    {
+      "ids": [
+        "chang-12-33",
+        "chang-12-38",
+        "chang-12-42",
+        "chang-12-45"
+      ],
+      "max_distance": 4.7132596428207165e-05,
+      "span": 0.30547395486462003
+    },
+    {
+      "ids": [
+        "chang-12-34",
+        "chang-12-35",
+        "chang-12-36",
+        "chang-12-37",
+        "chang-12-38"
+      ],
+      "max_distance": 0.00012247448713916808,
+      "span": 0.3645745998521028
+    },
+    {
+      "ids": [
+        "chang-12-34",
+        "chang-12-35",
+        "chang-12-36",
+        "chang-12-37",
+        "chang-12-38",
+        "chang-12-39"
+      ],
+      "max_distance": 9.798938718002597e-05,
+      "span": 0.525841215804447
+    },
+    {
+      "ids": [
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.3197358263722227
+    },
+    {
+      "ids": [
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52"
+      ],
+      "max_distance": 0.0001224744871391341,
+      "span": 0.4376092131619014
+    },
+    {
+      "ids": [
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 0.0001224744871391341,
+      "span": 0.5618984586358166
+    },
+    {
+      "ids": [
+        "chang-12-35",
+        "chang-12-36",
+        "chang-12-37",
+        "chang-12-38",
+        "chang-12-39"
+      ],
+      "max_distance": 9.189796906814793e-05,
+      "span": 0.46073889222997966
+    },
+    {
+      "ids": [
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50"
+      ],
+      "max_distance": 8.16360486837023e-05,
+      "span": 0.358366036452679
+    },
+    {
+      "ids": [
+        "chang-12-35",
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00012247448713910007,
+      "span": 0.49180694233688843
+    },
+    {
+      "ids": [
+        "chang-12-36",
+        "chang-12-37",
+        "chang-12-38",
+        "chang-12-39"
+      ],
+      "max_distance": 0.00012247448713914542,
+      "span": 0.3819809323521604
+    },
+    {
+      "ids": [
+        "chang-12-36",
+        "chang-12-42",
+        "chang-12-47",
+        "chang-12-51"
+      ],
+      "max_distance": 0.00016329928896900023,
+      "span": 0.40722626699063463
+    },
+    {
+      "ids": [
+        "chang-12-40",
+        "chang-12-41",
+        "chang-12-42",
+        "chang-12-43",
+        "chang-12-44"
+      ],
+      "max_distance": 0.00012247448713916808,
+      "span": 0.43459041344611105
+    },
+    {
+      "ids": [
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.3362621773626524
+    },
+    {
+      "ids": [
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.4605514228365675
+    },
+    {
+      "ids": [
+        "chang-12-41",
+        "chang-12-42",
+        "chang-12-43",
+        "chang-12-44"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.35782172114765365
+    },
+    {
+      "ids": [
+        "chang-12-41",
+        "chang-12-46",
+        "chang-12-50",
+        "chang-12-53"
+      ],
+      "max_distance": 0.00012247448713912276,
+      "span": 0.3787935378136494
+    },
+    {
+      "ids": [
+        "chang-12-45",
+        "chang-12-46",
+        "chang-12-47",
+        "chang-12-48"
+      ],
+      "max_distance": 0.00012247448713914542,
+      "span": 0.33648978338598723
+    },
+    {
+      "ids": [
+        "chang-12-45",
+        "chang-12-49",
+        "chang-12-52",
+        "chang-12-54"
+      ],
+      "max_distance": 8.163604868374385e-05,
+      "span": 0.3541858479745826
+    }
+  ],
+  "selected": {
+    "fourth": {
+      "ids": [
+        "chang-12-36",
+        "chang-12-37",
+        "chang-12-38",
+        "chang-12-39"
+      ],
+      "max_distance": 0.00012247448713914542,
+      "span": 0.3819809323521604
+    },
+    "ideal": {
+      "ids": [
+        "chang-12-36",
+        "chang-12-37",
+        "chang-12-38",
+        "chang-12-39"
+      ],
+      "max_distance": 0.00012247448713914542,
+      "span": 0.3819809323521604
+    },
+    "mole": {
+      "ids": [
+        "chang-12-34",
+        "chang-12-40",
+        "chang-12-45",
+        "chang-12-49"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.3197358263722227
+    },
+    "unifac": {
+      "ids": [
+        "chang-12-29",
+        "chang-12-30",
+        "chang-12-31",
+        "chang-12-32"
+      ],
+      "max_distance": 0.0002041581630844176,
+      "span": 0.31309967070609324
+    },
+    "volume": {
+      "ids": [
+        "chang-12-41",
+        "chang-12-42",
+        "chang-12-43",
+        "chang-12-44"
+      ],
+      "max_distance": 0.00012247448713915675,
+      "span": 0.35782172114765365
+    }
+  },
+  "surface": [
+    {
+      "id": "chang-8-1",
+      "group": "IPA/PG",
+      "ideal": 34.53387721229936,
+      "unifac": 34.52299463141987,
+      "mole": 34.9955,
+      "volume": 34.964447240215435,
+      "fourth": 34.81063589935336
+    },
+    {
+      "id": "chang-8-2",
+      "group": "IPA/PG",
+      "ideal": 33.416085972662316,
+      "unifac": 33.379286634293,
+      "mole": 34.251000000000005,
+      "volume": 34.1922920699518,
+      "fourth": 33.903467797546796
+    },
+    {
+      "id": "chang-8-3",
+      "group": "IPA/PG",
+      "ideal": 32.37437916934121,
+      "unifac": 32.30464868069204,
+      "mole": 33.5065,
+      "volume": 33.42351221145139,
+      "fourth": 33.01799592748785
+    },
+    {
+      "id": "chang-8-4",
+      "group": "IPA/PG",
+      "ideal": 31.398913537885736,
+      "unifac": 31.295016682276305,
+      "mole": 32.762,
+      "volume": 32.65808558129661,
+      "fourth": 32.15373154386455
+    },
+    {
+      "id": "chang-8-5",
+      "group": "IPA/PG",
+      "ideal": 30.48165563456681,
+      "unifac": 30.346395286447343,
+      "mole": 32.017500000000005,
+      "volume": 31.89599028829559,
+      "fourth": 31.31019667556235
+    },
+    {
+      "id": "chang-8-6",
+      "group": "IPA/PG",
+      "ideal": 29.615961361678032,
+      "unifac": 29.45481112358402,
+      "mole": 31.272999999999996,
+      "volume": 31.13720463139503,
+      "fourth": 30.48692388389807
+    },
+    {
+      "id": "chang-8-7",
+      "group": "IPA/PG",
+      "ideal": 28.79627137507323,
+      "unifac": 28.616301908250733,
+      "mole": 30.5285,
+      "volume": 30.381707097620406,
+      "fourth": 29.683456026526724
+    },
+    {
+      "id": "chang-8-8",
+      "group": "IPA/PG",
+      "ideal": 28.017885939934505,
+      "unifac": 27.826928113432885,
+      "mole": 29.784000000000002,
+      "volume": 29.62947636004282,
+      "fourth": 28.899346026879655
+    },
+    {
+      "id": "chang-8-9",
+      "group": "IPA/PG",
+      "ideal": 27.276795529837923,
+      "unifac": 27.082795034405173,
+      "mole": 29.039500000000004,
+      "volume": 28.880491275772165,
+      "fourth": 28.134156648997248
+    },
+    {
+      "id": "chang-8-10",
+      "group": "IPA/PG",
+      "ideal": 26.569551343157986,
+      "unifac": 26.380075883788546,
+      "mole": 28.295,
+      "volume": 28.134730883976225,
+      "fourth": 27.387460277622345
+    },
+    {
+      "id": "chang-8-11",
+      "group": "IPA/PG",
+      "ideal": 25.893164927291366,
+      "unifac": 25.715029946967356,
+      "mole": 27.550500000000003,
+      "volume": 27.392174403925278,
+      "fourth": 26.6588387034245
+    },
+    {
+      "id": "chang-8-12",
+      "group": "IPA/PG",
+      "ideal": 25.24502937595063,
+      "unifac": 25.08401284012306,
+      "mole": 26.806000000000004,
+      "volume": 26.652801233061858,
+      "fourth": 25.94788291322819
+    },
+    {
+      "id": "chang-8-13",
+      "group": "IPA/PG",
+      "ideal": 24.62285675083267,
+      "unifac": 24.483478093028612,
+      "mole": 26.061500000000002,
+      "volume": 25.91659094509534,
+      "fourth": 25.25419288512211
+    },
+    {
+      "id": "chang-8-14",
+      "group": "IPA/PG",
+      "ideal": 24.024627867819753,
+      "unifac": 23.909970578080593,
+      "mole": 25.317,
+      "volume": 25.18352328812084,
+      "fourth": 24.577377388328863
+    },
+    {
+      "id": "chang-8-15",
+      "group": "IPA/PG",
+      "ideal": 23.44855162042921,
+      "unifac": 23.36011290293766,
+      "mole": 24.572499999999998,
+      "volume": 24.453578182762204,
+      "fourth": 23.917053787718594
+    },
+    {
+      "id": "chang-8-16",
+      "group": "IPA/PG",
+      "ideal": 22.89303174122077,
+      "unifac": 22.830586015617424,
+      "mole": 23.828000000000003,
+      "volume": 23.7267357203387,
+      "fourth": 23.27284785285254
+    },
+    {
+      "id": "chang-8-17",
+      "group": "IPA/PG",
+      "ideal": 22.35663942290182,
+      "unifac": 22.318105148291,
+      "mole": 23.0835,
+      "volume": 23.00297616105496,
+      "fourth": 22.644393571445264
+    },
+    {
+      "id": "chang-8-18",
+      "group": "IPA/PG",
+      "ideal": 21.838090598947236,
+      "unifac": 21.819392001199912,
+      "mole": 22.339000000000002,
+      "volume": 22.282279932213967,
+      "fourth": 22.03133296713809
+    },
+    {
+      "id": "chang-8-19",
+      "group": "IPA/PG",
+      "ideal": 21.336226961387492,
+      "unifac": 21.331143839013944,
+      "mole": 21.5945,
+      "volume": 21.564627626452697,
+      "fourth": 21.433315921478048
+    },
+    {
+      "id": "chang-8-22",
+      "group": "IPA/PG",
+      "ideal": 34.11258353099189,
+      "unifac": 34.10158162376632,
+      "mole": 34.5875,
+      "volume": 34.55257577591769,
+      "fourth": 34.38670777932867
+    },
+    {
+      "id": "chang-8-23",
+      "group": "IPA/PG",
+      "ideal": 32.966287611936835,
+      "unifac": 32.92910537085997,
+      "mole": 33.825,
+      "volume": 33.75898692007152,
+      "fourth": 33.44772916565602
+    },
+    {
+      "id": "chang-8-24",
+      "group": "IPA/PG",
+      "ideal": 31.898398789311603,
+      "unifac": 31.82796986766404,
+      "mole": 33.06249999999999,
+      "volume": 32.9692058284112,
+      "fourth": 32.53247989380709
+    },
+    {
+      "id": "chang-8-25",
+      "group": "IPA/PG",
+      "ideal": 30.89871529465944,
+      "unifac": 30.793803119824034,
+      "mole": 32.300000000000004,
+      "volume": 32.183205161149544,
+      "fourth": 31.640389577658322
+    },
+    {
+      "id": "chang-8-26",
+      "group": "IPA/PG",
+      "ideal": 29.95892232371392,
+      "unifac": 29.82235670414525,
+      "mole": 31.5375,
+      "volume": 31.400957839607766,
+      "fourth": 30.770901372148423
+    },
+    {
+      "id": "chang-8-27",
+      "group": "IPA/PG",
+      "ideal": 29.072151001749702,
+      "unifac": 28.909449296796268,
+      "mole": 30.775,
+      "volume": 30.622437043105702,
+      "fourth": 29.923471643929698
+    },
+    {
+      "id": "chang-8-28",
+      "group": "IPA/PG",
+      "ideal": 28.23265961871138,
+      "unifac": 28.050947170119514,
+      "mole": 30.0125,
+      "volume": 29.847616205896475,
+      "fourth": 29.097569650425932
+    },
+    {
+      "id": "chang-8-29",
+      "group": "IPA/PG",
+      "ideal": 27.435598468981407,
+      "unifac": 27.24276829713941,
+      "mole": 29.25,
+      "volume": 29.07646901414468,
+      "fourth": 28.2926772270691
+    },
+    {
+      "id": "chang-8-30",
+      "group": "IPA/PG",
+      "ideal": 26.67683321533079,
+      "unifac": 26.480897939825322,
+      "mole": 28.4875,
+      "volume": 28.30896940294752,
+      "fourth": 27.508288482493636
+    },
+    {
+      "id": "chang-8-31",
+      "group": "IPA/PG",
+      "ideal": 25.952810076906424,
+      "unifac": 25.761406397477423,
+      "mole": 27.725,
+      "volume": 27.545091553398052,
+      "fourth": 26.743909501473908
+    },
+    {
+      "id": "chang-8-32",
+      "group": "IPA/PG",
+      "ideal": 25.260451461062143,
+      "unifac": 25.080462892119186,
+      "mole": 26.9625,
+      "volume": 26.784809889689935,
+      "fourth": 25.9990580553956
+    },
+    {
+      "id": "chang-8-33",
+      "group": "IPA/PG",
+      "ideal": 24.597074122753583,
+      "unifac": 24.43434250232347,
+      "mole": 26.200000000000003,
+      "volume": 26.02809907626302,
+      "fourth": 25.27326332005949
+    },
+    {
+      "id": "chang-8-34",
+      "group": "IPA/PG",
+      "ideal": 23.960324242218668,
+      "unifac": 23.819425195736766,
+      "mole": 25.4375,
+      "volume": 25.27493401498896,
+      "fourth": 24.56606560061963
+    },
+    {
+      "id": "chang-8-35",
+      "group": "IPA/PG",
+      "ideal": 23.348125379668687,
+      "unifac": 23.232187305613582,
+      "mole": 24.675,
+      "volume": 24.525289842396393,
+      "fourth": 23.877016063465923
+    },
+    {
+      "id": "chang-8-36",
+      "group": "IPA/PG",
+      "ideal": 22.758636351162888,
+      "unifac": 22.669186412091864,
+      "mole": 23.9125,
+      "volume": 23.779141926934894,
+      "fourth": 23.20567647486448
+    },
+    {
+      "id": "chang-8-37",
+      "group": "IPA/PG",
+      "ideal": 22.190216833849732,
+      "unifac": 22.127040750382918,
+      "mole": 23.150000000000002,
+      "volume": 23.03646586627713,
+      "fourth": 22.551618946175882
+    },
+    {
+      "id": "chang-8-38",
+      "group": "IPA/PG",
+      "ideal": 21.641399054743953,
+      "unifac": 21.602404176719048,
+      "mole": 22.3875,
+      "volume": 22.297237484658577,
+      "fourth": 21.91442568547568
+    },
+    {
+      "id": "chang-8-39",
+      "group": "IPA/PG",
+      "ideal": 21.11086431284932,
+      "unifac": 21.091937526222708,
+      "mole": 21.625000000000004,
+      "volume": 21.561432830254255,
+      "fourth": 21.29368875540729
+    },
+    {
+      "id": "chang-8-40",
+      "group": "IPA/PG",
+      "ideal": 20.597423374818252,
+      "unifac": 20.592276991600922,
+      "mole": 20.8625,
+      "volume": 20.829028172591734,
+      "fourth": 20.68900983710119
+    },
+    {
+      "id": "chang-8-43",
+      "group": "IPA/PG",
+      "ideal": 33.69712739313609,
+      "unifac": 33.68610118742122,
+      "mole": 34.181999999999995,
+      "volume": 34.14342856050296,
+      "fourth": 33.9660636790301
+    },
+    {
+      "id": "chang-8-44",
+      "group": "IPA/PG",
+      "ideal": 32.52736761262769,
+      "unifac": 32.490105482554334,
+      "mole": 33.403999999999996,
+      "volume": 33.33110747477968,
+      "fourth": 32.998480956544604
+    },
+    {
+      "id": "chang-8-45",
+      "group": "IPA/PG",
+      "ideal": 31.437699778526305,
+      "unifac": 31.36711482507718,
+      "mole": 32.626,
+      "volume": 32.52300364355961,
+      "fourth": 32.056581390957206
+    },
+    {
+      "id": "chang-8-46",
+      "group": "IPA/PG",
+      "ideal": 30.417682380234808,
+      "unifac": 30.312519646382963,
+      "mole": 31.848000000000003,
+      "volume": 31.71908431035942,
+      "fourth": 31.139711521002543
+    },
+    {
+      "id": "chang-8-47",
+      "group": "IPA/PG",
+      "ideal": 29.45880986979743,
+      "unifac": 29.321882789414197,
+      "mole": 31.07,
+      "volume": 30.919317057056936,
+      "fourth": 30.24723442268801
+    },
+    {
+      "id": "chang-8-48",
+      "group": "IPA/PG",
+      "ideal": 28.554058992817026,
+      "unifac": 28.39087375338293,
+      "mole": 30.291999999999994,
+      "volume": 30.123669799533456,
+      "fourth": 29.378529278414874
+    },
+    {
+      "id": "chang-8-49",
+      "group": "IPA/PG",
+      "ideal": 27.697561230715806,
+      "unifac": 27.51524072509238,
+      "mole": 29.514000000000003,
+      "volume": 29.3321107833833,
+      "fourth": 28.532990957913974
+    },
+    {
+      "id": "chang-8-50",
+      "group": "IPA/PG",
+      "ideal": 26.884361366307648,
+      "unifac": 26.690807183109726,
+      "mole": 28.735999999999997,
+      "volume": 28.544608579689246,
+      "fourth": 27.7100296106509
+    },
+    {
+      "id": "chang-8-51",
+      "group": "IPA/PG",
+      "ideal": 26.1102362718949,
+      "unifac": 25.913481146096416,
+      "mole": 27.958000000000002,
+      "volume": 27.761132080862826,
+      "fourth": 26.909070269368005
+    },
+    {
+      "id": "chang-8-52",
+      "group": "IPA/PG",
+      "ideal": 25.3715566951618,
+      "unifac": 25.179267830213348,
+      "mole": 27.18,
+      "volume": 26.981650496548188,
+      "fourth": 26.129552464439247
+    },
+    {
+      "id": "chang-8-53",
+      "group": "IPA/PG",
+      "ideal": 24.66518031800066,
+      "unifac": 24.48427963738501,
+      "mole": 26.402,
+      "volume": 26.206133349588512,
+      "fourth": 25.370929848725318
+    },
+    {
+      "id": "chang-8-54",
+      "group": "IPA/PG",
+      "ideal": 23.988367940015685,
+      "unifac": 23.82474022341923,
+      "mole": 25.624000000000002,
+      "volume": 25.4345504720538,
+      "fourth": 24.63266983262492
+    },
+    {
+      "id": "chang-8-55",
+      "group": "IPA/PG",
+      "ideal": 23.338717017907786,
+      "unifac": 23.19698148526112,
+      "mole": 24.846,
+      "volume": 24.66687200132893,
+      "fourth": 23.91425322902856
+    },
+    {
+      "id": "chang-8-56",
+      "group": "IPA/PG",
+      "ideal": 22.714108407632818,
+      "unifac": 22.59743360230668,
+      "mole": 24.067999999999998,
+      "volume": 23.903068376260993,
+      "fourth": 23.215173907889085
+    },
+    {
+      "id": "chang-8-57",
+      "group": "IPA/PG",
+      "ideal": 22.112663273723587,
+      "unifac": 22.02260891159807,
+      "mole": 23.29,
+      "volume": 23.143110333364824,
+      "fourth": 22.53493846013324
+    },
+    {
+      "id": "chang-8-58",
+      "group": "IPA/PG",
+      "ideal": 21.532707916132413,
+      "unifac": 21.46908059857359,
+      "mole": 22.512,
+      "volume": 22.38696890308562,
+      "fourth": 21.87306587064554
+    },
+    {
+      "id": "chang-8-59",
+      "group": "IPA/PG",
+      "ideal": 20.972744826240316,
+      "unifac": 20.933457133831435,
+      "mole": 21.733999999999998,
+      "volume": 21.634615406117867,
+      "fourth": 21.229087200065717
+    },
+    {
+      "id": "chang-8-60",
+      "group": "IPA/PG",
+      "ideal": 20.43142869015709,
+      "unifac": 20.412353224473172,
+      "mole": 20.956,
+      "volume": 20.88602144977931,
+      "fourth": 20.60254527514663
+    },
+    {
+      "id": "chang-8-61",
+      "group": "IPA/PG",
+      "ideal": 19.907546355603554,
+      "unifac": 19.902357871894257,
+      "mole": 20.177999999999997,
+      "volume": 20.14115892443923,
+      "fourth": 19.992994387429643
+    },
+    {
+      "id": "chang-8-64",
+      "group": "IPA/PG",
+      "ideal": 33.313494174885015,
+      "unifac": 33.30246817536438,
+      "mole": 33.8075,
+      "volume": 33.76511048295548,
+      "fourth": 33.57627256764772
+    },
+    {
+      "id": "chang-8-65",
+      "group": "IPA/PG",
+      "ideal": 32.12192056519135,
+      "unifac": 32.084659587381836,
+      "mole": 33.015,
+      "volume": 32.93490849205122,
+      "fourth": 32.580988118265935
+    },
+    {
+      "id": "chang-8-66",
+      "group": "IPA/PG",
+      "ideal": 31.01197935609062,
+      "unifac": 30.94138890401115,
+      "mole": 32.222500000000004,
+      "volume": 32.109354660299815,
+      "fourth": 31.613382599722218
+    },
+    {
+      "id": "chang-8-67",
+      "group": "IPA/PG",
+      "ideal": 29.973011432781114,
+      "unifac": 29.86781846366205,
+      "mole": 31.43,
+      "volume": 31.288410060301405,
+      "fourth": 30.672712532731502
+    },
+    {
+      "id": "chang-8-68",
+      "group": "IPA/PG",
+      "ideal": 28.996338021586695,
+      "unifac": 28.859331764886857,
+      "mole": 30.637500000000003,
+      "volume": 30.472036198124897,
+      "fourth": 29.75825443751883
+    },
+    {
+      "id": "chang-8-69",
+      "group": "IPA/PG",
+      "ideal": 28.07479557189872,
+      "unifac": 27.91145832263831,
+      "mole": 29.844999999999995,
+      "volume": 29.660195007291243,
+      "fourth": 28.869304277348228
+    },
+    {
+      "id": "chang-8-70",
+      "group": "IPA/PG",
+      "ideal": 27.2024002370604,
+      "unifac": 27.019837164097606,
+      "mole": 29.0525,
+      "volume": 28.852848842856634,
+      "fourth": 28.005176918388266
+    },
+    {
+      "id": "chang-8-71",
+      "group": "IPA/PG",
+      "ideal": 26.37410076211869,
+      "unifac": 26.1802058833524,
+      "mole": 28.259999999999998,
+      "volume": 28.049960475593675,
+      "fourth": 27.165205605404935
+    },
+    {
+      "id": "chang-8-72",
+      "group": "IPA/PG",
+      "ideal": 25.58559313232743,
+      "unifac": 25.388403513476046,
+      "mole": 27.4675,
+      "volume": 27.251493086268653,
+      "fourth": 26.34874145278736
+    },
+    {
+      "id": "chang-8-73",
+      "group": "IPA/PG",
+      "ideal": 24.83317928172976,
+      "unifac": 24.64037806774335,
+      "mole": 26.674999999999997,
+      "volume": 26.45741026001319,
+      "fourth": 25.55515295043009
+    },
+    {
+      "id": "chang-8-74",
+      "group": "IPA/PG",
+      "ideal": 24.113657824599702,
+      "unifac": 23.93219261870463,
+      "mole": 25.882500000000004,
+      "volume": 25.667675980788243,
+      "fourth": 24.783825484010265
+    },
+    {
+      "id": "chang-8-75",
+      "group": "IPA/PG",
+      "ideal": 23.42423845145397,
+      "unifac": 23.260026504414608,
+      "mole": 25.09,
+      "volume": 24.882254625938863,
+      "fourth": 24.03416086921384
+    },
+    {
+      "id": "chang-8-76",
+      "group": "IPA/PG",
+      "ideal": 22.76247407651119,
+      "unifac": 22.62017029157937,
+      "mole": 24.2975,
+      "volume": 24.101110960837904,
+      "fourth": 23.30557689947948
+    },
+    {
+      "id": "chang-8-77",
+      "group": "IPA/PG",
+      "ideal": 22.126206482365095,
+      "unifac": 22.009014419927748,
+      "mole": 23.505,
+      "volume": 23.32421013361706,
+      "fourth": 22.59750690684377
+    },
+    {
+      "id": "chang-8-78",
+      "group": "IPA/PG",
+      "ideal": 21.513522354148154,
+      "unifac": 21.423032125291567,
+      "mole": 22.712499999999995,
+      "volume": 22.551517669983443,
+      "fourth": 21.90939933548333
+    },
+    {
+      "id": "chang-8-79",
+      "group": "IPA/PG",
+      "ideal": 20.922717401289148,
+      "unifac": 20.858757480768908,
+      "mole": 21.919999999999998,
+      "volume": 21.782999468120224,
+      "fourth": 21.240717327564916
+    },
+    {
+      "id": "chang-8-80",
+      "group": "IPA/PG",
+      "ideal": 20.35226684009343,
+      "unifac": 20.312759384579756,
+      "mole": 21.1275,
+      "volume": 21.018621793669688,
+      "fourth": 20.590938321025437
+    },
+    {
+      "id": "chang-8-81",
+      "group": "IPA/PG",
+      "ideal": 19.800800926646236,
+      "unifac": 19.781612196911404,
+      "mole": 20.335,
+      "volume": 20.258351274797146,
+      "fourth": 19.959553658917454
+    },
+    {
+      "id": "chang-8-82",
+      "group": "IPA/PG",
+      "ideal": 19.267084534743788,
+      "unifac": 19.261863580930317,
+      "mole": 19.542499999999997,
+      "volume": 19.50215489733423,
+      "fourth": 19.34606820996661
+    },
+    {
+      "id": "chang-10-1",
+      "group": "PG/water",
+      "ideal": 62.25701259194059,
+      "unifac": 56.72486516220959,
+      "mole": 70.21549999999999,
+      "volume": 65.61719186732532,
+      "fourth": 64.18950360020624
+    },
+    {
+      "id": "chang-10-2",
+      "group": "PG/water",
+      "ideal": 57.281731054115156,
+      "unifac": 53.066182291803116,
+      "mole": 68.401,
+      "volume": 60.713735865860045,
+      "fourth": 58.640468213585955
+    },
+    {
+      "id": "chang-10-3",
+      "group": "PG/water",
+      "ideal": 53.88739727605283,
+      "unifac": 51.01657150501197,
+      "mole": 66.58649999999999,
+      "volume": 56.842865575275034,
+      "fourth": 54.520571551401645
+    },
+    {
+      "id": "chang-10-4",
+      "group": "PG/water",
+      "ideal": 51.307760718781765,
+      "unifac": 49.3958330110089,
+      "mole": 64.77199999999999,
+      "volume": 53.709484319008695,
+      "fourth": 51.34783744942889
+    },
+    {
+      "id": "chang-10-5",
+      "group": "PG/water",
+      "ideal": 49.22949064066324,
+      "unifac": 47.9612644719181,
+      "mole": 62.957499999999996,
+      "volume": 51.12116067330995,
+      "fourth": 48.83318027122938
+    },
+    {
+      "id": "chang-10-6",
+      "group": "PG/water",
+      "ideal": 47.49210624191278,
+      "unifac": 46.6477727877792,
+      "mole": 61.142999999999994,
+      "volume": 48.947053925945305,
+      "fourth": 46.79331120266956
+    },
+    {
+      "id": "chang-10-7",
+      "group": "PG/water",
+      "ideal": 46.00197023334181,
+      "unifac": 45.43380536639745,
+      "mole": 59.3285,
+      "volume": 47.09509836057309,
+      "fourth": 45.10669520537523
+    },
+    {
+      "id": "chang-10-8",
+      "group": "PG/water",
+      "ideal": 44.69952299598321,
+      "unifac": 44.30957861054043,
+      "mole": 57.514,
+      "volume": 45.498630199580994,
+      "fourth": 43.6897155145462
+    },
+    {
+      "id": "chang-10-9",
+      "group": "PG/water",
+      "ideal": 43.544467534968156,
+      "unifac": 43.268535401586774,
+      "mole": 55.6995,
+      "volume": 44.108192072195784,
+      "fourth": 42.48303718669668
+    },
+    {
+      "id": "chang-10-10",
+      "group": "PG/water",
+      "ideal": 42.508240996012404,
+      "unifac": 42.30496824783256,
+      "mole": 53.885000000000005,
+      "volume": 42.88631814000612,
+      "fourth": 41.44343532433666
+    },
+    {
+      "id": "chang-10-11",
+      "group": "PG/water",
+      "ideal": 41.56984740161838,
+      "unifac": 41.41339132286958,
+      "mole": 52.070499999999996,
+      "volume": 41.80410744191384,
+      "fourth": 40.538701809386566
+    },
+    {
+      "id": "chang-10-12",
+      "group": "PG/water",
+      "ideal": 40.71339444182005,
+      "unifac": 40.588400084174815,
+      "mole": 50.256,
+      "volume": 40.83890874099035,
+      "fourth": 39.74436190374072
+    },
+    {
+      "id": "chang-10-13",
+      "group": "PG/water",
+      "ideal": 39.926559605477586,
+      "unifac": 39.82464486278958,
+      "mole": 48.4415,
+      "volume": 39.97271781999047,
+      "fourth": 39.04149472804553
+    },
+    {
+      "id": "chang-10-14",
+      "group": "PG/water",
+      "ideal": 39.19959358333121,
+      "unifac": 39.11681215051545,
+      "mole": 46.627,
+      "volume": 39.19104391988769,
+      "fourth": 38.4152489270099
+    },
+    {
+      "id": "chang-10-15",
+      "group": "PG/water",
+      "ideal": 38.524649475301175,
+      "unifac": 38.45958965847803,
+      "mole": 44.81250000000001,
+      "volume": 38.48209255894086,
+      "fourth": 37.853808634403954
+    },
+    {
+      "id": "chang-10-16",
+      "group": "PG/water",
+      "ideal": 37.895317608420086,
+      "unifac": 37.84761572710619,
+      "mole": 42.998000000000005,
+      "volume": 37.83616629155601,
+      "fourth": 37.34765847593163
+    },
+    {
+      "id": "chang-10-17",
+      "group": "PG/water",
+      "ideal": 37.30629458131087,
+      "unifac": 37.27542010133194,
+      "mole": 41.183499999999995,
+      "volume": 37.24521848161007,
+      "fourth": 36.88905162339587
+    },
+    {
+      "id": "chang-10-18",
+      "group": "PG/water",
+      "ideal": 36.753142523122435,
+      "unifac": 36.73736451455451,
+      "mole": 39.369,
+      "volume": 36.70251636723497,
+      "fourth": 36.47161850250368
+    },
+    {
+      "id": "chang-10-19",
+      "group": "PG/water",
+      "ideal": 36.232110540956626,
+      "unifac": 36.227592483909994,
+      "mole": 37.5545,
+      "volume": 36.202383412462396,
+      "fourth": 36.09007470192631
+    },
+    {
+      "id": "chang-10-22",
+      "group": "PG/water",
+      "ideal": 61.27905145627436,
+      "unifac": 56.15851771457784,
+      "mole": 68.55250000000001,
+      "volume": 64.1024150195616,
+      "fourth": 62.750514603042
+    },
+    {
+      "id": "chang-10-23",
+      "group": "PG/water",
+      "ideal": 56.49682420888479,
+      "unifac": 52.46351958013036,
+      "mole": 66.805,
+      "volume": 59.36979080347806,
+      "fourth": 57.4083215343517
+    },
+    {
+      "id": "chang-10-24",
+      "group": "PG/water",
+      "ideal": 53.19620573594546,
+      "unifac": 50.398032718452356,
+      "mole": 65.0575,
+      "volume": 55.637605750118524,
+      "fourth": 53.44204456521313
+    },
+    {
+      "id": "chang-10-25",
+      "group": "PG/water",
+      "ideal": 50.673815751957235,
+      "unifac": 48.778557914770246,
+      "mole": 63.31,
+      "volume": 52.618957013615365,
+      "fourth": 50.387408618290074
+    },
+    {
+      "id": "chang-10-26",
+      "group": "PG/water",
+      "ideal": 48.63522688878266,
+      "unifac": 47.354872549000035,
+      "mole": 61.5625,
+      "volume": 50.127072803328424,
+      "fourth": 47.966093321035345
+    },
+    {
+      "id": "chang-10-27",
+      "group": "PG/water",
+      "ideal": 46.92768497718404,
+      "unifac": 46.05747426136334,
+      "mole": 59.81499999999999,
+      "volume": 48.03513490847025,
+      "fourth": 46.00169201523013
+    },
+    {
+      "id": "chang-10-28",
+      "group": "PG/water",
+      "ideal": 45.46131234843963,
+      "unifac": 44.86226013153155,
+      "mole": 58.0675,
+      "volume": 46.2540094894512,
+      "fourth": 44.37725464297455
+    },
+    {
+      "id": "chang-10-29",
+      "group": "PG/water",
+      "ideal": 44.17860068634939,
+      "unifac": 43.75790320822199,
+      "mole": 56.32,
+      "volume": 44.71921750606005,
+      "fourth": 43.012326475928866
+    },
+    {
+      "id": "chang-10-30",
+      "group": "PG/water",
+      "ideal": 43.040467530236775,
+      "unifac": 42.7368653910314,
+      "mole": 54.57250000000001,
+      "volume": 43.38296154292032,
+      "fourth": 41.849818239679465
+    },
+    {
+      "id": "chang-10-31",
+      "group": "PG/water",
+      "ideal": 42.019114827196674,
+      "unifac": 41.79278774622775,
+      "mole": 52.824999999999996,
+      "volume": 42.20905882385456,
+      "fourth": 40.84814061804429
+    },
+    {
+      "id": "chang-10-32",
+      "group": "PG/water",
+      "ideal": 41.09405204329101,
+      "unifac": 40.91973747833103,
+      "mole": 51.07750000000001,
+      "volume": 41.1696153493841,
+      "fourth": 39.97630305954375
+    },
+    {
+      "id": "chang-10-33",
+      "group": "PG/water",
+      "ideal": 40.249734209291674,
+      "unifac": 40.11199998262429,
+      "mole": 49.33,
+      "volume": 40.24278096559553,
+      "fourth": 39.21075471558764
+    },
+    {
+      "id": "chang-10-34",
+      "group": "PG/water",
+      "ideal": 39.47408534673214,
+      "unifac": 39.36401749497691,
+      "mole": 47.5825,
+      "volume": 39.41119656198859,
+      "fourth": 38.53328767853431
+    },
+    {
+      "id": "chang-10-35",
+      "group": "PG/water",
+      "ideal": 38.7575359661509,
+      "unifac": 38.67035518593202,
+      "mole": 45.835,
+      "volume": 38.660896612188694,
+      "fourth": 37.929609100785676
+    },
+    {
+      "id": "chang-10-36",
+      "group": "PG/water",
+      "ideal": 38.09237343126319,
+      "unifac": 38.02566377410101,
+      "mole": 44.0875,
+      "volume": 37.98051853759597,
+      "fourth": 37.388346519068314
+    },
+    {
+      "id": "chang-10-37",
+      "group": "PG/water",
+      "ideal": 37.47229037803468,
+      "unifac": 37.424635233940265,
+      "mole": 42.34,
+      "volume": 37.36072327260006,
+      "fourth": 36.900340839314836
+    },
+    {
+      "id": "chang-10-38",
+      "group": "PG/water",
+      "ideal": 36.892062772185895,
+      "unifac": 36.86195613089996,
+      "mole": 40.592499999999994,
+      "volume": 36.793764015927465,
+      "fourth": 36.45813463669547
+    },
+    {
+      "id": "chang-10-39",
+      "group": "PG/water",
+      "ideal": 36.34731529998549,
+      "unifac": 36.3322651914517,
+      "mole": 38.845000000000006,
+      "volume": 36.27316076188477,
+      "fourth": 36.05559574635786
+    },
+    {
+      "id": "chang-10-40",
+      "group": "PG/water",
+      "ideal": 35.83434708469112,
+      "unifac": 35.83012260941755,
+      "mole": 37.0975,
+      "volume": 35.79345152950718,
+      "fourth": 35.68763627199017
+    },
+    {
+      "id": "chang-10-43",
+      "group": "PG/water",
+      "ideal": 60.32281514338839,
+      "unifac": 55.5930970928834,
+      "mole": 67.01299999999999,
+      "volume": 62.69905260254784,
+      "fourth": 61.414097877506286
+    },
+    {
+      "id": "chang-10-44",
+      "group": "PG/water",
+      "ideal": 55.720977949679416,
+      "unifac": 51.871815625450964,
+      "mole": 65.326,
+      "volume": 58.121802999939995,
+      "fourth": 56.258866642793045
+    },
+    {
+      "id": "chang-10-45",
+      "group": "PG/water",
+      "ideal": 52.510158206727276,
+      "unifac": 49.793499390289824,
+      "mole": 63.639,
+      "volume": 54.5153291932044,
+      "fourth": 52.43127123695027
+    },
+    {
+      "id": "chang-10-46",
+      "group": "PG/water",
+      "ideal": 50.04335170533021,
+      "unifac": 48.176060902932385,
+      "mole": 61.952,
+      "volume": 51.60040746375065,
+      "fourth": 49.48316807178214
+    },
+    {
+      "id": "chang-10-47",
+      "group": "PG/water",
+      "ideal": 48.0436073521225,
+      "unifac": 46.76297996505465,
+      "mole": 60.265,
+      "volume": 49.195529445090095,
+      "fourth": 47.14601473769978
+    },
+    {
+      "id": "chang-10-48",
+      "group": "PG/water",
+      "ideal": 46.36543395169241,
+      "unifac": 45.480828391560244,
+      "mole": 58.57799999999999,
+      "volume": 47.17759613879122,
+      "fourth": 45.2496408869446
+    },
+    {
+      "id": "chang-10-49",
+      "group": "PG/water",
+      "ideal": 44.92252700515927,
+      "unifac": 44.30319225939287,
+      "mole": 56.891,
+      "volume": 45.46017219810034,
+      "fourth": 43.68124413646549
+    },
+    {
+      "id": "chang-10-50",
+      "group": "PG/water",
+      "ideal": 43.659343720616285,
+      "unifac": 43.217340466826066,
+      "mole": 55.204,
+      "volume": 43.9807820356108,
+      "fourth": 42.36322665014646
+    },
+    {
+      "id": "chang-10-51",
+      "group": "PG/water",
+      "ideal": 42.53797294155104,
+      "unifac": 42.214846195955495,
+      "mole": 53.516999999999996,
+      "volume": 42.69314584858222,
+      "fourth": 41.24052623642567
+    },
+    {
+      "id": "chang-10-52",
+      "group": "PG/water",
+      "ideal": 41.53135819747488,
+      "unifac": 41.28876736362379,
+      "mole": 51.83,
+      "volume": 41.56225092145716,
+      "fourth": 40.273028938333624
+    },
+    {
+      "id": "chang-10-53",
+      "group": "PG/water",
+      "ideal": 40.61950136407616,
+      "unifac": 40.432779470983945,
+      "mole": 50.143,
+      "volume": 40.56111954565016,
+      "fourth": 39.43084192881059
+    },
+    {
+      "id": "chang-10-54",
+      "group": "PG/water",
+      "ideal": 39.787197284184415,
+      "unifac": 39.640905405865276,
+      "mole": 48.455999999999996,
+      "volume": 39.66862915804622,
+      "fourth": 38.69124698964179
+    },
+    {
+      "id": "chang-10-55",
+      "group": "PG/water",
+      "ideal": 39.02261210087578,
+      "unifac": 38.90742133534637,
+      "mole": 46.769,
+      "volume": 38.86800561954782,
+      "fourth": 38.03667857460497
+    },
+    {
+      "id": "chang-10-56",
+      "group": "PG/water",
+      "ideal": 38.31635356381545,
+      "unifac": 38.22680768540889,
+      "mole": 45.081999999999994,
+      "volume": 38.145758994389375,
+      "fourth": 37.45334692502989
+    },
+    {
+      "id": "chang-10-57",
+      "group": "PG/water",
+      "ideal": 37.660841824839814,
+      "unifac": 37.59370769385888,
+      "mole": 43.395,
+      "volume": 37.49091729018443,
+      "fourth": 36.93027892314649
+    },
+    {
+      "id": "chang-10-58",
+      "group": "PG/water",
+      "ideal": 37.049871034026395,
+      "unifac": 37.002886221036775,
+      "mole": 41.708000000000006,
+      "volume": 36.8944651708705,
+      "fourth": 36.45863632126051
+    },
+    {
+      "id": "chang-10-59",
+      "group": "PG/water",
+      "ideal": 36.47829615464758,
+      "unifac": 36.44919083189226,
+      "mole": 40.020999999999994,
+      "volume": 36.34892640460814,
+      "fourth": 36.03122229818748
+    },
+    {
+      "id": "chang-10-60",
+      "group": "PG/water",
+      "ideal": 35.9418043279425,
+      "unifac": 35.927519824438086,
+      "mole": 38.334,
+      "volume": 35.84804886197828,
+      "fourth": 35.6421184652735
+    },
+    {
+      "id": "chang-10-61",
+      "group": "PG/water",
+      "ideal": 35.436744759046796,
+      "unifac": 35.432802774629,
+      "mole": 36.647,
+      "volume": 35.38656383602115,
+      "fourth": 35.286413876756896
+    },
+    {
+      "id": "chang-10-64",
+      "group": "PG/water",
+      "ideal": 59.210495877226634,
+      "unifac": 54.92583257403541,
+      "mole": 65.285,
+      "volume": 61.14065049273388,
+      "fourth": 59.93827507240871
+    },
+    {
+      "id": "chang-10-65",
+      "group": "PG/water",
+      "ideal": 54.82718154025732,
+      "unifac": 51.21215666527024,
+      "mole": 63.67,
+      "volume": 56.75191270404908,
+      "fourth": 55.00957149399056
+    },
+    {
+      "id": "chang-10-66",
+      "group": "PG/water",
+      "ideal": 51.73174575463165,
+      "unifac": 49.13644038936924,
+      "mole": 62.055,
+      "volume": 53.296546073450884,
+      "fourth": 51.34814374389669
+    },
+    {
+      "id": "chang-10-67",
+      "group": "PG/water",
+      "ideal": 49.33929454375865,
+      "unifac": 47.53151294707384,
+      "mole": 60.440000000000005,
+      "volume": 50.50541391003657,
+      "fourth": 48.52658885046977
+    },
+    {
+      "id": "chang-10-68",
+      "group": "PG/water",
+      "ideal": 47.39306882366253,
+      "unifac": 46.137409009313,
+      "mole": 58.824999999999996,
+      "volume": 48.20377985457048,
+      "fourth": 46.28872109278068
+    },
+    {
+      "id": "chang-10-69",
+      "group": "PG/water",
+      "ideal": 45.75624526062816,
+      "unifac": 44.87767691300951,
+      "mole": 57.209999999999994,
+      "volume": 46.27325567945369,
+      "fourth": 44.472145875809005
+    },
+    {
+      "id": "chang-10-70",
+      "group": "PG/water",
+      "ideal": 44.34689611500295,
+      "unifac": 43.72395074799565,
+      "mole": 55.595000000000006,
+      "volume": 44.6307822302346,
+      "fourth": 42.9691767704295
+    },
+    {
+      "id": "chang-10-71",
+      "group": "PG/water",
+      "ideal": 43.1119413004404,
+      "unifac": 42.66227263304903,
+      "mole": 53.98,
+      "volume": 43.216365841420256,
+      "fourth": 41.70570856855559
+    },
+    {
+      "id": "chang-10-72",
+      "group": "PG/water",
+      "ideal": 42.01496778662935,
+      "unifac": 41.68343769215058,
+      "mole": 52.365,
+      "volume": 41.98559151370253,
+      "fourth": 40.62913880898427
+    },
+    {
+      "id": "chang-10-73",
+      "group": "PG/water",
+      "ideal": 41.02988601513981,
+      "unifac": 40.780005702884345,
+      "mole": 50.75,
+      "volume": 40.90487449526514,
+      "fourth": 39.70113242548393
+    },
+    {
+      "id": "chang-10-74",
+      "group": "PG/water",
+      "ideal": 40.137351700591054,
+      "unifac": 39.94533538084252,
+      "mole": 49.135,
+      "volume": 39.948348867160895,
+      "fourth": 38.893112896590004
+    },
+    {
+      "id": "chang-10-75",
+      "group": "PG/water",
+      "ideal": 39.322618844149275,
+      "unifac": 39.173257676570984,
+      "mole": 47.52,
+      "volume": 39.09577049675638,
+      "fourth": 38.183355645527435
+    },
+    {
+      "id": "chang-10-76",
+      "group": "PG/water",
+      "ideal": 38.574186290555375,
+      "unifac": 38.45795042207036,
+      "mole": 45.905,
+      "volume": 38.33106842667293,
+      "fourth": 37.55505846508244
+    },
+    {
+      "id": "chang-10-77",
+      "group": "PG/water",
+      "ideal": 37.88290932023852,
+      "unifac": 37.79387356533197,
+      "mole": 44.29,
+      "volume": 37.641322241088346,
+      "fourth": 36.99502718646441
+    },
+    {
+      "id": "chang-10-78",
+      "group": "PG/water",
+      "ideal": 37.24139646888321,
+      "unifac": 37.1757216874412,
+      "mole": 42.675000000000004,
+      "volume": 37.01602609742122,
+      "fourth": 36.492759871793986
+    },
+    {
+      "id": "chang-10-79",
+      "group": "PG/water",
+      "ideal": 36.643588104041655,
+      "unifac": 36.59838288719326,
+      "mole": 41.06,
+      "volume": 36.446549856687795,
+      "fourth": 36.039795684882876
+    },
+    {
+      "id": "chang-10-80",
+      "group": "PG/water",
+      "ideal": 36.08445465354882,
+      "unifac": 36.05690362104381,
+      "mole": 39.445,
+      "volume": 35.92573836161059,
+      "fourth": 35.629243509292365
+    },
+    {
+      "id": "chang-10-81",
+      "group": "PG/water",
+      "ideal": 35.55977584225356,
+      "unifac": 35.54646228719974,
+      "mole": 37.830000000000005,
+      "volume": 35.44760923651579,
+      "fourth": 35.25543510107252
+    },
+    {
+      "id": "chang-10-82",
+      "group": "PG/water",
+      "ideal": 35.065976131595185,
+      "unifac": 35.062355313156466,
+      "mole": 36.214999999999996,
+      "volume": 35.00712206168135,
+      "fourth": 34.913666093720245
+    },
+    {
+      "id": "chang-12-0",
+      "group": "IPA/PG/water",
+      "ideal": 34.973106526537016,
+      "unifac": 34.936080888037246,
+      "mole": 36.806371000000006,
+      "volume": 35.394532758319194,
+      "fourth": 35.11618591117717
+    },
+    {
+      "id": "chang-12-1",
+      "group": "IPA/PG/water",
+      "ideal": 35.928348163287595,
+      "unifac": 35.80657621882083,
+      "mole": 40.439,
+      "volume": 36.36716807001346,
+      "fourth": 35.81460059306137
+    },
+    {
+      "id": "chang-12-2",
+      "group": "IPA/PG/water",
+      "ideal": 36.99835945304491,
+      "unifac": 36.755731942692265,
+      "mole": 44.064371,
+      "volume": 37.517970314845385,
+      "fourth": 36.65434741368304
+    },
+    {
+      "id": "chang-12-3",
+      "group": "IPA/PG/water",
+      "ideal": 38.220496238181,
+      "unifac": 37.807414041803064,
+      "mole": 47.702118,
+      "volume": 38.91059224921007,
+      "fourth": 37.69126764576925
+    },
+    {
+      "id": "chang-12-4",
+      "group": "IPA/PG/water",
+      "ideal": 39.62310245198622,
+      "unifac": 38.938640002824464,
+      "mole": 51.331118,
+      "volume": 40.615105534813495,
+      "fourth": 38.98896501513555
+    },
+    {
+      "id": "chang-12-5",
+      "group": "IPA/PG/water",
+      "ideal": 41.264685771634646,
+      "unifac": 40.08492349855725,
+      "mole": 54.955000000000005,
+      "volume": 42.75285839736502,
+      "fourth": 40.66211275251198
+    },
+    {
+      "id": "chang-12-6",
+      "group": "IPA/PG/water",
+      "ideal": 43.248984803958166,
+      "unifac": 41.07326625723548,
+      "mole": 58.583999999999996,
+      "volume": 45.52695481977154,
+      "fourth": 42.914603208376946
+    },
+    {
+      "id": "chang-12-7",
+      "group": "IPA/PG/water",
+      "ideal": 45.73745891205787,
+      "unifac": 41.39282098612615,
+      "mole": 62.218118000000004,
+      "volume": 49.26938418967247,
+      "fourth": 46.10218197842574
+    },
+    {
+      "id": "chang-12-8",
+      "group": "IPA/PG/water",
+      "ideal": 49.00570747410119,
+      "unifac": 39.535210749937505,
+      "mole": 65.842,
+      "volume": 54.55883392708828,
+      "fourth": 50.900794229051385
+    },
+    {
+      "id": "chang-12-9",
+      "group": "IPA/PG/water",
+      "ideal": 51.14625053673352,
+      "unifac": 36.70343893267838,
+      "mole": 67.66161799999999,
+      "volume": 58.14948410657752,
+      "fourth": 54.37007906420441
+    },
+    {
+      "id": "chang-12-10",
+      "group": "IPA/PG/water",
+      "ideal": 33.81211307578488,
+      "unifac": 33.72859361582003,
+      "mole": 36.0655,
+      "volume": 34.59214652108011,
+      "fourth": 34.16768771661221
+    },
+    {
+      "id": "chang-12-11",
+      "group": "IPA/PG/water",
+      "ideal": 34.66930366740047,
+      "unifac": 34.44706970339846,
+      "mole": 39.69961800000001,
+      "volume": 35.49617396560163,
+      "fourth": 34.77164413563815
+    },
+    {
+      "id": "chang-12-12",
+      "group": "IPA/PG/water",
+      "ideal": 35.61502800893696,
+      "unifac": 35.193957258727735,
+      "mole": 43.319871,
+      "volume": 36.560392875434545,
+      "fourth": 35.4908671040414
+    },
+    {
+      "id": "chang-12-13",
+      "group": "IPA/PG/water",
+      "ideal": 36.68753450305119,
+      "unifac": 35.9797219731627,
+      "mole": 46.957618000000004,
+      "volume": 37.851021599592684,
+      "fourth": 36.3802393220148
+    },
+    {
+      "id": "chang-12-14",
+      "group": "IPA/PG/water",
+      "ideal": 37.90185320016373,
+      "unifac": 36.743198833427385,
+      "mole": 50.586618,
+      "volume": 39.429568521238735,
+      "fourth": 37.48935819547477
+    },
+    {
+      "id": "chang-12-15",
+      "group": "IPA/PG/water",
+      "ideal": 39.29695277855425,
+      "unifac": 37.356229331980686,
+      "mole": 54.20687100000001,
+      "volume": 41.40540940100808,
+      "fourth": 38.91166783499295
+    },
+    {
+      "id": "chang-12-16",
+      "group": "IPA/PG/water",
+      "ideal": 40.94587568695672,
+      "unifac": 37.53496128794154,
+      "mole": 57.835871000000004,
+      "volume": 43.969300153010664,
+      "fourth": 40.81891310740905
+    },
+    {
+      "id": "chang-12-17",
+      "group": "IPA/PG/water",
+      "ideal": 42.940556462611774,
+      "unifac": 36.596279890035525,
+      "mole": 61.4685,
+      "volume": 47.420112504023244,
+      "fourth": 43.49558389243298
+    },
+    {
+      "id": "chang-12-18",
+      "group": "IPA/PG/water",
+      "ideal": 45.4410012225173,
+      "unifac": 32.98912496289029,
+      "mole": 65.0975,
+      "volume": 52.30250146613627,
+      "fourth": 47.50492867521801
+    },
+    {
+      "id": "chang-12-19",
+      "group": "IPA/PG/water",
+      "ideal": 31.724195150158856,
+      "unifac": 31.540125093462926,
+      "mole": 34.5765,
+      "volume": 32.99650246508786,
+      "fourth": 32.339515176219045
+    },
+    {
+      "id": "chang-12-20",
+      "group": "IPA/PG/water",
+      "ideal": 32.41921069962749,
+      "unifac": 32.011675814256236,
+      "mole": 38.2055,
+      "volume": 33.75890085888967,
+      "fourth": 32.761004781617096
+    },
+    {
+      "id": "chang-12-21",
+      "group": "IPA/PG/water",
+      "ideal": 33.184993278049895,
+      "unifac": 32.46434118492183,
+      "mole": 41.839618,
+      "volume": 34.66451135003277,
+      "fourth": 33.26810625078953
+    },
+    {
+      "id": "chang-12-22",
+      "group": "IPA/PG/water",
+      "ideal": 34.02495576260813,
+      "unifac": 32.86353656168018,
+      "mole": 45.463499999999996,
+      "volume": 35.74738213792914,
+      "fourth": 33.87972131495129
+    },
+    {
+      "id": "chang-12-23",
+      "group": "IPA/PG/water",
+      "ideal": 34.96820626425193,
+      "unifac": 33.14654111916365,
+      "mole": 49.097618,
+      "volume": 37.08188472411984,
+      "fourth": 34.64780082436991
+    },
+    {
+      "id": "chang-12-24",
+      "group": "IPA/PG/water",
+      "ideal": 36.02245030399498,
+      "unifac": 33.14416789248009,
+      "mole": 52.7215,
+      "volume": 38.747130239447664,
+      "fourth": 35.62128342383238
+    },
+    {
+      "id": "chang-12-25",
+      "group": "IPA/PG/water",
+      "ideal": 37.2284544501565,
+      "unifac": 32.560425555888386,
+      "mole": 56.3505,
+      "volume": 40.902418744412955,
+      "fourth": 36.91341021874734
+    },
+    {
+      "id": "chang-12-26",
+      "group": "IPA/PG/water",
+      "ideal": 38.62503870954895,
+      "unifac": 30.779113265948016,
+      "mole": 59.9795,
+      "volume": 43.79263488601289,
+      "fourth": 38.70093009526398
+    },
+    {
+      "id": "chang-12-27",
+      "group": "IPA/PG/water",
+      "ideal": 29.884241036969495,
+      "unifac": 29.622814582726082,
+      "mole": 33.078753,
+      "volume": 31.41252485955743,
+      "fourth": 30.599032568115508
+    },
+    {
+      "id": "chang-12-28",
+      "group": "IPA/PG/water",
+      "ideal": 30.462347158731344,
+      "unifac": 29.929832672421632,
+      "mole": 36.716499999999996,
+      "volume": 32.04130969459921,
+      "fourth": 30.859688053246902
+    },
+    {
+      "id": "chang-12-29",
+      "group": "IPA/PG/water",
+      "ideal": 31.08715028172605,
+      "unifac": 30.189705861233914,
+      "mole": 40.3455,
+      "volume": 32.781990046829726,
+      "fourth": 31.167610581490475
+    },
+    {
+      "id": "chang-12-30",
+      "group": "IPA/PG/water",
+      "ideal": 31.76941720527209,
+      "unifac": 30.380977294518626,
+      "mole": 43.9745,
+      "volume": 33.671946878104094,
+      "fourth": 31.540632959824
+    },
+    {
+      "id": "chang-12-31",
+      "group": "IPA/PG/water",
+      "ideal": 32.52212877505761,
+      "unifac": 30.439925349840976,
+      "mole": 47.60861799999999,
+      "volume": 34.76487849379528,
+      "fourth": 32.004869060868714
+    },
+    {
+      "id": "chang-12-32",
+      "group": "IPA/PG/water",
+      "ideal": 33.3455231958863,
+      "unifac": 30.227239344574624,
+      "mole": 51.227382,
+      "volume": 36.12162545805387,
+      "fourth": 32.58291910743997
+    },
+    {
+      "id": "chang-12-33",
+      "group": "IPA/PG/water",
+      "ideal": 34.275219514951985,
+      "unifac": 29.506400823603943,
+      "mole": 54.8615,
+      "volume": 37.88429171951345,
+      "fourth": 33.35185431509329
+    },
+    {
+      "id": "chang-12-34",
+      "group": "IPA/PG/water",
+      "ideal": 28.246276449579668,
+      "unifac": 27.94720639317104,
+      "mole": 31.5985,
+      "volume": 29.848206496833566,
+      "fourth": 28.948591705996773
+    },
+    {
+      "id": "chang-12-35",
+      "group": "IPA/PG/water",
+      "ideal": 28.728221545642928,
+      "unifac": 28.146853576700437,
+      "mole": 35.2275,
+      "volume": 30.34043190664604,
+      "fourth": 29.059643245576034
+    },
+    {
+      "id": "chang-12-36",
+      "group": "IPA/PG/water",
+      "ideal": 29.244618115419108,
+      "unifac": 28.30146075404015,
+      "mole": 38.847753,
+      "volume": 30.919181406710518,
+      "fourth": 29.189125859804278
+    },
+    {
+      "id": "chang-12-37",
+      "group": "IPA/PG/water",
+      "ideal": 29.806729887006338,
+      "unifac": 28.404104164852832,
+      "mole": 42.480382,
+      "volume": 31.617946143461612,
+      "fourth": 29.34770052388556
+    },
+    {
+      "id": "chang-12-38",
+      "group": "IPA/PG/water",
+      "ideal": 30.419798600633595,
+      "unifac": 28.41042757754544,
+      "mole": 46.1145,
+      "volume": 32.47473120277909,
+      "fourth": 29.54486553808945
+    },
+    {
+      "id": "chang-12-39",
+      "group": "IPA/PG/water",
+      "ideal": 31.084495291731567,
+      "unifac": 28.223815942755216,
+      "mole": 49.738382,
+      "volume": 33.53892199976172,
+      "fourth": 29.786968892795265
+    },
+    {
+      "id": "chang-12-40",
+      "group": "IPA/PG/water",
+      "ideal": 26.76343788689072,
+      "unifac": 26.469595617539955,
+      "mole": 30.1095,
+      "volume": 28.29517019193213,
+      "fourth": 27.377713203549284
+    },
+    {
+      "id": "chang-12-41",
+      "group": "IPA/PG/water",
+      "ideal": 27.17073941162093,
+      "unifac": 26.612105691723645,
+      "mole": 33.738499999999995,
+      "volume": 28.65602472673198,
+      "fourth": 27.355799928778513
+    },
+    {
+      "id": "chang-12-42",
+      "group": "IPA/PG/water",
+      "ideal": 27.606670327977078,
+      "unifac": 26.729268898594444,
+      "mole": 37.3675,
+      "volume": 29.082250295563423,
+      "fourth": 27.32993387658555
+    },
+    {
+      "id": "chang-12-43",
+      "group": "IPA/PG/water",
+      "ideal": 28.072713907716036,
+      "unifac": 26.82647268279217,
+      "mole": 40.991382,
+      "volume": 29.59080232505567,
+      "fourth": 27.296989754641924
+    },
+    {
+      "id": "chang-12-44",
+      "group": "IPA/PG/water",
+      "ideal": 28.5795488400699,
+      "unifac": 26.891579304628593,
+      "mole": 44.625499999999995,
+      "volume": 30.217588356788173,
+      "fourth": 27.261123914685744
+    },
+    {
+      "id": "chang-12-45",
+      "group": "IPA/PG/water",
+      "ideal": 25.410180277605193,
+      "unifac": 25.157423128759003,
+      "mole": 28.616871,
+      "volume": 26.755743608487958,
+      "fourth": 25.884907227818122
+    },
+    {
+      "id": "chang-12-46",
+      "group": "IPA/PG/water",
+      "ideal": 25.75686223785136,
+      "unifac": 25.27839911727177,
+      "mole": 32.2495,
+      "volume": 26.98785006564243,
+      "fourth": 25.74333520711294
+    },
+    {
+      "id": "chang-12-47",
+      "group": "IPA/PG/water",
+      "ideal": 26.12376790724941,
+      "unifac": 25.400822782592783,
+      "mole": 35.87338199999999,
+      "volume": 27.259421123605875,
+      "fourth": 25.575632804648762
+    },
+    {
+      "id": "chang-12-48",
+      "group": "IPA/PG/water",
+      "ideal": 26.519156212638084,
+      "unifac": 25.556717985188506,
+      "mole": 39.5075,
+      "volume": 27.589412988804412,
+      "fourth": 25.379118032702216
+    },
+    {
+      "id": "chang-12-49",
+      "group": "IPA/PG/water",
+      "ideal": 24.16636866407774,
+      "unifac": 23.97832482297898,
+      "mole": 27.1315,
+      "volume": 25.230385506959273,
+      "fourth": 24.46616154748388
+    },
+    {
+      "id": "chang-12-50",
+      "group": "IPA/PG/water",
+      "ideal": 24.46053628314767,
+      "unifac": 24.101669021870457,
+      "mole": 30.755381999999997,
+      "volume": 25.3339163514074,
+      "fourth": 24.21644575677762
+    },
+    {
+      "id": "chang-12-51",
+      "group": "IPA/PG/water",
+      "ideal": 24.775459188236013,
+      "unifac": 24.26614027502013,
+      "mole": 34.3895,
+      "volume": 25.459837703225027,
+      "fourth": 23.927052379513224
+    },
+    {
+      "id": "chang-12-52",
+      "group": "IPA/PG/water",
+      "ideal": 23.014653366570986,
+      "unifac": 22.901092271037587,
+      "mole": 25.642500000000002,
+      "volume": 23.718272857068154,
+      "fourth": 23.118412580670274
+    },
+    {
+      "id": "chang-12-53",
+      "group": "IPA/PG/water",
+      "ideal": 23.267707178694675,
+      "unifac": 23.04655923379187,
+      "mole": 29.2715,
+      "volume": 23.69926866857191,
+      "fourth": 22.774414753504182
+    },
+    {
+      "id": "chang-12-54",
+      "group": "IPA/PG/water",
+      "ideal": 21.942472711485397,
+      "unifac": 21.896285032641597,
+      "mole": 24.1535,
+      "volume": 22.219442488557643,
+      "fourth": 21.8382289343688
+    },
+    {
+      "id": "ethg-1-1",
+      "group": "ethanol/glycerol",
+      "ideal": 54.58845706940959,
+      "unifac": 54.48891306033751,
+      "mole": 59.66440000000001,
+      "volume": 60.308175745548546,
+      "fourth": 59.23235675458955
+    },
+    {
+      "id": "ethg-1-2",
+      "group": "ethanol/glycerol",
+      "ideal": 51.57391018897747,
+      "unifac": 51.385904117229295,
+      "mole": 58.10202,
+      "volume": 59.006572435132796,
+      "fourth": 57.49125613716753
+    },
+    {
+      "id": "ethg-1-3",
+      "group": "ethanol/glycerol",
+      "ideal": 47.92595686358954,
+      "unifac": 47.60548114432677,
+      "mole": 55.89751,
+      "volume": 57.13475061540541,
+      "fourth": 55.05504057424882
+    },
+    {
+      "id": "ethg-1-4",
+      "group": "ethanol/glycerol",
+      "ideal": 46.274097683797,
+      "unifac": 45.88997586947562,
+      "mole": 54.76867000000001,
+      "volume": 56.15988551222656,
+      "fourth": 53.81733359592369
+    },
+    {
+      "id": "ethg-1-5",
+      "group": "ethanol/glycerol",
+      "ideal": 44.36008767769724,
+      "unifac": 43.90394112536423,
+      "mole": 53.345349999999996,
+      "volume": 54.91450521555435,
+      "fourth": 52.266674066407674
+    },
+    {
+      "id": "ethg-1-6",
+      "group": "ethanol/glycerol",
+      "ideal": 42.33748584077684,
+      "unifac": 41.8117662833756,
+      "mole": 51.69299,
+      "volume": 53.44555409470045,
+      "fourth": 50.480988721411684
+    },
+    {
+      "id": "ethg-1-7",
+      "group": "ethanol/glycerol",
+      "ideal": 39.15531669547254,
+      "unifac": 38.546088858509876,
+      "mole": 48.7441,
+      "volume": 50.76016731519103,
+      "fourth": 47.33531048070213
+    },
+    {
+      "id": "ethg-1-8",
+      "group": "ethanol/glycerol",
+      "ideal": 36.73561799710873,
+      "unifac": 36.09500780014392,
+      "mole": 46.17558000000001,
+      "volume": 48.35194452182583,
+      "fourth": 44.641474593681394
+    },
+    {
+      "id": "ethg-1-9",
+      "group": "ethanol/glycerol",
+      "ideal": 34.32919344778418,
+      "unifac": 33.69464232236805,
+      "mole": 43.30031000000001,
+      "volume": 45.57617035859238,
+      "fourth": 41.680991812901034
+    },
+    {
+      "id": "ethg-1-10",
+      "group": "ethanol/glycerol",
+      "ideal": 32.315243201365064,
+      "unifac": 31.72056300088096,
+      "mole": 40.61727,
+      "volume": 42.90638248433251,
+      "fourth": 38.97489006394735
+    },
+    {
+      "id": "ethg-1-11",
+      "group": "ethanol/glycerol",
+      "ideal": 30.77172836318419,
+      "unifac": 30.232058771978377,
+      "mole": 38.37186,
+      "volume": 40.61042155414391,
+      "fourth": 36.75500407930468
+    },
+    {
+      "id": "ethg-1-12",
+      "group": "ethanol/glycerol",
+      "ideal": 29.51292034484663,
+      "unifac": 29.03485835950572,
+      "mole": 36.40866,
+      "volume": 38.55520630328703,
+      "fourth": 34.849574336658094
+    },
+    {
+      "id": "ethg-1-13",
+      "group": "ethanol/glycerol",
+      "ideal": 27.28963976385468,
+      "unifac": 26.956251958689318,
+      "mole": 32.62541,
+      "volume": 34.46299919305442,
+      "fourth": 31.27717331309194
+    },
+    {
+      "id": "ethg-1-14",
+      "group": "ethanol/glycerol",
+      "ideal": 26.112542605897033,
+      "unifac": 25.870684111547305,
+      "mole": 30.44544,
+      "volume": 32.022636332683305,
+      "fourth": 29.28198703337299
+    },
+    {
+      "id": "ethg-1-15",
+      "group": "ethanol/glycerol",
+      "ideal": 25.371590954940736,
+      "unifac": 25.189766609979067,
+      "mole": 29.005760000000002,
+      "volume": 30.376527400126704,
+      "fourth": 27.991151639589013
+    },
+    {
+      "id": "ethg-1-16",
+      "group": "ethanol/glycerol",
+      "ideal": 24.480570617432342,
+      "unifac": 24.36930294898801,
+      "mole": 27.202070000000003,
+      "volume": 28.274274655296708,
+      "fourth": 26.40523980377514
+    },
+    {
+      "id": "ethg-1-17",
+      "group": "ethanol/glycerol",
+      "ideal": 23.373819725274366,
+      "unifac": 23.337041254227536,
+      "mole": 24.846230000000002,
+      "volume": 25.459304122683868,
+      "fourth": 24.38836891831362
+    },
+    {
+      "id": "ethg-1-18",
+      "group": "ethanol/glycerol",
+      "ideal": 22.924781400244495,
+      "unifac": 22.909374392752866,
+      "mole": 23.852360000000004,
+      "volume": 24.24750035989761,
+      "fourth": 23.55668389431135
+    }
+  ]
+}

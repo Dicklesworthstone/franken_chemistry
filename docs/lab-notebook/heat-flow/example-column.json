@@ -1,0 +1,1 @@
+{"layers":[{"name":"slab","thickness_m":0.1,"cells":400,"k_W_mK":0.035,"rho_kg_m3":50,"cp_J_kgK":1500,"initial_K":300,"melt":[[300,0],[300,60]],"initial_J_g":0}],"forcing":[[0,304,300],[300,304,300]],"step_s":0.125}

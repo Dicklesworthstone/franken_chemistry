@@ -1,0 +1,13 @@
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "A_decanoic", package = "A", role = "matrix", smiles = "CCCCCCCCCC(=O)O", amount = "23.081" },
+  { name = "A_dodecanoic", package = "A", role = "matrix", smiles = "CCCCCCCCCCCC(=O)O", amount = "13.464" },
+  { name = "B_decanoic", package = "B", role = "matrix", smiles = "CCCCCCCCCC(=O)O", amount = "55.586" },
+  { name = "B_dodecanoic", package = "B", role = "matrix", smiles = "CCCCCCCCCCCC(=O)O", amount = "1.650" },
+  { name = "B_octadecanoic", package = "B", role = "matrix", smiles = "CCCCCCCCCCCCCCCCCC(=O)O", amount = "6.219" },
+]
+[route]
+ops = ["premix A_decanoic+A_dodecanoic", "premix B_decanoic+B_dodecanoic+B_octadecanoic"]

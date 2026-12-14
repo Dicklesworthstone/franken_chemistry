@@ -1,0 +1,133 @@
+{
+  "admitted": false,
+  "colour": "Estimated",
+  "duplicate_curves": [
+    {
+      "points": 19,
+      "series": [
+        [
+          "10.1021/je060052p",
+          [
+            "methyl ethanoate",
+            "DL-ethyl lactate"
+          ]
+        ],
+        [
+          "10.1021/je900481e",
+          [
+            "DL-ethyl lactate",
+            "propan-1-ol"
+          ]
+        ]
+      ]
+    }
+  ],
+  "flagged": [
+    [
+      "10.1021/je030218b",
+      [
+        "ethyl acetate",
+        "2-methyl-1-propanol"
+      ]
+    ],
+    [
+      "10.1021/je060052p",
+      [
+        "methyl ethanoate",
+        "DL-ethyl lactate"
+      ]
+    ],
+    [
+      "10.1021/je900481e",
+      [
+        "DL-ethyl lactate",
+        "propan-1-ol"
+      ]
+    ]
+  ],
+  "grants": [],
+  "identical_with_fraction": 19,
+  "sensitivity_only": {
+    "c": {
+      "Nomoto": {
+        "bias": -1.027022611454737,
+        "count": 280,
+        "mae": 4.791386438565107,
+        "within": 264,
+        "worst": 18.904149654794992
+      },
+      "Wood": {
+        "bias": -33.820256040777,
+        "count": 280,
+        "mae": 35.45934375237334,
+        "within": 117,
+        "worst": 115.27725384740006
+      },
+      "mole": {
+        "bias": -17.251592535714284,
+        "count": 280,
+        "mae": 18.68256525,
+        "within": 150,
+        "worst": 61.24800000000005
+      },
+      "volume": {
+        "bias": 2.6228198084520167,
+        "count": 280,
+        "mae": 4.622391786879959,
+        "within": 266,
+        "worst": 18.314385752416
+      }
+    },
+    "n": {
+      "LL": {
+        "bias": -0.002322662055604748,
+        "count": 280,
+        "mae": 0.002438725158532796,
+        "within": 118,
+        "worst": 0.010831400071703134
+      },
+      "mole": {
+        "bias": -0.009849966275,
+        "count": 280,
+        "mae": 0.009860099846428562,
+        "within": 34,
+        "worst": 0.027621200000000012
+      },
+      "volume": {
+        "bias": -0.001482208206957306,
+        "count": 280,
+        "mae": 0.0016713714553453036,
+        "within": 142,
+        "worst": 0.008467055379285826
+      }
+    },
+    "rho": {
+      "additive": {
+        "bias": -1.7030276730256746,
+        "count": 280,
+        "mae": 2.1567754410310314,
+        "within": 255,
+        "worst": 8.31841946217537
+      },
+      "mass": {
+        "bias": 8.535478804649916,
+        "count": 280,
+        "mae": 8.537109741702965,
+        "within": 137,
+        "worst": 22.689533463626958
+      },
+      "mole": {
+        "bias": -17.09615832142857,
+        "count": 280,
+        "mae": 17.566864178571432,
+        "within": 101,
+        "worst": 69.35416000000009
+      }
+    }
+  },
+  "title_conflict_blocks": [
+    22,
+    23,
+    24
+  ]
+}

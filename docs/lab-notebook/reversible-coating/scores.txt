@@ -1,0 +1,7 @@
+primary 8 of 8. MAE, signed bias, worst, rho [2.0976 0.3438 3.3025 1.    ] pass True
+equilibrium 8 of 8. MAE, signed bias, worst, rho [1.9194 0.0542 3.2869 1.    ] pass True
+midpoint MAE, max 8.8 18.400000000000006 rank undefined
+SI 6 of 8. MAE, signed bias, worst, rho [1.7734 1.1673 3.295  1.    ] pass False
+ramp 8 of 8. MAE, signed bias, worst, rho [2.313  0.7768 3.5984 1.    ] pass True
+Fig 9A legend sensitivity 8 of 8. MAE, signed bias, worst, rho [2.9572 0.3188 4.9385 0.9762] pass True
+nearest K sensitivity 8 of 8. MAE, signed bias, worst, rho [2.0726 0.4188 3.4025 0.994 ] pass True

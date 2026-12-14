@@ -1,0 +1,75 @@
+test_delta_cp_and_ambiguity (__main__.PhaseTests.test_delta_cp_and_ambiguity) ... ok
+test_explicit_input_cannot_be_an_absent_document (__main__.PhaseTests.test_explicit_input_cannot_be_an_absent_document) ... ok
+test_generated_balance_against_bisection (__main__.PhaseTests.test_generated_balance_against_bisection) ... ok
+test_liquidus_pure_and_ideal_limit (__main__.PhaseTests.test_liquidus_pure_and_ideal_limit) ... ok
+test_original_unifac_reciprocity (__main__.PhaseTests.test_original_unifac_reciprocity) ... ok
+test_phase_boundary_beats_every_corner (__main__.PhaseTests.test_phase_boundary_beats_every_corner) ... ok
+test_reject_wrong_routes_and_inconsistent_experiment (__main__.PhaseTests.test_reject_wrong_routes_and_inconsistent_experiment) ... ok
+test_replay_joint_extrema_and_scale_invariance (__main__.PhaseTests.test_replay_joint_extrema_and_scale_invariance) ... ok
+Ran 8 tests in 14.911s
+OK
+test_binary_split_and_homogeneous_control (__main__.MixingTests.test_binary_split_and_homogeneous_control) ... ok
+test_excess_derivatives_and_pure_limits (__main__.MixingTests.test_excess_derivatives_and_pure_limits) ... ok
+test_independent_activity_sum_and_permutation (__main__.MixingTests.test_independent_activity_sum_and_permutation) ... ok
+test_no_imputed_interactions_or_invalid_compositions (__main__.MixingTests.test_no_imputed_interactions_or_invalid_compositions) ... ok
+test_ambiguous_endpoints_and_limits (__main__.PartitionTests.test_ambiguous_endpoints_and_limits) ... ok
+test_dilute_solute_with_two_residual_crystals (__main__.PartitionTests.test_dilute_solute_with_two_residual_crystals) ... ok
+test_liquid_energy_and_nonideal_partition (__main__.PartitionTests.test_liquid_energy_and_nonideal_partition) ... ok
+test_partial_melt_against_independent_ideal_solver (__main__.PartitionTests.test_partial_melt_against_independent_ideal_solver) ... ok
+test_ternary_conservation_and_ideal_energy (__main__.PartitionTests.test_ternary_conservation_and_ideal_energy) ... ok
+test_incomplete_or_mixed_samples_refuse (__main__.ReceiptTests.test_incomplete_or_mixed_samples_refuse) ... ok
+test_joint_rows_keep_both_endpoints_and_id (__main__.ReceiptTests.test_joint_rows_keep_both_endpoints_and_id) ... ok
+test_invalid_scenarios_and_grid_refuse (__main__.SearchTests.test_invalid_scenarios_and_grid_refuse) ... ok
+test_search_against_direct_enumeration (__main__.SearchTests.test_search_against_direct_enumeration) ... ok
+Ran 13 tests in 12.997s
+OK
+test_panel_drift_keeps_errors_without_claiming_frozen_passes (__main__.Meter.test_panel_drift_keeps_errors_without_claiming_frozen_passes) ... ok
+test_storage_offset_and_time_weights (__main__.Meter.test_storage_offset_and_time_weights) ... ok
+test_two_criteria_and_magnitude (__main__.Meter.test_two_criteria_and_magnitude) ... ok
+test_class_weighted_available_inventory_and_cold_control (__main__.Recharged.test_class_weighted_available_inventory_and_cold_control) ... ok
+test_inconsistent_heating (__main__.Recharged.test_inconsistent_heating) ... ok
+test_inconsistent_report (__main__.Recharged.test_inconsistent_report) ... ok
+test_eutectic_limits_and_loading (__main__.Recipes.test_eutectic_limits_and_loading) ... ok
+test_increment_is_distinct_from_transition (__main__.Recipes.test_increment_is_distinct_from_transition) ... ok
+test_layer_fractions_must_close (__main__.Recipes.test_layer_fractions_must_close) ... ok
+test_layer_order_and_joint_point (__main__.Recipes.test_layer_order_and_joint_point) ... ok
+test_layer_rounding_preserves_grid_and_is_independent_of_order (__main__.Recipes.test_layer_rounding_preserves_grid_and_is_independent_of_order) ... ok
+test_sampled_nonideal_single_species (__main__.Recipes.test_sampled_nonideal_single_species) ... ok
+test_ambiguous_and_unphysical_inputs (__main__.Thermal.test_ambiguous_and_unphysical_inputs) ... ok
+test_bad_step_cannot_change_history (__main__.Thermal.test_bad_step_cannot_change_history) ... ok
+test_cooling_step_lands_between_two_plateaus (__main__.Thermal.test_cooling_step_lands_between_two_plateaus) ... ok
+test_finite_slope_converges_to_coupled_temperature_balance (__main__.Thermal.test_finite_slope_converges_to_coupled_temperature_balance) ... ok
+test_isothermal_charge_reversal (__main__.Thermal.test_isothermal_charge_reversal) ... ok
+test_memory_partial_cycle (__main__.Thermal.test_memory_partial_cycle) ... ok
+test_positive_duration_cannot_skip_the_whole_interval (__main__.Thermal.test_positive_duration_cannot_skip_the_whole_interval) ... ok
+test_reject_coercions_and_out_of_bounds_inventory (__main__.Thermal.test_reject_coercions_and_out_of_bounds_inventory) ... ok
+test_relaxation_at_plateau_and_in_insulation (__main__.Thermal.test_relaxation_at_plateau_and_in_insulation) ... ok
+test_relaxation_requires_a_sourced_phase_law (__main__.Thermal.test_relaxation_requires_a_sourced_phase_law) ... ok
+test_separate_relaxation_times_and_energy_conservation (__main__.Thermal.test_separate_relaxation_times_and_energy_conservation) ... ok
+test_similarity_limits (__main__.Thermal.test_similarity_limits) ... ok
+test_steady_two_material_contact (__main__.Thermal.test_steady_two_material_contact) ... ok
+test_uniform_subdivision_and_convergence (__main__.Thermal.test_uniform_subdivision_and_convergence) ... ok
+Ran 26 tests in 11.932s
+OK
+test_compression_preserves_mass_and_inventory (__main__.ContactTests.test_compression_preserves_mass_and_inventory) ... ok
+test_full_chart_has_no_negative_remaining_capacity (__main__.ContactTests.test_full_chart_has_no_negative_remaining_capacity) ... ok
+test_invalid_geometry_and_schedule (__main__.ContactTests.test_invalid_geometry_and_schedule) ... ok
+test_probe_back_resistance_in_series (__main__.ContactTests.test_probe_back_resistance_in_series) ... ok
+test_rejected_transfer_leaves_entire_destination_untouched (__main__.ContactTests.test_rejected_transfer_leaves_entire_destination_untouched) ... ok
+test_resistive_jump_and_supported_probe (__main__.ContactTests.test_resistive_jump_and_supported_probe) ... ok
+test_semi_infinite_contact (__main__.ContactTests.test_semi_infinite_contact) ... ok
+test_spatial_memory_at_handoff (__main__.ContactTests.test_spatial_memory_at_handoff) ... ok
+test_total_preserves_joint_draw_across_contacts (__main__.ContactTests.test_total_preserves_joint_draw_across_contacts) ... ok
+test_two_insulated_cells (__main__.ContactTests.test_two_insulated_cells) ... ok
+test_zero_delay_matches_branch_model_and_carries_both_stages (__main__.ContactTests.test_zero_delay_matches_branch_model_and_carries_both_stages) ... ok
+test_buried_probe_against_finite_column (__main__.SensorTests.test_buried_probe_against_finite_column) ... ok
+test_finite_flux_at_short_time (__main__.SensorTests.test_finite_flux_at_short_time) ... ok
+test_fit_transfers_across_effusivities (__main__.SensorTests.test_fit_transfers_across_effusivities) ... ok
+test_ideal_boundary_and_heat (__main__.SensorTests.test_ideal_boundary_and_heat) ... ok
+test_input_numbers_and_scaled_outputs (__main__.SensorTests.test_input_numbers_and_scaled_outputs) ... ok
+test_invalid_thermal_properties (__main__.SensorTests.test_invalid_thermal_properties) ... ok
+test_replay_keeps_numerical_drift_distinct_from_a_frozen_pass (__main__.SensorTests.test_replay_keeps_numerical_drift_distinct_from_a_frozen_pass) ... ok
+test_replay_requires_paired_traces_before_arithmetic (__main__.SensorTests.test_replay_requires_paired_traces_before_arithmetic) ... ok
+test_resistance_limits_are_continuous (__main__.SensorTests.test_resistance_limits_are_continuous) ... ok
+Ran 20 tests in 5.420s
+OK

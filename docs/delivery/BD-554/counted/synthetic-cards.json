@@ -1,0 +1,17 @@
+{
+  "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62": {
+    "g_mol": 175,
+    "tm_K": 303,
+    "fusion_J_mol": 30000
+  },
+  "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd": {
+    "g_mol": 210,
+    "tm_K": 315,
+    "fusion_J_mol": 37500
+  },
+  "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0": {
+    "g_mol": 245,
+    "tm_K": 327,
+    "fusion_J_mol": 45000
+  }
+}

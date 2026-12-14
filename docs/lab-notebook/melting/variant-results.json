@@ -1,0 +1,4226 @@
+{
+ "variant-0.01-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "window_J_g": 85.32074486049784,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 85.28622903871216,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "31661/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8071/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.627339,
+     "A_dodecanoic": 18.443536,
+     "B_decanoic": 41.760196,
+     "B_hexadecanoic": 8.060929
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31661/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8071/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 85.35525515466661,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "4621/250",
+     "B_decanoic": "5223/125",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.651319,
+     "A_dodecanoic": 18.467516,
+     "B_decanoic": 41.744216,
+     "B_hexadecanoic": 8.044949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4621/250",
+     "--feed-reading",
+     "B_decanoic",
+     "5223/125",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   }
+  }
+ },
+ "variant-0.01-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 85.31953353968184,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 85.28183992961705,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "4621/250",
+     "B_decanoic": "5223/125",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.647319,
+     "A_dodecanoic": 18.463516,
+     "B_decanoic": 41.740216,
+     "B_hexadecanoic": 8.040949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4621/250",
+     "--feed-reading",
+     "B_decanoic",
+     "5223/125",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 85.3572211132154,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "31661/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8071/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.631339,
+     "A_dodecanoic": 18.447536,
+     "B_decanoic": 41.764196,
+     "B_hexadecanoic": 8.064929
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31661/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8071/1000"
+    ]
+   }
+  }
+ },
+ "variant-0.01-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "window_J_g": 85.32074486049784,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 85.28622903871216,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "31661/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8071/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.627339,
+     "A_dodecanoic": 18.443536,
+     "B_decanoic": 41.760196,
+     "B_hexadecanoic": 8.060929
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31661/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8071/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 85.35525515466661,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "4621/250",
+     "B_decanoic": "5223/125",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.651319,
+     "A_dodecanoic": 18.467516,
+     "B_decanoic": 41.744216,
+     "B_hexadecanoic": 8.044949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4621/250",
+     "--feed-reading",
+     "B_decanoic",
+     "5223/125",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   }
+  }
+ },
+ "variant-0.01-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 85.31953353968184,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 85.28183992961705,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "4621/250",
+     "B_decanoic": "5223/125",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.647319,
+     "A_dodecanoic": 18.463516,
+     "B_decanoic": 41.740216,
+     "B_hexadecanoic": 8.040949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4621/250",
+     "--feed-reading",
+     "B_decanoic",
+     "5223/125",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 85.3572211132154,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "31661/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8071/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.631339,
+     "A_dodecanoic": 18.447536,
+     "B_decanoic": 41.764196,
+     "B_hexadecanoic": 8.064929
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31661/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8071/1000"
+    ]
+   }
+  }
+ },
+ "variant-1.0-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "window_J_g": 85.32074486049784,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 81.87551702253923,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "30671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "9061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.638329,
+     "A_dodecanoic": 17.454526,
+     "B_decanoic": 42.749206,
+     "B_hexadecanoic": 9.049939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "30671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "9061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 88.76584432793909,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "20397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.636329,
+     "A_dodecanoic": 19.452526,
+     "B_decanoic": 40.751206,
+     "B_hexadecanoic": 7.051939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "20397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   }
+  }
+ },
+ "variant-1.0-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 85.31953353968184,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 81.60901211347574,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "20397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.636329,
+     "A_dodecanoic": 19.452526,
+     "B_decanoic": 40.751206,
+     "B_hexadecanoic": 7.051939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "20397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 89.02946073576797,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "30671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "9061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.642329,
+     "A_dodecanoic": 17.458526,
+     "B_decanoic": 42.753206,
+     "B_hexadecanoic": 9.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "30671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "9061/1000"
+    ]
+   }
+  }
+ },
+ "variant-1.0-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "window_J_g": 85.32074486049784,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 3,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 81.87551702253923,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "30671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "9061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.638329,
+     "A_dodecanoic": 17.454526,
+     "B_decanoic": 42.749206,
+     "B_hexadecanoic": 9.049939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "30671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "9061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 88.76584432793909,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "20397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.636329,
+     "A_dodecanoic": 19.452526,
+     "B_decanoic": 40.751206,
+     "B_hexadecanoic": 7.051939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "20397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   }
+  }
+ },
+ "variant-1.0-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "43bc21a357b1f1ab876a255366af0eaefb5b8828c2714e34d3231bbdde920139",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 85.32074486049784,
+    "liquid_mass_fraction": 0.50145
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 85.31953353968184,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659472983015268,
+      0.3340527016984733
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.16219952389343,
+     "linear_K": 308.0758745817405,
+     "unifac_K": 293.18543049545764
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.885291159590073,
+      0.11470884040992704
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 300.53178092948275,
+     "linear_K": 307.34450316866673,
+     "unifac_K": 300.7059813808104
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 15,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 81.60901211347574,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "20397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.636329,
+     "A_dodecanoic": 19.452526,
+     "B_decanoic": 40.751206,
+     "B_hexadecanoic": 7.051939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "20397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 89.02946073576797,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "30671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "9061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.642329,
+     "A_dodecanoic": 17.458526,
+     "B_decanoic": 42.753206,
+     "B_hexadecanoic": 9.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "30671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "9061/1000"
+    ]
+   }
+  }
+ },
+ "control-0.01-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 139.9890895627084,
+    "liquid_mass_fraction": 0.8134198233691343
+   },
+   "window_J_g": 139.9890895627084,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 139.87615321542566,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.647319,
+     "A_dodecanoic": 18.443536,
+     "B_decanoic": 41.760196,
+     "B_hexadecanoic": 8.040949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 140.102007823536,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "31661/1000",
+     "A_dodecanoic": "4621/250",
+     "B_decanoic": "5223/125",
+     "B_hexadecanoic": "8071/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.631339,
+     "A_dodecanoic": 18.467516,
+     "B_decanoic": 41.744216,
+     "B_hexadecanoic": 8.064929
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31661/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4621/250",
+     "--feed-reading",
+     "B_decanoic",
+     "5223/125",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8071/1000"
+    ]
+   }
+  }
+ },
+ "control-0.01-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.649319,
+     "A_dodecanoic": 18.445536,
+     "B_decanoic": 41.762196,
+     "B_hexadecanoic": 8.042949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.649319,
+     "A_dodecanoic": 18.445536,
+     "B_decanoic": 41.762196,
+     "B_hexadecanoic": 8.042949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   }
+  }
+ },
+ "control-0.01-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 99.57937733866802,
+    "liquid_mass_fraction": 0.5754535651368946
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 125.18458419343526,
+    "liquid_mass_fraction": 0.7253151628359236
+   },
+   "window_J_g": 25.605206854767232,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 18,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 25.58550371066093,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8071/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.647319,
+     "A_dodecanoic": 18.443536,
+     "B_decanoic": 41.760196,
+     "B_hexadecanoic": 8.060929
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8071/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 25.624914725039247,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "31661/1000",
+     "A_dodecanoic": "4621/250",
+     "B_decanoic": "5223/125",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.631339,
+     "A_dodecanoic": 18.467516,
+     "B_decanoic": 41.744216,
+     "B_hexadecanoic": 8.044949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31661/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4621/250",
+     "--feed-reading",
+     "B_decanoic",
+     "5223/125",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   }
+  }
+ },
+ "control-0.01-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "47ea2f6ef6bb0fafd27bb44745a827a1e45c03e85d813d0a66cb759fb7f6eeb8",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.649319,
+     "A_dodecanoic": 18.445536,
+     "B_decanoic": 41.762196,
+     "B_hexadecanoic": 8.042949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "31681/1000",
+     "A_dodecanoic": "2308/125",
+     "B_decanoic": "10451/250",
+     "B_hexadecanoic": "8051/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.649319,
+     "A_dodecanoic": 18.445536,
+     "B_decanoic": 41.762196,
+     "B_hexadecanoic": 8.042949
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "31681/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2308/125",
+     "--feed-reading",
+     "B_decanoic",
+     "10451/250",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "8051/1000"
+    ]
+   }
+  }
+ },
+ "control-1.0-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 139.9890895627084,
+    "liquid_mass_fraction": 0.8134198233691343
+   },
+   "window_J_g": 139.9890895627084,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 6,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 129.63568610539164,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.636329,
+     "A_dodecanoic": 17.454526,
+     "B_decanoic": 42.749206,
+     "B_hexadecanoic": 7.051939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 150.34083495004757,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "30671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "20397/500",
+     "B_hexadecanoic": "9061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.642329,
+     "A_dodecanoic": 19.456526,
+     "B_decanoic": 40.755206,
+     "B_hexadecanoic": 9.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "30671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "20397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "9061/1000"
+    ]
+   }
+  }
+ },
+ "control-1.0-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.638329,
+     "A_dodecanoic": 17.456526,
+     "B_decanoic": 42.751206,
+     "B_hexadecanoic": 7.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.638329,
+     "A_dodecanoic": 17.456526,
+     "B_decanoic": 42.751206,
+     "B_hexadecanoic": 7.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   }
+  }
+ },
+ "control-1.0-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 99.57937733866802,
+    "liquid_mass_fraction": 0.5754535651368946
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 125.18458419343526,
+    "liquid_mass_fraction": 0.7253151628359236
+   },
+   "window_J_g": 25.605206854767232,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 18,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 23.71551685272864,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.636329,
+     "A_dodecanoic": 19.452526,
+     "B_decanoic": 42.749206,
+     "B_hexadecanoic": 7.051939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 27.371475102429315,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "30671/1000",
+     "A_dodecanoic": "9737/500",
+     "B_decanoic": "20397/500",
+     "B_hexadecanoic": "7673890941/1000000000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.642329,
+     "A_dodecanoic": 19.456526,
+     "B_decanoic": 40.755206,
+     "B_hexadecanoic": 7.668217050059
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "30671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "20397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7673890941/1000000000"
+    ]
+   }
+  }
+ },
+ "control-1.0-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:bd0f50992eab356d40be25714fc7d77fb5c9eecfd1ab7f7adaeddb0b786cf74e",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "53c02fe54369981ed69e511a93f59404c764529edd5fa0f1a5c5d6d8852f7b3f",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_hexadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 170.64027840017968,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0"
+     ],
+     "mole_fractions": [
+      0.7752159288992506,
+      0.16764056211256276,
+      0.05714350898818654
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 297.0493461789631,
+     "linear_K": 307.71153362277573,
+     "unifac_K": 297.0591010607449
+    }
+   ]
+  },
+  "weighing_record_blake3": "b927aeb913335f5f80a1fcbad5ddc32252e890e30dd4c7c882b21c70fb169e17",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.638329,
+     "A_dodecanoic": 17.456526,
+     "B_decanoic": 42.751206,
+     "B_hexadecanoic": 7.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "32671/1000",
+     "A_dodecanoic": "8737/500",
+     "B_decanoic": "21397/500",
+     "B_hexadecanoic": "7061/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.638329,
+     "A_dodecanoic": 17.456526,
+     "B_decanoic": 42.751206,
+     "B_hexadecanoic": 7.053939
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "32671/1000",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8737/500",
+     "--feed-reading",
+     "B_decanoic",
+     "21397/500",
+     "--feed-reading",
+     "B_hexadecanoic",
+     "7061/1000"
+    ]
+   }
+  }
+ },
+ "split-0.01-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 84.79856593213394,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 84.76400829086896,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.432534,
+     "A_dodecanoic": 18.331648,
+     "B_decanoic": 45.990961,
+     "B_octadecanoic": 4.136857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 84.83311803908474,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.456514,
+     "A_dodecanoic": 18.355628,
+     "B_decanoic": 45.974981,
+     "B_octadecanoic": 4.120877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "split-0.01-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 84.79767398040035,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 84.75808141542907,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.452514,
+     "A_dodecanoic": 18.351628,
+     "B_decanoic": 45.970981,
+     "B_octadecanoic": 4.116877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 84.83726020472788,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.436534,
+     "A_dodecanoic": 18.335648,
+     "B_decanoic": 45.994961,
+     "B_octadecanoic": 4.140857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   }
+  }
+ },
+ "split-0.01-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 84.79856593213394,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 84.76400829086896,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.432534,
+     "A_dodecanoic": 18.331648,
+     "B_decanoic": 45.990961,
+     "B_octadecanoic": 4.136857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 84.83311803908474,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.456514,
+     "A_dodecanoic": 18.355628,
+     "B_decanoic": 45.974981,
+     "B_octadecanoic": 4.120877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "split-0.01-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 5,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "split-1.0-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 84.79856593213394,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 3,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 81.35329627469602,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "5133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.443524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 5.125867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "5133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 88.24362358009589,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 19.340638,
+     "B_decanoic": 44.981971,
+     "B_octadecanoic": 3.127867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ },
+ "split-1.0-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 84.79767398040035,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 15,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 80.9320633736894,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 19.340638,
+     "B_decanoic": 44.981971,
+     "B_octadecanoic": 3.127867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 87.84200653228316,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "4522998851/1000000000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.443524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 4.516475852149
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4522998851/1000000000"
+    ]
+   }
+  }
+ },
+ "split-1.0-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 84.79856593213394,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 3,
+   "feasible": 2,
+   "min": {
+    "window_J_g": 81.35329627469602,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "5133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.443524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 5.125867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "5133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 88.24362358009589,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 19.340638,
+     "B_decanoic": 44.981971,
+     "B_octadecanoic": 3.127867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ },
+ "split-1.0-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "8895b5c83751f3571049e578a329db71e2cf8fef4227c8434bd7a8362c8088d2",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic"
+   ],
+   [
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 84.79856593213394,
+    "liquid_mass_fraction": 0.49837999999999993
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd"
+     ],
+     "mole_fractions": [
+      0.6659261510999891,
+      0.3340738489000109
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 293.1624319957484,
+     "linear_K": 308.07614526592016,
+     "unifac_K": 293.1866816847372
+    },
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.9484312632716859,
+      0.051568736728314135
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 302.37107773526736,
+     "linear_K": 305.8111807324043,
+     "unifac_K": 302.6388770048851
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 5,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.443524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 44.983971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.443524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 44.983971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ },
+ "pooled-0.01-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 113.62351481163485,
+    "liquid_mass_fraction": 0.6636795160675419
+   },
+   "window_J_g": 113.62351481163485,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 113.53563159313615,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.452514,
+     "A_dodecanoic": 18.331648,
+     "B_decanoic": 45.990961,
+     "B_octadecanoic": 4.136857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 113.71141911055862,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.436534,
+     "A_dodecanoic": 18.355628,
+     "B_decanoic": 45.974981,
+     "B_octadecanoic": 4.120877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "pooled-0.01-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "pooled-0.01-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 102.02406224900416,
+    "liquid_mass_fraction": 0.5949145433448262
+   },
+   "window_J_g": 102.02406224900416,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 101.94515074050507,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4143/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.452514,
+     "A_dodecanoic": 18.331648,
+     "B_decanoic": 45.990961,
+     "B_octadecanoic": 4.136857
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4143/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 102.10299268589674,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "15733/500",
+     "A_dodecanoic": "4593/250",
+     "B_decanoic": "46019/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.436534,
+     "A_dodecanoic": 18.355628,
+     "B_decanoic": 45.974981,
+     "B_octadecanoic": 4.120877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15733/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "4593/250",
+     "--feed-reading",
+     "B_decanoic",
+     "46019/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "pooled-0.01-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "71721377d727e20caf1305c961841e0cc37f7c28b1f84078a6f9c96bc71c0222",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "15743/500",
+     "A_dodecanoic": "2294/125",
+     "B_decanoic": "46039/1000",
+     "B_octadecanoic": "4123/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 31.454514,
+     "A_dodecanoic": 18.333648,
+     "B_decanoic": 45.992961,
+     "B_octadecanoic": 4.118877
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "15743/500",
+     "--feed-reading",
+     "A_dodecanoic",
+     "2294/125",
+     "--feed-reading",
+     "B_decanoic",
+     "46039/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "4123/1000"
+    ]
+   }
+  }
+ },
+ "pooled-1.0-20-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 291.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 295.15,
+    "excess_J_g": 113.62351481163485,
+    "liquid_mass_fraction": 0.6636795160675419
+   },
+   "window_J_g": 113.62351481163485,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 105.32508862457198,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "5133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 5.125867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "5133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 122.25926850584216,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.447524,
+     "A_dodecanoic": 19.344638,
+     "B_decanoic": 44.985971,
+     "B_octadecanoic": 3.131867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ },
+ "pooled-1.0-28-2": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 299.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 303.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 14,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.445524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 46.981971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.445524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 46.981971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ },
+ "pooled-1.0-20-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 292.15,
+    "excess_J_g": 0.0,
+    "liquid_mass_fraction": 0.0
+   },
+   "hot": {
+    "K": 294.15,
+    "excess_J_g": 102.02406224900416,
+    "liquid_mass_fraction": 0.5949145433448262
+   },
+   "window_J_g": 102.02406224900416,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 6,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 94.57279521786867,
+    "scale": "999/1000",
+    "offset_g": "-1/500",
+    "indicated_g": {
+     "A_decanoic": "8119/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "5133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 32.441524,
+     "A_dodecanoic": 17.342638,
+     "B_decanoic": 46.979971,
+     "B_octadecanoic": 5.125867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "-1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "8119/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "5133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 109.77822012667137,
+    "scale": "999/1000",
+    "offset_g": "1/500",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "9681/500",
+     "B_decanoic": "45029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.447524,
+     "A_dodecanoic": 19.344638,
+     "B_decanoic": 44.985971,
+     "B_octadecanoic": 3.131867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "1/500",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "9681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "45029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ },
+ "pooled-1.0-28-1": {
+  "colour": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "formulation_id": "fchem:formulation:53b921758a7f9672afc0022f2fce5a9801932055df6e68811e22c2d960087f33",
+  "heat_model": "ideal liquid, pure crystals, relative to all solids",
+  "recipe_blake3": "de00e72ecda0449b15627125cc29e4e7c7ac3def5fae85fc4fab60cb80014187",
+  "compartments": [
+   [
+    "A_decanoic",
+    "A_dodecanoic",
+    "B_decanoic",
+    "B_octadecanoic"
+   ]
+  ],
+  "command": {
+   "cold": {
+    "K": 300.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "hot": {
+    "K": 302.15,
+    "excess_J_g": 169.5962399125343,
+    "liquid_mass_fraction": 1.0
+   },
+   "window_J_g": 0.0,
+   "last_solid": [
+    {
+     "ingredients": [
+      "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+      "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+      "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3"
+     ],
+     "mole_fractions": [
+      0.8090442444050266,
+      0.16483085039247847,
+      0.026124905202494945
+     ],
+     "colour": "Estimated",
+     "admitted": false,
+     "grants": [],
+     "ideal_K": 298.1607623749029,
+     "linear_K": 306.928706187921,
+     "unifac_K": 298.16708632556714
+    }
+   ]
+  },
+  "weighing_record_blake3": "e3c95f6a5a215b67859f97a5790baef9cbe276eb8729e313dd66c44cfc705640",
+  "weighed": {
+   "regions": 15,
+   "feasible": 1,
+   "min": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.445524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 46.981971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   },
+   "max": {
+    "window_J_g": 0.0,
+    "scale": "999/1000",
+    "offset_g": "0",
+    "indicated_g": {
+     "A_decanoic": "7619/250",
+     "A_dodecanoic": "8681/500",
+     "B_decanoic": "47029/1000",
+     "B_octadecanoic": "3133/1000"
+    },
+    "mass_g": {
+     "A_decanoic": 30.445524,
+     "A_dodecanoic": 17.344638,
+     "B_decanoic": 46.981971,
+     "B_octadecanoic": 3.129867
+    },
+    "recipe_args": [
+     "--balance-point",
+     "999/1000",
+     "0",
+     "modeled-window-extreme",
+     "--feed-reading",
+     "A_decanoic",
+     "7619/250",
+     "--feed-reading",
+     "A_dodecanoic",
+     "8681/500",
+     "--feed-reading",
+     "B_decanoic",
+     "47029/1000",
+     "--feed-reading",
+     "B_octadecanoic",
+     "3133/1000"
+    ]
+   }
+  }
+ }
+}

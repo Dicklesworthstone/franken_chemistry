@@ -1,0 +1,188 @@
+{
+  "records": {
+    "10-12-14": {
+      "id": "fchem:formulation:0b39777c59c5bd8ebf5edc8964dabb96633f83a6364c1c8038597e4af53bd36b",
+      "compiled_liquidus_C": 16.954507104674803,
+      "delta": 0.00012149903102454118
+    },
+    "10-12-16": {
+      "id": "fchem:formulation:d9c52097a26662181b2ce1df56bfa28a61168d64d4f602e1e4f95a42731dd0a4",
+      "compiled_liquidus_C": 18.576214482652915,
+      "delta": 0.0002732887978140752
+    },
+    "10-12-18": {
+      "id": "fchem:formulation:c3a2a3378d3dc7a27a1c39bd5e6c94664272ccce9810beec5605e588894c62f5",
+      "compiled_liquidus_C": 19.489986564793583,
+      "delta": 6.6031910307629e-05
+    },
+    "10-12": {
+      "id": "fchem:formulation:92d0bd1f65b1ca58e63fd31d9ac5cc1c9cd091854824cd9ed82dcdf6a504a236",
+      "compiled_liquidus_C": 20.011895249622114,
+      "delta": 9.395690534574896e-05
+    },
+    "10-14-16": {
+      "id": "fchem:formulation:0bec52be953513e985fc8c28863b11d1afcafc6431d2540255d8d17f7c56d22c",
+      "compiled_liquidus_C": 22.666106135967652,
+      "delta": 0.0006187146869933713
+    },
+    "10-14-18": {
+      "id": "fchem:formulation:9073c8d6c1dd800cd2f88ab2a76a69c8c2141dd166cf01c938a0ae416dbae2ef",
+      "compiled_liquidus_C": 23.86824993814082,
+      "delta": 0.0002179572261411522
+    },
+    "10-14": {
+      "id": "fchem:formulation:b271cda59589d71fc851ee3209b5d7126abf552ed3c2bc3ea9cf7b7177ba4384",
+      "compiled_liquidus_C": 24.642424713513606,
+      "delta": 1.4445669421547791e-05
+    },
+    "10-16-18": {
+      "id": "fchem:formulation:dba9eaf8302182561ffaae9a38f27faae8e0054dcbdc2bbcef9af16725c1afa9",
+      "compiled_liquidus_C": 26.38327432794921,
+      "delta": 0.0003938488601420431
+    },
+    "10-16": {
+      "id": "fchem:formulation:1bc94c84e85b4ad2f53bf43d911878b4af4772911a40f4b74abc8ba4fabe0440",
+      "compiled_liquidus_C": 27.38197220441708,
+      "delta": 0.0003545507691455896
+    },
+    "10-18": {
+      "id": "fchem:formulation:c482c2e748b6f5233dd1cdd6cb50b27fee5706375f642552ee7d310661c99b9f",
+      "compiled_liquidus_C": 29.22153434938855,
+      "delta": 0.000520774842470928
+    },
+    "12-14-16": {
+      "id": "fchem:formulation:16840937a4bc88b1cb5e42bd47dc9af022e596edcdaff824fc910f15f6aecec8",
+      "compiled_liquidus_C": 30.743046546446692,
+      "delta": 0.0001361026542667787
+    },
+    "12-14-18": {
+      "id": "fchem:formulation:af6c807cf4b2f9df9bed6b6d2e14d8f82ba1f5cb738d54a4e24157e8487a11b6",
+      "compiled_liquidus_C": 32.45975171550907,
+      "delta": 0.0005370542052673954
+    },
+    "12-14": {
+      "id": "fchem:formulation:5c2a6ab0137fa5f42f022fdbb7bde166fea1e97bee1eca2e0fdc56f2832ed731",
+      "compiled_liquidus_C": 33.84647199492389,
+      "delta": 0.00017206503770239578
+    },
+    "12-16-18": {
+      "id": "fchem:formulation:856f7a451d9c68684daf7efa0bc6f3c6f347fbd2c35f89357855db46f78eddc0",
+      "compiled_liquidus_C": 35.7128305633164,
+      "delta": 0.00010893672731526749
+    },
+    "12-16": {
+      "id": "fchem:formulation:161b5c508925b09eb699352068ff74a98503a1bf97b4f01e995c8b2813038ce4",
+      "compiled_liquidus_C": 37.542427277852084,
+      "delta": 0.00026503557535306754
+    },
+    "12-18": {
+      "id": "fchem:formulation:09d624bfc1607ee6a3d5e8c65533db1a9cb35b1d3639b47550541309a86204b6",
+      "compiled_liquidus_C": 40.36932403283299,
+      "delta": 5.6131845212803455e-05
+    },
+    "14-16-18": {
+      "id": "fchem:formulation:03891fc98aa753bc480af6297bd9cf2bae5a8a7f1ccf95ea3d0379720c4e786b",
+      "compiled_liquidus_C": 41.99662184677851,
+      "delta": 0.0002092074695951851
+    },
+    "14-16": {
+      "id": "fchem:formulation:223784abfec7e7a3f4a7f0d18fafd095940445cccbbeb6240b93a839ebd5a157",
+      "compiled_liquidus_C": 44.677839076490784,
+      "delta": 7.200239582516588e-05
+    },
+    "14-18": {
+      "id": "fchem:formulation:936b9ef54181323b86ea4f6ce84c628671a81c893dc1826d9143ee24321a06c1",
+      "compiled_liquidus_C": 48.29960407774166,
+      "delta": 3.022498668769913e-05
+    },
+    "16-18": {
+      "id": "fchem:formulation:350da036f93b165f6cf3d5186d9a822de215065c20f41a6c46b2468ea25dd0a9",
+      "compiled_liquidus_C": 54.14967860023353,
+      "delta": 8.186736852167087e-05
+    },
+    "8-10-12": {
+      "id": "fchem:formulation:12cb1a74a36743c0ca7845c11d32940b1d65a8028f4d07de393e86f099c0c1a0",
+      "compiled_liquidus_C": 0.3760858376816145,
+      "delta": 0.0005289585877221725
+    },
+    "8-10-14": {
+      "id": "fchem:formulation:271a3d5a7f9dbdaba49a4d7c6eb3fb757865ad60cbd969c74f8f91fdfdf4744d",
+      "compiled_liquidus_C": 2.3605277643139857,
+      "delta": 0.0002924114189113425
+    },
+    "8-10-16": {
+      "id": "fchem:formulation:f3ed1f2fc01d6afdf95bc17ac30767ed686f6ecf66beb2168ba7ca42d7367eaf",
+      "compiled_liquidus_C": 3.151806976098726,
+      "delta": 7.833864350459407e-05
+    },
+    "8-10-18": {
+      "id": "fchem:formulation:20d9fe48eaf3d4909ecbb1965cd009ff66a1eca080e32a4b8c512f628280e9af",
+      "compiled_liquidus_C": 3.5032074668301334,
+      "delta": 0.0021158173963726767
+    },
+    "8-10": {
+      "id": "fchem:formulation:9376272b03bf21e69b3a49d97d9ec267b7cff14dedb8c7bb4f0ae308deb73bb4",
+      "compiled_liquidus_C": 3.6355145318570976,
+      "delta": 0.00023800743531410262
+    },
+    "8-12-14": {
+      "id": "fchem:formulation:d03a5a315c526af8540785115b9f8897b53781e4ab198bb1a544e53200227a29",
+      "compiled_liquidus_C": 7.629085729777273,
+      "delta": 0.00012458749421284665
+    },
+    "8-12-16": {
+      "id": "fchem:formulation:5fdb21588eea7dd6878088806d3da5991aa4a909171e19ca1bf7e17bd78c4676",
+      "compiled_liquidus_C": 8.746081650934968,
+      "delta": 0.00018569952106872734
+    },
+    "8-12-18": {
+      "id": "fchem:formulation:d6c76338739562451b3b8d54383a817b2b6f769c92eae2ea2f9eb0e7c34d559b",
+      "compiled_liquidus_C": 9.28904709928861,
+      "delta": 0.00014701188740673388
+    },
+    "8-12": {
+      "id": "fchem:formulation:b9ed63eab7ddd373945ba9a7898f5906c313398d4703f522056544d72cbcba90",
+      "compiled_liquidus_C": 9.529883318159989,
+      "delta": 8.075114300254427e-05
+    },
+    "8-14-16": {
+      "id": "fchem:formulation:fd69f08b859dc6cadd8f8ab17c7779b0e720abeb43ee2301a7c90ada1bc33ad6",
+      "compiled_liquidus_C": 11.995803021595464,
+      "delta": 0.0009899943470941253
+    },
+    "8-14-18": {
+      "id": "fchem:formulation:e34d6dd73bbc0316ec838a2c61d802be0ff94c8826fa320595e6f49acf0a99d9",
+      "compiled_liquidus_C": 12.71513545331078,
+      "delta": 0.0014403989003426432
+    },
+    "8-14": {
+      "id": "fchem:formulation:99ceff7a2880c84ecc15e5d9439fa84555fe966d8d48d71a858919bc1e936a7a",
+      "compiled_liquidus_C": 13.063182450652846,
+      "delta": 0.0001028046361284396
+    },
+    "8-16-18": {
+      "id": "fchem:formulation:a714604de385e2f6322a40a0d68c085a58bbf8fe43c534d19e0796c87c6cc0c5",
+      "compiled_liquidus_C": 14.409763379572723,
+      "delta": 0.0006186546310118501
+    },
+    "8-16": {
+      "id": "fchem:formulation:353629cfa1d8d6bebb51e7bd5a3818942e53a8ce5b4c499850de4f98ad3a4326",
+      "compiled_liquidus_C": 14.838872280844157,
+      "delta": 0.00017723042890338547
+    },
+    "8-18": {
+      "id": "fchem:formulation:10a39399e611ac09fa6daf13128cf40815d99561007e0d7dfd0a0c935861d12f",
+      "compiled_liquidus_C": 15.824051872734401,
+      "delta": 0.0013477593822130984
+    }
+  },
+  "ingredients": {
+    "decanoic": "fchem:ingredient:5daa8c63cff6b693737f9cdb09def715d60ed8d5489641d849f8bb5b9aad5f62",
+    "dodecanoic": "fchem:ingredient:940f071172395cd111b41b9d8579bab9910db785c41bc1bc2f5d7080d92a3cfd",
+    "tetradecanoic": "fchem:ingredient:70d8cf2970b4bb24ec15f866eccf1c06c694f7227ff930c3642c00d38dcef451",
+    "hexadecanoic": "fchem:ingredient:63dabffd9db6ec1c16c65d60dd8c0948083d31df7e0e2b363b2384652a7c3bf0",
+    "octadecanoic": "fchem:ingredient:d2ec9942348292636516fee99fd5b758a583895da707af7b98dbc4c043aba0b3",
+    "octanoic": "fchem:ingredient:871b6af42fc50b25eb8debb4e19f59aa26a43999546aee6b8390e3304f5f5957"
+  },
+  "executable_sha256": "07102fbbaea6e67868840e5638537dfa75c7ae3bc4e47499beeaab9f8be2b983"
+}

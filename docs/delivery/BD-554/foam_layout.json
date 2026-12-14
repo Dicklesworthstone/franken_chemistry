@@ -1,0 +1,14 @@
+{
+  "source": "Illustrative volume profiles and boundary resistances. No measured layer or interface data.",
+  "parts": 4,
+  "uniform": 2,
+  "interface_m2K_W": [0, 0.01],
+  "profiles": {
+    "loaded-front": [4, 4, 0, 0],
+    "loaded-back": [0, 0, 4, 4],
+    "graded-front": [4, 3, 1, 0],
+    "graded-back": [0, 1, 3, 4],
+    "loaded-faces": [4, 0, 0, 4],
+    "loaded-core": [0, 4, 4, 0]
+  }
+}

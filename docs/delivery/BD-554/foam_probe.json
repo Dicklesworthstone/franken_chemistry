@@ -1,0 +1,7 @@
+{
+  "profile": "loaded-front",
+  "face_grid_m2K_W": [0.005, 0.006, 0.01, 0.02, 0.03, 0.04, 0.05],
+  "freeze_grid_s": [60, 600, 1200],
+  "error_K": 0.01,
+  "source": "Hypothetical absolute error per temperature reading on either article. Surface grid from the PU compression study. No observed outcomes."
+}

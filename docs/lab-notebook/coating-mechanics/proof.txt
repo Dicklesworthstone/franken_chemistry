@@ -1,0 +1,20 @@
+comparison 240 1.0186340659856796e-09 4afb3bca278047d0b4795fa01059b74e13d8a3ec39c09c7c3b0b4853cf9df094
+pulse 320 1.025910023599863e-09 d2b4ec481e1277d90f3eba3780b0bce61625e6e31945a9ed953865386c7b931a
+rest 240 9.340510587207973e-10 ae97c8ec502cc42a96ff4becf604f5278caf0f4d612fabec28173c8fbee9bcf9
+redistribute 288 8.531060302630067e-10 a85af214b43b29678db6c48974330a4b79cb0ecb22d05c539a8ddbcf808223cf
+checksplit 120 1.027729013003409e-09 c91385b9ae497f792e203669fbc407797359cb25b930df3649c9c7341a60c16f
+warm 384 1.102307578548789e-09 718e8e81ae19e6d2fa19a18ce617e11fc912d3d3d5e90e4d5e85b04ad2d2e9ce
+checkwarm 120 1.2987584341317415e-09 340b3f3d730504f807489ba9d7e740719ea2980a05ade1775a3d14b62475d8eb
+1712 paired scenario rows including controls, byte-identical
+Ranks and eight reviewed temperature forecasts reproduced. Original masked digest still intact.
+warm layered 192 off 180 also retained 31 max skin among both 0.4608468459933558
+redistribute layered 144 off 132 also retained 54 max skin among both 0.15998407651042273
+checksplit layered 60 off 47 also retained 47 max skin among both 0.11466977781880988
+checkwarm layered 60 off 53 also retained 23 max skin among both 0.44295932266028987
+reference 6 interface earliest lower and latest upper 300.0 304.05346024838207 now 0.028103989304001938 current transitions 3
+reference 6 body earliest lower and latest upper 390.0 396.0 now 0.2383322214151957 current transitions 0
+reference 1 interface earliest lower and latest upper 300.2655453331939 302.0 now 0.028103989172361465 current transitions 3
+reference 1 body earliest lower and latest upper 393.2655453331939 396.0 now 0.2383322209325409 current transitions 0
+reference 0.5 interface earliest lower and latest upper 300.0 301.4836754456855 now 0.02810398917214264 current transitions 3
+reference 0.5 body earliest lower and latest upper 393.0 395.4836754456855 now 0.23833222093168677 current transitions 0
+All checks complete.

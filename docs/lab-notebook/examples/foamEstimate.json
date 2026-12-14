@@ -1,0 +1,167 @@
+{
+  "attribution": "Sobolciak, P.; Mrlik, M.; Popelka, A.; Minarik, A.; Ilcikova, M.; Srnec, P.; Nogellova, Z.; Ouederni, M.; Krupa, I. (2021) Foamed Phase Change Materials Based on Recycled Polyethylene/Paraffin Wax Blends. Polymers 13(12), 1987. https://doi.org/10.3390/polym13121987 (CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/)",
+  "pack": "fchem-pcm-polym13121987",
+  "content_hash": "b3:5e2ed03bde977be12ff1cd0d9cbc7787ebfb7e8f59783823cfe346fa737d19f2",
+  "scope": "Estimated, illustrative sensible heat only. Nearest-place rounding is a sensitivity assumption. Experimental uncertainty is unstated. No product ranking or cooling claim.",
+  "units": "k in W/(m K), rho in kg/m^3, cp in J/(kg K), alpha in m^2/s. Squared effusivity in W^2 s/(m^4 K^2).",
+  "samples": {
+    "P05": {
+      "values": {
+        "k": "0.073",
+        "rho": "128.0",
+        "cp": "1240.0",
+        "alpha": "4.6e-7"
+      },
+      "claims": {
+        "k": "claim-70",
+        "rho": "claim-1",
+        "cp": "claim-64",
+        "alpha": "claim-75"
+      },
+      "via_cp_squared": "289664/25",
+      "via_alpha_squared": "266450/23",
+      "joint_squared": [
+        "365313/32",
+        "10804500/919"
+      ]
+    },
+    "PW05": {
+      "values": {
+        "k": "0.054",
+        "rho": "80.0",
+        "cp": "1720.0",
+        "alpha": "3.93e-7"
+      },
+      "claims": {
+        "k": "claim-68",
+        "rho": "claim-3",
+        "cp": "claim-66",
+        "alpha": "claim-73"
+      },
+      "via_cp_squared": "37152/5",
+      "via_alpha_squared": "972000/131",
+      "joint_squared": [
+        "466962645933/64000000",
+        "1188100/157"
+      ]
+    },
+    "P1": {
+      "values": {
+        "k": "0.086",
+        "rho": "143.0",
+        "cp": "1310.0",
+        "alpha": "4.59e-7"
+      },
+      "claims": {
+        "k": "claim-71",
+        "rho": "claim-2",
+        "cp": "claim-65",
+        "alpha": "claim-74"
+      },
+      "via_cp_squared": "805519/50",
+      "via_alpha_squared": "7396000/459",
+      "joint_squared": [
+        "14620500/919",
+        "14964500/917"
+      ]
+    },
+    "PW1": {
+      "values": {
+        "k": "0.066",
+        "rho": "84.0",
+        "cp": "2920.0",
+        "alpha": "2.69e-7"
+      },
+      "claims": {
+        "k": "claim-69",
+        "rho": "claim-4",
+        "cp": "claim-67",
+        "alpha": "claim-72"
+      },
+      "via_cp_squared": "404712/25",
+      "via_alpha_squared": "4356000/269",
+      "joint_squared": [
+        "12754291/800",
+        "2629809/160"
+      ]
+    }
+  },
+  "controls": {
+    "P1": {
+      "args": [
+        "properties",
+        "--k",
+        "0.086",
+        "0.086",
+        "illustrative",
+        "PMC8235355/P1/claim-71",
+        "--rho",
+        "143.0",
+        "143.0",
+        "illustrative",
+        "PMC8235355/P1/claim-2",
+        "--cp",
+        "1310.0",
+        "1310.0",
+        "illustrative",
+        "PMC8235355/P1/claim-65",
+        "--temperature-domain",
+        "298.15",
+        "298.15"
+      ],
+      "alpha": "43/93665000",
+      "effusivity_squared": "805519/50"
+    },
+    "PW1": {
+      "args": [
+        "properties",
+        "--k",
+        "0.066",
+        "0.066",
+        "illustrative",
+        "PMC8235355/PW1/claim-69",
+        "--rho",
+        "84.0",
+        "84.0",
+        "illustrative",
+        "PMC8235355/PW1/claim-4",
+        "--cp",
+        "2920.0",
+        "2920.0",
+        "illustrative",
+        "PMC8235355/PW1/claim-67",
+        "--temperature-domain",
+        "298.15",
+        "298.15"
+      ],
+      "alpha": "11/40880000",
+      "effusivity_squared": "404712/25"
+    },
+    "PW1-reversal": {
+      "args": [
+        "properties",
+        "--k",
+        "0.0657",
+        "0.0657",
+        "illustrative",
+        "PMC8235355/PW1-reversal/claim-69",
+        "--rho",
+        "83.6",
+        "83.6",
+        "illustrative",
+        "PMC8235355/PW1-reversal/claim-4",
+        "--cp",
+        "2920.0",
+        "2920.0",
+        "illustrative",
+        "PMC8235355/PW1-reversal/claim-67",
+        "--temperature-domain",
+        "298.15",
+        "298.15"
+      ],
+      "alpha": "9/33440000",
+      "effusivity_squared": "10023849/625"
+    }
+  },
+  "grants": []
+}

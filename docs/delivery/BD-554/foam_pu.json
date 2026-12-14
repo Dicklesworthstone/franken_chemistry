@@ -1,0 +1,12 @@
+{
+  "thickness_m": 0.01, "cells": 24, "hot_K": 303.15, "freeze_shift_K": 2,
+  "times_s": [0, 1, 10, 60, 300], "step_s": 1,
+  "relaxation": {"melt_s": 30, "freeze_s": 600, "source": "Illustrative sensitivity case, uncalibrated"},
+  "protocol": {
+    "probe": {"cells": 12, "thickness_m": 0.002, "k_W_mK": 0.4, "rho_kg_m3": 1000, "cp_J_kgK": 3500},
+    "contact_resistance": 0.005, "probe_back_resistance": null, "contact_rear_resistance": null,
+    "ambient_K": 293.15, "rest_s": 300, "rest_step_s": 2, "rest_front_resistance": 0.1,
+    "rest_rear_resistance": 0.1, "cycles": 3, "pressure_Pa": 1000, "cell_size_m": 0.0006,
+    "source": "Illustrative thermal contact and rest. The probe is reconditioned on each use. Release during rest."
+  }
+}

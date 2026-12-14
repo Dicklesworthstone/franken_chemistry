@@ -1,0 +1,145 @@
+"""Run with python3 -I -B docs/delivery/BD-554/test_melt.py."""
+from fractions import Fraction as F
+from io import StringIO
+from itertools import product
+from math import exp, fsum, log
+from pathlib import Path
+from random import Random
+import runpy
+import unittest
+
+HERE = Path(__file__).parent
+m = runpy.run_path(str(HERE / "melt_window.py"))
+l = runpy.run_path(str(HERE / "liquidus.py"))
+Solid, equilibrium, window = (m[k] for k in ("Solid", "equilibrium", "window"))
+a = Solid(100, 330, 20000)
+b = Solid(140, 345, 32000)
+
+
+def direct(solids, masses, t):
+    # Independent root by bisection on the mole balance, with ideal activity.
+    n = [w / p.g_mol for p, w in zip(solids, masses)]
+    s = [exp(p.fusion_J_mol / m["R"] * (1 / p.tm_K - 1 / t)) for p in solids]
+    lo, hi = 0., sum(n)
+    for _ in range(75):
+        mid = (lo + hi) / 2
+        if fsum(min(amount / mid, x) for amount, x in zip(n, s)) >= 1:
+            lo = mid
+        else:
+            hi = mid
+    liquid = [min(mol, fraction * lo) for mol, fraction in zip(n, s)]
+    return sum(p.fusion_J_mol * v for p, v in zip(solids, liquid)), sum(
+        p.g_mol * v for p, v in zip(solids, liquid))
+
+
+class PhaseTests(unittest.TestCase):
+    def test_explicit_input_cannot_be_an_absent_document(self):
+        self.assertIsNone(m["read_optional"](None))
+        self.assertEqual(m["document"](StringIO('{"contact":null}')), {"contact": None})
+        for raw in ("null", "[]", "false", '{"a":1,"a":2}', '{"a":NaN}', '{"a":1e400}'):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                m["document"](StringIO(raw))
+        with self.assertRaises(OSError):
+            m["read_optional"]("")
+
+    def test_generated_balance_against_bisection(self):
+        rng = Random(55401)
+        for i in range(1000):
+            pure = [Solid(rng.uniform(50, 400), rng.uniform(270, 360), rng.uniform(12000, 55000))
+                    for _ in range(1 + i % 8)]
+            mass = [rng.uniform(.01, 40) for _ in pure]
+            t = rng.uniform(255, 385)
+            energy, melted = equilibrium(pure, mass, t)
+            heat, grams = direct(pure, mass, t)
+            self.assertAlmostEqual(energy, heat, places=7, msg=i)
+            self.assertAlmostEqual(melted, grams, places=9, msg=i)
+
+    def test_delta_cp_and_ambiguity(self):
+        pure = Solid(100, 330, 20000, 30)
+        self.assertEqual(equilibrium([pure], [100], 320), (0, 0))
+        self.assertEqual(equilibrium([pure], [100], 350), (20600, 100))
+        h = .001
+        derivative = (log(pure.at(310 + h)[0]) - log(pure.at(310 - h)[0])) / (2 * h)
+        self.assertAlmostEqual(derivative * m["R"] * 310**2, 19400, places=4)
+        for t in (330, 1 / (1 / 330 + m["R"] * log(2) / 20000)):
+            with self.assertRaisesRegex(ValueError, "coexistence"):
+                equilibrium([a] if t == 330 else [a, a], [1] if t == 330 else [1, 1], t)
+
+    def test_phase_boundary_beats_every_corner(self):
+        cells = [[(a, [0]), (a, [1])]]
+        support = ([(F(1), F(6)), (F(3), F(3))], (F(1), F(1)), (F(0), F(0)))
+        answer = m["optimize"](cells, ["A", "B"], support, 280, 305)
+        corners = [window(cells, [g, 3], 280, 305)["window_J_g"] for g in (1, 6)]
+        self.assertAlmostEqual(answer["min"]["window_J_g"], min(corners))
+        self.assertAlmostEqual(answer["max"]["window_J_g"], 200)
+        self.assertLess(max(corners), 160)
+        self.assertTrue(1 < F(answer["max"]["indicated_g"]["A"]) < 6)
+
+    def test_replay_joint_extrema_and_scale_invariance(self):
+        names = list("abcd")
+        cells = [[(a, [0, 2]), (b, [1]), (Solid(90, 310, 22000), [3])]]
+        limits = [(F(v), F(v + 1)) for v in (1, 3, 1, 2)]
+        scale, offset = (F(1), F(2)), (F(-1, 2), F(1, 4))
+        result = m["optimize"](cells, names, (limits, scale, offset), 295, 318)
+        scaled = m["optimize"](cells, names, ([(x*7, y*7) for x, y in limits], scale,
+                                              tuple(v*7 for v in offset)), 295, 318)
+        for key in ("min", "max"):
+            item = result[key]
+            self.assertAlmostEqual(item["window_J_g"], scaled[key]["window_J_g"], places=6)
+            masses = [float(F(item["indicated_g"][k]) * F(item["scale"]) + F(item["offset_g"]))
+                      for k in names]
+            self.assertAlmostEqual(window(cells, masses, 295, 318)["window_J_g"], item["window_J_g"])
+        grids = [[x, (x+y)/2, y] for x, y in [scale, offset, *limits]]
+        for s, d, *r in product(*grids):
+            heat = window(cells, [float(x*s+d) for x in r], 295, 318)["window_J_g"]
+            self.assertLessEqual(heat, result["max"]["window_J_g"] + 1e-6)
+            self.assertGreaterEqual(heat, result["min"]["window_J_g"] - 1e-6)
+
+    def test_reject_wrong_routes_and_inconsistent_experiment(self):
+        slots = {s: dict(package=s[0]) for s in ("a1", "a2", "b1", "b2")}
+        ops = [dict(kind="mix", label="premix", inputs=[k+"1", k+"2"]) for k in "ab"]
+        route = dict(input_binding=None, final_streams=None, operations=ops, operation_count=2)
+        self.assertEqual(m["compartments"](slots, route), [["a1", "a2"], ["b1", "b2"]])
+        ops.append(dict(kind="mix", label="mix", inputs=["a", "b"]))
+        route["operation_count"] += 1
+        self.assertEqual(m["compartments"](slots, route), [list(slots)])
+        for inputs in [["a", "missing"], ["a", "a"], ["a"]]:
+            ops[-1]["inputs"] = inputs
+            with self.assertRaises(ValueError):
+                m["compartments"](slots, route)
+        with self.assertRaises(ValueError):
+            m["unique"]([("a", 1), ("a", 1)])
+        point = dict(scale="1", offset_g="0", corrected_total_g="10",
+                     slots=[dict(slot="a", indicated_g="10", corrected_g="10", fraction="1")])
+        support = ([(9, 11)], (1, 2), (0, 1))
+        self.assertEqual(m["selected_masses"](point, ["a"], support), [10.])
+        point["scale"] = "2"
+        with self.assertRaises(ValueError):
+            m["selected_masses"](point, ["a"], support)
+
+    def test_liquidus_pure_and_ideal_limit(self):
+        self.assertAlmostEqual(l["liquidus"]([1.], [312.], [24500.], [200., 400.]), 312.)
+        t = l["liquidus"]([.2, .8], [330., 345.], [20000., 32000.], [200., 400.])
+        self.assertAlmostEqual(t, 1 / (1 / 345 - m["R"] * log(.8) / 32000))
+        with self.assertRaises(ValueError):
+            l["liquidus"]([.2, .7], [330., 345.], [20000., 32000.], [200., 400.])
+
+    def test_original_unifac_reciprocity(self):
+        subgroups = {"u": ["a", 1.1, .8], "v": ["b", .4, .3], "w": ["a", .3, .1]}
+        counts = [{"u": 2, "w": 1}, {"u": 1, "v": 2}]
+        with self.assertRaises(KeyError):
+            l["Groups"](counts, subgroups, {"a": {"b": 99}})
+        model = l["Groups"](counts, subgroups, {"a": {"b": 99}, "b": {"a": -25}})
+        for t in (275, 332):
+            self.assertAlmostEqual(model.log_gamma([1., 0.], t)[0], 0.)
+            self.assertAlmostEqual(model.log_gamma([0., 1.], t)[1], 0.)
+            for x in (.05, .45, .78):
+                h = 1e-5
+                lo, hi = [model.log_gamma([v, 1-v], t) for v in (x-h, x+h)]
+                self.assertGreater(abs(hi[0]), 1e-5)
+                self.assertAlmostEqual(l["dot"]([x, 1-x], [(u-v)/(2*h) for u, v in zip(hi, lo)]),
+                                       0., places=7)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

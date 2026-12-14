@@ -1,0 +1,12 @@
+schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = "mass_g"
+conversions = "PU-CONV-1"
+slot = [
+  { name = "water", role = "water", package = "A", amount = "30" },
+  { name = "glycol_A", role = "solvent", smiles = "OCCO", package = "A", amount = "7.50" },
+  { name = "ethanol", role = "solvent", smiles = "CCO", package = "B", amount = "50" },
+  { name = "glycol_B", role = "solvent", smiles = "OCCO", package = "B", amount = "12.50" },
+]
+[route]
+ops = ["premix water+glycol_A", "premix ethanol+glycol_B", "mix A:B"]

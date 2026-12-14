@@ -1,0 +1,1 @@
+{"initial_K":295.15,"hot_K":307.15,"times_s":[0,10,60,120,180,240,300,900],"thickness_m":0.01,"cells":60,"step_s":0.5,"grid_K":0.05,"k_W_mK":0.035,"rho_kg_m3":50,"cp_J_kgK":1500,"resistance_before":0.01,"active_mass_fraction":0.15,"front_to_back":["B","A"]}

@@ -26,6 +26,19 @@
 > service-life question and names the measurements needed to answer it. The synthetic J-A-01 recipe gives
 > a capsule mass fraction of 3/10 and an unscored upper budget of 60 kJ/kg of composite for full transition.
 > This estimate cannot establish cooling. The real profile still lacks a permitted, sealed matrix.
+> An [off-graph research example](docs/delivery/BD-554/README.md) uses the Rust recipe reports to
+> compare isolated and pooled phase-change blends, including nonideal mixing heat and weighing samples.
+> It also [simulates transient heat flow](docs/delivery/BD-554/README.md#heat-flow-over-time) through
+> layered blends and partially recharged articles. Only one of four historical panel tests met both
+> core-temperature targets. The foam prediction remains experimental.
+> The [finite-probe example](docs/delivery/BD-554/README.md#finite-contact-rest-and-reuse) follows a
+> sample across repeated uses. The [published foam comparison](docs/delivery/BD-554/README.md#published-foam-comparisons)
+> reads two sealed literature packs and tests whether a cooling advantage survives repeated contact
+> under explicit melting and freezing time assumptions. A separate calibrated sensor model achieved 0.150 K mean absolute
+> temperature error over 240 held-out robot contacts in one session.
+> The [reversible coating example](docs/delivery/BD-554/README.md#reversible-coatings) compares
+> isolated premixes with a uniform film of the same mass. It estimates local network transitions.
+> Adhesion, clean release and coating lifetime remain unmeasured.
 >
 > **M0 exit (BD-075) remains open.** The [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) gate records in
 > `fchem-claims.json` describe `6d029021`. A strict check at `d4f35003` found 29 of 29 pending. The full merge
