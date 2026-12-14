@@ -19,6 +19,7 @@
 > content-addressed records, specimens and exposure histories. They also supply typed claims and refusals,
 > admission, pack licensing, the verification harness and resource controls. The sealed corpus contains
 > [four CC-BY-4.0 literature packs](docs/delivery/BD-056/seal_record.toml).
+> [Inspect the rows by specimen and method](#inspect-the-literature-packs).
 >
 > Three journeys run through `cargo xtask journey run`. J-B-01 now reports the commanded index and active-hydrogen
 > balance conditional on the illustrative input cards. Network and tack stages remain absent. J-B-02 refuses the
@@ -312,6 +313,40 @@ positive entry is explicitly retained. The command preserves the exact ledger be
 profile and element/isotope audit. It neither invents molecular-weight conversions nor feeds numerical endpoints
 back into the exact ledger. See the [molar transport guide](docs/implementation/MOLAR_FILM.md) for the runnable
 hydrolysis/extraction example and complete sourced input format.
+
+### Inspect the literature packs
+
+Use Python 3.11+ and `b3sum` from the repository root. The offline reader checks the pinned FW-50 seals,
+pack components, journey bindings and source rights before displaying rows. The first command lists specimen
+labels and property keys. Add `--json` to any query for exact stored decimals, units, uncertainty, provenance
+and attribution. An unstated uncertainty is `null`.
+
+```bash
+python3 -I docs/delivery/FW-50/inspect_anchors.py
+python3 -I docs/delivery/FW-50/inspect_anchors.py --specimen PUF-PCM5.0 \
+  --property latent_heat_melting_dsc --property specific_heat_capacity_sensible
+python3 -I docs/delivery/FW-50/inspect_anchors.py --specimen SUPUR-1 --model-only
+python3 -I -B docs/delivery/FW-50/foam_effusivity.py
+python3 -I -B docs/delivery/FW-50/test_inspect_anchors.py
+```
+
+For PUF-PCM5.0 the DSC latent heat is 5,242 J/kg. The sensible heat capacity is 1,620 J/(kg·K).
+The [disputed apparent heat capacity](docs/delivery/FW-50/ANOMALIES.md) stays excluded.
+For SUPUR-1, affine elasticity at 10 Hz gives 3,900 mol/m³ and the swelling model gives 2,200 mol/m³.
+Both are model-dependent estimates with unstated uncertainty. Matching a specimen label establishes no
+independence between methods.
+
+Of 344 rows, 209 lack stated uncertainty. The reader flags the 28 rows marked as model-dependent by the
+[extraction rules](docs/delivery/FW-50/stage_ccby_packs.py). Other rows can include derived observables.
+The [original emitter](crates/fchem-packs/tests/fw50_emit_ccby_packs.rs) uses a single `lab-acquisition`
+label per paper with the publication XML digest. The packs establish neither raw acquisition nor independent
+event identity. This inspection grants no scientific authority and leaves the real J-A-01 matrix unresolved.
+
+**Can the printed precision change the result?** For the P1 and PW1 foams, yes. The
+[single-material thermal example](annex/fchem-rung-meso/CONTRACT.md#single-material-properties) computes
+effusivity and diffusivity directly from bulk properties. The offline calculation above prints three example
+commands, including a PW1 input that reverses the nominal order while reproducing all four published values
+after rounding. It keeps the measurement uncertainties unstated.
 
 ## What "implemented" means here
 
