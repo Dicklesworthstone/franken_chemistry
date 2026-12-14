@@ -136,6 +136,37 @@ fn a_shared_close_reason_fails_every_bead_that_shares_it() {
 }
 
 #[test]
+fn python_bug_citations_require_a_delivery_test_class_and_method() {
+    for citation in [
+        "docs/delivery/test_evidence_fixtures.py::Analysis::test_postseal_order_includes_offset_and_nanoseconds",
+        "docs/delivery/BD-554/test_joint.py::JointTests::test_recompute_selected_group_at_actual_draw_not_interval",
+    ] {
+        let reason = format!("Regression covered by `{citation}`.");
+        let result = run(&[issue("py", "bug", "closed", Some(&reason))], None);
+        assert!(rules_on(&result, "py").is_empty(), "{citation}");
+    }
+    for citation in [
+        "docs/delivery/test_joint.py",
+        "docs/delivery/test_joint.py::test_draw",
+        "docs/delivery/test_joint.py::::test_draw",
+        "docs/delivery/test_joint.py::JointTests::run",
+        "docs/delivery/test_joint.py::JointTests::test_",
+        "docs/delivery/test_joint.py::JointTests::test_draw::more",
+        "docs/delivery/test_joint.py.txt::JointTests::test_draw",
+        "docs/delivery/joint.py::JointTests::test_draw",
+        "docs/delivery/../test_joint.py::JointTests::test_draw",
+        "docs/delivery//test_joint.py::JointTests::test_draw",
+        "/tmp/test_joint.py::JointTests::test_draw",
+    ] {
+        let result = run(&[issue("py", "bug", "closed", Some(citation))], None);
+        assert!(
+            rules_on(&result, "py").contains("cgr-08/bug-no-citation"),
+            "{citation}"
+        );
+    }
+}
+
+#[test]
 fn a_closed_bug_cites_a_regression_test_or_a_disposition() {
     let d = [disp("DISP-0001")];
     let issues = [

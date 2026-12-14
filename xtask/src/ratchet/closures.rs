@@ -204,13 +204,48 @@ fn tokens(reason: &str) -> Vec<&str> {
         .collect()
 }
 
+// Delivery also ships Python reference controls. Require a specific unittest
+// method so a validator script, notebook or module path alone cannot qualify.
+// As with Rust citations, checking what the method proves belongs to review.
+fn delivery_unittest(token: &str) -> bool {
+    fn identifier(name: &str) -> bool {
+        name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    }
+    let Some((path, name)) = token.split_once("::") else {
+        return false;
+    };
+    let Some((class, method)) = name.split_once("::") else {
+        return false;
+    };
+    let Some(relative) = path.strip_prefix("docs/delivery/") else {
+        return false;
+    };
+    let mut parts = relative.rsplit('/');
+    let file = parts.next().unwrap_or_default();
+    file.strip_suffix(".py")
+        .is_some_and(|stem| stem.starts_with("test_") && stem.len() > 5 && identifier(stem))
+        && parts.all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        })
+        && identifier(class)
+        && method.starts_with("test_")
+        && method.len() > 5
+        && identifier(method)
+}
+
 /// The kinds of evidence a close reason names: `test`, `gate-record`, `adr`, `receipt-hash`.
 #[must_use]
 pub fn cited_evidence(reason: &str) -> BTreeSet<&'static str> {
     let toks = tokens(reason);
     let mut out = BTreeSet::new();
     for (i, t) in toks.iter().enumerate() {
-        if t.contains(".rs") && (t.contains("tests/") || t.contains(".rs::")) {
+        if (t.contains(".rs") && (t.contains("tests/") || t.contains(".rs::")))
+            || delivery_unittest(t)
+        {
             out.insert("test");
         }
         // A record under `docs/delivery/`, not the bare directory ("see docs/delivery/" names no record).
