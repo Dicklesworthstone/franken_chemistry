@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal_estimates as model
+import thermal_crystal as crystal
 import thermal_history as history
 
 
@@ -79,8 +80,30 @@ def estimate(request):
     return calculate(op, args)
 
 
-def fragment_pair(pair, target_x, *, anchors=None, melting_K=None):
-    """First component mole fractions. Optionally substitute independent melting measurements."""
+def melting(smiles, references_K):
+    """Retain interpolation, damp the correction to the nearest fixed-offset estimate outside."""
+    fit = crystal.melting(smiles, references_K)
+    if len(references_K) == 1 or not fit["extrapolated"]:
+        return fit
+    n = fit["carbon"]
+    i, j = fit["reference_carbons"]
+    # Inverse L1 norm of the extrapolation weights. Both predictions increase
+    # with the nearer T, so their extreme sensitivity corners coincide.
+    weight = (j - i) / (abs(n - i) + abs(n - j))
+    near = min(references_K, key=lambda k: abs(crystal.chain(k)[0] - n))
+    base = crystal.melting(smiles, {near: references_K[near]})
+
+    def blend(a, b):
+        return a + weight * (b - a)
+
+    bounds = [blend(a, b) for a, b in zip(base["reference_stress_K"], fit["reference_stress_K"])]
+    return dict(fit, method="damped reciprocal gap", local_weight=weight,
+                fixed_K=base["tm_K"], local_K=fit["tm_K"],
+                tm_K=blend(base["tm_K"], fit["tm_K"]), reference_stress_K=bounds)
+
+
+def fragment_pair(pair, target_x, *, anchors=None, melting_K=None, references_K=None):
+    """First component mole fractions. Substitute measured T or estimate it from neighbors."""
     model.check(isinstance(pair, list) and len(pair) == 2 and pair[0] != pair[1]
                 and isinstance(target_x, list) and 1 <= len(target_x) <= 1024
                 and all(model.bounded(x, 0, 1) for x in target_x), "expected two chains and mole fractions")
@@ -91,18 +114,45 @@ def fragment_pair(pair, target_x, *, anchors=None, melting_K=None):
                 "use two reference slots and exclude both targets from calibration")
     model.check(melting_K is None or isinstance(melting_K, list) and len(melting_K) == 2
                 and all(model.bounded(t, 150, 500) for t in melting_K), "expected two pure melting points in K")
+    temperatures = None
+    if references_K is not None:
+        model.check(melting_K is None and isinstance(references_K, list) and len(references_K) == 2
+                    and all(isinstance(ref, dict) and all(k not in pair for k in ref) for ref in references_K),
+                    "use two reference maps excluding both targets, or supply measured melting points")
+        temperatures = [melting(s, ref) for s, ref in zip(pair, references_K)]
     estimates = [model.fragments(s, ref) for s, ref in zip(pair, anchors)]
     cards = []
     for i, estimate in enumerate(estimates):
         fields = dict(estimate["card"])
         if melting_K is not None:
             fields["tm_K"] = melting_K[i]
+        elif temperatures is not None:
+            fields["tm_K"] = temperatures[i]["tm_K"]
         cards.append(model.Solid(**fields))
     te, xe = model.invariant(cards)
     return model.report(pair=pair, fragments=estimates, supplied_melting_K=melting_K,
+                        **({"temperature_estimates": temperatures} if temperatures else {}),
                         liquidus_K=[model.binary(cards, x) for x in target_x],
                         eutectic_K=te, eutectic_x_first=xe,
                         basis="ideal liquid, pure crystals only, cannot resolve compound formation")
+
+
+def compare_crystal(smiles, cards, result, partner=None):
+    """Keep the H/S card and heat fixed for a paired comparison of the temperature models."""
+    model.check(smiles not in cards, "remove the target from the comparison library")
+    pure = result if partner is None else result["pure"]
+    n, suffix = crystal.chain(smiles)
+    nearby = sorted(pure["train"], key=lambda i: (abs(i-n), i))[:2]
+    keys = ["C"*i + suffix for i in nearby]
+    prediction = melting(smiles, {k: cards[k].tm_K for k in keys})
+    pure["crystal_temperature"] = prediction
+    pure["crystal"] = dict(pure["card"], tm_K=prediction["tm_K"])
+    if partner is not None:
+        pair = [model.Solid(**pure["crystal"]), partner]
+        te, xe = model.invariant(pair)
+        result["curves"]["crystal"] = dict(eutectic_K=te, eutectic_target_x=xe,
+                                            liquidus_K=[model.binary(pair, x) for x in result["target_x"]])
+    return result
 
 
 def calculate(op, args):
@@ -112,11 +162,16 @@ def calculate(op, args):
                     and all(isinstance(k, str) and k and k == k.strip() for k in library),
                     "expected 1–32 distinct, nonblank library identifiers without outer whitespace")
         cards = {k: model.Solid(**v) for k, v in library.items()}
-        if op == "chain":
-            return model.chain_card(library=cards, **args)
-        if op == "mixture":
-            partner = model.Solid(**args.pop("partner"))
-            return model.mixture(library=cards, partner=partner, **args)
+        if op in ("chain", "mixture"):
+            compare = args.pop("include_crystal", False)
+            model.check(type(compare) is bool, "include_crystal must be boolean")
+            if op == "chain":
+                partner = None
+                result = model.chain_card(library=cards, **args)
+            else:
+                partner = model.Solid(**args.pop("partner"))
+                result = model.mixture(library=cards, partner=partner, **args)
+            return compare_crystal(args["smiles"], cards, result, partner) if compare else result
         if op == "heat":
             target = model.Scan(**args.pop("target"))
             refs = args.pop("references", [])
@@ -131,7 +186,7 @@ def calculate(op, args):
             model.check(set(cards) == set(args["anchors"]), "pressure anchors and library must match")
             return model.pressure(props, pair, family_cards=cards, **args)
         return history.history(props, **args)
-    supported = {"fragments": model.fragments, "fragment_pair": fragment_pair,
+    supported = {"fragments": model.fragments, "fragment_pair": fragment_pair, "melting": melting,
                  "scan": scan_cycle, "transport": history.diffusion,
                  "lamella": history.lamella, "rebalance": history.rebalance, "assay_window": history.assay_window,
                  "induction": history.induction, "photos": history.read_photos,
