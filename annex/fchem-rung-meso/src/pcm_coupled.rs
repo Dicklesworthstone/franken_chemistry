@@ -157,13 +157,21 @@ impl CoupledClass {
     }
     /// Bind a separate temperature sensitivity for growth after nucleation.
     pub fn with_growth_clock(mut self, clock: ExponentialGrowthClock) -> Result<Self> {
-        let GrowthLaw::Linear { valid_temperature_k, .. } = self.class.growth() else {
+        let GrowthLaw::Linear {
+            valid_temperature_k,
+            ..
+        } = self.class.growth()
+        else {
             return Err(domain(
                 "an exponential growth clock requires a finite linear growth duration",
                 "Supply a sourced finite duration at the clock's reference temperature.",
             ));
         };
-        point(&clock.reference_temperature_k, "growth reference temperature", true)?;
+        point(
+            &clock.reference_temperature_k,
+            "growth reference temperature",
+            true,
+        )?;
         point(&clock.temperature_scale_k, "growth temperature scale", true)?;
         contains(
             *valid_temperature_k,
@@ -518,6 +526,9 @@ pub struct CoupledRecharge {
     stages: Vec<CoupledBathStage>,
     controls: CoupledControls,
     traces: Vec<CoupledTrace>,
+    // Public traces omit cohort ages, hazard depth and compensated sums, so
+    // they cannot serve as restart states for the numerical evolution.
+    checkpoint: Checkpoint,
 }
 impl CoupledRecharge {
     pub fn population(&self) -> &CoupledPopulation {
@@ -540,6 +551,37 @@ impl CoupledRecharge {
     }
     pub const fn admitted(&self) -> bool {
         false
+    }
+
+    /// Append chronological bath stages to this exact in-memory checkpoint.
+    ///
+    /// The original population, sensible-energy reference and numerical controls
+    /// remain bound. Cohorts, integrated hazard, compensated crystal/growth-clock
+    /// sums and the cumulative energy/work ledgers continue without a remelt or
+    /// renormalization. Stage and work budgets cover the complete retained history.
+    /// Any failed extension leaves this result available for another continuation.
+    /// This is a numerical checkpoint, not measured state or scientific admission.
+    pub fn continue_recharge(&self, stages: &[CoupledBathStage]) -> Result<Self> {
+        validate_stages(&self.population, stages, self.stages.len())?;
+        let model = Prepared::new(&self.population)?;
+        let (additional_traces, checkpoint) = integrate_stages(
+            &model,
+            &self.population,
+            stages,
+            self.controls,
+            self.checkpoint.clone(),
+        )?;
+        let mut full_stages = self.stages.clone();
+        full_stages.extend_from_slice(stages);
+        let mut traces = self.traces.clone();
+        traces.extend(additional_traces);
+        Ok(Self {
+            population: self.population.clone(),
+            stages: full_stages,
+            controls: self.controls,
+            traces,
+            checkpoint,
+        })
     }
 }
 struct NumericClass {
@@ -590,12 +632,16 @@ impl Prepared {
                 theta: number(entry.temperature_hazard.temperature_scale_k.bounds().lo()),
                 energy: number(population.class_crystallization_energy_j(index)?),
                 weight: number(class.latent_share()),
-                growth_clock: entry.growth_clock.as_ref()
+                growth_clock: entry
+                    .growth_clock
+                    .as_ref()
                     .filter(|_| growth_duration.is_some())
-                    .map(|clock| (
-                        number(clock.reference_temperature_k.bounds().lo()),
-                        number(clock.temperature_scale_k.bounds().lo()),
-                    )),
+                    .map(|clock| {
+                        (
+                            number(clock.reference_temperature_k.bounds().lo()),
+                            number(clock.temperature_scale_k.bounds().lo()),
+                        )
+                    }),
                 growth_duration,
             });
         }
@@ -633,7 +679,7 @@ impl Prepared {
             - state.boundary_heat
     }
 }
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct State {
     temperature: f64,
     /// Integrated hazard; exp(-depth) and -expm1(-depth) retain small tails and
@@ -648,6 +694,34 @@ struct State {
     pending: Vec<f64>,
     boundary_heat: f64,
 }
+/// Only the solver constructs a restart state. Rounded trace fields cannot
+/// substitute for birth intervals, hazard depth or compensated accumulators.
+#[derive(Debug, Clone, PartialEq)]
+struct Checkpoint {
+    state: State,
+    growth_times: Vec<PositiveSum>,
+    elapsed: Rational,
+    diagnostics: CoupledDiagnostics,
+}
+impl Checkpoint {
+    fn initial(model: &Prepared) -> Self {
+        let count = model.classes.len();
+        Self {
+            state: State {
+                temperature: model.initial_temperature,
+                depth: vec![0.0; count],
+                crystals: vec![PositiveSum::default(); count],
+                cohorts: vec![Vec::new(); count],
+                growing: vec![0.0; count],
+                pending: vec![0.0; count],
+                boundary_heat: 0.0,
+            },
+            growth_times: vec![PositiveSum::default(); count],
+            elapsed: Rational::ZERO,
+            diagnostics: CoupledDiagnostics::default(),
+        }
+    }
+}
 impl State {
     fn crystallized(&self, index: usize) -> f64 {
         // Only binary64 overshoot is intersected; evaluations check the full
@@ -660,7 +734,7 @@ impl State {
 }
 /// Compensated positive accumulation retains small newly crystallized amounts
 /// when a much larger part of the class has already crystallized.
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct PositiveSum {
     sum: f64,
     correction: f64,
@@ -690,7 +764,7 @@ impl PositiveSum {
 /// Rate is hazard per reference-growth second. The last birth's clock age is
 /// age_at_end. Keeping this coordinate preserves progress as specimen T varies.
 /// Trimming a matured prefix retains its exact conditional survival depth.
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct Cohort {
     duration: f64,
     age_at_end: f64,
@@ -882,7 +956,9 @@ fn step(
         .iter()
         .enumerate()
         .map(|(index, class)| match class.growth_duration {
-            Some(tau) if class.growth_clock.is_none() => carry_growth(&old.cohorts[index], dt, tau, work),
+            Some(tau) if class.growth_clock.is_none() => {
+                carry_growth(&old.cohorts[index], dt, tau, work)
+            }
             _ => Ok(GrowthCarry::default()),
         })
         .collect::<Result<Vec<_>>>()?;
@@ -934,7 +1010,9 @@ fn step(
                 // birth density to keep the probability of nucleation intact.
                 let clock_dt = dt * speed;
                 let clock_rate = rate / speed;
-                if !clock_dt.is_finite() || clock_dt <= 0.0 || !clock_rate.is_finite()
+                if !clock_dt.is_finite()
+                    || clock_dt <= 0.0
+                    || !clock_rate.is_finite()
                     || (clock_rate == 0.0 && rate > 0.0)
                 {
                     return Err(numerical(
@@ -1015,7 +1093,11 @@ fn step(
             .classes
             .iter()
             .filter(|class| class.rate_at_reference > 0.0)
-            .map(|class| class.growth_clock.map_or(class.theta, |(_, scale)| class.theta.min(scale)))
+            .map(|class| {
+                class
+                    .growth_clock
+                    .map_or(class.theta, |(_, scale)| class.theta.min(scale))
+            })
             .fold(f64::INFINITY, f64::min);
         // |dS/dT| <= 1/(e*theta) over a step, so this also keeps the
         // inner-solve error below every class's local fraction tolerance.
@@ -1168,36 +1250,37 @@ pub fn coupled_recharge(
     controls: CoupledControls,
 ) -> Result<CoupledRecharge> {
     controls.validate()?;
-    if stages.is_empty() || stages.len() > MAX_COUPLED_STAGES {
+    validate_stages(population, stages, 0)?;
+    let model = Prepared::new(population)?;
+    let (traces, checkpoint) = integrate_stages(
+        &model,
+        population,
+        stages,
+        controls,
+        Checkpoint::initial(&model),
+    )?;
+    Ok(CoupledRecharge {
+        population: population.clone(),
+        stages: stages.to_vec(),
+        controls,
+        traces,
+        checkpoint,
+    })
+}
+
+fn validate_stages(
+    population: &CoupledPopulation,
+    stages: &[CoupledBathStage],
+    previous_count: usize,
+) -> Result<()> {
+    if stages.is_empty() || stages.len() > MAX_COUPLED_STAGES.saturating_sub(previous_count) {
         return Err(domain(
-            format!("a coupled recharge requires 1..={MAX_COUPLED_STAGES} chronological stages"),
-            "Supply a bounded complete bath history, including every earlier stage whose state must carry forward.",
+            format!(
+                "a coupled recharge requires a nonempty extension and at most {MAX_COUPLED_STAGES} chronological stages in total"
+            ),
+            "Supply a bounded complete bath history; continuing a checkpoint does not reset its stage allowance.",
         ));
     }
-    let model = Prepared::new(population)?;
-    let finite_growth = model
-        .classes
-        .iter()
-        .any(|class| class.growth_duration.is_some());
-    let mut state = State {
-        temperature: model.initial_temperature,
-        depth: vec![0.0; model.classes.len()],
-        crystals: vec![PositiveSum::default(); model.classes.len()],
-        cohorts: vec![Vec::new(); model.classes.len()],
-        growing: vec![0.0; model.classes.len()],
-        pending: vec![0.0; model.classes.len()],
-        boundary_heat: 0.0,
-    };
-    let mut work = Work {
-        used: 0,
-        maximum: controls.maximum_work,
-    };
-    let mut diagnostics = CoupledDiagnostics::default();
-    // Accumulate clock exposure only on accepted half steps. Rejected trials
-    // and bisection evaluations must never advance the reported history.
-    let mut growth_times = vec![PositiveSum::default(); model.classes.len()];
-    let mut elapsed = Rational::ZERO;
-    let mut traces = Vec::with_capacity(stages.len());
     for stage in stages {
         // Exact support check before conversion, even for an adiabatic bath.
         contains(
@@ -1205,6 +1288,36 @@ pub fn coupled_recharge(
             stage.bath_temperature_k.bounds(),
             "bath temperature",
         )?;
+    }
+    Ok(())
+}
+
+fn integrate_stages(
+    model: &Prepared,
+    population: &CoupledPopulation,
+    stages: &[CoupledBathStage],
+    controls: CoupledControls,
+    checkpoint: Checkpoint,
+) -> Result<(Vec<CoupledTrace>, Checkpoint)> {
+    let finite_growth = model
+        .classes
+        .iter()
+        .any(|class| class.growth_duration.is_some());
+    let Checkpoint {
+        mut state,
+        mut growth_times,
+        mut elapsed,
+        mut diagnostics,
+    } = checkpoint;
+    let mut work = Work {
+        used: diagnostics.work_evaluations,
+        maximum: controls.maximum_work,
+    };
+    // Accumulate clock exposure only on accepted half steps. Rejected trials
+    // and bisection evaluations must never advance the reported history. The
+    // compensation terms remain intact across a successful continuation.
+    let mut traces = Vec::with_capacity(stages.len());
+    for stage in stages {
         let duration = number(stage.duration_s.bounds().lo());
         let bath = number(stage.bath_temperature_k.bounds().lo());
         let conductance = number(stage.conductance_w_k.bounds().lo());
@@ -1218,9 +1331,9 @@ pub fn coupled_recharge(
                 ));
             }
             diagnostics.attempted_steps += 1;
-            let full = step(&model, &state, dt, bath, conductance, controls, &mut work)?;
+            let full = step(model, &state, dt, bath, conductance, controls, &mut work)?;
             let half = step(
-                &model,
+                model,
                 &state,
                 dt * 0.5,
                 bath,
@@ -1229,7 +1342,7 @@ pub fn coupled_recharge(
                 &mut work,
             )?;
             let fine = step(
-                &model,
+                model,
                 &half.state,
                 dt * 0.5,
                 bath,
@@ -1274,19 +1387,31 @@ pub fn coupled_recharge(
                             // extrema of their difference occur at step bounds
                             // or midpoint, including for nuclei born this step.
                             let first = (half.clock_speeds[index] - full.clock_speeds[index])
-                                * (dt * 0.5) / tau;
+                                * (dt * 0.5)
+                                / tau;
                             let second = (fine.clock_speeds[index] - full.clock_speeds[index])
-                                * (dt * 0.5) / tau;
+                                * (dt * 0.5)
+                                / tau;
                             // Progress changes can affect only nuclei. Its
                             // capped linear growth map is 1-Lipschitz and
                             // bounded by one. Keep the survival-history error
                             // separate, since different births also change X.
-                            let clock_error = first.abs().max(second.abs())
-                                .max((first + second).abs()).min(1.0);
+                            let clock_error = first
+                                .abs()
+                                .max(second.abs())
+                                .max((first + second).abs())
+                                .min(1.0);
                             let nucleated = fraction(*a).max(fraction(*b));
-                            endpoint.max(clock_error * nucleated)
+                            endpoint
+                                .max(clock_error * nucleated)
                                 .max(retained_history_error(
-                                    state.depth[index], &full, &half, &fine, index, dt, dt,
+                                    state.depth[index],
+                                    &full,
+                                    &half,
+                                    &fine,
+                                    index,
+                                    dt,
+                                    dt,
                                 ))
                         }
                         Some(tau) => endpoint.max(retained_history_error(
@@ -1325,7 +1450,9 @@ pub fn coupled_recharge(
                         clock.add((dt * 0.5) * half.clock_speeds[index]);
                         clock.add((dt * 0.5) * fine.clock_speeds[index]);
                         if !clock.value().is_finite() {
-                            return Err(numerical("cumulative growth-clock time exceeds finite numerical resolution"));
+                            return Err(numerical(
+                                "cumulative growth-clock time exceeds finite numerical resolution",
+                            ));
                         }
                     }
                 }
@@ -1364,8 +1491,12 @@ pub fn coupled_recharge(
                 name: entry.class.name().to_owned(),
                 effective_growth_time_s: match entry.class.growth() {
                     GrowthLaw::Instantaneous => None,
-                    GrowthLaw::Linear { .. } if entry.growth_clock.is_none() => Some(number(elapsed)),
-                    GrowthLaw::Linear { .. } => numeric.growth_clock.map(|_| growth_times[index].value()),
+                    GrowthLaw::Linear { .. } if entry.growth_clock.is_none() => {
+                        Some(number(elapsed))
+                    }
+                    GrowthLaw::Linear { .. } => {
+                        numeric.growth_clock.map(|_| growth_times[index].value())
+                    }
                 },
                 survival: (-depth).exp(),
                 crystallized_fraction: state.crystallized(index),
@@ -1410,10 +1541,13 @@ pub fn coupled_recharge(
             diagnostics: diagnostics.clone(),
         });
     }
-    Ok(CoupledRecharge {
-        population: population.clone(),
-        stages: stages.to_vec(),
-        controls,
+    Ok((
         traces,
-    })
+        Checkpoint {
+            state,
+            growth_times,
+            elapsed,
+            diagnostics,
+        },
+    ))
 }
