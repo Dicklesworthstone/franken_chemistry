@@ -31,6 +31,7 @@ The results include controls, failures and follow-up work.
 
 | Question | Read first | Inspect the evidence |
 |---|---|---|
+| Can two blends remember a mixing event? | [Six-paper test and candidate](thermal-memory/RESULTS.md) · [Interactive readout](thermal-memory/explorer.html) | [First freeze](thermal-memory/protocol.md) · [Transfer and pressure](thermal-memory/transfer.md) · [Replay](thermal-memory/REPLAY.md) |
 | Which published values can distinguish two foams? | [Precision and rounding](examples/foam-precision.html) | [Specimens and claim IDs](examples/literature.html) · [Estimates](examples/foamEstimate.json) |
 | Can two ester blends distinguish three pressures? | [575 temperatures and a separate polyol test](pressure/RESULTS.md) · [Explorer](pressure/indicator.html) | [Replay](pressure/REPLAY.md) · [Controls](pressure/audit.json) · [Mixed-crystal model](../delivery/BD-554/README.md#allow-mixed-crystals) |
 | Does separating the same inventory give two melting windows? | [Phase diagram](phase/report.html) | [Protocol](phase/protocol.md) · [Challenge](phase/challenge.md) · [Estimates](phase/predictions.json) · [Pressure test](phase/pressure_scores.json) |
@@ -100,7 +101,7 @@ All these historical outcomes are now exposed. A new blind test needs unseen dat
 
 ## Check a local copy
 
-From the repository root, verify the archived bytes and exercise the four interactive studies.
+From the repository root, verify the archived bytes and exercise the five interactive studies.
 The Node checks run the embedded JavaScript with example controls. They do not measure visual layout.
 
 ```sh
@@ -109,6 +110,7 @@ The Node checks run the embedded JavaScript with example controls. They do not m
 (cd docs/lab-notebook/surface && node check.cjs)
 (cd docs/lab-notebook/ice && node check.cjs)
 (cd docs/lab-notebook/coating-kinetics && node check.cjs)
+(cd docs/lab-notebook/thermal-memory && node check.cjs)
 ```
 
 The [BD-554 reference tests](../delivery/BD-554/README.md) use Python, NumPy and SciPy.
