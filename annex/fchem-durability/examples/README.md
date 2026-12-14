@@ -51,8 +51,14 @@ tracked molecules. For partial replenishment with tracked water, use
 `hydrolysis-film-refill.transport`: its `exchange-receiver` block retains the
 unremoved bath and supplies an explicit total incoming-mole map. Incoming moles
 are not inferred from volume or multiplied by the withdrawal fraction again.
-The mixed bath must fit the original sourced transport domain. Every temporal segment shares the original numerical controls and work
-budget, while the exact reaction checkpoint and persistent residue stay unchanged.
+The mixed bath must fit the active transport domain. Every segment shares
+the original numerical controls and work budget. The exact reaction checkpoint
+and persistent residue stay unchanged.
+
+Use [hydrolysis-film-phases.transport](inputs/hydrolysis-film-phases.transport)
+to follow three refills with two imposed temperature changes in the same bath.
+The [worked example](../../../docs/implementation/MOLAR_FILM_HISTORY.md#heat-the-film-without-draining-the-bath)
+shows when a new diffusion card is needed and how to check the total water inventory.
 
 ## Input format
 

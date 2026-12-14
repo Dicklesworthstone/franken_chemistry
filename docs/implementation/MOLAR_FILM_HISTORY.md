@@ -17,7 +17,7 @@ during transport, and numerical endpoints do not become exact reaction records.
 From the repository root, using its pinned toolchain:
 
 ```sh
-cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+timeout 850 cargo run -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-durability \
   --example migrant_film -- \
   --ledger annex/fchem-durability/examples/inputs/hydrolysis.ledger \
   --transport annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport
@@ -48,6 +48,35 @@ synthetic; its water amount is not inferred from its volume or density.
 Either input may be `-` for stdin, but both cannot consume the same stdin stream.
 The existing single-segment transport document remains supported unchanged.
 
+## Heat the film without draining the bath
+
+Use [hydrolysis-film-phases.transport](../../annex/fchem-durability/examples/inputs/hydrolysis-film-phases.transport)
+to keep the same liquid in contact with the film through two temperature changes.
+
+```sh
+timeout 850 cargo run -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+  --example migrant_film -- \
+  --ledger annex/fchem-durability/examples/inputs/hydrolysis.ledger \
+  --transport annex/fchem-durability/examples/inputs/hydrolysis-film-phases.transport
+```
+
+The control starts at 300 K. At 60, 120 and 180 seconds it replaces a fraction
+of the bath and adds `1/5000 mol` of water each time. At 180 seconds it switches
+to a new set of diffusion coefficients at 330 K. At 240 seconds it imposes
+340 K and halves the water partition coefficient. The run ends at 300 seconds.
+The total water across film, receiver and withdrawn material should be
+`3/10000 + 3 × 1/5000 = 9/10000 mol`. Neither temperature change moves material.
+
+The decimal withdrawal fraction `0.3333333333333` is intentional. Each refill
+increases the size of the exact denominator. Let `C` bound the prior concentration
+on the film basis, `f` be the withdrawn fraction and `a = incoming_mol / (V × K)`.
+The next bound covers both the film and the refilled bath with
+`max(C, (1 − f) × C + a)`. If that calculation overflows for positive `f`, the
+mixture is still between `C` and `a / f`. The larger endpoint is a conservative
+bound derived solely from the inputs. This can cause a narrow subsequent domain
+to refuse. In this control the final change in partition coefficient requires
+coverage through `4 / 0.3333333333333` mol/m³, slightly above 12.
+
 ## Describe a history
 
 Keep the complete `fchem.molar-film.v1` declaration, including `duration`,
@@ -65,6 +94,12 @@ end-exchange
 change-boundary | substrate/top | SOURCE
 ... one existing boundary row for every transported species at that face ...
 end-boundary
+change-transport | TEMPERATURE_K | SOURCE | FIXED_GEOMETRY_PREMISE
+... one phase-diffusion and phase-gamma pair and both retained faces per species ...
+end-transport
+change-conditions | TEMPERATURE_K | SOURCE | FIXED_GEOMETRY_PREMISE
+... both retained faces per species ...
+end-conditions
 advance | SECONDS
 ```
 
@@ -76,9 +111,9 @@ unsupported fields refuse. Initial declarations cannot be inserted into a histor
 
 ### Continue for a specified duration
 
-`advance` starts from the current numerical cell and receiver amounts. It retains
-the original exact source declarations, diffusion coefficients, geometry,
-temperature and state. It does not redistribute the current bulk uniformly or
+`advance` starts from the current numerical cell and receiver amounts. It uses
+the active diffusion coefficients, geometry, temperature and state while keeping
+the original source declarations. It does not redistribute the current bulk uniformly or
 recreate an earlier receiver charge. The original `control` applies to every
 segment; solver attempts accumulate across all species and all advances.
 
@@ -164,10 +199,26 @@ command does not infer vapour pressure, latent heat, gas partitioning or volatil
 The old face inventory is retired in full, even when the new boundary has the
 same role and volume. A new partition receiver introduces its separately
 declared exact charge. That charge is additional material, never a reuse of a
-retained or retired checkpoint entry. Its concentration must fit the original
+retained or retired checkpoint entry. Its concentration must fit the active
 sourced diffusion domain. A shared named receiver must have one physical volume
 across species and cannot supply duplicate independent face compartments for
 the same species.
+
+### Keep the existing receiver
+
+`change-conditions` keeps the current diffusion and thermodynamic factor
+supports. The new uniform temperature and concentration envelope must fit
+those supports. Use `change-transport` to supply a replacement diffusion
+domain, selected mutual diffusivity and positive thermodynamic factor for
+every species. The example above shows the complete row order.
+
+Both actions require a row for each face of every species. Use `keep-sealed`,
+`keep-sink`, `retain-partition` or `retain-evaporating` to match the current face
+type. The receiver role and volume stay fixed. Changing the partition
+coefficient from `K_old` to `K_new` scales that face's prior bound by
+`K_old / K_new` because the receiver contents stay in place. Each face uses
+the same prior bound independently. A temperature change supplies no heating
+curve or interpolation between transport cards.
 
 ## Read the result
 
@@ -186,7 +237,8 @@ That final record contains:
 | `species[].face_net_transfers_mol` | Cumulative signed transfer out of the film; ingress is negative |
 | `numerical_species_balance` | Exact initial + introduced totals against all numerical compartments |
 | `numerical_element_balance` | The corresponding element and explicit-isotope reconciliation |
-| `events` | Ordered advances, clean replacements, explicit exchanges and boundary changes, with diagnostics and sources |
+| `active_conditions` | Final temperature, state and active transport declarations |
+| `events` | Ordered advances, exchanges, boundary and phase changes with diagnostics and sources |
 | `attempted_steps`, `max_attempts` | Work consumed and the original shared attempt cap |
 
 Per-species `accounted_mol` covers the transport compartments, including removed
@@ -208,10 +260,10 @@ does not mutate the caller's previous state.
 
 ## Scope and checks
 
-The model keeps fixed geometry, uniform temperature, the declared state and
-sourced constant mutual diffusivity for each independent neutral species.
-Changed temperature or diffusivity phases, swelling, electrochemical transport
-and simultaneous reaction–diffusion remain outside this API. A local time-error
+The model keeps fixed geometry and the declared state. Each phase uses a
+uniform imposed temperature and constant mutual diffusivity for each independent
+neutral species. Swelling, electrochemical transport and simultaneous
+reaction–diffusion remain outside this API. A local time-error
 estimate and numerical conservation residuals do not certify spatial error,
 physical validity or complete source uncertainty. Full BD-190/BD-354 admission
 and the M1/M2 workspace gates remain open.
@@ -221,19 +273,20 @@ zero-duration advance consumes an event slot. Splitting a history cannot refresh
 its accepted-segment work cap. Failed attempts still require the outer runtime's
 resource accounting.
 
-Focused regression targets are `molar_history` / `molar_exchange` in
-`fchem-rung-meso` and `film_history` / `receiver_exchange` /
-`migrant_film_history_cli` / `migrant_film_exchange_cli` in `fchem-durability`. The existing
+Focused regression targets are `molar_history`, `molar_exchange` and
+`molar_transport_history` in `fchem-rung-meso` and `film_history`, `receiver_exchange`,
+`migrant_film_history_cli`, `migrant_film_exchange_cli` and
+`migrant_film_conditions_cli` in `fchem-durability`. The existing
 `molar_film`, `film_transport` and `migrant_film_cli` targets check the shared
 solver and unchanged single-segment path. To run the focused suites:
 
 ```sh
-cargo test --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
-  --test molar_history --test molar_exchange --test molar_film
-cargo test --locked --manifest-path annex/Cargo.toml -p fchem-durability \
+timeout 850 cargo test -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso \
+  --test molar_history --test molar_exchange --test molar_transport_history --test molar_film
+timeout 850 cargo test -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-durability \
   --test film_history --test receiver_exchange --test film_transport \
-  --test migrant_film_history_cli --test migrant_film_exchange_cli --test migrant_film_cli
-cargo build --locked --manifest-path annex/Cargo.toml -p fchem-durability --example migrant_film
+  --test migrant_film_history_cli --test migrant_film_exchange_cli --test migrant_film_conditions_cli --test migrant_film_cli
+timeout 850 cargo build -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-durability --example migrant_film
 python3 annex/fchem-durability/tests/migrant_film_history_process.py \
   --bin annex/target/debug/examples/migrant_film --work-dir /path/to/retained-test-output
 ```
@@ -245,7 +298,7 @@ Only the ledger envelope's top-level wall-clock `ts` and `elapsed_ms` fields
 are normalized after validating that they are nonnegative integers.
 
 These tests require a usable native pinned toolchain. The baseline history
-implementation passed 54 direct native Rust diagnostic tests; the subsequent
-receiver-exchange targets and corrected process suite still require execution.
-The executor went offline during that extension. Source review and syntax
-checks do not establish execution evidence or a scientific-admission gate.
+implementation passed 54 direct native Rust diagnostic tests. Verify the
+receiver exchanges and retained phases on the current inputs separately.
+The process suite also needs a binary built for the host running the suite.
+None of these controls establishes scientific admission.

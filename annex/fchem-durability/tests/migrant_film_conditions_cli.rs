@@ -99,6 +99,35 @@ fn refused(text: &str, initial_solved: bool) {
 }
 
 #[test]
+fn partial_refills_preserve_inventory_and_constrain_the_next_hot_phase() {
+    let text = include_str!("../examples/inputs/hydrolysis-film-phases.transport");
+    let result = accepted(text);
+    let current = last(&result.output);
+    assert_eq!(current.matches("\"kind\":\"receiver-exchange\"").count(), 3);
+    assert_eq!(current.matches("\"material_transferred\":false").count(), 2);
+    for expected in [
+        "\"elapsed_s\":\"300\"",
+        "\"kind\":\"transport-change\",\"time_s\":\"180\"",
+        "\"kind\":\"conditions-change\",\"time_s\":\"240\"",
+        "\"active_conditions\":{\"temperature_k\":\"340\"",
+        "\"species\":\"water\",\"initial_mol\":\"3/10000\",\"introduced_mol\":\"3/5000\",\"expected_mol\":\"9/10000\"",
+        "\"retired\":[]",
+        "\"colour\":\"Estimated\",\"authority\":\"unadmitted\",\"grants\":[]",
+    ] {
+        assert!(current.contains(expected), "missing {expected}");
+    }
+    close(number(row(current, "water"), "accounted_mol"), 0.0009, 1e-15);
+
+    // The third refill exhausts the exact recurrence. The conservative
+    // bound at the final K = 1/2 is 4 / 0.3333333333333, just above 12.
+    let hot_limit = |upper: &str| {
+        text.replace("| 320 | 340 | 0 | 100 |", &format!("| 320 | 340 | 0 | {upper} |"))
+    };
+    refused(&hot_limit("12"), true);
+    accepted(&hot_limit("12.01"));
+}
+
+#[test]
 fn condition_change_retains_the_evolved_film_bath_and_exact_checkpoint() {
     let text = document("60", &conditions("310", "partition", "2", "new measured-declared condition"))
         .replace("| 300 | 300 | 0 | 100 |", "| 290 | 310 | 0 | 100 |");
