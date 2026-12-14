@@ -299,7 +299,8 @@ pub struct Opts {
 
 const CLI_USE: &str = "Usage: cargo xtask check-stack-lock [--repo-root PATH] [--stack-lock PATH] \
 [--upstream-lock PATH] [--metadata WS=PATH]... [--lock WS=PATH]... [--base REV [--git-rev SHA]] [--bump-pr] [--integrity] \
-[--hash-normal-inputs CLONE_DIR --crates c1,c2] [--log PATH] [--json] [-h|--help]\n";
+[--hash-normal-inputs CLONE_DIR --crates c1,c2] [--log PATH] [--json] [-h|--help]\n\
+With --git-rev, use live cargo metadata and the candidate's own manifests, configuration and locks.\n";
 
 fn split_eq(s: &str, flag: &str) -> Result<(String, PathBuf), String> {
     let (ws, p) = s
@@ -424,15 +425,42 @@ fn merge_inputs(
     if !opts.locks.is_empty() || opts.stack_lock.is_some() || opts.upstream_lock.is_some() {
         return Err("merge comparison requires the candidate's own lock files".into());
     }
-    let files = new
-        .keys()
-        .filter(|s| {
-            let path = Path::new(s);
-            path.ends_with("Cargo.toml") || path.ends_with("Cargo.lock")
-        })
-        .map(String::as_str)
-        .chain([STACK_LOCK, UPSTREAM_LOCK]);
-    crate::loc::merge::verify_files(root, &new, files)?;
+    if !opts.metadata.is_empty() {
+        return Err("merge comparison requires live cargo metadata, remove --metadata".into());
+    }
+    let mut files = BTreeSet::from([STACK_LOCK.to_owned(), UPSTREAM_LOCK.to_owned()]);
+    let mut optional = BTreeSet::new();
+    for name in new.keys() {
+        let path = Path::new(name);
+        if !path.ends_with("Cargo.toml") && !path.ends_with("Cargo.lock") {
+            continue;
+        }
+        if path
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+        {
+            return Err(format!("invalid workspace input path {name}"));
+        }
+        files.insert(name.clone());
+        // Cargo searches the workspace and its ancestors, including the legacy spelling.
+        // A local retirement record can also change which probes run before metadata.
+        for dir in path.ancestors().skip(1) {
+            optional.insert(dir.join(".cargo/config.toml"));
+            optional.insert(dir.join(".cargo/config"));
+            if dir.parent() == Some(Path::new("probes"))
+                && let Some(probe) = dir.file_name().and_then(|s| s.to_str())
+            {
+                optional.extend(shared_rev::retirement_paths(Path::new(""), probe));
+            }
+        }
+    }
+    for path in optional {
+        let name = path.to_str().ok_or("invalid workspace input path")?;
+        if new.contains_key(name) || root.join(&path).try_exists().map_err(|e| e.to_string())? {
+            files.insert(name.to_owned());
+        }
+    }
+    crate::loc::merge::verify_files(root, &new, files.iter().map(String::as_str))?;
     Ok((old, new))
 }
 
@@ -600,6 +628,9 @@ pub fn run_cli(
         return Err("`--crates` may only be used with `--hash-normal-inputs CLONE_DIR`".into());
     }
     if let Some(clone_dir) = &opts.hash_normal_inputs {
+        if opts.git_rev.is_some() {
+            return Err("--hash-normal-inputs cannot run a --git-rev merge comparison".into());
+        }
         if opts.hash_crates.is_empty() {
             return Err("`--hash-normal-inputs` requires `--crates c1[,c2,...]`".into());
         }
@@ -613,10 +644,7 @@ pub fn run_cli(
         let mut inputs = Vec::with_capacity(opts.hash_crates.len());
         for pkg in &opts.hash_crates {
             let dir = cmap.get(pkg).ok_or_else(|| {
-                format!(
-                    "crate `{pkg}` not found under `{}`",
-                    clone_dir.display()
-                )
+                format!("crate `{pkg}` not found under `{}`", clone_dir.display())
             })?;
             inputs.push(integrity::load_crate_build_inputs(pkg, dir)?);
         }
@@ -646,7 +674,11 @@ pub fn run_cli(
             })
             .collect();
         let rule_stages: [(&str, &str, &[eval::Rule]); 6] = [
-            ("BD-020.02", "check-stack-lock/workspaces", &[eval::Rule::Format]),
+            (
+                "BD-020.02",
+                "check-stack-lock/workspaces",
+                &[eval::Rule::Format],
+            ),
             (
                 "BD-020.03",
                 "check-stack-lock/sources-and-heads",
@@ -741,6 +773,7 @@ mod cli_hash_tests {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos())
         ));
+        std::fs::create_dir(&dir).expect("exclusive hash fixture directory");
         let cdir = dir.join("crates/demo-crate/src");
         std::fs::create_dir_all(&cdir).expect("mkdir");
         std::fs::write(
@@ -768,18 +801,23 @@ mod cli_hash_tests {
         let got = String::from_utf8(out).expect("utf8").trim().to_owned();
         let expected = format!(
             "b3:{}",
-            integrity::hash_normal_build_inputs(&[
-                integrity::load_crate_build_inputs("demo-crate", &dir.join("crates/demo-crate"))
-                    .expect("load"),
-            ])
+            integrity::hash_normal_build_inputs(&[integrity::load_crate_build_inputs(
+                "demo-crate",
+                &dir.join("crates/demo-crate")
+            )
+            .expect("load"),])
         );
         assert_eq!(got, expected);
 
         // --crates without --hash-normal-inputs refused.
         let mut out2 = Vec::new();
         let mut err2 = Vec::new();
-        let e = run_cli(&["--crates".into(), "demo-crate".into()], &mut out2, &mut err2)
-            .expect_err("stray --crates must error");
+        let e = run_cli(
+            &["--crates".into(), "demo-crate".into()],
+            &mut out2,
+            &mut err2,
+        )
+        .expect_err("stray --crates must error");
         assert!(e.contains("--hash-normal-inputs"));
 
         // Duplicate crate name refused.

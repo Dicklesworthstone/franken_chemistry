@@ -648,15 +648,26 @@ version = "0.7.0"
     );
 }
 
-#[test]
-fn admission_aliases_share_one_check_and_annex_pins_are_enforced() {
+// Claim a fresh directory atomically. Even if a name repeats, never reuse
+// another run's candidate history, local Cargo settings or probe records.
+fn lock_fixture(label: &str) -> PathBuf {
     use std::{fs, time::SystemTime};
-
-    let nonce = SystemTime::now()
+    let parent = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    fs::create_dir_all(&parent).unwrap();
+    let started = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("annex-lock-{nonce}"));
+    let root = parent.join(format!("{label}-lock-{}-{started}", std::process::id()));
+    fs::create_dir(&root).expect("exclusive lock fixture directory");
+    root
+}
+
+#[test]
+fn admission_aliases_share_one_check_and_annex_pins_are_enforced() {
+    use std::fs;
+
+    let root = lock_fixture("annex");
     let pin = "a".repeat(40);
     for dir in ["tests/admission-smoke", "annex"] {
         let ws = root.join(dir);
@@ -726,14 +737,9 @@ source = "git+https://github.com/Dicklesworthstone/frankensim?rev={stale}#{stale
 
 #[test]
 fn merge_checks_the_real_baseline_and_the_exported_lock_bytes() {
-    use std::{fs, process::Command, time::SystemTime};
+    use std::{fs, process::Command};
 
-    let nonce = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("merge-lock-{nonce}"));
-    fs::create_dir_all(&root).unwrap();
+    let root = lock_fixture("merge");
     let git = |args: &[&str]| {
         let out = Command::new("git")
             .current_dir(&root)
@@ -760,29 +766,69 @@ fn merge_checks_the_real_baseline_and_the_exported_lock_bytes() {
     };
     fs::write(root.join("franken-stack.lock"), STACK_TOML).unwrap();
     fs::write(root.join("upstream.lock"), "frankensim_rev\taaaa1111\n").unwrap();
-    fs::write(root.join("Cargo.toml"), "[workspace]\n").unwrap();
-    fs::write(root.join("meta.json"),format!(r#"{{"workspace_root":"{}","target_directory":"target","workspace_members":[],"packages":[],"resolve":{{"nodes":[]}}}}"#,root.display())).unwrap();
+    // Resolve a real locked registry dependency offline. Changing just the patch
+    // version below still resolves, so only the comparison can detect the drift.
+    let config = root.join(".cargo/config.toml");
+    let settings = r#"[net]
+offline = true
+[source.crates-io]
+replace-with = "fixture"
+[source.fixture]
+directory = "vendor"
+"#;
+    fs::create_dir_all(root.join(".cargo")).unwrap();
+    fs::write(&config, settings).unwrap();
+    for version in ["1.0.0", "1.0.1"] {
+        let dep = root.join(format!("vendor/ordinary-{version}"));
+        fs::create_dir_all(dep.join("src")).unwrap();
+        fs::write(dep.join("src/lib.rs"), "").unwrap();
+        fs::write(
+            dep.join("Cargo.toml"),
+            format!(
+                "[package]\nname = \"ordinary\"\nversion = \"{version}\"\nedition = \"2024\"\n"
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dep.join(".cargo-checksum.json"),
+            r#"{"files":{},"package":null}"#,
+        )
+        .unwrap();
+    }
+    let original = r#"version = 4
+[[package]]
+name = "app"
+version = "0.1.0"
+dependencies = ["ordinary"]
+[[package]]
+name = "ordinary"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+"#;
+    let probe = root.join("probes/local");
+    for ws in [&root, &probe] {
+        fs::create_dir_all(ws.join("src")).unwrap();
+        fs::write(ws.join("src/lib.rs"), "").unwrap();
+        fs::write(
+            ws.join("Cargo.toml"),
+            "[workspace]\n[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[dependencies]\nordinary = \"1\"\n",
+        )
+        .unwrap();
+    }
+    fs::write(probe.join("Cargo.lock"), original).unwrap();
     let incomplete = record();
     let lock = root.join("Cargo.lock");
-    let original = "version = 4\n[[package]]\nname = \"ordinary\"\nversion = \"1.0.0\"\nsource = \"registry+https://example.invalid/index\"\n";
     fs::write(&lock, original).unwrap();
     let base = record();
     let head = record();
-    let check = |before: &str, candidate: &str| {
+    let run = |before: &str, candidate: &str, extra: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
             .current_dir(&root)
             .env_remove("GIT_DIR")
             .env_remove("GIT_WORK_TREE")
             .env_remove("GIT_INDEX_FILE")
-            .args([
-                "check-stack-lock",
-                "--metadata",
-                "main=meta.json",
-                "--base",
-                before,
-                "--git-rev",
-                candidate,
-            ])
+            .args(["check-stack-lock", "--base", before, "--git-rev", candidate])
+            .args(extra)
             .output()
             .unwrap();
         (
@@ -794,8 +840,23 @@ fn merge_checks_the_real_baseline_and_the_exported_lock_bytes() {
             ),
         )
     };
+    let check = |before: &str, candidate: &str| run(before, candidate, &[]);
     let (ok, message) = check(&base, &head);
-    assert!(ok, "{message}");
+    assert!(ok && message.contains("2 workspace(s)"), "{message}");
+    let (ok, message) = run(&base, &head, &["--metadata", "main=meta.json"]);
+    assert!(
+        !ok && message.contains("requires live cargo metadata"),
+        "{message}"
+    );
+    let (ok, message) = run(
+        &base,
+        &head,
+        &["--hash-normal-inputs", ".", "--crates", "app"],
+    );
+    assert!(
+        !ok && message.contains("cannot run a --git-rev"),
+        "{message}"
+    );
     for (before, candidate) in [(&base, &base), (&head, &base), (&"0".repeat(40), &head)] {
         assert!(!check(before, candidate).0);
     }
@@ -804,27 +865,48 @@ fn merge_checks_the_real_baseline_and_the_exported_lock_bytes() {
             .1
             .contains("missing baseline Cargo.lock")
     );
+    fs::write(&config, format!("{settings}# drift\n")).unwrap();
+    assert!(
+        check(&base, &head)
+            .1
+            .contains("changed candidate input .cargo/config.toml")
+    );
+    fs::write(&config, settings).unwrap();
     fs::write(&lock, original.replace("1.0.0", "1.0.1")).unwrap();
     assert!(check(&base, &head).1.contains("changed candidate input"));
     let changed = record();
     let (ok, message) = check(&base, &changed);
     assert!(
-        !ok && message.contains("stack-lock/lock-drift"),
+        !ok && message.contains("stack-lock/lock-drift") && !message.contains("stack-lock/format"),
         "{message}"
     );
+    // Local-only files must not change the set of checks or the graph they see.
+    fs::create_dir_all(root.join("probes/.cargo")).unwrap();
+    fs::write(root.join("probes/.cargo/config"), "# inherited\n").unwrap();
+    let (ok, message) = check(&base, &changed);
+    assert!(
+        !ok && message.contains("changed candidate input probes/.cargo/config"),
+        "{message}"
+    );
+    let inherited = record();
+    let (ok, message) = check(&changed, &inherited);
+    assert!(ok && message.contains("2 workspace(s)"), "{message}");
+    fs::write(probe.join("RETIRED.toml"), "retired = true\n").unwrap();
+    let (ok, message) = check(&changed, &inherited);
+    assert!(
+        !ok && message.contains("changed candidate input probes/local/RETIRED.toml"),
+        "{message}"
+    );
+    let retired = record();
+    let (ok, message) = check(&inherited, &retired);
+    assert!(ok && message.contains("1 workspace(s)"), "{message}");
 }
 
 #[test]
 fn probe_manifest_must_belong_to_the_locked_package_in_the_actual_clone() {
-    use std::{fs, process::Command, time::SystemTime};
+    use std::{fs, process::Command};
 
-    let nonce = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("path-lock-{nonce}"));
-    fs::create_dir_all(&root).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = lock_fixture("path").canonicalize().unwrap();
     let probe = root.join("probes/path-test");
     let clone = root.join(".deps/frankensim");
     fs::create_dir_all(&probe).unwrap();

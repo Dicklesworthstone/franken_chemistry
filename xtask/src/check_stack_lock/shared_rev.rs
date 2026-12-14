@@ -12,11 +12,8 @@ use crate::registry_toml::{TomlValue, parse_toml};
 
 use super::FdRow;
 
-/// Return true ONLY when an explicit probe retirement/archival record marks `retired = true`
-/// and does not record an `Unavailable` G-WK-01 alone (fail-closed: §41.6 rule 6, R6 review).
-#[must_use]
-pub fn is_probe_retired(repo_root: &Path, probe_name: &str) -> bool {
-    let candidates = [
+pub(super) fn retirement_paths(repo_root: &Path, probe_name: &str) -> [PathBuf; 2] {
+    [
         repo_root
             .join("docs/delivery/probe-retirement")
             .join(format!("{probe_name}.toml")),
@@ -24,8 +21,14 @@ pub fn is_probe_retired(repo_root: &Path, probe_name: &str) -> bool {
             .join("probes")
             .join(probe_name)
             .join("RETIRED.toml"),
-    ];
-    for path in candidates {
+    ]
+}
+
+/// Return true ONLY when an explicit probe retirement/archival record marks `retired = true`
+/// and does not record an `Unavailable` G-WK-01 alone (fail-closed: §41.6 rule 6, R6 review).
+#[must_use]
+pub fn is_probe_retired(repo_root: &Path, probe_name: &str) -> bool {
+    for path in retirement_paths(repo_root, probe_name) {
         let Ok(raw) = std::fs::read_to_string(&path) else {
             continue;
         };

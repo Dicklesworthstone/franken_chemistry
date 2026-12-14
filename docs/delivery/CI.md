@@ -30,9 +30,12 @@ missing history or different Rust sources on disk stop the check. To replay it d
 `cargo xtask loc --no-git-churn --merge-base "$base" --git-rev "$candidate" --json`. A standalone
 `loc` without a comparison remains a diagnostic.
 
-The merge lane supplies the same pair to `check-stack-lock`. Export the tracked manifests, locks
-and Cargo configuration byte for byte. Stage clean, pinned dependency clones separately for the
-path-based probes. The closure check reads the candidate's tracked `.beads/issues.jsonl` when RCH
+The merge lane supplies the same pair to `check-stack-lock`. Export the tracked manifests, locks,
+Cargo configuration and probe retirement records byte for byte. The comparison resolves live
+locked metadata from each workspace. It checks both `.cargo/config.toml` and `.cargo/config` up
+to the repository root and rejects local additions. Use `--metadata` only for standalone diagnostics
+without `--git-rev`. Stage clean, pinned dependency clones separately for the path-based probes.
+The closure check reads the candidate's tracked `.beads/issues.jsonl` when RCH
 omits that directory. The Git inventory's HEAD must match the full candidate ID. A different local
 export fails the check.
 
