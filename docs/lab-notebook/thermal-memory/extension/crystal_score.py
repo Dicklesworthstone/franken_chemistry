@@ -16,6 +16,7 @@ import crystal_trial as trial
 import crystal_transfer as transfer
 from cold_start import digest, library, model, save
 import short_chain
+from short_score import LOCK as SHORT_LOCK
 from thermal import fragment_pair
 
 MASK = "ab7cff837461204993463667699184f5543467d0d0b54951678c91b15c7a6609"
@@ -89,9 +90,10 @@ def pure_panel(panel):
         (familiar if 8 <= trial.chain(key)[0] <= 18 else outer).append(row)
         rows.append(row)
     all_scores = scores(rows)
-    return dict(observations_sha256=fingerprint(evidence), missing=missing, available=all_scores,
-                outside=scores(outer), familiar=scores(familiar),
-                full_pass=passed(all_scores, 20), outside_pass=passed(scores(outer), 8))
+    summary = dict(observations_sha256=fingerprint(evidence), missing=missing, available=all_scores,
+                   outside=scores(outer), familiar=scores(familiar),
+                   full_pass=passed(all_scores, 20), outside_pass=passed(scores(outer), 8))
+    return summary, {panel[cas]["smiles"]: t for cas, (_, t) in evidence.items() if t is not None}
 
 
 def mixtures(data, test):
@@ -125,6 +127,86 @@ def mixtures(data, test):
                 pairs_beating_linear=sum(s["reciprocal"]["mae_K"] < s["linear"]["mae_K"] for s in per_pair))
 
 
+def activity_inputs():
+    """Original UNIFAC only. Read the four subgroups and three directed pairs in quarantine."""
+    page = Path("quarantine/unifac.html").read_text(encoding="utf-8")
+    groups = {"CH3": "[1]CH2", "CH2": "[1]CH2", "OH": "[5]OH", "CH3CO": "[9]CH2CO"}
+    subgroups = {}
+    interactions = {k: {} for k in ("1", "5", "9")}
+    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page, re.S):
+        cells = [c.strip() for c in re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S)]
+        if len(cells) == 5 and cells[1] in groups:
+            _, name, group, r, q = cells
+            assert groups[name] == group and name not in subgroups
+            subgroups[name] = [group[1], float(r), float(q)]
+        if len(cells) == 4 and all(k in interactions for k in cells[:2]):
+            a, b, ab, ba = cells
+            assert a != b and a not in interactions[b]
+            interactions[a][b], interactions[b][a] = float(ab), float(ba)
+    assert subgroups.keys() == groups.keys() and all(len(v) == 2 for v in interactions.values())
+    return dict(subgroups=subgroups, interaction_K=interactions)
+
+
+def diagnostic(data, original):
+    """Post-reveal comparison. Change only activity and alcohol temperature."""
+    parameters = activity_inputs()
+    _, groups = trial.study()
+    labels = {}
+    for index in (17, 19, 21):
+        g = groups[index]
+        component, = g["Component"]
+        assert trial.kind(g) == "tm_K"
+        row, = g["NumValues"]
+        labels[str(component["RegNum"]["nOrgNum"])] = trial.observed(row)
+    temps = {}
+    for b, card in data["alcohols"].items():
+        key = card["smiles"]
+        refs = trial.neighbors(key, data["anchors"], trial.chain(key)[0]+2)
+        predicted = transfer.predictions(key, refs)
+        assert all(predicted[k] == v for k, v in original["pure"][b].items())
+        temps[b] = {k: predicted[k] for k in ("fixed", "reciprocal", "damped", "increment")}
+    pure = scores([{k: v-labels[b] for k, v in estimates.items()} for b, estimates in temps.items()])
+    panels = defaultdict(list)
+    pairs = defaultdict(list)
+    for index, row, a, b, x in data["rows"]:
+        observed = trial.observed(groups[index]["NumValues"][row])
+        partner, alcohol = data["partners"][a], data["alcohols"][b]
+        # InChI keys and order checked in trial.study. CH3CO already contains two carbons.
+        n = (7, 9, 11, 12, 13)[int(a)-1]
+        assert abs(partner["g_mol"] - (12.011*n + 1.008*2*n + 15.999)) < 0.001
+        counts = [{"CH3": 1, "CH2": n-3, "CH3CO": 1},
+                  {"CH3": 1, "CH2": trial.chain(alcohol["smiles"])[0]-1, "OH": 1}]
+        heats = [partner["fusion_J_mol"], alcohol["fusion_J_mol"]]
+        errors = {"ideal_K": {}, "unifac_K": {}}
+        for k, t in dict(temps[b], measured_T=labels[b]).items():
+            result = model.forecast([x, 1-x], [partner["tm_K"], t], heats, [150., 500.],
+                                    activity=dict(parameters, counts=counts))
+            assert abs(result["ideal_K"] - trial.liquidus(partner, alcohol, x, t)) < 1e-8
+            for tag in errors:
+                errors[tag][k] = result[tag]-observed
+        for tag, values in errors.items():
+            panels[tag].append(values)
+        pairs[a, b].append(errors["unifac_K"])
+    by_pair = [scores(v) for v in pairs.values()]
+    return dict(parameter_sha256=fingerprint(parameters), pure=pure,
+                liquidus={k: scores(v) for k, v in panels.items()},
+                ideal_below_measured=sum(row["measured_T"] < 0 for row in panels["ideal_K"]),
+                unifac_pair_mean_mae_K={k: mean(s[k]["mae_K"] for s in by_pair) for k in by_pair[0]})
+
+
+def short_mixture(keys, refs, c12, values, x, kind):
+    names = ["C"*12 + trial.chain(k)[1] for k in keys]
+    heat_refs = [dict(smiles=k, card=c12[k]) for k in names]
+
+    def run(**kwargs):
+        out = fragment_pair(keys, [x] if kind == "last_K" else [.5], anchors=heat_refs, **kwargs)
+        return out["liquidus_K"][0] if kind == "last_K" else out["eutectic_K"]
+
+    results = {name: run(melting_K=[v[name] for v in values]) for name in values[0]}
+    assert results["damped"] == run(references_K=refs)
+    return results
+
+
 def exposed(anchors):
     cards, _ = library()
     training = []
@@ -134,6 +216,7 @@ def exposed(anchors):
         values["HS"] = model.chain_card(key, others)["card"]["tm_K"]
         training.append({k: v-card.tm_K for k, v in values.items()})
     design = short_chain.mask()
+    assert digest(HERE/"short-forecast.json") == SHORT_LOCK
     original = json.loads((HERE/"short-forecast.json").read_bytes())
     assert design["sha256"] == original["source_sha256"]
     groups = {g["nPureOrMixtureDataNumber"]: g for g in
@@ -150,15 +233,7 @@ def exposed(anchors):
         if kind == "tm_K":
             results = values[0]
         else:
-            heat_refs = [dict(smiles=k, card=design["c12"][k]) for k in ("C"*12 + trial.chain(s)[1] for s in keys)]
-            fractions = [x] if kind == "last_K" else [0.5]
-
-            def run(**kwargs):
-                out = fragment_pair(keys, fractions, anchors=heat_refs, **kwargs)
-                return out["liquidus_K"][0] if kind == "last_K" else out["eutectic_K"]
-
-            results = {name: run(melting_K=[v[name] for v in values]) for name in values[0]}
-            assert results["damped"] == run(references_K=refs)
+            results = short_mixture(keys, refs, design["c12"], values, x, kind)
         assert results["increment"] == old["predictions"]["one_anchor"]
         panels[kind].append({k: v-label for k, v in results.items()})
     return dict(development=scores(training), short={k: scores(v) for k, v in panels.items()})
@@ -177,7 +252,8 @@ def bradley(panel):
         out = {}
         for cell in row:
             value = cell.findtext("{*}v", "")
-            out[cell.get("r")[:-len(row.get("r"))]] = strings[int(value)] if cell.get("t") == "s" else value
+            column = cell.get("r").rstrip("0123456789")
+            out[column] = strings[int(value)] if cell.get("t") == "s" else value
         return out
 
     header = cells(rows[0])
@@ -233,7 +309,7 @@ def paper_values(panel):
     return hashes, labels
 
 
-def second_trial(frozen):
+def second_trial(frozen, webbook_targets):
     panel = frozen["panel"]
     targets, count = bradley(panel)
     hashes, papers = paper_values(panel)
@@ -245,8 +321,12 @@ def second_trial(frozen):
 
     outside = [(k, t) for k, t in targets.items() if trial.chain(k)[0] not in range(8, 19)]
     joint = frozen["joint"]
+    discrepancies = {k: abs(t-targets[k]) for k, t in webbook_targets.items()}
+    misses = sorted(k for k, t in targets.items() if abs(panel[k]["damped"]-t) > 3)
     return dict(forecast_sha256=TRANSFER_LOCK, paper_sha256=hashes, bradley_sha256=transfer.BRADLEY,
                 bradley_rows=count, bradley=test(panel, targets.items(), 20),
+                bradley_misses=misses, shared_structures=len(discrepancies),
+                source_gaps_above_3K={k: d for k, d in discrepancies.items() if d > 3},
                 outside=test(panel, outside, 8), joint=test(joint, [(k, targets[k]) for k in joint], 3),
                 papers=test(panel, papers, 16), different_molecules=len({key for key, _ in papers}))
 
@@ -260,9 +340,11 @@ def run():
     assert fingerprint(predictions) == LOCK
     second = transfer.forecast()
     assert fingerprint(second) == TRANSFER_LOCK
+    webbook_summary, targets = pure_panel(predictions["webbook"])
     return model.report(mask_sha256=MASK, forecast_sha256=LOCK, study_sha256=trial.SOURCE,
-                        transfer=second_trial(second),
-                        webbook=pure_panel(predictions["webbook"]),
+                        transfer=second_trial(second, targets),
+                        posthoc=diagnostic(data, predictions["ketones"]["next"]),
+                        webbook=webbook_summary,
                         ketones={k: mixtures(data, v) for k, v in predictions["ketones"].items()},
                         exposed=exposed(data["anchors"]))
 
