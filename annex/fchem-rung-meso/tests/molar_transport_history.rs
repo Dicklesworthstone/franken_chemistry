@@ -235,6 +235,48 @@ fn phase_checks_include_new_boundary_charges_and_receiver_refills() {
 }
 
 #[test]
+fn long_refill_history_keeps_a_source_bound_for_later_phases() {
+    let model = problem(vec![species(
+        "solute",
+        "0",
+        sealed(),
+        partition("1", "2", FilmReservoir::ExternalMedium),
+    )]);
+    let mut history = MolarFilmHistory::new(&model).unwrap();
+    // C' = 3C/4 + 1/2 on the film basis. By step 64 the exact
+    // denominator no longer fits, but the fixed point 2 still bounds C'.
+    for _ in 0..64 {
+        history = history
+            .exchange_receiver(
+                Face::Top,
+                q("1/4"),
+                BTreeMap::from([("solute".into(), q("1"))]),
+                "declared replacement charge".into(),
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        history.active_problem().maximum_concentration_mol_m3("solute"),
+        Some(q("2"))
+    );
+    assert_eq!(history.problem(), &model);
+    assert_eq!(history.attempted_steps(), 0);
+    let change = |maximum| {
+        history.change_transport(
+            q("330"),
+            phases(&model, "2", "330", "330", maximum),
+            conditions(history.active_problem()),
+            "new phase after refills".into(),
+            "fixed geometry".into(),
+        )
+    };
+    let original = history.clone();
+    assert!(change("1.99").is_err());
+    assert_eq!(history, original);
+    unchanged_material(&history, &change("2").unwrap());
+}
+
+#[test]
 fn complete_species_faces_sources_and_applicability_are_required_atomically() {
     let model = problem(vec![species("solute", "1", sealed(), sink()),
         species("incoming", "0", sealed(), partition("2", "1", FilmReservoir::ExternalMedium))]);

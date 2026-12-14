@@ -543,6 +543,9 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
     let stages = at(receipt, &["stages"])
         .and_then(JsonValue::as_array)
         .ok_or("missing receipt stages")?;
+    let exercised = at(receipt, &["crates_exercised"])
+        .and_then(JsonValue::as_array)
+        .ok_or("missing receipt crates_exercised")?;
     let Some((header, rows)) = rows.split_first() else {
         return Err("missing spec-hash log line".into());
     };
@@ -552,6 +555,8 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
     };
     if at(header, &["stage"]).and_then(JsonValue::as_str) != Some("spec-hash")
         || !same_run(header)
+        || at(header, &["crate"]).and_then(JsonValue::as_str) != Some("fchem-vv")
+        || at(header, &["outcome"]).and_then(JsonValue::as_str) != Some("Evaluated")
         || at(header, &["profile"]) != at(receipt, &["profile"])
     {
         return Err("spec-hash line differs from journey receipt".into());
@@ -565,6 +570,7 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
             .and_then(JsonValue::as_str)
             .ok_or("missing stage name")?;
         let record = at(row, &["inputs", "stage_record"]).and_then(JsonValue::as_str);
+        let outcome = at(row, &["outcome"]).and_then(JsonValue::as_str);
         if !same_run(row)
             || at(row, &["stage"]).and_then(JsonValue::as_str) != Some(name)
             || at(row, &["crate"]) != at(stage, &["owner_crate"])
@@ -572,6 +578,8 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
             || at(row, &["refusal"]).and_then(JsonValue::as_str)
                 != at(stage, &["outcome", "code"]).and_then(JsonValue::as_str)
             || at(row, &["verdict"]) != at(stage, &["verdict", "colour"])
+            || at(row, &["attempts"]).and_then(JsonValue::as_u64).is_none()
+            || at(row, &["attempts"]) != at(stage, &["attempts"])
             || record.is_none()
         {
             return Err(format!("log differs from receipt stage {name}"));
@@ -584,6 +592,38 @@ fn verify_stage_log(rows: &[JsonValue], receipt: &JsonValue, spec: &str) -> Resu
             {
                 return Err(format!("{prefix} log differs from stage {name}"));
             }
+        }
+        // Mirror entry::execute. Reach counts consumed operations, including
+        // repeated uses of one crate. Unrun stages have no no-stub result.
+        let consumed = at(stage, &["consumed"])
+            .and_then(JsonValue::as_array)
+            .ok_or_else(|| format!("missing consumed operations for {name}"))?;
+        let mut counted = 0_u64;
+        for operation in consumed {
+            let krate = at(operation, &["crate"])
+                .filter(|k| k.as_str().is_some())
+                .ok_or_else(|| format!("missing consumed crate for {name}"))?;
+            counted += u64::from(exercised.contains(krate));
+        }
+        if at(reach, &["outcome"]).and_then(JsonValue::as_str) != Some("PASS")
+            || at(reach, &["consumed"]).and_then(JsonValue::as_u64) != Some(consumed.len() as u64)
+            || at(reach, &["counted"]).and_then(JsonValue::as_u64) != Some(counted)
+        {
+            return Err(format!("inconsistent reach result for {name}"));
+        }
+        let ran = !matches!(outcome, Some("Absent" | "Failed"));
+        let consistent = match at(no_stub, &["outcome"]).and_then(JsonValue::as_str) {
+            Some("Unavailable") => !ran,
+            Some("PASS") => ran,
+            Some("FAIL") => {
+                ran && at(row, &["verdict"]).and_then(JsonValue::as_str) == Some("red")
+                    && at(receipt, &["verdict", "colour"]).and_then(JsonValue::as_str)
+                        == Some("red")
+            }
+            _ => false,
+        };
+        if !consistent {
+            return Err(format!("inconsistent no-stub result for {name}"));
         }
     }
     Ok(())
@@ -634,6 +674,10 @@ pub(crate) fn verify_log<'a>(
         .ok_or("missing spec_hash")?;
     if last.get("journey") != result.get("journey")
         || last.get("profile") != result.get("profile")
+        || last.get("crate").and_then(JsonValue::as_str) != Some("fchem-vv")
+        || last.get("outcome").and_then(JsonValue::as_str) != Some("Evaluated")
+        || last.get("verdict").and_then(JsonValue::as_str).is_none()
+        || last.get("verdict") != at(receipt, &["verdict", "colour"])
         || inputs.get("spec_hash").and_then(JsonValue::as_str) != Some(&format!("b3:{spec}"))
         || inputs.get("receipt").and_then(JsonValue::as_str) != Some(&b3::digest(body.as_bytes()))
     {
@@ -1535,7 +1579,9 @@ mod tests {
         let profile = profile.map_or_else(|| "null".to_owned(), jstr);
         format!(
             "{{\"journey\":{},\"spec_hash\":{},\"git_rev\":\"0123456789abcdef0123456789abcdef01234567\",\"profile\":{profile},\
-            \"phase\":\"M0\",\"stages\":[{{\"name\":\"one\",\"owner_crate\":\"fchem-vv\",\
+            \"phase\":\"M0\",\"verdict\":{{\"colour\":\"green\"}},\"crates_exercised\":[\"fchem-claim\"],\
+            \"stages\":[{{\"name\":\"one\",\"owner_crate\":\"fchem-vv\",\"attempts\":1,\
+            \"consumed\":[{{\"crate\":\"fchem-claim\"}},{{\"crate\":\"fchem-claim\"}},{{\"crate\":\"fchem-runtime\"}}],\
             \"outcome\":{{\"kind\":\"Evaluated\"}},\"verdict\":{{\"colour\":\"green\"}}}}],\
             \"contexts\":[{{\"stage\":\"one\"}}]}}",
             jstr(journey),
@@ -1558,6 +1604,7 @@ mod tests {
             .outcome("Evaluated")
             .input("spec_hash", format!("b3:{h}"))
             .input("receipt", b3::digest(body.as_bytes()))
+            .extra("verdict", jstr("green"))
             .extra("profile", profile.to_owned())
             .render()
             .unwrap()
@@ -1579,8 +1626,11 @@ mod tests {
                     .journey("J-Z-01", "fchem-vv")
                     .input("spec_hash", format!("b3:{h}"))
                     .outcome("Evaluated")
+                    .extra("attempts", "1".into())
                     .extra("verdict", jstr("green")),
-                check("reach/one"),
+                check("reach/one")
+                    .extra("consumed", "3".into())
+                    .extra("counted", "2".into()),
                 check("no-stub/one"),
             ]
             .into_iter()
@@ -1608,16 +1658,43 @@ mod tests {
         assert!(verify(&plain, std::slice::from_ref(&row), &path, &right).is_err());
         for (i, from, to) in [
             (0, "spec-hash", "other"),
+            (0, "Evaluated", "Indeterminate"),
             (1, "fchem-vv", "fchem-claim"),
             (1, "Evaluated", "Indeterminate"),
             (1, "green", "red"),
+            (1, "\"attempts\":1", "\"attempts\":2"),
             (2, "reach/one", "reach/two"),
+            (2, "PASS", "FAIL"),
+            (2, "\"counted\":2", "\"counted\":1"),
+            (2, "\"consumed\":3", "\"consumed\":2"),
             (3, "no-stub/one", "no-stub/two"),
+            (3, "PASS", "FAIL"),
+            (3, "PASS", "Unavailable"),
+            (3, "PASS", "PENDING"),
+            (4, "green", "red"),
+            (4, "Evaluated", "Indeterminate"),
         ] {
             let mut swapped = lines.clone();
             swapped[i] = swapped[i].replace(from, to);
             assert_ne!(swapped[i], lines[i]);
             assert!(verify(&plain, &swapped, &path, &right).is_err(), "{from}");
+        }
+        let red = right.replace("green", "red");
+        let mut red_log = full_log(&red, "null");
+        for i in [1, 4] {
+            red_log[i] = red_log[i].replace("green", "red");
+        }
+        red_log[3] = red_log[3].replace("PASS", "FAIL");
+        verify(&plain, &red_log, &path, &red).unwrap();
+        for kind in ["Absent", "Failed"] {
+            let body = red.replace("Evaluated", kind);
+            let mut rows = red_log.clone();
+            rows[4] = record(&body, "null").replace("green", "red");
+            rows[1] = rows[1].replace("Evaluated", kind);
+            rows[3] = rows[3].replace("FAIL", "PASS");
+            assert!(verify(&plain, &rows, &path, &body).is_err());
+            rows[3] = rows[3].replace("PASS", "Unavailable");
+            verify(&plain, &rows, &path, &body).unwrap();
         }
         let mut swapped = lines.clone();
         swapped[2] = swapped[2].replace(&b3::digest(b"one"), &b3::digest(b"two"));

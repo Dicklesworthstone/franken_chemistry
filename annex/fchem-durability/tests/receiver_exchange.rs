@@ -280,10 +280,27 @@ fn partial_water_refill_preserves_the_checkpoint_and_changes_the_next_transport_
         after.transport().attempted_steps(),
         before.transport().attempted_steps()
     );
+    assert_eq!(after.transport().problem(), before.transport().problem());
+    let old = before.transport().active_problem();
+    let new = after.transport().active_problem();
+    assert_eq!(new.geometry(), old.geometry());
+    assert_eq!(new.species(), old.species());
+    assert_eq!(new.source(), old.source());
+    assert_eq!(new.nonreacting_premise(), old.nonreacting_premise());
     assert_eq!(
-        after.transport().active_problem(),
-        before.transport().active_problem()
+        new.independent_transport_premise(),
+        old.independent_transport_premise()
     );
+    // The original receiver declaration stays fixed. Its derived bound
+    // must cover the retained half plus the fresh half mole of water.
+    assert_eq!(old.maximum_concentration_mol_m3("water"), Some(q("1/2")));
+    assert_eq!(new.maximum_concentration_mol_m3("water"), Some(q("3/4")));
+    for id in ["acid", "labelled"] {
+        assert_eq!(
+            new.maximum_concentration_mol_m3(id),
+            old.maximum_concentration_mol_m3(id)
+        );
+    }
     assert_eq!(after.control(), before.control());
     assert_eq!(after.binding().checkpoint(), binding.checkpoint());
     assert_eq!(after.binding().checkpoint().residue().len(), 1);

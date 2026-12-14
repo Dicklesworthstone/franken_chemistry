@@ -571,8 +571,13 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
                     ),
                 }
             };
+            let (attempts, stub) = if kind == "Absent" {
+                ("0", "Unavailable")
+            } else {
+                ("1", "PASS")
+            };
             let stage = format!(
-                r#"{{"name":{},"owner_crate":{},"outcome":{outcome},"verdict":{{"colour":"{colour}","reason":null}}}}"#,
+                r#"{{"name":{},"owner_crate":{},"attempts":{attempts},"consumed":[],"outcome":{outcome},"verdict":{{"colour":"{colour}","reason":null}}}}"#,
                 quote(&s.name),
                 quote(&s.owner_crate)
             );
@@ -585,20 +590,25 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
                     .refusal(code)
                     .input("spec_hash", format!("b3:{}", run.spec_hash))
                     .input("stage_record", record.clone())
+                    .extra("attempts", attempts.into())
                     .extra("verdict", quote(colour)),
             );
-            for prefix in ["reach", "no-stub"] {
-                records.push(
-                    line(&format!("{prefix}/{}", s.name))
-                        .input("stage_record", record.clone())
-                        .extra("journey_id", quote(&run.id)),
-                );
-            }
+            let check = |prefix: &str| {
+                line(&format!("{prefix}/{}", s.name))
+                    .input("stage_record", record.clone())
+                    .extra("journey_id", quote(&run.id))
+            };
+            records.push(
+                check("reach")
+                    .extra("consumed", "0".into())
+                    .extra("counted", "0".into()),
+            );
+            records.push(check("no-stub").outcome(stub));
         }
         let receipt = receipt_json(&run.id, "pass", "completed", "green", &[], "")
             .replace(
                 "\"stages\":[]",
-                &format!("\"stages\":[{}]", stages.join(",")),
+                &format!("\"crates_exercised\":[],\"stages\":[{}]", stages.join(",")),
             )
             .replace(
                 "\"profile\":null",
@@ -620,6 +630,7 @@ fn journeys_whose_receipts_are_not_red_pass_the_step() {
                 .outcome("Evaluated")
                 .input("spec_hash", format!("b3:{}", run.spec_hash))
                 .input("receipt", digest(receipt.as_bytes()))
+                .extra("verdict", quote("green"))
                 .extra("profile", profile.clone()),
         );
         let log = records

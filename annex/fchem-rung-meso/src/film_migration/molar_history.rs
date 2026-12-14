@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use fchem_elements::{Rational, RationalInterval, Result};
+use fchem_elements::{Rational, RationalInterval, RefusalCode, Result};
 
 use super::super::model::FilmReservoir;
 use super::super::solver::{CompensatedSum, sum};
@@ -702,10 +702,23 @@ impl MolarFilmHistory {
             };
             if let MolarBoundary::Partition { volume_m3, partition, .. } = boundary {
                 let prior = self.active_problem.maximum_concentration_mol_m3[&input.id];
-                let remaining_bound = prior.checked_mul(Rational::ONE.checked_sub(fraction)?)?;
                 let incoming_bound = incoming_mol[&input.id]
                     .checked_div(volume_m3.checked_mul(partition.selected())?)?;
-                let maximum = prior.max(remaining_bound.checked_add(incoming_bound)?);
+                let retained = Rational::ONE.checked_sub(fraction)?;
+                let mixed = prior
+                    .checked_mul(retained)
+                    .and_then(|remaining| remaining.checked_add(incoming_bound));
+                // Repeated partial exchanges can exhaust i128 denominators.
+                // (1-f)C + a lies between C and a/f, so the larger endpoint
+                // still bounds this mixture and the unchanged film exactly
+                // from the declarations. Never substitute a rounded profile.
+                let maximum = match mixed {
+                    Ok(bound) => prior.max(bound),
+                    Err(error) if error.code == RefusalCode::Overflow && !fraction.is_zero() => {
+                        prior.max(incoming_bound.checked_div(fraction)?)
+                    }
+                    Err(error) => return Err(error),
+                };
                 next.active_problem.maximum_concentration_mol_m3.insert(input.id.clone(), maximum);
             }
         }
