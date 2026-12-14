@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate fchem.cli-envelope.v1 JSON envelopes & contract refusal codes (FW-51.01)."""
-import json
 import re
+import runpy
 import sys
 from pathlib import Path
 
@@ -11,33 +11,11 @@ GOLDEN_PATH = Path(__file__).resolve().parent / "golden_envelopes.json"
 CONTRACT_PATH = Path(__file__).resolve().parent / "FCHEM_CLI_V1_CONTRACT.md"
 CATALOGUE_PATH = ROOT / "plan" / "rendered" / "sec29_6_refusal_catalogue.md"
 
-REQUIRED_KEYS = {
-    "schema",
-    "provenance",
-    "fchem_version",
-    "git_rev",
-    "command",
-    "run_id",
-    "inputs_blake3",
-    "replay_handle",
-    "claim_class",
-    "admitted",
-    "grants",
-    "writes_to_chemdb",
-    "five_explicits",
-    "conservation_residuals",
-    "budget_used",
-    "payload",
-    "refusal",
-}
-EXPLICIT_KEYS = {"population", "protocol", "regime", "uncertainty", "stopping_policy"}
-BUDGET_KEYS = {"wall_ms", "peak_rss_mib", "cores", "limit_wall_s", "limit_rss_mib", "limit_cores"}
-PROV_RE = re.compile(r"^(workspace:fchem|off-graph-probe:[a-z0-9][a-z0-9-]*)$")
-B3_RE = re.compile(r"^b3:[0-9a-f]{64}$")
-REV_RE = re.compile(r"^[0-9a-f]{40}(-dirty)?$")
-SEMVER_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$")
-CODE_RE = re.compile(r"^FCHEM-[A-Z0-9]+-[A-Z0-9-]+$")
-VALID_CLASSES = {"Verified", "Estimated", "Validated", "NoClaim", "Refused"}
+# The CLI remains runnable under python -I, without editing sys.path.
+fields = runpy.run_path(str(SCHEMA_PATH.parents[1] / "fixture_schema.py"))
+load_json = fields["load_json"]
+SCHEMA = load_json(SCHEMA_PATH)
+VALID_CLASSES = SCHEMA["properties"]["claim_class"]["enum"]
 
 
 def load_registered_codes() -> set[str]:
@@ -49,56 +27,16 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
     errs: list[str] = []
     if not isinstance(env, dict):
         return ["envelope must be a JSON object"]
-    missing = sorted(REQUIRED_KEYS - set(env.keys()))
-    extra = sorted(set(env.keys()) - REQUIRED_KEYS)
-    if missing:
-        for k in missing:
-            if k == "five_explicits":
-                errs.append("FCHEM-GYM-EXPLICIT-MISSING: missing required key 'five_explicits'")
-            else:
-                errs.append(f"missing required key '{k}'")
-    if extra:
-        errs.append(f"unexpected top-level keys: {extra}")
-
-    if env.get("schema") != "fchem.cli-envelope.v1":
-        errs.append(f"schema must be 'fchem.cli-envelope.v1', got {env.get('schema')!r}")
+    errs.extend(fields["field_errors"](SCHEMA, env, "envelope"))
     prov = env.get("provenance")
-    if not isinstance(prov, str) or not PROV_RE.match(prov):
-        errs.append(f"invalid provenance tag: {prov!r}")
-    if not isinstance(env.get("fchem_version"), str) or not SEMVER_RE.match(env["fchem_version"]):
-        errs.append(f"invalid fchem_version: {env.get('fchem_version')!r}")
-    if not isinstance(env.get("git_rev"), str) or not REV_RE.match(env["git_rev"]):
-        errs.append(f"invalid git_rev: {env.get('git_rev')!r}")
-    cmd = env.get("command")
-    if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) and x for x in cmd):
-        errs.append("command must be a non-empty array of non-empty strings")
-    if not isinstance(env.get("run_id"), str) or not env["run_id"]:
-        errs.append("run_id must be a non-empty string")
-    if not isinstance(env.get("inputs_blake3"), str) or not B3_RE.match(env["inputs_blake3"]):
-        errs.append(f"invalid inputs_blake3: {env.get('inputs_blake3')!r}")
-
     rh = env.get("replay_handle")
-    if not isinstance(rh, dict):
-        errs.append("replay_handle must be an object")
-    else:
-        for rk in ("argv", "seed", "inputs_blake3", "toolchain"):
-            if rk not in rh:
-                errs.append(f"replay_handle missing '{rk}'")
-        if "inputs_blake3" in rh and rh["inputs_blake3"] != env.get("inputs_blake3"):
-            errs.append("replay_handle.inputs_blake3 must match top-level inputs_blake3")
+    if isinstance(rh, dict) and rh.get("inputs_blake3") != env.get("inputs_blake3"):
+        errs.append("replay_handle.inputs_blake3 must match top-level inputs_blake3")
 
     cc = env.get("claim_class")
     admitted = env.get("admitted")
     grants = env.get("grants")
     writes = env.get("writes_to_chemdb")
-    if cc not in VALID_CLASSES:
-        errs.append(f"invalid claim_class: {cc!r}")
-    if not isinstance(admitted, bool):
-        errs.append("admitted must be boolean")
-    if not isinstance(grants, list):
-        errs.append("grants must be an array")
-    if not isinstance(writes, bool):
-        errs.append("writes_to_chemdb must be boolean")
 
     if cc == "Validated":
         if admitted is not True or not isinstance(grants, list) or len(grants) == 0:
@@ -114,22 +52,21 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
             errs.append("NL-01-PROBE-CHEMDB: off-graph probe cannot set writes_to_chemdb=true")
 
     fe = env.get("five_explicits")
-    if "five_explicits" in env:
-        if not isinstance(fe, dict) or set(fe.keys()) != EXPLICIT_KEYS:
-            errs.append("FCHEM-GYM-EXPLICIT-MISSING: five_explicits must have exact 5 keys")
-        elif any(not isinstance(fe[k], str) or not fe[k].strip() for k in EXPLICIT_KEYS):
-            errs.append("FCHEM-GYM-EXPLICIT-MISSING: every five_explicits entry must be a non-empty string")
+    explicit_keys = SCHEMA["properties"]["five_explicits"]["required"]
+    if (not isinstance(fe, dict) or set(fe) != set(explicit_keys)
+            or not all(isinstance(v, str) and v.strip() for v in fe.values())):
+        errs.append("FCHEM-GYM-EXPLICIT-MISSING: supply all five non-blank values")
 
-    bu = env.get("budget_used")
-    if not isinstance(bu, dict) or set(bu.keys()) != BUDGET_KEYS:
-        errs.append("budget_used must have exact 6 budget keys")
-    else:
-        if bu["cores"] < 1 or bu["cores"] > 8 or bu["limit_cores"] > 8:
-            errs.append("RULE 1.1: cores exceeds 8")
-        if bu["limit_rss_mib"] > 16384:
-            errs.append("RULE 1.1: limit_rss_mib exceeds 16384")
-        if bu["limit_wall_s"] > 3600:
-            errs.append("RULE 1.1: limit_wall_s exceeds 3600")
+    # A refusal may report a budget overrun. Successful results must fit
+    # their own declared limits as well as the global maxima in the schema.
+    budget = env.get("budget_used")
+    if cc != "Refused" and isinstance(budget, dict):
+        for used, limit, scale in (("wall_ms", "limit_wall_s", 1000),
+                                   ("peak_rss_mib", "limit_rss_mib", 1),
+                                   ("cores", "limit_cores", 1)):
+            if (fields["number"](budget.get(used)) and fields["number"](budget.get(limit))
+                    and budget[used] > scale * budget[limit]):
+                errs.append(f"RULE 1.1: {used} exceeds {limit}")
 
     refusal = env.get("refusal")
     payload = env.get("payload")
@@ -138,10 +75,7 @@ def validate_envelope(env: dict, registered_codes: set[str]) -> list[str]:
             errs.append("claim_class='Refused' requires non-null refusal object")
         else:
             code = refusal.get("code")
-            proposed = bool(refusal.get("proposed", False))
-            if not isinstance(code, str) or not CODE_RE.match(code):
-                errs.append(f"invalid refusal.code: {code!r}")
-            elif not proposed and code not in registered_codes:
+            if isinstance(code, str) and refusal.get("proposed") is not True and code not in registered_codes:
                 errs.append(f"unregistered refusal.code {code!r} (not in sec29_6_refusal_catalogue.md)")
             if not isinstance(refusal.get("what"), str) or not refusal["what"].strip():
                 errs.append("refusal.what must be a non-empty string")
@@ -175,21 +109,27 @@ def check_contract_codes(registered_codes: set[str]) -> list[str]:
 
 def main() -> int:
     # Verify JSON Schema itself parses cleanly as valid JSON.
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    schema = SCHEMA
+    if schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema":
+        raise ValueError("expected a draft 2020-12 schema")
     registered = load_registered_codes()
 
     # Optional jsonschema library cross-check if present in Python env.
     js_validator = None
     try:
         import jsonschema  # type: ignore
+    except ModuleNotFoundError as error:
+        if error.name != "jsonschema":
+            raise
+    else:
+        jsonschema.Draft202012Validator.check_schema(schema)
         js_validator = jsonschema.Draft202012Validator(schema)
-    except Exception:
-        js_validator = None
 
-    bundle = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    bundle = load_json(GOLDEN_PATH)
     goldens = bundle["golden"]
     negatives = bundle["planted_negatives"]
+    if not goldens or not negatives:
+        raise ValueError("expected both golden envelopes and planted negatives")
 
     for g in goldens:
         name = g["name"]
@@ -214,7 +154,7 @@ def main() -> int:
         if js_validator is not None and not js_errs:
             print(f"FAIL planted negative {name}: jsonschema Draft202012 failed to reject!")
             return 1
-        print(f"PASS planted negative {name} rejected ({tag}: {errs[0]})")
+        print(f"PASS planted negative {name} rejected ({next(e for e in errs if tag in e)})")
 
     contract_errs = check_contract_codes(registered)
     if contract_errs:
@@ -225,4 +165,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        sys.exit(f"FAIL {error}")

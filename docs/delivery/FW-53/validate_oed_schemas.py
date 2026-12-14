@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Generate/validate the 4 golden OED fixtures, canonical PreAnalysisSeal BLAKE3 key-order
-invariance, refusal catalogue grounding, and 5 planted negatives (FW-53.01)."""
+"""Check the archived OED fixtures, pre-analysis seals and seven negative cases (FW-53.01)."""
 from __future__ import annotations
 
 import copy
@@ -8,6 +7,7 @@ import datetime as dt
 import json
 import math
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +17,8 @@ HERE = Path(__file__).resolve().parent
 SCHEMAS_DIR = HERE / "schemas"
 FIXTURES_PATH = HERE / "golden_oed_fixtures.json"
 CATALOGUE_PATH = ROOT / "plan" / "rendered" / "sec29_6_refusal_catalogue.md"
+fields = runpy.run_path(str(HERE.parent / "fixture_schema.py"))
+SCHEMAS = {p.name.split(".")[0]: fields["load_json"](p) for p in SCHEMAS_DIR.glob("*.schema.json")}
 SEAL_DOMAIN = "org.franken-chemistry.oed.pre-analysis-seal.v1"
 SEAL_FIELDS = (
     "design_space",
@@ -31,69 +33,89 @@ SEAL_FIELDS = (
 
 
 def b3_bytes(data: bytes) -> str:
-    out = subprocess.check_output(["b3sum", "--no-names", "-"], input=data)
+    out = subprocess.check_output(["b3sum", "--no-names", "-"], input=data, timeout=30)
     return "b3:" + out.decode("ascii").strip()
 
 
 def compute_seal_id(seal: dict) -> str:
     payload = {k: seal[k] for k in SEAL_FIELDS}
-    canon = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    canon = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     return b3_bytes(f"{SEAL_DOMAIN}\n{canon}".encode("utf-8"))
 
 
-def parse_ts(ts: str) -> dt.datetime:
-    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+def parse_ts(ts: str) -> tuple[dt.datetime, int]:
+    """Match the OED probe's explicit offsets and nanosecond ordering."""
+    match = re.fullmatch(
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2})"
+        r"(?:\.([0-9]+))?([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", ts)
+    if not match:
+        raise ValueError("expected an RFC 3339 timestamp with an explicit offset")
+    seconds, fraction, offset = match.groups()
+    zone = "+00:00" if offset in ("Z", "z") else offset
+    return dt.datetime.fromisoformat(seconds + zone), int((fraction or "")[:9].ljust(9, "0"))
+
+
+def shape_errors(seal, rec):
+    # The top-level seal references three other documents as plain objects.
+    # Check each against its own schema before using any nested values.
+    documents = [
+        ("pre_analysis_seal", seal, "seal"),
+        ("discrimination_receipt", rec, "receipt"),
+        ("hypothesis_set", seal.get("hypothesis_set"), "hypothesis_set"),
+        ("instrument_noise_model", seal.get("noise_model"), "noise_model"),
+        ("experiment_design_space", seal.get("design_space"), "design_space"),
+    ]
+    for name, doc, path in documents:
+        for error in fields["field_errors"](SCHEMAS[name], doc, path):
+            yield f"FCHEM-IO-SCHEMA-INVALID: {error}"
 
 
 def validate_bundle(bundle: dict, reg_codes: set[str]) -> list[str]:
-    errs: list[str] = []
+    if not isinstance(bundle, dict):
+        return ["FCHEM-IO-SCHEMA-INVALID: expected a bundle object"]
     seal = bundle.get("seal")
     rec = bundle.get("receipt")
     if not isinstance(seal, dict):
         return ["FCHEM-GYM-NO-PREANALYSIS: missing PreAnalysisSeal"]
-    if seal.get("schema") != "fchem.oed.pre-analysis-seal.v1":
-        errs.append("bad seal schema")
-    if seal.get("domain_separator") != SEAL_DOMAIN:
-        errs.append("bad seal domain_separator")
-    if "stopping_rule" not in seal or not isinstance(seal["stopping_rule"], dict):
-        errs.append("FCHEM-GYM-NO-PREANALYSIS: missing stopping_rule")
-    else:
-        sr = seal["stopping_rule"]
-        for k in ("bf_threshold", "max_rounds", "eig_min_bits", "min_ess"):
-            if k not in sr:
-                errs.append(f"FCHEM-GYM-NO-PREANALYSIS: stopping_rule missing {k}")
+    errs = list(shape_errors(seal, rec))
+    # Keep the domain-specific diagnoses independent of schema error wording.
+    rule = seal.get("stopping_rule")
+    if (any(key not in seal for key in SEAL_FIELDS) or not isinstance(rule, dict)
+            or not {"bf_threshold", "max_rounds", "eig_min_bits", "min_ess"} <= rule.keys()):
+        errs.append("FCHEM-GYM-NO-PREANALYSIS: incomplete pre-analysis seal")
     nb = seal.get("null_baselines")
     if not isinstance(nb, list) or "NULL-0" not in nb or "NULL-1" not in nb:
         errs.append("FCHEM-GYM-NULL-MISSING: null_baselines must declare both NULL-0 and NULL-1")
+    if errs:
+        hs, noise = seal.get("hypothesis_set"), seal.get("noise_model")
+        mechs = hs.get("mechanisms") if isinstance(hs, dict) else None
+        if not isinstance(mechs, list) or not 2 <= len(mechs) <= 16:
+            errs.append("HYPOTHESIS-COUNT: expected 2 to 16 mechanisms")
+        channels = noise.get("channels") if isinstance(noise, dict) else None
+        if isinstance(channels, list) and any(
+            isinstance(ch, dict) and fields["number"](ch.get("sigma_abs")) and ch["sigma_abs"] <= 0
+            for ch in channels
+        ):
+            errs.append("FCHEM-GYM-PSEUDOREPLICATION: sigma_abs must be positive")
+        return errs
 
-    # HypothesisSet
-    hs = seal.get("hypothesis_set", {})
-    mechs = hs.get("mechanisms", [])
-    if not isinstance(mechs, list) or not (2 <= len(mechs) <= 16):
-        errs.append(f"HYPOTHESIS-COUNT: expected 2..=16 mechanisms, got {len(mechs)}")
-    else:
-        wsum = sum(m["prior_weight"] for m in mechs)
-        if abs(wsum - 1.0) > 1e-12:
-            errs.append(f"PRIOR-SIMPLEX: prior weights sum to {wsum:.12f}, expected 1.0")
-        if any(not (0.0 < m["prior_weight"] < 1.0) for m in mechs):
-            errs.append("PRIOR-SIMPLEX: each prior weight must lie strictly in (0, 1)")
-        for m in mechs:
-            for p in m.get("parameters", []):
-                if p["low"] >= p["high"]:
-                    errs.append(f"PARAM-BOUNDS: {m['id']}.{p['name']} low >= high")
-                if p["prior_kind"] == "LogUniform" and p["low"] <= 0.0:
-                    errs.append(f"PARAM-BOUNDS: LogUniform {m['id']}.{p['name']} requires low > 0")
+    mechs = seal["hypothesis_set"]["mechanisms"]
+    ids = {m["id"] for m in mechs}
+    if len(ids) != len(mechs):
+        errs.append("HYPOTHESIS-COUNT: mechanism IDs must be distinct")
+    wsum = math.fsum(m["prior_weight"] for m in mechs)
+    if abs(wsum - 1.0) > 1e-12:
+        errs.append(f"PRIOR-SIMPLEX: prior weights sum to {wsum:.12f}, expected 1.0")
+    for mechanism in mechs:
+        for p in mechanism["parameters"]:
+            if p["low"] >= p["high"] or (p["prior_kind"] == "LogUniform" and p["low"] <= 0):
+                errs.append(f"PARAM-BOUNDS: invalid bounds for {mechanism['id']}.{p['name']}")
 
-    # InstrumentNoiseModel
-    nm = seal.get("noise_model", {})
-    for ch in nm.get("channels", []):
-        if ch.get("sigma_abs", 0.0) <= 0.0:
-            errs.append(f"FCHEM-GYM-PSEUDOREPLICATION: channel {ch.get('observable')} has sigma_abs <= 0")
-        if ch.get("sigma_rel", 0.0) < 0.0:
-            errs.append(f"NOISE-NEG: channel {ch.get('observable')} has sigma_rel < 0")
-        if "Censored" in ch.get("family", "") and ch.get("loq") is None:
-            errs.append(f"NOISE-LOQ: censored channel {ch.get('observable')} requires non-null loq")
-    blocks = nm.get("replicate_blocks", [])
+    nm = seal["noise_model"]
+    for ch in nm["channels"]:
+        if "Censored" in ch["family"] and ch["loq"] is None:
+            errs.append(f"NOISE-LOQ: censored channel {ch['observable']} requires non-null loq")
+    blocks = nm["replicate_blocks"]
     seen_blocks: set[str] = set()
     seen_indep_lots: set[str] = set()
     for b in blocks:
@@ -107,47 +129,49 @@ def validate_bundle(bundle: dict, reg_codes: set[str]) -> list[str]:
                 errs.append(f"FCHEM-GYM-PSEUDOREPLICATION: duplicate independent block sharing lot {lot!r}")
             seen_indep_lots.add(lot)
 
-    # ExperimentDesignSpace
-    ds = seal.get("design_space", {})
-    if ds.get("wall_budget_s", 0) > 3600 or ds.get("wall_budget_s", 0) <= 0:
-        errs.append("RULE 1.1: design_space.wall_budget_s out of 1..=3600")
-    if not (1 <= ds.get("max_batch_size", 0) <= 16):
-        errs.append("DESIGN-BATCH: max_batch_size must be in 1..=16")
+    for factor in seal["design_space"]["factors"]:
+        if factor["kind"] == "continuous":
+            if "low" not in factor or "high" not in factor or factor["low"] >= factor["high"]:
+                errs.append(f"PARAM-BOUNDS: invalid continuous factor {factor['name']}")
+        elif not factor.get("values"):
+            errs.append(f"PARAM-BOUNDS: missing discrete values for {factor['name']}")
 
-    # Seal hash integrity
-    if all(k in seal for k in SEAL_FIELDS):
+    try:
         expected_id = compute_seal_id(seal)
-        if seal.get("seal_id") != expected_id:
-            errs.append(f"SEAL-MISMATCH: {seal.get('seal_id')} != {expected_id}")
-
-    # DiscriminationReceipt
-    if not isinstance(rec, dict):
-        errs.append("missing receipt")
-        return errs
-    if rec.get("claim_class") not in {"Estimated", "Refused"}:
-        errs.append(f"EPISTEMIC: receipt claim_class must be Estimated|Refused, got {rec.get('claim_class')!r}")
-    if rec.get("admitted") is not False or rec.get("grants") != [] or rec.get("writes_to_chemdb") is not False:
-        errs.append("EPISTEMIC: OED receipt cannot be admitted, hold grants, or write to chemdb")
-    if rec.get("seal_id") != seal.get("seal_id"):
+    except (TypeError, ValueError, RecursionError) as error:
+        return [f"FCHEM-IO-SCHEMA-INVALID: invalid seal data ({error})"]
+    if seal["seal_id"] != expected_id:
+        errs.append(f"SEAL-MISMATCH: {seal['seal_id']} != {expected_id}")
+    if rec["seal_id"] != seal["seal_id"]:
         errs.append("FCHEM-GYM-NO-PREANALYSIS: receipt.seal_id does not match PreAnalysisSeal")
-    obs_at = rec.get("observed_at")
-    if obs_at is not None and "sealed_at" in seal:
-        if parse_ts(obs_at) <= parse_ts(seal["sealed_at"]):
+
+    refused = rec["verdict"] == "Refused"
+    if refused != (rec["claim_class"] == "Refused") or refused != (rec["refusal"] is not None):
+        errs.append("EPISTEMIC: refusal, verdict and claim class disagree")
+    if refused and (not rec["refusal"] or rec["refusal"]["code"] not in reg_codes):
+        errs.append("REFUSAL-CODE: missing or unregistered refusal code")
+
+    # An experiment can be refused before collection. A reported outcome
+    # always needs an observation time strictly after the commitment.
+    try:
+        sealed = parse_ts(seal["sealed_at"])
+        if rec["observed_at"] is None:
+            if not refused:
+                errs.append("FCHEM-GYM-PRESEAL-INGEST: missing observed_at for outcome")
+        elif parse_ts(rec["observed_at"]) <= sealed:
             errs.append("FCHEM-GYM-PRESEAL-INGEST: observed_at predates or equals sealed_at")
-    if mechs and isinstance(rec.get("posterior_weights"), dict):
-        psum = sum(rec["posterior_weights"].values())
-        if abs(psum - 1.0) > 1e-9:
-            errs.append(f"POSTERIOR-SIMPLEX: posterior_weights sum to {psum}")
-    nats = rec.get("eig_nats", 0.0)
-    bits = rec.get("eig_bits", 0.0)
-    if abs(bits - nats / math.log(2.0)) > 1e-6:
-        errs.append(f"EIG-UNIT: eig_bits ({bits}) != eig_nats/ln(2) ({nats/math.log(2.0)})")
-    if mechs and nats > math.log(len(mechs)) + 1e-9:
-        errs.append(f"EIG-BOUND: eig_nats ({nats}) exceeds ln(K)={math.log(len(mechs)):.6f}")
-    if rec.get("verdict") == "Refused":
-        ref = rec.get("refusal")
-        if not isinstance(ref, dict) or ref.get("code") not in reg_codes:
-            errs.append(f"REFUSAL-CODE: invalid/unregistered refusal code {ref}")
+    except ValueError as error:
+        errs.append(f"FCHEM-IO-SCHEMA-INVALID: invalid experiment timestamp ({error})")
+
+    weights = rec["posterior_weights"]
+    if (weights.keys() != ids or not all(fields["number"](w) and 0 <= w <= 1 for w in weights.values())
+            or abs(math.fsum(weights.values()) - 1.0) > 1e-9):
+        errs.append("POSTERIOR-SIMPLEX: expected probabilities summing to one over the sealed mechanisms")
+    nats, bits = rec["eig_nats"], rec["eig_bits"]
+    if nats > math.log(len(mechs)) + 1e-9 or bits > math.log2(len(mechs)) + 1e-6:
+        errs.append("EIG-BOUND: information exceeds the mechanism count bound")
+    elif abs(bits - nats / math.log(2.0)) > 1e-6:
+        errs.append("EIG-UNIT: eig_bits differs from eig_nats/ln(2)")
     return errs
 
 
@@ -401,62 +425,68 @@ def reverse_keys(obj):
 
 
 def main() -> int:
-    # Check all 5 schema JSON files parse cleanly
-    schema_files = sorted(SCHEMAS_DIR.glob("*.schema.json"))
-    assert len(schema_files) == 5, f"expected 5 schema files, got {len(schema_files)}"
-    for sf in schema_files:
-        s = json.loads(sf.read_text(encoding="utf-8"))
-        assert s["$schema"] == "https://json-schema.org/draft/2020-12/schema"
-
+    if len(SCHEMAS) != 5 or any(s.get("$schema") != "https://json-schema.org/draft/2020-12/schema"
+                                for s in SCHEMAS.values()):
+        raise ValueError("expected five draft 2020-12 schemas")
     reg = set(re.findall(r"FCHEM-[A-Z0-9]+-[A-Z0-9-]+", CATALOGUE_PATH.read_text(encoding="utf-8")))
-    # Check OED_SCHEMAS.md refusal codes
     doc_txt = (HERE / "OED_SCHEMAS.md").read_text(encoding="utf-8")
     for code in sorted(set(re.findall(r"FCHEM-[A-Z0-9]+-[A-Z0-9-]+", doc_txt))):
-        assert code in reg, f"OED_SCHEMAS.md cites unregistered code: {code}"
+        if code not in reg:
+            raise ValueError(f"OED_SCHEMAS.md cites unregistered code: {code}")
 
-    goldens = make_golden_fixtures()
-    FIXTURES_PATH.write_text(json.dumps({"fixtures": goldens}, indent=2) + "\n", encoding="utf-8")
-
+    # Validate the committed archive. Never rewrite it during verification.
+    goldens = fields["load_json"](FIXTURES_PATH)["fixtures"]
+    if not goldens or goldens != make_golden_fixtures():
+        raise ValueError("archived fixtures differ from the reference cases")
     for g in goldens:
         errs = validate_bundle(g, reg)
-        assert not errs, f"golden {g['name']} failed: {errs}"
-        # Key-order invariance check on PreAnalysisSeal
+        if errs:
+            raise ValueError(f"golden {g['name']} failed: {errs}")
         rev = reverse_keys(g["seal"])
-        assert compute_seal_id(rev) == g["seal"]["seal_id"], f"key-order invariance failed on {g['name']}"
+        if compute_seal_id(rev) != g["seal"]["seal_id"]:
+            raise ValueError(f"key-order invariance failed on {g['name']}")
         print(f"PASS golden {g['name']} (verdict={g['receipt']['verdict']}, seal={g['seal']['seal_id'][:19]}..., key-order invariant)")
+
+    def expect_error(case, tag):
+        errors = validate_bundle(case, reg)
+        if not any(tag in error for error in errors):
+            raise ValueError(f"expected {tag} in {errors}")
 
     base = goldens[0]
     # Neg 1a: singleton hypothesis
     n1a = copy.deepcopy(base)
     n1a["seal"]["hypothesis_set"]["mechanisms"] = n1a["seal"]["hypothesis_set"]["mechanisms"][:1]
-    assert any("HYPOTHESIS-COUNT" in e for e in validate_bundle(n1a, reg))
+    expect_error(n1a, "HYPOTHESIS-COUNT")
     # Neg 1b: priors summing to 1.15
     n1b = copy.deepcopy(base)
     n1b["seal"]["hypothesis_set"]["mechanisms"][0]["prior_weight"] = 0.49
-    assert any("PRIOR-SIMPLEX" in e for e in validate_bundle(n1b, reg))
+    expect_error(n1b, "PRIOR-SIMPLEX")
     # Neg 2: outcome timestamp predates PreAnalysisSeal -> FCHEM-GYM-PRESEAL-INGEST
     n2 = copy.deepcopy(base)
     n2["receipt"]["observed_at"] = "2026-12-06T19:59:59+00:00"
-    assert any("FCHEM-GYM-PRESEAL-INGEST" in e for e in validate_bundle(n2, reg))
+    expect_error(n2, "FCHEM-GYM-PRESEAL-INGEST")
     # Neg 3a: sigma == 0
     n3a = copy.deepcopy(base)
     n3a["seal"]["noise_model"]["channels"][0]["sigma_abs"] = 0.0
-    assert any("FCHEM-GYM-PSEUDOREPLICATION" in e for e in validate_bundle(n3a, reg))
+    expect_error(n3a, "FCHEM-GYM-PSEUDOREPLICATION")
     # Neg 3b: duplicate lot marked independent (pseudoreplication)
     n3b = copy.deepcopy(base)
     n3b["seal"]["noise_model"]["replicate_blocks"][1]["specimen_lot_id"] = "lot-L2-A"
-    assert any("FCHEM-GYM-PSEUDOREPLICATION" in e for e in validate_bundle(n3b, reg))
+    expect_error(n3b, "FCHEM-GYM-PSEUDOREPLICATION")
     # Neg 4: missing NULL-0 baseline
     n4 = copy.deepcopy(base)
     n4["seal"]["null_baselines"] = ["NULL-1"]
-    assert any("FCHEM-GYM-NULL-MISSING" in e for e in validate_bundle(n4, reg))
+    expect_error(n4, "FCHEM-GYM-NULL-MISSING")
     # Neg 5: missing stopping_rule
     n5 = copy.deepcopy(base)
     del n5["seal"]["stopping_rule"]
-    assert any("FCHEM-GYM-NO-PREANALYSIS" in e for e in validate_bundle(n5, reg))
+    expect_error(n5, "FCHEM-GYM-NO-PREANALYSIS")
     print("PASS planted negatives (7/7 rejected: singleton, prior_sum=1.15, PRESEAL-INGEST, sigma==0, pseudoreplication, NULL-MISSING, NO-PREANALYSIS)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(f"FAIL {error}")
