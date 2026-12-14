@@ -1,9 +1,9 @@
 //! Physical diffusion semantics and fixed-domain approximation controls.
 use fchem_claim::slot::{AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::migration::{ConstantDiffusion, FixedDomain};
-use fs_ivl::Interval;
 fn q(v: &str) -> Rational {
     v.parse().unwrap()
 }

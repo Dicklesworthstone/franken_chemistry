@@ -6,12 +6,12 @@ use super::bound_pu::{set_once, sourced};
 use fchem_claim::slot::{
     AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame, SlotSemantics,
 };
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::migration::{
     ConstantDiffusion, Face, MobileOrigin, MobileSpecies, MobileSpeciesInventory,
 };
-use fs_ivl::Interval;
 use std::collections::BTreeMap;
 
 pub fn invalid(reason: impl Into<String>) -> Refusal {

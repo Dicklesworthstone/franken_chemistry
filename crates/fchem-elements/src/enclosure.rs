@@ -6,7 +6,17 @@
 //! Numerical enclosure does not give a model empirical authority.
 
 use crate::{Rational, RationalInterval};
-use fs_ivl::interval::Interval;
+/// The same outward interval returned by both exact-input conversions.
+pub use fs_ivl::Interval;
+/// Enclose exp(−depth) for a nonnegative depth using the pinned series remainder.
+/// A negative lower bound returns `None` so the model can report the invalid input.
+pub use fs_ivl::decay::exp_neg as decay_enclosure;
+
+/// Keep the same outward bracket for contact heat flux and finite-film transport.
+pub fn pi_enclosure() -> Interval {
+    let pi = core::f64::consts::PI;
+    Interval::new(pi.next_down(), pi.next_up())
+}
 
 /// Enclose a rational while accounting for rounding of both integer casts.
 /// All `i128` values are finite in binary64. Adjacent floats enclose each cast;

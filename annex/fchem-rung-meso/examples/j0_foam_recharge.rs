@@ -9,11 +9,11 @@ mod fixture;
 use std::collections::BTreeSet;
 use std::process::ExitCode;
 
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 use fchem_rung_meso::pcm_inventory::BoundIsothermalRecharge;
 use fchem_rung_meso::pcm_population::{GrowthLaw, HazardCard, ThermalReduction};
-use fs_ivl::Interval;
 
 pub struct CliOutcome {
     pub output: String,

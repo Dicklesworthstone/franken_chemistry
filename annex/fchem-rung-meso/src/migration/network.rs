@@ -7,12 +7,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fchem_elements::enclosure::rational_enclosure;
+use fchem_elements::enclosure::{Interval, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_rung_network::ScissionSolution;
 use fchem_rung_network::bound::BoundNetwork;
 use fchem_rung_network::recursion::NetworkSolution;
-use fs_ivl::Interval;
 
 use super::inventory::{MobileOrigin, MobileSpecies, MobileSpeciesInventory};
 use super::{ConstantDiffusion, source_unresolved, text_present};
@@ -369,8 +368,8 @@ impl NetworkMobileInventory {
 #[cfg(test)]
 mod tests {
     use super::{binary64_exact, mass_support};
+    use fchem_elements::enclosure::Interval;
     use fchem_elements::{Rational, RefusalCode};
-    use fs_ivl::Interval;
 
     #[test]
     fn binary_endpoints_are_exact_and_capacity_failures_are_explicit() {

@@ -28,6 +28,13 @@ Successful calculations and help exit 0; refusals exit 2. The root workspace and
 schedule remain unchanged: a runnable staged kernel does not open M1/M2 or admit a
 physical claim. Model results remain `Estimated` and unadmitted.
 
+The mesoscale crate uses the interval type, π bracket and bounded decay from
+`fchem_elements::enclosure`. Recipe reports hash the original UTF-8 documents. The
+route transcript retains its own versioned digest even when a command has no
+compiled route. These paths keep direct FrankenSim dependencies within the §41.4
+owners. Film integration tests evaluate their independent analytic references with
+host math at the existing tolerances. They provide no cross-ISA replay guarantee.
+
 | Capability | Entry point | Scope |
 |---|---|---|
 | Recipe to gel point, sol fraction and chemical network statistics | `j0_network`, `network` | Declared equal-reactivity, tree-like A–B step growth; includes water accounting and excluded feed |

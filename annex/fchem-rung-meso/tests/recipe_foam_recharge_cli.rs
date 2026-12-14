@@ -6,9 +6,9 @@ mod weighed_record;
 #[path = "../examples/recipe_foam_recharge.rs"]
 mod cli;
 
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::RecipeDecl;
-use fs_ivl::Interval;
 
 const RECIPE: &str = include_str!(
     "../../../crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml"

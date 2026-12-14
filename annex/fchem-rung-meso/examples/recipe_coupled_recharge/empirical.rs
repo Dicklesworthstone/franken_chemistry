@@ -4,10 +4,10 @@ use super::{
     WeighedThermalInventory, WeighedThermalPoint, coupled::PreparedCoupled,
     design::formulation_error, interval_json, invalid, missing, string, take, weighed,
 };
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{RationalInterval, Refusal, RefusalCode, molar_mass::outward};
 use fchem_formulation::basis::weighed::{BalanceSelection, JointSampleReceipt};
 use fchem_rung_meso::pcm_coupled::CoupledTrace;
-use fs_ivl::Interval;
 use std::collections::BTreeSet;
 
 pub(super) fn point(args: &[String], cursor: &mut usize) -> Result<WeighedThermalPoint> {

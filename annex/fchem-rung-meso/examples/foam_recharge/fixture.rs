@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use fchem_elements::codec::document_hash;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::refusal::{FormulationCode, FormulationRefusal};
 use fchem_formulation::{
@@ -16,7 +17,6 @@ use fchem_rung_meso::pcm_inventory::{BoundPcmRecharge, PopulationMaterialBinding
 use fchem_rung_meso::pcm_population::{
     CapsuleClass, CapsulePopulation, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
 };
-use fs_blake3::hash_bytes;
 
 pub const SYNTHETIC_DSC: &str =
     "SYNTHETIC melting-card API fixture; no physical DSC measurement was acquired";
@@ -47,7 +47,7 @@ fn formulation_error(error: FormulationRefusal) -> Refusal {
 fn grade(name: &str) -> Result<IngredientRef> {
     let declaration = format!("SYNTHETIC ingredient specification: {name}");
     let spec = SpecRevisionRef::new(
-        hash_bytes(declaration.as_bytes()),
+        document_hash(&declaration),
         "synthetic-1",
         LicenseTier::OpenRedistributable,
     )
@@ -168,7 +168,7 @@ pub fn build(options: &Options) -> Result<ControlFixture> {
     let dsc = CoreDscCard::new(
         core,
         SpecRevisionRef::new(
-            hash_bytes(dsc_declaration.as_bytes()),
+            document_hash(&dsc_declaration),
             "synthetic-melting-reference-1",
             LicenseTier::OpenRedistributable,
         )

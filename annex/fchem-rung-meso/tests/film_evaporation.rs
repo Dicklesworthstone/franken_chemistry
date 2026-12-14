@@ -320,7 +320,7 @@ fn continuation_preserves_escaped_vapour_and_does_not_make_it_a_replaceable_rece
 fn robin_eigenmode_verifies_second_order_spatial_convergence_with_half_cell_resistance() {
     // Independent continuum mode: c = cos(k*x) exp(-k²*t), A=L=D=h=1.
     // Sealed at x=0 and -c_x(1)=c(1) imply k*sin(k)-cos(k)=0.
-    let characteristic = |k: f64| k * fs_math::det::sin(k) - fs_math::det::cos(k);
+    let characteristic = |k: f64| k * f64::sin(k) - f64::cos(k);
     let (mut low, mut high) = (0.0, std::f64::consts::FRAC_PI_2);
     for _ in 0..64 {
         let middle = (low + high) * 0.5;
@@ -333,16 +333,16 @@ fn robin_eigenmode_verifies_second_order_spatial_convergence_with_half_cell_resi
     let k = (low + high) * 0.5;
     assert!(characteristic(k).abs() < 2e-14);
     let time = 0.3;
-    let decay = fs_math::det::exp(-k * k * time);
-    let analytic_total = fs_math::det::sin(k) / k;
+    let decay = f64::exp(-k * k * time);
+    let analytic_total = f64::sin(k) / k;
     let expected_vapour = analytic_total * (1.0 - decay);
     let tight_step = TimeControl::new(0.0001, 0.0001, 1e-12, 1e-3, 1e-10, 1e-12, 100000).unwrap();
     let mut errors = Vec::new();
     for cells in [8, 16, 32, 64] {
         let dx = 1.0 / cells as f64;
-        let sinc = fs_math::det::sin(k * dx * 0.5) / (k * dx * 0.5);
+        let sinc = f64::sin(k * dx * 0.5) / (k * dx * 0.5);
         let averages = (0..cells)
-            .map(|index| sinc * fs_math::det::cos(k * (index as f64 + 0.5) * dx))
+            .map(|index| sinc * f64::cos(k * (index as f64 + 0.5) * dx))
             .collect::<Vec<_>>();
         let masses = averages
             .iter()
@@ -369,8 +369,8 @@ fn robin_eigenmode_verifies_second_order_spatial_convergence_with_half_cell_resi
         errors.push((profile_error, vapour_error));
     }
     for pair in errors.windows(2) {
-        let profile_order = fs_math::det::ln(pair[0].0 / pair[1].0) / fs_math::det::ln(2.0);
-        let vapour_order = fs_math::det::ln(pair[0].1 / pair[1].1) / fs_math::det::ln(2.0);
+        let profile_order = f64::ln(pair[0].0 / pair[1].0) / f64::ln(2.0);
+        let vapour_order = f64::ln(pair[0].1 / pair[1].1) / f64::ln(2.0);
         assert!(
             (1.8..2.2).contains(&profile_order),
             "profile orders: {errors:?}"

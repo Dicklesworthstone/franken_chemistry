@@ -195,11 +195,11 @@ fn body_exchange_preserves_temperature_and_reverses_heat_and_equilibrium_is_exac
     assert!(equilibrium.contact_temperature_k().contains(300.0));
     assert_eq!(
         equilibrium.heat_flux_into_body2_w_m2(),
-        fs_ivl::Interval::point(0.0)
+        fchem_elements::enclosure::Interval::point(0.0)
     );
     assert_eq!(
         equilibrium.cumulative_heat_into_body2_j_m2(),
-        fs_ivl::Interval::point(0.0)
+        fchem_elements::enclosure::Interval::point(0.0)
     );
 }
 

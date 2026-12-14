@@ -15,13 +15,13 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
+use fchem_elements::codec::ContentHash;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::formulation::{
     IngredientRef, LicenseTier, OpaqueGrade, Role, SpecRevisionRef, Supplier,
 };
 use fchem_formulation::recipe::{BasisDecl, FormulationSpec, Slot};
 use fchem_formulation::{CandidateDesign, FormulationCode, FormulationRefusal, MAX_SLOTS};
-use fs_blake3::ContentHash;
 
 const MAX_ARGUMENTS: usize = 4096;
 const MAX_ARGUMENT_BYTES: usize = 2048;

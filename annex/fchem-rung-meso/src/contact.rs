@@ -5,10 +5,9 @@
 //! contact resistance, radiation or perfusion. The enclosures describe this
 //! declared model. They do not establish a finite product's validity or admission.
 
-use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
+use fchem_elements::enclosure::{Interval, interval_enclosure, pi_enclosure, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::QuantityInput;
-use fs_ivl::Interval;
 
 use crate::{domain, material_positive, positive_range};
 
@@ -259,12 +258,7 @@ pub fn ideal_contact(
     let e1 = body1.effusivity();
     let e2 = body2.effusivity();
     let time = interval_enclosure(time_s.bounds());
-    // The adjacent binary64 values bracket π, as in the pinned fs-ivl angle
-    // provider; π is never treated as an exact floating-point number.
-    let pi = Interval::new(
-        fs_math::next_down(core::f64::consts::PI),
-        fs_math::next_up(core::f64::consts::PI),
-    );
+    let pi = pi_enclosure();
     let harmonic = harmonic_effusivity(e1, e2);
     let delta = t1.checked_sub(t2)?;
     Ok(ContactResult {

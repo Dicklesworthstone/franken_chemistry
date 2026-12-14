@@ -1,12 +1,12 @@
 //! Independent mass-allocation and GF-52 controls for the early-time screen.
 use fchem_claim::slot::{AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::migration::{
     ConstantDiffusion, Face, FixedDomain, MobileOrigin, MobileSpecies, MobileSpeciesInventory,
     SinkExperiment, accumulate, point_accumulation,
 };
-use fs_ivl::Interval;
 
 fn q(value: &str) -> Rational {
     value.parse().unwrap()

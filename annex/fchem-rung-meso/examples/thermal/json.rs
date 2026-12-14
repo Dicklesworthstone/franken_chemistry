@@ -2,10 +2,10 @@
 
 use super::bound_pu::design::{string, strings};
 use super::bound_pu::pu::{origin, quantity};
+use fchem_elements::enclosure::Interval;
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::conductivity::ConductivityBounds;
 use fchem_rung_meso::contact::{ContactResult, ThermalBody};
-use fs_ivl::Interval;
 
 pub(crate) fn sourced_json(input: &QuantityInput, unit: &str) -> String {
     format!(

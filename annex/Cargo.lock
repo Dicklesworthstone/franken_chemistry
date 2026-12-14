@@ -94,9 +94,6 @@ dependencies = [
  "fchem-molgraph",
  "fchem-polymer",
  "fchem-rung-network",
- "fs-blake3",
- "fs-ivl",
- "fs-math",
 ]
 
 [[package]]

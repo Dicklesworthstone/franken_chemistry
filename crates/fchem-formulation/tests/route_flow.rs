@@ -9,6 +9,25 @@ use fchem_formulation::route::{
 };
 use fchem_formulation::{AmountDecl, CandidateDesign, FormulationId, Rational, RecipeDecl, Slot};
 
+#[test]
+fn declaration_tokens_keep_the_original_annex_domain_and_byte_framing() {
+    use fchem_formulation::route::{TRANSCRIPT_DOMAIN, declaration_transcript_hash};
+
+    let mut commands = [
+        ("--mix".into(), vec!["A+B".into(), "é".into(), "20".into()]),
+        ("--hold".into(), vec!["10 min".into(), String::new()]),
+    ];
+    assert_eq!(
+        TRANSCRIPT_DOMAIN,
+        "org.franken-chemistry.annex-declared-route.v1"
+    );
+    // Independent little-endian framing (104 bytes) and b3sum --derive-key.
+    let expected = "c946ff38017ea6e4b8612c7d306392fafd5d036ea5655fad195ea457d28b6007";
+    assert_eq!(declaration_transcript_hash(&commands), expected);
+    commands[1].1 = vec!["10 ".into(), "min".into()];
+    assert_ne!(declaration_transcript_hash(&commands), expected);
+}
+
 fn q(text: &str) -> Rational {
     text.parse().unwrap()
 }

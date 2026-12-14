@@ -7,10 +7,11 @@
 
 use std::collections::BTreeSet;
 
-use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
+use fchem_elements::enclosure::{
+    Interval, decay_enclosure, interval_enclosure, rational_enclosure,
+};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
-use fs_ivl::Interval;
 
 use crate::{domain, positive_range};
 
@@ -527,14 +528,12 @@ pub(crate) fn attenuation(depth: Interval) -> Result<Interval> {
     // Every caller constructs this from nonnegative physical factors. Remove
     // only the outward subnormal below mathematical zero, never an input value.
     let depth = finite(depth)?;
-    fs_ivl::decay::exp_neg(Interval::new(depth.lo().max(0.0), depth.hi().max(0.0))).ok_or_else(
-        || {
-            domain(
-                "negative integrated hazard",
-                "Supply nonnegative rates and times.",
-            )
-        },
-    )
+    decay_enclosure(Interval::new(depth.lo().max(0.0), depth.hi().max(0.0))).ok_or_else(|| {
+        domain(
+            "negative integrated hazard",
+            "Supply nonnegative rates and times.",
+        )
+    })
 }
 
 // An alternating series avoids catastrophic cancellation in

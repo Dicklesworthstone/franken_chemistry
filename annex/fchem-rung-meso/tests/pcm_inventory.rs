@@ -4,6 +4,7 @@
 #[path = "../examples/foam_recharge/fixture.rs"]
 mod fixture;
 
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::{
     CoreDscCard, DscBranch, DscMassBasis, FormulationId, IngredientId, PcmLatentBudget,
@@ -12,7 +13,6 @@ use fchem_formulation::{
 use fchem_rung_meso::pcm_history::{HistoryKinetics, HistorySegment};
 use fchem_rung_meso::pcm_inventory::{BoundPcmRecharge, PopulationMaterialBinding};
 use fchem_rung_meso::pcm_population::{CapsuleClass, CapsulePopulation, HazardCard};
-use fs_ivl::Interval;
 
 fn r(value: &str) -> Rational {
     fixture::rational(value).unwrap()

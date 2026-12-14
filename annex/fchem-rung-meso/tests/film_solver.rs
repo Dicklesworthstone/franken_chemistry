@@ -44,7 +44,7 @@ fn two_reservoir_exchange_matches_independent_closed_form_and_face_amount() {
     let result = integrate(&rates, &[2.0, 3.0], 2.0, &control).unwrap();
     // dm0/dt = -3*m0 + m1, m0+m1=5. The equilibrium is 5/4 and
     // the one nonzero eigenvalue is -4, independently of the CN algorithm.
-    let expected_left = 1.25 + 0.75 * fs_math::det::exp(-8.0);
+    let expected_left = 1.25 + 0.75 * f64::exp(-8.0);
     assert!((result.final_mass_kg()[0] - expected_left).abs() < 1.0e-7);
     assert!((result.final_mass_kg()[1] - (5.0 - expected_left)).abs() < 1.0e-7);
     assert!((result.edge_transfers_kg()[0] - (2.0 - expected_left)).abs() < 1.0e-7);
@@ -65,8 +65,8 @@ fn irreversible_receiver_keeps_every_departed_amount_in_the_chain() {
     let rates = ChainRates::new(vec![2.0, 3.0], vec![0.0, 0.0]).unwrap();
     let result = integrate(&rates, &[1.0, 0.0, 0.0], 1.0, &fixed_step(0.001)).unwrap();
     // Sequential first-order transfer 0 -> 1 -> 2, with node 2 absorbing.
-    let left = fs_math::det::exp(-2.0);
-    let middle = 2.0 * (fs_math::det::exp(-2.0) - fs_math::det::exp(-3.0));
+    let left = f64::exp(-2.0);
+    let middle = 2.0 * (f64::exp(-2.0) - f64::exp(-3.0));
     let right = 1.0 - left - middle;
     for (actual, expected) in result.final_mass_kg().iter().zip([left, middle, right]) {
         assert!(actual >= &0.0);
@@ -81,9 +81,9 @@ fn temporal_error_is_second_order_for_an_independent_finite_chain_eigenmode() {
     let nodes = 7;
     let rate = 1.75;
     let wave = std::f64::consts::PI / nodes as f64;
-    let eigenvalue = 4.0 * rate * fs_math::det::sin(wave * 0.5).powi(2);
+    let eigenvalue = 4.0 * rate * f64::sin(wave * 0.5).powi(2);
     let mode: Vec<f64> = (0..nodes)
-        .map(|i| fs_math::det::cos(wave * (i as f64 + 0.5)))
+        .map(|i| f64::cos(wave * (i as f64 + 0.5)))
         .collect();
     let initial: Vec<f64> = mode.iter().map(|v| 1.0 + 0.2 * v).collect();
     let rates = ChainRates::new(vec![rate; nodes - 1], vec![rate; nodes - 1]).unwrap();
@@ -92,7 +92,7 @@ fn temporal_error_is_second_order_for_an_independent_finite_chain_eigenmode() {
     // it isolates temporal order, without a spatial-reference solver.
     let exact: Vec<f64> = mode
         .iter()
-        .map(|v| 1.0 + 0.2 * fs_math::det::exp(-eigenvalue * duration) * v)
+        .map(|v| 1.0 + 0.2 * f64::exp(-eigenvalue * duration) * v)
         .collect();
     let mut errors = Vec::new();
     for step in [0.5, 0.25, 0.125, 0.0625] {
@@ -109,7 +109,7 @@ fn temporal_error_is_second_order_for_an_independent_finite_chain_eigenmode() {
     let tolerance = order_tolerance();
     let orders: Vec<f64> = errors
         .windows(2)
-        .map(|error| fs_math::det::ln(error[0] / error[1]) / fs_math::det::ln(2.0))
+        .map(|error| f64::ln(error[0] / error[1]) / f64::ln(2.0))
         .collect();
     for order in &orders {
         assert!(
@@ -129,7 +129,7 @@ fn oversized_step_is_rejected_without_clipping_a_depleting_species() {
     assert!(result.error_rejections() > 0);
     assert!(result.final_mass_kg().iter().all(|mass| *mass >= 0.0));
     assert!(result.final_mass_kg()[0] > 0.0);
-    assert!((result.final_mass_kg()[0] - fs_math::det::exp(-8.0)).abs() < 1.0e-6);
+    assert!((result.final_mass_kg()[0] - f64::exp(-8.0)).abs() < 1.0e-6);
     assert!(result.max_mass_balance_relative_error() <= control.mass_balance_relative_tolerance());
     assert!(result.max_node_balance_relative_error() <= control.mass_balance_relative_tolerance());
 }
@@ -139,7 +139,7 @@ fn tightening_local_error_control_improves_an_independent_transient() {
     let rates = ChainRates::new(vec![3.0], vec![1.0]).unwrap();
     let loose = integrate(&rates, &[1.0, 0.0], 0.7, &adaptive(1.0e-4)).unwrap();
     let tight = integrate(&rates, &[1.0, 0.0], 0.7, &adaptive(1.0e-9)).unwrap();
-    let exact = 0.25 + 0.75 * fs_math::det::exp(-2.8);
+    let exact = 0.25 + 0.75 * f64::exp(-2.8);
     let loose_error = (loose.final_mass_kg()[0] - exact).abs();
     let tight_error = (tight.final_mass_kg()[0] - exact).abs();
     assert!(tight_error < loose_error / 10.0);

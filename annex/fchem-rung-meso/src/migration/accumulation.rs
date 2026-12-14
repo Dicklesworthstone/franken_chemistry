@@ -7,9 +7,8 @@
 //! opposite face sealed, retaining a numerical enclosure of its series tail.
 //! Numerical enclosures and inventory extrema remain conditional estimates.
 
-use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
+use fchem_elements::enclosure::{Interval, interval_enclosure, pi_enclosure, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
-use fs_ivl::Interval;
 
 use super::{Face, FixedDomain, MobileOrigin, MobileSpeciesInventory};
 use crate::domain;
@@ -434,10 +433,7 @@ pub fn accumulate(
     }
     let volume = experiment.area_m2.checked_mul(experiment.thickness_m)?;
     let thickness_squared = experiment.thickness_m.checked_mul(experiment.thickness_m)?;
-    let pi = Interval::new(
-        core::f64::consts::PI.next_down(),
-        core::f64::consts::PI.next_up(),
-    );
+    let pi = pi_enclosure();
     let area = rational_enclosure(experiment.area_m2);
     let mut species_results = Vec::with_capacity(inventory.species().len());
     let mut fractions = Vec::with_capacity(inventory.species().len());

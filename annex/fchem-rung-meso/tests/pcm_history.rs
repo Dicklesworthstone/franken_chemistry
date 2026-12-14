@@ -1,3 +1,4 @@
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval, RefusalCode};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::pcm_history::{
@@ -7,7 +8,6 @@ use fchem_rung_meso::pcm_population::{
     CapsuleClass, CapsulePopulation, DrivingTemperature, GrowthLaw, HazardCard, ThermalReduction,
     isothermal_recharge,
 };
-use fs_ivl::Interval;
 
 fn r(value: &str) -> Rational {
     value.parse().unwrap()

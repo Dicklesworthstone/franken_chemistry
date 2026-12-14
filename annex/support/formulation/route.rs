@@ -7,16 +7,15 @@ use fchem_elements::{Rational, Result};
 use fchem_formulation::recipe::FormulationSpec;
 use fchem_formulation::route::{
     EnvironmentKnot, EnvironmentProfile, FilmState, Interpolation, MAX_OPS, Operation,
-    ProcessRoute, RouteInputs, Segment, StreamAction, Trajectory,
+    ProcessRoute, RouteInputs, Segment, StreamAction, TRANSCRIPT_DOMAIN, Trajectory,
+    declaration_transcript_hash,
 };
-use fs_blake3::hash_domain;
 
 use super::{count, formulation_error, invalid, missing, q, rational_map, string, strings, take};
 
 pub(crate) const MAX_OPERATIONS: usize = 256;
 const MAX_PROFILE_KNOTS: usize = 256;
 const MAX_STREAMS: usize = 256;
-const TRANSCRIPT_DOMAIN: &str = "org.franken-chemistry.annex-declared-route.v1";
 
 #[derive(Default)]
 pub(crate) struct Builder {
@@ -594,20 +593,7 @@ impl DeclaredRoute {
     /// Hashes the declaration tokens, including unsupported fields. This is not
     /// a ProcessRouteId or evidence that a commanded state was achieved.
     pub(crate) fn transcript_hash(&self) -> String {
-        fn frame(bytes: &mut Vec<u8>, value: &[u8]) {
-            bytes.extend_from_slice(&(value.len() as u64).to_le_bytes());
-            bytes.extend_from_slice(value);
-        }
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&(self.commands.len() as u64).to_le_bytes());
-        for (flag, args) in &self.commands {
-            frame(&mut bytes, flag.as_bytes());
-            bytes.extend_from_slice(&(args.len() as u64).to_le_bytes());
-            for argument in args {
-                frame(&mut bytes, argument.as_bytes());
-            }
-        }
-        hash_domain(TRANSCRIPT_DOMAIN, &bytes).to_hex()
+        declaration_transcript_hash(&self.commands)
     }
 
     pub(crate) fn json(&self) -> String {

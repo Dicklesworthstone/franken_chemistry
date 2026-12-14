@@ -529,7 +529,7 @@ pub fn compiled(text: &str, declared: &RecipeDecl, value: &CompiledRecipe) -> St
         .unwrap_or_else(|| "null".into());
     format!(
         "{{\"schema\":\"fchem.recipe.report.v1\",\"ok\":true,\"origin\":\"computed\",\"scope\":\"conditional arithmetic\",\"authority\":\"unadmitted\",\"admitted\":false,\"input\":{{\"schema\":\"fchem.recipe.v1\",\"document_blake3\":{},\"source_documents_verified\":false}},\"formulation_id\":{},\"entry_basis\":{},\"slots\":[{}],\"bases\":{{{}}},\"basis_steps\":[{}],\"route\":{},\"candidate_design_id\":{},\"target_index\":{},\"balance_nominal\":{},\"balance_range\":{},\"achieved_index_nominal\":{},\"achieved_index_range\":{},\"compilation_receipts\":{}}}",
-        string(&fs_blake3::hash_bytes(text.as_bytes()).to_hex()),
+        string(&fchem_elements::codec::document_hash(text).to_hex()),
         string(&value.spec.id().display()),
         basis(value.spec.entry_basis()),
         slots,

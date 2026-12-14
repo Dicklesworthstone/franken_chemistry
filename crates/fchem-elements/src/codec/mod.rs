@@ -13,6 +13,8 @@ pub mod bound;
 mod id;
 pub mod properties;
 
+/// Full digest used by input declarations and [`Id::content_hash`].
+pub use fs_blake3::ContentHash;
 pub use id::{Id, IdKind, is_valid_kind};
 
 use crate::{Element, Rational, Refusal, RefusalCode, Result};
@@ -20,6 +22,12 @@ use std::collections::BTreeMap;
 
 /// Prefix of every domain tag (§30.1).
 pub const DOMAIN_PREFIX: &str = "org.franken-chemistry.";
+
+/// Fingerprint the exact UTF-8 source, including line endings and trailing whitespace.
+/// Recipe and weighing reports carry this beside the canonical formulation identity.
+pub fn document_hash(source: &str) -> ContentHash {
+    fs_blake3::hash_bytes(source.as_bytes())
+}
 
 /// A value with a canonical encoding and a content identity of kind `Kind`.
 ///

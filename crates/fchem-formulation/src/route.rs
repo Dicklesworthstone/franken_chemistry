@@ -38,6 +38,21 @@ impl IdKind for RouteKind {
 /// `fchem:route:<hex64>`: the full 32-byte identity of a [`ProcessRoute`].
 pub type ProcessRouteId = Id<RouteKind>;
 
+/// The unverified command transcript has its own domain, separate from a compiled route.
+pub const TRANSCRIPT_DOMAIN: &str = "org.franken-chemistry.annex-declared-route.v1";
+
+/// Bind the original tokens, including unsupported fields, without issuing a route ID.
+pub fn declaration_transcript_hash(commands: &[(String, Vec<String>)]) -> String {
+    let mut bytes = Encoder::new();
+    (commands.len() as u64).encode_payload(&mut bytes);
+    for (flag, args) in commands {
+        bytes.str_field(flag);
+        // v1 stores the argument count and each framed string without an outer vector frame.
+        args.encode_payload(&mut bytes);
+    }
+    fs_blake3::hash_domain(TRANSCRIPT_DOMAIN, &bytes.finish()).to_hex()
+}
+
 fn route_refusal(reason: impl Into<String>) -> FormulationRefusal {
     FormulationRefusal::core(
         RefusalCode::CompositionUnclosed,

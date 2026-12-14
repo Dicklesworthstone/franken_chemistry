@@ -10,13 +10,13 @@ pub mod weighed;
 
 use std::collections::BTreeMap;
 
+use fchem_elements::enclosure::Interval;
 use fchem_elements::molar_mass::outward as interval_enclosure;
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::{
     CoreDscCard, DscBranch, DscScan, FoamComposition, FoamGasSupport, FoamRealization,
     LatentEnclosure, PcmLatentBudget, QuantityInput, SpecRevisionRef,
 };
-use fs_ivl::Interval;
 
 use crate::domain;
 use crate::pcm_coupled::{

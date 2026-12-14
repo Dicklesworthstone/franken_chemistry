@@ -1,5 +1,6 @@
 //! Report the joint weighing selection and the conditional temperature and next-melt history.
 use super::{capacity_json, coupled, dsc_json, quantity, shares_json, sourced_json, stages_json, string};
+use fchem_elements::codec::document_hash;
 use fchem_elements::{RationalInterval, Result};
 use fchem_rung_meso::pcm_coupled::CoupledRecharge;
 use fchem_rung_meso::pcm_coupled_inventory::weighed::WeighedThermalInventory;
@@ -34,8 +35,8 @@ pub(super) fn report(
             r#""selected_inventory":{{"crystallization_energy":{},"sensible_capacity":{},"full_melting":{},"full_melting_per_finished_mass":{}}},"#,
             r#""coupled":{},"stage_capacities":[{}],"final_next_melt_capacity":{},"capsule_integrity":"unidentified","retention_is_a_sourced_assumption":true}}"#
         ),
-        string(&fs_blake3::hash_bytes(recipe.as_bytes()).to_hex()),
-        string(&fs_blake3::hash_bytes(weighing.as_bytes()).to_hex()),
+        string(&document_hash(recipe).to_hex()),
+        string(&document_hash(weighing).to_hex()),
         string(&input.origin),
         string(&input.compiled.id().display()),
         string(&material.capsule_slot),

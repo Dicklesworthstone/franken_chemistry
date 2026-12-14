@@ -20,6 +20,7 @@ use bound_pu::set_once;
 use fchem_claim::slot::{
     AxisId, ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame, SlotSemantics,
 };
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::recipe::{AmountDecl, BoundRecipePu, RecipePuContext};
 use fchem_formulation::{FormulationId, QuantityInput, RecipeDecl};
@@ -31,7 +32,6 @@ use fchem_rung_network::bound::{
     FunctionalityProfile, NetworkBinding, WaterNetworkModel, compile_bound_network,
 };
 use fchem_rung_network::solve;
-use fs_ivl::Interval;
 
 const RECIPE_PATH: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
 const RECIPE: &str =

@@ -3,6 +3,7 @@
 #[path = "../examples/foam_recharge/fixture.rs"]
 mod fixture;
 
+use fchem_elements::enclosure::Interval;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::{
     CoreDscCard, DscBranch, DscMassBasis, DscScan, FormulationId, IngredientId, InputKind,
@@ -15,7 +16,6 @@ use fchem_rung_meso::pcm_coupled::{
 use fchem_rung_meso::pcm_coupled_inventory::{
     CoupledRecipeBinding, CoupledRecipePoint, PcmRecipeThermalInventory,
 };
-use fs_ivl::Interval;
 use std::collections::BTreeMap;
 
 fn r(value: &str) -> Rational {

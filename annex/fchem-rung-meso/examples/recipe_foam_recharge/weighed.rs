@@ -5,6 +5,7 @@ use super::bound_pu::design::{formulation_error, string};
 use super::bound_pu::pu::quantity;
 use super::{input, report};
 use super::json::{interval_json, sourced_json};
+use fchem_elements::codec::document_hash;
 use fchem_elements::Result;
 use fchem_formulation::{RationalInterval, RecipeDecl};
 use fchem_formulation::recipe::weighed::WeighedLatentInput;
@@ -60,8 +61,10 @@ pub(super) fn run(
             r#""final":{{"elapsed_s":{},"recovered_latent_fraction":{},"uncrystallized_latent_fraction":{},"never_nucleated_latent_fraction":{},"next_melt_capacity":{}}},"#,
             r#""capsule_integrity":"unidentified","retention_is_a_sourced_assumption":true,"source_documents_verified":false}}"#,
         ),
-        string(&data.origin), string(&fs_blake3::hash_bytes(recipe_bytes.as_bytes()).to_hex()),
-        string(&fs_blake3::hash_bytes(record_bytes.as_bytes()).to_hex()), string(&data.compiled.id().display()),
+        string(&data.origin),
+        string(&document_hash(&recipe_bytes).to_hex()),
+        string(&document_hash(&record_bytes).to_hex()),
+        string(&data.compiled.id().display()),
         super::composition::report(&data, run.article_bounds(), None, checks)?,
         string(&feed.source), quantity(RationalInterval::point(feed.programmed_total_g), "g"),
         readings.join(","), string(&feed.calibration.source), quantity(feed.calibration.scale, "1"),

@@ -6,7 +6,7 @@
 //! complementary numerical regimes. Both include their omitted tails.
 
 use fchem_elements::Result;
-use fs_ivl::Interval;
+use fchem_elements::enclosure::{Interval, decay_enclosure, pi_enclosure};
 
 use crate::domain;
 
@@ -27,7 +27,7 @@ fn probability(value: Interval) -> Result<Interval> {
 }
 
 fn decay(depth: Interval) -> Result<Interval> {
-    fs_ivl::decay::exp_neg(depth).ok_or_else(|| {
+    decay_enclosure(depth).ok_or_else(|| {
         domain(
             "finite-slab exponential has no finite nonnegative argument enclosure",
             "Use finite supported Fourier numbers.",
@@ -41,10 +41,7 @@ fn at(q: f64) -> Result<(Interval, Interval)> {
     if q == 0.0 {
         return Ok((zero, one));
     }
-    let pi = Interval::new(
-        core::f64::consts::PI.next_down(),
-        core::f64::consts::PI.next_up(),
-    );
+    let pi = pi_enclosure();
     let fourier = Interval::point(q);
     if q < CROSSOVER {
         // Jacobi's transform gives

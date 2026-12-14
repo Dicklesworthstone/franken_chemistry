@@ -18,6 +18,21 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 use support::Rng;
 
+#[test]
+fn document_hash_preserves_the_source_bytes() {
+    use fchem_elements::codec::{ContentHash, document_hash};
+
+    // External b3sum on the UTF-8 bytes, including CRLF, the space and the final LF.
+    let expected = "3d548efe3b05fae15396b7a324d2de29ebc1394f84e2886e414239dac2d87688";
+    let source = "A\r\né \n";
+    assert_eq!(
+        document_hash(source),
+        ContentHash::from_hex(expected).unwrap()
+    );
+    assert_ne!(document_hash(source), document_hash("A\né \n"));
+    assert_ne!(document_hash(source), document_hash(source.trim_end()));
+}
+
 struct FixtureKind;
 impl IdKind for FixtureKind {
     const KIND: &'static str = "fixture";

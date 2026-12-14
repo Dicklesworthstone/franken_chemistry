@@ -177,7 +177,7 @@ fn assert_second_order(errors: &[f64]) {
     assert_eq!(errors.len(), 4);
     let orders: Vec<f64> = errors
         .windows(2)
-        .map(|pair| fs_math::det::ln(pair[0] / pair[1]) / fs_math::det::ln(2.0))
+        .map(|pair| f64::ln(pair[0] / pair[1]) / f64::ln(2.0))
         .collect();
     let tolerance = order_tolerance();
     for order in &orders {
@@ -212,11 +212,11 @@ fn finite_slab_release_matches_the_series_after_the_early_time_limit_has_failed(
         * (0..24)
             .map(|n| {
                 let odd = (2 * n + 1) as f64;
-                fs_math::det::exp(-odd * odd * PI * PI / 4.0) / (odd * odd)
+                f64::exp(-odd * odd * PI * PI / 4.0) / (odd * odd)
             })
             .sum::<f64>();
     let released = 1.0 - remaining;
-    assert!(2.0 * fs_math::det::sqrt(1.0 / PI) > 1.0);
+    assert!(2.0 * f64::sqrt(1.0 / PI) > 1.0);
     assert!((result.bulk_mass_kg() - remaining).abs() < 3.0e-5);
     assert!((result.top_mass_kg() - released).abs() < 3.0e-5);
     assert_eq!(result.substrate_mass_kg(), 0.0);
@@ -236,13 +236,13 @@ fn finite_slab_release_matches_the_series_after_the_early_time_limit_has_failed(
 #[test]
 fn sealed_continuum_cosine_has_second_order_cell_average_spatial_convergence() {
     let time = 0.1;
-    let decay = fs_math::det::exp(-PI * PI * time);
+    let decay = f64::exp(-PI * PI * time);
     let mut errors = Vec::new();
     for cells in [8, 16, 32, 64] {
         let dx = 1.0 / cells as f64;
-        let sinc = fs_math::det::sin(PI * dx * 0.5) / (PI * dx * 0.5);
+        let sinc = f64::sin(PI * dx * 0.5) / (PI * dx * 0.5);
         let modes: Vec<f64> = (0..cells)
-            .map(|index| sinc * fs_math::det::cos(PI * (index as f64 + 0.5) * dx))
+            .map(|index| sinc * f64::cos(PI * (index as f64 + 0.5) * dx))
             .collect();
         let masses = modes
             .iter()
@@ -282,7 +282,7 @@ fn finite_transfer_partition_reservoir_matches_an_independent_continuum_eigenmod
     // -D*c_x(L)=h*(c(L)-u_r) then gives
     //        (k²-1)*sin(k) - k*cos(k) = 0.
     // This is derived from the continuum laws, not from the mesh matrix.
-    let characteristic = |k: f64| (k * k - 1.0) * fs_math::det::sin(k) - k * fs_math::det::cos(k);
+    let characteristic = |k: f64| (k * k - 1.0) * f64::sin(k) - k * f64::cos(k);
     let (mut lo, mut hi) = (1.0, PI * 0.5);
     assert!(characteristic(lo) < 0.0 && characteristic(hi) > 0.0);
     for _ in 0..64 {
@@ -294,20 +294,20 @@ fn finite_transfer_partition_reservoir_matches_an_independent_continuum_eigenmod
         }
     }
     let k = 0.5 * (lo + hi);
-    let b = -fs_math::det::sin(k) / k;
+    let b = -f64::sin(k) / k;
     assert!(characteristic(k).abs() < 2.0e-14);
-    assert!((k * fs_math::det::sin(k) - (fs_math::det::cos(k) - b)).abs() < 2.0e-14);
-    assert!((-k * k * b - k * fs_math::det::sin(k)).abs() < 2.0e-14);
+    assert!((k * f64::sin(k) - (f64::cos(k) - b)).abs() < 2.0e-14);
+    assert!((-k * k * b - k * f64::sin(k)).abs() < 2.0e-14);
     let (baseline, amplitude, time) = (2.0, 0.2, 0.3);
-    let decay = fs_math::det::exp(-k * k * time);
+    let decay = f64::exp(-k * k * time);
     let initial_reservoir = baseline + amplitude * b;
     let exact_reservoir = baseline + amplitude * b * decay;
     let mut errors = Vec::new();
     for cells in [8, 16, 32, 64] {
         let dx = 1.0 / cells as f64;
-        let sinc = fs_math::det::sin(k * dx * 0.5) / (k * dx * 0.5);
+        let sinc = f64::sin(k * dx * 0.5) / (k * dx * 0.5);
         let modes: Vec<f64> = (0..cells)
-            .map(|index| sinc * fs_math::det::cos(k * (index as f64 + 0.5) * dx))
+            .map(|index| sinc * f64::cos(k * (index as f64 + 0.5) * dx))
             .collect();
         let masses = modes
             .iter()

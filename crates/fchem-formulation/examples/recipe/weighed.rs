@@ -136,8 +136,8 @@ pub(super) fn report(
     } else {
         String::new()
     };
-    let digest = fs_blake3::hash_bytes(record_text.as_bytes()).to_hex();
-    let recipe_digest = fs_blake3::hash_bytes(recipe_text.as_bytes()).to_hex();
+    let digest = fchem_elements::codec::document_hash(record_text).to_hex();
+    let recipe_digest = fchem_elements::codec::document_hash(recipe_text).to_hex();
     let prefix = format!(
         concat!(
             "{{\"schema\":\"fchem.weighed-feed.v1\",\"ok\":true,\"admitted\":false,",

@@ -8,13 +8,13 @@
 
 pub mod weighed;
 
+use fchem_elements::enclosure::Interval;
 use fchem_elements::molar_mass::outward as interval_enclosure;
 use fchem_elements::{RationalInterval, Result};
 use fchem_formulation::{
     CoreDscCard, DscBranch, DscScan, FoamComposition, FoamGasSupport, FormulationId, IngredientId,
     LatentEnclosure, PcmLatentBudget, QuantityInput, SpecRevisionRef,
 };
-use fs_ivl::Interval;
 
 use crate::domain;
 use crate::pcm_history::{HistoryRecharge, HistorySegment, prescribed_recharge};

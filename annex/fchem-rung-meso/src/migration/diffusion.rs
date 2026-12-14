@@ -1,10 +1,9 @@
 //! A sourced constant mutual diffusivity over a stated T/c/state domain.
 
 use fchem_claim::slot::{ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFrame};
-use fchem_elements::enclosure::rational_enclosure;
+use fchem_elements::enclosure::{Interval, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
-use fs_ivl::Interval;
 
 use super::text_present;
 use crate::domain;

@@ -2,6 +2,24 @@ use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval};
 
 #[test]
+fn contact_and_transport_keep_the_outward_bracket_and_decay_domain() {
+    use fchem_elements::enclosure::{Interval, decay_enclosure, pi_enclosure};
+
+    let pi = pi_enclosure();
+    assert_eq!(pi.lo().to_bits(), 0x4009_21fb_5444_2d17);
+    assert_eq!(pi.hi().to_bits(), 0x4009_21fb_5444_2d19);
+    assert!(decay_enclosure(Interval::new(-f64::from_bits(1), 1.0)).is_none());
+    assert_eq!(
+        decay_enclosure(Interval::new(0.0, f64::INFINITY)),
+        Some(Interval::new(0.0, 1.0))
+    );
+    let x = Interval::new(0.125, 3.0);
+    let decay = decay_enclosure(x).unwrap();
+    assert!(decay.lo() <= (-3.0_f64).exp());
+    assert!(decay.hi() >= (-0.125_f64).exp());
+}
+
+#[test]
 fn model_input_bounds_contain_exact_signed_rationals() {
     // Compare endpoints back in exact arithmetic, independently of the
     // floating-point casts and division used by the model-input adapter.

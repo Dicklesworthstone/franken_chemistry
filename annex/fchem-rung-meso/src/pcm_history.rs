@@ -8,10 +8,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fchem_elements::enclosure::{interval_enclosure, rational_enclosure};
+use fchem_elements::enclosure::{Interval, interval_enclosure, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
-use fs_ivl::Interval;
 
 use crate::pcm_population::{
     CapsulePopulation, GrowthLaw, HazardCard, LatentLedger, MAX_CLASSES, ThermalReduction,
