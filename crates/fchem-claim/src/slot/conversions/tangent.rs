@@ -156,7 +156,15 @@ impl GaussianNetworkState {
         }
         let b0 = f0.mat_mul(f0.transpose());
         let p = self.g0_pa / j + self.multiplier_pi_pa;
-        Ok(b0.scale(self.g0_pa / j).mat_add(Mat3::IDENTITY.scale(-p)))
+        let sigma = b0.scale(self.g0_pa / j).mat_add(Mat3::IDENTITY.scale(-p));
+        sigma.validate_finite("equilibrium Cauchy prestress").map_err(|_| {
+            Refusal::new(
+                RefusalCode::OutOfDomain,
+                "equilibrium Cauchy prestress overflowed finite binary64",
+                "Supply F_0, G_0 and Pi whose prestress is representable in binary64.",
+            )
+        })?;
+        Ok(sigma)
     }
 }
 
@@ -263,7 +271,6 @@ pub fn push_forward_gaussian_tangent(
         )
     })?;
     let expected_sigma0 = network.cauchy_prestress(f0)?;
-    expected_sigma0.validate_finite("expected prestress sigma_0")?;
     // Verify the declared prestress matches the network's equilibrium Cauchy prestress at F_0 (fail-closed on NaN/Inf).
     let mut max_diff = 0.0_f64;
     for i in 0..3 {
@@ -281,8 +288,18 @@ pub fn push_forward_gaussian_tangent(
             }
         }
     }
-    let sigma_scale = expected_sigma0.frobenius_norm().max(network.g0_pa).max(1.0);
-    if !(sigma_scale.is_finite() && max_diff.is_finite() && max_diff <= 1e-6 * sigma_scale) {
+    // Finite entries can still overflow the sum of squares. In that case
+    // there is no usable comparison scale and no evidence of a slot mismatch.
+    let norm = expected_sigma0.frobenius_norm();
+    if !norm.is_finite() {
+        return Err(Refusal::new(
+            RefusalCode::OutOfDomain,
+            "equilibrium prestress norm overflowed finite binary64",
+            "Supply F_0, G_0 and Pi with a representable squared prestress norm.",
+        ));
+    }
+    let sigma_scale = norm.max(network.g0_pa).max(1.0);
+    if max_diff > 1e-6 * sigma_scale {
         return Err(Refusal::new(
             RefusalCode::SlotSemantics,
             format!(

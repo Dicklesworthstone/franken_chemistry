@@ -403,6 +403,24 @@ fn gf_70_tangent_planted_pd411_and_pure_shear_fail() {
     )
     .expect_err("overflowing prestress must fail closed");
     assert_eq!(overflow_tangent.code, RefusalCode::OutOfDomain);
+    // Here the entries are finite but the Frobenius sum of squares overflowed.
+    let finite = huge_net.cauchy_prestress(huge_f0).unwrap();
+    finite.validate_finite("finite entries").unwrap();
+    assert!(!finite.frobenius_norm().is_finite());
+    assert!(overflow_tangent.reason.contains("norm"));
+
+    // A non-representable tensor must also refuse at the public prestress API.
+    let overflow = huge_net.cauchy_prestress(Mat3::diag(1.0e160, 1.0, 1.0)).unwrap_err();
+    assert_eq!(overflow.code, RefusalCode::OutOfDomain);
+
+    // A representable tensor in the wrong slot still fails the physical comparison.
+    let mismatch = push_forward_gaussian_tangent(
+        &net_film,
+        &make_decl(f0_film, Mat3::IDENTITY, proto_13, sym_film, false),
+    )
+    .unwrap_err();
+    assert_eq!(mismatch.code, RefusalCode::SlotSemantics);
+    assert!(mismatch.reason.contains("inconsistent"));
 
     maybe_emit_bd350_log_line(
         &CheckLine {
